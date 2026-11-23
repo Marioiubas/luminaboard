@@ -1,0 +1,1115 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
+import {
+  AuthUser,
+  CourseProfile,
+  HomeworkAssignment,
+  HomeworkSubmission,
+  QuestionBankItem,
+  QuizSubmission,
+  RoomState,
+  RoomSummary,
+  SessionRecap,
+  StudyMasteryStats,
+  StudySpace,
+  StudySpaceSummary,
+  TopicAnalyticsRecord,
+  UserRole,
+} from '../shared/types';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.DATA_DIR?.trim()
+  ? path.resolve(process.env.DATA_DIR.trim())
+  : path.resolve(__dirname, '../data');
+const DB_PATH = path.join(DATA_DIR, 'luminaboard.sqlite');
+
+export interface PersistedRoomRow {
+  code: string;
+  teacherToken: string;
+  ownerUserId?: string | null;
+  state: RoomState;
+  submissions: Record<string, Record<string, QuizSubmission>>;
+}
+
+export interface PersistedUserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  passwordHash: string;
+  createdAt: number;
+}
+
+export interface ViewerScope {
+  userId: string | null;
+  strict: boolean;
+}
+
+class LuminaDatabase {
+  private db: DatabaseSync;
+
+  constructor() {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    this.db = new DatabaseSync(DB_PATH);
+    this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS rooms (
+        code TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        teacher_token TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        state_json TEXT NOT NULL,
+        submissions_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS topic_analytics (
+        topic TEXT PRIMARY KEY,
+        confusion_total INTEGER NOT NULL DEFAULT 0,
+        resolved_total INTEGER NOT NULL DEFAULT 0,
+        sessions_seen INTEGER NOT NULL DEFAULT 1,
+        last_misconception TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS courses (
+        id TEXT PRIMARY KEY,
+        permanent_code TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        description TEXT NOT NULL,
+        roster_json TEXT NOT NULL,
+        active_room_code TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS recaps (
+        id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL,
+        course_id TEXT,
+        created_at INTEGER NOT NULL,
+        data_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS homework (
+        id TEXT PRIMARY KEY,
+        room_code TEXT NOT NULL,
+        course_id TEXT,
+        created_at INTEGER NOT NULL,
+        data_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS homework_submissions (
+        id TEXT PRIMARY KEY,
+        homework_id TEXT NOT NULL,
+        student_name TEXT NOT NULL,
+        submitted_at INTEGER NOT NULL,
+        data_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS study_spaces (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        student_name TEXT NOT NULL,
+        course_id TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        data_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS study_activity (
+        day_key TEXT PRIMARY KEY,
+        actions_count INTEGER NOT NULL DEFAULT 1,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS question_bank (
+        id TEXT PRIMARY KEY,
+        course_id TEXT,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        source_kind TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        data_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS auth_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+    `);
+
+    this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
+    this.ensureColumn('courses', 'owner_user_id', 'TEXT');
+    this.ensureColumn('study_spaces', 'owner_user_id', 'TEXT');
+    this.ensureColumn('question_bank', 'owner_user_id', 'TEXT');
+  }
+
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const cols = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
+  private buildScopeClause(scope?: ViewerScope): {
+    empty: boolean;
+    clause: string;
+    params: string[];
+  } {
+    if (!scope) {
+      return { empty: false, clause: '', params: [] };
+    }
+    if (scope.strict) {
+      if (!scope.userId) {
+        return { empty: true, clause: '1 = 0', params: [] };
+      }
+      return { empty: false, clause: 'owner_user_id = ?', params: [scope.userId] };
+    }
+    if (scope.userId) {
+      return {
+        empty: false,
+        clause: '(owner_user_id = ? OR owner_user_id IS NULL)',
+        params: [scope.userId],
+      };
+    }
+    return { empty: false, clause: 'owner_user_id IS NULL', params: [] };
+  }
+
+  saveRoom(
+    state: RoomState,
+    teacherToken: string,
+    quizSubmissions: Map<string, Map<string, QuizSubmission>>,
+    ownerUserId?: string | null
+  ): void {
+    const compactState: RoomState = {
+      ...state,
+      // Keep live screen frame transient so SQLite stays fast & compact
+      latestScreenFrame: null,
+      screenShareActive: false,
+    };
+
+    const submissionsObj: Record<string, Record<string, QuizSubmission>> = {};
+    for (const [artifactId, subMap] of quizSubmissions.entries()) {
+      submissionsObj[artifactId] = Object.fromEntries(subMap.entries());
+    }
+
+    const now = Date.now();
+    const stmt = this.db.prepare(`
+      INSERT INTO rooms (code, title, subject, teacher_token, owner_user_id, created_at, updated_at, state_json, submissions_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(code) DO UPDATE SET
+        title = excluded.title,
+        subject = excluded.subject,
+        teacher_token = excluded.teacher_token,
+        owner_user_id = COALESCE(excluded.owner_user_id, rooms.owner_user_id),
+        updated_at = excluded.updated_at,
+        state_json = excluded.state_json,
+        submissions_json = excluded.submissions_json
+    `);
+
+    stmt.run(
+      state.code,
+      state.title,
+      state.subject,
+      teacherToken,
+      ownerUserId || null,
+      state.createdAt,
+      now,
+      JSON.stringify(compactState),
+      JSON.stringify(submissionsObj)
+    );
+  }
+
+  loadAllRooms(): PersistedRoomRow[] {
+    const rows = this.db
+      .prepare('SELECT code, teacher_token, owner_user_id, state_json, submissions_json FROM rooms ORDER BY updated_at DESC')
+      .all() as Array<{
+      code: string;
+      teacher_token: string;
+      owner_user_id: string | null;
+      state_json: string;
+      submissions_json: string;
+    }>;
+
+    const out: PersistedRoomRow[] = [];
+    for (const row of rows) {
+      try {
+        const state = JSON.parse(row.state_json) as RoomState;
+        const submissions = JSON.parse(row.submissions_json) as Record<
+          string,
+          Record<string, QuizSubmission>
+        >;
+        out.push({
+          code: row.code,
+          teacherToken: row.teacher_token,
+          ownerUserId: row.owner_user_id ?? null,
+          state,
+          submissions,
+        });
+      } catch {
+        // skip corrupted row
+      }
+    }
+    return out;
+  }
+
+  getRoomOwner(code: string): string | null {
+    const row = this.db
+      .prepare('SELECT owner_user_id FROM rooms WHERE code = ?')
+      .get(code.trim().toUpperCase()) as { owner_user_id: string | null } | undefined;
+    return row?.owner_user_id ?? null;
+  }
+
+  listRoomSummaries(scope?: ViewerScope): RoomSummary[] {
+    const sc = this.buildScopeClause(scope);
+    if (sc.empty) return [];
+    const whereSql = sc.clause ? `WHERE ${sc.clause}` : '';
+    const rows = this.db
+      .prepare(
+        `SELECT code, title, subject, teacher_token, owner_user_id, created_at, updated_at, state_json FROM rooms ${whereSql} ORDER BY updated_at DESC LIMIT 40`
+      )
+      .all(...sc.params) as Array<{
+      code: string;
+      title: string;
+      subject: string;
+      teacher_token: string;
+      owner_user_id: string | null;
+      created_at: number;
+      updated_at: number;
+      state_json: string;
+    }>;
+
+    return rows.map((row) => {
+      const ownedByViewer = Boolean(scope?.userId && row.owner_user_id === scope.userId);
+      try {
+        const st = JSON.parse(row.state_json) as Partial<RoomState>;
+        return {
+          code: row.code,
+          title: row.title,
+          subject: row.subject,
+          sessionMode: st.sessionMode || 'classroom',
+          courseId: st.courseId ?? null,
+          locked: Boolean(st.locked),
+          ownerUserId: row.owner_user_id ?? null,
+          ...(ownedByViewer ? { teacherToken: row.teacher_token } : {}),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          pageCount: st.pages?.length ?? 1,
+          artifactCount: st.artifacts?.length ?? 0,
+          snapshotCount: st.snapshots?.length ?? 0,
+          transcriptCount: st.transcript?.length ?? 0,
+          studentCount: st.students?.length ?? 0,
+        };
+      } catch {
+        return {
+          code: row.code,
+          title: row.title,
+          subject: row.subject,
+          ownerUserId: row.owner_user_id ?? null,
+          ...(ownedByViewer ? { teacherToken: row.teacher_token } : {}),
+          createdAt: row.created_at,
+          updatedAt: row.updated_at,
+          pageCount: 1,
+          artifactCount: 0,
+          snapshotCount: 0,
+          transcriptCount: 0,
+          studentCount: 0,
+        };
+      }
+    });
+  }
+
+  deleteRoom(code: string): boolean {
+    const info = this.db.prepare('DELETE FROM rooms WHERE code = ?').run(code.trim().toUpperCase());
+    return info.changes > 0;
+  }
+
+  recordTopicConfusion(topic: string, confusionDelta: number, resolvedDelta: number, misconception: string): void {
+    const cleanTopic = topic.trim();
+    if (!cleanTopic) return;
+    const now = Date.now();
+    const existing = this.db
+      .prepare('SELECT confusion_total, resolved_total, sessions_seen, last_misconception FROM topic_analytics WHERE topic = ?')
+      .get(cleanTopic) as
+      | {
+          confusion_total: number;
+          resolved_total: number;
+          sessions_seen: number;
+          last_misconception: string;
+        }
+      | undefined;
+
+    if (existing) {
+      this.db
+        .prepare(
+          `UPDATE topic_analytics
+           SET confusion_total = ?, resolved_total = ?, last_misconception = ?, updated_at = ?
+           WHERE topic = ?`
+        )
+        .run(
+          Math.max(0, existing.confusion_total + confusionDelta),
+          Math.max(0, existing.resolved_total + resolvedDelta),
+          misconception || existing.last_misconception,
+          now,
+          cleanTopic
+        );
+    } else {
+      this.db
+        .prepare(
+          `INSERT INTO topic_analytics (topic, confusion_total, resolved_total, sessions_seen, last_misconception, updated_at)
+           VALUES (?, ?, ?, 1, ?, ?)`
+        )
+        .run(
+          cleanTopic,
+          Math.max(0, confusionDelta),
+          Math.max(0, resolvedDelta),
+          misconception || '',
+          now
+        );
+    }
+  }
+
+  getTopConfusingTopics(limit = 8): TopicAnalyticsRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT topic, confusion_total, resolved_total, sessions_seen, last_misconception, updated_at
+         FROM topic_analytics
+         ORDER BY confusion_total DESC, updated_at DESC
+         LIMIT ?`
+      )
+      .all(limit) as Array<{
+      topic: string;
+      confusion_total: number;
+      resolved_total: number;
+      sessions_seen: number;
+      last_misconception: string;
+      updated_at: number;
+    }>;
+
+    return rows.map((r) => ({
+      topic: r.topic,
+      confusionTotal: r.confusion_total,
+      resolvedTotal: r.resolved_total,
+      sessionsSeen: r.sessions_seen,
+      lastMisconception: r.last_misconception,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  saveCourse(course: CourseProfile, ownerUserId?: string | null): void {
+    this.db
+      .prepare(`
+        INSERT INTO courses (id, permanent_code, name, subject, mode, description, roster_json, active_room_code, owner_user_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          permanent_code = excluded.permanent_code,
+          name = excluded.name,
+          subject = excluded.subject,
+          mode = excluded.mode,
+          description = excluded.description,
+          roster_json = excluded.roster_json,
+          active_room_code = excluded.active_room_code,
+          owner_user_id = COALESCE(excluded.owner_user_id, courses.owner_user_id),
+          updated_at = excluded.updated_at
+      `)
+      .run(
+        course.id,
+        course.permanentCode.toUpperCase(),
+        course.name,
+        course.subject,
+        course.mode,
+        course.description,
+        JSON.stringify(course.studentRoster),
+        course.activeRoomCode || null,
+        ownerUserId ?? course.ownerUserId ?? null,
+        course.createdAt,
+        course.updatedAt
+      );
+  }
+
+  private mapCourseRow(r: {
+    id: string;
+    permanent_code: string;
+    name: string;
+    subject: string;
+    mode: string;
+    description: string;
+    roster_json: string;
+    active_room_code: string | null;
+    owner_user_id?: string | null;
+    created_at: number;
+    updated_at: number;
+  }): CourseProfile {
+    let roster: string[] = [];
+    try {
+      roster = JSON.parse(r.roster_json) as string[];
+    } catch {
+      roster = [];
+    }
+    return {
+      id: r.id,
+      permanentCode: r.permanent_code,
+      name: r.name,
+      subject: r.subject,
+      mode: (r.mode as CourseProfile['mode']) || 'classroom',
+      description: r.description,
+      studentRoster: roster,
+      activeRoomCode: r.active_room_code,
+      ownerUserId: r.owner_user_id ?? null,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  }
+
+  getCourseOwner(id: string): string | null {
+    const row = this.db
+      .prepare('SELECT owner_user_id FROM courses WHERE id = ?')
+      .get(id.trim()) as { owner_user_id: string | null } | undefined;
+    return row?.owner_user_id ?? null;
+  }
+
+  listCourses(scope?: ViewerScope): CourseProfile[] {
+    const sc = this.buildScopeClause(scope);
+    if (sc.empty) return [];
+    const whereSql = sc.clause ? `WHERE ${sc.clause}` : '';
+    const rows = this.db
+      .prepare(`SELECT * FROM courses ${whereSql} ORDER BY updated_at DESC`)
+      .all(...sc.params) as Array<Parameters<LuminaDatabase['mapCourseRow']>[0]>;
+    return rows.map((r) => this.mapCourseRow(r));
+  }
+
+  getCourseById(id: string): CourseProfile | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM courses WHERE id = ?')
+      .get(id) as Parameters<LuminaDatabase['mapCourseRow']>[0] | undefined;
+    return row ? this.mapCourseRow(row) : undefined;
+  }
+
+  getCourseByCode(code: string): CourseProfile | undefined {
+    const row = this.db
+      .prepare('SELECT * FROM courses WHERE permanent_code = ?')
+      .get(code.trim().toUpperCase()) as Parameters<LuminaDatabase['mapCourseRow']>[0] | undefined;
+    return row ? this.mapCourseRow(row) : undefined;
+  }
+
+  deleteCourse(id: string): boolean {
+    const info = this.db.prepare('DELETE FROM courses WHERE id = ?').run(id);
+    return info.changes > 0;
+  }
+
+  saveRecap(recap: SessionRecap): void {
+    this.db
+      .prepare(`
+        INSERT INTO recaps (id, room_code, course_id, created_at, data_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json
+      `)
+      .run(recap.id, recap.roomCode, recap.courseId || null, recap.createdAt, JSON.stringify(recap));
+  }
+
+  getRecap(id: string): SessionRecap | undefined {
+    const row = this.db.prepare('SELECT data_json FROM recaps WHERE id = ?').get(id) as
+      | { data_json: string }
+      | undefined;
+    if (!row) return undefined;
+    try {
+      return JSON.parse(row.data_json) as SessionRecap;
+    } catch {
+      return undefined;
+    }
+  }
+
+  listRecaps(roomCode?: string): SessionRecap[] {
+    const rows = roomCode
+      ? (this.db
+          .prepare('SELECT data_json FROM recaps WHERE room_code = ? ORDER BY created_at DESC LIMIT 30')
+          .all(roomCode.trim().toUpperCase()) as Array<{ data_json: string }>)
+      : (this.db
+          .prepare('SELECT data_json FROM recaps ORDER BY created_at DESC LIMIT 30')
+          .all() as Array<{ data_json: string }>);
+    const out: SessionRecap[] = [];
+    for (const r of rows) {
+      try {
+        out.push(JSON.parse(r.data_json) as SessionRecap);
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  saveHomework(hw: HomeworkAssignment): void {
+    this.db
+      .prepare(`
+        INSERT INTO homework (id, room_code, course_id, created_at, data_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json
+      `)
+      .run(hw.id, hw.roomCode, hw.courseId || null, hw.createdAt, JSON.stringify(hw));
+  }
+
+  getHomework(id: string): HomeworkAssignment | undefined {
+    const row = this.db.prepare('SELECT data_json FROM homework WHERE id = ?').get(id) as
+      | { data_json: string }
+      | undefined;
+    if (!row) return undefined;
+    try {
+      return JSON.parse(row.data_json) as HomeworkAssignment;
+    } catch {
+      return undefined;
+    }
+  }
+
+  saveHomeworkSubmission(sub: HomeworkSubmission): void {
+    this.db
+      .prepare(`
+        INSERT INTO homework_submissions (id, homework_id, student_name, submitted_at, data_json)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json
+      `)
+      .run(sub.id, sub.homeworkId, sub.studentName, sub.submittedAt, JSON.stringify(sub));
+  }
+
+  listHomeworkSubmissions(homeworkId: string): HomeworkSubmission[] {
+    const rows = this.db
+      .prepare('SELECT data_json FROM homework_submissions WHERE homework_id = ? ORDER BY submitted_at DESC')
+      .all(homeworkId) as Array<{ data_json: string }>;
+    const out: HomeworkSubmission[] = [];
+    for (const r of rows) {
+      try {
+        out.push(JSON.parse(r.data_json) as HomeworkSubmission);
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  listHomeworkByRoomsOrCourse(
+    roomCodes: string[],
+    courseId?: string | null
+  ): HomeworkAssignment[] {
+    const cleanCodes = Array.from(
+      new Set(roomCodes.map((c) => c.trim().toUpperCase()).filter(Boolean))
+    );
+    const results = new Map<string, HomeworkAssignment>();
+
+    if (cleanCodes.length > 0) {
+      const placeholders = cleanCodes.map(() => '?').join(',');
+      const rows = this.db
+        .prepare(
+          `SELECT data_json FROM homework WHERE room_code IN (${placeholders}) ORDER BY created_at DESC LIMIT 60`
+        )
+        .all(...cleanCodes) as Array<{ data_json: string }>;
+      for (const r of rows) {
+        try {
+          const hw = JSON.parse(r.data_json) as HomeworkAssignment;
+          results.set(hw.id, hw);
+        } catch {
+          // skip corrupted row
+        }
+      }
+    }
+
+    if (courseId?.trim()) {
+      const rows = this.db
+        .prepare('SELECT data_json FROM homework WHERE course_id = ? ORDER BY created_at DESC LIMIT 60')
+        .all(courseId.trim()) as Array<{ data_json: string }>;
+      for (const r of rows) {
+        try {
+          const hw = JSON.parse(r.data_json) as HomeworkAssignment;
+          results.set(hw.id, hw);
+        } catch {
+          // skip
+        }
+      }
+    }
+
+    return Array.from(results.values()).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  saveStudySpace(space: StudySpace, ownerUserId?: string | null): void {
+    const now = Date.now();
+    const updated: StudySpace = { ...space, updatedAt: now };
+    this.db
+      .prepare(`
+        INSERT INTO study_spaces (id, title, subject, student_name, course_id, owner_user_id, created_at, updated_at, data_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title = excluded.title,
+          subject = excluded.subject,
+          student_name = excluded.student_name,
+          course_id = excluded.course_id,
+          owner_user_id = COALESCE(excluded.owner_user_id, study_spaces.owner_user_id),
+          updated_at = excluded.updated_at,
+          data_json = excluded.data_json
+      `)
+      .run(
+        updated.id,
+        updated.title,
+        updated.subject,
+        updated.studentName,
+        updated.linkedCourseId || null,
+        ownerUserId || null,
+        updated.createdAt,
+        now,
+        JSON.stringify(updated)
+      );
+  }
+
+  getStudySpaceOwner(id: string): string | null {
+    const row = this.db
+      .prepare('SELECT owner_user_id FROM study_spaces WHERE id = ?')
+      .get(id.trim()) as { owner_user_id: string | null } | undefined;
+    return row?.owner_user_id ?? null;
+  }
+
+  getStudySpace(id: string): StudySpace | undefined {
+    const row = this.db.prepare('SELECT data_json FROM study_spaces WHERE id = ?').get(id.trim()) as
+      | { data_json: string }
+      | undefined;
+    if (!row) return undefined;
+    try {
+      const parsed = JSON.parse(row.data_json) as StudySpace;
+      parsed.flashcards = parsed.flashcards || [];
+      return parsed;
+    } catch {
+      return undefined;
+    }
+  }
+
+  listStudySpaces(scope?: ViewerScope): StudySpaceSummary[] {
+    const sc = this.buildScopeClause(scope);
+    if (sc.empty) return [];
+    const whereSql = sc.clause ? `WHERE ${sc.clause}` : '';
+    const rows = this.db
+      .prepare(`SELECT owner_user_id, data_json FROM study_spaces ${whereSql} ORDER BY updated_at DESC LIMIT 60`)
+      .all(...sc.params) as Array<{ owner_user_id: string | null; data_json: string }>;
+    const now = Date.now();
+    const out: StudySpaceSummary[] = [];
+    for (const r of rows) {
+      try {
+        const sp = JSON.parse(r.data_json) as StudySpace;
+        const allPcts = (sp.assessments || []).flatMap((a) =>
+          (a.attempts || []).map((att) => att.percentage)
+        );
+        const bestScorePct = allPcts.length > 0 ? Math.max(...allPcts) : null;
+        const gaps = sp.gaps || [];
+        const openGapCount = gaps.filter((g) => g.status === 'open').length;
+        const masteredGapCount = gaps.filter((g) => g.status === 'mastered').length;
+        const totalGaps = openGapCount + masteredGapCount;
+        const cards = sp.flashcards || [];
+        const dueFlashcardCount = cards.filter(
+          (c) => !c.nextReviewAt || c.nextReviewAt <= now
+        ).length;
+        const hasNotesOrSlides =
+          (sp.importedNotes?.length || 0) > 0 ||
+          (sp.pages || []).some((p) => (p.elements?.length || 0) > 0);
+        const notesPts = hasNotesOrSlides ? 20 : 0;
+        const gapPts =
+          totalGaps > 0
+            ? (masteredGapCount / totalGaps) * 35
+            : (sp.assessments?.length || 0) > 0 || hasNotesOrSlides
+            ? 25
+            : 0;
+        const examPts = bestScorePct !== null ? bestScorePct * 0.3 : 0;
+        const masteredCards = cards.filter(
+          (c) => c.confidence === 'good' || c.confidence === 'easy'
+        ).length;
+        const cardPts = cards.length > 0 ? (masteredCards / cards.length) * 15 : 0;
+        const readinessScorePct = Math.min(
+          100,
+          Math.round(notesPts + gapPts + examPts + cardPts)
+        );
+        out.push({
+          id: sp.id,
+          title: sp.title,
+          subject: sp.subject,
+          studentName: sp.studentName,
+          linkedCourseId: sp.linkedCourseId ?? null,
+          ownerUserId: r.owner_user_id ?? null,
+          linkedRoomCount: sp.linkedRoomCodes?.length ?? 0,
+          pageCount: sp.pages?.length ?? 1,
+          openGapCount,
+          masteredGapCount,
+          assessmentCount: sp.assessments?.length ?? 0,
+          visualizationCount: sp.visualizations?.length ?? 0,
+          flashcardCount: cards.length,
+          dueFlashcardCount,
+          readinessScorePct,
+          paperBackground: sp.pages?.[0]?.background || 'dots',
+          bestScorePct,
+          createdAt: sp.createdAt,
+          updatedAt: sp.updatedAt,
+        });
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  deleteStudySpace(id: string): boolean {
+    const info = this.db.prepare('DELETE FROM study_spaces WHERE id = ?').run(id.trim());
+    return info.changes > 0;
+  }
+
+  recordStudyActivity(dayKey?: string): void {
+    const now = Date.now();
+    const key = dayKey || new Date(now).toISOString().slice(0, 10);
+    this.db
+      .prepare(`
+        INSERT INTO study_activity (day_key, actions_count, updated_at)
+        VALUES (?, 1, ?)
+        ON CONFLICT(day_key) DO UPDATE SET
+          actions_count = study_activity.actions_count + 1,
+          updated_at = excluded.updated_at
+      `)
+      .run(key, now);
+  }
+
+  getStudyMasteryStats(scope?: ViewerScope): StudyMasteryStats {
+    const dayRows = this.db
+      .prepare('SELECT day_key FROM study_activity ORDER BY day_key DESC LIMIT 60')
+      .all() as Array<{ day_key: string }>;
+    const activeDates = dayRows.map((d) => d.day_key);
+    const activeSet = new Set(activeDates);
+
+    const today = new Date();
+    const toKey = (d: Date) => d.toISOString().slice(0, 10);
+    let streakDays = 0;
+    const cursor = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    if (!activeSet.has(toKey(cursor))) {
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    while (activeSet.has(toKey(cursor))) {
+      streakDays += 1;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+
+    const sc = this.buildScopeClause(scope);
+    const whereSql = sc.clause ? `WHERE ${sc.clause}` : '';
+    const spaceRows = sc.empty
+      ? []
+      : (this.db
+          .prepare(`SELECT data_json FROM study_spaces ${whereSql} ORDER BY updated_at DESC LIMIT 60`)
+          .all(...sc.params) as Array<{ data_json: string }>);
+    const now = Date.now();
+    let totalReviewedCards = 0;
+    let dueFlashcardCount = 0;
+    let totalMasteredGaps = 0;
+    const weakMap = new Map<string, { topic: string; count: number; studySpaceId: string }>();
+
+    for (const r of spaceRows) {
+      try {
+        const sp = JSON.parse(r.data_json) as StudySpace;
+        const cards = sp.flashcards || [];
+        totalReviewedCards += cards.filter((c) => (c.reviewCount || 0) > 0).length;
+        dueFlashcardCount += cards.filter(
+          (c) => !c.nextReviewAt || c.nextReviewAt <= now
+        ).length;
+        for (const g of sp.gaps || []) {
+          if (g.status === 'mastered') {
+            totalMasteredGaps += 1;
+          } else {
+            const norm = g.topic.trim().toLowerCase();
+            const existing = weakMap.get(norm);
+            if (existing) {
+              existing.count += 1;
+            } else {
+              weakMap.set(norm, { topic: g.topic, count: 1, studySpaceId: sp.id });
+            }
+          }
+        }
+      } catch {
+        // skip
+      }
+    }
+
+    const summaries = this.listStudySpaces(scope);
+    const avgReadinessPct =
+      summaries.length > 0
+        ? Math.round(
+            summaries.reduce((sum, s) => sum + (s.readinessScorePct || 0), 0) / summaries.length
+          )
+        : 0;
+
+    return {
+      streakDays,
+      activeDates,
+      totalReviewedCards,
+      dueFlashcardCount,
+      totalMasteredGaps,
+      avgReadinessPct,
+      weakTopics: Array.from(weakMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6),
+    };
+  }
+
+  saveQuestionBankItem(item: QuestionBankItem, ownerUserId?: string | null): void {
+    this.db
+      .prepare(`
+        INSERT INTO question_bank (id, course_id, owner_user_id, subject, topic, source_kind, created_at, data_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          course_id = excluded.course_id,
+          owner_user_id = COALESCE(excluded.owner_user_id, question_bank.owner_user_id),
+          subject = excluded.subject,
+          topic = excluded.topic,
+          source_kind = excluded.source_kind,
+          data_json = excluded.data_json
+      `)
+      .run(
+        item.id,
+        item.courseId || null,
+        ownerUserId ?? item.ownerUserId ?? null,
+        item.subject,
+        item.topic,
+        item.sourceKind,
+        item.createdAt,
+        JSON.stringify(item)
+      );
+  }
+
+  getQuestionBankItemOwner(id: string): string | null {
+    const row = this.db
+      .prepare('SELECT owner_user_id FROM question_bank WHERE id = ?')
+      .get(id.trim()) as { owner_user_id: string | null } | undefined;
+    return row?.owner_user_id ?? null;
+  }
+
+  listQuestionBankItems(courseId?: string | null, scope?: ViewerScope): QuestionBankItem[] {
+    const sc = this.buildScopeClause(scope);
+    if (sc.empty) return [];
+
+    let sql = 'SELECT owner_user_id, data_json FROM question_bank';
+    const params: string[] = [];
+    const conditions: string[] = [];
+    if (courseId) {
+      conditions.push('(course_id = ? OR course_id IS NULL)');
+      params.push(courseId);
+    }
+    if (sc.clause) {
+      conditions.push(sc.clause);
+      params.push(...sc.params);
+    }
+    if (conditions.length > 0) {
+      sql += ` WHERE ${conditions.join(' AND ')}`;
+    }
+    sql += ' ORDER BY created_at DESC LIMIT 80';
+
+    const rows = this.db.prepare(sql).all(...params) as Array<{
+      owner_user_id: string | null;
+      data_json: string;
+    }>;
+    const out: QuestionBankItem[] = [];
+    for (const r of rows) {
+      try {
+        const item = JSON.parse(r.data_json) as QuestionBankItem;
+        item.ownerUserId = r.owner_user_id ?? null;
+        out.push(item);
+      } catch {
+        // skip
+      }
+    }
+    return out;
+  }
+
+  deleteQuestionBankItem(id: string): boolean {
+    const info = this.db.prepare('DELETE FROM question_bank WHERE id = ?').run(id.trim());
+    return info.changes > 0;
+  }
+
+  createUser(user: {
+    id: string;
+    email: string;
+    name: string;
+    role: UserRole;
+    passwordHash: string;
+  }): AuthUser {
+    const now = Date.now();
+    const cleanEmail = user.email.trim().toLowerCase();
+    const cleanName = user.name.trim();
+    this.db
+      .prepare(
+        `INSERT INTO users (id, email, name, role, password_hash, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(user.id, cleanEmail, cleanName, user.role, user.passwordHash, now, now);
+
+    return {
+      id: user.id,
+      email: cleanEmail,
+      name: cleanName,
+      role: user.role,
+      createdAt: now,
+    };
+  }
+
+  findUserByEmail(email: string): PersistedUserRow | undefined {
+    const row = this.db
+      .prepare('SELECT id, email, name, role, password_hash, created_at FROM users WHERE email = ?')
+      .get(email.trim().toLowerCase()) as
+      | {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+          password_hash: string;
+          created_at: number;
+        }
+      | undefined;
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role === 'teacher' ? 'teacher' : 'student',
+      passwordHash: row.password_hash,
+      createdAt: row.created_at,
+    };
+  }
+
+  findUserById(id: string): AuthUser | undefined {
+    const row = this.db
+      .prepare('SELECT id, email, name, role, created_at FROM users WHERE id = ?')
+      .get(id.trim()) as
+      | {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+          created_at: number;
+        }
+      | undefined;
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role === 'teacher' ? 'teacher' : 'student',
+      createdAt: row.created_at,
+    };
+  }
+
+  deleteUserByEmail(email: string): boolean {
+    const clean = email.trim().toLowerCase();
+    const user = this.findUserByEmail(clean);
+    if (!user) return false;
+    this.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(user.id);
+    const info = this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    return info.changes > 0;
+  }
+
+  createAuthSession(tokenHash: string, userId: string, expiresAt: number): void {
+    const now = Date.now();
+    this.db
+      .prepare(
+        `INSERT INTO auth_sessions (token_hash, user_id, expires_at, created_at)
+         VALUES (?, ?, ?, ?)`
+      )
+      .run(tokenHash, userId, expiresAt, now);
+  }
+
+  getAuthSession(tokenHash: string): AuthUser | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT u.id, u.email, u.name, u.role, u.created_at, s.expires_at
+         FROM auth_sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ?`
+      )
+      .get(tokenHash) as
+      | {
+          id: string;
+          email: string;
+          name: string;
+          role: string;
+          created_at: number;
+          expires_at: number;
+        }
+      | undefined;
+    if (!row) return undefined;
+    if (row.expires_at <= Date.now()) {
+      this.db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(tokenHash);
+      return undefined;
+    }
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      role: row.role === 'teacher' ? 'teacher' : 'student',
+      createdAt: row.created_at,
+    };
+  }
+
+  deleteAuthSession(tokenHash: string): void {
+    this.db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(tokenHash);
+  }
+
+  getHealthStats(): {
+    ok: boolean;
+    dataDir: string;
+    roomsCount: number;
+    studySpacesCount: number;
+    usersCount: number;
+  } {
+    try {
+      const roomsRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM rooms').get() as { cnt: number };
+      const studyRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM study_spaces').get() as { cnt: number };
+      const usersRow = this.db.prepare('SELECT COUNT(*) AS cnt FROM users').get() as { cnt: number };
+      return {
+        ok: true,
+        dataDir: DATA_DIR,
+        roomsCount: Number(roomsRow?.cnt || 0),
+        studySpacesCount: Number(studyRow?.cnt || 0),
+        usersCount: Number(usersRow?.cnt || 0),
+      };
+    } catch {
+      return {
+        ok: false,
+        dataDir: DATA_DIR,
+        roomsCount: 0,
+        studySpacesCount: 0,
+        usersCount: 0,
+      };
+    }
+  }
+
+  close(): void {
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch {
+      // ignore checkpoint failure on shutdown
+    }
+    try {
+      this.db.close();
+    } catch {
+      // ignore double close
+    }
+  }
+}
+
+export const luminaDb = new LuminaDatabase();

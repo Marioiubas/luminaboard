@@ -1,0 +1,1416 @@
+export const BOARD_WIDTH = 1600;
+export const BOARD_HEIGHT = 900;
+
+export type UserRole = 'teacher' | 'student';
+
+export type BoardTool =
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'line'
+  | 'arrow'
+  | 'rect'
+  | 'ellipse'
+  | 'text'
+  | 'laser'
+  | 'ai-lasso'
+  | 'pan';
+
+export type SessionMode = 'classroom' | 'tutoring' | 'online';
+
+export type GradeLevel = 'middle' | 'high_ap' | 'university' | 'all';
+
+export type SupportedLanguage = 'en' | 'el' | 'es' | 'fr' | 'de' | 'ar' | 'zh' | 'hi';
+
+export type BoardBackground =
+  | 'white'
+  | 'dots'
+  | 'grid'
+  | 'lined'
+  | 'chalkboard'
+  | 'cornell'
+  | 'split';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface StrokeElement {
+  id: string;
+  kind: 'stroke';
+  tool: 'pen' | 'highlighter';
+  points: Point[];
+  pressures?: number[];
+  color: string;
+  width: number;
+  opacity: number;
+  createdAt: number;
+}
+
+export interface ShapeElement {
+  id: string;
+  kind: 'shape';
+  shapeType: 'line' | 'arrow' | 'rect' | 'ellipse';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  width: number;
+  fillColor?: string;
+  createdAt: number;
+}
+
+export interface TextElement {
+  id: string;
+  kind: 'text';
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  fontSize: number;
+  fontWeight?: 'normal' | 'bold';
+  createdAt: number;
+}
+
+export interface ImageElement {
+  id: string;
+  kind: 'image';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  dataUrl: string;
+  label?: string;
+  createdAt: number;
+}
+
+export interface MathElement {
+  id: string;
+  kind: 'math';
+  x: number;
+  y: number;
+  latex: string;
+  label?: string;
+  color: string;
+  fontSize: number;
+  createdAt: number;
+}
+
+export type BoardElement =
+  | StrokeElement
+  | ShapeElement
+  | TextElement
+  | ImageElement
+  | MathElement;
+
+export interface BoardPage {
+  id: string;
+  title: string;
+  background: BoardBackground;
+  elements: BoardElement[];
+  createdAt: number;
+}
+
+export interface TimelineSnapshot {
+  id: string;
+  pageId: string;
+  pageTitle: string;
+  label: string;
+  timestamp: number;
+  thumbnailDataUrl: string;
+  background: BoardBackground;
+  elements: BoardElement[];
+  screenFrameDataUrl?: string;
+  transcriptSnippet?: string;
+  auto?: boolean;
+}
+
+export type StickyColor = 'amber' | 'sky' | 'emerald' | 'rose' | 'violet';
+
+export interface PrivateStickyNote {
+  id: string;
+  pageId: string;
+  x: number;
+  y: number;
+  text: string;
+  color: StickyColor;
+  createdAt: number;
+}
+
+export interface PrivateLayerState {
+  strokes: StrokeElement[];
+  stickies: PrivateStickyNote[];
+}
+
+export type AIProviderMode = 'auto' | 'gemini' | 'anthropic' | 'demo';
+export type AIAction = 'quiz' | 'dashboard' | 'animation' | 'notes';
+
+export interface QuizQuestion {
+  id: string;
+  prompt: string;
+  type: 'mcq' | 'tf';
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface QuizArtifact {
+  id: string;
+  kind: 'quiz';
+  title: string;
+  createdAt: number;
+  providerUsed: string;
+  liveOnStudents: boolean;
+  sourceThumbnail?: string;
+  sourceSummary: string;
+  questions: QuizQuestion[];
+  revealed: boolean;
+}
+
+export interface DashboardKpi {
+  label: string;
+  value: string;
+  delta?: string;
+  tone?: 'indigo' | 'emerald' | 'amber' | 'rose';
+}
+
+export interface DashboardSeries {
+  key: string;
+  label: string;
+  color: string;
+}
+
+export interface DashboardChart {
+  id: string;
+  title: string;
+  chartType: 'line' | 'bar' | 'area' | 'scatter' | 'pie';
+  xKey: string;
+  series: DashboardSeries[];
+  data: Array<Record<string, string | number>>;
+}
+
+export interface FormulaSlider {
+  name: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
+}
+
+export interface FormulaEquation {
+  label: string;
+  expr: string;
+  color: string;
+}
+
+export interface FormulaPlotConfig {
+  title: string;
+  xMin: number;
+  xMax: number;
+  xLabel: string;
+  yLabel: string;
+  equations: FormulaEquation[];
+  sliders: FormulaSlider[];
+}
+
+export interface DashboardArtifact {
+  id: string;
+  kind: 'dashboard';
+  title: string;
+  createdAt: number;
+  providerUsed: string;
+  liveOnStudents: boolean;
+  sourceThumbnail?: string;
+  subtitle: string;
+  kpis: DashboardKpi[];
+  charts: DashboardChart[];
+  formulaPlot?: FormulaPlotConfig;
+  insights: string[];
+}
+
+export interface AnimationArtifact {
+  id: string;
+  kind: 'animation';
+  title: string;
+  createdAt: number;
+  providerUsed: string;
+  liveOnStudents: boolean;
+  sourceThumbnail?: string;
+  description: string;
+  learningGoals: string[];
+  interactionHints: string[];
+  htmlCode: string;
+}
+
+export interface FlashcardItem {
+  id: string;
+  front: string;
+  back: string;
+  tag: string;
+}
+
+export interface NotesArtifact {
+  id: string;
+  kind: 'notes';
+  title: string;
+  createdAt: number;
+  providerUsed: string;
+  liveOnStudents: boolean;
+  sourceThumbnail?: string;
+  summary: string;
+  keyPoints: string[];
+  formulas: string[];
+  flashcards: FlashcardItem[];
+}
+
+export type AIArtifact = QuizArtifact | DashboardArtifact | AnimationArtifact | NotesArtifact;
+
+export type PulseStatus = 'following' | 'slow_down' | 'lost';
+
+export interface StudentPresence {
+  clientId: string;
+  name: string;
+  pulse: PulseStatus;
+  online: boolean;
+  joinedAt: number;
+  lastActiveAt: number;
+}
+
+export interface QuickPollOption {
+  id: string;
+  label: string;
+  votes: number;
+}
+
+export interface QuickPoll {
+  id: string;
+  question: string;
+  options: QuickPollOption[];
+  closed: boolean;
+  createdAt: number;
+  votedClientIds: string[];
+}
+
+export interface StudentQuestion {
+  id: string;
+  authorName: string;
+  clientId: string;
+  anonymous: boolean;
+  text: string;
+  upvotes: number;
+  upvotedBy: string[];
+  answered: boolean;
+  pinned: boolean;
+  createdAt: number;
+}
+
+export interface QuizSubmission {
+  clientId: string;
+  studentName: string;
+  answers: number[];
+  score: number;
+  total: number;
+  submittedAt: number;
+}
+
+export interface QuizAggregatedResults {
+  artifactId: string;
+  totalResponses: number;
+  averageScore: number;
+  questionStats: Array<{
+    questionId: string;
+    counts: number[];
+  }>;
+}
+
+export type SubjectWidgetKind = 'code_sandbox' | 'periodic_table' | 'protractor';
+
+export interface PinnedWidget {
+  id: string;
+  pageId: string;
+  artifactId: string;
+  widgetKind?: 'artifact' | SubjectWidgetKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ConfusionPin {
+  id: string;
+  pageId: string;
+  x: number;
+  y: number;
+  clientId: string;
+  note?: string;
+  topic?: string;
+  createdAt: number;
+  resolved: boolean;
+  resolvedAt?: number;
+}
+
+export type TranscriptTag =
+  | 'emphasis'
+  | 'exam_hint'
+  | 'student_question'
+  | 'confusion'
+  | 'definition';
+
+export interface TranscriptSegment {
+  id: string;
+  timestamp: number;
+  speaker: 'teacher' | 'student';
+  text: string;
+  pageId: string;
+  tags: TranscriptTag[];
+}
+
+export interface BackgroundNoteItem {
+  id: string;
+  topic: string;
+  summary: string;
+  bullets: string[];
+  timestamp: number;
+  pageId?: string;
+}
+
+export interface ExamSignalItem {
+  id: string;
+  quote: string;
+  concept: string;
+  importance: 'critical' | 'high';
+  timestamp: number;
+}
+
+export interface SpottedQuestionItem {
+  id: string;
+  question: string;
+  topic: string;
+  source: 'audio' | 'qa';
+  status: 'open' | 'clarified';
+  suggestedAnswer?: string;
+}
+
+export interface BlindSpotItem {
+  id: string;
+  title: string;
+  detail: string;
+  severity: 'high' | 'medium';
+  relatedTopic: string;
+  suggestedAction: 'quiz' | 'animation' | 'dashboard' | 'recap';
+  dismissed?: boolean;
+}
+
+export interface TopicConfusionStat {
+  topic: string;
+  confusionCount: number;
+  resolvedCount: number;
+  topMisconception: string;
+  clarificationNote: string;
+}
+
+export interface StudentClarificationItem {
+  id: string;
+  topic: string;
+  beforeConfusion: string;
+  nowClear: string;
+  examRelevance: boolean;
+  timestamp: number;
+}
+
+export interface ClassroomIntelligence {
+  updatedAt: number;
+  providerUsed: string;
+  backgroundNotes: BackgroundNoteItem[];
+  examSignals: ExamSignalItem[];
+  spottedQuestions: SpottedQuestionItem[];
+  blindSpots: BlindSpotItem[];
+  topicConfusion: TopicConfusionStat[];
+  studentClarifications: StudentClarificationItem[];
+}
+
+export interface TutorMessage {
+  id: string;
+  role: 'student' | 'tutor';
+  text: string;
+  createdAt: number;
+  thumbnail?: string;
+}
+
+export interface RoomSummary {
+  code: string;
+  title: string;
+  subject: string;
+  sessionMode?: SessionMode;
+  courseId?: string | null;
+  locked?: boolean;
+  ownerUserId?: string | null;
+  teacherToken?: string;
+  createdAt: number;
+  updatedAt: number;
+  pageCount: number;
+  artifactCount: number;
+  snapshotCount: number;
+  transcriptCount: number;
+  studentCount: number;
+}
+
+export interface TemplateMetadata {
+  id: TemplateId;
+  title: string;
+  subject: string;
+  category: 'Physics' | 'Math' | 'Biology' | 'Chemistry' | 'Computer Science' | 'Data & Climate' | 'Humanities';
+  gradeLevel: GradeLevel;
+  description: string;
+  defaultBackground: BoardBackground;
+  tags: string[];
+}
+
+export interface CourseProfile {
+  id: string;
+  name: string;
+  subject: string;
+  mode: SessionMode;
+  permanentCode: string;
+  description: string;
+  studentRoster: string[];
+  activeRoomCode?: string | null;
+  ownerUserId?: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ImportedSource {
+  id: string;
+  kind: 'pdf' | 'url' | 'excerpt';
+  title: string;
+  url?: string;
+  authors?: string;
+  summary: string;
+  keyConcepts: string[];
+  formulas: string[];
+  rawTextSnippet: string;
+  pageCount?: number;
+  addedAt: number;
+}
+
+export interface WaitingStudent {
+  clientId: string;
+  name: string;
+  requestedAt: number;
+}
+
+export interface CursorPresence {
+  clientId: string;
+  name: string;
+  color: string;
+  pageId: string;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
+export interface StudentMiniBoard {
+  clientId: string;
+  studentName: string;
+  thumbnailDataUrl: string;
+  strokes: StrokeElement[];
+  noteText?: string;
+  submitted: boolean;
+  updatedAt: number;
+}
+
+export interface HomeworkQuestion {
+  id: string;
+  prompt: string;
+  topic: string;
+  type: 'mcq' | 'short';
+  options?: string[];
+  correctIndex?: number;
+  sampleAnswer: string;
+  hint: string;
+}
+
+export interface HomeworkAssignment {
+  id: string;
+  roomCode: string;
+  courseId?: string | null;
+  title: string;
+  subject: string;
+  createdAt: number;
+  focusTopics: string[];
+  questions: HomeworkQuestion[];
+}
+
+export interface HomeworkSubmission {
+  id: string;
+  homeworkId: string;
+  studentName: string;
+  answers: Record<string, string | number>;
+  score: number;
+  total: number;
+  submittedAt: number;
+}
+
+export interface SessionRecap {
+  id: string;
+  roomCode: string;
+  courseId?: string | null;
+  title: string;
+  subject: string;
+  createdAt: number;
+  durationMinutes?: number;
+  summary: string;
+  topicsCovered: string[];
+  examFocus: string[];
+  clarifiedMoments: Array<{ before: string; after: string }>;
+  quizAccuracyPct: number | null;
+  tutorRecommendation: string;
+  snapshotThumbnails: string[];
+  homeworkId?: string;
+}
+
+export interface TopicAnalyticsRecord {
+  topic: string;
+  confusionTotal: number;
+  resolvedTotal: number;
+  sessionsSeen: number;
+  lastMisconception: string;
+  updatedAt: number;
+}
+
+export interface ClassDigestReport {
+  roomCode: string;
+  title: string;
+  subject: string;
+  generatedAt: number;
+  metrics: {
+    studentsJoined: number;
+    pagesCreated: number;
+    snapshotsCaptured: number;
+    transcriptSegments: number;
+    quizParticipation: number;
+    averageQuizAccuracyPct: number | null;
+    totalConfusionPins: number;
+    resolvedConfusionPins: number;
+    openQuestions: number;
+    answeredQuestions: number;
+  };
+  quizBreakdown: Array<{
+    artifactId: string;
+    title: string;
+    responses: number;
+    averageScore: number;
+    totalQuestions: number;
+    hardestQuestion?: {
+      prompt: string;
+      accuracyPct: number;
+    };
+  }>;
+  confusionHotspots: Array<{
+    pageTitle: string;
+    count: number;
+    resolvedCount: number;
+    sampleNotes: string[];
+  }>;
+  intelligence: ClassroomIntelligence;
+  nextClassWarmups: string[];
+}
+
+export type TemplateId =
+  | 'physics-projectile'
+  | 'math-waves'
+  | 'biology-mitosis'
+  | 'energy-dashboard'
+  | 'chem-orbitals'
+  | 'cs-sorting'
+  | 'calc-integrals'
+  | 'humanities-argument';
+
+export interface ClassTimerState {
+  label: string;
+  durationSeconds: number;
+  remainingSeconds: number;
+  running: boolean;
+  endsAt: number | null;
+}
+
+export interface RoomState {
+  code: string;
+  title: string;
+  subject: string;
+  createdAt: number;
+  teacherConnected: boolean;
+  pages: BoardPage[];
+  currentPageId: string;
+  snapshots: TimelineSnapshot[];
+  artifacts: AIArtifact[];
+  activeArtifactId: string | null;
+  screenShareActive: boolean;
+  latestScreenFrame: string | null;
+  students: StudentPresence[];
+  activePoll: QuickPoll | null;
+  questions: StudentQuestion[];
+  // v2.0 state
+  pinnedWidgets: PinnedWidget[];
+  confusionPins: ConfusionPin[];
+  chalkHolderClientId: string | null;
+  artifactSyncMode: 'follow_teacher' | 'student_sandbox';
+  artifactSyncStates: Record<string, Record<string, number | boolean>>;
+  listenerActive: boolean;
+  transcript: TranscriptSegment[];
+  intelligence: ClassroomIntelligence;
+  // v3.0 state
+  sessionMode: SessionMode;
+  courseId: string | null;
+  locked: boolean;
+  waitingStudents: WaitingStudent[];
+  coDrawEnabled: boolean;
+  examLockActive: boolean;
+  sessionStartedAt: number;
+  sources: ImportedSource[];
+  miniBoardPrompt: {
+    id: string;
+    prompt: string;
+    pageSnapshotUrl?: string;
+    assignedAt: number;
+  } | null;
+  miniBoards: Record<string, StudentMiniBoard>;
+  audioParticipants: Array<{ clientId: string; name: string; muted: boolean }>;
+  classTimer?: ClassTimerState | null;
+}
+
+export interface AIProviderStatus {
+  geminiConfiguredInEnv: boolean;
+  anthropicConfiguredInEnv: boolean;
+  defaultGeminiModel: string;
+  defaultAnthropicModel: string;
+}
+
+export interface AISettings {
+  provider: AIProviderMode;
+  geminiKey: string;
+  geminiModel: string;
+  anthropicKey: string;
+  anthropicModel: string;
+}
+
+export interface AIGenerateRequest {
+  action: AIAction;
+  imageBase64?: string;
+  extractedText?: string;
+  prompt?: string;
+  subject?: string;
+  roomTitle?: string;
+  provider?: AIProviderMode;
+  geminiKey?: string;
+  geminiModel?: string;
+  anthropicKey?: string;
+  anthropicModel?: string;
+}
+
+export type ClientWSMessage =
+  | {
+      type: 'room:join';
+      roomCode: string;
+      role: UserRole;
+      clientId: string;
+      name: string;
+      teacherToken?: string;
+    }
+  | {
+      type: 'board:stroke_start';
+      pageId: string;
+      stroke: StrokeElement;
+    }
+  | {
+      type: 'board:stroke_point';
+      pageId: string;
+      strokeId: string;
+      points: Point[];
+    }
+  | {
+      type: 'board:stroke_end';
+      pageId: string;
+      stroke: StrokeElement;
+    }
+  | {
+      type: 'board:element_add';
+      pageId: string;
+      element: BoardElement;
+    }
+  | {
+      type: 'board:element_delete';
+      pageId: string;
+      elementId: string;
+    }
+  | {
+      type: 'board:elements_replace_rect';
+      pageId: string;
+      rect: { x: number; y: number; w: number; h: number };
+      replacement: BoardElement;
+    }
+  | {
+      type: 'board:import_pages';
+      pages: Array<{
+        title: string;
+        background: BoardBackground;
+        imageDataUrl: string;
+        width: number;
+        height: number;
+      }>;
+    }
+  | {
+      type: 'board:undo';
+      pageId: string;
+    }
+  | {
+      type: 'board:clear';
+      pageId: string;
+    }
+  | {
+      type: 'board:background';
+      pageId: string;
+      background: BoardBackground;
+    }
+  | {
+      type: 'board:page_add';
+      title?: string;
+      background?: BoardBackground;
+    }
+  | {
+      type: 'board:page_switch';
+      pageId: string;
+    }
+  | {
+      type: 'board:load_template';
+      templateId: TemplateId;
+    }
+  | {
+      type: 'board:laser';
+      pageId: string;
+      point: Point | null;
+    }
+  | {
+      type: 'screen:status';
+      active: boolean;
+    }
+  | {
+      type: 'screen:frame';
+      frameDataUrl: string;
+    }
+  | {
+      type: 'snapshot:create';
+      snapshot: TimelineSnapshot;
+    }
+  | {
+      type: 'ai:publish_artifact';
+      artifact: AIArtifact;
+    }
+  | {
+      type: 'ai:focus_artifact';
+      artifactId: string | null;
+    }
+  | {
+      type: 'ai:delete_artifact';
+      artifactId: string;
+    }
+  | {
+      type: 'ai:sync_mode';
+      mode: 'follow_teacher' | 'student_sandbox';
+    }
+  | {
+      type: 'ai:sync_state';
+      artifactId: string;
+      state: Record<string, number | boolean>;
+    }
+  | {
+      type: 'quiz:reveal';
+      artifactId: string;
+      revealed: boolean;
+    }
+  | {
+      type: 'quiz:submit';
+      artifactId: string;
+      answers: number[];
+    }
+  | {
+      type: 'pulse:update';
+      pulse: PulseStatus;
+    }
+  | {
+      type: 'poll:create';
+      question: string;
+      options: string[];
+    }
+  | {
+      type: 'poll:vote';
+      pollId: string;
+      optionId: string;
+    }
+  | {
+      type: 'poll:close';
+      pollId: string;
+    }
+  | {
+      type: 'qa:ask';
+      text: string;
+      anonymous: boolean;
+    }
+  | {
+      type: 'qa:upvote';
+      questionId: string;
+    }
+  | {
+      type: 'qa:answer';
+      questionId: string;
+      answered: boolean;
+    }
+  | {
+      type: 'qa:pin';
+      questionId: string;
+      pinned: boolean;
+    }
+  | {
+      type: 'chalk:grant';
+      studentClientId: string | null;
+    }
+  | {
+      type: 'heatmap:pin';
+      pageId: string;
+      x: number;
+      y: number;
+      note?: string;
+      topic?: string;
+    }
+  | {
+      type: 'heatmap:resolve';
+      pageId: string;
+      pinIds?: string[];
+      x?: number;
+      y?: number;
+      radius?: number;
+    }
+  | {
+      type: 'widget:pin';
+      widget: PinnedWidget;
+    }
+  | {
+      type: 'widget:update';
+      widgetId: string;
+      patch: Partial<Pick<PinnedWidget, 'x' | 'y' | 'width' | 'height'>>;
+    }
+  | {
+      type: 'widget:unpin';
+      widgetId: string;
+    }
+  | {
+      type: 'listener:status';
+      active: boolean;
+    }
+  | {
+      type: 'listener:transcript_add';
+      segment: TranscriptSegment;
+    }
+  | {
+      type: 'listener:intelligence_update';
+      intelligence: ClassroomIntelligence;
+    }
+  | {
+      type: 'listener:dismiss_blindspot';
+      blindSpotId: string;
+    }
+  | {
+      type: 'room:lock';
+      locked: boolean;
+    }
+  | {
+      type: 'room:admit_student';
+      clientId: string;
+      admit: boolean;
+    }
+  | {
+      type: 'room:codraw_toggle';
+      enabled: boolean;
+    }
+  | {
+      type: 'room:exam_lock';
+      active: boolean;
+    }
+  | {
+      type: 'board:cursor';
+      pageId: string;
+      x: number;
+      y: number;
+    }
+  | {
+      type: 'source:add';
+      source: ImportedSource;
+    }
+  | {
+      type: 'board:smart_slides_add';
+      pages: BoardPage[];
+      source?: ImportedSource;
+      quizArtifact?: AIArtifact;
+    }
+  | {
+      type: 'miniboard:assign';
+      prompt: string;
+      pageSnapshotUrl?: string;
+    }
+  | {
+      type: 'miniboard:clear';
+    }
+  | {
+      type: 'miniboard:update';
+      thumbnailDataUrl: string;
+      strokes: StrokeElement[];
+      noteText?: string;
+      submitted?: boolean;
+    }
+  | {
+      type: 'miniboard:spotlight';
+      studentClientId: string;
+      anonymous: boolean;
+    }
+  | {
+      type: 'rtc:join';
+    }
+  | {
+      type: 'rtc:leave';
+    }
+  | {
+      type: 'rtc:mute';
+      muted: boolean;
+    }
+  | {
+      type: 'rtc:signal';
+      targetClientId: string;
+      data: unknown;
+    }
+  | {
+      type: 'timer:set';
+      label: string;
+      durationSeconds: number;
+      autoStart?: boolean;
+    }
+  | {
+      type: 'timer:toggle';
+      running: boolean;
+    }
+  | {
+      type: 'timer:clear';
+    };
+
+export type ServerWSMessage =
+  | {
+      type: 'room:state';
+      room: RoomState;
+      quizResults: Record<string, QuizAggregatedResults>;
+      myQuizSubmissions: Record<string, QuizSubmission>;
+    }
+  | {
+      type: 'room:error';
+      message: string;
+    }
+  | {
+      type: 'presence:update';
+      teacherConnected: boolean;
+      students: StudentPresence[];
+      chalkHolderClientId: string | null;
+    }
+  | {
+      type: 'board:stroke_start';
+      pageId: string;
+      stroke: StrokeElement;
+    }
+  | {
+      type: 'board:stroke_point';
+      pageId: string;
+      strokeId: string;
+      points: Point[];
+    }
+  | {
+      type: 'board:stroke_end';
+      pageId: string;
+      stroke: StrokeElement;
+    }
+  | {
+      type: 'board:element_add';
+      pageId: string;
+      element: BoardElement;
+    }
+  | {
+      type: 'board:page_sync';
+      page: BoardPage;
+      currentPageId: string;
+      pages: BoardPage[];
+    }
+  | {
+      type: 'board:laser';
+      pageId: string;
+      point: Point | null;
+    }
+  | {
+      type: 'screen:status';
+      active: boolean;
+    }
+  | {
+      type: 'screen:frame';
+      frameDataUrl: string;
+    }
+  | {
+      type: 'snapshot:added';
+      snapshot: TimelineSnapshot;
+    }
+  | {
+      type: 'ai:artifact_published';
+      artifact: AIArtifact;
+      activeArtifactId: string | null;
+    }
+  | {
+      type: 'ai:artifact_focused';
+      activeArtifactId: string | null;
+    }
+  | {
+      type: 'ai:artifact_deleted';
+      artifactId: string;
+      activeArtifactId: string | null;
+      pinnedWidgets: PinnedWidget[];
+    }
+  | {
+      type: 'ai:sync_mode_updated';
+      mode: 'follow_teacher' | 'student_sandbox';
+    }
+  | {
+      type: 'ai:sync_state_updated';
+      artifactId: string;
+      state: Record<string, number | boolean>;
+    }
+  | {
+      type: 'quiz:revealed';
+      artifactId: string;
+      revealed: boolean;
+    }
+  | {
+      type: 'quiz:results';
+      results: QuizAggregatedResults;
+      mySubmission?: QuizSubmission;
+    }
+  | {
+      type: 'poll:updated';
+      poll: QuickPoll | null;
+    }
+  | {
+      type: 'qa:updated';
+      questions: StudentQuestion[];
+    }
+  | {
+      type: 'chalk:updated';
+      chalkHolderClientId: string | null;
+    }
+  | {
+      type: 'heatmap:updated';
+      confusionPins: ConfusionPin[];
+    }
+  | {
+      type: 'widget:updated';
+      pinnedWidgets: PinnedWidget[];
+    }
+  | {
+      type: 'listener:status_updated';
+      active: boolean;
+    }
+  | {
+      type: 'listener:transcript_added';
+      segment: TranscriptSegment;
+    }
+  | {
+      type: 'listener:intelligence_updated';
+      intelligence: ClassroomIntelligence;
+    }
+  | {
+      type: 'room:lock_updated';
+      locked: boolean;
+    }
+  | {
+      type: 'room:waiting_status';
+      status: 'waiting' | 'admitted' | 'denied';
+    }
+  | {
+      type: 'room:waiting_updated';
+      waitingStudents: WaitingStudent[];
+    }
+  | {
+      type: 'room:codraw_updated';
+      enabled: boolean;
+    }
+  | {
+      type: 'room:exam_lock_updated';
+      active: boolean;
+    }
+  | {
+      type: 'board:cursor';
+      cursor: CursorPresence;
+    }
+  | {
+      type: 'source:updated';
+      sources: ImportedSource[];
+    }
+  | {
+      type: 'miniboard:prompt_updated';
+      miniBoardPrompt: RoomState['miniBoardPrompt'];
+      miniBoards: Record<string, StudentMiniBoard>;
+    }
+  | {
+      type: 'miniboard:student_updated';
+      miniBoard: StudentMiniBoard;
+    }
+  | {
+      type: 'rtc:participants';
+      audioParticipants: Array<{ clientId: string; name: string; muted: boolean }>;
+    }
+  | {
+      type: 'rtc:signal';
+      fromClientId: string;
+      fromName: string;
+      data: unknown;
+    }
+  | {
+      type: 'timer:updated';
+      classTimer: ClassTimerState | null;
+    };
+
+// Student Self-Study Lab Types (StudySpace)
+export type AssessmentMode = 'quick_quiz' | 'gap_drill' | 'practice_test' | 'mock_exam';
+
+export type DifficultyLevel = 'foundations' | 'standard' | 'exam_challenge';
+
+export type ExplainStyle = 'step_by_step' | 'analogy' | 'socratic' | 'exam_traps';
+
+export interface StudyGap {
+  id: string;
+  topic: string;
+  description: string;
+  source: 'lesson_confusion' | 'missed_question' | 'student_added';
+  status: 'open' | 'mastered';
+  attempts: number;
+  createdAt: number;
+  masteredAt?: number;
+}
+
+export interface StudyImportedNote {
+  id: string;
+  roomCode?: string;
+  title: string;
+  sourceKind: 'lesson_board' | 'study_pack' | 'pdf_or_book' | 'pasted_notes';
+  summary: string;
+  keyPoints: string[];
+  formulas: string[];
+  examSignals: string[];
+  rawText: string;
+  importedAt: number;
+}
+
+export type FlashcardConfidence = 'new' | 'again' | 'hard' | 'good' | 'easy';
+
+export interface StudyFlashcard {
+  id: string;
+  topic: string;
+  front: string;
+  back: string;
+  hint?: string;
+  confidence: FlashcardConfidence;
+  reviewCount: number;
+  lastReviewedAt?: number;
+  nextReviewAt?: number;
+  intervalMinutes?: number;
+}
+
+export interface StudyExerciseQuestion {
+  id: string;
+  topic: string;
+  type: 'mcq' | 'tf' | 'short';
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+  sampleAnswer: string;
+  explanation: string;
+  hint?: string;
+  points: number;
+  difficulty: DifficultyLevel;
+}
+
+export interface StudyAssessmentAttempt {
+  id: string;
+  answers: Record<string, string | number>;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  missedTopics: string[];
+  questionFeedback: Record<string, { correct: boolean; feedback: string }>;
+  durationSeconds: number;
+  submittedAt: number;
+}
+
+export interface StudyAssessment {
+  id: string;
+  mode: AssessmentMode;
+  title: string;
+  difficulty: DifficultyLevel;
+  timeLimitMinutes: number | null;
+  targetGapIds: string[];
+  sourceOrigin: 'ai_generated' | 'pulled_lesson_quiz' | 'pulled_homework';
+  sourceLabel: string;
+  questions: StudyExerciseQuestion[];
+  createdAt: number;
+  providerUsed: string;
+  attempts: StudyAssessmentAttempt[];
+}
+
+export interface StudySpace {
+  id: string;
+  title: string;
+  subject: string;
+  studentName: string;
+  linkedCourseId: string | null;
+  linkedRoomCodes: string[];
+  pages: BoardPage[];
+  currentPageId: string;
+  importedNotes: StudyImportedNote[];
+  gaps: StudyGap[];
+  assessments: StudyAssessment[];
+  visualizations: AIArtifact[];
+  flashcards?: StudyFlashcard[];
+  pinnedWidgets: PinnedWidget[];
+  tutorMessages: TutorMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StudySpaceSummary {
+  id: string;
+  title: string;
+  subject: string;
+  studentName: string;
+  linkedCourseId: string | null;
+  ownerUserId?: string | null;
+  linkedRoomCount: number;
+  pageCount: number;
+  openGapCount: number;
+  masteredGapCount: number;
+  assessmentCount: number;
+  visualizationCount: number;
+  flashcardCount?: number;
+  dueFlashcardCount?: number;
+  readinessScorePct?: number;
+  paperBackground?: BoardBackground;
+  bestScorePct: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StudyMasteryStats {
+  streakDays: number;
+  activeDates: string[];
+  totalReviewedCards: number;
+  dueFlashcardCount: number;
+  totalMasteredGaps: number;
+  avgReadinessPct: number;
+  weakTopics: Array<{ topic: string; count: number; studySpaceId: string }>;
+}
+
+export interface StepGradeItem {
+  stepNumber: number;
+  studentWork: string;
+  status: 'correct' | 'warning' | 'error';
+  feedback: string;
+  hint?: string;
+}
+
+export interface StepGradeResult {
+  summary: string;
+  firstDivergenceStep: number | null;
+  overallStatus: 'correct' | 'needs_fix' | 'incomplete';
+  steps: StepGradeItem[];
+  nextHint: string;
+  detectedGapTopic?: string;
+  providerUsed: string;
+}
+
+export interface QuestionBankItem {
+  id: string;
+  courseId: string | null;
+  ownerUserId?: string | null;
+  subject: string;
+  topic: string;
+  prompt: string;
+  type: 'mcq' | 'tf' | 'short';
+  options?: string[];
+  correctIndex?: number;
+  sampleAnswer: string;
+  explanation: string;
+  sourceKind: 'poll' | 'hotspot' | 'quiz' | 'study_gap' | 'manual';
+  createdAt: number;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  createdAt: number;
+}
+
+export interface AuthStatusResponse {
+  user: AuthUser | null;
+  requireAuth: boolean;
+}
+
+export interface RtcConfigResponse {
+  iceServers: Array<{
+    urls: string | string[];
+    username?: string;
+    credential?: string;
+  }>;
+  turnConfigured: boolean;
+}
+
+export interface SystemReadinessStatus {
+  ok: boolean;
+  service: string;
+  timestamp: number;
+  nodeEnv: string;
+  version: string;
+  db: {
+    ok: boolean;
+    dataDir: string;
+    roomsCount: number;
+    studySpacesCount: number;
+    usersCount: number;
+  };
+  ai: AIProviderStatus & {
+    dailyQuotaLimit: number;
+    dailyQuotaUsed: number;
+    dailyQuotaRemaining: number;
+    dailyQuotaResetsAt: number;
+  };
+  auth: {
+    requireAuth: boolean;
+    sessionSecretConfigured: boolean;
+    signedIn: boolean;
+  };
+  webrtc: {
+    turnConfigured: boolean;
+  };
+  security: {
+    corsMode: 'allowlist' | 'same-origin' | 'dev-open';
+    rateLimitPerMin: number;
+    aiRateLimitPerMin: number;
+    trustProxy: boolean;
+  };
+}

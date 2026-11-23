@@ -1,0 +1,2112 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AIAction,
+  AIArtifact,
+  AISettings,
+  BoardBackground,
+  BoardElement,
+  BoardTool,
+  ImageElement,
+  MathElement,
+  PinnedWidget,
+  Point,
+  StrokeElement,
+  SubjectWidgetKind,
+  TemplateId,
+  TimelineSnapshot,
+} from '@shared/types';
+import { useClassroomSocket } from '../hooks/useClassroomSocket';
+import { loadAISettings, saveAISettings } from '../utils/aiSettingsStorage';
+import { SelectionRect } from '../utils/canvasRenderer';
+import { isTypingTarget } from '../utils/keyboardShortcuts';
+import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
+import { AIListenerPanel } from './AIListenerPanel';
+import { AILassoPopover } from './AILassoPopover';
+import { AISettingsModal } from './AISettingsModal';
+import { AudioRoomBar } from './AudioRoomBar';
+import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
+import { ClassTimerWidget } from './ClassTimerWidget';
+import { ClassroomPulsePanel } from './ClassroomPulsePanel';
+import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
+import { GuidedTourModal } from './GuidedTourModal';
+import { InsightsDigestModal } from './InsightsDigestModal';
+import { JoinRoomModal } from './JoinRoomModal';
+import { TeacherMiniBoardsModal } from './MiniBoardsModal';
+import { QuestionBankModal } from './QuestionBankModal';
+import { RecapHomeworkModal } from './RecapHomeworkModal';
+import { StudyPackModal } from './StudyPackModal';
+import { TeacherToolbar } from './TeacherToolbar';
+import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
+import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  AudioLines,
+  Award,
+  BarChart3,
+  BookOpen,
+  Camera,
+  Cast,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Cpu,
+  ExternalLink,
+  FileBarChart2,
+  HelpCircle,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  MonitorUp,
+  PanelRightClose,
+  PanelRightOpen,
+  PenTool,
+  Pin,
+  PlayCircle,
+  Plus,
+  QrCode,
+  Radio,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sparkles,
+  StopCircle,
+  Unlock,
+  Users,
+} from 'lucide-react';
+
+interface TeacherViewProps {
+  roomCode: string;
+  clientId: string;
+  teacherToken: string;
+  onExit: () => void;
+}
+
+export const TeacherView: React.FC<TeacherViewProps> = ({
+  roomCode,
+  clientId,
+  teacherToken,
+  onExit,
+}) => {
+  const {
+    roomState,
+    connected,
+    error,
+    liveStrokes,
+    laser,
+    quizResults,
+    remoteCursors,
+    lastRtcSignal,
+    send,
+  } = useClassroomSocket({
+    roomCode,
+    role: 'teacher',
+    clientId,
+    name: 'Teacher',
+    teacherToken,
+  });
+
+  const canvasHandleRef = useRef<WhiteboardCanvasHandle>(null);
+
+  const [activeTool, setActiveTool] = useState<BoardTool>('pen');
+  const [activeColor, setActiveColor] = useState('#0f172a');
+  const [strokeWidth, setStrokeWidth] = useState(3);
+  const [palmRejection, setPalmRejection] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [drawOverWidgets, setDrawOverWidgets] = useState(false);
+
+  const [aiSettings, setAiSettings] = useState<AISettings>(loadAISettings);
+  const [showAISettings, setShowAISettings] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [showStudyPack, setShowStudyPack] = useState(false);
+  const [showDigest, setShowDigest] = useState(false);
+  const [showBookImporter, setShowBookImporter] = useState(false);
+  const [showRecapModal, setShowRecapModal] = useState(false);
+  const [showMiniBoards, setShowMiniBoards] = useState(false);
+  const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
+  const [showAudioBar, setShowAudioBar] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showTourModal, setShowTourModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showQuestionBank, setShowQuestionBank] = useState(false);
+  const [teachChecklistDismissed, setTeachChecklistDismissed] = useState(
+    () => localStorage.getItem('luminaboard:teacher-checklist-dismissed') === '1'
+  );
+  const [customTimerMins, setCustomTimerMins] = useState('5');
+  const [sidebarTab, setSidebarTab] = useState<'ai' | 'listener' | 'pulse' | 'slides'>('ai');
+
+  const [lassoState, setLassoState] = useState<{
+    rect: SelectionRect;
+    anchor: { x: number; y: number };
+    capture: CaptureResult;
+  } | null>(null);
+  const [aiLoading, setAiLoading] = useState<AIAction | 'beautify' | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [openedArtifactId, setOpenedArtifactId] = useState<string | null>(null);
+  const [importingFiles, setImportingFiles] = useState(false);
+
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const screenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [screenVideoReady, setScreenVideoReady] = useState<HTMLVideoElement | null>(null);
+  const lastFrameSignatureRef = useRef<Uint8Array | null>(null);
+
+  const currentPage = useMemo(() => {
+    if (!roomState) return null;
+    return (
+      roomState.pages.find((p) => p.id === roomState.currentPageId) || roomState.pages[0] || null
+    );
+  }, [roomState]);
+
+  const openedArtifact = useMemo(
+    () => roomState?.artifacts.find((a) => a.id === openedArtifactId) || null,
+    [roomState?.artifacts, openedArtifactId]
+  );
+
+  const createSnapshot = useCallback(
+    (label: string, auto = false) => {
+      if (!currentPage || !canvasHandleRef.current) return;
+      const cap = canvasHandleRef.current.captureCompositePng(undefined, 640);
+      const recentTranscript = roomState?.transcript?.slice(-2).map((t) => t.text).join(' ');
+      const snapshot: TimelineSnapshot = {
+        id: `snap-${Math.random().toString(36).slice(2, 9)}`,
+        pageId: currentPage.id,
+        pageTitle: currentPage.title,
+        label,
+        timestamp: Date.now(),
+        thumbnailDataUrl: cap.imageDataUrl,
+        background: currentPage.background,
+        elements: JSON.parse(JSON.stringify(currentPage.elements)) as BoardElement[],
+        screenFrameDataUrl: roomState?.latestScreenFrame || undefined,
+        transcriptSnippet: recentTranscript ? recentTranscript.slice(0, 180) : undefined,
+        auto,
+      };
+      send({ type: 'snapshot:create', snapshot });
+    },
+    [currentPage, roomState?.latestScreenFrame, roomState?.transcript, send]
+  );
+
+  const elementCount = currentPage?.elements.length ?? 0;
+  const lastAutoSnapCountRef = useRef(0);
+  useEffect(() => {
+    if (!currentPage || elementCount === 0) return;
+    if (elementCount === lastAutoSnapCountRef.current) return;
+    const timer = window.setTimeout(() => {
+      lastAutoSnapCountRef.current = elementCount;
+      createSnapshot(`${currentPage.title} • Auto`, true);
+    }, 8500);
+    return () => clearTimeout(timer);
+  }, [elementCount, currentPage?.id, currentPage?.title, createSnapshot]);
+
+  const stopScreenShare = useCallback(() => {
+    if (screenStream) {
+      screenStream.getTracks().forEach((t) => t.stop());
+    }
+    setScreenStream(null);
+    setScreenVideoReady(null);
+    lastFrameSignatureRef.current = null;
+    send({ type: 'screen:status', active: false });
+  }, [screenStream, send]);
+
+  const startScreenShare = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      alert('Screen sharing is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 15 },
+        audio: false,
+      });
+      setScreenStream(stream);
+      send({ type: 'screen:status', active: true });
+      const track = stream.getVideoTracks()[0];
+      if (track) {
+        track.onended = () => stopScreenShare();
+      }
+    } catch {
+      // cancelled
+    }
+  };
+
+  useEffect(() => {
+    if (!screenStream) return;
+    const video = document.createElement('video');
+    video.srcObject = screenStream;
+    video.muted = true;
+    video.playsInline = true;
+    screenVideoRef.current = video;
+
+    const handleLoaded = () => {
+      video.play().catch(() => {});
+      setScreenVideoReady(video);
+    };
+    video.addEventListener('loadedmetadata', handleLoaded);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = 1280;
+    outCanvas.height = 720;
+    const outCtx = outCanvas.getContext('2d')!;
+
+    const sigCanvas = document.createElement('canvas');
+    sigCanvas.width = 48;
+    sigCanvas.height = 27;
+    const sigCtx = sigCanvas.getContext('2d', { willReadFrequently: true })!;
+
+    const interval = window.setInterval(() => {
+      if (video.readyState < 2 || video.videoWidth === 0) return;
+
+      sigCtx.drawImage(video, 0, 0, 48, 27);
+      const px = sigCtx.getImageData(0, 0, 48, 27).data;
+      const sig = new Uint8Array(48 * 27);
+      for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+        sig[j] = (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10;
+      }
+
+      let changed = !lastFrameSignatureRef.current;
+      if (lastFrameSignatureRef.current) {
+        let diffSum = 0;
+        for (let k = 0; k < sig.length; k++) {
+          diffSum += Math.abs(sig[k] - lastFrameSignatureRef.current[k]);
+        }
+        if (diffSum / sig.length > 2.2) {
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        lastFrameSignatureRef.current = sig;
+        const scale = Math.min(1280 / video.videoWidth, 720 / video.videoHeight);
+        const dw = video.videoWidth * scale;
+        const dh = video.videoHeight * scale;
+        outCtx.fillStyle = '#0f172a';
+        outCtx.fillRect(0, 0, 1280, 720);
+        outCtx.drawImage(video, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
+        const frameDataUrl = outCanvas.toDataURL('image/jpeg', 0.65);
+        send({ type: 'screen:frame', frameDataUrl });
+      }
+    }, 650);
+
+    return () => {
+      window.clearInterval(interval);
+      video.removeEventListener('loadedmetadata', handleLoaded);
+      video.srcObject = null;
+    };
+  }, [screenStream, send]);
+
+  const runAIGeneration = async (
+    action: AIAction,
+    capture: CaptureResult,
+    customPrompt = ''
+  ) => {
+    setAiLoading(action);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          imageBase64: capture.imageDataUrl,
+          extractedText: capture.extractedText,
+          prompt: customPrompt,
+          subject: roomState?.subject,
+          roomTitle: roomState?.title,
+          provider: aiSettings.provider,
+          geminiKey: aiSettings.geminiKey,
+          geminiModel: aiSettings.geminiModel,
+          anthropicKey: aiSettings.anthropicKey,
+          anthropicModel: aiSettings.anthropicModel,
+        }),
+      });
+      const data = (await res.json()) as { artifact?: AIArtifact; error?: string };
+      if (!res.ok || !data.artifact) {
+        throw new Error(data.error || 'AI generation failed');
+      }
+      send({ type: 'ai:publish_artifact', artifact: data.artifact });
+      setLassoState(null);
+      setOpenedArtifactId(data.artifact.id);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI generation failed');
+    } finally {
+      setAiLoading(null);
+    }
+  };
+
+  const handleBeautifyLasso = async (customPrompt: string) => {
+    if (!lassoState || !currentPage) return;
+    setAiLoading('beautify');
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/beautify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: lassoState.capture.imageDataUrl,
+          extractedText: lassoState.capture.extractedText,
+          prompt: customPrompt,
+          subject: roomState?.subject,
+          provider: aiSettings.provider,
+          geminiKey: aiSettings.geminiKey,
+          geminiModel: aiSettings.geminiModel,
+          anthropicKey: aiSettings.anthropicKey,
+          anthropicModel: aiSettings.anthropicModel,
+        }),
+      });
+      const data = (await res.json()) as { latex?: string; label?: string; error?: string };
+      if (!res.ok || !data.latex) {
+        throw new Error(data.error || 'Failed to beautify selection');
+      }
+      const mathEl: MathElement = {
+        id: `math-${Math.random().toString(36).slice(2, 9)}`,
+        kind: 'math',
+        x: Math.round(lassoState.rect.x),
+        y: Math.round(lassoState.rect.y),
+        latex: data.latex,
+        label: data.label,
+        color: activeColor,
+        fontSize: 28,
+        createdAt: Date.now(),
+      };
+      send({
+        type: 'board:elements_replace_rect',
+        pageId: currentPage.id,
+        rect: lassoState.rect,
+        replacement: mathEl,
+      });
+      setLassoState(null);
+      setActiveTool('pen');
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Beautifier failed');
+    } finally {
+      setAiLoading(null);
+    }
+  };
+
+  const handleImportFiles = async (files: FileList) => {
+    if (!currentPage || importingFiles) return;
+    setImportingFiles(true);
+    try {
+      const pdfPages: Array<{
+        title: string;
+        background: BoardBackground;
+        imageDataUrl: string;
+        width: number;
+        height: number;
+      }> = [];
+
+      for (const file of Array.from(files)) {
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          const pages = await importPdfFile(file, 10);
+          pdfPages.push(...pages);
+        } else if (file.type.startsWith('image/')) {
+          const slide = await importImageFile(file);
+          if (files.length === 1) {
+            const scale = Math.min(900 / slide.width, 600 / slide.height, 1);
+            const dw = Math.round(slide.width * scale);
+            const dh = Math.round(slide.height * scale);
+            const imgEl: ImageElement = {
+              id: `img-${Math.random().toString(36).slice(2, 9)}`,
+              kind: 'image',
+              x: Math.round((1600 - dw) / 2),
+              y: Math.round((900 - dh) / 2),
+              width: dw,
+              height: dh,
+              dataUrl: slide.imageDataUrl,
+              label: slide.title,
+              createdAt: Date.now(),
+            };
+            send({ type: 'board:element_add', pageId: currentPage.id, element: imgEl });
+          } else {
+            pdfPages.push(slide);
+          }
+        }
+      }
+
+      if (pdfPages.length > 0) {
+        createSnapshot(`${currentPage.title} • Before Import`, true);
+        send({ type: 'board:import_pages', pages: pdfPages });
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to import file.');
+    } finally {
+      setImportingFiles(false);
+    }
+  };
+
+  const triggerFullBoardAI = (action: AIAction, extraPrompt = '') => {
+    if (!canvasHandleRef.current) return;
+    const capture = canvasHandleRef.current.captureCompositePng(undefined, 1100);
+    runAIGeneration(action, capture, extraPrompt);
+  };
+
+  const pinArtifactToBoard = (artifactId: string) => {
+    if (!currentPage) return;
+    const widget: PinnedWidget = {
+      id: `wid-${Math.random().toString(36).slice(2, 9)}`,
+      pageId: currentPage.id,
+      artifactId,
+      widgetKind: 'artifact',
+      x: 760,
+      y: 140,
+      width: 780,
+      height: 540,
+    };
+    send({ type: 'widget:pin', widget });
+    setOpenedArtifactId(null);
+  };
+
+  const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
+    if (!currentPage) return;
+    const widget: PinnedWidget = {
+      id: `wid-${Math.random().toString(36).slice(2, 9)}`,
+      pageId: currentPage.id,
+      artifactId: `toolkit:${kind}`,
+      widgetKind: kind,
+      x: 780,
+      y: 120,
+      width: 620,
+      height: 480,
+    };
+    send({ type: 'widget:pin', widget });
+    setOpenHeaderMenu(null);
+  };
+
+  // Close open header menus on Escape
+  useEffect(() => {
+    if (!openHeaderMenu) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setOpenHeaderMenu(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [openHeaderMenu]);
+
+  // Session elapsed clock
+  useEffect(() => {
+    const start = roomState?.sessionStartedAt || roomState?.createdAt;
+    if (!start) return;
+    const update = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [roomState?.sessionStartedAt, roomState?.createdAt]);
+
+  // Global Teacher Studio Shortcuts & Command Palette
+  useEffect(() => {
+    const onShortcut = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        setShowCommandPalette((v) => !v);
+        return;
+      }
+      if (isTypingTarget(ev.target)) return;
+      const anyModalOpen =
+        showAISettings ||
+        showInviteModal ||
+        showStudyPack ||
+        showDigest ||
+        showBookImporter ||
+        showRecapModal ||
+        showMiniBoards ||
+        showQuestionBank ||
+        showTourModal ||
+        showCommandPalette ||
+        Boolean(openedArtifactId);
+      if (anyModalOpen) return;
+
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && currentPage) {
+        ev.preventDefault();
+        send({ type: 'board:undo', pageId: currentPage.id });
+        return;
+      }
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+
+      const key = ev.key.toLowerCase();
+      if (key === '?') {
+        ev.preventDefault();
+        setShowTourModal(true);
+      } else if (key === 'p') {
+        setActiveTool('pen');
+      } else if (key === 'h') {
+        setActiveTool('highlighter');
+      } else if (key === 'l') {
+        setActiveTool('ai-lasso');
+      } else if (key === 't') {
+        setActiveTool('text');
+      } else if (key === 'e') {
+        setActiveTool('eraser');
+      } else if (key === 's') {
+        setActiveTool('pan');
+      } else if (key === '[' && roomState && currentPage) {
+        const idx = roomState.pages.findIndex((p) => p.id === currentPage.id);
+        if (idx > 0) send({ type: 'board:page_switch', pageId: roomState.pages[idx - 1].id });
+      } else if (key === ']' && roomState && currentPage) {
+        const idx = roomState.pages.findIndex((p) => p.id === currentPage.id);
+        if (idx >= 0 && idx < roomState.pages.length - 1) {
+          send({ type: 'board:page_switch', pageId: roomState.pages[idx + 1].id });
+        }
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [
+    currentPage,
+    roomState,
+    send,
+    showAISettings,
+    showInviteModal,
+    showStudyPack,
+    showDigest,
+    showBookImporter,
+    showRecapModal,
+    showMiniBoards,
+    showTourModal,
+    showCommandPalette,
+    openedArtifactId,
+  ]);
+
+  // Apply pending book/PDF import created from Landing Studio
+  useEffect(() => {
+    if (!roomState || !connected) return;
+    const key = `luminaboard:pending-import:${roomState.code}`;
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return;
+    sessionStorage.removeItem(key);
+    try {
+      const payload = JSON.parse(raw) as
+        | { mode: 'image'; pages: ImportedSlidePayload[] }
+        | { mode: 'smart'; result: SmartSourceImportResult };
+      if (payload.mode === 'image' && payload.pages?.length) {
+        send({ type: 'board:import_pages', pages: payload.pages });
+      } else if (payload.mode === 'smart' && payload.result?.pages?.length) {
+        send({
+          type: 'board:smart_slides_add',
+          pages: payload.result.pages,
+          source: payload.result.source,
+          quizArtifact: payload.result.quizArtifact,
+        });
+      }
+    } catch {
+      // ignore malformed pending import
+    }
+  }, [roomState?.code, connected, send]);
+
+  const formatTimer = (sec: number) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const mm = String(m).padStart(2, '0');
+    const ss = String(s).padStart(2, '0');
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  };
+
+  const providerLabel =
+    aiSettings.provider === 'gemini'
+      ? `Gemini (${aiSettings.geminiModel})`
+      : aiSettings.provider === 'anthropic'
+      ? `Claude (${aiSettings.anthropicModel})`
+      : aiSettings.provider === 'demo'
+      ? 'Smart Demo Engine'
+      : 'Auto (Gemini / Claude / Demo)';
+
+  const providerShortLabel =
+    aiSettings.provider === 'gemini'
+      ? 'Gemini'
+      : aiSettings.provider === 'anthropic'
+      ? 'Claude'
+      : aiSettings.provider === 'demo'
+      ? 'Demo'
+      : 'Auto';
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+        <div className="max-w-md w-full rounded-2xl bg-white border border-rose-200 p-6 text-center space-y-4 shadow-surface">
+          <AlertTriangle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h2 className="text-base font-semibold text-slate-900">Classroom Session Error</h2>
+          <p className="text-sm text-slate-600">{error}</p>
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+          >
+            Back to Studio Hub
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!roomState || !currentPage) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+          Connecting to classroom {roomCode}...
+        </div>
+      </div>
+    );
+  }
+
+  const onlineStudents = roomState.students.filter((s) => s.online);
+  const strugglingCount = onlineStudents.filter((s) => s.pulse !== 'following').length;
+  const unresolvedPins = roomState.confusionPins.filter(
+    (p) => !p.resolved && p.pageId === currentPage.id
+  );
+  const pageWidgets = roomState.pinnedWidgets.filter((w) => w.pageId === currentPage.id);
+  const chalkStudent = roomState.chalkHolderClientId
+    ? roomState.students.find((s) => s.clientId === roomState.chalkHolderClientId)
+    : null;
+  const activeBlindSpots = roomState.intelligence.blindSpots.filter((b) => !b.dismissed).length;
+  const miniBoardCount = Object.keys(roomState.miniBoards).length;
+  const currentPageIndex = Math.max(
+    0,
+    roomState.pages.findIndex((p) => p.id === currentPage.id)
+  );
+  const sessionModeLabel =
+    roomState.sessionMode === 'tutoring'
+      ? '1-on-1 Tutoring'
+      : roomState.sessionMode === 'online'
+      ? 'Online Cohort'
+      : 'Classroom';
+
+  const switchToPage = (pageId: string) => {
+    if (pageId !== currentPage.id) {
+      createSnapshot(currentPage.title, true);
+      send({ type: 'board:page_switch', pageId });
+    }
+    setOpenHeaderMenu(null);
+  };
+
+  const addNewSlide = () => {
+    createSnapshot(currentPage.title, true);
+    send({ type: 'board:page_add', background: currentPage.background });
+    setOpenHeaderMenu(null);
+  };
+
+  const toggleHeaderMenu = (menu: 'class' | 'controls' | 'slides') => {
+    setOpenHeaderMenu((cur) => (cur === menu ? null : menu));
+  };
+
+  return (
+    <div className="h-screen flex flex-col bg-slate-100 overflow-hidden">
+      {/* Click-outside backdrop for open header popovers */}
+      {openHeaderMenu && (
+        <div
+          aria-hidden="true"
+          onClick={() => setOpenHeaderMenu(null)}
+          className="fixed inset-0 z-40"
+        />
+      )}
+
+      {/* Slim h-12 Single-Row Unified Studio Header */}
+      <header className="relative z-50 h-12 flex-shrink-0 border-b border-slate-200 bg-white px-3 flex items-center justify-between gap-3 whitespace-nowrap">
+        {/* Left: Back + Identity + Live Timer */}
+        <div className="flex items-center gap-2 min-w-0 max-w-[30%]">
+          <button
+            type="button"
+            onClick={onExit}
+            title="Back to Studio Hub"
+            aria-label="Back to Studio Hub"
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-surface"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+          </span>
+          <h1
+            title={`${roomState.title} — ${roomState.subject} (${sessionModeLabel})`}
+            className="text-sm font-semibold text-slate-900 truncate"
+          >
+            {roomState.title}
+          </h1>
+          <span
+            title={connected ? `Connected · ${sessionModeLabel}` : 'Reconnecting'}
+            className={`inline-flex h-6 flex-shrink-0 items-center gap-1.5 rounded-full border px-2 font-mono text-xs font-medium tabular-nums ${
+              connected
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-amber-200 bg-amber-50 text-amber-700'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                connected ? 'bg-emerald-600 animate-pulse' : 'bg-amber-600'
+              }`}
+            />
+            <span>{connected ? formatTimer(elapsedSec) : 'Reconnecting'}</span>
+          </span>
+        </div>
+
+        {/* Center: Docked Slide Switcher (Multi-tab >=xl, Compact Dropdown <xl or >4 slides) */}
+        <div className="relative flex items-center justify-center min-w-0 max-w-[38%]">
+          {roomState.pages.length <= 4 && (
+            <div className="hidden xl:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5 max-w-full overflow-x-auto custom-scrollbar">
+              {roomState.pages.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => switchToPage(p.id)}
+                  title={`${idx + 1}. ${p.title}`}
+                  className={`h-7 max-w-[116px] truncate rounded-lg px-2.5 text-xs transition-all ${
+                    p.id === currentPage.id
+                      ? 'bg-white font-semibold text-slate-900 shadow-surface'
+                      : 'font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                  }`}
+                >
+                  {idx + 1}. {p.title}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={addNewSlide}
+                title="Add new slide"
+                className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Slide</span>
+              </button>
+            </div>
+          )}
+
+          <div
+            className={`${
+              roomState.pages.length <= 4 ? 'flex xl:hidden' : 'flex'
+            } items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-100 p-0.5`}
+          >
+              <button
+                type="button"
+                disabled={currentPageIndex === 0}
+                onClick={() => switchToPage(roomState.pages[currentPageIndex - 1].id)}
+                title="Previous slide"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-40"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleHeaderMenu('slides')}
+                className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-semibold text-slate-900 shadow-surface"
+              >
+                <span className="font-mono tabular-nums text-indigo-600">
+                  {currentPageIndex + 1}/{roomState.pages.length}
+                </span>
+                <span className="max-w-[110px] truncate">{currentPage.title}</span>
+                <ChevronDown className="w-3 h-3 text-slate-500" />
+              </button>
+              <button
+                type="button"
+                disabled={currentPageIndex >= roomState.pages.length - 1}
+                onClick={() => switchToPage(roomState.pages[currentPageIndex + 1].id)}
+                title="Next slide"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-40"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={addNewSlide}
+                title="Add new slide"
+                className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+
+              {openHeaderMenu === 'slides' && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Slides ({roomState.pages.length})
+                  </div>
+                  <div className="max-h-64 space-y-0.5 overflow-y-auto custom-scrollbar">
+                    {roomState.pages.map((p, idx) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => switchToPage(p.id)}
+                        className={`flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs transition-colors ${
+                          p.id === currentPage.id
+                            ? 'bg-indigo-50 font-semibold text-indigo-700'
+                            : 'font-medium text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="font-mono tabular-nums text-slate-500">{idx + 1}.</span>
+                        <span className="truncate">{p.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+          </div>
+        </div>
+
+        {/* Right: 5 Grouped Controls (Room Code, Co-Draw, Class, Controls, Studio Panel) */}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {/* 1. Room Code / Invite */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpenHeaderMenu(null);
+              setShowInviteModal(true);
+            }}
+            title="Share join code & QR invite"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span className="font-mono tracking-wider tabular-nums">{roomState.code}</span>
+            {roomState.locked && <Lock className="w-3 h-3 text-amber-700" />}
+          </button>
+
+          {/* 2. Co-Draw Toggle */}
+          <button
+            type="button"
+            onClick={() => send({ type: 'room:codraw_toggle', enabled: !roomState.coDrawEnabled })}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              roomState.coDrawEnabled
+                ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+            title="Allow simultaneous drawing & live named cursors"
+          >
+            <PenTool className="w-3.5 h-3.5" />
+            <span>Co-Draw</span>
+          </button>
+
+          {/* 3. Class Activities & Exports Popover */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggleHeaderMenu('class')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                openHeaderMenu === 'class'
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                  : roomState.miniBoardPrompt
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+              title="Mini-Boards, Books/PDF Import, Starter Decks, Recaps & Exports"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Class</span>
+              {miniBoardCount > 0 && (
+                <span className="rounded-full bg-amber-700 px-1.5 text-[11px] font-mono tabular-nums text-white">
+                  {miniBoardCount}
+                </span>
+              )}
+              <ChevronDown className="w-3 h-3 text-slate-500" />
+            </button>
+
+            {openHeaderMenu === 'class' && (
+              <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1 text-xs whitespace-normal">
+                <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Activities &amp; Content
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowMiniBoards(true);
+                  }}
+                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <LayoutGrid className="w-4 h-4 text-amber-700" />
+                    Student Mini-Boards Grid
+                  </span>
+                  {miniBoardCount > 0 && (
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                      {miniBoardCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowBookImporter(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <BookOpen className="w-4 h-4 text-indigo-600" />
+                  Import Books, PDFs &amp; arXiv
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowQuestionBank(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                >
+                  <Sparkles className="w-4 h-4 text-emerald-700" />
+                  Exit Ticket &amp; Question Bank
+                </button>
+
+                <div className="px-2 py-1">
+                  <select
+                    aria-label="Load Starter Lesson Deck"
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      createSnapshot(`${currentPage.title} • Before Template`, true);
+                      send({ type: 'board:load_template', templateId: e.target.value as TemplateId });
+                      setOpenHeaderMenu(null);
+                    }}
+                    className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-600"
+                  >
+                    <option value="">Load Starter Lesson Deck...</option>
+                    <option value="physics-projectile">AP Physics: Projectile Motion</option>
+                    <option value="math-waves">Pre-Calc: Trig Waves</option>
+                    <option value="calc-integrals">Calculus II: Integrals</option>
+                    <option value="biology-mitosis">AP Bio: Cell Mitosis</option>
+                    <option value="chem-orbitals">Chemistry: Orbitals &amp; Bonds</option>
+                    <option value="cs-sorting">CS: Merge Sort &amp; Big-O</option>
+                    <option value="energy-dashboard">Env Sci: Clean Energy</option>
+                    <option value="humanities-argument">Humanities: Cornell Essay</option>
+                  </select>
+                </div>
+
+                <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Recaps &amp; Exports
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowRecapModal(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                >
+                  <Award className="w-4 h-4" />
+                  Parent Recap &amp; Homework
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowDigest(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <FileBarChart2 className="w-4 h-4 text-indigo-600" />
+                  Class Insights Digest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowStudyPack(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <BookOpen className="w-4 h-4 text-emerald-700" />
+                  Export Study Pack
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Focused Controls Popover (Security, Voice, Screen Capture, AI Config) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggleHeaderMenu('controls')}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                openHeaderMenu === 'controls'
+                  ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                  : roomState.examLockActive || roomState.locked
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+              title="Room security, voice bar, screen capture & AI configuration"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Controls</span>
+              <ChevronDown className="w-3 h-3 text-slate-500" />
+            </button>
+
+            {openHeaderMenu === 'controls' && (
+              <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1 text-xs whitespace-normal">
+                <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Security &amp; Focus
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    send({ type: 'room:lock', locked: !roomState.locked });
+                    setOpenHeaderMenu(null);
+                  }}
+                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    {roomState.locked ? (
+                      <Lock className="w-4 h-4 text-amber-700" />
+                    ) : (
+                      <Unlock className="w-4 h-4 text-slate-500" />
+                    )}
+                    Room Lock (Waiting Room)
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      roomState.locked
+                        ? 'border border-amber-200 bg-amber-50 text-amber-700'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {roomState.locked ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    send({ type: 'room:exam_lock', active: !roomState.examLockActive });
+                    setOpenHeaderMenu(null);
+                  }}
+                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShieldAlert
+                      className={`w-4 h-4 ${
+                        roomState.examLockActive ? 'text-rose-600' : 'text-slate-500'
+                      }`}
+                    />
+                    Exam Lock (No Tutor / Pack)
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      roomState.examLockActive
+                        ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                        : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {roomState.examLockActive ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Audio, Screen &amp; AI
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAudioBar((s) => !s);
+                    setOpenHeaderMenu(null);
+                  }}
+                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-emerald-700" />
+                    Voice Audio Bar
+                  </span>
+                  <span className="text-xs font-medium text-slate-500">
+                    {showAudioBar ? 'Visible' : 'Show'}
+                  </span>
+                </button>
+
+                {screenStream ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopScreenShare();
+                      setOpenHeaderMenu(null);
+                    }}
+                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                  >
+                    <StopCircle className="w-4 h-4" />
+                    Stop Screen Capture
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void startScreenShare();
+                      setOpenHeaderMenu(null);
+                    }}
+                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    <MonitorUp className="w-4 h-4 text-indigo-600" />
+                    Capture Screen / Window
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowAISettings(true);
+                  }}
+                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-indigo-600" />
+                    AI Provider Config
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {providerShortLabel}
+                  </span>
+                </button>
+
+                <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Synced Activity Timer
+                </div>
+                <div className="grid grid-cols-3 gap-1 px-2">
+                  {[
+                    { label: '2m Warm-Up', sec: 120 },
+                    { label: '5m Quiz', sec: 300 },
+                    { label: '10m Practice', sec: 600 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        send({
+                          type: 'timer:set',
+                          label: preset.label,
+                          durationSeconds: preset.sec,
+                          autoStart: true,
+                        });
+                        setOpenHeaderMenu(null);
+                      }}
+                      className="h-7 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                      {preset.label.split(' ')[0]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5 px-2 pt-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={customTimerMins}
+                    onChange={(e) => setCustomTimerMins(e.target.value)}
+                    aria-label="Custom timer minutes"
+                    className="h-7 w-14 rounded-lg border border-slate-300 bg-white px-2 text-center font-mono text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
+                  />
+                  <span className="text-[11px] text-slate-500">min</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mins = Math.max(1, Math.min(60, Number(customTimerMins) || 5));
+                      send({
+                        type: 'timer:set',
+                        label: `${mins}m Focus Timer`,
+                        durationSeconds: mins * 60,
+                        autoStart: true,
+                      });
+                      setOpenHeaderMenu(null);
+                    }}
+                    className="h-7 flex-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-700"
+                  >
+                    Start Synced
+                  </button>
+                </div>
+
+                <div className="border-t border-slate-200 px-2.5 pt-2 pb-1 text-xs text-slate-500">
+                  {roomState.subject} &middot; {sessionModeLabel}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowTourModal(true)}
+            title="Teaching Guide & Shortcuts (?)"
+            aria-label="Open Teaching Guide"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-indigo-700 transition-colors"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+
+          {/* 5. Studio Sidebar Toggle (with compact presence & alert indicator) */}
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((v) => !v)}
+            className={`inline-flex h-8 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              strugglingCount > 0 || activeBlindSpots > 0
+                ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+            title={
+              sidebarOpen
+                ? `Hide Studio Sidebar (${onlineStudents.length} students online)`
+                : `Open Studio Sidebar (${onlineStudents.length} students online)`
+            }
+          >
+            <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+              <Users className="w-3.5 h-3.5" />
+              <span>{onlineStudents.length}</span>
+            </span>
+            {(roomState.listenerActive || strugglingCount > 0 || activeBlindSpots > 0) && (
+              <span className="h-2 w-2 rounded-full bg-rose-600 animate-pulse" />
+            )}
+            <span className="h-3.5 w-px bg-slate-200" />
+            {sidebarOpen ? (
+              <PanelRightClose className="w-4 h-4 text-slate-600" />
+            ) : (
+              <PanelRightOpen className="w-4 h-4 text-slate-600" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {(showAudioBar || roomState.audioParticipants.length > 0) && (
+        <AudioRoomBar
+          room={roomState}
+          clientId={clientId}
+          role="teacher"
+          lastRtcSignal={lastRtcSignal}
+          send={send}
+        />
+      )}
+
+      {/* Main Workspace */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        <div className="flex-1 relative flex flex-col min-w-0">
+          {/* Lightweight Contextual Top-Left Badges (Only when Chalk or Confusion Pins exist) */}
+          {(chalkStudent || unresolvedPins.length > 0) && (
+            <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+              {chalkStudent && (
+                <button
+                  type="button"
+                  onClick={() => send({ type: 'chalk:grant', studentClientId: null })}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-float hover:bg-amber-100 transition-colors"
+                  title="Revoke student board chalk access"
+                >
+                  <PenTool className="w-3.5 h-3.5" />
+                  <span>{chalkStudent.name} Chalk &middot; Revoke</span>
+                </button>
+              )}
+              {unresolvedPins.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => send({ type: 'heatmap:resolve', pageId: currentPage.id })}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white shadow-float hover:bg-emerald-800 transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Clear Confusion ({unresolvedPins.length})</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Synced Class Activity Countdown Timer */}
+          {roomState.classTimer && (
+            <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 lg:top-3 z-30">
+              <ClassTimerWidget
+                timer={roomState.classTimer}
+                role="teacher"
+                onToggle={(running) => send({ type: 'timer:toggle', running })}
+                onAddMinute={() => {
+                  const baseRem =
+                    roomState.classTimer?.running && roomState.classTimer.endsAt
+                      ? Math.max(0, Math.ceil((roomState.classTimer.endsAt - Date.now()) / 1000))
+                      : roomState.classTimer?.remainingSeconds || 0;
+                  send({
+                    type: 'timer:set',
+                    label: roomState.classTimer?.label || 'Focus Timer',
+                    durationSeconds: baseRem + 60,
+                    autoStart: true,
+                  });
+                }}
+                onClear={() => send({ type: 'timer:clear' })}
+              />
+            </div>
+          )}
+
+          {importingFiles && (
+            <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              Importing Image / PDF slides...
+            </div>
+          )}
+
+          {/* Waiting Room Floating Admit/Deny Toast — Positioned at top-14 right-3 (Zero Overlap with Zoom HUD) */}
+          {roomState.waitingStudents.length > 0 && (
+            <div className="absolute top-14 right-3 z-30 w-72 rounded-xl border border-amber-200 bg-white/95 p-3.5 shadow-float backdrop-blur-md space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-amber-700" />
+                  Waiting Room ({roomState.waitingStudents.length})
+                </span>
+              </div>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar">
+                {roomState.waitingStudents.map((w) => (
+                  <div
+                    key={w.clientId}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+                  >
+                    <span className="font-semibold text-slate-900 truncate">{w.name}</span>
+                    <div className="flex gap-1 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          send({ type: 'room:admit_student', clientId: w.clientId, admit: true })
+                        }
+                        className="h-7 rounded-lg bg-emerald-700 px-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
+                      >
+                        Admit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          send({ type: 'room:admit_student', clientId: w.clientId, admit: false })
+                        }
+                        className="h-7 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+                      >
+                        Deny
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0">
+            <WhiteboardCanvas
+              ref={canvasHandleRef}
+              mode="teacher"
+              background={currentPage.background}
+              elements={currentPage.elements}
+              liveStrokes={liveStrokes}
+              laser={laser}
+              remoteCursors={Object.values(remoteCursors).filter(
+                (c) => c.pageId === currentPage.id && c.clientId !== clientId
+              )}
+              onCursorMove={(x, y) => send({ type: 'board:cursor', pageId: currentPage.id, x, y })}
+              activeTool={activeTool}
+              activeColor={activeColor}
+              strokeWidth={strokeWidth}
+              palmRejection={palmRejection}
+              screenVideoEl={screenVideoReady}
+              pinnedWidgets={pageWidgets}
+              artifacts={roomState.artifacts}
+              drawOverWidgets={drawOverWidgets}
+              syncMode={roomState.artifactSyncMode}
+              syncStates={roomState.artifactSyncStates}
+              quizResults={quizResults}
+              onlineStudentCount={onlineStudents.length}
+              onUpdateWidget={(widgetId, patch) =>
+                send({ type: 'widget:update', widgetId, patch })
+              }
+              onUnpinWidget={(widgetId) => send({ type: 'widget:unpin', widgetId })}
+              onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
+              onSyncStateChange={(artifactId, state) =>
+                send({ type: 'ai:sync_state', artifactId, state })
+              }
+              onToggleQuizReveal={(artifactId, revealed) =>
+                send({ type: 'quiz:reveal', artifactId, revealed })
+              }
+              confusionPins={roomState.confusionPins.filter((p) => p.pageId === currentPage.id)}
+              showHeatmap={showHeatmap}
+              onResolveConfusionCluster={(opts) =>
+                send({ type: 'heatmap:resolve', pageId: currentPage.id, ...opts })
+              }
+              onStrokeStart={(stroke: StrokeElement) =>
+                send({ type: 'board:stroke_start', pageId: currentPage.id, stroke })
+              }
+              onStrokePoint={(strokeId: string, points: Point[]) =>
+                send({ type: 'board:stroke_point', pageId: currentPage.id, strokeId, points })
+              }
+              onStrokeEnd={(stroke: StrokeElement) =>
+                send({ type: 'board:stroke_end', pageId: currentPage.id, stroke })
+              }
+              onElementAdd={(element: BoardElement) =>
+                send({ type: 'board:element_add', pageId: currentPage.id, element })
+              }
+              onElementDelete={(elementId: string) =>
+                send({ type: 'board:element_delete', pageId: currentPage.id, elementId })
+              }
+              onLaserMove={(point: Point | null) =>
+                send({ type: 'board:laser', pageId: currentPage.id, point })
+              }
+              onLassoComplete={(rect: SelectionRect, anchor, capture) => {
+                setAiError(null);
+                setLassoState({ rect, anchor, capture });
+              }}
+              onDropFiles={handleImportFiles}
+            />
+          </div>
+
+          <div className="pointer-events-none absolute bottom-3 inset-x-4 flex justify-center z-40">
+            <TeacherToolbar
+              activeTool={activeTool}
+              onSelectTool={setActiveTool}
+              activeColor={activeColor}
+              onSelectColor={setActiveColor}
+              strokeWidth={strokeWidth}
+              onChangeStrokeWidth={setStrokeWidth}
+              background={currentPage.background}
+              onChangeBackground={(bg: BoardBackground) =>
+                send({ type: 'board:background', pageId: currentPage.id, background: bg })
+              }
+              palmRejection={palmRejection}
+              onTogglePalmRejection={() => setPalmRejection((v) => !v)}
+              showHeatmap={showHeatmap}
+              unresolvedPinCount={unresolvedPins.length}
+              onToggleHeatmap={() => setShowHeatmap((v) => !v)}
+              hasPinnedWidgets={pageWidgets.length > 0}
+              drawOverWidgets={drawOverWidgets}
+              onToggleDrawOverWidgets={() => setDrawOverWidgets((v) => !v)}
+              onImportFiles={handleImportFiles}
+              onUndo={() => send({ type: 'board:undo', pageId: currentPage.id })}
+              onClear={() => {
+                createSnapshot(`${currentPage.title} • Pre-clear`, true);
+                send({ type: 'board:clear', pageId: currentPage.id });
+              }}
+              onManualSnapshot={() => createSnapshot(`${currentPage.title} • Checkpoint`, false)}
+              onPinSubjectToolkit={pinSubjectToolkit}
+              onOpenBookImporter={() => setShowBookImporter(true)}
+            />
+          </div>
+        </div>
+
+        {/* Right Collapsible Studio Sidebar — Capped at w-80 (320px) */}
+        {sidebarOpen && (
+          <aside className="w-80 flex-shrink-0 border-l border-slate-200 bg-slate-50 flex flex-col">
+            <div className="border-b border-slate-200 bg-white p-2">
+              <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+                {(
+                  [
+                    { id: 'ai', label: 'AI', icon: <Sparkles className="w-3.5 h-3.5" />, alert: false },
+                    {
+                      id: 'listener',
+                      label: 'Listen',
+                      icon: <AudioLines className="w-3.5 h-3.5" />,
+                      alert: roomState.listenerActive || activeBlindSpots > 0,
+                    },
+                    {
+                      id: 'pulse',
+                      label: 'Pulse',
+                      icon: <Users className="w-3.5 h-3.5" />,
+                      alert: strugglingCount > 0,
+                    },
+                    { id: 'slides', label: 'History', icon: <Clock className="w-3.5 h-3.5" />, alert: false },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSidebarTab(t.id)}
+                    className={`relative flex h-8 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition-all ${
+                      sidebarTab === t.id
+                        ? 'bg-indigo-600 text-white shadow-surface'
+                        : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+                    }`}
+                  >
+                    {t.icon}
+                    <span>{t.label}</span>
+                    {t.alert && (
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          sidebarTab === t.id ? 'bg-amber-300' : 'bg-rose-600'
+                        }`}
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+              {sidebarTab === 'ai' && (
+                <>
+                  {!teachChecklistDismissed && roomState.artifacts.length === 0 && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2 shadow-surface">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-indigo-950">
+                          Quick-Start Teaching Guide
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTeachChecklistDismissed(true);
+                            localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
+                          }}
+                          className="text-[11px] font-semibold text-indigo-700 hover:underline"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                      <ul className="space-y-1.5 text-[11px] text-slate-700">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              onlineStudents.length > 0 ? 'text-emerald-700' : 'text-slate-400'
+                            }`}
+                          />
+                          <span>Share top-right join code ({roomState.code})</span>
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              elementCount > 0 ? 'text-emerald-700' : 'text-slate-400'
+                            }`}
+                          />
+                          <span>Write or import slides onto board</span>
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                          <span>
+                            Press <kbd className="font-mono font-bold">L</kbd> to drag AI Lasso over notes
+                          </span>
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              roomState.listenerActive ? 'text-emerald-700' : 'text-slate-400'
+                            }`}
+                          />
+                          <span>Turn on Listen tab or Synced Timer in Controls</span>
+                        </li>
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-surface">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                        <Sparkles className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                        <span>Board AI Studio</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAISettings(true)}
+                        title={providerLabel}
+                        className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                      >
+                        {providerShortLabel}
+                      </button>
+                    </div>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      Generate activities from this slide, or drag <strong className="font-semibold text-slate-900">AI Lasso</strong> over any region to create activities or beautify math.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'quiz', label: 'Quiz', icon: <HelpCircle className="w-3.5 h-3.5" /> },
+                          { id: 'dashboard', label: 'Graph', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                          { id: 'animation', label: 'Animation', icon: <PlayCircle className="w-3.5 h-3.5" /> },
+                          { id: 'notes', label: 'Notes', icon: <BookOpen className="w-3.5 h-3.5" /> },
+                        ] as const
+                      ).map((btn) => (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          disabled={aiLoading !== null}
+                          onClick={() => triggerFullBoardAI(btn.id)}
+                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-600 hover:bg-indigo-600 hover:text-white transition-colors disabled:opacity-50"
+                        >
+                          {aiLoading === btn.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            btn.icon
+                          )}
+                          {btn.label}
+                        </button>
+                      ))}
+                    </div>
+                    {aiError && !lassoState && (
+                      <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                        {aiError}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Generated Activities ({roomState.artifacts.length})
+                    </div>
+                    {roomState.artifacts.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-center text-xs leading-relaxed text-slate-500">
+                        No AI artifacts yet. Generate from the board above or lasso any region.
+                      </div>
+                    ) : (
+                      roomState.artifacts.map((art) => {
+                        const isLive = roomState.activeArtifactId === art.id;
+                        const isPinned = pageWidgets.some((w) => w.artifactId === art.id);
+                        return (
+                          <div
+                            key={art.id}
+                            className={`rounded-xl border bg-white p-3.5 space-y-2.5 shadow-surface transition-all ${
+                              isLive ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200'
+                            }`}
+                          >
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-600">
+                                  {art.kind}
+                                </span>
+                                {isLive && (
+                                  <span className="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                                    Live on Students
+                                  </span>
+                                )}
+                                {isPinned && (
+                                  <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                                    Pinned
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="mt-1.5 text-sm font-semibold text-slate-900">
+                                {art.title}
+                              </h4>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  send({
+                                    type: 'ai:focus_artifact',
+                                    artifactId: isLive ? null : art.id,
+                                  })
+                                }
+                                className={`inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+                                  isLive
+                                    ? 'bg-rose-600 text-white hover:bg-rose-700'
+                                    : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                }`}
+                              >
+                                <Cast className="w-3.5 h-3.5" />
+                                {isLive ? 'Stop' : 'Push'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => pinArtifactToBoard(art.id)}
+                                title="Pin directly onto the board"
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                              >
+                                <Pin className="w-3.5 h-3.5" />
+                                Pin
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setOpenedArtifactId(art.id)}
+                                className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                              >
+                                Open
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {roomState.sources.length > 0 && (
+                    <div className="space-y-2 border-t border-slate-200 pt-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Reference Library ({roomState.sources.length})
+                      </div>
+                      {roomState.sources.map((src) => (
+                        <div
+                          key={src.id}
+                          className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1 shadow-surface"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900 truncate">{src.title}</span>
+                            <span className="flex-shrink-0 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold uppercase text-indigo-700">
+                              {src.kind}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 line-clamp-2 leading-relaxed">{src.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {sidebarTab === 'listener' && (
+                <AIListenerPanel
+                  role="teacher"
+                  roomCode={roomState.code}
+                  subject={roomState.subject}
+                  currentPageId={currentPage.id}
+                  listenerActive={roomState.listenerActive}
+                  transcript={roomState.transcript}
+                  intelligence={roomState.intelligence}
+                  aiSettings={aiSettings}
+                  onToggleListener={(active) => send({ type: 'listener:status', active })}
+                  onAddTranscriptSegment={(segment) =>
+                    send({ type: 'listener:transcript_add', segment })
+                  }
+                  onUpdateIntelligence={(intelligence) =>
+                    send({ type: 'listener:intelligence_update', intelligence })
+                  }
+                  onDismissBlindSpot={(blindSpotId) =>
+                    send({ type: 'listener:dismiss_blindspot', blindSpotId })
+                  }
+                  onTriggerSuggestedAI={(action, prompt) => {
+                    setSidebarTab('ai');
+                    triggerFullBoardAI(action, prompt);
+                  }}
+                />
+              )}
+
+              {sidebarTab === 'pulse' && (
+                <ClassroomPulsePanel
+                  role="teacher"
+                  students={roomState.students}
+                  activePoll={roomState.activePoll}
+                  questions={roomState.questions}
+                  myClientId={clientId}
+                  chalkHolderClientId={roomState.chalkHolderClientId}
+                  onGrantChalk={(studentClientId) =>
+                    send({ type: 'chalk:grant', studentClientId })
+                  }
+                  onCreatePoll={(question, options) =>
+                    send({ type: 'poll:create', question, options })
+                  }
+                  onClosePoll={(pollId) => send({ type: 'poll:close', pollId })}
+                  onUpvoteQuestion={(questionId) => send({ type: 'qa:upvote', questionId })}
+                  onMarkAnswered={(questionId, answered) =>
+                    send({ type: 'qa:answer', questionId, answered })
+                  }
+                  onPinQuestion={(questionId, pinned) =>
+                    send({ type: 'qa:pin', questionId, pinned })
+                  }
+                  onSavePollToBank={async (poll) => {
+                    await fetch('/api/question-bank', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        courseId: roomState.courseId,
+                        subject: roomState.subject,
+                        topic: `${roomState.subject} Poll`,
+                        prompt: poll.question,
+                        type: 'mcq',
+                        options: poll.options.map((o) => o.label),
+                        correctIndex: 0,
+                        sampleAnswer: poll.options[0]?.label || '',
+                        explanation: 'Captured from live classroom poll.',
+                        sourceKind: 'poll',
+                      }),
+                    });
+                    setShowQuestionBank(true);
+                  }}
+                />
+              )}
+
+              {sidebarTab === 'slides' && (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => createSnapshot(`${currentPage.title} • Checkpoint`, false)}
+                    className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white shadow-surface hover:bg-emerald-800 transition-colors"
+                  >
+                    <Camera className="w-4 h-4" />
+                    Save Catch-Up Checkpoint
+                  </button>
+
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Captured Timeline ({roomState.snapshots.length})
+                    </div>
+                    {roomState.snapshots.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-xs leading-relaxed text-slate-500">
+                        Checkpoints are captured automatically as you draw, clear, or switch slides.
+                      </div>
+                    ) : (
+                      [...roomState.snapshots].reverse().map((snap) => (
+                        <div
+                          key={snap.id}
+                          className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5 shadow-surface"
+                        >
+                          <img
+                            src={snap.thumbnailDataUrl}
+                            alt={snap.label}
+                            className="h-11 w-20 flex-shrink-0 rounded-lg border border-slate-200 object-cover"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-slate-900">
+                              {snap.label}
+                            </div>
+                            <div className="font-mono text-[11px] tabular-nums text-slate-500">
+                              {new Date(snap.timestamp).toLocaleTimeString()}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <a
+                    href={`${window.location.origin}/?role=student&room=${encodeURIComponent(roomState.code)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Preview Student View in New Tab
+                  </a>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {lassoState && (
+        <AILassoPopover
+          anchor={lassoState.anchor}
+          thumbnailDataUrl={lassoState.capture.imageDataUrl}
+          extractedText={lassoState.capture.extractedText}
+          activeProviderLabel={providerLabel}
+          loadingAction={aiLoading}
+          error={aiError}
+          onGenerate={(action, customPrompt) =>
+            runAIGeneration(action, lassoState.capture, customPrompt)
+          }
+          onBeautify={handleBeautifyLasso}
+          onClose={() => setLassoState(null)}
+        />
+      )}
+
+      {openedArtifact && (
+        <ArtifactOverlayModal
+          artifact={openedArtifact}
+          role="teacher"
+          isLiveActive={roomState.activeArtifactId === openedArtifact.id}
+          onlineStudentCount={onlineStudents.length}
+          quizResults={quizResults[openedArtifact.id]}
+          syncMode={roomState.artifactSyncMode}
+          syncedState={roomState.artifactSyncStates[openedArtifact.id]}
+          onChangeSyncMode={(mode) => send({ type: 'ai:sync_mode', mode })}
+          onSyncStateChange={(state) =>
+            send({ type: 'ai:sync_state', artifactId: openedArtifact.id, state })
+          }
+          onPinToBoard={() => pinArtifactToBoard(openedArtifact.id)}
+          onClose={() => setOpenedArtifactId(null)}
+          onPushLive={() => send({ type: 'ai:focus_artifact', artifactId: openedArtifact.id })}
+          onStopLive={() => send({ type: 'ai:focus_artifact', artifactId: null })}
+          onDelete={() => {
+            send({ type: 'ai:delete_artifact', artifactId: openedArtifact.id });
+            setOpenedArtifactId(null);
+          }}
+          onToggleQuizReveal={(revealed) =>
+            send({ type: 'quiz:reveal', artifactId: openedArtifact.id, revealed })
+          }
+        />
+      )}
+
+      {showAISettings && (
+        <AISettingsModal
+          settings={aiSettings}
+          onSave={(next) => {
+            setAiSettings(next);
+            saveAISettings(next);
+          }}
+          onClose={() => setShowAISettings(false)}
+        />
+      )}
+
+      {showInviteModal && (
+        <JoinRoomModal
+          roomCode={roomState.code}
+          roomTitle={roomState.title}
+          onClose={() => setShowInviteModal(false)}
+        />
+      )}
+
+      {showStudyPack && (
+        <StudyPackModal
+          room={roomState}
+          personalNotes={[]}
+          onClose={() => setShowStudyPack(false)}
+        />
+      )}
+
+      {showDigest && (
+        <InsightsDigestModal roomCode={roomState.code} onClose={() => setShowDigest(false)} />
+      )}
+
+      <BookPaperImportModal
+        isOpen={showBookImporter}
+        subjectDefault={roomState.subject}
+        aiSettings={aiSettings}
+        onClose={() => setShowBookImporter(false)}
+        onImportImageSlides={(pages) => {
+          createSnapshot(`${currentPage.title} • Before Book PDF`, true);
+          send({ type: 'board:import_pages', pages });
+        }}
+        onImportSmartSlides={(result) => {
+          createSnapshot(`${currentPage.title} • Before Smart Slides`, true);
+          send({
+            type: 'board:smart_slides_add',
+            pages: result.pages,
+            source: result.source,
+            quizArtifact: result.quizArtifact,
+          });
+        }}
+      />
+
+      <RecapHomeworkModal
+        isOpen={showRecapModal}
+        room={roomState}
+        aiSettings={aiSettings}
+        onClose={() => setShowRecapModal(false)}
+      />
+
+      <TeacherMiniBoardsModal
+        isOpen={showMiniBoards}
+        room={roomState}
+        onClose={() => setShowMiniBoards(false)}
+        onAssign={(prompt) => send({ type: 'miniboard:assign', prompt })}
+        onClear={() => send({ type: 'miniboard:clear' })}
+        onSpotlight={(studentClientId, anonymous) =>
+          send({ type: 'miniboard:spotlight', studentClientId, anonymous })
+        }
+      />
+
+      <GuidedTourModal
+        isOpen={showTourModal}
+        context="teacher"
+        onClose={() => setShowTourModal(false)}
+        onRunAction={(actionId) => {
+          if (actionId === 'open_invite') setShowInviteModal(true);
+          if (actionId === 'select_lasso') setActiveTool('ai-lasso');
+          if (actionId === 'open_listener') {
+            setSidebarOpen(true);
+            setSidebarTab('listener');
+          }
+        }}
+      />
+
+      <CommandPaletteModal
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        placeholder="Jump to a tool, slide, panel, timer, or export..."
+        commands={[
+          {
+            id: 't-pen',
+            label: 'Select Pen Tool',
+            group: 'Board Tools',
+            shortcut: 'P',
+            icon: <PenTool className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTool('pen'),
+          },
+          {
+            id: 't-lasso',
+            label: 'Select AI Lasso Tool',
+            description: 'Capture handwritten notes into Quiz, Graph, Animation, or Clean Math',
+            group: 'Board Tools',
+            shortcut: 'L',
+            icon: <Sparkles className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTool('ai-lasso'),
+          },
+          {
+            id: 't-quiz',
+            label: 'Generate Live Quiz from This Slide',
+            group: 'AI Studio',
+            icon: <HelpCircle className="h-3.5 w-3.5" />,
+            onSelect: () => triggerFullBoardAI('quiz'),
+          },
+          {
+            id: 't-listener',
+            label: 'Open AI Listener & Blind Spots',
+            group: 'Panels',
+            icon: <AudioLines className="h-3.5 w-3.5" />,
+            onSelect: () => {
+              setSidebarOpen(true);
+              setSidebarTab('listener');
+            },
+          },
+          {
+            id: 't-pulse',
+            label: 'Open Student Pulse & Q&A',
+            group: 'Panels',
+            icon: <Users className="h-3.5 w-3.5" />,
+            onSelect: () => {
+              setSidebarOpen(true);
+              setSidebarTab('pulse');
+            },
+          },
+          {
+            id: 't-timer-5',
+            label: 'Start 5-Minute Synced Class Timer',
+            description: 'Count down live on every connected student device',
+            group: 'Controls',
+            icon: <Clock className="h-3.5 w-3.5" />,
+            onSelect: () =>
+              send({
+                type: 'timer:set',
+                label: '5m Quiz',
+                durationSeconds: 300,
+                autoStart: true,
+              }),
+          },
+          {
+            id: 't-invite',
+            label: 'Show Room Code & QR Invite',
+            group: 'Class',
+            icon: <QrCode className="h-3.5 w-3.5" />,
+            onSelect: () => setShowInviteModal(true),
+          },
+          {
+            id: 't-import-book',
+            label: 'Import Book, PDF, or Paper',
+            group: 'Insert',
+            icon: <BookOpen className="h-3.5 w-3.5" />,
+            onSelect: () => setShowBookImporter(true),
+          },
+          {
+            id: 't-recap',
+            label: 'Generate Class Recap & Homework Link',
+            group: 'Class',
+            icon: <PlayCircle className="h-3.5 w-3.5" />,
+            onSelect: () => setShowRecapModal(true),
+          },
+          {
+            id: 't-qbank',
+            label: 'Open Exit-Ticket & Course Question Bank',
+            group: 'Class',
+            icon: <Sparkles className="h-3.5 w-3.5" />,
+            onSelect: () => setShowQuestionBank(true),
+          },
+          {
+            id: 't-tour',
+            label: 'Open Teaching Guide & Keyboard Shortcuts',
+            group: 'Help',
+            shortcut: '?',
+            icon: <HelpCircle className="h-3.5 w-3.5" />,
+            onSelect: () => setShowTourModal(true),
+          },
+          ...roomState.pages.map((pg, idx): CommandItem => ({
+            id: `slide-${pg.id}`,
+            label: `Jump to Slide ${idx + 1}: ${pg.title}`,
+            group: 'Slides',
+            icon: <Clock className="h-3.5 w-3.5" />,
+            onSelect: () => switchToPage(pg.id),
+          })),
+        ]}
+      />
+
+      <QuestionBankModal
+        isOpen={showQuestionBank}
+        courseId={roomState.courseId}
+        defaultSubject={roomState.subject}
+        roomCode={roomState.code}
+        activePoll={roomState.activePoll}
+        confusionHotspotTopic={
+          unresolvedPins[0]?.topic ||
+          roomState.intelligence.topicConfusion[0]?.topic ||
+          currentPage.title
+        }
+        onClose={() => setShowQuestionBank(false)}
+        onLaunchExitTicket={(artifact) => {
+          send({ type: 'ai:publish_artifact', artifact });
+          setOpenedArtifactId(artifact.id);
+        }}
+      />
+    </div>
+  );
+};

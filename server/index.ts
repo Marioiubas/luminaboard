@@ -1,0 +1,1538 @@
+import 'dotenv/config';
+import express from 'express';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  AIGenerateRequest,
+  AIProviderMode,
+  AssessmentMode,
+  BoardBackground,
+  BoardPage,
+  CourseProfile,
+  DifficultyLevel,
+  ExplainStyle,
+  HomeworkSubmission,
+  PinnedWidget,
+  QuestionBankItem,
+  QuizArtifact,
+  RoomState,
+  SessionMode,
+  StudyFlashcard,
+  StudyGap,
+  StudyImportedNote,
+  StudySpace,
+  SupportedLanguage,
+  SystemReadinessStatus,
+  TemplateId,
+  TutorMessage,
+} from '../shared/types';
+import {
+  attachAuthUser,
+  canMutateOwnedResource,
+  getViewerScope,
+  isRequireAuthEnabled,
+  isSessionSecretConfigured,
+  registerAuthRoutes,
+  requireAuthIfEnabled,
+} from './auth';
+import { startDevEnvWatcher } from './envWatcher';
+import {
+  aiRateLimiter,
+  authRateLimiter,
+  createCorsMiddleware,
+  generalApiRateLimiter,
+  getClientAiQuotaStatus,
+  getCorsMode,
+  getRateLimitConfig,
+  getRtcConfig,
+  type RequestWithAuth,
+  securityHeadersMiddleware,
+} from './security';
+import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
+import { testAnthropicConnection } from './ai/anthropicClient';
+import { beautifyBoardSelection } from './ai/beautifierEngine';
+import { testGeminiConnection } from './ai/geminiClient';
+import { analyzeClassroomAudioAndState, buildEndOfClassDigest } from './ai/listenerEngine';
+import {
+  buildAnkiTsv,
+  buildGradebookCsv,
+  generateSessionRecapAndHomework,
+  gradeHomeworkSubmission,
+} from './ai/recapEngine';
+import { buildSmartLessonFromSource, fetchSourceFromUrl } from './ai/sourceImporter';
+import {
+  explainStudyConcept,
+  extractLessonBundleForStudy,
+  generateStudyAssessment,
+  generateStudyFlashcards,
+  generateStudyVisualization,
+  gradeHandwrittenSteps,
+  gradeStudyAssessment,
+  pullCourseAndLessonExercises,
+} from './ai/studyLabEngine';
+import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
+import { askSocraticTutor } from './ai/tutorEngine';
+import { luminaDb } from './db';
+import { roomManager } from './roomManager';
+import { TEMPLATE_CATALOG } from './templates';
+import { attachWebSocketServer } from './wsHandler';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3001);
+
+startDevEnvWatcher();
+
+const app = express();
+app.disable('x-powered-by');
+const trustProxyEnabled =
+  process.env.TRUST_PROXY?.trim().toLowerCase() === 'true' || process.env.NODE_ENV === 'production';
+if (trustProxyEnabled) {
+  app.set('trust proxy', 1);
+}
+app.use(securityHeadersMiddleware);
+app.use(createCorsMiddleware());
+app.use(express.json({ limit: '15mb' }));
+app.use('/api', attachAuthUser);
+app.use('/api', generalApiRateLimiter);
+registerAuthRoutes(app, authRateLimiter);
+
+function paramStr(val: string | string[] | undefined): string {
+  return Array.isArray(val) ? val[0] || '' : val || '';
+}
+
+function getLanIPv4Addresses(): string[] {
+  const nets = os.networkInterfaces();
+  const addresses: string[] = [];
+  for (const list of Object.values(nets)) {
+    if (!list) continue;
+    for (const net of list) {
+      if (net.family === 'IPv4' && !net.internal) {
+        addresses.push(net.address);
+      }
+    }
+  }
+  return addresses;
+}
+
+app.get('/api/health', (req, res) => {
+  const dbStats = luminaDb.getHealthStats();
+  const aiStatus = getEnvAIStatus();
+  const quota = getClientAiQuotaStatus(req as RequestWithAuth);
+  const rtc = getRtcConfig();
+  const limits = getRateLimitConfig();
+  const authReq = req as RequestWithAuth;
+
+  const payload: SystemReadinessStatus = {
+    ok: dbStats.ok,
+    service: 'luminaboard',
+    timestamp: Date.now(),
+    nodeEnv: process.env.NODE_ENV || 'development',
+    version: '1.0.0',
+    db: dbStats,
+    ai: {
+      ...aiStatus,
+      dailyQuotaLimit: quota.limit,
+      dailyQuotaUsed: quota.used,
+      dailyQuotaRemaining: quota.remaining,
+      dailyQuotaResetsAt: quota.resetsAt,
+    },
+    auth: {
+      requireAuth: isRequireAuthEnabled(),
+      sessionSecretConfigured: isSessionSecretConfigured(),
+      signedIn: Boolean(authReq.authUser),
+    },
+    webrtc: {
+      turnConfigured: rtc.turnConfigured,
+    },
+    security: {
+      corsMode: getCorsMode(),
+      rateLimitPerMin: limits.apiRateLimitPerMin,
+      aiRateLimitPerMin: limits.aiRateLimitPerMin,
+      trustProxy: trustProxyEnabled,
+    },
+  };
+  res.status(dbStats.ok ? 200 : 503).json(payload);
+});
+
+app.get('/api/rtc/config', (_req, res) => {
+  res.json(getRtcConfig());
+});
+
+app.get('/api/ai/usage', (req, res) => {
+  res.json(getClientAiQuotaStatus(req as RequestWithAuth));
+});
+
+app.get('/api/server-info', (_req, res) => {
+  const ips = getLanIPv4Addresses();
+  res.json({
+    port: PORT,
+    lanIps: ips,
+    primaryLanIp: ips[0] || null,
+  });
+});
+
+app.get('/api/ai/status', (_req, res) => {
+  res.json(getEnvAIStatus());
+});
+
+app.post('/api/ai/test', async (req, res) => {
+  const { provider, apiKey, model } = (req.body || {}) as {
+    provider?: 'gemini' | 'anthropic';
+    apiKey?: string;
+    model?: string;
+  };
+  const envStatus = getEnvAIStatus();
+
+  if (provider === 'gemini') {
+    const key = apiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
+    if (!key) {
+      res.status(400).json({ ok: false, message: 'No Gemini API key provided or set in .env.' });
+      return;
+    }
+    const result = await testGeminiConnection(key, model?.trim() || envStatus.defaultGeminiModel);
+    res.status(result.ok ? 200 : 400).json(result);
+    return;
+  }
+
+  if (provider === 'anthropic') {
+    const key = apiKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim() || '';
+    if (!key) {
+      res.status(400).json({ ok: false, message: 'No Anthropic API key provided or set in .env.' });
+      return;
+    }
+    const result = await testAnthropicConnection(key, model?.trim() || envStatus.defaultAnthropicModel);
+    res.status(result.ok ? 200 : 400).json(result);
+    return;
+  }
+
+  res.status(400).json({ ok: false, message: 'Invalid provider. Use "gemini" or "anthropic".' });
+});
+
+app.post('/api/ai/generate', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as AIGenerateRequest;
+    if (!body.action || !['quiz', 'dashboard', 'animation', 'notes'].includes(body.action)) {
+      res.status(400).json({ error: 'Invalid or missing AI action.' });
+      return;
+    }
+    const artifact = await generateAIArtifact(body);
+    res.json({ artifact });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate AI artifact.',
+    });
+  }
+});
+
+app.post('/api/ai/beautify', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      imageBase64?: string;
+      extractedText?: string;
+      prompt?: string;
+      subject?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+    const result = await beautifyBoardSelection(body);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to beautify handwriting.',
+    });
+  }
+});
+
+app.post('/api/ai/listen-analyze', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      roomCode?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+    const code = body.roomCode?.trim().toUpperCase();
+    if (!code) {
+      res.status(400).json({ error: 'roomCode is required.' });
+      return;
+    }
+    const room = roomManager.getRoom(code);
+    if (!room) {
+      res.status(404).json({ error: 'Classroom not found.' });
+      return;
+    }
+    const intelligence = await analyzeClassroomAudioAndState({
+      room,
+      quizResults: roomManager.getAllQuizResults(code),
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    roomManager.updateIntelligence(code, intelligence);
+    res.json({ intelligence });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to analyze classroom intelligence.',
+    });
+  }
+});
+
+app.post('/api/ai/tutor', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      roomCode?: string;
+      question?: string;
+      imageBase64?: string;
+      extractedText?: string;
+      language?: SupportedLanguage;
+      history?: TutorMessage[];
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+    if (!body.question?.trim()) {
+      res.status(400).json({ error: 'Question is required.' });
+      return;
+    }
+    const room = body.roomCode ? roomManager.getRoom(body.roomCode) : undefined;
+    const result = await askSocraticTutor({
+      question: body.question.trim(),
+      imageBase64: body.imageBase64,
+      extractedText: body.extractedText,
+      language: body.language,
+      room,
+      history: body.history,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'AI Tutor failed to respond.',
+    });
+  }
+});
+
+// Rooms & Persistent Archive endpoints
+app.get('/api/templates', (_req, res) => {
+  res.json({ templates: TEMPLATE_CATALOG });
+});
+
+app.get('/api/rooms', requireAuthIfEnabled, (req, res) => {
+  res.json({
+    rooms: roomManager.listRoomSummaries(getViewerScope(req)),
+    topConfusingTopics: roomManager.getTopConfusingTopics(8),
+  });
+});
+
+app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
+  const {
+    title,
+    subject,
+    templateId,
+    sessionMode,
+    courseId,
+    locked,
+    coDrawEnabled,
+    background,
+  } = (req.body || {}) as {
+    title?: string;
+    subject?: string;
+    templateId?: TemplateId;
+    sessionMode?: SessionMode;
+    courseId?: string | null;
+    locked?: boolean;
+    coDrawEnabled?: boolean;
+    background?: BoardBackground;
+  };
+  const authReq = req as RequestWithAuth;
+  const { room, teacherToken } = roomManager.createRoom({
+    title,
+    subject,
+    templateId,
+    sessionMode,
+    courseId,
+    locked,
+    coDrawEnabled,
+    background,
+    ownerUserId: authReq.authUser?.id || null,
+  });
+  res.status(201).json({ room, teacherToken });
+});
+
+app.post('/api/rooms/:code/duplicate', requireAuthIfEnabled, (req, res) => {
+  const code = paramStr(req.params.code);
+  const existing = roomManager.getRoom(code);
+  if (!existing) {
+    res.status(404).json({ error: 'Source classroom not found.' });
+    return;
+  }
+  const authReq = req as RequestWithAuth;
+  const owner = luminaDb.getRoomOwner(code);
+  if (owner && !canMutateOwnedResource(owner, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to duplicate this private classroom.' });
+    return;
+  }
+  const dup = roomManager.duplicateRoom(code, authReq.authUser?.id || null);
+  if (!dup) {
+    res.status(404).json({ error: 'Source classroom not found.' });
+    return;
+  }
+  res.status(201).json(dup);
+});
+
+app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
+  const code = paramStr(req.params.code);
+  const existing = roomManager.getRoom(code);
+  if (!existing) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  const authReq = req as RequestWithAuth;
+  const owner = luminaDb.getRoomOwner(code);
+  if (!canMutateOwnedResource(owner, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to delete this classroom.' });
+    return;
+  }
+  roomManager.deleteRoom(code);
+  res.json({ ok: true });
+});
+
+app.get('/api/rooms/:code', (req, res) => {
+  const room = roomManager.getRoom(req.params.code);
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  res.json({
+    code: room.code,
+    title: room.title,
+    subject: room.subject,
+    teacherConnected: room.teacherConnected,
+    studentCount: room.students.filter((s) => s.online).length,
+  });
+});
+
+app.get('/api/rooms/:code/digest', (req, res) => {
+  const room = roomManager.getRoom(req.params.code);
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  const digest = buildEndOfClassDigest(room, roomManager.getAllQuizResults(room.code));
+  res.json({ digest });
+});
+
+// Courses & Permanent Tutoring Links
+function generateCourseCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i += 1) {
+    code += alphabet[crypto.randomInt(0, alphabet.length)];
+  }
+  return code;
+}
+
+app.get('/api/courses', requireAuthIfEnabled, (req, res) => {
+  const courses = luminaDb.listCourses(getViewerScope(req)).map((c) => ({
+    ...c,
+    analytics: roomManager.getCourseAnalytics(c.id),
+  }));
+  res.json({ courses });
+});
+
+app.post('/api/courses', requireAuthIfEnabled, (req, res) => {
+  const body = (req.body || {}) as {
+    id?: string;
+    permanentCode?: string;
+    name?: string;
+    subject?: string;
+    mode?: SessionMode;
+    description?: string;
+    studentRoster?: string[];
+  };
+
+  const name = body.name?.trim();
+  if (!name) {
+    res.status(400).json({ error: 'Course name is required.' });
+    return;
+  }
+
+  const now = Date.now();
+  const authReq = req as RequestWithAuth;
+  const existing = body.id ? luminaDb.getCourseById(body.id) : undefined;
+  if (existing && !canMutateOwnedResource(existing.ownerUserId ?? null, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to modify this course.' });
+    return;
+  }
+  let permanentCode = (
+    body.permanentCode?.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '') ||
+    existing?.permanentCode ||
+    generateCourseCode()
+  ).slice(0, 12);
+  if (!existing) {
+    while (luminaDb.getCourseByCode(permanentCode)) {
+      permanentCode = generateCourseCode();
+    }
+  }
+
+  const ownerId = existing?.ownerUserId ?? authReq.authUser?.id ?? null;
+  const course: CourseProfile = {
+    id: existing?.id || `crs-${crypto.randomUUID().slice(0, 8)}`,
+    permanentCode,
+    name,
+    subject: body.subject?.trim() || existing?.subject || 'General',
+    mode: body.mode || existing?.mode || 'classroom',
+    description: body.description?.trim() ?? existing?.description ?? '',
+    studentRoster: Array.isArray(body.studentRoster)
+      ? body.studentRoster.map((s) => s.trim()).filter(Boolean)
+      : existing?.studentRoster || [],
+    activeRoomCode: existing?.activeRoomCode ?? null,
+    ownerUserId: ownerId,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+  };
+
+  luminaDb.saveCourse(course, ownerId);
+  res.status(201).json({ course });
+});
+
+app.get('/api/courses/:codeOrId', (req, res) => {
+  const key = req.params.codeOrId.trim();
+  const course = luminaDb.getCourseById(key) || luminaDb.getCourseByCode(key);
+  if (!course) {
+    res.status(404).json({ error: 'Course not found.' });
+    return;
+  }
+  res.json({
+    course,
+    analytics: roomManager.getCourseAnalytics(course.id),
+  });
+});
+
+app.delete('/api/courses/:id', requireAuthIfEnabled, (req, res) => {
+  const courseId = paramStr(req.params.id);
+  const existing = luminaDb.getCourseById(courseId);
+  if (!existing) {
+    res.status(404).json({ error: 'Course not found.' });
+    return;
+  }
+  const authReq = req as RequestWithAuth;
+  if (!canMutateOwnedResource(existing.ownerUserId ?? null, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to delete this course.' });
+    return;
+  }
+  luminaDb.deleteCourse(courseId);
+  res.json({ ok: true });
+});
+
+// Smart Source Importer (Books, PDFs, Web & arXiv Papers)
+app.post('/api/sources/fetch-url', aiRateLimiter, async (req, res) => {
+  try {
+    const { url } = (req.body || {}) as { url?: string };
+    if (!url?.trim()) {
+      res.status(400).json({ error: 'URL is required.' });
+      return;
+    }
+    const sourceText = await fetchSourceFromUrl(url);
+    res.json({ sourceText });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Failed to fetch URL content.',
+    });
+  }
+});
+
+app.post('/api/ai/source-to-board', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      kind?: 'pdf' | 'url' | 'excerpt';
+      title?: string;
+      rawText?: string;
+      url?: string;
+      authors?: string;
+      pageCount?: number;
+      subject?: string;
+      background?: BoardBackground;
+      includeQuiz?: boolean;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    if (!body.title?.trim() || !body.rawText?.trim()) {
+      res.status(400).json({ error: 'Source title and extracted text are required.' });
+      return;
+    }
+
+    const result = await buildSmartLessonFromSource({
+      kind: body.kind || 'excerpt',
+      title: body.title.trim(),
+      rawText: body.rawText,
+      url: body.url,
+      authors: body.authors,
+      pageCount: body.pageCount,
+      subject: body.subject,
+      background: body.background,
+      includeQuiz: body.includeQuiz,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to convert source to smart board slides.',
+    });
+  }
+});
+
+// Session Recap, Auto-Graded Homework & Exports
+app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
+  try {
+    const room = roomManager.getRoom(paramStr(req.params.code));
+    if (!room) {
+      res.status(404).json({ error: 'Classroom not found.' });
+      return;
+    }
+    const body = (req.body || {}) as {
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+    const result = await generateSessionRecapAndHomework({
+      room,
+      quizResults: roomManager.getAllQuizResults(room.code),
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate recap and homework.',
+    });
+  }
+});
+
+app.get('/api/recaps', (req, res) => {
+  const roomCode = typeof req.query.roomCode === 'string' ? req.query.roomCode : undefined;
+  res.json({ recaps: luminaDb.listRecaps(roomCode) });
+});
+
+app.get('/api/recaps/:id', (req, res) => {
+  const recap = luminaDb.getRecap(req.params.id);
+  if (!recap) {
+    res.status(404).json({ error: 'Session recap not found.' });
+    return;
+  }
+  const homework = recap.homeworkId ? luminaDb.getHomework(recap.homeworkId) || null : null;
+  res.json({ recap, homework });
+});
+
+app.get('/api/homework/:id', (req, res) => {
+  const homework = luminaDb.getHomework(req.params.id);
+  if (!homework) {
+    res.status(404).json({ error: 'Homework assignment not found.' });
+    return;
+  }
+  res.json({
+    homework,
+    submissions: luminaDb.listHomeworkSubmissions(homework.id),
+  });
+});
+
+app.post('/api/homework/:id/submit', (req, res) => {
+  const homework = luminaDb.getHomework(req.params.id);
+  if (!homework) {
+    res.status(404).json({ error: 'Homework assignment not found.' });
+    return;
+  }
+  const body = (req.body || {}) as {
+    studentName?: string;
+    answers?: Record<string, string | number>;
+  };
+  const studentName = body.studentName?.trim();
+  if (!studentName) {
+    res.status(400).json({ error: 'Student name is required.' });
+    return;
+  }
+  const submission = gradeHomeworkSubmission(homework, studentName, body.answers || {});
+  res.status(201).json({ submission });
+});
+
+app.get('/api/homework/:id/submissions', (req, res) => {
+  res.json({ submissions: luminaDb.listHomeworkSubmissions(req.params.id) });
+});
+
+app.get('/api/rooms/:code/export-anki', (req, res) => {
+  const room = roomManager.getRoom(req.params.code);
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  const tsv = buildAnkiTsv(room);
+  res.setHeader('Content-Type', 'text/tab-separated-values; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${room.code}-flashcards.tsv"`);
+  res.send(tsv);
+});
+
+app.get('/api/rooms/:code/export-csv', (req, res) => {
+  const room = roomManager.getRoom(req.params.code);
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  const recaps = luminaDb.listRecaps(room.code);
+  const hwSubmissions: HomeworkSubmission[] = [];
+  for (const r of recaps) {
+    if (r.homeworkId) {
+      hwSubmissions.push(...luminaDb.listHomeworkSubmissions(r.homeworkId));
+    }
+  }
+  const csv = buildGradebookCsv(room, roomManager.getAllQuizResults(room.code), hwSubmissions);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${room.code}-gradebook.csv"`);
+  res.send(csv);
+});
+
+// Live Multilingual Translation
+app.post('/api/ai/translate', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      roomCode?: string;
+      language?: SupportedLanguage;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+    const code = body.roomCode?.trim().toUpperCase();
+    if (!code) {
+      res.status(400).json({ error: 'roomCode is required.' });
+      return;
+    }
+    const room = roomManager.getRoom(code);
+    if (!room) {
+      res.status(404).json({ error: 'Classroom not found.' });
+      return;
+    }
+    const language: SupportedLanguage = body.language || 'en';
+    const intelligence = await translateClassroomIntelligence({
+      intelligence: room.intelligence,
+      language,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json({
+      intelligence,
+      language,
+      label: LANGUAGE_LABELS[language] || language,
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Translation failed.',
+    });
+  }
+});
+
+// Student Self-Study Lab (StudySpace) Endpoints
+function mergeLessonIntoStudySpace(
+  space: StudySpace,
+  room: RoomState,
+  opts: { includeSlides?: boolean; includeExercises?: boolean } = {}
+): {
+  addedSlides: number;
+  addedGaps: number;
+  addedExercises: number;
+} {
+  const existingHomeworks = luminaDb.listHomeworkByRoomsOrCourse([room.code], room.courseId);
+  const bundle = extractLessonBundleForStudy(room, existingHomeworks);
+
+  if (!space.linkedRoomCodes.includes(room.code)) {
+    space.linkedRoomCodes.push(room.code);
+  }
+  if (!space.linkedCourseId && room.courseId) {
+    space.linkedCourseId = room.courseId;
+  }
+
+  let addedSlides = 0;
+  if (opts.includeSlides !== false && bundle.clonedPages.length > 0) {
+    // Drop untouched starter blank page if this is the first lesson slide import
+    const isSingleUntouchedBlank =
+      space.pages.length === 1 &&
+      space.pages[0].elements.length === 0 &&
+      space.pages[0].title === 'Study Scratchpad';
+    if (isSingleUntouchedBlank) {
+      space.pages = bundle.clonedPages;
+      space.currentPageId = bundle.clonedPages[0].id;
+    } else {
+      space.pages.push(...bundle.clonedPages);
+      space.currentPageId = bundle.clonedPages[0].id;
+    }
+    addedSlides = bundle.clonedPages.length;
+  }
+
+  // Upsert / avoid duplicate note for the same roomCode
+  const existingNoteIdx = space.importedNotes.findIndex((n) => n.roomCode === room.code);
+  if (existingNoteIdx >= 0) {
+    space.importedNotes[existingNoteIdx] = bundle.note;
+  } else {
+    space.importedNotes.unshift(bundle.note);
+  }
+
+  const existingGapTopics = new Set(space.gaps.map((g) => g.topic.toLowerCase()));
+  let addedGaps = 0;
+  for (const gap of bundle.gaps) {
+    if (!existingGapTopics.has(gap.topic.toLowerCase())) {
+      existingGapTopics.add(gap.topic.toLowerCase());
+      space.gaps.push(gap);
+      addedGaps += 1;
+    }
+  }
+
+  let addedExercises = 0;
+  if (opts.includeExercises !== false) {
+    const existingLabels = new Set(space.assessments.map((a) => a.sourceLabel));
+    for (const ass of bundle.assessments) {
+      if (!existingLabels.has(ass.sourceLabel)) {
+        existingLabels.add(ass.sourceLabel);
+        space.assessments.push(ass);
+        addedExercises += 1;
+      }
+    }
+  }
+
+  return { addedSlides, addedGaps, addedExercises };
+}
+
+function getAuthorizedStudySpace(
+  req: express.Request,
+  res: express.Response
+): { space: StudySpace; ownerUserId: string | null } | null {
+  const space = luminaDb.getStudySpace(paramStr(req.params.id));
+  if (!space) {
+    res.status(404).json({ error: 'Study space not found.' });
+    return null;
+  }
+  const ownerUserId = luminaDb.getStudySpaceOwner(space.id);
+  const authReq = req as RequestWithAuth;
+  if (!canMutateOwnedResource(ownerUserId, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to access this private Study Lab.' });
+    return null;
+  }
+  return { space, ownerUserId };
+}
+
+app.get('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
+  const scope = getViewerScope(req);
+  res.json({
+    studySpaces: luminaDb.listStudySpaces(scope),
+    masteryStats: luminaDb.getStudyMasteryStats(scope),
+  });
+});
+
+app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
+  const body = (req.body || {}) as {
+    title?: string;
+    subject?: string;
+    studentName?: string;
+    background?: BoardBackground;
+    importRoomCode?: string;
+    courseId?: string | null;
+    extraNote?: {
+      title?: string;
+      content?: string;
+      stickies?: string[];
+    };
+  };
+
+  const now = Date.now();
+  const initialPage: BoardPage = {
+    id: `spage-${crypto.randomUUID().slice(0, 8)}`,
+    title: 'Study Scratchpad',
+    background: body.background || 'dots',
+    elements: [],
+    createdAt: now,
+  };
+
+  const importCode = body.importRoomCode?.trim().toUpperCase();
+  const sourceRoom = importCode ? roomManager.getRoom(importCode) : undefined;
+
+  const space: StudySpace = {
+    id: `study-${crypto.randomUUID().slice(0, 8)}`,
+    title:
+      body.title?.trim() ||
+      (sourceRoom ? `Study Lab: ${sourceRoom.title}` : 'Personal Study Whiteboard'),
+    subject: body.subject?.trim() || sourceRoom?.subject || 'General Study',
+    studentName: body.studentName?.trim() || 'Student',
+    linkedCourseId: body.courseId || sourceRoom?.courseId || null,
+    linkedRoomCodes: [],
+    pages: [initialPage],
+    currentPageId: initialPage.id,
+    importedNotes: [],
+    gaps: [],
+    assessments: [],
+    visualizations: [],
+    flashcards: [],
+    pinnedWidgets: [],
+    tutorMessages: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (sourceRoom) {
+    mergeLessonIntoStudySpace(space, sourceRoom, { includeSlides: true, includeExercises: true });
+  }
+
+  if (body.extraNote) {
+    const rawContent = body.extraNote.content?.trim() || '';
+    const stickies = Array.isArray(body.extraNote.stickies)
+      ? body.extraNote.stickies.map((s) => s.trim()).filter(Boolean)
+      : [];
+    if (rawContent || stickies.length > 0) {
+      const combined = [
+        rawContent,
+        ...stickies.map((s) => `Sticky Note: ${s}`),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      space.importedNotes.unshift({
+        id: `snote-${crypto.randomUUID().slice(0, 8)}`,
+        roomCode: importCode || undefined,
+        title: body.extraNote.title?.trim() || 'My Live Class Notebook & Stickies',
+        sourceKind: 'pasted_notes',
+        summary: `Student personal annotations carried over (${stickies.length} sticky note${stickies.length === 1 ? '' : 's'}).`,
+        keyPoints: stickies.slice(0, 8),
+        formulas: [],
+        examSignals: [],
+        rawText: combined.slice(0, 4000),
+        importedAt: now,
+      });
+    }
+  }
+
+  const authReq = req as RequestWithAuth;
+  luminaDb.saveStudySpace(space, authReq.authUser?.id || null);
+  res.status(201).json({ studySpace: space });
+});
+
+app.get('/api/study-spaces/:id', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  res.json({ studySpace: auth.space });
+});
+
+app.put('/api/study-spaces/:id', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  const existing = auth.space;
+
+  const patch = (req.body || {}) as {
+    title?: string;
+    subject?: string;
+    pages?: BoardPage[];
+    currentPageId?: string;
+    pinnedWidgets?: PinnedWidget[];
+    gaps?: StudyGap[];
+    importedNotes?: StudyImportedNote[];
+    flashcards?: StudyFlashcard[];
+    tutorMessages?: TutorMessage[];
+  };
+
+  const updated: StudySpace = {
+    ...existing,
+    title: patch.title !== undefined ? patch.title.trim() || existing.title : existing.title,
+    subject: patch.subject !== undefined ? patch.subject.trim() || existing.subject : existing.subject,
+    pages: Array.isArray(patch.pages) && patch.pages.length > 0 ? patch.pages : existing.pages,
+    currentPageId: patch.currentPageId || existing.currentPageId,
+    pinnedWidgets: Array.isArray(patch.pinnedWidgets) ? patch.pinnedWidgets : existing.pinnedWidgets,
+    gaps: Array.isArray(patch.gaps) ? patch.gaps : existing.gaps,
+    importedNotes: Array.isArray(patch.importedNotes) ? patch.importedNotes : existing.importedNotes,
+    flashcards: Array.isArray(patch.flashcards) ? patch.flashcards : existing.flashcards || [],
+    tutorMessages: Array.isArray(patch.tutorMessages) ? patch.tutorMessages : existing.tutorMessages,
+    updatedAt: Date.now(),
+  };
+
+  luminaDb.saveStudySpace(updated, auth.ownerUserId);
+  const oldReviews = (existing.flashcards || []).reduce((s, c) => s + (c.reviewCount || 0), 0);
+  const newReviews = (updated.flashcards || []).reduce((s, c) => s + (c.reviewCount || 0), 0);
+  if (newReviews > oldReviews) {
+    luminaDb.recordStudyActivity();
+  }
+  res.json({ studySpace: updated });
+});
+
+app.delete('/api/study-spaces/:id', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  luminaDb.deleteStudySpace(auth.space.id);
+  res.json({ ok: true });
+});
+
+app.post('/api/study-spaces/:id/import-lesson', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  const space = auth.space;
+  const body = (req.body || {}) as {
+    roomCode?: string;
+    includeSlides?: boolean;
+    includeExercises?: boolean;
+  };
+  const code = body.roomCode?.trim().toUpperCase();
+  if (!code) {
+    res.status(400).json({ error: 'roomCode is required.' });
+    return;
+  }
+  const room = roomManager.getRoom(code);
+  if (!room) {
+    res.status(404).json({ error: `Lesson room "${code}" not found.` });
+    return;
+  }
+
+  const importedSummary = mergeLessonIntoStudySpace(space, room, {
+    includeSlides: body.includeSlides,
+    includeExercises: body.includeExercises,
+  });
+  luminaDb.saveStudySpace(space, auth.ownerUserId);
+  res.json({ studySpace: space, importedSummary });
+});
+
+app.post('/api/study-spaces/:id/pull-exercises', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  const space = auth.space;
+  const scope = getViewerScope(req);
+  const body = (req.body || {}) as { roomCode?: string; courseId?: string };
+  const targetCourseId = body.courseId?.trim() || space.linkedCourseId;
+  const targetCodes = new Set(space.linkedRoomCodes);
+  if (body.roomCode?.trim()) {
+    targetCodes.add(body.roomCode.trim().toUpperCase());
+  }
+
+  if (targetCourseId) {
+    const courseSummaries = luminaDb
+      .listRoomSummaries(scope)
+      .filter((r) => r.courseId === targetCourseId);
+    for (const summary of courseSummaries) {
+      targetCodes.add(summary.code);
+    }
+  }
+
+  const matchingRooms: RoomState[] = [];
+  for (const code of targetCodes) {
+    const rm = roomManager.getRoom(code);
+    if (rm) matchingRooms.push(rm);
+  }
+  const homeworks = luminaDb.listHomeworkByRoomsOrCourse(
+    Array.from(targetCodes),
+    targetCourseId
+  );
+
+  const existingLabels = new Set(space.assessments.map((a) => a.sourceLabel));
+  const pulled = pullCourseAndLessonExercises(matchingRooms, homeworks, existingLabels);
+
+  // Also pull reusable teacher Course Question Bank items not yet pulled
+  const bankItems = luminaDb.listQuestionBankItems(targetCourseId, scope);
+  const bankLabel = `CourseQuestionBank:${targetCourseId || 'global'}`;
+  if (bankItems.length > 0 && !existingLabels.has(bankLabel)) {
+    pulled.push({
+      id: `sass-${crypto.randomUUID().slice(0, 8)}`,
+      mode: 'quick_quiz',
+      title: `Course Question Bank (${bankItems.slice(0, 6).length} Qs)`,
+      difficulty: 'standard',
+      timeLimitMinutes: null,
+      targetGapIds: [],
+      sourceOrigin: 'pulled_homework',
+      sourceLabel: bankLabel,
+      createdAt: Date.now(),
+      providerUsed: 'Course Question Bank',
+      attempts: [],
+      questions: bankItems.slice(0, 6).map((b, i) => ({
+        id: `qb-${b.id}-${i}`,
+        topic: b.topic,
+        type: b.type,
+        prompt: b.prompt,
+        options: b.options,
+        correctIndex: b.correctIndex,
+        sampleAnswer: b.sampleAnswer,
+        explanation: b.explanation,
+        points: 2,
+        difficulty: 'standard',
+      })),
+    });
+  }
+
+  if (pulled.length > 0) {
+    space.assessments.unshift(...pulled);
+    luminaDb.saveStudySpace(space, auth.ownerUserId);
+  }
+  res.json({ studySpace: space, addedCount: pulled.length });
+});
+
+app.post('/api/study-spaces/:id/generate-assessment', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  try {
+    const auth = getAuthorizedStudySpace(req, res);
+    if (!auth) return;
+    const space = auth.space;
+    const body = (req.body || {}) as {
+      mode?: AssessmentMode;
+      difficulty?: DifficultyLevel;
+      focusGapIds?: string[];
+      customPrompt?: string;
+      capturedText?: string;
+      imageBase64?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    const assessment = await generateStudyAssessment({
+      space,
+      mode: body.mode || 'quick_quiz',
+      difficulty: body.difficulty || 'standard',
+      focusGapIds: body.focusGapIds,
+      customPrompt: body.customPrompt,
+      capturedText: body.capturedText,
+      imageBase64: body.imageBase64,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+
+    space.assessments.unshift(assessment);
+    luminaDb.saveStudySpace(space, auth.ownerUserId);
+    res.json({ studySpace: space, assessment });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate study assessment.',
+    });
+  }
+});
+
+app.post('/api/study-spaces/:id/assessments/:assessmentId/grade', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  const space = auth.space;
+  const assessment = space.assessments.find((a) => a.id === req.params.assessmentId);
+  if (!assessment) {
+    res.status(404).json({ error: 'Assessment not found.' });
+    return;
+  }
+
+  const body = (req.body || {}) as {
+    answers?: Record<string, string | number>;
+    durationSeconds?: number;
+  };
+
+  const { attempt, addedGaps, masteredGapIds } = gradeStudyAssessment({
+    space,
+    assessment,
+    answers: body.answers || {},
+    durationSeconds: Number(body.durationSeconds || 1),
+  });
+
+  assessment.attempts.unshift(attempt);
+  luminaDb.saveStudySpace(space, auth.ownerUserId);
+  luminaDb.recordStudyActivity();
+  res.json({ studySpace: space, attempt, addedGaps, masteredGapIds });
+});
+
+app.post('/api/study-spaces/:id/explain', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  try {
+    const auth = getAuthorizedStudySpace(req, res);
+    if (!auth) return;
+    const space = auth.space;
+    const body = (req.body || {}) as {
+      question?: string;
+      style?: ExplainStyle;
+      imageBase64?: string;
+      extractedText?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    const question = body.question?.trim();
+    if (!question) {
+      res.status(400).json({ error: 'Question is required.' });
+      return;
+    }
+
+    const result = await explainStudyConcept({
+      space,
+      question,
+      style: body.style || 'step_by_step',
+      imageBase64: body.imageBase64,
+      extractedText: body.extractedText,
+      history: space.tutorMessages,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+
+    const now = Date.now();
+    space.tutorMessages.push(
+      {
+        id: `stm-${crypto.randomUUID().slice(0, 8)}`,
+        role: 'student',
+        text: question,
+        createdAt: now,
+        thumbnail: body.imageBase64,
+      },
+      {
+        id: `stm-${crypto.randomUUID().slice(0, 8)}`,
+        role: 'tutor',
+        text: result.reply,
+        createdAt: now + 1,
+      }
+    );
+    space.tutorMessages = space.tutorMessages.slice(-40);
+    luminaDb.saveStudySpace(space, auth.ownerUserId);
+
+    res.json({
+      studySpace: space,
+      ...result,
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Study Coach failed to explain concept.',
+    });
+  }
+});
+
+app.post('/api/study-spaces/:id/generate-visual', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  try {
+    const auth = getAuthorizedStudySpace(req, res);
+    if (!auth) return;
+    const space = auth.space;
+    const body = (req.body || {}) as {
+      kind?: 'dashboard' | 'animation' | 'notes';
+      prompt?: string;
+      imageBase64?: string;
+      extractedText?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    const artifact = await generateStudyVisualization({
+      space,
+      kind: body.kind || 'dashboard',
+      prompt: body.prompt,
+      imageBase64: body.imageBase64,
+      extractedText: body.extractedText,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+
+    space.visualizations.unshift(artifact);
+    luminaDb.saveStudySpace(space, auth.ownerUserId);
+    res.json({ studySpace: space, artifact });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate study visualization.',
+    });
+  }
+});
+
+app.post('/api/study-spaces/:id/generate-flashcards', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  try {
+    const auth = getAuthorizedStudySpace(req, res);
+    if (!auth) return;
+    const space = auth.space;
+    const body = (req.body || {}) as {
+      focusTopic?: string;
+      count?: number;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    const { flashcards, providerUsed } = await generateStudyFlashcards({
+      space,
+      focusTopic: body.focusTopic,
+      count: body.count,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+
+    const existing = space.flashcards || [];
+    const seen = new Set(existing.map((c) => c.front.trim().toLowerCase()));
+    const newCards = flashcards.filter((c) => {
+      const k = c.front.trim().toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    space.flashcards = [...newCards, ...existing];
+    luminaDb.saveStudySpace(space, auth.ownerUserId);
+    luminaDb.recordStudyActivity();
+    res.json({ studySpace: space, newCards, providerUsed });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate flashcards.',
+    });
+  }
+});
+
+app.post('/api/study-spaces/:id/grade-steps', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  try {
+    const auth = getAuthorizedStudySpace(req, res);
+    if (!auth) return;
+    const space = auth.space;
+    const body = (req.body || {}) as {
+      imageBase64?: string;
+      extractedText?: string;
+      problemContext?: string;
+      provider?: AIProviderMode;
+      geminiKey?: string;
+      geminiModel?: string;
+      anthropicKey?: string;
+      anthropicModel?: string;
+    };
+
+    const result = await gradeHandwrittenSteps({
+      space,
+      imageBase64: body.imageBase64,
+      extractedText: body.extractedText,
+      problemContext: body.problemContext,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    luminaDb.recordStudyActivity();
+    res.json({ result });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Failed to analyze derivation steps.',
+    });
+  }
+});
+
+app.get('/api/question-bank', requireAuthIfEnabled, (req, res) => {
+  const courseId =
+    typeof req.query.courseId === 'string' && req.query.courseId.trim()
+      ? req.query.courseId.trim()
+      : null;
+  res.json({ items: luminaDb.listQuestionBankItems(courseId, getViewerScope(req)) });
+});
+
+app.post('/api/question-bank', requireAuthIfEnabled, (req, res) => {
+  const body = (req.body || {}) as {
+    courseId?: string | null;
+    subject?: string;
+    topic?: string;
+    prompt?: string;
+    type?: 'mcq' | 'tf' | 'short';
+    options?: string[];
+    correctIndex?: number;
+    sampleAnswer?: string;
+    explanation?: string;
+    sourceKind?: QuestionBankItem['sourceKind'];
+  };
+  const cleanPrompt = body.prompt?.trim();
+  if (!cleanPrompt) {
+    res.status(400).json({ error: 'Question prompt is required.' });
+    return;
+  }
+
+  const opts = Array.isArray(body.options)
+    ? body.options.map((o) => String(o).trim()).filter(Boolean)
+    : undefined;
+  const authReq = req as RequestWithAuth;
+  const ownerId = authReq.authUser?.id || null;
+  const item: QuestionBankItem = {
+    id: `qbank-${crypto.randomUUID().slice(0, 8)}`,
+    courseId: body.courseId || null,
+    ownerUserId: ownerId,
+    subject: body.subject?.trim() || 'General STEM',
+    topic: body.topic?.trim() || body.subject?.trim() || 'Core Concept',
+    prompt: cleanPrompt,
+    type: body.type || (opts && opts.length >= 2 ? 'mcq' : 'short'),
+    options: opts,
+    correctIndex: typeof body.correctIndex === 'number' ? body.correctIndex : 0,
+    sampleAnswer: body.sampleAnswer?.trim() || opts?.[body.correctIndex ?? 0] || '',
+    explanation: body.explanation?.trim() || 'Grounded in classroom discussion.',
+    sourceKind: body.sourceKind || 'manual',
+    createdAt: Date.now(),
+  };
+
+  luminaDb.saveQuestionBankItem(item, ownerId);
+  res.status(201).json({ item });
+});
+
+app.delete('/api/question-bank/:id', requireAuthIfEnabled, (req, res) => {
+  const itemId = paramStr(req.params.id);
+  const authReq = req as RequestWithAuth;
+  const owner = luminaDb.getQuestionBankItemOwner(itemId);
+  if (!canMutateOwnedResource(owner, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to delete this question bank item.' });
+    return;
+  }
+  const deleted = luminaDb.deleteQuestionBankItem(itemId);
+  if (!deleted) {
+    res.status(404).json({ error: 'Question bank item not found.' });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/rooms/:code/launch-exit-ticket', requireAuthIfEnabled, (req, res) => {
+  const room = roomManager.getRoom(paramStr(req.params.code));
+  if (!room) {
+    res.status(404).json({ error: 'Classroom room not found.' });
+    return;
+  }
+  const authReq = req as RequestWithAuth;
+  const owner = luminaDb.getRoomOwner(room.code);
+  if (!canMutateOwnedResource(owner, authReq.authUser || null)) {
+    res.status(403).json({ error: 'Not authorized to launch exit tickets on this classroom.' });
+    return;
+  }
+  const body = (req.body || {}) as { itemIds?: string[]; title?: string };
+  const allBank = luminaDb.listQuestionBankItems(room.courseId, getViewerScope(req));
+  const picked =
+    Array.isArray(body.itemIds) && body.itemIds.length > 0
+      ? allBank.filter((it) => body.itemIds!.includes(it.id))
+      : allBank.slice(0, 3);
+
+  const now = Date.now();
+  const artifact: QuizArtifact = {
+    id: `art-${crypto.randomUUID().slice(0, 8)}`,
+    kind: 'quiz',
+    title: body.title?.trim() || `Exit Ticket — ${room.subject}`,
+    createdAt: now,
+    providerUsed: 'Exit Ticket Bank',
+    liveOnStudents: true,
+    sourceSummary: `Exit ticket compiled from ${picked.length || 1} course question bank item(s) for ${room.subject}.`,
+    revealed: false,
+    questions:
+      picked.length > 0
+        ? picked.map((it, idx) => {
+            const opts =
+              it.options && it.options.length >= 2
+                ? it.options.slice(0, 4)
+                : [
+                    it.sampleAnswer || 'Apply the primary conservation / derivation rule',
+                    'Skip unit and sign checks',
+                    'Assume variables are constant without justification',
+                    'Reverse the numerator and denominator',
+                  ];
+            return {
+              id: `etq-${idx + 1}-${crypto.randomUUID().slice(0, 4)}`,
+              type: it.type === 'tf' ? 'tf' : 'mcq',
+              prompt: it.prompt,
+              options: opts,
+              correctIndex: Math.max(0, Math.min(opts.length - 1, it.correctIndex ?? 0)),
+              explanation: it.explanation,
+            };
+          })
+        : [
+            {
+              id: `etq-1-${crypto.randomUUID().slice(0, 4)}`,
+              type: 'mcq',
+              prompt: `Which step is most critical to verify before finalizing a ${room.subject} solution?`,
+              options: [
+                'Boundary conditions, sign conventions, and unit consistency',
+                'Rounding all intermediate values to one digit',
+                'Skipping component decomposition',
+                'Ignoring frame-of-reference axes',
+              ],
+              correctIndex: 0,
+              explanation: `Directly reinforces core reasoning from ${room.title}.`,
+            },
+          ],
+  };
+
+  res.json({ artifact });
+});
+
+const distDir = path.resolve(__dirname, '../dist');
+if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+const server = http.createServer(app);
+const wss = attachWebSocketServer(server);
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`LuminaBoard API & WebSocket server listening on http://localhost:${PORT}`);
+});
+
+let shuttingDown = false;
+function handleShutdown(signal: string): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] Received ${signal}, flushing saves and shutting down...`);
+  roomManager.flushAllSaves();
+  wss.close(() => {
+    server.close(() => {
+      luminaDb.close();
+      process.exit(0);
+    });
+  });
+  setTimeout(() => {
+    luminaDb.close();
+    process.exit(0);
+  }, 4000).unref();
+}
+
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+process.on('SIGINT', () => handleShutdown('SIGINT'));

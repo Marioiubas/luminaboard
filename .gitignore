@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Vercel
+.vercel
+
+# Local SQLite database files
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.sqlite-journal
+
+# Logs & OS metadata
+*.log
+npm-debug.log*
+.DS_Store

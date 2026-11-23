@@ -1,0 +1,80 @@
+# Deploying LuminaBoard to Production
+
+LuminaBoard runs as a single **Node 24 + Express + WebSocket (`/ws`) + SQLite (`node:sqlite`)** server (`npm run build && npm start`). Because WebSockets and SQLite are stateful, deploy to a persistent container platform with a disk volume mounted at `/data`.
+
+---
+
+## 1. Required Production Environment Variables
+
+| Variable | Recommended Value | Purpose |
+| :--- | :--- | :--- |
+| `NODE_ENV` | `production` | Enables strict CORS/cookie/HSTS behavior |
+| `PORT` | `3001` | HTTP & WebSocket port |
+| `DATA_DIR` | `/data` | Persistent volume path for `luminaboard.sqlite` |
+| `TRUST_PROXY` | `true` | Needed behind Fly/Render/Railway TLS proxies |
+| `SESSION_SECRET` | `openssl rand -hex 32` | Signs HttpOnly login cookies across restarts |
+| `REQUIRE_AUTH` | `true` | Scopes boards, courses & Study Labs per signed-in account |
+| `ALLOWED_ORIGINS` | `https://yourdomain.com` | Comma-separated browser origins allowed for CORS & WS |
+| `GEMINI_API_KEY` | `AIza...` | Server key for `gemini-3.8-flash` (vision, grader, exams) |
+| `ANTHROPIC_API_KEY` | `sk-ant-...` | Optional fallback key for `claude-haiku-5-5` |
+| `AI_DAILY_QUOTA_PER_IP` | `250` | Daily cap per user/IP on server-paid AI calls |
+
+> **Important:** Microphone WebRTC voice and browser speech recognition require **HTTPS** (`window.isSecureContext === true`). All platforms below terminate HTTPS automatically.
+
+---
+
+## 2. Option A — Fly.io (Recommended)
+
+```bash
+fly launch --no-deploy
+fly volumes create luminaboard_data --size 5 --region iad
+fly secrets set \
+  SESSION_SECRET="$(openssl rand -hex 32)" \
+  GEMINI_API_KEY="YOUR_KEY" \
+  ALLOWED_ORIGINS="https://your-app.fly.dev"
+fly deploy
+```
+
+`fly.toml` already mounts `luminaboard_data` to `/data`, enforces HTTPS, and polls `/api/health`.
+
+---
+
+## 3. Option B — Render
+
+1. Push the repo to GitHub/GitLab.
+2. Create a **Blueprint** in Render using `render.yaml`.
+3. Fill in `GEMINI_API_KEY` and `ALLOWED_ORIGINS` (`https://your-service.onrender.com`) when prompted.
+4. Render automatically provisions the `/data` disk, `SESSION_SECRET`, and `/api/health` check.
+
+---
+
+## 4. Option C — Railway
+
+1. Create a new project -> **Deploy from GitHub repo** (uses `Dockerfile` automatically).
+2. Add a **Volume** mounted at `/data`.
+3. Set `NODE_ENV=production`, `DATA_DIR=/data`, `TRUST_PROXY=true`, `REQUIRE_AUTH=true`, `SESSION_SECRET`, `GEMINI_API_KEY`, and `ALLOWED_ORIGINS`.
+
+---
+
+## 5. Option D — Docker Compose (VPS / Self-Hosted)
+
+1. Fill in `.env` (`SESSION_SECRET`, `GEMINI_API_KEY`, `REQUIRE_AUTH=true`, `ALLOWED_ORIGINS=https://board.yourschool.org`).
+2. Run:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Put Caddy or Nginx in front of port `3001` for TLS + WebSocket upgrades (`/ws`).
+
+---
+
+## 6. WebRTC Voice Across School / Campus Firewalls (Optional)
+
+Home/office Wi-Fi works with default Google STUN servers. If teachers and students connect behind strict school NATs, configure a TURN relay (Metered, Cloudflare Calls TURN, or Coturn):
+
+```env
+WEBRTC_TURN_URLS=turn:global.relay.metered.ca:80,turns:global.relay.metered.ca:443
+WEBRTC_TURN_USERNAME=your_username
+WEBRTC_TURN_CREDENTIAL=your_credential
+```
+
+You can verify live key status, daily AI quotas, TLS mic readiness, TURN status, and SQLite stats anytime in the app under **Sign In / Account -> System & Ship Status** (or `⌘K -> System & Ship Readiness Status`).

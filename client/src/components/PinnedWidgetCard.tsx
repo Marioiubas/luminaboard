@@ -1,0 +1,264 @@
+import React, { useRef } from 'react';
+import {
+  AIArtifact,
+  BOARD_HEIGHT,
+  BOARD_WIDTH,
+  PinnedWidget,
+  QuizAggregatedResults,
+  QuizSubmission,
+  UserRole,
+} from '@shared/types';
+import { AnimationArtifactView } from './artifacts/AnimationArtifactView';
+import { DashboardArtifactView } from './artifacts/DashboardArtifactView';
+import { NotesArtifactView } from './artifacts/NotesArtifactView';
+import { QuizArtifactView } from './artifacts/QuizArtifactView';
+import {
+  CodeSandboxWidget,
+  PeriodicTableWidget,
+  ProtractorWidget,
+} from './SubjectToolWidgets';
+import { GripHorizontal, Layers, Maximize2, PinOff } from 'lucide-react';
+
+interface PinnedWidgetCardProps {
+  widget: PinnedWidget;
+  artifact?: AIArtifact;
+  role: UserRole;
+  scale: number;
+  drawOverMode: boolean;
+  syncMode: 'follow_teacher' | 'student_sandbox';
+  syncedState?: Record<string, number | boolean>;
+  quizResults?: QuizAggregatedResults;
+  myQuizSubmission?: QuizSubmission;
+  onlineStudentCount: number;
+  onUpdateWidget?: (patch: Partial<Pick<PinnedWidget, 'x' | 'y' | 'width' | 'height'>>) => void;
+  onUnpin?: () => void;
+  onExpand: () => void;
+  onSyncStateChange?: (state: Record<string, number | boolean>) => void;
+  onSubmitQuiz?: (answers: number[]) => void;
+  onToggleQuizReveal?: (revealed: boolean) => void;
+}
+
+export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
+  widget,
+  artifact,
+  role,
+  scale,
+  drawOverMode,
+  syncMode,
+  syncedState,
+  quizResults,
+  myQuizSubmission,
+  onlineStudentCount,
+  onUpdateWidget,
+  onUnpin,
+  onExpand,
+  onSyncStateChange,
+  onSubmitQuiz,
+  onToggleQuizReveal,
+}) => {
+  const dragRef = useRef<{
+    kind: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
+
+  const startDrag = (kind: 'move' | 'resize', e: React.PointerEvent) => {
+    if (role !== 'teacher' || !onUpdateWidget) return;
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = {
+      kind,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: widget.x,
+      origY: widget.y,
+      origW: widget.width,
+      origH: widget.height,
+    };
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragRef.current || !onUpdateWidget) return;
+    e.stopPropagation();
+    const dx = (e.clientX - dragRef.current.startX) / Math.max(0.1, scale);
+    const dy = (e.clientY - dragRef.current.startY) / Math.max(0.1, scale);
+    if (dragRef.current.kind === 'move') {
+      onUpdateWidget({
+        x: Math.max(0, Math.min(BOARD_WIDTH - widget.width, Math.round(dragRef.current.origX + dx))),
+        y: Math.max(0, Math.min(BOARD_HEIGHT - widget.height, Math.round(dragRef.current.origY + dy))),
+      });
+    } else {
+      onUpdateWidget({
+        width: Math.max(360, Math.min(1440, Math.round(dragRef.current.origW + dx))),
+        height: Math.max(260, Math.min(840, Math.round(dragRef.current.origH + dy))),
+      });
+    }
+  };
+
+  const endDrag = (e: React.PointerEvent) => {
+    if (!dragRef.current) return;
+    e.stopPropagation();
+    dragRef.current = null;
+  };
+
+  const isSubjectWidget =
+    widget.widgetKind === 'code_sandbox' ||
+    widget.widgetKind === 'periodic_table' ||
+    widget.widgetKind === 'protractor';
+
+  const accentDotClass =
+    widget.widgetKind === 'periodic_table'
+      ? 'bg-emerald-700'
+      : widget.widgetKind === 'protractor'
+      ? 'bg-amber-600'
+      : 'bg-indigo-600';
+
+  const titleText =
+    widget.widgetKind === 'code_sandbox'
+      ? 'JS Code Sandbox'
+      : widget.widgetKind === 'periodic_table'
+      ? 'Interactive Periodic Table'
+      : widget.widgetKind === 'protractor'
+      ? 'Angle & Trig Protractor'
+      : artifact?.title || 'Pinned Widget';
+
+  return (
+    <div
+      style={{
+        left: widget.x * scale,
+        top: widget.y * scale,
+        width: widget.width * scale,
+        height: widget.height * scale,
+      }}
+      onPointerDown={(e) => {
+        if (!drawOverMode) e.stopPropagation();
+      }}
+      className={`absolute flex flex-col rounded-xl bg-white shadow-float overflow-hidden transition-all ${
+        drawOverMode
+          ? 'z-10 pointer-events-none border-2 border-dashed border-amber-500 ring-2 ring-amber-200/70'
+          : 'z-[25] pointer-events-auto border border-slate-200 ring-1 ring-slate-900/5'
+      }`}
+    >
+      {/* Unified Light Studio Header */}
+      <div
+        onPointerDown={(e) => startDrag('move', e)}
+        onPointerMove={onDragMove}
+        onPointerUp={endDrag}
+        className={`flex h-10 flex-shrink-0 items-center justify-between gap-2 border-b px-2.5 select-none ${
+          drawOverMode
+            ? 'border-amber-200 bg-amber-50/90 text-amber-900'
+            : 'border-slate-200 bg-slate-50 text-slate-900'
+        } ${role === 'teacher' ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {role === 'teacher' && (
+            <GripHorizontal className="h-4 w-4 flex-shrink-0 text-slate-500" />
+          )}
+          <span className={`h-2 w-2 flex-shrink-0 rounded-full ${accentDotClass}`} />
+          <span className="truncate text-xs font-semibold text-slate-900">{titleText}</span>
+          {drawOverMode && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+              <Layers className="h-3 w-3" />
+              Ink Over
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {artifact && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onExpand();
+              }}
+              title="Open full view"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {role === 'teacher' && onUnpin && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUnpin();
+              }}
+              title="Unpin from board"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+            >
+              <PinOff className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Body */}
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-white ${
+          isSubjectWidget ? '' : 'p-3'
+        }`}
+      >
+        {widget.widgetKind === 'code_sandbox' && <CodeSandboxWidget />}
+        {widget.widgetKind === 'periodic_table' && <PeriodicTableWidget />}
+        {widget.widgetKind === 'protractor' && <ProtractorWidget />}
+        {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'dashboard' && (
+          <DashboardArtifactView
+            artifact={artifact}
+            syncMode={syncMode}
+            syncedState={syncedState}
+            canEditSync={role === 'teacher'}
+            onSyncStateChange={onSyncStateChange}
+            compact
+          />
+        )}
+        {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'animation' && (
+          <AnimationArtifactView
+            artifact={artifact}
+            syncMode={syncMode}
+            syncedState={syncedState}
+            canEditSync={role === 'teacher'}
+            onSyncStateChange={onSyncStateChange}
+            compact
+          />
+        )}
+        {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'quiz' && (
+          <QuizArtifactView
+            artifact={artifact}
+            role={role}
+            onlineStudentCount={onlineStudentCount}
+            results={quizResults}
+            mySubmission={myQuizSubmission}
+            onSubmitQuiz={onSubmitQuiz}
+            onToggleReveal={onToggleQuizReveal}
+          />
+        )}
+        {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'notes' && (
+          <NotesArtifactView artifact={artifact} />
+        )}
+      </div>
+
+      {/* 24x24px Resize Handle (Teacher) */}
+      {role === 'teacher' && !drawOverMode && (
+        <div
+          onPointerDown={(e) => startDrag('resize', e)}
+          onPointerMove={onDragMove}
+          onPointerUp={endDrag}
+          title="Drag to resize widget"
+          className="absolute bottom-0 right-0 flex h-6 w-6 cursor-nwse-resize items-end justify-end rounded-tl-lg bg-white/90 p-1 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
+        >
+          <svg viewBox="0 0 12 12" className="h-3.5 w-3.5">
+            <path d="M11 2 L2 11 M11 6.5 L6.5 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+};

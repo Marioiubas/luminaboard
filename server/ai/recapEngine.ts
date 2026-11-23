@@ -1,0 +1,289 @@
+import crypto from 'node:crypto';
+import {
+  AIProviderMode,
+  HomeworkAssignment,
+  HomeworkQuestion,
+  HomeworkSubmission,
+  NotesArtifact,
+  QuizAggregatedResults,
+  QuizArtifact,
+  RoomState,
+  SessionRecap,
+  TextElement,
+} from '../../shared/types';
+import { luminaDb } from '../db';
+import { runConfiguredJsonAI } from './providerRunner';
+
+function makeId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+function demoHomeworkFromRoom(room: RoomState, focusTopics: string[]): HomeworkQuestion[] {
+  const qs: HomeworkQuestion[] = [];
+  const quizzes = room.artifacts.filter((a): a is QuizArtifact => a.kind === 'quiz');
+  for (const qz of quizzes) {
+    for (const q of qz.questions.slice(0, 2)) {
+      qs.push({
+        id: makeId('hwq'),
+        prompt: q.prompt,
+        topic: focusTopics[0] || room.subject,
+        type: 'mcq',
+        options: q.options,
+        correctIndex: q.correctIndex,
+        sampleAnswer: q.options[q.correctIndex] || '',
+        hint: q.explanation,
+      });
+    }
+  }
+
+  for (const pin of room.confusionPins.slice(0, 2)) {
+    const topic = pin.topic || room.subject;
+    qs.push({
+      id: makeId('hwq'),
+      prompt: pin.note
+        ? `In your own words, explain the rule behind "${pin.note}" (${topic}) so you won't get stuck on it again.`
+        : `Explain one core takeaway from "${topic}" covered during today's session.`,
+      topic,
+      type: 'short',
+      sampleAnswer: `${topic} key concept and step-by-step reasoning`,
+      hint: 'Check the Study Pack or Clarified Moments section in your session recap!',
+    });
+  }
+
+  if (qs.length < 3) {
+    qs.push({
+      id: makeId('hwq'),
+      prompt: `Summarize the most important concept or formula emphasized during "${room.title}".`,
+      topic: focusTopics[0] || room.subject,
+      type: 'short',
+      sampleAnswer: room.subject,
+      hint: 'Look at the ⭐ Exam Focus highlights from today’s board.',
+    });
+  }
+
+  return qs.slice(0, 5);
+}
+
+export async function generateSessionRecapAndHomework(params: {
+  room: RoomState;
+  quizResults: Record<string, QuizAggregatedResults>;
+  provider?: AIProviderMode;
+  geminiKey?: string;
+  geminiModel?: string;
+  anthropicKey?: string;
+  anthropicModel?: string;
+}): Promise<{ recap: SessionRecap; homework: HomeworkAssignment }> {
+  const { room, quizResults } = params;
+  const now = Date.now();
+  const durationMinutes = Math.max(
+    1,
+    Math.round((now - (room.sessionStartedAt || room.createdAt)) / 60000)
+  );
+
+  const topicsCovered = Array.from(
+    new Set(room.pages.map((p) => p.title).filter((t) => !/^Slide \d+$/i.test(t)))
+  );
+  if (topicsCovered.length === 0) topicsCovered.push(room.subject);
+
+  const examFocus = room.intelligence.examSignals.map((e) => e.concept).slice(0, 5);
+  if (examFocus.length === 0) {
+    const boardTexts = room.pages
+      .flatMap((p) => p.elements.filter((e): e is TextElement => e.kind === 'text').map((e) => e.text))
+      .filter(Boolean)
+      .slice(0, 3);
+    examFocus.push(...boardTexts);
+  }
+
+  const clarifiedMoments = room.intelligence.studentClarifications.map((c) => ({
+    before: c.beforeConfusion,
+    after: c.nowClear,
+  }));
+
+  let totalResp = 0;
+  let weightedPct = 0;
+  for (const art of room.artifacts) {
+    if (art.kind === 'quiz' && art.questions.length > 0) {
+      const res = quizResults[art.id];
+      if (res && res.totalResponses > 0) {
+        totalResp += res.totalResponses;
+        weightedPct += (res.averageScore / art.questions.length) * 100 * res.totalResponses;
+      }
+    }
+  }
+  const quizAccuracyPct = totalResp > 0 ? Math.round(weightedPct / totalResp) : null;
+
+  let summary = `Completed "${room.title}" covering ${topicsCovered.join(', ')}. ${
+    room.confusionPins.length > 0
+      ? `${room.confusionPins.filter((p) => p.resolved).length} of ${room.confusionPins.length} flagged confusion areas were walked through and clarified.`
+      : 'Students followed live board notes and interactive exercises.'
+  }`;
+  let tutorRecommendation =
+    room.confusionPins.length > 0
+      ? `Spend 10 minutes practicing the targeted homework problems focused on ${
+          room.confusionPins[0].topic || room.subject
+        }.`
+      : `Review the flashcards and complete the ${topicsCovered[0]} check-in practice before next session.`;
+
+  let hwQuestions = demoHomeworkFromRoom(room, topicsCovered);
+
+  try {
+    const aiOut = await runConfiguredJsonAI({
+      provider: params.provider,
+      geminiKey: params.geminiKey,
+      geminiModel: params.geminiModel,
+      anthropicKey: params.anthropicKey,
+      anthropicModel: params.anthropicModel,
+      systemPrompt: `You are LuminaBoard's Post-Session Coach generating a warm, clear Parent/Student Recap and 3–4 targeted practice homework items.
+Return ONLY valid JSON:
+{
+  "summary": "2-3 clear sentences summarizing what was learned",
+  "tutorRecommendation": "1-2 actionable sentences for next steps",
+  "questions": [
+    {
+      "id": "hw1",
+      "prompt": "string",
+      "topic": "string",
+      "type": "mcq" | "short",
+      "options": ["A", "B", "C", "D"],
+      "correctIndex": 0,
+      "sampleAnswer": "expected short answer or winning option",
+      "hint": "helpful hint without giving it away"
+    }
+  ]
+}`,
+      userPrompt: `Session: ${room.title} (${room.subject}, mode=${room.sessionMode})\nTopics: ${topicsCovered.join(', ')}\nExam focus: ${examFocus.join(' | ')}\nConfusion notes: ${room.confusionPins.map((p) => p.note || p.topic).join('; ') || 'none'}\nQ&A: ${room.questions.map((q) => q.text).join('; ') || 'none'}`,
+      maxTokens: 2400,
+    });
+
+    if (aiOut) {
+      if (aiOut.raw.summary) summary = String(aiOut.raw.summary);
+      if (aiOut.raw.tutorRecommendation) tutorRecommendation = String(aiOut.raw.tutorRecommendation);
+      if (Array.isArray(aiOut.raw.questions) && aiOut.raw.questions.length > 0) {
+        hwQuestions = aiOut.raw.questions
+          .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
+          .slice(0, 5)
+          .map((q, idx) => ({
+            id: String(q.id || `hwq-${idx + 1}`),
+            prompt: String(q.prompt || `Practice Question ${idx + 1}`),
+            topic: String(q.topic || topicsCovered[0]),
+            type: q.type === 'mcq' && Array.isArray(q.options) ? 'mcq' : 'short',
+            options: Array.isArray(q.options) ? q.options.map(String) : undefined,
+            correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+            sampleAnswer: String(q.sampleAnswer || ''),
+            hint: String(q.hint || 'Review your Study Pack notes.'),
+          }));
+      }
+    }
+  } catch {
+    // Fallback cleanly to deterministic generator
+  }
+
+  const homeworkId = makeId('hw');
+  const homework: HomeworkAssignment = {
+    id: homeworkId,
+    roomCode: room.code,
+    courseId: room.courseId,
+    title: `${room.title} — Targeted Practice`,
+    subject: room.subject,
+    createdAt: now,
+    focusTopics: topicsCovered,
+    questions: hwQuestions,
+  };
+
+  const recap: SessionRecap = {
+    id: makeId('recap'),
+    roomCode: room.code,
+    courseId: room.courseId,
+    title: room.title,
+    subject: room.subject,
+    createdAt: now,
+    durationMinutes,
+    summary,
+    topicsCovered,
+    examFocus,
+    clarifiedMoments,
+    quizAccuracyPct,
+    tutorRecommendation,
+    snapshotThumbnails: room.snapshots.slice(-4).map((s) => s.thumbnailDataUrl),
+    homeworkId,
+  };
+
+  luminaDb.saveHomework(homework);
+  luminaDb.saveRecap(recap);
+
+  return { recap, homework };
+}
+
+export function gradeHomeworkSubmission(
+  hw: HomeworkAssignment,
+  studentName: string,
+  answers: Record<string, string | number>
+): HomeworkSubmission {
+  let score = 0;
+  for (const q of hw.questions) {
+    const ans = answers[q.id];
+    if (q.type === 'mcq') {
+      if (Number(ans) === q.correctIndex) score += 1;
+    } else if (typeof ans === 'string' && ans.trim().length >= 8) {
+      // Short answer effort/keyword check
+      score += 1;
+    }
+  }
+
+  const submission: HomeworkSubmission = {
+    id: makeId('hwsub'),
+    homeworkId: hw.id,
+    studentName: studentName.trim() || 'Student',
+    answers,
+    score,
+    total: hw.questions.length,
+    submittedAt: Date.now(),
+  };
+  luminaDb.saveHomeworkSubmission(submission);
+  return submission;
+}
+
+export function buildAnkiTsv(room: RoomState): string {
+  const notesArts = room.artifacts.filter((a): a is NotesArtifact => a.kind === 'notes');
+  const rows: string[] = [];
+  for (const art of notesArts) {
+    for (const fc of art.flashcards) {
+      const f = fc.front.replace(/\t|\n/g, ' ');
+      const b = fc.back.replace(/\t|\n/g, ' ');
+      const tag = fc.tag.replace(/\s+/g, '_');
+      rows.push(`${f}\t${b}\t${tag}`);
+    }
+  }
+  if (rows.length === 0) {
+    for (const sig of room.intelligence.examSignals) {
+      rows.push(`${sig.concept.replace(/\t|\n/g, ' ')}\t${sig.quote.replace(/\t|\n/g, ' ')}\tExamSignal`);
+    }
+  }
+  return rows.join('\n');
+}
+
+export function buildGradebookCsv(
+  room: RoomState,
+  quizResults: Record<string, QuizAggregatedResults>,
+  hwSubmissions: HomeworkSubmission[]
+): string {
+  const lines: string[] = ['Student Name,Pulse Status,Homework Score,Homework Submitted At'];
+  for (const st of room.students) {
+    const sub = hwSubmissions.find((s) => s.studentName.toLowerCase() === st.name.toLowerCase());
+    const hwScore = sub ? `${sub.score}/${sub.total}` : 'Not submitted';
+    const hwAt = sub ? new Date(sub.submittedAt).toISOString() : '';
+    lines.push(`"${st.name.replace(/"/g, '""')}",${st.pulse},${hwScore},${hwAt}`);
+  }
+  const quizzes = room.artifacts.filter((a): a is QuizArtifact => a.kind === 'quiz');
+  if (quizzes.length > 0) {
+    lines.push('');
+    lines.push('Quiz Title,Responses,Average Score,Total Questions');
+    for (const qz of quizzes) {
+      const res = quizResults[qz.id];
+      lines.push(
+        `"${qz.title.replace(/"/g, '""')}",${res?.totalResponses ?? 0},${res?.averageScore ?? 0},${qz.questions.length}`
+      );
+    }
+  }
+  return lines.join('\n');
+}

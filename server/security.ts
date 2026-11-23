@@ -1,0 +1,307 @@
+import cors from 'cors';
+import type { NextFunction, Request, Response } from 'express';
+import net from 'node:net';
+import type { AuthUser, RtcConfigResponse } from '../shared/types';
+import { getEnvAIStatus } from './ai/providerRunner';
+
+export type RequestWithAuth = Request & { authUser?: AuthUser | null };
+
+interface CounterBucket {
+  count: number;
+  resetAt: number;
+}
+
+interface DailyBucket {
+  dayKey: string;
+  count: number;
+}
+
+const minuteGeneralBuckets = new Map<string, CounterBucket>();
+const minuteAiBuckets = new Map<string, CounterBucket>();
+const authWindowBuckets = new Map<string, CounterBucket>();
+const dailyAiBuckets = new Map<string, DailyBucket>();
+
+function currentUtcDayKey(now = Date.now()): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function nextUtcMidnightTs(now = Date.now()): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
+}
+
+// Prune expired buckets periodically without holding the Node event loop open
+setInterval(() => {
+  const now = Date.now();
+  const today = currentUtcDayKey(now);
+  for (const [k, b] of minuteGeneralBuckets.entries()) {
+    if (b.resetAt <= now) minuteGeneralBuckets.delete(k);
+  }
+  for (const [k, b] of minuteAiBuckets.entries()) {
+    if (b.resetAt <= now) minuteAiBuckets.delete(k);
+  }
+  for (const [k, b] of authWindowBuckets.entries()) {
+    if (b.resetAt <= now) authWindowBuckets.delete(k);
+  }
+  for (const [k, b] of dailyAiBuckets.entries()) {
+    if (b.dayKey !== today) dailyAiBuckets.delete(k);
+  }
+}, 5 * 60 * 1000).unref();
+
+function getPositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+export function getRateLimitConfig() {
+  return {
+    apiRateLimitPerMin: getPositiveIntEnv('API_RATE_LIMIT_PER_MIN', 180),
+    aiRateLimitPerMin: getPositiveIntEnv('AI_RATE_LIMIT_PER_MIN', 30),
+    aiDailyQuotaPerIp: getPositiveIntEnv('AI_DAILY_QUOTA_PER_IP', 250),
+  };
+}
+
+function isPrivateLanHostname(hostname: string): boolean {
+  const clean = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (clean === 'localhost' || clean === '127.0.0.1' || clean === '::1') return true;
+  if (net.isIPv4(clean)) {
+    const [a, b] = clean.split('.').map(Number);
+    if (a === 10 || a === 127) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+  return false;
+}
+
+function getAllowedOriginsList(): string[] {
+  const raw = process.env.ALLOWED_ORIGINS?.trim();
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+    .filter(Boolean);
+}
+
+export function getCorsMode(): 'allowlist' | 'same-origin' | 'dev-open' {
+  if (getAllowedOriginsList().length > 0) return 'allowlist';
+  return process.env.NODE_ENV === 'production' ? 'same-origin' : 'dev-open';
+}
+
+export function isOriginAllowed(origin: string | undefined, hostHeader?: string): boolean {
+  if (!origin) return true;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  const normalizedOrigin = parsed.origin.toLowerCase();
+  const allowlist = getAllowedOriginsList();
+  if (allowlist.length > 0) {
+    return allowlist.includes(normalizedOrigin);
+  }
+
+  const hostNorm = hostHeader?.trim().toLowerCase();
+  if (hostNorm && parsed.host.toLowerCase() === hostNorm) {
+    return true;
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    return isPrivateLanHostname(parsed.hostname);
+  }
+
+  return false;
+}
+
+export function createCorsMiddleware() {
+  return cors((req, callback) => {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    if (isOriginAllowed(origin, host)) {
+      callback(null, { origin: true, credentials: true });
+    } else {
+      callback(new Error(`Origin "${origin}" is not allowed by CORS policy.`));
+    }
+  });
+}
+
+export function securityHeadersMiddleware(req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' ws: wss: https:; worker-src 'self' blob:; frame-src 'self' blob: data:; media-src 'self' blob: mediastream:; object-src 'none'; base-uri 'self'"
+  );
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  if (process.env.NODE_ENV === 'production' && isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+}
+
+export function getClientIdentity(req: RequestWithAuth): string {
+  if (req.authUser?.id) return `user:${req.authUser.id}`;
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  return `ip:${ip}`;
+}
+
+function consumeFixedWindow(
+  buckets: Map<string, CounterBucket>,
+  key: string,
+  limit: number,
+  windowMs: number
+): { allowed: boolean; remaining: number; resetAt: number } {
+  const now = Date.now();
+  const existing = buckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    const next: CounterBucket = { count: 1, resetAt: now + windowMs };
+    buckets.set(key, next);
+    return { allowed: true, remaining: Math.max(0, limit - 1), resetAt: next.resetAt };
+  }
+  if (existing.count >= limit) {
+    return { allowed: false, remaining: 0, resetAt: existing.resetAt };
+  }
+  existing.count += 1;
+  return {
+    allowed: true,
+    remaining: Math.max(0, limit - existing.count),
+    resetAt: existing.resetAt,
+  };
+}
+
+export function generalApiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  if (req.path === '/health') {
+    next();
+    return;
+  }
+  const { apiRateLimitPerMin } = getRateLimitConfig();
+  const key = getClientIdentity(req as RequestWithAuth);
+  const hit = consumeFixedWindow(minuteGeneralBuckets, key, apiRateLimitPerMin, 60 * 1000);
+  res.setHeader('X-RateLimit-Limit', String(apiRateLimitPerMin));
+  res.setHeader('X-RateLimit-Remaining', String(hit.remaining));
+  res.setHeader('X-RateLimit-Reset', String(Math.ceil(hit.resetAt / 1000)));
+  if (!hit.allowed) {
+    const retryAfterSec = Math.max(1, Math.ceil((hit.resetAt - Date.now()) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: `API rate limit reached (${apiRateLimitPerMin} req/min). Please retry in ${retryAfterSec}s.`,
+    });
+    return;
+  }
+  next();
+}
+
+export function authRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const limit = 20;
+  const hit = consumeFixedWindow(authWindowBuckets, `auth:${ip}`, limit, 15 * 60 * 1000);
+  res.setHeader('X-RateLimit-Limit', String(limit));
+  res.setHeader('X-RateLimit-Remaining', String(hit.remaining));
+  res.setHeader('X-RateLimit-Reset', String(Math.ceil(hit.resetAt / 1000)));
+  if (!hit.allowed) {
+    const retryAfterSec = Math.max(1, Math.ceil((hit.resetAt - Date.now()) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: 'Too many authentication attempts. Please wait a few minutes and try again.',
+    });
+    return;
+  }
+  next();
+}
+
+export function aiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const { aiRateLimitPerMin, aiDailyQuotaPerIp } = getRateLimitConfig();
+  const key = getClientIdentity(req as RequestWithAuth);
+
+  const minHit = consumeFixedWindow(minuteAiBuckets, key, aiRateLimitPerMin, 60 * 1000);
+  res.setHeader('X-RateLimit-Limit', String(aiRateLimitPerMin));
+  res.setHeader('X-RateLimit-Remaining', String(minHit.remaining));
+  res.setHeader('X-RateLimit-Reset', String(Math.ceil(minHit.resetAt / 1000)));
+
+  if (!minHit.allowed) {
+    const retryAfterSec = Math.max(1, Math.ceil((minHit.resetAt - Date.now()) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: `AI rate limit reached (${aiRateLimitPerMin} requests/min). Please wait ${retryAfterSec}s.`,
+    });
+    return;
+  }
+
+  const body = (req.body || {}) as { geminiKey?: string; anthropicKey?: string };
+  const hasCallerOwnKey = Boolean(body.geminiKey?.trim() || body.anthropicKey?.trim());
+  const envStatus = getEnvAIStatus();
+  const serverHasPaidKeys = envStatus.geminiConfiguredInEnv || envStatus.anthropicConfiguredInEnv;
+
+  if (!hasCallerOwnKey && serverHasPaidKeys) {
+    const today = currentUtcDayKey();
+    const existing = dailyAiBuckets.get(key);
+    if (!existing || existing.dayKey !== today) {
+      dailyAiBuckets.set(key, { dayKey: today, count: 1 });
+    } else if (existing.count >= aiDailyQuotaPerIp) {
+      const resetsAt = nextUtcMidnightTs();
+      const retryAfterSec = Math.max(1, Math.ceil((resetsAt - Date.now()) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: `Daily server AI quota reached (${aiDailyQuotaPerIp}/day). Add your own API key in AI Settings to continue without limits.`,
+      });
+      return;
+    } else {
+      existing.count += 1;
+    }
+  }
+
+  next();
+}
+
+export function getClientAiQuotaStatus(req: RequestWithAuth): {
+  limit: number;
+  used: number;
+  remaining: number;
+  resetsAt: number;
+} {
+  const { aiDailyQuotaPerIp } = getRateLimitConfig();
+  const key = getClientIdentity(req);
+  const today = currentUtcDayKey();
+  const bucket = dailyAiBuckets.get(key);
+  const used = bucket && bucket.dayKey === today ? bucket.count : 0;
+  return {
+    limit: aiDailyQuotaPerIp,
+    used,
+    remaining: Math.max(0, aiDailyQuotaPerIp - used),
+    resetsAt: nextUtcMidnightTs(),
+  };
+}
+
+export function getRtcConfig(): RtcConfigResponse {
+  const iceServers: RtcConfigResponse['iceServers'] = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
+
+  const turnRaw = process.env.WEBRTC_TURN_URLS?.trim();
+  let turnConfigured = false;
+  if (turnRaw) {
+    const urls = turnRaw
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (urls.length > 0) {
+      const username = process.env.WEBRTC_TURN_USERNAME?.trim();
+      const credential = process.env.WEBRTC_TURN_CREDENTIAL?.trim();
+      iceServers.push({
+        urls: urls.length === 1 ? urls[0] : urls,
+        ...(username ? { username } : {}),
+        ...(credential ? { credential } : {}),
+      });
+      turnConfigured = true;
+    }
+  }
+
+  return { iceServers, turnConfigured };
+}

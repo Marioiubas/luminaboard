@@ -1,0 +1,1408 @@
+import crypto from 'node:crypto';
+import {
+  AIArtifact,
+  BoardBackground,
+  BoardElement,
+  BoardPage,
+  ClassTimerState,
+  ClassroomIntelligence,
+  ConfusionPin,
+  ImportedSource,
+  PinnedWidget,
+  PulseStatus,
+  QuickPoll,
+  QuizAggregatedResults,
+  QuizArtifact,
+  QuizSubmission,
+  RoomState,
+  RoomSummary,
+  SessionMode,
+  StudentMiniBoard,
+  StudentPresence,
+  StudentQuestion,
+  TemplateId,
+  TimelineSnapshot,
+  TopicAnalyticsRecord,
+  TranscriptSegment,
+  WaitingStudent,
+} from '../shared/types';
+import { luminaDb, type ViewerScope } from './db';
+import { buildTemplatePage } from './templates';
+
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MAX_SNAPSHOTS = 40;
+const MAX_TRANSCRIPT = 250;
+
+export interface InternalRoom {
+  state: RoomState;
+  teacherToken: string;
+  ownerUserId?: string | null;
+  quizSubmissions: Map<string, Map<string, QuizSubmission>>; // artifactId -> (clientId -> submission)
+  admittedClientIds: Set<string>;
+}
+
+function generateCode(length = 6): string {
+  let code = '';
+  for (let i = 0; i < length; i++) {
+    code += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+  }
+  return code;
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+export function createEmptyIntelligence(): ClassroomIntelligence {
+  return {
+    updatedAt: 0,
+    providerUsed: 'Idle',
+    backgroundNotes: [],
+    examSignals: [],
+    spottedQuestions: [],
+    blindSpots: [],
+    topicConfusion: [],
+    studentClarifications: [],
+  };
+}
+
+function normalizeHydratedState(state: RoomState): RoomState {
+  return {
+    ...state,
+    teacherConnected: false,
+    screenShareActive: false,
+    latestScreenFrame: null,
+    students: (state.students || []).map((s) => ({ ...s, online: false })),
+    pinnedWidgets: state.pinnedWidgets || [],
+    confusionPins: state.confusionPins || [],
+    chalkHolderClientId: null,
+    artifactSyncMode: state.artifactSyncMode || 'follow_teacher',
+    artifactSyncStates: state.artifactSyncStates || {},
+    listenerActive: false,
+    transcript: state.transcript || [],
+    intelligence: state.intelligence || createEmptyIntelligence(),
+    sessionMode: state.sessionMode || 'classroom',
+    courseId: state.courseId ?? null,
+    locked: Boolean(state.locked),
+    waitingStudents: [],
+    coDrawEnabled: Boolean(state.coDrawEnabled),
+    examLockActive: Boolean(state.examLockActive),
+    sessionStartedAt: state.sessionStartedAt || state.createdAt || Date.now(),
+    sources: state.sources || [],
+    miniBoardPrompt: state.miniBoardPrompt || null,
+    miniBoards: state.miniBoards || {},
+    audioParticipants: [],
+    classTimer: state.classTimer ?? null,
+  };
+}
+
+function elementIntersectsRect(
+  el: BoardElement,
+  rect: { x: number; y: number; w: number; h: number }
+): boolean {
+  const rx2 = rect.x + rect.w;
+  const ry2 = rect.y + rect.h;
+  if (el.kind === 'stroke') {
+    return el.points.some((p) => p.x >= rect.x && p.x <= rx2 && p.y >= rect.y && p.y <= ry2);
+  }
+  if (el.kind === 'shape') {
+    const cx = (el.x1 + el.x2) / 2;
+    const cy = (el.y1 + el.y2) / 2;
+    return cx >= rect.x && cx <= rx2 && cy >= rect.y && cy <= ry2;
+  }
+  if (el.kind === 'text' || el.kind === 'math') {
+    return el.x >= rect.x && el.x <= rx2 && el.y >= rect.y && el.y <= ry2;
+  }
+  return false;
+}
+
+class RoomManager {
+  private rooms = new Map<string, InternalRoom>();
+  private saveTimers = new Map<string, NodeJS.Timeout>();
+
+  constructor() {
+    const saved = luminaDb.loadAllRooms();
+    for (const row of saved) {
+      const subMap = new Map<string, Map<string, QuizSubmission>>();
+      for (const [artId, entries] of Object.entries(row.submissions || {})) {
+        subMap.set(artId, new Map(Object.entries(entries)));
+      }
+      this.rooms.set(row.code, {
+        state: normalizeHydratedState(row.state),
+        teacherToken: row.teacherToken,
+        ownerUserId: row.ownerUserId ?? null,
+        quizSubmissions: subMap,
+        admittedClientIds: new Set(
+          (row.state.students || []).map((s) => s.clientId)
+        ),
+      });
+    }
+  }
+
+  private scheduleSave(code: string): void {
+    const key = code.trim().toUpperCase();
+    const prev = this.saveTimers.get(key);
+    if (prev) clearTimeout(prev);
+    const timer = setTimeout(() => {
+      this.saveTimers.delete(key);
+      this.flushSave(key);
+    }, 300);
+    this.saveTimers.set(key, timer);
+  }
+
+  private flushSave(code: string): void {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return;
+    luminaDb.saveRoom(
+      internal.state,
+      internal.teacherToken,
+      internal.quizSubmissions,
+      internal.ownerUserId
+    );
+  }
+
+  flushAllSaves(): void {
+    for (const [code, timer] of this.saveTimers.entries()) {
+      clearTimeout(timer);
+      this.saveTimers.delete(code);
+      this.flushSave(code);
+    }
+  }
+
+  createRoom(opts?: {
+    title?: string;
+    subject?: string;
+    templateId?: TemplateId;
+    sessionMode?: SessionMode;
+    courseId?: string | null;
+    locked?: boolean;
+    coDrawEnabled?: boolean;
+    background?: BoardBackground;
+    ownerUserId?: string | null;
+  }): { room: RoomState; teacherToken: string } {
+    let code = generateCode();
+    while (this.rooms.has(code)) {
+      code = generateCode();
+    }
+
+    const now = Date.now();
+    const initialPage: BoardPage = opts?.templateId
+      ? buildTemplatePage(opts.templateId)
+      : {
+          id: makeId('page'),
+          title: 'Slide 1',
+          background: opts?.background || 'dots',
+          elements: [],
+          createdAt: now,
+        };
+    if (opts?.templateId && opts?.background) {
+      initialPage.background = opts.background;
+    }
+
+    const sessionMode: SessionMode = opts?.sessionMode || 'classroom';
+    const coDrawEnabled =
+      opts?.coDrawEnabled !== undefined ? opts.coDrawEnabled : sessionMode === 'tutoring';
+
+    const teacherToken = crypto.randomBytes(16).toString('hex');
+    const state: RoomState = {
+      code,
+      title: opts?.title?.trim() || 'Live Classroom Session',
+      subject: opts?.subject?.trim() || 'General STEM',
+      createdAt: now,
+      teacherConnected: false,
+      pages: [initialPage],
+      currentPageId: initialPage.id,
+      snapshots: [],
+      artifacts: [],
+      activeArtifactId: null,
+      screenShareActive: false,
+      latestScreenFrame: null,
+      students: [],
+      activePoll: null,
+      questions: [],
+      pinnedWidgets: [],
+      confusionPins: [],
+      chalkHolderClientId: null,
+      artifactSyncMode: 'follow_teacher',
+      artifactSyncStates: {},
+      listenerActive: false,
+      transcript: [],
+      intelligence: createEmptyIntelligence(),
+      sessionMode,
+      courseId: opts?.courseId || null,
+      locked: Boolean(opts?.locked),
+      waitingStudents: [],
+      coDrawEnabled,
+      examLockActive: false,
+      sessionStartedAt: now,
+      sources: [],
+      miniBoardPrompt: null,
+      miniBoards: {},
+      audioParticipants: [],
+      classTimer: null,
+    };
+
+    this.rooms.set(code, {
+      state,
+      teacherToken,
+      ownerUserId: opts?.ownerUserId ?? null,
+      quizSubmissions: new Map(),
+      admittedClientIds: new Set(),
+    });
+    this.flushSave(code);
+
+    if (opts?.courseId) {
+      const course = luminaDb.getCourseById(opts.courseId);
+      if (course) {
+        luminaDb.saveCourse({ ...course, activeRoomCode: code, updatedAt: now });
+      }
+    }
+
+    return { room: state, teacherToken };
+  }
+
+  duplicateRoom(
+    sourceCode: string,
+    ownerUserId?: string | null
+  ): { room: RoomState; teacherToken: string } | undefined {
+    const source = this.getInternalRoom(sourceCode);
+    if (!source) return undefined;
+
+    let code = generateCode();
+    while (this.rooms.has(code)) {
+      code = generateCode();
+    }
+
+    const now = Date.now();
+    const clonedPages = JSON.parse(JSON.stringify(source.state.pages)) as BoardPage[];
+    const clonedArtifacts = JSON.parse(JSON.stringify(source.state.artifacts)) as AIArtifact[];
+    clonedArtifacts.forEach((a) => {
+      a.liveOnStudents = false;
+      if (a.kind === 'quiz') a.revealed = false;
+    });
+
+    const teacherToken = crypto.randomBytes(16).toString('hex');
+    const state: RoomState = {
+      code,
+      title: `${source.state.title} (Copy)`,
+      subject: source.state.subject,
+      createdAt: now,
+      teacherConnected: false,
+      pages: clonedPages,
+      currentPageId: clonedPages[0]?.id || '',
+      snapshots: [],
+      artifacts: clonedArtifacts,
+      activeArtifactId: null,
+      screenShareActive: false,
+      latestScreenFrame: null,
+      students: [],
+      activePoll: null,
+      questions: [],
+      pinnedWidgets: JSON.parse(JSON.stringify(source.state.pinnedWidgets || [])) as PinnedWidget[],
+      confusionPins: [],
+      chalkHolderClientId: null,
+      artifactSyncMode: 'follow_teacher',
+      artifactSyncStates: {},
+      listenerActive: false,
+      transcript: [],
+      intelligence: createEmptyIntelligence(),
+      sessionMode: source.state.sessionMode || 'classroom',
+      courseId: source.state.courseId ?? null,
+      locked: Boolean(source.state.locked),
+      waitingStudents: [],
+      coDrawEnabled: Boolean(source.state.coDrawEnabled),
+      examLockActive: false,
+      sessionStartedAt: now,
+      sources: JSON.parse(JSON.stringify(source.state.sources || [])) as ImportedSource[],
+      miniBoardPrompt: null,
+      miniBoards: {},
+      audioParticipants: [],
+      classTimer: null,
+    };
+
+    this.rooms.set(code, {
+      state,
+      teacherToken,
+      ownerUserId: ownerUserId ?? source.ownerUserId ?? null,
+      quizSubmissions: new Map(),
+      admittedClientIds: new Set(),
+    });
+    this.flushSave(code);
+
+    return { room: state, teacherToken };
+  }
+
+  deleteRoom(code: string): boolean {
+    const key = code.trim().toUpperCase();
+    const timer = this.saveTimers.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      this.saveTimers.delete(key);
+    }
+    this.rooms.delete(key);
+    return luminaDb.deleteRoom(key);
+  }
+
+  listRoomSummaries(scope?: ViewerScope): RoomSummary[] {
+    return luminaDb.listRoomSummaries(scope);
+  }
+
+  getTopConfusingTopics(limit = 8): TopicAnalyticsRecord[] {
+    return luminaDb.getTopConfusingTopics(limit);
+  }
+
+  getInternalRoom(code: string): InternalRoom | undefined {
+    return this.rooms.get(code.trim().toUpperCase());
+  }
+
+  getRoom(code: string): RoomState | undefined {
+    return this.getInternalRoom(code)?.state;
+  }
+
+  verifyTeacherToken(code: string, token?: string): boolean {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return false;
+    return Boolean(token && internal.teacherToken === token);
+  }
+
+  setTeacherConnected(code: string, connected: boolean): RoomState | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    internal.state.teacherConnected = connected;
+    return internal.state;
+  }
+
+  upsertStudent(code: string, clientId: string, name: string): StudentPresence | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const now = Date.now();
+    const existing = internal.state.students.find((s) => s.clientId === clientId);
+    if (existing) {
+      existing.name = name.trim() || existing.name;
+      existing.online = true;
+      existing.lastActiveAt = now;
+      this.scheduleSave(code);
+      return existing;
+    }
+    const created: StudentPresence = {
+      clientId,
+      name: name.trim() || `Student ${internal.state.students.length + 1}`,
+      pulse: 'following',
+      online: true,
+      joinedAt: now,
+      lastActiveAt: now,
+    };
+    internal.state.students.push(created);
+    this.scheduleSave(code);
+    return created;
+  }
+
+  markStudentOffline(code: string, clientId: string): StudentPresence[] | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const student = internal.state.students.find((s) => s.clientId === clientId);
+    if (student) {
+      student.online = false;
+      student.lastActiveAt = Date.now();
+    }
+    if (internal.state.chalkHolderClientId === clientId) {
+      internal.state.chalkHolderClientId = null;
+    }
+    this.scheduleSave(code);
+    return internal.state.students;
+  }
+
+  updateStudentPulse(code: string, clientId: string, pulse: PulseStatus): StudentPresence[] | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const student = internal.state.students.find((s) => s.clientId === clientId);
+    if (student) {
+      student.pulse = pulse;
+      student.lastActiveAt = Date.now();
+    }
+    this.scheduleSave(code);
+    return internal.state.students;
+  }
+
+  setChalkHolder(code: string, studentClientId: string | null): string | null | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.chalkHolderClientId = studentClientId;
+    this.scheduleSave(code);
+    return room.chalkHolderClientId;
+  }
+
+  getPage(code: string, pageId?: string): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const targetId = pageId || room.currentPageId;
+    return room.pages.find((p) => p.id === targetId);
+  }
+
+  addPage(code: string, title?: string, background: BoardBackground = 'dots'): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const page: BoardPage = {
+      id: makeId('page'),
+      title: title?.trim() || `Slide ${room.pages.length + 1}`,
+      background,
+      elements: [],
+      createdAt: Date.now(),
+    };
+    room.pages.push(page);
+    room.currentPageId = page.id;
+    this.scheduleSave(code);
+    return page;
+  }
+
+  importImagePages(
+    code: string,
+    pagesPayload: Array<{
+      title: string;
+      background: BoardBackground;
+      imageDataUrl: string;
+      width: number;
+      height: number;
+    }>
+  ): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room || pagesPayload.length === 0) return undefined;
+    const now = Date.now();
+    let firstCreated: BoardPage | undefined;
+
+    for (const item of pagesPayload) {
+      const scale = Math.min(1520 / Math.max(1, item.width), 840 / Math.max(1, item.height));
+      const dw = Math.round(item.width * scale);
+      const dh = Math.round(item.height * scale);
+      const page: BoardPage = {
+        id: makeId('page'),
+        title: item.title,
+        background: item.background,
+        elements: [
+          {
+            id: makeId('img'),
+            kind: 'image',
+            x: Math.round((1600 - dw) / 2),
+            y: Math.round((900 - dh) / 2),
+            width: dw,
+            height: dh,
+            dataUrl: item.imageDataUrl,
+            label: item.title,
+            createdAt: now,
+          },
+        ],
+        createdAt: now,
+      };
+      room.pages.push(page);
+      if (!firstCreated) firstCreated = page;
+    }
+
+    if (firstCreated) {
+      room.currentPageId = firstCreated.id;
+    }
+    this.scheduleSave(code);
+    return firstCreated;
+  }
+
+  switchPage(code: string, pageId: string): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const page = room.pages.find((p) => p.id === pageId);
+    if (!page) return undefined;
+    room.currentPageId = page.id;
+    this.scheduleSave(code);
+    return page;
+  }
+
+  loadTemplate(code: string, templateId: TemplateId): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const page = buildTemplatePage(templateId);
+    room.pages.push(page);
+    room.currentPageId = page.id;
+    this.scheduleSave(code);
+    return page;
+  }
+
+  addElement(code: string, pageId: string, element: BoardElement): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    const existingIdx = page.elements.findIndex((el) => el.id === element.id);
+    if (existingIdx >= 0) {
+      page.elements[existingIdx] = element;
+    } else {
+      page.elements.push(element);
+    }
+    this.scheduleSave(code);
+    return page;
+  }
+
+  deleteElement(code: string, pageId: string, elementId: string): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    page.elements = page.elements.filter((el) => el.id !== elementId);
+    this.scheduleSave(code);
+    return page;
+  }
+
+  replaceElementsInRect(
+    code: string,
+    pageId: string,
+    rect: { x: number; y: number; w: number; h: number },
+    replacement: BoardElement
+  ): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    page.elements = page.elements.filter((el) => !elementIntersectsRect(el, rect));
+    page.elements.push(replacement);
+    this.scheduleSave(code);
+    return page;
+  }
+
+  undoLastElement(code: string, pageId: string): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    page.elements.pop();
+    this.scheduleSave(code);
+    return page;
+  }
+
+  clearPage(code: string, pageId: string): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    page.elements = [];
+    this.scheduleSave(code);
+    return page;
+  }
+
+  setBackground(code: string, pageId: string, background: BoardBackground): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    if (!page) return undefined;
+    page.background = background;
+    this.scheduleSave(code);
+    return page;
+  }
+
+  setScreenShareStatus(code: string, active: boolean): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    room.screenShareActive = active;
+    if (!active) {
+      room.latestScreenFrame = null;
+    }
+  }
+
+  setScreenFrame(code: string, frameDataUrl: string): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    room.latestScreenFrame = frameDataUrl;
+  }
+
+  addSnapshot(code: string, snapshot: TimelineSnapshot): TimelineSnapshot | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    // Attach recent transcript snippet if caller didn't specify one
+    if (!snapshot.transcriptSnippet && room.transcript.length > 0) {
+      const recent = room.transcript.slice(-2).map((t) => t.text).join(' ');
+      if (recent) snapshot.transcriptSnippet = recent.slice(0, 180);
+    }
+    room.snapshots.push(snapshot);
+    if (room.snapshots.length > MAX_SNAPSHOTS) {
+      room.snapshots.splice(0, room.snapshots.length - MAX_SNAPSHOTS);
+    }
+    this.scheduleSave(code);
+    return snapshot;
+  }
+
+  publishArtifact(code: string, artifact: AIArtifact): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const idx = room.artifacts.findIndex((a) => a.id === artifact.id);
+    if (idx >= 0) {
+      room.artifacts[idx] = artifact;
+    } else {
+      room.artifacts.unshift(artifact);
+    }
+    if (artifact.liveOnStudents) {
+      room.activeArtifactId = artifact.id;
+    }
+    this.scheduleSave(code);
+    return room;
+  }
+
+  focusArtifact(code: string, artifactId: string | null): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    if (artifactId === null) {
+      room.activeArtifactId = null;
+      this.scheduleSave(code);
+      return room;
+    }
+    const target = room.artifacts.find((a) => a.id === artifactId);
+    if (!target) return undefined;
+    target.liveOnStudents = true;
+    room.activeArtifactId = target.id;
+    this.scheduleSave(code);
+    return room;
+  }
+
+  deleteArtifact(code: string, artifactId: string): RoomState | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    internal.state.artifacts = internal.state.artifacts.filter((a) => a.id !== artifactId);
+    internal.state.pinnedWidgets = internal.state.pinnedWidgets.filter(
+      (w) => w.artifactId !== artifactId
+    );
+    internal.quizSubmissions.delete(artifactId);
+    if (internal.state.activeArtifactId === artifactId) {
+      internal.state.activeArtifactId = null;
+    }
+    this.scheduleSave(code);
+    return internal.state;
+  }
+
+  setSyncMode(code: string, mode: 'follow_teacher' | 'student_sandbox'): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.artifactSyncMode = mode;
+    this.scheduleSave(code);
+    return room;
+  }
+
+  setArtifactSyncState(
+    code: string,
+    artifactId: string,
+    state: Record<string, number | boolean>
+  ): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    room.artifactSyncStates[artifactId] = state;
+    this.scheduleSave(code);
+  }
+
+  pinWidget(code: string, widget: PinnedWidget): PinnedWidget[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const idx = room.pinnedWidgets.findIndex((w) => w.id === widget.id);
+    if (idx >= 0) {
+      room.pinnedWidgets[idx] = widget;
+    } else {
+      room.pinnedWidgets.push(widget);
+    }
+    this.scheduleSave(code);
+    return room.pinnedWidgets;
+  }
+
+  updateWidget(
+    code: string,
+    widgetId: string,
+    patch: Partial<Pick<PinnedWidget, 'x' | 'y' | 'width' | 'height'>>
+  ): PinnedWidget[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.pinnedWidgets = room.pinnedWidgets.map((w) =>
+      w.id === widgetId ? { ...w, ...patch } : w
+    );
+    this.scheduleSave(code);
+    return room.pinnedWidgets;
+  }
+
+  unpinWidget(code: string, widgetId: string): PinnedWidget[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.pinnedWidgets = room.pinnedWidgets.filter((w) => w.id !== widgetId);
+    this.scheduleSave(code);
+    return room.pinnedWidgets;
+  }
+
+  addConfusionPin(
+    code: string,
+    pageId: string,
+    clientId: string,
+    x: number,
+    y: number,
+    note?: string,
+    topic?: string
+  ): ConfusionPin[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const pageTitle = room.pages.find((p) => p.id === pageId)?.title || room.subject;
+    const resolvedTopic = topic?.trim() || pageTitle;
+    const pin: ConfusionPin = {
+      id: makeId('pin'),
+      pageId,
+      x: Math.round(x),
+      y: Math.round(y),
+      clientId,
+      note: note?.trim() || undefined,
+      topic: resolvedTopic,
+      createdAt: Date.now(),
+      resolved: false,
+    };
+    room.confusionPins.push(pin);
+    luminaDb.recordTopicConfusion(resolvedTopic, 1, 0, note?.trim() || '');
+    this.scheduleSave(code);
+    return room.confusionPins;
+  }
+
+  resolveConfusionPins(
+    code: string,
+    pageId: string,
+    opts: { pinIds?: string[]; x?: number; y?: number; radius?: number }
+  ): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const now = Date.now();
+    const radius = opts.radius ?? 180;
+    const resolvedNotes: string[] = [];
+    let resolvedCount = 0;
+
+    room.confusionPins = room.confusionPins.map((pin) => {
+      if (pin.resolved || pin.pageId !== pageId) return pin;
+      const byId = opts.pinIds && opts.pinIds.includes(pin.id);
+      const byDist =
+        typeof opts.x === 'number' &&
+        typeof opts.y === 'number' &&
+        Math.hypot(pin.x - opts.x, pin.y - opts.y) <= radius;
+      const resolveAllOnPage =
+        !opts.pinIds && typeof opts.x !== 'number' && typeof opts.y !== 'number';
+      if (byId || byDist || resolveAllOnPage) {
+        resolvedCount += 1;
+        if (pin.note) resolvedNotes.push(pin.note);
+        luminaDb.recordTopicConfusion(pin.topic || room.subject, 0, 1, '');
+        return { ...pin, resolved: true, resolvedAt: now };
+      }
+      return pin;
+    });
+
+    if (resolvedCount > 0) {
+      const pageTitle = room.pages.find((p) => p.id === pageId)?.title || room.subject;
+      room.intelligence.studentClarifications.unshift({
+        id: makeId('clar'),
+        topic: pageTitle,
+        beforeConfusion:
+          resolvedNotes.length > 0
+            ? `${resolvedCount} confusion pin(s): "${resolvedNotes.slice(0, 2).join('; ')}"`
+            : `${resolvedCount} student confusion pin(s) on ${pageTitle}`,
+        nowClear: 'Teacher walked through this section on the board and marked it clarified.',
+        examRelevance: room.intelligence.examSignals.length > 0,
+        timestamp: now,
+      });
+      room.intelligence.studentClarifications = room.intelligence.studentClarifications.slice(0, 12);
+    }
+
+    this.scheduleSave(code);
+    return room;
+  }
+
+  setListenerActive(code: string, active: boolean): boolean | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.listenerActive = active;
+    this.scheduleSave(code);
+    return room.listenerActive;
+  }
+
+  addTranscriptSegment(code: string, segment: TranscriptSegment): TranscriptSegment | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.transcript.push(segment);
+    if (room.transcript.length > MAX_TRANSCRIPT) {
+      room.transcript.splice(0, room.transcript.length - MAX_TRANSCRIPT);
+    }
+    this.scheduleSave(code);
+    return segment;
+  }
+
+  updateIntelligence(code: string, next: ClassroomIntelligence): ClassroomIntelligence | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    // Preserve teacher-resolved board clarifications so analysis doesn't wipe them
+    const existingClarifications = room.intelligence?.studentClarifications || [];
+    const mergedClarifications = [...next.studentClarifications];
+    for (const c of existingClarifications) {
+      if (!mergedClarifications.some((m) => m.id === c.id)) {
+        mergedClarifications.push(c);
+      }
+    }
+    room.intelligence = {
+      ...next,
+      studentClarifications: mergedClarifications.slice(0, 12),
+    };
+    for (const tc of next.topicConfusion) {
+      luminaDb.recordTopicConfusion(tc.topic, 0, 0, tc.topMisconception);
+    }
+    this.scheduleSave(code);
+    return room.intelligence;
+  }
+
+  dismissBlindSpot(code: string, blindSpotId: string): ClassroomIntelligence | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.intelligence = {
+      ...room.intelligence,
+      blindSpots: room.intelligence.blindSpots.map((b) =>
+        b.id === blindSpotId ? { ...b, dismissed: true } : b
+      ),
+    };
+    this.scheduleSave(code);
+    return room.intelligence;
+  }
+
+  toggleQuizReveal(code: string, artifactId: string, revealed: boolean): QuizArtifact | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const artifact = room.artifacts.find((a) => a.id === artifactId);
+    if (!artifact || artifact.kind !== 'quiz') return undefined;
+    artifact.revealed = revealed;
+    this.scheduleSave(code);
+    return artifact;
+  }
+
+  submitQuiz(
+    code: string,
+    artifactId: string,
+    clientId: string,
+    studentName: string,
+    answers: number[]
+  ): { submission: QuizSubmission; results: QuizAggregatedResults } | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const artifact = internal.state.artifacts.find((a) => a.id === artifactId);
+    if (!artifact || artifact.kind !== 'quiz') return undefined;
+
+    let score = 0;
+    artifact.questions.forEach((q, idx) => {
+      if (answers[idx] === q.correctIndex) score += 1;
+    });
+
+    const submission: QuizSubmission = {
+      clientId,
+      studentName,
+      answers,
+      score,
+      total: artifact.questions.length,
+      submittedAt: Date.now(),
+    };
+
+    let map = internal.quizSubmissions.get(artifactId);
+    if (!map) {
+      map = new Map();
+      internal.quizSubmissions.set(artifactId, map);
+    }
+    map.set(clientId, submission);
+    this.scheduleSave(code);
+
+    return {
+      submission,
+      results: this.computeQuizResults(code, artifactId)!,
+    };
+  }
+
+  computeQuizResults(code: string, artifactId: string): QuizAggregatedResults | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const artifact = internal.state.artifacts.find((a) => a.id === artifactId);
+    if (!artifact || artifact.kind !== 'quiz') return undefined;
+
+    const submissions = Array.from(internal.quizSubmissions.get(artifactId)?.values() || []);
+    const questionStats = artifact.questions.map((q, qIdx) => {
+      const counts = new Array(q.options.length).fill(0);
+      for (const sub of submissions) {
+        const ans = sub.answers[qIdx];
+        if (typeof ans === 'number' && ans >= 0 && ans < counts.length) {
+          counts[ans] += 1;
+        }
+      }
+      return {
+        questionId: q.id,
+        counts,
+      };
+    });
+
+    const totalResponses = submissions.length;
+    const averageScore =
+      totalResponses > 0
+        ? Number((submissions.reduce((acc, s) => acc + s.score, 0) / totalResponses).toFixed(2))
+        : 0;
+
+    return {
+      artifactId,
+      totalResponses,
+      averageScore,
+      questionStats,
+    };
+  }
+
+  getAllQuizResults(code: string): Record<string, QuizAggregatedResults> {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return {};
+    const out: Record<string, QuizAggregatedResults> = {};
+    for (const art of internal.state.artifacts) {
+      if (art.kind === 'quiz') {
+        const res = this.computeQuizResults(code, art.id);
+        if (res) out[art.id] = res;
+      }
+    }
+    return out;
+  }
+
+  getStudentSubmissions(code: string, clientId: string): Record<string, QuizSubmission> {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return {};
+    const out: Record<string, QuizSubmission> = {};
+    for (const [artifactId, subMap] of internal.quizSubmissions.entries()) {
+      const sub = subMap.get(clientId);
+      if (sub) out[artifactId] = sub;
+    }
+    return out;
+  }
+
+  createPoll(code: string, question: string, options: string[]): QuickPoll | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const poll: QuickPoll = {
+      id: makeId('poll'),
+      question: question.trim(),
+      options: options
+        .map((o) => o.trim())
+        .filter(Boolean)
+        .map((label, idx) => ({
+          id: `opt-${idx + 1}`,
+          label,
+          votes: 0,
+        })),
+      closed: false,
+      createdAt: Date.now(),
+      votedClientIds: [],
+    };
+    room.activePoll = poll;
+    this.scheduleSave(code);
+    return poll;
+  }
+
+  votePoll(code: string, pollId: string, optionId: string, clientId: string): QuickPoll | undefined {
+    const room = this.getRoom(code);
+    if (!room || !room.activePoll || room.activePoll.id !== pollId || room.activePoll.closed) {
+      return room?.activePoll || undefined;
+    }
+    if (room.activePoll.votedClientIds.includes(clientId)) {
+      return room.activePoll;
+    }
+    const opt = room.activePoll.options.find((o) => o.id === optionId);
+    if (!opt) return room.activePoll;
+    opt.votes += 1;
+    room.activePoll.votedClientIds.push(clientId);
+    this.scheduleSave(code);
+    return room.activePoll;
+  }
+
+  closePoll(code: string, pollId: string): QuickPoll | undefined {
+    const room = this.getRoom(code);
+    if (!room || !room.activePoll || room.activePoll.id !== pollId) return undefined;
+    room.activePoll.closed = true;
+    this.scheduleSave(code);
+    return room.activePoll;
+  }
+
+  addQuestion(
+    code: string,
+    clientId: string,
+    authorName: string,
+    text: string,
+    anonymous: boolean
+  ): StudentQuestion[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const q: StudentQuestion = {
+      id: makeId('qa'),
+      clientId,
+      authorName: anonymous ? 'Anonymous' : authorName,
+      anonymous,
+      text: text.trim(),
+      upvotes: 1,
+      upvotedBy: [clientId],
+      answered: false,
+      pinned: false,
+      createdAt: Date.now(),
+    };
+    room.questions.unshift(q);
+    this.scheduleSave(code);
+    return room.questions;
+  }
+
+  upvoteQuestion(code: string, questionId: string, clientId: string): StudentQuestion[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const q = room.questions.find((item) => item.id === questionId);
+    if (!q) return room.questions;
+    if (q.upvotedBy.includes(clientId)) {
+      q.upvotedBy = q.upvotedBy.filter((id) => id !== clientId);
+      q.upvotes = Math.max(0, q.upvotes - 1);
+    } else {
+      q.upvotedBy.push(clientId);
+      q.upvotes += 1;
+    }
+    this.scheduleSave(code);
+    return room.questions;
+  }
+
+  markQuestionAnswered(code: string, questionId: string, answered: boolean): StudentQuestion[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const q = room.questions.find((item) => item.id === questionId);
+    if (q) {
+      q.answered = answered;
+      if (answered) {
+        room.intelligence.studentClarifications.unshift({
+          id: makeId('clar'),
+          topic: room.pages.find((p) => p.id === room.currentPageId)?.title || room.subject,
+          beforeConfusion: `Student asked: "${q.text}"`,
+          nowClear: 'Teacher answered this question directly during class.',
+          examRelevance: true,
+          timestamp: Date.now(),
+        });
+        room.intelligence.studentClarifications = room.intelligence.studentClarifications.slice(0, 12);
+      }
+    }
+    this.scheduleSave(code);
+    return room.questions;
+  }
+
+  pinQuestion(code: string, questionId: string, pinned: boolean): StudentQuestion[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const q = room.questions.find((item) => item.id === questionId);
+    if (q) q.pinned = pinned;
+    this.scheduleSave(code);
+    return room.questions;
+  }
+
+  // v3.0 methods
+  setRoomLocked(code: string, locked: boolean): boolean | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.locked = locked;
+    this.scheduleSave(code);
+    return room.locked;
+  }
+
+  isStudentAdmitted(code: string, clientId: string): boolean {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return false;
+    if (!internal.state.locked) return true;
+    return internal.admittedClientIds.has(clientId);
+  }
+
+  enqueueWaitingStudent(code: string, clientId: string, name: string): WaitingStudent[] | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const exists = internal.state.waitingStudents.some((w) => w.clientId === clientId);
+    if (!exists) {
+      internal.state.waitingStudents.push({
+        clientId,
+        name: name.trim() || 'Student',
+        requestedAt: Date.now(),
+      });
+    }
+    return internal.state.waitingStudents;
+  }
+
+  resolveWaitingStudent(
+    code: string,
+    clientId: string,
+    admit: boolean
+  ): { waitingStudents: WaitingStudent[]; studentName?: string } | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const target = internal.state.waitingStudents.find((w) => w.clientId === clientId);
+    internal.state.waitingStudents = internal.state.waitingStudents.filter(
+      (w) => w.clientId !== clientId
+    );
+    if (admit) {
+      internal.admittedClientIds.add(clientId);
+      if (target) {
+        this.upsertStudent(code, clientId, target.name);
+      }
+    }
+    return { waitingStudents: internal.state.waitingStudents, studentName: target?.name };
+  }
+
+  setCoDrawEnabled(code: string, enabled: boolean): boolean | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.coDrawEnabled = enabled;
+    this.scheduleSave(code);
+    return room.coDrawEnabled;
+  }
+
+  setExamLock(code: string, active: boolean): boolean | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.examLockActive = active;
+    this.scheduleSave(code);
+    return room.examLockActive;
+  }
+
+  addImportedSource(code: string, source: ImportedSource): ImportedSource[] | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const exists = room.sources.some((s) => s.id === source.id);
+    if (!exists) {
+      room.sources.unshift(source);
+    }
+    this.scheduleSave(code);
+    return room.sources;
+  }
+
+  addSmartSlides(
+    code: string,
+    pages: BoardPage[],
+    source?: ImportedSource,
+    quizArtifact?: AIArtifact
+  ): { room: RoomState; currentPage: BoardPage } | undefined {
+    const room = this.getRoom(code);
+    if (!room || pages.length === 0) return undefined;
+    room.pages.push(...pages);
+    room.currentPageId = pages[0].id;
+    if (source && !room.sources.some((s) => s.id === source.id)) {
+      room.sources.unshift(source);
+    }
+    if (quizArtifact) {
+      room.artifacts.unshift(quizArtifact);
+    }
+    this.scheduleSave(code);
+    return { room, currentPage: pages[0] };
+  }
+
+  assignMiniBoard(code: string, prompt: string, pageSnapshotUrl?: string): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.miniBoardPrompt = {
+      id: makeId('mbp'),
+      prompt: prompt.trim() || 'Solve the problem on your mini-board and submit!',
+      pageSnapshotUrl,
+      assignedAt: Date.now(),
+    };
+    room.miniBoards = {};
+    this.scheduleSave(code);
+    return room;
+  }
+
+  clearMiniBoard(code: string): RoomState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.miniBoardPrompt = null;
+    room.miniBoards = {};
+    this.scheduleSave(code);
+    return room;
+  }
+
+  updateStudentMiniBoard(
+    code: string,
+    clientId: string,
+    studentName: string,
+    payload: {
+      thumbnailDataUrl: string;
+      strokes: StudentMiniBoard['strokes'];
+      noteText?: string;
+      submitted?: boolean;
+    }
+  ): StudentMiniBoard | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const prev = room.miniBoards[clientId];
+    const updated: StudentMiniBoard = {
+      clientId,
+      studentName,
+      thumbnailDataUrl: payload.thumbnailDataUrl,
+      strokes: payload.strokes,
+      noteText: payload.noteText,
+      submitted: payload.submitted ?? prev?.submitted ?? false,
+      updatedAt: Date.now(),
+    };
+    room.miniBoards[clientId] = updated;
+    this.scheduleSave(code);
+    return updated;
+  }
+
+  spotlightMiniBoard(code: string, studentClientId: string, anonymous: boolean): BoardPage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const mb = room.miniBoards[studentClientId];
+    if (!mb) return undefined;
+
+    const now = Date.now();
+    const labelName = anonymous ? 'Student Spotlight (Anonymous)' : `Spotlight: ${mb.studentName}`;
+    const elements: BoardElement[] = [
+      {
+        id: makeId('txt'),
+        kind: 'text',
+        x: 70,
+        y: 52,
+        text: `${labelName}${room.miniBoardPrompt ? ` — ${room.miniBoardPrompt.prompt}` : ''}`,
+        color: '#312e81',
+        fontSize: 28,
+        fontWeight: 'bold',
+        createdAt: now,
+      },
+      ...mb.strokes.map((s) => ({ ...s, id: makeId('spotstr') })),
+    ];
+
+    if (mb.noteText?.trim()) {
+      elements.push({
+        id: makeId('txt'),
+        kind: 'text',
+        x: 70,
+        y: 780,
+        text: `Student Note: ${mb.noteText.trim()}`,
+        color: '#0f766e',
+        fontSize: 22,
+        fontWeight: 'bold',
+        createdAt: now,
+      });
+    }
+
+    const page: BoardPage = {
+      id: makeId('page'),
+      title: anonymous ? 'Student Spotlight' : `${mb.studentName} Work`,
+      background: 'dots',
+      elements,
+      createdAt: now,
+    };
+    room.pages.push(page);
+    room.currentPageId = page.id;
+    this.scheduleSave(code);
+    return page;
+  }
+
+  setAudioParticipant(
+    code: string,
+    clientId: string,
+    name: string,
+    action: 'join' | 'leave' | 'mute',
+    muted = false
+  ): Array<{ clientId: string; name: string; muted: boolean }> | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    if (action === 'leave') {
+      room.audioParticipants = room.audioParticipants.filter((p) => p.clientId !== clientId);
+      return room.audioParticipants;
+    }
+    const existing = room.audioParticipants.find((p) => p.clientId === clientId);
+    if (existing) {
+      if (action === 'mute') existing.muted = muted;
+      existing.name = name;
+    } else {
+      room.audioParticipants.push({ clientId, name, muted });
+    }
+    return room.audioParticipants;
+  }
+
+  getCourseAnalytics(courseId: string): {
+    sessionsCount: number;
+    rooms: RoomSummary[];
+    recurringTopics: Array<{ topic: string; count: number; latestNote: string }>;
+    avgQuizAccuracyPct: number | null;
+  } {
+    const matchingRooms = Array.from(this.rooms.values()).filter(
+      (r) => r.state.courseId === courseId
+    );
+    const summaries = luminaDb.listRoomSummaries().filter((r) => r.courseId === courseId);
+
+    const topicMap = new Map<string, { count: number; latestNote: string }>();
+    let quizPctSum = 0;
+    let quizCount = 0;
+
+    for (const internal of matchingRooms) {
+      for (const pin of internal.state.confusionPins) {
+        const t = pin.topic || internal.state.subject;
+        const curr = topicMap.get(t) || { count: 0, latestNote: '' };
+        curr.count += 1;
+        if (pin.note) curr.latestNote = pin.note;
+        topicMap.set(t, curr);
+      }
+      for (const art of internal.state.artifacts) {
+        if (art.kind === 'quiz' && art.questions.length > 0) {
+          const res = this.computeQuizResults(internal.state.code, art.id);
+          if (res && res.totalResponses > 0) {
+            quizPctSum += (res.averageScore / art.questions.length) * 100;
+            quizCount += 1;
+          }
+        }
+      }
+    }
+
+    const recurringTopics = Array.from(topicMap.entries())
+      .map(([topic, info]) => ({ topic, ...info }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+
+    return {
+      sessionsCount: summaries.length,
+      rooms: summaries,
+      recurringTopics,
+      avgQuizAccuracyPct: quizCount > 0 ? Math.round(quizPctSum / quizCount) : null,
+    };
+  }
+
+  setClassTimer(
+    code: string,
+    label: string,
+    durationSeconds: number,
+    autoStart = true
+  ): ClassTimerState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const clampedSec = Math.max(10, Math.min(3600, Math.round(durationSeconds || 60)));
+    const timer: ClassTimerState = {
+      label: label.trim() || 'Activity Timer',
+      durationSeconds: clampedSec,
+      remainingSeconds: clampedSec,
+      running: autoStart,
+      endsAt: autoStart ? Date.now() + clampedSec * 1000 : null,
+    };
+    room.classTimer = timer;
+    this.scheduleSave(code);
+    return timer;
+  }
+
+  toggleClassTimer(code: string, running: boolean): ClassTimerState | null | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const cur = room.classTimer;
+    if (!cur) return null;
+    if (running) {
+      const rem = cur.remainingSeconds > 0 ? cur.remainingSeconds : cur.durationSeconds;
+      room.classTimer = {
+        ...cur,
+        remainingSeconds: rem,
+        running: true,
+        endsAt: Date.now() + rem * 1000,
+      };
+    } else {
+      const rem =
+        cur.running && cur.endsAt
+          ? Math.max(0, Math.ceil((cur.endsAt - Date.now()) / 1000))
+          : cur.remainingSeconds;
+      room.classTimer = {
+        ...cur,
+        remainingSeconds: rem,
+        running: false,
+        endsAt: null,
+      };
+    }
+    this.scheduleSave(code);
+    return room.classTimer;
+  }
+
+  clearClassTimer(code: string): boolean {
+    const room = this.getRoom(code);
+    if (!room) return false;
+    room.classTimer = null;
+    this.scheduleSave(code);
+    return true;
+  }
+}
+
+export const roomManager = new RoomManager();

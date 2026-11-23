@@ -1,0 +1,514 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  BoardElement,
+  ClientWSMessage,
+  CursorPresence,
+  Point,
+  QuizAggregatedResults,
+  QuizSubmission,
+  RoomState,
+  ServerWSMessage,
+  StrokeElement,
+  UserRole,
+} from '@shared/types';
+
+function upsertElementInRoom(
+  prev: RoomState | null,
+  pageId: string,
+  element: BoardElement
+): RoomState | null {
+  if (!prev) return prev;
+  return {
+    ...prev,
+    pages: prev.pages.map((p) => {
+      if (p.id !== pageId) return p;
+      const exists = p.elements.some((e) => e.id === element.id);
+      return {
+        ...p,
+        elements: exists
+          ? p.elements.map((e) => (e.id === element.id ? element : e))
+          : [...p.elements, element],
+      };
+    }),
+  };
+}
+
+export interface LiveLaserState {
+  pageId: string;
+  point: Point | null;
+  updatedAt: number;
+}
+
+interface UseClassroomSocketOptions {
+  roomCode: string;
+  role: UserRole;
+  clientId: string;
+  name: string;
+  teacherToken?: string;
+}
+
+export function useClassroomSocket({
+  roomCode,
+  role,
+  clientId,
+  name,
+  teacherToken,
+}: UseClassroomSocketOptions) {
+  const [roomState, setRoomState] = useState<RoomState | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [liveStrokes, setLiveStrokes] = useState<Record<string, StrokeElement>>({});
+  const [laser, setLaser] = useState<LiveLaserState | null>(null);
+  const [quizResults, setQuizResults] = useState<Record<string, QuizAggregatedResults>>({});
+  const [myQuizSubmissions, setMyQuizSubmissions] = useState<Record<string, QuizSubmission>>({});
+  const [waitingStatus, setWaitingStatus] = useState<'none' | 'waiting' | 'admitted' | 'denied'>('none');
+  const [remoteCursors, setRemoteCursors] = useState<Record<string, CursorPresence>>({});
+  const [lastRtcSignal, setLastRtcSignal] = useState<{
+    fromClientId: string;
+    fromName: string;
+    data: unknown;
+    ts: number;
+  } | null>(null);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const unmountedRef = useRef(false);
+
+  const send = useCallback((msg: ClientWSMessage) => {
+    if (msg.type === 'board:stroke_end') {
+      setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.stroke));
+    } else if (msg.type === 'board:element_add') {
+      setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
+    } else if (msg.type === 'ai:sync_state') {
+      setRoomState((prev) =>
+        prev
+          ? {
+              ...prev,
+              artifactSyncStates: {
+                ...prev.artifactSyncStates,
+                [msg.artifactId]: msg.state,
+              },
+            }
+          : prev
+      );
+    }
+
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  }, []);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    let attempt = 0;
+
+    function connect() {
+      if (unmountedRef.current) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        attempt = 0;
+        setConnected(true);
+        setError(null);
+        ws.send(
+          JSON.stringify({
+            type: 'room:join',
+            roomCode,
+            role,
+            clientId,
+            name,
+            teacherToken,
+          } satisfies ClientWSMessage)
+        );
+      };
+
+      ws.onmessage = (ev) => {
+        let msg: ServerWSMessage;
+        try {
+          msg = JSON.parse(ev.data as string);
+        } catch {
+          return;
+        }
+
+        switch (msg.type) {
+          case 'room:state':
+            setRoomState(msg.room);
+            setQuizResults(msg.quizResults || {});
+            setMyQuizSubmissions(msg.myQuizSubmissions || {});
+            setWaitingStatus('none');
+            setError(null);
+            break;
+
+          case 'room:error':
+            setError(msg.message);
+            break;
+
+          case 'presence:update':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    teacherConnected: msg.teacherConnected,
+                    students: msg.students,
+                    chalkHolderClientId: msg.chalkHolderClientId,
+                  }
+                : prev
+            );
+            break;
+
+          case 'board:stroke_start':
+            setLiveStrokes((prev) => ({
+              ...prev,
+              [msg.stroke.id]: msg.stroke,
+            }));
+            break;
+
+          case 'board:stroke_point':
+            setLiveStrokes((prev) => {
+              const existing = prev[msg.strokeId];
+              if (!existing) return prev;
+              return {
+                ...prev,
+                [msg.strokeId]: {
+                  ...existing,
+                  points: [...existing.points, ...msg.points],
+                },
+              };
+            });
+            break;
+
+          case 'board:stroke_end':
+            setLiveStrokes((prev) => {
+              const next = { ...prev };
+              delete next[msg.stroke.id];
+              return next;
+            });
+            setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.stroke));
+            break;
+
+          case 'board:element_add':
+            setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
+            break;
+
+          case 'board:page_sync':
+            setLiveStrokes({});
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    pages: msg.pages,
+                    currentPageId: msg.currentPageId,
+                  }
+                : prev
+            );
+            break;
+
+          case 'board:laser':
+            setLaser({
+              pageId: msg.pageId,
+              point: msg.point,
+              updatedAt: Date.now(),
+            });
+            break;
+
+          case 'screen:status':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    screenShareActive: msg.active,
+                    latestScreenFrame: msg.active ? prev.latestScreenFrame : null,
+                  }
+                : prev
+            );
+            break;
+
+          case 'screen:frame':
+            setRoomState((prev) =>
+              prev ? { ...prev, latestScreenFrame: msg.frameDataUrl } : prev
+            );
+            break;
+
+          case 'snapshot:added':
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const nextSnaps = [...prev.snapshots, msg.snapshot].slice(-40);
+              return { ...prev, snapshots: nextSnaps };
+            });
+            break;
+
+          case 'ai:artifact_published':
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const exists = prev.artifacts.some((a) => a.id === msg.artifact.id);
+              const artifacts = exists
+                ? prev.artifacts.map((a) => (a.id === msg.artifact.id ? msg.artifact : a))
+                : [msg.artifact, ...prev.artifacts];
+              return {
+                ...prev,
+                artifacts,
+                activeArtifactId: msg.activeArtifactId,
+              };
+            });
+            break;
+
+          case 'ai:artifact_focused':
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                activeArtifactId: msg.activeArtifactId,
+                artifacts: prev.artifacts.map((a) =>
+                  a.id === msg.activeArtifactId ? { ...a, liveOnStudents: true } : a
+                ),
+              };
+            });
+            break;
+
+          case 'ai:artifact_deleted':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    artifacts: prev.artifacts.filter((a) => a.id !== msg.artifactId),
+                    activeArtifactId: msg.activeArtifactId,
+                    pinnedWidgets: msg.pinnedWidgets,
+                  }
+                : prev
+            );
+            break;
+
+          case 'ai:sync_mode_updated':
+            setRoomState((prev) => (prev ? { ...prev, artifactSyncMode: msg.mode } : prev));
+            break;
+
+          case 'ai:sync_state_updated':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    artifactSyncStates: {
+                      ...prev.artifactSyncStates,
+                      [msg.artifactId]: msg.state,
+                    },
+                  }
+                : prev
+            );
+            break;
+
+          case 'quiz:revealed':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    artifacts: prev.artifacts.map((a) =>
+                      a.id === msg.artifactId && a.kind === 'quiz'
+                        ? { ...a, revealed: msg.revealed }
+                        : a
+                    ),
+                  }
+                : prev
+            );
+            break;
+
+          case 'quiz:results':
+            setQuizResults((prev) => ({
+              ...prev,
+              [msg.results.artifactId]: msg.results,
+            }));
+            if (msg.mySubmission) {
+              setMyQuizSubmissions((prev) => ({
+                ...prev,
+                [msg.results.artifactId]: msg.mySubmission!,
+              }));
+            }
+            break;
+
+          case 'poll:updated':
+            setRoomState((prev) => (prev ? { ...prev, activePoll: msg.poll } : prev));
+            break;
+
+          case 'qa:updated':
+            setRoomState((prev) => (prev ? { ...prev, questions: msg.questions } : prev));
+            break;
+
+          case 'chalk:updated':
+            setRoomState((prev) =>
+              prev ? { ...prev, chalkHolderClientId: msg.chalkHolderClientId } : prev
+            );
+            break;
+
+          case 'heatmap:updated':
+            setRoomState((prev) =>
+              prev ? { ...prev, confusionPins: msg.confusionPins } : prev
+            );
+            break;
+
+          case 'widget:updated':
+            setRoomState((prev) =>
+              prev ? { ...prev, pinnedWidgets: msg.pinnedWidgets } : prev
+            );
+            break;
+
+          case 'listener:status_updated':
+            setRoomState((prev) => (prev ? { ...prev, listenerActive: msg.active } : prev));
+            break;
+
+          case 'listener:transcript_added':
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const exists = prev.transcript.some((t) => t.id === msg.segment.id);
+              if (exists) return prev;
+              return {
+                ...prev,
+                transcript: [...prev.transcript, msg.segment].slice(-250),
+              };
+            });
+            break;
+
+          case 'listener:intelligence_updated':
+            setRoomState((prev) => (prev ? { ...prev, intelligence: msg.intelligence } : prev));
+            break;
+
+          case 'room:lock_updated':
+            setRoomState((prev) => (prev ? { ...prev, locked: msg.locked } : prev));
+            break;
+
+          case 'room:waiting_status':
+            setWaitingStatus(msg.status);
+            if (msg.status === 'admitted' && ws.readyState === WebSocket.OPEN) {
+              ws.send(
+                JSON.stringify({
+                  type: 'room:join',
+                  roomCode,
+                  role,
+                  clientId,
+                  name,
+                  teacherToken,
+                } satisfies ClientWSMessage)
+              );
+            }
+            break;
+
+          case 'room:waiting_updated':
+            setRoomState((prev) =>
+              prev ? { ...prev, waitingStudents: msg.waitingStudents } : prev
+            );
+            break;
+
+          case 'room:codraw_updated':
+            setRoomState((prev) => (prev ? { ...prev, coDrawEnabled: msg.enabled } : prev));
+            break;
+
+          case 'room:exam_lock_updated':
+            setRoomState((prev) => (prev ? { ...prev, examLockActive: msg.active } : prev));
+            break;
+
+          case 'board:cursor':
+            setRemoteCursors((prev) => ({
+              ...prev,
+              [msg.cursor.clientId]: msg.cursor,
+            }));
+            break;
+
+          case 'source:updated':
+            setRoomState((prev) => (prev ? { ...prev, sources: msg.sources } : prev));
+            break;
+
+          case 'miniboard:prompt_updated':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    miniBoardPrompt: msg.miniBoardPrompt,
+                    miniBoards: msg.miniBoards,
+                  }
+                : prev
+            );
+            break;
+
+          case 'miniboard:student_updated':
+            setRoomState((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    miniBoards: {
+                      ...prev.miniBoards,
+                      [msg.miniBoard.clientId]: msg.miniBoard,
+                    },
+                  }
+                : prev
+            );
+            break;
+
+          case 'rtc:participants':
+            setRoomState((prev) =>
+              prev ? { ...prev, audioParticipants: msg.audioParticipants } : prev
+            );
+            break;
+
+          case 'rtc:signal':
+            setLastRtcSignal({
+              fromClientId: msg.fromClientId,
+              fromName: msg.fromName,
+              data: msg.data,
+              ts: Date.now(),
+            });
+            break;
+
+          case 'timer:updated':
+            setRoomState((prev) => (prev ? { ...prev, classTimer: msg.classTimer } : prev));
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        setConnected(false);
+        if (unmountedRef.current) return;
+        const delay = Math.min(4000, 600 + attempt * 500);
+        attempt += 1;
+        reconnectTimerRef.current = window.setTimeout(connect, delay);
+      };
+    }
+
+    connect();
+
+    return () => {
+      unmountedRef.current = true;
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      wsRef.current?.close();
+    };
+  }, [roomCode, role, clientId, name, teacherToken]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const cutoff = Date.now() - 4000;
+      setRemoteCursors((prev) => {
+        const entries = Object.entries(prev).filter(([, c]) => c.updatedAt > cutoff);
+        if (entries.length === Object.keys(prev).length) return prev;
+        return Object.fromEntries(entries);
+      });
+    }, 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return {
+    roomState,
+    connected,
+    error,
+    liveStrokes,
+    laser,
+    quizResults,
+    myQuizSubmissions,
+    waitingStatus,
+    remoteCursors,
+    lastRtcSignal,
+    send,
+  };
+}

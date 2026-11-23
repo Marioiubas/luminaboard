@@ -1,0 +1,220 @@
+import React from 'react';
+import {
+  AIArtifact,
+  QuizAggregatedResults,
+  QuizSubmission,
+  UserRole,
+} from '@shared/types';
+import { AnimationArtifactView } from './AnimationArtifactView';
+import { DashboardArtifactView } from './DashboardArtifactView';
+import { NotesArtifactView } from './NotesArtifactView';
+import { QuizArtifactView } from './QuizArtifactView';
+import {
+  BarChart3,
+  BookOpenCheck,
+  Cast,
+  HelpCircle,
+  Lock,
+  Pin,
+  PlayCircle,
+  Sparkles,
+  Trash2,
+  Unlock,
+  X,
+} from 'lucide-react';
+
+interface ArtifactOverlayModalProps {
+  artifact: AIArtifact;
+  role: UserRole;
+  isLiveActive: boolean;
+  onlineStudentCount: number;
+  quizResults?: QuizAggregatedResults;
+  myQuizSubmission?: QuizSubmission;
+  syncMode?: 'follow_teacher' | 'student_sandbox';
+  syncedState?: Record<string, number | boolean>;
+  onChangeSyncMode?: (mode: 'follow_teacher' | 'student_sandbox') => void;
+  onSyncStateChange?: (state: Record<string, number | boolean>) => void;
+  onPinToBoard?: () => void;
+  onClose: () => void;
+  onPushLive?: () => void;
+  onStopLive?: () => void;
+  onDelete?: () => void;
+  onSubmitQuiz?: (answers: number[]) => void;
+  onToggleQuizReveal?: (revealed: boolean) => void;
+}
+
+const KIND_META = {
+  quiz: { label: 'Live Quiz', icon: <HelpCircle className="w-4 h-4" />, badge: 'bg-indigo-100 text-indigo-700' },
+  dashboard: { label: 'Interactive Graph', icon: <BarChart3 className="w-4 h-4" />, badge: 'bg-emerald-100 text-emerald-700' },
+  animation: { label: 'Interactive Simulation', icon: <PlayCircle className="w-4 h-4" />, badge: 'bg-violet-100 text-violet-700' },
+  notes: { label: 'Study Notes', icon: <BookOpenCheck className="w-4 h-4" />, badge: 'bg-amber-100 text-amber-700' },
+};
+
+export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
+  artifact,
+  role,
+  isLiveActive,
+  onlineStudentCount,
+  quizResults,
+  myQuizSubmission,
+  syncMode = 'follow_teacher',
+  syncedState,
+  onChangeSyncMode,
+  onSyncStateChange,
+  onPinToBoard,
+  onClose,
+  onPushLive,
+  onStopLive,
+  onDelete,
+  onSubmitQuiz,
+  onToggleQuizReveal,
+}) => {
+  const meta = KIND_META[artifact.kind];
+  const supportsSync = artifact.kind === 'dashboard' || artifact.kind === 'animation';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-6">
+      <div className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="flex items-center gap-3">
+            <span className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold ${meta.badge}`}>
+              {meta.icon}
+              {meta.label}
+            </span>
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 leading-tight">{artifact.title}</h3>
+              <div className="flex items-center gap-2 mt-0.5 text-[11px] font-medium text-slate-500">
+                <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold">
+                  <Sparkles className="w-3 h-3" /> {artifact.providerUsed}
+                </span>
+                {role === 'student' && isLiveActive && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
+                    Pushed Live by Teacher
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {role === 'teacher' && supportsSync && onChangeSyncMode && (
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeSyncMode(
+                    syncMode === 'follow_teacher' ? 'student_sandbox' : 'follow_teacher'
+                  )
+                }
+                title="Choose whether students follow your slider adjustments in lockstep or explore independently"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                  syncMode === 'follow_teacher'
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {syncMode === 'follow_teacher' ? (
+                  <>
+                    <Lock className="w-3.5 h-3.5" /> Follow Teacher
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="w-3.5 h-3.5" /> Explore Freely
+                  </>
+                )}
+              </button>
+            )}
+
+            {role === 'teacher' && onPinToBoard && (
+              <button
+                type="button"
+                onClick={onPinToBoard}
+                title="Pin directly onto the whiteboard canvas so you can draw annotations around or over it"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+              >
+                <Pin className="w-3.5 h-3.5" />
+                Pin to Board
+              </button>
+            )}
+
+            {role === 'teacher' && (
+              <>
+                {isLiveActive ? (
+                  <button
+                    type="button"
+                    onClick={onStopLive}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700"
+                  >
+                    <Cast className="w-4 h-4" />
+                    Live on Student Screens (Stop)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onPushLive}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
+                  >
+                    <Cast className="w-4 h-4" />
+                    Push Live to Students
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    title="Delete artifact"
+                    className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
+          {artifact.kind === 'quiz' && (
+            <QuizArtifactView
+              artifact={artifact}
+              role={role}
+              onlineStudentCount={onlineStudentCount}
+              results={quizResults}
+              mySubmission={myQuizSubmission}
+              onSubmitQuiz={onSubmitQuiz}
+              onToggleReveal={onToggleQuizReveal}
+            />
+          )}
+          {artifact.kind === 'dashboard' && (
+            <DashboardArtifactView
+              artifact={artifact}
+              syncMode={syncMode}
+              syncedState={syncedState}
+              canEditSync={role === 'teacher'}
+              onSyncStateChange={onSyncStateChange}
+            />
+          )}
+          {artifact.kind === 'animation' && (
+            <AnimationArtifactView
+              artifact={artifact}
+              syncMode={syncMode}
+              syncedState={syncedState}
+              canEditSync={role === 'teacher'}
+              onSyncStateChange={onSyncStateChange}
+            />
+          )}
+          {artifact.kind === 'notes' && <NotesArtifactView artifact={artifact} />}
+        </div>
+      </div>
+    </div>
+  );
+};

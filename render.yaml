@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: luminaboard
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: luminaboard-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: REQUIRE_AUTH
+        value: true
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: WEBRTC_TURN_URLS
+        sync: false
+      - key: WEBRTC_TURN_USERNAME
+        sync: false
+      - key: WEBRTC_TURN_CREDENTIAL
+        sync: false

@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { AIAction } from '@shared/types';
+import {
+  BarChart3,
+  BookOpenCheck,
+  HelpCircle,
+  Loader2,
+  PlayCircle,
+  Sparkles,
+  Wand2,
+  X,
+} from 'lucide-react';
+
+interface AILassoPopoverProps {
+  anchor: { x: number; y: number };
+  thumbnailDataUrl: string;
+  extractedText: string;
+  activeProviderLabel: string;
+  loadingAction: AIAction | 'beautify' | null;
+  error: string | null;
+  onGenerate: (action: AIAction, customPrompt: string) => void;
+  onBeautify: (customPrompt: string) => void;
+  onClose: () => void;
+}
+
+export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
+  anchor,
+  thumbnailDataUrl,
+  extractedText,
+  activeProviderLabel,
+  loadingAction,
+  error,
+  onGenerate,
+  onBeautify,
+  onClose,
+}) => {
+  const [customPrompt, setCustomPrompt] = useState('');
+
+  const width = 350;
+  const estHeight = 450;
+  const left = Math.max(16, Math.min(window.innerWidth - width - 16, anchor.x - width / 2));
+  const top = Math.max(68, Math.min(window.innerHeight - estHeight - 16, anchor.y + 8));
+
+  const actions: Array<{
+    id: AIAction;
+    label: string;
+    sub: string;
+    icon: React.ReactNode;
+    accent: string;
+  }> = [
+    {
+      id: 'quiz',
+      label: 'Live Quiz',
+      sub: 'Instant MCQ & T/F check',
+      icon: <HelpCircle className="w-4 h-4" />,
+      accent: 'text-indigo-700 bg-indigo-50 border-indigo-200 hover:bg-indigo-100',
+    },
+    {
+      id: 'dashboard',
+      label: 'Interactive Graph',
+      sub: 'Charts & live sliders',
+      icon: <BarChart3 className="w-4 h-4" />,
+      accent: 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100',
+    },
+    {
+      id: 'animation',
+      label: 'Live Animation',
+      sub: 'Interactive HTML5 sim',
+      icon: <PlayCircle className="w-4 h-4" />,
+      accent: 'text-violet-700 bg-violet-50 border-violet-200 hover:bg-violet-100',
+    },
+    {
+      id: 'notes',
+      label: 'Clean Notes',
+      sub: 'Summary & flashcards',
+      icon: <BookOpenCheck className="w-4 h-4" />,
+      accent: 'text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100',
+    },
+  ];
+
+  return (
+    <div
+      style={{ left, top, width }}
+      className="fixed z-50 rounded-2xl bg-white/98 backdrop-blur-lg shadow-2xl border border-indigo-200/80 p-3.5"
+    >
+      <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="p-1.5 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white">
+            <Sparkles className="w-3.5 h-3.5" />
+          </span>
+          <div>
+            <h4 className="text-xs font-bold text-slate-900 leading-tight">Classroom AI Studio</h4>
+            <p className="text-[10px] font-medium text-indigo-600">{activeProviderLabel}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {thumbnailDataUrl && (
+        <div className="mb-2.5 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 max-h-24 flex items-center justify-center">
+          <img
+            src={thumbnailDataUrl}
+            alt="Lasso capture"
+            className="max-h-24 w-full object-contain"
+          />
+        </div>
+      )}
+
+      {extractedText && (
+        <div className="mb-2.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-[11px] text-slate-600 line-clamp-2">
+          <span className="font-semibold text-slate-800">Detected:</span> {extractedText}
+        </div>
+      )}
+
+      <input
+        type="text"
+        value={customPrompt}
+        onChange={(e) => setCustomPrompt(e.target.value)}
+        placeholder="Optional guidance (e.g. 'Focus on 9th grade' or 'Add friction')"
+        className="w-full mb-3 rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
+      />
+
+      {error && (
+        <div className="mb-2.5 rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-2 text-[11px] font-medium text-rose-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        {actions.map((act) => {
+          const isBusy = loadingAction === act.id;
+          return (
+            <button
+              key={act.id}
+              type="button"
+              disabled={loadingAction !== null}
+              onClick={() => onGenerate(act.id, customPrompt)}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all disabled:opacity-60 ${act.accent}`}
+            >
+              <div className="flex items-center justify-between w-full">
+                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : act.icon}
+                <span className="text-[10px] font-bold uppercase tracking-wider opacity-75">
+                  {isBusy ? 'Working...' : 'Create'}
+                </span>
+              </div>
+              <div className="text-xs font-bold leading-tight">{act.label}</div>
+              <div className="text-[10px] opacity-80 leading-tight">{act.sub}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 5th Action: Handwriting Beautifier */}
+      <button
+        type="button"
+        disabled={loadingAction !== null}
+        onClick={() => onBeautify(customPrompt)}
+        className="w-full flex items-center justify-between rounded-xl border border-slate-200 bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-bold text-white transition-all disabled:opacity-60"
+      >
+        <span className="inline-flex items-center gap-2">
+          {loadingAction === 'beautify' ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Wand2 className="w-4 h-4 text-amber-300" />
+          )}
+          Beautify Handwriting → Clean KaTeX Math
+        </span>
+        <span className="text-[10px] opacity-75">Stamp</span>
+      </button>
+    </div>
+  );
+};

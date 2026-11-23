@@ -1,0 +1,1005 @@
+import http from 'node:http';
+import { WebSocket, WebSocketServer } from 'ws';
+import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
+import { roomManager } from './roomManager';
+import { isOriginAllowed } from './security';
+
+const MAX_WS_PER_IP = 60;
+
+interface ClientMeta {
+  roomCode: string;
+  role: UserRole;
+  clientId: string;
+  name: string;
+}
+
+export function attachWebSocketServer(server: http.Server): WebSocketServer {
+  const activeWsByIp = new Map<string, number>();
+
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws',
+    maxPayload: 10 * 1024 * 1024,
+    verifyClient: (info, done) => {
+      if (!isOriginAllowed(info.origin, info.req.headers.host)) {
+        done(false, 403, 'Origin not allowed');
+        return;
+      }
+      const ip = info.req.socket?.remoteAddress || 'unknown';
+      const active = activeWsByIp.get(ip) || 0;
+      if (active >= MAX_WS_PER_IP) {
+        done(false, 429, 'Too many concurrent WebSocket connections');
+        return;
+      }
+      done(true);
+    },
+  });
+
+  const clientMetaMap = new Map<WebSocket, ClientMeta>();
+  const roomSockets = new Map<string, Set<WebSocket>>();
+
+  function send(ws: WebSocket, msg: ServerWSMessage): void {
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  }
+
+  function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
+    const sockets = roomSockets.get(roomCode);
+    if (!sockets) return;
+    const payload = JSON.stringify(msg);
+    for (const sock of sockets) {
+      if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
+        sock.send(payload);
+      }
+    }
+  }
+
+  wss.on('connection', (ws, req) => {
+    const remoteIp = req.socket?.remoteAddress || 'unknown';
+    activeWsByIp.set(remoteIp, (activeWsByIp.get(remoteIp) || 0) + 1);
+    ws.on('message', (raw) => {
+      let msg: ClientWSMessage;
+      try {
+        msg = JSON.parse(raw.toString());
+      } catch {
+        send(ws, { type: 'room:error', message: 'Malformed WebSocket JSON payload.' });
+        return;
+      }
+
+      if (msg.type === 'room:join') {
+        const roomCode = msg.roomCode.trim().toUpperCase();
+        const room = roomManager.getRoom(roomCode);
+        if (!room) {
+          send(ws, { type: 'room:error', message: `Classroom "${roomCode}" not found.` });
+          return;
+        }
+
+        if (msg.role === 'teacher') {
+          if (!roomManager.verifyTeacherToken(roomCode, msg.teacherToken)) {
+            send(ws, {
+              type: 'room:error',
+              message: 'Teacher authorization failed. Please create a room or check your session token.',
+            });
+            return;
+          }
+          roomManager.setTeacherConnected(roomCode, true);
+        } else {
+          if (room.locked && !roomManager.isStudentAdmitted(roomCode, msg.clientId)) {
+            const waitingStudents = roomManager.enqueueWaitingStudent(
+              roomCode,
+              msg.clientId,
+              msg.name
+            );
+            trackWaitingSocket(ws, roomCode, msg.clientId, msg.name);
+            send(ws, {
+              type: 'room:waiting_status',
+              status: 'waiting',
+            });
+            if (waitingStudents) {
+              broadcastToRoom(roomCode, {
+                type: 'room:waiting_updated',
+                waitingStudents,
+              });
+            }
+            return;
+          }
+          roomManager.upsertStudent(roomCode, msg.clientId, msg.name);
+        }
+
+        const prev = clientMetaMap.get(ws);
+        if (prev) {
+          roomSockets.get(prev.roomCode)?.delete(ws);
+        }
+
+        const meta: ClientMeta = {
+          roomCode,
+          role: msg.role,
+          clientId: msg.clientId,
+          name: msg.name.trim() || (msg.role === 'teacher' ? 'Teacher' : 'Student'),
+        };
+        clientMetaMap.set(ws, meta);
+
+        let set = roomSockets.get(roomCode);
+        if (!set) {
+          set = new Set();
+          roomSockets.set(roomCode, set);
+        }
+        set.add(ws);
+
+        send(ws, {
+          type: 'room:state',
+          room,
+          quizResults: roomManager.getAllQuizResults(roomCode),
+          myQuizSubmissions: roomManager.getStudentSubmissions(roomCode, meta.clientId),
+        });
+
+        broadcastToRoom(roomCode, {
+          type: 'presence:update',
+          teacherConnected: room.teacherConnected,
+          students: room.students,
+          chalkHolderClientId: room.chalkHolderClientId,
+        });
+        return;
+      }
+
+      const meta = clientMetaMap.get(ws);
+      if (!meta) {
+        send(ws, { type: 'room:error', message: 'Not joined to any classroom.' });
+        return;
+      }
+
+      const { roomCode, role, clientId, name } = meta;
+      const room = roomManager.getRoom(roomCode);
+      if (!room) {
+        send(ws, { type: 'room:error', message: 'Classroom no longer exists.' });
+        return;
+      }
+
+      const isTeacher = role === 'teacher';
+      const canDraw = isTeacher || room.coDrawEnabled || room.chalkHolderClientId === clientId;
+
+      switch (msg.type) {
+        case 'board:stroke_start': {
+          if (!canDraw) return;
+          broadcastToRoom(
+            roomCode,
+            { type: 'board:stroke_start', pageId: msg.pageId, stroke: msg.stroke },
+            ws
+          );
+          break;
+        }
+        case 'board:stroke_point': {
+          if (!canDraw) return;
+          broadcastToRoom(
+            roomCode,
+            {
+              type: 'board:stroke_point',
+              pageId: msg.pageId,
+              strokeId: msg.strokeId,
+              points: msg.points,
+            },
+            ws
+          );
+          break;
+        }
+        case 'board:stroke_end': {
+          if (!canDraw) return;
+          roomManager.addElement(roomCode, msg.pageId, msg.stroke);
+          broadcastToRoom(roomCode, {
+            type: 'board:stroke_end',
+            pageId: msg.pageId,
+            stroke: msg.stroke,
+          });
+          break;
+        }
+        case 'board:element_add': {
+          if (!canDraw) return;
+          roomManager.addElement(roomCode, msg.pageId, msg.element);
+          broadcastToRoom(roomCode, {
+            type: 'board:element_add',
+            pageId: msg.pageId,
+            element: msg.element,
+          });
+          break;
+        }
+        case 'board:element_delete': {
+          if (!canDraw) return;
+          const page = roomManager.deleteElement(roomCode, msg.pageId, msg.elementId);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:elements_replace_rect': {
+          if (!isTeacher) return;
+          const page = roomManager.replaceElementsInRect(
+            roomCode,
+            msg.pageId,
+            msg.rect,
+            msg.replacement
+          );
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:import_pages': {
+          if (!isTeacher) return;
+          const page = roomManager.importImagePages(roomCode, msg.pages);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:undo': {
+          if (!isTeacher) return;
+          const page = roomManager.undoLastElement(roomCode, msg.pageId);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:clear': {
+          if (!isTeacher) return;
+          const page = roomManager.clearPage(roomCode, msg.pageId);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:background': {
+          if (!isTeacher) return;
+          const page = roomManager.setBackground(roomCode, msg.pageId, msg.background);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:page_add': {
+          if (!isTeacher) return;
+          const page = roomManager.addPage(roomCode, msg.title, msg.background);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:page_switch': {
+          if (!isTeacher) return;
+          const page = roomManager.switchPage(roomCode, msg.pageId);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:load_template': {
+          if (!isTeacher) return;
+          const page = roomManager.loadTemplate(roomCode, msg.templateId);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'board:laser': {
+          if (!isTeacher) return;
+          broadcastToRoom(roomCode, {
+            type: 'board:laser',
+            pageId: msg.pageId,
+            point: msg.point,
+          });
+          break;
+        }
+        case 'screen:status': {
+          if (!isTeacher) return;
+          roomManager.setScreenShareStatus(roomCode, msg.active);
+          broadcastToRoom(roomCode, { type: 'screen:status', active: msg.active });
+          break;
+        }
+        case 'screen:frame': {
+          if (!isTeacher) return;
+          roomManager.setScreenFrame(roomCode, msg.frameDataUrl);
+          broadcastToRoom(
+            roomCode,
+            { type: 'screen:frame', frameDataUrl: msg.frameDataUrl },
+            ws
+          );
+          break;
+        }
+        case 'snapshot:create': {
+          if (!isTeacher) return;
+          const snap = roomManager.addSnapshot(roomCode, msg.snapshot);
+          if (snap) {
+            broadcastToRoom(roomCode, { type: 'snapshot:added', snapshot: snap });
+          }
+          break;
+        }
+        case 'ai:publish_artifact': {
+          if (!isTeacher) return;
+          const updated = roomManager.publishArtifact(roomCode, msg.artifact);
+          if (updated) {
+            broadcastToRoom(roomCode, {
+              type: 'ai:artifact_published',
+              artifact: msg.artifact,
+              activeArtifactId: updated.activeArtifactId,
+            });
+          }
+          break;
+        }
+        case 'ai:focus_artifact': {
+          if (!isTeacher) return;
+          const updated = roomManager.focusArtifact(roomCode, msg.artifactId);
+          if (updated) {
+            broadcastToRoom(roomCode, {
+              type: 'ai:artifact_focused',
+              activeArtifactId: updated.activeArtifactId,
+            });
+          }
+          break;
+        }
+        case 'ai:delete_artifact': {
+          if (!isTeacher) return;
+          const updated = roomManager.deleteArtifact(roomCode, msg.artifactId);
+          if (updated) {
+            broadcastToRoom(roomCode, {
+              type: 'ai:artifact_deleted',
+              artifactId: msg.artifactId,
+              activeArtifactId: updated.activeArtifactId,
+              pinnedWidgets: updated.pinnedWidgets,
+            });
+          }
+          break;
+        }
+        case 'ai:sync_mode': {
+          if (!isTeacher) return;
+          const updated = roomManager.setSyncMode(roomCode, msg.mode);
+          if (updated) {
+            broadcastToRoom(roomCode, {
+              type: 'ai:sync_mode_updated',
+              mode: updated.artifactSyncMode,
+            });
+          }
+          break;
+        }
+        case 'ai:sync_state': {
+          if (!isTeacher && room.artifactSyncMode === 'follow_teacher') return;
+          roomManager.setArtifactSyncState(roomCode, msg.artifactId, msg.state);
+          broadcastToRoom(
+            roomCode,
+            {
+              type: 'ai:sync_state_updated',
+              artifactId: msg.artifactId,
+              state: msg.state,
+            },
+            ws
+          );
+          break;
+        }
+        case 'quiz:reveal': {
+          if (!isTeacher) return;
+          const art = roomManager.toggleQuizReveal(roomCode, msg.artifactId, msg.revealed);
+          if (art) {
+            broadcastToRoom(roomCode, {
+              type: 'quiz:revealed',
+              artifactId: art.id,
+              revealed: art.revealed,
+            });
+          }
+          break;
+        }
+        case 'quiz:submit': {
+          const res = roomManager.submitQuiz(roomCode, msg.artifactId, clientId, name, msg.answers);
+          if (res) {
+            send(ws, {
+              type: 'quiz:results',
+              results: res.results,
+              mySubmission: res.submission,
+            });
+            broadcastToRoom(
+              roomCode,
+              {
+                type: 'quiz:results',
+                results: res.results,
+              },
+              ws
+            );
+          }
+          break;
+        }
+        case 'pulse:update': {
+          if (isTeacher) return;
+          const students = roomManager.updateStudentPulse(roomCode, clientId, msg.pulse);
+          if (students) {
+            broadcastToRoom(roomCode, {
+              type: 'presence:update',
+              teacherConnected: room.teacherConnected,
+              students,
+              chalkHolderClientId: room.chalkHolderClientId,
+            });
+          }
+          break;
+        }
+        case 'poll:create': {
+          if (!isTeacher) return;
+          const poll = roomManager.createPoll(roomCode, msg.question, msg.options);
+          broadcastToRoom(roomCode, { type: 'poll:updated', poll: poll || null });
+          break;
+        }
+        case 'poll:vote': {
+          const poll = roomManager.votePoll(roomCode, msg.pollId, msg.optionId, clientId);
+          broadcastToRoom(roomCode, { type: 'poll:updated', poll: poll || null });
+          break;
+        }
+        case 'poll:close': {
+          if (!isTeacher) return;
+          const poll = roomManager.closePoll(roomCode, msg.pollId);
+          broadcastToRoom(roomCode, { type: 'poll:updated', poll: poll || null });
+          break;
+        }
+        case 'qa:ask': {
+          if (!msg.text.trim()) return;
+          const questions = roomManager.addQuestion(
+            roomCode,
+            clientId,
+            name,
+            msg.text,
+            msg.anonymous
+          );
+          if (questions) {
+            broadcastToRoom(roomCode, { type: 'qa:updated', questions });
+          }
+          break;
+        }
+        case 'qa:upvote': {
+          const questions = roomManager.upvoteQuestion(roomCode, msg.questionId, clientId);
+          if (questions) {
+            broadcastToRoom(roomCode, { type: 'qa:updated', questions });
+          }
+          break;
+        }
+        case 'qa:answer': {
+          if (!isTeacher) return;
+          const questions = roomManager.markQuestionAnswered(roomCode, msg.questionId, msg.answered);
+          if (questions) {
+            broadcastToRoom(roomCode, { type: 'qa:updated', questions });
+            broadcastToRoom(roomCode, {
+              type: 'listener:intelligence_updated',
+              intelligence: room.intelligence,
+            });
+          }
+          break;
+        }
+        case 'qa:pin': {
+          if (!isTeacher) return;
+          const questions = roomManager.pinQuestion(roomCode, msg.questionId, msg.pinned);
+          if (questions) {
+            broadcastToRoom(roomCode, { type: 'qa:updated', questions });
+          }
+          break;
+        }
+        case 'chalk:grant': {
+          if (!isTeacher) return;
+          const holder = roomManager.setChalkHolder(roomCode, msg.studentClientId);
+          if (holder !== undefined) {
+            broadcastToRoom(roomCode, { type: 'chalk:updated', chalkHolderClientId: holder });
+          }
+          break;
+        }
+        case 'heatmap:pin': {
+          const pins = roomManager.addConfusionPin(
+            roomCode,
+            msg.pageId,
+            clientId,
+            msg.x,
+            msg.y,
+            msg.note,
+            msg.topic
+          );
+          if (pins) {
+            broadcastToRoom(roomCode, { type: 'heatmap:updated', confusionPins: pins });
+          }
+          break;
+        }
+        case 'heatmap:resolve': {
+          if (!isTeacher) return;
+          const updated = roomManager.resolveConfusionPins(roomCode, msg.pageId, {
+            pinIds: msg.pinIds,
+            x: msg.x,
+            y: msg.y,
+            radius: msg.radius,
+          });
+          if (updated) {
+            broadcastToRoom(roomCode, {
+              type: 'heatmap:updated',
+              confusionPins: updated.confusionPins,
+            });
+            broadcastToRoom(roomCode, {
+              type: 'listener:intelligence_updated',
+              intelligence: updated.intelligence,
+            });
+          }
+          break;
+        }
+        case 'widget:pin': {
+          if (!isTeacher) return;
+          const widgets = roomManager.pinWidget(roomCode, msg.widget);
+          if (widgets) {
+            broadcastToRoom(roomCode, { type: 'widget:updated', pinnedWidgets: widgets });
+          }
+          break;
+        }
+        case 'widget:update': {
+          if (!isTeacher) return;
+          const widgets = roomManager.updateWidget(roomCode, msg.widgetId, msg.patch);
+          if (widgets) {
+            broadcastToRoom(roomCode, { type: 'widget:updated', pinnedWidgets: widgets });
+          }
+          break;
+        }
+        case 'widget:unpin': {
+          if (!isTeacher) return;
+          const widgets = roomManager.unpinWidget(roomCode, msg.widgetId);
+          if (widgets) {
+            broadcastToRoom(roomCode, { type: 'widget:updated', pinnedWidgets: widgets });
+          }
+          break;
+        }
+        case 'listener:status': {
+          if (!isTeacher) return;
+          const active = roomManager.setListenerActive(roomCode, msg.active);
+          if (active !== undefined) {
+            broadcastToRoom(roomCode, { type: 'listener:status_updated', active });
+          }
+          break;
+        }
+        case 'listener:transcript_add': {
+          if (!isTeacher) return;
+          const seg = roomManager.addTranscriptSegment(roomCode, msg.segment);
+          if (seg) {
+            broadcastToRoom(roomCode, { type: 'listener:transcript_added', segment: seg });
+          }
+          break;
+        }
+        case 'listener:intelligence_update': {
+          if (!isTeacher) return;
+          const intel = roomManager.updateIntelligence(roomCode, msg.intelligence);
+          if (intel) {
+            broadcastToRoom(roomCode, {
+              type: 'listener:intelligence_updated',
+              intelligence: intel,
+            });
+          }
+          break;
+        }
+        case 'listener:dismiss_blindspot': {
+          if (!isTeacher) return;
+          const intel = roomManager.dismissBlindSpot(roomCode, msg.blindSpotId);
+          if (intel) {
+            broadcastToRoom(roomCode, {
+              type: 'listener:intelligence_updated',
+              intelligence: intel,
+            });
+          }
+          break;
+        }
+        case 'room:lock': {
+          if (!isTeacher) return;
+          const locked = roomManager.setRoomLocked(roomCode, msg.locked);
+          if (locked !== undefined) {
+            broadcastToRoom(roomCode, { type: 'room:lock_updated', locked });
+          }
+          break;
+        }
+        case 'room:admit_student': {
+          if (!isTeacher) return;
+          const resolved = roomManager.resolveWaitingStudent(
+            roomCode,
+            msg.clientId,
+            msg.admit
+          );
+          notifyWaitingStudent(roomCode, msg.clientId, msg.admit ? 'admitted' : 'denied');
+          if (resolved) {
+            broadcastToRoom(roomCode, {
+              type: 'room:waiting_updated',
+              waitingStudents: resolved.waitingStudents,
+            });
+            if (msg.admit) {
+              broadcastToRoom(roomCode, {
+                type: 'presence:update',
+                teacherConnected: room.teacherConnected,
+                students: room.students,
+                chalkHolderClientId: room.chalkHolderClientId,
+              });
+            }
+          }
+          break;
+        }
+        case 'room:codraw_toggle': {
+          if (!isTeacher) return;
+          const enabled = roomManager.setCoDrawEnabled(roomCode, msg.enabled);
+          if (enabled !== undefined) {
+            broadcastToRoom(roomCode, { type: 'room:codraw_updated', enabled });
+          }
+          break;
+        }
+        case 'room:exam_lock': {
+          if (!isTeacher) return;
+          const active = roomManager.setExamLock(roomCode, msg.active);
+          if (active !== undefined) {
+            broadcastToRoom(roomCode, { type: 'room:exam_lock_updated', active });
+          }
+          break;
+        }
+        case 'board:cursor': {
+          if (!canDraw && !isTeacher) return;
+          const senderName = isTeacher
+            ? 'Teacher'
+            : room.students.find((s) => s.clientId === clientId)?.name || 'Student';
+          const color = isTeacher ? '#38BDF8' : getCursorColor(clientId);
+          broadcastExceptSender(roomCode, ws, {
+            type: 'board:cursor',
+            cursor: {
+              clientId,
+              name: senderName,
+              pageId: msg.pageId,
+              x: msg.x,
+              y: msg.y,
+              color,
+              updatedAt: Date.now(),
+            },
+          });
+          break;
+        }
+        case 'source:add': {
+          if (!isTeacher) return;
+          const sources = roomManager.addImportedSource(roomCode, msg.source);
+          if (sources) {
+            broadcastToRoom(roomCode, { type: 'source:updated', sources });
+          }
+          break;
+        }
+        case 'board:smart_slides_add': {
+          if (!isTeacher) return;
+          const result = roomManager.addSmartSlides(
+            roomCode,
+            msg.pages,
+            msg.source,
+            msg.quizArtifact
+          );
+          if (result) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page: result.currentPage,
+              currentPageId: result.room.currentPageId,
+              pages: result.room.pages,
+            });
+            if (msg.source) {
+              broadcastToRoom(roomCode, { type: 'source:updated', sources: result.room.sources });
+            }
+            if (msg.quizArtifact) {
+              broadcastToRoom(roomCode, {
+                type: 'ai:artifact_published',
+                artifact: msg.quizArtifact,
+                activeArtifactId: result.room.activeArtifactId,
+              });
+            }
+          }
+          break;
+        }
+        case 'miniboard:assign': {
+          if (!isTeacher) return;
+          const updatedRoom = roomManager.assignMiniBoard(
+            roomCode,
+            msg.prompt,
+            msg.pageSnapshotUrl
+          );
+          if (updatedRoom) {
+            broadcastToRoom(roomCode, {
+              type: 'miniboard:prompt_updated',
+              miniBoardPrompt: updatedRoom.miniBoardPrompt,
+              miniBoards: updatedRoom.miniBoards,
+            });
+          }
+          break;
+        }
+        case 'miniboard:clear': {
+          if (!isTeacher) return;
+          const updatedRoom = roomManager.clearMiniBoard(roomCode);
+          if (updatedRoom) {
+            broadcastToRoom(roomCode, {
+              type: 'miniboard:prompt_updated',
+              miniBoardPrompt: updatedRoom.miniBoardPrompt,
+              miniBoards: updatedRoom.miniBoards,
+            });
+          }
+          break;
+        }
+        case 'miniboard:update': {
+          const senderName = isTeacher
+            ? 'Teacher'
+            : room.students.find((s) => s.clientId === clientId)?.name || 'Student';
+          const miniBoard = roomManager.updateStudentMiniBoard(roomCode, clientId, senderName, {
+            thumbnailDataUrl: msg.thumbnailDataUrl,
+            strokes: msg.strokes,
+            noteText: msg.noteText,
+            submitted: msg.submitted,
+          });
+          if (miniBoard) {
+            broadcastToRoom(roomCode, {
+              type: 'miniboard:student_updated',
+              miniBoard,
+            });
+          }
+          break;
+        }
+        case 'miniboard:spotlight': {
+          if (!isTeacher) return;
+          const page = roomManager.spotlightMiniBoard(
+            roomCode,
+            msg.studentClientId,
+            msg.anonymous
+          );
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
+        case 'rtc:join': {
+          const senderName = isTeacher
+            ? 'Teacher'
+            : room.students.find((s) => s.clientId === clientId)?.name || 'Student';
+          const audioParticipants = roomManager.setAudioParticipant(
+            roomCode,
+            clientId,
+            senderName,
+            'join',
+            false
+          );
+          if (audioParticipants) {
+            broadcastToRoom(roomCode, { type: 'rtc:participants', audioParticipants });
+          }
+          break;
+        }
+        case 'rtc:leave': {
+          const audioParticipants = roomManager.setAudioParticipant(
+            roomCode,
+            clientId,
+            '',
+            'leave'
+          );
+          if (audioParticipants) {
+            broadcastToRoom(roomCode, { type: 'rtc:participants', audioParticipants });
+          }
+          break;
+        }
+        case 'rtc:mute': {
+          const senderName = isTeacher
+            ? 'Teacher'
+            : room.students.find((s) => s.clientId === clientId)?.name || 'Student';
+          const audioParticipants = roomManager.setAudioParticipant(
+            roomCode,
+            clientId,
+            senderName,
+            'mute',
+            msg.muted
+          );
+          if (audioParticipants) {
+            broadcastToRoom(roomCode, { type: 'rtc:participants', audioParticipants });
+          }
+          break;
+        }
+        case 'rtc:signal': {
+          const senderName = isTeacher
+            ? 'Teacher'
+            : room.students.find((s) => s.clientId === clientId)?.name || 'Student';
+          sendToClientInRoom(roomCode, msg.targetClientId, {
+            type: 'rtc:signal',
+            fromClientId: clientId,
+            fromName: senderName,
+            data: msg.data,
+          });
+          break;
+        }
+        case 'timer:set': {
+          if (!isTeacher) return;
+          const classTimer = roomManager.setClassTimer(
+            roomCode,
+            msg.label,
+            msg.durationSeconds,
+            msg.autoStart !== false
+          );
+          if (classTimer !== undefined) {
+            broadcastToRoom(roomCode, { type: 'timer:updated', classTimer });
+          }
+          break;
+        }
+        case 'timer:toggle': {
+          if (!isTeacher) return;
+          const classTimer = roomManager.toggleClassTimer(roomCode, msg.running);
+          if (classTimer !== undefined) {
+            broadcastToRoom(roomCode, { type: 'timer:updated', classTimer });
+          }
+          break;
+        }
+        case 'timer:clear': {
+          if (!isTeacher) return;
+          if (roomManager.clearClassTimer(roomCode)) {
+            broadcastToRoom(roomCode, { type: 'timer:updated', classTimer: null });
+          }
+          break;
+        }
+      }
+    });
+
+    ws.on('close', () => {
+      const curIpCount = activeWsByIp.get(remoteIp) || 0;
+      if (curIpCount <= 1) {
+        activeWsByIp.delete(remoteIp);
+      } else {
+        activeWsByIp.set(remoteIp, curIpCount - 1);
+      }
+      cleanupWaitingSocket(ws);
+      const meta = clientMetaMap.get(ws);
+      if (!meta) return;
+      clientMetaMap.delete(ws);
+
+      const set = roomSockets.get(meta.roomCode);
+      set?.delete(ws);
+
+      const room = roomManager.getRoom(meta.roomCode);
+      if (!room) return;
+
+      if (meta.role === 'teacher') {
+        const anotherTeacher = Array.from(set || []).some(
+          (sock) => clientMetaMap.get(sock)?.role === 'teacher'
+        );
+        if (!anotherTeacher) {
+          roomManager.setTeacherConnected(meta.roomCode, false);
+          roomManager.setAudioParticipant(meta.roomCode, meta.clientId, '', 'leave');
+        }
+      } else {
+        const anotherSameStudent = Array.from(set || []).some(
+          (sock) => clientMetaMap.get(sock)?.clientId === meta.clientId
+        );
+        if (!anotherSameStudent) {
+          roomManager.markStudentOffline(meta.roomCode, meta.clientId);
+          roomManager.setAudioParticipant(meta.roomCode, meta.clientId, '', 'leave');
+        }
+      }
+
+      broadcastToRoom(meta.roomCode, {
+        type: 'rtc:participants',
+        audioParticipants: room.audioParticipants,
+      });
+      broadcastToRoom(meta.roomCode, {
+        type: 'presence:update',
+        teacherConnected: room.teacherConnected,
+        students: room.students,
+        chalkHolderClientId: room.chalkHolderClientId,
+      });
+    });
+  });
+
+  const waitingByKey = new Map<string, Set<WebSocket>>();
+  const waitingMeta = new Map<WebSocket, { roomCode: string; clientId: string; name: string }>();
+
+  function getCursorColor(clientId: string): string {
+    const palette = ['#10B981', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444'];
+    let hash = 0;
+    for (let i = 0; i < clientId.length; i += 1) {
+      hash = (hash * 31 + clientId.charCodeAt(i)) >>> 0;
+    }
+    return palette[hash % palette.length];
+  }
+
+  function trackWaitingSocket(ws: WebSocket, roomCode: string, clientId: string, name: string) {
+    const key = `${roomCode}:${clientId}`;
+    if (!waitingByKey.has(key)) waitingByKey.set(key, new Set());
+    waitingByKey.get(key)!.add(ws);
+    waitingMeta.set(ws, { roomCode, clientId, name });
+  }
+
+  function cleanupWaitingSocket(ws: WebSocket) {
+    const info = waitingMeta.get(ws);
+    if (!info) return;
+    waitingMeta.delete(ws);
+    const key = `${info.roomCode}:${info.clientId}`;
+    const bucket = waitingByKey.get(key);
+    bucket?.delete(ws);
+    if (bucket && bucket.size === 0) {
+      waitingByKey.delete(key);
+    }
+  }
+
+  function notifyWaitingStudent(
+    roomCode: string,
+    clientId: string,
+    status: 'admitted' | 'denied'
+  ) {
+    const key = `${roomCode}:${clientId}`;
+    const bucket = waitingByKey.get(key);
+    if (!bucket) return;
+    for (const sock of bucket) {
+      if (sock.readyState === WebSocket.OPEN) {
+        send(sock, { type: 'room:waiting_status', status });
+      }
+    }
+    if (status === 'denied') {
+      waitingByKey.delete(key);
+    }
+  }
+
+  function broadcastExceptSender(roomCode: string, sender: WebSocket, payload: ServerWSMessage) {
+    const set = roomSockets.get(roomCode);
+    if (!set) return;
+    const raw = JSON.stringify(payload);
+    for (const client of set) {
+      if (client !== sender && client.readyState === WebSocket.OPEN) {
+        client.send(raw);
+      }
+    }
+  }
+
+  function sendToClientInRoom(roomCode: string, targetClientId: string, payload: ServerWSMessage) {
+    const set = roomSockets.get(roomCode);
+    if (!set) return;
+    const raw = JSON.stringify(payload);
+    for (const sock of set) {
+      const m = clientMetaMap.get(sock);
+      if (m?.clientId === targetClientId && sock.readyState === WebSocket.OPEN) {
+        sock.send(raw);
+      }
+    }
+  }
+
+  return wss;
+}

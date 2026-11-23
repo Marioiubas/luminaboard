@@ -1,0 +1,19 @@
+services:
+  luminaboard:
+    build: .
+    container_name: luminaboard
+    restart: unless-stopped
+    ports:
+      - '${PORT:-3001}:3001'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATA_DIR: /data
+      TRUST_PROXY: 'true'
+    volumes:
+      - luminaboard_data:/data
+
+volumes:
+  luminaboard_data:

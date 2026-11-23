@@ -1,0 +1,33 @@
+app = "luminaboard"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3001"
+  DATA_DIR = "/data"
+  TRUST_PROXY = "true"
+  GEMINI_MODEL = "gemini-3.8-flash"
+  ANTHROPIC_MODEL = "claude-haiku-5-5"
+  REQUIRE_AUTH = "true"
+
+[mounts]
+  source = "luminaboard_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3001
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/api/health"
