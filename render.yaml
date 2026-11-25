@@ -25,6 +25,10 @@ services:
         value: gemini-3.8-flash
       - key: ANTHROPIC_MODEL
         value: claude-haiku-5-5
+      # Optional: Supabase/Postgres connection string (Session pooler URI). Keeps data
+      # durable even without a disk (e.g. on the free plan).
+      - key: DATABASE_URL
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY

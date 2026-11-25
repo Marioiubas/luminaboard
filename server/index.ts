@@ -78,7 +78,7 @@ import {
 } from './ai/studyLabEngine';
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
-import { luminaDb } from './db';
+import { cloudSync, luminaDb } from './db';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
 import { attachWebSocketServer } from './wsHandler';
@@ -128,11 +128,20 @@ app.get('/api/health', (req, res) => {
   const limits = getRateLimitConfig();
   const authReq = req as RequestWithAuth;
 
+  const sync = cloudSync.getStatus();
   const payload: SystemReadinessStatus = {
     ok: dbStats.ok,
     service: 'luminaboard',
     timestamp: Date.now(),
     nodeEnv: process.env.NODE_ENV || 'development',
+    cloudStorage: {
+      enabled: sync.enabled,
+      connected: sync.connected,
+      pendingChanges: sync.pendingChanges,
+      restoredRowsAtBoot: sync.hydratedRows,
+      lastSyncAt: sync.lastPushAt,
+      hasError: Boolean(sync.lastError),
+    },
     version: '1.0.0',
     db: dbStats,
     ai: {
@@ -1572,16 +1581,21 @@ function handleShutdown(signal: string): void {
   shuttingDown = true;
   console.log(`[server] Received ${signal}, flushing saves and shutting down...`);
   roomManager.flushAllSaves();
-  wss.close(() => {
-    server.close(() => {
-      luminaDb.close();
-      process.exit(0);
-    });
-  });
-  setTimeout(() => {
+  const finish = () => {
     luminaDb.close();
     process.exit(0);
-  }, 4000).unref();
+  };
+  // Upload any pending changes to the cloud database before the container goes away
+  const cloudFlush = cloudSync
+    .flush(9000)
+    .catch((err) => console.error('[server] Cloud flush failed:', err))
+    .then(() => cloudSync.stop());
+  wss.close(() => {
+    server.close(() => {
+      void cloudFlush.then(finish);
+    });
+  });
+  setTimeout(finish, 12000).unref();
 }
 
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
