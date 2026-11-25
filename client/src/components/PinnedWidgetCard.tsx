@@ -12,11 +12,7 @@ import { AnimationArtifactView } from './artifacts/AnimationArtifactView';
 import { DashboardArtifactView } from './artifacts/DashboardArtifactView';
 import { NotesArtifactView } from './artifacts/NotesArtifactView';
 import { QuizArtifactView } from './artifacts/QuizArtifactView';
-import {
-  CodeSandboxWidget,
-  PeriodicTableWidget,
-  ProtractorWidget,
-} from './SubjectToolWidgets';
+import { getToolkit } from './toolkits/toolkitRegistry';
 import { GripHorizontal, Layers, Maximize2, PinOff } from 'lucide-react';
 
 interface PinnedWidgetCardProps {
@@ -93,8 +89,8 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       });
     } else {
       onUpdateWidget({
-        width: Math.max(360, Math.min(1440, Math.round(dragRef.current.origW + dx))),
-        height: Math.max(260, Math.min(840, Math.round(dragRef.current.origH + dy))),
+        width: Math.max(360, Math.min(BOARD_WIDTH - widget.x, Math.round(dragRef.current.origW + dx))),
+        height: Math.max(260, Math.min(BOARD_HEIGHT - widget.y, Math.round(dragRef.current.origH + dy))),
       });
     }
   };
@@ -105,26 +101,11 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
     dragRef.current = null;
   };
 
-  const isSubjectWidget =
-    widget.widgetKind === 'code_sandbox' ||
-    widget.widgetKind === 'periodic_table' ||
-    widget.widgetKind === 'protractor';
-
-  const accentDotClass =
-    widget.widgetKind === 'periodic_table'
-      ? 'bg-emerald-700'
-      : widget.widgetKind === 'protractor'
-      ? 'bg-amber-600'
-      : 'bg-indigo-600';
-
-  const titleText =
-    widget.widgetKind === 'code_sandbox'
-      ? 'JS Code Sandbox'
-      : widget.widgetKind === 'periodic_table'
-      ? 'Interactive Periodic Table'
-      : widget.widgetKind === 'protractor'
-      ? 'Angle & Trig Protractor'
-      : artifact?.title || 'Pinned Widget';
+  const toolkit = widget.widgetKind && widget.widgetKind !== 'artifact' ? getToolkit(widget.widgetKind) : undefined;
+  const isSubjectWidget = Boolean(toolkit);
+  const ToolkitComponent = toolkit?.Component;
+  const accentDotClass = toolkit?.accentDot || 'bg-indigo-600';
+  const titleText = toolkit?.title || artifact?.title || 'Pinned Widget';
 
   return (
     <div
@@ -206,9 +187,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
           isSubjectWidget ? '' : 'p-3'
         }`}
       >
-        {widget.widgetKind === 'code_sandbox' && <CodeSandboxWidget />}
-        {widget.widgetKind === 'periodic_table' && <PeriodicTableWidget />}
-        {widget.widgetKind === 'protractor' && <ProtractorWidget />}
+        {ToolkitComponent && <ToolkitComponent />}
         {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'dashboard' && (
           <DashboardArtifactView
             artifact={artifact}

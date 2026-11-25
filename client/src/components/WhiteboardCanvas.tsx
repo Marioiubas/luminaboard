@@ -29,24 +29,69 @@ import {
   TextElement,
 } from '@shared/types';
 import {
+  STICKY_PAPER,
   SelectionRect,
   drawBoardBackground,
   drawBoardElement,
   drawMediaUnderlay,
   extractTextInRect,
+  getElementBounds,
   hitTestElement,
+  translateElement,
 } from '../utils/canvasRenderer';
+import { RecognizedInk, recognizeInkShape } from '../utils/inkRecognizer';
 import { LiveLaserState } from '../hooks/useClassroomSocket';
 import { PinnedWidgetCard } from './PinnedWidgetCard';
 import {
+  ArrowUpToLine,
   CheckCircle2,
+  Copy,
   Flame,
   Maximize2,
+  Paintbrush,
   Pin,
   Trash2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+
+const SHAPE_TOOL_IDS = new Set<string>([
+  'line',
+  'arrow',
+  'double_arrow',
+  'rect',
+  'ellipse',
+  'triangle',
+  'diamond',
+  'axes',
+]);
+const FILLABLE_SHAPES = new Set<string>(['rect', 'ellipse', 'triangle', 'diamond']);
+const SNAP_HOLD_MS = 480;
+
+function makeElementId(prefix: string): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return `rgba(79, 70, 229, ${alpha})`;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
+}
+
+function isVeryLight(hex: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((v) => parseInt(v, 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 200;
+}
+
+interface TextDraft {
+  x: number;
+  y: number;
+  value: string;
+  editingId?: string;
+  sticky?: StickyColor;
+}
 
 export interface CaptureResult {
   imageDataUrl: string;
@@ -80,6 +125,11 @@ interface WhiteboardCanvasProps {
   activeColor: string;
   strokeWidth: number;
   palmRejection?: boolean;
+  /** Hold the pen still at the end of a stroke to snap it into a clean line/shape. */
+  smartShapes?: boolean;
+  /** Fill closed shapes with a translucent tint of the ink colour. */
+  fillShapes?: boolean;
+  stickyColor?: StickyColor;
   screenVideoEl?: HTMLVideoElement | null;
   screenFrameDataUrl?: string | null;
   // Pinned interactive widgets
@@ -176,6 +226,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       activeColor,
       strokeWidth,
       palmRejection = false,
+      smartShapes = false,
+      fillShapes = false,
+      stickyColor = 'amber',
       screenVideoEl,
       screenFrameDataUrl,
       pinnedWidgets = [],
@@ -236,8 +289,22 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     const lassoStartRef = useRef<Point | null>(null);
     const [lassoRect, setLassoRect] = useState<SelectionRect | null>(null);
 
-    // Inline text editor
-    const [textDraft, setTextDraft] = useState<{ x: number; y: number; value: string } | null>(null);
+    // Hold-to-snap smart shapes
+    const lastInkMoveRef = useRef(0);
+    const snapTimerRef = useRef<number | null>(null);
+    const snappedInkRef = useRef<RecognizedInk | null>(null);
+
+    // Drag-to-erase (ids already sent for deletion during this gesture)
+    const erasedIdsRef = useRef<Set<string>>(new Set());
+    const erasingRef = useRef(false);
+
+    // Select & move tool
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [movePreview, setMovePreview] = useState<{ id: string; dx: number; dy: number } | null>(null);
+    const moveDragRef = useRef<{ id: string; start: Point } | null>(null);
+
+    // Inline text / sticky-note editor
+    const [textDraft, setTextDraft] = useState<TextDraft | null>(null);
     const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
     // Confusion pin draft prompt (Student) & selected hotspot popup (Teacher)
@@ -315,6 +382,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       [effectiveScale, stageLeft, stageTop]
     );
 
+    // Elements as currently displayed (includes an in-progress Select-tool drag)
+    const editingTextId = textDraft?.editingId;
+    const renderElements = useMemo(() => {
+      let list = elements;
+      if (editingTextId) list = list.filter((el) => el.id !== editingTextId);
+      if (!movePreview) return list;
+      return list.map((el) =>
+        el.id === movePreview.id ? translateElement(el, movePreview.dx, movePreview.dy) : el
+      );
+    }, [elements, movePreview, editingTextId]);
+
     const drawNow = useCallback(() => {
       const bgCanvas = bgCanvasRef.current;
       const inkCanvas = inkCanvasRef.current;
@@ -341,7 +419,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       bgCtx.setTransform(dpr * effectiveScale, 0, 0, dpr * effectiveScale, 0, 0);
       drawBoardBackground(bgCtx, background);
       drawMediaUnderlay(bgCtx, screenVideoEl || screenImgRef.current);
-      for (const el of elements) {
+      for (const el of renderElements) {
         if (el.kind === 'image') {
           drawBoardElement(bgCtx, el, { onImageLoad: drawNow });
         }
@@ -352,7 +430,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       inkCtx.clearRect(0, 0, targetW, targetH);
       inkCtx.setTransform(dpr * effectiveScale, 0, 0, dpr * effectiveScale, 0, 0);
 
-      for (const el of elements) {
+      for (const el of renderElements) {
         if (el.kind !== 'image' && el.kind !== 'math') {
           drawBoardElement(inkCtx, el);
         }
@@ -362,7 +440,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         drawBoardElement(inkCtx, st);
       }
 
-      if (drawingStrokeRef.current) {
+      if (snappedInkRef.current) {
+        drawBoardElement(inkCtx, snappedInkRef.current.element);
+      } else if (drawingStrokeRef.current) {
         drawBoardElement(inkCtx, drawingStrokeRef.current);
       }
       if (drawingShapeRef.current) {
@@ -389,7 +469,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       }
     }, [
       background,
-      elements,
+      renderElements,
       liveStrokes,
       laser,
       privateStrokes,
@@ -466,29 +546,183 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     const commitTextDraft = useCallback(() => {
       if (!textDraft) return;
-      const trimmed = textDraft.value.trim();
-      if (trimmed && onElementAdd) {
-        const el: TextElement = {
-          id: `txt-${Math.random().toString(36).slice(2, 9)}`,
-          kind: 'text',
-          x: textDraft.x,
-          y: textDraft.y,
-          text: trimmed,
-          color: activeColor,
-          fontSize: Math.max(18, strokeWidth * 5),
-          fontWeight: 'bold',
-          createdAt: Date.now(),
-        };
+      const trimmed = textDraft.value.replace(/\s+$/g, '').replace(/^\n+/, '');
+
+      if (textDraft.editingId) {
+        const original = elements.find((el) => el.id === textDraft.editingId);
+        if (original && original.kind === 'text') {
+          if (!trimmed.trim()) {
+            onElementDelete?.(original.id);
+            setSelectedId(null);
+          } else if (trimmed !== original.text || textDraft.sticky !== original.boxColor) {
+            onElementAdd?.({ ...original, text: trimmed, boxColor: textDraft.sticky ?? original.boxColor });
+          }
+        }
+        setTextDraft(null);
+        return;
+      }
+
+      if (trimmed.trim() && onElementAdd) {
+        const el: TextElement = textDraft.sticky
+          ? {
+              id: makeElementId('stk'),
+              kind: 'text',
+              x: textDraft.x,
+              y: textDraft.y,
+              text: trimmed,
+              color: isVeryLight(activeColor) ? STICKY_PAPER[textDraft.sticky].ink : activeColor,
+              fontSize: 22,
+              fontWeight: 'normal',
+              boxColor: textDraft.sticky,
+              createdAt: Date.now(),
+            }
+          : {
+              id: makeElementId('txt'),
+              kind: 'text',
+              x: textDraft.x,
+              y: textDraft.y,
+              text: trimmed,
+              color: activeColor,
+              fontSize: Math.max(18, strokeWidth * 5),
+              fontWeight: 'bold',
+              createdAt: Date.now(),
+            };
         onElementAdd(el);
       }
       setTextDraft(null);
-    }, [textDraft, onElementAdd, activeColor, strokeWidth]);
+    }, [textDraft, elements, onElementAdd, onElementDelete, activeColor, strokeWidth]);
+
+    // Clear selection when switching tools or slides
+    useEffect(() => {
+      if (activeTool !== 'select') {
+        setSelectedId(null);
+        setMovePreview(null);
+        moveDragRef.current = null;
+      }
+    }, [activeTool]);
 
     useEffect(() => {
-      if (textDraft && textAreaRef.current) {
-        textAreaRef.current.focus();
+      if (selectedId && !elements.some((el) => el.id === selectedId)) {
+        setSelectedId(null);
       }
-    }, [textDraft]);
+    }, [elements, selectedId]);
+
+    const selectedElement = useMemo(
+      () => (selectedId ? renderElements.find((el) => el.id === selectedId) || null : null),
+      [renderElements, selectedId]
+    );
+
+    const duplicateSelected = useCallback(() => {
+      if (!selectedElement || !onElementAdd) return;
+      const copy = translateElement(selectedElement, 28, 28);
+      const next = { ...copy, id: makeElementId(selectedElement.kind.slice(0, 3)), createdAt: Date.now() };
+      onElementAdd(next);
+      setSelectedId(next.id);
+    }, [selectedElement, onElementAdd]);
+
+    const deleteSelected = useCallback(() => {
+      if (!selectedId) return;
+      onElementDelete?.(selectedId);
+      setSelectedId(null);
+    }, [selectedId, onElementDelete]);
+
+    const recolorSelected = useCallback(() => {
+      if (!selectedElement || !onElementAdd || selectedElement.kind === 'image') return;
+      onElementAdd({ ...selectedElement, color: activeColor });
+    }, [selectedElement, onElementAdd, activeColor]);
+
+    const bringSelectedToFront = useCallback(() => {
+      if (!selectedElement || !onElementAdd || !onElementDelete) return;
+      onElementDelete(selectedElement.id);
+      onElementAdd({ ...selectedElement });
+    }, [selectedElement, onElementAdd, onElementDelete]);
+
+    const openTextEditor = useCallback((el: BoardElement) => {
+      if (el.kind !== 'text') return;
+      setTextDraft({ x: el.x, y: el.y, value: el.text, editingId: el.id, sticky: el.boxColor });
+    }, []);
+
+    // Keyboard control of the selected element (Delete, Cmd/Ctrl+D, arrows, Enter, Escape)
+    useEffect(() => {
+      if (mode !== 'teacher' || activeTool !== 'select' || !selectedElement) return;
+      const onKey = (ev: KeyboardEvent) => {
+        const target = ev.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+        ) {
+          return;
+        }
+        if (ev.key === 'Delete' || ev.key === 'Backspace') {
+          ev.preventDefault();
+          deleteSelected();
+        } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'd') {
+          ev.preventDefault();
+          duplicateSelected();
+        } else if (ev.key === 'Escape') {
+          setSelectedId(null);
+        } else if (ev.key === 'Enter' && selectedElement.kind === 'text') {
+          ev.preventDefault();
+          openTextEditor(selectedElement);
+        } else if (ev.key.startsWith('Arrow') && onElementAdd) {
+          ev.preventDefault();
+          const step = ev.shiftKey ? 16 : 3;
+          const dx = ev.key === 'ArrowLeft' ? -step : ev.key === 'ArrowRight' ? step : 0;
+          const dy = ev.key === 'ArrowUp' ? -step : ev.key === 'ArrowDown' ? step : 0;
+          onElementAdd(translateElement(selectedElement, dx, dy));
+        }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, [
+      mode,
+      activeTool,
+      selectedElement,
+      deleteSelected,
+      duplicateSelected,
+      openTextEditor,
+      onElementAdd,
+    ]);
+
+    const clearSnapTimer = () => {
+      if (snapTimerRef.current) {
+        window.clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+    };
+
+    // Erase every element under the pointer during a drag (each id only once per gesture)
+    const eraseAt = (pt: Point) => {
+      if (activeTool === 'student-eraser') {
+        const hit = [...privateStrokes].reverse().find((s) => hitTestElement(s, pt));
+        if (hit && !erasedIdsRef.current.has(hit.id)) {
+          erasedIdsRef.current.add(hit.id);
+          onPrivateStrokeDelete?.(hit.id);
+        }
+        return;
+      }
+      // Imported slide images are skipped so erasing ink never wipes the slide underneath;
+      // use Select + Delete to remove an image deliberately.
+      const hit = [...elements]
+        .reverse()
+        .find(
+          (el) => el.kind !== 'image' && !erasedIdsRef.current.has(el.id) && hitTestElement(el, pt)
+        );
+      if (hit) {
+        erasedIdsRef.current.add(hit.id);
+        onElementDelete?.(hit.id);
+      }
+    };
+
+    const textDraftOpenKey = textDraft ? `${textDraft.editingId || 'new'}:${textDraft.x}:${textDraft.y}` : '';
+    useEffect(() => {
+      const ta = textAreaRef.current;
+      if (!textDraftOpenKey || !ta) return;
+      ta.focus();
+      // When editing existing text, start with the caret at the end of the note
+      const len = ta.value.length;
+      ta.setSelectionRange(len, len);
+    }, [textDraftOpenKey]);
 
     const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
       if (e.ctrlKey || e.metaKey) {
@@ -529,8 +763,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         (activeTool === 'chalk-pen' || activeTool === 'chalk-highlighter' || activeTool === 'chalk-eraser')
       ) {
         if (activeTool === 'chalk-eraser') {
-          const hit = [...elements].reverse().find((el) => hitTestElement(el, pt));
-          if (hit) onElementDelete?.(hit.id);
+          e.currentTarget.setPointerCapture(e.pointerId);
+          erasedIdsRef.current = new Set();
+          erasingRef.current = true;
+          eraseAt(pt);
           return;
         }
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -581,8 +817,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           return;
         }
         if (activeTool === 'student-eraser') {
-          const hit = [...privateStrokes].reverse().find((s) => hitTestElement(s, pt));
-          if (hit) onPrivateStrokeDelete?.(hit.id);
+          e.currentTarget.setPointerCapture(e.pointerId);
+          erasedIdsRef.current = new Set();
+          erasingRef.current = true;
+          eraseAt(pt);
           return;
         }
         if (activeTool === 'student-pen' || activeTool === 'student-highlighter') {
@@ -605,14 +843,47 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       }
 
       // Teacher mode
+      if (activeTool === 'select') {
+        // Prefer ink/text/shapes over a full-slide background image underneath them
+        const reversed = [...elements].reverse();
+        const hit =
+          reversed.find((el) => el.kind !== 'image' && hitTestElement(el, pt, 10)) ||
+          reversed.find((el) => el.kind === 'image' && hitTestElement(el, pt, 0));
+        if (!hit) {
+          setSelectedId(null);
+          return;
+        }
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setSelectedId(hit.id);
+        moveDragRef.current = { id: hit.id, start: pt };
+        setMovePreview({ id: hit.id, dx: 0, dy: 0 });
+        return;
+      }
+
       if (activeTool === 'text') {
+        // Stop the follow-up mousedown from moving focus to <body>, which would blur
+        // (and immediately commit) the editor we are about to open.
+        e.preventDefault();
         setTextDraft({ x: pt.x, y: pt.y, value: '' });
         return;
       }
 
+      if (activeTool === 'sticky') {
+        e.preventDefault();
+        setTextDraft({
+          x: Math.max(8, Math.min(BOARD_WIDTH - 260, pt.x)),
+          y: Math.max(8, Math.min(BOARD_HEIGHT - 120, pt.y)),
+          value: '',
+          sticky: stickyColor,
+        });
+        return;
+      }
+
       if (activeTool === 'eraser') {
-        const hit = [...elements].reverse().find((el) => hitTestElement(el, pt));
-        if (hit) onElementDelete?.(hit.id);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        erasedIdsRef.current = new Set();
+        erasingRef.current = true;
+        eraseAt(pt);
         return;
       }
 
@@ -646,28 +917,28 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         drawingStrokeRef.current = stroke;
         pendingPointsRef.current = [];
         lastPointFlushRef.current = performance.now();
+        lastInkMoveRef.current = performance.now();
+        snappedInkRef.current = null;
+        clearSnapTimer();
         drawNow();
         onStrokeStart?.(stroke);
         return;
       }
 
-      if (
-        activeTool === 'line' ||
-        activeTool === 'arrow' ||
-        activeTool === 'rect' ||
-        activeTool === 'ellipse'
-      ) {
+      if (SHAPE_TOOL_IDS.has(activeTool)) {
         e.currentTarget.setPointerCapture(e.pointerId);
+        const shapeType = activeTool as ShapeElement['shapeType'];
         drawingShapeRef.current = {
-          id: `shp-${Math.random().toString(36).slice(2, 9)}`,
+          id: makeElementId('shp'),
           kind: 'shape',
-          shapeType: activeTool,
+          shapeType,
           x1: pt.x,
           y1: pt.y,
           x2: pt.x,
           y2: pt.y,
           color: activeColor,
           width: strokeWidth,
+          fillColor: fillShapes && FILLABLE_SHAPES.has(shapeType) ? hexToRgba(activeColor, 0.16) : undefined,
           createdAt: Date.now(),
         };
         drawNow();
@@ -707,6 +978,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         return;
       }
 
+      if (moveDragRef.current) {
+        const { id, start } = moveDragRef.current;
+        setMovePreview({ id, dx: pt.x - start.x, dy: pt.y - start.y });
+        return;
+      }
+
+      if (erasingRef.current && e.buttons > 0) {
+        eraseAt(pt);
+        return;
+      }
+
       if (
         (activeTool === 'ai-lasso' || activeTool === 'student-tutor-lasso') &&
         lassoStartRef.current
@@ -728,6 +1010,23 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
           pts.push(pt);
           drawingStrokeRef.current.pressures?.push(pressure);
+
+          // Hold-to-snap: moving again cancels a snap; pausing schedules recognition
+          if (smartShapes && mode === 'teacher' && activeTool === 'pen') {
+            lastInkMoveRef.current = performance.now();
+            snappedInkRef.current = null;
+            clearSnapTimer();
+            snapTimerRef.current = window.setTimeout(() => {
+              snapTimerRef.current = null;
+              const stroke = drawingStrokeRef.current;
+              if (!stroke) return;
+              const recognized = recognizeInkShape(stroke);
+              if (recognized) {
+                snappedInkRef.current = recognized;
+                drawNow();
+              }
+            }, SNAP_HOLD_MS);
+          }
           drawNow();
 
           const isSharedStroke =
@@ -773,6 +1072,26 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         return;
       }
 
+      if (moveDragRef.current) {
+        const { id, start } = moveDragRef.current;
+        moveDragRef.current = null;
+        const end = toBoardPoint(e.clientX, e.clientY);
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const original = elements.find((el) => el.id === id);
+        if (original && Math.hypot(dx, dy) > 1.5) {
+          onElementAdd?.(translateElement(original, Math.round(dx), Math.round(dy)));
+        }
+        setMovePreview(null);
+        return;
+      }
+
+      if (erasingRef.current) {
+        erasingRef.current = false;
+        erasedIdsRef.current = new Set();
+        return;
+      }
+
       if (
         (activeTool === 'ai-lasso' || activeTool === 'student-tutor-lasso') &&
         lassoStartRef.current
@@ -811,10 +1130,27 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       if (drawingStrokeRef.current) {
         const finished = drawingStrokeRef.current;
         drawingStrokeRef.current = null;
+        clearSnapTimer();
+        const snapped = snappedInkRef.current;
+        snappedInkRef.current = null;
+        // Flush any points still buffered so remote previews end in the right place
+        if (pendingPointsRef.current.length > 0 && !activeTool.startsWith('student-')) {
+          onStrokePoint?.(finished.id, pendingPointsRef.current);
+        }
         pendingPointsRef.current = [];
         const isPrivate = activeTool === 'student-pen' || activeTool === 'student-highlighter';
         if (isPrivate) {
           onPrivateStrokeAdd?.(finished);
+        } else if (snapped?.kind === 'polygon') {
+          onStrokeEnd?.(snapped.element);
+        } else if (snapped?.kind === 'shape') {
+          onElementAdd?.({
+            ...snapped.element,
+            fillColor:
+              fillShapes && FILLABLE_SHAPES.has(snapped.element.shapeType)
+                ? hexToRgba(snapped.element.color, 0.16)
+                : undefined,
+          });
         } else {
           onStrokeEnd?.(finished);
         }
@@ -833,9 +1169,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     };
 
     const mathElements = useMemo(
-      () => elements.filter((el): el is MathElement => el.kind === 'math'),
-      [elements]
+      () => renderElements.filter((el): el is MathElement => el.kind === 'math'),
+      [renderElements]
     );
+
+    // Cancel any pending hold-to-snap timer on unmount
+    useEffect(() => {
+      return () => clearSnapTimer();
+    }, []);
 
     const unresolvedPins = useMemo(
       () => confusionPins.filter((p) => !p.resolved),
@@ -847,7 +1188,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         ? 'cursor-grab active:cursor-grabbing'
         : activeTool === 'view'
         ? 'cursor-default'
-        : activeTool === 'text'
+        : activeTool === 'select'
+        ? movePreview
+          ? 'cursor-grabbing'
+          : 'cursor-default'
+        : activeTool === 'text' || activeTool === 'sticky'
         ? 'cursor-text'
         : activeTool === 'eraser' || activeTool === 'student-eraser' || activeTool === 'chalk-eraser'
         ? 'cursor-cell'
@@ -860,6 +1205,16 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onDoubleClick={(e) => {
+          // Select tool: double-click a text or sticky note to edit it in place
+          if (mode !== 'teacher' || activeTool !== 'select') return;
+          const pt = toBoardPoint(e.clientX, e.clientY);
+          const hit = [...elements].reverse().find((el) => el.kind === 'text' && hitTestElement(el, pt, 6));
+          if (hit) {
+            setSelectedId(hit.id);
+            openTextEditor(hit);
+          }
+        }}
         onDragOver={(e) => {
           if (mode === 'teacher' && onDropFiles) {
             e.preventDefault();
@@ -1095,7 +1450,70 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             </svg>
           )}
 
-          {/* Teacher Inline Text Box */}
+          {/* Select tool: selection frame + quick actions */}
+          {mode === 'teacher' && activeTool === 'select' && selectedElement && !textDraft && (() => {
+            const b = getElementBounds(selectedElement);
+            const left = (b.x - 6) * effectiveScale;
+            const top = (b.y - 6) * effectiveScale;
+            const width = (b.w + 12) * effectiveScale;
+            const height = (b.h + 12) * effectiveScale;
+            const barTop = top > 46 ? top - 42 : top + height + 8;
+            const actionBtn =
+              'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+            return (
+              <>
+                <div
+                  style={{ left, top, width, height }}
+                  className="pointer-events-none absolute z-30 rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-500/5"
+                >
+                  {[
+                    'left-0 top-0 -translate-x-1/2 -translate-y-1/2',
+                    'right-0 top-0 translate-x-1/2 -translate-y-1/2',
+                    'left-0 bottom-0 -translate-x-1/2 translate-y-1/2',
+                    'right-0 bottom-0 translate-x-1/2 translate-y-1/2',
+                  ].map((pos) => (
+                    <span
+                      key={pos}
+                      className={`absolute h-2.5 w-2.5 rounded-full border-2 border-indigo-600 bg-white ${pos}`}
+                    />
+                  ))}
+                </div>
+                {!movePreview?.dx && !movePreview?.dy && (
+                  <div
+                    style={{ left: Math.max(4, Math.min(drawW - 190, left)), top: Math.max(4, barTop) }}
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    role="toolbar"
+                    aria-label="Selected item actions"
+                    className="absolute z-40 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-float backdrop-blur-md"
+                  >
+                    <button type="button" onClick={duplicateSelected} className={actionBtn} title="Duplicate (Ctrl/Cmd+D)" aria-label="Duplicate">
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    {selectedElement.kind !== 'image' && (
+                      <button type="button" onClick={recolorSelected} className={actionBtn} title="Apply current ink colour" aria-label="Apply current ink colour">
+                        <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
+                      </button>
+                    )}
+                    <button type="button" onClick={bringSelectedToFront} className={actionBtn} title="Bring to front" aria-label="Bring to front">
+                      <ArrowUpToLine className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="mx-0.5 h-5 w-px bg-slate-200" />
+                    <button
+                      type="button"
+                      onClick={deleteSelected}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                      title="Delete (Del)"
+                      aria-label="Delete"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
+          {/* Inline Text Box & Sticky Note editor */}
           {textDraft && (
             <div
               style={{
@@ -1118,10 +1536,29 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                   }
                 }}
                 onBlur={commitTextDraft}
-                placeholder="Type note & press Enter..."
-                rows={2}
-                className="min-w-[220px] rounded-lg border-2 border-indigo-500 bg-white/95 px-2.5 py-1.5 text-sm font-semibold text-slate-900 shadow-lg outline-none"
+                aria-label={textDraft.sticky ? 'Sticky note text' : 'Board text'}
+                placeholder={
+                  textDraft.sticky ? 'Sticky note… (Shift+Enter for a new line)' : 'Type note & press Enter...'
+                }
+                rows={textDraft.sticky ? 3 : 2}
+                style={
+                  textDraft.sticky
+                    ? {
+                        backgroundColor: STICKY_PAPER[textDraft.sticky].fill,
+                        borderColor: STICKY_PAPER[textDraft.sticky].border,
+                        color: STICKY_PAPER[textDraft.sticky].ink,
+                      }
+                    : undefined
+                }
+                className={`min-w-[240px] rounded-xl border-2 px-3 py-2 text-sm shadow-lg outline-none ${
+                  textDraft.sticky
+                    ? 'font-medium'
+                    : 'border-indigo-500 bg-white/95 font-semibold text-slate-900'
+                }`}
               />
+              <div className="mt-1 text-[11px] font-medium text-slate-500">
+                Enter to place · Shift+Enter new line · Esc to cancel
+              </div>
             </div>
           )}
 
@@ -1258,6 +1695,16 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         {mode === 'teacher' && activeTool === 'ai-lasso' && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
             Drag around any equation, diagram, or region for Classroom AI or Math Beautify
+          </div>
+        )}
+        {mode === 'teacher' && activeTool === 'select' && !selectedElement && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
+            Click anything to move it · Double-click text to edit · Del removes · Ctrl/Cmd+D duplicates
+          </div>
+        )}
+        {mode === 'teacher' && activeTool === 'sticky' && !textDraft && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
+            Click the board to place a sticky note everyone can see
           </div>
         )}
         {mode === 'student' && activeTool === 'student-lost-pin' && (

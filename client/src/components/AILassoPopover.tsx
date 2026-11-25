@@ -4,12 +4,16 @@ import {
   BarChart3,
   BookOpenCheck,
   HelpCircle,
-  Loader2,
+  Lightbulb,
+  ListChecks,
   PlayCircle,
   Sparkles,
   Wand2,
   X,
 } from 'lucide-react';
+import { ThinkingOrb } from './fx/ThinkingOrb';
+
+export type LassoCopilotMode = 'explain' | 'solve' | 'hint';
 
 interface AILassoPopoverProps {
   anchor: { x: number; y: number };
@@ -20,6 +24,8 @@ interface AILassoPopoverProps {
   error: string | null;
   onGenerate: (action: AIAction, customPrompt: string) => void;
   onBeautify: (customPrompt: string) => void;
+  /** Sends the selection to the Teaching Copilot (answer opens in the Copilot panel). */
+  onCopilot?: (mode: LassoCopilotMode, customPrompt: string) => void;
   onClose: () => void;
 }
 
@@ -32,12 +38,13 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
   error,
   onGenerate,
   onBeautify,
+  onCopilot,
   onClose,
 }) => {
   const [customPrompt, setCustomPrompt] = useState('');
 
   const width = 350;
-  const estHeight = 450;
+  const estHeight = onCopilot ? 520 : 450;
   const left = Math.max(16, Math.min(window.innerWidth - width - 16, anchor.x - width / 2));
   const top = Math.max(68, Math.min(window.innerHeight - estHeight - 16, anchor.y + 8));
 
@@ -144,7 +151,7 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
               className={`flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all disabled:opacity-60 ${act.accent}`}
             >
               <div className="flex items-center justify-between w-full">
-                {isBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : act.icon}
+                {isBusy ? <ThinkingOrb size={18} tone="indigo" /> : act.icon}
                 <span className="text-[10px] font-bold uppercase tracking-wider opacity-75">
                   {isBusy ? 'Working...' : 'Create'}
                 </span>
@@ -156,7 +163,35 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
         })}
       </div>
 
-      {/* 5th Action: Handwriting Beautifier */}
+      {onCopilot && (
+        <div className="mb-2 rounded-xl border border-violet-200 bg-violet-50/60 p-2">
+          <div className="mb-1.5 flex items-center gap-1.5 px-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-700">
+            <Sparkles className="h-3 w-3" /> Ask Copilot about this selection
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                { mode: 'explain', label: 'Explain', icon: <Lightbulb className="h-3.5 w-3.5" /> },
+                { mode: 'solve', label: 'Solve', icon: <ListChecks className="h-3.5 w-3.5" /> },
+                { mode: 'hint', label: 'Hints', icon: <HelpCircle className="h-3.5 w-3.5" /> },
+              ] as const
+            ).map((c) => (
+              <button
+                key={c.mode}
+                type="button"
+                disabled={loadingAction !== null}
+                onClick={() => onCopilot(c.mode, customPrompt)}
+                className="flex h-8 items-center justify-center gap-1 rounded-lg border border-violet-200 bg-white text-[11px] font-semibold text-violet-800 transition-colors hover:bg-violet-100 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+              >
+                {c.icon}
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Handwriting Beautifier */}
       <button
         type="button"
         disabled={loadingAction !== null}
@@ -165,7 +200,7 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
       >
         <span className="inline-flex items-center gap-2">
           {loadingAction === 'beautify' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <ThinkingOrb size={16} tone="amber" />
           ) : (
             <Wand2 className="w-4 h-4 text-amber-300" />
           )}

@@ -1,0 +1,186 @@
+import React from 'react';
+import { SubjectWidgetKind } from '@shared/types';
+import {
+  Atom,
+  Calculator,
+  Code2,
+  Compass,
+  Dices,
+  Dna,
+  FlaskConical,
+  History,
+  LineChart,
+  MessageSquareQuote,
+  Scale,
+} from 'lucide-react';
+import { CodeSandboxWidget, PeriodicTableWidget, ProtractorWidget } from '../SubjectToolWidgets';
+import { ArgumentBuilderWidget } from './ArgumentBuilderWidget';
+import { GraphingCalculatorWidget } from './GraphingCalculatorWidget';
+import { MolarMassWidget } from './MolarMassWidget';
+import { ProbabilityLabWidget } from './ProbabilityLabWidget';
+import { PunnettSquareWidget } from './PunnettSquareWidget';
+import { ScientificCalculatorWidget } from './ScientificCalculatorWidget';
+import { TimelineWidget } from './TimelineWidget';
+import { UnitConverterWidget } from './UnitConverterWidget';
+
+export type ToolkitCategory = 'Math' | 'Science' | 'Computing' | 'Humanities';
+
+export interface ToolkitDefinition {
+  kind: SubjectWidgetKind;
+  title: string;
+  description: string;
+  category: ToolkitCategory;
+  /** Tailwind text colour for the icon and accent dot. */
+  accentText: string;
+  /** Tailwind background colour for the header dot. */
+  accentDot: string;
+  /** Soft tint used behind the icon in the gallery. */
+  accentSoft: string;
+  icon: React.ReactNode;
+  defaultSize: { width: number; height: number };
+  Component: React.FC;
+}
+
+export const TOOLKIT_CATEGORIES: ToolkitCategory[] = ['Math', 'Science', 'Computing', 'Humanities'];
+
+export const TOOLKITS: ToolkitDefinition[] = [
+  {
+    kind: 'graphing_calculator',
+    title: 'Graphing Calculator',
+    description: 'Plot up to 4 functions, pan, zoom and trace values.',
+    category: 'Math',
+    accentText: 'text-indigo-600',
+    accentDot: 'bg-indigo-600',
+    accentSoft: 'bg-indigo-50',
+    icon: <LineChart className="h-4 w-4" />,
+    defaultSize: { width: 720, height: 520 },
+    Component: GraphingCalculatorWidget,
+  },
+  {
+    kind: 'scientific_calculator',
+    title: 'Scientific Calculator',
+    description: 'Trig, logs, powers, DEG/RAD and history.',
+    category: 'Math',
+    accentText: 'text-indigo-600',
+    accentDot: 'bg-indigo-600',
+    accentSoft: 'bg-indigo-50',
+    icon: <Calculator className="h-4 w-4" />,
+    defaultSize: { width: 460, height: 560 },
+    Component: ScientificCalculatorWidget,
+  },
+  {
+    kind: 'probability_lab',
+    title: 'Probability Lab',
+    description: 'Coins, dice and spinners vs theory, live.',
+    category: 'Math',
+    accentText: 'text-violet-700',
+    accentDot: 'bg-violet-600',
+    accentSoft: 'bg-violet-50',
+    icon: <Dices className="h-4 w-4" />,
+    defaultSize: { width: 680, height: 520 },
+    Component: ProbabilityLabWidget,
+  },
+  {
+    kind: 'protractor',
+    title: 'Angle & Trig Protractor',
+    description: 'Drag an angle; read degrees, radians, sin/cos.',
+    category: 'Math',
+    accentText: 'text-amber-700',
+    accentDot: 'bg-amber-600',
+    accentSoft: 'bg-amber-50',
+    icon: <Compass className="h-4 w-4" />,
+    defaultSize: { width: 560, height: 420 },
+    Component: ProtractorWidget,
+  },
+  {
+    kind: 'periodic_table',
+    title: 'Periodic Table',
+    description: 'Search elements, masses and configurations.',
+    category: 'Science',
+    accentText: 'text-emerald-700',
+    accentDot: 'bg-emerald-700',
+    accentSoft: 'bg-emerald-50',
+    icon: <FlaskConical className="h-4 w-4" />,
+    defaultSize: { width: 620, height: 480 },
+    Component: PeriodicTableWidget,
+  },
+  {
+    kind: 'molar_mass',
+    title: 'Molar Mass Calculator',
+    description: 'Parse formulas, % composition, mass ↔ moles.',
+    category: 'Science',
+    accentText: 'text-emerald-700',
+    accentDot: 'bg-emerald-700',
+    accentSoft: 'bg-emerald-50',
+    icon: <Atom className="h-4 w-4" />,
+    defaultSize: { width: 640, height: 520 },
+    Component: MolarMassWidget,
+  },
+  {
+    kind: 'unit_converter',
+    title: 'Unit Converter',
+    description: 'SI conversions for length, energy, pressure…',
+    category: 'Science',
+    accentText: 'text-sky-700',
+    accentDot: 'bg-sky-600',
+    accentSoft: 'bg-sky-50',
+    icon: <Scale className="h-4 w-4" />,
+    defaultSize: { width: 520, height: 440 },
+    Component: UnitConverterWidget,
+  },
+  {
+    kind: 'punnett_square',
+    title: 'Punnett Square',
+    description: 'Mono/dihybrid crosses with phenotype ratios.',
+    category: 'Science',
+    accentText: 'text-rose-700',
+    accentDot: 'bg-rose-600',
+    accentSoft: 'bg-rose-50',
+    icon: <Dna className="h-4 w-4" />,
+    defaultSize: { width: 680, height: 560 },
+    Component: PunnettSquareWidget,
+  },
+  {
+    kind: 'code_sandbox',
+    title: 'JS Code Runner',
+    description: 'Run JavaScript safely with a live console.',
+    category: 'Computing',
+    accentText: 'text-indigo-600',
+    accentDot: 'bg-indigo-600',
+    accentSoft: 'bg-indigo-50',
+    icon: <Code2 className="h-4 w-4" />,
+    defaultSize: { width: 620, height: 480 },
+    Component: CodeSandboxWidget,
+  },
+  {
+    kind: 'timeline',
+    title: 'Timeline Builder',
+    description: 'Proportional timelines with BCE/CE dates.',
+    category: 'Humanities',
+    accentText: 'text-amber-700',
+    accentDot: 'bg-amber-600',
+    accentSoft: 'bg-amber-50',
+    icon: <History className="h-4 w-4" />,
+    defaultSize: { width: 760, height: 480 },
+    Component: TimelineWidget,
+  },
+  {
+    kind: 'argument_builder',
+    title: 'Argument Builder',
+    description: 'Claim, evidence, reasoning & rebuttal.',
+    category: 'Humanities',
+    accentText: 'text-violet-700',
+    accentDot: 'bg-violet-600',
+    accentSoft: 'bg-violet-50',
+    icon: <MessageSquareQuote className="h-4 w-4" />,
+    defaultSize: { width: 680, height: 560 },
+    Component: ArgumentBuilderWidget,
+  },
+];
+
+const BY_KIND = new Map<SubjectWidgetKind, ToolkitDefinition>(TOOLKITS.map((t) => [t.kind, t]));
+
+export function getToolkit(kind: string | undefined): ToolkitDefinition | undefined {
+  if (!kind) return undefined;
+  return BY_KIND.get(kind as SubjectWidgetKind);
+}

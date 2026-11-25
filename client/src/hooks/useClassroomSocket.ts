@@ -191,6 +191,14 @@ export function useClassroomSocket({
             break;
 
           case 'board:element_add':
+            // A stroke can be replaced by a recognised shape under the same id ("hold to snap"),
+            // so clear any live preview that shares the id.
+            setLiveStrokes((prev) => {
+              if (!prev[msg.element.id]) return prev;
+              const next = { ...prev };
+              delete next[msg.element.id];
+              return next;
+            });
             setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
             break;
 

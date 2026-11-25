@@ -1,0 +1,537 @@
+/*
+ * LuminaBoard FX layer — styles for components in components/fx.
+ * Ported from AnimatedWebs UI (rectangle-buttons/generate-button, brand-orbs,
+ * tilt-glass-cards, lumen-field, split-flap-board) and re-toned for the light
+ * academic studio. Every selector is namespaced `awfx-`; nothing here touches
+ * global elements. Base rules use :where() so Tailwind utilities passed through
+ * `className` always win.
+ */
+
+/* ───────────────────────── GenerateButton ───────────────────────── */
+
+@property --awfx-gen-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:where(.awfx-gen) {
+  --awfx-gen-top: #5b54f0;
+  --awfx-gen-mid: #4f46e5;
+  --awfx-gen-bottom: #4338ca;
+  --awfx-gen-p1: #a5b4fc;
+  --awfx-gen-p2: #c4b5fd;
+  --awfx-gen-p3: #7dd3fc;
+  --awfx-gen-p4: #e0e7ff;
+  --awfx-gen-glow: rgba(79, 70, 229, 0.42);
+  --awfx-gen-hi: rgba(199, 210, 254, 0.9);
+}
+
+/* (0,2,0) so Tailwind preflight's `button`/`[type='button']` resets cannot strip the surface */
+.awfx-gen[data-tone] {
+  isolation: isolate;
+  color: #fff;
+  background-color: var(--awfx-gen-mid);
+  background-image: linear-gradient(180deg, var(--awfx-gen-top) 0%, var(--awfx-gen-mid) 55%, var(--awfx-gen-bottom) 100%);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, opacity 0.2s ease;
+}
+
+.awfx-gen[data-tone='violet'] {
+  --awfx-gen-top: #8b5cf6;
+  --awfx-gen-mid: #7c3aed;
+  --awfx-gen-bottom: #6d28d9;
+  --awfx-gen-p1: #c4b5fd;
+  --awfx-gen-p2: #f0abfc;
+  --awfx-gen-p3: #a5b4fc;
+  --awfx-gen-p4: #ede9fe;
+  --awfx-gen-glow: rgba(124, 58, 237, 0.42);
+  --awfx-gen-hi: rgba(221, 214, 254, 0.9);
+}
+
+.awfx-gen[data-tone='emerald'] {
+  --awfx-gen-top: #059669;
+  --awfx-gen-mid: #047857;
+  --awfx-gen-bottom: #065f46;
+  --awfx-gen-p1: #6ee7b7;
+  --awfx-gen-p2: #99f6e4;
+  --awfx-gen-p3: #a7f3d0;
+  --awfx-gen-p4: #d1fae5;
+  --awfx-gen-glow: rgba(4, 120, 87, 0.38);
+  --awfx-gen-hi: rgba(167, 243, 208, 0.9);
+}
+
+/* cast glow (kept off the button's own box-shadow so Tailwind focus rings compose) */
+.awfx-gen__glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.1),
+    0 6px 14px -8px var(--awfx-gen-glow);
+  transition: box-shadow 0.3s ease;
+}
+
+/* glossy body: the source's layered inset highlights, softened for a light page */
+.awfx-gen__clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 2px 6px rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.18),
+    inset 0 -6px 10px -6px rgba(15, 23, 42, 0.22);
+}
+
+/* hover light rising from the bottom edge (source ::after, re-toned) */
+.awfx-gen__gloss {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(0deg, rgba(255, 255, 255, 0.34), var(--awfx-gen-hi) 14%, rgba(255, 255, 255, 0) 72%);
+  -webkit-mask-image: linear-gradient(0deg, #000, transparent);
+  mask-image: linear-gradient(0deg, #000, transparent);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+/* loading sheen */
+.awfx-gen__shimmer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 55%;
+  opacity: 0;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0) 10%, rgba(255, 255, 255, 0.32) 48%, rgba(255, 255, 255, 0) 86%);
+  transform: translateX(-120%);
+}
+
+/* prismatic hairline border (masked conic gradient) */
+.awfx-gen__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--awfx-gen-angle),
+    var(--awfx-gen-p1),
+    var(--awfx-gen-p2),
+    var(--awfx-gen-p3),
+    var(--awfx-gen-p4),
+    var(--awfx-gen-p1)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
+}
+
+.awfx-gen__icon,
+.awfx-gen__label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+.awfx-gen__icon {
+  flex: none;
+  justify-content: center;
+}
+
+.awfx-gen__icon > svg {
+  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.5));
+  transition: filter 0.3s ease, transform 0.3s ease;
+}
+
+.awfx-gen__orbchip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 6px rgba(255, 255, 255, 0.45);
+}
+
+.awfx-gen__letter {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* hover / keyboard focus / loading — the animated states */
+.awfx-gen:not(:disabled):hover .awfx-gen__ring,
+.awfx-gen:focus-visible .awfx-gen__ring,
+.awfx-gen[data-loading] .awfx-gen__ring {
+  opacity: 1;
+  animation: awfx-gen-spin 3.2s linear infinite;
+}
+
+.awfx-gen:not(:disabled):hover .awfx-gen__glow,
+.awfx-gen[data-loading] .awfx-gen__glow {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.1),
+    0 8px 20px -8px var(--awfx-gen-glow),
+    0 0 0 2px color-mix(in srgb, var(--awfx-gen-glow) 14%, transparent);
+}
+
+.awfx-gen:not(:disabled):hover .awfx-gen__gloss {
+  opacity: 0.55;
+}
+
+.awfx-gen:not(:disabled):hover .awfx-gen__icon > svg {
+  filter: drop-shadow(0 0 3px var(--awfx-gen-hi)) drop-shadow(0 -2px 3px rgba(15, 23, 42, 0.25));
+  transform: rotate(-8deg) scale(1.08);
+}
+
+.awfx-gen:not(:disabled):hover .awfx-gen__letter,
+.awfx-gen[data-loading] .awfx-gen__letter {
+  animation: awfx-gen-letter 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--awfx-i, 0) * 60ms);
+}
+
+.awfx-gen:focus-visible .awfx-gen__letter {
+  animation:
+    awfx-gen-letter-focus 0.7s ease-in-out both,
+    awfx-gen-letter 1.6s ease-in-out 0.7s infinite;
+  animation-delay: calc(var(--awfx-i, 0) * 35ms), calc(0.7s + var(--awfx-i, 0) * 60ms);
+}
+
+.awfx-gen[data-loading] {
+  cursor: progress;
+}
+
+.awfx-gen[data-loading] .awfx-gen__shimmer {
+  opacity: 1;
+  animation: awfx-gen-shimmer 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.awfx-gen:not(:disabled):not([data-loading]):active {
+  transform: translateY(0.5px);
+}
+
+.awfx-gen:not(:disabled):not([data-loading]):active .awfx-gen__gloss {
+  opacity: 0.85;
+}
+
+.awfx-gen:not(:disabled):not([data-loading]):active .awfx-gen__clip {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 2px 6px rgba(15, 23, 42, 0.22),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.12);
+}
+
+.awfx-gen:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  filter: saturate(0.55);
+}
+
+.awfx-gen:disabled .awfx-gen__glow {
+  box-shadow: none;
+}
+
+@keyframes awfx-gen-spin {
+  to {
+    --awfx-gen-angle: 360deg;
+  }
+}
+
+/* source: letter-anim — a travelling brightness wave across the label */
+@keyframes awfx-gen-letter {
+  0%,
+  100% {
+    opacity: 0.84;
+    text-shadow: none;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.75);
+  }
+}
+
+/* source: focused-letter-anim — scaled down for 32–36px controls */
+@keyframes awfx-gen-letter-focus {
+  0%,
+  100% {
+    transform: none;
+    filter: blur(0);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.08);
+    filter: blur(0.5px) brightness(1.3);
+  }
+}
+
+@keyframes awfx-gen-shimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+/* ───────────────────────── ThinkingOrb ───────────────────────── */
+
+:where(.awfx-orb) {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  vertical-align: middle;
+}
+
+.awfx-orb__canvas {
+  display: block;
+}
+
+.awfx-orb--pulse .awfx-orb__canvas {
+  animation: awfx-orb-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes awfx-orb-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+/* ───────────────────────── PrismCard ───────────────────────── */
+
+:where(.awfx-prism) {
+  position: relative;
+  isolation: isolate;
+}
+
+.awfx-prism__spot,
+.awfx-prism__edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* spotlight sits above the card surface but below its content */
+.awfx-prism__spot {
+  z-index: -1;
+  background: radial-gradient(
+    var(--awfx-spot-size, 380px) circle at var(--awfx-mx, 50%) var(--awfx-my, 50%),
+    var(--awfx-spot, rgba(79, 70, 229, 0.16)),
+    transparent 65%
+  );
+}
+
+/* prismatic hairline that brightens near the cursor */
+.awfx-prism__edge {
+  z-index: 1;
+  padding: 1px;
+  background: radial-gradient(
+    240px circle at var(--awfx-mx, 50%) var(--awfx-my, 50%),
+    rgba(99, 102, 241, 0.6),
+    rgba(167, 139, 250, 0.42) 30%,
+    rgba(56, 189, 248, 0.22) 52%,
+    transparent 72%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.awfx-prism[data-awfx-active] > .awfx-prism__spot,
+.awfx-prism[data-awfx-active] > .awfx-prism__edge {
+  opacity: 1;
+}
+
+/* keyboard users get a calm centred glow while focus is inside the card */
+.awfx-prism:has(:focus-visible):not([data-awfx-active]) > .awfx-prism__spot {
+  opacity: 0.7;
+}
+
+/* ───────────────────────── LumenField ───────────────────────── */
+
+:where(.awfx-lumen) {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.awfx-lumen__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.awfx-lumen__canvas[data-ready] {
+  opacity: 1;
+}
+
+.awfx-lumen__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* ───────────────────────── SplitFlapText ───────────────────────── */
+
+:where(.awfx-flap) {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.awfx-flap__word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.awfx-flap__tile {
+  --awfx-flap-h: 1.42em;
+  position: relative;
+  display: inline-block;
+  width: calc(1ch + 0.36em);
+  height: var(--awfx-flap-h);
+  margin: 0 0.05em;
+  line-height: var(--awfx-flap-h);
+  text-align: center;
+  vertical-align: baseline;
+  border-radius: 0.2em;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 49.5%, #f1f5f9 50.5%, #f8fafc 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(226, 232, 240, 0.95),
+    0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* hinge line */
+.awfx-flap__tile::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 50%;
+  height: 1px;
+  margin-top: -0.5px;
+  background: rgba(15, 23, 42, 0.09);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.awfx-flap__tile[data-blank] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.awfx-flap__tile[data-blank]::after {
+  opacity: 0;
+}
+
+/* invisible in-flow glyph: gives the tile a real text baseline */
+.awfx-flap__sizer {
+  visibility: hidden;
+}
+
+.awfx-flap__half,
+.awfx-flap__leaf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.awfx-flap__half--top,
+.awfx-flap__leaf--top {
+  top: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.awfx-flap__half--bottom,
+.awfx-flap__leaf--bottom {
+  bottom: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.awfx-flap__glyph {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--awfx-flap-h);
+  line-height: var(--awfx-flap-h);
+  text-align: center;
+}
+
+.awfx-flap__half--top .awfx-flap__glyph,
+.awfx-flap__leaf--top .awfx-flap__glyph {
+  top: 0;
+}
+
+.awfx-flap__half--bottom .awfx-flap__glyph,
+.awfx-flap__leaf--bottom .awfx-flap__glyph {
+  bottom: 0;
+}
+
+.awfx-flap__leaf {
+  z-index: 2;
+  visibility: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.awfx-flap__leaf--top {
+  transform-origin: 50% 100%;
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+}
+
+.awfx-flap__leaf--bottom {
+  transform-origin: 50% 0%;
+  background: linear-gradient(180deg, #f1f5f9, #f8fafc);
+}
+
+/* ───────────────────────── reduced motion ───────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .awfx-gen,
+  .awfx-gen *,
+  .awfx-prism__spot,
+  .awfx-prism__edge,
+  .awfx-lumen__canvas,
+  .awfx-flap__tile {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .awfx-gen:not(:disabled):hover .awfx-gen__icon > svg {
+    transform: none;
+  }
+
+  /* loading keeps a static sheen instead of a sweep */
+  .awfx-gen[data-loading] .awfx-gen__shimmer {
+    transform: translateX(40%);
+    opacity: 0.6;
+  }
+
+  /* the orb's gentle opacity pulse is the one motion allowed here */
+  .awfx-orb--pulse .awfx-orb__canvas {
+    animation: awfx-orb-pulse 2.4s ease-in-out infinite !important;
+  }
+}

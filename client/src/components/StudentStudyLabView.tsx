@@ -19,6 +19,7 @@ import {
   StudyGap,
   StudyImportedNote,
   StudySpace,
+  StickyColor,
   SubjectWidgetKind,
 } from '@shared/types';
 import { loadAISettings, saveAISettings } from '../utils/aiSettingsStorage';
@@ -38,6 +39,7 @@ import { StudyAssessmentRunnerModal } from './StudyAssessmentRunnerModal';
 import { StudyFlashcardTrainerModal } from './StudyFlashcardTrainerModal';
 import { StudyLessonImportModal } from './StudyLessonImportModal';
 import { TeacherToolbar } from './TeacherToolbar';
+import { getToolkit } from './toolkits/toolkitRegistry';
 import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
 import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
 import {
@@ -94,6 +96,22 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   const [activeColor, setActiveColor] = useState('#0f172a');
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [palmRejection, setPalmRejection] = useState(false);
+  const [smartShapes, setSmartShapes] = useState(() => {
+    try {
+      return localStorage.getItem('luminaboard:smart-shapes') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [fillShapes, setFillShapes] = useState(false);
+  const [stickyColor, setStickyColor] = useState<StickyColor>('amber');
+  useEffect(() => {
+    try {
+      localStorage.setItem('luminaboard:smart-shapes', smartShapes ? '1' : '0');
+    } catch {
+      // storage unavailable (private mode); the toggle still works for this session
+    }
+  }, [smartShapes]);
   const [drawOverWidgets, setDrawOverWidgets] = useState(false);
   const [showSlideDropdown, setShowSlideDropdown] = useState(false);
 
@@ -376,6 +394,10 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         setShowTourModal(true);
       } else if (k === 'p') {
         setActiveTool('pen');
+      } else if (k === 'v') {
+        setActiveTool('select');
+      } else if (k === 'n') {
+        setActiveTool('sticky');
       } else if (k === 'h') {
         setActiveTool('highlighter');
       } else if (k === 'l') {
@@ -414,13 +436,21 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   ]);
 
   // Board actions
+  // Upsert: re-adding an existing id (Select-tool moves, edits, snapped shapes) replaces it in place
   const handleAddElement = (element: BoardElement) => {
     if (!currentPage) return;
     mutateSpaceLocally((prev) => ({
       ...prev,
-      pages: prev.pages.map((p) =>
-        p.id === currentPage.id ? { ...p, elements: [...p.elements, element] } : p
-      ),
+      pages: prev.pages.map((p) => {
+        if (p.id !== currentPage.id) return p;
+        const exists = p.elements.some((e) => e.id === element.id);
+        return {
+          ...p,
+          elements: exists
+            ? p.elements.map((e) => (e.id === element.id ? element : e))
+            : [...p.elements, element],
+        };
+      }),
     }));
   };
 
@@ -535,15 +565,17 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
 
   const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
     if (!currentPage) return;
+    const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
+    const offset = (space ? space.pinnedWidgets.filter((w) => w.pageId === currentPage.id).length % 4 : 0) * 36;
     const widget: PinnedWidget = {
       id: `wid-${Math.random().toString(36).slice(2, 9)}`,
       pageId: currentPage.id,
       artifactId: `toolkit:${kind}`,
       widgetKind: kind,
-      x: 860,
-      y: 120,
-      width: 620,
-      height: 480,
+      x: Math.max(24, 1600 - size.width - 48 - offset),
+      y: Math.min(900 - size.height - 24, 72 + offset),
+      width: size.width,
+      height: size.height,
     };
     mutateSpaceLocally((prev) => ({
       ...prev,
@@ -1220,6 +1252,9 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               activeColor={activeColor}
               strokeWidth={strokeWidth}
               palmRejection={palmRejection}
+              smartShapes={smartShapes}
+              fillShapes={fillShapes}
+              stickyColor={stickyColor}
               pinnedWidgets={pageWidgets}
               artifacts={space.visualizations}
               drawOverWidgets={drawOverWidgets}
@@ -1271,6 +1306,12 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               }}
               palmRejection={palmRejection}
               onTogglePalmRejection={() => setPalmRejection((v) => !v)}
+              smartShapes={smartShapes}
+              onToggleSmartShapes={() => setSmartShapes((v) => !v)}
+              fillShapes={fillShapes}
+              onToggleFillShapes={() => setFillShapes((v) => !v)}
+              stickyColor={stickyColor}
+              onSelectStickyColor={setStickyColor}
               showHeatmap={false}
               unresolvedPinCount={0}
               onToggleHeatmap={() => {}}
