@@ -33,6 +33,29 @@ function upsertElementInRoom(
   };
 }
 
+/**
+ * WebSocket endpoint. When the static site is hosted separately from the API (e.g. Vercel
+ * frontend + Render backend), `VITE_BACKEND_URL` is set at build time and live sync connects
+ * straight to the backend; otherwise it stays same-origin (local dev, single-host deploys).
+ */
+function resolveSocketUrl(): string {
+  const backend = (import.meta.env.VITE_BACKEND_URL as string | undefined)?.trim();
+  if (backend) {
+    try {
+      const url = new URL(backend);
+      url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';
+      url.pathname = `${url.pathname.replace(/\/+$/, '')}/ws`;
+      url.search = '';
+      url.hash = '';
+      return url.toString();
+    } catch {
+      // fall through to same-origin
+    }
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
+
 export interface LiveLaserState {
   pageId: string;
   point: Point | null;
@@ -105,9 +128,7 @@ export function useClassroomSocket({
 
     function connect() {
       if (unmountedRef.current) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
-      const ws = new WebSocket(wsUrl);
+      const ws = new WebSocket(resolveSocketUrl());
       wsRef.current = ws;
 
       ws.onopen = () => {
@@ -191,6 +212,14 @@ export function useClassroomSocket({
             break;
 
           case 'board:element_add':
+            // A stroke can be replaced by a recognised shape under the same id ("hold to snap"),
+            // so clear any live preview that shares the id.
+            setLiveStrokes((prev) => {
+              if (!prev[msg.element.id]) return prev;
+              const next = { ...prev };
+              delete next[msg.element.id];
+              return next;
+            });
             setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
             break;
 

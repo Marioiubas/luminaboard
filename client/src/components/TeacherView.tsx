@@ -6,10 +6,12 @@ import {
   BoardBackground,
   BoardElement,
   BoardTool,
+  CopilotResponse,
   ImageElement,
   MathElement,
   PinnedWidget,
   Point,
+  StickyColor,
   StrokeElement,
   SubjectWidgetKind,
   TemplateId,
@@ -17,11 +19,22 @@ import {
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
 import { loadAISettings, saveAISettings } from '../utils/aiSettingsStorage';
+import {
+  buildSlideFromResponse,
+  buildSlidesFromPlan,
+  composeResponseOnBoard,
+  findOpenArea,
+  responseToPlainText,
+} from '../utils/boardComposer';
 import { SelectionRect } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel } from './AIListenerPanel';
 import { AILassoPopover } from './AILassoPopover';
+import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
+import { GenerateButton } from './fx/GenerateButton';
+import { getToolkit, TOOLKITS } from './toolkits/toolkitRegistry';
+import { StudentPickerCard } from './StudentPickerCard';
 import { AISettingsModal } from './AISettingsModal';
 import { AudioRoomBar } from './AudioRoomBar';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
@@ -44,6 +57,7 @@ import {
   AudioLines,
   Award,
   BarChart3,
+  Bot,
   BookOpen,
   Camera,
   Cast,
@@ -113,6 +127,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [activeColor, setActiveColor] = useState('#0f172a');
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [palmRejection, setPalmRejection] = useState(false);
+  const [smartShapes, setSmartShapes] = useState(() => {
+    try {
+      return localStorage.getItem('luminaboard:smart-shapes') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [fillShapes, setFillShapes] = useState(false);
+  const [stickyColor, setStickyColor] = useState<StickyColor>('amber');
+  const [copilotPending, setCopilotPending] = useState<CopilotPendingRequest | null>(null);
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [drawOverWidgets, setDrawOverWidgets] = useState(false);
 
@@ -135,7 +159,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     () => localStorage.getItem('luminaboard:teacher-checklist-dismissed') === '1'
   );
   const [customTimerMins, setCustomTimerMins] = useState('5');
-  const [sidebarTab, setSidebarTab] = useState<'ai' | 'listener' | 'pulse' | 'slides'>('ai');
+  const [sidebarTab, setSidebarTab] = useState<'ai' | 'copilot' | 'listener' | 'pulse' | 'slides'>('ai');
 
   const [lassoState, setLassoState] = useState<{
     rect: SelectionRect;
@@ -459,19 +483,102 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
     if (!currentPage) return;
+    const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
+    const otherWidgets = (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
+    // Stagger new toolkits so they don't stack exactly on top of each other
+    const offset = (otherWidgets.length % 4) * 36;
     const widget: PinnedWidget = {
       id: `wid-${Math.random().toString(36).slice(2, 9)}`,
       pageId: currentPage.id,
       artifactId: `toolkit:${kind}`,
       widgetKind: kind,
-      x: 780,
-      y: 120,
-      width: 620,
-      height: 480,
+      x: Math.max(24, 1600 - size.width - 48 - offset),
+      y: Math.min(900 - size.height - 24, 72 + offset),
+      width: size.width,
+      height: size.height,
     };
     send({ type: 'widget:pin', widget });
     setOpenHeaderMenu(null);
   };
+
+  // Teaching Copilot → board
+  const placeCopilotOnBoard = (response: CopilotResponse, anchor?: Point): 'board' | 'new-slide' | undefined => {
+    if (!currentPage) return undefined;
+    const { elements, fits } = composeResponseOnBoard(response, currentPage.elements, {
+      color: activeColor,
+      preferred: anchor,
+    });
+    if (!fits) {
+      // The slide is too full: never cover the teacher's work, add a fresh slide instead
+      addCopilotAsSlide(response);
+      return 'new-slide';
+    }
+    elements.forEach((element) => send({ type: 'board:element_add', pageId: currentPage.id, element }));
+    return 'board';
+  };
+
+  const addCopilotAsSlide = (response: CopilotResponse) => {
+    if (!currentPage) return;
+    createSnapshot(currentPage.title, true);
+    send({
+      type: 'board:smart_slides_add',
+      pages: [buildSlideFromResponse(response, currentPage.background === 'chalkboard' ? 'white' : currentPage.background)],
+    });
+  };
+
+  const buildCopilotSlides = (response: CopilotResponse) => {
+    if (!currentPage || !response.slides?.length) return;
+    createSnapshot(currentPage.title, true);
+    send({ type: 'board:smart_slides_add', pages: buildSlidesFromPlan(response.slides, 'white') });
+  };
+
+  const quizFromCopilot = (response: CopilotResponse) => {
+    setSidebarTab('ai');
+    runAIGeneration(
+      'quiz',
+      { imageDataUrl: '', extractedText: responseToPlainText(response) },
+      `Write a check-for-understanding quiz on: ${response.title}`
+    );
+  };
+
+  const placeGroupsOnBoard = (groups: string[][]) => {
+    if (!currentPage) return;
+    const papers: StickyColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
+    const cols = Math.min(4, groups.length);
+    const rows = Math.ceil(groups.length / cols);
+    const cellW = 300;
+    const cellH = Math.min(230, Math.floor((900 - 80) / rows));
+    const origin = findOpenArea(currentPage.elements, cols * cellW, rows * cellH);
+    groups.forEach((members, i) => {
+      send({
+        type: 'board:element_add',
+        pageId: currentPage.id,
+        element: {
+          id: `stk-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: origin.x + (i % cols) * cellW,
+          y: origin.y + Math.floor(i / cols) * cellH,
+          text: `Group ${i + 1}\n${members.join('\n')}`,
+          color: '#0f172a',
+          fontSize: 20,
+          fontWeight: 'normal',
+          boxColor: papers[i % papers.length],
+          createdAt: Date.now(),
+        },
+      });
+    });
+  };
+
+  const getBoardContext = (): CaptureResult | null =>
+    canvasHandleRef.current?.captureCompositePng(undefined, 1100) ?? null;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('luminaboard:smart-shapes', smartShapes ? '1' : '0');
+    } catch {
+      // storage unavailable (private mode); the toggle still works for this session
+    }
+  }, [smartShapes]);
 
   // Close open header menus on Escape
   useEffect(() => {
@@ -529,6 +636,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         setShowTourModal(true);
       } else if (key === 'p') {
         setActiveTool('pen');
+      } else if (key === 'v') {
+        setActiveTool('select');
+      } else if (key === 'n') {
+        setActiveTool('sticky');
       } else if (key === 'h') {
         setActiveTool('highlighter');
       } else if (key === 'l') {
@@ -1386,6 +1497,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               activeColor={activeColor}
               strokeWidth={strokeWidth}
               palmRejection={palmRejection}
+              smartShapes={smartShapes}
+              fillShapes={fillShapes}
+              stickyColor={stickyColor}
               screenVideoEl={screenVideoReady}
               pinnedWidgets={pageWidgets}
               artifacts={roomState.artifacts}
@@ -1450,6 +1564,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               }
               palmRejection={palmRejection}
               onTogglePalmRejection={() => setPalmRejection((v) => !v)}
+              smartShapes={smartShapes}
+              onToggleSmartShapes={() => setSmartShapes((v) => !v)}
+              fillShapes={fillShapes}
+              onToggleFillShapes={() => setFillShapes((v) => !v)}
+              stickyColor={stickyColor}
+              onSelectStickyColor={setStickyColor}
               showHeatmap={showHeatmap}
               unresolvedPinCount={unresolvedPins.length}
               onToggleHeatmap={() => setShowHeatmap((v) => !v)}
@@ -1469,14 +1589,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           </div>
         </div>
 
-        {/* Right Collapsible Studio Sidebar — Capped at w-80 (320px) */}
-        {sidebarOpen && (
-          <aside className="w-80 flex-shrink-0 border-l border-slate-200 bg-slate-50 flex flex-col">
+        {/* Right Collapsible Studio Sidebar — Capped at w-80 (320px). Kept mounted while hidden so
+            the Copilot conversation survives closing and reopening the panel. */}
+          <aside
+            className={`w-80 flex-shrink-0 border-l border-slate-200 bg-slate-50 flex-col ${
+              sidebarOpen ? 'flex' : 'hidden'
+            }`}
+          >
             <div className="border-b border-slate-200 bg-white p-2">
-              <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+              <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Studio panels">
                 {(
                   [
                     { id: 'ai', label: 'AI', icon: <Sparkles className="w-3.5 h-3.5" />, alert: false },
+                    { id: 'copilot', label: 'Copilot', icon: <Bot className="w-3.5 h-3.5" />, alert: false },
                     {
                       id: 'listener',
                       label: 'Listen',
@@ -1495,8 +1620,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <button
                     key={t.id}
                     type="button"
+                    role="tab"
+                    aria-selected={sidebarTab === t.id}
                     onClick={() => setSidebarTab(t.id)}
-                    className={`relative flex h-8 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition-all ${
+                    className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       sidebarTab === t.id
                         ? 'bg-indigo-600 text-white shadow-surface'
                         : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
@@ -1506,7 +1633,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     <span>{t.label}</span>
                     {t.alert && (
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
+                        className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${
                           sidebarTab === t.id ? 'bg-amber-300' : 'bg-rose-600'
                         }`}
                       />
@@ -1516,7 +1643,33 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
+            <div className={sidebarTab === 'copilot' ? 'flex-1 min-h-0 p-3' : 'hidden'}>
+              <CopilotPanel
+                audience="teacher"
+                subject={roomState.subject}
+                roomTitle={roomState.title}
+                aiSettings={aiSettings}
+                providerLabel={providerLabel}
+                getBoardContext={getBoardContext}
+                transcriptSnippet={
+                  roomState.transcript.length > 0
+                    ? roomState.transcript.slice(-6).map((t) => t.text).join(' ')
+                    : undefined
+                }
+                pendingRequest={copilotPending}
+                onPlaceOnBoard={placeCopilotOnBoard}
+                onAddAsSlide={addCopilotAsSlide}
+                onBuildSlides={buildCopilotSlides}
+                onMakeQuiz={quizFromCopilot}
+                onOpenSettings={() => setShowAISettings(true)}
+              />
+            </div>
+
+            <div
+              className={
+                sidebarTab === 'copilot' ? 'hidden' : 'flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4'
+              }
+            >
               {sidebarTab === 'ai' && (
                 <>
                   {!teachChecklistDismissed && roomState.artifacts.length === 0 && (
@@ -1592,28 +1745,39 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     <div className="grid grid-cols-2 gap-2">
                       {(
                         [
-                          { id: 'quiz', label: 'Quiz', icon: <HelpCircle className="w-3.5 h-3.5" /> },
-                          { id: 'dashboard', label: 'Graph', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-                          { id: 'animation', label: 'Animation', icon: <PlayCircle className="w-3.5 h-3.5" /> },
-                          { id: 'notes', label: 'Notes', icon: <BookOpen className="w-3.5 h-3.5" /> },
+                          { id: 'quiz', label: 'Quiz', tone: 'indigo', icon: <HelpCircle className="w-3.5 h-3.5" /> },
+                          { id: 'dashboard', label: 'Graph', tone: 'emerald', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                          { id: 'animation', label: 'Animation', tone: 'violet', icon: <PlayCircle className="w-3.5 h-3.5" /> },
+                          { id: 'notes', label: 'Notes', tone: 'indigo', icon: <BookOpen className="w-3.5 h-3.5" /> },
                         ] as const
                       ).map((btn) => (
-                        <button
+                        <GenerateButton
                           key={btn.id}
-                          type="button"
-                          disabled={aiLoading !== null}
+                          tone={btn.tone}
+                          fullWidth
+                          loading={aiLoading === btn.id}
+                          disabled={aiLoading !== null && aiLoading !== btn.id}
                           onClick={() => triggerFullBoardAI(btn.id)}
-                          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-indigo-600 hover:bg-indigo-600 hover:text-white transition-colors disabled:opacity-50"
+                          icon={btn.icon}
                         >
-                          {aiLoading === btn.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            btn.icon
-                          )}
                           {btn.label}
-                        </button>
+                        </GenerateButton>
                       ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSidebarOpen(true);
+                        setSidebarTab('copilot');
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-xs font-semibold text-violet-800 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Bot className="h-3.5 w-3.5" />
+                        Ask the Teaching Copilot
+                      </span>
+                      <span className="text-[11px] font-medium text-violet-700">Explain · Solve · Slides</span>
+                    </button>
                     {aiError && !lassoState && (
                       <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
                         {aiError}
@@ -1753,6 +1917,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               )}
 
               {sidebarTab === 'pulse' && (
+                <StudentPickerCard
+                  roomCode={roomState.code}
+                  onlineNames={onlineStudents.map((s) => s.name)}
+                  onPlaceGroups={placeGroupsOnBoard}
+                />
+              )}
+
+              {sidebarTab === 'pulse' && (
                 <ClassroomPulsePanel
                   role="teacher"
                   students={roomState.students}
@@ -1852,7 +2024,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               )}
             </div>
           </aside>
-        )}
       </div>
 
       {lassoState && (
@@ -1867,6 +2038,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             runAIGeneration(action, lassoState.capture, customPrompt)
           }
           onBeautify={handleBeautifyLasso}
+          onCopilot={(mode, customPrompt) => {
+            const rect = lassoState.rect;
+            setCopilotPending({
+              nonce: Date.now(),
+              mode,
+              capture: lassoState.capture,
+              question: customPrompt.trim() || undefined,
+              anchor: { x: rect.x + rect.w + 24, y: rect.y },
+            });
+            setSidebarOpen(true);
+            setSidebarTab('copilot');
+            setLassoState(null);
+          }}
           onClose={() => setLassoState(null)}
         />
       )}
@@ -2004,6 +2188,41 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             onSelect: () => setActiveTool('ai-lasso'),
           },
           {
+            id: 't-select',
+            label: 'Select & Move Tool',
+            description: 'Move, duplicate, recolour or delete anything on the board',
+            group: 'Board Tools',
+            shortcut: 'V',
+            icon: <PenTool className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTool('select'),
+          },
+          {
+            id: 't-sticky',
+            label: 'Sticky Note Tool',
+            group: 'Board Tools',
+            shortcut: 'N',
+            icon: <PenTool className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTool('sticky'),
+          },
+          {
+            id: 't-axes',
+            label: 'Draw Coordinate Axes',
+            group: 'Board Tools',
+            icon: <PenTool className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTool('axes'),
+          },
+          {
+            id: 't-copilot',
+            label: 'Open Teaching Copilot',
+            description: 'Explain, solve step by step, hint ladders, misconceptions, lesson slides',
+            group: 'AI Studio',
+            icon: <Bot className="h-3.5 w-3.5" />,
+            onSelect: () => {
+              setSidebarOpen(true);
+              setSidebarTab('copilot');
+            },
+          },
+          {
             id: 't-quiz',
             label: 'Generate Live Quiz from This Slide',
             group: 'AI Studio',
@@ -2080,6 +2299,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
           },
+          ...TOOLKITS.map(
+            (tk): CommandItem => ({
+              id: `tk-${tk.kind}`,
+              label: `Insert ${tk.title}`,
+              description: tk.description,
+              group: `Toolkits · ${tk.category}`,
+              icon: tk.icon,
+              onSelect: () => pinSubjectToolkit(tk.kind),
+            })
+          ),
           ...roomState.pages.map((pg, idx): CommandItem => ({
             id: `slide-${pg.id}`,
             label: `Jump to Slide ${idx + 1}: ${pg.title}`,

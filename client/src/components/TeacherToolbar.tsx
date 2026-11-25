@@ -1,32 +1,47 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { BoardBackground, BoardTool, SubjectWidgetKind } from '@shared/types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BoardBackground,
+  BoardTool,
+  ShapeType,
+  StickyColor,
+  SubjectWidgetKind,
+} from '@shared/types';
 import {
   BookOpen,
   Camera,
   ChevronUp,
   Circle,
-  Code2,
-  Compass,
+  Diamond,
   Eraser,
   FileUp,
   Flame,
-  FlaskConical,
   Grid3X3,
   Hand,
   Highlighter,
   Layers,
+  LayoutGrid,
   Minus,
-  MousePointer,
+  MousePointer2,
+  MoveHorizontal,
   MoveUpRight,
   Pen,
+  PaintBucket,
   Plus,
+  Shapes,
   Shield,
   Sparkles,
   Square,
+  StickyNote,
   Trash2,
+  Triangle,
   Type,
   Undo2,
+  Wand2,
+  Crosshair,
 } from 'lucide-react';
+import { PrismCard } from './fx/PrismCard';
+import { STICKY_PAPER } from '../utils/canvasRenderer';
+import { TOOLKIT_CATEGORIES, TOOLKITS, ToolkitCategory } from './toolkits/toolkitRegistry';
 
 interface TeacherToolbarProps {
   activeTool: BoardTool;
@@ -39,6 +54,12 @@ interface TeacherToolbarProps {
   onChangeBackground: (bg: BoardBackground) => void;
   palmRejection: boolean;
   onTogglePalmRejection: () => void;
+  smartShapes?: boolean;
+  onToggleSmartShapes?: () => void;
+  fillShapes?: boolean;
+  onToggleFillShapes?: () => void;
+  stickyColor?: StickyColor;
+  onSelectStickyColor?: (color: StickyColor) => void;
   showHeatmap: boolean;
   unresolvedPinCount: number;
   onToggleHeatmap: () => void;
@@ -54,12 +75,12 @@ interface TeacherToolbarProps {
   hideHeatmap?: boolean;
 }
 
-type ShapeTool = 'line' | 'arrow' | 'rect' | 'ellipse';
-type ToolbarPopover = 'shapes' | 'ink' | 'insert' | 'paper' | 'clear' | null;
+type ToolbarPopover = 'shapes' | 'ink' | 'insert' | 'paper' | 'clear' | 'sticky' | null;
 
 const COLORS: Array<{ hex: string; name: string }> = [
   { hex: '#0f172a', name: 'Slate Ink' },
   { hex: '#4f46e5', name: 'Indigo' },
+  { hex: '#7c3aed', name: 'Violet' },
   { hex: '#e11d48', name: 'Crimson' },
   { hex: '#047857', name: 'Emerald' },
   { hex: '#d97706', name: 'Amber' },
@@ -71,6 +92,7 @@ const STROKE_SIZES: Array<{ value: number; label: string }> = [
   { value: 3, label: 'Fine' },
   { value: 5, label: 'Med' },
   { value: 8, label: 'Bold' },
+  { value: 14, label: 'XL' },
 ];
 
 const BACKGROUNDS: Array<{ id: BoardBackground; label: string }> = [
@@ -83,16 +105,75 @@ const BACKGROUNDS: Array<{ id: BoardBackground; label: string }> = [
   { id: 'chalkboard', label: 'Chalk' },
 ];
 
-const SHAPE_TOOLS: Array<{ id: ShapeTool; label: string; icon: React.ReactNode }> = [
+const AxesIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={className} aria-hidden="true">
+    <path d="M4 20V4M4 20h16M4 4l-2 3M4 4l2 3M20 20l-3-2M20 20l-3 2" />
+    <path d="M7 15c2-6 5-8 10-9" strokeDasharray="2 2.5" />
+  </svg>
+);
+
+const SHAPE_TOOLS: Array<{ id: ShapeType; label: string; icon: React.ReactNode }> = [
   { id: 'line', label: 'Line', icon: <Minus className="w-4 h-4" /> },
   { id: 'arrow', label: 'Arrow', icon: <MoveUpRight className="w-4 h-4" /> },
+  { id: 'double_arrow', label: 'Both ways', icon: <MoveHorizontal className="w-4 h-4" /> },
+  { id: 'axes', label: 'Axes', icon: <AxesIcon className="w-4 h-4" /> },
   { id: 'rect', label: 'Box', icon: <Square className="w-4 h-4" /> },
   { id: 'ellipse', label: 'Circle', icon: <Circle className="w-4 h-4" /> },
+  { id: 'triangle', label: 'Triangle', icon: <Triangle className="w-4 h-4" /> },
+  { id: 'diamond', label: 'Decision', icon: <Diamond className="w-4 h-4" /> },
 ];
 
-function isShapeTool(tool: BoardTool): tool is ShapeTool {
-  return tool === 'line' || tool === 'arrow' || tool === 'rect' || tool === 'ellipse';
+const STICKY_COLORS: Array<{ id: StickyColor; label: string }> = [
+  { id: 'amber', label: 'Yellow' },
+  { id: 'sky', label: 'Blue' },
+  { id: 'emerald', label: 'Green' },
+  { id: 'rose', label: 'Pink' },
+  { id: 'violet', label: 'Lilac' },
+];
+
+const SHAPE_IDS = new Set<string>(SHAPE_TOOLS.map((s) => s.id));
+
+function isShapeTool(tool: BoardTool): tool is ShapeType {
+  return SHAPE_IDS.has(tool);
 }
+
+const toolBtnClass = (active: boolean) =>
+  `flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+    active ? 'bg-slate-900 text-white shadow-surface' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  }`;
+
+const sectionLabel = 'text-[11px] font-semibold uppercase tracking-wider text-slate-500';
+
+const ToggleRow: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  hint?: string;
+  on: boolean;
+  onToggle: () => void;
+}> = ({ icon, label, hint, on, onToggle }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={on}
+    onClick={onToggle}
+    className="flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+  >
+    <span className="flex items-center gap-2">
+      {icon}
+      <span>
+        <span className="block">{label}</span>
+        {hint && <span className="block text-[11px] font-normal text-slate-500">{hint}</span>}
+      </span>
+    </span>
+    <span
+      className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+        on ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+      }`}
+    >
+      {on ? 'ON' : 'OFF'}
+    </span>
+  </button>
+);
 
 export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   activeTool,
@@ -105,6 +186,12 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onChangeBackground,
   palmRejection,
   onTogglePalmRejection,
+  smartShapes = false,
+  onToggleSmartShapes,
+  fillShapes = false,
+  onToggleFillShapes,
+  stickyColor = 'amber',
+  onSelectStickyColor,
   showHeatmap,
   unresolvedPinCount,
   onToggleHeatmap,
@@ -122,7 +209,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [openPopover, setOpenPopover] = useState<ToolbarPopover>(null);
-  const [lastShape, setLastShape] = useState<ShapeTool>('rect');
+  const [lastShape, setLastShape] = useState<ShapeType>('rect');
+  const [toolkitFilter, setToolkitFilter] = useState<ToolkitCategory | 'All'>('All');
 
   useEffect(() => {
     if (isShapeTool(activeTool)) {
@@ -161,17 +249,26 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
     activeTool === 'pen' ||
     activeTool === 'highlighter' ||
     activeTool === 'text' ||
+    activeTool === 'sticky' ||
     isShapeTool(activeTool);
 
   const activeShapeMeta =
     SHAPE_TOOLS.find((s) => s.id === (isShapeTool(activeTool) ? activeTool : lastShape)) ||
-    SHAPE_TOOLS[2];
+    SHAPE_TOOLS[4];
 
   const activeBgLabel = BACKGROUNDS.find((b) => b.id === background)?.label || 'Plain';
+  const isCustomColor = !COLORS.some((c) => c.hex.toLowerCase() === activeColor.toLowerCase());
+
+  const visibleToolkits = useMemo(
+    () => (toolkitFilter === 'All' ? TOOLKITS : TOOLKITS.filter((t) => t.category === toolkitFilter)),
+    [toolkitFilter]
+  );
 
   return (
     <div
       ref={dockRef}
+      role="toolbar"
+      aria-label="Whiteboard tools"
       className="pointer-events-auto relative flex max-w-full flex-wrap justify-center xl:flex-nowrap items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 px-2 py-1.5 shadow-float backdrop-blur-md"
     >
       <input
@@ -192,9 +289,10 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <div className="flex items-center gap-0.5">
         {(
           [
-            { id: 'pen', label: 'Pen (P)', icon: <Pen className="w-4 h-4" /> },
+            { id: 'select', label: 'Select & move (V)', icon: <MousePointer2 className="w-4 h-4" /> },
+            { id: 'pen', label: 'Pen (P) — hold still to snap shapes', icon: <Pen className="w-4 h-4" /> },
             { id: 'highlighter', label: 'Highlighter (H)', icon: <Highlighter className="w-4 h-4" /> },
-            { id: 'eraser', label: 'Eraser (E)', icon: <Eraser className="w-4 h-4" /> },
+            { id: 'eraser', label: 'Eraser (E) — drag across ink', icon: <Eraser className="w-4 h-4" /> },
           ] as const
         ).map((t) => (
           <button
@@ -203,11 +301,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             onClick={() => selectDirectTool(t.id)}
             title={t.label}
             aria-label={t.label}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-              activeTool === t.id
-                ? 'bg-slate-900 text-white shadow-surface'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
+            aria-pressed={activeTool === t.id}
+            className={toolBtnClass(activeTool === t.id)}
           >
             {t.icon}
           </button>
@@ -220,7 +315,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             onClick={() => togglePopover('shapes')}
             title={`Shapes (${activeShapeMeta.label})`}
             aria-label="Shapes"
-            className={`inline-flex h-8 items-center gap-0.5 rounded-lg px-2 transition-colors ${
+            aria-expanded={openPopover === 'shapes'}
+            className={`inline-flex h-8 items-center gap-0.5 rounded-lg px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               isShapeTool(activeTool)
                 ? 'bg-slate-900 text-white shadow-surface'
                 : openPopover === 'shapes'
@@ -233,34 +329,111 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           </button>
 
           {openPopover === 'shapes' && (
-            <div className="absolute bottom-full left-0 mb-2.5 flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-float z-40">
-              {SHAPE_TOOLS.map((shape) => (
-                <button
-                  key={shape.id}
-                  type="button"
-                  onClick={() => {
-                    setLastShape(shape.id);
-                    onSelectTool(shape.id);
-                    setOpenPopover(null);
-                  }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
-                    activeTool === shape.id
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {shape.icon}
-                  <span>{shape.label}</span>
-                </button>
-              ))}
+            <div className="absolute bottom-full left-0 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-2.5 shadow-float z-40 space-y-2 whitespace-normal">
+              <div className={`${sectionLabel} flex items-center gap-1.5 px-0.5`}>
+                <Shapes className="h-3.5 w-3.5" /> Shapes &amp; diagrams
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {SHAPE_TOOLS.map((shape) => (
+                  <button
+                    key={shape.id}
+                    type="button"
+                    onClick={() => {
+                      setLastShape(shape.id);
+                      onSelectTool(shape.id);
+                      setOpenPopover(null);
+                    }}
+                    aria-pressed={activeTool === shape.id}
+                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      activeTool === shape.id
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {shape.icon}
+                    <span>{shape.label}</span>
+                  </button>
+                ))}
+              </div>
+              {onToggleFillShapes && (
+                <div className="border-t border-slate-200 pt-1.5">
+                  <ToggleRow
+                    icon={<PaintBucket className={`h-3.5 w-3.5 ${fillShapes ? 'text-indigo-600' : 'text-slate-500'}`} />}
+                    label="Fill closed shapes"
+                    hint="Soft tint of the ink colour"
+                    on={fillShapes}
+                    onToggle={onToggleFillShapes}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => selectDirectTool('text')}
+          title="Text (T)"
+          aria-label="Text (T)"
+          aria-pressed={activeTool === 'text'}
+          className={toolBtnClass(activeTool === 'text')}
+        >
+          <Type className="w-4 h-4" />
+        </button>
+
+        {/* Sticky note tool with paper colour picker */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTool === 'sticky') {
+                togglePopover('sticky');
+              } else {
+                selectDirectTool('sticky');
+              }
+            }}
+            title="Sticky note (N) — click again to change colour"
+            aria-label="Sticky note (N)"
+            aria-pressed={activeTool === 'sticky'}
+            className={`relative ${toolBtnClass(activeTool === 'sticky')}`}
+          >
+            <StickyNote className="w-4 h-4" />
+            <span
+              aria-hidden="true"
+              style={{ backgroundColor: STICKY_PAPER[stickyColor].border }}
+              className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ring-1 ring-white"
+            />
+          </button>
+          {openPopover === 'sticky' && (
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-40">
+              <div className={`${sectionLabel} mb-1.5 px-0.5`}>Note colour</div>
+              <div className="flex items-center gap-1.5">
+                {STICKY_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    title={c.label}
+                    aria-label={`${c.label} sticky note`}
+                    aria-pressed={stickyColor === c.id}
+                    onClick={() => {
+                      onSelectStickyColor?.(c.id);
+                      onSelectTool('sticky');
+                      setOpenPopover(null);
+                    }}
+                    style={{ backgroundColor: STICKY_PAPER[c.id].fill, borderColor: STICKY_PAPER[c.id].border }}
+                    className={`h-7 w-7 rounded-lg border-2 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      stickyColor === c.id ? 'scale-110 ring-2 ring-indigo-600 ring-offset-1' : 'hover:scale-105'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </div>
 
         {(
           [
-            { id: 'text', label: 'Text (T)', icon: <Type className="w-4 h-4" /> },
-            { id: 'laser', label: 'Laser Pointer', icon: <MousePointer className="w-4 h-4" /> },
+            { id: 'laser', label: 'Laser Pointer', icon: <Crosshair className="w-4 h-4" /> },
             { id: 'pan', label: 'Pan Board (S)', icon: <Hand className="w-4 h-4" /> },
           ] as const
         ).map((t) => (
@@ -270,11 +443,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             onClick={() => selectDirectTool(t.id)}
             title={t.label}
             aria-label={t.label}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-              activeTool === t.id
-                ? 'bg-slate-900 text-white shadow-surface'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-            }`}
+            aria-pressed={activeTool === t.id}
+            className={toolBtnClass(activeTool === t.id)}
           >
             {t.icon}
           </button>
@@ -288,8 +458,9 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => togglePopover('ink')}
-          title="Ink color, stroke size & stylus palm rejection"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors ${
+          title="Ink colour, stroke size, smart shapes & palm rejection"
+          aria-expanded={openPopover === 'ink'}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'ink'
               ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
               : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -302,6 +473,9 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             }`}
           />
           <span className="font-mono text-xs tabular-nums text-slate-600">{strokeWidth}px</span>
+          {smartShapes && (
+            <Wand2 className="h-3 w-3 text-indigo-600" aria-label="Smart shapes on" />
+          )}
           {palmRejection && (
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" title="Palm rejection ON" />
           )}
@@ -309,12 +483,10 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'ink' && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-64 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-3 whitespace-normal">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-3 whitespace-normal">
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Ink Color
-              </div>
-              <div className="flex items-center justify-between gap-1">
+              <div className={sectionLabel}>Ink Colour</div>
+              <div className="flex flex-wrap items-center gap-1">
                 {COLORS.map((c) => (
                   <button
                     key={c.hex}
@@ -322,7 +494,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                     onClick={() => onSelectColor(c.hex)}
                     title={c.name}
                     aria-label={c.name}
-                    className={`flex h-6 w-6 items-center justify-center rounded-full transition-transform ${
+                    aria-pressed={activeColor === c.hex}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       activeColor === c.hex
                         ? 'ring-2 ring-indigo-600 ring-offset-1 scale-110'
                         : 'hover:scale-110'
@@ -330,33 +503,54 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   >
                     <span
                       style={{ backgroundColor: c.hex }}
-                      className={`h-4 w-4 rounded-full border ${
+                      className={`h-5 w-5 rounded-full border ${
                         c.hex === '#ffffff' ? 'border-slate-300' : 'border-slate-900/15'
                       }`}
                     />
                   </button>
                 ))}
+                <label
+                  title="Custom colour"
+                  className={`relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-transform focus-within:ring-2 focus-within:ring-indigo-500 ${
+                    isCustomColor ? 'ring-2 ring-indigo-600 ring-offset-1 scale-110' : 'hover:scale-110'
+                  }`}
+                >
+                  <span
+                    className="h-5 w-5 rounded-full border border-slate-900/15"
+                    style={{
+                      background: isCustomColor
+                        ? activeColor
+                        : 'conic-gradient(#e11d48, #d97706, #047857, #0284c7, #4f46e5, #7c3aed, #e11d48)',
+                    }}
+                  />
+                  <input
+                    type="color"
+                    aria-label="Pick a custom ink colour"
+                    value={/^#[0-9a-f]{6}$/i.test(activeColor) ? activeColor : '#4f46e5'}
+                    onChange={(e) => onSelectColor(e.target.value)}
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  />
+                </label>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Stroke Width
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className={sectionLabel}>Stroke Width</div>
+              <div className="grid grid-cols-4 gap-1.5">
                 {STROKE_SIZES.map((s) => (
                   <button
                     key={s.value}
                     type="button"
                     onClick={() => onChangeStrokeWidth(s.value)}
-                    className={`flex h-8 items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                    aria-pressed={strokeWidth === s.value}
+                    className={`flex h-8 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                       strokeWidth === s.value
                         ? 'border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     <span
-                      style={{ width: s.value + 3, height: s.value + 3 }}
+                      style={{ width: Math.min(12, s.value + 2), height: Math.min(12, s.value + 2) }}
                       className="block rounded-full bg-slate-800"
                     />
                     {s.label}
@@ -365,26 +559,23 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
               </div>
             </div>
 
-            <div className="border-t border-slate-200 pt-2">
-              <button
-                type="button"
-                onClick={onTogglePalmRejection}
-                className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Shield className={`w-3.5 h-3.5 ${palmRejection ? 'text-emerald-700' : 'text-slate-500'}`} />
-                  Stylus Palm Rejection
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    palmRejection
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  {palmRejection ? 'ON' : 'OFF'}
-                </span>
-              </button>
+            <div className="border-t border-slate-200 pt-1.5 space-y-0.5">
+              {onToggleSmartShapes && (
+                <ToggleRow
+                  icon={<Wand2 className={`w-3.5 h-3.5 ${smartShapes ? 'text-indigo-600' : 'text-slate-500'}`} />}
+                  label="Smart shapes"
+                  hint="Hold the pen still to snap lines, circles & polygons"
+                  on={smartShapes}
+                  onToggle={onToggleSmartShapes}
+                />
+              )}
+              <ToggleRow
+                icon={<Shield className={`w-3.5 h-3.5 ${palmRejection ? 'text-emerald-700' : 'text-slate-500'}`} />}
+                label="Stylus palm rejection"
+                hint="Ignore touch while drawing with a pen"
+                on={palmRejection}
+                onToggle={onTogglePalmRejection}
+              />
             </div>
           </div>
         )}
@@ -394,8 +585,9 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <button
         type="button"
         onClick={() => selectDirectTool('ai-lasso')}
-        title="AI Lasso (L): Lasso any region for Quizzes, Graphs, Simulations, Notes, or Math Beautifier"
-        className={`inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all ${
+        title="AI Lasso (L): Lasso any region for quizzes, graphs, simulations, notes, explanations or worked solutions"
+        aria-pressed={activeTool === 'ai-lasso'}
+        className={`inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
           activeTool === 'ai-lasso'
             ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-surface ring-2 ring-indigo-200'
             : 'border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
@@ -407,13 +599,14 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
       <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
-      {/* Group 4: Insert Widget / Media & Board Paper Popovers */}
+      {/* Group 4: Toolkit Gallery / Media & Board Paper Popovers */}
       <div className="relative">
         <button
           type="button"
           onClick={() => togglePopover('insert')}
-          title="Insert interactive subject toolkits, images, PDFs, or book chapters"
-          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
+          title="Insert subject toolkits, images, PDFs, or book chapters"
+          aria-expanded={openPopover === 'insert'}
+          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'insert'
               ? 'bg-indigo-50 text-indigo-700'
               : 'text-slate-700 hover:bg-slate-100'
@@ -424,76 +617,83 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'insert' && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-40 space-y-1 whitespace-normal">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-[min(460px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-modal z-40 space-y-2.5 whitespace-normal">
             {onPinSubjectToolkit && (
               <>
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Subject Toolkits
+                <div className="flex items-center justify-between gap-2">
+                  <div className={`${sectionLabel} flex items-center gap-1.5`}>
+                    <LayoutGrid className="h-3.5 w-3.5" /> Lesson Toolkits
+                  </div>
+                  <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Toolkit subject">
+                    {(['All', ...TOOLKIT_CATEGORIES] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        role="tab"
+                        aria-selected={toolkitFilter === cat}
+                        onClick={() => setToolkitFilter(cat)}
+                        className={`h-6 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                          toolkitFilter === cat ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPinSubjectToolkit('code_sandbox');
-                    setOpenPopover(null);
-                  }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                >
-                  <Code2 className="w-4 h-4 text-indigo-600" />
-                  JS Code Runner Sandbox
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPinSubjectToolkit('periodic_table');
-                    setOpenPopover(null);
-                  }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                >
-                  <FlaskConical className="w-4 h-4 text-emerald-700" />
-                  Interactive Periodic Table
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPinSubjectToolkit('protractor');
-                    setOpenPopover(null);
-                  }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                >
-                  <Compass className="w-4 h-4 text-amber-700" />
-                  Angle &amp; Trig Protractor
-                </button>
-                <div className="my-1 border-t border-slate-200" />
+                <div className="grid max-h-[min(340px,50vh)] grid-cols-2 gap-1.5 overflow-y-auto custom-scrollbar pr-0.5">
+                  {visibleToolkits.map((tk) => (
+                    <PrismCard key={tk.kind} tiltMax={4} className="rounded-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPinSubjectToolkit(tk.kind);
+                          setOpenPopover(null);
+                        }}
+                        className="flex h-full w-full items-start gap-2 rounded-xl border border-slate-200 bg-white/80 p-2.5 text-left transition-colors hover:border-indigo-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${tk.accentSoft} ${tk.accentText}`}>
+                          {tk.icon}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-slate-900">{tk.title}</span>
+                          <span className="mt-0.5 block text-[11px] leading-snug text-slate-600">{tk.description}</span>
+                        </span>
+                      </button>
+                    </PrismCard>
+                  ))}
+                </div>
+                <div className="border-t border-slate-200" />
               </>
             )}
 
-            <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Media &amp; Readings
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setOpenPopover(null);
-                fileInputRef.current?.click();
-              }}
-              className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
-            >
-              <FileUp className="w-4 h-4 text-indigo-600" />
-              Upload Image or PDF Slides
-            </button>
-            {onOpenBookImporter && (
+            <div className={`${sectionLabel} px-0.5`}>Media &amp; Readings</div>
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setOpenPopover(null);
-                  onOpenBookImporter();
+                  fileInputRef.current?.click();
                 }}
-                className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
-                <BookOpen className="w-4 h-4 text-indigo-600" />
-                Books, PDFs &amp; arXiv Papers
+                <FileUp className="w-4 h-4 text-indigo-600" />
+                Image or PDF slides
               </button>
-            )}
+              {onOpenBookImporter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onOpenBookImporter();
+                  }}
+                  className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <BookOpen className="w-4 h-4 text-indigo-600" />
+                  Books, PDFs &amp; arXiv
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -504,7 +704,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           type="button"
           onClick={() => togglePopover('paper')}
           title="Board paper background & checkpoint"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors ${
+          aria-expanded={openPopover === 'paper'}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'paper'
               ? 'bg-indigo-50 text-indigo-700'
               : 'text-slate-700 hover:bg-slate-100'
@@ -517,9 +718,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
         {openPopover === 'paper' && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-float z-40 space-y-2.5 whitespace-normal">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Board Paper
-            </div>
+            <div className={sectionLabel}>Board Paper</div>
             <div className="grid grid-cols-2 gap-1.5">
               {BACKGROUNDS.map((bg) => (
                 <button
@@ -529,7 +728,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                     onChangeBackground(bg.id);
                     setOpenPopover(null);
                   }}
-                  className={`flex h-8 items-center justify-center rounded-lg border text-xs font-medium transition-colors ${
+                  aria-pressed={background === bg.id}
+                  className={`flex h-8 items-center justify-center rounded-lg border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     background === bg.id
                       ? 'border-indigo-200 bg-indigo-50 text-indigo-700 font-semibold'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -565,7 +765,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           onClick={onToggleHeatmap}
           title="Toggle Student Confusion Heatmap pins"
           aria-label="Toggle Confusion Heatmap"
-          className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors ${
+          aria-pressed={showHeatmap}
+          className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             showHeatmap
               ? 'border-rose-600 bg-rose-600 text-white'
               : unresolvedPinCount > 0
@@ -583,7 +784,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           type="button"
           onClick={onToggleDrawOverWidgets}
           title="Draw ink directly on top of pinned widgets"
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+          aria-pressed={drawOverWidgets}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             drawOverWidgets
               ? 'border-amber-300 bg-amber-50 text-amber-800'
               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
@@ -602,7 +804,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         onClick={onUndo}
         title="Undo last item (Cmd/Ctrl+Z)"
         aria-label="Undo"
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
         <Undo2 className="w-4 h-4" />
       </button>
@@ -613,7 +815,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           onClick={() => togglePopover('clear')}
           title="Clear current slide"
           aria-label="Clear slide"
-          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+          aria-expanded={openPopover === 'clear'}
+          className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
             openPopover === 'clear'
               ? 'bg-rose-50 text-rose-700'
               : 'text-rose-600 hover:bg-rose-50'

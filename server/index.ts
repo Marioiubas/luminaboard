@@ -12,6 +12,7 @@ import {
   AssessmentMode,
   BoardBackground,
   BoardPage,
+  CopilotRequest,
   CourseProfile,
   DifficultyLevel,
   ExplainStyle,
@@ -55,6 +56,7 @@ import {
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
+import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
 import { testGeminiConnection } from './ai/geminiClient';
 import { analyzeClassroomAudioAndState, buildEndOfClassDigest } from './ai/listenerEngine';
 import {
@@ -325,6 +327,54 @@ app.post('/api/ai/tutor', aiRateLimiter, async (req, res) => {
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'AI Tutor failed to respond.',
+    });
+  }
+});
+
+app.post('/api/ai/copilot', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as Partial<CopilotRequest>;
+    const mode = body.mode;
+    if (!mode || !COPILOT_MODES.includes(mode)) {
+      res.status(400).json({ error: 'Invalid or missing copilot mode.' });
+      return;
+    }
+    const question = typeof body.question === 'string' ? body.question.slice(0, 2000) : undefined;
+    if (mode === 'chat' && !question?.trim()) {
+      res.status(400).json({ error: 'Type a question for the Copilot.' });
+      return;
+    }
+    const history = Array.isArray(body.history)
+      ? body.history
+          .filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.text === 'string')
+          .slice(-8)
+          .map((h) => ({ role: h.role, text: h.text.slice(0, 1500) }))
+      : undefined;
+    const response = await runTeachingCopilot({
+      mode,
+      question,
+      imageBase64: typeof body.imageBase64 === 'string' ? body.imageBase64 : undefined,
+      extractedText: typeof body.extractedText === 'string' ? body.extractedText.slice(0, 4000) : undefined,
+      subject: typeof body.subject === 'string' ? body.subject.slice(0, 120) : undefined,
+      roomTitle: typeof body.roomTitle === 'string' ? body.roomTitle.slice(0, 160) : undefined,
+      audience: body.audience === 'student' ? 'student' : 'teacher',
+      gradeLevel:
+        body.gradeLevel && ['middle', 'high_ap', 'university', 'all'].includes(body.gradeLevel)
+          ? body.gradeLevel
+          : undefined,
+      transcriptSnippet:
+        typeof body.transcriptSnippet === 'string' ? body.transcriptSnippet.slice(0, 2000) : undefined,
+      history,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json({ response });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Teaching Copilot failed to respond.',
     });
   }
 });

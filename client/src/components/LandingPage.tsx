@@ -48,6 +48,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { PrismCard } from './fx/PrismCard';
 
 type StudioTab = 'studio' | 'study' | 'courses' | 'archive';
 
@@ -1094,13 +1095,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {/* Interactive Hero Create Tile */}
+                      <PrismCard tiltMax={5} className="rounded-xl" spotlightColor="rgba(79,70,229,0.2)">
                       <button
                         type="button"
                         onClick={() => {
                           setWizardPreset({ templateId: '', step: 1, mode: 'classroom' });
                           setStudioViewMode('wizard');
                         }}
-                        className="group flex min-h-[156px] flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-4 text-center transition hover:border-indigo-600 hover:bg-indigo-50/80"
+                        className="group flex h-full min-h-[156px] w-full flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-4 text-center transition hover:border-indigo-600 hover:bg-indigo-50/60"
                       >
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-surface transition group-hover:scale-105">
                           <Plus className="h-5 w-5" />
@@ -1114,14 +1116,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </p>
                         </div>
                       </button>
+                      </PrismCard>
 
                       {/* Existing Live / Recent Room Tiles */}
                       {recentRooms.slice(0, 5).map((rm) => {
                         const token = getTeacherToken(rm.code) || rm.teacherToken;
                         return (
+                          <PrismCard key={rm.code} tiltMax={5} className="rounded-xl">
                           <article
-                            key={rm.code}
-                            className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-indigo-300 hover:bg-white shadow-surface"
+                            className="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-indigo-300 hover:bg-white/80 shadow-surface"
                           >
                             <div>
                               <div className="flex items-center justify-between gap-2">
@@ -1173,6 +1176,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                               </button>
                             </div>
                           </article>
+                          </PrismCard>
                         );
                       })}
                     </div>
@@ -1233,8 +1237,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {filteredTemplates.map((tpl) => (
+                        <PrismCard key={tpl.id} tiltMax={4} className="rounded-xl">
                         <button
-                          key={tpl.id}
                           type="button"
                           onClick={() => {
                             setWizardPreset({
@@ -1244,7 +1248,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             });
                             setStudioViewMode('wizard');
                           }}
-                          className="group flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-indigo-400 hover:bg-indigo-50/20"
+                          className="group flex h-full w-full flex-col justify-between gap-2.5 rounded-xl border border-slate-200 bg-white/90 p-3 text-left transition hover:border-indigo-400"
                         >
                           <div className="space-y-2.5">
                             <TemplatePaperPreview
@@ -1273,6 +1277,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             </span>
                           </div>
                         </button>
+                        </PrismCard>
                       ))}
                     </div>
                   </section>

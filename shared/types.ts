@@ -3,15 +3,24 @@ export const BOARD_HEIGHT = 900;
 
 export type UserRole = 'teacher' | 'student';
 
+export type ShapeType =
+  | 'line'
+  | 'arrow'
+  | 'double_arrow'
+  | 'rect'
+  | 'ellipse'
+  | 'triangle'
+  | 'diamond'
+  | 'axes';
+
 export type BoardTool =
+  | 'select'
   | 'pen'
   | 'highlighter'
   | 'eraser'
-  | 'line'
-  | 'arrow'
-  | 'rect'
-  | 'ellipse'
+  | ShapeType
   | 'text'
+  | 'sticky'
   | 'laser'
   | 'ai-lasso'
   | 'pan';
@@ -51,7 +60,7 @@ export interface StrokeElement {
 export interface ShapeElement {
   id: string;
   kind: 'shape';
-  shapeType: 'line' | 'arrow' | 'rect' | 'ellipse';
+  shapeType: ShapeType;
   x1: number;
   y1: number;
   x2: number;
@@ -71,6 +80,8 @@ export interface TextElement {
   color: string;
   fontSize: number;
   fontWeight?: 'normal' | 'bold';
+  /** When set, the text renders as a shared sticky note with this paper colour. */
+  boxColor?: StickyColor;
   createdAt: number;
 }
 
@@ -327,7 +338,18 @@ export interface QuizAggregatedResults {
   }>;
 }
 
-export type SubjectWidgetKind = 'code_sandbox' | 'periodic_table' | 'protractor';
+export type SubjectWidgetKind =
+  | 'code_sandbox'
+  | 'periodic_table'
+  | 'protractor'
+  | 'graphing_calculator'
+  | 'scientific_calculator'
+  | 'unit_converter'
+  | 'probability_lab'
+  | 'molar_mass'
+  | 'punnett_square'
+  | 'timeline'
+  | 'argument_builder';
 
 export interface PinnedWidget {
   id: string;
@@ -1413,4 +1435,59 @@ export interface SystemReadinessStatus {
     aiRateLimitPerMin: number;
     trustProxy: boolean;
   };
+}
+
+// Teaching Copilot (AI assistant for teachers & self-study boards)
+export type CopilotMode =
+  | 'chat'
+  | 'explain'
+  | 'solve'
+  | 'hint'
+  | 'examples'
+  | 'misconceptions'
+  | 'warmup'
+  | 'outline';
+
+export type CopilotBlockType = 'heading' | 'text' | 'bullet' | 'step' | 'math' | 'question';
+
+export interface CopilotBlock {
+  type: CopilotBlockType;
+  /** Plain text; `math` blocks hold KaTeX-compatible LaTeX without $ delimiters. */
+  content: string;
+}
+
+export interface CopilotSlidePlan {
+  title: string;
+  bullets: string[];
+  formula?: string;
+}
+
+export interface CopilotResponse {
+  id: string;
+  mode: CopilotMode;
+  title: string;
+  blocks: CopilotBlock[];
+  /** Only for `outline`: a ready-to-build slide deck plan. */
+  slides?: CopilotSlidePlan[];
+  followUps: string[];
+  providerUsed: string;
+  createdAt: number;
+}
+
+export interface CopilotRequest {
+  mode: CopilotMode;
+  question?: string;
+  imageBase64?: string;
+  extractedText?: string;
+  subject?: string;
+  roomTitle?: string;
+  audience?: 'teacher' | 'student';
+  gradeLevel?: GradeLevel;
+  transcriptSnippet?: string;
+  history?: Array<{ role: 'user' | 'assistant'; text: string }>;
+  provider?: AIProviderMode;
+  geminiKey?: string;
+  geminiModel?: string;
+  anthropicKey?: string;
+  anthropicModel?: string;
 }

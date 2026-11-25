@@ -7,6 +7,7 @@ import {
   MathElement,
   Point,
   ShapeElement,
+  StickyColor,
   StrokeElement,
   TextElement,
 } from '@shared/types';
@@ -286,18 +287,190 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: ShapeElement): void {
     ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
     if (shape.fillColor) ctx.fill();
     ctx.stroke();
+  } else if (shape.shapeType === 'double_arrow') {
+    ctx.beginPath();
+    ctx.moveTo(shape.x1, shape.y1);
+    ctx.lineTo(shape.x2, shape.y2);
+    ctx.stroke();
+    drawArrowHead(ctx, shape.x1, shape.y1, shape.x2, shape.y2, shape.width, shape.color);
+    drawArrowHead(ctx, shape.x2, shape.y2, shape.x1, shape.y1, shape.width, shape.color);
+  } else if (shape.shapeType === 'triangle' || shape.shapeType === 'diamond') {
+    const x = Math.min(shape.x1, shape.x2);
+    const y = Math.min(shape.y1, shape.y2);
+    const w = Math.abs(shape.x2 - shape.x1);
+    const h = Math.abs(shape.y2 - shape.y1);
+    ctx.beginPath();
+    if (shape.shapeType === 'triangle') {
+      // Apex follows the drag direction so teachers can draw upside-down triangles too
+      const apexAtTop = shape.y2 >= shape.y1;
+      ctx.moveTo(x + w / 2, apexAtTop ? y : y + h);
+      ctx.lineTo(x + w, apexAtTop ? y + h : y);
+      ctx.lineTo(x, apexAtTop ? y + h : y);
+    } else {
+      ctx.moveTo(x + w / 2, y);
+      ctx.lineTo(x + w, y + h / 2);
+      ctx.lineTo(x + w / 2, y + h);
+      ctx.lineTo(x, y + h / 2);
+    }
+    ctx.closePath();
+    if (shape.fillColor) ctx.fill();
+    ctx.stroke();
+  } else if (shape.shapeType === 'axes') {
+    drawAxes(ctx, shape);
   }
 
   ctx.restore();
 }
 
+function drawArrowHead(
+  ctx: CanvasRenderingContext2D,
+  fromX: number,
+  fromY: number,
+  tipX: number,
+  tipY: number,
+  width: number,
+  color: string
+): void {
+  const ang = Math.atan2(tipY - fromY, tipX - fromX);
+  const headLen = Math.max(14, width * 3.8);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - headLen * Math.cos(ang - Math.PI / 7), tipY - headLen * Math.sin(ang - Math.PI / 7));
+  ctx.lineTo(tipX - headLen * Math.cos(ang + Math.PI / 7), tipY - headLen * Math.sin(ang + Math.PI / 7));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Cartesian axes filling the dragged box, origin at the box centre, with ticks every ~40px. */
+function drawAxes(ctx: CanvasRenderingContext2D, shape: ShapeElement): void {
+  const x = Math.min(shape.x1, shape.x2);
+  const y = Math.min(shape.y1, shape.y2);
+  const w = Math.abs(shape.x2 - shape.x1);
+  const h = Math.abs(shape.y2 - shape.y1);
+  if (w < 8 || h < 8) return;
+  const ox = x + w / 2;
+  const oy = y + h / 2;
+  const lw = Math.max(1.5, shape.width * 0.6);
+
+  // Light grid inside the box
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const step = 40;
+  for (let gx = ox + step; gx < x + w - 4; gx += step) {
+    ctx.moveTo(gx, y);
+    ctx.lineTo(gx, y + h);
+  }
+  for (let gx = ox - step; gx > x + 4; gx -= step) {
+    ctx.moveTo(gx, y);
+    ctx.lineTo(gx, y + h);
+  }
+  for (let gy = oy + step; gy < y + h - 4; gy += step) {
+    ctx.moveTo(x, gy);
+    ctx.lineTo(x + w, gy);
+  }
+  for (let gy = oy - step; gy > y + 4; gy -= step) {
+    ctx.moveTo(x, gy);
+    ctx.lineTo(x + w, gy);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(x, oy);
+  ctx.lineTo(x + w, oy);
+  ctx.moveTo(ox, y + h);
+  ctx.lineTo(ox, y);
+  ctx.stroke();
+  drawArrowHead(ctx, x, oy, x + w, oy, lw, shape.color);
+  drawArrowHead(ctx, ox, y + h, ox, y, lw, shape.color);
+
+  // Tick marks
+  ctx.beginPath();
+  for (let tx = ox + step; tx < x + w - 18; tx += step) {
+    ctx.moveTo(tx, oy - 5);
+    ctx.lineTo(tx, oy + 5);
+  }
+  for (let tx = ox - step; tx > x + 6; tx -= step) {
+    ctx.moveTo(tx, oy - 5);
+    ctx.lineTo(tx, oy + 5);
+  }
+  for (let ty = oy - step; ty > y + 18; ty -= step) {
+    ctx.moveTo(ox - 5, ty);
+    ctx.lineTo(ox + 5, ty);
+  }
+  for (let ty = oy + step; ty < y + h - 6; ty += step) {
+    ctx.moveTo(ox - 5, ty);
+    ctx.lineTo(ox + 5, ty);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = shape.color;
+  ctx.font = 'italic 600 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.fillText('x', x + w - 14, oy + 10);
+  ctx.textBaseline = 'middle';
+  ctx.fillText('y', ox + 12, y + 10);
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillText('0', ox - 14, oy + 6);
+}
+
+export const STICKY_PAPER: Record<StickyColor, { fill: string; border: string; ink: string }> = {
+  amber: { fill: '#fef3c7', border: '#f59e0b', ink: '#451a03' },
+  sky: { fill: '#e0f2fe', border: '#38bdf8', ink: '#082f49' },
+  emerald: { fill: '#d1fae5', border: '#34d399', ink: '#022c22' },
+  rose: { fill: '#ffe4e6', border: '#fb7185', ink: '#4c0519' },
+  violet: { fill: '#ede9fe', border: '#a78bfa', ink: '#2e1065' },
+};
+
+export const STICKY_PADDING = 16;
+
 function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
   ctx.save();
-  ctx.fillStyle = item.color;
   ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
   ctx.textBaseline = 'top';
   const lines = item.text.split('\n');
   const lineHeight = item.fontSize * 1.32;
+
+  if (item.boxColor) {
+    const paper = STICKY_PAPER[item.boxColor] || STICKY_PAPER.amber;
+    const textW = Math.max(...lines.map((l) => ctx.measureText(l).width), item.fontSize * 4);
+    const boxW = textW + STICKY_PADDING * 2;
+    const boxH = lines.length * lineHeight + STICKY_PADDING * 2 - (lineHeight - item.fontSize);
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = paper.fill;
+    ctx.beginPath();
+    ctx.roundRect(item.x, item.y, boxW, boxH, 12);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = paper.border;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(item.x, item.y, boxW, boxH, 12);
+    ctx.stroke();
+    // Accent tab along the top edge
+    ctx.fillStyle = paper.border;
+    ctx.beginPath();
+    ctx.roundRect(item.x + 14, item.y - 3, Math.min(56, boxW - 28), 6, 3);
+    ctx.fill();
+    ctx.fillStyle = item.color && item.color !== '#ffffff' ? item.color : paper.ink;
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, item.x + STICKY_PADDING, item.y + STICKY_PADDING + idx * lineHeight);
+    });
+    ctx.restore();
+    return;
+  }
+
+  ctx.fillStyle = item.color;
   lines.forEach((line, idx) => {
     ctx.fillText(line, item.x, item.y + idx * lineHeight);
   });
@@ -399,16 +572,85 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
       pt.y <= el.y + 85
     );
   }
+  const b = getElementBounds(el);
+  return pt.x >= b.x - 10 && pt.x <= b.x + b.w + 10 && pt.y >= b.y - 10 && pt.y <= b.y + b.h + 10;
+}
+
+/** Approximate axis-aligned bounds in board coordinates (used by Select, snapping & layout). */
+export function getElementBounds(el: BoardElement): SelectionRect {
+  if (el.kind === 'stroke') {
+    if (el.points.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of el.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const pad = el.width / 2;
+    return { x: minX - pad, y: minY - pad, w: maxX - minX + pad * 2, h: maxY - minY + pad * 2 };
+  }
+  if (el.kind === 'shape') {
+    const pad = el.shapeType === 'arrow' || el.shapeType === 'double_arrow' ? Math.max(8, el.width * 2) : el.width / 2;
+    const x = Math.min(el.x1, el.x2) - pad;
+    const y = Math.min(el.y1, el.y2) - pad;
+    return { x, y, w: Math.abs(el.x2 - el.x1) + pad * 2, h: Math.abs(el.y2 - el.y1) + pad * 2 };
+  }
+  if (el.kind === 'image') {
+    return { x: el.x, y: el.y, w: el.width, h: el.height };
+  }
+  if (el.kind === 'math') {
+    const tall = /\\(d?frac|sqrt|sum|int|prod|binom)/.test(el.latex);
+    return {
+      x: el.x,
+      y: el.y,
+      w: Math.min(700, Math.max(220, el.latex.length * 9 + 48)),
+      h: (tall ? 100 : 72) + (el.label ? 20 : 0),
+    };
+  }
   const lines = el.text.split('\n');
   const maxLen = Math.max(...lines.map((l) => l.length), 4);
-  const approxW = maxLen * el.fontSize * 0.56;
-  const approxH = lines.length * el.fontSize * 1.32;
-  return (
-    pt.x >= el.x - 10 &&
-    pt.x <= el.x + approxW + 10 &&
-    pt.y >= el.y - 10 &&
-    pt.y <= el.y + approxH + 10
-  );
+  const textW = maxLen * el.fontSize * 0.56;
+  const textH = lines.length * el.fontSize * 1.32;
+  if (el.boxColor) {
+    return { x: el.x, y: el.y, w: textW + STICKY_PADDING * 2, h: textH + STICKY_PADDING * 2 };
+  }
+  return { x: el.x, y: el.y, w: textW, h: textH };
+}
+
+/** Returns a copy of the element shifted by (dx, dy) board pixels. */
+export function translateElement<T extends BoardElement>(el: T, dx: number, dy: number): T {
+  if (el.kind === 'stroke') {
+    return { ...el, points: el.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) } as T;
+  }
+  if (el.kind === 'shape') {
+    return { ...el, x1: el.x1 + dx, y1: el.y1 + dy, x2: el.x2 + dx, y2: el.y2 + dy } as T;
+  }
+  return { ...el, x: el.x + dx, y: el.y + dy } as T;
+}
+
+/** Approximate per-character width used to wrap AI text onto the board. */
+export function wrapTextToWidth(text: string, fontSize: number, maxWidth: number): string {
+  const maxChars = Math.max(8, Math.floor(maxWidth / (fontSize * 0.52)));
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      if (!line) {
+        line = word;
+      } else if ((line + ' ' + word).length <= maxChars) {
+        line += ' ' + word;
+      } else {
+        out.push(line);
+        line = word;
+      }
+    }
+    out.push(line);
+  }
+  return out.join('\n');
 }
 
 export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect): string {
