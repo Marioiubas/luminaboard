@@ -29,7 +29,13 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Comma-separated browser origins, e.g. the Vercel site and its previews:
+      # https://luminaboard.vercel.app,https://luminaboard-*-myteam.vercel.app
       - key: ALLOWED_ORIGINS
+        sync: false
+      # Must match PROXY_SHARED_SECRET on the Vercel project (lets the API trust the
+      # visitor IP that Vercel forwards, so rate limits apply per student, not per proxy)
+      - key: PROXY_SHARED_SECRET
         sync: false
       - key: WEBRTC_TURN_URLS
         sync: false

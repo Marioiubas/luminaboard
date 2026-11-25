@@ -1,5 +1,7 @@
 import cors from 'cors';
 import type { NextFunction, Request, Response } from 'express';
+import crypto from 'node:crypto';
+import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import net from 'node:net';
 import type { AuthUser, RtcConfigResponse } from '../shared/types';
 import { getEnvAIStatus } from './ai/providerRunner';
@@ -84,6 +86,71 @@ function getAllowedOriginsList(): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Allowlist entries may contain `*` wildcards that match a run of DNS-label characters
+ * (letters, digits, hyphens — never a dot), e.g.
+ * `https://luminaboard-*-myteam.vercel.app` covers every preview deployment of one project
+ * without admitting other people's *.vercel.app sites.
+ */
+function originMatchesEntry(origin: string, entry: string): boolean {
+  if (!entry.includes('*')) return origin === entry;
+  const pattern = entry
+    .split('*')
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[a-z0-9-]+');
+  return new RegExp(`^${pattern}$`).test(origin);
+}
+
+function isTrustProxyEnabled(): boolean {
+  return process.env.TRUST_PROXY?.trim().toLowerCase() === 'true' || process.env.NODE_ENV === 'production';
+}
+
+function firstForwardedFor(header: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(header) ? header[0] : header;
+  const first = raw?.split(',')[0]?.trim();
+  return first || undefined;
+}
+
+function lastForwardedFor(header: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(header) ? header.join(',') : header;
+  const parts = raw?.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts && parts.length > 0 ? parts[parts.length - 1] : undefined;
+}
+
+function hasValidProxySecret(headers: IncomingHttpHeaders): boolean {
+  const expected = process.env.PROXY_SHARED_SECRET?.trim();
+  const provided = headers['x-lumina-proxy-secret'];
+  if (!expected || typeof provided !== 'string') return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * The visitor's IP for rate limits and AI quotas.
+ * - Requests proxied by the Vercel frontend carry a shared secret; Vercel overwrites
+ *   X-Forwarded-For with the real visitor IP, so its first entry is trustworthy then.
+ * - Otherwise fall back to Express's trust-proxy resolution (one hop: the platform's
+ *   load balancer), which callers cannot spoof.
+ */
+export function getClientIp(req: Request): string {
+  if (hasValidProxySecret(req.headers)) {
+    const forwarded = firstForwardedFor(req.headers['x-forwarded-for']);
+    if (forwarded) return forwarded;
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+/** Client IP for raw WebSocket upgrades (browsers connect straight to the backend host). */
+export function getUpgradeClientIp(req: IncomingMessage): string {
+  if (isTrustProxyEnabled()) {
+    // The platform load balancer appends the address it saw as the last entry
+    const forwarded = lastForwardedFor(req.headers['x-forwarded-for']);
+    if (forwarded) return forwarded;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
 export function getCorsMode(): 'allowlist' | 'same-origin' | 'dev-open' {
   if (getAllowedOriginsList().length > 0) return 'allowlist';
   return process.env.NODE_ENV === 'production' ? 'same-origin' : 'dev-open';
@@ -102,7 +169,7 @@ export function isOriginAllowed(origin: string | undefined, hostHeader?: string)
   const normalizedOrigin = parsed.origin.toLowerCase();
   const allowlist = getAllowedOriginsList();
   if (allowlist.length > 0) {
-    return allowlist.includes(normalizedOrigin);
+    return allowlist.some((entry) => originMatchesEntry(normalizedOrigin, entry));
   }
 
   const hostNorm = hostHeader?.trim().toLowerCase();
@@ -142,13 +209,16 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   if (process.env.NODE_ENV === 'production' && isHttps) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
+  // API responses are per-user (cookies, rooms, quotas): never let a CDN or proxy cache them
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   next();
 }
 
 export function getClientIdentity(req: RequestWithAuth): string {
   if (req.authUser?.id) return `user:${req.authUser.id}`;
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
-  return `ip:${ip}`;
+  return `ip:${getClientIp(req)}`;
 }
 
 function consumeFixedWindow(
@@ -198,7 +268,7 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
 }
 
 export function authRateLimiter(req: Request, res: Response, next: NextFunction): void {
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ip = getClientIp(req);
   const limit = 20;
   const hit = consumeFixedWindow(authWindowBuckets, `auth:${ip}`, limit, 15 * 60 * 1000);
   res.setHeader('X-RateLimit-Limit', String(limit));

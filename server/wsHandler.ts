@@ -2,7 +2,7 @@ import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
 import { roomManager } from './roomManager';
-import { isOriginAllowed } from './security';
+import { getUpgradeClientIp, isOriginAllowed } from './security';
 
 const MAX_WS_PER_IP = 60;
 
@@ -25,7 +25,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         done(false, 403, 'Origin not allowed');
         return;
       }
-      const ip = info.req.socket?.remoteAddress || 'unknown';
+      const ip = getUpgradeClientIp(info.req);
       const active = activeWsByIp.get(ip) || 0;
       if (active >= MAX_WS_PER_IP) {
         done(false, 429, 'Too many concurrent WebSocket connections');
@@ -56,7 +56,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   wss.on('connection', (ws, req) => {
-    const remoteIp = req.socket?.remoteAddress || 'unknown';
+    const remoteIp = getUpgradeClientIp(req);
     activeWsByIp.set(remoteIp, (activeWsByIp.get(remoteIp) || 0) + 1);
     ws.on('message', (raw) => {
       let msg: ClientWSMessage;

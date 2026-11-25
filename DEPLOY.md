@@ -67,7 +67,35 @@ fly deploy
 
 ---
 
-## 6. WebRTC Voice Across School / Campus Firewalls (Optional)
+## 6. Option E — Vercel (site) + Render (API & live sync)
+
+Vercel serves the static app from its CDN and gives every pull request a preview link; Render runs the stateful server (WebSockets, in-memory rooms, SQLite on a disk). Vercel can't host the server itself: classroom sync needs every participant on one long-lived process, and its disk is not persistent.
+
+How the pieces talk:
+
+- Browser → Vercel `/api/*` → Render (`vercel.json` proxies these, so login cookies stay first-party and Vercel adds the `x-lumina-proxy-secret` header).
+- Browser → `wss://<render-host>/ws` directly for live sync (`BACKEND_URL` is baked into the build).
+
+**Render** (New → Blueprint → this repo, uses `render.yaml`):
+
+| Variable | Value |
+| :--- | :--- |
+| `ALLOWED_ORIGINS` | `https://<your-vercel-domain>,https://<project>-*-<team>.vercel.app` (the second entry covers preview deployments; `*` never matches a dot) |
+| `PROXY_SHARED_SECRET` | Same random value as on Vercel (`openssl rand -hex 32`) |
+| `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | Your AI keys |
+
+**Vercel** (import the repo; `vercel.json` sets the build):
+
+| Variable | Value |
+| :--- | :--- |
+| `BACKEND_URL` | `https://<your-service>.onrender.com` (no trailing slash) |
+| `PROXY_SHARED_SECRET` | Same value as on Render (mark as Sensitive) |
+
+Without the shared secret the API still works, but every visitor appears to come from Vercel's proxy, so rate limits and the daily AI quota are shared by everyone.
+
+---
+
+## 7. WebRTC Voice Across School / Campus Firewalls (Optional)
 
 Home/office Wi-Fi works with default Google STUN servers. If teachers and students connect behind strict school NATs, configure a TURN relay (Metered, Cloudflare Calls TURN, or Coturn):
 
