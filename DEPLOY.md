@@ -80,7 +80,7 @@ How the pieces talk:
 
 | Variable | Value |
 | :--- | :--- |
-| `ALLOWED_ORIGINS` | `https://<your-vercel-domain>,https://<project>-*-<team>.vercel.app` (the second entry covers preview deployments; `*` never matches a dot) |
+| `ALLOWED_ORIGINS` | `https://<your-vercel-domain>,https://<project>-*-<team>.vercel.app` (list every production domain Vercel shows; the wildcard entry covers previews) (the second entry covers preview deployments; `*` never matches a dot) |
 | `PROXY_SHARED_SECRET` | Same random value as on Vercel (`openssl rand -hex 32`) |
 | `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | Your AI keys |
 
