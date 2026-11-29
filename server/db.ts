@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { CloudSync } from './cloudSync';
 import {
   AuthUser,
   CourseProfile,
@@ -1110,6 +1111,16 @@ class LuminaDatabase {
       // ignore double close
     }
   }
+
+  /** Raw SQLite handle for the cloud sync layer. */
+  rawHandle(): DatabaseSync {
+    return this.db;
+  }
 }
 
 export const luminaDb = new LuminaDatabase();
+
+// Durable cloud copy (Supabase / Postgres). Top-level await: modules that import the database
+// (room manager, auth, routes) only run after an empty local copy has been restored.
+export const cloudSync = new CloudSync(luminaDb.rawHandle());
+await cloudSync.start(process.env.DATABASE_URL);

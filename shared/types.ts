@@ -1407,6 +1407,15 @@ export interface SystemReadinessStatus {
   service: string;
   timestamp: number;
   nodeEnv: string;
+  /** Durable cloud copy of the database (Supabase / Postgres), when DATABASE_URL is set. */
+  cloudStorage?: {
+    enabled: boolean;
+    connected: boolean;
+    pendingChanges: number;
+    restoredRowsAtBoot: number;
+    lastSyncAt: number | null;
+    hasError: boolean;
+  };
   version: string;
   db: {
     ok: boolean;

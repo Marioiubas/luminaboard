@@ -95,7 +95,21 @@ Without the shared secret the API still works, but every visitor appears to come
 
 ---
 
-## 7. WebRTC Voice Across School / Campus Firewalls (Optional)
+## 7. Durable Storage Without a Disk — Supabase (Optional)
+
+Hosts without a persistent disk (for example Render's free plan) start every deploy, restart and wake-up with an empty filesystem. Set `DATABASE_URL` to a Postgres database and LuminaBoard keeps its data there:
+
+- The server still works on a fast local SQLite copy. SQLite triggers record every changed row, and a background loop uploads changes every ~2 s (gzip-compressed) plus once more on shutdown.
+- On boot, an empty local copy is restored from Postgres before the server starts listening (startup waits at most ~20 s for the database).
+- Data lives in the `lumina.sync_rows` table, outside Supabase's public API schema, with row-level security enabled.
+
+Supabase setup: create a project → **Connect** → copy the **Session pooler** URI (works over IPv4) → replace `[YOUR-PASSWORD]` (reset it under Project Settings → Database if needed) → set it as `DATABASE_URL` on the server. `GET /api/health` reports `cloudStorage.connected`, pending changes and rows restored at boot.
+
+Free-plan notes: Supabase pauses projects after about a week without activity (restore it from the dashboard; the app keeps queueing changes meanwhile), and very large boards (many imported PDF pages) count toward the 500 MB database limit.
+
+---
+
+## 8. WebRTC Voice Across School / Campus Firewalls (Optional)
 
 Home/office Wi-Fi works with default Google STUN servers. If teachers and students connect behind strict school NATs, configure a TURN relay (Metered, Cloudflare Calls TURN, or Coturn):
 

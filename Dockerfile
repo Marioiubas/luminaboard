@@ -32,4 +32,6 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) + '/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["npm", "start"]
+# Run node directly (not via npm) so SIGTERM reaches the server: it saves rooms and
+# uploads pending changes to the cloud database before the container stops.
+CMD ["node", "--import", "tsx", "server/index.ts"]
