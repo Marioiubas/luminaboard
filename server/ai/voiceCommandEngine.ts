@@ -32,6 +32,7 @@ const KINDS: VoiceActionKind[] = [
   'reveal_answers',
   'close',
   'undo',
+  'clear_board',
   'pause_listening',
   'end_live_lesson',
   'confirm',
@@ -90,6 +91,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   if (/^(no|nope|cancel|cancel that|never ?mind|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
   if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
+  if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) (it|everything)$/.test(t)) return { kind: 'clear_board' };
 
   if (/^((go|move|skip) (on )?to )?(the )?next (slide|page)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
     return { kind: 'next_slide' };

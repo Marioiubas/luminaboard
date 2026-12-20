@@ -1842,6 +1842,7 @@ export type VoiceActionKind =
   | 'reveal_answers'
   | 'close'
   | 'undo'
+  | 'clear_board'
   | 'pause_listening'
   | 'end_live_lesson'
   | 'confirm'

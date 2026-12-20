@@ -28,6 +28,10 @@ test('Greek voice commands map to board actions', () => {
     ['σταμάτα το χρονόμετρο', { kind: 'stop_timer' }],
     ['Ναι', { kind: 'confirm' }],
     ['άκυρο', { kind: 'cancel' }],
+    ['σβήσε τον πίνακα', { kind: 'clear_board' }],
+    ['καθάρισε τη διαφάνεια', { kind: 'clear_board' }],
+    ['σβήσε το', { kind: 'undo' }],
+    ['γράψε τίτλο ηλεκτρικό ρεύμα', { kind: 'write_on_board', text: 'Ηλεκτρικό ρεύμα' }],
     ['αναίρεση', { kind: 'undo' }],
     ['σταμάτα να ακούς', { kind: 'pause_listening' }],
     ['τέλος μαθήματος', { kind: 'end_live_lesson' }],
@@ -67,6 +71,11 @@ test('the wake word is heard in Greek and English', () => {
   assert.deepEqual(splitWakePhrase('Χέι Λούμινα κάνε ένα γρήγορο τεστ'), { before: '', command: 'κάνε ένα γρήγορο τεστ' });
   assert.deepEqual(splitWakePhrase('Lumina next slide'), { before: '', command: 'next slide' });
   assert.equal(splitWakePhrase('φωτεινή μέρα'), null);
+  // Spellings Greek recognisers produce for the name, and a real word that must not wake Lumina.
+  assert.equal(splitWakePhrase('Λου μίνα επόμενη διαφάνεια')?.command, 'επόμενη διαφάνεια');
+  assert.equal(splitWakePhrase('Λιουμίνα φτιάξε κουίζ')?.command, 'φτιάξε κουίζ');
+  assert.equal(splitWakePhrase('Λουμίνας γράψε γεια')?.command, 'γράψε γεια');
+  assert.equal(splitWakePhrase('ας δούμε τα λυμένα παραδείγματα'), null);
 });
 
 test('server messages are translated for Greek lessons', () => {

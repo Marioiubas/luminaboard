@@ -49,6 +49,14 @@ export function useLiveSpeech(opts: {
   paused?: boolean;
   lang: string;
   onFinal: (text: string) => void;
+  /**
+   * Speech that should act right away (a "Lumina, ..." command) is handed to `onFinal` as soon as the
+   * teacher pauses, instead of waiting for the browser to finish the sentence. Browsers can take many
+   * seconds to do that, especially in Greek, and sometimes only do it when the microphone stops.
+   */
+  isUrgent?: (text: string) => boolean;
+  /** How long the words must stay unchanged before urgent speech counts as said. */
+  urgentPauseMs?: number;
 }): { status: LiveSpeechStatus; interim: string; error: string | null; supported: boolean } {
   const { active, paused = false, lang } = opts;
   const [status, setStatus] = useState<LiveSpeechStatus>('off');
@@ -56,6 +64,9 @@ export function useLiveSpeech(opts: {
   const [error, setError] = useState<string | null>(null);
   const onFinalRef = useRef(opts.onFinal);
   onFinalRef.current = opts.onFinal;
+  const isUrgentRef = useRef(opts.isUrgent);
+  isUrgentRef.current = opts.isUrgent;
+  const urgentPauseMs = opts.urgentPauseMs ?? 1100;
   const supported = getSpeechRecognitionCtor() !== null;
 
   useEffect(() => {
@@ -80,6 +91,37 @@ export function useLiveSpeech(opts: {
     let rec: BrowserSpeechRecognition | null = null;
     let restartTimer: number | undefined;
     let failures = 0;
+    // Per recognition session: what was already handed on early for each result, and the words
+    // still being recognised. Results are numbered per session, so both reset on every restart.
+    let committed = new Map<number, string>();
+    let pendingByIndex = new Map<number, string>();
+    let urgentTimer: number | undefined;
+
+    const norm = (s: string) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    /** Hands on a result once, or only the words added since it was handed on early. */
+    const emit = (index: number, text: string) => {
+      const before = committed.get(index);
+      if (before === undefined) {
+        committed.set(index, text);
+        onFinalRef.current(text);
+        return;
+      }
+      const a = norm(before);
+      const b = norm(text);
+      committed.set(index, text);
+      if (b === a || !b.startsWith(a)) return; // same words, or reworded: don't run it twice
+      const extraWords = b.slice(a.length).trim().split(' ').length;
+      const words = text.trim().split(/\s+/);
+      const extra = words.slice(Math.max(0, words.length - extraWords)).join(' ');
+      if (extra) onFinalRef.current(extra);
+    };
+    const flushPending = (onlyUrgent: boolean) => {
+      for (const [index, text] of pendingByIndex) {
+        if (onlyUrgent && !isUrgentRef.current?.(text)) continue;
+        if (committed.get(index) === text) continue;
+        emit(index, text);
+      }
+    };
 
     const start = () => {
       if (stopped) return;
@@ -92,7 +134,9 @@ export function useLiveSpeech(opts: {
       }
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = 3;
+      committed = new Map();
+      pendingByIndex = new Map();
       rec.lang = lang;
       rec.onstart = () => {
         setStatus('listening');
@@ -100,18 +144,43 @@ export function useLiveSpeech(opts: {
       };
       rec.onresult = (ev) => {
         failures = 0;
-        let pending = '';
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const result = ev.results[i];
-          const text = result[0]?.transcript?.trim() || '';
+          let text = result[0]?.transcript?.trim() || '';
+          // The recogniser often mishears the name "Lumina": prefer a close alternative that has it.
+          const urgent = isUrgentRef.current;
+          if (urgent && text && !urgent(text)) {
+            for (let a = 1; a < (result.length || 0); a++) {
+              const alt = result[a]?.transcript?.trim() || '';
+              if (alt && urgent(alt)) {
+                text = alt;
+                break;
+              }
+            }
+          }
           if (!text) continue;
           if (result.isFinal) {
-            onFinalRef.current(text);
+            pendingByIndex.delete(i);
+            emit(i, text);
           } else {
-            pending = pending ? `${pending} ${text}` : text;
+            pendingByIndex.set(i, text);
           }
         }
-        setInterim(pending);
+        setInterim(
+          [...pendingByIndex.entries()]
+            .filter(([i, text]) => committed.get(i) !== text)
+            .map(([, text]) => text)
+            .join(' ')
+        );
+        // A command acts as soon as the teacher pauses, without waiting for the sentence to finish.
+        if (urgentTimer) window.clearTimeout(urgentTimer);
+        if (pendingByIndex.size && isUrgentRef.current) {
+          urgentTimer = window.setTimeout(() => {
+            urgentTimer = undefined;
+            flushPending(true);
+            setInterim('');
+          }, urgentPauseMs);
+        }
       };
       rec.onerror = (ev) => {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
@@ -129,6 +198,11 @@ export function useLiveSpeech(opts: {
         );
       };
       rec.onend = () => {
+        if (urgentTimer) window.clearTimeout(urgentTimer);
+        urgentTimer = undefined;
+        // Words the browser never finished when it stopped would otherwise be lost.
+        if (!stopped) flushPending(false);
+        pendingByIndex = new Map();
         setInterim('');
         if (stopped) return;
         // Restart straight away after a normal stop; back off if it keeps failing.
@@ -147,6 +221,7 @@ export function useLiveSpeech(opts: {
     start();
     return () => {
       stopped = true;
+      if (urgentTimer) window.clearTimeout(urgentTimer);
       if (restartTimer) window.clearTimeout(restartTimer);
       if (rec) {
         rec.onend = null;
@@ -158,7 +233,7 @@ export function useLiveSpeech(opts: {
       }
       setInterim('');
     };
-  }, [active, paused, lang]);
+  }, [active, paused, lang, urgentPauseMs]);
 
   return { status, interim, error, supported };
 }

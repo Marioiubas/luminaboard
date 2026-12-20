@@ -104,6 +104,9 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   }
   if (/^(οχι|ακυρο|ακυρωση|ακυρωσε( το)?|ασ ?το|ασε το|ασ το|ξεχνα το|μη|μην( το κανεισ)?|σταματα αυτο)$/.test(t)) return { kind: 'cancel' };
 
+  if (/^(σβησε|καθαρισε|αδειασε|καθαρο)( ολο| ολοκληρο)?( τον| το| τη| την)? (πινακα|πινακα ολο|διαφανεια|σελιδα)( ολο| ολοκληρο)?$|^(σβησε|καθαρισε) (τα )?παντα$/.test(t)) {
+    return { kind: 'clear_board' };
+  }
   if (/^(αναιρεση|αναιρεσε( το| αυτο)?|παρε το πισω|σβησε το|σβησε αυτο|βγαλε το|γυρνα ενα βημα πισω)$/.test(t)) return { kind: 'undo' };
 
   if (new RegExp(`^((πηγαινε|παμε|προχωρα|γυρνα) ${TO} )?(την )?επομενη( ${SLIDE})?$|^επομενο$|^μπροστα$|^παρακατω$`).test(t)) {
@@ -219,7 +222,7 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|βαλε|προσθεσε)\s+(?:αυτο\s+|το\s+)?(?:στον|στο|στη|στην)\s+(?:πινακα|διαφανεια)[\s:,-]+/) ||
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?γραψε(?:\s+(?:κατω|στον πινακα))?[\s:,-]+/);
   if (write) {
-    const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, ''));
+    const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
     if (text && !/^(στον|στο) πίνακα$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 

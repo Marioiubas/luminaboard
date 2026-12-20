@@ -2782,4 +2782,8 @@ export const el: Record<string, string> = {
   "Run this now, as if you said it": "Εκτέλεση τώρα, σαν να το είπατε",
   "Try it": "Δοκιμή",
   "Turn it on": "Ενεργοποίηση",
+  'The board is already empty': 'Ο πίνακας είναι ήδη άδειος',
+  'Cleared the board': 'Ο πίνακας σβήστηκε',
+  'Lumina, clear the board': 'Λούμινα, σβήσε τον πίνακα',
+  'Wipes this slide (undo brings it back)': 'Σβήνει αυτή τη διαφάνεια (η αναίρεση τη φέρνει πίσω)',
 };

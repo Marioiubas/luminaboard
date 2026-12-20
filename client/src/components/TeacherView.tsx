@@ -42,7 +42,7 @@ import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/p
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
-import { splitWakePhrase } from '../utils/wakePhrase';
+import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
@@ -483,6 +483,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     paused: livePaused,
     lang: speechLang,
     onFinal: handleHeard,
+    // "Lumina, ..." runs as soon as the teacher pauses; lesson speech waits for the full sentence.
+    isUrgent: (text) => hasWakePhrase(text) || commandArmedUntilRef.current > Date.now(),
   });
   const wakeInInterim = liveSpeech.interim ? splitWakePhrase(liveSpeech.interim) : null;
   const commandText: string | null = wakeInInterim
@@ -508,6 +510,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   // Older classrooms have no lesson language yet: take it from the language the teacher speaks.
   const roomHasLanguage = Boolean(roomState?.language);
   const roomLoaded = Boolean(roomState);
+  // The recogniser must listen in the lesson's language: Greek heard as English comes out as nonsense
+  // and the wake word "Λούμινα" is never found. An old saved choice must not override the lesson.
+  const roomLanguage = roomState?.language;
+  useEffect(() => {
+    if (!roomLanguage) return;
+    const current = speechLang.toLowerCase().slice(0, 2);
+    if (current === roomLanguage) return;
+    if (roomLanguage === 'el') setSpeechLang('el-GR');
+    else if (roomLanguage === 'en') setSpeechLang(getLang() === 'el' ? 'en-GB' : SPEECH_LANGUAGES.find((l) => l.code.startsWith('en'))?.code || 'en-US');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomLanguage]);
   useEffect(() => {
     if (!roomLoaded || roomHasLanguage || !connected) return;
     const lower = speechLang.toLowerCase();
@@ -1667,6 +1680,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         send({ type: 'board:undo', pageId: here });
         return done(t('Undid the last change on this slide'));
+      }
+      case 'clear_board': {
+        const kept = currentPage.elements;
+        if (!kept.length) return info(t('The board is already empty'));
+        createSnapshot(`${currentPage.title} • Pre-clear`, true);
+        send({ type: 'board:clear', pageId: here });
+        return done(t('Cleared the board'), () => kept.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
       }
       case 'pause_listening': {
         setLivePaused(true);
