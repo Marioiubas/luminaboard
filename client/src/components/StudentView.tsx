@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BoardElement,
   ClassroomIntelligence,
@@ -266,6 +266,22 @@ export const StudentView: React.FC<StudentViewProps> = ({
     () => roomState?.artifacts.find((a) => a.id === roomState.activeArtifactId) || null,
     [roomState?.artifacts, roomState?.activeArtifactId]
   );
+
+  // A quiz the teacher just sent to devices opens by itself, so nobody misses a quick test.
+  const lastPushedRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!roomState) return;
+    const activeId = roomState.activeArtifactId ?? null;
+    if (lastPushedRef.current === undefined) {
+      lastPushedRef.current = activeId; // don't pop up what was already live when joining
+      return;
+    }
+    if (activeId === lastPushedRef.current) return;
+    lastPushedRef.current = activeId;
+    if (livePushedArtifact?.kind === 'quiz' && !myQuizSubmissions[livePushedArtifact.id]) {
+      setOpenedArtifactId(livePushedArtifact.id);
+    }
+  }, [roomState, livePushedArtifact, myQuizSubmissions]);
 
   const myPulse: PulseStatus = useMemo(() => {
     const me = roomState?.students.find((s) => s.clientId === clientId);

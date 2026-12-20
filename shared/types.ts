@@ -967,6 +967,14 @@ export type ClientWSMessage =
       pageId: string;
     }
   | {
+      /** Build a quick test from this lesson and deliver it. */
+      type: 'live:quick_test';
+      id: string;
+      topic?: string;
+      questionCount?: number;
+      delivery: QuizDelivery;
+    }
+  | {
       type: 'listener:dismiss_blindspot';
       blindSpotId: string;
     }
@@ -1109,6 +1117,11 @@ export type ServerWSMessage =
       /** Sent only to the teacher who spoke the command. */
       type: 'live:command_result';
       result: VoiceCommandResult;
+    }
+  | {
+      /** Sent only to the teacher who asked for the quick test. */
+      type: 'live:quick_test_result';
+      result: QuickTestResult;
     }
   | {
       type: 'board:laser';
@@ -1675,6 +1688,7 @@ export type VoiceActionKind =
   | 'spotlight_student'
   | 'share_with_class'
   | 'show_notes'
+  | 'reveal_answers'
   | 'close'
   | 'undo'
   | 'pause_listening'
@@ -1698,6 +1712,10 @@ export interface VoiceAction {
   /** make_quiz: what the quiz should cover, and how many questions. */
   topic?: string;
   questionCount?: number;
+  /** make_quiz: where the quiz goes, when the teacher said so. */
+  delivery?: QuizDelivery;
+  /** reveal_answers: true = show the answers, false = hide them again. */
+  show?: boolean;
   /** none: a short reason shown to the teacher. */
   reply?: string;
 }
@@ -1716,5 +1734,19 @@ export interface VoiceCommandResult {
   source: 'rules' | 'ai' | 'offline';
   latencyMs: number;
   providerUsed: string | null;
+  error?: string;
+}
+
+/** Where a spoken quick test goes: the teacher's (projected) screen, or every student's device. */
+export type QuizDelivery = 'screen' | 'devices';
+
+export interface QuickTestResult {
+  id: string;
+  delivery: QuizDelivery;
+  artifactId?: string;
+  title?: string;
+  questionCount?: number;
+  providerUsed?: string;
+  latencyMs: number;
   error?: string;
 }

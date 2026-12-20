@@ -13,6 +13,8 @@ import {
   BarChart3,
   BookOpenCheck,
   Cast,
+  Eye,
+  EyeOff,
   HelpCircle,
   Lock,
   Pin,
@@ -41,6 +43,9 @@ interface ArtifactOverlayModalProps {
   onDelete?: () => void;
   onSubmitQuiz?: (answers: number[]) => void;
   onToggleQuizReveal?: (revealed: boolean) => void;
+  /** Teacher only: hide the answer key on this (possibly projected) screen. */
+  answerKeyHidden?: boolean;
+  onToggleAnswerKey?: () => void;
 }
 
 const KIND_META = {
@@ -68,6 +73,8 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
   onDelete,
   onSubmitQuiz,
   onToggleQuizReveal,
+  answerKeyHidden = false,
+  onToggleAnswerKey,
 }) => {
   const meta = KIND_META[artifact.kind];
   const supportsSync = artifact.kind === 'dashboard' || artifact.kind === 'animation';
@@ -122,6 +129,19 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                     <Unlock className="w-3.5 h-3.5" /> Explore Freely
                   </>
                 )}
+              </button>
+            )}
+
+            {role === 'teacher' && artifact.kind === 'quiz' && onToggleAnswerKey && !artifact.revealed && (
+              <button
+                type="button"
+                onClick={onToggleAnswerKey}
+                aria-pressed={!answerKeyHidden}
+                title="Your screen may be on the projector. Hide the answers here until you reveal them to the class."
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                {answerKeyHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {answerKeyHidden ? 'Answer key hidden' : 'Hide answer key'}
               </button>
             )}
 
@@ -192,6 +212,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
               mySubmission={myQuizSubmission}
               onSubmitQuiz={onSubmitQuiz}
               onToggleReveal={onToggleQuizReveal}
+              hideAnswerKey={answerKeyHidden}
             />
           )}
           {artifact.kind === 'dashboard' && (

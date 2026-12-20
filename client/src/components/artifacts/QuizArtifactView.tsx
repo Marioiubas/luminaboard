@@ -10,6 +10,8 @@ interface QuizArtifactViewProps {
   mySubmission?: QuizSubmission;
   onSubmitQuiz?: (answers: number[]) => void;
   onToggleReveal?: (revealed: boolean) => void;
+  /** Teacher's screen is shown to the class: keep the answer key hidden until revealed. */
+  hideAnswerKey?: boolean;
 }
 
 export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
@@ -20,6 +22,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
   mySubmission,
   onSubmitQuiz,
   onToggleReveal,
+  hideAnswerKey = false,
 }) => {
   const [selected, setSelected] = useState<number[]>(() =>
     new Array(artifact.questions.length).fill(-1)
@@ -27,7 +30,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
 
   const submitted = Boolean(mySubmission);
   const allAnswered = selected.every((val) => val >= 0);
-  const showAnswers = role === 'teacher' ? true : artifact.revealed || submitted;
+  const showAnswers = role === 'teacher' ? !hideAnswerKey || artifact.revealed : artifact.revealed || submitted;
 
   return (
     <div className="space-y-5">

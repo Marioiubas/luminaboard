@@ -1,4 +1,4 @@
-import { VoiceAction, VoiceActionKind } from '../../shared/types';
+import { QuizDelivery, VoiceAction, VoiceActionKind } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
 
 /**
@@ -21,6 +21,7 @@ const KINDS: VoiceActionKind[] = [
   'spotlight_student',
   'share_with_class',
   'show_notes',
+  'reveal_answers',
   'close',
   'undo',
   'pause_listening',
@@ -56,6 +57,17 @@ export function normalizeCommand(text: string): string {
     .replace(/^(please|can you|could you|would you)\s+/g, '')
     .replace(/\s+please$/, '')
     .trim();
+}
+
+const DEVICES_RE =
+  /\s*(?:and )?(?:send(?: it)?|put(?: it)?|push(?: it)?)? ?(?:on|onto|to) (?:their|the students'?|students'?|everyone'?s|everybody'?s|the class'?s?) (?:phones?|devices?|tablets?|ipads?|laptops?|chromebooks?|computers?|screens?)$/;
+const SCREEN_RE = /\s*(?:and )?(?:show(?: it)?|put(?: it)?)? ?(?:on|onto) (?:the|my) (?:screen|board|projector|whiteboard|smartboard)$/;
+
+/** "... on their phones" / "... on the screen" at the end of a quiz command. */
+export function splitDelivery(t: string): { rest: string; delivery?: QuizDelivery } {
+  if (DEVICES_RE.test(t)) return { rest: t.replace(DEVICES_RE, '').trim(), delivery: 'devices' };
+  if (SCREEN_RE.test(t)) return { rest: t.replace(SCREEN_RE, '').trim(), delivery: 'screen' };
+  return { rest: t };
 }
 
 /** Instant match for the commands teachers use most. Returns null when the model should decide. */
@@ -122,13 +134,32 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
     return { kind: 'lesson_handout' };
   }
 
-  const quiz = t.match(
+  if (/^(send|push|put|give) (it|this|that|the quiz|the test|the quick test) (to|on|onto) (their|the students'?|students'?|everyone'?s|everybody'?s|the class'?s?) ?(phones?|devices?|tablets?|ipads?|laptops?|chromebooks?|computers?|screens?)?$|^(send|push) (it|this|that) to (the class|everyone|everybody|the students|students)$/.test(t)) {
+    return { kind: 'share_with_class' };
+  }
+  if (/^(show|reveal|give them|tell them) (the|all the)? ?(answers|correct answers|answer key|solutions)$/.test(t)) {
+    return { kind: 'reveal_answers', show: true };
+  }
+  if (/^(hide|cover) (the )?(answers|answer key|solutions)$/.test(t)) return { kind: 'reveal_answers', show: false };
+
+  const { rest: quizText, delivery } = splitDelivery(t);
+  const quiz = quizText.match(
     /^(?:let'?s |let us )?(?:make|give|create|start|run|do|have|set)(?: them| us| me| the class)?(?: a| an)?(?: quick| short| little| pop)?(?: (\S+)[ -]question)?(?: quick| short| little| pop)? (quiz|test|quick test|check for understanding|exit ticket)(?: (?:on|about|for) (.+))?$/
   );
+  // Short spoken forms: "quick test", "pop quiz", "let's see what you've understood, quick test".
+  const shortQuiz = quizText.match(/(?:^|\s)(?:a |the )?(?:quick test|quick quiz|pop quiz|quiz time|test time)(?: (?:on|about) (.+))?$/);
+  if (!quiz && shortQuiz) {
+    const action: VoiceAction = { kind: 'make_quiz' };
+    if (delivery) action.delivery = delivery;
+    const topic = shortQuiz[1]?.trim();
+    if (topic) action.topic = topic.slice(0, 160);
+    return action;
+  }
   if (quiz) {
     const n = toNumber(quiz[1]);
     const topic = quiz[3]?.trim();
     const action: VoiceAction = { kind: 'make_quiz' };
+    if (delivery) action.delivery = delivery;
     if (n && n >= 1) action.questionCount = Math.min(15, Math.round(n));
     if (topic && !/^(this|that|it|what we did|today|this lesson|the lesson)$/.test(topic)) action.topic = topic.slice(0, 160);
     return action;
@@ -156,13 +187,14 @@ Actions:
 - go_to_slide {slideNumber: 1-based}
 - new_slide {title?}
 - write_on_board {text}: the exact words the teacher wants written, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP").
-- make_quiz {topic?, questionCount?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students.
+- make_quiz {topic?, questionCount?, delivery?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students. delivery: "devices" if the teacher says it goes to students' phones/tablets/laptops, "screen" if they say on the board/screen/projector; leave it out otherwise.
+- reveal_answers {show}: show (true) or hide (false) the answers of the open quiz.
 - group_stickies: group or sort the sticky notes on this slide by theme.
 - lesson_handout: turn the board into a handout, summary sheet or study notes.
 - start_timer {seconds}
 - stop_timer
 - spotlight_student {studentName}: show one student's work to the class.
-- share_with_class: send what is open on the teacher's screen to the students.
+- share_with_class: send what is open on the teacher's screen to the students (also "send it to their phones").
 - show_notes: open the live notes slide.
 - close: close whatever window is open on the teacher's screen (quiz, handout, grouping panel).
 - undo: take back the last change.
@@ -214,6 +246,7 @@ export function sanitizeVoiceAction(input: unknown): VoiceAction {
     out.topic = str(action.topic, 160);
     const n = num(action.questionCount);
     if (n !== undefined) out.questionCount = Math.max(1, Math.min(15, Math.round(n)));
+    if (action.delivery === 'devices' || action.delivery === 'screen') out.delivery = action.delivery;
   }
   if (kind === 'start_timer') {
     const n = num(action.seconds);
@@ -224,6 +257,7 @@ export function sanitizeVoiceAction(input: unknown): VoiceAction {
     out.studentName = str(action.studentName, 80);
     if (!out.studentName) return { kind: 'none', reply: 'Whose work should I show?' };
   }
+  if (kind === 'reveal_answers') out.show = action.show !== false;
   if (kind === 'none') out.reply = str(action.reply, 120) || 'I can change slides, write, run timers, quizzes and more.';
   return out;
 }
