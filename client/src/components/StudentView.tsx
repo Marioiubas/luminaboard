@@ -55,7 +55,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface StudentViewProps {
   roomCode: string;
@@ -506,7 +506,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
               <span className="font-mono tabular-nums font-medium text-slate-600">
                 {roomState.code}
               </span>
-              <span>{tr('&bull;')}</span>
+              <span>&bull;</span>
               <span className="max-w-[100px] truncate">{studentName}</span>
             </span>
           </div>
@@ -1137,14 +1137,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
                               </span>
                               {isLive && (
                                 <span className="text-[11px] font-semibold text-rose-600">
-                                  {tr('&bull; Live Now')}
+                                  {'• ' + tr('Live Now')}
                                 </span>
                               )}
                             </div>
                             <div className="text-sm font-semibold text-slate-900">{art.title}</div>
                             {submitted && (
                               <div className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
-                                {tr('Completed &bull; Score:')}{' '}{submitted.score}/{submitted.total}
+                                {tr('Completed') + ' • ' + tr('Score:')}{' '}{submitted.score}/{submitted.total}
                               </div>
                             )}
                           </button>
@@ -1214,8 +1214,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                           {tr('Turn Today\'s Class into Self-Study Practice')}
                         </div>
                         <p className="text-[11px] leading-relaxed text-emerald-800">
-                          {tr('Carry slides, your personal notebook, and')}{' '}{privateLayer.stickies.length}{' '}
-                          {tr('sticky note')}{privateLayer.stickies.length === 1 ? '' : 's'}{' '}{tr('into Study Lab for flashcards & mock exams.')}
+                          {tn(privateLayer.stickies.length, 'Carry slides, your personal notebook, and {n} sticky note into Study Lab for flashcards & mock exams.', 'Carry slides, your personal notebook, and {n} sticky notes into Study Lab for flashcards & mock exams.')}
                         </p>
                         <button
                           type="button"

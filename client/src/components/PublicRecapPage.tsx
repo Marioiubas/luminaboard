@@ -172,7 +172,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
           <div className="border-b border-slate-200 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 px-7 py-6">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-indigo-700">
               <span>{tr('LuminaBoard Parent & Student Session Recap')}</span>
-              <span className="text-slate-400">{tr('&bull;')}</span>
+              <span className="text-slate-400">&bull;</span>
               <span className="font-mono tabular-nums text-slate-600">{tr('Room')}{' '}{recap.roomCode}</span>
             </div>
             <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">

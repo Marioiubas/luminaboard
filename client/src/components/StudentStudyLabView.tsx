@@ -73,7 +73,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -928,9 +928,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }
       : openGaps.length > 0
       ? {
-          title: `Next: Close ${openGaps.length} open gap${
-            openGaps.length === 1 ? '' : 's'
-          } with a targeted drill`,
+          title: tn(openGaps.length, 'Next: Close {n} open gap with a targeted drill', 'Next: Close {n} open gaps with a targeted drill'),
           cta: tr('Drill Gaps'),
           action: () =>
             void handleGenerateAssessment({

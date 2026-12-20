@@ -25,7 +25,7 @@ import {
   rememberLesson,
   saveTeacherPrefs,
 } from '../utils/memoryApi';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface SchoolMemoryModalProps {
   isOpen: boolean;
@@ -180,8 +180,8 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
       const parts: string[] = [];
       const by = (k: SchoolMemoryKind) => res.added.filter((a) => a.kind === k).length;
       if (by('lesson')) parts.push('a summary');
-      if (by('curriculum')) parts.push(`${by('curriculum')} term${by('curriculum') === 1 ? '' : 's'}`);
-      if (by('misconception')) parts.push(`${by('misconception')} mistake${by('misconception') === 1 ? '' : 's'} to watch`);
+      if (by('curriculum')) parts.push(tn(by('curriculum'), '{n} term', '{n} terms'));
+      if (by('misconception')) parts.push(tn(by('misconception'), '{n} mistake to watch', '{n} mistakes to watch'));
       setSaveResult(
         n
           ? { ok: true, text: `Saved ${parts.join(', ')}.${res.note ? ` ${res.note}` : ''}` }

@@ -319,7 +319,7 @@ export const ProtractorWidget: React.FC = () => {
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
             <div className="text-[11px] font-medium text-slate-500">{t('Degrees')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-amber-700">
-              {angle}{t('&deg; ·')}{' '}{kind}
+              {angle}{'° ·'}{' '}{kind}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">

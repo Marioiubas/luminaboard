@@ -21,7 +21,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface StudyPackModalProps {
   room: RoomState;
@@ -82,8 +82,8 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                 {tr('Classroom Study Pack —')}{' '}{room.title}
               </h3>
               <p className="text-xs text-slate-500">
-                {room.subject}{' '}{tr('&bull;')}{' '}{room.pages.length}{' '}{tr('slide')}{room.pages.length === 1 ? '' : 's'}{' '}{tr('&bull;')}{' '}
-                {room.snapshots.length}{' '}{tr('snapshot')}{room.snapshots.length === 1 ? '' : 's'}
+                {room.subject}{' '}&bull;{' '}{tn(room.pages.length, '{n} slide', '{n} slides')}{' '}&bull;{' '}
+                {tn(room.snapshots.length, '{n} snapshot', '{n} snapshots')}
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus, RotateCcw } from 'lucide-react';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 
 type Mode = 'coin' | 'd6' | 'two-dice' | 'spinner';
 
@@ -674,7 +674,7 @@ export const ProbabilityLabWidget: React.FC = () => {
             type="button"
             onClick={() => run(n)}
             disabled={running || !canRun}
-            aria-label={`Run ${fmtInt(n)} trial${n === 1 ? '' : 's'}`}
+            aria-label={tn(n, 'Run {count} trial', 'Run {count} trials', { count: fmtInt(n) })}
             className="h-8 rounded-lg bg-indigo-600 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             ×{fmtInt(n)}

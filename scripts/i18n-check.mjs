@@ -4,6 +4,7 @@
  * no Greek translation in client/src/i18n/el.ts, and Greek entries no longer used.
  *
  *   npm run i18n:check            summary; exits 1 when translations are missing
+ *   node scripts/i18n-check.mjs --json [--unused]   missing (or unused) keys as JSON
  *   npm run i18n:check -- --json  the missing texts as JSON (for translating)
  *   npm run i18n:check -- --files the missing count per file
  */
@@ -72,7 +73,7 @@ const missing = [...used.keys()].filter((k) => !translated.has(k) && /[A-Za-z]/.
 const unused = [...translated].filter((k) => !used.has(k));
 
 if (args.has('--json')) {
-  process.stdout.write(JSON.stringify(missing, null, 1) + '\n');
+  process.stdout.write(JSON.stringify(args.has('--unused') ? unused : missing, null, 1) + '\n');
   process.exit(0);
 }
 if (args.has('--files')) {

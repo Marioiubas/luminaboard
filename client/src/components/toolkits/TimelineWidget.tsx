@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, CircleAlert, Plus, Trash2 } from 'lucide-react';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 
 type ColorKey = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
 
@@ -370,7 +370,7 @@ export const TimelineWidget: React.FC = () => {
     const first = sorted[0].year;
     const last = sorted[sorted.length - 1].year;
     const span = yearsBetween(first, last);
-    return `${formatYear(first, showCE)} – ${formatYear(last, showCE)} · ${span.toLocaleString('en-US')} year${span === 1 ? '' : 's'}`;
+    return `${formatYear(first, showCE)} – ${formatYear(last, showCE)} · ${tn(span, '{n} year', '{n} years')}`;
   }, [sorted, showCE]);
 
   useEffect(() => {
@@ -488,7 +488,7 @@ export const TimelineWidget: React.FC = () => {
           ))}
         </select>
         <span className="flex-shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-          {events.length}{' '}{tr('event')}{events.length === 1 ? '' : 's'}
+          {tn(events.length, '{n} event', '{n} events')}
         </span>
       </div>
 

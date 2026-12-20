@@ -85,7 +85,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                 {activeSnap.label}
               </span>
               <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-700">
-                {activeIdx + 1}/{snapshots.length}{' '}{t('&bull;')}{' '}
+                {activeIdx + 1}/{snapshots.length}{' '}&bull;{' '}
                 {new Date(activeSnap.timestamp).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -192,7 +192,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-slate-500">
                       <span>#{idx + 1}</span>
-                      <span>{t('&bull;')}</span>
+                      <span>&bull;</span>
                       <span>
                         {new Date(snap.timestamp).toLocaleTimeString([], {
                           hour: '2-digit',

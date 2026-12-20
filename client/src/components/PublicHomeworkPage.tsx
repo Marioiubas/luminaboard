@@ -216,7 +216,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
           <div className="border-b border-slate-200 bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 px-6 py-6">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
               <span>{t('Targeted Post-Class Practice')}</span>
-              <span className="text-slate-400">{t('&bull;')}</span>
+              <span className="text-slate-400">&bull;</span>
               <span className="font-mono tabular-nums text-slate-600">
                 {t('Room')}{' '}{homework.roomCode}
               </span>

@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { CircleAlert, Dna } from 'lucide-react';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 
 type Mode = 'mono' | 'di';
 
@@ -143,7 +143,7 @@ export const PunnettSquareWidget: React.FC = () => {
     const genes2: GenePair[] = [];
     for (const letter of letters1) {
       const match = parsed2.genes.find((g) => g[0].toLowerCase() === letter);
-      if (!match) return { ok: false as const, error: `Both parents must use the same gene letter${letters1.length > 1 ? 's' : ''} (${letters1.map((l) => l.toUpperCase()).join(', ')}).` };
+      if (!match) return { ok: false as const, error: tn(letters1.length, 'Both parents must use the same gene letter ({letters}).', 'Both parents must use the same gene letters ({letters}).', { letters: letters1.map((l) => l.toUpperCase()).join(', ') }) };
       genes2.push(match);
     }
     const gametes1 = gametesOf(parsed1.genes);

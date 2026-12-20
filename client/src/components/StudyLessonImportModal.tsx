@@ -407,7 +407,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   rows={2}
                   value={pasteFormulas}
                   onChange={(e) => setPasteFormulas(e.target.value)}
-                  placeholder={t('e.g. p = m * v&#10;J = F_avg * dt = dp')}
+                  placeholder={t('e.g. p = m * v\nJ = F_avg * dt = dp')}
                   className="w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
               </div>

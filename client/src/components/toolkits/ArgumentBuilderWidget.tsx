@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Circle, CircleCheck, ClipboardCheck, Copy, Lightbulb, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
 
 type Strength = 'weak' | 'moderate' | 'strong';
 type TextKey = 'claim' | 'reasoning' | 'counterclaim' | 'rebuttal';
@@ -583,13 +583,13 @@ export const ArgumentBuilderWidget: React.FC = () => {
                 {weakCount > 0 && (
                   <li className="flex items-start gap-1 text-[11px] text-amber-700">
                     <Lightbulb aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {weakCount}{' '}{tr('piece')}{weakCount === 1 ? '' : 's'}{' '}{tr('of evidence')}{' '}{weakCount === 1 ? 'is' : 'are'}{' '}{tr('marked weak — look for a stronger source.')}
+                    {tn(weakCount, '{n} piece of evidence is marked weak — look for a stronger source.', '{n} pieces of evidence are marked weak — look for a stronger source.')}
                   </li>
                 )}
                 {unsourcedCount > 0 && (
                   <li className="flex items-start gap-1 text-[11px] text-slate-600">
                     <Lightbulb aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {unsourcedCount}{' '}{tr('piece')}{unsourcedCount === 1 ? '' : 's'}{' '}{tr('of evidence')}{' '}{unsourcedCount === 1 ? 'has' : 'have'}{' '}{tr('no source yet.')}
+                    {tn(unsourcedCount, '{n} piece of evidence has no source yet.', '{n} pieces of evidence have no source yet.')}
                   </li>
                 )}
               </ul>

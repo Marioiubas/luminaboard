@@ -13,7 +13,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 interface ClassroomPulsePanelProps {
   role: UserRole;
@@ -219,7 +219,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-900">{activePoll.question}</div>
               <span className="text-[10px] font-semibold text-slate-500">
-                {totalPollVotes}{' '}{t('vote')}{totalPollVotes === 1 ? '' : 's'}
+                {tn(totalPollVotes, '{n} vote', '{n} votes')}
               </span>
             </div>
             <div className="space-y-1.5">
@@ -402,7 +402,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-slate-500">
                     <span>
-                      {q.authorName}{' '}{t('&bull;')}{' '}
+                      {q.authorName}{' '}&bull;{' '}
                       {new Date(q.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     {role === 'teacher' && (

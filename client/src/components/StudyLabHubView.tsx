@@ -21,7 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 interface StudyLabHubViewProps {
   onOpenStudySpace: (id: string) => void;
@@ -352,20 +352,20 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                       <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <Layers className="h-3 w-3 text-indigo-600" />
-                          {sp.pageCount}{' '}{t('slide')}{sp.pageCount === 1 ? '' : 's'}
+                          {tn(sp.pageCount, '{n} slide', '{n} slides')}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <Target className="h-3 w-3 text-rose-600" />
-                          {sp.openGapCount}{' '}{t('open gap')}{sp.openGapCount === 1 ? '' : 's'}
+                          {tn(sp.openGapCount, '{n} open gap', '{n} open gaps')}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <CheckCircle2 className="h-3 w-3 text-emerald-700" />
-                          {sp.assessmentCount}{' '}{t('test')}{sp.assessmentCount === 1 ? '' : 's'}
+                          {tn(sp.assessmentCount, '{n} test', '{n} tests')}
                         </span>
                         {(sp.dueFlashcardCount ?? 0) > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
                             <Sparkles className="h-3 w-3 text-amber-700" />
-                            {sp.dueFlashcardCount}{' '}{t('due card')}{sp.dueFlashcardCount === 1 ? '' : 's'}
+                            {tn(sp.dueFlashcardCount ?? 0, '{n} due card', '{n} due cards')}
                           </span>
                         )}
                       </div>

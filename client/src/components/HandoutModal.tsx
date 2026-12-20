@@ -25,7 +25,7 @@ import {
   slideCaption,
   slugify,
 } from '../utils/handoutBuilder';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface HandoutModalProps {
   pages: BoardPage[];
@@ -278,7 +278,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
               {stage === 'loading' && (
                 <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-3 text-xs font-medium text-violet-800">
                   <ThinkingOrb size={24} tone="violet" />
-                  {tr('Reading')}{' '}{selectedPages.length}{' '}{tr('slide')}{selectedPages.length === 1 ? '' : 's'}{' '}{tr('and writing the handout…')}
+                  {tn(selectedPages.length, 'Reading {n} slide and writing the handout…', 'Reading {n} slides and writing the handout…')}
                 </div>
               )}
             </div>

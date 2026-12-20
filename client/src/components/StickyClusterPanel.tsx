@@ -19,7 +19,7 @@ import {
   layoutClusters,
   paperForGroup,
 } from '../utils/stickyClusterLayout';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 export interface ClusterApplyHere {
   pageId: string;
@@ -212,7 +212,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
               {t('Group sticky notes by theme')}
             </h2>
             <p className="text-[11px] font-medium text-slate-600">
-              {stickies.length}{' '}{t('note')}{stickies.length === 1 ? '' : 's'}{' '}{t('on “')}{page.title}” · {providerLabel}
+              {tn(stickies.length, '{n} note on “{title}”', '{n} notes on “{title}”', { title: page.title })} · {providerLabel}
             </p>
           </div>
         </div>
