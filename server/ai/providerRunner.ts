@@ -1,6 +1,8 @@
 import { AIProviderMode, AIProviderStatus } from '../../shared/types';
 import { generateWithAnthropic } from './anthropicClient';
 import { generateWithGemini } from './geminiClient';
+import { chargeAICall, unitsForCall } from '../aiContext';
+import { withCorePrompt } from '../prompts';
 
 export function getEnvAIStatus(): AIProviderStatus {
   return {
@@ -31,12 +33,14 @@ export async function runConfiguredJsonAI(params: {
   const anthropicModel = params.anthropicModel?.trim() || envStatus.defaultAnthropicModel;
   const mode = params.provider || 'auto';
   const maxTokens = params.maxTokens || 8192;
+  // Every call starts with Lumina's core rules, then the feature's own prompt.
+  const systemPrompt = withCorePrompt(params.systemPrompt);
 
   const callGemini = async () => {
     const raw = await generateWithGemini({
       apiKey: geminiKey,
       model: geminiModel,
-      systemPrompt: params.systemPrompt,
+      systemPrompt,
       userPrompt: params.userPrompt,
       imageBase64: params.imageBase64,
       maxOutputTokens: maxTokens,
@@ -48,7 +52,7 @@ export async function runConfiguredJsonAI(params: {
     const raw = await generateWithAnthropic({
       apiKey: anthropicKey,
       model: anthropicModel,
-      systemPrompt: params.systemPrompt,
+      systemPrompt,
       userPrompt: params.userPrompt,
       imageBase64: params.imageBase64,
       maxTokens,
@@ -59,6 +63,13 @@ export async function runConfiguredJsonAI(params: {
   };
 
   if (mode === 'demo') return null;
+
+  // Server-paid calls count against the school's daily allowance; a teacher's own key does not.
+  const willUseGemini = mode === 'gemini' || (mode === 'auto' && Boolean(geminiKey));
+  const usesServerKey = willUseGemini
+    ? Boolean(geminiKey) && !params.geminiKey?.trim()
+    : Boolean(anthropicKey) && !params.anthropicKey?.trim();
+  if (usesServerKey) chargeAICall(unitsForCall(params.fast));
 
   if (mode === 'gemini') {
     if (!geminiKey) throw new Error('Google Gemini is selected, but no Gemini API key is configured.');

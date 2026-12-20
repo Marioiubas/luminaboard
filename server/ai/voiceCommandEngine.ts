@@ -1,5 +1,6 @@
 import { QuizDelivery, VoiceAction, VoiceActionKind } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into one board action.
@@ -179,37 +180,7 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export const VOICE_SYSTEM_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
-The teacher said a command after the wake word "Lumina". Pick exactly ONE action from this list and fill its fields.
-
-Actions:
-- next_slide | previous_slide
-- go_to_slide {slideNumber: 1-based}
-- new_slide {title?}
-- write_on_board {text}: the exact words the teacher wants written, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP").
-- make_quiz {topic?, questionCount?, delivery?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students. delivery: "devices" if the teacher says it goes to students' phones/tablets/laptops, "screen" if they say on the board/screen/projector; leave it out otherwise.
-- reveal_answers {show}: show (true) or hide (false) the answers of the open quiz.
-- group_stickies: group or sort the sticky notes on this slide by theme.
-- lesson_handout: turn the board into a handout, summary sheet or study notes.
-- start_timer {seconds}
-- stop_timer
-- spotlight_student {studentName}: show one student's work to the class.
-- share_with_class: send what is open on the teacher's screen to the students (also "send it to their phones").
-- show_notes: open the live notes slide.
-- close: close whatever window is open on the teacher's screen (quiz, handout, grouping panel).
-- undo: take back the last change.
-- pause_listening | end_live_lesson
-- confirm | cancel: answer to a pending question ("yes", "send it", "no").
-- none {reply}: the words are not a board command (chatting, teaching content, unclear). reply = under 12 words saying what you can do.
-
-Rules:
-- Only use the actions above. Never invent new ones.
-- Speech recognition makes mistakes: read for intent ("next lied" = next slide, "quiz me" = make_quiz).
-- If a slide number is out of range, still return it; the app will check.
-- Match student names against the class list when one is given; use the closest name.
-- Commands may be in any language; fields like text and title stay in the teacher's language.
-
-Reply with JSON only: {"action": {"kind": "...", ...fields}}`;
+export const VOICE_SYSTEM_PROMPT = VOICE_COMMANDS_PROMPT;
 
 export interface VoiceCommandRequest {
   text: string;

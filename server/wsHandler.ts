@@ -6,6 +6,7 @@ import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand } from './ai/voiceCommandEngine';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
+import { AIUnavailableError, runWithAIContext } from './aiContext';
 
 const MAX_WS_PER_IP = 60;
 
@@ -679,7 +680,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (!current) return;
           const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
           const pageIdx = current.pages.findIndex((p) => p.id === current.currentPageId);
-          interpretVoiceCommand({
+          runWithAIContext(roomManager.getAIContext(roomCode), () => interpretVoiceCommand({
             text,
             slideCount: current.pages.length,
             currentSlide: pageIdx + 1,
@@ -689,7 +690,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             pendingConfirmation:
               typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
             subject: current.subject,
-          })
+          }))
             .then(({ action, source, providerUsed }) => {
               send(ws, {
                 type: 'live:command_result',
@@ -703,7 +704,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                 result: {
                   id,
                   heard: text,
-                  action: { kind: 'none', reply: 'Lumina could not reach the AI. Try again or use the buttons.' },
+                  action: {
+                    kind: 'none',
+                    reply:
+                      err instanceof AIUnavailableError
+                        ? err.message
+                        : 'Lumina could not reach the AI. Try again or use the buttons.',
+                  },
                   source: 'ai',
                   providerUsed: null,
                   latencyMs: Date.now() - started,
@@ -757,7 +764,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             .join(' ');
           if (transcript.length > 6000) transcript = transcript.slice(-6000);
           console.log(`[quick-test] ${roomCode} start: ${transcript.length} chars said, ${notes.length} chars notes, ${slideText.length} chars slide`);
-          generateQuickTest({
+          runWithAIContext(roomManager.getAIContext(roomCode), () => generateQuickTest({
             transcript,
             notes,
             slideText,
@@ -765,7 +772,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             questionCount: Number(msg.questionCount) || 5,
             subject: current.subject,
             roomTitle: current.title,
-          })
+          }))
             .then((artifact) => {
               if (answered) return;
               console.log(`[quick-test] ${roomCode} ready in ${Date.now() - started}ms: ${artifact.questions.length} questions (${artifact.providerUsed})`);

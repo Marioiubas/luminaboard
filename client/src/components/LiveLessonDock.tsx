@@ -56,6 +56,8 @@ interface Props {
   /** Where spoken quick tests go unless the teacher says otherwise. */
   quizDelivery: QuizDelivery;
   onQuizDeliveryChange: (value: QuizDelivery) => void;
+  /** False while the connection to the classroom server is down. */
+  connected?: boolean;
 }
 
 export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
@@ -76,11 +78,15 @@ export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
+  if (props.connected === false) return { text: 'Connection lost. Reconnecting…', tone: 'warn' };
   if (paused) return { text: 'Paused. Lumina is not listening.', tone: 'idle' };
   if (speechStatus === 'blocked') return { text: 'Microphone blocked', tone: 'warn' };
   if (speechStatus === 'unsupported') return { text: 'Voice needs Chrome or Edge. Type below instead.', tone: 'warn' };
   if (speechStatus === 'starting') return { text: 'Starting the microphone…', tone: 'busy' };
   if (liveNotes.writing) return { text: 'Writing notes…', tone: 'busy' };
+  if (liveNotes.lastError && /allowance/i.test(liveNotes.lastError)) {
+    return { text: 'Today’s AI allowance is used up', tone: 'warn' };
+  }
   if (liveNotes.lastError) return { text: 'Couldn’t update notes. Retrying with the next sentence.', tone: 'warn' };
   return { text: 'Listening', tone: 'live' };
 }
@@ -273,6 +279,14 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </span>
         </div>
         ))}
+        {props.connected === false && (
+          <p role="status" className="mt-1.5 text-[11px] leading-snug text-amber-700">
+            Notes and voice commands pause until LuminaBoard reconnects. Keep teaching; what you say is caught up when it’s back.
+          </p>
+        )}
+        {liveNotes.lastError && /allowance/i.test(liveNotes.lastError) && (
+          <p role="status" className="mt-1.5 text-[11px] leading-snug text-amber-700">{liveNotes.lastError}</p>
+        )}
         {speechError && speechStatus !== 'unsupported' && (
           <p className="mt-1.5 text-[11px] leading-snug text-amber-700">{speechError}</p>
         )}

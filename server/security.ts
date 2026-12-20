@@ -1,4 +1,5 @@
 import cors from 'cors';
+import { AIRunContext, runWithAIContext } from './aiContext';
 import type { NextFunction, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
@@ -285,6 +286,13 @@ export function authRateLimiter(req: Request, res: Response, next: NextFunction)
   next();
 }
 
+let aiContextResolver: ((req: Request) => AIRunContext) | null = null;
+
+/** Lets the server describe whose school each AI request belongs to (see aiContext.ts). */
+export function setAIContextResolver(fn: (req: Request) => AIRunContext): void {
+  aiContextResolver = fn;
+}
+
 export function aiRateLimiter(req: Request, res: Response, next: NextFunction): void {
   const { aiRateLimitPerMin, aiDailyQuotaPerIp } = getRateLimitConfig();
   const key = getClientIdentity(req as RequestWithAuth);
@@ -326,7 +334,8 @@ export function aiRateLimiter(req: Request, res: Response, next: NextFunction): 
     }
   }
 
-  next();
+  if (aiContextResolver) runWithAIContext(aiContextResolver(req), next);
+  else next();
 }
 
 export function getClientAiQuotaStatus(req: RequestWithAuth): {

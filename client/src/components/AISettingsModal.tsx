@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AIProviderMode, AIProviderStatus, AISettings } from '@shared/types';
 import { CheckCircle2, Cpu, KeyRound, Loader2, ShieldCheck, X, XCircle } from 'lucide-react';
+import { useDemoAllowed } from '../utils/serverFlags';
 
 interface AISettingsModalProps {
   settings: AISettings;
@@ -21,6 +22,7 @@ const CLAUDE_PRESETS = [
 ] as const;
 
 export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSave, onClose }) => {
+  const demoAllowed = useDemoAllowed();
   const [draft, setDraft] = useState<AISettings>(settings);
   const [envStatus, setEnvStatus] = useState<AIProviderStatus | null>(null);
   const [testing, setTesting] = useState<'gemini' | 'anthropic' | null>(null);
@@ -63,11 +65,15 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
     {
       id: 'auto',
       name: 'Auto (Recommended)',
-      desc: 'Uses Gemini → Claude if keys are present, else Smart Demo Engine.',
+      desc: demoAllowed
+        ? 'Uses Gemini → Claude if keys are present, else Smart Demo Engine.'
+        : 'Uses Gemini → Claude, with the school’s server key or your own.',
     },
     { id: 'gemini', name: 'Google Gemini', desc: 'Multimodal vision + fast structured generation.' },
     { id: 'anthropic', name: 'Anthropic Claude', desc: 'High-reasoning vision + interactive HTML5 sims.' },
-    { id: 'demo', name: 'Smart Demo Engine', desc: 'Instant offline mode — zero API key required.' },
+    ...(demoAllowed
+      ? [{ id: 'demo' as AIProviderMode, name: 'Smart Demo Engine', desc: 'Sample content for trying the app — no API key needed.' }]
+      : []),
   ];
 
   return (

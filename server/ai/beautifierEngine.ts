@@ -1,4 +1,5 @@
 import { AIProviderMode } from '../../shared/types';
+import { AIUnavailableError, demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export interface BeautifyResult {
@@ -95,7 +96,7 @@ Return ONLY valid JSON:
     });
 
     if (!aiOut) {
-      return demoBeautify(params.extractedText, params.prompt, params.subject);
+      return demoOr('tidy that up', () => demoBeautify(params.extractedText, params.prompt, params.subject));
     }
 
     const rawLatex = String(aiOut.raw.latex || '')
@@ -104,7 +105,7 @@ Return ONLY valid JSON:
       .trim();
 
     if (!rawLatex) {
-      return demoBeautify(params.extractedText, params.prompt, params.subject);
+      throw new AIUnavailableError('The AI could not read that handwriting. Try selecting it again.');
     }
 
     return {
@@ -112,7 +113,7 @@ Return ONLY valid JSON:
       label: String(aiOut.raw.label || 'Beautified Math'),
       providerUsed: aiOut.providerUsed,
     };
-  } catch {
-    return demoBeautify(params.extractedText, params.prompt, params.subject);
+  } catch (err) {
+    return demoOr('tidy that up', () => demoBeautify(params.extractedText, params.prompt, params.subject), err);
   }
 }

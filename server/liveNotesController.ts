@@ -2,6 +2,7 @@ import { BoardPage, LiveNotesDoc, ServerWSMessage } from '../shared/types';
 import { applyNoteOps, generateNoteOps, NoteOp, sanitizeLiveNotesDoc } from './ai/liveNotesEngine';
 import { renderLiveNotesPages } from './liveNotesLayout';
 import { roomManager } from './roomManager';
+import { runWithAIContext } from './aiContext';
 
 type Broadcast = (roomCode: string, msg: ServerWSMessage) => void;
 
@@ -146,14 +147,16 @@ export function createLiveNotesController(broadcast: Broadcast) {
     const sentDoc = ln.doc;
     const sentIds = sentDoc.sections.map((s) => s.id);
     try {
-      const result = await generateNoteOps({
-        doc: sentDoc,
-        newSpeech: speech,
-        earlierSpeech: earlier,
-        slideTitle,
-        subject: room.subject,
-        roomTitle: room.title,
-      });
+      const result = await runWithAIContext(roomManager.getAIContext(code), () =>
+        generateNoteOps({
+          doc: sentDoc,
+          newSpeech: speech,
+          earlierSpeech: earlier,
+          slideTitle,
+          subject: room.subject,
+          roomTitle: room.title,
+        })
+      );
       const latest = roomManager.getLiveNotes(code);
       if (!latest) return;
       const ops = translateOps(result.ops, sentIds, latest.doc);

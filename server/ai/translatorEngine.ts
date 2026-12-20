@@ -3,6 +3,7 @@ import {
   ClassroomIntelligence,
   SupportedLanguage,
 } from '../../shared/types';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
@@ -114,9 +115,11 @@ Return ONLY valid JSON with keys: examSignals, backgroundNotes, studentClarifica
           : intelligence.studentClarifications,
       };
     }
-  } catch {
-    // Fallback to built-in phrase translator
+  } catch (err) {
+    // Built-in phrase translator: development and demo classrooms only.
+    demoOr('translate the notes', () => null, err);
   }
+  demoOr('translate the notes', () => null);
 
   const pfx = DEMO_PREFIXES[language] || DEMO_PREFIXES.en;
   return {

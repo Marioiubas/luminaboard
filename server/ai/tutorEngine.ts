@@ -1,4 +1,5 @@
 import { AIProviderMode, QuizArtifact, RoomState, SupportedLanguage, TutorMessage } from '../../shared/types';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LANGUAGE_LABELS } from './translatorEngine';
 
@@ -177,12 +178,14 @@ Return ONLY valid JSON:
     });
 
     if (!aiOut) {
-      return generateDemoTutorReply({
-        question: params.question,
-        extractedText: params.extractedText,
-        subject: params.room?.subject,
-        guardrailTriggered,
-      });
+      return demoOr('answer that question', () =>
+        generateDemoTutorReply({
+          question: params.question,
+          extractedText: params.extractedText,
+          subject: params.room?.subject,
+          guardrailTriggered,
+        })
+      );
     }
 
     return {
@@ -191,12 +194,17 @@ Return ONLY valid JSON:
       providerUsed: aiOut.providerUsed,
       guardrailTriggered,
     };
-  } catch {
-    return generateDemoTutorReply({
-      question: params.question,
-      extractedText: params.extractedText,
-      subject: params.room?.subject,
-      guardrailTriggered,
-    });
+  } catch (err) {
+    return demoOr(
+      'answer that question',
+      () =>
+        generateDemoTutorReply({
+          question: params.question,
+          extractedText: params.extractedText,
+          subject: params.room?.subject,
+          guardrailTriggered,
+        }),
+      err
+    );
   }
 }
