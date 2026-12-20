@@ -1,4 +1,4 @@
-import katex from 'katex';
+import { latexToHtml, richTextToHtml } from './latex';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -9,7 +9,7 @@ import {
   NotesArtifact,
   TextElement,
 } from '@shared/types';
-import { drawBoardBackground, drawBoardElement, getElementBounds } from './canvasRenderer';
+import { drawBoardBackground, drawBoardElement, getElementBounds, preloadMathImages } from './canvasRenderer';
 import { t as tr } from '../i18n';
 
 /** Slide footers such as "2 / 5" added by the slide builder are not lesson content. */
@@ -90,6 +90,7 @@ export async function renderPageImage(page: BoardPage, width = 800, type: 'image
   if (imageEls.length) {
     await Promise.all(imageEls.map((el) => (el.kind === 'image' ? loadImage(el.dataUrl) : Promise.resolve())));
   }
+  await preloadMathImages(page.elements);
   const full = document.createElement('canvas');
   full.width = BOARD_WIDTH;
   full.height = BOARD_HEIGHT;
@@ -152,13 +153,14 @@ function esc(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** MathML needs no stylesheet, so formulas print correctly in the stand-alone handout window. */
 function mathMl(latex: string): string {
-  try {
-    // MathML needs no stylesheet, so formulas print correctly in the stand-alone handout window.
-    return katex.renderToString(latex, { output: 'mathml', displayMode: true, throwOnError: false });
-  } catch {
-    return `<code>${esc(latex)}</code>`;
-  }
+  return latexToHtml(latex, { display: true, output: 'mathml' });
+}
+
+/** Text with $…$ formulas, typeset as MathML. */
+function rich(text: string): string {
+  return richTextToHtml(text, { output: 'mathml' });
 }
 
 export interface HandoutPrintOptions {
@@ -179,32 +181,32 @@ export function buildHandoutHtml(handout: LessonHandout, opts: HandoutPrintOptio
     .map(
       (s, i) => `<section class="sec">
   <h2><span class="num">${i + 1}</span>${esc(s.heading)}</h2>
-  ${s.points.length ? `<ul>${s.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+  ${s.points.length ? `<ul>${s.points.map((p) => `<li>${rich(p)}</li>`).join('')}</ul>` : ''}
   ${s.formulas.map((f) => `<div class="formula">${mathMl(f)}</div>`).join('')}
 </section>`
     )
     .join('\n');
 
   const terms = handout.keyTerms.length
-    ? `<section class="box terms"><h2>Key terms</h2><dl>${handout.keyTerms
-        .map((k) => `<div class="term"><dt>${esc(k.term)}</dt><dd>${esc(k.definition)}</dd></div>`)
+    ? `<section class="box terms"><h2>${esc(tr('Key terms'))}</h2><dl>${handout.keyTerms
+        .map((k) => `<div class="term"><dt>${esc(k.term)}</dt><dd>${rich(k.definition)}</dd></div>`)
         .join('')}</dl></section>`
     : '';
 
   const takeaways = handout.takeaways.length
-    ? `<section class="box takeaways"><h2>${esc(tr('Remember'))}</h2><ul>${handout.takeaways.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`
+    ? `<section class="box takeaways"><h2>${esc(tr('Remember'))}</h2><ul>${handout.takeaways.map((t) => `<li>${rich(t)}</li>`).join('')}</ul></section>`
     : '';
 
   const practice = handout.practice.length
     ? `<section class="practice"><h2>${esc(tr('Check your understanding'))}</h2><ol>${handout.practice
-        .map((p) => `<li><p>${esc(p.question)}</p><div class="lines"><span></span><span></span><span></span></div></li>`)
+        .map((p) => `<li><p>${rich(p.question)}</p><div class="lines"><span></span><span></span><span></span></div></li>`)
         .join('')}</ol></section>`
     : '';
 
   const answers =
     opts.includeAnswers && handout.practice.length
       ? `<section class="answers"><h2>${esc(tr('Answer key'))}</h2><ol>${handout.practice
-          .map((p) => `<li><strong>${esc(p.question)}</strong><p>${esc(p.answer)}</p></li>`)
+          .map((p) => `<li><strong>${rich(p.question)}</strong><p>${rich(p.answer)}</p></li>`)
           .join('')}</ol></section>`
       : '';
 
@@ -267,7 +269,7 @@ export function buildHandoutHtml(handout: LessonHandout, opts: HandoutPrintOptio
       <div><h1>${esc(handout.title)}</h1><div class="meta">${meta}</div></div>
       <div class="fill">Name <span></span><br />Date <span></span></div>
     </header>
-    ${handout.overview ? `<p class="overview">${esc(handout.overview)}</p>` : ''}
+    ${handout.overview ? `<p class="overview">${rich(handout.overview)}</p>` : ''}
     ${sections}
     ${terms}
     ${takeaways}

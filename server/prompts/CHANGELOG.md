@@ -19,3 +19,6 @@ To change a prompt:
 | `lesson-memory@2026-12-20.1` | New: turns a finished lesson into a short summary, the terms the teacher taught and the mistakes students made, with no student names. |
 | `memory-block@2026-12-20.1` | New: the heading in front of the school memory added to AI requests; tells the model to use it only where it fits and never mention it. |
 | `language@2026-12-20.1` | New: when the lesson is in Greek, every reader-facing string is Greek (JSON keys stay English), with Λύκειο notation: ημ/συν/εφ/σφ, decimal comma, υ/α symbols, SI units. |
+| `core@2026-12-20.2` | Math notation rule: formulas in reader-facing text as `$…$`/`$$…$$` KaTeX LaTeX, bare LaTeX in `latex`/`formula` fields, no `$` for money, backslashes doubled in JSON. Every screen now typesets `$…$` (Phase 7). |
+| `formula@2026-12-20.1` | New: turns a description, spoken math (with Greek spoken operators: «συν» = plus, «επί» = times) or loose typing into one board formula as bare LaTeX plus a short label. |
+| `voice-commands@2026-12-20.2` | New `write_formula` action (text, optional latex and label) so "Lumina, write the formula for …" / «γράψε τον τύπο …» puts a typeset formula on the board. |

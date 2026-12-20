@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
-import katex from 'katex';
+import { latexToHtml, looksLikeBareLatex } from '../../utils/latex';
 import { NotesArtifact } from '@shared/types';
 import { BookOpen, CheckCircle2, Layers, RotateCw } from 'lucide-react';
 import { t } from '../../i18n';
+import { renderRichMathText } from '../../utils/richMath';
 
 /** LaTeX formulas (e.g. from a lesson handout) are typeset; plain-text formulas stay as code. */
 function formulaHtml(formula: string): string | null {
-  if (!/[\\^_{}]/.test(formula)) return null;
-  try {
-    return katex.renderToString(formula, { throwOnError: false, displayMode: false });
-  } catch {
-    return null;
-  }
+  if (!/[\\^_{}]/.test(formula) && !looksLikeBareLatex(formula)) return null;
+  return latexToHtml(formula.replace(/^\$+|\$+$/g, ''));
 }
 
 interface NotesArtifactViewProps {
@@ -37,7 +34,7 @@ export const NotesArtifactView: React.FC<NotesArtifactViewProps> = ({ artifact }
             <CheckCircle2 className="w-3 h-3" />{' '}{t('Included in Study Pack')}
           </span>
         </div>
-        <p className="text-sm text-slate-700 leading-relaxed">{artifact.summary}</p>
+        <p className="text-sm text-slate-700 leading-relaxed">{renderRichMathText(artifact.summary)}</p>
       </div>
 
       {artifact.keyPoints.length > 0 && (
@@ -49,7 +46,7 @@ export const NotesArtifactView: React.FC<NotesArtifactViewProps> = ({ artifact }
                 <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
                   {i + 1}
                 </span>
-                <span>{pt}</span>
+                <span>{renderRichMathText(pt)}</span>
               </li>
             ))}
           </ul>
@@ -108,7 +105,7 @@ export const NotesArtifactView: React.FC<NotesArtifactViewProps> = ({ artifact }
                     <RotateCw className="w-3.5 h-3.5" />
                   </div>
                   <div className="text-xs font-semibold leading-relaxed my-2">
-                    {flipped ? fc.back : fc.front}
+                    {renderRichMathText(flipped ? fc.back : fc.front)}
                   </div>
                   <div className="text-[10px] opacity-60">{t('Click to flip')}</div>
                 </button>

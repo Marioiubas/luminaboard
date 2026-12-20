@@ -1,5 +1,6 @@
+import { renderRichMathText } from '../utils/richMath';
 import React, { useEffect, useRef, useState } from 'react';
-import katex from 'katex';
+import { latexToHtml } from '../utils/latex';
 import { AISettings, BoardPage, LessonHandout, NotesArtifact } from '@shared/types';
 import {
   AlertTriangle,
@@ -42,14 +43,6 @@ interface HandoutModalProps {
 
 type Scope = 'all' | 'current';
 type Stage = 'setup' | 'loading' | 'ready';
-
-function renderLatex(latex: string): string {
-  try {
-    return katex.renderToString(latex, { throwOnError: false, displayMode: true });
-  } catch {
-    return latex.replace(/[<>&]/g, '');
-  }
-}
 
 const Toggle: React.FC<{ label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }> = ({
   label,
@@ -293,7 +286,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     {[subject, new Date(handout.createdAt).toLocaleDateString()].filter(Boolean).join(' · ')}
                   </p>
                 </header>
-                {handout.overview && <p className="text-sm leading-relaxed text-slate-800">{handout.overview}</p>}
+                {handout.overview && <p className="text-sm leading-relaxed text-slate-800">{renderRichMathText(handout.overview)}</p>}
 
                 {handout.sections.map((s, i) => (
                   <section key={i} className="space-y-2">
@@ -306,7 +299,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     {s.points.length > 0 && (
                       <ul className="list-disc space-y-1 pl-9 text-sm leading-relaxed text-slate-800">
                         {s.points.map((p, j) => (
-                          <li key={j}>{p}</li>
+                          <li key={j}>{renderRichMathText(p)}</li>
                         ))}
                       </ul>
                     )}
@@ -314,7 +307,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                       <div
                         key={j}
                         className="ml-8 overflow-x-auto rounded-md border-l-4 border-indigo-600 bg-indigo-50 px-3 py-1.5 text-indigo-950"
-                        dangerouslySetInnerHTML={{ __html: renderLatex(f) }}
+                        dangerouslySetInnerHTML={{ __html: latexToHtml(f, { display: true }) }}
                       />
                     ))}
                   </section>
@@ -327,7 +320,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                       {handout.keyTerms.map((k, i) => (
                         <div key={i}>
                           <dt className="text-sm font-semibold text-slate-900">{k.term}</dt>
-                          <dd className="text-xs leading-relaxed text-slate-700">{k.definition}</dd>
+                          <dd className="text-xs leading-relaxed text-slate-700">{renderRichMathText(k.definition)}</dd>
                         </div>
                       ))}
                     </dl>
@@ -339,7 +332,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     <h4 className="mb-1.5 text-sm font-bold text-emerald-900">{tr('Remember')}</h4>
                     <ul className="list-disc space-y-1 pl-5 text-sm text-emerald-950">
                       {handout.takeaways.map((t, i) => (
-                        <li key={i}>{t}</li>
+                        <li key={i}>{renderRichMathText(t)}</li>
                       ))}
                     </ul>
                   </section>
@@ -351,8 +344,8 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-800">
                       {handout.practice.map((p, i) => (
                         <li key={i}>
-                          {p.question}
-                          {includeAnswers && <div className="mt-0.5 text-xs text-slate-600">{tr('Answer:')}{' '}{p.answer}</div>}
+                          {renderRichMathText(p.question)}
+                          {includeAnswers && <div className="mt-0.5 text-xs text-slate-600">{tr('Answer:')}{' '}{renderRichMathText(p.answer)}</div>}
                         </li>
                       ))}
                     </ol>

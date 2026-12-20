@@ -2,6 +2,8 @@ import { QuizDelivery, VoiceAction, VoiceActionKind } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
 import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
+import { writeFormula } from './formulaEngine';
+import { isEquationLike, plainToLatex } from '../../shared/mathText';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into one board action.
@@ -15,6 +17,7 @@ const KINDS: VoiceActionKind[] = [
   'go_to_slide',
   'new_slide',
   'write_on_board',
+  'write_formula',
   'make_quiz',
   'group_stickies',
   'lesson_handout',
@@ -168,6 +171,15 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
     return action;
   }
 
+  // "write the formula for kinetic energy" / "show the equation of motion"
+  const formula = t.match(
+    /^(?:write|show|put up|give me|give us|display|add)(?: me| us)?(?: down)? (?:the |a )?(?:formula|equation|law|expression)(?: (?:for|of|that gives|giving))? (.+?)(?: on the board)?$/
+  );
+  if (formula) {
+    const what = formula[1].trim();
+    if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
+  }
+
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
     || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
   if (write) {
@@ -211,6 +223,12 @@ export function sanitizeVoiceAction(input: unknown): VoiceAction {
     out.slideNumber = Math.round(n);
   }
   if (kind === 'new_slide') out.title = str(action.title, 80);
+  if (kind === 'write_formula') {
+    out.text = str(action.text, 200);
+    out.latex = str(action.latex, 600);
+    out.label = str(action.label, 80);
+    if (!out.text && !out.latex) return { kind: 'none', reply: 'Which formula?' };
+  }
   if (kind === 'write_on_board') {
     out.text = str(action.text, 400);
     if (!out.text) return { kind: 'none', reply: 'What should I write?' };
@@ -241,7 +259,10 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
   providerUsed: string | null;
 }> {
   const ruled = matchVoiceRule(req.text);
-  if (ruled) return { action: ruled, source: 'rules', providerUsed: null };
+  if (ruled) {
+    const action = await completeFormula(ruled, req.subject);
+    return { action, source: 'rules', providerUsed: null };
+  }
 
   const userPrompt = [
     req.subject ? `Subject: ${req.subject}` : '',
@@ -274,5 +295,30 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
       providerUsed: null,
     };
   }
-  return { action: sanitizeVoiceAction(ai.raw), source: 'ai', providerUsed: ai.providerUsed };
+  const action = await completeFormula(sanitizeVoiceAction(ai.raw), req.subject);
+  return { action, source: 'ai', providerUsed: ai.providerUsed };
+}
+
+/**
+ * Formulas go on the board typeset. Words to write that read as a formula ("F = μ·N") become a
+ * formula without AI; "the formula for kinetic energy" is written by the formula engine.
+ */
+const SPOKEN_EQUATION = /(?:^|\s)(?:ίσον|ίσο με|ισούται με|ισούται|equals|is equal to)(?:\s|$)/i;
+
+export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
+  if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text)) {
+    return { kind: 'write_formula', text: action.text, latex: plainToLatex(action.text) };
+  }
+  // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
+  // the words go on the board as said.
+  if (action.kind === 'write_on_board' && action.text && SPOKEN_EQUATION.test(action.text) && action.text.split(/\s+/).length <= 14) {
+    const result = await writeFormula({ request: action.text, subject });
+    return result.latex ? { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label } : action;
+  }
+  if (action.kind !== 'write_formula' || action.latex) return action;
+  const request = action.text || '';
+  if (isEquationLike(request)) return { ...action, latex: plainToLatex(request) };
+  const result = await writeFormula({ request, subject });
+  if (!result.latex) return { kind: 'none', reply: result.reply || 'I couldn’t tell which formula you meant.' };
+  return { ...action, latex: result.latex, label: action.label || result.label };
 }

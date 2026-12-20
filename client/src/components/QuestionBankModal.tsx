@@ -1,3 +1,4 @@
+import { renderRichMathText } from '../utils/richMath';
 import React, { useEffect, useState } from 'react';
 import { QuestionBankItem, QuickPoll, QuizArtifact } from '@shared/types';
 import {
@@ -415,7 +416,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                                   : 'border-slate-200 bg-slate-50 text-slate-600'
                               }`}
                             >
-                              {opt}
+                              {renderRichMathText(opt)}
                             </span>
                           ))}
                         </div>

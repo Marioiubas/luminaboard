@@ -194,8 +194,18 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
     return action;
   }
 
-  // "Γράψε στον πίνακα: ..." / "Γράψε ...": the text keeps its accents.
+  // "Γράψε τον τύπο της κινητικής ενέργειας" / "Δείξε την εξίσωση κίνησης": a typeset formula.
   const folded = foldGreek(raw);
+  const formula = folded.match(
+    /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε|βαλε|δωσε)(?:\s+(?:μου|μασ))?(?:\s+(?:στον|στο) πινακα)?\s+(?:τον |το |την |τη |ενα |μια |εναν )?(?:τυπο|τυπουσ|εξισωση|εξισωσεισ|σχεση|νομο|ταυτοτητα)(?:\s+(?:του|τησ|των|για|που δινει)(?:\s+(?:το|τη|την|τον|τα|τουσ|τισ))?)?[\s:,-]+/
+  );
+  if (formula) {
+    let what = raw.slice(formula[0].length).trim().replace(/^["“«]|["”»]$/g, '');
+    what = what.replace(/\s+(?:στον|στο) πίνακα\.?$/i, '').replace(/[.;!]+$/, '').trim();
+    if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
+  }
+
+  // "Γράψε στον πίνακα: ..." / "Γράψε ...": the text keeps its accents.
   const write =
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|βαλε|προσθεσε)\s+(?:αυτο\s+|το\s+)?(?:στον|στο|στη|στην)\s+(?:πινακα|διαφανεια)[\s:,-]+/) ||
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?γραψε(?:\s+(?:κατω|στον πινακα))?[\s:,-]+/);

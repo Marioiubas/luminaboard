@@ -74,6 +74,15 @@ Built as:
 - Greek math macros (\ημ, \συν, \εφ) and a decimal comma that KaTeX renders correctly.
 - A formula editor for teachers with live preview, and the existing handwriting-to-formula tool tied in.
 
+Built as:
+- One renderer, `client/src/utils/latex.ts`: Greek functions (\ημ, ημ, \συν …) become `\operatorname`, `9,8` keeps its comma, `υ₀`/`t²` become indices, and `$…$`, `$$…$$`, `\(…\)`, `\[…\]` are split from prose (money such as "$5 and $10" stays text). Every screen uses it: quizzes (teacher and students), quick tests, study packs, question bank, handouts (HTML, print and PDF), notes, flashcards, tutor, copilot, recap and homework pages.
+- The board draws formulas and `$…$` inside text and stickies as typeset images (canvas exports and handouts included); a monospace fallback covers browsers that cannot.
+- The AI writes math as `$…$` (core prompt `core@2026-12-20.2`), and `repairLatexEscapes` fixes LaTeX whose single backslashes JSON turned into tabs and form feeds (`\frac`, `\theta`, `\times`).
+- Formula editor (Insert → Formula, the command palette, or double-click a formula with the Select tool): LaTeX with live preview and error message, insert palette (basics, Greek letters, functions), 16 common Λύκειο formulas in Greek notation, label and size, and "Describe it" (`POST /api/ai/formula`). Loose typing such as `t = sqrt(2h/g)` is converted.
+- Voice: «Λούμινα, γράψε τον τύπο της κινητικής ενέργειας» / "Lumina, write the formula for kinetic energy" (`write_formula`). Common formulas (`shared/commonFormulas.ts`) answer instantly without AI; others go to the fast model (`formula@2026-12-20.1`); "write on the board: F = μ·N" becomes a formula, prose stays text, and spoken math («F ίσον μ επί N») is typeset when AI is available.
+- The handwriting-to-formula lasso still makes a formula element, which can now be edited in the editor.
+- Tests: `tests/latex.test.ts` (renderer, splitting, JSON repair, typed math, common formulas, voice formulas) and E2E for the editor and Greek voice formulas.
+
 ### Phase 8: Lumina draws diagrams
 - «Λούμινα, σχεδίασε ένα διάγραμμα ελεύθερου σώματος…» → Lumina draws shapes, arrows, axes and labels (with LaTeX) straight onto the board, in a hand-drawn Excalidraw-style look.
 - The AI returns a small diagram description; the server lays it out, so diagrams are neat, editable, undoable and synced live to students.

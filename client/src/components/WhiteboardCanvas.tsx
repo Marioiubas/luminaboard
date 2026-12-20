@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import katex from 'katex';
+import { latexToHtml } from '../utils/latex';
 import {
   AIArtifact,
   BOARD_HEIGHT,
@@ -101,6 +101,8 @@ export interface CaptureResult {
 
 export interface WhiteboardCanvasHandle {
   captureCompositePng: (rect?: SelectionRect, maxWidth?: number) => CaptureResult;
+  /** The part of the board the teacher can see, in board coordinates. */
+  getViewRect: () => SelectionRect;
 }
 
 export type CanvasActiveTool =
@@ -160,6 +162,8 @@ interface WhiteboardCanvasProps {
   onStrokeEnd?: (stroke: StrokeElement) => void;
   onElementAdd?: (element: BoardElement) => void;
   onElementDelete?: (elementId: string) => void;
+  /** Double-clicking a formula with the Select tool opens it in the formula editor. */
+  onEditMath?: (element: MathElement) => void;
   onLaserMove?: (point: Point | null) => void;
   onLassoComplete?: (rect: SelectionRect, screenAnchor: { x: number; y: number }, capture: CaptureResult) => void;
   onDropFiles?: (files: FileList) => void;
@@ -187,10 +191,7 @@ const STICKY_STYLES: Record<StickyColor, string> = {
 const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, scale }) => {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(el.latex, {
-        throwOnError: false,
-        displayMode: true,
-      });
+      return latexToHtml(el.latex, { display: true });
     } catch {
       return el.latex;
     }
@@ -204,10 +205,10 @@ const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, sca
         color: el.color || '#1e1b4b',
         fontSize: Math.max(12, el.fontSize * scale * 0.72),
       }}
-      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 px-3.5 py-2 shadow-surface"
+      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 px-3.5 py-2 shadow-surface w-max [&_.katex-display]:my-0"
     >
       {el.label && (
-        <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
+        <div className="mb-0.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
           {el.label}
         </div>
       )}
@@ -256,6 +257,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onStrokeEnd,
       onElementAdd,
       onElementDelete,
+      onEditMath,
       onLaserMove,
       onLassoComplete,
       onDropFiles,
@@ -434,7 +436,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
       for (const el of renderElements) {
         if (el.kind !== 'image' && el.kind !== 'math') {
-          drawBoardElement(inkCtx, el);
+          drawBoardElement(inkCtx, el, { onImageLoad: drawNow });
         }
       }
 
@@ -526,10 +528,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       [background, elements, screenVideoEl]
     );
 
+    const getViewRect = useCallback((): SelectionRect => {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return { x: 0, y: 0, w: BOARD_WIDTH, h: BOARD_HEIGHT };
+      const a = toBoardPoint(rect.left, rect.top);
+      const b = toBoardPoint(rect.right, rect.bottom);
+      return { x: a.x, y: a.y, w: Math.max(1, b.x - a.x), h: Math.max(1, b.y - a.y) };
+    }, [toBoardPoint]);
+
     useImperativeHandle(
       ref,
-      () => ({ captureCompositePng }),
-      [captureCompositePng]
+      () => ({ captureCompositePng, getViewRect }),
+      [captureCompositePng, getViewRect]
     );
 
     useEffect(() => {
@@ -1223,10 +1233,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           // Select tool: double-click a text or sticky note to edit it in place
           if (mode !== 'teacher' || activeTool !== 'select') return;
           const pt = toBoardPoint(e.clientX, e.clientY);
-          const hit = [...elements].reverse().find((el) => el.kind === 'text' && hitTestElement(el, pt, 6));
-          if (hit) {
+          const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'math') && hitTestElement(el, pt, 6));
+          if (hit?.kind === 'text') {
             setSelectedId(hit.id);
             openTextEditor(hit);
+          } else if (hit?.kind === 'math' && onEditMath) {
+            setSelectedId(hit.id);
+            onEditMath(hit);
           }
         }}
         onDragOver={(e) => {

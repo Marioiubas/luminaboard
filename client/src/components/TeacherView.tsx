@@ -34,7 +34,7 @@ import {
   findOpenArea,
   responseToPlainText,
 } from '../utils/boardComposer';
-import { SelectionRect } from '../utils/canvasRenderer';
+import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -52,6 +52,7 @@ import { StudentPickerCard } from './StudentPickerCard';
 import { AISettingsModal } from './AISettingsModal';
 import { AudioRoomBar } from './AudioRoomBar';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
+import { FormulaDraft, FormulaEditorModal } from './FormulaEditorModal';
 import { ClassTimerWidget } from './ClassTimerWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
@@ -109,6 +110,7 @@ import {
   StopCircle,
   Unlock,
   Users,
+  Sigma,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
 
@@ -182,6 +184,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [clusterPageId, setClusterPageId] = useState<string | null>(null);
   const [showHandout, setShowHandout] = useState(false);
   const [showBookImporter, setShowBookImporter] = useState(false);
+  /** Formula editor: `null` closed, `'new'` for a new formula, or the math element being edited. */
+  const [formulaEditing, setFormulaEditing] = useState<'new' | MathElement | null>(null);
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
   const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
@@ -706,6 +710,37 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }
   };
 
+  /** Places a new formula in the middle of what the teacher sees, or updates the one being edited. */
+  const saveFormula = (draft: FormulaDraft) => {
+    if (!currentPage) return;
+    const editing = formulaEditing && formulaEditing !== 'new' ? formulaEditing : null;
+    let x = 600;
+    let y = 400;
+    if (!editing) {
+      const view = canvasHandleRef.current?.getViewRect();
+      if (view) {
+        const size = mathBoxSize({ kind: 'math', id: '', x: 0, y: 0, createdAt: 0, color: '', ...draft, label: draft.label || undefined });
+        x = Math.round(view.x + view.w / 2 - size.w / 2);
+        y = Math.round(view.y + view.h / 2 - size.h / 2);
+      }
+    }
+    const element: MathElement = editing
+      ? { ...editing, latex: draft.latex, label: draft.label || undefined, fontSize: draft.fontSize }
+      : {
+          id: `math-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'math',
+          x,
+          y,
+          latex: draft.latex,
+          label: draft.label || undefined,
+          color: activeColor,
+          fontSize: draft.fontSize,
+          createdAt: Date.now(),
+        };
+    send({ type: 'board:element_add', pageId: currentPage.id, element });
+    setFormulaEditing(null);
+  };
+
   const handleImportFiles = async (files: FileList) => {
     if (!currentPage || importingFiles) return;
     setImportingFiles(true);
@@ -939,6 +974,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         showDigest ||
         showHandout ||
         showBookImporter ||
+        formulaEditing !== null ||
         showRecapModal ||
         showMiniBoards ||
         showQuestionBank ||
@@ -996,6 +1032,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     showDigest,
     showHandout,
     showBookImporter,
+    formulaEditing,
     showRecapModal,
     showMiniBoards,
     showTourModal,
@@ -1235,6 +1272,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         };
         send({ type: 'board:element_add', pageId: here, element });
         return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+      }
+      case 'write_formula': {
+        const latex = (a.latex || '').trim();
+        if (!latex) return info(t('Which formula?'), t('Say for example “Lumina, write the formula for kinetic energy”.'));
+        const fontSize = 36;
+        const element: MathElement = {
+          id: `vmath-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'math',
+          x: 0,
+          y: 0,
+          latex,
+          label: a.label,
+          color: activeColor,
+          fontSize,
+          createdAt: Date.now(),
+        };
+        const size = mathBoxSize(element);
+        const at = findOpenArea(currentPage.elements, size.w, size.h);
+        element.x = at.x;
+        element.y = at.y;
+        send({ type: 'board:element_add', pageId: here, element });
+        return done(
+          a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
+          () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
+          t('Double-click it to edit.')
+        );
       }
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
@@ -2253,6 +2316,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onElementDelete={(elementId: string) =>
                 send({ type: 'board:element_delete', pageId: currentPage.id, elementId })
               }
+              onEditMath={(element) => setFormulaEditing(element)}
               onLaserMove={(point: Point | null) =>
                 send({ type: 'board:laser', pageId: currentPage.id, point })
               }
@@ -2337,6 +2401,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onManualSnapshot={() => createSnapshot(`${currentPage.title} • Checkpoint`, false)}
               onPinSubjectToolkit={pinSubjectToolkit}
               onOpenBookImporter={() => setShowBookImporter(true)}
+              onOpenFormulaEditor={() => setFormulaEditing('new')}
               onGroupStickies={openStickyGrouping}
             />
           </div>
@@ -2933,6 +2998,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           );
         })()}
 
+      {formulaEditing !== null && (
+        <FormulaEditorModal
+          initial={
+            formulaEditing === 'new'
+              ? undefined
+              : { latex: formulaEditing.latex, label: formulaEditing.label ?? '', fontSize: formulaEditing.fontSize ?? 32 }
+          }
+          subject={roomState.subject}
+          roomCode={roomCode}
+          onSave={saveFormula}
+          onClose={() => setFormulaEditing(null)}
+        />
+      )}
+
       <BookPaperImportModal
         isOpen={showBookImporter}
         subjectDefault={roomState.subject}
@@ -3113,6 +3192,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: t('Class'),
             icon: <QrCode className="h-3.5 w-3.5" />,
             onSelect: () => setShowInviteModal(true),
+          },
+          {
+            id: 't-formula',
+            label: tr('Write a formula (LaTeX)'),
+            group: t('Insert'),
+            icon: <Sigma className="h-3.5 w-3.5" />,
+            onSelect: () => setFormulaEditing('new'),
           },
           {
             id: 't-import-book',

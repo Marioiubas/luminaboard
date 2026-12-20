@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import katex from 'katex';
+import { renderRichMathText } from '../utils/richMath';
 import { HomeworkAssignment, SessionRecap } from '@shared/types';
 import {
   AlertTriangle,
@@ -18,31 +18,6 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { t as tr, tx } from '../i18n';
-
-function renderMathText(text: string): React.ReactNode {
-  const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
-      const expr = part.slice(2, -2);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: true });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="my-1 block overflow-x-auto" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const expr = part.slice(1, -1);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: false });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="mx-0.5" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
 
 interface PublicRecapPageProps {
   recapId: string;
@@ -207,7 +182,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
                 {tr('What We Accomplished Today')}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-800 sm:text-[15px]">
-                {renderMathText(recap.summary)}
+                {renderRichMathText(recap.summary)}
               </p>
             </section>
 
@@ -217,7 +192,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
                 <span>{tr('Recommended Next Step')}</span>
               </h3>
               <p className="mt-1 text-sm leading-relaxed text-emerald-900">
-                {renderMathText(recap.tutorRecommendation)}
+                {renderRichMathText(recap.tutorRecommendation)}
               </p>
             </section>
 
@@ -250,7 +225,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
                       {recap.examFocus.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-600" />
-                          <span>{renderMathText(item)}</span>
+                          <span>{renderRichMathText(item)}</span>
                         </li>
                       ))}
                     </ul>
@@ -271,11 +246,11 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
                       className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"
                     >
                       <div className="font-semibold text-slate-800">
-                        {tr('Earlier sticking point:')}{' '}{renderMathText(cm.before)}
+                        {tr('Earlier sticking point:')}{' '}{renderRichMathText(cm.before)}
                       </div>
                       <div className="mt-1.5 flex items-start gap-1.5 font-medium text-emerald-800">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                        <span>{tr('Clarified:')}{' '}{renderMathText(cm.after)}</span>
+                        <span>{tr('Clarified:')}{' '}{renderRichMathText(cm.after)}</span>
                       </div>
                     </div>
                   ))}

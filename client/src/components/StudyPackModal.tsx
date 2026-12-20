@@ -1,3 +1,4 @@
+import { renderRichMathText } from '../utils/richMath';
 import React, { useMemo, useState } from 'react';
 import {
   FlashcardItem,
@@ -225,7 +226,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                     {art.keyPoints.length > 0 && (
                       <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
                         {art.keyPoints.map((pt, i) => (
-                          <li key={i}>{pt}</li>
+                          <li key={i}>{renderRichMathText(pt)}</li>
                         ))}
                       </ul>
                     )}
@@ -371,11 +372,11 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                       <ol className="space-y-3 list-decimal pl-5">
                         {qz.questions.map((q) => (
                           <li key={q.id} className="text-xs space-y-1">
-                            <div className="font-bold text-slate-900">{q.prompt}</div>
+                            <div className="font-bold text-slate-900">{renderRichMathText(q.prompt)}</div>
                             <div className="text-emerald-700 font-semibold">
                               {tr('Answer:')}{' '}{q.options[q.correctIndex]}
                             </div>
-                            <div className="text-slate-600">{q.explanation}</div>
+                            <div className="text-slate-600">{renderRichMathText(q.explanation)}</div>
                           </li>
                         ))}
                       </ol>

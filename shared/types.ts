@@ -1775,6 +1775,7 @@ export type VoiceActionKind =
   | 'go_to_slide'
   | 'new_slide'
   | 'write_on_board'
+  | 'write_formula'
   | 'make_quiz'
   | 'group_stickies'
   | 'lesson_handout'
@@ -1798,8 +1799,11 @@ export interface VoiceAction {
   slideNumber?: number;
   /** new_slide: optional title. */
   title?: string;
-  /** write_on_board: the exact words to write. */
+  /** write_on_board: the exact words to write. write_formula: the formula asked for, in words. */
   text?: string;
+  /** write_formula: the formula as bare KaTeX LaTeX, and a short name for it. */
+  latex?: string;
+  label?: string;
   /** start_timer: length in seconds. */
   seconds?: number;
   /** spotlight_student: the name as spoken. */
