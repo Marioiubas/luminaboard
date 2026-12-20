@@ -20,7 +20,7 @@ const CODE_PRESETS: Array<{ label: string; code: string }> = [
 export const CodeSandboxWidget: React.FC = () => {
   const [presetIndex, setPresetIndex] = useState(0);
   const [code, setCode] = useState(CODE_PRESETS[0].code);
-  const [logs, setLogs] = useState<string[]>(['Click "Run JS" to execute inside the isolated sandbox.']);
+  const [logs, setLogs] = useState<string[]>([t('Click "Run JS" to execute inside the isolated sandbox.')]);
   const [runNonce, setRunNonce] = useState(0);
   const [srcDoc, setSrcDoc] = useState('');
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -154,34 +154,34 @@ interface ChemElement {
 }
 
 const ELEMENTS: ChemElement[] = [
-  { z: 1, sym: 'H', name: 'Hydrogen', mass: '1.008', group: 'Nonmetal', config: '1s1', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 2, sym: 'He', name: 'Helium', mass: '4.0026', group: 'Noble Gas', config: '1s2', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 3, sym: 'Li', name: 'Lithium', mass: '6.94', group: 'Alkali Metal', config: '[He] 2s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 4, sym: 'Be', name: 'Beryllium', mass: '9.012', group: 'Alkaline Earth', config: '[He] 2s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 1, sym: 'H', name: 'Hydrogen', mass: '1.008', group: t('Nonmetal'), config: '1s1', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 2, sym: 'He', name: 'Helium', mass: '4.0026', group: t('Noble Gas'), config: '1s2', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 3, sym: 'Li', name: 'Lithium', mass: '6.94', group: t('Alkali Metal'), config: '[He] 2s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 4, sym: 'Be', name: 'Beryllium', mass: '9.012', group: t('Alkaline Earth'), config: '[He] 2s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   { z: 5, sym: 'B', name: 'Boron', mass: '10.81', group: 'Metalloid', config: '[He] 2s2 2p1', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 6, sym: 'C', name: 'Carbon', mass: '12.011', group: 'Nonmetal', config: '[He] 2s2 2p2', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 7, sym: 'N', name: 'Nitrogen', mass: '14.007', group: 'Nonmetal', config: '[He] 2s2 2p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 8, sym: 'O', name: 'Oxygen', mass: '15.999', group: 'Nonmetal', config: '[He] 2s2 2p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 9, sym: 'F', name: 'Fluorine', mass: '18.998', group: 'Halogen', config: '[He] 2s2 2p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 10, sym: 'Ne', name: 'Neon', mass: '20.180', group: 'Noble Gas', config: '[He] 2s2 2p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 11, sym: 'Na', name: 'Sodium', mass: '22.990', group: 'Alkali Metal', config: '[Ne] 3s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 12, sym: 'Mg', name: 'Magnesium', mass: '24.305', group: 'Alkaline Earth', config: '[Ne] 3s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 6, sym: 'C', name: 'Carbon', mass: '12.011', group: t('Nonmetal'), config: '[He] 2s2 2p2', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 7, sym: 'N', name: 'Nitrogen', mass: '14.007', group: t('Nonmetal'), config: '[He] 2s2 2p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 8, sym: 'O', name: 'Oxygen', mass: '15.999', group: t('Nonmetal'), config: '[He] 2s2 2p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 9, sym: 'F', name: 'Fluorine', mass: '18.998', group: t('Halogen'), config: '[He] 2s2 2p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 10, sym: 'Ne', name: 'Neon', mass: '20.180', group: t('Noble Gas'), config: '[He] 2s2 2p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 11, sym: 'Na', name: 'Sodium', mass: '22.990', group: t('Alkali Metal'), config: '[Ne] 3s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 12, sym: 'Mg', name: 'Magnesium', mass: '24.305', group: t('Alkaline Earth'), config: '[Ne] 3s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   { z: 13, sym: 'Al', name: 'Aluminum', mass: '26.982', group: 'Post-Transition', config: '[Ne] 3s2 3p1', tone: 'bg-slate-100 text-slate-800 border-slate-300' },
   { z: 14, sym: 'Si', name: 'Silicon', mass: '28.085', group: 'Metalloid', config: '[Ne] 3s2 3p2', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 15, sym: 'P', name: 'Phosphorus', mass: '30.974', group: 'Nonmetal', config: '[Ne] 3s2 3p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 16, sym: 'S', name: 'Sulfur', mass: '32.06', group: 'Nonmetal', config: '[Ne] 3s2 3p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 17, sym: 'Cl', name: 'Chlorine', mass: '35.45', group: 'Halogen', config: '[Ne] 3s2 3p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 18, sym: 'Ar', name: 'Argon', mass: '39.948', group: 'Noble Gas', config: '[Ne] 3s2 3p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 19, sym: 'K', name: 'Potassium', mass: '39.098', group: 'Alkali Metal', config: '[Ar] 4s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 20, sym: 'Ca', name: 'Calcium', mass: '40.078', group: 'Alkaline Earth', config: '[Ar] 4s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  { z: 26, sym: 'Fe', name: 'Iron', mass: '55.845', group: 'Transition Metal', config: '[Ar] 3d6 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 29, sym: 'Cu', name: 'Copper', mass: '63.546', group: 'Transition Metal', config: '[Ar] 3d10 4s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 30, sym: 'Zn', name: 'Zinc', mass: '65.38', group: 'Transition Metal', config: '[Ar] 3d10 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 35, sym: 'Br', name: 'Bromine', mass: '79.904', group: 'Halogen', config: '[Ar] 3d10 4s2 4p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 47, sym: 'Ag', name: 'Silver', mass: '107.87', group: 'Transition Metal', config: '[Kr] 4d10 5s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 53, sym: 'I', name: 'Iodine', mass: '126.90', group: 'Halogen', config: '[Kr] 4d10 5s2 5p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 79, sym: 'Au', name: 'Gold', mass: '196.97', group: 'Transition Metal', config: '[Xe] 4f14 5d10 6s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 92, sym: 'U', name: 'Uranium', mass: '238.03', group: 'Actinide', config: '[Rn] 5f3 6d1 7s2', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 15, sym: 'P', name: 'Phosphorus', mass: '30.974', group: t('Nonmetal'), config: '[Ne] 3s2 3p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 16, sym: 'S', name: 'Sulfur', mass: '32.06', group: t('Nonmetal'), config: '[Ne] 3s2 3p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 17, sym: 'Cl', name: 'Chlorine', mass: '35.45', group: t('Halogen'), config: '[Ne] 3s2 3p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 18, sym: 'Ar', name: 'Argon', mass: '39.948', group: t('Noble Gas'), config: '[Ne] 3s2 3p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 19, sym: 'K', name: 'Potassium', mass: '39.098', group: t('Alkali Metal'), config: '[Ar] 4s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 20, sym: 'Ca', name: 'Calcium', mass: '40.078', group: t('Alkaline Earth'), config: '[Ar] 4s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 26, sym: 'Fe', name: 'Iron', mass: '55.845', group: t('Transition Metal'), config: '[Ar] 3d6 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 29, sym: 'Cu', name: 'Copper', mass: '63.546', group: t('Transition Metal'), config: '[Ar] 3d10 4s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 30, sym: 'Zn', name: 'Zinc', mass: '65.38', group: t('Transition Metal'), config: '[Ar] 3d10 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 35, sym: 'Br', name: 'Bromine', mass: '79.904', group: t('Halogen'), config: '[Ar] 3d10 4s2 4p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 47, sym: 'Ag', name: 'Silver', mass: '107.87', group: t('Transition Metal'), config: '[Kr] 4d10 5s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 53, sym: 'I', name: 'Iodine', mass: '126.90', group: t('Halogen'), config: '[Kr] 4d10 5s2 5p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 79, sym: 'Au', name: 'Gold', mass: '196.97', group: t('Transition Metal'), config: '[Xe] 4f14 5d10 6s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 92, sym: 'U', name: 'Uranium', mass: '238.03', group: t('Actinide'), config: '[Rn] 5f3 6d1 7s2', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
 ];
 
 export const PeriodicTableWidget: React.FC = () => {
@@ -263,12 +263,12 @@ export const ProtractorWidget: React.FC = () => {
     angle === 0 || angle === 180 || angle === 360
       ? 'Straight / Zero'
       : angle === 90
-      ? 'Right'
+      ? t('Right')
       : angle < 90
-      ? 'Acute'
+      ? t('Acute')
       : angle < 180
-      ? 'Obtuse'
-      : 'Reflex';
+      ? t('Obtuse')
+      : t('Reflex');
 
   return (
     <div className="flex h-full flex-col justify-between gap-2 bg-white p-3 text-slate-900">

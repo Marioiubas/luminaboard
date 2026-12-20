@@ -4,6 +4,7 @@ import {
   SystemReadinessStatus,
   UserRole,
 } from '@shared/types';
+import { t as tr } from '../i18n';
 
 async function parseError(res: Response, fallback: string): Promise<string> {
   try {
@@ -35,7 +36,7 @@ export async function registerAccount(params: {
     body: JSON.stringify(params),
   });
   if (!res.ok) {
-    throw new Error(await parseError(res, 'Could not create account.'));
+    throw new Error(await parseError(res, tr('Could not create account.')));
   }
   return (await res.json()) as AuthStatusResponse;
 }
@@ -51,7 +52,7 @@ export async function loginAccount(params: {
     body: JSON.stringify(params),
   });
   if (!res.ok) {
-    throw new Error(await parseError(res, 'Sign in failed. Check your email and password.'));
+    throw new Error(await parseError(res, tr('Sign in failed. Check your email and password.')));
   }
   return (await res.json()) as AuthStatusResponse;
 }
@@ -66,7 +67,7 @@ export async function logoutAccount(): Promise<void> {
 export async function fetchSystemReadiness(): Promise<SystemReadinessStatus> {
   const res = await fetch('/api/health', { credentials: 'include' });
   if (!res.ok) {
-    throw new Error(await parseError(res, 'Could not load server readiness status.'));
+    throw new Error(await parseError(res, tr('Could not load server readiness status.')));
   }
   return (await res.json()) as SystemReadinessStatus;
 }

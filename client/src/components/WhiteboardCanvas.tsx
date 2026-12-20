@@ -822,7 +822,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             pageId: '',
             x: Math.max(20, Math.min(BOARD_WIDTH - 240, pt.x - 100)),
             y: Math.max(20, Math.min(BOARD_HEIGHT - 160, pt.y - 40)),
-            text: 'My note...',
+            text: t('My note...'),
             color: 'amber',
             createdAt: Date.now(),
           };

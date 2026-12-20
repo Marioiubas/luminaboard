@@ -55,7 +55,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
   // Form State
   const [name, setName] = useState('');
-  const [subject, setSubject] = useState('Physics & Calculus');
+  const [subject, setSubject] = useState(t('Physics & Calculus'));
   const [mode, setMode] = useState<SessionMode>('tutoring');
   const [description, setDescription] = useState('');
   const [rosterInput, setRosterInput] = useState('');
@@ -185,8 +185,8 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
   const modeBadge = (m: SessionMode) => {
     if (m === 'tutoring') return '1-on-1 Tutoring';
-    if (m === 'online') return 'Online Cohort';
-    return 'Classroom';
+    if (m === 'online') return t('Online Cohort');
+    return t('Classroom');
   };
 
   return (

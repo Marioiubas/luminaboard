@@ -87,7 +87,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'physics-projectile',
     title: tr('AP Physics: Projectile Motion'),
-    subject: 'Physics & Kinematics',
+    subject: tr('Physics & Kinematics'),
     category: 'Physics',
     gradeLevel: 'high_ap',
     description: tr('Parabolic trajectory, velocity vectors & vertical/horizontal equations.'),
@@ -107,7 +107,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'calc-integrals',
     title: tr('Calculus II: Riemann Sums & Integrals'),
-    subject: 'Calculus II',
+    subject: tr('Calculus II'),
     category: 'Math',
     gradeLevel: 'high_ap',
     description: tr('Area under f(x), Fundamental Theorem of Calculus & integral notation.'),
@@ -117,7 +117,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'biology-mitosis',
     title: tr('AP Biology: Mitosis Stages'),
-    subject: 'Cell Biology',
+    subject: tr('Cell Biology'),
     category: 'Biology',
     gradeLevel: 'high_ap',
     description: tr('PMAT chromosome alignment and cell cycle phase checkpoints.'),
@@ -127,7 +127,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'chem-orbitals',
     title: tr('General Chemistry: Orbitals & Bonding'),
-    subject: 'Chemistry',
+    subject: tr('Chemistry'),
     category: 'Chemistry',
     gradeLevel: 'university',
     description: tr('Hybrid sp3/sp2 orbital diagrams, Lewis structures & polarity.'),
@@ -137,7 +137,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'cs-sorting',
     title: tr('Computer Science: Merge Sort & Big-O'),
-    subject: 'Algorithms & CS',
+    subject: tr('Algorithms & CS'),
     category: 'Computer Science',
     gradeLevel: 'university',
     description: tr('Divide-and-conquer recursion tree, time complexity & live pseudocode.'),
@@ -147,7 +147,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'energy-dashboard',
     title: tr('Env Science: Clean Energy Grid Data'),
-    subject: 'Environmental Science',
+    subject: tr('Environmental Science'),
     category: 'Data & Climate',
     gradeLevel: 'high_ap',
     description: tr('2019–2025 renewables mix, solar cost curves & storage policy.'),
@@ -157,7 +157,7 @@ const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'humanities-argument',
     title: tr('Humanities: Cornell Essay & Claim Map'),
-    subject: 'Literature & History',
+    subject: tr('Literature & History'),
     category: 'Humanities',
     gradeLevel: 'high_ap',
     description: tr('Thesis, evidence cue column, counterargument & rubric synthesis.'),
@@ -583,14 +583,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         body: JSON.stringify({ title: tr('Demo lesson: Projectile motion'), subject: 'Physics', demo: true }),
       });
       if (!res.ok) {
-        setCreateError(res.status === 401 ? 'Sign in to try the demo.' : 'Could not open the demo lesson.');
+        setCreateError(res.status === 401 ? tr('Sign in to try the demo.') : tr('Could not open the demo lesson.'));
         setCreating(false);
         return;
       }
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -619,7 +619,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -630,7 +630,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (!cleaned) return;
     setJoining(true);
     setJoinError(null);
-    const displayName = studentName.trim() || 'Alex Rivera';
+    const displayName = studentName.trim() || tr('Alex Rivera');
     localStorage.setItem('luminaboard:student-name', displayName);
 
     try {
@@ -660,7 +660,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       setJoinError(`Classroom or Course "${cleaned}" not found. Check your 6-character code.`);
       setJoining(false);
     } catch {
-      setJoinError('Could not reach classroom server.');
+      setJoinError(tr('Could not reach classroom server.'));
       setJoining(false);
     }
   };
@@ -690,7 +690,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         }),
       });
       if (!res.ok) {
-        setCreateError('Could not create board for imported document.');
+        setCreateError(tr('Could not create board for imported document.'));
         setCreating(false);
         return;
       }
@@ -701,7 +701,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       );
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -737,7 +737,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (token) {
       onCreatedRoom(rm.code, token);
     } else {
-      onJoinStudent(rm.code, studentName.trim() || authUser?.name || 'Student');
+      onJoinStudent(rm.code, studentName.trim() || authUser?.name || tr('Student'));
     }
   };
 
@@ -1003,7 +1003,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={() =>
                     onJoinStudent(
                       linkedCourse.activeRoomCode!,
-                      studentName.trim() || 'Student'
+                      studentName.trim() || tr('Student')
                     )
                   }
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 transition"
@@ -1230,7 +1230,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    onJoinStudent(rm.code, studentName.trim() || 'Student')
+                                    onJoinStudent(rm.code, studentName.trim() || tr('Student'))
                                   }
                                   className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                                 >
@@ -1460,7 +1460,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             onClick={() =>
                               onJoinStudent(
                                 course.activeRoomCode!,
-                                studentName.trim() || 'Student'
+                                studentName.trim() || tr('Student')
                               )
                             }
                             className="inline-flex h-8 shrink-0 items-center rounded-lg bg-emerald-700 px-2.5 text-xs font-semibold text-white hover:bg-emerald-800"
@@ -1520,7 +1520,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                               <button
                                 type="button"
                                 onClick={() =>
-                                  onJoinStudent(rm.code, studentName.trim() || 'Student')
+                                  onJoinStudent(rm.code, studentName.trim() || tr('Student'))
                                 }
                                 className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                               >
@@ -1589,7 +1589,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <CoursesManagerView
             key={`courses:${authVersion}`}
             onLaunchCourseSession={(course) => void handleLaunchCourse(course)}
-            onJoinRoom={(code) => onJoinStudent(code, studentName.trim() || 'Student')}
+            onJoinRoom={(code) => onJoinStudent(code, studentName.trim() || tr('Student'))}
           />
         )}
 
@@ -1599,7 +1599,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             key={`archive:${authVersion}`}
             recaps={recentRecaps}
             onResumeTeacher={(code, token) => onCreatedRoom(code, token)}
-            onReplayStudent={(code) => onJoinStudent(code, studentName.trim() || 'Student')}
+            onReplayStudent={(code) => onJoinStudent(code, studentName.trim() || tr('Student'))}
             onPracticeInStudyLab={(rm) => void handlePracticeRoomInStudyLab(rm)}
           />
         )}
@@ -1728,7 +1728,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'nav-studio',
             label: tr('Go to Whiteboard Studio'),
             description: tr('Create and launch a new classroom or tutoring session'),
-            group: 'Navigation',
+            group: tr('Navigation'),
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('studio'),
           },
@@ -1736,7 +1736,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'nav-study',
             label: tr('Open Student Self-Study Lab'),
             description: tr('Import notes, review flashcards, close gaps & take mock exams'),
-            group: 'Navigation',
+            group: tr('Navigation'),
             icon: <Target className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('study'),
           },
@@ -1744,7 +1744,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'nav-courses',
             label: tr('Open Courses & Permanent Links'),
             description: tr('Manage recurring classes and 1-on-1 tutoring spaces'),
-            group: 'Navigation',
+            group: tr('Navigation'),
             icon: <GraduationCap className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('courses'),
           },
@@ -1752,7 +1752,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'nav-archive',
             label: tr('Open Archive & Recaps'),
             description: tr('Replay past boards, quizzes, and parent session recaps'),
-            group: 'Navigation',
+            group: tr('Navigation'),
             icon: <Archive className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('archive'),
           },
@@ -1760,7 +1760,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-join',
             label: tr('Join Classroom or Course by Code'),
             description: tr('Open student Join modal'),
-            group: 'Action',
+            group: tr('Action'),
             icon: <Users className="h-3.5 w-3.5" />,
             onSelect: () => {
               setJoinError(null);
@@ -1771,7 +1771,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-import',
             label: tr('Import PDF, Book, or arXiv Paper'),
             description: tr('Generate structured Cornell slides & Reading Check Quiz'),
-            group: 'Action',
+            group: tr('Action'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => setShowImporterModal(true),
           },
@@ -1779,7 +1779,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-tour',
             label: tr('Open LuminaBoard Walkthrough Guide'),
             description: tr('View quick tips and keyboard shortcuts'),
-            group: 'Help',
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
@@ -1788,7 +1788,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-readiness',
             label: tr('System & Ship Readiness Status'),
             description: tr('Inspect AI keys, daily quota, HTTPS mic & WebRTC TURN status'),
-            group: 'System',
+            group: tr('System'),
             icon: <ShieldCheck className="h-3.5 w-3.5" />,
             onSelect: () => setShowReadinessModal(true),
           },
@@ -1796,7 +1796,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-ai-settings',
             label: tr('Configure AI Engine & Models'),
             description: tr('Set Gemini 3.8 Flash / Claude Haiku 5.5 keys or models'),
-            group: 'System',
+            group: tr('System'),
             icon: <Cpu className="h-3.5 w-3.5" />,
             onSelect: () => setShowAISettingsModal(true),
           },
@@ -1804,9 +1804,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             id: 'act-auth',
             label: authUser ? `Signed in as ${authUser.name} (Sign Out)` : 'Sign In / Create Account',
             description: authUser
-              ? 'Sign out of your LuminaBoard account'
-              : 'Keep rooms, courses, and Study Labs private across devices',
-            group: 'Account',
+              ? tr('Sign out of your LuminaBoard account')
+              : tr('Keep rooms, courses, and Study Labs private across devices'),
+            group: tr('Account'),
             icon: <User className="h-3.5 w-3.5" />,
             onSelect: () => {
               if (authUser) {
@@ -1820,9 +1820,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             const token = getTeacherToken(rm.code) || rm.teacherToken;
             return {
               id: `room-${rm.code}`,
-              label: `${token ? 'Resume' : 'Replay'}: ${rm.title}`,
+              label: `${token ? tr('Resume') : tr('Replay')}: ${rm.title}`,
               description: tr('{subject} · Room {code}', { subject: rm.subject, code: rm.code }),
-              group: 'Recent Boards',
+              group: tr('Recent Boards'),
               icon: <Clock className="h-3.5 w-3.5" />,
               onSelect: () => resumeOwnedOrSavedRoom(rm),
             };

@@ -605,11 +605,11 @@ function detectTopic(text: string, subject: string): TopicKey | null {
   if (/argument|\bclaim|evidence|essay|thesis|debate|rhetoric|history|humanities|persuasive/.test(lower)) return 'argument';
   if (/sine|cosine|\bwaves?\b|amplitude|frequency|\bperiod\b|phase shift|trig|unit circle/.test(lower)) return 'waves';
   if (/quadratic|parabola|vertex|discriminant|derivative|f\(x\)|ax\^?2|polynomial|calculus/.test(lower)) return 'quadratic';
-  if (/biology/.test(lower)) return 'mitosis';
-  if (/chem/.test(lower)) return 'moles';
-  if (/physics/.test(lower)) return 'projectile';
+  if (/biology|βιολογ/.test(lower)) return 'mitosis';
+  if (/chem|χημ/.test(lower)) return 'moles';
+  if (/physics|φυσικ/.test(lower)) return 'projectile';
   if (/computer|coding|programming/.test(lower)) return 'sorting';
-  if (/math|algebra/.test(lower)) return 'quadratic';
+  if (/math|algebra|μαθηματ|άλγεβρ|αλγεβρ/.test(lower)) return 'quadratic';
   return null;
 }
 

@@ -90,7 +90,7 @@ function renderDynamicChart(chart: DashboardChart) {
         <YAxis type="number" dataKey={yKey} name={yKey} tick={{ fontSize: 11 }} />
         <Tooltip cursor={{ strokeDasharray: '3 3' }} />
         <Scatter
-          name={chart.series[0]?.label || 'Points'}
+          name={chart.series[0]?.label || t('Points')}
           data={chart.data}
           fill={chart.series[0]?.color || '#4f46e5'}
         />

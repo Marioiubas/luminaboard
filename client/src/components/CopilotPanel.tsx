@@ -93,14 +93,14 @@ const QUICK_ACTIONS: Array<{
 ];
 
 const MODE_LABEL: Record<CopilotMode, string> = {
-  chat: 'Question',
-  explain: 'Explain simply',
-  solve: 'Worked solution',
+  chat: tr('Question'),
+  explain: tr('Explain simply'),
+  solve: tr('Worked solution'),
   hint: tr('Hint ladder'),
   examples: 'Real-world examples',
-  misconceptions: 'Misconceptions',
+  misconceptions: tr('Misconceptions'),
   warmup: 'Warm-up questions',
-  outline: 'Lesson outline',
+  outline: tr('Lesson outline'),
 };
 
 function renderLatex(latex: string): string {
@@ -330,13 +330,13 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           }),
         });
         const data = (await res.json()) as { response?: CopilotResponse; error?: string };
-        if (!res.ok || !data.response) throw new Error(data.error || 'Copilot could not answer.');
+        if (!res.ok || !data.response) throw new Error(data.error || tr('Copilot could not answer.'));
         setThread((prev) => prev.map((t) => (t.id === entryId ? { ...t, response: data.response } : t)));
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
         setThread((prev) =>
           prev.map((t) =>
-            t.id === entryId ? { ...t, error: err instanceof Error ? err.message : 'Copilot could not answer.' } : t
+            t.id === entryId ? { ...t, error: err instanceof Error ? err.message : tr('Copilot could not answer.') } : t
           )
         );
       } finally {

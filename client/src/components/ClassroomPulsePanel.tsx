@@ -260,7 +260,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => launchPresetPoll('Did that derivation make sense?', ['Yes, clear!', 'Almost', 'Review again'])}
+                onClick={() => launchPresetPoll(t('Did that derivation make sense?'), ['Yes, clear!', t('Almost'), t('Review again')])}
                 className="rounded-lg bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-700"
               >
                 {t('+ Check Understanding')}

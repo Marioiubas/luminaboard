@@ -23,7 +23,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
   commands,
-  placeholder = 'Jump to a tool, view, deck, or action...',
+  placeholder = t('Jump to a tool, view, deck, or action...'),
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);

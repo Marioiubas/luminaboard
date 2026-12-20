@@ -30,10 +30,10 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
     name: 'Scientific Revolution',
     events: [
       [1543, 'Copernicus: De revolutionibus', 'Sun-centred model of the planets', 'indigo'],
-      [1609, 'Kepler: Astronomia nova', 'Planets move in elliptical orbits', 'emerald'],
-      [1610, 'Galileo: Sidereus Nuncius', 'Telescope reveals four moons of Jupiter', 'amber'],
-      [1628, 'Harvey: circulation of the blood', 'Published in De Motu Cordis', 'rose'],
-      [1687, 'Newton: Principia', 'Laws of motion and universal gravitation', 'sky'],
+      [1609, 'Kepler: Astronomia nova', tr('Planets move in elliptical orbits'), 'emerald'],
+      [1610, 'Galileo: Sidereus Nuncius', tr('Telescope reveals four moons of Jupiter'), 'amber'],
+      [1628, 'Harvey: circulation of the blood', tr('Published in De Motu Cordis'), 'rose'],
+      [1687, 'Newton: Principia', tr('Laws of motion and universal gravitation'), 'sky'],
     ],
   },
   {
@@ -41,7 +41,7 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
     events: [
       [1957, 'Sputnik 1 launched', 'First artificial satellite (USSR), 4 October', 'rose'],
       [1961, 'Gagarin: first human in space', 'Vostok 1, 12 April', 'rose'],
-      [1962, 'John Glenn orbits Earth', 'First American in orbit, Friendship 7', 'indigo'],
+      [1962, tr('John Glenn orbits Earth'), 'First American in orbit, Friendship 7', 'indigo'],
       [1963, 'Tereshkova: first woman in space', 'Vostok 6, June', 'rose'],
       [1969, 'Apollo 11 Moon landing', 'Armstrong and Aldrin walk on the Moon, 20 July', 'indigo'],
       [1975, 'Apollo–Soyuz', 'First joint US–Soviet crewed mission', 'emerald'],
@@ -50,13 +50,13 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
   {
     name: 'Ancient World',
     events: [
-      [-776, 'First recorded Olympic Games', 'Olympia, Greece (traditional date)', 'amber'],
-      [-753, 'Founding of Rome', 'Traditional (legendary) date', 'rose'],
-      [-509, 'Roman Republic founded', 'Traditional date: last king expelled', 'rose'],
-      [-323, 'Death of Alexander the Great', 'Died in Babylon', 'amber'],
-      [-44, 'Julius Caesar assassinated', 'Ides of March (15 March)', 'indigo'],
-      [-27, 'Augustus becomes emperor', 'Octavian receives the title Augustus', 'indigo'],
-      [476, 'Fall of the Western Roman Empire', 'Odoacer deposes Romulus Augustulus', 'slate'],
+      [-776, tr('First recorded Olympic Games'), 'Olympia, Greece (traditional date)', 'amber'],
+      [-753, tr('Founding of Rome'), tr('Traditional (legendary) date'), 'rose'],
+      [-509, tr('Roman Republic founded'), 'Traditional date: last king expelled', 'rose'],
+      [-323, tr('Death of Alexander the Great'), tr('Died in Babylon'), 'amber'],
+      [-44, tr('Julius Caesar assassinated'), 'Ides of March (15 March)', 'indigo'],
+      [-27, tr('Augustus becomes emperor'), tr('Octavian receives the title Augustus'), 'indigo'],
+      [476, tr('Fall of the Western Roman Empire'), tr('Odoacer deposes Romulus Augustulus'), 'slate'],
     ],
   },
   { name: 'Blank timeline', events: [] },
@@ -81,11 +81,11 @@ function parseYear(raw: string): { ok: true; year: number } | { ok: false; error
   const m = /^(?:(BCE|BC|AD|CE)\s?)?(-)?\s?(\d{1,7})\s?(BCE|BC|CE|AD)?$/i.exec(t);
   if (!m) return { ok: false, error: `"${raw.trim()}" is not a whole year. Try 1969, -300 or 300 BCE.` };
   const n = Number(m[3]);
-  if (n === 0) return { ok: false, error: 'There is no year 0 — 1 BCE is followed by 1 CE.' };
-  if (m[1] && m[4]) return { ok: false, error: 'Write the era once, e.g. 300 BCE.' };
+  if (n === 0) return { ok: false, error: tr('There is no year 0 — 1 BCE is followed by 1 CE.') };
+  if (m[1] && m[4]) return { ok: false, error: tr('Write the era once, e.g. 300 BCE.') };
   const era = m[1] ?? m[4] ?? '';
   const eraBCE = /^BC/i.test(era);
-  if (m[2] && era && !eraBCE) return { ok: false, error: 'Use either a minus sign or BCE, not CE.' };
+  if (m[2] && era && !eraBCE) return { ok: false, error: tr('Use either a minus sign or BCE, not CE.') };
   const negative = !!m[2] || eraBCE;
   return { ok: true, year: negative ? -n : n };
 }
@@ -176,7 +176,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
     const placed = events.map((ev, i) => {
       const x = xOf(ev.year);
       const yearText = formatYear(ev.year, showCE);
-      const textW = Math.max(yearText.length * 6.8, (ev.label || 'Untitled').length * 6.1) + 10;
+      const textW = Math.max(yearText.length * 6.8, (ev.label || tr('Untitled')).length * 6.1) + 10;
       const w = Math.min(maxLabelW, Math.max(44, textW));
       const left = Math.max(0, Math.min(width - w, x - w / 2));
       const prefer: Array<'above' | 'below'> = i % 2 === 0 ? ['above', 'below'] : ['below', 'above'];
@@ -309,7 +309,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                 type="button"
                 onClick={() => onSelect(p.ev.id)}
                 aria-pressed={selected}
-                aria-label={`${p.yearText}: ${p.ev.label || 'Untitled'}`}
+                aria-label={`${p.yearText}: ${p.ev.label || tr('Untitled')}`}
                 className={`absolute z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow motion-safe:transition-transform ${tone.dot} ${
                   selected ? `h-4 w-4 scale-110 ring-2 ring-offset-1 ${tone.ring}` : 'h-3.5 w-3.5 hover:scale-110'
                 }`}
@@ -443,7 +443,7 @@ export const TimelineWidget: React.FC = () => {
     }
     const label = newLabel.trim();
     if (!label) {
-      setAddError('Give the event a short label.');
+      setAddError(tr('Give the event a short label.'));
       return;
     }
     const ev: TimelineEvent = {

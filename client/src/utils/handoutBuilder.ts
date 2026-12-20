@@ -10,6 +10,7 @@ import {
   TextElement,
 } from '@shared/types';
 import { drawBoardBackground, drawBoardElement, getElementBounds } from './canvasRenderer';
+import { t as tr } from '../i18n';
 
 /** Slide footers such as "2 / 5" added by the slide builder are not lesson content. */
 const PAGE_NUMBER_RE = /^\s*\d+\s*\/\s*\d+\s*$/;
@@ -327,8 +328,8 @@ export function handoutToMarkdown(handout: LessonHandout, includeAnswers: boolea
 /** Student-facing copy for the class: it appears in their Notes and feeds Study Lab flashcards. */
 export function handoutToNotesArtifact(handout: LessonHandout, sourceThumbnail?: string): NotesArtifact {
   const flashcards: FlashcardItem[] = [
-    ...handout.keyTerms.map((k, i) => ({ id: `${handout.id}-t${i}`, front: k.term, back: k.definition, tag: 'Key term' })),
-    ...handout.practice.map((p, i) => ({ id: `${handout.id}-p${i}`, front: p.question, back: p.answer, tag: 'Practice' })),
+    ...handout.keyTerms.map((k, i) => ({ id: `${handout.id}-t${i}`, front: k.term, back: k.definition, tag: tr('Key term') })),
+    ...handout.practice.map((p, i) => ({ id: `${handout.id}-p${i}`, front: p.question, back: p.answer, tag: tr('Practice') })),
   ];
   return {
     id: `art-${handout.id}`,

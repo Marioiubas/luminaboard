@@ -135,7 +135,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
         }),
       });
       const data = (await res.json()) as { response?: ClusterResponse; error?: string };
-      if (!res.ok || !data.response) throw new Error(data.error || 'Could not group the notes.');
+      if (!res.ok || !data.response) throw new Error(data.error || t('Could not group the notes.'));
       setResult(data.response);
       setGroups(data.response.groups);
       setStage('preview');

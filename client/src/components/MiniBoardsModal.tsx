@@ -39,7 +39,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
   onSpotlight,
 }) => {
   const [promptInput, setPromptInput] = useState(
-    room.miniBoardPrompt?.prompt || 'Solve the problem on your mini-board and submit!'
+    room.miniBoardPrompt?.prompt || t('Solve the problem on your mini-board and submit!')
   );
 
   if (!isOpen) return null;
@@ -102,9 +102,9 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
-              'Sketch the free-body diagram with labeled forces',
-              'Solve step-by-step and circle your final answer',
-              "Draw the derivative curve f'(x) below f(x)",
+              t('Sketch the free-body diagram with labeled forces'),
+              t('Solve step-by-step and circle your final answer'),
+              t("Draw the derivative curve f'(x) below f(x)"),
             ].map((preset) => (
               <button
                 key={preset}

@@ -63,33 +63,33 @@ interface Props {
 
 export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
   { say: 'Lumina, next slide', does: 'Next, previous, or “go to slide 3”' },
-  { say: 'Lumina, new slide called Cells', does: 'Adds a slide' },
-  { say: 'Lumina, write on the board: …', does: 'Writes your words on the slide' },
+  { say: 'Lumina, new slide called Cells', does: t('Adds a slide') },
+  { say: 'Lumina, write on the board: …', does: t('Writes your words on the slide') },
   { say: 'Lumina, start a five minute timer', does: 'Class timer (“stop the timer”)' },
-  { say: 'Lumina, quick test', does: 'Quiz from this lesson, to your default place' },
+  { say: 'Lumina, quick test', does: t('Quiz from this lesson, to your default place') },
   { say: 'Lumina, quick test on their phones', does: 'Override: send it to students’ devices' },
-  { say: 'Lumina, show the answers', does: 'Reveals the answers to the class' },
-  { say: 'Lumina, group the sticky notes', does: 'Sorts stickies by theme' },
-  { say: 'Lumina, make a handout', does: 'Turns the board into a handout' },
-  { say: 'Lumina, show Maria’s work', does: 'Spotlights a mini-board' },
-  { say: 'Lumina, share this with the class', does: 'Sends what’s open to students' },
-  { say: 'Lumina, close', does: 'Closes the open quiz or window' },
-  { say: 'Lumina, undo', does: 'Takes back the last voice action' },
+  { say: 'Lumina, show the answers', does: t('Reveals the answers to the class') },
+  { say: 'Lumina, group the sticky notes', does: t('Sorts stickies by theme') },
+  { say: 'Lumina, make a handout', does: t('Turns the board into a handout') },
+  { say: 'Lumina, show Maria’s work', does: t('Spotlights a mini-board') },
+  { say: 'Lumina, share this with the class', does: t('Sends what’s open to students') },
+  { say: 'Lumina, close', does: t('Closes the open quiz or window') },
+  { say: 'Lumina, undo', does: t('Takes back the last voice action') },
 ];
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
-  if (props.connected === false) return { text: 'Connection lost. Reconnecting…', tone: 'warn' };
+  if (props.connected === false) return { text: t('Connection lost. Reconnecting…'), tone: 'warn' };
   if (paused) return { text: 'Paused. Lumina is not listening.', tone: 'idle' };
-  if (speechStatus === 'blocked') return { text: 'Microphone blocked', tone: 'warn' };
-  if (speechStatus === 'unsupported') return { text: 'Voice needs Chrome or Edge. Type below instead.', tone: 'warn' };
-  if (speechStatus === 'starting') return { text: 'Starting the microphone…', tone: 'busy' };
-  if (liveNotes.writing) return { text: 'Writing notes…', tone: 'busy' };
+  if (speechStatus === 'blocked') return { text: t('Microphone blocked'), tone: 'warn' };
+  if (speechStatus === 'unsupported') return { text: t('Voice needs Chrome or Edge. Type below instead.'), tone: 'warn' };
+  if (speechStatus === 'starting') return { text: t('Starting the microphone…'), tone: 'busy' };
+  if (liveNotes.writing) return { text: t('Writing notes…'), tone: 'busy' };
   if (liveNotes.lastError && /allowance|όριο AI/i.test(liveNotes.lastError)) {
     return { text: 'Today’s AI allowance is used up', tone: 'warn' };
   }
   if (liveNotes.lastError) return { text: 'Couldn’t update notes. Retrying with the next sentence.', tone: 'warn' };
-  return { text: 'Listening', tone: 'live' };
+  return { text: t('Listening'), tone: 'live' };
 }
 
 export const LiveLessonDock: React.FC<Props> = (props) => {
@@ -497,7 +497,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               <div role="radiogroup" aria-labelledby="quiz-delivery-label" className="ml-auto inline-flex rounded-lg bg-slate-100 p-0.5">
                 {(
                   [
-                    ['screen', 'My screen'],
+                    ['screen', t('My screen')],
                     ['devices', 'Students’ devices'],
                   ] as Array<[QuizDelivery, string]>
                 ).map(([value, label]) => (

@@ -144,7 +144,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
         }),
       });
       const data = (await res.json()) as { handout?: LessonHandout; error?: string };
-      if (!res.ok || !data.handout) throw new Error(data.error || 'Could not build the handout.');
+      if (!res.ok || !data.handout) throw new Error(data.error || tr('Could not build the handout.'));
       setHandout(data.handout);
       setSnapshots(shots);
       setStage('ready');

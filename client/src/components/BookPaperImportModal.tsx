@@ -224,7 +224,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Smart slide generation failed.');
+      if (!res.ok) throw new Error(data.error || t('Smart slide generation failed.'));
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
@@ -248,8 +248,8 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         body: JSON.stringify({ url: urlInput.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not fetch URL.');
-      setFetchedTitle(data.sourceText.title || 'Web Source');
+      if (!res.ok) throw new Error(data.error || t('Could not fetch URL.'));
+      setFetchedTitle(data.sourceText.title || t('Web Source'));
       setFetchedAuthors(data.sourceText.authors || '');
       setFetchedText(data.sourceText.rawText || '');
     } catch (err) {
@@ -289,7 +289,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to build slides.');
+      if (!res.ok) throw new Error(data.error || t('Failed to build slides.'));
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
@@ -309,11 +309,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
     busy ||
     (tab === 'pdf'
       ? pdfMode === 'smart'
-        ? 'Build Smart Slides from PDF'
-        : 'Import Selected Visual Pages'
+        ? t('Build Smart Slides from PDF')
+        : t('Import Selected Visual Pages')
       : tab === 'url'
-      ? 'Convert Link to Board Slides'
-      : 'Synthesize Teaching Slides');
+      ? t('Convert Link to Board Slides')
+      : t('Synthesize Teaching Slides'));
 
   const handlePrimarySubmit = () => {
     if (tab === 'pdf') {

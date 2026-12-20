@@ -120,7 +120,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
         body: JSON.stringify({ studentName: studentName.trim(), answers }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to submit homework.');
+      if (!res.ok) throw new Error(data.error || t('Failed to submit homework.'));
       setSubmission(data.submission);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Submission error.'));

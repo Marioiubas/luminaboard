@@ -260,7 +260,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
     SHAPE_TOOLS.find((s) => s.id === (isShapeTool(activeTool) ? activeTool : lastShape)) ||
     SHAPE_TOOLS[4];
 
-  const activeBgLabel = BACKGROUNDS.find((b) => b.id === background)?.label || 'Plain';
+  const activeBgLabel = BACKGROUNDS.find((b) => b.id === background)?.label || tr('Plain');
   const isCustomColor = !COLORS.some((c) => c.hex.toLowerCase() === activeColor.toLowerCase());
 
   const visibleToolkits = useMemo(

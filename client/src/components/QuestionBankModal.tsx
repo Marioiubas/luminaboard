@@ -27,7 +27,7 @@ interface QuestionBankModalProps {
 export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   isOpen,
   courseId = null,
-  defaultSubject = 'General STEM',
+  defaultSubject = t('General STEM'),
   roomCode,
   activePoll,
   confusionHotspotTopic,
@@ -42,7 +42,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
 
   const [prompt, setPrompt] = useState('');
   const [topic, setTopic] = useState(defaultSubject);
-  const [optText, setOptText] = useState('Option A,Option B,Option C,Option D');
+  const [optText, setOptText] = useState(t('Option A,Option B,Option C,Option D'));
   const [correctIndex, setCorrectIndex] = useState(0);
   const [explanation, setExplanation] = useState('');
   const [saving, setSaving] = useState(false);

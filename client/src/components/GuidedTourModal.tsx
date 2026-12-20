@@ -39,7 +39,7 @@ const CONTEXT_META: Record<
   studio: {
     heading: t('Welcome to LuminaBoard Studio'),
     subtitle: t('Your unified workspace for live lessons, AI study boards, and courses.'),
-    accentBadge: 'Quick Guide',
+    accentBadge: t('Quick Guide'),
     steps: [
       {
         title: t('1. Launch or Pick a Starter Deck'),
@@ -61,7 +61,7 @@ const CONTEXT_META: Record<
           t('Students can create a Personal Study Whiteboard, import lesson notes, flip spaced-repetition flashcards, and close knowledge gaps.'),
         tip: t('Every mock exam updates the Gap Tracker and Exam Readiness meter.'),
         actionId: 'open_study_tab',
-        actionLabel: 'Explore Study Lab',
+        actionLabel: t('Explore Study Lab'),
       },
       {
         title: t('4. Jump Anywhere Faster with Command Palette'),
@@ -78,7 +78,7 @@ const CONTEXT_META: Record<
   teacher: {
     heading: t('Live Whiteboard Teaching Guide'),
     subtitle: t('Capture student understanding in real time without cluttering your board.'),
-    accentBadge: 'Teacher Mode',
+    accentBadge: t('Teacher Mode'),
     steps: [
       {
         title: t('1. Invite Students with a 6-Character Code'),
@@ -86,7 +86,7 @@ const CONTEXT_META: Record<
           t('Click the top-right room code badge anytime to project the QR join code or copy a direct student invite link.'),
         tip: t('Turn on Waiting Room Guard inside Controls for online cohorts.'),
         actionId: 'open_invite',
-        actionLabel: 'Show Join Code & QR',
+        actionLabel: t('Show Join Code & QR'),
       },
       {
         title: t('2. Lasso Any Region -> AI Quiz, Graph, Animation, or Math Cleanup'),
@@ -94,7 +94,7 @@ const CONTEXT_META: Record<
           t('Select AI Lasso (press L), drag around handwritten notes or equations, and generate live interactive activities pushed straight to student screens.'),
         tip: t('Use "Pin to Board" to dock any widget alongside your writing.'),
         actionId: 'select_lasso',
-        actionLabel: 'Select AI Lasso Tool',
+        actionLabel: t('Select AI Lasso Tool'),
       },
       {
         title: t('3. Start AI Listener & Synced Class Timer'),
@@ -102,7 +102,7 @@ const CONTEXT_META: Record<
           t('Turn on AI Listener in the Listen tab to capture missed student questions and test-emphasis signals, or start a synced countdown timer in Controls.'),
         tip: t('When a timer starts, every connected student sees the exact live countdown.'),
         actionId: 'open_listener',
-        actionLabel: 'Open AI Listener Tab',
+        actionLabel: t('Open AI Listener Tab'),
       },
       {
         title: t('4. Export Recap, Homework & Class Digest'),
@@ -128,7 +128,7 @@ const CONTEXT_META: Record<
   student: {
     heading: t('Student Live Companion Guide'),
     subtitle: t('Follow the board, annotate privately, signal confusion, and keep learning after class.'),
-    accentBadge: 'Student Mode',
+    accentBadge: t('Student Mode'),
     steps: [
       {
         title: t('1. Watch Live or Layer Your Private Notes'),
@@ -136,7 +136,7 @@ const CONTEXT_META: Record<
           t('Switch between Watch (read-only zoom) and My Notes in the top pill to draw private ink and pin sticky notes only you can see.'),
         tip: t('Your private layer is saved on your device and included when you export.'),
         actionId: 'mode_notes',
-        actionLabel: 'Switch to My Notes',
+        actionLabel: t('Switch to My Notes'),
       },
       {
         title: t('2. Tap Lost Anonymously When Something Confuses You'),
@@ -144,7 +144,7 @@ const CONTEXT_META: Record<
           t('Click "Tap Lost" in the bottom dock and tap right on the formula or step that lost you — your teacher sees an anonymous heatmap hotspot.'),
         tip: t('Or lasso any problem with "Ask Tutor" for Socratic step-by-step hints.'),
         actionId: 'mode_lost',
-        actionLabel: 'Try Tap Lost Mode',
+        actionLabel: t('Try Tap Lost Mode'),
       },
       {
         title: t('3. Scrub Timeline Checkpoints & Translated Intelligence'),
@@ -158,7 +158,7 @@ const CONTEXT_META: Record<
           t('Open the Notes tab or Study Pack and click "Continue in Study Lab" to turn today’s slides, stickies, and notebook into flashcards & practice exams.'),
         tip: t('Keep all your personal annotations right alongside AI drills.'),
         actionId: 'continue_study',
-        actionLabel: 'Continue in Study Lab',
+        actionLabel: t('Continue in Study Lab'),
       },
     ],
     shortcuts: [
@@ -170,7 +170,7 @@ const CONTEXT_META: Record<
   study: {
     heading: t('Personal Study Lab Walkthrough'),
     subtitle: t('Turn raw lesson notes into closed gaps, fluent recall flashcards, and exam readiness.'),
-    accentBadge: 'Study Lab',
+    accentBadge: t('Study Lab'),
     steps: [
       {
         title: t('1. Import Class Notes, PDFs, or Handwritten Slides'),
@@ -192,7 +192,7 @@ const CONTEXT_META: Record<
           t('Launch Flashcards Studio from Practice or Visuals to test active recall (`Space` to flip, `1-4` to rate). Anything marked Again can be flagged into Gaps.'),
         tip: t('Practice Quizzes and Gap Drills mark open gaps Mastered automatically.'),
         actionId: 'open_flashcards',
-        actionLabel: 'Open Flashcards Trainer',
+        actionLabel: t('Open Flashcards Trainer'),
       },
       {
         title: t('4. Pass Timed Mock Exams & Export Cheat Sheets'),

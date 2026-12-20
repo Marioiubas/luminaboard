@@ -23,31 +23,31 @@ const SECTION_ORDER: SectionKey[] = ['claim', 'evidence', 'reasoning', 'counterc
 const SECTION_META: Record<SectionKey, { title: string; short: string; placeholder: string; starters: string[] }> = {
   claim: {
     title: tr('Claim'),
-    short: 'Claim',
+    short: tr('Claim'),
     placeholder: tr('State your position in one clear sentence.'),
     starters: ['I believe that ', 'It is clear that ', 'The evidence shows that '],
   },
   evidence: {
     title: tr('Evidence'),
-    short: 'Evidence',
+    short: tr('Evidence'),
     placeholder: tr('A fact, quotation, statistic or example that supports the claim.'),
     starters: ['According to ', 'The text states that ', 'The data shows that ', 'In the study, '],
   },
   reasoning: {
     title: tr('Reasoning'),
-    short: 'Reasoning',
+    short: tr('Reasoning'),
     placeholder: tr('Explain how the evidence proves the claim.'),
     starters: ['This shows that ', 'This matters because ', 'This supports the claim because ', 'As a result, '],
   },
   counterclaim: {
     title: tr('Counterclaim'),
-    short: 'Counter',
+    short: tr('Counter'),
     placeholder: tr('What might someone who disagrees say?'),
     starters: ['Some may argue that ', 'Critics claim that ', 'On the other hand, '],
   },
   rebuttal: {
     title: tr('Rebuttal'),
-    short: 'Rebuttal',
+    short: tr('Rebuttal'),
     placeholder: tr('Respond to the counterclaim and show why your claim still holds.'),
     starters: ['However, ', 'While this may be true, ', 'This overlooks the fact that '],
   },
@@ -59,7 +59,7 @@ const STRENGTH_STYLES: Record<Strength, string> = {
   strong: 'border-emerald-200 bg-emerald-50 text-emerald-700',
 };
 
-const EVIDENCE_TRANSITIONS = ['For example,', 'In addition,', 'Furthermore,', 'Moreover,'];
+const EVIDENCE_TRANSITIONS = [tr('For example,'), tr('In addition,'), 'Furthermore,', 'Moreover,'];
 
 const SKIP_PREFIX: Record<'evidence' | 'reasoning' | 'counterclaim' | 'rebuttal', string[]> = {
   evidence: ['for example', 'for instance', 'in addition', 'furthermore', 'moreover', 'additionally', 'also', 'another', 'similarly'],
@@ -293,9 +293,9 @@ export const ArgumentBuilderWidget: React.FC = () => {
         const transition = EVIDENCE_TRANSITIONS[i] ?? 'Also,';
         parts.push(withCitation(withTransition(transition, e.text, SKIP_PREFIX.evidence), e.source));
       });
-    if (texts.reasoning.trim()) parts.push(withTransition('This shows that', texts.reasoning, SKIP_PREFIX.reasoning));
+    if (texts.reasoning.trim()) parts.push(withTransition(tr('This shows that'), texts.reasoning, SKIP_PREFIX.reasoning));
     if (texts.counterclaim.trim()) {
-      parts.push(withTransition('Some may argue that', texts.counterclaim, SKIP_PREFIX.counterclaim));
+      parts.push(withTransition(tr('Some may argue that'), texts.counterclaim, SKIP_PREFIX.counterclaim));
     }
     if (texts.rebuttal.trim()) parts.push(withTransition('However,', texts.rebuttal, SKIP_PREFIX.rebuttal));
     return parts.join(' ');

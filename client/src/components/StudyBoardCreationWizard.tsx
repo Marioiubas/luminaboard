@@ -22,14 +22,14 @@ interface StudyBoardCreationWizardProps {
 }
 
 const SUBJECT_CHIPS = [
-  'Physics',
-  'Calculus',
+  t('Physics'),
+  t('Calculus'),
   'Pre-Calculus',
-  'Biology',
-  'Chemistry',
-  'Computer Science',
-  'Humanities',
-  'General Study',
+  t('Biology'),
+  t('Chemistry'),
+  t('Computer Science'),
+  t('Humanities'),
+  t('General Study'),
 ];
 
 const PAPER_SWATCHES: Array<{
@@ -89,7 +89,7 @@ const PAPER_SWATCHES: Array<{
   },
 ];
 
-const STEP_LABELS = ['Source', 'Title & Subject', 'Paper Style', 'Profile & Create'] as const;
+const STEP_LABELS = [t('Source'), t('Title & Subject'), t('Paper Style'), t('Profile & Create')] as const;
 
 export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> = ({
   rooms,
@@ -102,7 +102,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
 
   const [importRoomCode, setImportRoomCode] = useState('');
   const [title, setTitle] = useState('');
-  const [subject, setSubject] = useState('General Study');
+  const [subject, setSubject] = useState(t('General Study'));
   const [background, setBackground] = useState<BoardBackground>('dots');
   const [studentName, setStudentName] = useState(
     () => localStorage.getItem('luminaboard:student-name') || ''
@@ -132,7 +132,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
   const pickLessonRoom = (rm: RoomSummary) => {
     setImportRoomCode(rm.code);
     setTitle((prev) => prev.trim() || `Study Lab: ${rm.title}`);
-    setSubject(rm.subject || 'General Study');
+    setSubject(rm.subject || t('General Study'));
     if (rm.courseId) setCourseId(rm.courseId);
     markDoneAndGo(1, 2);
   };
@@ -140,7 +140,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
   const handleSubmitCreate = async (skipOptionalProfile = false) => {
     setCreating(true);
     setError(null);
-    const cleanName = (!skipOptionalProfile && studentName.trim()) || 'Student';
+    const cleanName = (!skipOptionalProfile && studentName.trim()) || t('Student');
     if (!skipOptionalProfile && studentName.trim()) {
       localStorage.setItem('luminaboard:student-name', cleanName);
     }
@@ -158,7 +158,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create Study Whiteboard.');
+      if (!res.ok) throw new Error(data.error || t('Failed to create Study Whiteboard.'));
       onCreated(data.studySpace.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Unable to create Study Lab.'));

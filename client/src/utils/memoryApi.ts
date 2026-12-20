@@ -14,7 +14,7 @@ export class MemorySignInRequired extends Error {
   }
 }
 
-async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina couldn’t reach school memory.'): Promise<T> {
+async function call<T>(url: string, init: RequestInit = {}, fallback = t('Lumina couldn’t reach school memory.')): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -51,25 +51,25 @@ export const addMemoryNote = (kind: SchoolMemoryKind, text: string, subject?: st
   call<{ item: SchoolMemoryItem; memory: SchoolMemoryResponse }>(
     '/api/memory',
     { method: 'POST', body: JSON.stringify({ kind, text, subject }) },
-    'Lumina couldn’t save that note.'
+    t('Lumina couldn’t save that note.')
   );
 
 export const deleteMemoryNote = (id: string) =>
-  call<SchoolMemoryResponse>(`/api/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Lumina couldn’t delete that note.');
+  call<SchoolMemoryResponse>(`/api/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, t('Lumina couldn’t delete that note.'));
 
 export const clearMemoryNotes = (kind?: SchoolMemoryKind) =>
   call<SchoolMemoryResponse>(
     kind ? `/api/memory?kind=${encodeURIComponent(kind)}` : '/api/memory',
     { method: 'DELETE' },
-    'Lumina couldn’t clear school memory.'
+    t('Lumina couldn’t clear school memory.')
   );
 
 export const saveTeacherPrefs = (patch: Partial<TeacherPreferences>) =>
-  call<SchoolMemoryResponse>('/api/memory/prefs', { method: 'PUT', body: JSON.stringify(patch) }, 'Lumina couldn’t save your preferences.');
+  call<SchoolMemoryResponse>('/api/memory/prefs', { method: 'PUT', body: JSON.stringify(patch) }, t('Lumina couldn’t save your preferences.'));
 
 export const rememberLesson = (roomCode: string) =>
   call<RememberLessonResult>(
     `/api/rooms/${encodeURIComponent(roomCode)}/remember`,
     { method: 'POST', body: JSON.stringify({}) },
-    'Lumina couldn’t save this lesson.'
+    t('Lumina couldn’t save this lesson.')
   );

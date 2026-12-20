@@ -40,32 +40,32 @@ function renderMathText(text: string): React.ReactNode {
 }
 
 function getStarterPrompts(subject?: string): string[] {
-  const s = (subject || '').toLowerCase();
-  if (s.includes('phys')) {
+  const s = (subject || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (s.includes('phys') || s.includes('φυσικ')) {
     return [
-      'Walk me through the variables on the board',
-      'What common mistake should I watch out for here?',
-      'Give me a quick intuition check on this law',
+      t('Walk me through the variables on the board'),
+      t('What common mistake should I watch out for here?'),
+      t('Give me a quick intuition check on this law'),
     ];
   }
-  if (s.includes('math') || s.includes('calc') || s.includes('alg')) {
+  if (s.includes('math') || s.includes('calc') || s.includes('alg') || s.includes('μαθηματ') || s.includes('αλγεβρ') || s.includes('γεωμετρ') || s.includes('αναλυσ')) {
     return [
-      'Explain the step between the last two lines',
-      'How do I know which formula applies here?',
-      'Give me a simpler practice example first',
+      t('Explain the step between the last two lines'),
+      t('How do I know which formula applies here?'),
+      t('Give me a simpler practice example first'),
     ];
   }
-  if (s.includes('chem') || s.includes('bio')) {
+  if (s.includes('chem') || s.includes('bio') || s.includes('χημει') || s.includes('βιολογ')) {
     return [
-      'Break down this mechanism step by step',
-      'How do these key terms connect together?',
-      'Quiz me with one quick check-in question',
+      t('Break down this mechanism step by step'),
+      t('How do these key terms connect together?'),
+      t('Quiz me with one quick check-in question'),
     ];
   }
   return [
-    'Summarize the key idea on this slide simply',
-    'Walk me through the hardest step here',
-    'Give me one quick check-in question',
+    t('Summarize the key idea on this slide simply'),
+    t('Walk me through the hardest step here'),
+    t('Give me one quick check-in question'),
   ];
 }
 
@@ -108,7 +108,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
   const sendQuestion = async (rawQuestion: string) => {
     const q =
       rawQuestion.trim() ||
-      (pendingCapture ? 'Can you walk me through this part of the board step by step?' : '');
+      (pendingCapture ? t('Can you walk me through this part of the board step by step?') : '');
     if (!q || loading) return;
 
     const userMsg: TutorMessage = {
@@ -156,7 +156,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
       onAddMessage({
         id: `tm-${Math.random().toString(36).slice(2, 9)}`,
         role: 'tutor',
-        text: 'Could not reach the AI Tutor right now—try asking again in a moment.',
+        text: t('Could not reach the AI Tutor right now—try asking again in a moment.'),
         createdAt: Date.now(),
       });
     } finally {

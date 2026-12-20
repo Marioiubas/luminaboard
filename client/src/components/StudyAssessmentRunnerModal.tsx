@@ -109,7 +109,7 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
         }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Grading failed.');
+      if (!res.ok) throw new Error(data.error || t('Grading failed.'));
       setResult({
         attempt: data.attempt,
         addedGaps: data.addedGaps || [],
@@ -131,12 +131,12 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
 
   const modeLabel =
     assessment.mode === 'mock_exam'
-      ? 'Timed Mock Exam'
+      ? t('Timed Mock Exam')
       : assessment.mode === 'practice_test'
-      ? 'Practice Test'
+      ? t('Practice Test')
       : assessment.mode === 'gap_drill'
       ? 'Gap-Closing Drill'
-      : 'Quick Quiz';
+      : t('Quick Quiz');
 
   return (
     <div

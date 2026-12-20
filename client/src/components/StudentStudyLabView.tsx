@@ -309,7 +309,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not generate flashcards.');
+      if (!res.ok) throw new Error(data.error || tr('Could not generate flashcards.'));
       setSpace(data.studySpace);
       setShowFlashcards(true);
       showToast(
@@ -345,7 +345,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not audit derivation steps.');
+      if (!res.ok) throw new Error(data.error || tr('Could not audit derivation steps.'));
       setStepGradeResult(data.result as StepGradeResult);
       setLassoState(null);
       showToast(tr('Step-by-step derivation audit complete!'));
@@ -610,7 +610,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Coach could not respond.');
+      if (!res.ok) throw new Error(data.error || tr('Coach could not respond.'));
       setSpace(data.studySpace);
       setLastCitedNotes(data.citedNotes || []);
       setPendingCapture(null);
@@ -654,7 +654,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Assessment generation failed.');
+      if (!res.ok) throw new Error(data.error || tr('Assessment generation failed.'));
       setSpace(data.studySpace);
       setLassoState(null);
       if (opts?.autoOpen !== false) {
@@ -680,7 +680,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         body: JSON.stringify({ courseId: space.linkedCourseId || undefined }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to pull course exercises.');
+      if (!res.ok) throw new Error(data.error || tr('Failed to pull course exercises.'));
       setSpace(data.studySpace);
       showToast(
         data.addedCount > 0
@@ -717,7 +717,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to build visualization.');
+      if (!res.ok) throw new Error(data.error || tr('Failed to build visualization.'));
       setSpace(data.studySpace);
       setLassoState(null);
       setOpenedArtifact(data.artifact);
@@ -747,14 +747,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Beautifier failed.');
+      if (!res.ok) throw new Error(data.error || tr('Beautifier failed.'));
       const mathEl: MathElement = {
         id: `math-${Math.random().toString(36).slice(2, 9)}`,
         kind: 'math',
         x: Math.round(lassoState.rect.x),
         y: Math.round(lassoState.rect.y),
         latex: data.latex || 'E = mc^2',
-        label: data.label || 'Formatted Equation',
+        label: data.label || tr('Formatted Equation'),
         color: '#312e81',
         fontSize: 28,
         createdAt: Date.now(),
@@ -1581,8 +1581,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           `Summarize key rules from ${space.subject}`,
                           openGaps[0]
                             ? `Explain "${openGaps[0].topic}" simply`
-                            : 'What exam traps should I avoid?',
-                          'Walk me through the main formula step by step',
+                            : tr('What exam traps should I avoid?'),
+                          tr('Walk me through the main formula step by step'),
                         ].map((chip) => (
                           <button
                             key={chip}
@@ -1643,7 +1643,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     e.preventDefault();
                     void askCoach(
                       coachInput.trim() ||
-                        'Explain the highlighted section on my study board using my notes.'
+                        tr('Explain the highlighted section on my study board using my notes.')
                     );
                   }}
                   className="space-y-2 border-t border-slate-200 pt-2.5"
@@ -1721,7 +1721,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           topic: newGapTopic.trim(),
                           description:
                             newGapDesc.trim() ||
-                            'Manually flagged for targeted AI review & drilling.',
+                            tr('Manually flagged for targeted AI review & drilling.'),
                           source: 'student_added',
                           status: 'open',
                           attempts: 0,
@@ -2270,7 +2270,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 void askCoach(
                   cap.extractedText
                     ? `Explain this clearly using my lesson notes: "${cap.extractedText.slice(0, 140)}"`
-                    : 'Walk me through this highlighted region on my study whiteboard.',
+                    : tr('Walk me through this highlighted region on my study whiteboard.'),
                   { capture: cap }
                 );
               }}
@@ -2521,7 +2521,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {
             id: 'sl-coach',
             label: tr('Open AI Study Coach'),
-            group: 'Sidebar Tabs',
+            group: tr('Sidebar Tabs'),
             icon: <MessageSquareText className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2531,7 +2531,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {
             id: 'sl-gaps',
             label: tr('Inspect Open Knowledge Gaps ({openGapsCount})', { openGapsCount: openGaps.length }),
-            group: 'Sidebar Tabs',
+            group: tr('Sidebar Tabs'),
             icon: <Target className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2541,7 +2541,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {
             id: 'sl-practice',
             label: tr('Open Quizzes, Practice Tests & Mock Exams'),
-            group: 'Sidebar Tabs',
+            group: tr('Sidebar Tabs'),
             icon: <FileCheck2 className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2551,7 +2551,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {
             id: 'sl-visuals',
             label: tr('Build Visual Formula Graph or Simulation'),
-            group: 'Sidebar Tabs',
+            group: tr('Sidebar Tabs'),
             icon: <BarChart3 className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2561,42 +2561,42 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {
             id: 'sl-flashcards',
             label: tr('Open Active-Recall Flashcards ({flashcardsCount})', { flashcardsCount: flashcards.length }),
-            group: 'Active Recall',
+            group: tr('Active Recall'),
             icon: <Layers className="h-3.5 w-3.5" />,
             onSelect: () => setShowFlashcards(true),
           },
           {
             id: 'sl-gen-flashcards',
             label: tr('AI Generate New Lesson Flashcards'),
-            group: 'Active Recall',
+            group: tr('Active Recall'),
             icon: <Sparkles className="h-3.5 w-3.5" />,
             onSelect: () => void handleGenerateFlashcards(),
           },
           {
             id: 'sl-import',
             label: tr('Import Lesson Notes, Course Homework, or Paste Text'),
-            group: 'Import',
+            group: tr('Import'),
             icon: <Download className="h-3.5 w-3.5" />,
             onSelect: () => setShowImportModal(true),
           },
           {
             id: 'sl-print',
             label: tr('Print / Save PDF Study Cheat Sheet'),
-            group: 'Export',
+            group: tr('Export'),
             icon: <Printer className="h-3.5 w-3.5" />,
             onSelect: () => printStudyLabCheatSheet(space),
           },
           {
             id: 'sl-md',
             label: tr('Download Cheat Sheet as Markdown (.md)'),
-            group: 'Export',
+            group: tr('Export'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => downloadStudyLabMarkdown(space),
           },
           {
             id: 'sl-tour',
             label: tr('Open Study Lab Walkthrough & Shortcuts'),
-            group: 'Help',
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),

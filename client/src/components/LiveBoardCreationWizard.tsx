@@ -66,15 +66,15 @@ const DELIVERY_MODES: Array<{
 ];
 
 const SUBJECT_SUGGESTIONS = [
-  'Physics',
-  'Calculus',
+  tr('Physics'),
+  tr('Calculus'),
   'Pre-Calculus',
-  'Biology',
-  'Chemistry',
-  'Computer Science',
-  'Environmental Science',
-  'Humanities',
-  'General STEM',
+  tr('Biology'),
+  tr('Chemistry'),
+  tr('Computer Science'),
+  tr('Environmental Science'),
+  tr('Humanities'),
+  tr('General STEM'),
 ];
 
 const PAPER_SWATCHES: Array<{
@@ -115,7 +115,7 @@ const PAPER_SWATCHES: Array<{
   { id: 'chalkboard', label: tr('Dark Chalkboard'), desc: tr('High-contrast chalk board') },
 ];
 
-const WIZARD_STEPS = ['Mode', 'Starter Deck', 'Title & Subject', 'Paper & Launch'] as const;
+const WIZARD_STEPS = [tr('Mode'), tr('Starter Deck'), tr('Title & Subject'), tr('Paper & Launch')] as const;
 
 export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = ({
   templates,
@@ -138,10 +138,10 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
   const [sessionMode, setSessionMode] = useState<SessionMode>(initialMode);
   const [templateId, setTemplateId] = useState<TemplateId | ''>(initialTemplateId);
   const [title, setTitle] = useState(
-    initialTpl ? initialTpl.title : 'Live Classroom Session'
+    initialTpl ? initialTpl.title : tr('Live Classroom Session')
   );
   const [subject, setSubject] = useState(
-    initialTpl ? initialTpl.subject : 'Physics & Kinematics'
+    initialTpl ? initialTpl.subject : tr('Physics & Kinematics')
   );
   const [paperOverride, setPaperOverride] = useState<BoardBackground | 'auto'>('auto');
   const [lockedOnCreate, setLockedOnCreate] = useState(initialMode === 'online');
@@ -201,8 +201,8 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
   const pickDeck = (tpl: TemplateMetadata | null) => {
     if (!tpl) {
       setTemplateId('');
-      setTitle('Open Whiteboard Session');
-      setSubject('General STEM');
+      setTitle(tr('Open Whiteboard Session'));
+      setSubject(tr('General STEM'));
     } else {
       setTemplateId(tpl.id);
       setTitle(tpl.title);

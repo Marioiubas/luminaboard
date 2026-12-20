@@ -89,7 +89,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to generate recap.');
+      if (!res.ok) throw new Error(data.error || t('Failed to generate recap.'));
       setRecap(data.recap);
       setHomework(data.homework);
       setSubmissions([]);

@@ -592,11 +592,11 @@ export const ProbabilityLabWidget: React.FC = () => {
   const tracked = outcomes[safeTrack];
   const observedTracked = total > 0 ? (counts[safeTrack] ?? 0) / total : null;
   const xTitle =
-    mode === 'coin' ? 'Outcome' : mode === 'd6' ? 'Face' : mode === 'two-dice' ? 'Sum of two dice' : 'Sector';
+    mode === 'coin' ? tr('Outcome') : mode === 'd6' ? tr('Face') : mode === 'two-dice' ? tr('Sum of two dice') : tr('Sector');
 
   const lastTrial = display?.trial ?? null;
   const lastText = (() => {
-    if (!lastTrial) return 'No trials yet';
+    if (!lastTrial) return tr('No trials yet');
     const o = outcomes[lastTrial.outcome];
     if (!o) return '';
     if (mode === 'two-dice' && lastTrial.dice) return `${lastTrial.dice[0]} + ${lastTrial.dice[1]} = ${lastTrial.outcome + 2}`;

@@ -104,7 +104,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
         body: JSON.stringify({ roomCode: clean, includeSlides, includeExercises }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not import lesson.');
+      if (!res.ok) throw new Error(data.error || t('Could not import lesson.'));
       const s = data.importedSummary || {};
       onUpdatedStudySpace({
         studySpace: data.studySpace,
@@ -131,13 +131,13 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to pull course exercises.');
+      if (!res.ok) throw new Error(data.error || t('Failed to pull course exercises.'));
       onUpdatedStudySpace({
         studySpace: data.studySpace,
         bannerMessage:
           data.addedCount > 0
             ? `Pulled ${data.addedCount} existing quiz/homework set(s) into your Practice Bank!`
-            : 'All matching course & lesson exercises are already in your Practice Bank.',
+            : t('All matching course & lesson exercises are already in your Practice Bank.'),
       });
       onClose();
     } catch (err) {

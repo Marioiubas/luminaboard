@@ -106,7 +106,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   const isSubjectWidget = Boolean(toolkit);
   const ToolkitComponent = toolkit?.Component;
   const accentDotClass = toolkit?.accentDot || 'bg-indigo-600';
-  const titleText = toolkit?.title || artifact?.title || 'Pinned Widget';
+  const titleText = toolkit?.title || artifact?.title || t('Pinned Widget');
 
   return (
     <div

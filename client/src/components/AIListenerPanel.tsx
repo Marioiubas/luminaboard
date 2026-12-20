@@ -46,30 +46,40 @@ interface AIListenerPanelProps {
   demoAllowed?: boolean;
 }
 
+/** Lower case without Greek accents, so "Προσοχή" and "προσοχη" match the same stem. */
+function foldForTags(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
+}
+
+const GREEK_EXAM = /(εξετασ|διαγωνισμα|τεστ|πανελλαδικ|σημαντικ|θυμηθειτε|θυμησου|προσοχη|προσεξτε|λαθοσ|παγιδα)/;
+const GREEK_CONFUSION = /(μπερδε|χαθηκα|δεν καταλαβ|δεν το πιανω|περιμενε|πωσ γινεται|γιατι )/;
+const GREEK_DEFINITION = /(σημαινει|οριζεται|ορισμοσ|τυποσ|εξισωση)/;
+
 export function autoTagText(speaker: 'teacher' | 'student', text: string): TranscriptTag[] {
   const tags: TranscriptTag[] = [];
-  if (/\b(exam|test|midterm|final|quiz|guaranteed|important|remember|careful|mistake|watch out)\b/i.test(text)) {
+  const folded = foldForTags(text);
+  if (/\b(exam|test|midterm|final|quiz|guaranteed|important|remember|careful|mistake|watch out)\b/i.test(text) || GREEK_EXAM.test(folded)) {
     tags.push('exam_hint', 'emphasis');
   }
   if (speaker === 'student' || /\?/.test(text)) {
     tags.push('student_question');
   }
-  if (/\b(confused|lost|wait|don't get|why does|how come)\b/i.test(text)) {
+  if (/\b(confused|lost|wait|don't get|why does|how come)\b/i.test(text) || GREEK_CONFUSION.test(folded)) {
     tags.push('confusion');
   }
-  if (/\b(means|defined as|formula|equation)\b/i.test(text)) {
+  if (/\b(means|defined as|formula|equation)\b/i.test(text) || GREEK_DEFINITION.test(folded)) {
     tags.push('definition');
   }
   return Array.from(new Set(tags));
 }
 
 function getDemoLectureClip(subject: string): Array<{ speaker: 'teacher' | 'student'; text: string }> {
-  const lower = subject.toLowerCase();
-  if (/bio|mitosis|cell/.test(lower)) {
+  const lower = foldForTags(subject);
+  if (/bio|mitosis|cell|βιολογ|μιτωσ/.test(lower)) {
     return [
       {
         speaker: 'teacher',
-        text: 'Remember this for Friday’s exam: DNA replication happens in S-phase BEFORE mitosis even starts.',
+        text: t('Remember this for Friday’s exam: DNA replication happens in S-phase BEFORE mitosis even starts.'),
       },
       {
         speaker: 'student',
@@ -77,15 +87,15 @@ function getDemoLectureClip(subject: string): Array<{ speaker: 'teacher' | 'stud
       },
       {
         speaker: 'teacher',
-        text: 'Great catch! Careful on that common test trap — cohesin proteins only cleave at the start of Anaphase.',
+        text: t('Great catch! Careful on that common test trap — cohesin proteins only cleave at the start of Anaphase.'),
       },
     ];
   }
-  if (/trig|wave|math|calc/.test(lower)) {
+  if (/trig|wave|math|calc|μαθηματ|τριγωνομετρ|αναλυσ/.test(lower)) {
     return [
       {
         speaker: 'teacher',
-        text: 'This is crucial for the quiz: doubling angular frequency omega cuts the period T in HALF, not double.',
+        text: t('This is crucial for the quiz: doubling angular frequency omega cuts the period T in HALF, not double.'),
       },
       {
         speaker: 'student',
@@ -93,14 +103,14 @@ function getDemoLectureClip(subject: string): Array<{ speaker: 'teacher' | 'stud
       },
       {
         speaker: 'teacher',
-        text: 'Watch what happens when peaks meet troughs at 180 degrees phase difference — they cancel pointwise.',
+        text: t('Watch what happens when peaks meet troughs at 180 degrees phase difference — they cancel pointwise.'),
       },
     ];
   }
   return [
     {
       speaker: 'teacher',
-      text: 'Important exam alert: horizontal velocity vx stays constant the entire flight because gravity only pulls vertically.',
+      text: t('Important exam alert: horizontal velocity vx stays constant the entire flight because gravity only pulls vertically.'),
     },
     {
       speaker: 'student',
@@ -108,7 +118,7 @@ function getDemoLectureClip(subject: string): Array<{ speaker: 'teacher' | 'stud
     },
     {
       speaker: 'teacher',
-      text: 'Watch out for that classic trap — vertical velocity is zero at the peak, while vx keeps carrying it forward!',
+      text: t('Watch out for that classic trap — vertical velocity is zero at the peak, while vx keeps carrying it forward!'),
     },
   ];
 }

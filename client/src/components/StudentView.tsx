@@ -1430,7 +1430,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {
             id: 'st-watch',
             label: tr('Switch to Watch Mode (Read-Only Live View)'),
-            group: 'Board Mode',
+            group: tr('Board Mode'),
             icon: <Eye className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool('view'),
           },
@@ -1438,14 +1438,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
             id: 'st-notes',
             label: tr('Switch to My Private Notes Layer'),
             description: tr('Draw private ink & pin sticky notes only you see'),
-            group: 'Board Mode',
+            group: tr('Board Mode'),
             icon: <Pen className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool(lastPrivateTool),
           },
           {
             id: 'st-lost',
             label: tr('Tap Lost on Board (Anonymous Signal)'),
-            group: 'Live Interaction',
+            group: tr('Live Interaction'),
             icon: <Flame className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool('student-lost-pin'),
           },
@@ -1463,7 +1463,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {
             id: 'st-intel',
             label: tr('View Translated Classroom Intelligence & Exam Signals'),
-            group: 'Sidebar',
+            group: tr('Sidebar'),
             icon: <Radio className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -1473,7 +1473,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {
             id: 'st-pack',
             label: tr('Open Study Pack (Export Notes / PDF)'),
-            group: 'Export & Study',
+            group: tr('Export & Study'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => {
               if (!roomState.examLockActive) setShowStudyPack(true);
@@ -1485,7 +1485,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   id: 'st-study-lab',
                   label: tr('Continue Lesson in Personal Study Lab'),
                   description: tr('Carry today’s board slides & your private stickies into Self-Study'),
-                  group: 'Export & Study',
+                  group: tr('Export & Study'),
                   icon: <Target className="h-3.5 w-3.5" />,
                   onSelect: () => void handleContinueInStudyLab(),
                 },
@@ -1494,7 +1494,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {
             id: 'st-tour',
             label: tr('Open Student Companion Walkthrough'),
-            group: 'Help',
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),

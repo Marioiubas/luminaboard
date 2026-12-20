@@ -66,7 +66,7 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
     {
       id: 'dashboard',
       label: t('Interactive Graph'),
-      sub: 'Charts & live sliders',
+      sub: t('Charts & live sliders'),
       icon: <BarChart3 className="w-4 h-4" />,
       accent: 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100',
     },
@@ -80,7 +80,7 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
     {
       id: 'notes',
       label: t('Clean Notes'),
-      sub: 'Summary & flashcards',
+      sub: t('Summary & flashcards'),
       icon: <BookOpenCheck className="w-4 h-4" />,
       accent: 'text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100',
     },

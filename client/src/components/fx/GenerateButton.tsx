@@ -2,6 +2,7 @@ import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { ThinkingOrb } from './ThinkingOrb';
 import './fx.css';
+import { t as tr } from '../../i18n';
 
 /**
  * GenerateButton — prismatic AI "generate" control.
@@ -47,7 +48,7 @@ export const GenerateButton = React.forwardRef<HTMLButtonElement, GenerateButton
   },
   ref,
 ) {
-  const content = children ?? 'Generate';
+  const content = children ?? tr('Generate');
   const text = typeof content === 'string' || typeof content === 'number' ? String(content) : null;
   const isSm = size === 'sm';
   const iconPx = isSm ? 14 : 16;

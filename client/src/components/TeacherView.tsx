@@ -678,7 +678,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       });
       const data = (await res.json()) as { latex?: string; label?: string; error?: string };
       if (!res.ok || !data.latex) {
-        throw new Error(data.error || 'Failed to beautify selection');
+        throw new Error(data.error || t('Failed to beautify selection'));
       }
       const mathEl: MathElement = {
         id: `math-${Math.random().toString(36).slice(2, 9)}`,
@@ -700,7 +700,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       setLassoState(null);
       setActiveTool('pen');
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Beautifier failed');
+      setAiError(err instanceof Error ? err.message : t('Beautifier failed'));
     } finally {
       setAiLoading(null);
     }
@@ -1105,8 +1105,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     roomState.sessionMode === 'tutoring'
       ? '1-on-1 Tutoring'
       : roomState.sessionMode === 'online'
-      ? 'Online Cohort'
-      : 'Classroom';
+      ? t('Online Cohort')
+      : t('Classroom');
 
   const switchToPage = (pageId: string) => {
     if (pageId !== currentPage.id) {
@@ -1185,7 +1185,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
 
     if (result.error && a.kind === 'none') {
-      patchVoiceToast(id, { status: 'error', title: a.reply || 'Something went wrong', detail: result.error });
+      patchVoiceToast(id, { status: 'error', title: a.reply || t('Something went wrong'), detail: result.error });
       return;
     }
 
@@ -1207,7 +1207,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const before = new Set(pageIds);
         createSnapshot(currentPage.title, true);
         send({ type: 'board:page_add', title: a.title, background: currentPage.background });
-        return done(a.title ? `Added slide “${a.title}”` : 'Added a new slide', () => removeSlidesAddedSince(before, here));
+        return done(a.title ? `Added slide “${a.title}”` : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
@@ -1234,7 +1234,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           createdAt: Date.now(),
         };
         send({ type: 'board:element_add', pageId: here, element });
-        return done('Wrote it on the board', () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+        return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
       }
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
@@ -1251,7 +1251,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           patchVoiceToast(id, {
             status: 'thinking',
             title: tr('Writing a {count}-question quick test{about}…', { count, about }),
-            detail: delivery === 'devices' ? 'It goes to students’ devices when ready.' : 'It opens on your screen when ready.',
+            detail: delivery === 'devices' ? t('It goes to students’ devices when ready.') : t('It opens on your screen when ready.'),
           });
           send({ type: 'live:quick_test', id, topic: a.topic, questionCount: count, delivery });
           voiceTimersRef.current.set(
@@ -1263,7 +1263,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           );
         };
         if (delivery === 'devices') {
-          return sendingToStudents(`Send a ${count}-question quick test${about} to students’ devices?`, 'Send', start);
+          return sendingToStudents(`Send a ${count}-question quick test${about} to students’ devices?`, t('Send'), start);
         }
         return start();
       }
@@ -1276,7 +1276,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const show = a.show !== false;
         if (quiz.revealed === show) return info(show ? 'The answers are already showing' : 'The answers are already hidden');
         send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: show });
-        return done(show ? 'Showing the answers' : 'Hid the answers', () =>
+        return done(show ? t('Showing the answers') : t('Hid the answers'), () =>
           send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: !show })
         );
       }
@@ -1288,7 +1288,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'lesson_handout': {
         setShowHandout(true);
-        return done('Opened the lesson handout', () => setShowHandout(false));
+        return done(t('Opened the lesson handout'), () => setShowHandout(false));
       }
       case 'start_timer': {
         const sec = a.seconds || 60;
@@ -1305,7 +1305,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!prev) return info('No timer is running');
         send({ type: 'timer:clear' });
         const left = prev.endsAt ? Math.max(1, Math.round((prev.endsAt - Date.now()) / 1000)) : prev.remainingSeconds;
-        return done('Stopped the timer', () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
+        return done(t('Stopped the timer'), () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
       }
       case 'spotlight_student': {
         const match = findMiniBoardStudent(a.studentName || '');
@@ -1316,7 +1316,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             names.length ? `Mini-boards: ${names.slice(0, 6).join(', ')}` : 'Open Mini-boards so students can send their work.'
           );
         }
-        return sendingToStudents(`Show ${match.name}’s work to the whole class?`, 'Show', () => {
+        return sendingToStudents(`Show ${match.name}’s work to the whole class?`, t('Show'), () => {
           const before = new Set(roomStateRef.current?.pages.map((p) => p.id) || pageIds);
           createSnapshot(currentPage.title, true);
           send({ type: 'miniboard:spotlight', studentClientId: match.clientId, anonymous: false });
@@ -1327,7 +1327,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!openedArtifact) return info('Nothing open to share', 'Open a quiz or handout first, then say “share this”.');
         const art = openedArtifact;
         const prevActive = roomState.activeArtifactId;
-        return sendingToStudents(`Send “${art.title}” to every student?`, 'Send', () => {
+        return sendingToStudents(`Send “${art.title}” to every student?`, t('Send'), () => {
           send({ type: 'ai:focus_artifact', artifactId: art.id });
           done(`Sent “${art.title}” to students`, () => send({ type: 'ai:focus_artifact', artifactId: prevActive || null }));
         });
@@ -1335,22 +1335,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'show_notes': {
         const first = roomState.liveNotes?.pageIds.find((pid) => pageIds.includes(pid));
         if (!first) return info('No notes slide yet', 'Notes appear once Lumina hears some teaching.');
-        return goTo(first, 'Showing the live notes');
+        return goTo(first, t('Showing the live notes'));
       }
       case 'close': {
         if (openedArtifactId) {
           const reopen = openedArtifactId;
           setOpenedArtifactId(null);
-          return done('Closed it', () => setOpenedArtifactId(reopen));
+          return done(t('Closed it'), () => setOpenedArtifactId(reopen));
         }
         if (showHandout) {
           setShowHandout(false);
-          return done('Closed the handout', () => setShowHandout(true));
+          return done(t('Closed the handout'), () => setShowHandout(true));
         }
         if (clusterPageId) {
           const reopen = clusterPageId;
           setClusterPageId(null);
-          return done('Closed sticky grouping', () => setClusterPageId(reopen));
+          return done(t('Closed sticky grouping'), () => setClusterPageId(reopen));
         }
         return info('Nothing is open');
       }
@@ -1363,18 +1363,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           lastVoiceUndoIdRef.current = null;
           const what = voiceToastsRef.current.find((t) => t.id === lastId)?.title;
           if (what) patchVoiceToast(lastId, { status: 'info', title: tr('Undone: {what}', { what }), canUndo: false });
-          return done(what ? `Undid “${what}”` : 'Undid the last voice action');
+          return done(what ? `Undid “${what}”` : t('Undid the last voice action'));
         }
         send({ type: 'board:undo', pageId: here });
-        return done('Undid the last change on this slide');
+        return done(t('Undid the last change on this slide'));
       }
       case 'pause_listening': {
         setLivePaused(true);
-        return done('Paused listening', () => setLivePaused(false), 'Press Resume to start again.');
+        return done(t('Paused listening'), () => setLivePaused(false), t('Press Resume to start again.'));
       }
       case 'end_live_lesson': {
         setLiveLesson(false);
-        return done('Ended the live lesson', () => setLiveLesson(true), 'Your notes are kept.');
+        return done('Ended the live lesson', () => setLiveLesson(true), t('Your notes are kept.'));
       }
       case 'confirm':
       case 'cancel': {
@@ -2987,7 +2987,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-pen',
             label: tr('Select Pen Tool'),
-            group: 'Board Tools',
+            group: t('Board Tools'),
             shortcut: 'P',
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('pen'),
@@ -2996,7 +2996,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             id: 't-lasso',
             label: tr('Select AI Lasso Tool'),
             description: tr('Capture handwritten notes into Quiz, Graph, Animation, or Clean Math'),
-            group: 'Board Tools',
+            group: t('Board Tools'),
             shortcut: 'L',
             icon: <Sparkles className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('ai-lasso'),
@@ -3005,7 +3005,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             id: 't-select',
             label: tr('Select & Move Tool'),
             description: tr('Move, duplicate, recolour or delete anything on the board'),
-            group: 'Board Tools',
+            group: t('Board Tools'),
             shortcut: 'V',
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('select'),
@@ -3013,7 +3013,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-sticky',
             label: tr('Sticky Note Tool'),
-            group: 'Board Tools',
+            group: t('Board Tools'),
             shortcut: 'N',
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('sticky'),
@@ -3021,7 +3021,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-axes',
             label: tr('Draw Coordinate Axes'),
-            group: 'Board Tools',
+            group: t('Board Tools'),
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('axes'),
           },
@@ -3046,7 +3046,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-live',
-            label: liveOn ? 'End Live Lesson' : 'Start Live Lesson',
+            label: liveOn ? 'End Live Lesson' : t('Start Live Lesson'),
             description: tr('Lumina listens while you teach and writes notes on the board'),
             group: 'AI Studio',
             icon: <Radio className="h-3.5 w-3.5" />,
@@ -3070,7 +3070,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-listener',
             label: tr('Open AI Listener & Blind Spots'),
-            group: 'Panels',
+            group: t('Panels'),
             icon: <AudioLines className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -3080,7 +3080,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-pulse',
             label: tr('Open Student Pulse & Q&A'),
-            group: 'Panels',
+            group: t('Panels'),
             icon: <Users className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -3104,35 +3104,35 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-invite',
             label: tr('Show Room Code & QR Invite'),
-            group: 'Class',
+            group: t('Class'),
             icon: <QrCode className="h-3.5 w-3.5" />,
             onSelect: () => setShowInviteModal(true),
           },
           {
             id: 't-import-book',
             label: tr('Import Book, PDF, or Paper'),
-            group: 'Insert',
+            group: t('Insert'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => setShowBookImporter(true),
           },
           {
             id: 't-recap',
             label: tr('Generate Class Recap & Homework Link'),
-            group: 'Class',
+            group: t('Class'),
             icon: <PlayCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowRecapModal(true),
           },
           {
             id: 't-qbank',
             label: tr('Open Exit-Ticket & Course Question Bank'),
-            group: 'Class',
+            group: t('Class'),
             icon: <Sparkles className="h-3.5 w-3.5" />,
             onSelect: () => setShowQuestionBank(true),
           },
           {
             id: 't-tour',
             label: tr('Open Teaching Guide & Keyboard Shortcuts'),
-            group: 'Help',
+            group: t('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
@@ -3150,7 +3150,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           ...roomState.pages.map((pg, idx): CommandItem => ({
             id: `slide-${pg.id}`,
             label: tr('Jump to Slide {v}: {title}', { v: idx + 1, title: pg.title }),
-            group: 'Slides',
+            group: t('Slides'),
             icon: <Clock className="h-3.5 w-3.5" />,
             onSelect: () => switchToPage(pg.id),
           })),

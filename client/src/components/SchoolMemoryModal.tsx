@@ -71,9 +71,9 @@ const TABS: Array<{ kind: Tab; label: string; icon: React.ReactNode; empty: stri
 ];
 
 function sourceLabel(item: SchoolMemoryItem): string {
-  if (item.source === 'quiz') return item.roomTitle ? `From quiz answers · ${item.roomTitle}` : 'From quiz answers';
-  if (item.source === 'lesson') return item.roomTitle ? `Learned in ${item.roomTitle}` : 'Learned in a lesson';
-  return item.createdByName ? `Added by ${item.createdByName}` : 'Added by a teacher';
+  if (item.source === 'quiz') return item.roomTitle ? `From quiz answers · ${item.roomTitle}` : tr('From quiz answers');
+  if (item.source === 'lesson') return item.roomTitle ? `Learned in ${item.roomTitle}` : tr('Learned in a lesson');
+  return item.createdByName ? `Added by ${item.createdByName}` : tr('Added by a teacher');
 }
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
@@ -185,7 +185,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
       setSaveResult(
         n
           ? { ok: true, text: `Saved ${parts.join(', ')}.${res.note ? ` ${res.note}` : ''}` }
-          : { ok: false, text: res.note || 'Nothing new to remember yet.' }
+          : { ok: false, text: res.note || tr('Nothing new to remember yet.') }
       );
       apply(await fetchMemory());
     });

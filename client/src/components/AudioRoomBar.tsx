@@ -183,7 +183,7 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
     setMicWarning(null);
     if (typeof window !== 'undefined' && !window.isSecureContext) {
       setMicWarning(
-        'Microphone access requires HTTPS on remote hosts — joined audio room in listen-only mode.'
+        tr('Microphone access requires HTTPS on remote hosts — joined audio room in listen-only mode.')
       );
       setJoined(true);
       setMuted(true);
@@ -199,7 +199,7 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
         setMicWarning('Listen-only mode (no mic API available).');
       }
     } catch {
-      setMicWarning('Mic permission unavailable — joined audio room in listen-only mode.');
+      setMicWarning(tr('Mic permission unavailable — joined audio room in listen-only mode.'));
     }
     setJoined(true);
     setMuted(false);

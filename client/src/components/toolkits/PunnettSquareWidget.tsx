@@ -24,8 +24,8 @@ const PRESETS: Preset[] = [
 ];
 
 const DEFAULT_TRAITS: Trait[] = [
-  { dominant: 'Tall', recessive: 'Short' },
-  { dominant: 'Yellow', recessive: 'Green' },
+  { dominant: tr('Tall'), recessive: tr('Short') },
+  { dominant: tr('Yellow'), recessive: tr('Green') },
 ];
 
 /** Phenotype colour classes: 0 = all dominant … 3 = all recessive. */

@@ -31,8 +31,8 @@ const INITIAL_VISIBLE_COUNT = 12;
 
 function modeLabel(mode?: RoomSummary['sessionMode']): string | null {
   if (mode === 'tutoring') return '1-on-1';
-  if (mode === 'online') return 'Online';
-  if (mode === 'classroom') return 'Classroom';
+  if (mode === 'online') return tr('Online');
+  if (mode === 'classroom') return tr('Classroom');
   return null;
 }
 

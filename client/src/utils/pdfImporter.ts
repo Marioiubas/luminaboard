@@ -49,7 +49,7 @@ export async function importImageFile(file: File): Promise<ImportedSlidePayload>
   const ctx = cv.getContext('2d')!;
   ctx.drawImage(img, 0, 0, w, h);
 
-  const cleanName = file.name.replace(/\.[^.]+$/, '') || 'Image Slide';
+  const cleanName = file.name.replace(/\.[^.]+$/, '') || t('Image Slide');
   return {
     title: cleanName.slice(0, 28),
     background: 'white',

@@ -67,8 +67,8 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
       id: 'auto',
       name: 'Auto (Recommended)',
       desc: demoAllowed
-        ? 'Uses Gemini → Claude if keys are present, else Smart Demo Engine.'
-        : 'Uses Gemini → Claude, with the school’s server key or your own.',
+        ? t('Uses Gemini → Claude if keys are present, else Smart Demo Engine.')
+        : t('Uses Gemini → Claude, with the school’s server key or your own.'),
     },
     { id: 'gemini', name: 'Google Gemini', desc: t('Multimodal vision + fast structured generation.') },
     { id: 'anthropic', name: 'Anthropic Claude', desc: t('High-reasoning vision + interactive HTML5 sims.') },

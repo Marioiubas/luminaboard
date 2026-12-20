@@ -1,4 +1,3 @@
-import { t as tr } from '../i18n';
 /**
  * calcEngine — a small, safe (no eval / new Function) expression compiler used by the
  * subject toolkit widgets (graphing + scientific calculator + unit converter).
@@ -10,6 +9,7 @@ import { t as tr } from '../i18n';
  *  - factorial (n!), prefix √, unicode operators (× ÷ − π √ ² ³)
  *  - friendly error messages for students
  */
+import { t as tr } from '../i18n';
 
 export type AngleMode = 'rad' | 'deg';
 
@@ -414,7 +414,7 @@ export type CompileResult =
 export function compileExpression(expr: string, options: CompileOptions = {}): CompileResult {
   try {
     if (!expr.trim()) return { ok: false, error: 'Enter an expression' };
-    if (expr.length > 500) return { ok: false, error: 'Expression is too long' };
+    if (expr.length > 500) return { ok: false, error: tr('Expression is too long') };
     const tokens = tokenize(expr);
 
     if (options.autoCloseParens) {
@@ -436,7 +436,7 @@ export function compileExpression(expr: string, options: CompileOptions = {}): C
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof CalcError ? err.message : 'Could not read this expression',
+      error: err instanceof CalcError ? err.message : tr('Could not read this expression'),
     };
   }
 }
