@@ -1,6 +1,8 @@
 import React from 'react';
 import { Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
 import { t as tr } from '../i18n';
+import { latexToHtml } from '../utils/latex';
+import type { VoiceAction } from '@shared/types';
 
 export type VoiceToastStatus = 'thinking' | 'done' | 'confirm' | 'info' | 'error';
 
@@ -21,6 +23,8 @@ export interface VoiceToast {
   createdAt: number;
   /** One step of a several-step command: shown only when it needs an answer or went wrong. */
   step?: boolean;
+  /** Heard without "Lumina": the card shows the sentence as said. */
+  overheard?: boolean;
 }
 
 /** Keeps the last two cards plus any step still waiting, before a new card is added. */
@@ -68,13 +72,15 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
             <div className="min-w-0 flex-1">
               {t.heard && (
               <p className="truncate text-[11px] text-slate-500" title={t.heard}>
-                {tr('“Lumina, {heard}”', { heard: t.heard })}
+                {t.overheard ? tr('Heard: “{heard}”', { heard: t.heard }) : tr('“Lumina, {heard}”', { heard: t.heard })}
               </p>
               )}
               <p className="text-sm font-semibold leading-snug text-slate-900">{t.title}</p>
               {t.detail && <p className="mt-0.5 text-xs leading-snug text-slate-600">{t.detail}</p>}
               {t.status === 'confirm' && (
-                <p className="mt-0.5 text-[11px] text-slate-500">{tr('Say “Lumina, yes” or “Lumina, cancel”.')}</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {t.overheard ? tr('Say “yes”, or just carry on.') : tr('Say “Lumina, yes” or “Lumina, cancel”.')}
+                </p>
               )}
             </div>
             <div className="flex flex-shrink-0 items-center gap-1">
@@ -110,6 +116,58 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
           </div>
         </div>
       ))}
+    </div>
+  );
+};
+
+/**
+ * Follow-along: while the teacher explains, Lumina offers the formula or graph being talked about.
+ * Nothing reaches the board until the teacher places it; the card fades by itself.
+ */
+export const FollowAlongOffer: React.FC<{ heard: string; action: VoiceAction; onPlace: () => void; onDismiss: () => void }> = ({
+  heard,
+  action,
+  onPlace,
+  onDismiss,
+}) => {
+  const isFormula = action.kind === 'write_formula' && action.latex;
+  return (
+    <div
+      role="region"
+      aria-label={tr('Lumina suggests')}
+      className="pointer-events-auto fixed bottom-24 right-4 z-[65] w-[min(320px,calc(100vw-32px))] rounded-xl border border-violet-200 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur"
+    >
+      <div className="flex items-start gap-2">
+        <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-violet-600" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">{tr('Lumina suggests')}</p>
+          {isFormula ? (
+            <div className="mt-1 overflow-x-auto text-base text-slate-900" dangerouslySetInnerHTML={{ __html: latexToHtml(action.latex || '', { display: true }) }} />
+          ) : (
+            <p className="mt-0.5 text-sm font-semibold leading-snug text-slate-900">
+              {action.kind === 'draw_diagram' ? tr('Graph: {what}', { what: action.label || action.text || '' }) : action.label || action.text}
+            </p>
+          )}
+          <p className="mt-1 truncate text-[11px] text-slate-500" title={heard}>
+            {tr('From: “{heard}”', { heard })}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={tr('Dismiss')}
+          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={onPlace}
+        className="mt-2 h-8 w-full rounded-lg bg-violet-600 text-xs font-semibold text-white hover:bg-violet-700"
+      >
+        {tr('Place on board')}
+      </button>
     </div>
   );
 };

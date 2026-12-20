@@ -81,3 +81,37 @@ they never draw on the board by themselves. Off by default because it can feel b
 2. **"Follow along" offers:** build it in this phase (off by default), or leave it for later?
 3. **Default:** listening for instructions on for every live lesson, or a switch the teacher
    turns on? Suggestion: on, with the switch in the live bar.
+
+## Built as (Phase 12)
+
+Decisions taken: act at once when sure, ask with a chip when not; listening for instructions is
+on by default with a switch in the live bar; follow-along is built and off by default.
+
+- **Pre-check in the browser** (`shared/addressee.ts`, `overheardCandidate`). Accent-free
+  matching of singular Greek imperatives (a list, plus the regular -σε/-ψε/-ξε form minus common
+  past tenses), noun commands («επόμενη διαφάνεια», «αναίρεση»), «ας…/πάμε να…/θα…» about the
+  board, requests («μπορείς να…», «θέλω…») and the English equivalents. Dropped before any AI
+  call: plurals and «παιδιά» (the class), a student's name at the start (from the room's
+  student list, by name stem), notebooks, and everything else. Fillers («οκ», «λοιπόν», «τώρα»)
+  and a leading «για» are skipped. The labelled set (`tests/fixtures/overheardSet.ts`, 122
+  sentences, Greek and English) is a unit test: every instruction passes, at most 15% of other
+  talk reaches the AI (today: none of it).
+- **Who is this for** (`interpretOverheard` in `server/ai/voiceCommandEngine.ts`, prompt
+  `overheard@…`). No rules: the AI sees the sentence, the last four lesson sentences and the
+  board, and answers `{for, sure, steps, say}` (plus `offer` with follow-along). Separate budget:
+  20 overheard calls a minute per room, over that they are dropped quietly. Without an AI key
+  nothing is acted on.
+- **In the lesson** (`TeacherView.handleHeard`). Every sentence still goes to the notes. A
+  candidate is sent with `overheard: true`; no spinner while it is judged. For Lumina and sure
+  ≥ 0.75: done at once, the card shows «Άκουσα: "…"» with Undo. 0.45–0.75: a «Να το κάνω;» chip
+  that fades after 6 s. Lower, or for anyone else: nothing. Short instructions finish on the
+  pause like «Λούμινα …» commands. A plain «ναι» / «όχι» answers any question Lumina is waiting
+  on, without the name. The live bar says «Ακούει όλα» and has the switch.
+- **Follow-along.** With «Προτάσεις τύπων και γραφικών» on, an explanation with maths in it may
+  bring a «Η Λούμινα προτείνει» card (formula or graph). It is placed only with «Στον πίνακα» and
+  fades in 20 s. At most one request every 10 s and one card every 25 s.
+- **Tests.** `tests/addressee.test.ts` (pre-check on the labelled set, yes/no, reading the AI's
+  answer). E2E with a simulated microphone in Greek and English (48 checks): lesson talk, class
+  and named-student talk not sent; a sure instruction done in about 0.5 s plus the AI's time; a
+  "for a student" verdict ignored; chip + plain «ναι»; chip fading; plain «όχι»; low confidence
+  ignored; follow-along offer placed only on click; switch off; settings remembered.
