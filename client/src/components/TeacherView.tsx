@@ -24,6 +24,7 @@ import {
   VoiceCommandResult,
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
+import { useDemoAllowed } from '../utils/serverFlags';
 import { loadAISettings, saveAISettings } from '../utils/aiSettingsStorage';
 import {
   buildSlideFromResponse,
@@ -156,7 +157,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showHeatmap, setShowHeatmap] = useState(true);
   const [drawOverWidgets, setDrawOverWidgets] = useState(false);
 
-  const [aiSettings, setAiSettings] = useState<AISettings>(loadAISettings);
+  const [storedAiSettings, setAiSettings] = useState<AISettings>(loadAISettings);
+  const demoAllowed = useDemoAllowed(roomState?.demo);
+  /** A saved "Smart Demo Engine" choice never applies in a real production lesson. */
+  const aiSettings = useMemo<AISettings>(
+    () =>
+      storedAiSettings.provider === 'demo' && !demoAllowed
+        ? { ...storedAiSettings, provider: 'auto' }
+        : storedAiSettings,
+    [storedAiSettings, demoAllowed]
+  );
   const [showAISettings, setShowAISettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showStudyPack, setShowStudyPack] = useState(false);
@@ -1421,6 +1431,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           >
             {roomState.title}
           </h1>
+          {roomState.demo && (
+            <span
+              title="Demo lesson: sample content may appear when the AI can't answer"
+              className="inline-flex h-6 flex-shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-2 text-xs font-semibold text-violet-700"
+            >
+              Demo
+            </span>
+          )}
           <span
             title={connected ? `Connected · ${sessionModeLabel}` : 'Reconnecting'}
             className={`inline-flex h-6 flex-shrink-0 items-center gap-1.5 rounded-full border px-2 font-mono text-xs font-medium tabular-nums ${
@@ -2179,6 +2197,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 speechStatus={liveSpeech.status}
                 interim={liveSpeech.interim}
                 speechError={liveSpeech.error}
+                connected={connected}
                 lastHeard={lastHeard}
                 paused={livePaused}
                 lang={speechLang}
@@ -2579,6 +2598,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   transcript={roomState.transcript}
                   intelligence={roomState.intelligence}
                   aiSettings={aiSettings}
+                  demoAllowed={demoAllowed}
                   onToggleListener={(active) => setLiveLesson(active)}
                   onAddTranscriptSegment={(segment) =>
                     send({ type: 'listener:transcript_add', segment })

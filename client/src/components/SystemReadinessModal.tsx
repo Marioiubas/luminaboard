@@ -197,6 +197,31 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                     />
                   </div>
                 </div>
+
+                {status.ai.schoolUsage && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-600">
+                      <span>
+                        AI allowance for {status.ai.schoolUsage.schoolLabel} ({status.ai.schoolUsage.used} /{' '}
+                        {status.ai.schoolUsage.limit} units today)
+                      </span>
+                      <span className="font-semibold text-slate-800">
+                        {status.ai.schoolUsage.remaining} left · resets at midnight UTC
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-emerald-600 transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.round((status.ai.schoolUsage.used / Math.max(1, status.ai.schoolUsage.limit)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Live notes and voice commands use 1 unit each; full AI generations use 3.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Row 2: 2x2 Infrastructure Checklist */}

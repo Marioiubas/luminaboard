@@ -50,6 +50,8 @@ import {
   createCorsMiddleware,
   generalApiRateLimiter,
   getClientAiQuotaStatus,
+  getClientIp,
+  setAIContextResolver,
   getCorsMode,
   getRateLimitConfig,
   getRtcConfig,
@@ -86,6 +88,8 @@ import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb } from './db';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
+import { PROMPT_VERSIONS } from './prompts';
+import { AIRunContext, setAIUserLookup, contextForRequest, demoContentAllowed, flushAIUsage, getAIUsage } from './aiContext';
 import { attachWebSocketServer } from './wsHandler';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -105,6 +109,23 @@ app.use(createCorsMiddleware());
 app.use(express.json({ limit: '15mb' }));
 app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
+
+/** Whose school an AI request counts against: the signed-in teacher, else the classroom's owner. */
+function resolveAIContext(req: express.Request): AIRunContext {
+  const body = (req.body || {}) as { roomCode?: unknown };
+  const code =
+    (typeof req.params?.code === 'string' && req.params.code) ||
+    (typeof body.roomCode === 'string' && body.roomCode) ||
+    '';
+  const room = code ? roomManager.getRoom(code.trim().toUpperCase()) : undefined;
+  return contextForRequest(
+    req,
+    getClientIp(req),
+    room ? { code: room.code, ownerUserId: roomManager.getOwnerUserId(room.code), demo: room.demo } : undefined
+  );
+}
+setAIContextResolver(resolveAIContext);
+setAIUserLookup((id) => luminaDb.findUserById(id));
 registerAuthRoutes(app, authRateLimiter);
 
 function paramStr(val: string | string[] | undefined): string {
@@ -148,6 +169,7 @@ app.get('/api/health', (req, res) => {
       hasError: Boolean(sync.lastError),
     },
     version: '1.0.0',
+    promptVersions: PROMPT_VERSIONS,
     db: dbStats,
     ai: {
       ...aiStatus,
@@ -155,6 +177,8 @@ app.get('/api/health', (req, res) => {
       dailyQuotaUsed: quota.used,
       dailyQuotaRemaining: quota.remaining,
       dailyQuotaResetsAt: quota.resetsAt,
+      schoolUsage: getAIUsage(resolveAIContext(req).schoolKey, resolveAIContext(req).schoolLabel),
+      demoContent: demoContentAllowed(),
     },
     auth: {
       requireAuth: isRequireAuthEnabled(),
@@ -179,7 +203,19 @@ app.get('/api/rtc/config', (_req, res) => {
 });
 
 app.get('/api/ai/usage', (req, res) => {
-  res.json(getClientAiQuotaStatus(req as RequestWithAuth));
+  const ctx = resolveAIContext(req);
+  res.json({ ...getClientAiQuotaStatus(req as RequestWithAuth), school: getAIUsage(ctx.schoolKey, ctx.schoolLabel) });
+});
+
+/** The browser reports errors it caught so they show up in the server logs. */
+app.post('/api/client-errors', (req, res) => {
+  const body = (req.body || {}) as { message?: unknown; source?: unknown; stack?: unknown; url?: unknown };
+  const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').slice(0, n) : '');
+  const message = clip(body.message, 300);
+  if (message) {
+    console.warn(`[client-error] ${clip(body.source, 40) || 'window'}: ${message} @ ${clip(body.url, 120)} ${clip(body.stack, 600)}`);
+  }
+  res.status(204).end();
 });
 
 app.get('/api/server-info', (_req, res) => {
@@ -503,7 +539,9 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     locked,
     coDrawEnabled,
     background,
+    demo,
   } = (req.body || {}) as {
+    demo?: boolean;
     title?: string;
     subject?: string;
     templateId?: TemplateId;
@@ -524,6 +562,7 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     coDrawEnabled,
     background,
     ownerUserId: authReq.authUser?.id || null,
+    demo: demo === true,
   });
   res.status(201).json({ room, teacherToken });
 });
@@ -1674,6 +1713,7 @@ function handleShutdown(signal: string): void {
   shuttingDown = true;
   console.log(`[server] Received ${signal}, flushing saves and shutting down...`);
   roomManager.flushAllSaves();
+  flushAIUsage();
   const finish = () => {
     luminaDb.close();
     process.exit(0);
@@ -1690,6 +1730,13 @@ function handleShutdown(signal: string): void {
   });
   setTimeout(finish, 12000).unref();
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] Unhandled promise rejection:', reason instanceof Error ? reason.stack || reason.message : reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[server] Uncaught exception:', err.stack || err.message);
+});
 
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));

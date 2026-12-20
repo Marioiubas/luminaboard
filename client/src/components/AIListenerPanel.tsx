@@ -41,6 +41,8 @@ interface AIListenerPanelProps {
   onUpdateIntelligence?: (intel: ClassroomIntelligence) => void;
   onDismissBlindSpot?: (blindSpotId: string) => void;
   onTriggerSuggestedAI?: (action: AIAction, prompt: string) => void;
+  /** Offer the sample lecture clip (demo classrooms and development only). */
+  demoAllowed?: boolean;
 }
 
 export function autoTagText(speaker: 'teacher' | 'student', text: string): TranscriptTag[] {
@@ -124,6 +126,7 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
   onUpdateIntelligence,
   onDismissBlindSpot,
   onTriggerSuggestedAI,
+  demoAllowed = false,
 }) => {
   const [simSpeaker, setSimSpeaker] = useState<'teacher' | 'student'>('teacher');
   const [simText, setSimText] = useState('');
@@ -357,21 +360,23 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
           >
             <span className="inline-flex items-center gap-1.5">
               <FlaskConical className="w-3.5 h-3.5 text-slate-500" />
-              Demo Clip &amp; Manual Speech Input
+              {demoAllowed ? <>Demo Clip &amp; Manual Speech Input</> : 'Type speech by hand'}
             </span>
             {showSimulator ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           {showSimulator && (
             <div className="mt-2.5 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <button
-                type="button"
-                onClick={runDemoClip}
-                className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
-              >
-                <Play className="w-3.5 h-3.5 text-emerald-700" />
-                Run Demo Lecture Clip
-              </button>
+              {demoAllowed && (
+                <button
+                  type="button"
+                  onClick={runDemoClip}
+                  className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 text-emerald-700" />
+                  Run Demo Lecture Clip
+                </button>
+              )}
 
               <form
                 onSubmit={(e) => {
@@ -519,7 +524,7 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
         </div>
         {transcript.length === 0 ? (
           <p className="text-xs leading-relaxed text-slate-500">
-            Start <strong className="font-semibold text-slate-700">Listen Live</strong> or expand the simulator above to capture speech in real time.
+            Start <strong className="font-semibold text-slate-700">Listen Live</strong> or type speech by hand above to capture the lesson.
           </p>
         ) : (
           <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">

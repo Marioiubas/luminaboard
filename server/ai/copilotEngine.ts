@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { demoOr } from '../aiContext';
 import {
   CopilotBlock,
   CopilotBlockType,
@@ -804,7 +805,7 @@ export async function runTeachingCopilot(req: CopilotRequest): Promise<CopilotRe
   });
 
   if (!aiOut) {
-    return demoCopilot(req);
+    return demoOr('help with that', () => demoCopilot(req));
   }
 
   const response = normalizeResponse(aiOut.raw, req.mode, aiOut.providerUsed);

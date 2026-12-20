@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { AIRunContext, contextForRoom } from './aiContext';
 import {
   AIArtifact,
   BoardBackground,
@@ -184,6 +185,8 @@ class RoomManager {
     coDrawEnabled?: boolean;
     background?: BoardBackground;
     ownerUserId?: string | null;
+    /** "Try a demo" classroom. */
+    demo?: boolean;
   }): { room: RoomState; teacherToken: string } {
     let code = generateCode();
     while (this.rooms.has(code)) {
@@ -245,6 +248,7 @@ class RoomManager {
       miniBoards: {},
       audioParticipants: [],
       classTimer: null,
+      ...(opts?.demo ? { demo: true } : {}),
     };
 
     this.rooms.set(code, {
@@ -362,6 +366,16 @@ class RoomManager {
 
   getRoom(code: string): RoomState | undefined {
     return this.getInternalRoom(code)?.state;
+  }
+
+  /** Whose AI allowance a classroom's AI calls count against. */
+  getAIContext(code: string): AIRunContext {
+    const internal = this.getInternalRoom(code);
+    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo));
+  }
+
+  getOwnerUserId(code: string): string | null {
+    return this.getInternalRoom(code)?.ownerUserId ?? null;
   }
 
   verifyTeacherToken(code: string, token?: string): boolean {

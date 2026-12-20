@@ -100,6 +100,8 @@ export function useClassroomSocket({
   const [quickTestResult, setQuickTestResult] = useState<QuickTestResult | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  /** What the teacher said while the connection was down; sent as soon as it is back. */
+  const speechOutboxRef = useRef<ClientWSMessage[]>([]);
   const reconnectTimerRef = useRef<number | null>(null);
   const unmountedRef = useRef(false);
 
@@ -125,6 +127,9 @@ export function useClassroomSocket({
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(msg));
+    } else if (msg.type === 'listener:transcript_add') {
+      // Keep the lesson's words so live notes catch up after a network blip.
+      speechOutboxRef.current = [...speechOutboxRef.current, msg].slice(-60);
     }
   }, []);
 
@@ -151,6 +156,9 @@ export function useClassroomSocket({
             teacherToken,
           } satisfies ClientWSMessage)
         );
+        const queued = speechOutboxRef.current;
+        speechOutboxRef.current = [];
+        for (const m of queued) ws.send(JSON.stringify(m));
       };
 
       ws.onmessage = (ev) => {

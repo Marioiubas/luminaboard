@@ -156,6 +156,16 @@ export interface PrivateLayerState {
 }
 
 export type AIProviderMode = 'auto' | 'gemini' | 'anthropic' | 'demo';
+
+/** A school's AI allowance for today (server-paid AI only). */
+export interface AIUsageStatus {
+  /** "oakfield.edu", "your account", "this classroom" or "this device". */
+  schoolLabel: string;
+  used: number;
+  limit: number;
+  remaining: number;
+  resetsAt: number;
+}
 export type AIAction = 'quiz' | 'dashboard' | 'animation' | 'notes';
 
 export interface QuizQuestion {
@@ -688,6 +698,8 @@ export interface RoomState {
   intelligence: ClassroomIntelligence;
   /** Live lesson notes written by the AI while the teacher talks. */
   liveNotes?: LiveNotesState;
+  /** A "Try a demo" classroom: sample content is allowed when the AI can't answer. */
+  demo?: boolean;
   // v3.0 state
   sessionMode: SessionMode;
   courseId: string | null;
@@ -1467,6 +1479,8 @@ export interface SystemReadinessStatus {
     lastSyncAt: number | null;
     hasError: boolean;
   };
+  /** Versions of Lumina's prompts this server runs (see server/prompts/CHANGELOG.md). */
+  promptVersions?: Record<string, string>;
   version: string;
   db: {
     ok: boolean;
@@ -1480,6 +1494,10 @@ export interface SystemReadinessStatus {
     dailyQuotaUsed: number;
     dailyQuotaRemaining: number;
     dailyQuotaResetsAt: number;
+    /** Today's AI allowance for the signed-in teacher's school. */
+    schoolUsage?: AIUsageStatus;
+    /** Sample content may be shown when the AI can't answer (development or demo). */
+    demoContent?: boolean;
   };
   auth: {
     requireAuth: boolean;

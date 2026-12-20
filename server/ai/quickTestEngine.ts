@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { QUICK_TEST_PROMPT } from '../prompts/liveLesson';
 
 /**
  * Spoken quick test: a short multiple-choice check built only from what was taught in this lesson
@@ -20,21 +21,7 @@ export interface QuickTestRequest {
   roomTitle?: string;
 }
 
-export const QUICK_TEST_SYSTEM_PROMPT = `You write quick check-for-understanding quizzes for a teacher, live in class.
-Use ONLY the lesson material given (what the teacher said, the lesson notes, the slide). Never test facts that were not taught.
-
-Rules:
-- Exactly the number of questions asked for. Multiple choice, 4 options each, one correct.
-- Mix recall and understanding (why / what happens if / which example fits). No trick questions.
-- Questions under 25 words, options under 12 words, all options similar in length and plausible.
-- Never use "all of the above" or "none of the above".
-- explanation: one sentence saying why the answer is right, using the lesson's wording.
-- If a topic is given, focus on it; otherwise cover the most important ideas of the lesson.
-- Write in the language the teacher used.
-- title: short, like "Quick test: Photosynthesis".
-
-Reply with JSON only:
-{"title": "...", "questions": [{"prompt": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
+export const QUICK_TEST_SYSTEM_PROMPT = QUICK_TEST_PROMPT;
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 

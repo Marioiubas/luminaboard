@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { demoOr } from '../aiContext';
 import {
   AIAction,
   AIArtifact,
@@ -322,14 +323,16 @@ export async function generateAIArtifact(req: AIGenerateRequest): Promise<AIArti
   });
 
   if (!aiOut) {
-    return generateDemoArtifact({
-      action: req.action,
-      extractedText: req.extractedText,
-      prompt: req.prompt,
-      subject: req.subject,
-      roomTitle: req.roomTitle,
-      sourceThumbnail: req.imageBase64,
-    });
+    return demoOr(`make that ${req.action}`, () =>
+      generateDemoArtifact({
+        action: req.action,
+        extractedText: req.extractedText,
+        prompt: req.prompt,
+        subject: req.subject,
+        roomTitle: req.roomTitle,
+        sourceThumbnail: req.imageBase64,
+      })
+    );
   }
 
   return normalizeArtifact(aiOut.raw, req.action, aiOut.providerUsed, req.imageBase64);

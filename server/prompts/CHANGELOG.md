@@ -1,0 +1,18 @@
+# Prompt changelog
+
+Every AI call LuminaBoard makes starts with Lumina's core prompt (`core.ts`), followed by the
+feature's own prompt. Prompts live in the repository so each change is reviewed in a pull request
+and can be rolled back by reverting it.
+
+To change a prompt:
+
+1. Edit the text and bump its version (`name@YYYY-MM-DD.N`).
+2. Add a line below saying what changed and why.
+3. Check it against the live AI: `/api/health` shows the versions a server is running.
+
+| Version | Change |
+| --- | --- |
+| `core@2026-12-20.1` | First Lumina-wide core prompt: classroom audience, accuracy, stay within lesson material, teacher's language, exact output format. |
+| `live-notes@2026-12-20.1` | Moved into `server/prompts/` unchanged (written in Phase 1). |
+| `voice-commands@2026-12-20.1` | Moved into `server/prompts/` unchanged (Phase 2, with quick-test delivery and reveal-answers fields from Phase 3). |
+| `quick-test@2026-12-20.1` | Moved into `server/prompts/` unchanged (written in Phase 3). |
