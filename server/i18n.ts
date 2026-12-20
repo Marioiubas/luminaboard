@@ -22,6 +22,13 @@ const EL_EXACT: Record<string, string> = {
   'Too many authentication attempts. Please wait a few minutes and try again.':
     'Πάρα πολλές προσπάθειες σύνδεσης. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά.',
 
+  // Formulas
+  'Writing a formula from a description needs an AI key. Type the formula instead, e.g. F = m·a.':
+    'Για να γραφτεί ένας τύπος από περιγραφή χρειάζεται κλειδί AI. Πληκτρολογήστε τον τύπο, π.χ. F = m·a.',
+  'Which formula?': 'Ποιος τύπος;',
+  'I couldn’t tell which formula you meant.': 'Δεν κατάλαβα ποιον τύπο εννοείτε.',
+  'Describe the formula you want.': 'Περιγράψτε τον τύπο που θέλετε.',
+
   // Classrooms
   'Classroom not found.': 'Η τάξη δεν βρέθηκε.',
   'Classroom room not found.': 'Η τάξη δεν βρέθηκε.',

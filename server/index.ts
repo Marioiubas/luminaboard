@@ -60,6 +60,7 @@ import {
 } from './security';
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
+import { writeFormula } from './ai/formulaEngine';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -323,6 +324,19 @@ app.post('/api/ai/generate', aiRateLimiter, async (req, res) => {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Failed to generate AI artifact.',
     });
+  }
+});
+
+/** Formula editor: a description or spoken math → LaTeX for the board. */
+app.post('/api/ai/formula', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as { request?: unknown; subject?: unknown; roomCode?: unknown };
+    const request = typeof body.request === 'string' ? body.request : '';
+    if (!request.trim()) return res.status(400).json({ error: 'Describe the formula you want.' });
+    const result = await writeFormula({ request, subject: typeof body.subject === 'string' ? body.subject.slice(0, 80) : undefined });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t write the formula.' });
   }
 });
 

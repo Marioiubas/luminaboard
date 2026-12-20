@@ -736,14 +736,6 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
       pt.y <= el.y + el.height
     );
   }
-  if (el.kind === 'math') {
-    return (
-      pt.x >= el.x - 10 &&
-      pt.x <= el.x + 560 &&
-      pt.y >= el.y - 10 &&
-      pt.y <= el.y + 85
-    );
-  }
   const b = getElementBounds(el);
   return pt.x >= b.x - 10 && pt.x <= b.x + b.w + 10 && pt.y >= b.y - 10 && pt.y <= b.y + b.h + 10;
 }
