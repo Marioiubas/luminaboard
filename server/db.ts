@@ -42,6 +42,7 @@ export interface PersistedUserRow {
   role: UserRole;
   passwordHash: string;
   createdAt: number;
+  emailVerified: boolean;
 }
 
 export interface ViewerScope {
@@ -160,6 +161,15 @@ class LuminaDatabase {
 
       CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
 
+      CREATE TABLE IF NOT EXISTS email_verifications (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        email TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications(user_id);
+
       CREATE TABLE IF NOT EXISTS school_memory (
         id TEXT PRIMARY KEY,
         school_key TEXT NOT NULL,
@@ -194,6 +204,7 @@ class LuminaDatabase {
     this.ensureColumn('courses', 'owner_user_id', 'TEXT');
     this.ensureColumn('study_spaces', 'owner_user_id', 'TEXT');
     this.ensureColumn('question_bank', 'owner_user_id', 'TEXT');
+    this.ensureColumn('users', 'email_verified_at', 'INTEGER');
   }
 
   private ensureColumn(table: string, column: string, definition: string): void {
@@ -996,12 +1007,13 @@ class LuminaDatabase {
       name: cleanName,
       role: user.role,
       createdAt: now,
+      emailVerified: false,
     };
   }
 
   findUserByEmail(email: string): PersistedUserRow | undefined {
     const row = this.db
-      .prepare('SELECT id, email, name, role, password_hash, created_at FROM users WHERE email = ?')
+      .prepare('SELECT id, email, name, role, password_hash, created_at, email_verified_at FROM users WHERE email = ?')
       .get(email.trim().toLowerCase()) as
       | {
           id: string;
@@ -1010,6 +1022,7 @@ class LuminaDatabase {
           role: string;
           password_hash: string;
           created_at: number;
+          email_verified_at: number | null;
         }
       | undefined;
     if (!row) return undefined;
@@ -1020,12 +1033,13 @@ class LuminaDatabase {
       role: row.role === 'teacher' ? 'teacher' : 'student',
       passwordHash: row.password_hash,
       createdAt: row.created_at,
+      emailVerified: Boolean(row.email_verified_at),
     };
   }
 
   findUserById(id: string): AuthUser | undefined {
     const row = this.db
-      .prepare('SELECT id, email, name, role, created_at FROM users WHERE id = ?')
+      .prepare('SELECT id, email, name, role, created_at, email_verified_at FROM users WHERE id = ?')
       .get(id.trim()) as
       | {
           id: string;
@@ -1033,6 +1047,7 @@ class LuminaDatabase {
           name: string;
           role: string;
           created_at: number;
+          email_verified_at: number | null;
         }
       | undefined;
     if (!row) return undefined;
@@ -1042,6 +1057,7 @@ class LuminaDatabase {
       name: row.name,
       role: row.role === 'teacher' ? 'teacher' : 'student',
       createdAt: row.created_at,
+      emailVerified: Boolean(row.email_verified_at),
     };
   }
 
@@ -1050,6 +1066,7 @@ class LuminaDatabase {
     const user = this.findUserByEmail(clean);
     if (!user) return false;
     this.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(user.id);
+    this.db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(user.id);
     const info = this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     return info.changes > 0;
   }
@@ -1067,7 +1084,7 @@ class LuminaDatabase {
   getAuthSession(tokenHash: string): AuthUser | undefined {
     const row = this.db
       .prepare(
-        `SELECT u.id, u.email, u.name, u.role, u.created_at, s.expires_at
+        `SELECT u.id, u.email, u.name, u.role, u.created_at, u.email_verified_at, s.expires_at
          FROM auth_sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?`
@@ -1079,6 +1096,7 @@ class LuminaDatabase {
           name: string;
           role: string;
           created_at: number;
+          email_verified_at: number | null;
           expires_at: number;
         }
       | undefined;
@@ -1093,7 +1111,45 @@ class LuminaDatabase {
       name: row.name,
       role: row.role === 'teacher' ? 'teacher' : 'student',
       createdAt: row.created_at,
+      emailVerified: Boolean(row.email_verified_at),
     };
+  }
+
+  /** A one-time link for `email`. Older links for the same account stop working. */
+  createEmailVerification(tokenHash: string, userId: string, email: string, expiresAt: number): void {
+    this.db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(userId);
+    this.db
+      .prepare('INSERT INTO email_verifications (token_hash, user_id, email, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(tokenHash, userId, email, expiresAt, Date.now());
+  }
+
+  /** When the last link for this account was made (for a resend cool-down). */
+  lastEmailVerificationAt(userId: string): number | null {
+    const row = this.db
+      .prepare('SELECT MAX(created_at) AS at FROM email_verifications WHERE user_id = ?')
+      .get(userId) as { at: number | null } | undefined;
+    return row?.at ?? null;
+  }
+
+  /**
+   * Uses a link: marks the account verified when the link is current and the account still has the
+   * address it was sent to. Returns the account id, or why not.
+   */
+  consumeEmailVerification(tokenHash: string): { userId: string } | { error: 'invalid' | 'expired' } {
+    const row = this.db
+      .prepare('SELECT user_id, email, expires_at FROM email_verifications WHERE token_hash = ?')
+      .get(tokenHash) as { user_id: string; email: string; expires_at: number } | undefined;
+    if (!row) return { error: 'invalid' };
+    if (row.expires_at <= Date.now()) {
+      this.db.prepare('DELETE FROM email_verifications WHERE token_hash = ?').run(tokenHash);
+      return { error: 'expired' };
+    }
+    const now = Date.now();
+    const info = this.db
+      .prepare('UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ? AND email = ?')
+      .run(now, now, row.user_id, row.email);
+    this.db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(row.user_id);
+    return info.changes > 0 ? { userId: row.user_id } : { error: 'invalid' };
   }
 
   deleteAuthSession(tokenHash: string): void {

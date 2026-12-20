@@ -233,6 +233,11 @@ export interface SchoolMemoryResponse {
   /** "oakfield.edu" (shared with colleagues on that email domain) or "your account". */
   schoolLabel: string;
   shared: boolean;
+  /** A school domain this teacher joins once their email is confirmed (memory is personal until then). */
+  pendingSchool?: string;
+  /** With pendingSchool: the address the confirmation link goes to, and whether the server can send it. */
+  accountEmail?: string;
+  emailConfigured?: boolean;
   items: SchoolMemoryItem[];
   prefs: TeacherPreferences;
   limits: { maxItems: number; maxTextLength: number };
@@ -1571,11 +1576,15 @@ export interface AuthUser {
   name: string;
   role: UserRole;
   createdAt: number;
+  /** The account opened a link sent to its email address. School memory is shared only then. */
+  emailVerified?: boolean;
 }
 
 export interface AuthStatusResponse {
   user: AuthUser | null;
   requireAuth: boolean;
+  /** The server can send confirmation emails (always true on a development server, which logs the link). */
+  emailConfigured?: boolean;
 }
 
 export interface RtcConfigResponse {

@@ -122,6 +122,18 @@ Built as:
 - A visible command cheat-sheet and a "what Lumina heard" strip so teachers trust what it's doing.
 - Email verification, so a school's shared memory only opens to real addresses at that school.
 
+**Built as:**
+- A first-run walkthrough of small cards that point at the real buttons, so nothing is blocked. It has four steps: turn on Live lesson; say "Lumina, next slide" (it notices when the first command works and shows what Lumina did, and "Run it without speaking" works without a microphone); "What can I say?"; done. It opens once per device and can be replayed from the command palette ("walkthrough" or "οδηγός").
+- "What can I say?" is a ? button on the Live lesson panel, and an entry in the command palette. It lists the voice commands in groups (slides, writing and drawing, class, quizzes and handouts, fixing things), and "Try it" runs a safe example. It also shows the last few commands with what Lumina heard and what it did.
+- The Live lesson panel keeps a "Last command: «…» → result" line under the "what Lumina heard" strip, so the outcome stays visible after the toast fades.
+- Email verification:
+  - Teachers get a confirmation link when they register. The link lasts 24 hours, works once, and a new one can be sent after a minute. Opening it confirms the address it was sent to.
+  - School memory and the school's AI allowance are shared only once the address is confirmed. Until then a teacher at a school domain keeps their own memory, and the memory panel says so and offers to resend the link.
+  - The home page shows a "Confirm your email" banner until then, and `/verify-email` confirms the link.
+- Email is sent through Resend's API when `RESEND_API_KEY` and `EMAIL_FROM` are set (`PUBLIC_APP_URL` optionally fixes the link's address). A development server prints the link instead. A production server without them says that email isn't set up.
+- Existing accounts start unconfirmed. Their earlier shared school notes are kept and come back once they confirm.
+- Tests: `tests/accounts.test.ts` (sharing only for a confirmed school address, the email), an API test (link, resend wait, once-only, a colleague who hasn't confirmed can't read the school's notes), and a Greek E2E test (walkthrough, cheat-sheet, Try it, last command, replay, banner, memory panel, confirm page, bad link).
+
 ## Decisions taken
 - Model: Claude Haiku 5.5 for live notes and commands (fastest and cheapest current model). Heavier jobs like full handouts can use a larger model later if quality needs it.
 - System prompts live in the codebase and are called through the Messages API with streaming. Console-hosted Managed Agents run in a hosted container per session, which adds startup time, so they're too slow for sentence-by-sentence work.

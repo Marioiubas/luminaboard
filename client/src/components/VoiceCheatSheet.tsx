@@ -1,0 +1,182 @@
+import React, { useEffect } from 'react';
+import { Check, Loader2, MessageSquareText, Play, Send, Sparkles, X } from 'lucide-react';
+import { t } from '../i18n';
+import type { VoiceToastStatus } from './VoiceCommandToasts';
+
+export interface VoiceExample {
+  say: string;
+  does: string;
+  /** Can be run as is with "Try it" (examples ending in "…" need the teacher's own words). */
+  tryable?: boolean;
+}
+
+/** What teachers can say, grouped the way they think about a lesson. Shown by the cheat-sheet. */
+export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample[] }> = [
+  {
+    title: t('Slides'),
+    examples: [
+      { say: t('Lumina, next slide'), does: t('Next, previous, or “go to slide 3”'), tryable: true },
+      { say: t('Lumina, new slide called Cells'), does: t('Adds a slide'), tryable: true },
+    ],
+  },
+  {
+    title: t('Writing and drawing'),
+    examples: [
+      { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
+      { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide'), tryable: true },
+      { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words'), tryable: true },
+    ],
+  },
+  {
+    title: t('Class'),
+    examples: [
+      { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)'), tryable: true },
+      { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
+      { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
+      { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
+    ],
+  },
+  {
+    title: t('Quizzes and handouts'),
+    examples: [
+      { say: t('Lumina, quick test'), does: t('Quiz from this lesson, to your default place') },
+      { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },
+      { say: t('Lumina, show the answers'), does: t('Reveals the answers to the class') },
+      { say: t('Lumina, make a handout'), does: t('Turns the board into a handout') },
+    ],
+  },
+  {
+    title: t('Fixing things'),
+    examples: [
+      { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
+      { say: t('Lumina, undo'), does: t('Takes back the last voice action'), tryable: true },
+    ],
+  },
+];
+
+/** The flat list (kept for places that only need a few examples). */
+export const VOICE_COMMAND_EXAMPLES: VoiceExample[] = VOICE_COMMAND_GROUPS.flatMap((g) => g.examples);
+
+export interface VoiceLogEntry {
+  id: string;
+  heard: string;
+  status: VoiceToastStatus;
+  title: string;
+  at: number;
+}
+
+const LOG_ICON: Record<VoiceToastStatus, React.ReactNode> = {
+  thinking: <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" />,
+  done: <Check className="h-3.5 w-3.5 text-emerald-600" />,
+  confirm: <Send className="h-3.5 w-3.5 text-amber-600" />,
+  info: <Sparkles className="h-3.5 w-3.5 text-violet-600" />,
+  error: <X className="h-3.5 w-3.5 text-rose-600" />,
+};
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  /** Runs an example as if the teacher had said it. */
+  onTry?: (say: string) => void;
+  /** Recent commands, newest last: what Lumina heard and what it did. */
+  log?: VoiceLogEntry[];
+  /** False when the browser can't hear (the teacher types commands instead). */
+  canListen?: boolean;
+}
+
+/** "What can I say?": every voice command with an example, plus what Lumina did with the last few. */
+export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log = [], canListen = true }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+  const recent = log.slice(-6).reverse();
+  return (
+    <aside
+      role="dialog"
+      aria-label={t('What you can say to Lumina')}
+      data-testid="voice-cheatsheet"
+      className="fixed right-3 top-16 z-[66] flex max-h-[calc(100vh-88px)] w-[min(400px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-modal"
+    >
+      <div className="flex items-start gap-2.5 border-b border-slate-200 bg-violet-50 px-4 py-3">
+        <MessageSquareText className="mt-0.5 h-4 w-4 flex-shrink-0 text-violet-700" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-slate-900">{t('What you can say to Lumina')}</h2>
+          <p className="mt-0.5 text-[11px] leading-snug text-slate-600">
+            {canListen
+              ? t('Start with “Lumina”, then say what you want. Pause a moment after the name if it misses the start.')
+              : t('This browser can’t hear you. Type the same words in the Live lesson box instead.')}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('Close')}
+          data-testid="voice-cheatsheet-close"
+          className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 custom-scrollbar">
+        {recent.length > 0 && (
+          <section aria-label={t('What Lumina heard and did')} className="mb-3">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('Just now')}</h3>
+            <ul data-testid="voice-log" className="mt-1.5 space-y-1">
+              {recent.map((e) => (
+                <li key={e.id} className="flex items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                  <span className="mt-0.5 flex-shrink-0">{LOG_ICON[e.status]}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-slate-500" title={e.heard}>
+                      {e.heard ? t('“Lumina, {heard}”', { heard: e.heard }) : t('Lumina')}
+                    </span>
+                    <span className="block font-medium text-slate-800">{e.title}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <ul aria-label={t('Things you can say')} className="space-y-3">
+          {VOICE_COMMAND_GROUPS.map((group) => (
+            <li key={group.title}>
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-violet-700">{group.title}</h3>
+              <ul className="mt-1 space-y-1">
+                {group.examples.map((ex) => (
+                  <li key={ex.say} className="flex items-start gap-2 text-[12px] leading-snug">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold text-slate-900">{t('“{text}”', { text: ex.say })}</span>
+                      <span className="block text-[11px] text-slate-500">{ex.does}</span>
+                    </span>
+                    {onTry && ex.tryable && (
+                      <button
+                        type="button"
+                        onClick={() => onTry(ex.say)}
+                        title={t('Run this now, as if you said it')}
+                        className="inline-flex h-6 flex-shrink-0 items-center gap-1 rounded-md border border-violet-200 px-1.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-50"
+                      >
+                        <Play className="h-3 w-3" />
+                        {t('Try it')}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] leading-snug text-slate-600">
+          {t('Anything else, just ask in your own words. Every action can be undone.')}
+        </p>
+      </div>
+    </aside>
+  );
+};

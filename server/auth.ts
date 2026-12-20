@@ -2,10 +2,56 @@ import crypto from 'node:crypto';
 import type { Express, NextFunction, Request, RequestHandler, Response } from 'express';
 import type { AuthStatusResponse, AuthUser, UserRole } from '../shared/types';
 import { luminaDb, type ViewerScope } from './db';
-import type { RequestWithAuth } from './security';
+import { isOriginAllowed, type RequestWithAuth } from './security';
+import { mailConfigured, sendMail, verificationEmail, type MailResult } from './mailer';
+import { schoolDomainForEmail } from './aiContext';
+import { requestLanguage } from './i18n';
 
 const COOKIE_NAME = 'lumina_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+const VERIFY_RESEND_MS = 60 * 1000;
+
+/** Where the "confirm your email" link points: the app the teacher is using. */
+function appOrigin(req: Request): string {
+  const configured = process.env.PUBLIC_APP_URL?.trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const origin = req.headers.origin;
+  if (origin && isOriginAllowed(origin, req.headers.host)) {
+    try {
+      return new URL(origin).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+  const proto = req.secure || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+  return `${proto}://${req.headers.host}`;
+}
+
+export type VerificationSendResult =
+  | (MailResult & { retryInSec?: undefined })
+  | { sent: false; reason: 'too_soon'; retryInSec: number }
+  | { sent: false; reason: 'already_verified' };
+
+/** Makes a fresh link for the account and emails it. */
+export async function sendVerificationEmail(
+  req: Request,
+  user: { id: string; email: string; name: string; emailVerified?: boolean },
+  opts: { force?: boolean } = {}
+): Promise<VerificationSendResult> {
+  if (user.emailVerified) return { sent: false, reason: 'already_verified' };
+  const last = luminaDb.lastEmailVerificationAt(user.id);
+  if (!opts.force && last && Date.now() - last < VERIFY_RESEND_MS) {
+    return { sent: false, reason: 'too_soon', retryInSec: Math.ceil((VERIFY_RESEND_MS - (Date.now() - last)) / 1000) };
+  }
+  if (!mailConfigured() && process.env.NODE_ENV === 'production') return { sent: false, reason: 'not_configured' };
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  luminaDb.createEmailVerification(hashSessionToken(rawToken), user.id, user.email, Date.now() + VERIFY_TTL_MS);
+  const link = `${appOrigin(req)}/verify-email?token=${encodeURIComponent(rawToken)}`;
+  const lang = requestLanguage(req) === 'el' ? 'el' : 'en';
+  const mail = verificationEmail({ name: user.name, link, lang, domain: schoolDomainForEmail(user.email) });
+  return sendMail(user.email, mail, link);
+}
 
 // Ephemeral fallback secret for local dev when SESSION_SECRET is unset
 const EPHEMERAL_DEV_SECRET = crypto.randomBytes(32).toString('hex');
@@ -163,11 +209,12 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
     const payload: AuthStatusResponse = {
       user: authReq.authUser || null,
       requireAuth: isRequireAuthEnabled(),
+      emailConfigured: mailConfigured() || process.env.NODE_ENV !== 'production',
     };
     res.json(payload);
   });
 
-  app.post('/api/auth/register', authLimiter, (req, res) => {
+  app.post('/api/auth/register', authLimiter, async (req, res) => {
     const body = (req.body || {}) as {
       email?: string;
       name?: string;
@@ -209,7 +256,12 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
     const rawToken = crypto.randomBytes(32).toString('hex');
     luminaDb.createAuthSession(hashSessionToken(rawToken), user.id, Date.now() + SESSION_TTL_MS);
     res.setHeader('Set-Cookie', buildCookieHeader(req, signToken(rawToken), SESSION_TTL_MS / 1000));
-    res.status(201).json({ user, requireAuth: isRequireAuthEnabled() });
+    // Teachers get the confirmation link straight away; it is what shares school memory.
+    let verification: VerificationSendResult | undefined;
+    if (role === 'teacher') {
+      verification = await sendVerificationEmail(req, user).catch(() => ({ sent: false, reason: 'failed' }) as const);
+    }
+    res.status(201).json({ user, requireAuth: isRequireAuthEnabled(), verification });
   });
 
   app.post('/api/auth/login', authLimiter, (req, res) => {
@@ -238,8 +290,52 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
       name: existing.name,
       role: existing.role,
       createdAt: existing.createdAt,
+      emailVerified: existing.emailVerified,
     };
     res.json({ user, requireAuth: isRequireAuthEnabled() });
+  });
+
+  app.post('/api/auth/verify-email/send', authLimiter, async (req, res) => {
+    const user = (req as RequestWithAuth).authUser;
+    if (!user) {
+      res.status(401).json({ error: 'Sign in to confirm your email.' });
+      return;
+    }
+    const result = await sendVerificationEmail(req, user);
+    if (result.sent) {
+      res.json(result);
+      return;
+    }
+    const message =
+      result.reason === 'already_verified'
+        ? 'Your email is already confirmed.'
+        : result.reason === 'too_soon'
+          ? 'A link was just sent. Please wait a minute before asking for another.'
+          : result.reason === 'not_configured'
+            ? 'Email isn’t set up on this server yet, so the link can’t be sent. Ask whoever runs Lumina at your school.'
+            : 'The email couldn’t be sent. Please try again in a few minutes.';
+    res.status(result.reason === 'already_verified' ? 200 : result.reason === 'too_soon' ? 429 : 503).json({ ...result, error: message });
+  });
+
+  app.post('/api/auth/verify-email', authLimiter, (req, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    if (!token || token.length > 200) {
+      res.status(400).json({ error: 'This confirmation link isn’t valid.' });
+      return;
+    }
+    const result = luminaDb.consumeEmailVerification(hashSessionToken(token));
+    if ('error' in result) {
+      res.status(400).json({
+        error:
+          result.error === 'expired'
+            ? 'This confirmation link has expired. Sign in and ask for a new one.'
+            : 'This confirmation link isn’t valid or was already used. Sign in and ask for a new one.',
+        reason: result.error,
+      });
+      return;
+    }
+    const user = luminaDb.findUserById(result.userId);
+    res.json({ ok: true, user: user || null, schoolDomain: user ? schoolDomainForEmail(user.email) : null });
   });
 
   app.post('/api/auth/logout', (req, res) => {

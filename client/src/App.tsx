@@ -6,6 +6,7 @@ import { PublicRecapPage } from './components/PublicRecapPage';
 import { StudentStudyLabView } from './components/StudentStudyLabView';
 import { StudentView } from './components/StudentView';
 import { TeacherView } from './components/TeacherView';
+import { VerifyEmailPage } from './components/VerifyEmailPage';
 import {
   getOrCreateTabClientId,
   getTeacherToken,
@@ -19,7 +20,7 @@ interface RouteState {
   courseCode: string;
   studentName: string;
   teacherToken?: string;
-  view?: 'recap' | 'homework' | 'study';
+  view?: 'recap' | 'homework' | 'study' | 'verify-email';
   viewId?: string;
 }
 
@@ -31,6 +32,10 @@ function readRouteFromUrl(): RouteState {
   const viewParam = params.get('view');
   const viewId = (params.get('id') || '').trim();
   const name = params.get('name') || tr('Student');
+
+  if (window.location.pathname.replace(/\/+$/, '') === '/verify-email') {
+    return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'verify-email', viewId: params.get('token') || '' };
+  }
 
   if ((viewParam === 'recap' || viewParam === 'homework' || viewParam === 'study') && viewId) {
     return {
@@ -86,6 +91,10 @@ export default function App() {
   };
 
   const goHome = () => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/');
+
+  if (route.view === 'verify-email') {
+    return <VerifyEmailPage token={route.viewId || ''} onDone={goHome} />;
+  }
 
   if (route.view === 'recap' && route.viewId) {
     return (

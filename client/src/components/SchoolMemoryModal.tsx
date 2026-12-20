@@ -26,6 +26,7 @@ import {
   saveTeacherPrefs,
 } from '../utils/memoryApi';
 import { t as tr, tn } from '../i18n';
+import { EmailVerifyNotice } from './EmailVerifyNotice';
 
 interface SchoolMemoryModalProps {
   isOpen: boolean;
@@ -219,6 +220,14 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                   {data.shared ? <Users className="h-3.5 w-3.5 text-indigo-600" /> : <Lock className="h-3.5 w-3.5 text-slate-500" />}
                   {data.shared ? tr('Shared with teachers at {schoolLabel}', { schoolLabel: data.schoolLabel }) : tr('Only you can see these notes')}
                 </p>
+              )}
+              {data?.pendingSchool && data.accountEmail && (
+                <EmailVerifyNotice
+                  variant="inline"
+                  email={data.accountEmail}
+                  schoolDomain={data.pendingSchool}
+                  emailConfigured={data.emailConfigured !== false}
+                />
               )}
             </div>
           </div>
