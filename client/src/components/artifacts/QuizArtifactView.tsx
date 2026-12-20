@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { QuizAggregatedResults, QuizArtifact, QuizSubmission, UserRole } from '@shared/types';
 import { CheckCircle2, Eye, EyeOff, Send, Users, XCircle } from 'lucide-react';
 import { t, tx } from '../../i18n';
+import { RichText } from '../../utils/richMath';
 
 interface QuizArtifactViewProps {
   artifact: QuizArtifact;
@@ -94,7 +95,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
                 <span className="flex-shrink-0 w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-bold flex items-center justify-center mt-0.5">
                   {qIdx + 1}
                 </span>
-                <h4 className="text-sm font-bold text-slate-900 leading-snug">{q.prompt}</h4>
+                <h4 className="text-sm font-bold text-slate-900 leading-snug"><RichText text={q.prompt} /></h4>
               </div>
 
               <div className="grid gap-2 pl-8">
@@ -141,7 +142,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
                           <span className="inline-flex w-5 h-5 items-center justify-center rounded-md bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
                             {String.fromCharCode(65 + oIdx)}
                           </span>
-                          <span>{opt}</span>
+                          <span><RichText text={opt} /></span>
                         </div>
                         <div className="flex items-center gap-2">
                           {role === 'teacher' && totalVotes > 0 && (
@@ -165,7 +166,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
               {showAnswers && (
                 <div className="ml-8 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs text-slate-700">
                   <span className="font-bold text-slate-900">{t('Explanation:')}{' '}</span>
-                  {q.explanation}
+                  <RichText text={q.explanation} />
                 </div>
               )}
             </div>

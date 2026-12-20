@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import katex from 'katex';
+import { renderRichMathText } from '../utils/richMath';
 import { HomeworkAssignment, HomeworkSubmission, SessionRecap } from '@shared/types';
 import {
   AlertTriangle,
@@ -13,31 +13,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { t } from '../i18n';
-
-function renderMathText(text: string): React.ReactNode {
-  const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
-      const expr = part.slice(2, -2);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: true });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="my-1 block overflow-x-auto" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const expr = part.slice(1, -1);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: false });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="mx-0.5" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
@@ -323,7 +298,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                           </span>
                         </div>
                         <p className="text-sm font-semibold leading-relaxed text-slate-900">
-                          {renderMathText(q.prompt)}
+                          {renderRichMathText(q.prompt)}
                         </p>
                       </div>
                       {q.hint && (
@@ -342,7 +317,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
 
                     {openHints[q.id] && q.hint && (
                       <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
-                        <strong className="font-semibold">{t('Hint:')}</strong> {renderMathText(q.hint)}
+                        <strong className="font-semibold">{t('Hint:')}</strong> {renderRichMathText(q.hint)}
                       </div>
                     )}
 
@@ -377,7 +352,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                                 }}
                                 className="h-4 w-4 accent-indigo-600"
                               />
-                              <span className="flex-1 leading-snug">{renderMathText(opt)}</span>
+                              <span className="flex-1 leading-snug">{renderRichMathText(opt)}</span>
                               {showCorrect && (
                                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
                               )}
@@ -390,7 +365,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                         {submission && !isMcqCorrect && q.sampleAnswer && (
                           <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
                             <strong className="font-semibold">{t('Correct answer:')}</strong>{' '}
-                            {renderMathText(q.sampleAnswer)}
+                            {renderRichMathText(q.sampleAnswer)}
                           </div>
                         )}
                       </div>
@@ -410,7 +385,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                         {submission && q.sampleAnswer && (
                           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
                             <strong className="font-semibold">{t('Model Guidance:')}</strong>{' '}
-                            {renderMathText(q.sampleAnswer)}
+                            {renderRichMathText(q.sampleAnswer)}
                           </div>
                         )}
                       </div>

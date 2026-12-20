@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
+import { latexToHtml } from '../utils/latex';
 import {
   AISettings,
   CopilotBlock,
@@ -103,20 +103,12 @@ const MODE_LABEL: Record<CopilotMode, string> = {
   outline: tr('Lesson outline'),
 };
 
-function renderLatex(latex: string): string {
-  try {
-    return katex.renderToString(latex, { throwOnError: false, displayMode: true });
-  } catch {
-    return latex.replace(/[<>&]/g, '');
-  }
-}
-
 const BlockView: React.FC<{ block: CopilotBlock; stepIndex: number }> = ({ block, stepIndex }) => {
   if (block.type === 'math') {
     return (
       <div
         className="overflow-x-auto rounded-lg border border-indigo-100 bg-indigo-50/60 px-2.5 py-1.5 text-indigo-950"
-        dangerouslySetInnerHTML={{ __html: renderLatex(block.content) }}
+        dangerouslySetInnerHTML={{ __html: latexToHtml(block.content, { display: true }) }}
       />
     );
   }

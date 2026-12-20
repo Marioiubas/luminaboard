@@ -1,41 +1,37 @@
 import React from 'react';
-import katex from 'katex';
+import { latexToHtml, splitRichText } from './latex';
 
-/** Renders inline `$...$`, block `$$...$$`, and `**bold**` segments cleanly without raw HTML injection. */
-export function renderRichMathText(text: string): React.ReactNode {
-  const blocks = text.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$|\*\*[^*]+\*\*)/g);
-  return blocks.map((part, idx) => {
-    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
-      const expr = part.slice(2, -2).trim();
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: true });
-        return (
-          <div
-            key={idx}
-            dangerouslySetInnerHTML={{ __html: html }}
-            className="my-1.5 overflow-x-auto rounded-lg bg-slate-50 px-2.5 py-1.5 border border-slate-200"
-          />
-        );
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const expr = part.slice(1, -1);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: false });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="mx-0.5" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+/**
+ * Renders text with inline `$…$` / `\(…\)`, block `$$…$$` / `\[…\]` and `**bold**`.
+ * A string that is only a formula (e.g. a quiz option "\frac{1}{2}mv^2") is typeset too.
+ */
+export function renderRichMathText(text: string | undefined | null, opts: { blockClassName?: string } = {}): React.ReactNode {
+  if (!text) return null;
+  return splitRichText(text).map((seg, idx) => {
+    if (seg.kind === 'math' && seg.display) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
-          {part.slice(2, -2)}
+        <span
+          key={idx}
+          dangerouslySetInnerHTML={{ __html: latexToHtml(seg.latex, { display: true }) }}
+          className={opts.blockClassName ?? 'my-1.5 block overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5'}
+        />
+      );
+    }
+    if (seg.kind === 'math') {
+      return <span key={idx} dangerouslySetInnerHTML={{ __html: latexToHtml(seg.latex) }} className="mx-0.5" />;
+    }
+    if (seg.kind === 'bold') {
+      return (
+        <strong key={idx} className="font-semibold">
+          {seg.text}
         </strong>
       );
     }
-    return <span key={idx}>{part}</span>;
+    return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
   });
 }
+
+/** React wrapper: `<RichText text={q.prompt} />`. */
+export const RichText: React.FC<{ text: string | undefined | null; blockClassName?: string }> = ({ text, blockClassName }) => (
+  <>{renderRichMathText(text, { blockClassName })}</>
+);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
+import { renderRichMathText } from '../utils/richMath';
 import { SupportedLanguage, TutorMessage } from '@shared/types';
 import {
   BookmarkCheck,
@@ -13,31 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
-
-function renderMathText(text: string): React.ReactNode {
-  const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
-      const expr = part.slice(2, -2);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: true });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="my-1 block overflow-x-auto" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const expr = part.slice(1, -1);
-      try {
-        const html = katex.renderToString(expr, { throwOnError: false, displayMode: false });
-        return <span key={idx} dangerouslySetInnerHTML={{ __html: html }} className="mx-0.5" />;
-      } catch {
-        return <span key={idx}>{part}</span>;
-      }
-    }
-    return <span key={idx}>{part}</span>;
-  });
-}
 
 function getStarterPrompts(subject?: string): string[] {
   const s = (subject || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -249,7 +224,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
                   className="max-h-24 w-full rounded-lg border border-slate-200 bg-white object-contain"
                 />
               )}
-              <div className="whitespace-pre-wrap">{renderMathText(m.text)}</div>
+              <div className="whitespace-pre-wrap">{renderRichMathText(m.text)}</div>
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <span
                   className={`font-mono text-[11px] tabular-nums ${

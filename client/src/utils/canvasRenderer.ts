@@ -1,3 +1,4 @@
+import { escapeHtml, latexToHtml, richTextToHtml, richTextToPlain, splitRichText } from './latex';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -431,7 +432,73 @@ export const STICKY_PAPER: Record<StickyColor, { fill: string; border: string; i
 
 export const STICKY_PADDING = 16;
 
-function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
+/** Text lines with $…$ formulas are drawn as typeset images, cached per line and style. */
+const richLines = new Map<string, { img: HTMLImageElement; w: number; h: number } | 'loading' | 'failed'>();
+
+function lineHasMath(line: string): boolean {
+  return line.includes('$') || line.includes('\\(') ? splitRichText(line).some((seg) => seg.kind === 'math') : false;
+}
+
+function richLineSize(ctx: CanvasRenderingContext2D, line: string, fontSize: number): { w: number; h: number } {
+  let w = 0;
+  let tall = false;
+  for (const seg of splitRichText(line)) {
+    if (seg.kind === 'math') {
+      w += Math.max(1, seg.latex.replace(/\\[a-zA-Z]+|[{}^_]/g, '').length) * fontSize * 0.62 + fontSize * 0.4;
+      if (/\\(d?frac|sqrt|sum|int)/.test(seg.latex)) tall = true;
+    } else {
+      w += ctx.measureText(seg.text).width;
+    }
+  }
+  return { w: Math.ceil(w + fontSize), h: Math.ceil(fontSize * (tall ? 2.1 : 1.5)) };
+}
+
+function drawRichLine(
+  ctx: CanvasRenderingContext2D,
+  line: string,
+  x: number,
+  y: number,
+  item: TextElement,
+  color: string,
+  onLoad?: () => void
+): void {
+  const cached = richLines.get(richLineKey(line, item, color));
+  if (cached && typeof cached === 'object') {
+    // Centre the image on the text line it replaces.
+    ctx.drawImage(cached.img, x, y - (cached.h - item.fontSize * 1.32) / 2, cached.w, cached.h);
+    return;
+  }
+  ctx.fillText(richTextToPlain(line), x, y);
+  if (!cached && typeof document !== 'undefined') void loadRichLine(ctx, line, item, color, onLoad);
+}
+
+function richLineKey(line: string, item: TextElement, color: string): string {
+  return `${line}\u0000${item.fontSize}\u0000${item.fontWeight || ''}\u0000${color}`;
+}
+
+function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextElement, color: string, onLoad?: () => void): Promise<void> {
+  const key = richLineKey(line, item, color);
+  if (richLines.has(key)) return Promise.resolve();
+  ctx.save();
+  ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
+  const size = richLineSize(ctx, line, item.fontSize);
+  ctx.restore();
+  richLines.set(key, 'loading');
+  return canExportMathImages()
+    .then(async (ok) => {
+      if (!ok) throw new Error('unsupported');
+      const html = richTextToHtml(line, { output: 'mathml' });
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)};font:${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px 'Plus Jakarta Sans','Manrope',system-ui,sans-serif">${html}</div></foreignObject></svg>`;
+      const img = await loadSvg(svg);
+      richLines.set(key, { img, w: size.w, h: size.h });
+      onLoad?.();
+    })
+    .catch(() => {
+      richLines.set(key, 'failed');
+    });
+}
+
+function drawText(ctx: CanvasRenderingContext2D, item: TextElement, onLoad?: () => void): void {
   ctx.save();
   ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   ctx.textBaseline = 'top';
@@ -440,7 +507,7 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
 
   if (item.boxColor) {
     const paper = STICKY_PAPER[item.boxColor] || STICKY_PAPER.amber;
-    const textW = Math.max(...lines.map((l) => ctx.measureText(l).width), item.fontSize * 4);
+    const textW = Math.max(...lines.map((l) => (lineHasMath(l) ? richLineSize(ctx, l, item.fontSize).w : ctx.measureText(l).width)), item.fontSize * 4);
     const boxW = textW + STICKY_PADDING * 2;
     const boxH = lines.length * lineHeight + STICKY_PADDING * 2 - (lineHeight - item.fontSize);
     ctx.save();
@@ -462,9 +529,12 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
     ctx.beginPath();
     ctx.roundRect(item.x + 14, item.y - 3, Math.min(56, boxW - 28), 6, 3);
     ctx.fill();
-    ctx.fillStyle = item.color && item.color !== '#ffffff' ? item.color : paper.ink;
+    const ink = item.color && item.color !== '#ffffff' ? item.color : paper.ink;
+    ctx.fillStyle = ink;
     lines.forEach((line, idx) => {
-      ctx.fillText(line, item.x + STICKY_PADDING, item.y + STICKY_PADDING + idx * lineHeight);
+      const ly = item.y + STICKY_PADDING + idx * lineHeight;
+      if (lineHasMath(line)) drawRichLine(ctx, line, item.x + STICKY_PADDING, ly, item, ink, onLoad);
+      else ctx.fillText(line, item.x + STICKY_PADDING, ly);
     });
     ctx.restore();
     return;
@@ -472,7 +542,8 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
 
   ctx.fillStyle = item.color;
   lines.forEach((line, idx) => {
-    ctx.fillText(line, item.x, item.y + idx * lineHeight);
+    if (lineHasMath(line)) drawRichLine(ctx, line, item.x, item.y + idx * lineHeight, item, item.color, onLoad);
+    else ctx.fillText(line, item.x, item.y + idx * lineHeight);
   });
   ctx.restore();
 }
@@ -493,6 +564,107 @@ function drawImageElement(
     ctx.strokeRect(item.x, item.y, item.width, item.height);
   }
   ctx.restore();
+}
+
+/**
+ * Formulas are drawn as typeset images (MathML inside an SVG), so snapshots, handouts and
+ * exports show the formula rather than its LaTeX source. Browsers that won't let such an image
+ * into an exportable canvas keep the plain-text fallback.
+ */
+type MathImage = { img: HTMLImageElement; w: number; h: number };
+const mathImages = new Map<string, MathImage | 'loading' | 'failed'>();
+let mathImagesOk: boolean | null = null;
+
+function mathKey(el: MathElement): string {
+  return `${el.latex}\u0000${el.label || ''}\u0000${el.color}\u0000${el.fontSize}`;
+}
+
+function mathSvg(el: MathElement, w: number, h: number): string {
+  const size = Math.max(14, Math.round(el.fontSize * 0.9));
+  const label = el.label
+    ? `<div style="font:700 12px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#4f46e5;margin-bottom:2px">${escapeHtml(el.label)}</div>`
+    : '';
+  const body = latexToHtml(el.latex, { display: false, output: 'mathml' });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;color:${escapeHtml(el.color || '#1e1b4b')};font-size:${size}px;font-family:'Latin Modern Math','STIX Two Math','Cambria Math',serif">${label}<div>${body}</div></div></foreignObject></svg>`;
+}
+
+function loadSvg(svg: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('math image failed'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+
+/** Once per page load: can an SVG-with-MathML image go into a canvas that we later export? */
+async function canExportMathImages(): Promise<boolean> {
+  if (mathImagesOk !== null) return mathImagesOk;
+  try {
+    const img = await loadSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><foreignObject width="20" height="20"><div xmlns="http://www.w3.org/1999/xhtml">x</div></foreignObject></svg>'
+    );
+    const c = document.createElement('canvas');
+    c.width = 20;
+    c.height = 20;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    ctx.getImageData(0, 0, 1, 1);
+    mathImagesOk = true;
+  } catch {
+    mathImagesOk = false;
+  }
+  return mathImagesOk;
+}
+
+function requestMathImage(el: MathElement, onLoad?: () => void): Promise<void> {
+  const key = mathKey(el);
+  if (mathImages.has(key)) return Promise.resolve();
+  mathImages.set(key, 'loading');
+  return canExportMathImages()
+    .then(async (ok) => {
+      if (!ok) throw new Error('unsupported');
+      const b = getElementBounds(el);
+      const img = await loadSvg(mathSvg(el, Math.round(b.w), Math.round(b.h)));
+      mathImages.set(key, { img, w: b.w, h: b.h });
+      onLoad?.();
+    })
+    .catch(() => {
+      mathImages.set(key, 'failed');
+    });
+}
+
+/** Typesets the formulas on a slide before an off-screen render (handouts, exports). */
+export async function preloadMathImages(elements: BoardElement[]): Promise<void> {
+  const jobs: Promise<void>[] = [];
+  const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  for (const el of elements) {
+    if (el.kind === 'math') jobs.push(requestMathImage(el));
+    if (el.kind === 'text' && ctx) {
+      const color = el.boxColor ? (el.color && el.color !== '#ffffff' ? el.color : (STICKY_PAPER[el.boxColor] || STICKY_PAPER.amber).ink) : el.color;
+      for (const line of el.text.split('\n')) if (lineHasMath(line)) jobs.push(loadRichLine(ctx, line, el, color));
+    }
+  }
+  await Promise.all(jobs);
+}
+
+function drawMath(ctx: CanvasRenderingContext2D, item: MathElement, onLoad?: () => void): void {
+  const cached = mathImages.get(mathKey(item));
+  if (cached && typeof cached === 'object') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.strokeStyle = '#c7d2fe';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(item.x, item.y, cached.w, cached.h, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.drawImage(cached.img, item.x, item.y, cached.w, cached.h);
+    ctx.restore();
+    return;
+  }
+  if (!cached && typeof document !== 'undefined') void requestMathImage(item, onLoad);
+  drawMathFallback(ctx, item);
 }
 
 function drawMathFallback(ctx: CanvasRenderingContext2D, item: MathElement): void {
@@ -524,11 +696,11 @@ export function drawBoardElement(
   } else if (el.kind === 'shape') {
     drawShape(ctx, el);
   } else if (el.kind === 'text') {
-    drawText(ctx, el);
+    drawText(ctx, el, opts?.onImageLoad);
   } else if (el.kind === 'image') {
     drawImageElement(ctx, el, opts?.onImageLoad);
   } else if (el.kind === 'math' && !opts?.skipMathCanvasText) {
-    drawMathFallback(ctx, el);
+    drawMath(ctx, el, opts?.onImageLoad);
   }
 }
 

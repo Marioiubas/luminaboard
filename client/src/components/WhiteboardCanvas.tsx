@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import katex from 'katex';
+import { latexToHtml } from '../utils/latex';
 import {
   AIArtifact,
   BOARD_HEIGHT,
@@ -187,10 +187,7 @@ const STICKY_STYLES: Record<StickyColor, string> = {
 const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, scale }) => {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(el.latex, {
-        throwOnError: false,
-        displayMode: true,
-      });
+      return latexToHtml(el.latex, { display: true });
     } catch {
       return el.latex;
     }
@@ -434,7 +431,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
       for (const el of renderElements) {
         if (el.kind !== 'image' && el.kind !== 'math') {
-          drawBoardElement(inkCtx, el);
+          drawBoardElement(inkCtx, el, { onImageLoad: drawNow });
         }
       }
 
