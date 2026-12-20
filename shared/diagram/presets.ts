@@ -11,6 +11,8 @@ export interface DiagramPreset {
   id: string;
   name: { en: string; el: string };
   keys: string[][];
+  /** Stems that mean the request is about something else (another graph, a circuit): no match. */
+  exclude?: string[];
   spec: (lang: 'el' | 'en') => DiagramSpec;
 }
 
@@ -84,9 +86,31 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     spec: (lang) => ({ type: 'projectile', title: lang === 'el' ? 'Πλάγια βολή' : 'Projectile at an angle', launch: 'angled', angle: 45, showVelocity: true, showComponents: true }),
   },
   {
+    id: 'x-t',
+    name: { en: 'Position–time graph (uniform acceleration)', el: 'Διάγραμμα x–t (ευθύγραμμη ομαλά επιταχυνόμενη)' },
+    // Only for accelerated motion: in uniform motion x–t is a straight line, so that goes to the AI.
+    keys: [
+      ['x', 't', 'επιταχυνομεν'],
+      ['θεσ', 'χρον', 'επιταχυνομεν'],
+      ['μετατοπισ', 'χρον', 'επιταχυνομεν'],
+      ['position', 'time', 'accelerat'],
+      ['displacement', 'time', 'accelerat'],
+    ],
+    exclude: ['ομαλη', 'σταθερη', 'uniform', 'constant', 'επιβραδυνομεν', 'decelerat'],
+    spec: (lang) => ({
+      type: 'graph',
+      title: lang === 'el' ? 'Διάγραμμα x–t' : 'Position–time graph',
+      x: { label: 't (s)', min: 0, max: 10 },
+      y: { label: 'x (m)', min: 0, max: 160 },
+      curves: [{ expr: '5*x + x^2', label: lang === 'el' ? '$x = υ_0 t + \\frac{1}{2}αt^2$' : '$x = v_0 t + \\frac{1}{2}at^2$' }],
+    }),
+  },
+  {
     id: 'v-t',
     name: { en: 'Velocity–time graph (uniform acceleration)', el: 'Διάγραμμα υ–t (ευθύγραμμη ομαλά επιταχυνόμενη)' },
-    keys: [['υ', 't'], ['ταχυτητ', 'χρον'], ['velocity', 'time'], ['επιταχυνομεν']],
+    keys: [['υ', 't'], ['v', 't'], ['ταχυτητ', 'χρον'], ['velocity', 'time'], ['επιταχυνομεν'], ['accelerated', 'motion']],
+    // A request for another graph of the same motion (x–t, α–t) must not get this one.
+    exclude: ['x', 's', 'α', 'θεσ', 'μετατοπισ', 'διαστημ', 'επιταχυνσ', 'position', 'displacement', 'distance', 'acceleration', 'επιβραδυνομεν', 'decelerat'],
     spec: (lang) => ({
       type: 'graph',
       title: lang === 'el' ? 'Διάγραμμα υ–t' : 'Velocity–time graph',
@@ -129,7 +153,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   {
     id: 'series',
     name: { en: 'Series circuit', el: 'Κύκλωμα με αντιστάτες σε σειρά' },
-    keys: [['σειρα'], ['series']],
+    keys: [['σειρα', 'κυκλωμ'], ['σειρα', 'αντιστατ'], ['series', 'circuit'], ['series', 'resistor']],
     spec: (lang) => ({
       type: 'circuit',
       title: lang === 'el' ? 'Αντιστάτες σε σειρά' : 'Resistors in series',
@@ -140,7 +164,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   {
     id: 'parallel',
     name: { en: 'Parallel circuit', el: 'Κύκλωμα με αντιστάτες παράλληλα' },
-    keys: [['παραλληλ'], ['parallel']],
+    keys: [['παραλληλ', 'κυκλωμ'], ['παραλληλ', 'αντιστατ'], ['parallel', 'circuit'], ['parallel', 'resistor']],
     spec: (lang) => ({
       type: 'circuit',
       title: lang === 'el' ? 'Αντιστάτες παράλληλα' : 'Resistors in parallel',
@@ -177,6 +201,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'circle',
     name: { en: 'Circle with a central angle', el: 'Κύκλος με επίκεντρη γωνία' },
     keys: [['κυκλ'], ['circle'], ['επικεντρ']],
+    exclude: ['κυκλωμ', 'κυκλοφορ', 'κυκλικ', 'circuit'],
     spec: (lang) => ({
       type: 'geometry',
       title: lang === 'el' ? 'Επίκεντρη γωνία' : 'Central angle',
@@ -230,6 +255,7 @@ export function findDiagramPreset(request: string): DiagramPreset | null {
   if (!words.length || words.length > 12) return null;
   const has = (stem: string) => words.some((w) => w === stem || (stem.length > 2 && w.startsWith(stem)));
   for (const preset of DIAGRAM_PRESETS) {
+    if (preset.exclude?.some(has)) continue;
     if (preset.keys.some((group) => group.every(has))) return preset;
   }
   return null;

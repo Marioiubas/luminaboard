@@ -70,6 +70,24 @@ test('ready-made diagrams and formula plots match what teachers say', () => {
   assert.equal(findDiagramPreset('οριζόντια βολή')?.id, 'horizontal-launch');
   assert.equal(findDiagramPreset('διάγραμμα ροής')?.id, 'flow-sign');
   assert.equal(findDiagramPreset('τροχαλία με δύο μάζες και νήμα'), null);
+  // Another graph of the same motion must not get the υ–t one (production probe, Dec 2026).
+  assert.equal(findDiagramPreset('Γραφική παράσταση θέσης-χρόνου για ομαλά επιταχυνόμενη κίνηση')?.id, 'x-t');
+  assert.equal(findDiagramPreset('position-time graph for accelerated motion')?.id, 'x-t');
+  assert.equal(findDiagramPreset('διάγραμμα x-t ομαλά επιταχυνόμενης')?.id, 'x-t');
+  assert.equal(findDiagramPreset('διάγραμμα θέσης-χρόνου για ομαλή κίνηση'), null);
+  assert.equal(findDiagramPreset('διάγραμμα α-t για ομαλά επιταχυνόμενη κίνηση'), null);
+  assert.equal(findDiagramPreset('διάγραμμα επιτάχυνσης-χρόνου'), null);
+  assert.equal(findDiagramPreset('ομαλά επιταχυνόμενη κίνηση')?.id, 'v-t');
+  assert.equal(findDiagramPreset('διάγραμμα ταχύτητας-χρόνου')?.id, 'v-t');
+  assert.equal(findDiagramPreset('a velocity-time graph')?.id, 'v-t');
+  assert.equal(findDiagramPreset('υ-t')?.id, 'v-t');
+  // Lone stems that belong to other topics.
+  assert.equal(findDiagramPreset('απλό κύκλωμα με λάμπα και μπαταρία'), null);
+  assert.equal(findDiagramPreset('δύο παράλληλες ευθείες και μια τέμνουσα'), null);
+  assert.equal(findDiagramPreset('ομαλή κυκλική κίνηση'), null);
+  assert.equal(findDiagramPreset('κύκλος με κέντρο Ο')?.id, 'circle');
+  assert.equal(findDiagramPreset('αντιστάτες σε σειρά')?.id, 'series');
+  assert.equal(findDiagramPreset('parallel circuit')?.id, 'parallel');
   const g = graphFromFormula('τη γραφική παράσταση της y = x² - 4');
   assert.ok(g?.type === 'graph' && g.y.min <= -4 && g.y.max >= 21);
   assert.equal(graphFromFormula('a pulley'), null);
