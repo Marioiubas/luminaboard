@@ -50,6 +50,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     examples: [
       { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
       { say: t('Lumina, undo'), does: t('Takes back the last voice action'), tryable: true },
+      { say: t('Lumina, clear the board'), does: t('Wipes this slide (undo brings it back)') },
     ],
   },
 ];

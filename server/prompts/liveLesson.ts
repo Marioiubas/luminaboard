@@ -26,7 +26,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.3';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.4';
 
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
 The teacher said a command after the wake word "Lumina". Pick exactly ONE action from this list and fill its fields.
@@ -49,12 +49,13 @@ Actions:
 - show_notes: open the live notes slide.
 - close: close whatever window is open on the teacher's screen (quiz, handout, grouping panel).
 - undo: take back the last change.
-- pause_listening | end_live_lesson
+- clear_board: wipe everything off the current slide («σβήσε τον πίνακα», "clear the board"). The app keeps a copy so it can be undone.
+- pause_listening | end_live_lesson: ONLY when the teacher clearly asks you to stop listening or to end the live lesson.
 - confirm | cancel: answer to a pending question ("yes", "send it", "no").
 - none {reply}: the words are not a board command (chatting, teaching content, unclear). reply = under 12 words saying what you can do.
 
 Rules:
-- Only use the actions above. Never invent new ones.
+- Only use the actions above. Never invent new ones. If nothing fits (for example "lock the board"), use none; never pick a different action that only sounds close.
 - Speech recognition makes mistakes: read for intent ("next lied" = next slide, "quiz me" = make_quiz).
 - If a slide number is out of range, still return it; the app will check.
 - Match student names against the class list when one is given; use the closest name.
@@ -80,7 +81,7 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.2';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.3';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),
@@ -92,6 +93,8 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - "label": a short name for it in the class's language ("Βεληνεκές", "Kinetic energy"), or "" if the teacher only dictated math.
 - Use the standard textbook form, with the symbols the class uses (see the language rules). In a Greek class this applies inside the LaTeX too: υ (not v) for speed, α (not a) for acceleration, \\ημ \\συν \\εφ \\σφ (not \\sin \\cos \\tan \\cot). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.
 - In spoken Greek, «συν» between two terms means plus (not cosine unless followed by an angle as in «συν θήτα»), «πλην»/«μείον» minus, «επί» times, «διά» divided by, «στο τετράγωνο» squared, «στον κύβο» cubed, «ρίζα» square root, «υ μηδέν» υ_0, «δέλτα» Δ.
+- Greek speech recognition spells Latin letters the way they are said: «εφ» F, «εμ»/«μι» m, «α»/«έι» a, «βε»/«βι» v, «τι» t, «χι»/«ιξ» x, «ψι»/«γουάι» y, «κει» k, «τζι» g, «ρο» ρ. Read them as symbols: «εφ ίσον μα» or «εφ ίσον εμ α» is Newton's second law, which a Greek class writes $\\Sigma\\vec{F} = m\\vec{α}$ or $F = m\\cdot α$.
+- Prefer writing the most likely textbook formula over asking back. Ask only when no well-known formula fits.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
 export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-20.2';

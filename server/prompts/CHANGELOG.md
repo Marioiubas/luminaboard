@@ -26,3 +26,5 @@ To change a prompt:
 | `diagram@2026-12-20.1` | New: Lumina describes a diagram (forces, graph, projectile, circuit, geometry, flowchart) as JSON and the server lays it out; also used to change an existing diagram. |
 | `voice-commands@2026-12-20.3` | New `draw_diagram` action (text) so "Lumina, draw …" / «σχεδίασε …» puts a laid-out diagram on the board. |
 | `diagram@2026-12-20.2` | Shows the piecewise-graph format with a worked υ–t example and says every graph needs a curve: the first production probe returned a υ–t graph whose points did not come through. |
+| `voice-commands@2026-12-20.4` | Adds `clear_board`. Pause/end listening only on a clear request, and unknown commands ("lock the board") answer `none` instead of a near miss; production picked pause_listening for «κλείδωσε τον πίνακα». |
+| `formula@2026-12-20.3` | Greek speech recognition spells Latin letters as syllables («εφ ίσον μα» = F = m·α); read them as symbols and prefer the likely textbook formula over asking back. |

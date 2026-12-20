@@ -1,0 +1,141 @@
+# Phase 11 plan: Lumina can use every tool in the app
+
+**Goal.** During a live lesson the teacher says what they want in their own words, in Greek or
+English, and Lumina does it with whatever tools the app has. That can be one action or several
+in a row. Nothing needs to be memorised and nothing needs a button press.
+
+> «Λούμινα, γράψε τον δεύτερο νόμο του Νεύτωνα με κόκκινο, κάνε τον τίτλο μεγαλύτερο και μετά
+> στείλε ένα κουίζ τριών ερωτήσεων στα κινητά τους.»
+
+That one sentence turns into four steps: write the formula, colour it red, enlarge the title, and
+send the quiz to the students' phones (which still waits for the teacher's «ναι»). One «αναίρεση»
+takes back the whole sentence.
+
+## Where it stands today
+
+- Every command goes through a fast check of the most common phrases first (about 0.1 s). Anything
+  else goes to the AI, which understands free speech. **This part already works and stays.**
+- The limit is what the AI may do: **23 actions**. The app itself can do about **100 things**
+  (25 kinds of board change, 14 room controls, polls, Q&A, timers, mini-boards, widgets, chalk,
+  AI generators…). Anything outside the 23 gets "I can't do that".
+- The AI picks **one** action per sentence and sees only the slide titles. It can't see what is on
+  the board, so it can't do "make *that* red" or "delete the second line".
+
+## What changes
+
+### 1. One list of tools that both sides share (`shared/voiceTools.ts`)
+
+Each tool is declared once with:
+
+- a name and a short description for the AI, in plain words, with a Greek example;
+- its inputs, with types and limits (checked on the server before anything runs);
+- a **risk level**: `safe` (runs at once), `students` (reaches students' devices) or `destructive`
+  (deletes something). The last two follow the existing "ask before sending" rule.
+- whether it can be undone, and how.
+
+The AI prompt, the input checks, the client executor, the voice command list in the app and the
+tests are all generated from this one list. A new app feature becomes voice-controllable by adding
+one entry, and the list in the app can never drift from what Lumina can really do.
+
+### 2. Lumina sees the board
+
+Each command is sent with a short, private summary of the teacher's screen:
+
+- the slides (number, title) and which one is open;
+- what is on the open slide: each item's kind, short text and position (top/middle/bottom,
+  left/right), e.g. `#3 text "Νόμος του Νεύτωνα" top-left, red, 32px`;
+- what is open: quiz, poll, timer, handout, sketch, notes;
+- the students who are connected (first names only) and who is in the waiting room;
+- the last 3 things Lumina did (so "undo that" and "make it bigger" have a target).
+
+This stays small (about 1–2 KB). Nothing in it is stored.
+
+### 3. A plan of steps instead of a single action
+
+The AI answers with up to 5 steps, `{"steps":[{"tool":"…","args":{…}}],"say":"…"}`. The client
+runs them in order and shows one card listing what happened. If a step fails, the steps after it
+are skipped and the card says which one failed and why. One undo reverts every step of the sentence.
+
+### 4. The tools (about 45)
+
+**Slides:** next / previous / go to, new slide (title, background), rename slide, delete slide
+(asks first), change background (white, grid, lined, dots, chalkboard, Cornell, split), load a
+subject template.
+
+**Writing and drawing on the board:** write text (position, colour, size), write formula, draw
+diagram, add shape (rectangle, circle, arrow, line, with label and colour), add sticky note,
+**edit an item** (text, colour, size), **move an item** ("to the right", "under the title"),
+**delete an item**, clear the slide, tidy the board (the existing AI beautify), translate the slide
+(Greek ↔ English), open the sketch canvas and draw in it.
+
+**Running the class:** timer (start, pause, stop), poll (ask with options, close, show results),
+quick test (count, topic, screen or devices), show or hide answers, Q&A (pin, mark answered),
+give the chalk to a student or take it back, let students draw together on or off, spotlight a
+student's work, give every student a mini-board task, clear the mini-boards, lock the room,
+admit a waiting student, exam lock (asks first), mark a confusing spot on the slide as resolved.
+
+**Lesson content:** make a handout, group the sticky notes, make an interactive simulation or
+dashboard (the existing AI generator), share what is open with the class, close it, show the
+live notes.
+
+**Lumina itself:** pause listening, end the live lesson, switch the lesson language.
+
+**Questions:** Lumina can also answer questions about the class without changing anything:
+"how many students are here?", "who hasn't answered the quiz?", "what did we say about friction?"
+(from the live notes). The answer shows on the card.
+
+**Left out on purpose:** anything outside the classroom (email, files on the computer), deleting
+the classroom, account settings, and grading or student records. When nothing fits, Lumina says
+so plainly instead of doing something close.
+
+### 5. Speed
+
+| Command | Target |
+| --- | --- |
+| Common phrases (next slide, timer, quiz…) | under 0.2 s, as now, no AI |
+| One-step free speech | under 1.5 s |
+| Several steps | under 2.5 s |
+
+How:
+- The tool list is a fixed prompt, so it is cached by the AI provider.
+- The board summary is kept short.
+- The fast model (Haiku) is used. A stronger model is used only when the fast one
+  returns an invalid plan, and only once.
+
+The card shows "Working on it…" from the moment the teacher pauses.
+
+### 6. Safety
+
+- Every tool input is checked against its declared limits before it runs. A plan with an unknown
+  tool or bad input is rejected as a whole.
+- `students` and `destructive` tools wait for «ναι» / "yes" (or the button), as quizzes do today.
+- Lumina never acts on students' speech, only the teacher's microphone.
+- The daily AI budget per school still applies. The common phrases stay free.
+
+## Steps (each one is tested, then committed)
+
+1. **11-A: tool list and planner (server).** Build `shared/voiceTools.ts` with the 23 existing
+   actions moved into it, plus the multi-step plan format, input checks and the board summary.
+   Behaviour stays the same. Unit tests for every tool's input checks.
+2. **11-B: board tools (client).** Add text, shape, sticky, edit, move, delete, background, rename,
+   template, tidy and translate. Items are found by "the title", "the last thing", "the red
+   one" or `#3`. One combined undo per sentence.
+3. **11-C: class tools.** Add poll, Q&A, chalk, drawing together, mini-boards, room and exam
+   lock, admitting students, confusing spots and timer pause. Wire the confirmation rules.
+4. **11-D: content tools and questions.** Add the simulation/dashboard generator, sketch,
+   language switch and read-only answers about the class.
+5. **11-E: proof.** E2E tests in Greek and English for every group, multi-step sentences, undo
+   of a whole sentence, and the confirmation rules. Run a test against the live server with real
+   Greek sentences and measure the times above. Generate the in-app command list from the tool list.
+
+## Decisions for you
+
+1. **Spoken replies.** Should Lumina also *say* its answer out loud through the speakers, or only
+   show it on screen? Suggestion: screen only, with spoken replies as an option, since the board
+   is usually projected in front of the class.
+2. **What waits for «ναι».** Suggestion: anything that reaches students' devices, deletes a slide,
+   clears the board, locks the room or starts an exam lock. Everything else runs at once and can
+   be undone.
+3. **Cost.** Each free-speech command uses one call to the fast model; the common phrases cost
+   nothing. The tool list makes each call longer, but it is cached. Step 11-E measures the real
+   cost per lesson from the AI usage log before this goes to schools.
