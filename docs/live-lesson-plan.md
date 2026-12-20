@@ -52,9 +52,34 @@ Built as:
 - Teacher preferences: quick test length, where quick tests appear, live note style, and memory on or off.
 - The daily AI allowance (`ai_usage` table) is synced too, so a redeploy no longer resets it.
 
-### Phase 6: Friendlier UI
-- First-run walkthrough for teachers ("Turn on Live lesson, try saying 'Lumina, next slide'").
+### Phase 6: Greek and other languages
+The pilot runs in Greek Λύκειο classes, so this comes first and every later phase is built in both languages.
+- A translation system with a language switcher. Every teacher and student screen is in Greek and English, and adding another language means translating one file.
+- Greek is the default when the browser or school is Greek. Speech recognition defaults to el-GR.
+- Wake word «Λούμινα» (also "Lumina"). Greek voice commands («επόμενη διαφάνεια», «κάνε ένα κουίζ», «γράψε στον πίνακα…») go through the instant rules, not just the AI.
+- Greek notation in every AI prompt: ημ, συν, εφ, σφ instead of sin, cos, tan; decimal comma; Greek units and terms used in Λύκειο textbooks.
+- Live notes, quick tests, handouts and AI answers come out in the lesson's language. Check and keep the speed: Greek text uses more tokens, and the first Greek quick test on the live site took 5.5 s against 2–2.5 s in English.
+
+### Phase 7: Math and physics in LaTeX
+- Lumina writes formulas on the board as rendered LaTeX: by voice («Λούμινα, γράψε τον τύπο του βεληνεκούς»), in live notes, and in worked steps.
+- Quizzes, quick tests, handouts and the tutor render LaTeX in questions, answers and explanations, on the teacher's screen and students' devices.
+- Greek math macros (\ημ, \συν, \εφ) and a decimal comma that KaTeX renders correctly.
+- A formula editor for teachers with live preview, and the existing handwriting-to-formula tool tied in.
+
+### Phase 8: Lumina draws diagrams
+- «Λούμινα, σχεδίασε ένα διάγραμμα ελεύθερου σώματος…» → Lumina draws shapes, arrows, axes and labels (with LaTeX) straight onto the board, in a hand-drawn Excalidraw-style look.
+- The AI returns a small diagram description; the server lays it out, so diagrams are neat, editable, undoable and synced live to students.
+- Ready-made kinds for Λύκειο physics and math: forces, motion and trajectories, circuits, graphs on axes, geometry, flowcharts.
+
+### Phase 9: Excalidraw canvas
+- An Excalidraw canvas teachers can open beside the board for free-form diagrams, synced live to students.
+- Lumina can draw into it too, and a finished drawing can be placed on the board as an image.
+- Loaded only when opened, so the board stays fast.
+
+### Phase 10: Friendlier UI
+- First-run walkthrough for teachers ("Turn on Live lesson, try saying 'Lumina, next slide'"), in Greek and English.
 - A visible command cheat-sheet and a "what Lumina heard" strip so teachers trust what it's doing.
+- Email verification, so a school's shared memory only opens to real addresses at that school.
 
 ## Decisions taken
 - Model: Claude Haiku 5.5 for live notes and commands (fastest and cheapest current model). Heavier jobs like full handouts can use a larger model later if quality needs it.
