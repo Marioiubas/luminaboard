@@ -444,7 +444,7 @@ export const UnitConverterWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUnits({ to: u.id })}
-                aria-label={`Convert to ${u.name}${v === null ? '' : `: ${sigText(v)} ${u.symbol}`}`}
+                aria-label={v === null ? tr('Convert to {unit}', { unit: u.name }) : tr('Convert to {unit}: {value} {symbol}', { unit: u.name, value: sigText(v), symbol: u.symbol })}
                 aria-pressed={active}
                 className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 ${
                   active ? 'bg-indigo-50' : 'bg-white hover:bg-slate-50'

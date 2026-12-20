@@ -385,7 +385,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     type="button"
                     onClick={() => {
                       onFlagGap(currentCard.topic, currentCard.back.slice(0, 140));
-                      setFlaggedBanner(`Added "${currentCard.topic}" to your Knowledge Gaps tracker.`);
+                      setFlaggedBanner(t('Added “{topic}” to your Knowledge Gaps tracker.', { topic: currentCard.topic }));
                     }}
                     className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                   >

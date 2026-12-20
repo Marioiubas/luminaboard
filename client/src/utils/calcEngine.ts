@@ -369,7 +369,7 @@ class Compiler {
           throw new CalcError(
             fn.minArgs === fn.maxArgs
               ? `${lower}() takes ${fn.minArgs} value${fn.minArgs === 1 ? '' : 's'}`
-              : `${lower}() needs at least ${fn.minArgs} value`
+              : tr('{fn}() needs at least {n} value', { fn: lower, n: fn.minArgs })
           );
         }
         return fn.build(args, this.mode);

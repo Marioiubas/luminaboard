@@ -179,7 +179,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
       setCopiedId(course.id);
       window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      setFallbackLinkBanner(`Share this permanent link: ${url}`);
+      setFallbackLinkBanner(t('Share this permanent link: {url}', { url }));
     }
   };
 

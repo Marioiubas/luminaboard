@@ -125,7 +125,7 @@ export function useLiveSpeech(opts: {
         setError(
           ev.error === 'network'
             ? t('Speech recognition lost its connection. Retrying…')
-            : `Speech recognition stopped (${ev.error}). Retrying…`
+            : t('Speech recognition stopped ({error}). Retrying…', { error: ev.error })
         );
       };
       rec.onend = () => {

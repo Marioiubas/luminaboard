@@ -39,7 +39,7 @@ export const CodeSandboxWidget: React.FC = () => {
         return;
       }
       const next = [...(data.logs || [])];
-      if (data.error) next.push(`Error: ${data.error}`);
+      if (data.error) next.push(t('Error: {error}', { error: data.error }));
       setLogs(next.length > 0 ? next : ['(Executed cleanly with no console output)']);
     };
     window.addEventListener('message', handler);

@@ -79,7 +79,7 @@ function parseYear(raw: string): { ok: true; year: number } | { ok: false; error
     .replace(/\s+/g, ' ');
   if (!t) return { ok: false, error: 'Enter a year, e.g. 1969 or 300 BCE.' };
   const m = /^(?:(BCE|BC|AD|CE)\s?)?(-)?\s?(\d{1,7})\s?(BCE|BC|CE|AD)?$/i.exec(t);
-  if (!m) return { ok: false, error: `"${raw.trim()}" is not a whole year. Try 1969, -300 or 300 BCE.` };
+  if (!m) return { ok: false, error: tr('“{value}” is not a whole year. Try 1969, -300 or 300 BCE.', { value: raw.trim() }) };
   const n = Number(m[3]);
   if (n === 0) return { ok: false, error: tr('There is no year 0 — 1 BCE is followed by 1 CE.') };
   if (m[1] && m[4]) return { ok: false, error: tr('Write the era once, e.g. 300 BCE.') };

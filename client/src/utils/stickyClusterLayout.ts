@@ -9,6 +9,7 @@ import {
   TextElement,
 } from '@shared/types';
 import { STICKY_PADDING, STICKY_PAPER, getElementBounds, wrapTextToWidth } from './canvasRenderer';
+import { t } from '../i18n';
 
 export const GROUP_PAPERS: StickyColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
 
@@ -262,7 +263,7 @@ export function buildClusterSlide(
     kind: 'text',
     x: MARGIN,
     y: 26,
-    text: `Themes: ${sourceTitle}`.slice(0, 80),
+    text: t('Themes: {title}', { title: sourceTitle }).slice(0, 80),
     color: '#0f172a',
     fontSize: 30,
     fontWeight: 'bold',
@@ -272,7 +273,7 @@ export function buildClusterSlide(
   return {
     page: {
       id: makeId('page'),
-      title: `Themes: ${sourceTitle}`.slice(0, 60),
+      title: t('Themes: {title}', { title: sourceTitle }).slice(0, 60),
       background: opts.background,
       elements: [titleEl, ...layout.decorations, ...layout.notes],
       createdAt: Date.now(),

@@ -320,9 +320,9 @@ export function parseFormula(raw: string): ParsedFormula {
         const capitalised = word[0].toUpperCase() + word.slice(1);
         const single = ch.toUpperCase();
         const hint = ELEMENTS_BY_SYMBOL.has(capitalised)
-          ? ` Did you mean "${capitalised}"?`
+          ? ' ' + t('Did you mean “{symbol}”?', { symbol: capitalised })
           : ELEMENTS_BY_SYMBOL.has(single)
-          ? ` Did you mean "${single}"?`
+          ? ' ' + t('Did you mean “{symbol}”?', { symbol: single })
           : '';
         throw new FormulaError(
           t('Unknown token "{word}" — symbols are case-sensitive and start with a capital letter.{hint}', { word, hint }),
@@ -337,8 +337,8 @@ export function parseFormula(raw: string): ParsedFormula {
         const digits = src.slice(start, i);
         throw new FormulaError(
           sawGroup
-            ? `Unexpected number "${digits}".`
-            : `Unexpected number "${digits}" — a leading coefficient is only allowed after a hydrate dot (e.g. CuSO4·5H2O).`,
+            ? t('Unexpected number “{digits}”.', { digits })
+            : t('Unexpected number “{digits}” — a leading coefficient is only allowed after a hydrate dot (e.g. CuSO4·5H2O).', { digits }),
           digits,
           start
         );
@@ -353,7 +353,7 @@ export function parseFormula(raw: string): ParsedFormula {
     if (!sawGroup) {
       const tok = src[i] ?? '';
       throw new FormulaError(
-        i >= src.length ? 'Missing formula after the hydrate dot.' : `Missing formula before "${tok}".`,
+        i >= src.length ? 'Missing formula after the hydrate dot.' : t('Missing formula before “{token}”.', { token: tok }),
         tok,
         i
       );

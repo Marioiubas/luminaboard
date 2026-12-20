@@ -108,7 +108,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       const s = data.importedSummary || {};
       onUpdatedStudySpace({
         studySpace: data.studySpace,
-        bannerMessage: `Imported "${clean}": ${s.addedSlides || 0} slide(s), ${s.addedGaps || 0} gap(s), ${s.addedExercises || 0} exercise deck(s).`,
+        bannerMessage: t('Imported “{title}”: {slides} slides, {gaps} gaps, {decks} exercise decks.', { title: clean, slides: s.addedSlides || 0, gaps: s.addedGaps || 0, decks: s.addedExercises || 0 }),
       });
       onClose();
     } catch (err) {
@@ -136,7 +136,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
         studySpace: data.studySpace,
         bannerMessage:
           data.addedCount > 0
-            ? `Pulled ${data.addedCount} existing quiz/homework set(s) into your Practice Bank!`
+            ? t('Pulled {n} existing quiz/homework sets into your Practice Bank!', { n: data.addedCount })
             : t('All matching course & lesson exercises are already in your Practice Bank.'),
       });
       onClose();

@@ -131,7 +131,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
 
   const pickLessonRoom = (rm: RoomSummary) => {
     setImportRoomCode(rm.code);
-    setTitle((prev) => prev.trim() || `Study Lab: ${rm.title}`);
+    setTitle((prev) => prev.trim() || t('Study Lab: {title}', { title: rm.title }));
     setSubject(rm.subject || t('General Study'));
     if (rm.courseId) setCourseId(rm.courseId);
     markDoneAndGo(1, 2);

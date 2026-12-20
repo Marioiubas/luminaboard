@@ -70,7 +70,7 @@ export function collectHandoutPage(page: BoardPage): HandoutPageInput {
 
 /** "Slide 2 · Forces", or just "Slide 2" when the slide still has its default name. */
 export function slideCaption(index: number, title: string): string {
-  const base = `Slide ${index + 1}`;
+  const base = tr('Slide {n}', { n: index + 1 });
   const t = title.trim();
   return !t || /^slide\s*\d+$/i.test(t) ? base : `${base} · ${t}`;
 }
@@ -142,7 +142,7 @@ export async function buildContactSheet(pages: BoardPage[]): Promise<string | un
     ctx.fillStyle = '#0f172a';
     ctx.font = '600 20px system-ui, sans-serif';
     ctx.textBaseline = 'top';
-    ctx.fillText(`Slide ${i + 1}: ${shown[i].title}`.slice(0, 60), x, y + 2);
+    ctx.fillText(tr('Slide {n}: {title}', { n: i + 1, title: shown[i].title }).slice(0, 60), x, y + 2);
     ctx.drawImage(img, x, y + label, cellW, cellH);
   }
   return canvas.toDataURL('image/jpeg', 0.8);
@@ -170,7 +170,7 @@ export interface HandoutPrintOptions {
 
 export function buildHandoutHtml(handout: LessonHandout, opts: HandoutPrintOptions): string {
   const date = new Date(handout.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const meta = [opts.subject, date, opts.classCode ? `Class ${opts.classCode}` : '']
+  const meta = [opts.subject, date, opts.classCode ? tr('Class {code}', { code: opts.classCode }) : '']
     .filter((part): part is string => Boolean(part))
     .map(esc)
     .join(' · ');
@@ -192,24 +192,24 @@ export function buildHandoutHtml(handout: LessonHandout, opts: HandoutPrintOptio
     : '';
 
   const takeaways = handout.takeaways.length
-    ? `<section class="box takeaways"><h2>Remember</h2><ul>${handout.takeaways.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`
+    ? `<section class="box takeaways"><h2>${esc(tr('Remember'))}</h2><ul>${handout.takeaways.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>`
     : '';
 
   const practice = handout.practice.length
-    ? `<section class="practice"><h2>Check your understanding</h2><ol>${handout.practice
+    ? `<section class="practice"><h2>${esc(tr('Check your understanding'))}</h2><ol>${handout.practice
         .map((p) => `<li><p>${esc(p.question)}</p><div class="lines"><span></span><span></span><span></span></div></li>`)
         .join('')}</ol></section>`
     : '';
 
   const answers =
     opts.includeAnswers && handout.practice.length
-      ? `<section class="answers"><h2>Answer key</h2><ol>${handout.practice
+      ? `<section class="answers"><h2>${esc(tr('Answer key'))}</h2><ol>${handout.practice
           .map((p) => `<li><strong>${esc(p.question)}</strong><p>${esc(p.answer)}</p></li>`)
           .join('')}</ol></section>`
       : '';
 
   const snaps = opts.snapshots?.length
-    ? `<section class="snaps-wrap"><h2>From the board</h2><div class="snaps">${opts.snapshots
+    ? `<section class="snaps-wrap"><h2>${esc(tr('From the board'))}</h2><div class="snaps">${opts.snapshots
         .map((s, i) => `<figure><img src="${s.dataUrl}" alt="${esc(slideCaption(i, s.title))}" /><figcaption>${esc(slideCaption(i, s.title))}</figcaption></figure>`)
         .join('')}</div></section>`
     : '';
@@ -342,7 +342,7 @@ export function handoutToNotesArtifact(handout: LessonHandout, sourceThumbnail?:
     summary: handout.overview || handout.title,
     keyPoints: [
       ...handout.sections.flatMap((s) => s.points.map((p) => `${s.heading}: ${p}`)),
-      ...handout.takeaways.map((t) => `Remember: ${t}`),
+      ...handout.takeaways.map((t) => tr('Remember: {text}', { text: t })),
     ].slice(0, 40),
     formulas: handout.sections.flatMap((s) => s.formulas).slice(0, 20),
     flashcards,

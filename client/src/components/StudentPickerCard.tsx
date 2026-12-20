@@ -77,7 +77,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
 
   const copyGroups = async () => {
     if (!groups) return;
-    const text = groups.map((g, i) => `Group ${i + 1}: ${g.join(', ')}`).join('\n');
+    const text = groups.map((g, i) => t('Group {n}: {names}', { n: i + 1, names: g.join(', ') })).join('\n');
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);

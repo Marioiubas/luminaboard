@@ -47,14 +47,14 @@ function parseGenotype(raw: string, mode: Mode, who: string): ParseResult {
   const s = raw.replace(/\s+/g, '');
   const expected = mode === 'mono' ? 2 : 4;
   if (!s) return { ok: false, error: `${who}: enter a genotype, e.g. ${mode === 'mono' ? 'Aa' : 'AaBb'}.` };
-  if (!/^[A-Za-z]+$/.test(s)) return { ok: false, error: `${who}: use letters only (e.g. ${mode === 'mono' ? 'Aa' : 'AaBb'}).` };
+  if (!/^[A-Za-z]+$/.test(s)) return { ok: false, error: tr('{who}: use letters only (e.g. {example}).', { who, example: mode === 'mono' ? 'Aa' : 'AaBb' }) };
   if (s.length !== expected) {
     return {
       ok: false,
       error:
         mode === 'mono'
-          ? `${who}: a monohybrid genotype has 2 letters for one gene (e.g. Aa), not ${s.length}.`
-          : `${who}: a dihybrid genotype has 4 letters for two genes (e.g. AaBb), not ${s.length}.`,
+          ? tr('{who}: a monohybrid genotype has 2 letters for one gene (e.g. Aa), not {count}.', { who, count: s.length })
+          : tr('{who}: a dihybrid genotype has 4 letters for two genes (e.g. AaBb), not {count}.', { who, count: s.length }),
     };
   }
   const genes: GenePair[] = [];
@@ -64,13 +64,13 @@ function parseGenotype(raw: string, mode: Mode, who: string): ParseResult {
     if (a.toLowerCase() !== b.toLowerCase()) {
       return {
         ok: false,
-        error: `${who}: "${a}${b}" mixes two genes — both alleles of one gene use the same letter (e.g. Aa).`,
+        error: tr('{who}: “{pair}” mixes two genes — both alleles of one gene use the same letter (e.g. Aa).', { who, pair: `${a}${b}` }),
       };
     }
     genes.push([a, b]);
   }
   if (genes.length === 2 && genes[0][0].toLowerCase() === genes[1][0].toLowerCase()) {
-    return { ok: false, error: `${who}: the two genes need different letters (e.g. AaBb).` };
+    return { ok: false, error: tr('{who}: the two genes need different letters (e.g. AaBb).', { who }) };
   }
   return { ok: true, genes };
 }
@@ -218,7 +218,7 @@ export const PunnettSquareWidget: React.FC = () => {
   const traitName = (gene: number, dominant: boolean) => {
     const t = traits[gene] ?? DEFAULT_TRAITS[gene];
     const name = (dominant ? t.dominant : t.recessive).trim();
-    return name || (dominant ? `Dominant ${geneLetters[gene] ?? ''}`.trim() : `Recessive ${(geneLetters[gene] ?? '').toLowerCase()}`.trim());
+    return name || (dominant ? tr('Dominant {letter}', { letter: geneLetters[gene] ?? '' }).trim() : tr('Recessive {letter}', { letter: (geneLetters[gene] ?? '').toLowerCase() }).trim());
   };
 
   const phenotypeLabel = (phenoIndex: number): string => {

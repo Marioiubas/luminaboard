@@ -78,7 +78,7 @@ const NumberView: React.FC<{ value: number; className?: string }> = ({ value, cl
 
 const plainNumber = (value: number) => {
   const { mantissa, exponent } = toNumberParts(value, 12);
-  return exponent === null ? mantissa : `${mantissa} times 10 to the power ${exponent}`;
+  return exponent === null ? mantissa : t('{mantissa} times 10 to the power {exponent}', { mantissa, exponent });
 };
 
 export const ScientificCalculatorWidget: React.FC = () => {

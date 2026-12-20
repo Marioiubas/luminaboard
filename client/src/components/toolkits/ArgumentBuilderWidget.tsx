@@ -420,7 +420,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
           aria-valuemin={0}
           aria-valuemax={5}
           aria-valuenow={doneCount}
-          aria-valuetext={`${doneCount} of 5 sections complete`}
+          aria-valuetext={tr('{n} of 5 sections complete', { n: doneCount })}
           className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200"
         >
           <div

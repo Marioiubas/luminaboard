@@ -41,7 +41,7 @@ import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { splitWakePhrase } from '../utils/wakePhrase';
-import { getLang, t, tn } from '../i18n';
+import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
 import { AILassoPopover } from './AILassoPopover';
@@ -747,7 +747,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
 
       if (pdfPages.length > 0) {
-        createSnapshot(`${currentPage.title} • Before Import`, true);
+        createSnapshot(t('{title} • Before import', { title: currentPage.title }), true);
         send({ type: 'board:import_pages', pages: pdfPages });
       }
     } catch (err) {
@@ -873,7 +873,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
 
   const applyClusterHere = ({ pageId, notes, decorations }: ClusterApplyHere) => {
-    if (currentPage?.id === pageId) createSnapshot(`${currentPage.title} • Before grouping`, true);
+    if (currentPage?.id === pageId) createSnapshot(t('{title} • Before grouping', { title: currentPage.title }), true);
     decorations.forEach((element) => send({ type: 'board:element_add', pageId, element }));
     notes.forEach((element) => send({ type: 'board:element_add', pageId, element }));
   };
@@ -1177,7 +1177,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     const goTo = (pageId: string, title: string) => {
       if (pageId === here) {
-        info(`Already on “${roomState.pages.find((p) => p.id === pageId)?.title || 'that slide'}”`);
+        info(t('Already on “{title}”', { title: roomState.pages.find((p) => p.id === pageId)?.title || t('that slide') }));
         return;
       }
       switchToPage(pageId);
@@ -1192,22 +1192,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     switch (a.kind) {
       case 'next_slide': {
         if (currentPageIndex >= pageIds.length - 1) return info('This is the last slide', 'Say “Lumina, new slide” to add one.');
-        return goTo(pageIds[currentPageIndex + 1], `Slide ${currentPageIndex + 2}: ${roomState.pages[currentPageIndex + 1].title}`);
+        return goTo(pageIds[currentPageIndex + 1], t('Slide {n}: {title}', { n: currentPageIndex + 2, title: roomState.pages[currentPageIndex + 1].title }));
       }
       case 'previous_slide': {
         if (currentPageIndex <= 0) return info('This is the first slide');
-        return goTo(pageIds[currentPageIndex - 1], `Slide ${currentPageIndex}: ${roomState.pages[currentPageIndex - 1].title}`);
+        return goTo(pageIds[currentPageIndex - 1], t('Slide {n}: {title}', { n: currentPageIndex, title: roomState.pages[currentPageIndex - 1].title }));
       }
       case 'go_to_slide': {
         const n = a.slideNumber === -1 ? pageIds.length : a.slideNumber || 0;
-        if (n < 1 || n > pageIds.length) return info(`There is no slide ${n}`, `This lesson has ${pageIds.length} slides.`);
-        return goTo(pageIds[n - 1], `Slide ${n}: ${roomState.pages[n - 1].title}`);
+        if (n < 1 || n > pageIds.length) return info(t('There is no slide {n}', { n }), tn(pageIds.length, 'This lesson has {n} slide.', 'This lesson has {n} slides.'));
+        return goTo(pageIds[n - 1], t('Slide {n}: {title}', { n, title: roomState.pages[n - 1].title }));
       }
       case 'new_slide': {
         const before = new Set(pageIds);
         createSnapshot(currentPage.title, true);
         send({ type: 'board:page_add', title: a.title, background: currentPage.background });
-        return done(a.title ? `Added slide “${a.title}”` : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
+        return done(a.title ? t('Added slide “{title}”', { title: a.title }) : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
@@ -1246,7 +1246,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!hasMaterial) {
           return info('Nothing to test yet', 'Teach for a bit first. Lumina builds the test from what you said.');
         }
-        const about = a.topic ? ` on “${a.topic}”` : '';
+        const about = a.topic || '';
         const start = () => {
           patchVoiceToast(id, {
             status: 'thinking',
@@ -1263,7 +1263,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           );
         };
         if (delivery === 'devices') {
-          return sendingToStudents(`Send a ${count}-question quick test${about} to students’ devices?`, t('Send'), start);
+          return sendingToStudents(
+            about
+              ? t('Send a {count}-question quick test on “{topic}” to students’ devices?', { count, topic: about })
+              : t('Send a {count}-question quick test to students’ devices?', { count }),
+            t('Send'),
+            start
+          );
         }
         return start();
       }
@@ -1284,7 +1290,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const stickies = currentPage.elements.filter((el) => el.kind === 'text' && el.boxColor).length;
         if (stickies < 2) return info('Not enough sticky notes on this slide', 'Group needs at least 2 sticky notes.');
         openStickyGrouping();
-        return done(`Grouping ${stickies} sticky notes`, () => setClusterPageId(null));
+        return done(t('Grouping {n} sticky notes', { n: stickies }), () => setClusterPageId(null));
       }
       case 'lesson_handout': {
         setShowHandout(true);
@@ -1293,9 +1299,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'start_timer': {
         const sec = a.seconds || 60;
         const prev = roomState.classTimer;
-        const label = sec % 60 === 0 ? `${sec / 60} min` : `${sec} sec`;
-        send({ type: 'timer:set', label: `${label} timer`, durationSeconds: sec, autoStart: true });
-        return done(`Started a ${label} timer`, () => {
+        const label = sec % 60 === 0 ? (sec === 60 ? t('1 min') : t('{n} min', { n: sec / 60 })) : t('{n} sec', { n: sec });
+        send({ type: 'timer:set', label: t('{label} timer', { label }), durationSeconds: sec, autoStart: true });
+        return done(t('Started a {label} timer', { label }), () => {
           if (prev) send({ type: 'timer:set', label: prev.label, durationSeconds: prev.remainingSeconds, autoStart: prev.running });
           else send({ type: 'timer:clear' });
         });
@@ -1312,24 +1318,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!match) {
           const names = Object.values(roomState.miniBoards).map((mb) => mb.studentName).filter(Boolean);
           return info(
-            `No mini-board from “${a.studentName}”`,
-            names.length ? `Mini-boards: ${names.slice(0, 6).join(', ')}` : 'Open Mini-boards so students can send their work.'
+            t('No mini-board from “{name}”', { name: a.studentName || '' }),
+            names.length ? t('Mini-boards: {names}', { names: names.slice(0, 6).join(', ') }) : t('Open Mini-boards so students can send their work.')
           );
         }
-        return sendingToStudents(`Show ${match.name}’s work to the whole class?`, t('Show'), () => {
+        return sendingToStudents(t('Show {name}’s work to the whole class?', { name: match.name }), t('Show'), () => {
           const before = new Set(roomStateRef.current?.pages.map((p) => p.id) || pageIds);
           createSnapshot(currentPage.title, true);
           send({ type: 'miniboard:spotlight', studentClientId: match.clientId, anonymous: false });
-          done(`Showing ${match.name}’s work`, () => removeSlidesAddedSince(before, here));
+          done(t('Showing {name}’s work', { name: match.name }), () => removeSlidesAddedSince(before, here));
         });
       }
       case 'share_with_class': {
         if (!openedArtifact) return info('Nothing open to share', 'Open a quiz or handout first, then say “share this”.');
         const art = openedArtifact;
         const prevActive = roomState.activeArtifactId;
-        return sendingToStudents(`Send “${art.title}” to every student?`, t('Send'), () => {
+        return sendingToStudents(t('Send “{title}” to every student?', { title: art.title }), t('Send'), () => {
           send({ type: 'ai:focus_artifact', artifactId: art.id });
-          done(`Sent “${art.title}” to students`, () => send({ type: 'ai:focus_artifact', artifactId: prevActive || null }));
+          done(t('Sent “{title}” to students', { title: art.title }), () => send({ type: 'ai:focus_artifact', artifactId: prevActive || null }));
         });
       }
       case 'show_notes': {
@@ -1363,7 +1369,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           lastVoiceUndoIdRef.current = null;
           const what = voiceToastsRef.current.find((t) => t.id === lastId)?.title;
           if (what) patchVoiceToast(lastId, { status: 'info', title: tr('Undone: {what}', { what }), canUndo: false });
-          return done(what ? `Undid “${what}”` : t('Undid the last voice action'));
+          return done(what ? t('Undid “{what}”', { what }) : t('Undid the last voice action'));
         }
         send({ type: 'board:undo', pageId: here });
         return done(t('Undid the last change on this slide'));
@@ -1405,19 +1411,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const artifactId = r.artifactId;
     setOpenedArtifactId(artifactId);
     setHiddenKeyArtifactId(artifactId);
-    const took = r.latencyMs >= 1000 ? ` in ${(r.latencyMs / 1000).toFixed(1)}s` : '';
+    const took = r.latencyMs >= 1000 ? t(' in {s}s', { s: formatNumber(Number((r.latencyMs / 1000).toFixed(1))) }) : '';
     completeVoiceToast(
       r.id,
       r.delivery === 'devices'
-        ? `Sent to students: ${r.title}`
-        : `On your screen: ${r.title}`,
+        ? t('Sent to students: {title}', { title: r.title || '' })
+        : t('On your screen: {title}', { title: r.title || '' }),
       () => {
         send({ type: 'ai:delete_artifact', artifactId });
         setOpenedArtifactId(null);
       },
       r.delivery === 'devices'
-        ? `${r.questionCount} questions${took}. Answers come in live. Say “Lumina, show the answers” when ready.`
-        : `${r.questionCount} questions${took}. Say “Lumina, send it to their phones” to collect answers.`
+        ? tn(r.questionCount ?? 0, '{n} question{took}. Answers come in live. Say “Lumina, show the answers” when ready.', '{n} questions{took}. Answers come in live. Say “Lumina, show the answers” when ready.', { took })
+        : tn(r.questionCount ?? 0, '{n} question{took}. Say “Lumina, send it to their phones” to collect answers.', '{n} questions{took}. Say “Lumina, send it to their phones” to collect answers.', { took })
     );
   };
 
@@ -1749,7 +1755,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     value=""
                     onChange={(e) => {
                       if (!e.target.value) return;
-                      createSnapshot(`${currentPage.title} • Before Template`, true);
+                      createSnapshot(t('{title} • Before template', { title: currentPage.title }), true);
                       send({ type: 'board:load_template', templateId: e.target.value as TemplateId });
                       setOpenHeaderMenu(null);
                     }}
@@ -2933,11 +2939,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         aiSettings={aiSettings}
         onClose={() => setShowBookImporter(false)}
         onImportImageSlides={(pages) => {
-          createSnapshot(`${currentPage.title} • Before Book PDF`, true);
+          createSnapshot(t('{title} • Before book PDF', { title: currentPage.title }), true);
           send({ type: 'board:import_pages', pages });
         }}
         onImportSmartSlides={(result) => {
-          createSnapshot(`${currentPage.title} • Before Smart Slides`, true);
+          createSnapshot(t('{title} • Before smart slides', { title: currentPage.title }), true);
           send({
             type: 'board:smart_slides_add',
             pages: result.pages,

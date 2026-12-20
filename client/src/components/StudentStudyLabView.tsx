@@ -684,7 +684,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setSpace(data.studySpace);
       showToast(
         data.addedCount > 0
-          ? `Pulled ${data.addedCount} old quiz/homework exercise set(s) from linked lessons & course!`
+          ? tn(data.addedCount, 'Pulled {n} old quiz/homework exercise set from linked lessons & course!', 'Pulled {n} old quiz/homework exercise sets from linked lessons & course!')
           : tr('All exercises from your linked lessons & course are already in your Practice Bank.')
       );
     } catch (err) {
@@ -872,9 +872,9 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       assessments: pulledQuiz ? [pulledQuiz, ...prev.assessments] : prev.assessments,
     }));
     showToast(
-      `Imported "${result.source.title}" (${result.pages.length} slide(s) + notes${
-        pulledQuiz ? ' + check quiz' : ''
-      })!`
+      pulledQuiz
+        ? tn(result.pages.length, 'Imported “{title}” ({n} slide + notes + check quiz)!', 'Imported “{title}” ({n} slides + notes + check quiz)!', { title: result.source.title })
+        : tn(result.pages.length, 'Imported “{title}” ({n} slide + notes)!', 'Imported “{title}” ({n} slides + notes)!', { title: result.source.title })
     );
   };
 
@@ -1578,9 +1578,9 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[
-                          `Summarize key rules from ${space.subject}`,
+                          tr('Summarize key rules from {subject}', { subject: space.subject }),
                           openGaps[0]
-                            ? `Explain "${openGaps[0].topic}" simply`
+                            ? tr('Explain “{topic}” simply', { topic: openGaps[0].topic })
                             : tr('What exam traps should I avoid?'),
                           tr('Walk me through the main formula step by step'),
                         ].map((chip) => (
@@ -1770,7 +1770,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           <button
                             type="button"
                             onClick={() =>
-                              void askCoach(`Explain "${g.topic}" thoroughly (${g.description})`)
+                              void askCoach(tr('Explain “{topic}” thoroughly ({description})', { topic: g.topic, description: g.description }))
                             }
                             className="h-7 rounded-lg border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                           >
@@ -2269,7 +2269,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 setLassoState(null);
                 void askCoach(
                   cap.extractedText
-                    ? `Explain this clearly using my lesson notes: "${cap.extractedText.slice(0, 140)}"`
+                    ? tr('Explain this clearly using my lesson notes: “{text}”', { text: cap.extractedText.slice(0, 140) })
                     : tr('Walk me through this highlighted region on my study whiteboard.'),
                   { capture: cap }
                 );
@@ -2429,13 +2429,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           void handleGenerateAssessment({
             mode: 'gap_drill',
             focusGapIds: matchingIds,
-            customPrompt: `Focus on missed concepts: ${missedTopics.join(', ')}`,
+            customPrompt: tr('Focus on missed concepts: {topics}', { topics: missedTopics.join(', ') }),
           });
         }}
         onExplainMissedTopic={(topic) => {
           setActiveAssessmentId(null);
           void askCoach(
-            `I missed questions on "${topic}". Explain why and how to avoid the mistake step by step.`,
+            tr('I missed questions on “{topic}”. Explain why and how to avoid the mistake step by step.', { topic }),
             { style: 'step_by_step' }
           );
         }}

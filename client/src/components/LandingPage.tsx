@@ -612,7 +612,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         }),
       });
       if (!res.ok) {
-        setCreateError(`Could not launch session for "${course.name}".`);
+        setCreateError(tr('Could not launch session for “{name}”.', { name: course.name }));
         setCreating(false);
         return;
       }
@@ -651,13 +651,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           return;
         }
         setJoinError(
-          `Course "${cData.course.name}" has no live board running right now. Ask your teacher to launch a live session.`
+          tr('Course “{name}” has no live board running right now. Ask your teacher to launch a live session.', { name: cData.course.name })
         );
         setJoining(false);
         return;
       }
 
-      setJoinError(`Classroom or Course "${cleaned}" not found. Check your 6-character code.`);
+      setJoinError(tr('Classroom or Course “{code}” not found. Check your 6-character code.', { code: cleaned }));
       setJoining(false);
     } catch {
       setJoinError(tr('Could not reach classroom server.'));
@@ -1802,7 +1802,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           },
           {
             id: 'act-auth',
-            label: authUser ? `Signed in as ${authUser.name} (Sign Out)` : 'Sign In / Create Account',
+            label: authUser ? tr('Signed in as {name} (Sign Out)', { name: authUser.name }) : 'Sign In / Create Account',
             description: authUser
               ? tr('Sign out of your LuminaBoard account')
               : tr('Keep rooms, courses, and Study Labs private across devices'),

@@ -71,9 +71,9 @@ const TABS: Array<{ kind: Tab; label: string; icon: React.ReactNode; empty: stri
 ];
 
 function sourceLabel(item: SchoolMemoryItem): string {
-  if (item.source === 'quiz') return item.roomTitle ? `From quiz answers · ${item.roomTitle}` : tr('From quiz answers');
-  if (item.source === 'lesson') return item.roomTitle ? `Learned in ${item.roomTitle}` : tr('Learned in a lesson');
-  return item.createdByName ? `Added by ${item.createdByName}` : tr('Added by a teacher');
+  if (item.source === 'quiz') return item.roomTitle ? tr('From quiz answers · {title}', { title: item.roomTitle }) : tr('From quiz answers');
+  if (item.source === 'lesson') return item.roomTitle ? tr('Learned in {title}', { title: item.roomTitle }) : tr('Learned in a lesson');
+  return item.createdByName ? tr('Added by {name}', { name: item.createdByName }) : tr('Added by a teacher');
 }
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
@@ -184,7 +184,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
       if (by('misconception')) parts.push(tn(by('misconception'), '{n} mistake to watch', '{n} mistakes to watch'));
       setSaveResult(
         n
-          ? { ok: true, text: `Saved ${parts.join(', ')}.${res.note ? ` ${res.note}` : ''}` }
+          ? { ok: true, text: tr('Saved {items}.', { items: parts.join(', ') }) + (res.note ? ` ${res.note}` : '') }
           : { ok: false, text: res.note || tr('Nothing new to remember yet.') }
       );
       apply(await fetchMemory());
