@@ -719,8 +719,17 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const id = msg.id.slice(0, 64);
           const delivery = msg.delivery === 'devices' ? 'devices' : 'screen';
           const started = Date.now();
-          const fail = (error: string) =>
+          let answered = false;
+          const fail = (error: string) => {
+            if (answered) return;
+            answered = true;
             send(ws, { type: 'live:quick_test_result', result: { id, delivery, latencyMs: Date.now() - started, error } });
+          };
+          // Whatever happens upstream, the teacher always hears back.
+          const deadline = setTimeout(() => {
+            console.warn(`[quick-test] ${roomCode} no result after 40s`);
+            fail('The quick test took too long. Try again in a moment.');
+          }, 40_000);
           if (!allowQuickTest(roomCode)) {
             fail('Too many quick tests at once. Wait a minute and try again.');
             return;
@@ -747,6 +756,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             .map((seg) => seg.text)
             .join(' ');
           if (transcript.length > 6000) transcript = transcript.slice(-6000);
+          console.log(`[quick-test] ${roomCode} start: ${transcript.length} chars said, ${notes.length} chars notes, ${slideText.length} chars slide`);
           generateQuickTest({
             transcript,
             notes,
@@ -757,6 +767,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             roomTitle: current.title,
           })
             .then((artifact) => {
+              if (answered) return;
+              console.log(`[quick-test] ${roomCode} ready in ${Date.now() - started}ms: ${artifact.questions.length} questions (${artifact.providerUsed})`);
               artifact.liveOnStudents = delivery === 'devices';
               const updated = roomManager.publishArtifact(roomCode, artifact);
               if (!updated) return fail('The classroom closed.');
@@ -765,6 +777,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                 artifact,
                 activeArtifactId: updated.activeArtifactId,
               });
+              answered = true;
               send(ws, {
                 type: 'live:quick_test_result',
                 result: {
@@ -781,7 +794,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             .catch((err: unknown) => {
               console.warn('[quick-test] failed:', err instanceof Error ? err.message : err);
               fail(err instanceof Error ? err.message : 'Could not make the quick test.');
-            });
+            })
+            .finally(() => clearTimeout(deadline));
           break;
         }
         case 'board:page_delete': {
