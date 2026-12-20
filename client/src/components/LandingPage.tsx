@@ -53,6 +53,7 @@ import {
 } from 'lucide-react';
 import { PrismCard } from './fx/PrismCard';
 import { t as tr } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 type StudioTab = 'studio' | 'study' | 'courses' | 'archive';
 
@@ -65,21 +66,21 @@ interface LandingPageProps {
 }
 
 const GRADE_LABELS: Record<GradeLevel | 'all', string> = {
-  all: 'All Levels',
-  middle: 'Middle School',
-  high_ap: 'High School / AP',
-  university: 'University',
+  all: tr('All Levels'),
+  middle: tr('Middle School'),
+  high_ap: tr('High School / AP'),
+  university: tr('University'),
 };
 
 const PAPER_LABELS: Record<BoardBackground | 'auto', string> = {
-  auto: 'Template Default',
-  white: 'Clean White',
-  dots: 'Dotted Grid',
-  grid: 'Graph Paper',
-  lined: 'Notebook Lined',
-  cornell: 'Cornell Notes',
-  split: 'Split Compare',
-  chalkboard: 'Chalkboard',
+  auto: tr('Template Default'),
+  white: tr('Clean White'),
+  dots: tr('Dotted Grid'),
+  grid: tr('Graph Paper'),
+  lined: tr('Notebook Lined'),
+  cornell: tr('Cornell Notes'),
+  split: tr('Split Compare'),
+  chalkboard: tr('Chalkboard'),
 };
 
 const FALLBACK_TEMPLATES: TemplateMetadata[] = [
@@ -820,6 +821,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           {/* Persistent Quick Join + Quick Jump + Guided Tour */}
           <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSwitcher compact />
             <button
               type="button"
               onClick={() => setShowCommandPalette(true)}
@@ -1299,7 +1301,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                             }`}
                           >
-                            {cat}
+                            {tr(cat)}
                           </button>
                         );
                       })}
@@ -1340,7 +1342,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </div>
                           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
                             <span className="truncate">
-                              {tpl.category} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
+                              {tr(tpl.category)} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
                             </span>
                             <span className="text-[11px] font-semibold text-indigo-600">
                               {tr('Use Deck →')}

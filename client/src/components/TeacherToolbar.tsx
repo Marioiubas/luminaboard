@@ -653,7 +653,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                           toolkitFilter === cat ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {cat}
+                        {tr(cat)}
                       </button>
                     ))}
                   </div>

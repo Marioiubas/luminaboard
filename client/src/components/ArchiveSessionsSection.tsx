@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface ArchiveSessionsSectionProps {
   onResumeTeacher: (roomCode: string, token: string) => void;
@@ -201,7 +201,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
           {!loading && (
             <div className="flex items-center gap-2 text-xs font-medium text-slate-500 tabular-nums">
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">
-                {rooms.length} {rooms.length === 1 ? 'session' : 'sessions'}
+                {tn(rooms.length, '{n} session', '{n} sessions')}
               </span>
               {recaps.length > 0 && (
                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-emerald-700">

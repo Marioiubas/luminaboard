@@ -31,6 +31,7 @@ import {
 } from '../shared/types';
 import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
+import { localizeTemplatePage } from './templatesEl';
 import { emptyLiveNotesState } from './ai/liveNotesEngine';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -199,7 +200,7 @@ class RoomManager {
 
     const now = Date.now();
     const initialPage: BoardPage = opts?.templateId
-      ? buildTemplatePage(opts.templateId)
+      ? localizeTemplatePage(buildTemplatePage(opts.templateId), greek ? 'el' : 'en')
       : {
           id: makeId('page'),
           title: greek ? 'Διαφάνεια 1' : 'Slide 1',
@@ -560,7 +561,7 @@ class RoomManager {
   loadTemplate(code: string, templateId: TemplateId): BoardPage | undefined {
     const room = this.getRoom(code);
     if (!room) return undefined;
-    const page = buildTemplatePage(templateId);
+    const page = localizeTemplatePage(buildTemplatePage(templateId), room.language);
     room.pages.push(page);
     room.currentPageId = page.id;
     this.scheduleSave(code);

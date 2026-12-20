@@ -55,7 +55,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { t as tr, tn } from '../i18n';
+import { hasChosenLang, setLang, t as tr, tn } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface StudentViewProps {
   roomCode: string;
@@ -130,6 +131,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
   const [openedArtifactId, setOpenedArtifactId] = useState<string | null>(null);
   const [dismissedLiveId, setDismissedLiveId] = useState<string | null>(null);
+
+  // A student who never picked a language sees the app in the lesson's language.
+  const roomLanguage = roomState?.language;
+  useEffect(() => {
+    if (roomLanguage && !hasChosenLang()) setLang(roomLanguage);
+  }, [roomLanguage]);
 
   const hasChalk = roomState?.chalkHolderClientId === clientId;
   const canDrawShared = hasChalk || Boolean(roomState?.coDrawEnabled);
@@ -567,6 +574,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
         {/* Right: Compact Classroom Utilities */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <LanguageSwitcher compact />
           {livePushedArtifact && openedArtifactId !== livePushedArtifact.id && (
             <button
               type="button"

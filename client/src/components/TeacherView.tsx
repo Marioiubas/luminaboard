@@ -1044,8 +1044,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       : aiSettings.provider === 'anthropic'
       ? `Claude (${aiSettings.anthropicModel})`
       : aiSettings.provider === 'demo'
-      ? 'Smart Demo Engine'
-      : 'Auto (Gemini / Claude / Demo)';
+      ? tr('Smart Demo Engine')
+      : tr('Auto (Gemini / Claude / Demo)');
 
   const providerShortLabel =
     aiSettings.provider === 'gemini'
@@ -1053,8 +1053,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       : aiSettings.provider === 'anthropic'
       ? 'Claude'
       : aiSettings.provider === 'demo'
-      ? 'Demo'
-      : 'Auto';
+      ? tr('Demo')
+      : tr('Auto');
 
   if (error) {
     return (
@@ -1612,6 +1612,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
         {/* Right: 5 Grouped Controls (Room Code, Co-Draw, Class, Controls, Studio Panel) */}
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          <LanguageSwitcher
+            compact
+            onChange={(next) => changeSpeechLang(next === 'el' ? 'el-GR' : 'en-GB')}
+          />
           {/* 1. Room Code / Invite */}
           <button
             type="button"
@@ -3138,7 +3142,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               id: `tk-${tk.kind}`,
               label: tr('Insert {title}', { title: tk.title }),
               description: tk.description,
-              group: `Toolkits · ${tk.category}`,
+              group: `${tr('Toolkits')} · ${tr(tk.category)}`,
               icon: tk.icon,
               onSelect: () => pinSubjectToolkit(tk.kind),
             })

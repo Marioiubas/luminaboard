@@ -33,10 +33,10 @@ interface LiveBoardCreationWizardProps {
 }
 
 const GRADE_LABELS: Record<GradeLevel | 'all', string> = {
-  all: 'All Levels',
-  middle: 'Middle School',
-  high_ap: 'High School / AP',
-  university: 'University',
+  all: tr('All Levels'),
+  middle: tr('Middle School'),
+  high_ap: tr('High School / AP'),
+  university: tr('University'),
 };
 
 const DELIVERY_MODES: Array<{
@@ -427,7 +427,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {cat}
+                    {tr(cat)}
                   </button>
                 ))}
               </div>
@@ -466,7 +466,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{tpl.description}</p>
                     <div className="mt-2 text-[10px] font-semibold text-slate-500">
-                      {tpl.category} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
+                      {tr(tpl.category)} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
                     </div>
                   </button>
                 );

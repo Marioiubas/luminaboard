@@ -51,6 +51,16 @@ export function getLang(): Lang {
   return current;
 }
 
+/** True when this device saved a language choice (from the switcher or an earlier lesson). */
+export function hasChosenLang(): boolean {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return saved === 'el' || saved === 'en';
+  } catch {
+    return false;
+  }
+}
+
 export function setLang(next: Lang): void {
   if (next === current) return;
   current = next;

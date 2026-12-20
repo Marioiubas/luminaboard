@@ -88,6 +88,7 @@ import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb } from './db';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
+import { localizeCatalog } from './templatesEl';
 import { PROMPT_VERSIONS } from './prompts';
 import {
   AIRunContext,
@@ -116,7 +117,7 @@ import {
 import { learnFromLesson } from './ai/lessonMemoryEngine';
 import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } from '../shared/types';
 import { normalizeLessonLanguage } from '../shared/types';
-import { translateResponses } from './i18n';
+import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer } from './wsHandler';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -563,8 +564,8 @@ app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
 });
 
 // Rooms & Persistent Archive endpoints
-app.get('/api/templates', (_req, res) => {
-  res.json({ templates: TEMPLATE_CATALOG });
+app.get('/api/templates', (req, res) => {
+  res.json({ templates: localizeCatalog(TEMPLATE_CATALOG, requestLanguage(req)) });
 });
 
 app.get('/api/rooms', requireAuthIfEnabled, (req, res) => {

@@ -22,7 +22,7 @@ function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
-    else if (/\.(tsx?|jsx?)$/.test(entry.name) && !full.startsWith(path.join(srcDir, 'i18n'))) out.push(full);
+    else if (/\.(tsx?|jsx?)$/.test(entry.name) && (!full.startsWith(path.join(srcDir, 'i18n')) || entry.name === 'dynamic.ts')) out.push(full);
   }
   return out;
 }
