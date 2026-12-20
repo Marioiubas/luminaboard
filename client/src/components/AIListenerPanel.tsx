@@ -26,7 +26,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 interface AIListenerPanelProps {
   role: UserRole;
@@ -535,7 +535,7 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
         </div>
         {transcript.length === 0 ? (
           <p className="text-xs leading-relaxed text-slate-500">
-            {t('Start')}{' '}<strong className="font-semibold text-slate-700">{t('Listen Live')}</strong>{' '}{t('or type speech by hand above to capture the lesson.')}
+            {tx('Start {listenLive} or type speech by hand above to capture the lesson.', { listenLive: <strong className="font-semibold text-slate-700">{t('Listen Live')}</strong> })}
           </p>
         ) : (
           <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar">

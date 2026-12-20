@@ -21,7 +21,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { t as tr, tn } from '../i18n';
+import { t as tr, tn, tx } from '../i18n';
 
 interface StudyPackModalProps {
   room: RoomState;
@@ -245,7 +245,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                 ))
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">
-                  {tr('Tip: Use the teacher\'s')}{' '}<strong>{tr('AI Lasso → Clean Notes')}</strong>{' '}{tr('on any board section to generate AI study summaries & flashcards here automatically.')}
+                  {tx('Tip: Use the teacher\'s {aiLassoClean} on any board section to generate AI study summaries & flashcards here automatically.', { aiLassoClean: <strong>{tr('AI Lasso → Clean Notes')}</strong> })}
                 </div>
               )}
 
@@ -293,7 +293,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
             <>
               {allFlashcards.length === 0 ? (
                 <div className="text-center py-12 text-sm text-slate-500">
-                  {tr('No flashcards yet. Generate')}{' '}<strong>{tr('Clean Notes')}</strong>{' '}{tr('from any whiteboard selection to populate review cards!')}
+                  {tx('No flashcards yet. Generate {cleanNotes} from any whiteboard selection to populate review cards!', { cleanNotes: <strong>{tr('Clean Notes')}</strong> })}
                 </div>
               ) : (
                 <div className="space-y-4">

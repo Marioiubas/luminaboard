@@ -34,7 +34,7 @@ import { GenerateButton } from './fx/GenerateButton';
 import { LumenField } from './fx/LumenField';
 import { ThinkingOrb } from './fx/ThinkingOrb';
 import { responseToPlainText } from '../utils/boardComposer';
-import { t as tr } from '../i18n';
+import { t as tr, tx } from '../i18n';
 
 export interface CopilotPendingRequest {
   nonce: number;
@@ -490,7 +490,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               <Wand2 className="h-3.5 w-3.5 text-violet-600" />{' '}{tr('Ask anything about this lesson')}
             </div>
             <p>
-              {tr('Pick a quick action, type a question, or drag the')}{' '}<strong className="font-semibold text-slate-900">{tr('AI Lasso')}</strong>{' '}{tr('over a problem and choose Explain, Solve or Hint. Answers can be placed straight onto the board.')}
+              {tx('Pick a quick action, type a question, or drag the {aiLasso} over a problem and choose Explain, Solve or Hint. Answers can be placed straight onto the board.', { aiLasso: <strong className="font-semibold text-slate-900">{tr('AI Lasso')}</strong> })}
             </p>
           </div>
         )}

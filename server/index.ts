@@ -664,6 +664,7 @@ app.get('/api/rooms/:code', (req, res) => {
     code: room.code,
     title: room.title,
     subject: room.subject,
+    language: room.language,
     teacherConnected: room.teacherConnected,
     studentCount: room.students.filter((s) => s.online).length,
   });

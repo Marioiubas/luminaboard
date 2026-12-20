@@ -765,7 +765,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <Sparkles className="h-4 w-4" />
             </span>
             <span className="text-sm font-bold tracking-tight text-slate-900">{tr('LuminaBoard')}</span>
-            <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 lg:inline-flex">
+            <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 2xl:inline-flex">
               {tr('Studio')}
             </span>
           </button>

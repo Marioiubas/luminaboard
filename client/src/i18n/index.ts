@@ -9,7 +9,7 @@
  * Changing the language reloads the page (the classroom, lesson and sign-in come back from the URL
  * and this device), so t() can be called anywhere, including in module-level label lists.
  */
-import { useSyncExternalStore } from 'react';
+import { Fragment, createElement, useSyncExternalStore, type ReactNode } from 'react';
 import { el } from './el';
 
 export type Lang = 'en' | 'el';
@@ -96,6 +96,25 @@ export function t(text: string, vars?: Record<string, string | number>): string 
   if (vars) {
     out = out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? formatVar(vars[k]) : m));
   }
+  return out;
+}
+
+/**
+ * Translates a whole sentence that has marked-up parts, so word order can change between
+ * languages: tx('Press {key} to draw', { key: <kbd>L</kbd> }).
+ */
+export function tx(text: string, parts: Record<string, ReactNode>): ReactNode {
+  const out: ReactNode[] = [];
+  const translated = t(text);
+  let last = 0;
+  translated.replace(/\{(\w+)\}/g, (match, key: string, offset: number) => {
+    if (!(key in parts)) return match;
+    if (offset > last) out.push(translated.slice(last, offset));
+    out.push(createElement(Fragment, { key: `${key}-${offset}` }, parts[key]));
+    last = offset + match.length;
+    return match;
+  });
+  if (last < translated.length) out.push(translated.slice(last));
   return out;
 }
 

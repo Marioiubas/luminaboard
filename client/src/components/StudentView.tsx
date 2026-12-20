@@ -55,7 +55,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { hasChosenLang, setLang, t as tr, tn } from '../i18n';
+import { hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface StudentViewProps {
@@ -377,8 +377,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           <div className="space-y-1.5">
             <h2 className="text-base font-semibold text-slate-900">{tr('Classroom Waiting Room')}</h2>
             <p className="text-[13px] leading-relaxed text-slate-600">
-              {tr('Room')}{' '}<strong className="font-mono text-slate-900">{roomCode}</strong>{' '}{tr('is locked by your teacher. You joined as')}{' '}
-              <strong className="text-slate-900">{studentName}</strong>{' '}{tr('— stay on this page to enter automatically once admitted.')}
+              {tx('Room {part} is locked by your teacher. You joined as {part2} — stay on this page to enter automatically once admitted.', { part: <strong className="font-mono text-slate-900">{roomCode}</strong>, part2: <strong className="text-slate-900">{studentName}</strong> })}
             </p>
           </div>
           <div className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
@@ -703,11 +702,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
             {/* Non-Intrusive First-Visit Guidance Pill */}
             {!studentTipDismissed && !roomState.classTimer && (
-              <div className="pointer-events-auto absolute top-3 right-3 z-30 hidden lg:flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-float backdrop-blur-md">
+              <div className="pointer-events-auto absolute top-3 right-36 z-30 hidden max-w-[calc(100%-20rem)] lg:flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-float backdrop-blur-md">
                 <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                 <span>
-                  {tr('Use')}{' '}<strong>{tr('My Notes')}</strong>{' '}{tr('to annotate privately or')}{' '}
-                  <strong>{tr('Tap Lost')}</strong>{' '}{tr('if stuck.')}
+                  {tx('Use {myNotes} to annotate privately or {tapLost} if stuck.', { myNotes: <strong>{tr('My Notes')}</strong>, tapLost: <strong>{tr('Tap Lost')}</strong> })}
                 </span>
                 <button
                   type="button"
@@ -1269,8 +1267,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       </div>
                       {privateLayer.stickies.length === 0 ? (
                         <p className="text-xs text-slate-500">
-                          {tr('Switch to')}{' '}<strong className="text-slate-700">{tr('My Notes')}</strong>{' '}{tr('and choose')}{' '}
-                          <strong className="text-slate-700">{tr('Sticky')}</strong>{' '}{tr('in the bottom dock to pin a personal note on the board.')}
+                          {tx('Switch to {myNotes} and choose {sticky} in the bottom dock to pin a personal note on the board.', { myNotes: <strong className="text-slate-700">{tr('My Notes')}</strong>, sticky: <strong className="text-slate-700">{tr('Sticky')}</strong> })}
                         </p>
                       ) : (
                         <ul className="space-y-1.5 text-xs text-slate-800">

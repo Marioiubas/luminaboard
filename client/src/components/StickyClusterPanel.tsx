@@ -19,7 +19,7 @@ import {
   layoutClusters,
   paperForGroup,
 } from '../utils/stickyClusterLayout';
-import { t, tn } from '../i18n';
+import { t, tn, tx } from '../i18n';
 
 export interface ClusterApplyHere {
   pageId: string;
@@ -235,8 +235,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                   <StickyNote className="h-3.5 w-3.5 text-amber-700" />{' '}{t('Add at least 3 sticky notes first')}
                 </div>
                 <p>
-                  {t('Use the')}{' '}<strong className="font-semibold text-slate-900">{t('Sticky')}</strong>{' '}{t('tool (key N), or turn on')}{' '}
-                  <strong className="font-semibold text-slate-900">{t('Co-Draw')}</strong>{' '}{t('so students can post their own ideas from their devices.')}
+                  {tx('Use the {sticky} tool (key N), or turn on {coDraw} so students can post their own ideas from their devices.', { sticky: <strong className="font-semibold text-slate-900">{t('Sticky')}</strong>, coDraw: <strong className="font-semibold text-slate-900">{t('Co-Draw')}</strong> })}
                 </p>
               </div>
             ) : (
@@ -378,7 +377,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                   <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-amber-900">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                     <span>
-                      {t('This slide has other drawings the columns may cover.')}{' '}<strong>{t('Copy to new slide')}</strong>{' '}{t('keeps this slide exactly as it is.')}
+                      {tx('This slide has other drawings the columns may cover. {copyToNew} keeps this slide exactly as it is.', { copyToNew: <strong>{t('Copy to new slide')}</strong> })}
                     </span>
                   </div>
                 )}

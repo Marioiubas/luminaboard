@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 interface StudyFlashcardTrainerModalProps {
   isOpen: boolean;
@@ -201,8 +201,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 {t('Active-Recall Flashcards Studio')}
               </h2>
               <p className="text-xs text-slate-600">
-                {space.title}{' '}{t('· Press')}{' '}<kbd className="font-mono font-semibold">Space</kbd>{' '}{t('to flip ·')}{' '}
-                <kbd className="font-mono font-semibold">1–4</kbd>{' '}{t('to rate confidence')}
+                {tx('{title} · Press {space} to flip · {part} to rate confidence', { title: space.title, space: <kbd className="font-mono font-semibold">Space</kbd>, part: <kbd className="font-mono font-semibold">1–4</kbd> })}
               </p>
             </div>
           </div>

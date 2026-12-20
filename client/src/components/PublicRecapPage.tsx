@@ -17,7 +17,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tx } from '../i18n';
 
 function renderMathText(text: string): React.ReactNode {
   const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
@@ -330,10 +330,9 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <div className="text-sm font-semibold text-slate-900">
-                {tr('Board Snapshot')}{' '}
-                <span className="font-mono tabular-nums text-slate-500">
+                {tx('Board Snapshot {part}', { part: <span className="font-mono tabular-nums text-slate-500">
                   {zoomIndex + 1} / {recap.snapshotThumbnails.length}
-                </span>
+                </span> })}
               </div>
               <div className="flex items-center gap-1.5">
                 <button

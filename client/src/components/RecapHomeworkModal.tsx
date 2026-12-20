@@ -19,7 +19,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 interface RecapHomeworkModalProps {
   isOpen: boolean;
@@ -312,10 +312,9 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-800">
-                    {t('Homework Submissions')}{' '}
-                    <span className="font-mono tabular-nums text-slate-500">
+                    {tx('Homework Submissions {part}', { part: <span className="font-mono tabular-nums text-slate-500">
                       ({submissions.length})
-                    </span>
+                    </span> })}
                   </span>
                   <button
                     type="button"
@@ -349,8 +348,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs leading-relaxed text-slate-600">
-              {t('Click')}{' '}<strong className="text-slate-900">{t('Generate Parent Recap & AI Homework')}</strong>{' '}
-              {t('to synthesize today\'s board slides, AI listener insights, confusion hotspots, and quiz analytics into shareable links.')}
+              {tx('Click {generateParentRecap} to synthesize today\'s board slides, AI listener insights, confusion hotspots, and quiz analytics into shareable links.', { generateParentRecap: <strong className="text-slate-900">{t('Generate Parent Recap & AI Homework')}</strong> })}
             </div>
           )}
         </div>

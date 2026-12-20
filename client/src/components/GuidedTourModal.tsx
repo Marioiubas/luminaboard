@@ -9,7 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 export type TourContext = 'studio' | 'teacher' | 'student' | 'study';
 
@@ -410,7 +410,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
           <div className="text-[11px] font-medium text-slate-500">
-            {t('Reopen anytime via')}{' '}<kbd className="font-mono font-bold text-slate-700">?</kbd>{' '}{t('in the top bar')}
+            {tx('Reopen anytime via {part} in the top bar', { part: <kbd className="font-mono font-bold text-slate-700">?</kbd> })}
           </div>
           <div className="flex items-center gap-2">
             {tab === 'walkthrough' && activeStepIdx > 0 && (

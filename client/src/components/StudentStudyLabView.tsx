@@ -73,7 +73,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { t as tr, tn } from '../i18n';
+import { t as tr, tn, tx } from '../i18n';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -1574,7 +1574,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         {tr('Explain concepts from your imported notes')}
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        {tr('Ask a question below or use')}{' '}<strong>{tr('AI Lasso')}</strong>{' '}{tr('on any equation on your whiteboard.')}
+                        {tx('Ask a question below or use {aiLasso} on any equation on your whiteboard.', { aiLasso: <strong>{tr('AI Lasso')}</strong> })}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[

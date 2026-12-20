@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ClientWSMessage, RoomState, UserRole } from '@shared/types';
 import { Mic, MicOff, PhoneOff, Radio, ShieldCheck, Volume2 } from 'lucide-react';
 import { fetchRtcConfig } from '../utils/authApi';
-import { t as tr } from '../i18n';
+import { t as tr, tx } from '../i18n';
 
 interface AudioConsentBannerProps {
   visible: boolean;
@@ -19,8 +19,7 @@ export const AudioConsentBanner: React.FC<AudioConsentBannerProps> = ({
       <div className="flex items-center gap-2 min-w-0">
         <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700" />
         <span className="leading-snug">
-          <strong className="font-semibold text-amber-950">{tr('AI Classroom Listener Active:')}</strong>{' '}
-          {tr('Spoken highlights and student questions are transcribed and summarized into your Study Pack notes.')}
+          {tx('{aiClassroomListener} Spoken highlights and student questions are transcribed and summarized into your Study Pack notes.', { aiClassroomListener: <strong className="font-semibold text-amber-950">{tr('AI Classroom Listener Active:')}</strong> })}
         </span>
       </div>
       <button

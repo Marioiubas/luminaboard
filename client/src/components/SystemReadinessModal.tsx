@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchSystemReadiness } from '../utils/authApi';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 interface SystemReadinessModalProps {
   isOpen: boolean;
@@ -276,7 +276,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    {t('Auth mode:')}{' '}<strong>{status.auth.requireAuth ? t('Required') : t('Optional')}</strong>{' '}{t('· Session secret:')}{' '}<strong>{status.auth.sessionSecretConfigured ? t('Set') : t('Dev ephemeral')}</strong>{' '}{t('· Limits:')}{' '}{status.security.rateLimitPerMin}{t('/min (')}{status.security.aiRateLimitPerMin}{' '}{t('AI/min)')}
+                    {tx('Auth mode: {part} · Session secret: {part2} · Limits: {ratelimitpermin}/min ({airatelimitpermin} AI/min)', { part: <strong>{status.auth.requireAuth ? t('Required') : t('Optional')}</strong>, part2: <strong>{status.auth.sessionSecretConfigured ? t('Set') : t('Dev ephemeral')}</strong>, ratelimitpermin: status.security.rateLimitPerMin, airatelimitpermin: status.security.aiRateLimitPerMin })}
                   </p>
                 </div>
 
@@ -307,7 +307,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
 
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
           <span className="text-[11px] text-slate-500">
-            {t('Env:')}{' '}<strong className="font-mono text-slate-700">{status?.nodeEnv || '...'}</strong>
+            {tx('Env: {part}', { part: <strong className="font-mono text-slate-700">{status?.nodeEnv || '...'}</strong> })}
           </span>
           <button
             type="button"

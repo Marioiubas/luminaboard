@@ -36,13 +36,13 @@ function stringValue(node) {
 const used = new Map();
 for (const file of walk(srcDir)) {
   const text = fs.readFileSync(file, 'utf8');
-  if (!/\b(t|tr|tn)\(/.test(text)) continue;
+  if (!/\b(t|tr|tn|tx)\(/.test(text)) continue;
   const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const visit = (node) => {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       const name = node.expression.text;
       const keys = [];
-      if (name === 't' || name === 'tr') keys.push(node.arguments[0]);
+      if (name === 't' || name === 'tr' || name === 'tx') keys.push(node.arguments[0]);
       if (name === 'tn') keys.push(node.arguments[1], node.arguments[2]);
       for (const arg of keys) {
         const value = arg && stringValue(arg);

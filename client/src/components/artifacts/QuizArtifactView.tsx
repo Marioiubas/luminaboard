@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { QuizAggregatedResults, QuizArtifact, QuizSubmission, UserRole } from '@shared/types';
 import { CheckCircle2, Eye, EyeOff, Send, Users, XCircle } from 'lucide-react';
-import { t } from '../../i18n';
+import { t, tx } from '../../i18n';
 
 interface QuizArtifactViewProps {
   artifact: QuizArtifact;
@@ -46,12 +46,11 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
                 {t('Responses:')}{' '}{results?.totalResponses ?? 0} / {Math.max(onlineStudentCount, results?.totalResponses ?? 0)}
               </span>
               <span>
-                {t('Class Average:')}{' '}
-                <strong className="text-indigo-700">
+                {tx('Class Average: {part}', { part: <strong className="text-indigo-700">
                   {results && results.totalResponses > 0
                     ? `${results.averageScore} / ${artifact.questions.length}`
                     : '—'}
-                </strong>
+                </strong> })}
               </span>
             </div>
           )}

@@ -27,7 +27,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tx } from '../i18n';
 
 export interface SmartSourceImportResult {
   source: ImportedSource;
@@ -415,10 +415,9 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-800">
-                      {t('Select Pages')}{' '}
-                      <span className="font-mono tabular-nums text-slate-500">
+                      {tx('Select Pages {part}', { part: <span className="font-mono tabular-nums text-slate-500">
                         ({selectedPages.length} of {pdfNumPages})
-                      </span>
+                      </span> })}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
