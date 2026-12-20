@@ -28,7 +28,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.5';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.6';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -50,7 +50,8 @@ Rules:
 - If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
 - Texts, titles, poll questions and replies stay in the teacher's language.
 
-Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}`;
+Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}
+"say" tells what you are about to do, not that it is done: steps that change the class wait for the teacher's yes and may not happen.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
 
