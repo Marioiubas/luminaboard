@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { LiveNotesDoc, LiveNotesState } from '../../../shared/types';
+import { LiveNotesDoc, LiveNotesState, QuizDelivery } from '../../../shared/types';
 import { LiveSpeechStatus } from '../hooks/useLiveSpeech';
 
 export const SPEECH_LANGUAGES: Array<{ code: string; label: string }> = [
@@ -53,6 +53,9 @@ interface Props {
   /** Ask before anything is sent to students by voice. */
   confirmSends: boolean;
   onConfirmSendsChange: (value: boolean) => void;
+  /** Where spoken quick tests go unless the teacher says otherwise. */
+  quizDelivery: QuizDelivery;
+  onQuizDeliveryChange: (value: QuizDelivery) => void;
 }
 
 export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
@@ -60,7 +63,9 @@ export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
   { say: 'Lumina, new slide called Cells', does: 'Adds a slide' },
   { say: 'Lumina, write on the board: …', does: 'Writes your words on the slide' },
   { say: 'Lumina, start a five minute timer', does: 'Class timer (“stop the timer”)' },
-  { say: 'Lumina, make a quick quiz', does: 'Quiz from today’s notes' },
+  { say: 'Lumina, quick test', does: 'Quiz from this lesson, to your default place' },
+  { say: 'Lumina, quick test on their phones', does: 'Override: send it to students’ devices' },
+  { say: 'Lumina, show the answers', does: 'Reveals the answers to the class' },
   { say: 'Lumina, group the sticky notes', does: 'Sorts stickies by theme' },
   { say: 'Lumina, make a handout', does: 'Turns the board into a handout' },
   { say: 'Lumina, show Maria’s work', does: 'Spotlights a mini-board' },
@@ -100,6 +105,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
     commandText = null,
     confirmSends,
     onConfirmSendsChange,
+    quizDelivery,
+    onQuizDeliveryChange,
   } = props;
   const [showHelp, setShowHelp] = useState(false);
   const [expanded, setExpanded] = useState(!viewingNotesSlide);
@@ -468,6 +475,32 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 />
                 Ask before sending to students
               </label>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span id="quiz-delivery-label" className="text-[11px] text-slate-600">
+                Quick tests go to
+              </span>
+              <div role="radiogroup" aria-labelledby="quiz-delivery-label" className="ml-auto inline-flex rounded-lg bg-slate-100 p-0.5">
+                {(
+                  [
+                    ['screen', 'My screen'],
+                    ['devices', 'Students’ devices'],
+                  ] as Array<[QuizDelivery, string]>
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={quizDelivery === value}
+                    onClick={() => onQuizDeliveryChange(value)}
+                    className={`h-6 rounded-md px-2 text-[11px] font-semibold ${
+                      quizDelivery === value ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
             {showHelp && (
               <ul aria-label="Things you can say" className="mt-1.5 space-y-1">

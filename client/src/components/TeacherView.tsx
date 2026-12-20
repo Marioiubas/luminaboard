@@ -18,6 +18,8 @@ import {
   SubjectWidgetKind,
   TemplateId,
   TextElement,
+  QuickTestResult,
+  QuizDelivery,
   TimelineSnapshot,
   VoiceCommandResult,
 } from '@shared/types';
@@ -125,6 +127,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     remoteCursors,
     lastRtcSignal,
     voiceResult,
+    quickTestResult,
     send,
   } = useClassroomSocket({
     roomCode,
@@ -260,6 +263,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       // storage unavailable
     }
   };
+  const [quizDelivery, setQuizDelivery] = useState<QuizDelivery>(() => {
+    try {
+      return window.localStorage.getItem('lumina.quizDelivery') === 'devices' ? 'devices' : 'screen';
+    } catch {
+      return 'screen';
+    }
+  });
+  const changeQuizDelivery = (value: QuizDelivery) => {
+    setQuizDelivery(value);
+    try {
+      window.localStorage.setItem('lumina.quizDelivery', value);
+    } catch {
+      // storage unavailable
+    }
+  };
+  /** Quiz whose answer key is hidden on the teacher's (projected) screen. */
+  const [hiddenKeyArtifactId, setHiddenKeyArtifactId] = useState<string | null>(null);
   const removeVoiceToast = useCallback((id: string) => {
     const timer = voiceTimersRef.current.get(id);
     if (timer) window.clearTimeout(timer);
@@ -344,8 +364,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const timer = window.setTimeout(() => setCommandArmedUntil(0), Math.max(0, commandArmedUntil - Date.now()));
     return () => clearTimeout(timer);
   }, [commandArmedUntil]);
-  const runVoiceActionRef = useRef<((r: VoiceCommandResult) => void) | null>(null);
   const handledVoiceIdsRef = useRef(new Set<string>());
+  /** Marks a voice toast done, remembering its undo for "Lumina, undo". */
+  const completeVoiceToast = (id: string, title: string, undo?: () => void, detail?: string) => {
+    if (undo) {
+      voiceUndoRef.current.set(id, undo);
+      lastVoiceUndoIdRef.current = id;
+    }
+    patchVoiceToast(id, { status: 'done', title, detail, canUndo: Boolean(undo) });
+  };
+  const runQuickTestResultRef = useRef<((r: QuickTestResult) => void) | null>(null);
+  useEffect(() => {
+    if (!quickTestResult || handledVoiceIdsRef.current.has(`qt:${quickTestResult.id}`)) return;
+    handledVoiceIdsRef.current.add(`qt:${quickTestResult.id}`);
+    const pendingTimer = voiceTimersRef.current.get(quickTestResult.id);
+    if (pendingTimer) window.clearTimeout(pendingTimer);
+    runQuickTestResultRef.current?.(quickTestResult);
+  }, [quickTestResult]);
+  const runVoiceActionRef = useRef<((r: VoiceCommandResult) => void) | null>(null);
   useEffect(() => {
     if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
     handledVoiceIdsRef.current.add(voiceResult.id);
@@ -1026,15 +1062,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   // ---------- Voice commands: run what Lumina understood ----------
   openedArtifactTitleRef.current = openedArtifact?.title;
 
-  const liveNotesText = (): string => {
-    const doc = roomState.liveNotes?.doc;
-    if (!doc || doc.sections.length === 0) return '';
-    return [
-      doc.title,
-      ...doc.sections.map((sec) => [sec.heading, ...sec.points.map((pt) => `- ${pt}`), ...sec.formulas].join('\n')),
-    ].join('\n\n');
-  };
-
   /** Deletes any slide that did not exist before (used to undo new slides and spotlights). */
   const removeSlidesAddedSince = (beforeIds: Set<string>, returnTo: string) => {
     const latest = roomStateRef.current;
@@ -1074,13 +1101,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const a = result.action;
     const pageIds = roomState.pages.map((p) => p.id);
     const here = currentPage.id;
-    const done = (title: string, undo?: () => void, detail?: string) => {
-      if (undo) {
-        voiceUndoRef.current.set(id, undo);
-        lastVoiceUndoIdRef.current = id;
-      }
-      patchVoiceToast(id, { status: 'done', title, detail, canUndo: Boolean(undo) });
-    };
+    const done = (title: string, undo?: () => void, detail?: string) => completeVoiceToast(id, title, undo, detail);
     const info = (title: string, detail?: string) => patchVoiceToast(id, { status: 'info', title, detail });
     /** Anything that reaches students waits for a yes when the teacher asked for that. */
     const sendingToStudents = (question: string, label: string, run: () => void) => {
@@ -1154,29 +1175,47 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'make_quiz': {
         const count = a.questionCount || 5;
-        const topic = a.topic || roomState.liveNotes?.doc.title || currentPage.title;
-        const capture = getBoardContext();
-        const notes = liveNotesText();
-        const material = [notes, capture?.extractedText || ''].filter(Boolean).join('\n\n');
-        if (!material.trim() && !a.topic) {
-          return info('Nothing to quiz on yet', 'Teach for a bit, or say the topic: “Lumina, quiz on fractions”.');
+        const delivery: QuizDelivery = a.delivery || quizDelivery;
+        const hasMaterial =
+          (roomState.liveNotes?.doc.sections.length || 0) > 0 ||
+          roomState.transcript.some((seg) => seg.speaker === 'teacher') ||
+          currentPage.elements.some((el) => el.kind === 'text');
+        if (!hasMaterial) {
+          return info('Nothing to test yet', 'Teach for a bit first. Lumina builds the test from what you said.');
         }
-        return sendingToStudents(`Make a ${count}-question quiz on “${topic}” and send it to students?`, 'Make quiz', async () => {
-          patchVoiceToast(id, { status: 'thinking', title: `Writing a ${count}-question quiz…` });
-          const artifact = await runAIGeneration(
-            'quiz',
-            { imageDataUrl: capture?.imageDataUrl || '', extractedText: material },
-            `Write a ${count}-question check-for-understanding quiz on: ${topic}. Use only what was taught.`
-          );
-          if (!artifact) {
-            patchVoiceToast(id, { status: 'error', title: 'Couldn’t make the quiz', detail: 'Try again, or use the AI tab.' });
-            return;
-          }
-          done(`Quiz ready: ${artifact.title}`, () => {
-            send({ type: 'ai:delete_artifact', artifactId: artifact.id });
-            setOpenedArtifactId(null);
+        const about = a.topic ? ` on “${a.topic}”` : '';
+        const start = () => {
+          patchVoiceToast(id, {
+            status: 'thinking',
+            title: `Writing a ${count}-question quick test${about}…`,
+            detail: delivery === 'devices' ? 'It goes to students’ devices when ready.' : 'It opens on your screen when ready.',
           });
-        });
+          send({ type: 'live:quick_test', id, topic: a.topic, questionCount: count, delivery });
+          voiceTimersRef.current.set(
+            id,
+            window.setTimeout(() => {
+              const t = voiceToastsRef.current.find((x) => x.id === id);
+              if (t?.status === 'thinking') patchVoiceToast(id, { status: 'error', title: 'The quick test took too long', detail: 'Try again in a moment.' });
+            }, 45000)
+          );
+        };
+        if (delivery === 'devices') {
+          return sendingToStudents(`Send a ${count}-question quick test${about} to students’ devices?`, 'Send', start);
+        }
+        return start();
+      }
+      case 'reveal_answers': {
+        const quiz =
+          (openedArtifact?.kind === 'quiz' ? openedArtifact : null) ||
+          roomState.artifacts.find((art) => art.kind === 'quiz' && art.id === roomState.activeArtifactId) ||
+          null;
+        if (!quiz || quiz.kind !== 'quiz') return info('No quiz is open', 'Open a quiz first, or say “Lumina, quick test”.');
+        const show = a.show !== false;
+        if (quiz.revealed === show) return info(show ? 'The answers are already showing' : 'The answers are already hidden');
+        send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: show });
+        return done(show ? 'Showing the answers' : 'Hid the answers', () =>
+          send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: !show })
+        );
       }
       case 'group_stickies': {
         const stickies = currentPage.elements.filter((el) => el.kind === 'text' && el.boxColor).length;
@@ -1293,6 +1332,30 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       default:
         return info(a.reply || 'That isn’t a board command', 'Open “Voice commands” in the Live lesson panel for ideas.');
     }
+  };
+
+  runQuickTestResultRef.current = (r: QuickTestResult) => {
+    if (r.error || !r.artifactId) {
+      patchVoiceToast(r.id, { status: 'error', title: 'Couldn’t make the quick test', detail: r.error });
+      return;
+    }
+    const artifactId = r.artifactId;
+    setOpenedArtifactId(artifactId);
+    setHiddenKeyArtifactId(artifactId);
+    const took = r.latencyMs >= 1000 ? ` in ${(r.latencyMs / 1000).toFixed(1)}s` : '';
+    completeVoiceToast(
+      r.id,
+      r.delivery === 'devices'
+        ? `Sent to students: ${r.title}`
+        : `On your screen: ${r.title}`,
+      () => {
+        send({ type: 'ai:delete_artifact', artifactId });
+        setOpenedArtifactId(null);
+      },
+      r.delivery === 'devices'
+        ? `${r.questionCount} questions${took}. Answers come in live. Say “Lumina, show the answers” when ready.`
+        : `${r.questionCount} questions${took}. Say “Lumina, send it to their phones” to collect answers.`
+    );
   };
 
   const confirmVoiceToast = (toastId: string) => {
@@ -2133,6 +2196,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 commandText={commandText}
                 confirmSends={confirmSends}
                 onConfirmSendsChange={changeConfirmSends}
+                quizDelivery={quizDelivery}
+                onQuizDeliveryChange={changeQuizDelivery}
               />
             </div>
           )}
@@ -2693,6 +2758,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           }}
           onToggleQuizReveal={(revealed) =>
             send({ type: 'quiz:reveal', artifactId: openedArtifact.id, revealed })
+          }
+          answerKeyHidden={hiddenKeyArtifactId === openedArtifact.id}
+          onToggleAnswerKey={() =>
+            setHiddenKeyArtifactId((cur) => (cur === openedArtifact.id ? null : openedArtifact.id))
           }
         />
       )}

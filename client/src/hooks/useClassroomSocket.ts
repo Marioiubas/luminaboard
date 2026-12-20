@@ -9,6 +9,7 @@ import {
   RoomState,
   ServerWSMessage,
   StrokeElement,
+  QuickTestResult,
   UserRole,
   VoiceCommandResult,
 } from '@shared/types';
@@ -96,6 +97,7 @@ export function useClassroomSocket({
 
   /** Latest answer to a "Lumina, ..." voice command (teacher only). */
   const [voiceResult, setVoiceResult] = useState<VoiceCommandResult | null>(null);
+  const [quickTestResult, setQuickTestResult] = useState<QuickTestResult | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -407,6 +409,10 @@ export function useClassroomSocket({
             setVoiceResult(msg.result);
             break;
 
+          case 'live:quick_test_result':
+            setQuickTestResult(msg.result);
+            break;
+
           case 'listener:status_updated':
             setRoomState((prev) => (prev ? { ...prev, listenerActive: msg.active } : prev));
             break;
@@ -563,6 +569,7 @@ export function useClassroomSocket({
     remoteCursors,
     lastRtcSignal,
     voiceResult,
+    quickTestResult,
     send,
   };
 }

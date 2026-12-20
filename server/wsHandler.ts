@@ -4,6 +4,7 @@ import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand } from './ai/voiceCommandEngine';
+import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 
 const MAX_WS_PER_IP = 60;
@@ -26,6 +27,17 @@ function allowVoiceCommand(roomCode: string): boolean {
   }
   recent.push(now);
   voiceCommandLog.set(roomCode, recent);
+  return true;
+}
+
+/** At most 6 quick tests per room per minute (each is a larger AI call). */
+const quickTestLog = new Map<string, number[]>();
+function allowQuickTest(roomCode: string): boolean {
+  const now = Date.now();
+  const recent = (quickTestLog.get(roomCode) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 6) return false;
+  recent.push(now);
+  quickTestLog.set(roomCode, recent);
   return true;
 }
 
@@ -698,6 +710,77 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                   error: 'AI unavailable',
                 },
               });
+            });
+          break;
+        }
+        case 'live:quick_test': {
+          if (!isTeacher) return;
+          if (typeof msg.id !== 'string') return;
+          const id = msg.id.slice(0, 64);
+          const delivery = msg.delivery === 'devices' ? 'devices' : 'screen';
+          const started = Date.now();
+          const fail = (error: string) =>
+            send(ws, { type: 'live:quick_test_result', result: { id, delivery, latencyMs: Date.now() - started, error } });
+          if (!allowQuickTest(roomCode)) {
+            fail('Too many quick tests at once. Wait a minute and try again.');
+            return;
+          }
+          const current = roomManager.getRoom(roomCode);
+          if (!current) return;
+          const doc = current.liveNotes?.doc;
+          const notes = doc
+            ? doc.sections
+                .map((sec) => [sec.heading, ...sec.points.map((pt) => `- ${pt}`), ...sec.formulas.map((f) => `- ${f}`)].join('\n'))
+                .join('\n\n')
+            : '';
+          const page = current.pages.find((p) => p.id === current.currentPageId);
+          const slideText =
+            page && !current.liveNotes?.pageIds.includes(page.id)
+              ? page.elements
+                  .map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? el.latex : ''))
+                  .filter(Boolean)
+                  .join('\n')
+                  .slice(0, 2000)
+              : '';
+          let transcript = current.transcript
+            .filter((seg) => seg.speaker === 'teacher')
+            .map((seg) => seg.text)
+            .join(' ');
+          if (transcript.length > 6000) transcript = transcript.slice(-6000);
+          generateQuickTest({
+            transcript,
+            notes,
+            slideText,
+            topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined,
+            questionCount: Number(msg.questionCount) || 5,
+            subject: current.subject,
+            roomTitle: current.title,
+          })
+            .then((artifact) => {
+              artifact.liveOnStudents = delivery === 'devices';
+              const updated = roomManager.publishArtifact(roomCode, artifact);
+              if (!updated) return fail('The classroom closed.');
+              broadcastToRoom(roomCode, {
+                type: 'ai:artifact_published',
+                artifact,
+                activeArtifactId: updated.activeArtifactId,
+              });
+              send(ws, {
+                type: 'live:quick_test_result',
+                result: {
+                  id,
+                  delivery,
+                  artifactId: artifact.id,
+                  title: artifact.title,
+                  questionCount: artifact.questions.length,
+                  providerUsed: artifact.providerUsed,
+                  latencyMs: Date.now() - started,
+                },
+              });
+            })
+            .catch((err: unknown) => {
+              console.warn('[quick-test] failed:', err instanceof Error ? err.message : err);
+              fail(err instanceof Error ? err.message : 'Could not make the quick test.');
             });
           break;
         }
