@@ -1,5 +1,6 @@
 import {
   AuthStatusResponse,
+  AuthUser,
   RtcConfigResponse,
   SystemReadinessStatus,
   UserRole,
@@ -55,6 +56,38 @@ export async function loginAccount(params: {
     throw new Error(await parseError(res, tr('Sign in failed. Check your email and password.')));
   }
   return (await res.json()) as AuthStatusResponse;
+}
+
+export interface VerificationSendResponse {
+  sent: boolean;
+  reason?: 'not_configured' | 'failed' | 'too_soon' | 'already_verified';
+  retryInSec?: number;
+  /** Development servers only: the link they would have emailed. */
+  devLink?: string;
+  error?: string;
+}
+
+/** Emails a fresh confirmation link to the signed-in account. Never throws. */
+export async function sendVerificationLink(): Promise<VerificationSendResponse> {
+  try {
+    const res = await fetch('/api/auth/verify-email/send', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = (await res.json().catch(() => ({}))) as VerificationSendResponse;
+    return { ...data, sent: Boolean(data.sent) };
+  } catch {
+    return { sent: false, reason: 'failed', error: tr('The email couldn’t be sent. Please try again in a few minutes.') };
+  }
+}
+
+/** Uses a confirmation link's token. */
+export async function confirmEmailToken(token: string): Promise<{ user: AuthUser | null; schoolDomain: string | null }> {
+  const res = await fetch('/api/auth/verify-email', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ token }),
+  });
+  if (!res.ok) throw new Error(await parseError(res, tr('This confirmation link isn’t valid.')));
+  return (await res.json()) as { user: AuthUser | null; schoolDomain: string | null };
 }
 
 export async function logoutAccount(): Promise<void> {

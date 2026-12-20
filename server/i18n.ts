@@ -12,6 +12,18 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 const EL_EXACT: Record<string, string> = {
   'The sketch is too big to share. Remove some parts and try again.': 'Το σχέδιο είναι πολύ μεγάλο για να μοιραστεί. Αφαιρέστε κάποια κομμάτια και δοκιμάστε ξανά.',
   // Accounts
+  'Sign in to confirm your email.': 'Συνδεθείτε για να επιβεβαιώσετε το email σας.',
+  'Your email is already confirmed.': 'Το email σας έχει ήδη επιβεβαιωθεί.',
+  'A link was just sent. Please wait a minute before asking for another.':
+    'Μόλις στάλθηκε σύνδεσμος. Περιμένετε ένα λεπτό πριν ζητήσετε άλλον.',
+  'Email isn’t set up on this server yet, so the link can’t be sent. Ask whoever runs Lumina at your school.':
+    'Η αποστολή email δεν έχει ρυθμιστεί ακόμη σε αυτόν τον διακομιστή, οπότε ο σύνδεσμος δεν μπορεί να σταλεί. Ρωτήστε όποιον διαχειρίζεται το Lumina στο σχολείο σας.',
+  'The email couldn’t be sent. Please try again in a few minutes.': 'Το email δεν στάλθηκε. Δοκιμάστε ξανά σε λίγα λεπτά.',
+  'This confirmation link isn’t valid.': 'Αυτός ο σύνδεσμος επιβεβαίωσης δεν είναι έγκυρος.',
+  'This confirmation link has expired. Sign in and ask for a new one.':
+    'Αυτός ο σύνδεσμος επιβεβαίωσης έχει λήξει. Συνδεθείτε και ζητήστε νέο.',
+  'This confirmation link isn’t valid or was already used. Sign in and ask for a new one.':
+    'Αυτός ο σύνδεσμος επιβεβαίωσης δεν είναι έγκυρος ή έχει ήδη χρησιμοποιηθεί. Συνδεθείτε και ζητήστε νέο.',
   'Authentication required. Please sign in to create or access workspaces.':
     'Απαιτείται σύνδεση. Συνδεθείτε για να δημιουργήσετε ή να ανοίξετε χώρους εργασίας.',
   'Please enter a valid email address.': 'Γράψτε ένα έγκυρο email.',

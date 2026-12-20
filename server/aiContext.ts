@@ -44,7 +44,13 @@ const PUBLIC_EMAIL_DOMAINS = new Set(
   ).split(' ')
 );
 
-type UserLookup = (id: string) => { id: string; email: string } | undefined;
+type UserLookup = (id: string) => { id: string; email: string; emailVerified?: boolean } | undefined;
+
+/** The school an address belongs to (its domain), or null for personal mail providers. */
+export function schoolDomainForEmail(email: string): string | null {
+  const domain = email.split('@')[1]?.toLowerCase().trim();
+  return domain && !PUBLIC_EMAIL_DOMAINS.has(domain) ? domain : null;
+}
 let findUser: UserLookup = () => undefined;
 
 /** The server passes its account lookup in at start-up (keeps the AI engines free of the database). */
@@ -52,13 +58,22 @@ export function setAIUserLookup(fn: UserLookup): void {
   findUser = fn;
 }
 
-export function schoolForUser(userId: string | null | undefined): { schoolKey: string; schoolLabel: string } | null {
+/**
+ * Whose memory and AI allowance a teacher uses. Teachers at a school domain share them, but only
+ * once their address is verified, so nobody joins a school by typing its domain. Until then they
+ * keep their own (`pendingSchool` names the school they will join).
+ */
+export function schoolForUser(
+  userId: string | null | undefined
+): { schoolKey: string; schoolLabel: string; pendingSchool?: string } | null {
   if (!userId) return null;
   const user = findUser(userId);
   if (!user) return { schoolKey: `user:${userId}`, schoolLabel: 'your account' };
-  const domain = user.email.split('@')[1]?.toLowerCase().trim();
-  if (domain && !PUBLIC_EMAIL_DOMAINS.has(domain)) return { schoolKey: `school:${domain}`, schoolLabel: domain };
-  return { schoolKey: `user:${user.id}`, schoolLabel: 'your account' };
+  const domain = schoolDomainForEmail(user.email);
+  if (domain && user.emailVerified) return { schoolKey: `school:${domain}`, schoolLabel: domain };
+  return domain
+    ? { schoolKey: `user:${user.id}`, schoolLabel: 'your account', pendingSchool: domain }
+    : { schoolKey: `user:${user.id}`, schoolLabel: 'your account' };
 }
 
 export function contextForRoom(

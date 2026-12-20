@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  CircleHelp,
   Eye,
   Keyboard,
   Loader2,
@@ -17,6 +18,7 @@ import {
 import { LiveNotesDoc, LiveNotesState, QuizDelivery } from '../../../shared/types';
 import { LiveSpeechStatus } from '../hooks/useLiveSpeech';
 import { t } from '../i18n';
+import type { VoiceLogEntry } from './VoiceCheatSheet';
 
 export const SPEECH_LANGUAGES: Array<{ code: string; label: string }> = [
   { code: 'en-US', label: t('English (US)') },
@@ -59,25 +61,14 @@ interface Props {
   onQuizDeliveryChange: (value: QuizDelivery) => void;
   /** False while the connection to the classroom server is down. */
   connected?: boolean;
+  /** Opens "What can I say?". */
+  onOpenCheatSheet?: () => void;
+  /** The latest "Lumina, …" command and what came of it, so teachers can see what Lumina did. */
+  lastCommand?: VoiceLogEntry | null;
 }
 
-export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
-  { say: t('Lumina, next slide'), does: t('Next, previous, or “go to slide 3”') },
-  { say: t('Lumina, new slide called Cells'), does: t('Adds a slide') },
-  { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
-  { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide') },
-  { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words') },
-  { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)') },
-  { say: t('Lumina, quick test'), does: t('Quiz from this lesson, to your default place') },
-  { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },
-  { say: t('Lumina, show the answers'), does: t('Reveals the answers to the class') },
-  { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
-  { say: t('Lumina, make a handout'), does: t('Turns the board into a handout') },
-  { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
-  { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
-  { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
-  { say: t('Lumina, undo'), does: t('Takes back the last voice action') },
-];
+// The examples now live with the cheat-sheet; re-exported for older imports.
+export { VOICE_COMMAND_EXAMPLES } from './VoiceCheatSheet';
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
@@ -117,7 +108,6 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
     quizDelivery,
     onQuizDeliveryChange,
   } = props;
-  const [showHelp, setShowHelp] = useState(false);
   const [expanded, setExpanded] = useState(!viewingNotesSlide);
   const [typing, setTyping] = useState(speechStatus === 'unsupported');
   const [typed, setTyped] = useState('');
@@ -205,6 +195,18 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           )}
         </span>
         <div className="ml-auto flex items-center gap-1">
+          {props.onOpenCheatSheet && (
+            <button
+              type="button"
+              onClick={props.onOpenCheatSheet}
+              data-testid="open-voice-help"
+              title={t('What can I say?')}
+              aria-label={t('What can I say?')}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50"
+            >
+              <CircleHelp className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onPauseToggle}
@@ -282,6 +284,31 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </span>
         </div>
         ))}
+        {props.lastCommand && commandText === null && !(typing && !expanded) && (
+          <p
+            data-testid="voice-last-result"
+            className="mt-1 flex items-center gap-1.5 truncate px-1 text-[11px] text-slate-600"
+            title={`${props.lastCommand.heard} → ${props.lastCommand.title}`}
+          >
+            <span
+              className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${
+                props.lastCommand.status === 'done'
+                  ? 'bg-emerald-500'
+                  : props.lastCommand.status === 'error'
+                    ? 'bg-rose-500'
+                    : props.lastCommand.status === 'confirm'
+                      ? 'bg-amber-500'
+                      : 'bg-violet-500'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              <span className="text-slate-500">{t('Last command:')}</span>{' '}
+              {props.lastCommand.heard ? t('“{text}”', { text: props.lastCommand.heard }) + ' → ' : ''}
+              <span className="font-medium text-slate-800">{props.lastCommand.title}</span>
+            </span>
+          </p>
+        )}
         {props.connected === false && (
           <p role="status" className="mt-1.5 text-[11px] leading-snug text-amber-700">
             {t('Notes and voice commands pause until LuminaBoard reconnects. Keep teaching; what you say is caught up when it’s back.')}
@@ -472,16 +499,16 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </div>
           <div className="border-t border-slate-100 px-3 py-2">
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowHelp((v) => !v)}
-                aria-expanded={showHelp}
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                {t('Voice commands')}
-                {showHelp ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </button>
+              {props.onOpenCheatSheet && (
+                <button
+                  type="button"
+                  onClick={props.onOpenCheatSheet}
+                  className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t('Voice commands')}
+                </button>
+              )}
               <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
                 <input
                   type="checkbox"
@@ -518,19 +545,6 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 ))}
               </div>
             </div>
-            {showHelp && (
-              <ul aria-label={t('Things you can say')} className="mt-1.5 space-y-1">
-                {VOICE_COMMAND_EXAMPLES.map((ex) => (
-                  <li key={ex.say} className="text-[11px] leading-snug">
-                    <span className="font-semibold text-slate-800">{t('“{text}”', { text: ex.say })}</span>
-                    <span className="text-slate-500"> · {ex.does}</span>
-                  </li>
-                ))}
-                <li className="pt-0.5 text-[11px] text-slate-500">
-                  {t('Anything else, just ask in your own words. Every action can be undone.')}
-                </li>
-              </ul>
-            )}
           </div>
         </div>
       )}

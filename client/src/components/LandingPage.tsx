@@ -17,6 +17,7 @@ import { ImportedSlidePayload } from '../utils/pdfImporter';
 import { AISettingsModal } from './AISettingsModal';
 import { ArchiveSessionsSection } from './ArchiveSessionsSection';
 import { AuthModal } from './AuthModal';
+import { EmailVerifyNotice, schoolDomainOf } from './EmailVerifyNotice';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
 import { CoursesManagerView } from './CoursesManagerView';
@@ -441,6 +442,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [aiSettings, setAiSettings] = useState<AISettings>(() => loadAISettings());
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [requireAuth, setRequireAuth] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState(true);
+  const [verifyDismissed, setVerifyDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('lumina.verifyDismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [authVersion, setAuthVersion] = useState(0);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -484,6 +493,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       .then((res) => {
         setAuthUser(res.user);
         setRequireAuth(res.requireAuth);
+        setEmailConfigured(res.emailConfigured !== false);
       })
       .catch(() => {});
   }, []);
@@ -958,6 +968,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
+        {authUser && authUser.role === 'teacher' && authUser.emailVerified === false && !verifyDismissed && (emailConfigured || schoolDomainOf(authUser.email)) && (
+          <EmailVerifyNotice
+            variant="banner"
+            email={authUser.email}
+            emailConfigured={emailConfigured}
+            onDismiss={() => {
+              setVerifyDismissed(true);
+              try {
+                sessionStorage.setItem('lumina.verifyDismissed', '1');
+              } catch {
+                /* private mode */
+              }
+            }}
+          />
+        )}
         {createError && (
           <div
             role="alert"

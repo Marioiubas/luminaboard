@@ -88,6 +88,7 @@ import {
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb } from './db';
+import { mailConfigured } from './mailer';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
 import { localizeCatalog } from './templatesEl';
@@ -915,6 +916,10 @@ function memoryResponse(owner: NonNullable<ReturnType<typeof memoryOwner>>): Sch
   return {
     schoolLabel: owner.schoolLabel,
     shared: owner.schoolKey.startsWith('school:'),
+    pendingSchool: owner.pendingSchool,
+    ...(owner.pendingSchool
+      ? { accountEmail: owner.user.email, emailConfigured: mailConfigured() || process.env.NODE_ENV !== 'production' }
+      : {}),
     items: listMemory(owner.schoolKey),
     prefs: getTeacherPrefs(owner.user.id),
     limits: { maxItems: MEMORY_LIMITS.maxItems, maxTextLength: MEMORY_LIMITS.maxTextLength },

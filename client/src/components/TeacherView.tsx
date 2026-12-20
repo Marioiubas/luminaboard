@@ -46,6 +46,8 @@ import { splitWakePhrase } from '../utils/wakePhrase';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
+import { VoiceCheatSheet, VoiceLogEntry } from './VoiceCheatSheet';
+import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
@@ -89,6 +91,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   Clock,
   Cpu,
   ExternalLink,
@@ -279,6 +282,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   // ---------- Voice commands: "Lumina, next slide" ----------
   const [voiceToasts, setVoiceToasts] = useState<VoiceToast[]>([]);
+  // What Lumina heard and did, kept after the toasts fade (the cheat-sheet and the Live lesson panel show it).
+  const [voiceLog, setVoiceLog] = useState<VoiceLogEntry[]>([]);
+  const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
+  const closeCheatSheet = useCallback(() => setCheatSheetOpen(false), []);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const closeWalkthrough = useCallback(() => setWalkthroughOpen(false), []);
   const voiceToastsRef = useRef<VoiceToast[]>([]);
   voiceToastsRef.current = voiceToasts;
   const voiceUndoRef = useRef(new Map<string, () => void>());
@@ -363,6 +372,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const patchVoiceToast = useCallback(
     (id: string, patch: Partial<VoiceToast>) => {
       setVoiceToasts((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+      setVoiceLog((prev) =>
+        prev.map((e) =>
+          e.id === id ? { ...e, status: patch.status ?? e.status, title: patch.title ?? e.title, at: Date.now() } : e
+        )
+      );
       const status = patch.status;
       if (!status || status === 'thinking') return;
       const old = voiceTimersRef.current.get(id);
@@ -391,6 +405,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       ...prev.slice(-2),
       { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() },
     ]);
+    setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     send({
       type: 'live:command',
       id,
@@ -475,6 +490,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     : commandArmedUntil > 0
       ? liveSpeech.interim
       : null;
+  // First visit to a classroom on this device: show the getting-started walkthrough once.
+  const walkthroughChecked = useRef(false);
+  useEffect(() => {
+    if (walkthroughChecked.current || !roomLoaded || !connected) return;
+    walkthroughChecked.current = true;
+    if (walkthroughSeen()) return;
+    // Not cleared when the room state changes (it changes constantly); a late open after leaving is harmless.
+    window.setTimeout(() => setWalkthroughOpen(true), 900);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomState, connected]);
   const setLiveLesson = (enabled: boolean) => {
     setLivePaused(false);
     if (!enabled) setLastHeard('');
@@ -1909,6 +1934,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {/* Live lesson: always-on listening and live notes */}
           <button
             type="button"
+            data-tour="live-lesson"
             onClick={() => setLiveLesson(!liveOn)}
             aria-pressed={liveOn}
             className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
@@ -2555,7 +2581,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           )}
 
           {liveOn && roomState.liveNotes && (
-            <div className="pointer-events-none absolute left-3 top-3 z-40">
+            <div className="pointer-events-none absolute left-3 top-3 z-40" data-tour="live-dock">
               <LiveLessonDock
                 liveNotes={roomState.liveNotes}
                 speechStatus={liveSpeech.status}
@@ -2581,9 +2607,30 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 onConfirmSendsChange={changeConfirmSends}
                 quizDelivery={quizDelivery}
                 onQuizDeliveryChange={changeQuizDelivery}
+                onOpenCheatSheet={() => setCheatSheetOpen(true)}
+                lastCommand={voiceLog.length ? voiceLog[voiceLog.length - 1] : null}
               />
             </div>
           )}
+
+          <FirstRunWalkthrough
+            isOpen={walkthroughOpen}
+            onClose={closeWalkthrough}
+            liveOn={liveOn}
+            onTurnOnLive={() => setLiveLesson(true)}
+            lastCommand={voiceLog.length ? voiceLog[voiceLog.length - 1] : null}
+            onTryCommand={(say) => handleHeard(say)}
+            onOpenCheatSheet={() => setCheatSheetOpen(true)}
+            canListen={liveSpeech.status !== 'unsupported'}
+          />
+
+          <VoiceCheatSheet
+            isOpen={cheatSheetOpen}
+            onClose={closeCheatSheet}
+            log={voiceLog}
+            canListen={liveSpeech.status !== 'unsupported'}
+            onTry={(say) => handleHeard(say)}
+          />
 
           <VoiceCommandToasts
             toasts={voiceToasts}
@@ -3455,6 +3502,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: t('Insert'),
             icon: <Shapes className="h-3.5 w-3.5" />,
             onSelect: () => setDiagramEditing('new'),
+          },
+          {
+            id: 't-walkthrough',
+            label: t('Getting started walkthrough (Live lesson and voice)'),
+            group: t('Help'),
+            icon: <Sparkles className="h-3.5 w-3.5" />,
+            onSelect: () => setWalkthroughOpen(true),
+          },
+          {
+            id: 't-voice-help',
+            label: t('What can I say? (voice commands)'),
+            group: t('Help'),
+            icon: <CircleHelp className="h-3.5 w-3.5" />,
+            onSelect: () => setCheatSheetOpen(true),
           },
           {
             id: 't-sketch',
