@@ -16,6 +16,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface CourseAnalytics {
   sessionsCount: number;
@@ -35,9 +36,9 @@ interface CoursesManagerViewProps {
 type CourseFilter = 'all' | 'live' | SessionMode;
 
 const MODE_OPTIONS: Array<{ id: SessionMode; label: string; hint: string }> = [
-  { id: 'tutoring', label: '1-on-1 Tutoring', hint: 'Auto Co-Draw cursors + voice' },
-  { id: 'classroom', label: 'Classroom', hint: 'Teacher-led board + heatmaps' },
-  { id: 'online', label: 'Online Cohort', hint: 'Waiting Room + Mini-Boards' },
+  { id: 'tutoring', label: t('1-on-1 Tutoring'), hint: t('Auto Co-Draw cursors + voice') },
+  { id: 'classroom', label: t('Classroom'), hint: t('Teacher-led board + heatmaps') },
+  { id: 'online', label: t('Online Cohort'), hint: t('Waiting Room + Mini-Boards') },
 ];
 
 export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
@@ -74,12 +75,12 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
     try {
       const res = await fetch('/api/courses');
       if (!res.ok) {
-        throw new Error('Could not load courses.');
+        throw new Error(t('Could not load courses.'));
       }
       const data = await res.json();
       setCourses(data.courses || []);
     } catch {
-      setError('Could not load courses right now. Please try again.');
+      setError(t('Could not load courses right now. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -137,7 +138,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
         }),
       });
       if (!res.ok) {
-        setFormError('Could not save course profile. Please check your inputs and try again.');
+        setFormError(t('Could not save course profile. Please check your inputs and try again.'));
         return;
       }
       setName('');
@@ -146,7 +147,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
       setShowCreateModal(false);
       await fetchCourses();
     } catch {
-      setFormError('Network error while saving course profile.');
+      setFormError(t('Network error while saving course profile.'));
     } finally {
       setSaving(false);
     }
@@ -158,13 +159,13 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
     try {
       const res = await fetch(`/api/courses/${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (!res.ok) {
-        setError('Could not delete course profile.');
+        setError(t('Could not delete course profile.'));
         return;
       }
       setConfirmDeleteId(null);
       setCourses((prev) => prev.filter((c) => c.id !== id));
     } catch {
-      setError('Could not delete course profile.');
+      setError(t('Could not delete course profile.'));
     } finally {
       setDeletingId(null);
     }
@@ -195,10 +196,10 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Courses &amp; 1-on-1 Tutoring Profiles
+              {t('Courses & 1-on-1 Tutoring Profiles')}
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
-              Share one permanent course link so students always join the right live session while you track recurring struggles across lessons.
+              {t('Share one permanent course link so students always join the right live session while you track recurring struggles across lessons.')}
             </p>
           </div>
           <button
@@ -210,7 +211,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white shadow-surface hover:bg-indigo-700 transition"
           >
             <Plus className="h-4 w-4" />
-            <span>New Course / Student</span>
+            <span>{t('New Course / Student')}</span>
           </button>
         </div>
 
@@ -222,14 +223,14 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search courses, students, subjects, or codes..."
+                placeholder={t('Search courses, students, subjects, or codes...')}
                 className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 pl-9 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear course search"
+                  aria-label={t('Clear course search')}
                   className="absolute right-0.5 top-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -239,13 +240,13 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
             <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
               {[
-                { id: 'all' as CourseFilter, label: `All (${courses.length})` },
+                { id: 'all' as CourseFilter, label: t('All ({coursesCount})', { coursesCount: courses.length }) },
                 ...(liveCount > 0
-                  ? [{ id: 'live' as CourseFilter, label: `Live Now (${liveCount})` }]
+                  ? [{ id: 'live' as CourseFilter, label: t('Live Now ({liveCount})', { liveCount }) }]
                   : []),
-                { id: 'classroom' as CourseFilter, label: 'Classroom' },
+                { id: 'classroom' as CourseFilter, label: t('Classroom') },
                 { id: 'tutoring' as CourseFilter, label: '1-on-1' },
-                { id: 'online' as CourseFilter, label: 'Online' },
+                { id: 'online' as CourseFilter, label: t('Online') },
               ].map((pill) => {
                 const active = modeFilter === pill.id;
                 return (
@@ -275,7 +276,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
               onClick={() => setError(null)}
               className="h-8 rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
             >
-              Dismiss
+              {t('Dismiss')}
             </button>
           </div>
         )}
@@ -288,7 +289,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
               onClick={() => setFallbackLinkBanner(null)}
               className="h-8 shrink-0 rounded-lg px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
             >
-              Close
+              {t('Close')}
             </button>
           </div>
         )}
@@ -321,10 +322,10 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
             <GraduationCap className="h-6 w-6" />
           </div>
           <h3 className="text-sm font-semibold text-slate-900">
-            No permanent courses created yet
+            {t('No permanent courses created yet')}
           </h3>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-600">
-            Create a recurring Classroom Cohort or 1-on-1 Tutoring student profile so students and parents always join via one bookmarked course link.
+            {t('Create a recurring Classroom Cohort or 1-on-1 Tutoring student profile so students and parents always join via one bookmarked course link.')}
           </p>
           <button
             type="button"
@@ -335,13 +336,13 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
             className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700 transition"
           >
             <Plus className="h-4 w-4" />
-            <span>Create Your First Course</span>
+            <span>{t('Create Your First Course')}</span>
           </button>
         </div>
       ) : filteredCourses.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-surface">
           <Search className="mx-auto mb-2 h-6 w-6 text-slate-500" />
-          <div className="text-sm font-semibold text-slate-900">No courses match your filter</div>
+          <div className="text-sm font-semibold text-slate-900">{t('No courses match your filter')}</div>
           <button
             type="button"
             onClick={() => {
@@ -350,7 +351,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
             }}
             className="mt-3 inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Reset filters
+            {t('Reset filters')}
           </button>
         </div>
       ) : (
@@ -377,7 +378,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                         {isLive && (
                           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 tabular-nums">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-700 animate-pulse" />
-                            Live · {c.activeRoomCode}
+                            {t('Live ·')}{' '}{c.activeRoomCode}
                           </span>
                         )}
                         <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
@@ -395,8 +396,8 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteId(isConfirmingDelete ? null : c.id)}
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition"
-                      title="Delete course"
-                      aria-label={`Delete ${c.name}`}
+                      title={t('Delete course')}
+                      aria-label={t('Delete {name}', { name: c.name })}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -415,13 +416,13 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                     </span>
                     {c.analytics.avgQuizAccuracyPct !== null && (
                       <span className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">
-                        Avg Quiz: {c.analytics.avgQuizAccuracyPct}%
+                        {t('Avg Quiz:')}{' '}{c.analytics.avgQuizAccuracyPct}%
                       </span>
                     )}
                     {c.studentRoster.length > 0 && (
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700">
                         <Users className="h-3.5 w-3.5 text-slate-500" />
-                        {c.studentRoster.length} roster
+                        {c.studentRoster.length}{' '}{t('roster')}
                       </span>
                     )}
                   </div>
@@ -431,7 +432,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-                        <span>Recurring Struggles Across Sessions</span>
+                        <span>{t('Recurring Struggles Across Sessions')}</span>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {c.analytics.recurringTopics.slice(0, 3).map((rt) => (
@@ -452,7 +453,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   {isConfirmingDelete ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-rose-700">
-                        Delete this course profile?
+                        {t('Delete this course profile?')}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -461,7 +462,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                           onClick={() => setConfirmDeleteId(null)}
                           className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
-                          Cancel
+                          {t('Cancel')}
                         </button>
                         <button
                           type="button"
@@ -469,7 +470,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                           onClick={() => void handleDelete(c.id)}
                           className="h-8 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                         >
-                          {isDeleting ? 'Deleting...' : 'Delete Course'}
+                          {isDeleting ? t('Deleting...') : t('Delete Course')}
                         </button>
                       </div>
                     </div>
@@ -481,29 +482,29 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                         className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 transition whitespace-nowrap"
                       >
                         <Play className="h-3.5 w-3.5" />
-                        <span>{isLive ? 'Launch New Board' : 'Launch as Teacher'}</span>
+                        <span>{isLive ? t('Launch New Board') : t('Launch as Teacher')}</span>
                       </button>
 
                       {c.activeRoomCode && (
                         <button
                           type="button"
                           onClick={() => onJoinRoom(c.activeRoomCode!)}
-                          title={`Open active room ${c.activeRoomCode} as a student`}
+                          title={t('Open active room {activeRoomCode} as a student', { activeRoomCode: c.activeRoomCode })}
                           className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition whitespace-nowrap"
                         >
                           <Video className="h-3.5 w-3.5" />
-                          <span>Student View</span>
+                          <span>{t('Student View')}</span>
                         </button>
                       )}
 
                       <button
                         type="button"
                         onClick={() => setBankCourse(c)}
-                        title="Manage reusable course question bank"
+                        title={t('Manage reusable course question bank')}
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 transition whitespace-nowrap"
                       >
                         <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>Bank</span>
+                        <span>{t('Bank')}</span>
                       </button>
 
                       <button
@@ -514,12 +515,12 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                         {copiedId === c.id ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-emerald-700" />
-                            <span className="text-emerald-700 font-semibold">Copied</span>
+                            <span className="text-emerald-700 font-semibold">{t('Copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5 text-slate-500" />
-                            <span>Copy Link</span>
+                            <span>{t('Copy Link')}</span>
                           </>
                         )}
                       </button>
@@ -548,16 +549,16 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 id="create-course-title" className="text-base font-semibold text-slate-900">
-                  New Course or Tutoring Profile
+                  {t('New Course or Tutoring Profile')}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  Generates a permanent course code so students always join the right board.
+                  {t('Generates a permanent course code so students always join the right board.')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                aria-label="Close modal"
+                aria-label={t('Close modal')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
                 <X className="h-4 w-4" />
@@ -568,25 +569,25 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Course or Student Name *
+                    {t('Course or Student Name *')}
                   </label>
                   <input
                     required
                     autoFocus
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. AP Physics — Section 10B"
+                    placeholder={t('e.g. AP Physics — Section 10B')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Subject
+                    {t('Subject')}
                   </label>
                   <input
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    placeholder="e.g. Calculus & Mechanics"
+                    placeholder={t('e.g. Calculus & Mechanics')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                   />
                 </div>
@@ -594,7 +595,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Default Delivery Mode
+                  {t('Default Delivery Mode')}
                 </label>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {MODE_OPTIONS.map((opt) => {
@@ -620,24 +621,24 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Roster Names (optional)
+                  {t('Roster Names (optional)')}
                 </label>
                 <input
                   value={rosterInput}
                   onChange={(e) => setRosterInput(e.target.value)}
-                  placeholder="Alex, Elena, Jordan (comma-separated)"
+                  placeholder={t('Alex, Elena, Jordan (comma-separated)')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Goals / Curriculum Notes (optional)
+                  {t('Goals / Curriculum Notes (optional)')}
                 </label>
                 <input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Exam prep schedule, recurring goals, textbook chapters..."
+                  placeholder={t('Exam prep schedule, recurring goals, textbook chapters...')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
@@ -654,14 +655,14 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   onClick={() => setShowCreateModal(false)}
                   className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving || !name.trim()}
                   className="h-9 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Course Profile'}
+                  {saving ? t('Saving...') : t('Save Course Profile')}
                 </button>
               </div>
             </form>

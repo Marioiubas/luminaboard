@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AIProviderMode, AIProviderStatus, AISettings } from '@shared/types';
 import { CheckCircle2, Cpu, KeyRound, Loader2, ShieldCheck, X, XCircle } from 'lucide-react';
 import { useDemoAllowed } from '../utils/serverFlags';
+import { t } from '../i18n';
 
 interface AISettingsModalProps {
   settings: AISettings;
@@ -10,15 +11,15 @@ interface AISettingsModalProps {
 }
 
 const GEMINI_PRESETS = [
-  { id: 'gemini-3.8-flash', label: '3.8 Flash' },
-  { id: 'gemini-4-hydrogen', label: '4 Hydrogen' },
-  { id: 'gemini-3.5-flash-lite', label: '3.5 Flash-Lite' },
+  { id: 'gemini-3.8-flash', label: t('3.8 Flash') },
+  { id: 'gemini-4-hydrogen', label: t('4 Hydrogen') },
+  { id: 'gemini-3.5-flash-lite', label: t('3.5 Flash-Lite') },
 ] as const;
 
 const CLAUDE_PRESETS = [
-  { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
-  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
-  { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  { id: 'claude-haiku-5-5', label: t('Haiku 5.5') },
+  { id: 'claude-sonnet-5-5', label: t('Sonnet 5.5') },
+  { id: 'claude-opus-5-5', label: t('Opus 5.5') },
 ] as const;
 
 export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSave, onClose }) => {
@@ -55,7 +56,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
       const data = (await res.json()) as { ok: boolean; message: string };
       setTestResult({ provider, ok: data.ok, message: data.message });
     } catch {
-      setTestResult({ provider, ok: false, message: 'Network error testing API connection.' });
+      setTestResult({ provider, ok: false, message: t('Network error testing API connection.') });
     } finally {
       setTesting(null);
     }
@@ -69,10 +70,10 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
         ? 'Uses Gemini → Claude if keys are present, else Smart Demo Engine.'
         : 'Uses Gemini → Claude, with the school’s server key or your own.',
     },
-    { id: 'gemini', name: 'Google Gemini', desc: 'Multimodal vision + fast structured generation.' },
-    { id: 'anthropic', name: 'Anthropic Claude', desc: 'High-reasoning vision + interactive HTML5 sims.' },
+    { id: 'gemini', name: 'Google Gemini', desc: t('Multimodal vision + fast structured generation.') },
+    { id: 'anthropic', name: 'Anthropic Claude', desc: t('High-reasoning vision + interactive HTML5 sims.') },
     ...(demoAllowed
-      ? [{ id: 'demo' as AIProviderMode, name: 'Smart Demo Engine', desc: 'Sample content for trying the app — no API key needed.' }]
+      ? [{ id: 'demo' as AIProviderMode, name: 'Smart Demo Engine', desc: t('Sample content for trying the app — no API key needed.') }]
       : []),
   ];
 
@@ -85,9 +86,9 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
               <Cpu className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">Classroom AI Engine Settings</h3>
+              <h3 className="text-base font-extrabold text-slate-900">{t('Classroom AI Engine Settings')}</h3>
               <p className="text-xs text-slate-500">
-                Configure Google Gemini, Anthropic Claude, or Built-in Demo mode
+                {t('Configure Google Gemini, Anthropic Claude, or Built-in Demo mode')}
               </p>
             </div>
           </div>
@@ -104,7 +105,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
           {/* Mode selector */}
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Active AI Provider Mode
+              {t('Active AI Provider Mode')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {providers.map((p) => (
@@ -130,29 +131,29 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <KeyRound className="w-4 h-4 text-indigo-600" />
-                Google Gemini API
+                {t('Google Gemini API')}
               </div>
               {envStatus?.geminiConfiguredInEnv && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Loaded from .env
+                  <ShieldCheck className="w-3.5 h-3.5" />{' '}{t('Loaded from .env')}
                 </span>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  API Key (stored locally in your browser)
+                  {t('API Key (stored locally in your browser)')}
                 </label>
                 <input
                   type="password"
                   value={draft.geminiKey}
                   onChange={(e) => setDraft({ ...draft, geminiKey: e.target.value })}
-                  placeholder={envStatus?.geminiConfiguredInEnv ? 'Using .env key (override optional)' : 'AIza...'}
+                  placeholder={envStatus?.geminiConfiguredInEnv ? t('Using .env key (override optional)') : t('AIza...')}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Model</label>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('Model')}</label>
                 <input
                   type="text"
                   value={draft.geminiModel}
@@ -189,7 +190,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                 className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
               >
                 {testing === 'gemini' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Test Gemini Connection
+                {t('Test Gemini Connection')}
               </button>
               {draft.geminiKey && (
                 <button
@@ -197,7 +198,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                   onClick={() => setDraft({ ...draft, geminiKey: '' })}
                   className="text-xs font-semibold text-slate-500 hover:text-rose-600"
                 >
-                  Clear key
+                  {t('Clear key')}
                 </button>
               )}
             </div>
@@ -208,29 +209,29 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <KeyRound className="w-4 h-4 text-violet-600" />
-                Anthropic Claude API
+                {t('Anthropic Claude API')}
               </div>
               {envStatus?.anthropicConfiguredInEnv && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                  <ShieldCheck className="w-3.5 h-3.5" /> Loaded from .env
+                  <ShieldCheck className="w-3.5 h-3.5" />{' '}{t('Loaded from .env')}
                 </span>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  API Key (stored locally in your browser)
+                  {t('API Key (stored locally in your browser)')}
                 </label>
                 <input
                   type="password"
                   value={draft.anthropicKey}
                   onChange={(e) => setDraft({ ...draft, anthropicKey: e.target.value })}
-                  placeholder={envStatus?.anthropicConfiguredInEnv ? 'Using .env key (override optional)' : 'sk-ant-...'}
+                  placeholder={envStatus?.anthropicConfiguredInEnv ? t('Using .env key (override optional)') : 'sk-ant-...'}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Model</label>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('Model')}</label>
                 <input
                   type="text"
                   value={draft.anthropicModel}
@@ -267,7 +268,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                 className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-50 disabled:opacity-50"
               >
                 {testing === 'anthropic' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Test Claude Connection
+                {t('Test Claude Connection')}
               </button>
               {draft.anthropicKey && (
                 <button
@@ -275,7 +276,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                   onClick={() => setDraft({ ...draft, anthropicKey: '' })}
                   className="text-xs font-semibold text-slate-500 hover:text-rose-600"
                 >
-                  Clear key
+                  {t('Clear key')}
                 </button>
               )}
             </div>
@@ -295,7 +296,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                 <XCircle className="w-4 h-4 flex-shrink-0" />
               )}
               <span>
-                {testResult.provider === 'gemini' ? 'Gemini' : 'Anthropic'}: {testResult.message}
+                {testResult.provider === 'gemini' ? t('Gemini') : t('Anthropic')}: {testResult.message}
               </span>
             </div>
           )}
@@ -307,7 +308,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
             onClick={onClose}
             className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"
@@ -317,7 +318,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
             }}
             className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
           >
-            Save AI Settings
+            {t('Save AI Settings')}
           </button>
         </div>
       </div>

@@ -21,6 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface StudyLabHubViewProps {
   onOpenStudySpace: (id: string) => void;
@@ -135,9 +136,9 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               </span>
               <div>
                 <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.streakDays}d Streak
+                  {masteryStats.streakDays}{t('d Streak')}
                 </div>
-                <div className="text-[11px] font-medium text-amber-900">Daily active recall</div>
+                <div className="text-[11px] font-medium text-amber-900">{t('Daily active recall')}</div>
               </div>
             </div>
 
@@ -147,10 +148,10 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               </span>
               <div>
                 <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.dueFlashcardCount} Due
+                  {masteryStats.dueFlashcardCount}{' '}{t('Due')}
                 </div>
                 <div className="text-[11px] font-medium text-indigo-800">
-                  Flashcards ready to flip
+                  {t('Flashcards ready to flip')}
                 </div>
               </div>
             </div>
@@ -161,9 +162,9 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               </span>
               <div>
                 <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.totalMasteredGaps} Closed
+                  {masteryStats.totalMasteredGaps}{' '}{t('Closed')}
                 </div>
-                <div className="text-[11px] font-medium text-emerald-800">Gaps mastered</div>
+                <div className="text-[11px] font-medium text-emerald-800">{t('Gaps mastered')}</div>
               </div>
             </div>
 
@@ -173,9 +174,9 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               </span>
               <div>
                 <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.avgReadinessPct}% Avg
+                  {masteryStats.avgReadinessPct}{t('% Avg')}
                 </div>
-                <div className="text-[11px] font-medium text-slate-600">Exam readiness</div>
+                <div className="text-[11px] font-medium text-slate-600">{t('Exam readiness')}</div>
               </div>
             </div>
           </div>
@@ -183,7 +184,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
           {masteryStats.weakTopics.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2.5 text-xs">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">
-                Weakest Topics to Drill:
+                {t('Weakest Topics to Drill:')}
               </span>
               {masteryStats.weakTopics.map((wt) => (
                 <button
@@ -206,10 +207,10 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold tracking-tight text-slate-900">
-              My Self-Study Whiteboards ({spaces.length})
+              {t('My Self-Study Whiteboards (')}{spaces.length})
             </h1>
             <p className="text-xs text-slate-600">
-              Pick an existing study whiteboard to resume your notes and drills, or start a new one step by step.
+              {t('Pick an existing study whiteboard to resume your notes and drills, or start a new one step by step.')}
             </p>
           </div>
 
@@ -219,14 +220,14 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search study boards..."
+                placeholder={t('Search study boards...')}
                 className="h-9 w-full rounded-xl border border-slate-300 bg-slate-50 pl-8 pr-7 text-xs font-medium text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  aria-label={t('Clear search')}
                   className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-700"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -240,7 +241,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white shadow-surface hover:bg-emerald-800 transition whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
-              <span>New Study Whiteboard</span>
+              <span>{t('New Study Whiteboard')}</span>
             </button>
           </div>
         </div>
@@ -267,7 +268,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
         {loading ? (
           <div className="flex items-center justify-center py-12 text-xs font-medium text-slate-500">
             <Loader2 className="mr-2 h-4 w-4 animate-spin text-emerald-700" />
-            Loading your Study Whiteboards...
+            {t('Loading your Study Whiteboards...')}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -281,13 +282,13 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 <Plus className="h-5 w-5" />
               </span>
               <div className="space-y-1">
-                <div className="text-sm font-bold text-slate-900">New Study Whiteboard</div>
+                <div className="text-sm font-bold text-slate-900">{t('New Study Whiteboard')}</div>
                 <p className="mx-auto max-w-[230px] text-xs leading-relaxed text-slate-600">
-                  Step-by-step setup with optional lesson import &amp; skip controls.
+                  {t('Step-by-step setup with optional lesson import & skip controls.')}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-emerald-800">
-                <span>Start Guided Builder</span>
+                <span>{t('Start Guided Builder')}</span>
                 <ArrowRight className="h-3 w-3" />
               </span>
             </button>
@@ -329,7 +330,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                                 : 'border-slate-200 bg-white text-slate-700'
                             }`}
                           >
-                            {sp.readinessScorePct}% Ready
+                            {sp.readinessScorePct}{t('% Ready')}
                           </span>
                         )}
                       </div>
@@ -351,20 +352,20 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                       <div className="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <Layers className="h-3 w-3 text-indigo-600" />
-                          {sp.pageCount} slide{sp.pageCount === 1 ? '' : 's'}
+                          {sp.pageCount}{' '}{t('slide')}{sp.pageCount === 1 ? '' : 's'}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <Target className="h-3 w-3 text-rose-600" />
-                          {sp.openGapCount} open gap{sp.openGapCount === 1 ? '' : 's'}
+                          {sp.openGapCount}{' '}{t('open gap')}{sp.openGapCount === 1 ? '' : 's'}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2 py-0.5">
                           <CheckCircle2 className="h-3 w-3 text-emerald-700" />
-                          {sp.assessmentCount} test{sp.assessmentCount === 1 ? '' : 's'}
+                          {sp.assessmentCount}{' '}{t('test')}{sp.assessmentCount === 1 ? '' : 's'}
                         </span>
                         {(sp.dueFlashcardCount ?? 0) > 0 && (
                           <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
                             <Sparkles className="h-3 w-3 text-amber-700" />
-                            {sp.dueFlashcardCount} due card{sp.dueFlashcardCount === 1 ? '' : 's'}
+                            {sp.dueFlashcardCount}{' '}{t('due card')}{sp.dueFlashcardCount === 1 ? '' : 's'}
                           </span>
                         )}
                       </div>
@@ -372,7 +373,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                       {totalGaps > 0 && (
                         <div>
                           <div className="mb-1 flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Gap Mastery</span>
+                            <span>{t('Gap Mastery')}</span>
                             <span className="font-mono font-semibold tabular-nums">
                               {sp.masteredGapCount}/{totalGaps} ({masteryPct}%)
                             </span>
@@ -394,7 +395,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                       onClick={() => onOpenStudySpace(sp.id)}
                       className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
                     >
-                      <span>Open Study Lab</span>
+                      <span>{t('Open Study Lab')}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
 
@@ -405,21 +406,21 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                           onClick={() => void handleDelete(sp.id)}
                           className="h-8 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-700"
                         >
-                          Confirm
+                          {t('Confirm')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-600"
                         >
-                          No
+                          {t('No')}
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(sp.id)}
-                        title="Delete study board"
+                        title={t('Delete study board')}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, CircleAlert, Plus, Trash2 } from 'lucide-react';
+import { t as tr } from '../../i18n';
 
 type ColorKey = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
 
@@ -217,7 +218,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
     <div ref={ref} className="relative w-full select-none" style={{ height: layout ? layout.height : 64 }}>
       {!layout ? (
         <div className="flex h-full items-center justify-center text-xs text-slate-500">
-          Add an event below to start the timeline.
+          {tr('Add an event below to start the timeline.')}
         </div>
       ) : (
         <>
@@ -238,7 +239,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                 className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold tracking-wide text-slate-600"
                 style={{ left: layout.xOf(0), top: layout.axisY + 6 }}
               >
-                BCE | CE
+                {tr('BCE | CE')}
               </span>
             </div>
           )}
@@ -291,7 +292,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                   >
                     <div className={`truncate font-mono text-[10px] font-bold tabular-nums ${tone.text}`}>{p.yearText}</div>
                     <div className={`truncate text-[11px] ${selected ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
-                      {p.ev.label || 'Untitled'}
+                      {p.ev.label || tr('Untitled')}
                     </div>
                   </div>
                 ))}
@@ -389,7 +390,7 @@ export const TimelineWidget: React.FC = () => {
       dirty &&
       events.length > 0 &&
       typeof window !== 'undefined' &&
-      !window.confirm('Replace your current events with this preset?')
+      !window.confirm(tr('Replace your current events with this preset?'))
     ) {
       return;
     }
@@ -475,29 +476,29 @@ export const TimelineWidget: React.FC = () => {
     <div className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       <div className="flex flex-shrink-0 items-center gap-2">
         <select
-          aria-label="Timeline preset"
+          aria-label={tr('Timeline preset')}
           value={presetIdx}
           onChange={(e) => loadPreset(Number(e.target.value))}
           className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-600"
         >
           {PRESETS.map((p, idx) => (
             <option key={p.name} value={idx}>
-              Preset: {p.name}
+              {tr('Preset:')}{' '}{p.name}
             </option>
           ))}
         </select>
         <span className="flex-shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-          {events.length} event{events.length === 1 ? '' : 's'}
+          {events.length}{' '}{tr('event')}{events.length === 1 ? '' : 's'}
         </span>
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 custom-scrollbar">
         {/* Proportional timeline */}
-        <section aria-label="Timeline" className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <section aria-label={tr('Timeline')} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <CalendarRange aria-hidden="true" className="h-3.5 w-3.5" />
-              Timeline
+              {tr('Timeline')}
             </span>
             {spanText && <span className="font-mono text-[11px] tabular-nums text-slate-600">{spanText}</span>}
           </div>
@@ -505,7 +506,7 @@ export const TimelineWidget: React.FC = () => {
         </section>
 
         {/* Add form */}
-        <form onSubmit={addEvent} className="rounded-xl border border-slate-200 bg-white p-2" aria-label="Add event">
+        <form onSubmit={addEvent} className="rounded-xl border border-slate-200 bg-white p-2" aria-label={tr('Add event')}>
           <div className="flex items-center gap-1.5">
             <input
               value={newYear}
@@ -513,8 +514,8 @@ export const TimelineWidget: React.FC = () => {
                 setNewYear(e.target.value);
                 if (addError) setAddError(null);
               }}
-              aria-label="New event year (e.g. 1969, -300 or 300 BCE)"
-              placeholder="Year"
+              aria-label={tr('New event year (e.g. 1969, -300 or 300 BCE)')}
+              placeholder={tr('Year')}
               className={`${inputBase} ${addError && !parseYear(newYear).ok ? inputBad : inputOk} w-[5.75rem] flex-shrink-0 font-mono tabular-nums`}
             />
             <input
@@ -523,8 +524,8 @@ export const TimelineWidget: React.FC = () => {
                 setNewLabel(e.target.value);
                 if (addError) setAddError(null);
               }}
-              aria-label="New event label"
-              placeholder="Event label"
+              aria-label={tr('New event label')}
+              placeholder={tr('Event label')}
               maxLength={80}
               className={`${inputBase} ${inputOk} flex-1`}
             />
@@ -533,7 +534,7 @@ export const TimelineWidget: React.FC = () => {
               className="inline-flex h-8 flex-shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
             >
               <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-              Add
+              {tr('Add')}
             </button>
           </div>
           {addError ? (
@@ -542,12 +543,12 @@ export const TimelineWidget: React.FC = () => {
               {addError}
             </p>
           ) : (
-            <p className="mt-1 text-[11px] text-slate-500">Use a minus sign or “BCE” for years before 1 CE (e.g. −300 = 300 BCE).</p>
+            <p className="mt-1 text-[11px] text-slate-500">{tr('Use a minus sign or “BCE” for years before 1 CE (e.g. −300 = 300 BCE).')}</p>
           )}
         </form>
 
         {/* Event list */}
-        <ol aria-label="Events in chronological order" className="space-y-1.5">
+        <ol aria-label={tr('Events in chronological order')} className="space-y-1.5">
           {sorted.map((ev) => {
             const tone = COLORS[ev.color];
             const selected = ev.id === selectedId;
@@ -572,8 +573,8 @@ export const TimelineWidget: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => cycleColor(ev)}
-                    aria-label={`Colour tag ${tone.name}. Change to ${nextColor}.`}
-                    title={`Colour: ${tone.name} (click to change)`}
+                    aria-label={tr('Colour tag {name}. Change to {nextColor}.', { name: tone.name, nextColor })}
+                    title={tr('Colour: {name} (click to change)', { name: tone.name })}
                     className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
                   >
                     <span className={`h-3.5 w-3.5 rounded-full ${tone.dot}`} />
@@ -590,7 +591,7 @@ export const TimelineWidget: React.FC = () => {
                         revertYear(ev.id);
                       }
                     }}
-                    aria-label={`Year for ${ev.label || 'event'}`}
+                    aria-label={tr('Year for {v}', { v: ev.label || 'event' })}
                     aria-invalid={!!err}
                     aria-describedby={err ? errId : undefined}
                     className={`${inputBase} ${err ? inputBad : inputOk} w-[5.75rem] flex-shrink-0 font-mono font-semibold tabular-nums ${tone.text}`}
@@ -598,8 +599,8 @@ export const TimelineWidget: React.FC = () => {
                   <input
                     value={ev.label}
                     onChange={(e) => updateEvent(ev.id, { label: e.target.value })}
-                    aria-label={`Label for event in ${formatYear(ev.year, showCE)}`}
-                    placeholder="Event label"
+                    aria-label={tr('Label for event in {v}', { v: formatYear(ev.year, showCE) })}
+                    placeholder={tr('Event label')}
                     maxLength={80}
                     className={`${inputBase} ${inputOk} flex-1 font-medium`}
                   />
@@ -609,7 +610,7 @@ export const TimelineWidget: React.FC = () => {
                       e.stopPropagation();
                       removeEvent(ev.id);
                     }}
-                    aria-label={`Remove ${ev.label || 'event'} (${formatYear(ev.year, showCE)})`}
+                    aria-label={tr('Remove {v} ({v2})', { v: ev.label || 'event', v2: formatYear(ev.year, showCE) })}
                     className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -618,15 +619,15 @@ export const TimelineWidget: React.FC = () => {
                 <input
                   value={ev.note}
                   onChange={(e) => updateEvent(ev.id, { note: e.target.value })}
-                  aria-label={`Note for ${ev.label || 'event'} (optional)`}
-                  placeholder="Short note (optional)"
+                  aria-label={tr('Note for {v} (optional)', { v: ev.label || 'event' })}
+                  placeholder={tr('Short note (optional)')}
                   maxLength={120}
                   className={`${inputBase} ${inputOk} mt-1 h-7 w-full text-[11px] text-slate-600`}
                 />
                 {err && (
                   <p id={errId} role="alert" className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-700">
                     <CircleAlert aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {err} Press Esc to undo.
+                    {err}{' '}{tr('Press Esc to undo.')}
                   </p>
                 )}
               </li>

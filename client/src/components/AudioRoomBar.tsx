@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ClientWSMessage, RoomState, UserRole } from '@shared/types';
 import { Mic, MicOff, PhoneOff, Radio, ShieldCheck, Volume2 } from 'lucide-react';
 import { fetchRtcConfig } from '../utils/authApi';
+import { t as tr } from '../i18n';
 
 interface AudioConsentBannerProps {
   visible: boolean;
@@ -18,8 +19,8 @@ export const AudioConsentBanner: React.FC<AudioConsentBannerProps> = ({
       <div className="flex items-center gap-2 min-w-0">
         <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700" />
         <span className="leading-snug">
-          <strong className="font-semibold text-amber-950">AI Classroom Listener Active:</strong>{' '}
-          Spoken highlights and student questions are transcribed and summarized into your Study Pack notes.
+          <strong className="font-semibold text-amber-950">{tr('AI Classroom Listener Active:')}</strong>{' '}
+          {tr('Spoken highlights and student questions are transcribed and summarized into your Study Pack notes.')}
         </span>
       </div>
       <button
@@ -27,7 +28,7 @@ export const AudioConsentBanner: React.FC<AudioConsentBannerProps> = ({
         onClick={onDismiss}
         className="h-8 shrink-0 rounded-lg border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-900 shadow-surface transition hover:bg-amber-100"
       >
-        Got it
+        {tr('Got it')}
       </button>
     </div>
   );
@@ -219,10 +220,10 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
       <div className="flex flex-wrap items-center gap-2 min-w-0">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
           <Radio className="h-3.5 w-3.5" />
-          <span>Live Voice</span>
+          <span>{tr('Live Voice')}</span>
         </span>
         {room.audioParticipants.length === 0 ? (
-          <span className="text-xs font-medium text-slate-500">No one in voice yet</span>
+          <span className="text-xs font-medium text-slate-500">{tr('No one in voice yet')}</span>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             {room.audioParticipants.map((p) => (
@@ -254,7 +255,7 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white shadow-surface transition hover:bg-emerald-800"
           >
             <Mic className="h-3.5 w-3.5" />
-            <span>Join Voice</span>
+            <span>{tr('Join Voice')}</span>
           </button>
         ) : (
           <>
@@ -272,7 +273,7 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
               ) : (
                 <Mic className="h-3.5 w-3.5 text-emerald-700" />
               )}
-              <span>{muted ? 'Unmute' : 'Mute'}</span>
+              <span>{muted ? tr('Unmute') : tr('Mute')}</span>
             </button>
             <button
               type="button"
@@ -280,7 +281,7 @@ export const AudioRoomBar: React.FC<AudioRoomBarProps> = ({
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
             >
               <PhoneOff className="h-3.5 w-3.5" />
-              <span>Leave</span>
+              <span>{tr('Leave')}</span>
             </button>
           </>
         )}

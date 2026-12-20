@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ClassTimerState } from '@shared/types';
 import { Clock, Pause, Play, Plus, X } from 'lucide-react';
+import { t } from '../i18n';
 
 interface ClassTimerWidgetProps {
   timer: ClassTimerState;
@@ -87,7 +88,7 @@ export const ClassTimerWidget: React.FC<ClassTimerWidgetProps> = ({
                 : 'text-slate-900'
             }`}
           >
-            {isExpired ? "Time's Up!" : formatted}
+            {isExpired ? t('Time\'s Up!') : formatted}
           </span>
         </div>
 
@@ -97,7 +98,7 @@ export const ClassTimerWidget: React.FC<ClassTimerWidgetProps> = ({
               <button
                 type="button"
                 onClick={() => onToggle(!timer.running)}
-                title={timer.running ? 'Pause timer' : 'Resume timer'}
+                title={timer.running ? t('Pause timer') : t('Resume timer')}
                 className="flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               >
                 {timer.running ? (
@@ -111,7 +112,7 @@ export const ClassTimerWidget: React.FC<ClassTimerWidgetProps> = ({
               <button
                 type="button"
                 onClick={onAddMinute}
-                title="Add +1 minute"
+                title={t('Add +1 minute')}
                 className="inline-flex h-6 items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 <Plus className="h-2.5 w-2.5" />
@@ -122,8 +123,8 @@ export const ClassTimerWidget: React.FC<ClassTimerWidgetProps> = ({
               <button
                 type="button"
                 onClick={onClear}
-                title="Dismiss timer"
-                aria-label="Dismiss timer"
+                title={t('Dismiss timer')}
+                aria-label={t('Dismiss timer')}
                 className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
               >
                 <X className="h-3.5 w-3.5" />

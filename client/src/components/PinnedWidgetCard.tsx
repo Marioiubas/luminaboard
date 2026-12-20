@@ -14,6 +14,7 @@ import { NotesArtifactView } from './artifacts/NotesArtifactView';
 import { QuizArtifactView } from './artifacts/QuizArtifactView';
 import { getToolkit } from './toolkits/toolkitRegistry';
 import { GripHorizontal, Layers, Maximize2, PinOff } from 'lucide-react';
+import { t } from '../i18n';
 
 interface PinnedWidgetCardProps {
   widget: PinnedWidget;
@@ -144,7 +145,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
           {drawOverMode && (
             <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-700">
               <Layers className="h-3 w-3" />
-              Ink Over
+              {t('Ink Over')}
             </span>
           )}
         </div>
@@ -158,7 +159,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
                 e.stopPropagation();
                 onExpand();
               }}
-              title="Open full view"
+              title={t('Open full view')}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors"
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -172,7 +173,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
                 e.stopPropagation();
                 onUnpin();
               }}
-              title="Unpin from board"
+              title={t('Unpin from board')}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition-colors"
             >
               <PinOff className="h-3.5 w-3.5" />
@@ -230,7 +231,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
           onPointerDown={(e) => startDrag('resize', e)}
           onPointerMove={onDragMove}
           onPointerUp={endDrag}
-          title="Drag to resize widget"
+          title={t('Drag to resize widget')}
           className="absolute bottom-0 right-0 flex h-6 w-6 cursor-nwse-resize items-end justify-end rounded-tl-lg bg-white/90 p-1 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 transition-colors"
         >
           <svg viewBox="0 0 12 12" className="h-3.5 w-3.5">

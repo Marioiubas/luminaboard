@@ -110,6 +110,7 @@ import {
   Unlock,
   Users,
 } from 'lucide-react';
+import { t as tr } from '../i18n';
 
 interface TeacherViewProps {
   roomCode: string;
@@ -365,7 +366,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
     setVoiceToasts((prev) => [
       ...prev.slice(-2),
-      { id, heard: text, status: 'thinking', title: 'Working on it…', createdAt: Date.now() },
+      { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() },
     ]);
     send({
       type: 'live:command',
@@ -379,7 +380,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       window.setTimeout(() => {
         const t = voiceToastsRef.current.find((x) => x.id === id);
         if (t?.status === 'thinking') {
-          patchVoiceToast(id, { status: 'error', title: 'No answer from Lumina', detail: 'Check the connection and try again.' });
+          patchVoiceToast(id, { status: 'error', title: tr('No answer from Lumina'), detail: tr('Check the connection and try again.') });
         }
       }, 15000)
     );
@@ -530,7 +531,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   const startScreenShare = async () => {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      alert('Screen sharing is not supported in this browser.');
+      alert(tr('Screen sharing is not supported in this browser.'));
       return;
     }
     try {
@@ -750,7 +751,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         send({ type: 'board:import_pages', pages: pdfPages });
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to import file.');
+      alert(err instanceof Error ? err.message : tr('Failed to import file.'));
     } finally {
       setImportingFiles(false);
     }
@@ -1060,14 +1061,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md w-full rounded-2xl bg-white border border-rose-200 p-6 text-center space-y-4 shadow-surface">
           <AlertTriangle className="w-10 h-10 text-rose-600 mx-auto" />
-          <h2 className="text-base font-semibold text-slate-900">Classroom Session Error</h2>
+          <h2 className="text-base font-semibold text-slate-900">{tr('Classroom Session Error')}</h2>
           <p className="text-sm text-slate-600">{error}</p>
           <button
             type="button"
             onClick={onExit}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
           >
-            Back to Studio Hub
+            {tr('Back to Studio Hub')}
           </button>
         </div>
       </div>
@@ -1079,7 +1080,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
           <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-          Connecting to classroom {roomCode}...
+          {tr('Connecting to classroom')}{' '}{roomCode}...
         </div>
       </div>
     );
@@ -1249,7 +1250,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const start = () => {
           patchVoiceToast(id, {
             status: 'thinking',
-            title: `Writing a ${count}-question quick test${about}…`,
+            title: tr('Writing a {count}-question quick test{about}…', { count, about }),
             detail: delivery === 'devices' ? 'It goes to students’ devices when ready.' : 'It opens on your screen when ready.',
           });
           send({ type: 'live:quick_test', id, topic: a.topic, questionCount: count, delivery });
@@ -1257,7 +1258,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             id,
             window.setTimeout(() => {
               const t = voiceToastsRef.current.find((x) => x.id === id);
-              if (t?.status === 'thinking') patchVoiceToast(id, { status: 'error', title: 'The quick test took too long', detail: 'Try again in a moment.' });
+              if (t?.status === 'thinking') patchVoiceToast(id, { status: 'error', title: tr('The quick test took too long'), detail: tr('Try again in a moment.') });
             }, 45000)
           );
         };
@@ -1361,7 +1362,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           voiceUndoRef.current.delete(lastId);
           lastVoiceUndoIdRef.current = null;
           const what = voiceToastsRef.current.find((t) => t.id === lastId)?.title;
-          if (what) patchVoiceToast(lastId, { status: 'info', title: `Undone: ${what}`, canUndo: false });
+          if (what) patchVoiceToast(lastId, { status: 'info', title: tr('Undone: {what}', { what }), canUndo: false });
           return done(what ? `Undid “${what}”` : 'Undid the last voice action');
         }
         send({ type: 'board:undo', pageId: here });
@@ -1382,7 +1383,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!pending) {
           setVoiceToasts((prev) => [
             ...prev.slice(-2),
-            { id, heard: result.heard, status: 'info', title: 'Nothing is waiting for an answer', createdAt: Date.now() },
+            { id, heard: result.heard, status: 'info', title: tr('Nothing is waiting for an answer'), createdAt: Date.now() },
           ]);
           patchVoiceToast(id, { status: 'info' });
           return;
@@ -1398,7 +1399,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   runQuickTestResultRef.current = (r: QuickTestResult) => {
     if (r.error || !r.artifactId) {
-      patchVoiceToast(r.id, { status: 'error', title: 'Couldn’t make the quick test', detail: r.error });
+      patchVoiceToast(r.id, { status: 'error', title: tr('Couldn’t make the quick test'), detail: r.error });
       return;
     }
     const artifactId = r.artifactId;
@@ -1424,13 +1425,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const run = voiceConfirmRef.current.get(toastId);
     voiceConfirmRef.current.delete(toastId);
     if (!run) return;
-    patchVoiceToast(toastId, { status: 'thinking', title: 'On it…' });
+    patchVoiceToast(toastId, { status: 'thinking', title: tr('On it…') });
     run();
   };
   const cancelVoiceToast = (toastId: string) => {
     const t = voiceToastsRef.current.find((x) => x.id === toastId);
     voiceConfirmRef.current.delete(toastId);
-    if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: 'Cancelled. Nothing was sent.' });
+    if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: tr('Cancelled. Nothing was sent.') });
     else removeVoiceToast(toastId);
   };
   const undoVoiceToast = (toastId: string) => {
@@ -1440,7 +1441,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     voiceUndoRef.current.delete(toastId);
     if (lastVoiceUndoIdRef.current === toastId) lastVoiceUndoIdRef.current = null;
     const t = voiceToastsRef.current.find((x) => x.id === toastId);
-    patchVoiceToast(toastId, { status: 'info', title: `Undone: ${t?.title || 'last action'}`, canUndo: false });
+    patchVoiceToast(toastId, { status: 'info', title: tr('Undone: {v}', { v: t?.title || 'last action' }), canUndo: false });
   };
 
   const toggleHeaderMenu = (menu: 'class' | 'controls' | 'slides') => {
@@ -1465,8 +1466,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           <button
             type="button"
             onClick={onExit}
-            title="Back to Studio Hub"
-            aria-label="Back to Studio Hub"
+            title={tr('Back to Studio Hub')}
+            aria-label={tr('Back to Studio Hub')}
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -1485,14 +1486,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           </h1>
           {roomState.demo && (
             <span
-              title="Demo lesson: sample content may appear when the AI can't answer"
+              title={tr('Demo lesson: sample content may appear when the AI can\'t answer')}
               className="inline-flex h-6 flex-shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-2 text-xs font-semibold text-violet-700"
             >
-              Demo
+              {tr('Demo')}
             </span>
           )}
           <span
-            title={connected ? `Connected · ${sessionModeLabel}` : 'Reconnecting'}
+            title={connected ? tr('Connected · {sessionModeLabel}', { sessionModeLabel }) : tr('Reconnecting')}
             className={`inline-flex h-6 flex-shrink-0 items-center gap-1.5 rounded-full border px-2 font-mono text-xs font-medium tabular-nums ${
               connected
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -1504,7 +1505,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 connected ? 'bg-emerald-600 animate-pulse' : 'bg-amber-600'
               }`}
             />
-            <span>{connected ? formatTimer(elapsedSec) : 'Reconnecting'}</span>
+            <span>{connected ? formatTimer(elapsedSec) : tr('Reconnecting')}</span>
           </span>
         </div>
 
@@ -1530,11 +1531,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               <button
                 type="button"
                 onClick={addNewSlide}
-                title="Add new slide"
+                title={tr('Add new slide')}
                 className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Slide</span>
+                <span>{tr('Slide')}</span>
               </button>
             </div>
           )}
@@ -1548,7 +1549,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 type="button"
                 disabled={currentPageIndex === 0}
                 onClick={() => switchToPage(roomState.pages[currentPageIndex - 1].id)}
-                title="Previous slide"
+                title={tr('Previous slide')}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-40"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -1568,7 +1569,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 type="button"
                 disabled={currentPageIndex >= roomState.pages.length - 1}
                 onClick={() => switchToPage(roomState.pages[currentPageIndex + 1].id)}
-                title="Next slide"
+                title={tr('Next slide')}
                 className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-40"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -1576,7 +1577,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               <button
                 type="button"
                 onClick={addNewSlide}
-                title="Add new slide"
+                title={tr('Add new slide')}
                 className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -1585,7 +1586,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               {openHeaderMenu === 'slides' && (
                 <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1">
                   <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Slides ({roomState.pages.length})
+                    {tr('Slides (')}{roomState.pages.length})
                   </div>
                   <div className="max-h-64 space-y-0.5 overflow-y-auto custom-scrollbar">
                     {roomState.pages.map((p, idx) => (
@@ -1618,7 +1619,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               setOpenHeaderMenu(null);
               setShowInviteModal(true);
             }}
-            title="Share join code & QR invite"
+            title={tr('Share join code & QR invite')}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
           >
             <QrCode className="w-3.5 h-3.5" />
@@ -1638,8 +1639,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             }`}
             title={
               liveOn
-                ? 'End live lesson (stop listening)'
-                : 'Live lesson: Lumina listens while you teach and writes notes on the board'
+                ? tr('End live lesson (stop listening)')
+                : tr('Live lesson: Lumina listens while you teach and writes notes on the board')
             }
           >
             {liveOn ? (
@@ -1650,7 +1651,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             ) : (
               <Radio className="w-3.5 h-3.5" />
             )}
-            <span>{liveOn ? 'Live' : 'Live lesson'}</span>
+            <span>{liveOn ? tr('Live') : tr('Live lesson')}</span>
           </button>
 
           {/* 2. Co-Draw Toggle */}
@@ -1662,10 +1663,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 ? 'border-emerald-700 bg-emerald-700 text-white hover:bg-emerald-800'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
-            title="Allow simultaneous drawing & live named cursors"
+            title={tr('Allow simultaneous drawing & live named cursors')}
           >
             <PenTool className="w-3.5 h-3.5" />
-            <span>Co-Draw</span>
+            <span>{tr('Co-Draw')}</span>
           </button>
 
           {/* 3. Class Activities & Exports Popover */}
@@ -1680,10 +1681,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
               }`}
-              title="Mini-Boards, Books/PDF Import, Starter Decks, Recaps & Exports"
+              title={tr('Mini-Boards, Books/PDF Import, Starter Decks, Recaps & Exports')}
             >
               <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Class</span>
+              <span>{tr('Class')}</span>
               {miniBoardCount > 0 && (
                 <span className="rounded-full bg-amber-700 px-1.5 text-[11px] font-mono tabular-nums text-white">
                   {miniBoardCount}
@@ -1695,7 +1696,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             {openHeaderMenu === 'class' && (
               <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1 text-xs whitespace-normal">
                 <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Activities &amp; Content
+                  {tr('Activities & Content')}
                 </div>
                 <button
                   type="button"
@@ -1707,7 +1708,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <LayoutGrid className="w-4 h-4 text-amber-700" />
-                    Student Mini-Boards Grid
+                    {tr('Student Mini-Boards Grid')}
                   </span>
                   {miniBoardCount > 0 && (
                     <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
@@ -1724,7 +1725,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <BookOpen className="w-4 h-4 text-indigo-600" />
-                  Import Books, PDFs &amp; arXiv
+                  {tr('Import Books, PDFs & arXiv')}
                 </button>
                 <button
                   type="button"
@@ -1735,12 +1736,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
                 >
                   <Sparkles className="w-4 h-4 text-emerald-700" />
-                  Exit Ticket &amp; Question Bank
+                  {tr('Exit Ticket & Question Bank')}
                 </button>
 
                 <div className="px-2 py-1">
                   <select
-                    aria-label="Load Starter Lesson Deck"
+                    aria-label={tr('Load Starter Lesson Deck')}
                     value=""
                     onChange={(e) => {
                       if (!e.target.value) return;
@@ -1750,20 +1751,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     }}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-600"
                   >
-                    <option value="">Load Starter Lesson Deck...</option>
-                    <option value="physics-projectile">AP Physics: Projectile Motion</option>
-                    <option value="math-waves">Pre-Calc: Trig Waves</option>
-                    <option value="calc-integrals">Calculus II: Integrals</option>
-                    <option value="biology-mitosis">AP Bio: Cell Mitosis</option>
-                    <option value="chem-orbitals">Chemistry: Orbitals &amp; Bonds</option>
-                    <option value="cs-sorting">CS: Merge Sort &amp; Big-O</option>
-                    <option value="energy-dashboard">Env Sci: Clean Energy</option>
-                    <option value="humanities-argument">Humanities: Cornell Essay</option>
+                    <option value="">{tr('Load Starter Lesson Deck...')}</option>
+                    <option value="physics-projectile">{tr('AP Physics: Projectile Motion')}</option>
+                    <option value="math-waves">{tr('Pre-Calc: Trig Waves')}</option>
+                    <option value="calc-integrals">{tr('Calculus II: Integrals')}</option>
+                    <option value="biology-mitosis">{tr('AP Bio: Cell Mitosis')}</option>
+                    <option value="chem-orbitals">{tr('Chemistry: Orbitals & Bonds')}</option>
+                    <option value="cs-sorting">{tr('CS: Merge Sort & Big-O')}</option>
+                    <option value="energy-dashboard">{tr('Env Sci: Clean Energy')}</option>
+                    <option value="humanities-argument">{tr('Humanities: Cornell Essay')}</option>
                   </select>
                 </div>
 
                 <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Recaps &amp; Exports
+                  {tr('Recaps & Exports')}
                 </div>
                 <button
                   type="button"
@@ -1774,7 +1775,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
                 >
                   <Award className="w-4 h-4" />
-                  Parent Recap &amp; Homework
+                  {tr('Parent Recap & Homework')}
                 </button>
                 <button
                   type="button"
@@ -1785,7 +1786,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <FileBarChart2 className="w-4 h-4 text-indigo-600" />
-                  Class Insights Digest
+                  {tr('Class Insights Digest')}
                 </button>
                 <button
                   type="button"
@@ -1796,7 +1797,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <BookOpen className="w-4 h-4 text-emerald-700" />
-                  Export Study Pack
+                  {tr('Export Study Pack')}
                 </button>
                 <button
                   type="button"
@@ -1807,7 +1808,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <FileText className="w-4 h-4 text-emerald-700" />
-                  Lesson Handout (Print / PDF)
+                  {tr('Lesson Handout (Print / PDF)')}
                 </button>
                 <button
                   type="button"
@@ -1818,7 +1819,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <Brain className="w-4 h-4 text-indigo-600" />
-                  School memory
+                  {tr('School memory')}
                 </button>
               </div>
             )}
@@ -1836,17 +1837,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                   : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
               }`}
-              title="Room security, voice bar, screen capture & AI configuration"
+              title={tr('Room security, voice bar, screen capture & AI configuration')}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Controls</span>
+              <span>{tr('Controls')}</span>
               <ChevronDown className="w-3 h-3 text-slate-500" />
             </button>
 
             {openHeaderMenu === 'controls' && (
               <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1 text-xs whitespace-normal">
                 <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Security &amp; Focus
+                  {tr('Security & Focus')}
                 </div>
                 <button
                   type="button"
@@ -1862,7 +1863,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     ) : (
                       <Unlock className="w-4 h-4 text-slate-500" />
                     )}
-                    Room Lock (Waiting Room)
+                    {tr('Room Lock (Waiting Room)')}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -1871,7 +1872,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {roomState.locked ? 'ON' : 'OFF'}
+                    {roomState.locked ? tr('ON') : tr('OFF')}
                   </span>
                 </button>
 
@@ -1889,7 +1890,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         roomState.examLockActive ? 'text-rose-600' : 'text-slate-500'
                       }`}
                     />
-                    Exam Lock (No Tutor / Pack)
+                    {tr('Exam Lock (No Tutor / Pack)')}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -1898,12 +1899,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
-                    {roomState.examLockActive ? 'ON' : 'OFF'}
+                    {roomState.examLockActive ? tr('ON') : tr('OFF')}
                   </span>
                 </button>
 
                 <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Audio, Screen &amp; AI
+                  {tr('Audio, Screen & AI')}
                 </div>
 
                 <button
@@ -1916,10 +1917,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <Radio className="w-4 h-4 text-emerald-700" />
-                    Voice Audio Bar
+                    {tr('Voice Audio Bar')}
                   </span>
                   <span className="text-xs font-medium text-slate-500">
-                    {showAudioBar ? 'Visible' : 'Show'}
+                    {showAudioBar ? tr('Visible') : tr('Show')}
                   </span>
                 </button>
 
@@ -1933,7 +1934,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
                   >
                     <StopCircle className="w-4 h-4" />
-                    Stop Screen Capture
+                    {tr('Stop Screen Capture')}
                   </button>
                 ) : (
                   <button
@@ -1945,7 +1946,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                   >
                     <MonitorUp className="w-4 h-4 text-indigo-600" />
-                    Capture Screen / Window
+                    {tr('Capture Screen / Window')}
                   </button>
                 )}
 
@@ -1959,7 +1960,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-indigo-600" />
-                    AI Provider Config
+                    {tr('AI Provider Config')}
                   </span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                     {providerShortLabel}
@@ -1967,13 +1968,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 </button>
 
                 <div className="border-t border-slate-200 pt-1.5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Synced Activity Timer
+                  {tr('Synced Activity Timer')}
                 </div>
                 <div className="grid grid-cols-3 gap-1 px-2">
                   {[
-                    { label: '2m Warm-Up', sec: 120 },
-                    { label: '5m Quiz', sec: 300 },
-                    { label: '10m Practice', sec: 600 },
+                    { label: tr('2m Warm-Up'), sec: 120 },
+                    { label: tr('5m Quiz'), sec: 300 },
+                    { label: tr('10m Practice'), sec: 600 },
                   ].map((preset) => (
                     <button
                       key={preset.label}
@@ -2000,17 +2001,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     max={60}
                     value={customTimerMins}
                     onChange={(e) => setCustomTimerMins(e.target.value)}
-                    aria-label="Custom timer minutes"
+                    aria-label={tr('Custom timer minutes')}
                     className="h-7 w-14 rounded-lg border border-slate-300 bg-white px-2 text-center font-mono text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                   />
-                  <span className="text-[11px] text-slate-500">min</span>
+                  <span className="text-[11px] text-slate-500">{tr('min')}</span>
                   <button
                     type="button"
                     onClick={() => {
                       const mins = Math.max(1, Math.min(60, Number(customTimerMins) || 5));
                       send({
                         type: 'timer:set',
-                        label: `${mins}m Focus Timer`,
+                        label: tr('{mins}m Focus Timer', { mins }),
                         durationSeconds: mins * 60,
                         autoStart: true,
                       });
@@ -2018,7 +2019,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     }}
                     className="h-7 flex-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-700"
                   >
-                    Start Synced
+                    {tr('Start Synced')}
                   </button>
                 </div>
 
@@ -2032,8 +2033,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           <button
             type="button"
             onClick={() => setShowTourModal(true)}
-            title="Teaching Guide & Shortcuts (?)"
-            aria-label="Open Teaching Guide"
+            title={tr('Teaching Guide & Shortcuts (?)')}
+            aria-label={tr('Open Teaching Guide')}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-indigo-700 transition-colors"
           >
             <HelpCircle className="w-4 h-4" />
@@ -2050,8 +2051,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             }`}
             title={
               sidebarOpen
-                ? `Hide Studio Sidebar (${onlineStudents.length} students online)`
-                : `Open Studio Sidebar (${onlineStudents.length} students online)`
+                ? tr('Hide Studio Sidebar ({onlineStudentsCount} students online)', { onlineStudentsCount: onlineStudents.length })
+                : tr('Open Studio Sidebar ({onlineStudentsCount} students online)', { onlineStudentsCount: onlineStudents.length })
             }
           >
             <span className="inline-flex items-center gap-1 font-mono tabular-nums">
@@ -2092,10 +2093,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   type="button"
                   onClick={() => send({ type: 'chalk:grant', studentClientId: null })}
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 shadow-float hover:bg-amber-100 transition-colors"
-                  title="Revoke student board chalk access"
+                  title={tr('Revoke student board chalk access')}
                 >
                   <PenTool className="w-3.5 h-3.5" />
-                  <span>{chalkStudent.name} Chalk &middot; Revoke</span>
+                  <span>{chalkStudent.name}{' '}{tr('Chalk · Revoke')}</span>
                 </button>
               )}
               {unresolvedPins.length > 0 && (
@@ -2105,7 +2106,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white shadow-float hover:bg-emerald-800 transition-colors"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Clear Confusion ({unresolvedPins.length})</span>
+                  <span>{tr('Clear Confusion (')}{unresolvedPins.length})</span>
                 </button>
               )}
             </div>
@@ -2138,7 +2139,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {importingFiles && (
             <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Importing Image / PDF slides...
+              {tr('Importing Image / PDF slides...')}
             </div>
           )}
 
@@ -2148,7 +2149,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
                 <span className="flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-amber-700" />
-                  Waiting Room ({roomState.waitingStudents.length})
+                  {tr('Waiting Room (')}{roomState.waitingStudents.length})
                 </span>
               </div>
               <div className="space-y-1.5 max-h-44 overflow-y-auto custom-scrollbar">
@@ -2166,7 +2167,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         }
                         className="h-7 rounded-lg bg-emerald-700 px-2.5 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
                       >
-                        Admit
+                        {tr('Admit')}
                       </button>
                       <button
                         type="button"
@@ -2175,7 +2176,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         }
                         className="h-7 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
                       >
-                        Deny
+                        {tr('Deny')}
                       </button>
                     </div>
                   </div>
@@ -2339,24 +2340,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             }`}
           >
             <div className="border-b border-slate-200 bg-white p-2">
-              <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Studio panels">
+              <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={tr('Studio panels')}>
                 {(
                   [
-                    { id: 'ai', label: 'AI', icon: <Sparkles className="w-3.5 h-3.5" />, alert: false },
-                    { id: 'copilot', label: 'Copilot', icon: <Bot className="w-3.5 h-3.5" />, alert: false },
+                    { id: 'ai', label: tr('AI'), icon: <Sparkles className="w-3.5 h-3.5" />, alert: false },
+                    { id: 'copilot', label: tr('Copilot'), icon: <Bot className="w-3.5 h-3.5" />, alert: false },
                     {
                       id: 'listener',
-                      label: 'Listen',
+                      label: tr('Listen'),
                       icon: <AudioLines className="w-3.5 h-3.5" />,
                       alert: roomState.listenerActive || activeBlindSpots > 0,
                     },
                     {
                       id: 'pulse',
-                      label: 'Pulse',
+                      label: tr('Pulse'),
                       icon: <Users className="w-3.5 h-3.5" />,
                       alert: strugglingCount > 0,
                     },
-                    { id: 'slides', label: 'History', icon: <Clock className="w-3.5 h-3.5" />, alert: false },
+                    { id: 'slides', label: tr('History'), icon: <Clock className="w-3.5 h-3.5" />, alert: false },
                   ] as const
                 ).map((t) => (
                   <button
@@ -2420,7 +2421,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2 shadow-surface">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-indigo-950">
-                          Quick-Start Teaching Guide
+                          {tr('Quick-Start Teaching Guide')}
                         </span>
                         <button
                           type="button"
@@ -2430,7 +2431,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                           }}
                           className="text-[11px] font-semibold text-indigo-700 hover:underline"
                         >
-                          Dismiss
+                          {tr('Dismiss')}
                         </button>
                       </div>
                       <ul className="space-y-1.5 text-[11px] text-slate-700">
@@ -2440,7 +2441,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                               onlineStudents.length > 0 ? 'text-emerald-700' : 'text-slate-400'
                             }`}
                           />
-                          <span>Share top-right join code ({roomState.code})</span>
+                          <span>{tr('Share top-right join code (')}{roomState.code})</span>
                         </li>
                         <li className="flex items-center gap-2">
                           <CheckCircle2
@@ -2448,12 +2449,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                               elementCount > 0 ? 'text-emerald-700' : 'text-slate-400'
                             }`}
                           />
-                          <span>Write or import slides onto board</span>
+                          <span>{tr('Write or import slides onto board')}</span>
                         </li>
                         <li className="flex items-center gap-2">
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
                           <span>
-                            Press <kbd className="font-mono font-bold">L</kbd> to drag AI Lasso over notes
+                            {tr('Press')}{' '}<kbd className="font-mono font-bold">L</kbd>{' '}{tr('to drag AI Lasso over notes')}
                           </span>
                         </li>
                         <li className="flex items-center gap-2">
@@ -2462,7 +2463,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                               roomState.listenerActive ? 'text-emerald-700' : 'text-slate-400'
                             }`}
                           />
-                          <span>Turn on Listen tab or Synced Timer in Controls</span>
+                          <span>{tr('Turn on Listen tab or Synced Timer in Controls')}</span>
                         </li>
                       </ul>
                     </div>
@@ -2472,7 +2473,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
                         <Sparkles className="w-4 h-4 text-indigo-600 flex-shrink-0" />
-                        <span>Board AI Studio</span>
+                        <span>{tr('Board AI Studio')}</span>
                       </div>
                       <button
                         type="button"
@@ -2484,15 +2485,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                       </button>
                     </div>
                     <p className="text-xs leading-relaxed text-slate-600">
-                      Generate activities from this slide, or drag <strong className="font-semibold text-slate-900">AI Lasso</strong> over any region to create activities or beautify math.
+                      {tr('Generate activities from this slide, or drag')}{' '}<strong className="font-semibold text-slate-900">{tr('AI Lasso')}</strong>{' '}{tr('over any region to create activities or beautify math.')}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       {(
                         [
-                          { id: 'quiz', label: 'Quiz', tone: 'indigo', icon: <HelpCircle className="w-3.5 h-3.5" /> },
-                          { id: 'dashboard', label: 'Graph', tone: 'emerald', icon: <BarChart3 className="w-3.5 h-3.5" /> },
-                          { id: 'animation', label: 'Animation', tone: 'violet', icon: <PlayCircle className="w-3.5 h-3.5" /> },
-                          { id: 'notes', label: 'Notes', tone: 'indigo', icon: <BookOpen className="w-3.5 h-3.5" /> },
+                          { id: 'quiz', label: tr('Quiz'), tone: 'indigo', icon: <HelpCircle className="w-3.5 h-3.5" /> },
+                          { id: 'dashboard', label: tr('Graph'), tone: 'emerald', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+                          { id: 'animation', label: tr('Animation'), tone: 'violet', icon: <PlayCircle className="w-3.5 h-3.5" /> },
+                          { id: 'notes', label: tr('Notes'), tone: 'indigo', icon: <BookOpen className="w-3.5 h-3.5" /> },
                         ] as const
                       ).map((btn) => (
                         <GenerateButton
@@ -2515,7 +2516,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >
                         <Shapes className="h-3.5 w-3.5" />
-                        Group stickies
+                        {tr('Group stickies')}
                       </button>
                       <button
                         type="button"
@@ -2523,7 +2524,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        Lesson handout
+                        {tr('Lesson handout')}
                       </button>
                     </div>
                     <button
@@ -2536,9 +2537,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     >
                       <span className="flex items-center gap-1.5">
                         <Bot className="h-3.5 w-3.5" />
-                        Ask the Teaching Copilot
+                        {tr('Ask the Teaching Copilot')}
                       </span>
-                      <span className="text-[11px] font-medium text-violet-700">Explain · Solve · Slides</span>
+                      <span className="text-[11px] font-medium text-violet-700">{tr('Explain · Solve · Slides')}</span>
                     </button>
                     {aiError && !lassoState && (
                       <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
@@ -2549,11 +2550,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
                   <div className="space-y-2.5">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Generated Activities ({roomState.artifacts.length})
+                      {tr('Generated Activities (')}{roomState.artifacts.length})
                     </div>
                     {roomState.artifacts.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-center text-xs leading-relaxed text-slate-500">
-                        No AI artifacts yet. Generate from the board above or lasso any region.
+                        {tr('No AI artifacts yet. Generate from the board above or lasso any region.')}
                       </div>
                     ) : (
                       roomState.artifacts.map((art) => {
@@ -2573,12 +2574,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                                 </span>
                                 {isLive && (
                                   <span className="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                                    Live on Students
+                                    {tr('Live on Students')}
                                   </span>
                                 )}
                                 {isPinned && (
                                   <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                                    Pinned
+                                    {tr('Pinned')}
                                   </span>
                                 )}
                               </div>
@@ -2602,23 +2603,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                                 }`}
                               >
                                 <Cast className="w-3.5 h-3.5" />
-                                {isLive ? 'Stop' : 'Push'}
+                                {isLive ? tr('Stop') : tr('Push')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => pinArtifactToBoard(art.id)}
-                                title="Pin directly onto the board"
+                                title={tr('Pin directly onto the board')}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                               >
                                 <Pin className="w-3.5 h-3.5" />
-                                Pin
+                                {tr('Pin')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setOpenedArtifactId(art.id)}
                                 className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors"
                               >
-                                Open
+                                {tr('Open')}
                               </button>
                             </div>
                           </div>
@@ -2630,7 +2631,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   {roomState.sources.length > 0 && (
                     <div className="space-y-2 border-t border-slate-200 pt-3">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        Reference Library ({roomState.sources.length})
+                        {tr('Reference Library (')}{roomState.sources.length})
                       </div>
                       {roomState.sources.map((src) => (
                         <div
@@ -2739,16 +2740,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white shadow-surface hover:bg-emerald-800 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
-                    Save Catch-Up Checkpoint
+                    {tr('Save Catch-Up Checkpoint')}
                   </button>
 
                   <div className="space-y-2">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Captured Timeline ({roomState.snapshots.length})
+                      {tr('Captured Timeline (')}{roomState.snapshots.length})
                     </div>
                     {roomState.snapshots.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-xs leading-relaxed text-slate-500">
-                        Checkpoints are captured automatically as you draw, clear, or switch slides.
+                        {tr('Checkpoints are captured automatically as you draw, clear, or switch slides.')}
                       </div>
                     ) : (
                       [...roomState.snapshots].reverse().map((snap) => (
@@ -2781,7 +2782,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    Preview Student View in New Tab
+                    {tr('Preview Student View in New Tab')}
                   </a>
                 </div>
               )}
@@ -2977,11 +2978,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       <CommandPaletteModal
         isOpen={showCommandPalette}
         onClose={() => setShowCommandPalette(false)}
-        placeholder="Jump to a tool, slide, panel, timer, or export..."
+        placeholder={tr('Jump to a tool, slide, panel, timer, or export...')}
         commands={[
           {
             id: 't-pen',
-            label: 'Select Pen Tool',
+            label: tr('Select Pen Tool'),
             group: 'Board Tools',
             shortcut: 'P',
             icon: <PenTool className="h-3.5 w-3.5" />,
@@ -2989,8 +2990,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-lasso',
-            label: 'Select AI Lasso Tool',
-            description: 'Capture handwritten notes into Quiz, Graph, Animation, or Clean Math',
+            label: tr('Select AI Lasso Tool'),
+            description: tr('Capture handwritten notes into Quiz, Graph, Animation, or Clean Math'),
             group: 'Board Tools',
             shortcut: 'L',
             icon: <Sparkles className="h-3.5 w-3.5" />,
@@ -2998,8 +2999,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-select',
-            label: 'Select & Move Tool',
-            description: 'Move, duplicate, recolour or delete anything on the board',
+            label: tr('Select & Move Tool'),
+            description: tr('Move, duplicate, recolour or delete anything on the board'),
             group: 'Board Tools',
             shortcut: 'V',
             icon: <PenTool className="h-3.5 w-3.5" />,
@@ -3007,7 +3008,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-sticky',
-            label: 'Sticky Note Tool',
+            label: tr('Sticky Note Tool'),
             group: 'Board Tools',
             shortcut: 'N',
             icon: <PenTool className="h-3.5 w-3.5" />,
@@ -3015,15 +3016,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-axes',
-            label: 'Draw Coordinate Axes',
+            label: tr('Draw Coordinate Axes'),
             group: 'Board Tools',
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTool('axes'),
           },
           {
             id: 't-copilot',
-            label: 'Open Teaching Copilot',
-            description: 'Explain, solve step by step, hint ladders, misconceptions, lesson slides',
+            label: tr('Open Teaching Copilot'),
+            description: tr('Explain, solve step by step, hint ladders, misconceptions, lesson slides'),
             group: 'AI Studio',
             icon: <Bot className="h-3.5 w-3.5" />,
             onSelect: () => {
@@ -3033,8 +3034,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-cluster',
-            label: 'Group Sticky Notes by Theme',
-            description: 'AI names the themes in a brainstorm and arranges the notes into labelled columns',
+            label: tr('Group Sticky Notes by Theme'),
+            description: tr('AI names the themes in a brainstorm and arranges the notes into labelled columns'),
             group: 'AI Studio',
             icon: <Shapes className="h-3.5 w-3.5" />,
             onSelect: openStickyGrouping,
@@ -3042,29 +3043,29 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {
             id: 't-live',
             label: liveOn ? 'End Live Lesson' : 'Start Live Lesson',
-            description: 'Lumina listens while you teach and writes notes on the board',
+            description: tr('Lumina listens while you teach and writes notes on the board'),
             group: 'AI Studio',
             icon: <Radio className="h-3.5 w-3.5" />,
             onSelect: () => setLiveLesson(!liveOn),
           },
           {
             id: 't-handout',
-            label: 'Make Lesson Handout',
-            description: 'Turn the slides into printable revision notes with practice questions',
+            label: tr('Make Lesson Handout'),
+            description: tr('Turn the slides into printable revision notes with practice questions'),
             group: 'AI Studio',
             icon: <FileText className="h-3.5 w-3.5" />,
             onSelect: () => setShowHandout(true),
           },
           {
             id: 't-quiz',
-            label: 'Generate Live Quiz from This Slide',
+            label: tr('Generate Live Quiz from This Slide'),
             group: 'AI Studio',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => triggerFullBoardAI('quiz'),
           },
           {
             id: 't-listener',
-            label: 'Open AI Listener & Blind Spots',
+            label: tr('Open AI Listener & Blind Spots'),
             group: 'Panels',
             icon: <AudioLines className="h-3.5 w-3.5" />,
             onSelect: () => {
@@ -3074,7 +3075,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-pulse',
-            label: 'Open Student Pulse & Q&A',
+            label: tr('Open Student Pulse & Q&A'),
             group: 'Panels',
             icon: <Users className="h-3.5 w-3.5" />,
             onSelect: () => {
@@ -3084,49 +3085,49 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           },
           {
             id: 't-timer-5',
-            label: 'Start 5-Minute Synced Class Timer',
-            description: 'Count down live on every connected student device',
+            label: tr('Start 5-Minute Synced Class Timer'),
+            description: tr('Count down live on every connected student device'),
             group: 'Controls',
             icon: <Clock className="h-3.5 w-3.5" />,
             onSelect: () =>
               send({
                 type: 'timer:set',
-                label: '5m Quiz',
+                label: tr('5m Quiz'),
                 durationSeconds: 300,
                 autoStart: true,
               }),
           },
           {
             id: 't-invite',
-            label: 'Show Room Code & QR Invite',
+            label: tr('Show Room Code & QR Invite'),
             group: 'Class',
             icon: <QrCode className="h-3.5 w-3.5" />,
             onSelect: () => setShowInviteModal(true),
           },
           {
             id: 't-import-book',
-            label: 'Import Book, PDF, or Paper',
+            label: tr('Import Book, PDF, or Paper'),
             group: 'Insert',
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => setShowBookImporter(true),
           },
           {
             id: 't-recap',
-            label: 'Generate Class Recap & Homework Link',
+            label: tr('Generate Class Recap & Homework Link'),
             group: 'Class',
             icon: <PlayCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowRecapModal(true),
           },
           {
             id: 't-qbank',
-            label: 'Open Exit-Ticket & Course Question Bank',
+            label: tr('Open Exit-Ticket & Course Question Bank'),
             group: 'Class',
             icon: <Sparkles className="h-3.5 w-3.5" />,
             onSelect: () => setShowQuestionBank(true),
           },
           {
             id: 't-tour',
-            label: 'Open Teaching Guide & Keyboard Shortcuts',
+            label: tr('Open Teaching Guide & Keyboard Shortcuts'),
             group: 'Help',
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
@@ -3135,7 +3136,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           ...TOOLKITS.map(
             (tk): CommandItem => ({
               id: `tk-${tk.kind}`,
-              label: `Insert ${tk.title}`,
+              label: tr('Insert {title}', { title: tk.title }),
               description: tk.description,
               group: `Toolkits · ${tk.category}`,
               icon: tk.icon,
@@ -3144,7 +3145,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           ),
           ...roomState.pages.map((pg, idx): CommandItem => ({
             id: `slide-${pg.id}`,
-            label: `Jump to Slide ${idx + 1}: ${pg.title}`,
+            label: tr('Jump to Slide {v}: {title}', { v: idx + 1, title: pg.title }),
             group: 'Slides',
             icon: <Clock className="h-3.5 w-3.5" />,
             onSelect: () => switchToPage(pg.id),

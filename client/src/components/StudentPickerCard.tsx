@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ClipboardCopy, PenLine, RotateCcw, Shuffle, UserRound, UsersRound } from 'lucide-react';
 import { SplitFlapText } from './fx/SplitFlapText';
+import { t } from '../i18n';
 
 interface StudentPickerCardProps {
   roomCode: string;
@@ -96,14 +97,14 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
           <Shuffle className="h-4 w-4 text-indigo-600" />
-          Pick &amp; Group
+          {t('Pick & Group')}
         </div>
-        <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Name source">
+        <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label={t('Name source')}>
           <button type="button" role="tab" aria-selected={source === 'online'} onClick={() => setSource('online')} className={chip(source === 'online')}>
-            Online ({onlineNames.length})
+            {t('Online (')}{onlineNames.length})
           </button>
           <button type="button" role="tab" aria-selected={source === 'roster'} onClick={() => setSource('roster')} className={chip(source === 'roster')}>
-            Class list
+            {t('Class list')}
           </button>
         </div>
       </div>
@@ -111,7 +112,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
       {source === 'roster' && (
         <div className="space-y-1">
           <label htmlFor="picker-roster" className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Names (one per line or comma-separated)
+            {t('Names (one per line or comma-separated)')}
           </label>
           <textarea
             id="picker-roster"
@@ -121,7 +122,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
               setPicked([]);
             }}
             rows={3}
-            placeholder={'Ada\nGrace\nAlan'}
+            placeholder={t('Ada\nGrace\nAlan')}
             className="w-full resize-none rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none"
           />
         </div>
@@ -132,7 +133,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
           <SplitFlapText text={current.toUpperCase().slice(0, 18)} className="text-lg font-bold text-slate-900" />
         ) : (
           <span className="text-xs font-medium text-slate-300">
-            {names.length === 0 ? 'No names yet' : 'Press pick to choose a student'}
+            {names.length === 0 ? t('No names yet') : t('Press pick to choose a student')}
           </span>
         )}
       </div>
@@ -145,7 +146,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
           className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1"
         >
           <UserRound className="h-3.5 w-3.5" />
-          Pick a student
+          {t('Pick a student')}
         </button>
         <button
           type="button"
@@ -153,8 +154,8 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
             setPicked([]);
             setCurrent('');
           }}
-          title="Reset — everyone can be picked again"
-          aria-label="Reset picks"
+          title={t('Reset — everyone can be picked again')}
+          aria-label={t('Reset picks')}
           className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -162,15 +163,15 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
       </div>
       {names.length > 0 && (
         <div className="text-[11px] text-slate-500">
-          No repeats: <span className="font-mono tabular-nums font-semibold text-slate-700">{remaining.length}</span> of{' '}
-          <span className="font-mono tabular-nums">{names.length}</span> still to pick
+          {t('No repeats:')}{' '}<span className="font-mono tabular-nums font-semibold text-slate-700">{remaining.length}</span> of{' '}
+          <span className="font-mono tabular-nums">{names.length}</span>{' '}{t('still to pick')}
         </div>
       )}
 
       <div className="border-t border-slate-200 pt-3 space-y-2">
         <div className="flex items-center gap-2">
           <label htmlFor="group-size" className="text-xs font-medium text-slate-700">
-            Groups of
+            {t('Groups of')}
           </label>
           <select
             id="group-size"
@@ -191,7 +192,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
             className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <UsersRound className="h-3.5 w-3.5" />
-            Make groups
+            {t('Make groups')}
           </button>
         </div>
 
@@ -200,7 +201,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
             <div className="grid grid-cols-2 gap-1.5">
               {groups.map((g, i) => (
                 <div key={i} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
-                  <div className="text-[11px] font-bold text-indigo-700">Group {i + 1}</div>
+                  <div className="text-[11px] font-bold text-indigo-700">{t('Group')}{' '}{i + 1}</div>
                   <div className="text-[11px] leading-snug text-slate-700">{g.join(', ')}</div>
                 </div>
               ))}
@@ -213,7 +214,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
                   className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <PenLine className="h-3.5 w-3.5 text-indigo-600" />
-                  Put on board
+                  {t('Put on board')}
                 </button>
               )}
               <button
@@ -222,7 +223,7 @@ export const StudentPickerCard: React.FC<StudentPickerCardProps> = ({ roomCode, 
                 className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied' : 'Copy'}
+                {copied ? t('Copied') : t('Copy')}
               </button>
             </div>
           </div>

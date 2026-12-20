@@ -12,6 +12,7 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface StudyBoardCreationWizardProps {
   rooms: RoomSummary[];
@@ -40,8 +41,8 @@ const PAPER_SWATCHES: Array<{
 }> = [
   {
     id: 'dots',
-    label: 'Dotted Grid',
-    desc: 'Best for equations & neat diagrams',
+    label: t('Dotted Grid'),
+    desc: t('Best for equations & neat diagrams'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
     style: {
       backgroundImage: 'radial-gradient(#cbd5e1 1.2px, transparent 1.2px)',
@@ -50,14 +51,14 @@ const PAPER_SWATCHES: Array<{
   },
   {
     id: 'cornell',
-    label: 'Cornell Notes',
-    desc: 'Cue column + summary layout',
+    label: t('Cornell Notes'),
+    desc: t('Cue column + summary layout'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
   },
   {
     id: 'grid',
-    label: 'Math Graph',
-    desc: 'Fine grid lines for curves & axes',
+    label: t('Math Graph'),
+    desc: t('Fine grid lines for curves & axes'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
     style: {
       backgroundImage:
@@ -67,8 +68,8 @@ const PAPER_SWATCHES: Array<{
   },
   {
     id: 'lined',
-    label: 'Notebook Lined',
-    desc: 'Classic ruled lines for written notes',
+    label: t('Notebook Lined'),
+    desc: t('Classic ruled lines for written notes'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
     style: {
       backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 11px, #e2e8f0 11px 12px)',
@@ -76,14 +77,14 @@ const PAPER_SWATCHES: Array<{
   },
   {
     id: 'split',
-    label: 'Split Compare',
-    desc: 'Two columns for side-by-side problems',
+    label: t('Split Compare'),
+    desc: t('Two columns for side-by-side problems'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
   },
   {
     id: 'white',
-    label: 'Clean White',
-    desc: 'Distraction-free open canvas',
+    label: t('Clean White'),
+    desc: t('Distraction-free open canvas'),
     previewClass: 'bg-white border-slate-200 text-slate-800',
   },
 ];
@@ -160,7 +161,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
       if (!res.ok) throw new Error(data.error || 'Failed to create Study Whiteboard.');
       onCreated(data.studySpace.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create Study Lab.');
+      setError(err instanceof Error ? err.message : t('Unable to create Study Lab.'));
       setCreating(false);
     }
   };
@@ -177,20 +178,20 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{step > 1 ? 'Previous' : 'All Boards'}</span>
+              <span>{step > 1 ? t('Previous') : t('All Boards')}</span>
             </button>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Create Personal Study Whiteboard
+                {t('Create Personal Study Whiteboard')}
               </h2>
               <p className="text-[11px] text-slate-600">
-                Step {step} of 4 · {remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'} left to launch
+                {t('Step')}{' '}{step}{' '}{t('of 4 ·')}{' '}{remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'}{' '}{t('left to launch')}
               </p>
             </div>
           </div>
 
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-emerald-800">
-            {progressPct}% Ready
+            {progressPct}{t('% Ready')}
           </span>
         </div>
 
@@ -243,13 +244,13 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Optional · Can Skip
+                  {t('Optional · Can Skip')}
                 </div>
                 <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                  Import notes &amp; confusion gaps from a live class?
+                  {t('Import notes & confusion gaps from a live class?')}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Pick a classroom board to pull its slides, exam alerts, and missed concepts automatically — or skip to start fresh.
+                  {t('Pick a classroom board to pull its slides, exam alerts, and missed concepts automatically — or skip to start fresh.')}
                 </p>
               </div>
               <button
@@ -261,7 +262,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <SkipForward className="h-3.5 w-3.5 text-slate-500" />
-                <span>Skip (Start Blank)</span>
+                <span>{t('Skip (Start Blank)')}</span>
               </button>
             </div>
 
@@ -269,10 +270,10 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center space-y-2">
                 <BookOpen className="mx-auto h-6 w-6 text-slate-400" />
                 <div className="text-xs font-semibold text-slate-800">
-                  No saved classroom sessions found yet
+                  {t('No saved classroom sessions found yet')}
                 </div>
                 <p className="text-[11px] text-slate-600">
-                  Start blank now and paste notes or import PDFs anytime inside the workspace.
+                  {t('Start blank now and paste notes or import PDFs anytime inside the workspace.')}
                 </p>
               </div>
             ) : (
@@ -314,14 +315,14 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 onClick={onBack}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                {t('Cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => markDoneAndGo(1, 2)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
               >
-                <span>{importRoomCode ? `Use ${importRoomCode} & Continue` : 'Start Blank'}</span>
+                <span>{importRoomCode ? t('Use {importRoomCode} & Continue', { importRoomCode }) : t('Start Blank')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -338,31 +339,31 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
           >
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                Required Step · Quick Setup
+                {t('Required Step · Quick Setup')}
               </div>
               <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                Name your Study Whiteboard &amp; pick the subject
+                {t('Name your Study Whiteboard & pick the subject')}
               </h3>
               <p className="text-xs text-slate-600">
-                Used to tailor AI explanations, formulas, and practice exams to your topic.
+                {t('Used to tailor AI explanations, formulas, and practice exams to your topic.')}
               </p>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Study Board Title
+                {t('Study Board Title')}
               </label>
               <input
                 autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Midterm Kinematics & Energy Review"
+                placeholder={t('e.g. Midterm Kinematics & Energy Review')}
                 className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">Subject Area</label>
+              <label className="block text-xs font-semibold text-slate-700">{t('Subject Area')}</label>
               <div className="flex flex-wrap gap-1.5">
                 {SUBJECT_CHIPS.map((chip) => {
                   const active = subject.trim().toLowerCase() === chip.toLowerCase();
@@ -385,7 +386,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               <input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Or type any custom subject..."
+                placeholder={t('Or type any custom subject...')}
                 className="h-9 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
@@ -396,13 +397,13 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 onClick={() => setStep(1)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {t('Back')}
               </button>
               <button
                 type="submit"
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
               >
-                <span>Continue to Paper Style</span>
+                <span>{t('Continue to Paper Style')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -414,13 +415,13 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Optional · Can Skip
+                  {t('Optional · Can Skip')}
                 </div>
                 <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                  Choose your whiteboard scratchpad paper
+                  {t('Choose your whiteboard scratchpad paper')}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Switch paper style anytime while solving exercises inside Study Lab.
+                  {t('Switch paper style anytime while solving exercises inside Study Lab.')}
                 </p>
               </div>
               <button
@@ -432,7 +433,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <SkipForward className="h-3.5 w-3.5 text-slate-500" />
-                <span>Skip (Default Paper)</span>
+                <span>{t('Skip (Default Paper)')}</span>
               </button>
             </div>
 
@@ -487,14 +488,14 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 onClick={() => setStep(2)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {t('Back')}
               </button>
               <button
                 type="button"
                 onClick={() => markDoneAndGo(3, 4)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
               >
-                <span>Continue</span>
+                <span>{t('Continue')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -506,13 +507,13 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Final Step · Optional Link
+                  {t('Final Step · Optional Link')}
                 </div>
                 <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                  Link a course for old homework &amp; set your name
+                  {t('Link a course for old homework & set your name')}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Linking a course lets Study Lab pull past assignments and question-bank problems directly.
+                  {t('Linking a course lets Study Lab pull past assignments and question-bank problems directly.')}
                 </p>
               </div>
               <button
@@ -522,7 +523,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 <SkipForward className="h-3.5 w-3.5 text-slate-500" />
-                <span>Skip &amp; Create Board</span>
+                <span>{t('Skip & Create Board')}</span>
               </button>
             </div>
 
@@ -530,12 +531,12 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               <div>
                 <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   <UserCheck className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>Your Name</span>
+                  <span>{t('Your Name')}</span>
                 </label>
                 <input
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="Student"
+                  placeholder={t('Student')}
                   className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
                 />
               </div>
@@ -543,14 +544,14 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               <div>
                 <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Course Profile (Optional)</span>
+                  <span>{t('Course Profile (Optional)')}</span>
                 </label>
                 <select
                   value={courseId}
                   onChange={(e) => setCourseId(e.target.value)}
                   className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
                 >
-                  <option value="">No course linked</option>
+                  <option value="">{t('No course linked')}</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.permanentCode})
@@ -564,18 +565,18 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center gap-2 text-xs text-slate-700">
               <Sparkles className="h-4 w-4 text-emerald-700 shrink-0" />
               <span className="font-semibold text-slate-900">
-                {title.trim() || (importRoomCode ? `Study Lab (${importRoomCode})` : 'Personal Study Whiteboard')}
+                {title.trim() || (importRoomCode ? t('Study Lab ({importRoomCode})', { importRoomCode }) : t('Personal Study Whiteboard'))}
               </span>
               <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px]">
-                {subject.trim() || 'General Study'}
+                {subject.trim() || t('General Study')}
               </span>
               <span className="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[11px] capitalize">
                 <Layers className="inline h-3 w-3 mr-1 text-indigo-600" />
-                {background} paper
+                {background}{' '}{t('paper')}
               </span>
               {importRoomCode && (
                 <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
-                  Pre-import: {importRoomCode}
+                  {t('Pre-import:')}{' '}{importRoomCode}
                 </span>
               )}
             </div>
@@ -592,7 +593,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 onClick={() => setStep(3)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {t('Back')}
               </button>
               <button
                 type="button"
@@ -605,7 +606,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 ) : (
                   <Check className="h-4 w-4" />
                 )}
-                <span>{creating ? 'Creating Study Whiteboard...' : 'Create Study Whiteboard'}</span>
+                <span>{creating ? t('Creating Study Whiteboard...') : t('Create Study Whiteboard')}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

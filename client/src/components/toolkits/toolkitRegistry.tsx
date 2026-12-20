@@ -22,6 +22,7 @@ import { PunnettSquareWidget } from './PunnettSquareWidget';
 import { ScientificCalculatorWidget } from './ScientificCalculatorWidget';
 import { TimelineWidget } from './TimelineWidget';
 import { UnitConverterWidget } from './UnitConverterWidget';
+import { t as tr } from '../../i18n';
 
 export type ToolkitCategory = 'Math' | 'Science' | 'Computing' | 'Humanities';
 
@@ -46,8 +47,8 @@ export const TOOLKIT_CATEGORIES: ToolkitCategory[] = ['Math', 'Science', 'Comput
 export const TOOLKITS: ToolkitDefinition[] = [
   {
     kind: 'graphing_calculator',
-    title: 'Graphing Calculator',
-    description: 'Plot up to 4 functions, pan, zoom and trace values.',
+    title: tr('Graphing Calculator'),
+    description: tr('Plot up to 4 functions, pan, zoom and trace values.'),
     category: 'Math',
     accentText: 'text-indigo-600',
     accentDot: 'bg-indigo-600',
@@ -58,8 +59,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'scientific_calculator',
-    title: 'Scientific Calculator',
-    description: 'Trig, logs, powers, DEG/RAD and history.',
+    title: tr('Scientific Calculator'),
+    description: tr('Trig, logs, powers, DEG/RAD and history.'),
     category: 'Math',
     accentText: 'text-indigo-600',
     accentDot: 'bg-indigo-600',
@@ -70,8 +71,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'probability_lab',
-    title: 'Probability Lab',
-    description: 'Coins, dice and spinners vs theory, live.',
+    title: tr('Probability Lab'),
+    description: tr('Coins, dice and spinners vs theory, live.'),
     category: 'Math',
     accentText: 'text-violet-700',
     accentDot: 'bg-violet-600',
@@ -82,8 +83,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'protractor',
-    title: 'Angle & Trig Protractor',
-    description: 'Drag an angle; read degrees, radians, sin/cos.',
+    title: tr('Angle & Trig Protractor'),
+    description: tr('Drag an angle; read degrees, radians, sin/cos.'),
     category: 'Math',
     accentText: 'text-amber-700',
     accentDot: 'bg-amber-600',
@@ -94,8 +95,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'periodic_table',
-    title: 'Periodic Table',
-    description: 'Search elements, masses and configurations.',
+    title: tr('Periodic Table'),
+    description: tr('Search elements, masses and configurations.'),
     category: 'Science',
     accentText: 'text-emerald-700',
     accentDot: 'bg-emerald-700',
@@ -106,8 +107,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'molar_mass',
-    title: 'Molar Mass Calculator',
-    description: 'Parse formulas, % composition, mass ↔ moles.',
+    title: tr('Molar Mass Calculator'),
+    description: tr('Parse formulas, % composition, mass ↔ moles.'),
     category: 'Science',
     accentText: 'text-emerald-700',
     accentDot: 'bg-emerald-700',
@@ -118,8 +119,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'unit_converter',
-    title: 'Unit Converter',
-    description: 'SI conversions for length, energy, pressure…',
+    title: tr('Unit Converter'),
+    description: tr('SI conversions for length, energy, pressure…'),
     category: 'Science',
     accentText: 'text-sky-700',
     accentDot: 'bg-sky-600',
@@ -130,8 +131,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'punnett_square',
-    title: 'Punnett Square',
-    description: 'Mono/dihybrid crosses with phenotype ratios.',
+    title: tr('Punnett Square'),
+    description: tr('Mono/dihybrid crosses with phenotype ratios.'),
     category: 'Science',
     accentText: 'text-rose-700',
     accentDot: 'bg-rose-600',
@@ -142,8 +143,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'code_sandbox',
-    title: 'JS Code Runner',
-    description: 'Run JavaScript safely with a live console.',
+    title: tr('JS Code Runner'),
+    description: tr('Run JavaScript safely with a live console.'),
     category: 'Computing',
     accentText: 'text-indigo-600',
     accentDot: 'bg-indigo-600',
@@ -154,8 +155,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'timeline',
-    title: 'Timeline Builder',
-    description: 'Proportional timelines with BCE/CE dates.',
+    title: tr('Timeline Builder'),
+    description: tr('Proportional timelines with BCE/CE dates.'),
     category: 'Humanities',
     accentText: 'text-amber-700',
     accentDot: 'bg-amber-600',
@@ -166,8 +167,8 @@ export const TOOLKITS: ToolkitDefinition[] = [
   },
   {
     kind: 'argument_builder',
-    title: 'Argument Builder',
-    description: 'Claim, evidence, reasoning & rebuttal.',
+    title: tr('Argument Builder'),
+    description: tr('Claim, evidence, reasoning & rebuttal.'),
     category: 'Humanities',
     accentText: 'text-violet-700',
     accentDot: 'bg-violet-600',

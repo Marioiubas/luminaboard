@@ -11,6 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface StudyLessonImportModalProps {
   isOpen: boolean;
@@ -94,7 +95,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
   const handleImportLesson = async (code: string) => {
     const clean = code.trim().toUpperCase();
     if (!clean) return;
-    setBusy(`Importing ${clean}...`);
+    setBusy(t('Importing {clean}...', { clean }));
     setError(null);
     try {
       const res = await fetch(`/api/study-spaces/${studySpaceId}/import-lesson`, {
@@ -111,14 +112,14 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Lesson import failed.');
+      setError(err instanceof Error ? err.message : t('Lesson import failed.'));
     } finally {
       setBusy(null);
     }
   };
 
   const handlePullCourseExercises = async () => {
-    setBusy('Pulling old quizzes & homework across course...');
+    setBusy(t('Pulling old quizzes & homework across course...'));
     setError(null);
     try {
       const res = await fetch(`/api/study-spaces/${studySpaceId}/pull-exercises`, {
@@ -140,7 +141,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Pull exercises failed.');
+      setError(err instanceof Error ? err.message : t('Pull exercises failed.'));
     } finally {
       setBusy(null);
     }
@@ -149,10 +150,10 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
   const handlePasteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pasteTitle.trim() || !pasteText.trim()) {
-      setError('Note title and content are required.');
+      setError(t('Note title and content are required.'));
       return;
     }
-    setBusy('Saving notes into Study Lab...');
+    setBusy(t('Saving notes into Study Lab...'));
     setError(null);
     try {
       await onAddPastedNotes({
@@ -165,7 +166,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       setPasteFormulas('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save notes.');
+      setError(err instanceof Error ? err.message : t('Could not save notes.'));
     } finally {
       setBusy(null);
     }
@@ -186,17 +187,17 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Import Lesson Notes, Slides &amp; Old Exercises
+                {t('Import Lesson Notes, Slides & Old Exercises')}
               </h2>
               <p className="text-xs text-slate-600">
-                Ground AI Coach, gap drills &amp; mock exams in your exact class lessons or personal notes.
+                {t('Ground AI Coach, gap drills & mock exams in your exact class lessons or personal notes.')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close import modal"
+            aria-label={t('Close import modal')}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
@@ -215,7 +216,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              From Class Lessons / Courses
+              {t('From Class Lessons / Courses')}
             </button>
             <button
               type="button"
@@ -226,7 +227,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
-              Paste Study Notes
+              {t('Paste Study Notes')}
             </button>
           </div>
           <button
@@ -238,7 +239,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <FileText className="h-3.5 w-3.5 text-indigo-600" />
-            <span>Import PDF / arXiv Link</span>
+            <span>{t('Import PDF / arXiv Link')}</span>
           </button>
         </div>
 
@@ -256,7 +257,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                 <input
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value.toUpperCase())}
-                  placeholder="Enter 6-char Lesson Code (e.g. K7M9P2)"
+                  placeholder={t('Enter 6-char Lesson Code (e.g. K7M9P2)')}
                   className="h-8 min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs uppercase text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
                 <button
@@ -266,7 +267,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>Import Code</span>
+                  <span>{t('Import Code')}</span>
                 </button>
                 <button
                   type="button"
@@ -275,7 +276,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Pull Old Exercises Only</span>
+                  <span>{t('Pull Old Exercises Only')}</span>
                 </button>
               </div>
 
@@ -288,7 +289,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                     onChange={(e) => setIncludeSlides(e.target.checked)}
                     className="h-4 w-4 rounded accent-indigo-600"
                   />
-                  <span>Clone lesson whiteboard slides onto my Study Board</span>
+                  <span>{t('Clone lesson whiteboard slides onto my Study Board')}</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2">
                   <input
@@ -297,7 +298,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                     onChange={(e) => setIncludeExercises(e.target.checked)}
                     className="h-4 w-4 rounded accent-indigo-600"
                   />
-                  <span>Pull lesson quizzes &amp; homework into Practice Bank</span>
+                  <span>{t('Pull lesson quizzes & homework into Practice Bank')}</span>
                 </label>
               </div>
 
@@ -308,7 +309,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   <input
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter saved class lessons..."
+                    placeholder={t('Filter saved class lessons...')}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                   />
                 </div>
@@ -317,7 +318,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                   onChange={(e) => setCourseFilter(e.target.value)}
                   className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                 >
-                  <option value="">All Courses</option>
+                  <option value="">{t('All Courses')}</option>
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.permanentCode})
@@ -330,7 +331,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
               <div className="max-h-60 space-y-2 overflow-y-auto custom-scrollbar pr-1">
                 {filteredRooms.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                    No matching class lessons found. Paste personal notes or enter a room code above!
+                    {t('No matching class lessons found. Paste personal notes or enter a room code above!')}
                   </div>
                 ) : (
                   filteredRooms.map((rm) => (
@@ -351,10 +352,10 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                           <span>{rm.subject}</span>
                           <span>•</span>
                           <span className="inline-flex items-center gap-1">
-                            <Layers className="h-3 w-3" /> {rm.pageCount} slides
+                            <Layers className="h-3 w-3" /> {rm.pageCount}{' '}{t('slides')}
                           </span>
                           <span>•</span>
-                          <span>{rm.artifactCount} AI activities</span>
+                          <span>{rm.artifactCount}{' '}{t('AI activities')}</span>
                         </div>
                       </div>
                       <button
@@ -364,7 +365,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                         className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Import</span>
+                        <span>{t('Import')}</span>
                       </button>
                     </div>
                   ))
@@ -375,38 +376,38 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
             <form onSubmit={(e) => void handlePasteSubmit(e)} className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Lesson or Chapter Title
+                  {t('Lesson or Chapter Title')}
                 </label>
                 <input
                   required
                   value={pasteTitle}
                   onChange={(e) => setPasteTitle(e.target.value)}
-                  placeholder="e.g. Week 4 — Conservation of Momentum Notes"
+                  placeholder={t('e.g. Week 4 — Conservation of Momentum Notes')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Key Notes, Definitions &amp; Concepts
+                  {t('Key Notes, Definitions & Concepts')}
                 </label>
                 <textarea
                   required
                   rows={5}
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
-                  placeholder="Paste lecture bullet points, textbook definitions, or problem statements..."
+                  placeholder={t('Paste lecture bullet points, textbook definitions, or problem statements...')}
                   className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Key Formulas (one per line, optional)
+                  {t('Key Formulas (one per line, optional)')}
                 </label>
                 <textarea
                   rows={2}
                   value={pasteFormulas}
                   onChange={(e) => setPasteFormulas(e.target.value)}
-                  placeholder="e.g. p = m * v&#10;J = F_avg * dt = dp"
+                  placeholder={t('e.g. p = m * v&#10;J = F_avg * dt = dp')}
                   className="w-full rounded-lg border border-slate-300 bg-white p-2.5 font-mono text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                 />
               </div>
@@ -416,7 +417,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                <span>{busy || 'Save Notes to Study Lab'}</span>
+                <span>{busy || t('Save Notes to Study Lab')}</span>
               </button>
             </form>
           )}

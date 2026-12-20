@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Minus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { compileExpression, type CompiledExpression } from '../../utils/calcEngine';
+import { t } from '../../i18n';
 
 interface FunctionRow {
   id: number;
@@ -35,19 +36,19 @@ const MAX_SCALE = 1e7;
 const WIDE_LAYOUT_PX = 600;
 
 const PRESETS: Array<{ label: string; exprs: string[]; range?: [number, number, number, number] }> = [
-  { label: 'Sine wave: sin(x)', exprs: ['sin(x)'] },
-  { label: 'Parabola: x^2 - 4', exprs: ['x^2 - 4'] },
+  { label: t('Sine wave: sin(x)'), exprs: ['sin(x)'] },
+  { label: t('Parabola: x^2 - 4'), exprs: ['x^2 - 4'] },
   {
-    label: 'Damped oscillation: exp(-x/3)*cos(2*x)',
+    label: t('Damped oscillation: exp(-x/3)*cos(2*x)'),
     exprs: ['exp(-x/3)*cos(2*x)', 'exp(-x/3)', '-exp(-x/3)'],
     range: [-1, 12, -1.4, 1.4],
   },
-  { label: 'Projectile: -4.9*x^2 + 15*x', exprs: ['-4.9*x^2 + 15*x'], range: [-0.5, 3.6, -2, 13] },
-  { label: 'Trig family: sin, cos, tan', exprs: ['sin(x)', 'cos(x)', 'tan(x)'], range: [-7, 7, -3, 3] },
-  { label: 'Asymptote: 1/(x - 2)', exprs: ['1/(x - 2)'] },
-  { label: 'Exponential vs log', exprs: ['exp(x)', 'ln(x)', 'x'], range: [-4, 6, -4, 6] },
-  { label: 'Straight lines: y = mx + c', exprs: ['2*x + 1', '-0.5*x + 3'] },
-  { label: 'Cube root: x^(1/3)', exprs: ['x^(1/3)'], range: [-10, 10, -3, 3] },
+  { label: t('Projectile: -4.9*x^2 + 15*x'), exprs: ['-4.9*x^2 + 15*x'], range: [-0.5, 3.6, -2, 13] },
+  { label: t('Trig family: sin, cos, tan'), exprs: ['sin(x)', 'cos(x)', 'tan(x)'], range: [-7, 7, -3, 3] },
+  { label: t('Asymptote: 1/(x - 2)'), exprs: ['1/(x - 2)'] },
+  { label: t('Exponential vs log'), exprs: ['exp(x)', 'ln(x)', 'x'], range: [-4, 6, -4, 6] },
+  { label: t('Straight lines: y = mx + c'), exprs: ['2*x + 1', '-0.5*x + 3'] },
+  { label: t('Cube root: x^(1/3)'), exprs: ['x^(1/3)'], range: [-10, 10, -3, 3] },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -427,7 +428,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
   const functionList = (
     <div className="flex min-h-0 flex-col gap-1.5">
       {isWide && (
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Functions</div>
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('Functions')}</div>
       )}
       <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto custom-scrollbar pr-0.5">
         {rows.map((row, idx) => {
@@ -463,7 +464,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
                     placeholder="e.g. x^2 - 4"
                     spellCheck={false}
                     autoComplete="off"
-                    aria-label={`${label}: y equals`}
+                    aria-label={t('{label}: y equals', { label })}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? errorId : undefined}
                     className={`h-8 w-full rounded-lg border bg-white pl-9 pr-2 font-mono text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none ${
@@ -476,9 +477,9 @@ export const GraphingCalculatorWidget: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => updateRow(row.id, { visible: !row.visible })}
-                  aria-label={row.visible ? `Hide ${label}` : `Show ${label}`}
+                  aria-label={row.visible ? t('Hide {label}', { label }) : t('Show {label}', { label })}
                   aria-pressed={row.visible}
-                  title={row.visible ? `Hide ${label}` : `Show ${label}`}
+                  title={row.visible ? t('Hide {label}', { label }) : t('Show {label}', { label })}
                   className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 >
                   {row.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -487,8 +488,8 @@ export const GraphingCalculatorWidget: React.FC = () => {
                   type="button"
                   onClick={() => removeRow(row.id)}
                   disabled={rows.length <= 1}
-                  aria-label={`Remove ${label}`}
-                  title={`Remove ${label}`}
+                  aria-label={t('Remove {label}', { label })}
+                  title={t('Remove {label}', { label })}
                   className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-600"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -511,10 +512,10 @@ export const GraphingCalculatorWidget: React.FC = () => {
           className="inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 text-xs font-semibold text-indigo-700 transition-colors hover:border-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-300 disabled:hover:bg-white"
         >
           <Plus className="h-3.5 w-3.5" />
-          Add function
+          {t('Add function')}
         </button>
         <select
-          aria-label="Load a function preset"
+          aria-label={t('Load a function preset')}
           value={presetValue}
           onChange={(e) => {
             const v = e.target.value;
@@ -523,7 +524,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
           }}
           className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none"
         >
-          <option value="">Load preset…</option>
+          <option value="">{t('Load preset…')}</option>
           {PRESETS.map((p, i) => (
             <option key={p.label} value={i}>
               {p.label}
@@ -552,7 +553,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
             ref={plotRef}
             tabIndex={0}
             role="group"
-            aria-label="Graph plot. Drag or use arrow keys to pan; scroll, plus or minus to zoom; 0 resets the view."
+            aria-label={t('Graph plot. Drag or use arrow keys to pan; scroll, plus or minus to zoom; 0 resets the view.')}
             onKeyDown={onPlotKeyDown}
             className="relative min-h-[140px] flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
           >
@@ -698,8 +699,8 @@ export const GraphingCalculatorWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => zoomAt(1.25)}
-                aria-label="Zoom out"
-                title="Zoom out"
+                aria-label={t('Zoom out')}
+                title={t('Zoom out')}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -707,8 +708,8 @@ export const GraphingCalculatorWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => zoomAt(0.8)}
-                aria-label="Zoom in"
-                title="Zoom in"
+                aria-label={t('Zoom in')}
+                title={t('Zoom in')}
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white/95 text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -716,14 +717,14 @@ export const GraphingCalculatorWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewState(null)}
-                aria-label="Reset view"
-                title="Reset view"
+                aria-label={t('Reset view')}
+                title={t('Reset view')}
                 className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white/95 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
                   compactControls ? 'w-8' : 'px-2'
                 }`}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                {!compactControls && 'Reset view'}
+                {!compactControls && t('Reset view')}
               </button>
             </div>
           </div>
@@ -750,7 +751,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
               </>
             ) : (
               <span className="font-sans text-slate-500">
-                Hover to trace · drag to pan · scroll or ± to zoom
+                {t('Hover to trace · drag to pan · scroll or ± to zoom')}
               </span>
             )}
           </div>

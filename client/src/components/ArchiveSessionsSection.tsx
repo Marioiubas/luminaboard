@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { t as tr } from '../i18n';
 
 interface ArchiveSessionsSectionProps {
   onResumeTeacher: (roomCode: string, token: string) => void;
@@ -60,7 +61,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
     setError(null);
     try {
       const roomsPromise = fetch('/api/rooms').then(async (res) => {
-        if (!res.ok) throw new Error('Could not load archived sessions.');
+        if (!res.ok) throw new Error(tr('Could not load archived sessions.'));
         return (await res.json()) as {
           rooms?: RoomSummary[];
           topConfusingTopics?: TopicAnalyticsRecord[];
@@ -82,7 +83,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
         setFetchedRecaps(recapsData);
       }
     } catch {
-      setError('Could not load saved sessions right now. Please try refreshing.');
+      setError(tr('Could not load saved sessions right now. Please try refreshing.'));
     } finally {
       setLoading(false);
     }
@@ -154,13 +155,13 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
         method: 'POST',
       });
       if (!res.ok) {
-        setError(`Could not clone session ${code}.`);
+        setError(tr('Could not clone session {code}.', { code }));
         return;
       }
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onResumeTeacher(data.room.code, data.teacherToken);
     } catch {
-      setError(`Could not clone session ${code}.`);
+      setError(tr('Could not clone session {code}.', { code }));
     } finally {
       setBusyCode(null);
     }
@@ -172,13 +173,13 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(code)}`, { method: 'DELETE' });
       if (!res.ok) {
-        setError(`Could not delete session ${code}.`);
+        setError(tr('Could not delete session {code}.', { code }));
         return;
       }
       setConfirmDeleteCode(null);
       setRooms((prev) => prev.filter((r) => r.code !== code));
     } catch {
-      setError(`Could not delete session ${code}.`);
+      setError(tr('Could not delete session {code}.', { code }));
     } finally {
       setBusyCode(null);
     }
@@ -191,10 +192,10 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Saved Sessions &amp; Parent Recaps
+              {tr('Saved Sessions & Parent Recaps')}
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
-              Resume past boards, open student study replays, clone slide decks, or share generated recaps and homework.
+              {tr('Resume past boards, open student study replays, clone slide decks, or share generated recaps and homework.')}
             </p>
           </div>
           {!loading && (
@@ -216,7 +217,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
               <Flame className="h-3.5 w-3.5" />
-              Recurring Confusion Topics:
+              {tr('Recurring Confusion Topics:')}
             </span>
             {topTopics.slice(0, 5).map((t) => (
               <button
@@ -224,7 +225,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                 type="button"
                 onClick={() => setSearchQuery(t.topic)}
                 className="h-8 rounded-full border border-rose-200 bg-white px-3 text-xs font-medium text-rose-800 hover:bg-rose-100/70 transition tabular-nums"
-                title={`Filter sessions by ${t.topic}`}
+                title={tr('Filter sessions by {topic}', { topic: t.topic })}
               >
                 {t.topic} ({t.confusionTotal})
               </button>
@@ -241,14 +242,14 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by title, subject, room code, or recap..."
+                placeholder={tr('Search by title, subject, room code, or recap...')}
                 className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 pl-9 pr-8 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
+                  aria-label={tr('Clear search')}
                   className="absolute right-0.5 top-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -258,9 +259,9 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
 
             <div className="inline-flex items-center gap-1 rounded-xl bg-slate-100 p-1">
               {[
-                { id: 'all' as ArchiveFilter, label: `All Sessions (${rooms.length})` },
-                { id: 'with_recaps' as ArchiveFilter, label: `With Recaps (${roomsWithRecapsCount})` },
-                { id: 'recaps_only' as ArchiveFilter, label: `Recaps & HW (${recaps.length})` },
+                { id: 'all' as ArchiveFilter, label: tr('All Sessions ({roomsCount})', { roomsCount: rooms.length }) },
+                { id: 'with_recaps' as ArchiveFilter, label: tr('With Recaps ({roomsWithRecapsCount})', { roomsWithRecapsCount }) },
+                { id: 'recaps_only' as ArchiveFilter, label: tr('Recaps & HW ({recapsCount})', { recapsCount: recaps.length }) },
               ].map((tab) => {
                 const active = activeFilter === tab.id;
                 return (
@@ -290,7 +291,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
               onClick={() => setError(null)}
               className="h-8 rounded-lg px-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
             >
-              Dismiss
+              {tr('Dismiss')}
             </button>
           </div>
         )}
@@ -324,10 +325,10 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
             <Archive className="h-6 w-6" />
           </div>
           <h3 className="text-sm font-semibold text-slate-900">
-            No saved sessions or recaps yet
+            {tr('No saved sessions or recaps yet')}
           </h3>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-600">
-            Every whiteboard session you launch is saved automatically so you can resume teaching, replay slides for absent students, or generate parent recaps and homework.
+            {tr('Every whiteboard session you launch is saved automatically so you can resume teaching, replay slides for absent students, or generate parent recaps and homework.')}
           </p>
         </div>
       ) : activeFilter === 'recaps_only' ? (
@@ -335,9 +336,9 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
         filteredRecaps.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-surface">
             <Award className="mx-auto mb-2 h-6 w-6 text-slate-500" />
-            <div className="text-sm font-semibold text-slate-900">No matching recaps found</div>
+            <div className="text-sm font-semibold text-slate-900">{tr('No matching recaps found')}</div>
             <p className="mt-1 text-xs text-slate-600">
-              Generate a recap from inside any live classroom to share session notes and auto-graded homework.
+              {tr('Generate a recap from inside any live classroom to share session notes and auto-graded homework.')}
             </p>
           </div>
         ) : (
@@ -370,7 +371,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 transition"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    <span>View Recap</span>
+                    <span>{tr('View Recap')}</span>
                   </a>
                   {recap.homeworkId && (
                     <a
@@ -378,7 +379,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
                     >
                       <Layers className="h-3.5 w-3.5" />
-                      <span>Open Homework</span>
+                      <span>{tr('Open Homework')}</span>
                     </a>
                   )}
                 </div>
@@ -393,10 +394,10 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-surface">
               <Search className="mx-auto mb-2 h-6 w-6 text-slate-500" />
               <div className="text-sm font-semibold text-slate-900">
-                No sessions match your filter
+                {tr('No sessions match your filter')}
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                Try clearing your search query or switching back to All Sessions.
+                {tr('Try clearing your search query or switching back to All Sessions.')}
               </p>
               <button
                 type="button"
@@ -406,7 +407,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                 }}
                 className="mt-3 inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Reset filters
+                {tr('Reset filters')}
               </button>
             </div>
           ) : (
@@ -449,7 +450,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                           </h3>
                           <p className="mt-0.5 truncate text-xs text-slate-600 tabular-nums">
                             {rm.subject} · {rm.pageCount} {rm.pageCount === 1 ? 'slide' : 'slides'} ·{' '}
-                            {rm.artifactCount} AI {rm.artifactCount === 1 ? 'item' : 'items'}
+                            {rm.artifactCount}{' '}{tr('AI')}{' '}{rm.artifactCount === 1 ? 'item' : 'items'}
                           </p>
                         </div>
 
@@ -459,11 +460,11 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                             <div className="flex items-center justify-between gap-2 text-xs font-semibold text-emerald-800">
                               <span className="inline-flex items-center gap-1">
                                 <Award className="h-3.5 w-3.5 text-emerald-700" />
-                                Recap Ready
+                                {tr('Recap Ready')}
                               </span>
                               {linkedRecaps.length > 1 && (
                                 <span className="text-xs font-medium text-emerald-700 tabular-nums">
-                                  +{linkedRecaps.length - 1} more
+                                  +{linkedRecaps.length - 1}{' '}{tr('more')}
                                 </span>
                               )}
                             </div>
@@ -473,7 +474,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/70 transition"
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
-                                <span>Recap</span>
+                                <span>{tr('Recap')}</span>
                               </a>
                               {latestRecap.homeworkId && (
                                 <a
@@ -481,7 +482,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition"
                                 >
                                   <Layers className="h-3.5 w-3.5" />
-                                  <span>Homework</span>
+                                  <span>{tr('Homework')}</span>
                                 </a>
                               )}
                             </div>
@@ -494,7 +495,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                         {isConfirming ? (
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-rose-700">
-                              Delete session?
+                              {tr('Delete session?')}
                             </span>
                             <div className="flex items-center gap-1.5">
                               <button
@@ -503,7 +504,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                 onClick={() => setConfirmDeleteCode(null)}
                                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                               >
-                                Cancel
+                                {tr('Cancel')}
                               </button>
                               <button
                                 type="button"
@@ -511,7 +512,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                 onClick={() => void handleDelete(rm.code)}
                                 className="h-8 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                               >
-                                {isBusy ? 'Deleting...' : 'Delete'}
+                                {isBusy ? tr('Deleting...') : tr('Delete')}
                               </button>
                             </div>
                           </div>
@@ -526,17 +527,17 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                   className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 transition disabled:opacity-50"
                                 >
                                   <GraduationCap className="h-3.5 w-3.5" />
-                                  <span>Resume</span>
+                                  <span>{tr('Resume')}</span>
                                 </button>
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => onReplayStudent(rm.code)}
-                                  title="Open student study & replay view"
+                                  title={tr('Open student study & replay view')}
                                   className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
                                 >
                                   <BookOpen className="h-3.5 w-3.5 text-emerald-700" />
-                                  <span>Replay</span>
+                                  <span>{tr('Replay')}</span>
                                 </button>
                               </>
                             ) : (
@@ -547,7 +548,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                 className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 transition disabled:opacity-50"
                               >
                                 <BookOpen className="h-3.5 w-3.5" />
-                                <span>Study / Replay</span>
+                                <span>{tr('Study / Replay')}</span>
                               </button>
                             )}
 
@@ -556,11 +557,11 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => onPracticeInStudyLab(rm)}
-                                title="Open personal Self-Study Whiteboard with notes & exercises from this lesson"
+                                title={tr('Open personal Self-Study Whiteboard with notes & exercises from this lesson')}
                                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition disabled:opacity-50"
                               >
                                 <Target className="h-3.5 w-3.5" />
-                                <span>Study Lab</span>
+                                <span>{tr('Study Lab')}</span>
                               </button>
                             )}
 
@@ -568,8 +569,8 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleClone(rm.code)}
-                              title="Clone slides & artifacts into a fresh board"
-                              aria-label={`Clone ${rm.title}`}
+                              title={tr('Clone slides & artifacts into a fresh board')}
+                              aria-label={tr('Clone {title}', { title: rm.title })}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition disabled:opacity-50"
                             >
                               <CopyPlus className="h-3.5 w-3.5" />
@@ -579,8 +580,8 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmDeleteCode(rm.code)}
-                              title="Delete archived session"
-                              aria-label={`Delete ${rm.title}`}
+                              title={tr('Delete archived session')}
+                              aria-label={tr('Delete {title}', { title: rm.title })}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -597,14 +598,14 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
               {filteredRooms.length > INITIAL_VISIBLE_COUNT && (
                 <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-surface">
                   <span className="tabular-nums">
-                    Showing {visibleRooms.length} of {filteredRooms.length} sessions
+                    {tr('Showing')}{' '}{visibleRooms.length} of {filteredRooms.length}{' '}{tr('sessions')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowAllRooms((s) => !s)}
                     className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                   >
-                    {showAllRooms ? 'Show fewer' : `Show all ${filteredRooms.length} sessions`}
+                    {showAllRooms ? tr('Show fewer') : tr('Show all {filteredRoomsCount} sessions', { filteredRoomsCount: filteredRooms.length })}
                   </button>
                 </div>
               )}
@@ -617,7 +618,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
               <div className="flex items-center gap-2">
                 <Award className="h-4 w-4 text-emerald-700" />
                 <h3 className="text-sm font-semibold text-slate-900">
-                  Additional Shareable Recaps &amp; Homework
+                  {tr('Additional Shareable Recaps & Homework')}
                 </h3>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -631,7 +632,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                         {recap.title}
                       </div>
                       <div className="text-xs text-slate-500 tabular-nums">
-                        {recap.subject} · Room {recap.roomCode} ·{' '}
+                        {recap.subject}{' '}{tr('· Room')}{' '}{recap.roomCode} ·{' '}
                         {new Date(recap.createdAt).toLocaleDateString()}
                       </div>
                     </div>
@@ -641,7 +642,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                         className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white hover:bg-indigo-700"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Recap</span>
+                        <span>{tr('Recap')}</span>
                       </a>
                       {recap.homeworkId && (
                         <a
@@ -649,7 +650,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                         >
                           <Layers className="h-3.5 w-3.5" />
-                          <span>HW</span>
+                          <span>{tr('HW')}</span>
                         </a>
                       )}
                     </div>

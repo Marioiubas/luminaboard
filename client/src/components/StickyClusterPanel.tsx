@@ -19,6 +19,7 @@ import {
   layoutClusters,
   paperForGroup,
 } from '../utils/stickyClusterLayout';
+import { t } from '../i18n';
 
 export interface ClusterApplyHere {
   pageId: string;
@@ -41,7 +42,7 @@ interface StickyClusterPanelProps {
 type Stage = 'setup' | 'loading' | 'preview' | 'applied';
 
 const GROUP_COUNT_OPTIONS: Array<{ value: number | undefined; label: string }> = [
-  { value: undefined, label: 'Auto' },
+  { value: undefined, label: t('Auto') },
   { value: 3, label: '3' },
   { value: 4, label: '4' },
   { value: 5, label: '5' },
@@ -103,7 +104,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
       other.noteIds = [...other.noteIds, ...fresh];
       return live;
     }
-    return [...live, { label: 'New notes', summary: 'Added after grouping.', noteIds: fresh }];
+    return [...live, { label: t('New notes'), summary: t('Added after grouping.'), noteIds: fresh }];
   }, [groups, stickies, notesById]);
 
   const stickyIds = useMemo(() => new Set(stickies.map((n) => n.id)), [stickies]);
@@ -140,7 +141,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
       setStage('preview');
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'Could not group the notes.');
+      setError(err instanceof Error ? err.message : t('Could not group the notes.'));
       setStage('setup');
     } finally {
       abortRef.current = null;
@@ -208,17 +209,17 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
           </span>
           <div>
             <h2 id={headingId} className="text-sm font-bold text-slate-900">
-              Group sticky notes by theme
+              {t('Group sticky notes by theme')}
             </h2>
             <p className="text-[11px] font-medium text-slate-600">
-              {stickies.length} note{stickies.length === 1 ? '' : 's'} on “{page.title}” · {providerLabel}
+              {stickies.length}{' '}{t('note')}{stickies.length === 1 ? '' : 's'}{' '}{t('on “')}{page.title}” · {providerLabel}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('Close')}
           className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <X className="h-4 w-4" />
@@ -231,24 +232,22 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
             {stickies.length < 3 ? (
               <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
                 <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-                  <StickyNote className="h-3.5 w-3.5 text-amber-700" /> Add at least 3 sticky notes first
+                  <StickyNote className="h-3.5 w-3.5 text-amber-700" />{' '}{t('Add at least 3 sticky notes first')}
                 </div>
                 <p>
-                  Use the <strong className="font-semibold text-slate-900">Sticky</strong> tool (key N), or turn on{' '}
-                  <strong className="font-semibold text-slate-900">Co-Draw</strong> so students can post their own ideas
-                  from their devices.
+                  {t('Use the')}{' '}<strong className="font-semibold text-slate-900">{t('Sticky')}</strong>{' '}{t('tool (key N), or turn on')}{' '}
+                  <strong className="font-semibold text-slate-900">{t('Co-Draw')}</strong>{' '}{t('so students can post their own ideas from their devices.')}
                 </p>
               </div>
             ) : (
               <p className="text-xs leading-relaxed text-slate-600">
-                The AI reads every note, names the themes, and arranges the notes into labelled columns. You can rename
-                themes before anything moves, and undo afterwards.
+                {t('The AI reads every note, names the themes, and arranges the notes into labelled columns. You can rename themes before anything moves, and undo afterwards.')}
               </p>
             )}
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Number of themes</div>
-              <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label="Number of themes">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('Number of themes')}</div>
+              <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label={t('Number of themes')}>
                 {GROUP_COUNT_OPTIONS.map((opt) => (
                   <button
                     key={opt.label}
@@ -266,14 +265,14 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
 
             <div className="space-y-1.5">
               <label htmlFor="cluster-focus" className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Group by (optional)
+                {t('Group by (optional)')}
               </label>
               <input
                 id="cluster-focus"
                 value={focus}
                 onChange={(e) => setFocus(e.target.value)}
                 maxLength={200}
-                placeholder="e.g. causes vs. solutions"
+                placeholder={t('e.g. causes vs. solutions')}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -292,7 +291,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
         {stage === 'loading' && (
           <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-3 text-xs font-medium text-violet-800">
             <ThinkingOrb size={24} tone="violet" />
-            Reading {stickies.length} notes and finding themes…
+            {t('Reading')}{' '}{stickies.length}{' '}{t('notes and finding themes…')}
           </div>
         )}
 
@@ -300,7 +299,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
           <>
             {result.insight && (
               <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs leading-relaxed text-indigo-950">
-                <span className="font-semibold">Takeaway: </span>
+                <span className="font-semibold">{t('Takeaway:')}{' '}</span>
                 {result.insight}
               </div>
             )}
@@ -310,8 +309,8 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                 <Check className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                 <span>
                   {applied.mode === 'here'
-                    ? `Arranged ${applied.noteCount} notes into ${applied.groupCount} themes on this slide.`
-                    : `Added a new slide with ${applied.noteCount} notes in ${applied.groupCount} themes. The original slide is unchanged.`}
+                    ? t('Arranged {noteCount} notes into {groupCount} themes on this slide.', { noteCount: applied.noteCount, groupCount: applied.groupCount })
+                    : t('Added a new slide with {noteCount} notes in {groupCount} themes. The original slide is unchanged.', { noteCount: applied.noteCount, groupCount: applied.groupCount })}
                 </span>
               </div>
             )}
@@ -337,7 +336,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                         <input
                           value={group.label}
                           onChange={(e) => renameGroup(sourceIndex, e.target.value.slice(0, 48))}
-                          aria-label={`Theme ${gi + 1} name`}
+                          aria-label={t('Theme {v} name', { v: gi + 1 })}
                           className="h-8 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 text-sm font-bold hover:border-slate-200 focus:border-indigo-600 focus:bg-white focus:outline-none"
                           style={{ color: accent }}
                         />
@@ -363,7 +362,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                       ))}
                       {group.noteIds.length > 4 && (
                         <span className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500">
-                          +{group.noteIds.length - 4} more
+                          +{group.noteIds.length - 4}{' '}{t('more')}
                         </span>
                       )}
                     </div>
@@ -379,14 +378,13 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                   <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-amber-900">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
                     <span>
-                      This slide has other drawings the columns may cover. <strong>Copy to new slide</strong> keeps
-                      this slide exactly as it is.
+                      {t('This slide has other drawings the columns may cover.')}{' '}<strong>{t('Copy to new slide')}</strong>{' '}{t('keeps this slide exactly as it is.')}
                     </span>
                   </div>
                 )}
               </>
             )}
-            <p className="text-[11px] text-slate-500">Grouped by {result.providerUsed.replace(/\s*\(.+\)$/, '')}</p>
+            <p className="text-[11px] text-slate-500">{t('Grouped by')}{' '}{result.providerUsed.replace(/\s*\(.+\)$/, '')}</p>
           </>
         )}
       </div>
@@ -400,7 +398,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
             onClick={() => void runGrouping()}
             icon={<Shapes className="h-4 w-4" />}
           >
-            Find themes
+            {t('Find themes')}
           </GenerateButton>
         )}
         {stage === 'loading' && (
@@ -412,7 +410,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
             }}
             className="h-9 w-full rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Cancel
+            {t('Cancel')}
           </button>
         )}
         {stage === 'preview' && (
@@ -423,7 +421,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
               icon={<LayoutGrid className="h-4 w-4" />}
               className="flex-1"
             >
-              Arrange on this slide
+              {t('Arrange on this slide')}
             </GenerateButton>
             <button
               type="button"
@@ -431,13 +429,13 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <CopyPlus className="h-3.5 w-3.5 text-indigo-600" />
-              Copy to new slide
+              {t('Copy to new slide')}
             </button>
             <button
               type="button"
               onClick={() => setStage('setup')}
-              title="Change options and group again"
-              aria-label="Group again"
+              title={t('Change options and group again')}
+              aria-label={t('Group again')}
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -453,7 +451,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <Undo2 className="h-3.5 w-3.5" />
-                Undo
+                {t('Undo')}
               </button>
             )}
             <button
@@ -462,7 +460,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
               className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <Check className="h-3.5 w-3.5" />
-              Done
+              {t('Done')}
             </button>
           </>
         )}
@@ -479,7 +477,7 @@ const ColourToggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void 
     onClick={() => onChange(!checked)}
     className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
   >
-    <span>Colour notes by theme</span>
+    <span>{t('Colour notes by theme')}</span>
     <span className={`h-4 w-7 rounded-full p-0.5 transition-colors ${checked ? 'bg-indigo-600' : 'bg-slate-300'}`}>
       <span className={`block h-3 w-3 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-3' : ''}`} />
     </span>

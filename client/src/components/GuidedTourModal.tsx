@@ -9,6 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 export type TourContext = 'studio' | 'teacher' | 'student' | 'study';
 
@@ -36,182 +37,182 @@ const CONTEXT_META: Record<
   }
 > = {
   studio: {
-    heading: 'Welcome to LuminaBoard Studio',
-    subtitle: 'Your unified workspace for live lessons, AI study boards, and courses.',
+    heading: t('Welcome to LuminaBoard Studio'),
+    subtitle: t('Your unified workspace for live lessons, AI study boards, and courses.'),
     accentBadge: 'Quick Guide',
     steps: [
       {
-        title: '1. Launch or Pick a Starter Deck',
+        title: t('1. Launch or Pick a Starter Deck'),
         description:
-          'Choose Classroom, 1-on-1 Tutoring, or Online Cohort, then pick a curriculum deck or Blank Canvas and launch in one click.',
-        tip: 'Tip: Clicking "1-on-1 Tutoring" automatically enables student Co-Draw & shared cursors.',
+          t('Choose Classroom, 1-on-1 Tutoring, or Online Cohort, then pick a curriculum deck or Blank Canvas and launch in one click.'),
+        tip: t('Tip: Clicking "1-on-1 Tutoring" automatically enables student Co-Draw & shared cursors.'),
       },
       {
-        title: '2. Turn PDFs & Papers into Cornell Slides',
+        title: t('2. Turn PDFs & Papers into Cornell Slides'),
         description:
-          'Use "Import PDF / Paper" to turn textbook chapters or arXiv articles into structured slides and an instant Reading Check Quiz.',
-        tip: 'Works with local PDFs, images, pasted notes, or public study URLs.',
+          t('Use "Import PDF / Paper" to turn textbook chapters or arXiv articles into structured slides and an instant Reading Check Quiz.'),
+        tip: t('Works with local PDFs, images, pasted notes, or public study URLs.'),
         actionId: 'open_importer',
         actionLabel: 'Open Book / PDF Importer',
       },
       {
-        title: '3. Launch Self-Study Lab for Mastery',
+        title: t('3. Launch Self-Study Lab for Mastery'),
         description:
-          'Students can create a Personal Study Whiteboard, import lesson notes, flip spaced-repetition flashcards, and close knowledge gaps.',
-        tip: 'Every mock exam updates the Gap Tracker and Exam Readiness meter.',
+          t('Students can create a Personal Study Whiteboard, import lesson notes, flip spaced-repetition flashcards, and close knowledge gaps.'),
+        tip: t('Every mock exam updates the Gap Tracker and Exam Readiness meter.'),
         actionId: 'open_study_tab',
         actionLabel: 'Explore Study Lab',
       },
       {
-        title: '4. Jump Anywhere Faster with Command Palette',
+        title: t('4. Jump Anywhere Faster with Command Palette'),
         description:
-          'Press Cmd+K (Mac) or Ctrl+K anytime to switch views, resume recent rooms, open Course Links, or import books immediately.',
-        tip: 'No need to hunt through menus while teaching.',
+          t('Press Cmd+K (Mac) or Ctrl+K anytime to switch views, resume recent rooms, open Course Links, or import books immediately.'),
+        tip: t('No need to hunt through menus while teaching.'),
       },
     ],
     shortcuts: [
-      { keys: ['⌘/Ctrl', 'K'], description: 'Open Quick Jump Command Palette' },
-      { keys: ['Esc'], description: 'Close open modals & popovers' },
+      { keys: ['⌘/Ctrl', 'K'], description: t('Open Quick Jump Command Palette') },
+      { keys: ['Esc'], description: t('Close open modals & popovers') },
     ],
   },
   teacher: {
-    heading: 'Live Whiteboard Teaching Guide',
-    subtitle: 'Capture student understanding in real time without cluttering your board.',
+    heading: t('Live Whiteboard Teaching Guide'),
+    subtitle: t('Capture student understanding in real time without cluttering your board.'),
     accentBadge: 'Teacher Mode',
     steps: [
       {
-        title: '1. Invite Students with a 6-Character Code',
+        title: t('1. Invite Students with a 6-Character Code'),
         description:
-          'Click the top-right room code badge anytime to project the QR join code or copy a direct student invite link.',
-        tip: 'Turn on Waiting Room Guard inside Controls for online cohorts.',
+          t('Click the top-right room code badge anytime to project the QR join code or copy a direct student invite link.'),
+        tip: t('Turn on Waiting Room Guard inside Controls for online cohorts.'),
         actionId: 'open_invite',
         actionLabel: 'Show Join Code & QR',
       },
       {
-        title: '2. Lasso Any Region -> AI Quiz, Graph, Animation, or Math Cleanup',
+        title: t('2. Lasso Any Region -> AI Quiz, Graph, Animation, or Math Cleanup'),
         description:
-          'Select AI Lasso (press L), drag around handwritten notes or equations, and generate live interactive activities pushed straight to student screens.',
-        tip: 'Use "Pin to Board" to dock any widget alongside your writing.',
+          t('Select AI Lasso (press L), drag around handwritten notes or equations, and generate live interactive activities pushed straight to student screens.'),
+        tip: t('Use "Pin to Board" to dock any widget alongside your writing.'),
         actionId: 'select_lasso',
         actionLabel: 'Select AI Lasso Tool',
       },
       {
-        title: '3. Start AI Listener & Synced Class Timer',
+        title: t('3. Start AI Listener & Synced Class Timer'),
         description:
-          'Turn on AI Listener in the Listen tab to capture missed student questions and test-emphasis signals, or start a synced countdown timer in Controls.',
-        tip: 'When a timer starts, every connected student sees the exact live countdown.',
+          t('Turn on AI Listener in the Listen tab to capture missed student questions and test-emphasis signals, or start a synced countdown timer in Controls.'),
+        tip: t('When a timer starts, every connected student sees the exact live countdown.'),
         actionId: 'open_listener',
         actionLabel: 'Open AI Listener Tab',
       },
       {
-        title: '4. Export Recap, Homework & Class Digest',
+        title: t('4. Export Recap, Homework & Class Digest'),
         description:
-          'When class ends, open the Class menu to generate an editable Parent Recap + Auto-Graded Homework link or review Confusion Heatmaps.',
-        tip: 'Resolved confusion moments are preserved automatically in Archived Recaps.',
+          t('When class ends, open the Class menu to generate an editable Parent Recap + Auto-Graded Homework link or review Confusion Heatmaps.'),
+        tip: t('Resolved confusion moments are preserved automatically in Archived Recaps.'),
       },
     ],
     shortcuts: [
-      { keys: ['P'], description: 'Switch to Pen tool' },
-      { keys: ['H'], description: 'Switch to Highlighter' },
-      { keys: ['L'], description: 'Switch to AI Lasso (Quiz / Graph / Beautify)' },
-      { keys: ['T'], description: 'Add Text block on board' },
-      { keys: ['E'], description: 'Switch to Eraser' },
-      { keys: ['S'], description: 'Select / Pan tool' },
-      { keys: ['['], description: 'Previous slide' },
-      { keys: [']'], description: 'Next slide' },
-      { keys: ['⌘/Ctrl', 'Z'], description: 'Undo last board change' },
-      { keys: ['⌘/Ctrl', 'K'], description: 'Open Command Palette' },
-      { keys: ['?'], description: 'Open this Teaching Guide' },
+      { keys: ['P'], description: t('Switch to Pen tool') },
+      { keys: ['H'], description: t('Switch to Highlighter') },
+      { keys: ['L'], description: t('Switch to AI Lasso (Quiz / Graph / Beautify)') },
+      { keys: ['T'], description: t('Add Text block on board') },
+      { keys: ['E'], description: t('Switch to Eraser') },
+      { keys: ['S'], description: t('Select / Pan tool') },
+      { keys: ['['], description: t('Previous slide') },
+      { keys: [']'], description: t('Next slide') },
+      { keys: ['⌘/Ctrl', 'Z'], description: t('Undo last board change') },
+      { keys: ['⌘/Ctrl', 'K'], description: t('Open Command Palette') },
+      { keys: ['?'], description: t('Open this Teaching Guide') },
     ],
   },
   student: {
-    heading: 'Student Live Companion Guide',
-    subtitle: 'Follow the board, annotate privately, signal confusion, and keep learning after class.',
+    heading: t('Student Live Companion Guide'),
+    subtitle: t('Follow the board, annotate privately, signal confusion, and keep learning after class.'),
     accentBadge: 'Student Mode',
     steps: [
       {
-        title: '1. Watch Live or Layer Your Private Notes',
+        title: t('1. Watch Live or Layer Your Private Notes'),
         description:
-          'Switch between Watch (read-only zoom) and My Notes in the top pill to draw private ink and pin sticky notes only you can see.',
-        tip: 'Your private layer is saved on your device and included when you export.',
+          t('Switch between Watch (read-only zoom) and My Notes in the top pill to draw private ink and pin sticky notes only you can see.'),
+        tip: t('Your private layer is saved on your device and included when you export.'),
         actionId: 'mode_notes',
         actionLabel: 'Switch to My Notes',
       },
       {
-        title: '2. Tap Lost Anonymously When Something Confuses You',
+        title: t('2. Tap Lost Anonymously When Something Confuses You'),
         description:
-          'Click "Tap Lost" in the bottom dock and tap right on the formula or step that lost you — your teacher sees an anonymous heatmap hotspot.',
-        tip: 'Or lasso any problem with "Ask Tutor" for Socratic step-by-step hints.',
+          t('Click "Tap Lost" in the bottom dock and tap right on the formula or step that lost you — your teacher sees an anonymous heatmap hotspot.'),
+        tip: t('Or lasso any problem with "Ask Tutor" for Socratic step-by-step hints.'),
         actionId: 'mode_lost',
         actionLabel: 'Try Tap Lost Mode',
       },
       {
-        title: '3. Scrub Timeline Checkpoints & Translated Intelligence',
+        title: t('3. Scrub Timeline Checkpoints & Translated Intelligence'),
         description:
-          'Missed what was erased? Scrub the bottom timeline to inspect earlier board snapshots, or translate live class signals in the Intel tab.',
-        tip: 'All exam emphasis callouts update in real time.',
+          t('Missed what was erased? Scrub the bottom timeline to inspect earlier board snapshots, or translate live class signals in the Intel tab.'),
+        tip: t('All exam emphasis callouts update in real time.'),
       },
       {
-        title: '4. Continue Studying This Lesson in Study Lab',
+        title: t('4. Continue Studying This Lesson in Study Lab'),
         description:
-          'Open the Notes tab or Study Pack and click "Continue in Study Lab" to turn today’s slides, stickies, and notebook into flashcards & practice exams.',
-        tip: 'Keep all your personal annotations right alongside AI drills.',
+          t('Open the Notes tab or Study Pack and click "Continue in Study Lab" to turn today’s slides, stickies, and notebook into flashcards & practice exams.'),
+        tip: t('Keep all your personal annotations right alongside AI drills.'),
         actionId: 'continue_study',
         actionLabel: 'Continue in Study Lab',
       },
     ],
     shortcuts: [
-      { keys: ['⌘/Ctrl', 'K'], description: 'Open Quick Actions Command Palette' },
-      { keys: ['?'], description: 'Open Student Companion Guide' },
-      { keys: ['Esc'], description: 'Close modals or return to Watch view' },
+      { keys: ['⌘/Ctrl', 'K'], description: t('Open Quick Actions Command Palette') },
+      { keys: ['?'], description: t('Open Student Companion Guide') },
+      { keys: ['Esc'], description: t('Close modals or return to Watch view') },
     ],
   },
   study: {
-    heading: 'Personal Study Lab Walkthrough',
-    subtitle: 'Turn raw lesson notes into closed gaps, fluent recall flashcards, and exam readiness.',
+    heading: t('Personal Study Lab Walkthrough'),
+    subtitle: t('Turn raw lesson notes into closed gaps, fluent recall flashcards, and exam readiness.'),
     accentBadge: 'Study Lab',
     steps: [
       {
-        title: '1. Import Class Notes, PDFs, or Handwritten Slides',
+        title: t('1. Import Class Notes, PDFs, or Handwritten Slides'),
         description:
-          'Click "Import Notes" in the header to bring in slides, teacher exam signals, and confusion gaps from any classroom session or textbook PDF.',
-        tip: 'Everything your AI Coach & Exam Generator produces stays grounded in your notes.',
+          t('Click "Import Notes" in the header to bring in slides, teacher exam signals, and confusion gaps from any classroom session or textbook PDF.'),
+        tip: t('Everything your AI Coach & Exam Generator produces stays grounded in your notes.'),
         actionId: 'open_import',
         actionLabel: 'Import Notes / Lesson',
       },
       {
-        title: '2. Explain Concepts 4 Ways & Lasso Formulas',
+        title: t('2. Explain Concepts 4 Ways & Lasso Formulas'),
         description:
-          'Ask the AI Coach in Steps, Everyday Analogy, Socratic mode, or Exam Traps — or use AI Lasso (L) on your scratchpad to generate instant drills.',
-        tip: 'Follow the Exam Readiness Next-Step card right above the tabs.',
+          t('Ask the AI Coach in Steps, Everyday Analogy, Socratic mode, or Exam Traps — or use AI Lasso (L) on your scratchpad to generate instant drills.'),
+        tip: t('Follow the Exam Readiness Next-Step card right above the tabs.'),
       },
       {
-        title: '3. Flip Spaced-Repetition Flashcards & Drill Weak Gaps',
+        title: t('3. Flip Spaced-Repetition Flashcards & Drill Weak Gaps'),
         description:
-          'Launch Flashcards Studio from Practice or Visuals to test active recall (`Space` to flip, `1-4` to rate). Anything marked Again can be flagged into Gaps.',
-        tip: 'Practice Quizzes and Gap Drills mark open gaps Mastered automatically.',
+          t('Launch Flashcards Studio from Practice or Visuals to test active recall (`Space` to flip, `1-4` to rate). Anything marked Again can be flagged into Gaps.'),
+        tip: t('Practice Quizzes and Gap Drills mark open gaps Mastered automatically.'),
         actionId: 'open_flashcards',
         actionLabel: 'Open Flashcards Trainer',
       },
       {
-        title: '4. Pass Timed Mock Exams & Export Cheat Sheets',
+        title: t('4. Pass Timed Mock Exams & Export Cheat Sheets'),
         description:
-          'Take an 8Q Practice Test or 12Q Timed Mock Exam under exam pacing, then export a printable PDF or Markdown Cheat Sheet from the header.',
-        tip: 'Aim for 80%+ Exam Readiness before test day!',
+          t('Take an 8Q Practice Test or 12Q Timed Mock Exam under exam pacing, then export a printable PDF or Markdown Cheat Sheet from the header.'),
+        tip: t('Aim for 80%+ Exam Readiness before test day!'),
       },
     ],
     shortcuts: [
-      { keys: ['P'], description: 'Scratchpad Pen tool' },
-      { keys: ['H'], description: 'Highlighter tool' },
-      { keys: ['L'], description: 'AI Lasso (Explain / Quiz / Graph selection)' },
-      { keys: ['T'], description: 'Add Text note on board' },
-      { keys: ['E'], description: 'Eraser tool' },
-      { keys: ['S'], description: 'Select / Pan tool' },
-      { keys: ['['], description: 'Previous study slide' },
-      { keys: [']'], description: 'Next study slide' },
-      { keys: ['⌘/Ctrl', 'Z'], description: 'Undo whiteboard action' },
-      { keys: ['⌘/Ctrl', 'K'], description: 'Open Study Command Palette' },
-      { keys: ['?'], description: 'Open Study Guide & Shortcuts' },
+      { keys: ['P'], description: t('Scratchpad Pen tool') },
+      { keys: ['H'], description: t('Highlighter tool') },
+      { keys: ['L'], description: t('AI Lasso (Explain / Quiz / Graph selection)') },
+      { keys: ['T'], description: t('Add Text note on board') },
+      { keys: ['E'], description: t('Eraser tool') },
+      { keys: ['S'], description: t('Select / Pan tool') },
+      { keys: ['['], description: t('Previous study slide') },
+      { keys: [']'], description: t('Next study slide') },
+      { keys: ['⌘/Ctrl', 'Z'], description: t('Undo whiteboard action') },
+      { keys: ['⌘/Ctrl', 'K'], description: t('Open Study Command Palette') },
+      { keys: ['?'], description: t('Open Study Guide & Shortcuts') },
     ],
   },
 };
@@ -290,7 +291,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
           <button
             type="button"
             onClick={handleCloseDone}
-            aria-label="Close guide"
+            aria-label={t('Close guide')}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
@@ -309,7 +310,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
             }`}
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            <span>Quick Walkthrough</span>
+            <span>{t('Quick Walkthrough')}</span>
           </button>
           <button
             type="button"
@@ -321,7 +322,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
             }`}
           >
             <Keyboard className="h-3.5 w-3.5" />
-            <span>Keyboard Shortcuts</span>
+            <span>{t('Keyboard Shortcuts')}</span>
           </button>
         </div>
 
@@ -342,7 +343,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span>Step {idx + 1}</span>
+                    <span>{t('Step')}{' '}{idx + 1}</span>
                     {idx < activeStepIdx && (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
                     )}
@@ -374,7 +375,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                     }}
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
                   >
-                    <span>{step.actionLabel || 'Try it now'}</span>
+                    <span>{step.actionLabel || t('Try it now')}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -409,7 +410,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
           <div className="text-[11px] font-medium text-slate-500">
-            Reopen anytime via <kbd className="font-mono font-bold text-slate-700">?</kbd> in the top bar
+            {t('Reopen anytime via')}{' '}<kbd className="font-mono font-bold text-slate-700">?</kbd>{' '}{t('in the top bar')}
           </div>
           <div className="flex items-center gap-2">
             {tab === 'walkthrough' && activeStepIdx > 0 && (
@@ -418,7 +419,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                 onClick={() => setActiveStepIdx((i) => Math.max(0, i - 1))}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
               >
-                Previous
+                {t('Previous')}
               </button>
             )}
             {tab === 'walkthrough' && activeStepIdx < meta.steps.length - 1 ? (
@@ -427,7 +428,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                 onClick={() => setActiveStepIdx((i) => Math.min(meta.steps.length - 1, i + 1))}
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                <span>Next Step</span>
+                <span>{t('Next Step')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             ) : (
@@ -437,7 +438,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Got It</span>
+                <span>{t('Got It')}</span>
               </button>
             )}
           </div>

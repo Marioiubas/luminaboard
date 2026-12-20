@@ -25,6 +25,7 @@ import {
   rememberLesson,
   saveTeacherPrefs,
 } from '../utils/memoryApi';
+import { t as tr } from '../i18n';
 
 interface SchoolMemoryModalProps {
   isOpen: boolean;
@@ -42,30 +43,30 @@ type Tab = Exclude<SchoolMemoryKind, never>;
 const TABS: Array<{ kind: Tab; label: string; icon: React.ReactNode; empty: string; placeholder?: string }> = [
   {
     kind: 'curriculum',
-    label: 'Curriculum & terms',
+    label: tr('Curriculum & terms'),
     icon: <BookMarked className="h-3.5 w-3.5" />,
-    empty: 'Nothing yet. Add the terms and wording your school uses, or save a lesson and Lumina will note the terms you taught.',
-    placeholder: 'e.g. Year 9 uses the AQA spec. Say “gradient”, not “slope”.',
+    empty: tr('Nothing yet. Add the terms and wording your school uses, or save a lesson and Lumina will note the terms you taught.'),
+    placeholder: tr('e.g. Year 9 uses the AQA spec. Say “gradient”, not “slope”.'),
   },
   {
     kind: 'misconception',
-    label: 'Mistakes to watch',
+    label: tr('Mistakes to watch'),
     icon: <AlertTriangle className="h-3.5 w-3.5" />,
-    empty: 'Nothing yet. When students get a quiz question wrong, Lumina notes the mix-up here so later quizzes and notes address it.',
-    placeholder: 'e.g. Students think heavier objects fall faster.',
+    empty: tr('Nothing yet. When students get a quiz question wrong, Lumina notes the mix-up here so later quizzes and notes address it.'),
+    placeholder: tr('e.g. Students think heavier objects fall faster.'),
   },
   {
     kind: 'lesson',
-    label: 'Past lessons',
+    label: tr('Past lessons'),
     icon: <History className="h-3.5 w-3.5" />,
-    empty: 'No lessons saved yet. Use “Save this lesson” at the end of a class, or make a recap: Lumina saves a short summary.',
+    empty: tr('No lessons saved yet. Use “Save this lesson” at the end of a class, or make a recap: Lumina saves a short summary.'),
   },
   {
     kind: 'preference',
-    label: 'How I teach',
+    label: tr('How I teach'),
     icon: <GraduationCap className="h-3.5 w-3.5" />,
-    empty: 'Tell Lumina how you like things done. It follows these in every AI feature.',
-    placeholder: 'e.g. Use British spelling. Give worked examples before definitions.',
+    empty: tr('Tell Lumina how you like things done. It follows these in every AI feature.'),
+    placeholder: tr('e.g. Use British spelling. Give worked examples before definitions.'),
   },
 ];
 
@@ -105,7 +106,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
 
   const fail = (err: unknown) => {
     if (err instanceof MemorySignInRequired) setSignInNeeded(err.message);
-    else setError(err instanceof Error ? err.message : 'Something went wrong.');
+    else setError(err instanceof Error ? err.message : tr('Something went wrong.'));
   };
 
   useEffect(() => {
@@ -208,16 +209,15 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
             </span>
             <div className="min-w-0">
               <h2 id="school-memory-title" className="text-base font-semibold text-slate-900">
-                School memory
+                {tr('School memory')}
               </h2>
               <p className="mt-0.5 text-xs text-slate-600">
-                Lumina keeps short notes between lessons and adds the ones that fit to its AI, so quizzes and notes build on
-                what your classes already did. Student names are never stored.
+                {tr('Lumina keeps short notes between lessons and adds the ones that fit to its AI, so quizzes and notes build on what your classes already did. Student names are never stored.')}
               </p>
               {data && (
                 <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
                   {data.shared ? <Users className="h-3.5 w-3.5 text-indigo-600" /> : <Lock className="h-3.5 w-3.5 text-slate-500" />}
-                  {data.shared ? `Shared with teachers at ${data.schoolLabel}` : 'Only you can see these notes'}
+                  {data.shared ? tr('Shared with teachers at {schoolLabel}', { schoolLabel: data.schoolLabel }) : tr('Only you can see these notes')}
                 </p>
               )}
             </div>
@@ -225,7 +225,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close school memory"
+            aria-label={tr('Close school memory')}
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
@@ -235,15 +235,15 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
           {loading && !data && (
             <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-600">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading what Lumina remembers…
+              <Loader2 className="h-4 w-4 animate-spin" />{' '}{tr('Loading what Lumina remembers…')}
             </div>
           )}
 
           {signInNeeded && (
             <div className="m-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              <p className="font-semibold">Sign in to use school memory</p>
+              <p className="font-semibold">{tr('Sign in to use school memory')}</p>
               <p className="mt-1 text-amber-800">
-                {signInNeeded} Teachers who sign in with a school email share notes with colleagues at the same school.
+                {signInNeeded}{' '}{tr('Teachers who sign in with a school email share notes with colleagues at the same school.')}
               </p>
             </div>
           )}
@@ -262,9 +262,9 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                 <section className="mx-5 mt-4 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900">Save this lesson{roomTitle ? `: ${roomTitle}` : ''}</p>
+                      <p className="text-sm font-semibold text-slate-900">{tr('Save this lesson')}{roomTitle ? `: ${roomTitle}` : ''}</p>
                       <p className="text-xs text-slate-600">
-                        Lumina writes a short summary, the terms you taught and the mistakes students made. Saving again updates it.
+                        {tr('Lumina writes a short summary, the terms you taught and the mistakes students made. Saving again updates it.')}
                       </p>
                     </div>
                     <button
@@ -274,7 +274,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                       className="inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-semibold text-white shadow-surface hover:bg-indigo-700 disabled:opacity-60"
                     >
                       {busy === 'remember' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                      {busy === 'remember' ? 'Saving…' : 'Save this lesson'}
+                      {busy === 'remember' ? tr('Saving…') : tr('Save this lesson')}
                     </button>
                   </div>
                   {saveResult && (
@@ -292,12 +292,12 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
               {/* Preferences */}
               <section className="mx-5 mt-4 rounded-xl border border-slate-200 p-4">
                 <h3 className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-semibold text-slate-900">
-                  <SlidersHorizontal className="h-4 w-4 text-indigo-600" /> My preferences
-                  <span className="text-xs font-normal text-slate-500">(just for you, in every classroom)</span>
+                  <SlidersHorizontal className="h-4 w-4 text-indigo-600" />{' '}{tr('My preferences')}
+                  <span className="text-xs font-normal text-slate-500">{tr('(just for you, in every classroom)')}</span>
                 </h3>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   <label className="text-xs font-medium text-slate-700">
-                    Quick test length
+                    {tr('Quick test length')}
                     <select
                       value={prefs.quizLength}
                       onChange={(e) => updatePrefs({ quizLength: Number(e.target.value) })}
@@ -305,31 +305,31 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                     >
                       {[3, 4, 5, 6, 7, 8, 10].map((n) => (
                         <option key={n} value={n}>
-                          {n} questions
+                          {n}{' '}{tr('questions')}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="text-xs font-medium text-slate-700">
-                    Quick tests appear on
+                    {tr('Quick tests appear on')}
                     <select
                       value={prefs.quizDelivery}
                       onChange={(e) => updatePrefs({ quizDelivery: e.target.value === 'devices' ? 'devices' : 'screen' })}
                       className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
                     >
-                      <option value="screen">My screen</option>
-                      <option value="devices">Students’ devices</option>
+                      <option value="screen">{tr('My screen')}</option>
+                      <option value="devices">{tr('Students’ devices')}</option>
                     </select>
                   </label>
                   <label className="text-xs font-medium text-slate-700">
-                    Live notes
+                    {tr('Live notes')}
                     <select
                       value={prefs.noteStyle}
                       onChange={(e) => updatePrefs({ noteStyle: e.target.value === 'detailed' ? 'detailed' : 'concise' })}
                       className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900"
                     >
-                      <option value="concise">Short: key points</option>
-                      <option value="detailed">Fuller: with examples</option>
+                      <option value="concise">{tr('Short: key points')}</option>
+                      <option value="detailed">{tr('Fuller: with examples')}</option>
                     </select>
                   </label>
                 </div>
@@ -341,9 +341,9 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600"
                   />
                   <span>
-                    Use school memory in my classrooms
+                    {tr('Use school memory in my classrooms')}
                     <span className="block text-xs text-slate-500">
-                      Turn off to have Lumina's AI ignore these notes. Nothing is deleted.
+                      {tr('Turn off to have Lumina\'s AI ignore these notes. Nothing is deleted.')}
                     </span>
                   </span>
                 </label>
@@ -351,7 +351,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
 
               {/* Notes */}
               <section className="mx-5 mb-5 mt-4">
-                <div role="tablist" aria-label="Kinds of notes" className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+                <div role="tablist" aria-label={tr('Kinds of notes')} className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
                   {TABS.map((t) => (
                     <button
                       key={t.kind}
@@ -384,7 +384,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                     }}
                   >
                     <label className="sr-only" htmlFor="memory-draft">
-                      New note
+                      {tr('New note')}
                     </label>
                     <textarea
                       id="memory-draft"
@@ -408,7 +408,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                       className="inline-flex h-10 flex-shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                       {busy === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                      Add
+                      {tr('Add')}
                     </button>
                   </form>
                 )}
@@ -428,8 +428,8 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                         </div>
                         <button
                           type="button"
-                          aria-label={`Delete note: ${it.text.slice(0, 60)}`}
-                          title="Delete this note"
+                          aria-label={tr('Delete note: {v}', { v: it.text.slice(0, 60) })}
+                          title={tr('Delete this note')}
                           disabled={busy === `del:${it.id}`}
                           onClick={() => void run(`del:${it.id}`, async () => apply(await deleteMemoryNote(it.id)))}
                           className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
@@ -448,12 +448,12 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
         {data && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-600">
             <span>
-              {data.items.length} of {data.limits.maxItems} notes. The oldest learned notes make room for new ones.
+              {data.items.length} of {data.limits.maxItems}{' '}{tr('notes. The oldest learned notes make room for new ones.')}
             </span>
             {confirmClear ? (
               <span className="flex items-center gap-2">
                 <span className="font-medium text-rose-700">
-                  Delete all {data.items.length} notes{data.shared ? ` for everyone at ${data.schoolLabel}` : ''}?
+                  {tr('Delete all')}{' '}{data.items.length}{' '}{tr('notes')}{data.shared ? tr(' for everyone at {schoolLabel}', { schoolLabel: data.schoolLabel }) : ''}?
                 </span>
                 <button
                   type="button"
@@ -463,10 +463,10 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                   })}
                   className="h-8 rounded-lg bg-rose-600 px-3 font-semibold text-white hover:bg-rose-700"
                 >
-                  {busy === 'clear' ? 'Deleting…' : 'Delete all'}
+                  {busy === 'clear' ? tr('Deleting…') : tr('Delete all')}
                 </button>
                 <button type="button" onClick={() => setConfirmClear(false)} className="h-8 rounded-lg px-2 font-semibold text-slate-700 hover:bg-slate-200">
-                  Cancel
+                  {tr('Cancel')}
                 </button>
               </span>
             ) : (
@@ -476,7 +476,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
                 onClick={() => setConfirmClear(true)}
                 className="h-8 rounded-lg px-2 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40"
               >
-                Forget everything
+                {tr('Forget everything')}
               </button>
             )}
           </div>

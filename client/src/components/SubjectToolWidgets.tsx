@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Search, Terminal } from 'lucide-react';
+import { t } from '../i18n';
 
 const CODE_PRESETS: Array<{ label: string; code: string }> = [
   {
-    label: 'Projectile Range',
+    label: t('Projectile Range'),
     code: `const v0 = 28;\nconst g = 9.81;\nfor (const deg of [15, 30, 45, 60, 75]) {\n  const rad = (deg * Math.PI) / 180;\n  const range = (v0 * v0 * Math.sin(2 * rad)) / g;\n  console.log(\`\${deg} deg -> Range = \${range.toFixed(2)} m\`);\n}`,
   },
   {
-    label: 'Recursion & Fib',
+    label: t('Recursion & Fib'),
     code: `function fib(n) {\n  if (n <= 1) return n;\n  return fib(n - 1) + fib(n - 2);\n}\nconsole.log('First 8 Fibonacci:', [0,1,2,3,4,5,6,7].map(fib));`,
   },
   {
-    label: 'Quadratic Roots',
+    label: t('Quadratic Roots'),
     code: `const a = 2, b = -7, c = 3;\nconst disc = b * b - 4 * a * c;\nconst r1 = (-b + Math.sqrt(disc)) / (2 * a);\nconst r2 = (-b - Math.sqrt(disc)) / (2 * a);\nconsole.log({ discriminant: disc, roots: [r1, r2] });`,
   },
 ];
@@ -82,7 +83,7 @@ export const CodeSandboxWidget: React.FC = () => {
     <div className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       <div className="flex items-center justify-between gap-2">
         <select
-          aria-label="Code preset"
+          aria-label={t('Code preset')}
           value={presetIndex}
           onChange={(e) => {
             const idx = Number(e.target.value);
@@ -93,7 +94,7 @@ export const CodeSandboxWidget: React.FC = () => {
         >
           {CODE_PRESETS.map((p, idx) => (
             <option key={p.label} value={idx}>
-              Preset: {p.label}
+              {t('Preset:')}{' '}{p.label}
             </option>
           ))}
         </select>
@@ -103,7 +104,7 @@ export const CodeSandboxWidget: React.FC = () => {
           className="inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
         >
           <Play className="h-3.5 w-3.5" />
-          Run JS
+          {t('Run JS')}
         </button>
       </div>
 
@@ -117,7 +118,7 @@ export const CodeSandboxWidget: React.FC = () => {
       <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs text-slate-100">
         <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           <Terminal className="h-3.5 w-3.5" />
-          Sandboxed Console
+          {t('Sandboxed Console')}
         </div>
         <div className="max-h-24 space-y-0.5 overflow-y-auto custom-scrollbar-dark text-slate-200">
           {logs.map((line, i) => (
@@ -132,7 +133,7 @@ export const CodeSandboxWidget: React.FC = () => {
         <iframe
           key={runNonce}
           ref={iframeRef}
-          title="Isolated JS Sandbox"
+          title={t('Isolated JS Sandbox')}
           sandbox="allow-scripts"
           srcDoc={srcDoc}
           className="hidden"
@@ -208,9 +209,9 @@ export const PeriodicTableWidget: React.FC = () => {
             <span className="font-mono text-xs tabular-nums text-slate-500">Z = {selected.z}</span>
           </div>
           <div className="mt-0.5 text-xs text-slate-600">
-            Mass: <span className="font-mono tabular-nums font-medium text-slate-800">{selected.mass} u</span>
+            {t('Mass:')}{' '}<span className="font-mono tabular-nums font-medium text-slate-800">{selected.mass} u</span>
             {' · '}
-            Config: <code className="font-mono font-medium text-emerald-700">{selected.config}</code>
+            {t('Config:')}{' '}<code className="font-mono font-medium text-emerald-700">{selected.config}</code>
           </div>
         </div>
         <span className={`flex-shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${selected.tone}`}>
@@ -223,7 +224,7 @@ export const PeriodicTableWidget: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter element (e.g. Carbon, C, 6)..."
+          placeholder={t('Filter element (e.g. Carbon, C, 6)...')}
           className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none"
         />
       </div>
@@ -311,24 +312,24 @@ export const ProtractorWidget: React.FC = () => {
           max={180}
           value={angle}
           onChange={(e) => setAngle(Number(e.target.value))}
-          aria-label="Protractor angle in degrees"
+          aria-label={t('Protractor angle in degrees')}
           className="w-full accent-indigo-600"
         />
         <div className="grid grid-cols-3 gap-1.5 text-center">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">Degrees</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('Degrees')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-amber-700">
-              {angle}&deg; · {kind}
+              {angle}{t('&deg; ·')}{' '}{kind}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">Radians</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('Radians')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-indigo-600">
-              {rad.toFixed(3)} rad
+              {rad.toFixed(3)}{' '}{t('rad')}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">sin / cos</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('sin / cos')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
               {Math.sin(rad).toFixed(2)} / {Math.cos(rad).toFixed(2)}
             </div>

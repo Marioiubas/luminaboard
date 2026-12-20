@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Circle, CircleCheck, ClipboardCheck, Copy, Lightbulb, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { t as tr } from '../../i18n';
 
 type Strength = 'weak' | 'moderate' | 'strong';
 type TextKey = 'claim' | 'reasoning' | 'counterclaim' | 'rebuttal';
@@ -21,33 +22,33 @@ const SECTION_ORDER: SectionKey[] = ['claim', 'evidence', 'reasoning', 'counterc
 
 const SECTION_META: Record<SectionKey, { title: string; short: string; placeholder: string; starters: string[] }> = {
   claim: {
-    title: 'Claim',
+    title: tr('Claim'),
     short: 'Claim',
-    placeholder: 'State your position in one clear sentence.',
+    placeholder: tr('State your position in one clear sentence.'),
     starters: ['I believe that ', 'It is clear that ', 'The evidence shows that '],
   },
   evidence: {
-    title: 'Evidence',
+    title: tr('Evidence'),
     short: 'Evidence',
-    placeholder: 'A fact, quotation, statistic or example that supports the claim.',
+    placeholder: tr('A fact, quotation, statistic or example that supports the claim.'),
     starters: ['According to ', 'The text states that ', 'The data shows that ', 'In the study, '],
   },
   reasoning: {
-    title: 'Reasoning',
+    title: tr('Reasoning'),
     short: 'Reasoning',
-    placeholder: 'Explain how the evidence proves the claim.',
+    placeholder: tr('Explain how the evidence proves the claim.'),
     starters: ['This shows that ', 'This matters because ', 'This supports the claim because ', 'As a result, '],
   },
   counterclaim: {
-    title: 'Counterclaim',
+    title: tr('Counterclaim'),
     short: 'Counter',
-    placeholder: 'What might someone who disagrees say?',
+    placeholder: tr('What might someone who disagrees say?'),
     starters: ['Some may argue that ', 'Critics claim that ', 'On the other hand, '],
   },
   rebuttal: {
-    title: 'Rebuttal',
+    title: tr('Rebuttal'),
     short: 'Rebuttal',
-    placeholder: 'Respond to the counterclaim and show why your claim still holds.',
+    placeholder: tr('Respond to the counterclaim and show why your claim still holds.'),
     starters: ['However, ', 'While this may be true, ', 'This overlooks the fact that '],
   },
 };
@@ -342,14 +343,14 @@ export const ArgumentBuilderWidget: React.FC = () => {
     'h-8 min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20';
 
   const renderStarterChips = (section: SectionKey) => (
-    <div role="group" aria-label={`Sentence starters for ${SECTION_META[section].title}`} className="mt-1.5 flex flex-wrap gap-1">
+    <div role="group" aria-label={tr('Sentence starters for {title}', { title: SECTION_META[section].title })} className="mt-1.5 flex flex-wrap gap-1">
       {SECTION_META[section].starters.map((s) => (
         <button
           key={s}
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => insertStarter(section, s)}
-          aria-label={`Insert “${s.trim()}” into ${SECTION_META[section].title}`}
+          aria-label={tr('Insert “{v}” into {title}', { v: s.trim(), title: SECTION_META[section].title })}
           className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
         >
           {s.trim().endsWith(',') ? s.trim() : `${s.trim()}…`}
@@ -407,7 +408,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
       <div className="flex-shrink-0">
         <div className="flex items-center justify-between gap-2">
           <span id={`${uid}-meter`} className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Completeness
+            {tr('Completeness')}
           </span>
           <span className={`font-mono text-xs font-semibold tabular-nums ${doneCount === 5 ? 'text-emerald-700' : 'text-slate-600'}`}>
             {doneCount}/5
@@ -433,7 +434,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
               key={k}
               type="button"
               onClick={() => focusSection(k)}
-              aria-label={`${SECTION_META[k].title}: ${done[k] ? 'complete' : 'not started'}. Go to section.`}
+              aria-label={tr('{title}: {v}. Go to section.', { title: SECTION_META[k].title, v: done[k] ? 'complete' : 'not started' })}
               className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition-colors ${
                 done[k]
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -475,7 +476,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
                           ref={setFieldRef(key)}
                           rows={2}
                           value={item.text}
-                          aria-label={`Evidence ${n}`}
+                          aria-label={tr('Evidence {n}', { n })}
                           placeholder={SECTION_META.evidence.placeholder}
                           onFocus={() => setActiveEvidenceId(item.id)}
                           onChange={(e) => {
@@ -490,7 +491,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => removeEvidence(item.id)}
-                          aria-label={`Remove evidence ${n}`}
+                          aria-label={tr('Remove evidence {n}', { n })}
                           className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -500,20 +501,20 @@ export const ArgumentBuilderWidget: React.FC = () => {
                         <input
                           value={item.source}
                           onChange={(e) => updateEvidence(item.id, { source: e.target.value })}
-                          aria-label={`Source for evidence ${n}`}
-                          placeholder="Source (author, title, page)"
+                          aria-label={tr('Source for evidence {n}', { n })}
+                          placeholder={tr('Source (author, title, page)')}
                           maxLength={120}
                           className={`${inputClass} flex-1`}
                         />
                         <select
                           value={item.strength}
                           onChange={(e) => updateEvidence(item.id, { strength: e.target.value as Strength })}
-                          aria-label={`Strength of evidence ${n}`}
+                          aria-label={tr('Strength of evidence {n}', { n })}
                           className={`h-8 flex-shrink-0 rounded-lg border px-1.5 text-xs font-semibold focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 ${STRENGTH_STYLES[item.strength]}`}
                         >
-                          <option value="weak">Weak</option>
-                          <option value="moderate">Moderate</option>
-                          <option value="strong">Strong</option>
+                          <option value="weak">{tr('Weak')}</option>
+                          <option value="moderate">{tr('Moderate')}</option>
+                          <option value="strong">{tr('Strong')}</option>
                         </select>
                       </div>
                     </li>
@@ -526,7 +527,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
                 className="mt-1.5 inline-flex h-8 items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white px-2.5 text-xs font-semibold text-indigo-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
               >
                 <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                Add evidence
+                {tr('Add evidence')}
               </button>
               {renderStarterChips('evidence')}
             </section>
@@ -543,7 +544,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <h3 id={`${uid}-preview-h`} className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Preview paragraph
+                {tr('Preview paragraph')}
               </h3>
               <button
                 type="button"
@@ -558,7 +559,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
                 ) : (
                   <Copy aria-hidden="true" className="h-3.5 w-3.5" />
                 )}
-                {copyState === 'copied' ? 'Copied' : 'Copy paragraph'}
+                {copyState === 'copied' ? tr('Copied') : tr('Copy paragraph')}
               </button>
             </div>
             {paragraph ? (
@@ -566,29 +567,29 @@ export const ArgumentBuilderWidget: React.FC = () => {
                 {paragraph}
               </p>
             ) : (
-              <p className="text-xs text-slate-500">Start with a claim — the paragraph assembles itself as you fill each section.</p>
+              <p className="text-xs text-slate-500">{tr('Start with a claim — the paragraph assembles itself as you fill each section.')}</p>
             )}
             <div aria-live="polite" className="empty:hidden">
               {copyState === 'failed' && (
                 <p className="mt-1.5 flex items-start gap-1 text-[11px] font-medium text-amber-700">
                   <TriangleAlert aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                  Copying isn’t allowed here. The paragraph is selected — press Ctrl+C (⌘C on Mac).
+                  {tr('Copying isn’t allowed here. The paragraph is selected — press Ctrl+C (⌘C on Mac).')}
                 </p>
               )}
-              {copyState === 'copied' && <span className="sr-only">Paragraph copied to clipboard.</span>}
+              {copyState === 'copied' && <span className="sr-only">{tr('Paragraph copied to clipboard.')}</span>}
             </div>
             {(weakCount > 0 || unsourcedCount > 0) && (
               <ul className="mt-2 space-y-1 border-t border-slate-200 pt-1.5">
                 {weakCount > 0 && (
                   <li className="flex items-start gap-1 text-[11px] text-amber-700">
                     <Lightbulb aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {weakCount} piece{weakCount === 1 ? '' : 's'} of evidence {weakCount === 1 ? 'is' : 'are'} marked weak — look for a stronger source.
+                    {weakCount}{' '}{tr('piece')}{weakCount === 1 ? '' : 's'}{' '}{tr('of evidence')}{' '}{weakCount === 1 ? 'is' : 'are'}{' '}{tr('marked weak — look for a stronger source.')}
                   </li>
                 )}
                 {unsourcedCount > 0 && (
                   <li className="flex items-start gap-1 text-[11px] text-slate-600">
                     <Lightbulb aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {unsourcedCount} piece{unsourcedCount === 1 ? '' : 's'} of evidence {unsourcedCount === 1 ? 'has' : 'have'} no source yet.
+                    {unsourcedCount}{' '}{tr('piece')}{unsourcedCount === 1 ? '' : 's'}{' '}{tr('of evidence')}{' '}{unsourcedCount === 1 ? 'has' : 'have'}{' '}{tr('no source yet.')}
                   </li>
                 )}
               </ul>

@@ -21,6 +21,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
+import { t as tr } from '../i18n';
 
 interface StudyPackModalProps {
   room: RoomState;
@@ -78,11 +79,11 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
             </span>
             <div>
               <h3 className="text-base font-extrabold text-slate-900">
-                Classroom Study Pack — {room.title}
+                {tr('Classroom Study Pack —')}{' '}{room.title}
               </h3>
               <p className="text-xs text-slate-500">
-                {room.subject} &bull; {room.pages.length} slide{room.pages.length === 1 ? '' : 's'} &bull;{' '}
-                {room.snapshots.length} snapshot{room.snapshots.length === 1 ? '' : 's'}
+                {room.subject}{' '}{tr('&bull;')}{' '}{room.pages.length}{' '}{tr('slide')}{room.pages.length === 1 ? '' : 's'}{' '}{tr('&bull;')}{' '}
+                {room.snapshots.length}{' '}{tr('snapshot')}{room.snapshots.length === 1 ? '' : 's'}
               </p>
             </div>
           </div>
@@ -95,7 +96,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800"
               >
                 <Target className="w-4 h-4" />
-                Continue in Study Lab
+                {tr('Continue in Study Lab')}
               </button>
             )}
             <button
@@ -104,7 +105,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
               <Download className="w-4 h-4" />
-              Markdown (.md)
+              {tr('Markdown (.md)')}
             </button>
             <button
               type="button"
@@ -112,7 +113,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
             >
               <Printer className="w-4 h-4" />
-              Print / Save PDF
+              {tr('Print / Save PDF')}
             </button>
             <button
               type="button"
@@ -128,20 +129,20 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
         <div className="flex items-center gap-1 px-6 pt-3 border-b border-slate-200 bg-white overflow-x-auto">
           {(
             [
-              { id: 'notes', label: 'Clean Notes', icon: <FileText className="w-4 h-4" /> },
+              { id: 'notes', label: tr('Clean Notes'), icon: <FileText className="w-4 h-4" /> },
               {
                 id: 'flashcards',
-                label: `Flashcards (${allFlashcards.length})`,
+                label: tr('Flashcards ({allFlashcardsCount})', { allFlashcardsCount: allFlashcards.length }),
                 icon: <Layers className="w-4 h-4" />,
               },
               {
                 id: 'quizzes',
-                label: `Quiz Review (${quizzes.length})`,
+                label: tr('Quiz Review ({quizzesCount})', { quizzesCount: quizzes.length }),
                 icon: <HelpCircle className="w-4 h-4" />,
               },
               {
                 id: 'snapshots',
-                label: `Board Snapshots (${room.snapshots.length})`,
+                label: tr('Board Snapshots ({v})', { v: room.snapshots.length }),
                 icon: <Camera className="w-4 h-4" />,
               },
             ] as const
@@ -169,7 +170,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               {room.intelligence?.examSignals?.length > 0 && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                    ⭐ Important &amp; Likely on the Test
+                    {tr('⭐ Important & Likely on the Test')}
                   </h4>
                   <ul className="space-y-1.5 text-xs text-amber-950 list-disc pl-5">
                     {room.intelligence.examSignals.map((sig) => (
@@ -184,7 +185,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               {room.intelligence?.studentClarifications?.length > 0 && (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-900">
-                    Confused Earlier → Now Clarified
+                    {tr('Confused Earlier → Now Clarified')}
                   </h4>
                   <ul className="space-y-1.5 text-xs text-emerald-950 list-disc pl-5">
                     {room.intelligence.studentClarifications.map((c) => (
@@ -199,7 +200,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               {room.intelligence?.backgroundNotes?.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                    AI Classroom Listener — Background Notes
+                    {tr('AI Classroom Listener — Background Notes')}
                   </h4>
                   {room.intelligence.backgroundNotes.map((bn) => (
                     <div key={bn.id} className="space-y-1 text-xs text-slate-700">
@@ -244,14 +245,14 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                 ))
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">
-                  Tip: Use the teacher&apos;s <strong>AI Lasso → Clean Notes</strong> on any board section to generate AI study summaries & flashcards here automatically.
+                  {tr('Tip: Use the teacher\'s')}{' '}<strong>{tr('AI Lasso → Clean Notes')}</strong>{' '}{tr('on any board section to generate AI study summaries & flashcards here automatically.')}
                 </div>
               )}
 
               {boardTextGroups.length > 0 && (
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Captured Whiteboard Text
+                    {tr('Captured Whiteboard Text')}
                   </h4>
                   {boardTextGroups.map((g, i) => (
                     <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
@@ -271,7 +272,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               {(personalNotes.length > 0 || personalFreeformText?.trim()) && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                    My Personal Annotations
+                    {tr('My Personal Annotations')}
                   </h4>
                   {personalFreeformText?.trim() && (
                     <p className="text-xs text-amber-950 whitespace-pre-wrap">{personalFreeformText}</p>
@@ -292,14 +293,14 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
             <>
               {allFlashcards.length === 0 ? (
                 <div className="text-center py-12 text-sm text-slate-500">
-                  No flashcards yet. Generate <strong>Clean Notes</strong> from any whiteboard selection to populate review cards!
+                  {tr('No flashcards yet. Generate')}{' '}<strong>{tr('Clean Notes')}</strong>{' '}{tr('from any whiteboard selection to populate review cards!')}
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>Click any card to flip between prompt and answer.</span>
+                    <span>{tr('Click any card to flip between prompt and answer.')}</span>
                     <span className="font-bold text-emerald-700">
-                      Mastered: {Object.values(knownIds).filter(Boolean).length} / {allFlashcards.length}
+                      {tr('Mastered:')}{' '}{Object.values(knownIds).filter(Boolean).length} / {allFlashcards.length}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -323,7 +324,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                             className="text-left flex-1 flex flex-col justify-between"
                           >
                             <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                              <span>{flipped ? 'Answer' : fc.tag}</span>
+                              <span>{flipped ? tr('Answer') : fc.tag}</span>
                               <RotateCw className="w-3.5 h-3.5" />
                             </div>
                             <div className="text-sm font-bold text-slate-900 my-3">
@@ -331,7 +332,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                             </div>
                           </button>
                           <div className="flex items-center justify-between pt-2 border-t border-black/5">
-                            <span className="text-[11px] text-slate-400">Click card to flip</span>
+                            <span className="text-[11px] text-slate-400">{tr('Click card to flip')}</span>
                             <button
                               type="button"
                               onClick={() =>
@@ -344,7 +345,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                               }`}
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              {known ? 'Mastered' : 'Mark Known'}
+                              {known ? tr('Mastered') : tr('Mark Known')}
                             </button>
                           </div>
                         </div>
@@ -360,7 +361,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
             <>
               {quizzes.length === 0 ? (
                 <div className="text-center py-12 text-sm text-slate-500">
-                  No quizzes have been generated in this session yet.
+                  {tr('No quizzes have been generated in this session yet.')}
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -372,7 +373,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
                           <li key={q.id} className="text-xs space-y-1">
                             <div className="font-bold text-slate-900">{q.prompt}</div>
                             <div className="text-emerald-700 font-semibold">
-                              Answer: {q.options[q.correctIndex]}
+                              {tr('Answer:')}{' '}{q.options[q.correctIndex]}
                             </div>
                             <div className="text-slate-600">{q.explanation}</div>
                           </li>
@@ -389,7 +390,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
             <>
               {room.snapshots.length === 0 ? (
                 <div className="text-center py-12 text-sm text-slate-500">
-                  No board snapshots captured yet.
+                  {tr('No board snapshots captured yet.')}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

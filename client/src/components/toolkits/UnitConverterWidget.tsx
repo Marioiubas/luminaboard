@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowUpDown } from 'lucide-react';
 import { evaluateExpression, toNumberParts } from '../../utils/calcEngine';
+import { t as tr } from '../../i18n';
 
 interface UnitDef {
   id: string;
@@ -35,7 +36,7 @@ const AVOGADRO = 6.02214076e23; // 1/mol, exact (SI 2019)
 const CATEGORIES: Category[] = [
   {
     id: 'length',
-    label: 'Length',
+    label: tr('Length'),
     defaultFrom: 'km',
     defaultTo: 'm',
     units: [
@@ -58,7 +59,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'mass',
-    label: 'Mass',
+    label: tr('Mass'),
     defaultFrom: 'kg',
     defaultTo: 'lb',
     units: [
@@ -75,7 +76,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'time',
-    label: 'Time',
+    label: tr('Time'),
     defaultFrom: 'h',
     defaultTo: 's',
     units: [
@@ -92,7 +93,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'speed',
-    label: 'Speed',
+    label: tr('Speed'),
     defaultFrom: 'kmh',
     defaultTo: 'ms',
     units: [
@@ -107,7 +108,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'energy',
-    label: 'Energy',
+    label: tr('Energy'),
     defaultFrom: 'cal',
     defaultTo: 'J',
     units: [
@@ -128,7 +129,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'pressure',
-    label: 'Pressure',
+    label: tr('Pressure'),
     defaultFrom: 'atm',
     defaultTo: 'kPa',
     units: [
@@ -146,7 +147,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'temperature',
-    label: 'Temperature',
+    label: tr('Temperature'),
     defaultFrom: 'C',
     defaultTo: 'F',
     units: [
@@ -164,7 +165,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'amount',
-    label: 'Amount of substance',
+    label: tr('Amount of substance'),
     defaultFrom: 'mol',
     defaultTo: 'entities',
     units: [
@@ -178,7 +179,7 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'data',
-    label: 'Data storage',
+    label: tr('Data storage'),
     defaultFrom: 'GB',
     defaultTo: 'GiB',
     units: [
@@ -319,7 +320,7 @@ export const UnitConverterWidget: React.FC = () => {
     <div className="flex flex-shrink-0 flex-col gap-2">
       <div className="flex items-center gap-2">
         <label htmlFor={`${ids}-cat`} className="flex-shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Category
+          {tr('Category')}
         </label>
         <select
           id={`${ids}-cat`}
@@ -337,7 +338,7 @@ export const UnitConverterWidget: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
         <label htmlFor={valueId} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          From
+          {tr('From')}
         </label>
         <div className="flex items-center gap-1.5">
           <input
@@ -354,7 +355,7 @@ export const UnitConverterWidget: React.FC = () => {
             }`}
           />
           <select
-            aria-label="From unit"
+            aria-label={tr('From unit')}
             value={from.id}
             onChange={(e) => setUnits({ from: e.target.value })}
             className={`${selectClass} w-[46%] flex-shrink-0`}
@@ -378,18 +379,18 @@ export const UnitConverterWidget: React.FC = () => {
         <button
           type="button"
           onClick={swap}
-          aria-label="Swap from and to units"
-          title="Swap units"
+          aria-label={tr('Swap from and to units')}
+          title={tr('Swap units')}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-600 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         >
           <ArrowUpDown className="h-3.5 w-3.5" />
-          Swap
+          {tr('Swap')}
         </button>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">To</div>
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('To')}</div>
         <div className="flex items-center gap-1.5">
           <output
             htmlFor={valueId}
@@ -406,7 +407,7 @@ export const UnitConverterWidget: React.FC = () => {
             )}
           </output>
           <select
-            aria-label="To unit"
+            aria-label={tr('To unit')}
             value={to.id}
             onChange={(e) => setUnits({ to: e.target.value })}
             className={`${selectClass} w-[46%] flex-shrink-0`}
@@ -422,7 +423,7 @@ export const UnitConverterWidget: React.FC = () => {
         {belowAbsoluteZero && (
           <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-700">
             <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-            Below absolute zero (0 K): not physically possible.
+            {tr('Below absolute zero (0 K): not physically possible.')}
           </p>
         )}
       </div>
@@ -432,7 +433,7 @@ export const UnitConverterWidget: React.FC = () => {
   const allUnits = (
     <div className="flex min-h-[96px] flex-1 flex-col gap-1.5">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-        {parsed.value === null ? 'All units' : `${sigText(parsed.value)} ${from.symbol} in every unit`}
+        {parsed.value === null ? tr('All units') : tr('{v} {symbol} in every unit', { v: sigText(parsed.value), symbol: from.symbol })}
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200 custom-scrollbar">
         {category.units.map((u) => {
