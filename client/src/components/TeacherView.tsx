@@ -34,7 +34,7 @@ import {
   findOpenArea,
   responseToPlainText,
 } from '../utils/boardComposer';
-import { SelectionRect } from '../utils/canvasRenderer';
+import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -719,8 +719,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!editing) {
       const view = canvasHandleRef.current?.getViewRect();
       if (view) {
-        x = Math.round(view.x + view.w / 2 - 160);
-        y = Math.round(view.y + view.h / 2 - draft.fontSize);
+        const size = mathBoxSize({ kind: 'math', id: '', x: 0, y: 0, createdAt: 0, color: '', ...draft, label: draft.label || undefined });
+        x = Math.round(view.x + view.w / 2 - size.w / 2);
+        y = Math.round(view.y + view.h / 2 - size.h / 2);
       }
     }
     const element: MathElement = editing
@@ -1276,21 +1277,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const latex = (a.latex || '').trim();
         if (!latex) return info(t('Which formula?'), t('Say for example “Lumina, write the formula for kinetic energy”.'));
         const fontSize = 36;
-        const lineCount = (latex.match(/\\\\/g) || []).length + 1;
-        const w = Math.min(900, Math.max(260, latex.length * fontSize * 0.42));
-        const h = lineCount * fontSize * 1.8 + (a.label ? 30 : 0) + 24;
-        const at = findOpenArea(currentPage.elements, w, h);
         const element: MathElement = {
           id: `vmath-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'math',
-          x: at.x,
-          y: at.y,
+          x: 0,
+          y: 0,
           latex,
           label: a.label,
           color: activeColor,
           fontSize,
           createdAt: Date.now(),
         };
+        const size = mathBoxSize(element);
+        const at = findOpenArea(currentPage.elements, size.w, size.h);
+        element.x = at.x;
+        element.y = at.y;
         send({ type: 'board:element_add', pageId: here, element });
         return done(
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),

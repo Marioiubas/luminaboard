@@ -741,6 +741,29 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
 }
 
 /** Approximate axis-aligned bounds in board coordinates (used by Select, snapping & layout). */
+/**
+ * Board size of a typeset formula, as the overlay draws it: KaTeX at 0.72 × fontSize (× 1.21 em),
+ * one row per \\\\ line, taller rows for fractions and roots, plus padding and the label.
+ */
+export function mathBoxSize(el: MathElement): { w: number; h: number } {
+  const em = (el.fontSize || 28) * 0.72 * 1.21;
+  const rows = el.latex.split(/\\\\(?![a-zA-Z])/);
+  const visible = (row: string) =>
+    row
+      .replace(/\\(begin|end)\{[a-z*]+\}/g, '')
+      .replace(/\\t?frac/g, '')
+      .replace(/\\(operatorname|text|mathrm)\{([^}]*)\}/g, '$2')
+      .replace(/\\[a-zA-Z]+/g, 'x')
+      .replace(/[{}&_^\s]/g, '').length;
+  const widest = Math.max(...rows.map(visible), 3);
+  const fracs = (el.latex.match(/\\(?:d|t)?frac/g) || []).length;
+  const tall = /\\(d?frac|sqrt|sum|int|prod|binom|lim)/.test(el.latex);
+  const label = el.label ? Math.min(el.label.length * 11, 700) : 0;
+  const w = Math.min(1100, Math.max(140, widest * em * 0.7 - fracs * em * 0.3 + 32, label + 32));
+  const h = rows.length * em * (tall ? 2.1 : 1.35) + 22 + (el.label ? 18 : 0);
+  return { w: Math.round(w), h: Math.round(h) };
+}
+
 export function getElementBounds(el: BoardElement): SelectionRect {
   if (el.kind === 'stroke') {
     if (el.points.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
@@ -766,15 +789,7 @@ export function getElementBounds(el: BoardElement): SelectionRect {
   if (el.kind === 'image') {
     return { x: el.x, y: el.y, w: el.width, h: el.height };
   }
-  if (el.kind === 'math') {
-    const tall = /\\(d?frac|sqrt|sum|int|prod|binom)/.test(el.latex);
-    return {
-      x: el.x,
-      y: el.y,
-      w: Math.min(700, Math.max(220, el.latex.length * 9 + 48)),
-      h: (tall ? 100 : 72) + (el.label ? 20 : 0),
-    };
-  }
+  if (el.kind === 'math') return { x: el.x, y: el.y, ...mathBoxSize(el) };
   const lines = el.text.split('\n');
   const maxLen = Math.max(...lines.map((l) => l.length), 4);
   const textW = maxLen * el.fontSize * 0.56;

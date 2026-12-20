@@ -205,10 +205,10 @@ const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, sca
         color: el.color || '#1e1b4b',
         fontSize: Math.max(12, el.fontSize * scale * 0.72),
       }}
-      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 px-3.5 py-2 shadow-surface"
+      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 px-3.5 py-2 shadow-surface w-max [&_.katex-display]:my-0"
     >
       {el.label && (
-        <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
+        <div className="mb-0.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
           {el.label}
         </div>
       )}
