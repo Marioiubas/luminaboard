@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { QuizArtifact, QuizQuestion } from '../../shared/types';
+import { currentAIContext } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { QUICK_TEST_PROMPT } from '../prompts/liveLesson';
 
@@ -100,7 +101,7 @@ export function offlineQuickTest(notes: string[], count: number, rand: () => num
       shuffleOptions(
         {
           id: id('q'),
-          prompt: `Fill in the blank: ${blanked}`,
+          prompt: `${currentAIContext()?.language === 'el' ? 'Συμπληρώστε το κενό' : 'Fill in the blank'}: ${blanked}`,
           type: 'mcq',
           options: [word.toLowerCase(), ...distractors],
           correctIndex: 0,
@@ -158,8 +159,9 @@ export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArti
       .map((l) => l.replace(/^[-•]\s*/, '').trim())
       .filter(Boolean);
     questions = offlineQuickTest(noteLines, count);
-    title = req.topic ? `Quick test: ${req.topic}` : 'Quick test';
-    providerUsed = 'Offline (from your notes)';
+    const el = currentAIContext()?.language === 'el';
+    title = req.topic ? `${el ? 'Γρήγορο τεστ' : 'Quick test'}: ${req.topic}` : el ? 'Γρήγορο τεστ' : 'Quick test';
+    providerUsed = el ? 'Χωρίς σύνδεση (από τις σημειώσεις σας)' : 'Offline (from your notes)';
     if (questions.length === 0) {
       throw new Error('Quick tests need an AI key, or more lesson notes to build questions from.');
     }
@@ -173,7 +175,14 @@ export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArti
     createdAt: Date.now(),
     providerUsed,
     liveOnStudents: false,
-    sourceSummary: req.topic ? `Quick test on ${req.topic}, from this lesson.` : 'Quick test from this lesson.',
+    sourceSummary:
+      currentAIContext()?.language === 'el'
+        ? req.topic
+          ? `Γρήγορο τεστ για «${req.topic}», από αυτό το μάθημα.`
+          : 'Γρήγορο τεστ από αυτό το μάθημα.'
+        : req.topic
+          ? `Quick test on ${req.topic}, from this lesson.`
+          : 'Quick test from this lesson.',
     questions,
     revealed: false,
   };

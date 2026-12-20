@@ -27,6 +27,7 @@ import {
   TopicAnalyticsRecord,
   TranscriptSegment,
   WaitingStudent,
+  LessonLanguage,
 } from '../shared/types';
 import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
@@ -187,7 +188,10 @@ class RoomManager {
     ownerUserId?: string | null;
     /** "Try a demo" classroom. */
     demo?: boolean;
+    /** The lesson's language; AI notes, quizzes and replies use it. */
+    language?: LessonLanguage;
   }): { room: RoomState; teacherToken: string } {
+    const greek = opts?.language === 'el';
     let code = generateCode();
     while (this.rooms.has(code)) {
       code = generateCode();
@@ -198,7 +202,7 @@ class RoomManager {
       ? buildTemplatePage(opts.templateId)
       : {
           id: makeId('page'),
-          title: 'Slide 1',
+          title: greek ? 'Διαφάνεια 1' : 'Slide 1',
           background: opts?.background || 'dots',
           elements: [],
           createdAt: now,
@@ -214,8 +218,8 @@ class RoomManager {
     const teacherToken = crypto.randomBytes(16).toString('hex');
     const state: RoomState = {
       code,
-      title: opts?.title?.trim() || 'Live Classroom Session',
-      subject: opts?.subject?.trim() || 'General STEM',
+      title: opts?.title?.trim() || (greek ? 'Ζωντανό μάθημα' : 'Live Classroom Session'),
+      subject: opts?.subject?.trim() || (greek ? 'Θετικές επιστήμες' : 'General STEM'),
       createdAt: now,
       teacherConnected: false,
       pages: [initialPage],
@@ -249,6 +253,7 @@ class RoomManager {
       audioParticipants: [],
       classTimer: null,
       ...(opts?.demo ? { demo: true } : {}),
+      ...(opts?.language ? { language: opts.language } : {}),
     };
 
     this.rooms.set(code, {
@@ -372,7 +377,7 @@ class RoomManager {
   getAIContext(code: string): AIRunContext {
     const internal = this.getInternalRoom(code);
     const hint = internal ? [internal.state.title, internal.state.subject].filter(Boolean).join(' — ') : undefined;
-    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo), hint);
+    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo), hint, internal?.state.language);
   }
 
   getOwnerUserId(code: string): string | null {
@@ -1145,6 +1150,14 @@ class RoomManager {
   }
 
   // v3.0 methods
+  setRoomLanguage(code: string, language: LessonLanguage): LessonLanguage | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    room.language = language;
+    this.scheduleSave(code);
+    return room.language;
+  }
+
   setRoomLocked(code: string, locked: boolean): boolean | undefined {
     const room = this.getRoom(code);
     if (!room) return undefined;

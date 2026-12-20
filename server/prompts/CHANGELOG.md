@@ -18,3 +18,4 @@ To change a prompt:
 | `quick-test@2026-12-20.1` | Moved into `server/prompts/` unchanged (written in Phase 3). |
 | `lesson-memory@2026-12-20.1` | New: turns a finished lesson into a short summary, the terms the teacher taught and the mistakes students made, with no student names. |
 | `memory-block@2026-12-20.1` | New: the heading in front of the school memory added to AI requests; tells the model to use it only where it fits and never mention it. |
+| `language@2026-12-20.1` | New: when the lesson is in Greek, every reader-facing string is Greek (JSON keys stay English), with Λύκειο notation: ημ/συν/εφ/σφ, decimal comma, υ/α symbols, SI units. |

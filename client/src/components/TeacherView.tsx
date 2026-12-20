@@ -41,6 +41,8 @@ import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { splitWakePhrase } from '../utils/wakePhrase';
+import { getLang, t, tn } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
@@ -227,6 +229,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     } catch {
       // storage unavailable
     }
+    if (getLang() === 'el') return 'el-GR';
     const nav = typeof navigator !== 'undefined' ? navigator.language : 'en-US';
     const exact = SPEECH_LANGUAGES.find((l) => l.code.toLowerCase() === nav.toLowerCase());
     const sameLang = SPEECH_LANGUAGES.find((l) => l.code.slice(0, 2) === nav.slice(0, 2).toLowerCase());
@@ -453,8 +456,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!enabled) setLastHeard('');
     send({ type: 'live:notes_toggle', enabled });
   };
+  // Older classrooms have no lesson language yet: take it from the language the teacher speaks.
+  const roomHasLanguage = Boolean(roomState?.language);
+  const roomLoaded = Boolean(roomState);
+  useEffect(() => {
+    if (!roomLoaded || roomHasLanguage || !connected) return;
+    const lower = speechLang.toLowerCase();
+    const lessonLang = lower.startsWith('el') ? 'el' : lower.startsWith('en') ? 'en' : null;
+    if (lessonLang) send({ type: 'room:set_language', language: lessonLang });
+  }, [roomLoaded, roomHasLanguage, connected, speechLang, send]);
+
   const changeSpeechLang = (lang: string) => {
     setSpeechLang(lang);
+    // Lumina writes the notes and quick tests in the language the teacher speaks.
+    const lessonLang = lang.toLowerCase().startsWith('el') ? 'el' : lang.toLowerCase().startsWith('en') ? 'en' : null;
+    if (lessonLang && roomState?.language !== lessonLang && roomState) send({ type: 'room:set_language', language: lessonLang });
     try {
       window.localStorage.setItem('lumina.speechLang', lang);
     } catch {

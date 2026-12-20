@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Request } from 'express';
-import type { AIUsageStatus } from '../shared/types';
+import { normalizeLessonLanguage, type AIUsageStatus, type LessonLanguage } from '../shared/types';
 import type { RequestWithAuth } from './security';
 
 /**
@@ -21,6 +21,8 @@ export interface AIRunContext {
   teacherUserId?: string | null;
   /** The lesson's title and subject, used to pick the school memory that fits. */
   memoryHint?: string;
+  /** The lesson's (or the teacher's screen) language: AI text is written in it. */
+  language?: LessonLanguage;
 }
 
 const als = new AsyncLocalStorage<AIRunContext>();
@@ -63,7 +65,8 @@ export function contextForRoom(
   roomCode: string,
   ownerUserId: string | null | undefined,
   demo = false,
-  memoryHint?: string
+  memoryHint?: string,
+  language?: LessonLanguage
 ): AIRunContext {
   const school = schoolForUser(ownerUserId);
   return {
@@ -72,13 +75,14 @@ export function contextForRoom(
     demo,
     teacherUserId: ownerUserId ?? null,
     memoryHint,
+    language,
   };
 }
 
 export function contextForRequest(
   req: Request,
   fallbackIp: string,
-  room?: { code: string; ownerUserId?: string | null; demo?: boolean; memoryHint?: string }
+  room?: { code: string; ownerUserId?: string | null; demo?: boolean; memoryHint?: string; language?: LessonLanguage }
 ): AIRunContext {
   const user = (req as RequestWithAuth).authUser;
   const school = schoolForUser(user?.id) ?? (room ? schoolForUser(room.ownerUserId) : null);
@@ -88,6 +92,7 @@ export function contextForRequest(
     demo: Boolean(room?.demo),
     teacherUserId: user?.id ?? room?.ownerUserId ?? null,
     memoryHint: room?.memoryHint,
+    language: room?.language ?? normalizeLessonLanguage(req.get?.('x-lumina-lang')),
   };
 }
 

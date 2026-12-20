@@ -726,6 +726,16 @@ export interface ClassTimerState {
   endsAt: number | null;
 }
 
+/** Languages Lumina teaches in. Greek is the pilot language. */
+export type LessonLanguage = 'en' | 'el';
+export const LESSON_LANGUAGES: LessonLanguage[] = ['el', 'en'];
+export function normalizeLessonLanguage(value: unknown): LessonLanguage | undefined {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v.startsWith('el') || v === 'gr' || v === 'greek') return 'el';
+  if (v.startsWith('en') || v === 'english') return 'en';
+  return undefined;
+}
+
 export interface RoomState {
   code: string;
   title: string;
@@ -755,6 +765,8 @@ export interface RoomState {
   liveNotes?: LiveNotesState;
   /** A "Try a demo" classroom: sample content is allowed when the AI can't answer. */
   demo?: boolean;
+  /** The lesson's language ('el' Greek, 'en' English): the AI writes notes, quizzes and replies in it. */
+  language?: LessonLanguage;
   // v3.0 state
   sessionMode: SessionMode;
   courseId: string | null;
@@ -812,6 +824,8 @@ export type ClientWSMessage =
       clientId: string;
       name: string;
       teacherToken?: string;
+      /** The language of this person's screen; server messages to them use it. */
+      lang?: string;
     }
   | {
       type: 'board:stroke_start';
@@ -1050,6 +1064,10 @@ export type ClientWSMessage =
       locked: boolean;
     }
   | {
+      type: 'room:set_language';
+      language: LessonLanguage;
+    }
+  | {
       type: 'room:admit_student';
       clientId: string;
       admit: boolean;
@@ -1276,6 +1294,10 @@ export type ServerWSMessage =
   | {
       type: 'room:lock_updated';
       locked: boolean;
+    }
+  | {
+      type: 'room:language_updated';
+      language: LessonLanguage;
     }
   | {
       type: 'room:waiting_status';

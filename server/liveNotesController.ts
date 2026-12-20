@@ -4,6 +4,7 @@ import { renderLiveNotesPages } from './liveNotesLayout';
 import { roomManager } from './roomManager';
 import { runWithAIContext } from './aiContext';
 import { getTeacherPrefs } from './schoolMemory';
+import { translate } from './i18n';
 
 type Broadcast = (roomCode: string, msg: ServerWSMessage) => void;
 
@@ -49,7 +50,7 @@ export function createLiveNotesController(broadcast: Broadcast) {
     const room = roomManager.getRoom(code);
     if (!room) return;
     const existing = notesPages(code);
-    const pages = renderLiveNotesPages(doc, existing, { lessonTitle: room.title });
+    const pages = renderLiveNotesPages(doc, existing, { lessonTitle: room.title, language: room.language });
     const keepIds = new Set(pages.map((p) => p.id));
     const stale = existing.filter((p) => !keepIds.has(p.id));
 
@@ -177,7 +178,7 @@ export function createLiveNotesController(broadcast: Broadcast) {
       const message = err instanceof Error ? err.message : 'Note-taking failed';
       const latest = roomManager.getLiveNotes(code);
       roomManager.updateLiveNotes(code, {
-        lastError: message.slice(0, 200),
+        lastError: translate(roomManager.getRoom(code)?.language, message).slice(0, 200),
         processedUntil: latest?.lastError ? Math.max(latest.processedUntil, until) : latest?.processedUntil ?? 0,
       });
     } finally {

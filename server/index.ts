@@ -115,6 +115,8 @@ import {
 } from './schoolMemory';
 import { learnFromLesson } from './ai/lessonMemoryEngine';
 import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } from '../shared/types';
+import { normalizeLessonLanguage } from '../shared/types';
+import { translateResponses } from './i18n';
 import { attachWebSocketServer } from './wsHandler';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -132,6 +134,7 @@ if (trustProxyEnabled) {
 app.use(securityHeadersMiddleware);
 app.use(createCorsMiddleware());
 app.use(express.json({ limit: '15mb' }));
+app.use(translateResponses);
 app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
 
@@ -152,6 +155,7 @@ function resolveAIContext(req: express.Request): AIRunContext {
           ownerUserId: roomManager.getOwnerUserId(room.code),
           demo: room.demo,
           memoryHint: [room.title, room.subject].filter(Boolean).join(' — '),
+          language: room.language,
         }
       : undefined
   );
@@ -581,8 +585,10 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     coDrawEnabled,
     background,
     demo,
+    language,
   } = (req.body || {}) as {
     demo?: boolean;
+    language?: string;
     title?: string;
     subject?: string;
     templateId?: TemplateId;
@@ -604,6 +610,7 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     background,
     ownerUserId: authReq.authUser?.id || null,
     demo: demo === true,
+    language: normalizeLessonLanguage(language) ?? normalizeLessonLanguage(req.get('x-lumina-lang')),
   });
   res.status(201).json({ room, teacherToken });
 });

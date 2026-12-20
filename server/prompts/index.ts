@@ -1,7 +1,9 @@
 import { LUMINA_CORE_PROMPT_VERSION } from './core';
+import { LANGUAGE_PROMPT_VERSION } from './language';
 import { LESSON_MEMORY_PROMPT_VERSION, MEMORY_BLOCK_VERSION } from './memory';
 import { LIVE_NOTES_PROMPT_VERSION, QUICK_TEST_PROMPT_VERSION, VOICE_COMMANDS_PROMPT_VERSION } from './liveLesson';
 
+export { languageInstruction, languageName } from './language';
 export { LUMINA_CORE_PROMPT, LUMINA_CORE_PROMPT_VERSION, withCorePrompt } from './core';
 
 /** The prompt versions this server runs, shown in /api/health so a change can be traced. */
@@ -12,4 +14,5 @@ export const PROMPT_VERSIONS = {
   quickTest: QUICK_TEST_PROMPT_VERSION,
   lessonMemory: LESSON_MEMORY_PROMPT_VERSION,
   memoryBlock: MEMORY_BLOCK_VERSION,
+  language: LANGUAGE_PROMPT_VERSION,
 } as const;

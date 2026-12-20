@@ -1,6 +1,8 @@
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
+import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
+import { translateFields } from './i18n';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand } from './ai/voiceCommandEngine';
@@ -68,9 +70,18 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   const clientMetaMap = new Map<WebSocket, ClientMeta>();
   const roomSockets = new Map<string, Set<WebSocket>>();
 
+  /** The screen language each socket asked for (server messages to it are translated). */
+  const socketLang = new WeakMap<WebSocket, LessonLanguage>();
+  function languageFor(ws: WebSocket): LessonLanguage | undefined {
+    const own = socketLang.get(ws);
+    if (own) return own;
+    const meta = clientMetaMap.get(ws);
+    return meta ? roomManager.getRoom(meta.roomCode)?.language : undefined;
+  }
+
   function send(ws: WebSocket, msg: ServerWSMessage): void {
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
+      ws.send(JSON.stringify(translateFields(languageFor(ws), msg)));
     }
   }
 
@@ -78,9 +89,21 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
     const payload = JSON.stringify(msg);
+    const roomLang = roomManager.getRoom(roomCode)?.language;
+    const translated = new Map<LessonLanguage | undefined, string>();
     for (const sock of sockets) {
       if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
-        sock.send(payload);
+        const lang = socketLang.get(sock) ?? roomLang;
+        if (lang !== 'el') {
+          sock.send(payload);
+          continue;
+        }
+        let text = translated.get(lang);
+        if (text === undefined) {
+          text = JSON.stringify(translateFields(lang, msg));
+          translated.set(lang, text);
+        }
+        sock.send(text);
       }
     }
   }
@@ -100,6 +123,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       }
 
       if (msg.type === 'room:join') {
+        const joinLang = normalizeLessonLanguage(msg.lang);
+        if (joinLang) socketLang.set(ws, joinLang);
         const roomCode = msg.roomCode.trim().toUpperCase();
         const room = roomManager.getRoom(roomCode);
         if (!room) {
@@ -839,6 +864,14 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               intelligence: intel,
             });
           }
+          break;
+        }
+        case 'room:set_language': {
+          if (!isTeacher) return;
+          const language = normalizeLessonLanguage(msg.language);
+          if (!language) return;
+          const updated = roomManager.setRoomLanguage(roomCode, language);
+          if (updated) broadcastToRoom(roomCode, { type: 'room:language_updated', language: updated });
           break;
         }
         case 'room:lock': {
