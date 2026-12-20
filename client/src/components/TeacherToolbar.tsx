@@ -72,6 +72,8 @@ interface TeacherToolbarProps {
   onManualSnapshot?: () => void;
   onPinSubjectToolkit?: (kind: SubjectWidgetKind) => void;
   onOpenBookImporter?: () => void;
+  /** Opens AI theme grouping for the sticky notes on this slide. */
+  onGroupStickies?: () => void;
   hideHeatmap?: boolean;
 }
 
@@ -204,6 +206,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onManualSnapshot,
   onPinSubjectToolkit,
   onOpenBookImporter,
+  onGroupStickies,
   hideHeatmap = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -427,6 +430,19 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   />
                 ))}
               </div>
+              {onGroupStickies && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onGroupStickies();
+                  }}
+                  className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <Shapes className="h-3.5 w-3.5" />
+                  Group notes by theme
+                </button>
+              )}
             </div>
           )}
         </div>

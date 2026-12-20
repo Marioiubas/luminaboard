@@ -12,10 +12,13 @@ import {
   AssessmentMode,
   BoardBackground,
   BoardPage,
+  ClusterRequest,
   CopilotRequest,
   CourseProfile,
   DifficultyLevel,
   ExplainStyle,
+  HandoutPageInput,
+  HandoutRequest,
   HomeworkSubmission,
   PinnedWidget,
   QuestionBankItem,
@@ -56,8 +59,10 @@ import {
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
+import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
 import { testGeminiConnection } from './ai/geminiClient';
+import { generateLessonHandout } from './ai/handoutEngine';
 import { analyzeClassroomAudioAndState, buildEndOfClassDigest } from './ai/listenerEngine';
 import {
   buildAnkiTsv,
@@ -384,6 +389,94 @@ app.post('/api/ai/copilot', aiRateLimiter, async (req, res) => {
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Teaching Copilot failed to respond.',
+    });
+  }
+});
+
+const asTrimmedString = (value: unknown, max: number): string | undefined =>
+  typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined;
+
+app.post('/api/ai/cluster', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as Partial<ClusterRequest>;
+    const seen = new Set<string>();
+    const notes = (Array.isArray(body.notes) ? body.notes : [])
+      .filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string')
+      .map((n) => ({ id: n.id.slice(0, 80), text: n.text.replace(/\s+/g, ' ').trim().slice(0, 400) }))
+      .filter((n) => n.text && !seen.has(n.id) && seen.add(n.id))
+      .slice(0, 80);
+    if (notes.length < 3) {
+      res.status(400).json({ error: 'Add at least 3 sticky notes with text to group them.' });
+      return;
+    }
+    const groupCount =
+      typeof body.groupCount === 'number' && Number.isInteger(body.groupCount) && body.groupCount >= 2 && body.groupCount <= 8
+        ? body.groupCount
+        : undefined;
+    const response = await clusterStickyNotes({
+      notes,
+      groupCount,
+      prompt: asTrimmedString(body.prompt, 300),
+      subject: asTrimmedString(body.subject, 120),
+      roomTitle: asTrimmedString(body.roomTitle, 160),
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json({ response });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Could not group the sticky notes.',
+    });
+  }
+});
+
+app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as Partial<HandoutRequest>;
+    const pages: HandoutPageInput[] = (Array.isArray(body.pages) ? body.pages : [])
+      .filter((p) => p && typeof p === 'object')
+      .slice(0, 30)
+      .map((p, i) => ({
+        title: asTrimmedString(p.title, 120) || `Slide ${i + 1}`,
+        texts: (Array.isArray(p.texts) ? p.texts : [])
+          .filter((t): t is string => typeof t === 'string' && Boolean(t.trim()))
+          .slice(0, 60)
+          .map((t) => t.trim().slice(0, 600)),
+        formulas: (Array.isArray(p.formulas) ? p.formulas : [])
+          .filter((f): f is string => typeof f === 'string' && Boolean(f.trim()))
+          .slice(0, 30)
+          .map((f) => f.trim().slice(0, 400)),
+      }));
+    if (pages.length === 0) {
+      res.status(400).json({ error: 'There are no slides to build a handout from.' });
+      return;
+    }
+    const imageBase64 =
+      typeof body.imageBase64 === 'string' && body.imageBase64.startsWith('data:image/') ? body.imageBase64 : undefined;
+    const handout = await generateLessonHandout({
+      pages,
+      imageBase64,
+      includePractice: body.includePractice !== false,
+      focus: asTrimmedString(body.focus, 300),
+      subject: asTrimmedString(body.subject, 120),
+      roomTitle: asTrimmedString(body.roomTitle, 160),
+      gradeLevel:
+        body.gradeLevel && ['middle', 'high_ap', 'university', 'all'].includes(body.gradeLevel)
+          ? body.gradeLevel
+          : undefined,
+      provider: body.provider,
+      geminiKey: body.geminiKey,
+      geminiModel: body.geminiModel,
+      anthropicKey: body.anthropicKey,
+      anthropicModel: body.anthropicModel,
+    });
+    res.json({ handout });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Could not build the handout.',
     });
   }
 });

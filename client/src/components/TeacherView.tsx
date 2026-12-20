@@ -5,16 +5,19 @@ import {
   AISettings,
   BoardBackground,
   BoardElement,
+  BoardPage,
   BoardTool,
   CopilotResponse,
   ImageElement,
   MathElement,
+  NotesArtifact,
   PinnedWidget,
   Point,
   StickyColor,
   StrokeElement,
   SubjectWidgetKind,
   TemplateId,
+  TextElement,
   TimelineSnapshot,
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
@@ -42,12 +45,14 @@ import { ClassTimerWidget } from './ClassTimerWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
 import { GuidedTourModal } from './GuidedTourModal';
+import { HandoutModal } from './HandoutModal';
 import { InsightsDigestModal } from './InsightsDigestModal';
 import { JoinRoomModal } from './JoinRoomModal';
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
 import { QuestionBankModal } from './QuestionBankModal';
 import { RecapHomeworkModal } from './RecapHomeworkModal';
 import { StudyPackModal } from './StudyPackModal';
+import { ClusterApplyHere, StickyClusterPanel } from './StickyClusterPanel';
 import { TeacherToolbar } from './TeacherToolbar';
 import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
 import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
@@ -69,6 +74,7 @@ import {
   Cpu,
   ExternalLink,
   FileBarChart2,
+  FileText,
   HelpCircle,
   LayoutGrid,
   Loader2,
@@ -82,6 +88,7 @@ import {
   Plus,
   QrCode,
   Radio,
+  Shapes,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -145,6 +152,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showStudyPack, setShowStudyPack] = useState(false);
   const [showDigest, setShowDigest] = useState(false);
+  /** Page the sticky-grouping panel works on (stays fixed if the teacher changes slide). */
+  const [clusterPageId, setClusterPageId] = useState<string | null>(null);
+  const [showHandout, setShowHandout] = useState(false);
   const [showBookImporter, setShowBookImporter] = useState(false);
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
@@ -569,6 +579,31 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     });
   };
 
+  const openStickyGrouping = () => {
+    if (!currentPage) return;
+    setClusterPageId(currentPage.id);
+  };
+
+  const applyClusterHere = ({ pageId, notes, decorations }: ClusterApplyHere) => {
+    if (currentPage?.id === pageId) createSnapshot(`${currentPage.title} • Before grouping`, true);
+    decorations.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+    notes.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+  };
+
+  const undoClusterHere = (pageId: string, originals: TextElement[], decorationIds: string[]) => {
+    originals.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+    decorationIds.forEach((elementId) => send({ type: 'board:element_delete', pageId, elementId }));
+  };
+
+  const addClusterSlide = (page: BoardPage) => {
+    if (currentPage) createSnapshot(currentPage.title, true);
+    send({ type: 'board:smart_slides_add', pages: [page] });
+  };
+
+  const shareHandoutWithClass = (artifact: NotesArtifact) => {
+    send({ type: 'ai:publish_artifact', artifact });
+  };
+
   const getBoardContext = (): CaptureResult | null =>
     canvasHandleRef.current?.captureCompositePng(undefined, 1100) ?? null;
 
@@ -614,6 +649,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         showInviteModal ||
         showStudyPack ||
         showDigest ||
+        showHandout ||
         showBookImporter ||
         showRecapModal ||
         showMiniBoards ||
@@ -670,6 +706,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     showInviteModal,
     showStudyPack,
     showDigest,
+    showHandout,
     showBookImporter,
     showRecapModal,
     showMiniBoards,
@@ -1116,6 +1153,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <BookOpen className="w-4 h-4 text-emerald-700" />
                   Export Study Pack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowHandout(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <FileText className="w-4 h-4 text-emerald-700" />
+                  Lesson Handout (Print / PDF)
                 </button>
               </div>
             )}
@@ -1585,6 +1633,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onManualSnapshot={() => createSnapshot(`${currentPage.title} • Checkpoint`, false)}
               onPinSubjectToolkit={pinSubjectToolkit}
               onOpenBookImporter={() => setShowBookImporter(true)}
+              onGroupStickies={openStickyGrouping}
             />
           </div>
         </div>
@@ -1662,6 +1711,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 onBuildSlides={buildCopilotSlides}
                 onMakeQuiz={quizFromCopilot}
                 onOpenSettings={() => setShowAISettings(true)}
+                onGroupStickies={openStickyGrouping}
+                onMakeHandout={() => setShowHandout(true)}
               />
             </div>
 
@@ -1763,6 +1814,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                           {btn.label}
                         </GenerateButton>
                       ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={openStickyGrouping}
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        <Shapes className="h-3.5 w-3.5" />
+                        Group stickies
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowHandout(true)}
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        Lesson handout
+                      </button>
                     </div>
                     <button
                       type="button"
@@ -2113,6 +2182,39 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         <InsightsDigestModal roomCode={roomState.code} onClose={() => setShowDigest(false)} />
       )}
 
+      {showHandout && currentPage && (
+        <HandoutModal
+          pages={roomState.pages}
+          currentPageId={currentPage.id}
+          roomTitle={roomState.title}
+          subject={roomState.subject}
+          classCode={roomState.code}
+          aiSettings={aiSettings}
+          providerLabel={providerShortLabel}
+          onShareToClass={shareHandoutWithClass}
+          onClose={() => setShowHandout(false)}
+        />
+      )}
+
+      {clusterPageId &&
+        (() => {
+          const clusterPage = roomState.pages.find((p) => p.id === clusterPageId);
+          if (!clusterPage) return null;
+          return (
+            <StickyClusterPanel
+              page={clusterPage}
+              subject={roomState.subject}
+              roomTitle={roomState.title}
+              aiSettings={aiSettings}
+              providerLabel={providerShortLabel}
+              onApplyHere={applyClusterHere}
+              onUndoHere={undoClusterHere}
+              onAddSlide={addClusterSlide}
+              onClose={() => setClusterPageId(null)}
+            />
+          );
+        })()}
+
       <BookPaperImportModal
         isOpen={showBookImporter}
         subjectDefault={roomState.subject}
@@ -2221,6 +2323,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               setSidebarOpen(true);
               setSidebarTab('copilot');
             },
+          },
+          {
+            id: 't-cluster',
+            label: 'Group Sticky Notes by Theme',
+            description: 'AI names the themes in a brainstorm and arranges the notes into labelled columns',
+            group: 'AI Studio',
+            icon: <Shapes className="h-3.5 w-3.5" />,
+            onSelect: openStickyGrouping,
+          },
+          {
+            id: 't-handout',
+            label: 'Make Lesson Handout',
+            description: 'Turn the slides into printable revision notes with practice questions',
+            group: 'AI Studio',
+            icon: <FileText className="h-3.5 w-3.5" />,
+            onSelect: () => setShowHandout(true),
           },
           {
             id: 't-quiz',

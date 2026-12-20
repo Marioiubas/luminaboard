@@ -1500,3 +1500,93 @@ export interface CopilotRequest {
   anthropicKey?: string;
   anthropicModel?: string;
 }
+
+// Sticky-note theme grouping ("cluster" a brainstorm or exit tickets)
+export interface ClusterNote {
+  id: string;
+  text: string;
+}
+
+export interface ClusterGroup {
+  label: string;
+  /** One short sentence describing what the notes in this group have in common. */
+  summary: string;
+  noteIds: string[];
+}
+
+export interface ClusterRequest {
+  notes: ClusterNote[];
+  /** Preferred number of groups; omitted means "choose a sensible number". */
+  groupCount?: number;
+  prompt?: string;
+  subject?: string;
+  roomTitle?: string;
+  provider?: AIProviderMode;
+  geminiKey?: string;
+  geminiModel?: string;
+  anthropicKey?: string;
+  anthropicModel?: string;
+}
+
+export interface ClusterResponse {
+  id: string;
+  groups: ClusterGroup[];
+  /** One-line takeaway for the teacher (what the class focused on, what is missing). */
+  insight: string;
+  providerUsed: string;
+  createdAt: number;
+}
+
+// Board → lesson handout
+export interface HandoutPageInput {
+  title: string;
+  /** Typed text and sticky notes on the slide, roughly in reading order. */
+  texts: string[];
+  /** LaTeX of typeset formulas on the slide. */
+  formulas: string[];
+}
+
+export interface HandoutRequest {
+  pages: HandoutPageInput[];
+  /** Optional contact sheet of the slides so handwriting and diagrams can be read. */
+  imageBase64?: string;
+  includePractice?: boolean;
+  focus?: string;
+  subject?: string;
+  roomTitle?: string;
+  gradeLevel?: GradeLevel;
+  provider?: AIProviderMode;
+  geminiKey?: string;
+  geminiModel?: string;
+  anthropicKey?: string;
+  anthropicModel?: string;
+}
+
+export interface HandoutSection {
+  heading: string;
+  points: string[];
+  /** KaTeX-compatible LaTeX without $ delimiters. */
+  formulas: string[];
+}
+
+export interface HandoutKeyTerm {
+  term: string;
+  definition: string;
+}
+
+export interface HandoutPracticeItem {
+  question: string;
+  answer: string;
+}
+
+export interface LessonHandout {
+  id: string;
+  title: string;
+  overview: string;
+  sections: HandoutSection[];
+  keyTerms: HandoutKeyTerm[];
+  practice: HandoutPracticeItem[];
+  takeaways: string[];
+  providerUsed: string;
+  createdAt: number;
+}
