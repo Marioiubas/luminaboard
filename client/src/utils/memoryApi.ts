@@ -5,6 +5,7 @@ import type {
   SchoolMemoryResponse,
   TeacherPreferences,
 } from '@shared/types';
+import { t } from '../i18n';
 
 export class MemorySignInRequired extends Error {
   constructor(message: string) {
@@ -22,7 +23,7 @@ async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina c
       headers: init.body ? { 'Content-Type': 'application/json', ...(init.headers || {}) } : init.headers,
     });
   } catch {
-    throw new Error('No connection to Lumina. Check your internet and try again.');
+    throw new Error(t('No connection to Lumina. Check your internet and try again.'));
   }
   if (!res.ok) {
     let message = fallback;
@@ -42,7 +43,7 @@ async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina c
 export async function fetchMemory(): Promise<SchoolMemoryResponse> {
   const me = await call<{ user: { role?: string } | null }>('/api/auth/me').catch(() => ({ user: null }));
   if (!me.user) throw new MemorySignInRequired('Sign in to see what Lumina remembers. Memory is kept per school account.');
-  if (me.user.role === 'student') throw new Error('Only teachers can see school memory.');
+  if (me.user.role === 'student') throw new Error(t('Only teachers can see school memory.'));
   return call<SchoolMemoryResponse>('/api/memory');
 }
 

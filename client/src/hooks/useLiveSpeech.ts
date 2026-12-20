@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 
 interface SpeechAlternative {
   transcript: string;
@@ -86,7 +87,7 @@ export function useLiveSpeech(opts: {
         rec = new Ctor();
       } catch {
         setStatus('error');
-        setError('Speech recognition could not start.');
+        setError(t('Speech recognition could not start.'));
         return;
       }
       rec.continuous = true;
@@ -116,14 +117,14 @@ export function useLiveSpeech(opts: {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
           stopped = true;
           setStatus('blocked');
-          setError('Microphone access is blocked. Allow the microphone for this site, then turn Live lesson on again.');
+          setError(t('Microphone access is blocked. Allow the microphone for this site, then turn Live lesson on again.'));
           return;
         }
         if (ev.error === 'no-speech' || ev.error === 'aborted') return; // normal pauses; onend restarts
         failures += 1;
         setError(
           ev.error === 'network'
-            ? 'Speech recognition lost its connection. Retrying…'
+            ? t('Speech recognition lost its connection. Retrying…')
             : `Speech recognition stopped (${ev.error}). Retrying…`
         );
       };

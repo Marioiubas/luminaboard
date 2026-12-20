@@ -1,3 +1,4 @@
+import { t as tr } from '../i18n';
 /**
  * calcEngine — a small, safe (no eval / new Function) expression compiler used by the
  * subject toolkit widgets (graphing + scientific calculator + unit converter).
@@ -146,8 +147,8 @@ function tokenize(input: string): Token[] {
         if (s[i] === '.') dots++;
         numStr += s[i++];
       }
-      if (dots > 1) throw new CalcError(`“${numStr}” has more than one decimal point`);
-      if (numStr === '.') throw new CalcError('A decimal point needs digits');
+      if (dots > 1) throw new CalcError(tr('“{numStr}” has more than one decimal point', { numStr }));
+      if (numStr === '.') throw new CalcError(tr('A decimal point needs digits'));
       tokens.push({ type: 'num', value: Number(numStr) });
       continue;
     }
@@ -180,7 +181,7 @@ function tokenize(input: string): Token[] {
       continue;
     }
 
-    throw new CalcError(`Unexpected character “${ch}”`);
+    throw new CalcError(tr('Unexpected character “{ch}”', { ch }));
   }
 
   // Implicit multiplication: 2x, 2(x+1), (x)(y), 2π, 3sin(x), x√2, 4!2 ...
@@ -249,9 +250,9 @@ class Compiler {
     const ev = this.parseAddSub();
     const tok = this.peek();
     if (tok) {
-      if (tok.type === 'rparen') throw new CalcError('Unexpected “)” — check your brackets');
-      if (tok.type === 'comma') throw new CalcError('Unexpected comma');
-      throw new CalcError('Unexpected symbol in expression');
+      if (tok.type === 'rparen') throw new CalcError(tr('Unexpected “)” — check your brackets'));
+      if (tok.type === 'comma') throw new CalcError(tr('Unexpected comma'));
+      throw new CalcError(tr('Unexpected symbol in expression'));
     }
     return ev;
   }
@@ -327,7 +328,7 @@ class Compiler {
 
   private parsePrimary(): Evaluator {
     const tok = this.peek();
-    if (!tok) throw new CalcError('Expression is incomplete');
+    if (!tok) throw new CalcError(tr('Expression is incomplete'));
 
     if (tok.type === 'num') {
       this.pos++;
@@ -337,9 +338,9 @@ class Compiler {
 
     if (tok.type === 'lparen') {
       this.pos++;
-      if (this.peek()?.type === 'rparen') throw new CalcError('Empty brackets “()”');
+      if (this.peek()?.type === 'rparen') throw new CalcError(tr('Empty brackets “()”'));
       const inner = this.parseAddSub();
-      if (this.peek()?.type !== 'rparen') throw new CalcError('Missing closing bracket “)”');
+      if (this.peek()?.type !== 'rparen') throw new CalcError(tr('Missing closing bracket “)”'));
       this.pos++;
       return inner;
     }
@@ -351,7 +352,7 @@ class Compiler {
 
       if (fn) {
         if (this.peek()?.type !== 'lparen') {
-          throw new CalcError(`${lower} needs brackets, e.g. ${lower}(x)`);
+          throw new CalcError(tr('{lower} needs brackets, e.g. {lower2}(x)', { lower, lower2: lower }));
         }
         this.pos++;
         const args: Evaluator[] = [];
@@ -362,7 +363,7 @@ class Compiler {
             args.push(this.parseAddSub());
           }
         }
-        if (this.peek()?.type !== 'rparen') throw new CalcError(`Missing “)” after ${lower}(…`);
+        if (this.peek()?.type !== 'rparen') throw new CalcError(tr('Missing “)” after {lower}(…', { lower }));
         this.pos++;
         if (args.length < fn.minArgs || args.length > fn.maxArgs) {
           throw new CalcError(
@@ -387,12 +388,12 @@ class Compiler {
         return () => c;
       }
 
-      throw new CalcError(`Unknown name “${tok.value}”`);
+      throw new CalcError(tr('Unknown name “{value}”', { value: tok.value }));
     }
 
-    if (tok.type === 'rparen') throw new CalcError('Unexpected “)” — check your brackets');
-    if (tok.type === 'comma') throw new CalcError('Unexpected comma');
-    throw new CalcError(`Operator “${tok.value}” is missing a value`);
+    if (tok.type === 'rparen') throw new CalcError(tr('Unexpected “)” — check your brackets'));
+    if (tok.type === 'comma') throw new CalcError(tr('Unexpected comma'));
+    throw new CalcError(tr('Operator “{value}” is missing a value', { value: tok.value }));
   }
 }
 
@@ -421,7 +422,7 @@ export function compileExpression(expr: string, options: CompileOptions = {}): C
       for (const t of tokens) {
         if (t.type === 'lparen') depth++;
         else if (t.type === 'rparen') depth--;
-        if (depth < 0) throw new CalcError('Unexpected “)” — check your brackets');
+        if (depth < 0) throw new CalcError(tr('Unexpected “)” — check your brackets'));
       }
       for (let k = 0; k < depth; k++) tokens.push({ type: 'rparen' });
     }

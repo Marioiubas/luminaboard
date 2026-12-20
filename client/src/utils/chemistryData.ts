@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Element table for chemistry toolkits.
  *
@@ -209,9 +210,9 @@ const MAX_MULTIPLIER = 100000;
  */
 export function parseFormula(raw: string): ParsedFormula {
   const src = normaliseFormulaInput(raw);
-  if (!src) throw new FormulaError('Enter a chemical formula, e.g. H2O.', '', 0);
+  if (!src) throw new FormulaError(t('Enter a chemical formula, e.g. H2O.'), '', 0);
   if (src.length > MAX_FORMULA_LENGTH) {
-    throw new FormulaError(`Formula is too long (max ${MAX_FORMULA_LENGTH} characters).`, '', 0);
+    throw new FormulaError(t('Formula is too long (max {MAX_FORMULA_LENGTH} characters).', { MAX_FORMULA_LENGTH }), '', 0);
   }
 
   let i = 0;
@@ -224,8 +225,8 @@ export function parseFormula(raw: string): ParsedFormula {
     if (i === start) return null;
     const digits = src.slice(start, i);
     const n = Number(digits);
-    if (n === 0) throw new FormulaError(`Subscript "${digits}" must be 1 or more.`, digits, start);
-    if (n > MAX_MULTIPLIER) throw new FormulaError(`Number "${digits}" is too large.`, digits, start);
+    if (n === 0) throw new FormulaError(t('Subscript "{digits}" must be 1 or more.', { digits }), digits, start);
+    if (n > MAX_MULTIPLIER) throw new FormulaError(t('Number "{digits}" is too large.', { digits }), digits, start);
     return n;
   };
 
@@ -240,8 +241,8 @@ export function parseFormula(raw: string): ParsedFormula {
     }
     const text = src.slice(start, i);
     const n = Number(text);
-    if (!(n > 0)) throw new FormulaError(`Coefficient "${text}" must be greater than 0.`, text, start);
-    if (n > MAX_MULTIPLIER) throw new FormulaError(`Coefficient "${text}" is too large.`, text, start);
+    if (!(n > 0)) throw new FormulaError(t('Coefficient "{text}" must be greater than 0.', { text }), text, start);
+    if (n > MAX_MULTIPLIER) throw new FormulaError(t('Coefficient "{text}" is too large.', { text }), text, start);
     return n;
   };
 
@@ -258,23 +259,23 @@ export function parseFormula(raw: string): ParsedFormula {
 
       if (CLOSERS.has(ch)) {
         if (closer === null) {
-          throw new FormulaError(`Unexpected "${ch}" with no matching opening bracket.`, ch, i);
+          throw new FormulaError(t('Unexpected "{ch}" with no matching opening bracket.', { ch }), ch, i);
         }
         if (ch !== closer) {
           throw new FormulaError(
-            `Mismatched bracket: "${src[openIndex]}" is closed by "${ch}" (expected "${closer}").`,
+            t('Mismatched bracket: "{v}" is closed by "{ch}" (expected "{closer}").', { v: src[openIndex], ch, closer }),
             ch,
             i
           );
         }
-        if (!sawGroup) throw new FormulaError(`Empty brackets "${src[openIndex]}${ch}".`, ch, i);
+        if (!sawGroup) throw new FormulaError(t('Empty brackets "{v}{ch}".', { v: src[openIndex], ch }), ch, i);
         return local;
       }
 
       if (HYDRATE_DOTS.has(ch)) {
         if (closer !== null) {
           throw new FormulaError(
-            `Hydrate dot "${ch}" cannot appear inside brackets — close "${src[openIndex]}" first.`,
+            t('Hydrate dot "{ch}" cannot appear inside brackets — close "{v}" first.', { ch, v: src[openIndex] }),
             ch,
             i
           );
@@ -287,7 +288,7 @@ export function parseFormula(raw: string): ParsedFormula {
         i += 1;
         const inner = parseSequence(OPENERS[ch], open);
         if (i >= src.length) {
-          throw new FormulaError(`Unclosed "${ch}" — add a matching "${OPENERS[ch]}".`, ch, open);
+          throw new FormulaError(t('Unclosed "{ch}" — add a matching "{v}".', { ch, v: OPENERS[ch] }), ch, open);
         }
         i += 1; // consume closer
         const mult = readInteger() ?? 1;
@@ -305,7 +306,7 @@ export function parseFormula(raw: string): ParsedFormula {
           i += 1;
         }
         if (!ELEMENTS_BY_SYMBOL.has(sym)) {
-          throw new FormulaError(`Unknown element symbol "${sym}".`, sym, start);
+          throw new FormulaError(t('Unknown element symbol "{sym}".', { sym }), sym, start);
         }
         add(sym, readInteger() ?? 1);
         sawGroup = true;
@@ -324,7 +325,7 @@ export function parseFormula(raw: string): ParsedFormula {
           ? ` Did you mean "${single}"?`
           : '';
         throw new FormulaError(
-          `Unknown token "${word}" — symbols are case-sensitive and start with a capital letter.${hint}`,
+          t('Unknown token "{word}" — symbols are case-sensitive and start with a capital letter.{hint}', { word, hint }),
           word,
           start
         );
@@ -343,11 +344,11 @@ export function parseFormula(raw: string): ParsedFormula {
         );
       }
 
-      throw new FormulaError(`Unexpected character "${ch}".`, ch, i);
+      throw new FormulaError(t('Unexpected character "{ch}".', { ch }), ch, i);
     }
 
     if (closer !== null) {
-      throw new FormulaError(`Unclosed "${src[openIndex]}" — add a matching "${closer}".`, src[openIndex], openIndex);
+      throw new FormulaError(t('Unclosed "{v}" — add a matching "{closer}".', { v: src[openIndex], closer }), src[openIndex], openIndex);
     }
     if (!sawGroup) {
       const tok = src[i] ?? '';
@@ -372,7 +373,7 @@ export function parseFormula(raw: string): ParsedFormula {
     // src[i] is a hydrate dot
     i += 1;
     partIndex += 1;
-    if (i >= src.length) throw new FormulaError('Missing formula after the hydrate dot.', src[i - 1], i - 1);
+    if (i >= src.length) throw new FormulaError(t('Missing formula after the hydrate dot.'), src[i - 1], i - 1);
   }
 
   let molarMass = 0;

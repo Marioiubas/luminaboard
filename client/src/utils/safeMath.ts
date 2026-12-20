@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 type Token =
   | { type: 'num'; value: number }
   | { type: 'id'; value: string }
@@ -43,7 +44,7 @@ function tokenize(expr: string): Token[] {
         numStr += s[i++];
       }
       const val = Number(numStr);
-      if (!Number.isFinite(val)) throw new Error(`Invalid number: ${numStr}`);
+      if (!Number.isFinite(val)) throw new Error(t('Invalid number: {numStr}', { numStr }));
       tokens.push({ type: 'num', value: val });
       continue;
     }
@@ -81,7 +82,7 @@ function tokenize(expr: string): Token[] {
       continue;
     }
 
-    throw new Error(`Unexpected character: ${ch}`);
+    throw new Error(t('Unexpected character: {ch}', { ch }));
   }
 
   // Insert implicit multiplication tokens where appropriate (e.g. 2x, 2(x+1), (x)(y))
@@ -125,7 +126,7 @@ class Parser {
   parse(): number {
     const res = this.parseAddSub();
     if (this.pos < this.tokens.length) {
-      throw new Error('Unexpected trailing token');
+      throw new Error(t('Unexpected trailing token'));
     }
     return res;
   }
@@ -183,7 +184,7 @@ class Parser {
 
   private parsePrimary(): number {
     const tok = this.peek();
-    if (!tok) throw new Error('Unexpected end of expression');
+    if (!tok) throw new Error(t('Unexpected end of expression'));
 
     if (tok.type === 'num') {
       this.consume();
@@ -194,7 +195,7 @@ class Parser {
       this.consume();
       const val = this.parseAddSub();
       if (this.peek()?.type !== 'rparen') {
-        throw new Error('Missing closing parenthesis');
+        throw new Error(t('Missing closing parenthesis'));
       }
       this.consume();
       return val;
@@ -216,7 +217,7 @@ class Parser {
           }
         }
         if (this.peek()?.type !== 'rparen') {
-          throw new Error('Missing closing parenthesis after function args');
+          throw new Error(t('Missing closing parenthesis after function args'));
         }
         this.consume();
         return this.evalFunc(lower, args);
@@ -227,10 +228,10 @@ class Parser {
       if (lower === 'pi') return Math.PI;
       if (lower === 'e') return Math.E;
       if (lower === 'tau') return Math.PI * 2;
-      throw new Error(`Unknown variable: ${name}`);
+      throw new Error(t('Unknown variable: {name}', { name }));
     }
 
-    throw new Error('Invalid expression token');
+    throw new Error(t('Invalid expression token'));
   }
 
   private evalFunc(fn: string, args: number[]): number {
@@ -270,7 +271,7 @@ class Parser {
       case 'max':
         return args.length >= 2 ? Math.max(a, b) : Math.max(...args);
       default:
-        throw new Error(`Unsupported function: ${fn}`);
+        throw new Error(t('Unsupported function: {fn}', { fn }));
     }
   }
 }
