@@ -236,7 +236,25 @@ export interface VoicePlanResult {
   providerUsed: string | null;
 }
 
+/**
+ * Greek speech says function names as letters: «εφ του χι» is f(x), «γκι του χι» g(x),
+ * «εφ τόνος του χι» f′(x). Without this the AI often reads «εφ» as the tangent function.
+ * The tangent itself is said «εφαπτομένη» or «εφ χι» (no «του»), which is left alone.
+ */
+export function spokenFunctionNames(text: string): string {
+  const v = '(χι|χ|x|τι|t)';
+  const name: Record<string, string> = { 'εφ': 'f', 'γκι': 'g', 'γκ': 'g', 'τζι': 'g', 'έιτς': 'h' };
+  return text.replace(
+    new RegExp(`(?<![\\p{L}])(εφ|γκι|γκ|τζι|έιτς)(\\s+(?:τόνος|τονούμενο))?\\s+του\\s+${v}(?![\\p{L}])`, 'giu'),
+    (_m, f: string, prime: string | undefined, x: string) => {
+      const arg = /^(χι|χ|x)$/i.test(x) ? 'x' : 't';
+      return `${name[f.toLowerCase()]}${prime ? '′' : ''}(${arg})`;
+    }
+  );
+}
+
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
+  req = { ...req, text: spokenFunctionNames(req.text) };
   const subject = req.room.subject;
   const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
   const styled = ruled ? ruleNeedsPlanner(req.text, ruled.kind) : false;

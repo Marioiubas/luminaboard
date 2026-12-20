@@ -176,3 +176,12 @@ test('a plain shape goes to the planner, a real diagram keeps its rule', async (
   assert.equal(ruleNeedsPlanner('write energy is conserved', 'write_on_board'), false);
   assert.equal(ruleNeedsPlanner('write energy is conserved in red', 'write_on_board'), true);
 });
+
+test('spoken function names become f(x), the tangent εφ stays', async () => {
+  const { spokenFunctionNames } = await import('../server/ai/voiceCommandEngine');
+  assert.equal(spokenFunctionNames('σχεδίασε την εφ του χι ίσον χι στο τετράγωνο'), 'σχεδίασε την f(x) ίσον χι στο τετράγωνο');
+  assert.equal(spokenFunctionNames('γράψε την εφ τόνος του χι'), 'γράψε την f′(x)');
+  assert.equal(spokenFunctionNames('η γκι του τι'), 'η g(t)');
+  assert.equal(spokenFunctionNames('σχεδίασε την εφ χι'), 'σχεδίασε την εφ χι');
+  assert.equal(spokenFunctionNames('η εφαπτομένη του κύκλου'), 'η εφαπτομένη του κύκλου');
+});
