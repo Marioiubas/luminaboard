@@ -139,3 +139,42 @@ The card shows "Working on it…" from the moment the teacher pauses.
 3. **Cost.** Each free-speech command uses one call to the fast model; the common phrases cost
    nothing. The tool list makes each call longer, but it is cached. Step 11-E measures the real
    cost per lesson from the AI usage log before this goes to schools.
+
+## Built as (Phase 11)
+
+- **Decisions used:** answers on screen only; «ναι» before anything that reaches students (when
+  the teacher's "ask before sending" setting is on), and always before deleting a slide, clearing
+  the board, wiping mini-boards, locking the room or turning on exam mode. Unlocking and turning
+  exam mode off run at once.
+- **Tool list:** `shared/voiceTools.ts` holds 52 actions. The planner prompt
+  (`voice-commands@2026-12-20.5`) is generated from it, and the same entries check every step the
+  model returns: wrong types are dropped, numbers clamped, words mapped to the list they belong to
+  (a yellow sticky is `amber`, a circle is `ellipse`), and a step missing what it needs becomes a
+  question instead of a guess.
+- **Board summary:** `server/ai/voiceContext.ts` gives the model the slides, the open slide's items
+  as `#1…#30` (newest marked), students online / waiting / signalling trouble, poll, timer, Q&A
+  (`q1…`), locks and Lumina's last three actions. `#3`, `q2` and student names are turned into real
+  ids on the server; a name or item that isn't there becomes an honest "I couldn't find…".
+- **Routing:** the instant rules still answer the common phrases. A sentence with "and / then /
+  και / μετά", or a "write" with a colour, size or place in it, goes to the planner. Without an AI
+  key the plain rules keep working.
+- **Running a plan:** up to 5 steps, one after another, each seeing the board as the step before
+  left it. A step that needs «ναι» pauses the plan; «όχι» (or no answer in 30 s) stops the rest.
+  One toast sums up the sentence and one Undo takes all of it back.
+- **Cheat-sheet:** hand-written examples for the new tools (Greek and English), not generated
+  from the tool list: generated lines read worse than examples a teacher would actually say.
+
+### Checks
+
+- Unit tests: 37/37 (tool list vs prompt, sanitizing and aliases, plan cap, board summary refs,
+  name and ref resolution, routing).
+- E2E `p11-tools` (simulated microphone, Greek and English, 64/64): colour/size/place in one
+  sentence; two edits to "it" with one undo; circle with label (not a diagram); sticky note;
+  delete by ref; new slide + background in one sentence; rename; delete slide after «ναι»; lock +
+  timer plan stopped by «όχι» and run by «ναι»; pause/resume timer; chalk to a named student +
+  co-draw; poll open/close; exam mode after «ναι»; an on-screen answer that leaves the board alone;
+  recent actions sent with every command. The planner's replies are scripted in this test because
+  the dev server has no AI key; rules, confirmations and every board change are real.
+- Still to do after deploy: real Greek and English sentences against the live server, with the
+  times (target under 1.5 s for one step, under 2.5 s for several) and the cost per lesson from
+  the AI usage log.

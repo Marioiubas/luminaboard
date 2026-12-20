@@ -25,6 +25,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
       { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide'), tryable: true },
       { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words'), tryable: true },
+      { say: t('Lumina, write “Newton’s laws” in red at the top'), does: t('Colour, size and place, all in one sentence') },
+      { say: t('Lumina, make it bigger and move it to the left'), does: t('Changes what you just made, or “the second line”') },
     ],
   },
   {
@@ -34,6 +36,9 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
       { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
       { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
+      { say: t('Lumina, ask the class which force is bigger, A or B'), does: t('Starts a poll (asks “yes” first)') },
+      { say: t('Lumina, give Maria the chalk'), does: t('Lets one student write on the board') },
+      { say: t('Lumina, lock the room'), does: t('Also exam mode, pause the timer, let students in') },
     ],
   },
   {
@@ -51,6 +56,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
       { say: t('Lumina, undo'), does: t('Takes back the last voice action'), tryable: true },
       { say: t('Lumina, clear the board'), does: t('Wipes this slide (undo brings it back)') },
+      { say: t('Lumina, who hasn’t voted yet?'), does: t('Answers from the board and the class, on screen') },
+      { say: t('Lumina, new slide called Forces and start a five minute timer'), does: t('Several things in one go; one undo takes them all back') },
     ],
   },
 ];

@@ -45,7 +45,7 @@ import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
+import { recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
 import { VoiceCheatSheet, VoiceLogEntry } from './VoiceCheatSheet';
 import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
@@ -122,6 +122,8 @@ import {
   Sigma,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
+import { moveToRegion, regionPoint, restyleElement, retextElement, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
 
 interface TeacherViewProps {
   roomCode: string;
@@ -284,6 +286,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [voiceToasts, setVoiceToasts] = useState<VoiceToast[]>([]);
   // What Lumina heard and did, kept after the toasts fade (the cheat-sheet and the Live lesson panel show it).
   const [voiceLog, setVoiceLog] = useState<VoiceLogEntry[]>([]);
+  const voiceLogRef = useRef<VoiceLogEntry[]>([]);
+  voiceLogRef.current = voiceLog;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const closeCheatSheet = useCallback(() => setCheatSheetOpen(false), []);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -401,16 +405,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!text) return;
     const id = `vc-${Math.random().toString(36).slice(2, 10)}`;
     const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
-    setVoiceToasts((prev) => [
-      ...prev.slice(-2),
-      { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() },
-    ]);
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     send({
       type: 'live:command',
       id,
       text,
-      context: { openArtifactTitle: openedArtifactTitleRef.current, pendingConfirmation: pending?.title },
+      context: {
+        openArtifactTitle: openedArtifactTitleRef.current,
+        pendingConfirmation: pending?.title,
+        recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
+      },
     });
     // If the answer never comes (connection dropped), don't leave a spinner forever.
     voiceTimersRef.current.set(
@@ -470,12 +475,64 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     runQuickTestResultRef.current?.(quickTestResult);
   }, [quickTestResult]);
   const runVoiceActionRef = useRef<((r: VoiceCommandResult) => void) | null>(null);
+  /**
+   * Several steps from one sentence ("write X in red, then a quiz"). Each step runs on the board as
+   * it is after the step before (the server's echo is awaited), a step that needs a yes pauses the
+   * plan until it is answered, and one Undo takes back the whole sentence.
+   */
+  const runVoicePlan = async (result: VoiceCommandResult) => {
+    const steps = result.steps || [result.action];
+    const id = result.id;
+    const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+    const toastOf = (tid: string) => voiceToastsRef.current.find((x) => x.id === tid);
+    patchVoiceToast(id, { status: 'thinking', title: tr('Doing {n} things…', { n: steps.length }), detail: result.say });
+    const outcomes: Array<{ title: string; status: VoiceToastStatus }> = [];
+    const undos: Array<() => void> = [];
+    let stopped = false;
+    for (let i = 0; i < steps.length && !stopped; i++) {
+      const subId = `${id}~${i + 1}`;
+      setVoiceToasts((prev) => [...prev, { id: subId, heard: '', status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), step: true }]);
+      await sleep(0);
+      const before = roomStateRef.current;
+      runVoiceActionRef.current?.({ ...result, id: subId, action: steps[i], steps: undefined });
+      // Quick steps finish at once; slow ones (a quiz, a simulation) carry on in the background.
+      // The toast reaches the ref only after React renders, so "not there yet" also means waiting.
+      for (let waited = 0; waited < 2500; waited += 60) {
+        const status = toastOf(subId)?.status;
+        if (status && status !== 'thinking') break;
+        await sleep(60);
+      }
+      // A step that needs a yes holds the rest of the plan until the teacher answers.
+      for (let waited = 0; waited < 30000 && toastOf(subId)?.status === 'confirm'; waited += 150) await sleep(150);
+      const toast = toastOf(subId);
+      // A "no" (or no answer) to one step stops the rest: they were meant to follow it.
+      if (!toast || toast.status === 'confirm' || toast.cancelled) stopped = true;
+      if (toast?.status === 'done') {
+        // Let the server's echo arrive so the next step sees this one's result.
+        for (let waited = 0; waited < 900 && roomStateRef.current === before; waited += 40) await sleep(40);
+        await sleep(60);
+      }
+      if (toast?.status === 'error') stopped = true;
+      outcomes.push({ title: toast?.title || tr('Cancelled'), status: toast?.status || 'info' });
+      const undo = voiceUndoRef.current.get(subId);
+      if (undo) undos.push(undo);
+      voiceUndoRef.current.delete(subId);
+    }
+    const doneCount = outcomes.filter((o) => o.status === 'done' || o.status === 'thinking').length;
+    const detail = outcomes.map((o) => `${o.status === 'done' ? '✓' : o.status === 'thinking' ? '…' : '✗'} ${o.title}`).join(' · ');
+    const undoAll = undos.length ? () => [...undos].reverse().forEach((u) => u()) : undefined;
+    if (doneCount === steps.length) completeVoiceToast(id, tr('Done: {n} steps', { n: steps.length }), undoAll, detail);
+    else if (doneCount > 0) completeVoiceToast(id, tr('Did {done} of {n} steps', { done: doneCount, n: steps.length }), undoAll, detail);
+    else patchVoiceToast(id, { status: 'info', title: tr('Nothing was done'), detail });
+    setVoiceToasts((prev) => prev.filter((x) => !(x.step && x.id.startsWith(`${id}~`) && (x.status === 'done' || x.status === 'info'))));
+  };
   useEffect(() => {
     if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
     handledVoiceIdsRef.current.add(voiceResult.id);
     const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
     if (pendingTimer) window.clearTimeout(pendingTimer);
-    runVoiceActionRef.current?.(voiceResult);
+    if (voiceResult.steps && voiceResult.steps.length > 1) void runVoicePlan(voiceResult);
+    else runVoiceActionRef.current?.(voiceResult);
   }, [voiceResult]);
 
   const liveSpeech = useLiveSpeech({
@@ -902,7 +959,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   const notice = (title: string, detail?: string, undo?: () => void) => {
     const id = `note-${Math.random().toString(36).slice(2, 9)}`;
-    setVoiceToasts((prev) => [...prev.slice(-2), { id, heard: '', status: 'info', title, createdAt: Date.now() }]);
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: '', status: 'info', title, createdAt: Date.now() }]);
     if (undo) completeVoiceToast(id, title, undo, detail);
     else patchVoiceToast(id, { status: 'info', title, detail });
   };
@@ -1422,6 +1479,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       voiceConfirmRef.current.set(id, run);
       patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label });
     };
+    /** Deleting or locking always waits for a yes, whatever the setting. */
+    const askFirst = (question: string, label: string, run: () => void) => {
+      voiceConfirmRef.current.set(id, run);
+      patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label, cancelNote: t('Cancelled. Nothing was changed.') });
+    };
+    const findElement = (elementId?: string) => currentPage.elements.find((el) => el.id === elementId);
+    /** Where a new item goes: the named part of the slide, else the first open space. */
+    const placeAt = (w: number, h: number) =>
+      a.position ? findOpenSpot(currentPage.elements, w, h, regionPoint(a.position, w, h)) || regionPoint(a.position, w, h) : findOpenArea(currentPage.elements, w, h);
+    const slideAt = (n?: number) => (n === undefined ? currentPageIndex : n === -1 ? pageIds.length - 1 : n - 1);
     const goTo = (pageId: string, title: string) => {
       if (pageId === here) {
         info(t('Already on “{title}”', { title: roomState.pages.find((p) => p.id === pageId)?.title || t('that slide') }));
@@ -1465,17 +1532,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           if (last && (last + ' ' + w).length <= 46) lines[lines.length - 1] = `${last} ${w}`;
           else lines.push(w);
         }
-        const fontSize = lines.length > 4 ? 26 : 32;
+        const fontSize = a.size === 'large' ? 48 : a.size === 'small' ? 22 : lines.length > 4 ? 26 : 32;
         const w = Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24);
         const h = lines.length * fontSize * 1.3 + 24;
-        const at = findOpenArea(currentPage.elements, w, h);
+        const at = placeAt(w, h);
         const element: TextElement = {
           id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
           x: at.x,
           y: at.y,
           text: lines.join('\n'),
-          color: activeColor,
+          color: voiceColor(a.color) || activeColor,
           fontSize,
           fontWeight: 'normal',
           createdAt: Date.now(),
@@ -1494,12 +1561,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           y: 0,
           latex,
           label: a.label,
-          color: activeColor,
+          color: voiceColor(a.color) || activeColor,
           fontSize,
           createdAt: Date.now(),
         };
         const size = mathBoxSize(element);
-        const at = findOpenArea(currentPage.elements, size.w, size.h);
+        const at = placeAt(size.w, size.h);
         element.x = at.x;
         element.y = at.y;
         send({ type: 'board:element_add', pageId: here, element });
@@ -1684,9 +1751,255 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'clear_board': {
         const kept = currentPage.elements;
         if (!kept.length) return info(t('The board is already empty'));
-        createSnapshot(`${currentPage.title} • Pre-clear`, true);
-        send({ type: 'board:clear', pageId: here });
-        return done(t('Cleared the board'), () => kept.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+        return askFirst(t('Clear everything on this slide?'), t('Clear'), () => {
+          createSnapshot(`${currentPage.title} • Pre-clear`, true);
+          send({ type: 'board:clear', pageId: here });
+          done(t('Cleared the board'), () => kept.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+        });
+      }
+      // ---------- Slides ----------
+      case 'rename_slide': {
+        const idx = slideAt(a.slideNumber);
+        const page = roomState.pages[idx];
+        if (!page || !a.title) return info(t('There is no slide {n}', { n: a.slideNumber ?? '' }));
+        const old = page.title;
+        send({ type: 'board:page_rename', pageId: page.id, title: a.title });
+        return done(t('Renamed the slide to “{title}”', { title: a.title }), () => send({ type: 'board:page_rename', pageId: page.id, title: old }));
+      }
+      case 'delete_slide': {
+        const idx = slideAt(a.slideNumber);
+        const page = roomState.pages[idx];
+        if (!page) return info(t('There is no slide {n}', { n: a.slideNumber ?? '' }));
+        if (pageIds.length <= 1) return info(t('A lesson needs at least one slide'));
+        return askFirst(t('Delete slide {n} “{title}”?', { n: idx + 1, title: page.title }), t('Delete'), () => {
+          const copy = JSON.parse(JSON.stringify(page)) as typeof page;
+          send({ type: 'board:page_delete', pageId: page.id });
+          done(t('Deleted slide “{title}”', { title: page.title }), () => send({ type: 'board:smart_slides_add', pages: [copy] }), t('Undo puts it back at the end.'));
+        });
+      }
+      case 'set_background': {
+        if (!a.background) return info(t('Which background?'));
+        const prev = currentPage.background;
+        if (prev === a.background) return info(t('The slide already has that background'));
+        send({ type: 'board:background', pageId: here, background: a.background });
+        return done(t('Changed the background'), () => send({ type: 'board:background', pageId: here, background: prev }));
+      }
+      case 'load_template': {
+        if (!a.templateId) return info(t('Which template?'));
+        const before = new Set(pageIds);
+        send({ type: 'board:load_template', templateId: a.templateId });
+        return done(t('Added the template slides'), () => removeSlidesAddedSince(before, here));
+      }
+      // ---------- Writing and drawing ----------
+      case 'add_shape': {
+        if (!a.shape) return info(t('Which shape?'));
+        const shape = voiceShape({ shape: a.shape, color: voiceColor(a.color) || activeColor, size: a.size, at: placeAt });
+        const added: BoardElement[] = [shape];
+        if (a.label) {
+          const fontSize = 26;
+          const w = a.label.length * fontSize * 0.56;
+          const box = { x: Math.min(shape.x1, shape.x2), y: Math.min(shape.y1, shape.y2), w: Math.abs(shape.x2 - shape.x1), h: Math.abs(shape.y2 - shape.y1) };
+          added.push({
+            id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
+            kind: 'text',
+            x: Math.round(box.x + box.w / 2 - w / 2),
+            y: Math.round(box.h ? box.y + box.h / 2 - fontSize * 0.65 : box.y - fontSize * 1.6),
+            text: a.label,
+            color: shape.color,
+            fontSize,
+            fontWeight: 'normal',
+            createdAt: Date.now(),
+          });
+        }
+        added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(t('Drew the shape'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })));
+      }
+      case 'add_sticky': {
+        const text = (a.text || '').trim();
+        if (!text) return info(t('What should the note say?'));
+        const paper = a.stickyColor && STICKY_PAPER[a.stickyColor] ? a.stickyColor : stickyColor;
+        const w = Math.min(320, Math.max(160, text.length * 22 * 0.56 + 32));
+        const h = Math.max(110, Math.ceil((text.length * 22 * 0.56) / (w - 32)) * 30 + 40);
+        const at = placeAt(w, h);
+        const element: TextElement = {
+          id: `vstk-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: at.x,
+          y: at.y,
+          text,
+          color: STICKY_PAPER[paper].ink,
+          fontSize: 22,
+          fontWeight: 'normal',
+          boxColor: paper,
+          createdAt: Date.now(),
+        };
+        send({ type: 'board:element_add', pageId: here, element });
+        return done(t('Added a sticky note'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+      }
+      case 'edit_element': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        let next: BoardElement = el;
+        if (a.text) {
+          const reworded = retextElement(next, a.text);
+          if (!reworded) return info(t('Only text and sticky notes can be reworded'), t('Say “Lumina, delete it” and write it again.'));
+          next = reworded;
+        }
+        if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
+        if (next === el) return info(t('Nothing to change'));
+        send({ type: 'board:element_add', pageId: here, element: next });
+        return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
+      }
+      case 'move_element': {
+        const el = findElement(a.elementId);
+        if (!el || !a.position) return info(t('That item is no longer on the slide'));
+        const moved = moveToRegion(el, getElementBounds(el), a.position);
+        send({ type: 'board:element_add', pageId: here, element: moved });
+        return done(t('Moved it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
+      }
+      case 'delete_element': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        send({ type: 'board:element_delete', pageId: here, elementId: el.id });
+        return done(t('Removed it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
+      }
+      case 'resolve_confusion': {
+        const pins = roomState.confusionPins.filter((p) => p.pageId === here && !p.resolved).length;
+        if (!pins) return info(t('No confusing spots are marked on this slide'));
+        send({ type: 'heatmap:resolve', pageId: here });
+        return done(tn(pins, 'Cleared {n} confusing spot', 'Cleared {n} confusing spots'));
+      }
+      // ---------- Running the class ----------
+      case 'create_poll': {
+        const question = (a.question || '').trim();
+        if (!question) return info(t('What should the poll ask?'));
+        const options = a.options && a.options.length >= 2 ? a.options : [t('Yes'), t('No')];
+        return sendingToStudents(t('Ask the class: “{question}”?', { question }), t('Ask'), () => {
+          send({ type: 'poll:create', question, options });
+          done(t('Started the poll'), () => {
+            const poll = roomStateRef.current?.activePoll;
+            if (poll) send({ type: 'poll:close', pollId: poll.id });
+          }, options.join(' · '));
+        });
+      }
+      case 'close_poll': {
+        const poll = roomState.activePoll;
+        if (!poll || poll.closed) return info(t('No poll is open'));
+        send({ type: 'poll:close', pollId: poll.id });
+        const total = poll.options.reduce((n, o) => n + o.votes, 0);
+        return done(t('Closed the poll'), undefined, poll.options.map((o) => `${o.label}: ${o.votes}`).join(' · ') + (total ? '' : ` (${t('no votes')})`));
+      }
+      case 'qa_pin': {
+        const q = roomState.questions.find((x) => x.id === a.questionId);
+        if (!q) return info(t('I couldn’t find that student question.'));
+        const pin = a.show !== false;
+        send({ type: 'qa:pin', questionId: q.id, pinned: pin });
+        return done(pin ? t('Pinned the question') : t('Unpinned the question'), () => send({ type: 'qa:pin', questionId: q.id, pinned: !pin }), q.text);
+      }
+      case 'qa_answered': {
+        const q = roomState.questions.find((x) => x.id === a.questionId);
+        if (!q) return info(t('I couldn’t find that student question.'));
+        send({ type: 'qa:answer', questionId: q.id, answered: true });
+        return done(t('Marked the question as answered'), () => send({ type: 'qa:answer', questionId: q.id, answered: false }), q.text);
+      }
+      case 'give_chalk': {
+        const who = roomState.students.find((st) => st.clientId === a.studentClientId);
+        if (!who) return info(t('No student called “{name}” is connected.', { name: a.studentName || '' }));
+        const prev = roomState.chalkHolderClientId;
+        return sendingToStudents(t('Let {name} write on the board?', { name: who.name }), t('Give the chalk'), () => {
+          send({ type: 'chalk:grant', studentClientId: who.clientId });
+          done(t('{name} can write on the board', { name: who.name }), () => send({ type: 'chalk:grant', studentClientId: prev }));
+        });
+      }
+      case 'take_chalk': {
+        const prev = roomState.chalkHolderClientId;
+        if (!prev) return info(t('Nobody else has the chalk'));
+        send({ type: 'chalk:grant', studentClientId: null });
+        return done(t('Took the chalk back'), () => send({ type: 'chalk:grant', studentClientId: prev }));
+      }
+      case 'set_codraw': {
+        const on = a.enabled !== false;
+        if (roomState.coDrawEnabled === on) return info(on ? t('Students can already draw together') : t('Drawing together is already off'));
+        send({ type: 'room:codraw_toggle', enabled: on });
+        return done(on ? t('Students can draw on the board together') : t('Stopped students drawing together'), () => send({ type: 'room:codraw_toggle', enabled: !on }));
+      }
+      case 'assign_miniboard': {
+        const prompt = (a.text || '').trim();
+        if (!prompt) return info(t('What should the students do?'));
+        return sendingToStudents(t('Give every student this task: “{task}”?', { task: prompt }), t('Send'), () => {
+          send({ type: 'miniboard:assign', prompt });
+          done(t('Sent the mini-board task'), () => send({ type: 'miniboard:clear' }), prompt);
+        });
+      }
+      case 'clear_miniboards': {
+        if (!roomState.miniBoardPrompt && !Object.keys(roomState.miniBoards).length) return info(t('There is no mini-board task'));
+        return askFirst(t('End the mini-board task and wipe the students’ boards?'), t('Wipe'), () => {
+          send({ type: 'miniboard:clear' });
+          done(t('Cleared the mini-boards'));
+        });
+      }
+      case 'set_room_lock': {
+        const on = a.enabled !== false;
+        if (roomState.locked === on) return info(on ? t('The room is already locked') : t('The room is already open'));
+        const run = () => {
+          send({ type: 'room:lock', locked: on });
+          done(on ? t('Locked the room: new students wait to be let in') : t('Unlocked the room'), () => send({ type: 'room:lock', locked: !on }));
+        };
+        return on ? askFirst(t('Lock the room? New students will wait to be let in.'), t('Lock'), run) : run();
+      }
+      case 'set_exam_lock': {
+        const on = a.enabled !== false;
+        if (roomState.examLockActive === on) return info(on ? t('Exam mode is already on') : t('Exam mode is already off'));
+        const run = () => {
+          send({ type: 'room:exam_lock', active: on });
+          done(on ? t('Exam mode is on') : t('Exam mode is off'), () => send({ type: 'room:exam_lock', active: !on }));
+        };
+        return on ? askFirst(t('Turn on exam mode? Students lose the AI tutor and study tools.'), t('Turn on'), run) : run();
+      }
+      case 'admit_student': {
+        const admit = a.enabled !== false;
+        const waiting = a.studentName === 'all' ? roomState.waitingStudents : roomState.waitingStudents.filter((w) => w.clientId === a.studentClientId);
+        if (!waiting.length) return info(t('Nobody is waiting to come in'));
+        waiting.forEach((w) => send({ type: 'room:admit_student', clientId: w.clientId, admit }));
+        const names = waiting.map((w) => w.name).join(', ');
+        return done(admit ? t('Let in: {names}', { names }) : t('Turned away: {names}', { names }));
+      }
+      case 'pause_timer':
+      case 'resume_timer': {
+        const timer = roomState.classTimer;
+        if (!timer) return info(t('No timer is running'));
+        const run = a.kind === 'resume_timer';
+        if (timer.running === run) return info(run ? t('The timer is already running') : t('The timer is already paused'));
+        send({ type: 'timer:toggle', running: run });
+        return done(run ? t('The timer is running again') : t('Paused the timer'), () => send({ type: 'timer:toggle', running: !run }));
+      }
+      // ---------- Lesson content ----------
+      case 'make_interactive': {
+        const kind = a.interactive || 'animation';
+        const capture = getBoardContext();
+        if (!capture) return info(t('The board isn’t ready yet'));
+        patchVoiceToast(id, { status: 'thinking', title: kind === 'animation' ? t('Building the simulation…') : t('Building the dashboard…') });
+        void runAIGeneration(kind, capture, a.text || '').then((art) => {
+          if (art) done(t('Opened “{title}”', { title: art.title }), () => send({ type: 'ai:delete_artifact', artifactId: art.id }), t('Say “Lumina, share it” to send it to students.'));
+          else patchVoiceToast(id, { status: 'error', title: t('Lumina couldn’t build it'), detail: t('Try again in a moment.') });
+        });
+        return;
+      }
+      case 'open_sketch': {
+        if (sketchOpen) return info(t('The sketch is already open'));
+        openSketch();
+        return done(t('Opened the sketch'));
+      }
+      // ---------- Lumina ----------
+      case 'answer': {
+        return patchVoiceToast(id, { status: 'info', title: a.reply || t('I don’t know that yet.') });
+      }
+      case 'set_language': {
+        const next = a.language === 'en' ? 'en-GB' : 'el-GR';
+        const prev = speechLang;
+        if (prev.toLowerCase().startsWith(a.language || 'el')) return info(t('Already listening in that language'));
+        changeSpeechLang(next);
+        return done(a.language === 'en' ? t('Switched the lesson to English') : t('Switched the lesson to Greek'), () => changeSpeechLang(prev));
       }
       case 'pause_listening': {
         setLivePaused(true);
@@ -1702,7 +2015,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         removeVoiceToast(id);
         if (!pending) {
           setVoiceToasts((prev) => [
-            ...prev.slice(-2),
+            ...recentToasts(prev),
             { id, heard: result.heard, status: 'info', title: tr('Nothing is waiting for an answer'), createdAt: Date.now() },
           ]);
           patchVoiceToast(id, { status: 'info' });
@@ -1751,7 +2064,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const cancelVoiceToast = (toastId: string) => {
     const t = voiceToastsRef.current.find((x) => x.id === toastId);
     voiceConfirmRef.current.delete(toastId);
-    if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: tr('Cancelled. Nothing was sent.') });
+    if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: t.cancelNote || tr('Cancelled. Nothing was sent.'), cancelled: true });
     else removeVoiceToast(toastId);
   };
   const undoVoiceToast = (toastId: string) => {

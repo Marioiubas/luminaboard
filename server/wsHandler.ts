@@ -350,6 +350,19 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           }
           break;
         }
+        case 'board:page_rename': {
+          if (!isTeacher || typeof msg.title !== 'string') return;
+          const page = roomManager.renamePage(roomCode, msg.pageId, msg.title);
+          if (page) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page,
+              currentPageId: room.currentPageId,
+              pages: room.pages,
+            });
+          }
+          break;
+        }
         case 'board:background': {
           if (!isTeacher) return;
           const page = roomManager.setBackground(roomCode, msg.pageId, msg.background);
@@ -744,22 +757,34 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const current = roomManager.getRoom(roomCode);
           if (!current) return;
           const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
-          const pageIdx = current.pages.findIndex((p) => p.id === current.currentPageId);
+          const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
           runWithAIContext(roomManager.getAIContext(roomCode), () => interpretVoiceCommand({
             text,
-            slideCount: current.pages.length,
-            currentSlide: pageIdx + 1,
-            slideTitles: current.pages.slice(0, 40).map((p) => p.title.slice(0, 60)),
-            studentNames: current.students.slice(0, 80).map((st) => st.name.slice(0, 40)),
+            room: current,
             openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
             pendingConfirmation:
               typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
-            subject: current.subject,
+            recent: Array.isArray(ctx.recent)
+              ? ctx.recent.filter((r): r is string => typeof r === 'string').slice(-3).map((r) => r.slice(0, 120))
+              : undefined,
+            quizSubmitters:
+              shown?.kind === 'quiz'
+                ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)
+                : undefined,
           }))
-            .then(({ action, source, providerUsed }) => {
+            .then(({ steps, say, source, providerUsed }) => {
               send(ws, {
                 type: 'live:command_result',
-                result: { id, heard: text, action, source, providerUsed, latencyMs: Date.now() - started },
+                result: {
+                  id,
+                  heard: text,
+                  action: steps[0],
+                  steps: steps.length > 1 ? steps : undefined,
+                  say,
+                  source,
+                  providerUsed,
+                  latencyMs: Date.now() - started,
+                },
               });
             })
             .catch((err: unknown) => {

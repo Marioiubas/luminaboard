@@ -620,6 +620,15 @@ class RoomManager {
     return page;
   }
 
+  renamePage(code: string, pageId: string, title: string): BoardPage | undefined {
+    const page = this.getPage(code, pageId);
+    const clean = title.replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!page || !clean) return undefined;
+    page.title = clean;
+    this.scheduleSave(code);
+    return page;
+  }
+
   setBackground(code: string, pageId: string, background: BoardBackground): BoardPage | undefined {
     const page = this.getPage(code, pageId);
     if (!page) return undefined;
@@ -985,6 +994,12 @@ class RoomManager {
       submission,
       results: this.computeQuizResults(code, artifactId)!,
     };
+  }
+
+  /** Who answered a quiz, by student. */
+  getQuizSubmissions(code: string, artifactId: string): Record<string, QuizSubmission> {
+    const internal = this.getInternalRoom(code);
+    return Object.fromEntries(internal?.quizSubmissions.get(artifactId) || []);
   }
 
   computeQuizResults(code: string, artifactId: string): QuizAggregatedResults | undefined {

@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { RoomState, VoiceActionKind } from '../shared/types';
+import { describeVoiceTools, sanitizeVoicePlan, sanitizeVoiceStep, VOICE_TOOLS, MAX_VOICE_STEPS } from '../shared/voiceTools';
+import { buildVoiceContext, closestName, colorName, placeName, resolveVoiceStep } from '../server/ai/voiceContext';
+import { needsPlanner } from '../server/ai/voiceCommandEngine';
+import { VOICE_COMMANDS_PROMPT } from '../server/prompts/liveLesson';
+
+// Every action kind the app knows must be a tool, and the other way round.
+const ALL_KINDS: Record<VoiceActionKind, true> = {
+  rename_slide: true, delete_slide: true, set_background: true, load_template: true, add_shape: true, add_sticky: true,
+  edit_element: true, move_element: true, delete_element: true, resolve_confusion: true, create_poll: true, close_poll: true,
+  qa_pin: true, qa_answered: true, give_chalk: true, take_chalk: true, set_codraw: true, assign_miniboard: true,
+  clear_miniboards: true, set_room_lock: true, set_exam_lock: true, admit_student: true, pause_timer: true, resume_timer: true,
+  make_interactive: true, open_sketch: true, answer: true, set_language: true, next_slide: true, previous_slide: true,
+  go_to_slide: true, new_slide: true, write_on_board: true, write_formula: true, draw_diagram: true, make_quiz: true,
+  group_stickies: true, lesson_handout: true, start_timer: true, stop_timer: true, spotlight_student: true,
+  share_with_class: true, show_notes: true, reveal_answers: true, close: true, undo: true, clear_board: true,
+  pause_listening: true, end_live_lesson: true, confirm: true, cancel: true, none: true,
+};
+
+test('the tool list covers every action exactly once', () => {
+  const kinds = VOICE_TOOLS.map((t) => t.kind);
+  assert.equal(new Set(kinds).size, kinds.length, 'no duplicates');
+  assert.deepEqual([...kinds].sort(), Object.keys(ALL_KINDS).sort());
+  for (const tool of VOICE_TOOLS) assert.ok(VOICE_COMMANDS_PROMPT.includes(`- ${tool.kind}`), `${tool.kind} is in the prompt`);
+  assert.ok(describeVoiceTools().includes('add_shape {shape: rect|ellipse'));
+});
+
+test('each step is checked against its tool', () => {
+  assert.deepEqual(sanitizeVoiceStep({ kind: 'add_shape', shape: 'circle', color: 'Red', position: 'top-right', bogus: 1 }), {
+    kind: 'add_shape',
+    shape: 'ellipse',
+    color: 'red',
+    position: 'top-right',
+  });
+  assert.deepEqual(sanitizeVoiceStep({ kind: 'add_shape', shape: 'star' }), { kind: 'none', reply: 'Which shape?' });
+  assert.deepEqual(sanitizeVoiceStep({ kind: 'start_timer', seconds: '999999' }), { kind: 'start_timer', seconds: 10800 });
+  assert.deepEqual(sanitizeVoiceStep({ kind: 'create_poll', question: 'Καταλάβατε;', options: ['Ναι', 'Λίγο', 3, '', 'Όχι'] }), {
+    kind: 'create_poll',
+    question: 'Καταλάβατε;',
+    options: ['Ναι', 'Λίγο', '3', 'Όχι'],
+  });
+  assert.equal(sanitizeVoiceStep({ kind: 'launch_rockets' }).kind, 'none');
+  assert.equal(sanitizeVoiceStep({ kind: 'edit_element', color: 'red' }).kind, 'none', 'needs a target');
+  assert.deepEqual(sanitizeVoiceStep({ tool: 'set_codraw', args: { enabled: 'true' } }), { kind: 'set_codraw', enabled: true });
+  assert.deepEqual(sanitizeVoiceStep({ kind: 'reveal_answers' }), { kind: 'reveal_answers', show: true });
+  assert.equal(sanitizeVoiceStep({ kind: 'write_on_board', text: 'x'.repeat(900) }).text?.length, 400);
+});
+
+test('a plan keeps up to five useful steps', () => {
+  const plan = sanitizeVoicePlan({
+    steps: [
+      { kind: 'write_on_board', text: 'Ενέργεια', color: 'red' },
+      { kind: 'nonsense' },
+      { kind: 'make_quiz', questionCount: 3, delivery: 'devices' },
+      ...Array(6).fill({ kind: 'next_slide' }),
+    ],
+    say: 'Εντάξει',
+  });
+  assert.equal(plan.steps.length, MAX_VOICE_STEPS - 1, 'the unknown step is dropped, the list is capped at 5 before that');
+  assert.equal(plan.steps[0].color, 'red');
+  assert.equal(plan.say, 'Εντάξει');
+  assert.deepEqual(sanitizeVoicePlan({ action: { kind: 'undo' } }).steps, [{ kind: 'undo' }]);
+  assert.equal(sanitizeVoicePlan({ steps: [{ kind: 'nope' }] }).steps[0].kind, 'none');
+});
+
+function room(): RoomState {
+  const now = Date.now();
+  return {
+    code: 'ABC', title: 'Φυσική', subject: 'Φυσική', createdAt: now, teacherConnected: true,
+    pages: [
+      { id: 'p1', title: 'Εισαγωγή', background: 'white', elements: [] },
+      {
+        id: 'p2',
+        title: 'Νόμοι Νεύτωνα',
+        background: 'grid',
+        elements: [
+          { id: 'e-body', kind: 'text', x: 100, y: 300, text: 'Η δύναμη αλλάζει την κίνηση', color: '#0f172a', fontSize: 28, createdAt: now - 50 },
+          { id: 'e-title', kind: 'text', x: 80, y: 40, text: 'Δεύτερος νόμος', color: '#dc2626', fontSize: 40, createdAt: now - 100 },
+          { id: 'e-shape', kind: 'shape', shapeType: 'ellipse', x1: 1300, y1: 700, x2: 1450, y2: 820, color: '#2563eb', width: 3, createdAt: now },
+          { id: 'e-ink', kind: 'stroke', tool: 'pen', points: [{ x: 5, y: 5 }, { x: 9, y: 9 }], color: '#000000', width: 3, opacity: 1, createdAt: now },
+        ],
+      },
+    ],
+    currentPageId: 'p2', snapshots: [], artifacts: [], activeArtifactId: null, screenShareActive: false, latestScreenFrame: null,
+    students: [
+      { clientId: 's1', name: 'Γιώργος Παπαδόπουλος', pulse: 'following', online: true, joinedAt: now, lastActiveAt: now },
+      { clientId: 's2', name: 'Ελένη', pulse: 'lost', online: true, joinedAt: now, lastActiveAt: now },
+    ],
+    activePoll: {
+      id: 'poll1', question: 'Καταλάβατε;', closed: false, createdAt: now, votedClientIds: ['s1'],
+      options: [{ id: 'o1', label: 'Ναι', votes: 1 }, { id: 'o2', label: 'Όχι', votes: 0 }],
+    },
+    questions: [
+      { id: 'qq1', authorName: 'Ελένη', clientId: 's2', anonymous: false, text: 'Τι είναι η τριβή;', upvotes: 2, upvotedBy: [], answered: false, pinned: false, createdAt: now },
+    ],
+    pinnedWidgets: [], confusionPins: [], chalkHolderClientId: null, artifactSyncMode: 'follow_teacher', artifactSyncStates: {},
+    listenerActive: false, transcript: [], intelligence: {} as RoomState['intelligence'],
+    liveNotes: { enabled: true, doc: { title: 'Νόμοι', sections: [{ id: 'n1', heading: 'Τριβή', points: ['Η τριβή αντιστέκεται στην κίνηση'], formulas: ['T = μN'] }] }, pageIds: [], writing: false, updatedAt: now, providerUsed: null, lastError: null, lastLatencyMs: null, processedUntil: 0 },
+    language: 'el', sessionMode: 'live', courseId: null, locked: false,
+    waitingStudents: [{ clientId: 'w1', name: 'Νίκος', requestedAt: now }],
+    coDrawEnabled: false, examLockActive: false, sessionStartedAt: now, sources: [], miniBoardPrompt: null, miniBoards: {}, audioParticipants: [],
+    classTimer: null,
+  } as RoomState;
+}
+
+test('Lumina sees the open slide in reading order with refs', () => {
+  const r = room();
+  const ctx = buildVoiceContext(r, { recent: ['Wrote it on the board'] });
+  assert.match(ctx.text, /#1 text "Δεύτερος νόμος" red 40px at top-left/);
+  assert.match(ctx.text, /#2 text "Η δύναμη αλλάζει την κίνηση" black 28px at left/);
+  assert.match(ctx.text, /#3 shape ellipse blue at bottom-right \(newest\)/);
+  assert.match(ctx.text, /Plus 1 handwritten pen strokes/);
+  assert.match(ctx.text, /Open slide background: grid/);
+  assert.match(ctx.text, /Not voted: Ελένη/);
+  assert.match(ctx.text, /Students signalling trouble: Ελένη \(lost\)/);
+  assert.match(ctx.text, /Waiting to be let in: Νίκος/);
+  assert.match(ctx.text, /q1 "Τι είναι η τριβή;" by Ελένη/);
+  assert.match(ctx.text, /Lesson notes so far: Τριβή: Η τριβή αντιστέκεται στην κίνηση \[T = μN\]/);
+  assert.match(ctx.text, /Lumina just did .*"Wrote it on the board"/);
+  assert.equal(ctx.elementRefs.get('#1'), 'e-title');
+  assert.equal(ctx.questionRefs.get('q1'), 'qq1');
+  assert.ok(ctx.text.length < 2500, `summary stays small (${ctx.text.length})`);
+});
+
+test('refs and names turn into real ids, or into a clear "none"', () => {
+  const r = room();
+  const ctx = buildVoiceContext(r);
+  assert.equal(resolveVoiceStep({ kind: 'edit_element', target: '1', color: 'blue' }, r, ctx).elementId, 'e-title');
+  assert.equal(resolveVoiceStep({ kind: 'delete_element', target: '#9' }, r, ctx).kind, 'none');
+  assert.equal(resolveVoiceStep({ kind: 'qa_answered', target: 'q1' }, r, ctx).questionId, 'qq1');
+  const chalk = resolveVoiceStep({ kind: 'give_chalk', studentName: 'Γιώργο' }, r, ctx);
+  assert.equal(chalk.studentClientId, 's1');
+  assert.equal(resolveVoiceStep({ kind: 'give_chalk', studentName: 'Κατερίνα' }, r, ctx).kind, 'none');
+  assert.equal(resolveVoiceStep({ kind: 'admit_student', studentName: 'Νικο' }, r, ctx).studentClientId, 'w1');
+  assert.equal(resolveVoiceStep({ kind: 'admit_student', studentName: 'όλους' }, r, ctx).studentName, 'all');
+});
+
+test('helpers: names, colours, places', () => {
+  assert.equal(closestName('ελενη', [{ name: 'Ελένη' }, { name: 'Ελευθερία' }])?.name, 'Ελένη');
+  assert.equal(closestName('xyz', [{ name: 'Ελένη' }]), null);
+  assert.equal(colorName('#e11d48'), 'red');
+  assert.equal(colorName('#1d4ed8'), 'blue');
+  assert.equal(placeName({ x: 700, y: 400, w: 200, h: 100 }), 'center');
+  assert.equal(placeName({ x: 1400, y: 20, w: 100, h: 40 }), 'top-right');
+});
+
+test('sentences with several commands skip the instant rules', () => {
+  assert.equal(needsPlanner('γράψε ενέργεια και μετά κάνε κουίζ'), true);
+  assert.equal(needsPlanner('γράψε τον νόμο, και φτιάξε ένα τεστ'), true);
+  assert.equal(needsPlanner('write energy and then make a quiz'), true);
+  assert.equal(needsPlanner('write energy and make a quiz'), true);
+  assert.equal(needsPlanner('γράψε ότι η μάζα και η ενέργεια είναι ισοδύναμες'), false);
+  assert.equal(needsPlanner('επόμενη διαφάνεια'), false);
+});
+
+test('enum aliases fit the list they are used in', () => {
+  const sticky = sanitizeVoiceStep({ kind: 'add_sticky', text: 'x', stickyColor: 'yellow' });
+  assert.equal(sticky.stickyColor, 'amber');
+  const pen = sanitizeVoiceStep({ kind: 'write_on_board', text: 'x', color: 'blue' });
+  assert.equal(pen.color, 'blue');
+  const blueNote = sanitizeVoiceStep({ kind: 'add_sticky', text: 'x', stickyColor: 'blue' });
+  assert.equal(blueNote.stickyColor, 'sky');
+  assert.equal(sanitizeVoiceStep({ kind: 'add_shape', shape: 'circle' }).shape, 'ellipse');
+});
