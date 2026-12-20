@@ -21,6 +21,8 @@ export async function runConfiguredJsonAI(params: {
   userPrompt: string;
   imageBase64?: string;
   maxTokens?: number;
+  fast?: boolean;
+  timeoutMs?: number;
 }): Promise<{ raw: Record<string, unknown>; providerUsed: string } | null> {
   const envStatus = getEnvAIStatus();
   const geminiKey = params.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
@@ -50,6 +52,8 @@ export async function runConfiguredJsonAI(params: {
       userPrompt: params.userPrompt,
       imageBase64: params.imageBase64,
       maxTokens,
+      fast: params.fast,
+      timeoutMs: params.timeoutMs,
     });
     return { raw, providerUsed: `Anthropic Claude (${anthropicModel})` };
   };

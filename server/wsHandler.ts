@@ -2,6 +2,7 @@ import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
 import { roomManager } from './roomManager';
+import { createLiveNotesController } from './liveNotesController';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 
 const MAX_WS_PER_IP = 60;
@@ -54,6 +55,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       }
     }
   }
+  const liveNotes = createLiveNotesController(broadcastToRoom);
+
 
   wss.on('connection', (ws, req) => {
     const remoteIp = getUpgradeClientIp(req);
@@ -598,10 +601,31 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         }
         case 'listener:transcript_add': {
           if (!isTeacher) return;
-          const seg = roomManager.addTranscriptSegment(roomCode, msg.segment);
+          if (!msg.segment || typeof msg.segment.text !== 'string' || !msg.segment.text.trim()) return;
+          const seg = roomManager.addTranscriptSegment(roomCode, {
+            ...msg.segment,
+            text: msg.segment.text.trim().slice(0, 1200),
+            timestamp: Number(msg.segment.timestamp) || Date.now(),
+          });
           if (seg) {
             broadcastToRoom(roomCode, { type: 'listener:transcript_added', segment: seg });
+            if (seg.speaker === 'teacher') liveNotes.onTeacherSpeech(roomCode);
           }
+          break;
+        }
+        case 'live:notes_toggle': {
+          if (!isTeacher) return;
+          liveNotes.setEnabled(roomCode, Boolean(msg.enabled));
+          break;
+        }
+        case 'live:notes_set_doc': {
+          if (!isTeacher) return;
+          liveNotes.setDoc(roomCode, msg.doc);
+          break;
+        }
+        case 'live:notes_clear': {
+          if (!isTeacher) return;
+          liveNotes.clear(roomCode);
           break;
         }
         case 'listener:intelligence_update': {

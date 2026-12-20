@@ -43,18 +43,7 @@ interface AIListenerPanelProps {
   onTriggerSuggestedAI?: (action: AIAction, prompt: string) => void;
 }
 
-interface BrowserSpeechRecognition {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-function autoTagText(speaker: 'teacher' | 'student', text: string): TranscriptTag[] {
+export function autoTagText(speaker: 'teacher' | 'student', text: string): TranscriptTag[] {
   const tags: TranscriptTag[] = [];
   if (/\b(exam|test|midterm|final|quiz|guaranteed|important|remember|careful|mistake|watch out)\b/i.test(text)) {
     tags.push('exam_hint', 'emphasis');
@@ -141,7 +130,6 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
   const [analyzing, setAnalyzing] = useState(false);
   const [micStatus, setMicStatus] = useState<string | null>(null);
   const [showSimulator, setShowSimulator] = useState(false);
-  const recRef = useRef<BrowserSpeechRecognition | null>(null);
   const lastAnalyzedLenRef = useRef(0);
 
   const runAnalysis = async () => {
@@ -180,70 +168,11 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
     }
   }, [transcript.length, role]);
 
-  // Browser Web Speech API integration when teacher enables Live Mic
+  // The microphone itself runs in the teacher view (Live lesson), so it keeps listening when this
+  // panel is closed. This panel only shows its status.
   useEffect(() => {
     if (role !== 'teacher') return;
-    if (!listenerActive) {
-      recRef.current?.stop();
-      recRef.current = null;
-      return;
-    }
-
-    const SpeechCtor =
-      (
-        window as unknown as {
-          SpeechRecognition?: new () => BrowserSpeechRecognition;
-          webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-        }
-      ).SpeechRecognition ||
-      (
-        window as unknown as {
-          webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
-        }
-      ).webkitSpeechRecognition;
-
-    if (!SpeechCtor) {
-      setMicStatus('Live mic SpeechRecognition is unavailable in this browser — open the simulator below to test.');
-      return;
-    }
-
-    try {
-      const rec = new SpeechCtor();
-      rec.continuous = true;
-      rec.interimResults = false;
-      rec.lang = 'en-US';
-      rec.onresult = (ev) => {
-        for (let i = 0; i < ev.results.length; i++) {
-          const item = ev.results[i];
-          if (item.isFinal && item[0]?.transcript) {
-            const txt = item[0].transcript.trim();
-            if (txt) {
-              onAddTranscriptSegment?.({
-                id: `seg-${Math.random().toString(36).slice(2, 9)}`,
-                timestamp: Date.now(),
-                speaker: 'teacher',
-                text: txt,
-                pageId: currentPageId,
-                tags: autoTagText('teacher', txt),
-              });
-            }
-          }
-        }
-      };
-      rec.onerror = (err) => {
-        setMicStatus(`Mic status: ${err.error}. Open the simulator below if testing without a microphone.`);
-      };
-      rec.start();
-      recRef.current = rec;
-      setMicStatus('Listening via microphone...');
-    } catch {
-      setMicStatus('Could not start mic — open the simulator below to test.');
-    }
-
-    return () => {
-      recRef.current?.stop();
-      recRef.current = null;
-    };
+    setMicStatus(listenerActive ? 'Listening through Live lesson. Notes appear on the “Live notes” slide.' : null);
   }, [listenerActive, role]);
 
   const pushManualSpeech = (speaker: 'teacher' | 'student', text: string) => {
