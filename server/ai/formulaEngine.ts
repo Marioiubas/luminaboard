@@ -1,13 +1,16 @@
 import { runConfiguredJsonAI } from './providerRunner';
 import { FORMULA_PROMPT } from '../prompts/liveLesson';
 import { isEquationLike, plainToLatex } from '../../shared/mathText';
+import { findCommonFormula } from '../../shared/commonFormulas';
+import { currentAIContext } from '../aiContext';
 
 export interface FormulaResult {
   latex: string;
   label?: string;
   /** Why no formula came back (AI unsure, no AI key, too long). */
   reply?: string;
-  source: 'plain' | 'ai';
+  /** plain = typed math converted; table = a common formula; ai = written by the model. */
+  source: 'plain' | 'table' | 'ai';
   providerUsed: string | null;
   latencyMs: number;
 }
@@ -22,6 +25,18 @@ export async function writeFormula(req: { request: string; subject?: string }): 
   if (!request) return { latex: '', reply: 'Which formula?', source: 'plain', providerUsed: null, latencyMs: 0 };
   if (isEquationLike(request)) {
     return { latex: plainToLatex(request), source: 'plain', providerUsed: null, latencyMs: Date.now() - started };
+  }
+  // Common Λύκειο formulas are answered instantly, in the notation of the lesson's language.
+  const common = findCommonFormula(request);
+  if (common) {
+    const greek = (currentAIContext()?.language ?? (/[\u0370-\u03ff]/.test(request) ? 'el' : 'en')) === 'el';
+    return {
+      latex: greek ? common.latex.el : common.latex.en,
+      label: greek ? common.name.el : common.name.en,
+      source: 'table',
+      providerUsed: null,
+      latencyMs: Date.now() - started,
+    };
   }
   const ai = await runConfiguredJsonAI({
     memory: false,

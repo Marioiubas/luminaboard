@@ -3,6 +3,7 @@ import { Loader2, Sigma, Sparkles, X } from 'lucide-react';
 import { getLang, t } from '../i18n';
 import { latexError, latexToHtml } from '../utils/latex';
 import { plainToLatex } from '@shared/mathText';
+import { COMMON_FORMULAS } from '@shared/commonFormulas';
 
 export interface FormulaDraft {
   latex: string;
@@ -82,35 +83,10 @@ function palette(greek: boolean): Array<{ name: string; items: Item[] }> {
 }
 
 function templates(greek: boolean): Array<{ name: string; latex: string }> {
-  return greek
-    ? [
-        { name: t('Uniform motion'), latex: 'x = υ\\cdot t' },
-        { name: t('Constant acceleration'), latex: '\\begin{aligned} υ &= υ_0 + α t \\\\ x &= υ_0 t + \\tfrac{1}{2} α t^2 \\end{aligned}' },
-        { name: t('Newton’s second law'), latex: '\\Sigma \\vec{F} = m\\vec{α}' },
-        { name: t('Kinetic energy'), latex: 'K = \\tfrac{1}{2} m υ^2' },
-        { name: t('Momentum'), latex: '\\vec{p} = m\\vec{υ}' },
-        { name: t('Range of a horizontal launch'), latex: 'R = υ_0\\sqrt{\\frac{2h}{g}}' },
-        { name: t('Coulomb’s law'), latex: 'F = k\\frac{|q_1 q_2|}{r^2}' },
-        { name: t('Ohm’s law'), latex: 'I = \\frac{V}{R}' },
-        { name: t('Quadratic formula'), latex: 'x_{1,2} = \\frac{-β \\pm \\sqrt{Δ}}{2α}, \\quad Δ = β^2 - 4αγ' },
-        { name: t('Pythagorean theorem'), latex: 'α^2 = β^2 + γ^2' },
-        { name: t('Trigonometric identity'), latex: '\\ημ^2 x + \\συν^2 x = 1' },
-        { name: t('Derivative'), latex: "f'(x) = \\lim_{h \\to 0}\\frac{f(x+h) - f(x)}{h}" },
-      ]
-    : [
-        { name: t('Uniform motion'), latex: 'x = v\\cdot t' },
-        { name: t('Constant acceleration'), latex: '\\begin{aligned} v &= v_0 + a t \\\\ x &= v_0 t + \\tfrac{1}{2} a t^2 \\end{aligned}' },
-        { name: t('Newton’s second law'), latex: '\\Sigma \\vec{F} = m\\vec{a}' },
-        { name: t('Kinetic energy'), latex: 'E_k = \\tfrac{1}{2} m v^2' },
-        { name: t('Momentum'), latex: '\\vec{p} = m\\vec{v}' },
-        { name: t('Range of a horizontal launch'), latex: 'R = v_0\\sqrt{\\frac{2h}{g}}' },
-        { name: t('Coulomb’s law'), latex: 'F = k\\frac{|q_1 q_2|}{r^2}' },
-        { name: t('Ohm’s law'), latex: 'I = \\frac{V}{R}' },
-        { name: t('Quadratic formula'), latex: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' },
-        { name: t('Pythagorean theorem'), latex: 'a^2 + b^2 = c^2' },
-        { name: t('Trigonometric identity'), latex: '\\sin^2 x + \\cos^2 x = 1' },
-        { name: t('Derivative'), latex: "f'(x) = \\lim_{h \\to 0}\\frac{f(x+h) - f(x)}{h}" },
-      ];
+  return COMMON_FORMULAS.map((f) => ({
+    name: greek ? f.name.el : f.name.en,
+    latex: greek ? f.latex.el : f.latex.en,
+  }));
 }
 
 export const FormulaEditorModal: React.FC<Props> = ({ initial, subject, roomCode, onSave, onClose }) => {

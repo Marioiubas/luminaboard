@@ -1,0 +1,108 @@
+/**
+ * Math on the board and in AI text (Phase 7): the shared LaTeX renderer, Greek macros and decimal
+ * comma, $…$ splitting, LaTeX repair after JSON parsing, typed math → LaTeX, common formulas and
+ * "Lumina, write the formula for …". Run with `npm test`.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { latexError, latexToHtml, looksLikeBareLatex, prepareLatex, richTextToPlain, splitRichText } from '../client/src/utils/latex';
+import { extractJsonObject, repairLatexEscapes } from '../server/ai/jsonHelper';
+import { isEquationLike, plainToLatex } from '../shared/mathText';
+import { COMMON_FORMULAS, findCommonFormula } from '../shared/commonFormulas';
+import { writeFormula } from '../server/ai/formulaEngine';
+import { completeFormula, matchVoiceRule, sanitizeVoiceAction } from '../server/ai/voiceCommandEngine';
+
+test('Greek math macros, decimal comma and Unicode indices become KaTeX', () => {
+  assert.equal(prepareLatex('\\ημ x'), '\\operatorname{ημ} x');
+  assert.equal(prepareLatex('συν^2 x + ημ^2 x = 1'), '\\operatorname{συν}^2 x + \\operatorname{ημ}^2 x = 1');
+  assert.match(prepareLatex('\\text{συνάρτηση}'), /\\text\{συνάρτηση\}/, 'words inside \\text are left alone');
+  assert.equal(prepareLatex('g = 9,8'), 'g = 9{,}8');
+  assert.equal(prepareLatex('(1, 2)'), '(1, 2)', 'a comma before a space is a separator');
+  assert.equal(prepareLatex('υ₀ = 2·t²'), 'υ_{0} = 2\\cdot t^{2}');
+  assert.equal(latexError('\\ημ^2 x + \\συν^2 x = 1'), null);
+  assert.ok(latexToHtml('\\εφ θ').includes('εφ'));
+  assert.notEqual(latexError('\\frac{1}{'), null);
+});
+
+test('$…$ is math, money is not, and bare LaTeX is detected', () => {
+  const parts = splitRichText('Είναι $t = \\sqrt{2h/g}$, κοστίζει $5 και $10.');
+  assert.deepEqual(parts.filter((p) => p.kind === 'math').map((p) => (p.kind === 'math' ? p.latex : '')), ['t = \\sqrt{2h/g}']);
+  assert.ok(richTextToPlain('Κοστίζει $5 και $10').includes('$5 και $10'));
+  assert.deepEqual(splitRichText('\\(x^2\\) και $$E = mc^2$$').filter((p) => p.kind === 'math').length, 2);
+  assert.equal(looksLikeBareLatex('\\frac{1}{2} m υ^2'), true);
+  assert.equal(looksLikeBareLatex('The mitochondria makes ATP'), false);
+});
+
+test('LaTeX survives JSON with single backslashes', () => {
+  // A model writing "\frac" and "\theta" in JSON produces a form feed and a tab after parsing.
+  const parsed = extractJsonObject('{"latex": "\\frac{1}{2} + \\theta + \\nu + \\times", "text": "line one\\nline two"}') as Record<string, string>;
+  assert.equal(parsed.latex, '\\frac{1}{2} + \\theta + \\nu + \\times');
+  assert.equal(parsed.text, 'line one\nline two', 'real newlines stay');
+  assert.deepEqual(repairLatexEscapes({ a: ['\b\\eta'] }), { a: ['\\b\\eta'] });
+});
+
+test('typed math is recognized and converted', () => {
+  for (const s of ['F = m·a', 'x^(n+1) >= 0', 't = sqrt(2h/g)', 'E = mc^2', 'F = μ·N']) assert.equal(isEquationLike(s), true, s);
+  for (const s of ['Plants need light', 'Η τριβή αντιστέκεται στην κίνηση', 'The result is equal to the input = output of the system']) {
+    assert.equal(isEquationLike(s), false, s);
+  }
+  assert.equal(plainToLatex('t = sqrt(2h/g)'), 't = \\sqrt{2h/g}');
+  assert.equal(plainToLatex('x^(n+1) >= 10^-3'), 'x^{n+1} \\ge 10^{-3}');
+  assert.equal(plainToLatex('F = m*a'), 'F = m \\cdot a');
+  assert.equal(plainToLatex('\\frac{a}{b}'), '\\frac{a}{b}', 'LaTeX is left alone');
+});
+
+test('common formulas render and are found by name in Greek and English', () => {
+  for (const f of COMMON_FORMULAS) {
+    assert.equal(latexError(f.latex.el), null, `${f.id} (el)`);
+    assert.equal(latexError(f.latex.en), null, `${f.id} (en)`);
+  }
+  assert.equal(findCommonFormula('κινητικής ενέργειας')?.id, 'kinetic-energy');
+  assert.equal(findCommonFormula('το βεληνεκές')?.id, 'horizontal-range');
+  assert.equal(findCommonFormula('the quadratic formula')?.id, 'quadratic');
+  assert.equal(findCommonFormula('ομαλής κίνησης')?.id, 'uniform-motion', 'the longest key wins');
+  assert.equal(findCommonFormula('range of a function'), null);
+  assert.equal(findCommonFormula('photosynthesis'), null);
+});
+
+test('formula engine answers typed math and common formulas without AI', async () => {
+  const typed = await writeFormula({ request: 'v = d/t' });
+  assert.equal(typed.source, 'plain');
+  assert.equal(typed.latex, 'v = d/t');
+  const greek = await writeFormula({ request: 'της ορμής' });
+  assert.equal(greek.source, 'table');
+  assert.equal(greek.latex, '\\vec{p} = m\\vec{υ}');
+  assert.equal(greek.label, 'Ορμή');
+  const empty = await writeFormula({ request: '  ' });
+  assert.equal(empty.latex, '');
+});
+
+test('"Lumina, write the formula …" in Greek and English', async () => {
+  const cases: Array<[string, string, string | RegExp]> = [
+    ['γράψε τον τύπο της κινητικής ενέργειας', 'write_formula', 'K = \\tfrac{1}{2} m υ^2'],
+    ['Δείξε μου τον τύπο για το βεληνεκές', 'write_formula', /υ_0\\sqrt/],
+    ['γράψε τη σχέση της ορμής', 'write_formula', '\\vec{p} = m\\vec{υ}'],
+    ['Γράψε στον πίνακα: F = μ·N', 'write_formula', 'F = μ·N'],
+    ['write the formula for kinetic energy', 'write_formula', 'E_k = \\tfrac{1}{2} m v^2'],
+    ['write F = ma', 'write_formula', 'F = ma'],
+  ];
+  for (const [said, kind, latex] of cases) {
+    const ruled = matchVoiceRule(said);
+    assert.ok(ruled, said);
+    const action = await completeFormula(ruled!);
+    assert.equal(action.kind, kind, said);
+    if (typeof latex === 'string') assert.equal(action.latex, latex, said);
+    else assert.match(action.latex || '', latex, said);
+  }
+  // Prose stays prose; spoken math without AI stays as the teacher's words.
+  assert.equal((await completeFormula(matchVoiceRule('γράψε στον πίνακα ότι η τριβή αντιστέκεται')!)).kind, 'write_on_board');
+  assert.equal((await completeFormula(matchVoiceRule('γράψε στον πίνακα F ίσον μ επί N')!)).kind, 'write_on_board');
+  // The model may pick write_formula with its own LaTeX.
+  assert.deepEqual(sanitizeVoiceAction({ action: { kind: 'write_formula', text: 'νόμος Snell', latex: 'n_1 \\ημ θ_1 = n_2 \\ημ θ_2', label: 'Νόμος του Snell' } }), {
+    kind: 'write_formula',
+    text: 'νόμος Snell',
+    latex: 'n_1 \\ημ θ_1 = n_2 \\ημ θ_2',
+    label: 'Νόμος του Snell',
+  });
+  assert.equal(sanitizeVoiceAction({ action: { kind: 'write_formula' } }).kind, 'none');
+});

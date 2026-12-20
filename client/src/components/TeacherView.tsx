@@ -1272,6 +1272,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         send({ type: 'board:element_add', pageId: here, element });
         return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
       }
+      case 'write_formula': {
+        const latex = (a.latex || '').trim();
+        if (!latex) return info(t('Which formula?'), t('Say for example “Lumina, write the formula for kinetic energy”.'));
+        const fontSize = 36;
+        const lineCount = (latex.match(/\\\\/g) || []).length + 1;
+        const w = Math.min(900, Math.max(260, latex.length * fontSize * 0.42));
+        const h = lineCount * fontSize * 1.8 + (a.label ? 30 : 0) + 24;
+        const at = findOpenArea(currentPage.elements, w, h);
+        const element: MathElement = {
+          id: `vmath-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'math',
+          x: at.x,
+          y: at.y,
+          latex,
+          label: a.label,
+          color: activeColor,
+          fontSize,
+          createdAt: Date.now(),
+        };
+        send({ type: 'board:element_add', pageId: here, element });
+        return done(
+          a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
+          () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
+          t('Double-click it to edit.')
+        );
+      }
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
         const delivery: QuizDelivery = a.delivery || quizDelivery;

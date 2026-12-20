@@ -26,7 +26,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.1';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.2';
 
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
 The teacher said a command after the wake word "Lumina". Pick exactly ONE action from this list and fill its fields.
@@ -36,6 +36,7 @@ Actions:
 - go_to_slide {slideNumber: 1-based}
 - new_slide {title?}
 - write_on_board {text}: the exact words the teacher wants written, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP").
+- write_formula {text, latex?, label?}: the teacher wants a formula, equation or law written or shown ("write the formula for the range", "γράψε τον τύπο της κινητικής ενέργειας", or words to write that are an equation like "F equals m a"). text = the formula asked for, in the teacher's words. latex = the formula as bare KaTeX LaTeX (no $), only when you are sure of it; use the symbols of the teacher's language (Greek school physics: υ for velocity, α for acceleration, \\ημ \\συν \\εφ). label = a 2-5 word name, in the teacher's language.
 - make_quiz {topic?, questionCount?, delivery?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students. delivery: "devices" if the teacher says it goes to students' phones/tablets/laptops, "screen" if they say on the board/screen/projector; leave it out otherwise.
 - reveal_answers {show}: show (true) or hide (false) the answers of the open quiz.
 - group_stickies: group or sort the sticky notes on this slide by theme.
