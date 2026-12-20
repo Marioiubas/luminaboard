@@ -2,7 +2,7 @@ import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { buildVoiceContext, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
-import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
+import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -193,7 +193,15 @@ export interface VoiceCommandRequest {
   recent?: string[];
   /** Names of students who answered the quiz shown to the class. */
   quizSubmitters?: string[];
+  /** Phase 12: heard during the lesson without «Λούμινα»; the AI decides who it was for. */
+  overheard?: boolean;
+  /** With overheard: Lumina may offer the formula or graph the teacher just described. */
+  followAlong?: boolean;
+  /** With overheard: the last few lesson sentences before this one, oldest first. */
+  speech?: string[];
 }
+
+export type Addressee = 'lumina' | 'student' | 'class' | 'self';
 
 /** Kept for older callers and tests: one action, checked against its tool. */
 export function sanitizeVoiceAction(input: unknown): VoiceAction {
@@ -234,6 +242,21 @@ export interface VoicePlanResult {
   say?: string;
   source: 'rules' | 'ai' | 'offline';
   providerUsed: string | null;
+  /** Overheard sentences only: who the AI thinks it was for, and how sure it is. */
+  addressee?: { for: Addressee; sure: number };
+  /** Follow-along: something Lumina offers to put on the board (never placed by itself). */
+  offer?: VoiceAction;
+}
+
+/** The AI's "who was this for" answer, checked. Unknown means "not for Lumina". */
+export function readAddressee(raw: unknown): { for: Addressee; sure: number } {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const who = typeof src.for === 'string' ? src.for.trim().toLowerCase() : '';
+  const n = typeof src.sure === 'number' ? src.sure : typeof src.sure === 'string' ? Number(src.sure) : NaN;
+  return {
+    for: (['lumina', 'student', 'class', 'self'] as const).find((w) => w === who) || 'self',
+    sure: Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0,
+  };
 }
 
 /**
@@ -255,6 +278,7 @@ export function spokenFunctionNames(text: string): string {
 
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   req = { ...req, text: spokenFunctionNames(req.text) };
+  if (req.overheard) return interpretOverheard(req);
   const subject = req.room.subject;
   const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
   const styled = ruled ? ruleNeedsPlanner(req.text, ruled.kind) : false;
@@ -328,3 +352,47 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
   if (!result.latex) return { kind: 'none', reply: result.reply || 'I couldn’t tell which formula you meant.' };
   return { ...action, latex: result.latex, label: action.label || result.label };
 }
+
+/**
+ * A sentence heard without Lumina's name. Never answered by the instant rules (lesson talk like
+ * «στην επόμενη διαφάνεια θα δούμε…» would trip them): one AI call decides who it was for and,
+ * when it was for Lumina, plans the steps. Without AI nothing happens.
+ */
+async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
+  const subject = req.room.subject;
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters });
+  const speech = (req.speech || []).filter(Boolean).slice(-4);
+  const userPrompt = [
+    ctx.text,
+    req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
+    speech.length ? `Recent lesson speech (oldest first):\n${speech.map((l) => `- ${l}`).join('\n')}` : '',
+    '',
+    `Heard (no name said): "${req.text}"`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: [VOICE_SYSTEM_PROMPT, OVERHEARD_RULES, req.followAlong ? FOLLOW_ALONG_RULES : ''].filter(Boolean).join('\n\n'),
+    userPrompt,
+    maxTokens: 700,
+    fast: true,
+    timeoutMs: 9000,
+  });
+  if (!ai) return { steps: [{ kind: 'none' }], source: 'offline', providerUsed: null, addressee: { for: 'self', sure: 0 } };
+  const addressee = readAddressee(ai.raw);
+  const raw = ai.raw && typeof ai.raw === 'object' ? (ai.raw as Record<string, unknown>) : {};
+  let offer: VoiceAction | undefined;
+  if (req.followAlong && addressee.for === 'self' && raw.offer && typeof raw.offer === 'object') {
+    const step = sanitizeVoiceStep(raw.offer);
+    if (step.kind === 'write_formula' || step.kind === 'draw_diagram') {
+      const done = await completeFormula(step, subject);
+      if (done.kind !== 'none') offer = done;
+    }
+  }
+  if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
+  const plan = sanitizeVoicePlan(ai.raw);
+  const steps = await Promise.all(plan.steps.map((step) => completeFormula(resolveVoiceStep(step, req.room, ctx), subject)));
+  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee };
+}
+

@@ -1093,6 +1093,10 @@ export type ClientWSMessage =
       id: string;
       text: string;
       context?: VoiceCommandContext;
+      /** Heard during the lesson without «Λούμινα»: Lumina first decides if it was meant for it. */
+      overheard?: boolean;
+      /** With overheard: offer formulas and graphs the teacher describes. */
+      followAlong?: boolean;
     }
   | {
       type: 'board:page_delete';
@@ -1936,6 +1940,8 @@ export interface VoiceCommandContext {
   pendingConfirmation?: string;
   /** The last few things Lumina did, newest last, so "make it bigger" has a target. */
   recent?: string[];
+  /** Overheard sentences: the last few lesson sentences before this one, oldest first. */
+  speech?: string[];
 }
 
 export interface VoiceCommandResult {
@@ -1952,6 +1958,10 @@ export interface VoiceCommandResult {
   latencyMs: number;
   providerUsed: string | null;
   error?: string;
+  /** Heard without Lumina's name: who the AI thinks it was for, and how sure (0–1). */
+  addressee?: { for: 'lumina' | 'student' | 'class' | 'self'; sure: number };
+  /** Follow-along: a formula or graph Lumina offers to place (never placed by itself). */
+  offer?: VoiceAction;
 }
 
 /** Where a spoken quick test goes: the teacher's (projected) screen, or every student's device. */

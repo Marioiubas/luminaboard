@@ -53,6 +53,24 @@ Rules:
 Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}
 "say" tells what you are about to do, not that it is done: steps that change the class wait for the teacher's yes and may not happen.`;
 
+export const OVERHEARD_PROMPT_VERSION = 'overheard@2026-12-20.1';
+
+/**
+ * Phase 12: added to the voice planner when the sentence was heard during the lesson WITHOUT
+ * Lumina's name. One call decides who it was for and, if it was for Lumina, plans the steps.
+ */
+export const OVERHEARD_RULES = `IMPORTANT: this sentence was heard during the lesson and the teacher did NOT say your name. Most lesson sentences are not for you. First decide who it was for:
+- "lumina": an instruction for the board or for you: a command about what is on the board or the lesson tools («γράψε…», «σχεδίασε…», «σβήσε…», «επόμενη διαφάνεια», "draw…"), "let's draw / write / plot …" about what goes on the board now, or a request to you («θέλω ένα γράφημα…», «μπορείς να…», "can you draw…").
+- "student": said to one student: their name, «εσύ», praise or correction of an answer, something a student does at their desk or comes up to do.
+- "class": said to the whole class: plural commands («γράψτε», «ανοίξτε», «σκεφτείτε»), questions to the class, homework, notebooks.
+- "self": the teacher explaining, reading out, thinking aloud. Stating a fact or a formula is "self", even when it mentions a graph or the board.
+Use the recent lesson speech: a command right after the teacher called a student is for that student.
+"sure" (0 to 1): be strict. 0.8 or more only when the sentence can only be an instruction for the board or for you. If it could also be explaining or talking to someone, stay under 0.6.
+If "for" is not "lumina", "steps" is [].
+Reply with JSON only: {"for":"lumina|student|class|self","sure":0.0,"steps":[...],"say":"..."}`;
+
+export const FOLLOW_ALONG_RULES = `Follow-along is on: when "for" is "self" and the teacher has just stated a formula or described a graph or diagram worth showing, add "offer": ONE write_formula or draw_diagram step for exactly what was said (else leave "offer" out). Never offer anything the teacher did not say.`;
+
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
 
 export const QUICK_TEST_PROMPT = `You write quick check-for-understanding quizzes for a teacher, live in class.
