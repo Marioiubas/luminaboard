@@ -213,8 +213,9 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'draw_diagram',
     group: 'board',
     risk: 'safe',
-    does: 'draw a physics/math diagram: forces, graph or plot, projectile, circuit, geometric figure, flowchart. text = what to draw with every detail given',
-    example: 'σχεδίασε ένα κύκλωμα με δύο αντιστάτες παράλληλα',
+    does:
+      'draw a math/physics diagram, laid out neatly: a function graph on x–y axes (any function, its derivative, tangent lines, points, shaded area, x–t / υ–t graphs), forces, projectile, circuit, geometric figure, flowchart. Every request for a graph, plot or curve comes here, even a vague one ("a graph for derivatives"); never answer one with none. text = the teacher\'s request in their words, plus only what they point at on the board (e.g. the function written there); do not add details they did not ask for',
+    example: 'σχεδίασε τη γραφική παράσταση της f(x)=x² και της παραγώγου της',
     params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
     missing: 'What should I draw?',
   },
