@@ -25,3 +25,4 @@ To change a prompt:
 | `formula@2026-12-20.2` | Greek classes: υ/α and \ημ/\συν/\εφ inside the LaTeX too (the model was writing v and a). The server also converts kinematics formulas to Greek notation. |
 | `diagram@2026-12-20.1` | New: Lumina describes a diagram (forces, graph, projectile, circuit, geometry, flowchart) as JSON and the server lays it out; also used to change an existing diagram. |
 | `voice-commands@2026-12-20.3` | New `draw_diagram` action (text) so "Lumina, draw …" / «σχεδίασε …» puts a laid-out diagram on the board. |
+| `diagram@2026-12-20.2` | Shows the piecewise-graph format with a worked υ–t example and says every graph needs a curve: the first production probe returned a υ–t graph whose points did not come through. |
