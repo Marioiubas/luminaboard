@@ -383,6 +383,22 @@ export function useClassroomSocket({
             );
             break;
 
+          case 'board:page_upsert':
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const idx = prev.pages.findIndex((p) => p.id === msg.page.id);
+              const pages =
+                idx >= 0
+                  ? prev.pages.map((p, i) => (i === idx ? msg.page : p))
+                  : [...prev.pages, msg.page];
+              return { ...prev, pages };
+            });
+            break;
+
+          case 'live:notes_updated':
+            setRoomState((prev) => (prev ? { ...prev, liveNotes: msg.liveNotes } : prev));
+            break;
+
           case 'listener:status_updated':
             setRoomState((prev) => (prev ? { ...prev, listenerActive: msg.active } : prev));
             break;

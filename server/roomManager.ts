@@ -14,6 +14,7 @@ import {
   QuizAggregatedResults,
   QuizArtifact,
   QuizSubmission,
+  LiveNotesState,
   RoomState,
   RoomSummary,
   SessionMode,
@@ -28,6 +29,7 @@ import {
 } from '../shared/types';
 import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
+import { emptyLiveNotesState } from './ai/liveNotesEngine';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_SNAPSHOTS = 40;
@@ -81,6 +83,9 @@ function normalizeHydratedState(state: RoomState): RoomState {
     listenerActive: false,
     transcript: state.transcript || [],
     intelligence: state.intelligence || createEmptyIntelligence(),
+    liveNotes: state.liveNotes
+      ? { ...emptyLiveNotesState(), ...state.liveNotes, enabled: false, writing: false }
+      : emptyLiveNotesState(),
     sessionMode: state.sessionMode || 'classroom',
     courseId: state.courseId ?? null,
     locked: Boolean(state.locked),
@@ -801,6 +806,34 @@ class RoomManager {
     room.listenerActive = active;
     this.scheduleSave(code);
     return room.listenerActive;
+  }
+
+  getLiveNotes(code: string): LiveNotesState | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    if (!room.liveNotes) room.liveNotes = emptyLiveNotesState();
+    return room.liveNotes;
+  }
+
+  updateLiveNotes(code: string, patch: Partial<LiveNotesState>, persist = true): LiveNotesState | undefined {
+    const current = this.getLiveNotes(code);
+    const room = this.getRoom(code);
+    if (!current || !room) return undefined;
+    room.liveNotes = { ...current, ...patch };
+    if (persist) this.scheduleSave(code);
+    return room.liveNotes;
+  }
+
+  /** Replaces pages by id (keeping their position) and appends new ones at the end. */
+  upsertPages(code: string, pages: BoardPage[]): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    for (const page of pages) {
+      const idx = room.pages.findIndex((p) => p.id === page.id);
+      if (idx >= 0) room.pages[idx] = page;
+      else room.pages.push(page);
+    }
+    this.scheduleSave(code);
   }
 
   addTranscriptSegment(code: string, segment: TranscriptSegment): TranscriptSegment | undefined {

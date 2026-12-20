@@ -686,6 +686,8 @@ export interface RoomState {
   listenerActive: boolean;
   transcript: TranscriptSegment[];
   intelligence: ClassroomIntelligence;
+  /** Live lesson notes written by the AI while the teacher talks. */
+  liveNotes?: LiveNotesState;
   // v3.0 state
   sessionMode: SessionMode;
   courseId: string | null;
@@ -943,6 +945,17 @@ export type ClientWSMessage =
       intelligence: ClassroomIntelligence;
     }
   | {
+      type: 'live:notes_toggle';
+      enabled: boolean;
+    }
+  | {
+      type: 'live:notes_set_doc';
+      doc: LiveNotesDoc;
+    }
+  | {
+      type: 'live:notes_clear';
+    }
+  | {
       type: 'listener:dismiss_blindspot';
       blindSpotId: string;
     }
@@ -1071,6 +1084,15 @@ export type ServerWSMessage =
       page: BoardPage;
       currentPageId: string;
       pages: BoardPage[];
+    }
+  | {
+      /** Replace one page in place (or append it when it is new) without resending every page. */
+      type: 'board:page_upsert';
+      page: BoardPage;
+    }
+  | {
+      type: 'live:notes_updated';
+      liveNotes: LiveNotesState;
     }
   | {
       type: 'board:laser';
@@ -1589,4 +1611,34 @@ export interface LessonHandout {
   takeaways: string[];
   providerUsed: string;
   createdAt: number;
+}
+
+// ---------- Live lesson notes ----------
+
+export interface LiveNoteSection {
+  id: string;
+  heading: string;
+  points: string[];
+  formulas: string[];
+}
+
+export interface LiveNotesDoc {
+  title: string;
+  sections: LiveNoteSection[];
+}
+
+export interface LiveNotesState {
+  enabled: boolean;
+  doc: LiveNotesDoc;
+  /** Board pages that show the notes, in order ("Live notes", "Live notes (2)", ...). */
+  pageIds: string[];
+  /** True while the AI is turning new speech into notes. */
+  writing: boolean;
+  updatedAt: number | null;
+  providerUsed: string | null;
+  lastError: string | null;
+  /** Time from the teacher's sentence arriving to the notes being updated, for the last update. */
+  lastLatencyMs: number | null;
+  /** Timestamp of the newest transcript segment already turned into notes. */
+  processedUntil: number;
 }

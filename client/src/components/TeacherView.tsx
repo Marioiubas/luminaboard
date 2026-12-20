@@ -32,7 +32,9 @@ import {
 import { SelectionRect } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
-import { AIListenerPanel } from './AIListenerPanel';
+import { AIListenerPanel, autoTagText } from './AIListenerPanel';
+import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
+import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
@@ -192,6 +194,60 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       roomState.pages.find((p) => p.id === roomState.currentPageId) || roomState.pages[0] || null
     );
   }, [roomState]);
+
+  // ---------- Live lesson: the microphone stays on for the whole lesson while enabled ----------
+  const liveOn = Boolean(roomState?.liveNotes?.enabled);
+  const [livePaused, setLivePaused] = useState(false);
+  const [lastHeard, setLastHeard] = useState('');
+  const [speechLang, setSpeechLang] = useState<string>(() => {
+    try {
+      const saved = window.localStorage.getItem('lumina.speechLang');
+      if (saved) return saved;
+    } catch {
+      // storage unavailable
+    }
+    const nav = typeof navigator !== 'undefined' ? navigator.language : 'en-US';
+    const exact = SPEECH_LANGUAGES.find((l) => l.code.toLowerCase() === nav.toLowerCase());
+    const sameLang = SPEECH_LANGUAGES.find((l) => l.code.slice(0, 2) === nav.slice(0, 2).toLowerCase());
+    return exact?.code || sameLang?.code || 'en-US';
+  });
+  const livePageIdRef = useRef<string>('');
+  livePageIdRef.current = currentPage?.id || '';
+  const pushTeacherSpeech = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setLastHeard(clean);
+    send({
+      type: 'listener:transcript_add',
+      segment: {
+        id: `seg-${Math.random().toString(36).slice(2, 10)}`,
+        timestamp: Date.now(),
+        speaker: 'teacher',
+        text: clean,
+        pageId: livePageIdRef.current,
+        tags: autoTagText('teacher', clean),
+      },
+    });
+  };
+  const liveSpeech = useLiveSpeech({
+    active: liveOn,
+    paused: livePaused,
+    lang: speechLang,
+    onFinal: pushTeacherSpeech,
+  });
+  const setLiveLesson = (enabled: boolean) => {
+    setLivePaused(false);
+    if (!enabled) setLastHeard('');
+    send({ type: 'live:notes_toggle', enabled });
+  };
+  const changeSpeechLang = (lang: string) => {
+    setSpeechLang(lang);
+    try {
+      window.localStorage.setItem('lumina.speechLang', lang);
+    } catch {
+      // storage unavailable
+    }
+  };
 
   const openedArtifact = useMemo(
     () => roomState?.artifacts.find((a) => a.id === openedArtifactId) || null,
@@ -1009,6 +1065,33 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             {roomState.locked && <Lock className="w-3 h-3 text-amber-700" />}
           </button>
 
+          {/* Live lesson: always-on listening and live notes */}
+          <button
+            type="button"
+            onClick={() => setLiveLesson(!liveOn)}
+            aria-pressed={liveOn}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              liveOn
+                ? 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+            title={
+              liveOn
+                ? 'End live lesson (stop listening)'
+                : 'Live lesson: Lumina listens while you teach and writes notes on the board'
+            }
+          >
+            {liveOn ? (
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-70" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+              </span>
+            ) : (
+              <Radio className="w-3.5 h-3.5" />
+            )}
+            <span>{liveOn ? 'Live' : 'Live lesson'}</span>
+          </button>
+
           {/* 2. Co-Draw Toggle */}
           <button
             type="button"
@@ -1598,6 +1681,31 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             />
           </div>
 
+          {liveOn && roomState.liveNotes && (
+            <div className="pointer-events-none absolute left-3 top-3 z-40">
+              <LiveLessonDock
+                liveNotes={roomState.liveNotes}
+                speechStatus={liveSpeech.status}
+                interim={liveSpeech.interim}
+                speechError={liveSpeech.error}
+                lastHeard={lastHeard}
+                paused={livePaused}
+                lang={speechLang}
+                onLangChange={changeSpeechLang}
+                onPauseToggle={() => setLivePaused((v) => !v)}
+                onStop={() => setLiveLesson(false)}
+                onShowNotesSlide={() => {
+                  const first = roomState.liveNotes?.pageIds[0];
+                  if (first && roomState.pages.some((p) => p.id === first)) switchToPage(first);
+                }}
+                onTypeLine={pushTeacherSpeech}
+                onEditDoc={(doc) => send({ type: 'live:notes_set_doc', doc })}
+                onClear={() => send({ type: 'live:notes_clear' })}
+                viewingNotesSlide={roomState.liveNotes.pageIds.includes(currentPage.id)}
+              />
+            </div>
+          )}
+
           <div className="pointer-events-none absolute bottom-3 inset-x-4 flex justify-center z-40">
             <TeacherToolbar
               activeTool={activeTool}
@@ -1968,7 +2076,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   transcript={roomState.transcript}
                   intelligence={roomState.intelligence}
                   aiSettings={aiSettings}
-                  onToggleListener={(active) => send({ type: 'listener:status', active })}
+                  onToggleListener={(active) => setLiveLesson(active)}
                   onAddTranscriptSegment={(segment) =>
                     send({ type: 'listener:transcript_add', segment })
                   }
@@ -2331,6 +2439,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: 'AI Studio',
             icon: <Shapes className="h-3.5 w-3.5" />,
             onSelect: openStickyGrouping,
+          },
+          {
+            id: 't-live',
+            label: liveOn ? 'End Live Lesson' : 'Start Live Lesson',
+            description: 'Lumina listens while you teach and writes notes on the board',
+            group: 'AI Studio',
+            icon: <Radio className="h-3.5 w-3.5" />,
+            onSelect: () => setLiveLesson(!liveOn),
           },
           {
             id: 't-handout',
