@@ -19,6 +19,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface TeacherMiniBoardsModalProps {
   isOpen: boolean;
@@ -38,7 +39,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
   onSpotlight,
 }) => {
   const [promptInput, setPromptInput] = useState(
-    room.miniBoardPrompt?.prompt || 'Solve the problem on your mini-board and submit!'
+    room.miniBoardPrompt?.prompt || t('Solve the problem on your mini-board and submit!')
   );
 
   if (!isOpen) return null;
@@ -55,11 +56,10 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Student Mini-Boards Grid View
+                {t('Student Mini-Boards Grid View')}
               </h2>
               <p className="text-xs text-slate-600">
-                Push a quick problem to every student&apos;s scratchpad, monitor live sketches, and
-                spotlight work to the main board.
+                {t('Push a quick problem to every student\'s scratchpad, monitor live sketches, and spotlight work to the main board.')}
               </p>
             </div>
           </div>
@@ -67,7 +67,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
             type="button"
             onClick={onClose}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close mini-boards grid"
+            aria-label={t('Close mini-boards grid')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -78,7 +78,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
             <input
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
-              placeholder="Enter mini-board challenge for students..."
+              placeholder={t('Enter mini-board challenge for students...')}
               className="h-9 min-w-[260px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
             />
             <button
@@ -87,7 +87,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white shadow-surface transition hover:bg-indigo-700"
             >
               <Send className="h-3.5 w-3.5" />
-              <span>Push to Class</span>
+              <span>{t('Push to Class')}</span>
             </button>
             {room.miniBoardPrompt && (
               <button
@@ -96,15 +96,15 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                <span>Clear Session</span>
+                <span>{t('Clear Session')}</span>
               </button>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
-              'Sketch the free-body diagram with labeled forces',
-              'Solve step-by-step and circle your final answer',
-              "Draw the derivative curve f'(x) below f(x)",
+              t('Sketch the free-body diagram with labeled forces'),
+              t('Solve step-by-step and circle your final answer'),
+              t("Draw the derivative curve f'(x) below f(x)"),
             ].map((preset) => (
               <button
                 key={preset}
@@ -129,12 +129,11 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
               </div>
               <div className="text-sm font-semibold text-slate-900">
                 {room.miniBoardPrompt
-                  ? `Active Prompt: "${room.miniBoardPrompt.prompt}"`
-                  : 'Push a prompt above to open every student mini-board'}
+                  ? t('Active Prompt: "{prompt}"', { prompt: room.miniBoardPrompt.prompt })
+                  : t('Push a prompt above to open every student mini-board')}
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                As students sketch or write on their mini-board, live thumbnails stream here in real
-                time.
+                {t('As students sketch or write on their mini-board, live thumbnails stream here in real time.')}
               </p>
             </div>
           ) : (
@@ -149,11 +148,11 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                     {mb.submitted ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                         <CheckCircle2 className="h-3 w-3" />
-                        Submitted
+                        {t('Submitted')}
                       </span>
                     ) : (
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                        Working...
+                        {t('Working...')}
                       </span>
                     )}
                   </div>
@@ -166,13 +165,13 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white text-xs text-slate-500">
-                        Blank canvas
+                        {t('Blank canvas')}
                       </div>
                     )}
                   </div>
                   {mb.noteText && (
                     <div className="border-t border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
-                      <span className="font-semibold text-slate-900">Note:</span> {mb.noteText}
+                      <span className="font-semibold text-slate-900">{t('Note:')}</span> {mb.noteText}
                     </div>
                   )}
                   <div className="flex gap-2 border-t border-slate-200 p-3">
@@ -185,7 +184,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                       className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
                     >
                       <UserX className="h-3.5 w-3.5" />
-                      <span>Spotlight Anon</span>
+                      <span>{t('Spotlight Anon')}</span>
                     </button>
                     <button
                       type="button"
@@ -196,7 +195,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                       className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
                       <UserCheck className="h-3.5 w-3.5" />
-                      <span>Show Name</span>
+                      <span>{t('Show Name')}</span>
                     </button>
                   </div>
                 </div>
@@ -223,17 +222,17 @@ interface StudentMiniBoardModalProps {
 }
 
 const MINI_BOARD_INKS = [
-  { hex: '#0f172a', label: 'Ink Black' },
-  { hex: '#1d4ed8', label: 'Blue' },
-  { hex: '#dc2626', label: 'Red' },
-  { hex: '#047857', label: 'Emerald' },
-  { hex: '#7c3aed', label: 'Violet' },
+  { hex: '#0f172a', label: t('Ink Black') },
+  { hex: '#1d4ed8', label: t('Blue') },
+  { hex: '#dc2626', label: t('Red') },
+  { hex: '#047857', label: t('Emerald') },
+  { hex: '#7c3aed', label: t('Violet') },
 ];
 
 const MINI_BOARD_WIDTHS = [
-  { value: 3, label: 'Fine', dotClass: 'h-1.5 w-1.5' },
-  { value: 5, label: 'Medium', dotClass: 'h-2.5 w-2.5' },
-  { value: 9, label: 'Bold', dotClass: 'h-3.5 w-3.5' },
+  { value: 3, label: t('Fine'), dotClass: 'h-1.5 w-1.5' },
+  { value: 5, label: t('Medium'), dotClass: 'h-2.5 w-2.5' },
+  { value: 9, label: t('Bold'), dotClass: 'h-3.5 w-3.5' },
 ];
 
 export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
@@ -394,17 +393,17 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
-              My Mini-Board Scratchpad
+              {t('My Mini-Board Scratchpad')}
             </div>
             <div className="mt-0.5 text-base font-semibold text-slate-900">
-              {room.miniBoardPrompt?.prompt || 'Work out your steps here — send to your teacher anytime.'}
+              {room.miniBoardPrompt?.prompt || t('Work out your steps here — send to your teacher anytime.')}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close my mini-board"
+            aria-label={t('Close my mini-board')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -413,7 +412,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {/* 24x24px swatch wrappers with 16px dots — #0f172a clearly visible on light surface */}
-            <div className="flex items-center gap-0.5" role="group" aria-label="Ink color">
+            <div className="flex items-center gap-0.5" role="group" aria-label={t('Ink color')}>
               {MINI_BOARD_INKS.map((ink) => (
                 <button
                   key={ink.hex}
@@ -441,7 +440,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
             <div className="mx-1 h-5 w-px bg-slate-200" />
 
             {/* Stroke Width Selector */}
-            <div className="flex items-center gap-0.5" role="group" aria-label="Stroke width">
+            <div className="flex items-center gap-0.5" role="group" aria-label={t('Stroke width')}>
               {MINI_BOARD_WIDTHS.map((w) => (
                 <button
                   key={w.value}
@@ -476,7 +475,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
               }`}
             >
               <Pen className="h-3.5 w-3.5" />
-              <span>Pen</span>
+              <span>{t('Pen')}</span>
             </button>
             <button
               type="button"
@@ -488,7 +487,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
               }`}
             >
               <Eraser className="h-3.5 w-3.5" />
-              <span>Eraser</span>
+              <span>{t('Eraser')}</span>
             </button>
             <button
               type="button"
@@ -497,7 +496,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Undo2 className="h-3.5 w-3.5" />
-              <span>Undo</span>
+              <span>{t('Undo')}</span>
             </button>
             <button
               type="button"
@@ -509,18 +508,18 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-rose-700 transition hover:border-rose-200 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Clear</span>
+              <span>{t('Clear')}</span>
             </button>
           </div>
 
           {submittedNotice ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-              Sent to Teacher Grid
+              {t('Sent to Teacher Grid')}
             </span>
           ) : (
             <span className="text-xs font-medium text-slate-500">
-              {existing?.submitted ? 'Submitted • live updates on' : 'Live preview auto-syncs'}
+              {existing?.submitted ? t('Submitted • live updates on') : t('Live preview auto-syncs')}
             </span>
           )}
         </div>
@@ -542,7 +541,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
           <input
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            placeholder="Optional final answer or note..."
+            placeholder={t('Optional final answer or note...')}
             className="h-9 min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none transition focus:border-emerald-700 focus:bg-white focus:ring-2 focus:ring-emerald-700/15"
           />
           <button
@@ -551,7 +550,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white shadow-surface transition hover:bg-emerald-800"
           >
             <Send className="h-3.5 w-3.5" />
-            <span>Submit Work to Teacher</span>
+            <span>{t('Submit Work to Teacher')}</span>
           </button>
         </div>
       </div>

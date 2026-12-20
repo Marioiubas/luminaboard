@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowUpDown } from 'lucide-react';
 import { evaluateExpression, toNumberParts } from '../../utils/calcEngine';
+import { t as tr } from '../../i18n';
 
 interface UnitDef {
   id: string;
@@ -35,118 +36,118 @@ const AVOGADRO = 6.02214076e23; // 1/mol, exact (SI 2019)
 const CATEGORIES: Category[] = [
   {
     id: 'length',
-    label: 'Length',
+    label: tr('Length'),
     defaultFrom: 'km',
     defaultTo: 'm',
     units: [
-      lin('m', 'Metre', 'm', 1),
-      lin('km', 'Kilometre', 'km', 1e3),
-      lin('cm', 'Centimetre', 'cm', 1e-2),
-      lin('mm', 'Millimetre', 'mm', 1e-3),
-      lin('um', 'Micrometre', 'µm', 1e-6),
-      lin('nm', 'Nanometre', 'nm', 1e-9),
+      lin('m', tr('Metre'), 'm', 1),
+      lin('km', tr('Kilometre'), 'km', 1e3),
+      lin('cm', tr('Centimetre'), 'cm', 1e-2),
+      lin('mm', tr('Millimetre'), 'mm', 1e-3),
+      lin('um', tr('Micrometre'), 'µm', 1e-6),
+      lin('nm', tr('Nanometre'), 'nm', 1e-9),
       lin('angstrom', 'Ångström', 'Å', 1e-10),
-      lin('in', 'Inch', 'in', 0.0254),
-      lin('ft', 'Foot', 'ft', 0.3048),
-      lin('yd', 'Yard', 'yd', 0.9144),
-      lin('mi', 'Mile', 'mi', 1609.344),
-      lin('nmi', 'Nautical mile', 'nmi', 1852),
-      lin('au', 'Astronomical unit', 'au', 149597870700),
+      lin('in', tr('Inch'), 'in', 0.0254),
+      lin('ft', tr('Foot'), 'ft', 0.3048),
+      lin('yd', tr('Yard'), 'yd', 0.9144),
+      lin('mi', tr('Mile'), 'mi', 1609.344),
+      lin('nmi', tr('Nautical mile'), 'nmi', 1852),
+      lin('au', tr('Astronomical unit'), 'au', 149597870700),
       lin('ly', 'Light-year', 'ly', 9460730472580800),
-      lin('pc', 'Parsec', 'pc', 3.0856775814913673e16),
+      lin('pc', tr('Parsec'), 'pc', 3.0856775814913673e16),
     ],
   },
   {
     id: 'mass',
-    label: 'Mass',
+    label: tr('Mass'),
     defaultFrom: 'kg',
     defaultTo: 'lb',
     units: [
-      lin('kg', 'Kilogram', 'kg', 1),
-      lin('g', 'Gram', 'g', 1e-3),
-      lin('mg', 'Milligram', 'mg', 1e-6),
-      lin('ug', 'Microgram', 'µg', 1e-9),
-      lin('t', 'Tonne', 't', 1e3),
-      lin('lb', 'Pound', 'lb', 0.45359237),
-      lin('oz', 'Ounce', 'oz', 0.028349523125),
-      lin('st', 'Stone', 'st', 6.35029318),
-      lin('u', 'Atomic mass unit (dalton)', 'u', 1.6605390666e-27),
+      lin('kg', tr('Kilogram'), 'kg', 1),
+      lin('g', tr('Gram'), 'g', 1e-3),
+      lin('mg', tr('Milligram'), 'mg', 1e-6),
+      lin('ug', tr('Microgram'), 'µg', 1e-9),
+      lin('t', tr('Tonne'), 't', 1e3),
+      lin('lb', tr('Pound'), 'lb', 0.45359237),
+      lin('oz', tr('Ounce'), 'oz', 0.028349523125),
+      lin('st', tr('Stone'), 'st', 6.35029318),
+      lin('u', tr('Atomic mass unit (dalton)'), 'u', 1.6605390666e-27),
     ],
   },
   {
     id: 'time',
-    label: 'Time',
+    label: tr('Time'),
     defaultFrom: 'h',
     defaultTo: 's',
     units: [
-      lin('s', 'Second', 's', 1),
-      lin('ms', 'Millisecond', 'ms', 1e-3),
-      lin('us', 'Microsecond', 'µs', 1e-6),
-      lin('ns', 'Nanosecond', 'ns', 1e-9),
-      lin('min', 'Minute', 'min', 60),
-      lin('h', 'Hour', 'h', 3600),
+      lin('s', tr('Second'), 's', 1),
+      lin('ms', tr('Millisecond'), 'ms', 1e-3),
+      lin('us', tr('Microsecond'), 'µs', 1e-6),
+      lin('ns', tr('Nanosecond'), 'ns', 1e-9),
+      lin('min', tr('Minute'), 'min', 60),
+      lin('h', tr('Hour'), 'h', 3600),
       lin('d', 'Day', 'd', 86400),
-      lin('wk', 'Week', 'wk', 604800),
-      lin('yr', 'Year (Julian, 365.25 d)', 'yr', 31557600),
+      lin('wk', tr('Week'), 'wk', 604800),
+      lin('yr', tr('Year (Julian, 365.25 d)'), 'yr', 31557600),
     ],
   },
   {
     id: 'speed',
-    label: 'Speed',
+    label: tr('Speed'),
     defaultFrom: 'kmh',
     defaultTo: 'ms',
     units: [
-      lin('ms', 'Metre per second', 'm/s', 1),
-      lin('kmh', 'Kilometre per hour', 'km/h', 1000 / 3600),
-      lin('mph', 'Mile per hour', 'mph', 0.44704),
-      lin('kn', 'Knot', 'kn', 1852 / 3600),
-      lin('fts', 'Foot per second', 'ft/s', 0.3048),
-      lin('cms', 'Centimetre per second', 'cm/s', 0.01),
-      lin('c', 'Speed of light', 'c', 299792458),
+      lin('ms', tr('Metre per second'), 'm/s', 1),
+      lin('kmh', tr('Kilometre per hour'), 'km/h', 1000 / 3600),
+      lin('mph', tr('Mile per hour'), 'mph', 0.44704),
+      lin('kn', tr('Knot'), 'kn', 1852 / 3600),
+      lin('fts', tr('Foot per second'), 'ft/s', 0.3048),
+      lin('cms', tr('Centimetre per second'), 'cm/s', 0.01),
+      lin('c', tr('Speed of light'), 'c', 299792458),
     ],
   },
   {
     id: 'energy',
-    label: 'Energy',
+    label: tr('Energy'),
     defaultFrom: 'cal',
     defaultTo: 'J',
     units: [
-      lin('J', 'Joule', 'J', 1),
-      lin('kJ', 'Kilojoule', 'kJ', 1e3),
-      lin('MJ', 'Megajoule', 'MJ', 1e6),
-      lin('cal', 'Calorie (thermochemical)', 'cal', 4.184),
-      lin('kcal', 'Kilocalorie', 'kcal', 4184),
+      lin('J', tr('Joule'), 'J', 1),
+      lin('kJ', tr('Kilojoule'), 'kJ', 1e3),
+      lin('MJ', tr('Megajoule'), 'MJ', 1e6),
+      lin('cal', tr('Calorie (thermochemical)'), 'cal', 4.184),
+      lin('kcal', tr('Kilocalorie'), 'kcal', 4184),
       lin('Wh', 'Watt-hour', 'Wh', 3600),
       lin('kWh', 'Kilowatt-hour', 'kWh', 3.6e6),
-      lin('eV', 'Electronvolt', 'eV', EV),
-      lin('keV', 'Kiloelectronvolt', 'keV', EV * 1e3),
-      lin('MeV', 'Megaelectronvolt', 'MeV', EV * 1e6),
+      lin('eV', tr('Electronvolt'), 'eV', EV),
+      lin('keV', tr('Kiloelectronvolt'), 'keV', EV * 1e3),
+      lin('MeV', tr('Megaelectronvolt'), 'MeV', EV * 1e6),
       lin('erg', 'Erg', 'erg', 1e-7),
-      lin('BTU', 'British thermal unit (IT)', 'BTU', 1055.05585262),
+      lin('BTU', tr('British thermal unit (IT)'), 'BTU', 1055.05585262),
       lin('ftlbf', 'Foot-pound force', 'ft·lbf', 1.3558179483314004),
     ],
   },
   {
     id: 'pressure',
-    label: 'Pressure',
+    label: tr('Pressure'),
     defaultFrom: 'atm',
     defaultTo: 'kPa',
     units: [
-      lin('Pa', 'Pascal', 'Pa', 1),
-      lin('hPa', 'Hectopascal', 'hPa', 100),
-      lin('kPa', 'Kilopascal', 'kPa', 1e3),
-      lin('MPa', 'Megapascal', 'MPa', 1e6),
+      lin('Pa', tr('Pascal'), 'Pa', 1),
+      lin('hPa', tr('Hectopascal'), 'hPa', 100),
+      lin('kPa', tr('Kilopascal'), 'kPa', 1e3),
+      lin('MPa', tr('Megapascal'), 'MPa', 1e6),
       lin('bar', 'Bar', 'bar', 1e5),
-      lin('mbar', 'Millibar', 'mbar', 100),
-      lin('atm', 'Standard atmosphere', 'atm', 101325),
-      lin('mmHg', 'Millimetre of mercury', 'mmHg', 133.322),
-      lin('torr', 'Torr', 'Torr', 101325 / 760),
-      lin('psi', 'Pound per square inch', 'psi', 6894.757293168361),
+      lin('mbar', tr('Millibar'), 'mbar', 100),
+      lin('atm', tr('Standard atmosphere'), 'atm', 101325),
+      lin('mmHg', tr('Millimetre of mercury'), 'mmHg', 133.322),
+      lin('torr', tr('Torr'), tr('Torr'), 101325 / 760),
+      lin('psi', tr('Pound per square inch'), 'psi', 6894.757293168361),
     ],
   },
   {
     id: 'temperature',
-    label: 'Temperature',
+    label: tr('Temperature'),
     defaultFrom: 'C',
     defaultTo: 'F',
     units: [
@@ -164,37 +165,37 @@ const CATEGORIES: Category[] = [
   },
   {
     id: 'amount',
-    label: 'Amount of substance',
+    label: tr('Amount of substance'),
     defaultFrom: 'mol',
     defaultTo: 'entities',
     units: [
-      lin('mol', 'Mole', 'mol', 1),
-      lin('mmol', 'Millimole', 'mmol', 1e-3),
-      lin('umol', 'Micromole', 'µmol', 1e-6),
-      lin('nmol', 'Nanomole', 'nmol', 1e-9),
-      lin('kmol', 'Kilomole', 'kmol', 1e3),
-      lin('entities', 'Particles (atoms / molecules)', 'particles', 1 / AVOGADRO),
+      lin('mol', tr('Mole'), 'mol', 1),
+      lin('mmol', tr('Millimole'), 'mmol', 1e-3),
+      lin('umol', tr('Micromole'), 'µmol', 1e-6),
+      lin('nmol', tr('Nanomole'), 'nmol', 1e-9),
+      lin('kmol', tr('Kilomole'), 'kmol', 1e3),
+      lin('entities', tr('Particles (atoms / molecules)'), 'particles', 1 / AVOGADRO),
     ],
   },
   {
     id: 'data',
-    label: 'Data storage',
+    label: tr('Data storage'),
     defaultFrom: 'GB',
     defaultTo: 'GiB',
     units: [
       lin('bit', 'Bit', 'bit', 1),
-      lin('B', 'Byte', 'B', 8),
-      lin('kB', 'Kilobyte', 'kB', 8e3),
-      lin('MB', 'Megabyte', 'MB', 8e6),
-      lin('GB', 'Gigabyte', 'GB', 8e9),
-      lin('TB', 'Terabyte', 'TB', 8e12),
-      lin('KiB', 'Kibibyte', 'KiB', 8 * 1024),
-      lin('MiB', 'Mebibyte', 'MiB', 8 * 1024 ** 2),
-      lin('GiB', 'Gibibyte', 'GiB', 8 * 1024 ** 3),
-      lin('TiB', 'Tebibyte', 'TiB', 8 * 1024 ** 4),
-      lin('kbit', 'Kilobit', 'kbit', 1e3),
-      lin('Mbit', 'Megabit', 'Mbit', 1e6),
-      lin('Gbit', 'Gigabit', 'Gbit', 1e9),
+      lin('B', tr('Byte'), 'B', 8),
+      lin('kB', tr('Kilobyte'), 'kB', 8e3),
+      lin('MB', tr('Megabyte'), 'MB', 8e6),
+      lin('GB', tr('Gigabyte'), 'GB', 8e9),
+      lin('TB', tr('Terabyte'), 'TB', 8e12),
+      lin('KiB', tr('Kibibyte'), 'KiB', 8 * 1024),
+      lin('MiB', tr('Mebibyte'), 'MiB', 8 * 1024 ** 2),
+      lin('GiB', tr('Gibibyte'), 'GiB', 8 * 1024 ** 3),
+      lin('TiB', tr('Tebibyte'), 'TiB', 8 * 1024 ** 4),
+      lin('kbit', tr('Kilobit'), 'kbit', 1e3),
+      lin(tr('Mbit'), tr('Megabit'), tr('Mbit'), 1e6),
+      lin(tr('Gbit'), tr('Gigabit'), tr('Gbit'), 1e9),
     ],
   },
 ];
@@ -319,7 +320,7 @@ export const UnitConverterWidget: React.FC = () => {
     <div className="flex flex-shrink-0 flex-col gap-2">
       <div className="flex items-center gap-2">
         <label htmlFor={`${ids}-cat`} className="flex-shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Category
+          {tr('Category')}
         </label>
         <select
           id={`${ids}-cat`}
@@ -337,7 +338,7 @@ export const UnitConverterWidget: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
         <label htmlFor={valueId} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          From
+          {tr('From')}
         </label>
         <div className="flex items-center gap-1.5">
           <input
@@ -354,7 +355,7 @@ export const UnitConverterWidget: React.FC = () => {
             }`}
           />
           <select
-            aria-label="From unit"
+            aria-label={tr('From unit')}
             value={from.id}
             onChange={(e) => setUnits({ from: e.target.value })}
             className={`${selectClass} w-[46%] flex-shrink-0`}
@@ -378,18 +379,18 @@ export const UnitConverterWidget: React.FC = () => {
         <button
           type="button"
           onClick={swap}
-          aria-label="Swap from and to units"
-          title="Swap units"
+          aria-label={tr('Swap from and to units')}
+          title={tr('Swap units')}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-indigo-600 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         >
           <ArrowUpDown className="h-3.5 w-3.5" />
-          Swap
+          {tr('Swap')}
         </button>
         <span className="h-px flex-1 bg-slate-200" />
       </div>
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">To</div>
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('To')}</div>
         <div className="flex items-center gap-1.5">
           <output
             htmlFor={valueId}
@@ -406,7 +407,7 @@ export const UnitConverterWidget: React.FC = () => {
             )}
           </output>
           <select
-            aria-label="To unit"
+            aria-label={tr('To unit')}
             value={to.id}
             onChange={(e) => setUnits({ to: e.target.value })}
             className={`${selectClass} w-[46%] flex-shrink-0`}
@@ -422,7 +423,7 @@ export const UnitConverterWidget: React.FC = () => {
         {belowAbsoluteZero && (
           <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-700">
             <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-            Below absolute zero (0 K): not physically possible.
+            {tr('Below absolute zero (0 K): not physically possible.')}
           </p>
         )}
       </div>
@@ -432,7 +433,7 @@ export const UnitConverterWidget: React.FC = () => {
   const allUnits = (
     <div className="flex min-h-[96px] flex-1 flex-col gap-1.5">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-        {parsed.value === null ? 'All units' : `${sigText(parsed.value)} ${from.symbol} in every unit`}
+        {parsed.value === null ? tr('All units') : tr('{v} {symbol} in every unit', { v: sigText(parsed.value), symbol: from.symbol })}
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200 custom-scrollbar">
         {category.units.map((u) => {
@@ -443,7 +444,7 @@ export const UnitConverterWidget: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setUnits({ to: u.id })}
-                aria-label={`Convert to ${u.name}${v === null ? '' : `: ${sigText(v)} ${u.symbol}`}`}
+                aria-label={v === null ? tr('Convert to {unit}', { unit: u.name }) : tr('Convert to {unit}: {value} {symbol}', { unit: u.name, value: sigText(v), symbol: u.symbol })}
                 aria-pressed={active}
                 className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 ${
                   active ? 'bg-indigo-50' : 'bg-white hover:bg-slate-50'

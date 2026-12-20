@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimationArtifact } from '@shared/types';
 import { Lock, Maximize2, Minimize2, RotateCcw, Sparkles, Target } from 'lucide-react';
+import { t } from '../../i18n';
 
 interface AnimationArtifactViewProps {
   artifact: AnimationArtifact;
@@ -101,7 +102,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
           <div className="flex items-center gap-2">
             {isLockedToTeacher && (
               <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-800">
-                <Lock className="w-3 h-3" /> Synced to Teacher
+                <Lock className="w-3 h-3" />{' '}{t('Synced to Teacher')}
               </span>
             )}
             <button
@@ -110,7 +111,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Reset Simulation
+              {t('Reset Simulation')}
             </button>
             <button
               type="button"
@@ -118,7 +119,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               {expanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              {expanded ? 'Compact' : 'Tall View'}
+              {expanded ? t('Compact') : t('Tall View')}
             </button>
           </div>
         </div>
@@ -146,7 +147,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
             <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
                 <Target className="w-4 h-4 text-indigo-600" />
-                What to Observe
+                {t('What to Observe')}
               </div>
               <ul className="space-y-1 text-xs text-indigo-900/90 list-disc pl-4">
                 {artifact.learningGoals.map((goal, i) => (
@@ -160,7 +161,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
             <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-3.5 space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-950">
                 <Sparkles className="w-4 h-4 text-emerald-600" />
-                Try Interacting
+                {t('Try Interacting')}
               </div>
               <ul className="space-y-1 text-xs text-emerald-900/90 list-disc pl-4">
                 {artifact.interactionHints.map((hint, i) => (

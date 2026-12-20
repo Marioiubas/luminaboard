@@ -1,0 +1,220 @@
+import type { NextFunction, Request, Response } from 'express';
+import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
+
+/**
+ * Server messages a teacher or student reads (errors, notes, spoken replies) are written in
+ * English in the code and translated here on the way out, using the language of the request
+ * (the app sends X-Lumina-Lang) or of the classroom. AI-written text is already in the lesson's
+ * language and is left alone. A message with no translation is sent in English.
+ */
+
+/** Exact messages. */
+const EL_EXACT: Record<string, string> = {
+  // Accounts
+  'Authentication required. Please sign in to create or access workspaces.':
+    'Απαιτείται σύνδεση. Συνδεθείτε για να δημιουργήσετε ή να ανοίξετε χώρους εργασίας.',
+  'Please enter a valid email address.': 'Γράψτε ένα έγκυρο email.',
+  'Please enter your name (at least 2 characters).': 'Γράψτε το όνομά σας (τουλάχιστον 2 χαρακτήρες).',
+  'Password must be at least 8 characters long.': 'Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.',
+  'An account with this email already exists.': 'Υπάρχει ήδη λογαριασμός με αυτό το email.',
+  'Email and password are required.': 'Χρειάζονται email και κωδικός.',
+  'Invalid email or password.': 'Λάθος email ή κωδικός.',
+  'Too many authentication attempts. Please wait a few minutes and try again.':
+    'Πάρα πολλές προσπάθειες σύνδεσης. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά.',
+
+  // Classrooms
+  'Classroom not found.': 'Η τάξη δεν βρέθηκε.',
+  'Classroom room not found.': 'Η τάξη δεν βρέθηκε.',
+  'Source classroom not found.': 'Η αρχική τάξη δεν βρέθηκε.',
+  'Classroom no longer exists.': 'Η τάξη δεν υπάρχει πια.',
+  'Not joined to any classroom.': 'Δεν έχετε μπει σε κάποια τάξη.',
+  'The classroom closed.': 'Η τάξη έκλεισε.',
+  'Malformed WebSocket JSON payload.': 'Λάθος μήνυμα σύνδεσης.',
+  'Teacher authorization failed. Please create a room or check your session token.':
+    'Η ταυτοποίηση καθηγητή απέτυχε. Δημιουργήστε μια τάξη ή ανοίξτε την ξανά από τον λογαριασμό σας.',
+  'Not authorized to duplicate this private classroom.': 'Δεν έχετε δικαίωμα να αντιγράψετε αυτή την ιδιωτική τάξη.',
+  'Not authorized to delete this classroom.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτή την τάξη.',
+  'Not authorized to launch exit tickets on this classroom.': 'Δεν έχετε δικαίωμα να ξεκινήσετε κάρτες εξόδου σε αυτή την τάξη.',
+  'roomCode is required.': 'Λείπει ο κωδικός τάξης.',
+  'Session recap not found.': 'Η ανασκόπηση του μαθήματος δεν βρέθηκε.',
+  'Homework assignment not found.': 'Η εργασία δεν βρέθηκε.',
+  'Student name is required.': 'Χρειάζεται το όνομα του μαθητή.',
+  'Study space not found.': 'Ο χώρος μελέτης δεν βρέθηκε.',
+  'Not authorized to access this private Study Lab.': 'Δεν έχετε πρόσβαση σε αυτόν τον ιδιωτικό χώρο μελέτης.',
+  'Assessment not found.': 'Η αξιολόγηση δεν βρέθηκε.',
+  'Question is required.': 'Γράψτε μια ερώτηση.',
+  'Question prompt is required.': 'Γράψτε την εκφώνηση της ερώτησης.',
+  'Not authorized to delete this question bank item.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτή την ερώτηση.',
+  'Question bank item not found.': 'Η ερώτηση δεν βρέθηκε.',
+  'Course name is required.': 'Γράψτε το όνομα του τμήματος.',
+  'Not authorized to modify this course.': 'Δεν έχετε δικαίωμα να αλλάξετε αυτό το τμήμα.',
+  'Course not found.': 'Το τμήμα δεν βρέθηκε.',
+  'Not authorized to delete this course.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτό το τμήμα.',
+  'URL is required.': 'Χρειάζεται διεύθυνση (URL).',
+  'Source title and extracted text are required.': 'Χρειάζονται τίτλος και κείμενο της πηγής.',
+
+  // AI features
+  'Invalid or missing AI action.': 'Άγνωστη ενέργεια AI.',
+  'Invalid or missing copilot mode.': 'Άγνωστη λειτουργία βοηθού.',
+  'Type a question for the Copilot.': 'Γράψτε μια ερώτηση για τον βοηθό.',
+  'Add at least 3 sticky notes with text to group them.': 'Προσθέστε τουλάχιστον 3 αυτοκόλλητα με κείμενο για να τα ομαδοποιήσετε.',
+  'There are no slides to build a handout from.': 'Δεν υπάρχουν διαφάνειες για να φτιαχτεί φυλλάδιο.',
+  'AI unavailable': 'Το AI δεν είναι διαθέσιμο',
+  'Lumina could not reach the AI. Try again or use the buttons.':
+    'Η Lumina δεν μπόρεσε να συνδεθεί με το AI. Δοκιμάστε ξανά ή χρησιμοποιήστε τα κουμπιά.',
+  'The quick test took too long. Try again in a moment.': 'Το γρήγορο τεστ άργησε πολύ. Δοκιμάστε ξανά σε λίγο.',
+  'Too many quick tests at once. Wait a minute and try again.': 'Πάρα πολλά τεστ μαζί. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
+  'Could not make the quick test.': 'Δεν ήταν δυνατό να φτιαχτεί το γρήγορο τεστ.',
+  'Nothing has been taught yet. Teach for a bit, then ask for a quick test.':
+    'Δεν έχει διδαχθεί κάτι ακόμη. Κάντε λίγο μάθημα και μετά ζητήστε γρήγορο τεστ.',
+  'Quick tests need an AI key, or more lesson notes to build questions from.':
+    'Για γρήγορο τεστ χρειάζεται κλειδί AI ή περισσότερες σημειώσεις μαθήματος.',
+  'The AI did not return usable questions. Try again.': 'Το AI δεν έδωσε κατάλληλες ερωτήσεις. Δοκιμάστε ξανά.',
+  'Note-taking failed': 'Οι σημειώσεις απέτυχαν',
+
+  // Voice replies
+  'Say a command after “Lumina”.': 'Πείτε μια εντολή μετά το «Λούμινα».',
+  'Which slide number?': 'Ποιος αριθμός διαφάνειας;',
+  'What should I write?': 'Τι να γράψω;',
+  'How long should the timer run?': 'Για πόση ώρα να μετρήσει το χρονόμετρο;',
+  'Whose work should I show?': 'Ποιανού τη δουλειά να δείξω;',
+  'Too many commands at once. Try again in a moment.': 'Πάρα πολλές εντολές μαζί. Δοκιμάστε ξανά σε λίγο.',
+  'Without an AI key I know: next slide, new slide, timer, undo, write …':
+    'Χωρίς κλειδί AI καταλαβαίνω: επόμενη διαφάνεια, νέα διαφάνεια, χρονόμετρο, αναίρεση, γράψε …',
+  'I can change slides, write, run timers, quizzes and more.':
+    'Μπορώ να αλλάζω διαφάνειες, να γράφω, να βάζω χρονόμετρο, να φτιάχνω τεστ και άλλα.',
+
+  // School memory
+  'Sign in to see what Lumina remembers. Memory is kept per school account.':
+    'Συνδεθείτε για να δείτε τι θυμάται η Lumina. Η μνήμη κρατιέται ανά σχολικό λογαριασμό.',
+  'Only teachers can see school memory.': 'Μόνο οι καθηγητές βλέπουν τη μνήμη του σχολείου.',
+  'This account can’t keep school memory.': 'Αυτός ο λογαριασμός δεν μπορεί να κρατήσει μνήμη σχολείου.',
+  'Choose curriculum, preference or misconception.': 'Διαλέξτε ύλη, προτίμηση ή συχνό λάθος.',
+  'Write at least a few words.': 'Γράψτε τουλάχιστον λίγες λέξεις.',
+  'That note could not be saved.': 'Η σημείωση δεν αποθηκεύτηκε.',
+  'That note is already gone.': 'Η σημείωση έχει ήδη διαγραφεί.',
+  'Only the teacher who owns this classroom can save it to school memory.':
+    'Μόνο ο καθηγητής της τάξης μπορεί να την αποθηκεύσει στη μνήμη του σχολείου.',
+  'Demo lessons aren’t saved to school memory.': 'Τα δοκιμαστικά μαθήματα δεν αποθηκεύονται στη μνήμη του σχολείου.',
+  'Lumina couldn’t save this lesson. Try again in a moment.': 'Η Lumina δεν μπόρεσε να αποθηκεύσει το μάθημα. Δοκιμάστε ξανά σε λίγο.',
+  'Sign in to keep school memory. Classrooms without an account don’t keep notes.':
+    'Συνδεθείτε για να κρατάτε μνήμη σχολείου. Οι τάξεις χωρίς λογαριασμό δεν κρατούν σημειώσεις.',
+};
+
+/** Messages with numbers or names in them: {x} matches any text and is carried over. */
+const EL_TEMPLATES: Array<[string, string]> = [
+  ['Lesson room "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
+  ['Classroom "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
+  ['Keep it under {n} characters.', 'Κρατήστε το κάτω από {n} χαρακτήρες.'],
+  ['API rate limit reached ({n} req/min). Please retry in {s}s.', 'Πάρα πολλά αιτήματα ({n} το λεπτό). Δοκιμάστε ξανά σε {s} δευτ.'],
+  ['AI rate limit reached ({n} requests/min). Please wait {s}s.', 'Πάρα πολλά αιτήματα AI ({n} το λεπτό). Περιμένετε {s} δευτ.'],
+  [
+    'Daily server AI quota reached ({n}/day). Add your own API key in AI Settings to continue without limits.',
+    'Εξαντλήθηκε το ημερήσιο όριο AI ({n}/ημέρα). Προσθέστε δικό σας κλειδί στις Ρυθμίσεις AI για να συνεχίσετε χωρίς όριο.',
+  ],
+  [
+    "Lumina's AI isn't available right now, so it couldn't {feature}. Try again in a moment.",
+    'Το AI της Lumina δεν είναι διαθέσιμο αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.',
+  ],
+  [
+    'Your account has used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.',
+    'Ο λογαριασμός σας εξάντλησε το σημερινό όριο AI. Ανανεώνεται τα μεσάνυχτα (UTC). Τα εργαλεία του πίνακα συνεχίζουν να λειτουργούν· το AI επιστρέφει αύριο.',
+  ],
+  [
+    'This classroom has used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.',
+    'Η τάξη εξάντλησε το σημερινό όριο AI. Ανανεώνεται τα μεσάνυχτα (UTC). Τα εργαλεία του πίνακα συνεχίζουν να λειτουργούν· το AI επιστρέφει αύριο.',
+  ],
+  [
+    '{school} has used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.',
+    'Το {school} εξάντλησε το σημερινό όριο AI. Ανανεώνεται τα μεσάνυχτα (UTC). Τα εργαλεία του πίνακα συνεχίζουν να λειτουργούν· το AI επιστρέφει αύριο.',
+  ],
+];
+
+interface CompiledTemplate {
+  re: RegExp;
+  names: string[];
+  out: string;
+}
+
+function compile(templates: Array<[string, string]>): CompiledTemplate[] {
+  return templates.map(([src, out]) => {
+    const names: string[] = [];
+    const pattern = src
+      .split(/(\{\w+\})/)
+      .map((part) => {
+        const m = part.match(/^\{(\w+)\}$/);
+        if (m) {
+          names.push(m[1]);
+          return '(.+?)';
+        }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      })
+      .join('');
+    return { re: new RegExp(`^${pattern}$`), names, out };
+  });
+}
+
+const EL_COMPILED = compile(EL_TEMPLATES);
+
+/** A server message in the given language (English when there is no translation). */
+export function translate(language: LessonLanguage | undefined, text: string): string {
+  if (language !== 'el' || typeof text !== 'string' || !text) return text;
+  const exact = EL_EXACT[text];
+  if (exact) return exact;
+  for (const tpl of EL_COMPILED) {
+    const m = text.match(tpl.re);
+    if (!m) continue;
+    let out = tpl.out;
+    tpl.names.forEach((name, i) => {
+      out = out.split(`{${name}}`).join(m[i + 1]);
+    });
+    return out;
+  }
+  return text;
+}
+
+/** The language the app asked for on this request. */
+export function requestLanguage(req: Request): LessonLanguage | undefined {
+  return normalizeLessonLanguage(req.get('x-lumina-lang'));
+}
+
+const MESSAGE_FIELDS = ['error', 'note', 'message', 'reply', 'lastError'] as const;
+
+/** Translates the reader-facing fields of a response or socket message, a level or two deep. */
+export function translateFields<T>(language: LessonLanguage | undefined, value: T, depth = 0): T {
+  if (language !== 'el' || !value || typeof value !== 'object' || depth > 2) return value;
+  if (Array.isArray(value)) return value;
+  const src = value as Record<string, unknown>;
+  let out: Record<string, unknown> | null = null;
+  for (const key of MESSAGE_FIELDS) {
+    const v = src[key];
+    if (typeof v === 'string') {
+      const tr = translate(language, v);
+      if (tr !== v) {
+        out = out ?? { ...src };
+        out[key] = tr;
+      }
+    }
+  }
+  for (const key of ['action', 'result', 'liveNotes', 'state'] as const) {
+    const v = src[key];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const tr = translateFields(language, v, depth + 1);
+      if (tr !== v) {
+        out = out ?? { ...src };
+        out[key] = tr;
+      }
+    }
+  }
+  return (out ?? value) as T;
+}
+
+/** Express middleware: translates error/note/message fields of JSON responses. */
+export function translateResponses(req: Request, res: Response, next: NextFunction): void {
+  const language = requestLanguage(req);
+  if (language && language !== 'en') {
+    const json = res.json.bind(res);
+    res.json = ((body: unknown) => json(translateFields(language, body))) as Response['json'];
+  }
+  next();
+}

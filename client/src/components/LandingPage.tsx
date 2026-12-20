@@ -52,6 +52,8 @@ import {
   Play,
 } from 'lucide-react';
 import { PrismCard } from './fx/PrismCard';
+import { t as tr } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 type StudioTab = 'studio' | 'study' | 'courses' | 'archive';
 
@@ -64,101 +66,101 @@ interface LandingPageProps {
 }
 
 const GRADE_LABELS: Record<GradeLevel | 'all', string> = {
-  all: 'All Levels',
-  middle: 'Middle School',
-  high_ap: 'High School / AP',
-  university: 'University',
+  all: tr('All Levels'),
+  middle: tr('Middle School'),
+  high_ap: tr('High School / AP'),
+  university: tr('University'),
 };
 
 const PAPER_LABELS: Record<BoardBackground | 'auto', string> = {
-  auto: 'Template Default',
-  white: 'Clean White',
-  dots: 'Dotted Grid',
-  grid: 'Graph Paper',
-  lined: 'Notebook Lined',
-  cornell: 'Cornell Notes',
-  split: 'Split Compare',
-  chalkboard: 'Chalkboard',
+  auto: tr('Template Default'),
+  white: tr('Clean White'),
+  dots: tr('Dotted Grid'),
+  grid: tr('Graph Paper'),
+  lined: tr('Notebook Lined'),
+  cornell: tr('Cornell Notes'),
+  split: tr('Split Compare'),
+  chalkboard: tr('Chalkboard'),
 };
 
 const FALLBACK_TEMPLATES: TemplateMetadata[] = [
   {
     id: 'physics-projectile',
-    title: 'AP Physics: Projectile Motion',
-    subject: 'Physics & Kinematics',
+    title: tr('AP Physics: Projectile Motion'),
+    subject: tr('Physics & Kinematics'),
     category: 'Physics',
     gradeLevel: 'high_ap',
-    description: 'Parabolic trajectory, velocity vectors & vertical/horizontal equations.',
+    description: tr('Parabolic trajectory, velocity vectors & vertical/horizontal equations.'),
     defaultBackground: 'dots',
     tags: ['kinematics', 'vectors', 'gravity'],
   },
   {
     id: 'math-waves',
-    title: 'Pre-Calc: Trig & Wave Functions',
+    title: tr('Pre-Calc: Trig & Wave Functions'),
     subject: 'Pre-Calculus',
     category: 'Math',
     gradeLevel: 'high_ap',
-    description: 'Unit circle geometry, sine waves & amplitude superposition.',
+    description: tr('Unit circle geometry, sine waves & amplitude superposition.'),
     defaultBackground: 'grid',
     tags: ['trig', 'waves', 'sine'],
   },
   {
     id: 'calc-integrals',
-    title: 'Calculus II: Riemann Sums & Integrals',
-    subject: 'Calculus II',
+    title: tr('Calculus II: Riemann Sums & Integrals'),
+    subject: tr('Calculus II'),
     category: 'Math',
     gradeLevel: 'high_ap',
-    description: 'Area under f(x), Fundamental Theorem of Calculus & integral notation.',
+    description: tr('Area under f(x), Fundamental Theorem of Calculus & integral notation.'),
     defaultBackground: 'grid',
     tags: ['calculus', 'integrals', 'area'],
   },
   {
     id: 'biology-mitosis',
-    title: 'AP Biology: Mitosis Stages',
-    subject: 'Cell Biology',
+    title: tr('AP Biology: Mitosis Stages'),
+    subject: tr('Cell Biology'),
     category: 'Biology',
     gradeLevel: 'high_ap',
-    description: 'PMAT chromosome alignment and cell cycle phase checkpoints.',
+    description: tr('PMAT chromosome alignment and cell cycle phase checkpoints.'),
     defaultBackground: 'dots',
     tags: ['cells', 'dna', 'mitosis'],
   },
   {
     id: 'chem-orbitals',
-    title: 'General Chemistry: Orbitals & Bonding',
-    subject: 'Chemistry',
+    title: tr('General Chemistry: Orbitals & Bonding'),
+    subject: tr('Chemistry'),
     category: 'Chemistry',
     gradeLevel: 'university',
-    description: 'Hybrid sp3/sp2 orbital diagrams, Lewis structures & polarity.',
+    description: tr('Hybrid sp3/sp2 orbital diagrams, Lewis structures & polarity.'),
     defaultBackground: 'dots',
     tags: ['chemistry', 'orbitals', 'bonds'],
   },
   {
     id: 'cs-sorting',
-    title: 'Computer Science: Merge Sort & Big-O',
-    subject: 'Algorithms & CS',
+    title: tr('Computer Science: Merge Sort & Big-O'),
+    subject: tr('Algorithms & CS'),
     category: 'Computer Science',
     gradeLevel: 'university',
-    description: 'Divide-and-conquer recursion tree, time complexity & live pseudocode.',
+    description: tr('Divide-and-conquer recursion tree, time complexity & live pseudocode.'),
     defaultBackground: 'split',
     tags: ['algorithms', 'recursion', 'cs'],
   },
   {
     id: 'energy-dashboard',
-    title: 'Env Science: Clean Energy Grid Data',
-    subject: 'Environmental Science',
+    title: tr('Env Science: Clean Energy Grid Data'),
+    subject: tr('Environmental Science'),
     category: 'Data & Climate',
     gradeLevel: 'high_ap',
-    description: '2019–2025 renewables mix, solar cost curves & storage policy.',
+    description: tr('2019–2025 renewables mix, solar cost curves & storage policy.'),
     defaultBackground: 'cornell',
     tags: ['energy', 'climate', 'data'],
   },
   {
     id: 'humanities-argument',
-    title: 'Humanities: Cornell Essay & Claim Map',
-    subject: 'Literature & History',
+    title: tr('Humanities: Cornell Essay & Claim Map'),
+    subject: tr('Literature & History'),
     category: 'Humanities',
     gradeLevel: 'high_ap',
-    description: 'Thesis, evidence cue column, counterargument & rubric synthesis.',
+    description: tr('Thesis, evidence cue column, counterargument & rubric synthesis.'),
     defaultBackground: 'cornell',
     tags: ['essay', 'rhetoric', 'cornell'],
   },
@@ -171,18 +173,18 @@ const DELIVERY_MODES: Array<{
 }> = [
   {
     id: 'classroom',
-    title: 'Classroom',
-    desc: 'Teacher-led board, heatmaps & Study Packs',
+    title: tr('Classroom'),
+    desc: tr('Teacher-led board, heatmaps & Study Packs'),
   },
   {
     id: 'tutoring',
-    title: '1-on-1 Tutoring',
-    desc: 'Auto Co-Draw & live named cursors',
+    title: tr('1-on-1 Tutoring'),
+    desc: tr('Auto Co-Draw & live named cursors'),
   },
   {
     id: 'online',
-    title: 'Online Cohort',
-    desc: 'Waiting Room guard, Mini-Boards & audio',
+    title: tr('Online Cohort'),
+    desc: tr('Waiting Room guard, Mini-Boards & audio'),
   },
 ];
 
@@ -578,17 +580,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: 'Demo lesson: Projectile motion', subject: 'Physics', demo: true }),
+        body: JSON.stringify({ title: tr('Demo lesson: Projectile motion'), subject: 'Physics', demo: true }),
       });
       if (!res.ok) {
-        setCreateError(res.status === 401 ? 'Sign in to try the demo.' : 'Could not open the demo lesson.');
+        setCreateError(res.status === 401 ? tr('Sign in to try the demo.') : tr('Could not open the demo lesson.'));
         setCreating(false);
         return;
       }
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -601,7 +603,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `${course.name} — Live Session`,
+          title: tr('{name} — Live Session', { name: course.name }),
           subject: course.subject,
           sessionMode: course.mode,
           courseId: course.id,
@@ -610,14 +612,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         }),
       });
       if (!res.ok) {
-        setCreateError(`Could not launch session for "${course.name}".`);
+        setCreateError(tr('Could not launch session for “{name}”.', { name: course.name }));
         setCreating(false);
         return;
       }
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -628,7 +630,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (!cleaned) return;
     setJoining(true);
     setJoinError(null);
-    const displayName = studentName.trim() || 'Alex Rivera';
+    const displayName = studentName.trim() || tr('Alex Rivera');
     localStorage.setItem('luminaboard:student-name', displayName);
 
     try {
@@ -649,16 +651,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           return;
         }
         setJoinError(
-          `Course "${cData.course.name}" has no live board running right now. Ask your teacher to launch a live session.`
+          tr('Course “{name}” has no live board running right now. Ask your teacher to launch a live session.', { name: cData.course.name })
         );
         setJoining(false);
         return;
       }
 
-      setJoinError(`Classroom or Course "${cleaned}" not found. Check your 6-character code.`);
+      setJoinError(tr('Classroom or Course “{code}” not found. Check your 6-character code.', { code: cleaned }));
       setJoining(false);
     } catch {
-      setJoinError('Could not reach classroom server.');
+      setJoinError(tr('Could not reach classroom server.'));
       setJoining(false);
     }
   };
@@ -688,7 +690,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         }),
       });
       if (!res.ok) {
-        setCreateError('Could not create board for imported document.');
+        setCreateError(tr('Could not create board for imported document.'));
         setCreating(false);
         return;
       }
@@ -699,7 +701,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       );
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setCreateError('Could not reach classroom server.');
+      setCreateError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -710,7 +712,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `Study Lab: ${rm.title}`,
+          title: tr('Study Lab: {title}', { title: rm.title }),
           subject: rm.subject,
           studentName: studentName.trim() || 'Student',
           importRoomCode: rm.code,
@@ -735,7 +737,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     if (token) {
       onCreatedRoom(rm.code, token);
     } else {
-      onJoinStudent(rm.code, studentName.trim() || authUser?.name || 'Student');
+      onJoinStudent(rm.code, studentName.trim() || authUser?.name || tr('Student'));
     }
   };
 
@@ -762,22 +764,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-surface">
               <Sparkles className="h-4 w-4" />
             </span>
-            <span className="text-sm font-bold tracking-tight text-slate-900">LuminaBoard</span>
-            <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 lg:inline-flex">
-              Studio
+            <span className="text-sm font-bold tracking-tight text-slate-900">{tr('LuminaBoard')}</span>
+            <span className="hidden rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 2xl:inline-flex">
+              {tr('Studio')}
             </span>
           </button>
 
           {/* 4 Streamlined Primary Nav Views */}
           <nav
-            aria-label="Studio navigation"
+            aria-label={tr('Studio navigation')}
             className="inline-flex min-w-0 overflow-x-auto items-center gap-1 rounded-xl bg-slate-100 p-1"
           >
             {[
-              { id: 'studio' as StudioTab, label: 'Studio', shortLabel: 'Studio', icon: PenTool },
-              { id: 'study' as StudioTab, label: 'Study Lab', shortLabel: 'Study Lab', icon: Target },
-              { id: 'courses' as StudioTab, label: 'Courses', shortLabel: 'Courses', icon: GraduationCap },
-              { id: 'archive' as StudioTab, label: 'Archive & Recaps', shortLabel: 'Archive', icon: Archive },
+              { id: 'studio' as StudioTab, label: tr('Studio'), shortLabel: tr('Studio'), icon: PenTool },
+              { id: 'study' as StudioTab, label: tr('Study Lab'), shortLabel: tr('Study Lab'), icon: Target },
+              { id: 'courses' as StudioTab, label: tr('Courses'), shortLabel: tr('Courses'), icon: GraduationCap },
+              { id: 'archive' as StudioTab, label: tr('Archive & Recaps'), shortLabel: tr('Archive'), icon: Archive },
             ].map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -804,7 +806,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {item.id === 'courses' && liveCourses.length > 0 && (
                     <span
                       className="h-1.5 w-1.5 rounded-full bg-emerald-700"
-                      title={`${liveCourses.length} live course session(s)`}
+                      title={tr('{liveCoursesCount} live course session(s)', { liveCoursesCount: liveCourses.length })}
                     />
                   )}
                   {item.id === 'archive' && archiveBadgeCount > 0 && (
@@ -819,14 +821,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           {/* Persistent Quick Join + Quick Jump + Guided Tour */}
           <div className="flex shrink-0 items-center gap-1.5">
+            <LanguageSwitcher compact />
             <button
               type="button"
               onClick={() => setShowCommandPalette(true)}
-              title="Quick Jump Command Palette (Cmd+K)"
+              title={tr('Quick Jump Command Palette (Cmd+K)')}
               className="hidden xl:inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
-              <span>Quick Jump</span>
+              <span>{tr('Quick Jump')}</span>
               <kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-[10px] font-semibold text-slate-500">
                 ⌘K
               </kbd>
@@ -835,8 +838,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => setShowReadinessModal(true)}
-              title="System & Ship Readiness (AI Keys, Quotas, WebRTC TURN, DB)"
-              aria-label="System & Ship Readiness"
+              title={tr('System & Ship Readiness (AI Keys, Quotas, WebRTC TURN, DB)')}
+              aria-label={tr('System & Ship Readiness')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-indigo-700 transition"
             >
               <ShieldCheck className="h-4 w-4" />
@@ -845,8 +848,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => setShowTourModal(true)}
-              title="Quick Walkthrough & Shortcuts"
-              aria-label="Open Guided Tour"
+              title={tr('Quick Walkthrough & Shortcuts')}
+              aria-label={tr('Open Guided Tour')}
               className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-indigo-700 transition"
             >
               <HelpCircle className="h-4 w-4" />
@@ -856,11 +859,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               type="button"
               onClick={handleTryDemo}
               disabled={creating}
-              title="Open a sample lesson with example content to see how LuminaBoard works"
+              title={tr('Open a sample lesson with example content to see how LuminaBoard works')}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-indigo-700 transition whitespace-nowrap disabled:opacity-60"
             >
               <Play className="h-3.5 w-3.5" />
-              <span>Try a demo</span>
+              <span>{tr('Try a demo')}</span>
             </button>
 
             <button
@@ -872,8 +875,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 lg:px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition whitespace-nowrap"
             >
               <Users className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Join Class</span>
-              <span className="lg:hidden">Join</span>
+              <span className="hidden lg:inline">{tr('Join Class')}</span>
+              <span className="lg:hidden">{tr('Join')}</span>
             </button>
 
             {authUser ? (
@@ -903,7 +906,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
                     >
                       <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-                      <span>System &amp; Ship Status</span>
+                      <span>{tr('System & Ship Status')}</span>
                     </button>
                     {authUser.role === 'teacher' && (
                       <button
@@ -915,7 +918,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
                         <Brain className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>School memory</span>
+                        <span>{tr('School memory')}</span>
                       </button>
                     )}
                     <button
@@ -927,7 +930,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
                     >
                       <Cpu className="h-3.5 w-3.5 text-indigo-600" />
-                      <span>AI Engine Settings</span>
+                      <span>{tr('AI Engine Settings')}</span>
                     </button>
                     <button
                       type="button"
@@ -935,7 +938,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-slate-100 px-2.5 py-1.5 text-left text-xs font-medium text-rose-700 hover:bg-rose-50"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span>Sign Out</span>
+                      <span>{tr('Sign Out')}</span>
                     </button>
                   </div>
                 )}
@@ -947,7 +950,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap"
               >
                 <LogIn className="h-3.5 w-3.5 text-indigo-600" />
-                <span>Sign In</span>
+                <span>{tr('Sign In')}</span>
               </button>
             )}
           </div>
@@ -964,7 +967,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => setCreateError(null)}
-              aria-label="Dismiss"
+              aria-label={tr('Dismiss')}
               className="rounded-md p-1 text-rose-700 hover:bg-rose-100"
             >
               <X className="h-4 w-4" />
@@ -977,7 +980,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                  Permanent Course Link
+                  {tr('Permanent Course Link')}
                 </span>
                 <span className="rounded-lg border border-emerald-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-emerald-800">
                   {linkedCourse.permanentCode}
@@ -989,8 +992,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <div className="text-xs text-slate-600">
                 {linkedCourse.subject} ·{' '}
                 {linkedCourse.activeRoomCode
-                  ? `Active board ${linkedCourse.activeRoomCode} is live now`
-                  : 'No live board currently active'}
+                  ? tr('Active board {activeRoomCode} is live now', { activeRoomCode: linkedCourse.activeRoomCode })
+                  : tr('No live board currently active')}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1000,13 +1003,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={() =>
                     onJoinStudent(
                       linkedCourse.activeRoomCode!,
-                      studentName.trim() || 'Student'
+                      studentName.trim() || tr('Student')
                     )
                   }
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800 transition"
                 >
                   <Video className="h-4 w-4" />
-                  <span>Join Active Session ({linkedCourse.activeRoomCode})</span>
+                  <span>{tr('Join Active Session (')}{linkedCourse.activeRoomCode})</span>
                 </button>
               )}
               <button
@@ -1015,7 +1018,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <PlayCircle className="h-4 w-4 text-indigo-600" />
-                <span>Launch as Teacher</span>
+                <span>{tr('Launch as Teacher')}</span>
               </button>
             </div>
           </div>
@@ -1029,10 +1032,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                      Start Here
+                      {tr('Start Here')}
                     </span>
                     <h2 className="text-xs font-bold text-slate-900 sm:text-sm">
-                      Choose your role to get started in seconds
+                      {tr('Choose your role to get started in seconds')}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1042,7 +1045,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
                     >
                       <HelpCircle className="h-3 w-3" />
-                      <span>Take 30s Walkthrough</span>
+                      <span>{tr('Take 30s Walkthrough')}</span>
                     </button>
                     <button
                       type="button"
@@ -1050,7 +1053,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         setWelcomeDismissed(true);
                         localStorage.setItem('luminaboard:welcome-dismissed', '1');
                       }}
-                      aria-label="Dismiss welcome guide"
+                      aria-label={tr('Dismiss welcome guide')}
                       className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white hover:text-slate-700"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -1061,9 +1064,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900">Teach or Tutor Live</div>
+                      <div className="text-xs font-bold text-slate-900">{tr('Teach or Tutor Live')}</div>
                       <p className="text-[11px] text-slate-600">
-                        Stream ink, run AI quizzes &amp; monitor student confusion.
+                        {tr('Stream ink, run AI quizzes & monitor student confusion.')}
                       </p>
                     </div>
                     <button
@@ -1071,15 +1074,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       onClick={() => setShowImporterModal(true)}
                       className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                     >
-                      Import PDF
+                      {tr('Import PDF')}
                     </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900">Join a Live Classroom</div>
+                      <div className="text-xs font-bold text-slate-900">{tr('Join a Live Classroom')}</div>
                       <p className="text-[11px] text-slate-600">
-                        Watch slides, take private notes &amp; tap if lost.
+                        {tr('Watch slides, take private notes & tap if lost.')}
                       </p>
                     </div>
                     <button
@@ -1090,15 +1093,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       }}
                       className="shrink-0 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800"
                     >
-                      Enter Code
+                      {tr('Enter Code')}
                     </button>
                   </div>
 
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900">Self-Study Lab</div>
+                      <div className="text-xs font-bold text-slate-900">{tr('Self-Study Lab')}</div>
                       <p className="text-[11px] text-slate-600">
-                        Import lesson notes, flip flashcards &amp; take AI mock exams.
+                        {tr('Import lesson notes, flip flashcards & take AI mock exams.')}
                       </p>
                     </div>
                     <button
@@ -1106,7 +1109,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       onClick={() => setActiveTab('study')}
                       className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-600"
                     >
-                      Open Lab
+                      {tr('Open Lab')}
                     </button>
                   </div>
                 </div>
@@ -1133,10 +1136,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                          Live Whiteboards ({recentRooms.length})
+                          {tr('Live Whiteboards (')}{recentRooms.length})
                         </h1>
                         <p className="text-xs text-slate-600">
-                          Resume any existing classroom board below or launch a new interactive session step by step.
+                          {tr('Resume any existing classroom board below or launch a new interactive session step by step.')}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -1146,7 +1149,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition whitespace-nowrap"
                         >
                           <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-                          <span>Import PDF / Paper</span>
+                          <span>{tr('Import PDF / Paper')}</span>
                         </button>
                         <button
                           type="button"
@@ -1157,7 +1160,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white shadow-surface hover:bg-indigo-700 transition whitespace-nowrap"
                         >
                           <Plus className="h-4 w-4" />
-                          <span>New Live Whiteboard</span>
+                          <span>{tr('New Live Whiteboard')}</span>
                         </button>
                       </div>
                     </div>
@@ -1178,10 +1181,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         </span>
                         <div>
                           <div className="text-xs font-bold text-slate-900">
-                            New Live Whiteboard
+                            {tr('New Live Whiteboard')}
                           </div>
                           <p className="mt-0.5 text-[11px] text-slate-600">
-                            Guided step-by-step setup with optional deck &amp; skip controls
+                            {tr('Guided step-by-step setup with optional deck & skip controls')}
                           </p>
                         </div>
                       </button>
@@ -1198,7 +1201,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             <div>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="truncate rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
-                                  {rm.subject}
+                                  {tr(rm.subject)}
                                 </span>
                                 <span className="font-mono text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded px-1.5 py-0.5">
                                   {rm.code}
@@ -1220,25 +1223,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                   onClick={() => resumeOwnedOrSavedRoom(rm)}
                                   className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white hover:bg-indigo-700"
                                 >
-                                  <span>Resume Board</span>
+                                  <span>{tr('Resume Board')}</span>
                                   <ArrowRight className="h-3 w-3" />
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    onJoinStudent(rm.code, studentName.trim() || 'Student')
+                                    onJoinStudent(rm.code, studentName.trim() || tr('Student'))
                                   }
                                   className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                                 >
-                                  <span>Replay</span>
+                                  <span>{tr('Replay')}</span>
                                   <ArrowRight className="h-3 w-3" />
                                 </button>
                               )}
                               <button
                                 type="button"
                                 onClick={() => void handlePracticeRoomInStudyLab(rm)}
-                                title="Practice this lesson in Personal Study Lab"
+                                title={tr('Practice this lesson in Personal Study Lab')}
                                 className="inline-flex h-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
                               >
                                 <Target className="h-3.5 w-3.5" />
@@ -1256,10 +1259,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <div className="flex items-baseline gap-2">
                         <h2 className="text-sm font-semibold text-slate-900">
-                          Start from a Curriculum Deck
+                          {tr('Start from a Curriculum Deck')}
                         </h2>
                         <span className="text-xs font-medium text-slate-500 tabular-nums">
-                          {filteredTemplates.length} templates
+                          {filteredTemplates.length}{' '}{tr('templates')}
                         </span>
                       </div>
                       <div className="relative w-full sm:w-56">
@@ -1267,15 +1270,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <input
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Filter decks..."
-                          aria-label="Filter starter decks"
+                          placeholder={tr('Filter decks...')}
+                          aria-label={tr('Filter starter decks')}
                           className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 pl-8 pr-8 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                         />
                         {searchQuery && (
                           <button
                             type="button"
                             onClick={() => setSearchQuery('')}
-                            aria-label="Clear deck search"
+                            aria-label={tr('Clear deck search')}
                             className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -1298,7 +1301,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                             }`}
                           >
-                            {cat}
+                            {tr(cat)}
                           </button>
                         );
                       })}
@@ -1339,10 +1342,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           </div>
                           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
                             <span className="truncate">
-                              {tpl.category} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
+                              {tr(tpl.category)} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
                             </span>
                             <span className="text-[11px] font-semibold text-indigo-600">
-                              Use Deck →
+                              {tr('Use Deck →')}
                             </span>
                           </div>
                         </button>
@@ -1370,16 +1373,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <Users className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-slate-900">Join as Student</h2>
+                    <h2 className="text-sm font-semibold text-slate-900">{tr('Join as Student')}</h2>
                     <p className="text-xs text-slate-600">
-                      Enter a Room Code or Permanent Course Code
+                      {tr('Enter a Room Code or Permanent Course Code')}
                     </p>
                   </div>
                 </div>
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Room or Course Code
+                    {tr('Room or Course Code')}
                   </label>
                   <input
                     type="text"
@@ -1394,14 +1397,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Your Name
+                    {tr('Your Name')}
                   </label>
                   <input
                     ref={joinNameInputRef}
                     type="text"
                     value={studentName}
                     onChange={(e) => setStudentName(e.target.value)}
-                    placeholder="e.g. Alex Rivera"
+                    placeholder={tr('e.g. Alex Rivera')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                   />
                 </div>
@@ -1417,7 +1420,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   disabled={joining || !joinCode.trim()}
                   className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white shadow-surface hover:bg-emerald-800 transition disabled:opacity-50"
                 >
-                  <span>{joining ? 'Joining...' : 'Join Live Board'}</span>
+                  <span>{joining ? tr('Joining...') : tr('Join Live Board')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
@@ -1428,14 +1431,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                        Live Courses Now
+                        {tr('Live Courses Now')}
                       </span>
                       <button
                         type="button"
                         onClick={() => setActiveTab('courses')}
                         className="h-8 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
                       >
-                        All courses
+                        {tr('All courses')}
                       </button>
                     </div>
                     <div className="space-y-1.5">
@@ -1449,7 +1452,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                               {course.name}
                             </div>
                             <div className="font-mono text-xs text-emerald-800 tabular-nums">
-                              Room {course.activeRoomCode}
+                              {tr('Room')}{' '}{course.activeRoomCode}
                             </div>
                           </div>
                           <button
@@ -1457,12 +1460,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             onClick={() =>
                               onJoinStudent(
                                 course.activeRoomCode!,
-                                studentName.trim() || 'Student'
+                                studentName.trim() || tr('Student')
                               )
                             }
                             className="inline-flex h-8 shrink-0 items-center rounded-lg bg-emerald-700 px-2.5 text-xs font-semibold text-white hover:bg-emerald-800"
                           >
-                            Join
+                            {tr('Join')}
                           </button>
                         </div>
                       ))}
@@ -1474,14 +1477,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        Recent Boards
+                        {tr('Recent Boards')}
                       </span>
                       <button
                         type="button"
                         onClick={() => setActiveTab('archive')}
                         className="h-8 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-indigo-50"
                       >
-                        View all
+                        {tr('View all')}
                       </button>
                     </div>
                     <div className="space-y-1.5">
@@ -1511,17 +1514,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                                 onClick={() => resumeOwnedOrSavedRoom(rm)}
                                 className="inline-flex h-8 shrink-0 items-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                               >
-                                Resume
+                                {tr('Resume')}
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  onJoinStudent(rm.code, studentName.trim() || 'Student')
+                                  onJoinStudent(rm.code, studentName.trim() || tr('Student'))
                                 }
                                 className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                               >
-                                Replay
+                                {tr('Replay')}
                               </button>
                             )}
                           </div>
@@ -1532,10 +1535,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 ) : (
                   <div className="space-y-1.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Quick Workflows
+                      {tr('Quick Workflows')}
                     </span>
                     <p className="text-xs leading-relaxed text-slate-600">
-                      Import textbook PDFs or arXiv papers into structured Cornell slides, or create permanent links for recurring courses.
+                      {tr('Import textbook PDFs or arXiv papers into structured Cornell slides, or create permanent links for recurring courses.')}
                     </p>
                   </div>
                 )}
@@ -1548,7 +1551,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition"
                   >
                     <Target className="h-3.5 w-3.5" />
-                    <span>Study Lab</span>
+                    <span>{tr('Study Lab')}</span>
                   </button>
                   <button
                     type="button"
@@ -1556,7 +1559,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>Books/PDF</span>
+                    <span>{tr('Books/PDF')}</span>
                   </button>
                   <button
                     type="button"
@@ -1564,7 +1567,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                   >
                     <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>Courses</span>
+                    <span>{tr('Courses')}</span>
                   </button>
                 </div>
               </div>
@@ -1586,7 +1589,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <CoursesManagerView
             key={`courses:${authVersion}`}
             onLaunchCourseSession={(course) => void handleLaunchCourse(course)}
-            onJoinRoom={(code) => onJoinStudent(code, studentName.trim() || 'Student')}
+            onJoinRoom={(code) => onJoinStudent(code, studentName.trim() || tr('Student'))}
           />
         )}
 
@@ -1596,7 +1599,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             key={`archive:${authVersion}`}
             recaps={recentRecaps}
             onResumeTeacher={(code, token) => onCreatedRoom(code, token)}
-            onReplayStudent={(code) => onJoinStudent(code, studentName.trim() || 'Student')}
+            onReplayStudent={(code) => onJoinStudent(code, studentName.trim() || tr('Student'))}
             onPracticeInStudyLab={(rm) => void handlePracticeRoomInStudyLab(rm)}
           />
         )}
@@ -1622,17 +1625,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <div>
                   <h2 id="quick-join-modal-title" className="text-base font-semibold text-slate-900">
-                    Join a Classroom or Tutor Session
+                    {tr('Join a Classroom or Tutor Session')}
                   </h2>
                   <p className="text-xs text-slate-600">
-                    Enter a 6-character Room Code or Permanent Course Code
+                    {tr('Enter a 6-character Room Code or Permanent Course Code')}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowJoinModal(false)}
-                aria-label="Close join modal"
+                aria-label={tr('Close join modal')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
                 <X className="h-4 w-4" />
@@ -1642,7 +1645,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <form onSubmit={handleJoinSubmit} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Room or Course Code
+                  {tr('Room or Course Code')}
                 </label>
                 <input
                   type="text"
@@ -1658,13 +1661,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  Your Name
+                  {tr('Your Name')}
                 </label>
                 <input
                   type="text"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="e.g. Alex Rivera"
+                  placeholder={tr('e.g. Alex Rivera')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                 />
               </div>
@@ -1681,14 +1684,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={() => setShowJoinModal(false)}
                   className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={joining || !joinCode.trim()}
                   className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-xs font-semibold text-white hover:bg-emerald-800 transition disabled:opacity-50"
                 >
-                  <span>{joining ? 'Joining...' : 'Join Live Board'}</span>
+                  <span>{joining ? tr('Joining...') : tr('Join Live Board')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -1719,45 +1722,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <CommandPaletteModal
         isOpen={showCommandPalette}
         onClose={() => setShowCommandPalette(false)}
-        placeholder="Jump to a tab, recent board, course, or action..."
+        placeholder={tr('Jump to a tab, recent board, course, or action...')}
         commands={[
           {
             id: 'nav-studio',
-            label: 'Go to Whiteboard Studio',
-            description: 'Create and launch a new classroom or tutoring session',
-            group: 'Navigation',
+            label: tr('Go to Whiteboard Studio'),
+            description: tr('Create and launch a new classroom or tutoring session'),
+            group: tr('Navigation'),
             icon: <PenTool className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('studio'),
           },
           {
             id: 'nav-study',
-            label: 'Open Student Self-Study Lab',
-            description: 'Import notes, review flashcards, close gaps & take mock exams',
-            group: 'Navigation',
+            label: tr('Open Student Self-Study Lab'),
+            description: tr('Import notes, review flashcards, close gaps & take mock exams'),
+            group: tr('Navigation'),
             icon: <Target className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('study'),
           },
           {
             id: 'nav-courses',
-            label: 'Open Courses & Permanent Links',
-            description: 'Manage recurring classes and 1-on-1 tutoring spaces',
-            group: 'Navigation',
+            label: tr('Open Courses & Permanent Links'),
+            description: tr('Manage recurring classes and 1-on-1 tutoring spaces'),
+            group: tr('Navigation'),
             icon: <GraduationCap className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('courses'),
           },
           {
             id: 'nav-archive',
-            label: 'Open Archive & Recaps',
-            description: 'Replay past boards, quizzes, and parent session recaps',
-            group: 'Navigation',
+            label: tr('Open Archive & Recaps'),
+            description: tr('Replay past boards, quizzes, and parent session recaps'),
+            group: tr('Navigation'),
             icon: <Archive className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('archive'),
           },
           {
             id: 'act-join',
-            label: 'Join Classroom or Course by Code',
-            description: 'Open student Join modal',
-            group: 'Action',
+            label: tr('Join Classroom or Course by Code'),
+            description: tr('Open student Join modal'),
+            group: tr('Action'),
             icon: <Users className="h-3.5 w-3.5" />,
             onSelect: () => {
               setJoinError(null);
@@ -1766,44 +1769,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           },
           {
             id: 'act-import',
-            label: 'Import PDF, Book, or arXiv Paper',
-            description: 'Generate structured Cornell slides & Reading Check Quiz',
-            group: 'Action',
+            label: tr('Import PDF, Book, or arXiv Paper'),
+            description: tr('Generate structured Cornell slides & Reading Check Quiz'),
+            group: tr('Action'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => setShowImporterModal(true),
           },
           {
             id: 'act-tour',
-            label: 'Open LuminaBoard Walkthrough Guide',
-            description: 'View quick tips and keyboard shortcuts',
-            group: 'Help',
+            label: tr('Open LuminaBoard Walkthrough Guide'),
+            description: tr('View quick tips and keyboard shortcuts'),
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
           },
           {
             id: 'act-readiness',
-            label: 'System & Ship Readiness Status',
-            description: 'Inspect AI keys, daily quota, HTTPS mic & WebRTC TURN status',
-            group: 'System',
+            label: tr('System & Ship Readiness Status'),
+            description: tr('Inspect AI keys, daily quota, HTTPS mic & WebRTC TURN status'),
+            group: tr('System'),
             icon: <ShieldCheck className="h-3.5 w-3.5" />,
             onSelect: () => setShowReadinessModal(true),
           },
           {
             id: 'act-ai-settings',
-            label: 'Configure AI Engine & Models',
-            description: 'Set Gemini 3.8 Flash / Claude Haiku 5.5 keys or models',
-            group: 'System',
+            label: tr('Configure AI Engine & Models'),
+            description: tr('Set Gemini 3.8 Flash / Claude Haiku 5.5 keys or models'),
+            group: tr('System'),
             icon: <Cpu className="h-3.5 w-3.5" />,
             onSelect: () => setShowAISettingsModal(true),
           },
           {
             id: 'act-auth',
-            label: authUser ? `Signed in as ${authUser.name} (Sign Out)` : 'Sign In / Create Account',
+            label: authUser ? tr('Signed in as {name} (Sign Out)', { name: authUser.name }) : 'Sign In / Create Account',
             description: authUser
-              ? 'Sign out of your LuminaBoard account'
-              : 'Keep rooms, courses, and Study Labs private across devices',
-            group: 'Account',
+              ? tr('Sign out of your LuminaBoard account')
+              : tr('Keep rooms, courses, and Study Labs private across devices'),
+            group: tr('Account'),
             icon: <User className="h-3.5 w-3.5" />,
             onSelect: () => {
               if (authUser) {
@@ -1817,9 +1820,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             const token = getTeacherToken(rm.code) || rm.teacherToken;
             return {
               id: `room-${rm.code}`,
-              label: `${token ? 'Resume' : 'Replay'}: ${rm.title}`,
-              description: `${rm.subject} · Room ${rm.code}`,
-              group: 'Recent Boards',
+              label: `${token ? tr('Resume') : tr('Replay')}: ${rm.title}`,
+              description: tr('{subject} · Room {code}', { subject: rm.subject, code: rm.code }),
+              group: tr('Recent Boards'),
               icon: <Clock className="h-3.5 w-3.5" />,
               onSelect: () => resumeOwnedOrSavedRoom(rm),
             };

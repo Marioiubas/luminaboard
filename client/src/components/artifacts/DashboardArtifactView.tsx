@@ -21,6 +21,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Lightbulb, Lock, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { t } from '../../i18n';
 
 interface DashboardArtifactViewProps {
   artifact: DashboardArtifact;
@@ -89,7 +90,7 @@ function renderDynamicChart(chart: DashboardChart) {
         <YAxis type="number" dataKey={yKey} name={yKey} tick={{ fontSize: 11 }} />
         <Tooltip cursor={{ strokeDasharray: '3 3' }} />
         <Scatter
-          name={chart.series[0]?.label || 'Points'}
+          name={chart.series[0]?.label || t('Points')}
           data={chart.data}
           fill={chart.series[0]?.color || '#4f46e5'}
         />
@@ -231,7 +232,7 @@ export const DashboardArtifactView: React.FC<DashboardArtifactViewProps> = ({
             <div className="flex items-center gap-2">
               {isLockedToTeacher ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800">
-                  <Lock className="w-3 h-3" /> Follow Teacher
+                  <Lock className="w-3 h-3" />{' '}{t('Follow Teacher')}
                 </span>
               ) : (
                 <button
@@ -245,7 +246,7 @@ export const DashboardArtifactView: React.FC<DashboardArtifactViewProps> = ({
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
+                  {t('Reset')}
                 </button>
               )}
             </div>
@@ -346,7 +347,7 @@ export const DashboardArtifactView: React.FC<DashboardArtifactViewProps> = ({
         <div className="rounded-2xl bg-amber-50/70 border border-amber-200/80 p-4 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
             <Lightbulb className="w-4 h-4 text-amber-600" />
-            Classroom Insights
+            {t('Classroom Insights')}
           </div>
           <ul className="space-y-1 text-xs text-amber-950/90 list-disc pl-5">
             {artifact.insights.map((ins, i) => (

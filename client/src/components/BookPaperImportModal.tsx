@@ -27,6 +27,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { t, tx } from '../i18n';
 
 export interface SmartSourceImportResult {
   source: ImportedSource;
@@ -132,7 +133,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
   const handleSelectPdf = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
-    setBusy('Inspecting PDF pages...');
+    setBusy(t('Inspecting PDF pages...'));
     try {
       const info = await inspectPdfFile(file);
       setPdfFile(file);
@@ -142,7 +143,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
       const initialPages = Array.from({ length: initialCount }, (_, i) => i + 1);
       applySelectedPages(initialPages);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read PDF file.');
+      setError(err instanceof Error ? err.message : t('Could not read PDF file.'));
     } finally {
       setBusy(null);
     }
@@ -167,28 +168,28 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
 
   const handleProcessPdf = async () => {
     if (!pdfFile) {
-      setError('Please choose a PDF file first.');
+      setError(t('Please choose a PDF file first.'));
       return;
     }
     const pagesToUse = selectedPages.length > 0 ? selectedPages : [1];
     setError(null);
 
     if (pdfMode === 'visual') {
-      setBusy(`Rendering ${pagesToUse.length} PDF page(s) to board canvas...`);
+      setBusy(t('Rendering {pagesToUseCount} PDF page(s) to board canvas...', { pagesToUseCount: pagesToUse.length }));
       try {
         const slides = await importPdfFile(pdfFile, 12, pagesToUse);
         const bgSlides = slides.map((s) => ({ ...s, background }));
         onImportImageSlides(bgSlides);
         onClose();
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'PDF rendering failed.');
+        setError(err instanceof Error ? err.message : t('PDF rendering failed.'));
       } finally {
         setBusy(null);
       }
       return;
     }
 
-    setBusy('Extracting text & building Smart Cornell Slides...');
+    setBusy(t('Extracting text & building Smart Cornell Slides...'));
     try {
       const extracted = await extractPdfTextPages(pdfFile, pagesToUse);
       const combinedText = extracted.pageTexts
@@ -198,7 +199,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
 
       if (!combinedText) {
         setError(
-          'No selectable text found on the chosen PDF pages (it may be a scanned image). Switch to "Visual PDF Pages" mode to annotate the scanned pages directly!'
+          t('No selectable text found on the chosen PDF pages (it may be a scanned image). Switch to "Visual PDF Pages" mode to annotate the scanned pages directly!')
         );
         setBusy(null);
         return;
@@ -223,11 +224,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Smart slide generation failed.');
+      if (!res.ok) throw new Error(data.error || t('Smart slide generation failed.'));
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to build smart slides from PDF.');
+      setError(err instanceof Error ? err.message : t('Failed to build smart slides from PDF.'));
     } finally {
       setBusy(null);
     }
@@ -235,11 +236,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
 
   const handleFetchUrl = async () => {
     if (!urlInput.trim()) {
-      setError('Enter an https:// article, textbook chapter, or arXiv link first.');
+      setError(t('Enter an https:// article, textbook chapter, or arXiv link first.'));
       return;
     }
     setError(null);
-    setBusy('Fetching & parsing source link...');
+    setBusy(t('Fetching & parsing source link...'));
     try {
       const res = await fetch('/api/sources/fetch-url', {
         method: 'POST',
@@ -247,12 +248,12 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         body: JSON.stringify({ url: urlInput.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not fetch URL.');
-      setFetchedTitle(data.sourceText.title || 'Web Source');
+      if (!res.ok) throw new Error(data.error || t('Could not fetch URL.'));
+      setFetchedTitle(data.sourceText.title || t('Web Source'));
       setFetchedAuthors(data.sourceText.authors || '');
       setFetchedText(data.sourceText.rawText || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'URL fetch failed.');
+      setError(err instanceof Error ? err.message : t('URL fetch failed.'));
     } finally {
       setBusy(null);
     }
@@ -262,11 +263,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
     const title = (kind === 'url' ? fetchedTitle : excerptTitle).trim();
     const rawText = (kind === 'url' ? fetchedText : excerptText).trim();
     if (!title || !rawText) {
-      setError('Both a title and reading text are required.');
+      setError(t('Both a title and reading text are required.'));
       return;
     }
     setError(null);
-    setBusy('Synthesizing structured whiteboard slides + tutor context...');
+    setBusy(t('Synthesizing structured whiteboard slides + tutor context...'));
     try {
       const res = await fetch('/api/ai/source-to-board', {
         method: 'POST',
@@ -288,11 +289,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to build slides.');
+      if (!res.ok) throw new Error(data.error || t('Failed to build slides.'));
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Smart slide generation failed.');
+      setError(err instanceof Error ? err.message : t('Smart slide generation failed.'));
     } finally {
       setBusy(null);
     }
@@ -308,11 +309,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
     busy ||
     (tab === 'pdf'
       ? pdfMode === 'smart'
-        ? 'Build Smart Slides from PDF'
-        : 'Import Selected Visual Pages'
+        ? t('Build Smart Slides from PDF')
+        : t('Import Selected Visual Pages')
       : tab === 'url'
-      ? 'Convert Link to Board Slides'
-      : 'Synthesize Teaching Slides');
+      ? t('Convert Link to Board Slides')
+      : t('Synthesize Teaching Slides'));
 
   const handlePrimarySubmit = () => {
     if (tab === 'pdf') {
@@ -335,11 +336,10 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Import Book, PDF or Research Paper
+                {t('Import Book, PDF or Research Paper')}
               </h2>
               <p className="text-xs text-slate-600">
-                Turn chapters, papers, or PDFs into editable whiteboard slides, equations &amp; AI
-                Tutor grounding.
+                {t('Turn chapters, papers, or PDFs into editable whiteboard slides, equations & AI Tutor grounding.')}
               </p>
             </div>
           </div>
@@ -347,7 +347,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             type="button"
             onClick={onClose}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close importer"
+            aria-label={t('Close importer')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -356,9 +356,9 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         {/* Source Type Tabs */}
         <div className="flex gap-1 border-b border-slate-200 bg-slate-50 px-5 pt-2">
           {[
-            { id: 'pdf' as const, label: 'PDF / Textbook', icon: FileText },
-            { id: 'url' as const, label: 'Web / arXiv Link', icon: Globe },
-            { id: 'excerpt' as const, label: 'Paste Excerpt', icon: BookOpen },
+            { id: 'pdf' as const, label: t('PDF / Textbook'), icon: FileText },
+            { id: 'url' as const, label: t('Web / arXiv Link'), icon: Globe },
+            { id: 'excerpt' as const, label: t('Paste Excerpt'), icon: BookOpen },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -398,10 +398,10 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                   <Upload className="h-5 w-5" />
                 </div>
                 <span className="text-sm font-semibold text-slate-900">
-                  {pdfFile ? pdfFile.name : 'Choose a Textbook Chapter or Paper PDF'}
+                  {pdfFile ? pdfFile.name : t('Choose a Textbook Chapter or Paper PDF')}
                 </span>
                 <span className="mt-1 text-xs text-slate-500">
-                  Parsed locally in your browser &mdash; pick exact pages to synthesize or annotate
+                  {t('Parsed locally in your browser — pick exact pages to synthesize or annotate')}
                 </span>
                 <input
                   type="file"
@@ -415,10 +415,9 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-slate-800">
-                      Select Pages{' '}
-                      <span className="font-mono tabular-nums text-slate-500">
+                      {tx('Select Pages {part}', { part: <span className="font-mono tabular-nums text-slate-500">
                         ({selectedPages.length} of {pdfNumPages})
-                      </span>
+                      </span> })}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -430,14 +429,14 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                         }
                         className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                       >
-                        First {Math.min(8, pdfNumPages)}
+                        {t('First')}{' '}{Math.min(8, pdfNumPages)}
                       </button>
                       <button
                         type="button"
                         onClick={() => applySelectedPages([1])}
                         className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                       >
-                        Page 1 Only
+                        {t('Page 1 Only')}
                       </button>
                     </div>
                   </div>
@@ -448,14 +447,14 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                       htmlFor="pdf-page-range"
                       className="shrink-0 text-xs font-medium text-slate-600"
                     >
-                      Page range:
+                      {t('Page range:')}
                     </label>
                     <input
                       id="pdf-page-range"
                       type="text"
                       value={pageRangeInput}
                       onChange={(e) => handleRangeChange(e.target.value)}
-                      placeholder={`e.g. 1-4, 7 (max ${pdfNumPages})`}
+                      placeholder={t('e.g. 1-4, 7 (max {pdfNumPages})', { pdfNumPages })}
                       className="h-8 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
                     />
                   </div>
@@ -480,7 +479,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     })}
                     {pdfNumPages > 30 && (
                       <span className="self-center text-xs text-slate-500">
-                        +{pdfNumPages - 30} more (use page range above)
+                        +{pdfNumPages - 30}{' '}{t('more (use page range above)')}
                       </span>
                     )}
                   </div>
@@ -498,11 +497,10 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                       <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
                       <div>
                         <div className="text-xs font-semibold text-slate-900">
-                          Smart AI Cornell Slides
+                          {t('Smart AI Cornell Slides')}
                         </div>
                         <div className="mt-0.5 text-xs text-slate-600">
-                          Extracts concepts, KaTeX math &amp; discussion prompts onto structured
-                          slides.
+                          {t('Extracts concepts, KaTeX math & discussion prompts onto structured slides.')}
                         </div>
                       </div>
                     </button>
@@ -517,9 +515,9 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     >
                       <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                       <div>
-                        <div className="text-xs font-semibold text-slate-900">Visual PDF Pages</div>
+                        <div className="text-xs font-semibold text-slate-900">{t('Visual PDF Pages')}</div>
                         <div className="mt-0.5 text-xs text-slate-600">
-                          Renders each selected PDF page directly on the canvas for ink annotation.
+                          {t('Renders each selected PDF page directly on the canvas for ink annotation.')}
                         </div>
                       </div>
                     </button>
@@ -533,7 +531,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             <div className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Book Chapter, Encyclopedia Article, or arXiv Paper URL
+                  {t('Book Chapter, Encyclopedia Article, or arXiv Paper URL')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -553,7 +551,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     ) : (
                       <Globe className="h-3.5 w-3.5 text-indigo-600" />
                     )}
-                    <span>Fetch</span>
+                    <span>{t('Fetch')}</span>
                   </button>
                 </div>
                 <button
@@ -561,7 +559,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                   onClick={() => setUrlInput('https://arxiv.org/abs/1706.03762')}
                   className="mt-1.5 text-xs font-medium text-indigo-700 hover:underline"
                 >
-                  Try sample arXiv paper (Attention Is All You Need)
+                  {t('Try sample arXiv paper (Attention Is All You Need)')}
                 </button>
               </div>
 
@@ -570,11 +568,11 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                   <input
                     value={fetchedTitle}
                     onChange={(e) => setFetchedTitle(e.target.value)}
-                    placeholder="Source Title"
+                    placeholder={t('Source Title')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 outline-none focus:border-indigo-600"
                   />
                   {fetchedAuthors && (
-                    <div className="text-xs text-slate-600">Authors: {fetchedAuthors}</div>
+                    <div className="text-xs text-slate-600">{t('Authors:')}{' '}{fetchedAuthors}</div>
                   )}
                   <textarea
                     value={fetchedText}
@@ -591,24 +589,24 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             <div className="space-y-3">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Book Chapter or Reading Title
+                  {t('Book Chapter or Reading Title')}
                 </label>
                 <input
                   value={excerptTitle}
                   onChange={(e) => setExcerptTitle(e.target.value)}
-                  placeholder="e.g. Chapter 4: Newton's Second Law & Friction"
+                  placeholder={t('e.g. Chapter 4: Newton\'s Second Law & Friction')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Paste Textbook Paragraphs, Problem Set, or Paper Abstract
+                  {t('Paste Textbook Paragraphs, Problem Set, or Paper Abstract')}
                 </label>
                 <textarea
                   value={excerptText}
                   onChange={(e) => setExcerptText(e.target.value)}
                   rows={6}
-                  placeholder="Paste any passage here — equations like F = ma or v(t) = v0 + at are automatically surfaced..."
+                  placeholder={t('Paste any passage here — equations like F = ma or v(t) = v0 + at are automatically surfaced...')}
                   className="w-full rounded-lg border border-slate-300 bg-white p-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/15"
                 />
               </div>
@@ -625,7 +623,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
                 <span>
-                  {isVisualPdfOnly ? 'Canvas Backdrop Option' : 'Slide & Quiz Output Options'}
+                  {isVisualPdfOnly ? t('Canvas Backdrop Option') : t('Slide & Quiz Output Options')}
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-500">
@@ -651,31 +649,31 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 {!isVisualPdfOnly && (
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Course Subject
+                      {t('Course Subject')}
                     </label>
                     <input
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-indigo-600"
-                      placeholder="e.g. Calculus II"
+                      placeholder={t('e.g. Calculus II')}
                     />
                   </div>
                 )}
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {isVisualPdfOnly ? 'Visual Backdrop Paper' : 'Slide Paper Style'}
+                    {isVisualPdfOnly ? t('Visual Backdrop Paper') : t('Slide Paper Style')}
                   </label>
                   <select
                     value={background}
                     onChange={(e) => setBackground(e.target.value as BoardBackground)}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-indigo-600"
                   >
-                    <option value="cornell">Cornell Note Layout</option>
-                    <option value="split">Split Compare Canvas</option>
-                    <option value="dots">Dotted Grid</option>
-                    <option value="grid">Math Graph Paper</option>
-                    <option value="white">Clean White</option>
+                    <option value="cornell">{t('Cornell Note Layout')}</option>
+                    <option value="split">{t('Split Compare Canvas')}</option>
+                    <option value="dots">{t('Dotted Grid')}</option>
+                    <option value="grid">{t('Math Graph Paper')}</option>
+                    <option value="white">{t('Clean White')}</option>
                   </select>
                 </div>
 
@@ -687,7 +685,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                       onChange={(e) => setIncludeQuiz(e.target.checked)}
                       className="h-3.5 w-3.5 rounded accent-indigo-600"
                     />
-                    <span>Auto-generate Quiz</span>
+                    <span>{t('Auto-generate Quiz')}</span>
                   </label>
                 )}
               </div>
@@ -702,7 +700,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             onClick={onClose}
             className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button
             type="button"

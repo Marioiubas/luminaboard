@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, CircleAlert, Plus, Trash2 } from 'lucide-react';
+import { t as tr, tn } from '../../i18n';
 
 type ColorKey = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
 
@@ -29,10 +30,10 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
     name: 'Scientific Revolution',
     events: [
       [1543, 'Copernicus: De revolutionibus', 'Sun-centred model of the planets', 'indigo'],
-      [1609, 'Kepler: Astronomia nova', 'Planets move in elliptical orbits', 'emerald'],
-      [1610, 'Galileo: Sidereus Nuncius', 'Telescope reveals four moons of Jupiter', 'amber'],
-      [1628, 'Harvey: circulation of the blood', 'Published in De Motu Cordis', 'rose'],
-      [1687, 'Newton: Principia', 'Laws of motion and universal gravitation', 'sky'],
+      [1609, 'Kepler: Astronomia nova', tr('Planets move in elliptical orbits'), 'emerald'],
+      [1610, 'Galileo: Sidereus Nuncius', tr('Telescope reveals four moons of Jupiter'), 'amber'],
+      [1628, 'Harvey: circulation of the blood', tr('Published in De Motu Cordis'), 'rose'],
+      [1687, 'Newton: Principia', tr('Laws of motion and universal gravitation'), 'sky'],
     ],
   },
   {
@@ -40,7 +41,7 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
     events: [
       [1957, 'Sputnik 1 launched', 'First artificial satellite (USSR), 4 October', 'rose'],
       [1961, 'Gagarin: first human in space', 'Vostok 1, 12 April', 'rose'],
-      [1962, 'John Glenn orbits Earth', 'First American in orbit, Friendship 7', 'indigo'],
+      [1962, tr('John Glenn orbits Earth'), 'First American in orbit, Friendship 7', 'indigo'],
       [1963, 'Tereshkova: first woman in space', 'Vostok 6, June', 'rose'],
       [1969, 'Apollo 11 Moon landing', 'Armstrong and Aldrin walk on the Moon, 20 July', 'indigo'],
       [1975, 'Apollo–Soyuz', 'First joint US–Soviet crewed mission', 'emerald'],
@@ -49,13 +50,13 @@ const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
   {
     name: 'Ancient World',
     events: [
-      [-776, 'First recorded Olympic Games', 'Olympia, Greece (traditional date)', 'amber'],
-      [-753, 'Founding of Rome', 'Traditional (legendary) date', 'rose'],
-      [-509, 'Roman Republic founded', 'Traditional date: last king expelled', 'rose'],
-      [-323, 'Death of Alexander the Great', 'Died in Babylon', 'amber'],
-      [-44, 'Julius Caesar assassinated', 'Ides of March (15 March)', 'indigo'],
-      [-27, 'Augustus becomes emperor', 'Octavian receives the title Augustus', 'indigo'],
-      [476, 'Fall of the Western Roman Empire', 'Odoacer deposes Romulus Augustulus', 'slate'],
+      [-776, tr('First recorded Olympic Games'), 'Olympia, Greece (traditional date)', 'amber'],
+      [-753, tr('Founding of Rome'), tr('Traditional (legendary) date'), 'rose'],
+      [-509, tr('Roman Republic founded'), 'Traditional date: last king expelled', 'rose'],
+      [-323, tr('Death of Alexander the Great'), tr('Died in Babylon'), 'amber'],
+      [-44, tr('Julius Caesar assassinated'), 'Ides of March (15 March)', 'indigo'],
+      [-27, tr('Augustus becomes emperor'), tr('Octavian receives the title Augustus'), 'indigo'],
+      [476, tr('Fall of the Western Roman Empire'), tr('Odoacer deposes Romulus Augustulus'), 'slate'],
     ],
   },
   { name: 'Blank timeline', events: [] },
@@ -78,13 +79,13 @@ function parseYear(raw: string): { ok: true; year: number } | { ok: false; error
     .replace(/\s+/g, ' ');
   if (!t) return { ok: false, error: 'Enter a year, e.g. 1969 or 300 BCE.' };
   const m = /^(?:(BCE|BC|AD|CE)\s?)?(-)?\s?(\d{1,7})\s?(BCE|BC|CE|AD)?$/i.exec(t);
-  if (!m) return { ok: false, error: `"${raw.trim()}" is not a whole year. Try 1969, -300 or 300 BCE.` };
+  if (!m) return { ok: false, error: tr('“{value}” is not a whole year. Try 1969, -300 or 300 BCE.', { value: raw.trim() }) };
   const n = Number(m[3]);
-  if (n === 0) return { ok: false, error: 'There is no year 0 — 1 BCE is followed by 1 CE.' };
-  if (m[1] && m[4]) return { ok: false, error: 'Write the era once, e.g. 300 BCE.' };
+  if (n === 0) return { ok: false, error: tr('There is no year 0 — 1 BCE is followed by 1 CE.') };
+  if (m[1] && m[4]) return { ok: false, error: tr('Write the era once, e.g. 300 BCE.') };
   const era = m[1] ?? m[4] ?? '';
   const eraBCE = /^BC/i.test(era);
-  if (m[2] && era && !eraBCE) return { ok: false, error: 'Use either a minus sign or BCE, not CE.' };
+  if (m[2] && era && !eraBCE) return { ok: false, error: tr('Use either a minus sign or BCE, not CE.') };
   const negative = !!m[2] || eraBCE;
   return { ok: true, year: negative ? -n : n };
 }
@@ -175,7 +176,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
     const placed = events.map((ev, i) => {
       const x = xOf(ev.year);
       const yearText = formatYear(ev.year, showCE);
-      const textW = Math.max(yearText.length * 6.8, (ev.label || 'Untitled').length * 6.1) + 10;
+      const textW = Math.max(yearText.length * 6.8, (ev.label || tr('Untitled')).length * 6.1) + 10;
       const w = Math.min(maxLabelW, Math.max(44, textW));
       const left = Math.max(0, Math.min(width - w, x - w / 2));
       const prefer: Array<'above' | 'below'> = i % 2 === 0 ? ['above', 'below'] : ['below', 'above'];
@@ -217,7 +218,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
     <div ref={ref} className="relative w-full select-none" style={{ height: layout ? layout.height : 64 }}>
       {!layout ? (
         <div className="flex h-full items-center justify-center text-xs text-slate-500">
-          Add an event below to start the timeline.
+          {tr('Add an event below to start the timeline.')}
         </div>
       ) : (
         <>
@@ -238,7 +239,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                 className="absolute -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold tracking-wide text-slate-600"
                 style={{ left: layout.xOf(0), top: layout.axisY + 6 }}
               >
-                BCE | CE
+                {tr('BCE | CE')}
               </span>
             </div>
           )}
@@ -291,7 +292,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                   >
                     <div className={`truncate font-mono text-[10px] font-bold tabular-nums ${tone.text}`}>{p.yearText}</div>
                     <div className={`truncate text-[11px] ${selected ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
-                      {p.ev.label || 'Untitled'}
+                      {p.ev.label || tr('Untitled')}
                     </div>
                   </div>
                 ))}
@@ -308,7 +309,7 @@ const TimelineTrack: React.FC<TrackProps> = ({ events, showCE, selectedId, onSel
                 type="button"
                 onClick={() => onSelect(p.ev.id)}
                 aria-pressed={selected}
-                aria-label={`${p.yearText}: ${p.ev.label || 'Untitled'}`}
+                aria-label={`${p.yearText}: ${p.ev.label || tr('Untitled')}`}
                 className={`absolute z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow motion-safe:transition-transform ${tone.dot} ${
                   selected ? `h-4 w-4 scale-110 ring-2 ring-offset-1 ${tone.ring}` : 'h-3.5 w-3.5 hover:scale-110'
                 }`}
@@ -369,7 +370,7 @@ export const TimelineWidget: React.FC = () => {
     const first = sorted[0].year;
     const last = sorted[sorted.length - 1].year;
     const span = yearsBetween(first, last);
-    return `${formatYear(first, showCE)} – ${formatYear(last, showCE)} · ${span.toLocaleString('en-US')} year${span === 1 ? '' : 's'}`;
+    return `${formatYear(first, showCE)} – ${formatYear(last, showCE)} · ${tn(span, '{n} year', '{n} years')}`;
   }, [sorted, showCE]);
 
   useEffect(() => {
@@ -389,7 +390,7 @@ export const TimelineWidget: React.FC = () => {
       dirty &&
       events.length > 0 &&
       typeof window !== 'undefined' &&
-      !window.confirm('Replace your current events with this preset?')
+      !window.confirm(tr('Replace your current events with this preset?'))
     ) {
       return;
     }
@@ -442,7 +443,7 @@ export const TimelineWidget: React.FC = () => {
     }
     const label = newLabel.trim();
     if (!label) {
-      setAddError('Give the event a short label.');
+      setAddError(tr('Give the event a short label.'));
       return;
     }
     const ev: TimelineEvent = {
@@ -475,29 +476,29 @@ export const TimelineWidget: React.FC = () => {
     <div className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       <div className="flex flex-shrink-0 items-center gap-2">
         <select
-          aria-label="Timeline preset"
+          aria-label={tr('Timeline preset')}
           value={presetIdx}
           onChange={(e) => loadPreset(Number(e.target.value))}
           className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-600"
         >
           {PRESETS.map((p, idx) => (
             <option key={p.name} value={idx}>
-              Preset: {p.name}
+              {tr('Preset:')}{' '}{p.name}
             </option>
           ))}
         </select>
         <span className="flex-shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-          {events.length} event{events.length === 1 ? '' : 's'}
+          {tn(events.length, '{n} event', '{n} events')}
         </span>
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 custom-scrollbar">
         {/* Proportional timeline */}
-        <section aria-label="Timeline" className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <section aria-label={tr('Timeline')} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <CalendarRange aria-hidden="true" className="h-3.5 w-3.5" />
-              Timeline
+              {tr('Timeline')}
             </span>
             {spanText && <span className="font-mono text-[11px] tabular-nums text-slate-600">{spanText}</span>}
           </div>
@@ -505,7 +506,7 @@ export const TimelineWidget: React.FC = () => {
         </section>
 
         {/* Add form */}
-        <form onSubmit={addEvent} className="rounded-xl border border-slate-200 bg-white p-2" aria-label="Add event">
+        <form onSubmit={addEvent} className="rounded-xl border border-slate-200 bg-white p-2" aria-label={tr('Add event')}>
           <div className="flex items-center gap-1.5">
             <input
               value={newYear}
@@ -513,8 +514,8 @@ export const TimelineWidget: React.FC = () => {
                 setNewYear(e.target.value);
                 if (addError) setAddError(null);
               }}
-              aria-label="New event year (e.g. 1969, -300 or 300 BCE)"
-              placeholder="Year"
+              aria-label={tr('New event year (e.g. 1969, -300 or 300 BCE)')}
+              placeholder={tr('Year')}
               className={`${inputBase} ${addError && !parseYear(newYear).ok ? inputBad : inputOk} w-[5.75rem] flex-shrink-0 font-mono tabular-nums`}
             />
             <input
@@ -523,8 +524,8 @@ export const TimelineWidget: React.FC = () => {
                 setNewLabel(e.target.value);
                 if (addError) setAddError(null);
               }}
-              aria-label="New event label"
-              placeholder="Event label"
+              aria-label={tr('New event label')}
+              placeholder={tr('Event label')}
               maxLength={80}
               className={`${inputBase} ${inputOk} flex-1`}
             />
@@ -533,7 +534,7 @@ export const TimelineWidget: React.FC = () => {
               className="inline-flex h-8 flex-shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
             >
               <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-              Add
+              {tr('Add')}
             </button>
           </div>
           {addError ? (
@@ -542,12 +543,12 @@ export const TimelineWidget: React.FC = () => {
               {addError}
             </p>
           ) : (
-            <p className="mt-1 text-[11px] text-slate-500">Use a minus sign or “BCE” for years before 1 CE (e.g. −300 = 300 BCE).</p>
+            <p className="mt-1 text-[11px] text-slate-500">{tr('Use a minus sign or “BCE” for years before 1 CE (e.g. −300 = 300 BCE).')}</p>
           )}
         </form>
 
         {/* Event list */}
-        <ol aria-label="Events in chronological order" className="space-y-1.5">
+        <ol aria-label={tr('Events in chronological order')} className="space-y-1.5">
           {sorted.map((ev) => {
             const tone = COLORS[ev.color];
             const selected = ev.id === selectedId;
@@ -572,8 +573,8 @@ export const TimelineWidget: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => cycleColor(ev)}
-                    aria-label={`Colour tag ${tone.name}. Change to ${nextColor}.`}
-                    title={`Colour: ${tone.name} (click to change)`}
+                    aria-label={tr('Colour tag {name}. Change to {nextColor}.', { name: tone.name, nextColor })}
+                    title={tr('Colour: {name} (click to change)', { name: tone.name })}
                     className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50"
                   >
                     <span className={`h-3.5 w-3.5 rounded-full ${tone.dot}`} />
@@ -590,7 +591,7 @@ export const TimelineWidget: React.FC = () => {
                         revertYear(ev.id);
                       }
                     }}
-                    aria-label={`Year for ${ev.label || 'event'}`}
+                    aria-label={tr('Year for {v}', { v: ev.label || 'event' })}
                     aria-invalid={!!err}
                     aria-describedby={err ? errId : undefined}
                     className={`${inputBase} ${err ? inputBad : inputOk} w-[5.75rem] flex-shrink-0 font-mono font-semibold tabular-nums ${tone.text}`}
@@ -598,8 +599,8 @@ export const TimelineWidget: React.FC = () => {
                   <input
                     value={ev.label}
                     onChange={(e) => updateEvent(ev.id, { label: e.target.value })}
-                    aria-label={`Label for event in ${formatYear(ev.year, showCE)}`}
-                    placeholder="Event label"
+                    aria-label={tr('Label for event in {v}', { v: formatYear(ev.year, showCE) })}
+                    placeholder={tr('Event label')}
                     maxLength={80}
                     className={`${inputBase} ${inputOk} flex-1 font-medium`}
                   />
@@ -609,7 +610,7 @@ export const TimelineWidget: React.FC = () => {
                       e.stopPropagation();
                       removeEvent(ev.id);
                     }}
-                    aria-label={`Remove ${ev.label || 'event'} (${formatYear(ev.year, showCE)})`}
+                    aria-label={tr('Remove {v} ({v2})', { v: ev.label || 'event', v2: formatYear(ev.year, showCE) })}
                     className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -618,15 +619,15 @@ export const TimelineWidget: React.FC = () => {
                 <input
                   value={ev.note}
                   onChange={(e) => updateEvent(ev.id, { note: e.target.value })}
-                  aria-label={`Note for ${ev.label || 'event'} (optional)`}
-                  placeholder="Short note (optional)"
+                  aria-label={tr('Note for {v} (optional)', { v: ev.label || 'event' })}
+                  placeholder={tr('Short note (optional)')}
                   maxLength={120}
                   className={`${inputBase} ${inputOk} mt-1 h-7 w-full text-[11px] text-slate-600`}
                 />
                 {err && (
                   <p id={errId} role="alert" className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-700">
                     <CircleAlert aria-hidden="true" className="mt-px h-3 w-3 flex-shrink-0" />
-                    {err} Press Esc to undo.
+                    {err}{' '}{tr('Press Esc to undo.')}
                   </p>
                 )}
               </li>

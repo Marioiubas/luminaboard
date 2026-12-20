@@ -1,6 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { BoardBackground } from '@shared/types';
+import { t } from '../i18n';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -26,14 +27,14 @@ export async function importImageFile(file: File): Promise<ImportedSlidePayload>
   const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onerror = () => reject(new Error(t('Failed to read image file.')));
     reader.readAsDataURL(file);
   });
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error('Invalid image file.'));
+    el.onerror = () => reject(new Error(t('Invalid image file.')));
     el.src = rawUrl;
   });
 
@@ -48,7 +49,7 @@ export async function importImageFile(file: File): Promise<ImportedSlidePayload>
   const ctx = cv.getContext('2d')!;
   ctx.drawImage(img, 0, 0, w, h);
 
-  const cleanName = file.name.replace(/\.[^.]+$/, '') || 'Image Slide';
+  const cleanName = file.name.replace(/\.[^.]+$/, '') || t('Image Slide');
   return {
     title: cleanName.slice(0, 28),
     background: 'white',

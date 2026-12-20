@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { CircleAlert, Dna } from 'lucide-react';
+import { t as tr, tn } from '../../i18n';
 
 type Mode = 'mono' | 'di';
 
@@ -16,15 +17,15 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { label: 'Aa × Aa', mode: 'mono', p1: 'Aa', p2: 'Aa' },
-  { label: 'AA × aa', mode: 'mono', p1: 'AA', p2: 'aa' },
-  { label: 'Aa × aa (test cross)', mode: 'mono', p1: 'Aa', p2: 'aa' },
-  { label: 'AaBb × AaBb', mode: 'di', p1: 'AaBb', p2: 'AaBb' },
+  { label: tr('Aa × Aa'), mode: 'mono', p1: 'Aa', p2: 'Aa' },
+  { label: tr('AA × aa'), mode: 'mono', p1: 'AA', p2: 'aa' },
+  { label: tr('Aa × aa (test cross)'), mode: 'mono', p1: 'Aa', p2: 'aa' },
+  { label: tr('AaBb × AaBb'), mode: 'di', p1: 'AaBb', p2: 'AaBb' },
 ];
 
 const DEFAULT_TRAITS: Trait[] = [
-  { dominant: 'Tall', recessive: 'Short' },
-  { dominant: 'Yellow', recessive: 'Green' },
+  { dominant: tr('Tall'), recessive: tr('Short') },
+  { dominant: tr('Yellow'), recessive: tr('Green') },
 ];
 
 /** Phenotype colour classes: 0 = all dominant … 3 = all recessive. */
@@ -46,14 +47,14 @@ function parseGenotype(raw: string, mode: Mode, who: string): ParseResult {
   const s = raw.replace(/\s+/g, '');
   const expected = mode === 'mono' ? 2 : 4;
   if (!s) return { ok: false, error: `${who}: enter a genotype, e.g. ${mode === 'mono' ? 'Aa' : 'AaBb'}.` };
-  if (!/^[A-Za-z]+$/.test(s)) return { ok: false, error: `${who}: use letters only (e.g. ${mode === 'mono' ? 'Aa' : 'AaBb'}).` };
+  if (!/^[A-Za-z]+$/.test(s)) return { ok: false, error: tr('{who}: use letters only (e.g. {example}).', { who, example: mode === 'mono' ? 'Aa' : 'AaBb' }) };
   if (s.length !== expected) {
     return {
       ok: false,
       error:
         mode === 'mono'
-          ? `${who}: a monohybrid genotype has 2 letters for one gene (e.g. Aa), not ${s.length}.`
-          : `${who}: a dihybrid genotype has 4 letters for two genes (e.g. AaBb), not ${s.length}.`,
+          ? tr('{who}: a monohybrid genotype has 2 letters for one gene (e.g. Aa), not {count}.', { who, count: s.length })
+          : tr('{who}: a dihybrid genotype has 4 letters for two genes (e.g. AaBb), not {count}.', { who, count: s.length }),
     };
   }
   const genes: GenePair[] = [];
@@ -63,13 +64,13 @@ function parseGenotype(raw: string, mode: Mode, who: string): ParseResult {
     if (a.toLowerCase() !== b.toLowerCase()) {
       return {
         ok: false,
-        error: `${who}: "${a}${b}" mixes two genes — both alleles of one gene use the same letter (e.g. Aa).`,
+        error: tr('{who}: “{pair}” mixes two genes — both alleles of one gene use the same letter (e.g. Aa).', { who, pair: `${a}${b}` }),
       };
     }
     genes.push([a, b]);
   }
   if (genes.length === 2 && genes[0][0].toLowerCase() === genes[1][0].toLowerCase()) {
-    return { ok: false, error: `${who}: the two genes need different letters (e.g. AaBb).` };
+    return { ok: false, error: tr('{who}: the two genes need different letters (e.g. AaBb).', { who }) };
   }
   return { ok: true, genes };
 }
@@ -142,7 +143,7 @@ export const PunnettSquareWidget: React.FC = () => {
     const genes2: GenePair[] = [];
     for (const letter of letters1) {
       const match = parsed2.genes.find((g) => g[0].toLowerCase() === letter);
-      if (!match) return { ok: false as const, error: `Both parents must use the same gene letter${letters1.length > 1 ? 's' : ''} (${letters1.map((l) => l.toUpperCase()).join(', ')}).` };
+      if (!match) return { ok: false as const, error: tn(letters1.length, 'Both parents must use the same gene letter ({letters}).', 'Both parents must use the same gene letters ({letters}).', { letters: letters1.map((l) => l.toUpperCase()).join(', ') }) };
       genes2.push(match);
     }
     const gametes1 = gametesOf(parsed1.genes);
@@ -217,7 +218,7 @@ export const PunnettSquareWidget: React.FC = () => {
   const traitName = (gene: number, dominant: boolean) => {
     const t = traits[gene] ?? DEFAULT_TRAITS[gene];
     const name = (dominant ? t.dominant : t.recessive).trim();
-    return name || (dominant ? `Dominant ${geneLetters[gene] ?? ''}`.trim() : `Recessive ${(geneLetters[gene] ?? '').toLowerCase()}`.trim());
+    return name || (dominant ? tr('Dominant {letter}', { letter: geneLetters[gene] ?? '' }).trim() : tr('Recessive {letter}', { letter: (geneLetters[gene] ?? '').toLowerCase() }).trim());
   };
 
   const phenotypeLabel = (phenoIndex: number): string => {
@@ -250,7 +251,7 @@ export const PunnettSquareWidget: React.FC = () => {
     <div className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       {/* Mode + presets */}
       <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
-        <div role="group" aria-label="Cross type" className="inline-flex h-8 flex-shrink-0 rounded-lg border border-slate-300 bg-slate-50 p-0.5">
+        <div role="group" aria-label={tr('Cross type')} className="inline-flex h-8 flex-shrink-0 rounded-lg border border-slate-300 bg-slate-50 p-0.5">
           {(['mono', 'di'] as Mode[]).map((m) => (
             <button
               key={m}
@@ -261,22 +262,22 @@ export const PunnettSquareWidget: React.FC = () => {
                 mode === m ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900'
               }`}
             >
-              {m === 'mono' ? 'Monohybrid' : 'Dihybrid'}
+              {m === 'mono' ? tr('Monohybrid') : tr('Dihybrid')}
             </button>
           ))}
         </div>
         <select
-          aria-label="Cross preset"
+          aria-label={tr('Cross preset')}
           value={activePreset >= 0 ? String(activePreset) : ''}
           onChange={(e) => applyPreset(Number(e.target.value))}
           className="h-8 min-w-[9rem] flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-indigo-600"
         >
           <option value="" disabled>
-            Preset cross…
+            {tr('Preset cross…')}
           </option>
           {PRESETS.map((p, idx) => (
             <option key={p.label} value={idx}>
-              Preset: {p.label}
+              {tr('Preset:')}{' '}{p.label}
             </option>
           ))}
         </select>
@@ -286,7 +287,7 @@ export const PunnettSquareWidget: React.FC = () => {
       <div className="grid flex-shrink-0 grid-cols-[1fr_auto_1fr] items-end gap-2">
         <div className="min-w-0">
           <label htmlFor={`${uid}-p1`} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Parent 1
+            {tr('Parent 1')}
           </label>
           <input
             id={`${uid}-p1`}
@@ -296,7 +297,7 @@ export const PunnettSquareWidget: React.FC = () => {
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
-            placeholder={mode === 'mono' ? 'e.g. Aa' : 'e.g. AaBb'}
+            placeholder={mode === 'mono' ? tr('e.g. Aa') : tr('e.g. AaBb')}
             aria-invalid={!parsed1.ok}
             aria-describedby={errorMessage ? errorId : undefined}
             className={inputClass(!parsed1.ok)}
@@ -307,7 +308,7 @@ export const PunnettSquareWidget: React.FC = () => {
         </span>
         <div className="min-w-0">
           <label htmlFor={`${uid}-p2`} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Parent 2
+            {tr('Parent 2')}
           </label>
           <input
             id={`${uid}-p2`}
@@ -317,7 +318,7 @@ export const PunnettSquareWidget: React.FC = () => {
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
-            placeholder={mode === 'mono' ? 'e.g. aa' : 'e.g. AaBb'}
+            placeholder={mode === 'mono' ? tr('e.g. aa') : tr('e.g. AaBb')}
             aria-invalid={!parsed2.ok}
             aria-describedby={errorMessage ? errorId : undefined}
             className={inputClass(!parsed2.ok)}
@@ -339,18 +340,18 @@ export const PunnettSquareWidget: React.FC = () => {
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] items-start gap-2.5">
           {result && (
-            <section aria-label="Punnett square" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+            <section aria-label={tr('Punnett square')} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  {mode === 'mono' ? '2 × 2' : '4 × 4'} Punnett square
+                  {mode === 'mono' ? '2 × 2' : '4 × 4'}{' '}{tr('Punnett square')}
                 </span>
                 <span className="font-mono text-[11px] tabular-nums text-slate-600">
-                  {result.total} boxes
+                  {result.total}{' '}{tr('boxes')}
                 </span>
               </div>
               <table className="w-full table-fixed border-separate border-spacing-1 text-center">
                 <caption className="sr-only">
-                  Offspring of {p1.trim()} × {p2.trim()}. Columns are parent 1 gametes, rows are parent 2 gametes.
+                  {tr('Offspring of')}{' '}{p1.trim()} × {p2.trim()}{tr('. Columns are parent 1 gametes, rows are parent 2 gametes.')}
                 </caption>
                 <thead>
                   <tr>
@@ -408,17 +409,17 @@ export const PunnettSquareWidget: React.FC = () => {
           {result && (
             <div className="min-w-0 space-y-2.5">
               {/* Genotype ratio */}
-              <section aria-label="Genotype ratio" className="rounded-xl border border-slate-200 bg-white">
+              <section aria-label={tr('Genotype ratio')} className="rounded-xl border border-slate-200 bg-white">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-b border-slate-200 px-2.5 py-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Genotype ratio</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Genotype ratio')}</span>
                   <span className="font-mono text-xs font-semibold tabular-nums text-indigo-600">{result.genoRatio}</span>
                 </div>
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-[11px] text-slate-500">
-                      <th scope="col" className="px-2.5 py-1 font-medium">Genotype</th>
-                      <th scope="col" className="px-1 py-1 text-right font-medium">Ratio</th>
-                      <th scope="col" className="px-1 py-1 text-right font-medium">Fraction</th>
+                      <th scope="col" className="px-2.5 py-1 font-medium">{tr('Genotype')}</th>
+                      <th scope="col" className="px-1 py-1 text-right font-medium">{tr('Ratio')}</th>
+                      <th scope="col" className="px-1 py-1 text-right font-medium">{tr('Fraction')}</th>
                       <th scope="col" className="px-2.5 py-1 text-right font-medium">%</th>
                     </tr>
                   </thead>
@@ -448,17 +449,17 @@ export const PunnettSquareWidget: React.FC = () => {
               </section>
 
               {/* Phenotype ratio */}
-              <section aria-label="Phenotype ratio" className="rounded-xl border border-slate-200 bg-white">
+              <section aria-label={tr('Phenotype ratio')} className="rounded-xl border border-slate-200 bg-white">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-b border-slate-200 px-2.5 py-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Phenotype ratio</span>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Phenotype ratio')}</span>
                   <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700">{result.phenoRatio}</span>
                 </div>
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-[11px] text-slate-500">
-                      <th scope="col" className="px-2.5 py-1 font-medium">Phenotype</th>
-                      <th scope="col" className="px-1 py-1 text-right font-medium">Ratio</th>
-                      <th scope="col" className="px-1 py-1 text-right font-medium">Fraction</th>
+                      <th scope="col" className="px-2.5 py-1 font-medium">{tr('Phenotype')}</th>
+                      <th scope="col" className="px-1 py-1 text-right font-medium">{tr('Ratio')}</th>
+                      <th scope="col" className="px-1 py-1 text-right font-medium">{tr('Fraction')}</th>
                       <th scope="col" className="px-2.5 py-1 text-right font-medium">%</th>
                     </tr>
                   </thead>
@@ -493,33 +494,33 @@ export const PunnettSquareWidget: React.FC = () => {
           )}
 
           {/* Trait legend */}
-          <section aria-label="Trait legend" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+          <section aria-label={tr('Trait legend')} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <Dna aria-hidden="true" className="h-3.5 w-3.5" />
-              Trait legend
+              {tr('Trait legend')}
             </div>
             <div className="space-y-1.5">
               {geneLetters.map((letter, gene) => (
                 <div key={gene} className="grid grid-cols-[28px_1fr_1fr] items-center gap-1.5">
                   <span
                     className="flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-mono text-xs font-bold text-slate-900"
-                    title={`Gene ${letter}`}
+                    title={tr('Gene {letter}', { letter })}
                   >
                     {letter}
                   </span>
                   <input
                     value={traits[gene]?.dominant ?? ''}
                     onChange={(e) => updateTrait(gene, 'dominant', e.target.value)}
-                    aria-label={`Dominant phenotype for gene ${letter} (${letter}_)`}
-                    placeholder={`Dominant (${letter}_)`}
+                    aria-label={tr('Dominant phenotype for gene {letter} ({letter2}_)', { letter, letter2: letter })}
+                    placeholder={tr('Dominant ({letter}_)', { letter })}
                     maxLength={24}
                     className={textInputClass}
                   />
                   <input
                     value={traits[gene]?.recessive ?? ''}
                     onChange={(e) => updateTrait(gene, 'recessive', e.target.value)}
-                    aria-label={`Recessive phenotype for gene ${letter} (${letter.toLowerCase()}${letter.toLowerCase()})`}
-                    placeholder={`Recessive (${letter.toLowerCase()}${letter.toLowerCase()})`}
+                    aria-label={tr('Recessive phenotype for gene {letter} ({v}{v2})', { letter, v: letter.toLowerCase(), v2: letter.toLowerCase() })}
+                    placeholder={tr('Recessive ({v}{v2})', { v: letter.toLowerCase(), v2: letter.toLowerCase() })}
                     maxLength={24}
                     className={textInputClass}
                   />
@@ -527,7 +528,7 @@ export const PunnettSquareWidget: React.FC = () => {
               ))}
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">
-              Uppercase = dominant allele. Assumes complete dominance and independent assortment.
+              {tr('Uppercase = dominant allele. Assumes complete dominance and independent assortment.')}
             </p>
           </section>
         </div>

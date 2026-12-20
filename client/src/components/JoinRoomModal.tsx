@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, ExternalLink, QrCode, Wifi, X } from 'lucide-react';
+import { t } from '../i18n';
 
 interface JoinRoomModalProps {
   roomCode: string;
@@ -56,7 +57,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
           <div className="flex items-center gap-2">
             <QrCode className="w-5 h-5 text-indigo-600" />
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">Invite Students to Class</h3>
+              <h3 className="text-base font-extrabold text-slate-900">{t('Invite Students to Class')}</h3>
               <p className="text-xs text-slate-500">{roomTitle}</p>
             </div>
           </div>
@@ -72,7 +73,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
         <div className="p-6 flex flex-col items-center text-center space-y-5">
           <div>
             <div className="text-xs font-bold uppercase tracking-widest text-slate-400">
-              Classroom Join Code
+              {t('Classroom Join Code')}
             </div>
             <div className="mt-1 font-mono text-5xl font-extrabold tracking-[0.22em] text-indigo-700 select-all">
               {roomCode}
@@ -81,20 +82,20 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
 
           {qrUrl && (
             <div className="rounded-2xl border-2 border-indigo-100 bg-white p-3 shadow-sm">
-              <img src={qrUrl} alt={`QR code for room ${roomCode}`} className="w-48 h-48" />
+              <img src={qrUrl} alt={t('QR code for room {roomCode}', { roomCode })} className="w-48 h-48" />
             </div>
           )}
 
           {lanIp && (
             <div className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
               <Wifi className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Classroom Wi-Fi IP: {lanIp}</span>
+              <span>{t('Classroom Wi-Fi IP:')}{' '}{lanIp}</span>
               <button
                 type="button"
                 onClick={() => setUseLan((v) => !v)}
                 className="ml-1 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-700 shadow-sm"
               >
-                {useLan ? 'Use localhost' : 'Use LAN IP'}
+                {useLan ? t('Use localhost') : t('Use LAN IP')}
               </button>
             </div>
           )}
@@ -112,7 +113,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
               className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t('Copied') : t('Copy')}
             </button>
           </div>
 
@@ -123,7 +124,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
             className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-md hover:bg-indigo-700 transition-all"
           >
             <ExternalLink className="w-4 h-4" />
-            Open Student View in New Tab (Live Demo)
+            {t('Open Student View in New Tab (Live Demo)')}
           </a>
         </div>
       </div>

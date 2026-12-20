@@ -73,6 +73,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { t as tr, tn, tx } from '../i18n';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -181,14 +182,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
     setLoadError(null);
     fetch(`/api/study-spaces/${encodeURIComponent(studySpaceId)}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error('Study Whiteboard not found.');
+        if (!res.ok) throw new Error(tr('Study Whiteboard not found.'));
         return res.json();
       })
       .then((data) => {
         setSpace(data.studySpace);
       })
       .catch((err) => {
-        setLoadError(err instanceof Error ? err.message : 'Unable to load Study Lab.');
+        setLoadError(err instanceof Error ? err.message : tr('Unable to load Study Lab.'));
       })
       .finally(() => setLoading(false));
   }, [studySpaceId]);
@@ -308,14 +309,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not generate flashcards.');
+      if (!res.ok) throw new Error(data.error || tr('Could not generate flashcards.'));
       setSpace(data.studySpace);
       setShowFlashcards(true);
       showToast(
-        `Added ${data.newCards?.length || 0} active-recall flashcard(s) via ${data.providerUsed}!`
+        tr('Added {v} active-recall flashcard(s) via {providerUsed}!', { v: data.newCards?.length || 0, providerUsed: data.providerUsed })
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Flashcard generation failed.');
+      showToast(err instanceof Error ? err.message : tr('Flashcard generation failed.'));
     } finally {
       setGeneratingFlashcards(false);
     }
@@ -344,12 +345,12 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not audit derivation steps.');
+      if (!res.ok) throw new Error(data.error || tr('Could not audit derivation steps.'));
       setStepGradeResult(data.result as StepGradeResult);
       setLassoState(null);
-      showToast('Step-by-step derivation audit complete!');
+      showToast(tr('Step-by-step derivation audit complete!'));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Step analysis failed.');
+      showToast(err instanceof Error ? err.message : tr('Step analysis failed.'));
     } finally {
       setGradingSteps(false);
     }
@@ -560,7 +561,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       pinnedWidgets: [...prev.pinnedWidgets, widget],
     }));
     setOpenedArtifact(null);
-    showToast(`Pinned "${art.title}" onto current study slide.`);
+    showToast(tr('Pinned "{title}" onto current study slide.', { title: art.title }));
   };
 
   const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
@@ -609,13 +610,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Coach could not respond.');
+      if (!res.ok) throw new Error(data.error || tr('Coach could not respond.'));
       setSpace(data.studySpace);
       setLastCitedNotes(data.citedNotes || []);
       setPendingCapture(null);
       setCoachInput('');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Explain request failed.');
+      showToast(err instanceof Error ? err.message : tr('Explain request failed.'));
     } finally {
       setCoachLoading(false);
     }
@@ -653,7 +654,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Assessment generation failed.');
+      if (!res.ok) throw new Error(data.error || tr('Assessment generation failed.'));
       setSpace(data.studySpace);
       setLassoState(null);
       if (opts?.autoOpen !== false) {
@@ -663,7 +664,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         setActiveTab('practice');
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to generate assessment.');
+      showToast(err instanceof Error ? err.message : tr('Failed to generate assessment.'));
     } finally {
       setGeneratingAssessment(false);
     }
@@ -679,15 +680,15 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         body: JSON.stringify({ courseId: space.linkedCourseId || undefined }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to pull course exercises.');
+      if (!res.ok) throw new Error(data.error || tr('Failed to pull course exercises.'));
       setSpace(data.studySpace);
       showToast(
         data.addedCount > 0
-          ? `Pulled ${data.addedCount} old quiz/homework exercise set(s) from linked lessons & course!`
-          : 'All exercises from your linked lessons & course are already in your Practice Bank.'
+          ? tn(data.addedCount, 'Pulled {n} old quiz/homework exercise set from linked lessons & course!', 'Pulled {n} old quiz/homework exercise sets from linked lessons & course!')
+          : tr('All exercises from your linked lessons & course are already in your Practice Bank.')
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not pull exercises.');
+      showToast(err instanceof Error ? err.message : tr('Could not pull exercises.'));
     } finally {
       setPullingExercises(false);
     }
@@ -716,12 +717,12 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to build visualization.');
+      if (!res.ok) throw new Error(data.error || tr('Failed to build visualization.'));
       setSpace(data.studySpace);
       setLassoState(null);
       setOpenedArtifact(data.artifact);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Visualization generation failed.');
+      showToast(err instanceof Error ? err.message : tr('Visualization generation failed.'));
     } finally {
       setGeneratingVisual(null);
     }
@@ -746,14 +747,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Beautifier failed.');
+      if (!res.ok) throw new Error(data.error || tr('Beautifier failed.'));
       const mathEl: MathElement = {
         id: `math-${Math.random().toString(36).slice(2, 9)}`,
         kind: 'math',
         x: Math.round(lassoState.rect.x),
         y: Math.round(lassoState.rect.y),
         latex: data.latex || 'E = mc^2',
-        label: data.label || 'Formatted Equation',
+        label: data.label || tr('Formatted Equation'),
         color: '#312e81',
         fontSize: 28,
         createdAt: Date.now(),
@@ -777,7 +778,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setLassoState(null);
       setActiveTool('pen');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Beautify failed.');
+      showToast(err instanceof Error ? err.message : tr('Beautify failed.'));
     } finally {
       setLassoBusy(null);
     }
@@ -819,7 +820,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
     }));
     setSidebarOpen(true);
     setActiveTab('gaps');
-    showToast(`Saved "${title}" into your imported study notes!`);
+    showToast(tr('Saved "{title}" into your imported study notes!', { title }));
   };
 
   const handleSmartBookImport = (result: SmartSourceImportResult) => {
@@ -871,9 +872,9 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       assessments: pulledQuiz ? [pulledQuiz, ...prev.assessments] : prev.assessments,
     }));
     showToast(
-      `Imported "${result.source.title}" (${result.pages.length} slide(s) + notes${
-        pulledQuiz ? ' + check quiz' : ''
-      })!`
+      pulledQuiz
+        ? tn(result.pages.length, 'Imported “{title}” ({n} slide + notes + check quiz)!', 'Imported “{title}” ({n} slides + notes + check quiz)!', { title: result.source.title })
+        : tn(result.pages.length, 'Imported “{title}” ({n} slide + notes)!', 'Imported “{title}” ({n} slides + notes)!', { title: result.source.title })
     );
   };
 
@@ -882,14 +883,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md w-full rounded-2xl border border-rose-200 bg-white p-6 text-center space-y-4 shadow-modal">
           <AlertTriangle className="h-10 w-10 text-rose-600 mx-auto" />
-          <h2 className="text-base font-semibold text-slate-900">Unable to Open Study Lab</h2>
+          <h2 className="text-base font-semibold text-slate-900">{tr('Unable to Open Study Lab')}</h2>
           <p className="text-xs text-slate-600">{loadError}</p>
           <button
             type="button"
             onClick={onExit}
             className="h-9 rounded-lg bg-indigo-600 px-5 text-xs font-semibold text-white hover:bg-indigo-700"
           >
-            Back to LuminaBoard
+            {tr('Back to LuminaBoard')}
           </button>
         </div>
       </div>
@@ -901,7 +902,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex items-center gap-3 text-sm font-medium text-slate-700">
           <Loader2 className="h-5 w-5 animate-spin text-emerald-700" />
-          <span>Loading your Self-Study Whiteboard...</span>
+          <span>{tr('Loading your Self-Study Whiteboard...')}</span>
         </div>
       </div>
     );
@@ -921,16 +922,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
     space.importedNotes.length === 0 &&
     !space.pages.some((p) => p.elements.length > 0)
       ? {
-          title: 'Step 1: Import your lesson notes or slides',
-          cta: 'Import Notes',
+          title: tr('Step 1: Import your lesson notes or slides'),
+          cta: tr('Import Notes'),
           action: () => setShowImportModal(true),
         }
       : openGaps.length > 0
       ? {
-          title: `Next: Close ${openGaps.length} open gap${
-            openGaps.length === 1 ? '' : 's'
-          } with a targeted drill`,
-          cta: 'Drill Gaps',
+          title: tn(openGaps.length, 'Next: Close {n} open gap with a targeted drill', 'Next: Close {n} open gaps with a targeted drill'),
+          cta: tr('Drill Gaps'),
           action: () =>
             void handleGenerateAssessment({
               mode: 'gap_drill',
@@ -939,22 +938,22 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }
       : flashcards.length === 0
       ? {
-          title: 'Next: Build active-recall flashcards from notes',
-          cta: 'Build Cards',
+          title: tr('Next: Build active-recall flashcards from notes'),
+          cta: tr('Build Cards'),
           action: () => void handleGenerateFlashcards(),
         }
       : space.assessments.length === 0
       ? {
-          title: 'Next: Take a Practice Test to test exam readiness',
-          cta: 'Start Test',
+          title: tr('Next: Take a Practice Test to test exam readiness'),
+          cta: tr('Start Test'),
           action: () => {
             setSidebarOpen(true);
             setActiveTab('practice');
           },
         }
       : {
-          title: 'All set! Review flashcards or print your Cheat Sheet',
-          cta: 'Print Sheet',
+          title: tr('All set! Review flashcards or print your Cheat Sheet'),
+          cta: tr('Print Sheet'),
           action: () => printStudyLabCheatSheet(space),
         };
 
@@ -967,8 +966,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           <button
             type="button"
             onClick={onExit}
-            title="Back to LuminaBoard Studio"
-            aria-label="Back to Studio"
+            title={tr('Back to LuminaBoard Studio')}
+            aria-label={tr('Back to Studio')}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 flex-shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -982,7 +981,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               onChange={(e) =>
                 mutateSpaceLocally((prev) => ({ ...prev, title: e.target.value }))
               }
-              aria-label="Study whiteboard title"
+              aria-label={tr('Study whiteboard title')}
               className="w-40 sm:w-52 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
             <button
@@ -998,14 +997,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               }`}
             >
               <Target className="h-3 w-3" />
-              {openGaps.length} Open / {masteredGaps.length} Mastered
+              {openGaps.length}{' '}{tr('Open /')}{' '}{masteredGaps.length}{' '}{tr('Mastered')}
             </button>
             <span className="hidden xl:inline-block text-[11px] font-medium text-slate-500">
               {saveStatus === 'saving'
-                ? 'Saving...'
+                ? tr('Saving...')
                 : saveStatus === 'dirty'
-                ? 'Edited'
-                : 'Saved'}
+                ? tr('Edited')
+                : tr('Saved')}
             </span>
           </div>
         </div>
@@ -1096,7 +1095,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             onClick={() => {
               const np: BoardPage = {
                 id: `spage-${Math.random().toString(36).slice(2, 9)}`,
-                title: `Notes Page ${space.pages.length + 1}`,
+                title: tr('Notes Page {v}', { v: space.pages.length + 1 }),
                 background: currentPage.background,
                 elements: [],
                 createdAt: Date.now(),
@@ -1110,7 +1109,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-indigo-600 hover:bg-white"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Slide</span>
+            <span>{tr('Slide')}</span>
           </button>
         </div>
 
@@ -1122,7 +1121,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
           >
             <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Import Notes</span>
+            <span className="hidden sm:inline">{tr('Import Notes')}</span>
           </button>
 
           <button
@@ -1134,14 +1133,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             <FileCheck2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Quiz &amp; Exams</span>
+            <span className="hidden sm:inline">{tr('Quiz & Exams')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowAISettings(true)}
-            title="AI Provider Settings"
-            aria-label="AI Provider Settings"
+            title={tr('AI Provider Settings')}
+            aria-label={tr('AI Provider Settings')}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
           >
             <Cpu className="h-4 w-4 text-indigo-600" />
@@ -1151,8 +1150,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             <button
               type="button"
               onClick={() => setShowExportMenu((v) => !v)}
-              title="Export Study Cheat Sheet"
-              aria-label="Export Study Cheat Sheet"
+              title={tr('Export Study Cheat Sheet')}
+              aria-label={tr('Export Study Cheat Sheet')}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
                 showExportMenu
                   ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
@@ -1164,7 +1163,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             {showExportMenu && (
               <div className="absolute right-0 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-float z-50 space-y-1 text-xs">
                 <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  Study Cheat Sheet
+                  {tr('Study Cheat Sheet')}
                 </div>
                 <button
                   type="button"
@@ -1175,7 +1174,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100"
                 >
                   <Printer className="h-3.5 w-3.5 text-indigo-600" />
-                  <span>Print / Save as PDF</span>
+                  <span>{tr('Print / Save as PDF')}</span>
                 </button>
                 <button
                   type="button"
@@ -1186,7 +1185,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100"
                 >
                   <Download className="h-3.5 w-3.5 text-emerald-700" />
-                  <span>Download Markdown (.md)</span>
+                  <span>{tr('Download Markdown (.md)')}</span>
                 </button>
               </div>
             )}
@@ -1195,8 +1194,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           <button
             type="button"
             onClick={() => setShowTourModal(true)}
-            title="Study Lab Guide & Shortcuts (?)"
-            aria-label="Open Study Lab Guide"
+            title={tr('Study Lab Guide & Shortcuts (?)')}
+            aria-label={tr('Open Study Lab Guide')}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-indigo-700"
           >
             <HelpCircle className="h-4 w-4" />
@@ -1205,8 +1204,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            title="Toggle Study Coach Sidebar"
-            aria-label="Toggle Study Coach Sidebar"
+            title={tr('Toggle Study Coach Sidebar')}
+            aria-label={tr('Toggle Study Coach Sidebar')}
             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
           >
             {sidebarOpen ? (
@@ -1238,7 +1237,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {importingFiles && (
             <div className="absolute top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Importing slides onto study whiteboard...</span>
+              <span>{tr('Importing slides onto study whiteboard...')}</span>
             </div>
           )}
 
@@ -1334,7 +1333,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             {/* Exam Readiness & Next Recommended Step Guide */}
             <div className="border-b border-slate-200 bg-gradient-to-r from-emerald-50/80 via-white to-indigo-50/60 px-3.5 py-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-slate-700">Exam Readiness</span>
+                <span className="font-semibold text-slate-700">{tr('Exam Readiness')}</span>
                 <span className="font-mono font-bold tabular-nums text-emerald-800">
                   {readinessScorePct}%
                 </span>
@@ -1362,10 +1361,10 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50 p-1 gap-1">
               {(
                 [
-                  { id: 'coach' as LabTab, label: 'Coach', icon: MessageSquareText, badge: 0 },
-                  { id: 'gaps' as LabTab, label: 'Gaps', icon: Target, badge: openGaps.length },
-                  { id: 'practice' as LabTab, label: 'Practice', icon: FileCheck2, badge: 0 },
-                  { id: 'visuals' as LabTab, label: 'Visuals', icon: BarChart3, badge: 0 },
+                  { id: 'coach' as LabTab, label: tr('Coach'), icon: MessageSquareText, badge: 0 },
+                  { id: 'gaps' as LabTab, label: tr('Gaps'), icon: Target, badge: openGaps.length },
+                  { id: 'practice' as LabTab, label: tr('Practice'), icon: FileCheck2, badge: 0 },
+                  { id: 'visuals' as LabTab, label: tr('Visuals'), icon: BarChart3, badge: 0 },
                 ] as const
               ).map((t) => {
                 const Icon = t.icon;
@@ -1402,29 +1401,29 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               <div className="flex-1 flex flex-col min-h-0 p-3.5 gap-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    <span>Explanation Style</span>
+                    <span>{tr('Explanation Style')}</span>
                     <button
                       type="button"
                       disabled={gradingSteps}
                       onClick={() => void handleGradeSteps()}
                       className="inline-flex h-6 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 text-[10px] font-bold normal-case tracking-normal text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
-                      title="Analyze derivation steps currently drawn or typed on this slide"
+                      title={tr('Analyze derivation steps currently drawn or typed on this slide')}
                     >
                       {gradingSteps ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
                       ) : (
                         <CheckCircle2 className="h-3 w-3" />
                       )}
-                      <span>{gradingSteps ? 'Auditing...' : 'Check Board Steps'}</span>
+                      <span>{gradingSteps ? tr('Auditing...') : tr('Check Board Steps')}</span>
                     </button>
                   </div>
                   <div className="grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
                     {(
                       [
-                        { id: 'step_by_step' as ExplainStyle, label: 'Steps' },
-                        { id: 'analogy' as ExplainStyle, label: 'Analogy' },
-                        { id: 'socratic' as ExplainStyle, label: 'Socratic' },
-                        { id: 'exam_traps' as ExplainStyle, label: 'Traps' },
+                        { id: 'step_by_step' as ExplainStyle, label: tr('Steps') },
+                        { id: 'analogy' as ExplainStyle, label: tr('Analogy') },
+                        { id: 'socratic' as ExplainStyle, label: tr('Socratic') },
+                        { id: 'exam_traps' as ExplainStyle, label: tr('Traps') },
                       ] as const
                     ).map((s) => (
                       <button
@@ -1448,7 +1447,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                          <span>Step-by-Step Audit</span>
+                          <span>{tr('Step-by-Step Audit')}</span>
                           <span
                             className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                               stepGradeResult.overallStatus === 'correct'
@@ -1459,7 +1458,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                             }`}
                           >
                             {stepGradeResult.firstDivergenceStep
-                              ? `Check Step ${stepGradeResult.firstDivergenceStep}`
+                              ? tr('Check Step {firstDivergenceStep}', { firstDivergenceStep: stepGradeResult.firstDivergenceStep })
                               : stepGradeResult.overallStatus.replace('_', ' ')}
                           </span>
                         </div>
@@ -1470,7 +1469,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setStepGradeResult(null)}
-                        aria-label="Close step audit"
+                        aria-label={tr('Close step audit')}
                         className="text-slate-400 hover:text-slate-700"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1491,7 +1490,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         >
                           <div className="flex items-center justify-between gap-1 font-semibold text-slate-900">
                             <span className="truncate">
-                              Step {st.stepNumber}: {st.studentWork}
+                              {tr('Step')}{' '}{st.stepNumber}: {st.studentWork}
                             </span>
                             <span
                               className={`shrink-0 text-[10px] uppercase ${
@@ -1502,7 +1501,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                                   : 'text-rose-700'
                               }`}
                             >
-                              {st.status === 'correct' ? 'OK' : st.status}
+                              {st.status === 'correct' ? tr('OK') : st.status}
                             </span>
                           </div>
                           <div className="mt-0.5 text-slate-600 leading-snug">
@@ -1518,7 +1517,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         onClick={() => setShowNextStepHint((v) => !v)}
                         className="text-[11px] font-semibold text-amber-800 hover:underline"
                       >
-                        {showNextStepHint ? 'Hide Next Hint' : 'Reveal Next-Step Hint'}
+                        {showNextStepHint ? tr('Hide Next Hint') : tr('Reveal Next-Step Hint')}
                       </button>
                       {stepGradeResult.detectedGapTopic && (
                         <button
@@ -1551,11 +1550,11 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                                 ],
                               };
                             });
-                            showToast(`Logged "${topic}" into Knowledge Gaps!`);
+                            showToast(tr('Logged "{topic}" into Knowledge Gaps!', { topic }));
                           }}
                           className="rounded-md border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-50"
                         >
-                          + Log Gap
+                          {tr('+ Log Gap')}
                         </button>
                       )}
                     </div>
@@ -1572,18 +1571,18 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   {space.tutorMessages.length === 0 ? (
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5">
                       <div className="text-xs font-semibold text-slate-900">
-                        Explain concepts from your imported notes
+                        {tr('Explain concepts from your imported notes')}
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Ask a question below or use <strong>AI Lasso</strong> on any equation on your whiteboard.
+                        {tx('Ask a question below or use {aiLasso} on any equation on your whiteboard.', { aiLasso: <strong>{tr('AI Lasso')}</strong> })}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[
-                          `Summarize key rules from ${space.subject}`,
+                          tr('Summarize key rules from {subject}', { subject: space.subject }),
                           openGaps[0]
-                            ? `Explain "${openGaps[0].topic}" simply`
-                            : 'What exam traps should I avoid?',
-                          'Walk me through the main formula step by step',
+                            ? tr('Explain “{topic}” simply', { topic: openGaps[0].topic })
+                            : tr('What exam traps should I avoid?'),
+                          tr('Walk me through the main formula step by step'),
                         ].map((chip) => (
                           <button
                             key={chip}
@@ -1609,7 +1608,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         {msg.thumbnail && (
                           <img
                             src={msg.thumbnail}
-                            alt="Captured board snippet"
+                            alt={tr('Captured board snippet')}
                             className="mb-2 max-h-24 rounded-lg border border-white/30 object-contain"
                           />
                         )}
@@ -1621,7 +1620,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   )}
                   {lastCitedNotes.length > 0 && space.tutorMessages.length > 0 && (
                     <div className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-2 text-[11px] text-indigo-900">
-                      <div className="font-semibold text-indigo-700">Grounded in imported notes:</div>
+                      <div className="font-semibold text-indigo-700">{tr('Grounded in imported notes:')}</div>
                       {lastCitedNotes.map((c, idx) => (
                         <div key={idx} className="truncate text-indigo-800">
                           • {c}
@@ -1632,7 +1631,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   {coachLoading && (
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
-                      <span>Reviewing your notes...</span>
+                      <span>{tr('Reviewing your notes...')}</span>
                     </div>
                   )}
                   <div ref={chatBottomRef} />
@@ -1644,14 +1643,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     e.preventDefault();
                     void askCoach(
                       coachInput.trim() ||
-                        'Explain the highlighted section on my study board using my notes.'
+                        tr('Explain the highlighted section on my study board using my notes.')
                     );
                   }}
                   className="space-y-2 border-t border-slate-200 pt-2.5"
                 >
                   {pendingCapture && (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] text-indigo-800">
-                      <span className="truncate font-medium">Board region attached</span>
+                      <span className="truncate font-medium">{tr('Board region attached')}</span>
                       <button
                         type="button"
                         onClick={() => setPendingCapture(null)}
@@ -1665,13 +1664,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     <input
                       value={coachInput}
                       onChange={(e) => setCoachInput(e.target.value)}
-                      placeholder="Ask about any note, gap, or formula..."
+                      placeholder={tr('Ask about any note, gap, or formula...')}
                       className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
                     />
                     <button
                       type="submit"
                       disabled={coachLoading}
-                      aria-label="Ask AI Coach"
+                      aria-label={tr('Ask AI Coach')}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50"
                     >
                       <Send className="h-4 w-4" />
@@ -1687,7 +1686,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-900">
-                      Open Knowledge Gaps ({openGaps.length})
+                      {tr('Open Knowledge Gaps (')}{openGaps.length})
                     </span>
                     <button
                       type="button"
@@ -1701,7 +1700,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       className="inline-flex h-7 items-center gap-1 rounded-lg bg-rose-600 px-2.5 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
                     >
                       <Target className="h-3 w-3" />
-                      <span>Drill All Open Gaps</span>
+                      <span>{tr('Drill All Open Gaps')}</span>
                     </button>
                   </div>
 
@@ -1710,7 +1709,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     <input
                       value={newGapTopic}
                       onChange={(e) => setNewGapTopic(e.target.value)}
-                      placeholder="Log a weak topic..."
+                      placeholder={tr('Log a weak topic...')}
                       className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                     />
                     <button
@@ -1722,7 +1721,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           topic: newGapTopic.trim(),
                           description:
                             newGapDesc.trim() ||
-                            'Manually flagged for targeted AI review & drilling.',
+                            tr('Manually flagged for targeted AI review & drilling.'),
                           source: 'student_added',
                           status: 'open',
                           attempts: 0,
@@ -1738,14 +1737,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Add</span>
+                      <span>{tr('Add')}</span>
                     </button>
                   </div>
                 </div>
 
                 {openGaps.length === 0 ? (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center text-xs text-emerald-800">
-                    No open gaps! Generate a Practice Test or Timed Mock Exam to verify full mastery.
+                    {tr('No open gaps! Generate a Practice Test or Timed Mock Exam to verify full mastery.')}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1761,21 +1760,21 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           </div>
                           <span className="shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                             {g.source === 'lesson_confusion'
-                              ? 'Lesson Hotspot'
+                              ? tr('Lesson Hotspot')
                               : g.source === 'missed_question'
-                              ? 'Missed Test'
-                              : 'Flagged'}
+                              ? tr('Missed Test')
+                              : tr('Flagged')}
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
-                              void askCoach(`Explain "${g.topic}" thoroughly (${g.description})`)
+                              void askCoach(tr('Explain “{topic}” thoroughly ({description})', { topic: g.topic, description: g.description }))
                             }
                             className="h-7 rounded-lg border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                           >
-                            Explain
+                            {tr('Explain')}
                           </button>
                           <button
                             type="button"
@@ -1788,7 +1787,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                             }
                             className="h-7 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                           >
-                            Quiz Gap
+                            {tr('Quiz Gap')}
                           </button>
                           <button
                             type="button"
@@ -1805,7 +1804,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                             className="h-7 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
                           >
                             <Check className="inline h-3 w-3 mr-0.5" />
-                            Mastered
+                            {tr('Mastered')}
                           </button>
                         </div>
                       </div>
@@ -1820,7 +1819,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       onClick={() => setShowMasteredGaps((v) => !v)}
                       className="flex w-full items-center justify-between text-xs font-semibold text-emerald-800"
                     >
-                      <span>Mastered Topics ({masteredGaps.length})</span>
+                      <span>{tr('Mastered Topics (')}{masteredGaps.length})</span>
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${
                           showMasteredGaps ? 'rotate-180' : ''
@@ -1847,7 +1846,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                               }
                               className="text-[11px] font-semibold text-slate-600 hover:text-slate-900"
                             >
-                              Reopen
+                              {tr('Reopen')}
                             </button>
                           </div>
                         ))}
@@ -1860,19 +1859,19 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 <div className="space-y-2 border-t border-slate-200 pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Imported Lesson Notes ({space.importedNotes.length})
+                      {tr('Imported Lesson Notes (')}{space.importedNotes.length})
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowImportModal(true)}
                       className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
                     >
-                      + Import
+                      {tr('+ Import')}
                     </button>
                   </div>
                   {space.importedNotes.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
-                      Import a class lesson, PDF chapter, or pasted study notes to ground your AI Study Coach &amp; Exam Generator.
+                      {tr('Import a class lesson, PDF chapter, or pasted study notes to ground your AI Study Coach & Exam Generator.')}
                     </div>
                   ) : (
                     space.importedNotes.map((n) => (
@@ -1913,15 +1912,15 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-4">
                 <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2.5">
                   <div className="text-xs font-semibold text-slate-900">
-                    Generate New AI Assessment
+                    {tr('Generate New AI Assessment')}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {(
                       [
-                        { id: 'quick_quiz' as AssessmentMode, label: 'Quick Quiz (4 Q)' },
-                        { id: 'gap_drill' as AssessmentMode, label: 'Gap Drill (5 Q)' },
-                        { id: 'practice_test' as AssessmentMode, label: 'Practice Test (8 Q)' },
-                        { id: 'mock_exam' as AssessmentMode, label: 'Mock Exam (12 Q)' },
+                        { id: 'quick_quiz' as AssessmentMode, label: tr('Quick Quiz (4 Q)') },
+                        { id: 'gap_drill' as AssessmentMode, label: tr('Gap Drill (5 Q)') },
+                        { id: 'practice_test' as AssessmentMode, label: tr('Practice Test (8 Q)') },
+                        { id: 'mock_exam' as AssessmentMode, label: tr('Mock Exam (12 Q)') },
                       ] as const
                     ).map((m) => (
                       <button
@@ -1942,9 +1941,9 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   <div className="grid grid-cols-3 gap-1">
                     {(
                       [
-                        { id: 'foundations' as DifficultyLevel, label: 'Foundations' },
-                        { id: 'standard' as DifficultyLevel, label: 'Standard' },
-                        { id: 'exam_challenge' as DifficultyLevel, label: 'Challenge' },
+                        { id: 'foundations' as DifficultyLevel, label: tr('Foundations') },
+                        { id: 'standard' as DifficultyLevel, label: tr('Standard') },
+                        { id: 'exam_challenge' as DifficultyLevel, label: tr('Challenge') },
                       ] as const
                     ).map((d) => (
                       <button
@@ -1969,13 +1968,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       onChange={(e) => setFocusOpenGapsOnly(e.target.checked)}
                       className="h-3.5 w-3.5 rounded accent-indigo-600"
                     />
-                    <span>Emphasize open knowledge gaps ({openGaps.length})</span>
+                    <span>{tr('Emphasize open knowledge gaps (')}{openGaps.length})</span>
                   </label>
 
                   <input
                     value={customExamPrompt}
                     onChange={(e) => setCustomExamPrompt(e.target.value)}
-                    placeholder="Optional topic focus (e.g. energy conservation graphs)"
+                    placeholder={tr('Optional topic focus (e.g. energy conservation graphs)')}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none"
                   />
 
@@ -1992,14 +1991,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         <Sparkles className="h-3.5 w-3.5" />
                       )}
                       <span>
-                        {generatingAssessment ? 'Building...' : 'Generate & Launch'}
+                        {generatingAssessment ? tr('Building...') : tr('Generate & Launch')}
                       </span>
                     </button>
                     <button
                       type="button"
                       disabled={pullingExercises}
                       onClick={() => void handlePullCourseExercises()}
-                      title="Pull old quizzes and homework from linked course or lessons"
+                      title={tr('Pull old quizzes and homework from linked course or lessons')}
                       className="inline-flex h-9 items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
                     >
                       {pullingExercises ? (
@@ -2007,7 +2006,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       ) : (
                         <Download className="h-3.5 w-3.5" />
                       )}
-                      <span>Pull Old</span>
+                      <span>{tr('Pull Old')}</span>
                     </button>
                   </div>
                 </div>
@@ -2017,10 +2016,10 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
                       <Layers className="h-3.5 w-3.5 text-emerald-700" />
-                      <span>Active-Recall Flashcards</span>
+                      <span>{tr('Active-Recall Flashcards')}</span>
                     </div>
                     <span className="font-mono text-[11px] font-semibold text-emerald-800">
-                      {flashcardsMasteredCount}/{flashcards.length} mastered
+                      {flashcardsMasteredCount}/{flashcards.length}{' '}{tr('mastered')}
                     </span>
                   </div>
                   <div className="flex gap-1.5">
@@ -2031,7 +2030,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     >
                       <Layers className="h-3.5 w-3.5" />
                       <span>
-                        {flashcards.length > 0 ? `Flip Deck (${flashcards.length})` : 'Open Studio'}
+                        {flashcards.length > 0 ? tr('Flip Deck ({flashcardsCount})', { flashcardsCount: flashcards.length }) : tr('Open Studio')}
                       </span>
                     </button>
                     <button
@@ -2045,7 +2044,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       ) : (
                         <Sparkles className="h-3.5 w-3.5" />
                       )}
-                      <span>AI Build</span>
+                      <span>{tr('AI Build')}</span>
                     </button>
                   </div>
                 </div>
@@ -2053,11 +2052,11 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 {/* Practice Bank List */}
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Practice Bank ({space.assessments.length})
+                    {tr('Practice Bank (')}{space.assessments.length})
                   </div>
                   {space.assessments.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-                      Generate a Quiz / Mock Exam above or pull old exercises from your course!
+                      {tr('Generate a Quiz / Mock Exam above or pull old exercises from your course!')}
                     </div>
                   ) : (
                     space.assessments.map((ass) => {
@@ -2081,13 +2080,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                                   }`}
                                 >
                                   {ass.sourceOrigin === 'pulled_homework'
-                                    ? 'Old Homework'
+                                    ? tr('Old Homework')
                                     : ass.sourceOrigin === 'pulled_lesson_quiz'
-                                    ? 'Lesson Quiz'
+                                    ? tr('Lesson Quiz')
                                     : ass.mode.replace('_', ' ')}
                                 </span>
                                 <span className="text-slate-500">
-                                  {ass.questions.length} Qs
+                                  {ass.questions.length}{' '}{tr('Qs')}
                                   {ass.timeLimitMinutes ? ` · ${ass.timeLimitMinutes}m` : ''}
                                 </span>
                               </div>
@@ -2109,7 +2108,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           >
                             <PlayCircle className="h-3.5 w-3.5" />
                             <span>
-                              {ass.attempts.length > 0 ? 'Retry Practice' : 'Start Practice'}
+                              {ass.attempts.length > 0 ? tr('Retry Practice') : tr('Start Practice')}
                             </span>
                           </button>
                         </div>
@@ -2125,12 +2124,12 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-4">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
                   <div className="text-xs font-semibold text-slate-900">
-                    Interactive Visual Practice from Lesson Notes
+                    {tr('Interactive Visual Practice from Lesson Notes')}
                   </div>
                   <input
                     value={visualPrompt}
                     onChange={(e) => setVisualPrompt(e.target.value)}
-                    placeholder="Optional focus (e.g. compare launch angle curves)"
+                    placeholder={tr('Optional focus (e.g. compare launch angle curves)')}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
                   />
                   <div className="grid grid-cols-1 gap-1.5">
@@ -2145,7 +2144,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       ) : (
                         <BarChart3 className="h-3.5 w-3.5" />
                       )}
-                      <span>Build Interactive Formula Graph</span>
+                      <span>{tr('Build Interactive Formula Graph')}</span>
                     </button>
                     <button
                       type="button"
@@ -2158,7 +2157,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       ) : (
                         <PlayCircle className="h-3.5 w-3.5" />
                       )}
-                      <span>Build Interactive Simulation</span>
+                      <span>{tr('Build Interactive Simulation')}</span>
                     </button>
                     <button
                       type="button"
@@ -2171,7 +2170,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       ) : (
                         <BookOpen className="h-3.5 w-3.5 text-amber-700" />
                       )}
-                      <span>Generate 3D Flashcards &amp; Summary</span>
+                      <span>{tr('Generate 3D Flashcards & Summary')}</span>
                     </button>
                     <button
                       type="button"
@@ -2179,18 +2178,18 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                     >
                       <Layers className="h-3.5 w-3.5" />
-                      <span>Open Flashcards Studio ({flashcards.length})</span>
+                      <span>{tr('Open Flashcards Studio (')}{flashcards.length})</span>
                     </button>
                   </div>
                 </div>
 
                 <div className="space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    My Study Visualizations ({space.visualizations.length})
+                    {tr('My Study Visualizations (')}{space.visualizations.length})
                   </div>
                   {space.visualizations.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-                      Generate interactive graphs, physics/math simulations, or flashcards above, or lasso notes on the board!
+                      {tr('Generate interactive graphs, physics/math simulations, or flashcards above, or lasso notes on the board!')}
                     </div>
                   ) : (
                     space.visualizations.map((art) => (
@@ -2213,7 +2212,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                             onClick={() => setOpenedArtifact(art)}
                             className="h-8 flex-1 rounded-lg bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800"
                           >
-                            Open
+                            {tr('Open')}
                           </button>
                           <button
                             type="button"
@@ -2221,7 +2220,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                             className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
                             <Pin className="h-3 w-3" />
-                            Pin
+                            {tr('Pin')}
                           </button>
                         </div>
                       </div>
@@ -2245,7 +2244,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         >
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
-              <Sparkles className="h-3.5 w-3.5" /> Study Lasso Actions
+              <Sparkles className="h-3.5 w-3.5" />{' '}{tr('Study Lasso Actions')}
             </span>
             <button
               type="button"
@@ -2257,7 +2256,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           </div>
           <img
             src={lassoState.capture.imageDataUrl}
-            alt="Captured study region"
+            alt={tr('Captured study region')}
             className="max-h-24 w-full rounded-lg border border-slate-200 bg-slate-50 object-contain"
           />
           <div className="grid grid-cols-1 gap-1.5 text-xs">
@@ -2270,14 +2269,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 setLassoState(null);
                 void askCoach(
                   cap.extractedText
-                    ? `Explain this clearly using my lesson notes: "${cap.extractedText.slice(0, 140)}"`
-                    : 'Walk me through this highlighted region on my study whiteboard.',
+                    ? tr('Explain this clearly using my lesson notes: “{text}”', { text: cap.extractedText.slice(0, 140) })
+                    : tr('Walk me through this highlighted region on my study whiteboard.'),
                   { capture: cap }
                 );
               }}
               className="h-8 rounded-lg bg-emerald-700 px-3 font-semibold text-white hover:bg-emerald-800 text-left flex items-center gap-2"
             >
-              <MessageSquareText className="h-3.5 w-3.5" /> Explain Using Lesson Notes
+              <MessageSquareText className="h-3.5 w-3.5" />{' '}{tr('Explain Using Lesson Notes')}
             </button>
             <button
               type="button"
@@ -2286,7 +2285,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               className="h-8 rounded-lg border border-indigo-200 bg-indigo-50 px-3 font-semibold text-indigo-800 hover:bg-indigo-100 text-left flex items-center gap-2"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />{' '}
-              {gradingSteps ? 'Auditing Steps...' : 'Check My Steps (Step Grader)'}
+              {gradingSteps ? tr('Auditing Steps...') : tr('Check My Steps (Step Grader)')}
             </button>
             <button
               type="button"
@@ -2299,7 +2298,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               }
               className="h-8 rounded-lg bg-indigo-600 px-3 font-semibold text-white hover:bg-indigo-700 text-left flex items-center gap-2"
             >
-              <HelpCircle className="h-3.5 w-3.5" /> Quiz Me on This Spot
+              <HelpCircle className="h-3.5 w-3.5" />{' '}{tr('Quiz Me on This Spot')}
             </button>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -2308,7 +2307,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 onClick={() => void handleGenerateVisual('dashboard', { capture: lassoState.capture })}
                 className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Plot Graph
+                {tr('Plot Graph')}
               </button>
               <button
                 type="button"
@@ -2316,7 +2315,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 onClick={() => void handleGenerateVisual('animation', { capture: lassoState.capture })}
                 className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Simulate
+                {tr('Simulate')}
               </button>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
@@ -2332,7 +2331,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                       {
                         id: `gap-${Math.random().toString(36).slice(2, 9)}`,
                         topic,
-                        description: 'Flagged via Study Board lasso for review & drilling.',
+                        description: tr('Flagged via Study Board lasso for review & drilling.'),
                         source: 'student_added',
                         status: 'open',
                         attempts: 0,
@@ -2347,7 +2346,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 }}
                 className="h-8 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
               >
-                Flag as Gap
+                {tr('Flag as Gap')}
               </button>
               <button
                 type="button"
@@ -2355,7 +2354,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 onClick={() => void handleBeautifyLasso()}
                 className="h-8 rounded-lg border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
               >
-                {lassoBusy === 'beautify' ? 'Formatting...' : 'Beautify Math'}
+                {lassoBusy === 'beautify' ? tr('Formatting...') : tr('Beautify Math')}
               </button>
             </div>
           </div>
@@ -2430,13 +2429,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           void handleGenerateAssessment({
             mode: 'gap_drill',
             focusGapIds: matchingIds,
-            customPrompt: `Focus on missed concepts: ${missedTopics.join(', ')}`,
+            customPrompt: tr('Focus on missed concepts: {topics}', { topics: missedTopics.join(', ') }),
           });
         }}
         onExplainMissedTopic={(topic) => {
           setActiveAssessmentId(null);
           void askCoach(
-            `I missed questions on "${topic}". Explain why and how to avoid the mistake step by step.`,
+            tr('I missed questions on “{topic}”. Explain why and how to avoid the mistake step by step.', { topic }),
             { style: 'step_by_step' }
           );
         }}
@@ -2517,12 +2516,12 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       <CommandPaletteModal
         isOpen={showCommandPalette}
         onClose={() => setShowCommandPalette(false)}
-        placeholder="Jump to Coach, Gaps, Flashcards, Practice Exam, Visuals, or Export..."
+        placeholder={tr('Jump to Coach, Gaps, Flashcards, Practice Exam, Visuals, or Export...')}
         commands={[
           {
             id: 'sl-coach',
-            label: 'Open AI Study Coach',
-            group: 'Sidebar Tabs',
+            label: tr('Open AI Study Coach'),
+            group: tr('Sidebar Tabs'),
             icon: <MessageSquareText className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2531,8 +2530,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           },
           {
             id: 'sl-gaps',
-            label: `Inspect Open Knowledge Gaps (${openGaps.length})`,
-            group: 'Sidebar Tabs',
+            label: tr('Inspect Open Knowledge Gaps ({openGapsCount})', { openGapsCount: openGaps.length }),
+            group: tr('Sidebar Tabs'),
             icon: <Target className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2541,8 +2540,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           },
           {
             id: 'sl-practice',
-            label: 'Open Quizzes, Practice Tests & Mock Exams',
-            group: 'Sidebar Tabs',
+            label: tr('Open Quizzes, Practice Tests & Mock Exams'),
+            group: tr('Sidebar Tabs'),
             icon: <FileCheck2 className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2551,8 +2550,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           },
           {
             id: 'sl-visuals',
-            label: 'Build Visual Formula Graph or Simulation',
-            group: 'Sidebar Tabs',
+            label: tr('Build Visual Formula Graph or Simulation'),
+            group: tr('Sidebar Tabs'),
             icon: <BarChart3 className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -2561,43 +2560,43 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           },
           {
             id: 'sl-flashcards',
-            label: `Open Active-Recall Flashcards (${flashcards.length})`,
-            group: 'Active Recall',
+            label: tr('Open Active-Recall Flashcards ({flashcardsCount})', { flashcardsCount: flashcards.length }),
+            group: tr('Active Recall'),
             icon: <Layers className="h-3.5 w-3.5" />,
             onSelect: () => setShowFlashcards(true),
           },
           {
             id: 'sl-gen-flashcards',
-            label: 'AI Generate New Lesson Flashcards',
-            group: 'Active Recall',
+            label: tr('AI Generate New Lesson Flashcards'),
+            group: tr('Active Recall'),
             icon: <Sparkles className="h-3.5 w-3.5" />,
             onSelect: () => void handleGenerateFlashcards(),
           },
           {
             id: 'sl-import',
-            label: 'Import Lesson Notes, Course Homework, or Paste Text',
-            group: 'Import',
+            label: tr('Import Lesson Notes, Course Homework, or Paste Text'),
+            group: tr('Import'),
             icon: <Download className="h-3.5 w-3.5" />,
             onSelect: () => setShowImportModal(true),
           },
           {
             id: 'sl-print',
-            label: 'Print / Save PDF Study Cheat Sheet',
-            group: 'Export',
+            label: tr('Print / Save PDF Study Cheat Sheet'),
+            group: tr('Export'),
             icon: <Printer className="h-3.5 w-3.5" />,
             onSelect: () => printStudyLabCheatSheet(space),
           },
           {
             id: 'sl-md',
-            label: 'Download Cheat Sheet as Markdown (.md)',
-            group: 'Export',
+            label: tr('Download Cheat Sheet as Markdown (.md)'),
+            group: tr('Export'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => downloadStudyLabMarkdown(space),
           },
           {
             id: 'sl-tour',
-            label: 'Open Study Lab Walkthrough & Shortcuts',
-            group: 'Help',
+            label: tr('Open Study Lab Walkthrough & Shortcuts'),
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),

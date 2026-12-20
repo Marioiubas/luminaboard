@@ -25,6 +25,7 @@ import {
   slideCaption,
   slugify,
 } from '../utils/handoutBuilder';
+import { t as tr, tn } from '../i18n';
 
 interface HandoutModalProps {
   pages: BoardPage[];
@@ -143,13 +144,13 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
         }),
       });
       const data = (await res.json()) as { handout?: LessonHandout; error?: string };
-      if (!res.ok || !data.handout) throw new Error(data.error || 'Could not build the handout.');
+      if (!res.ok || !data.handout) throw new Error(data.error || tr('Could not build the handout.'));
       setHandout(data.handout);
       setSnapshots(shots);
       setStage('ready');
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'Could not build the handout.');
+      setError(err instanceof Error ? err.message : tr('Could not build the handout.'));
       setStage('setup');
     } finally {
       abortRef.current = null;
@@ -200,17 +201,17 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
             </span>
             <div>
               <h2 id="handout-title" className="text-base font-bold text-slate-900">
-                Lesson handout
+                {tr('Lesson handout')}
               </h2>
               <p className="text-xs text-slate-600">
-                Turns the board into revision notes students can take home · {providerLabel}
+                {tr('Turns the board into revision notes students can take home ·')}{' '}{providerLabel}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={tr('Close')}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <X className="h-4 w-4" />
@@ -221,12 +222,12 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
           {stage !== 'ready' && (
             <div className="space-y-4 p-5">
               <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Slides to include</div>
-                <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label="Slides to include">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Slides to include')}</div>
+                <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="radiogroup" aria-label={tr('Slides to include')}>
                   {(
                     [
-                      { id: 'all', label: `All slides (${pages.length})` },
-                      { id: 'current', label: 'This slide only' },
+                      { id: 'all', label: tr('All slides ({pagesCount})', { pagesCount: pages.length }) },
+                      { id: 'current', label: tr('This slide only') },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -247,14 +248,14 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
               </div>
 
               <div className="grid gap-2 sm:grid-cols-3">
-                <Toggle label="Practice questions" hint="3–5, rising difficulty" checked={includePractice} onChange={setIncludePractice} />
-                <Toggle label="Answer key" hint="On its own last page" checked={includeAnswers} onChange={setIncludeAnswers} />
-                <Toggle label="Board pictures" hint="Slides as an appendix" checked={includeSnapshots} onChange={setIncludeSnapshots} />
+                <Toggle label={tr('Practice questions')} hint={tr('3–5, rising difficulty')} checked={includePractice} onChange={setIncludePractice} />
+                <Toggle label={tr('Answer key')} hint={tr('On its own last page')} checked={includeAnswers} onChange={setIncludeAnswers} />
+                <Toggle label={tr('Board pictures')} hint={tr('Slides as an appendix')} checked={includeSnapshots} onChange={setIncludeSnapshots} />
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="handout-focus" className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Note for the AI (optional)
+                  {tr('Note for the AI (optional)')}
                 </label>
                 <input
                   id="handout-focus"
@@ -262,7 +263,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                   onChange={(e) => setFocus(e.target.value)}
                   maxLength={200}
                   disabled={stage === 'loading'}
-                  placeholder="e.g. for students who missed the lesson; keep it to one page"
+                  placeholder={tr('e.g. for students who missed the lesson; keep it to one page')}
                   className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -277,7 +278,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
               {stage === 'loading' && (
                 <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-3 text-xs font-medium text-violet-800">
                   <ThinkingOrb size={24} tone="violet" />
-                  Reading {selectedPages.length} slide{selectedPages.length === 1 ? '' : 's'} and writing the handout…
+                  {tn(selectedPages.length, 'Reading {n} slide and writing the handout…', 'Reading {n} slides and writing the handout…')}
                 </div>
               )}
             </div>
@@ -321,7 +322,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
 
                 {handout.keyTerms.length > 0 && (
                   <section className="rounded-lg border border-slate-200 p-3.5">
-                    <h4 className="mb-2 text-sm font-bold text-slate-900">Key terms</h4>
+                    <h4 className="mb-2 text-sm font-bold text-slate-900">{tr('Key terms')}</h4>
                     <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
                       {handout.keyTerms.map((k, i) => (
                         <div key={i}>
@@ -335,7 +336,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
 
                 {handout.takeaways.length > 0 && (
                   <section className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5">
-                    <h4 className="mb-1.5 text-sm font-bold text-emerald-900">Remember</h4>
+                    <h4 className="mb-1.5 text-sm font-bold text-emerald-900">{tr('Remember')}</h4>
                     <ul className="list-disc space-y-1 pl-5 text-sm text-emerald-950">
                       {handout.takeaways.map((t, i) => (
                         <li key={i}>{t}</li>
@@ -346,12 +347,12 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
 
                 {handout.practice.length > 0 && (
                   <section className="space-y-2">
-                    <h4 className="text-sm font-bold text-slate-900">Check your understanding</h4>
+                    <h4 className="text-sm font-bold text-slate-900">{tr('Check your understanding')}</h4>
                     <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-800">
                       {handout.practice.map((p, i) => (
                         <li key={i}>
                           {p.question}
-                          {includeAnswers && <div className="mt-0.5 text-xs text-slate-600">Answer: {p.answer}</div>}
+                          {includeAnswers && <div className="mt-0.5 text-xs text-slate-600">{tr('Answer:')}{' '}{p.answer}</div>}
                         </li>
                       ))}
                     </ol>
@@ -360,7 +361,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
 
                 {includeSnapshots && snapshots.length > 0 && (
                   <section className="space-y-2">
-                    <h4 className="text-sm font-bold text-slate-900">From the board</h4>
+                    <h4 className="text-sm font-bold text-slate-900">{tr('From the board')}</h4>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       {snapshots.map((s, i) => (
                         <figure key={i} className="overflow-hidden rounded-md border border-slate-200">
@@ -373,7 +374,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     </div>
                   </section>
                 )}
-                <p className="text-[11px] text-slate-500">Written by {handout.providerUsed.replace(/\s*\(.+\)$/, '')}</p>
+                <p className="text-[11px] text-slate-500">{tr('Written by')}{' '}{handout.providerUsed.replace(/\s*\(.+\)$/, '')}</p>
               </div>
             </article>
           )}
@@ -390,7 +391,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                 icon={<FileText className="h-4 w-4" />}
                 className="flex-1 sm:flex-none"
               >
-                Write handout
+                {tr('Write handout')}
               </GenerateButton>
               {stage === 'loading' && (
                 <button
@@ -401,7 +402,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                   }}
                   className={secondaryBtn}
                 >
-                  Cancel
+                  {tr('Cancel')}
                 </button>
               )}
             </>
@@ -413,7 +414,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                   onClick={() => openPrintableHandout(handout, printOpts())}
                   icon={<Printer className="h-4 w-4" />}
                 >
-                  Print / Save PDF
+                  {tr('Print / Save PDF')}
                 </GenerateButton>
                 {onShareToClass && (
                   <button
@@ -421,10 +422,10 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                     onClick={share}
                     disabled={shared}
                     className={`${secondaryBtn} ${shared ? 'border-emerald-200 text-emerald-700' : ''}`}
-                    title="Send to every student as Notes with flashcards"
+                    title={tr('Send to every student as Notes with flashcards')}
                   >
                     {shared ? <Check className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5 text-indigo-600" />}
-                    {shared ? 'Shared with class' : 'Share with class'}
+                    {shared ? tr('Shared with class') : tr('Share with class')}
                   </button>
                 )}
                 <button
@@ -439,20 +440,20 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
                   className={secondaryBtn}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  .md
+                  {tr('.md')}
                 </button>
                 <button type="button" onClick={() => void copyText()} className={secondaryBtn}>
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? tr('Copied') : tr('Copy')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setStage('setup')}
                   className={`${secondaryBtn} sm:ml-auto`}
-                  title="Change options and write again"
+                  title={tr('Change options and write again')}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Write again
+                  {tr('Write again')}
                 </button>
               </>
             )

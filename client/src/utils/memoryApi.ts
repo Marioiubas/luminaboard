@@ -5,6 +5,7 @@ import type {
   SchoolMemoryResponse,
   TeacherPreferences,
 } from '@shared/types';
+import { t } from '../i18n';
 
 export class MemorySignInRequired extends Error {
   constructor(message: string) {
@@ -13,7 +14,7 @@ export class MemorySignInRequired extends Error {
   }
 }
 
-async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina couldn’t reach school memory.'): Promise<T> {
+async function call<T>(url: string, init: RequestInit = {}, fallback = t('Lumina couldn’t reach school memory.')): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
@@ -22,7 +23,7 @@ async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina c
       headers: init.body ? { 'Content-Type': 'application/json', ...(init.headers || {}) } : init.headers,
     });
   } catch {
-    throw new Error('No connection to Lumina. Check your internet and try again.');
+    throw new Error(t('No connection to Lumina. Check your internet and try again.'));
   }
   if (!res.ok) {
     let message = fallback;
@@ -42,7 +43,7 @@ async function call<T>(url: string, init: RequestInit = {}, fallback = 'Lumina c
 export async function fetchMemory(): Promise<SchoolMemoryResponse> {
   const me = await call<{ user: { role?: string } | null }>('/api/auth/me').catch(() => ({ user: null }));
   if (!me.user) throw new MemorySignInRequired('Sign in to see what Lumina remembers. Memory is kept per school account.');
-  if (me.user.role === 'student') throw new Error('Only teachers can see school memory.');
+  if (me.user.role === 'student') throw new Error(t('Only teachers can see school memory.'));
   return call<SchoolMemoryResponse>('/api/memory');
 }
 
@@ -50,25 +51,25 @@ export const addMemoryNote = (kind: SchoolMemoryKind, text: string, subject?: st
   call<{ item: SchoolMemoryItem; memory: SchoolMemoryResponse }>(
     '/api/memory',
     { method: 'POST', body: JSON.stringify({ kind, text, subject }) },
-    'Lumina couldn’t save that note.'
+    t('Lumina couldn’t save that note.')
   );
 
 export const deleteMemoryNote = (id: string) =>
-  call<SchoolMemoryResponse>(`/api/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'Lumina couldn’t delete that note.');
+  call<SchoolMemoryResponse>(`/api/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }, t('Lumina couldn’t delete that note.'));
 
 export const clearMemoryNotes = (kind?: SchoolMemoryKind) =>
   call<SchoolMemoryResponse>(
     kind ? `/api/memory?kind=${encodeURIComponent(kind)}` : '/api/memory',
     { method: 'DELETE' },
-    'Lumina couldn’t clear school memory.'
+    t('Lumina couldn’t clear school memory.')
   );
 
 export const saveTeacherPrefs = (patch: Partial<TeacherPreferences>) =>
-  call<SchoolMemoryResponse>('/api/memory/prefs', { method: 'PUT', body: JSON.stringify(patch) }, 'Lumina couldn’t save your preferences.');
+  call<SchoolMemoryResponse>('/api/memory/prefs', { method: 'PUT', body: JSON.stringify(patch) }, t('Lumina couldn’t save your preferences.'));
 
 export const rememberLesson = (roomCode: string) =>
   call<RememberLessonResult>(
     `/api/rooms/${encodeURIComponent(roomCode)}/remember`,
     { method: 'POST', body: JSON.stringify({}) },
-    'Lumina couldn’t save this lesson.'
+    t('Lumina couldn’t save this lesson.')
   );

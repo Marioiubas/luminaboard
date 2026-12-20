@@ -1,6 +1,7 @@
 import { QuizDelivery, VoiceAction, VoiceActionKind } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
 import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
+import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into one board action.
@@ -73,6 +74,7 @@ export function splitDelivery(t: string): { rest: string; delivery?: QuizDeliver
 
 /** Instant match for the commands teachers use most. Returns null when the model should decide. */
 export function matchVoiceRule(raw: string): VoiceAction | null {
+  if (hasGreek(raw)) return matchGreekVoiceRule(raw);
   const t = normalizeCommand(raw);
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
 

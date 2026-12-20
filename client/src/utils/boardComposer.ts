@@ -11,6 +11,7 @@ import {
   TextElement,
 } from '@shared/types';
 import { STICKY_PADDING, SelectionRect, getElementBounds, wrapTextToWidth } from './canvasRenderer';
+import { t } from '../i18n';
 
 const MARGIN = 36;
 const GAP = 12;
@@ -245,7 +246,7 @@ function slideFromPlan(plan: CopilotSlidePlan, index: number, total: number, bac
       x: 112,
       y: Math.min(BOARD_HEIGHT - 150, y + 16),
       latex: plan.formula,
-      label: 'Key formula',
+      label: t('Key formula'),
       color: '#1e1b4b',
       fontSize: 34,
       createdAt: now,

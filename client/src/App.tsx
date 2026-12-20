@@ -11,6 +11,7 @@ import {
   getTeacherToken,
   setTeacherToken,
 } from './utils/aiSettingsStorage';
+import { t as tr } from './i18n';
 
 interface RouteState {
   role: UserRole | null;
@@ -29,7 +30,7 @@ function readRouteFromUrl(): RouteState {
   const courseCode = (params.get('course') || '').trim().toUpperCase();
   const viewParam = params.get('view');
   const viewId = (params.get('id') || '').trim();
-  const name = params.get('name') || 'Student';
+  const name = params.get('name') || tr('Student');
 
   if ((viewParam === 'recap' || viewParam === 'homework' || viewParam === 'study') && viewId) {
     return {
@@ -47,7 +48,7 @@ function readRouteFromUrl(): RouteState {
       role: 'teacher',
       roomCode: room,
       courseCode,
-      studentName: 'Teacher',
+      studentName: tr('Teacher'),
       teacherToken: getTeacherToken(room),
     };
   }
@@ -164,7 +165,7 @@ export default function App() {
       onCreatedRoom={(roomCode, token) => {
         setTeacherToken(roomCode, token);
         navigate(
-          { role: 'teacher', roomCode, courseCode: '', studentName: 'Teacher', teacherToken: token },
+          { role: 'teacher', roomCode, courseCode: '', studentName: tr('Teacher'), teacherToken: token },
           `/?role=teacher&room=${encodeURIComponent(roomCode)}`
         );
       }}

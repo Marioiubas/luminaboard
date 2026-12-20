@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { QuizAggregatedResults, QuizArtifact, QuizSubmission, UserRole } from '@shared/types';
 import { CheckCircle2, Eye, EyeOff, Send, Users, XCircle } from 'lucide-react';
+import { t, tx } from '../../i18n';
 
 interface QuizArtifactViewProps {
   artifact: QuizArtifact;
@@ -42,22 +43,21 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
             <div className="flex flex-wrap items-center gap-4 mt-2 text-xs font-bold text-indigo-950">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-indigo-600" />
-                Responses: {results?.totalResponses ?? 0} / {Math.max(onlineStudentCount, results?.totalResponses ?? 0)}
+                {t('Responses:')}{' '}{results?.totalResponses ?? 0} / {Math.max(onlineStudentCount, results?.totalResponses ?? 0)}
               </span>
               <span>
-                Class Average:{' '}
-                <strong className="text-indigo-700">
+                {tx('Class Average: {part}', { part: <strong className="text-indigo-700">
                   {results && results.totalResponses > 0
                     ? `${results.averageScore} / ${artifact.questions.length}`
                     : '—'}
-                </strong>
+                </strong> })}
               </span>
             </div>
           )}
           {role === 'student' && mySubmission && (
             <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Your Score: {mySubmission.score} / {mySubmission.total}
+              {t('Your Score:')}{' '}{mySubmission.score} / {mySubmission.total}
             </div>
           )}
         </div>
@@ -73,7 +73,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
             }`}
           >
             {artifact.revealed ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-            {artifact.revealed ? 'Answers Revealed to Class' : 'Reveal Answers & Explanations'}
+            {artifact.revealed ? t('Answers Revealed to Class') : t('Reveal Answers & Explanations')}
           </button>
         )}
       </div>
@@ -164,7 +164,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
 
               {showAnswers && (
                 <div className="ml-8 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-xs text-slate-700">
-                  <span className="font-bold text-slate-900">Explanation: </span>
+                  <span className="font-bold text-slate-900">{t('Explanation:')}{' '}</span>
                   {q.explanation}
                 </div>
               )}
@@ -182,7 +182,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
           >
             <Send className="w-4 h-4" />
-            Submit Answers
+            {t('Submit Answers')}
           </button>
         </div>
       )}

@@ -42,6 +42,7 @@ import {
 import { PrismCard } from './fx/PrismCard';
 import { STICKY_PAPER } from '../utils/canvasRenderer';
 import { TOOLKIT_CATEGORIES, TOOLKITS, ToolkitCategory } from './toolkits/toolkitRegistry';
+import { t as tr } from '../i18n';
 
 interface TeacherToolbarProps {
   activeTool: BoardTool;
@@ -91,20 +92,20 @@ const COLORS: Array<{ hex: string; name: string }> = [
 ];
 
 const STROKE_SIZES: Array<{ value: number; label: string }> = [
-  { value: 3, label: 'Fine' },
-  { value: 5, label: 'Med' },
-  { value: 8, label: 'Bold' },
-  { value: 14, label: 'XL' },
+  { value: 3, label: tr('Fine') },
+  { value: 5, label: tr('Med') },
+  { value: 8, label: tr('Bold') },
+  { value: 14, label: tr('XL') },
 ];
 
 const BACKGROUNDS: Array<{ id: BoardBackground; label: string }> = [
-  { id: 'white', label: 'Plain' },
-  { id: 'dots', label: 'Dots' },
-  { id: 'grid', label: 'Grid' },
-  { id: 'lined', label: 'Lined' },
-  { id: 'cornell', label: 'Cornell' },
-  { id: 'split', label: 'Split' },
-  { id: 'chalkboard', label: 'Chalk' },
+  { id: 'white', label: tr('Plain') },
+  { id: 'dots', label: tr('Dots') },
+  { id: 'grid', label: tr('Grid') },
+  { id: 'lined', label: tr('Lined') },
+  { id: 'cornell', label: tr('Cornell') },
+  { id: 'split', label: tr('Split') },
+  { id: 'chalkboard', label: tr('Chalk') },
 ];
 
 const AxesIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -115,22 +116,22 @@ const AxesIcon: React.FC<{ className?: string }> = ({ className }) => (
 );
 
 const SHAPE_TOOLS: Array<{ id: ShapeType; label: string; icon: React.ReactNode }> = [
-  { id: 'line', label: 'Line', icon: <Minus className="w-4 h-4" /> },
-  { id: 'arrow', label: 'Arrow', icon: <MoveUpRight className="w-4 h-4" /> },
-  { id: 'double_arrow', label: 'Both ways', icon: <MoveHorizontal className="w-4 h-4" /> },
-  { id: 'axes', label: 'Axes', icon: <AxesIcon className="w-4 h-4" /> },
-  { id: 'rect', label: 'Box', icon: <Square className="w-4 h-4" /> },
-  { id: 'ellipse', label: 'Circle', icon: <Circle className="w-4 h-4" /> },
-  { id: 'triangle', label: 'Triangle', icon: <Triangle className="w-4 h-4" /> },
-  { id: 'diamond', label: 'Decision', icon: <Diamond className="w-4 h-4" /> },
+  { id: 'line', label: tr('Line'), icon: <Minus className="w-4 h-4" /> },
+  { id: 'arrow', label: tr('Arrow'), icon: <MoveUpRight className="w-4 h-4" /> },
+  { id: 'double_arrow', label: tr('Both ways'), icon: <MoveHorizontal className="w-4 h-4" /> },
+  { id: 'axes', label: tr('Axes'), icon: <AxesIcon className="w-4 h-4" /> },
+  { id: 'rect', label: tr('Box'), icon: <Square className="w-4 h-4" /> },
+  { id: 'ellipse', label: tr('Circle'), icon: <Circle className="w-4 h-4" /> },
+  { id: 'triangle', label: tr('Triangle'), icon: <Triangle className="w-4 h-4" /> },
+  { id: 'diamond', label: tr('Decision'), icon: <Diamond className="w-4 h-4" /> },
 ];
 
 const STICKY_COLORS: Array<{ id: StickyColor; label: string }> = [
-  { id: 'amber', label: 'Yellow' },
-  { id: 'sky', label: 'Blue' },
-  { id: 'emerald', label: 'Green' },
-  { id: 'rose', label: 'Pink' },
-  { id: 'violet', label: 'Lilac' },
+  { id: 'amber', label: tr('Yellow') },
+  { id: 'sky', label: tr('Blue') },
+  { id: 'emerald', label: tr('Green') },
+  { id: 'rose', label: tr('Pink') },
+  { id: 'violet', label: tr('Lilac') },
 ];
 
 const SHAPE_IDS = new Set<string>(SHAPE_TOOLS.map((s) => s.id));
@@ -172,7 +173,7 @@ const ToggleRow: React.FC<{
         on ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
       }`}
     >
-      {on ? 'ON' : 'OFF'}
+      {on ? tr('ON') : tr('OFF')}
     </span>
   </button>
 );
@@ -259,7 +260,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
     SHAPE_TOOLS.find((s) => s.id === (isShapeTool(activeTool) ? activeTool : lastShape)) ||
     SHAPE_TOOLS[4];
 
-  const activeBgLabel = BACKGROUNDS.find((b) => b.id === background)?.label || 'Plain';
+  const activeBgLabel = BACKGROUNDS.find((b) => b.id === background)?.label || tr('Plain');
   const isCustomColor = !COLORS.some((c) => c.hex.toLowerCase() === activeColor.toLowerCase());
 
   const visibleToolkits = useMemo(
@@ -271,7 +272,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
     <div
       ref={dockRef}
       role="toolbar"
-      aria-label="Whiteboard tools"
+      aria-label={tr('Whiteboard tools')}
       className="pointer-events-auto relative flex max-w-full flex-wrap justify-center xl:flex-nowrap items-center gap-1 rounded-2xl border border-slate-200 bg-white/95 px-2 py-1.5 shadow-float backdrop-blur-md"
     >
       <input
@@ -292,10 +293,10 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <div className="flex items-center gap-0.5">
         {(
           [
-            { id: 'select', label: 'Select & move (V)', icon: <MousePointer2 className="w-4 h-4" /> },
-            { id: 'pen', label: 'Pen (P) — hold still to snap shapes', icon: <Pen className="w-4 h-4" /> },
-            { id: 'highlighter', label: 'Highlighter (H)', icon: <Highlighter className="w-4 h-4" /> },
-            { id: 'eraser', label: 'Eraser (E) — drag across ink', icon: <Eraser className="w-4 h-4" /> },
+            { id: 'select', label: tr('Select & move (V)'), icon: <MousePointer2 className="w-4 h-4" /> },
+            { id: 'pen', label: tr('Pen (P) — hold still to snap shapes'), icon: <Pen className="w-4 h-4" /> },
+            { id: 'highlighter', label: tr('Highlighter (H)'), icon: <Highlighter className="w-4 h-4" /> },
+            { id: 'eraser', label: tr('Eraser (E) — drag across ink'), icon: <Eraser className="w-4 h-4" /> },
           ] as const
         ).map((t) => (
           <button
@@ -316,8 +317,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           <button
             type="button"
             onClick={() => togglePopover('shapes')}
-            title={`Shapes (${activeShapeMeta.label})`}
-            aria-label="Shapes"
+            title={tr('Shapes ({label})', { label: activeShapeMeta.label })}
+            aria-label={tr('Shapes')}
             aria-expanded={openPopover === 'shapes'}
             className={`inline-flex h-8 items-center gap-0.5 rounded-lg px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               isShapeTool(activeTool)
@@ -334,7 +335,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           {openPopover === 'shapes' && (
             <div className="absolute bottom-full left-0 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-2.5 shadow-float z-40 space-y-2 whitespace-normal">
               <div className={`${sectionLabel} flex items-center gap-1.5 px-0.5`}>
-                <Shapes className="h-3.5 w-3.5" /> Shapes &amp; diagrams
+                <Shapes className="h-3.5 w-3.5" />{' '}{tr('Shapes & diagrams')}
               </div>
               <div className="grid grid-cols-4 gap-1">
                 {SHAPE_TOOLS.map((shape) => (
@@ -362,8 +363,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 <div className="border-t border-slate-200 pt-1.5">
                   <ToggleRow
                     icon={<PaintBucket className={`h-3.5 w-3.5 ${fillShapes ? 'text-indigo-600' : 'text-slate-500'}`} />}
-                    label="Fill closed shapes"
-                    hint="Soft tint of the ink colour"
+                    label={tr('Fill closed shapes')}
+                    hint={tr('Soft tint of the ink colour')}
                     on={fillShapes}
                     onToggle={onToggleFillShapes}
                   />
@@ -376,8 +377,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => selectDirectTool('text')}
-          title="Text (T)"
-          aria-label="Text (T)"
+          title={tr('Text (T)')}
+          aria-label={tr('Text (T)')}
           aria-pressed={activeTool === 'text'}
           className={toolBtnClass(activeTool === 'text')}
         >
@@ -395,8 +396,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 selectDirectTool('sticky');
               }
             }}
-            title="Sticky note (N) — click again to change colour"
-            aria-label="Sticky note (N)"
+            title={tr('Sticky note (N) — click again to change colour')}
+            aria-label={tr('Sticky note (N)')}
             aria-pressed={activeTool === 'sticky'}
             className={`relative ${toolBtnClass(activeTool === 'sticky')}`}
           >
@@ -409,14 +410,14 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           </button>
           {openPopover === 'sticky' && (
             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-40">
-              <div className={`${sectionLabel} mb-1.5 px-0.5`}>Note colour</div>
+              <div className={`${sectionLabel} mb-1.5 px-0.5`}>{tr('Note colour')}</div>
               <div className="flex items-center gap-1.5">
                 {STICKY_COLORS.map((c) => (
                   <button
                     key={c.id}
                     type="button"
                     title={c.label}
-                    aria-label={`${c.label} sticky note`}
+                    aria-label={tr('{label} sticky note', { label: c.label })}
                     aria-pressed={stickyColor === c.id}
                     onClick={() => {
                       onSelectStickyColor?.(c.id);
@@ -440,7 +441,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <Shapes className="h-3.5 w-3.5" />
-                  Group notes by theme
+                  {tr('Group notes by theme')}
                 </button>
               )}
             </div>
@@ -449,8 +450,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
         {(
           [
-            { id: 'laser', label: 'Laser Pointer', icon: <Crosshair className="w-4 h-4" /> },
-            { id: 'pan', label: 'Pan Board (S)', icon: <Hand className="w-4 h-4" /> },
+            { id: 'laser', label: tr('Laser Pointer'), icon: <Crosshair className="w-4 h-4" /> },
+            { id: 'pan', label: tr('Pan Board (S)'), icon: <Hand className="w-4 h-4" /> },
           ] as const
         ).map((t) => (
           <button
@@ -474,7 +475,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => togglePopover('ink')}
-          title="Ink colour, stroke size, smart shapes & palm rejection"
+          title={tr('Ink colour, stroke size, smart shapes & palm rejection')}
           aria-expanded={openPopover === 'ink'}
           className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'ink'
@@ -490,10 +491,10 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           />
           <span className="font-mono text-xs tabular-nums text-slate-600">{strokeWidth}px</span>
           {smartShapes && (
-            <Wand2 className="h-3 w-3 text-indigo-600" aria-label="Smart shapes on" />
+            <Wand2 className="h-3 w-3 text-indigo-600" aria-label={tr('Smart shapes on')} />
           )}
           {palmRejection && (
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" title="Palm rejection ON" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-700" title={tr('Palm rejection ON')} />
           )}
           <ChevronUp className="w-3 h-3 text-slate-500" />
         </button>
@@ -501,7 +502,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         {openPopover === 'ink' && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-3 whitespace-normal">
             <div className="space-y-1.5">
-              <div className={sectionLabel}>Ink Colour</div>
+              <div className={sectionLabel}>{tr('Ink Colour')}</div>
               <div className="flex flex-wrap items-center gap-1">
                 {COLORS.map((c) => (
                   <button
@@ -526,7 +527,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   </button>
                 ))}
                 <label
-                  title="Custom colour"
+                  title={tr('Custom colour')}
                   className={`relative flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-transform focus-within:ring-2 focus-within:ring-indigo-500 ${
                     isCustomColor ? 'ring-2 ring-indigo-600 ring-offset-1 scale-110' : 'hover:scale-110'
                   }`}
@@ -541,7 +542,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   />
                   <input
                     type="color"
-                    aria-label="Pick a custom ink colour"
+                    aria-label={tr('Pick a custom ink colour')}
                     value={/^#[0-9a-f]{6}$/i.test(activeColor) ? activeColor : '#4f46e5'}
                     onChange={(e) => onSelectColor(e.target.value)}
                     className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -551,7 +552,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <div className={sectionLabel}>Stroke Width</div>
+              <div className={sectionLabel}>{tr('Stroke Width')}</div>
               <div className="grid grid-cols-4 gap-1.5">
                 {STROKE_SIZES.map((s) => (
                   <button
@@ -579,16 +580,16 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
               {onToggleSmartShapes && (
                 <ToggleRow
                   icon={<Wand2 className={`w-3.5 h-3.5 ${smartShapes ? 'text-indigo-600' : 'text-slate-500'}`} />}
-                  label="Smart shapes"
-                  hint="Hold the pen still to snap lines, circles & polygons"
+                  label={tr('Smart shapes')}
+                  hint={tr('Hold the pen still to snap lines, circles & polygons')}
                   on={smartShapes}
                   onToggle={onToggleSmartShapes}
                 />
               )}
               <ToggleRow
                 icon={<Shield className={`w-3.5 h-3.5 ${palmRejection ? 'text-emerald-700' : 'text-slate-500'}`} />}
-                label="Stylus palm rejection"
-                hint="Ignore touch while drawing with a pen"
+                label={tr('Stylus palm rejection')}
+                hint={tr('Ignore touch while drawing with a pen')}
                 on={palmRejection}
                 onToggle={onTogglePalmRejection}
               />
@@ -601,7 +602,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <button
         type="button"
         onClick={() => selectDirectTool('ai-lasso')}
-        title="AI Lasso (L): Lasso any region for quizzes, graphs, simulations, notes, explanations or worked solutions"
+        title={tr('AI Lasso (L): Lasso any region for quizzes, graphs, simulations, notes, explanations or worked solutions')}
         aria-pressed={activeTool === 'ai-lasso'}
         className={`inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
           activeTool === 'ai-lasso'
@@ -610,7 +611,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         }`}
       >
         <Sparkles className="w-3.5 h-3.5" />
-        <span>AI Lasso</span>
+        <span>{tr('AI Lasso')}</span>
       </button>
 
       <div className="mx-0.5 h-5 w-px bg-slate-200" />
@@ -620,7 +621,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => togglePopover('insert')}
-          title="Insert subject toolkits, images, PDFs, or book chapters"
+          title={tr('Insert subject toolkits, images, PDFs, or book chapters')}
           aria-expanded={openPopover === 'insert'}
           className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'insert'
@@ -629,7 +630,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           }`}
         >
           <Plus className="w-3.5 h-3.5 text-indigo-600" />
-          <span>Insert</span>
+          <span>{tr('Insert')}</span>
         </button>
 
         {openPopover === 'insert' && (
@@ -638,9 +639,9 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
               <>
                 <div className="flex items-center justify-between gap-2">
                   <div className={`${sectionLabel} flex items-center gap-1.5`}>
-                    <LayoutGrid className="h-3.5 w-3.5" /> Lesson Toolkits
+                    <LayoutGrid className="h-3.5 w-3.5" />{' '}{tr('Lesson Toolkits')}
                   </div>
-                  <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Toolkit subject">
+                  <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label={tr('Toolkit subject')}>
                     {(['All', ...TOOLKIT_CATEGORIES] as const).map((cat) => (
                       <button
                         key={cat}
@@ -652,7 +653,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                           toolkitFilter === cat ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {cat}
+                        {tr(cat)}
                       </button>
                     ))}
                   </div>
@@ -683,7 +684,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
               </>
             )}
 
-            <div className={`${sectionLabel} px-0.5`}>Media &amp; Readings</div>
+            <div className={`${sectionLabel} px-0.5`}>{tr('Media & Readings')}</div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
@@ -694,7 +695,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <FileUp className="w-4 h-4 text-indigo-600" />
-                Image or PDF slides
+                {tr('Image or PDF slides')}
               </button>
               {onOpenBookImporter && (
                 <button
@@ -706,7 +707,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <BookOpen className="w-4 h-4 text-indigo-600" />
-                  Books, PDFs &amp; arXiv
+                  {tr('Books, PDFs & arXiv')}
                 </button>
               )}
             </div>
@@ -719,7 +720,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => togglePopover('paper')}
-          title="Board paper background & checkpoint"
+          title={tr('Board paper background & checkpoint')}
           aria-expanded={openPopover === 'paper'}
           className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             openPopover === 'paper'
@@ -734,7 +735,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
         {openPopover === 'paper' && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-float z-40 space-y-2.5 whitespace-normal">
-            <div className={sectionLabel}>Board Paper</div>
+            <div className={sectionLabel}>{tr('Board Paper')}</div>
             <div className="grid grid-cols-2 gap-1.5">
               {BACKGROUNDS.map((bg) => (
                 <button
@@ -766,7 +767,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  Save Snapshot Checkpoint
+                  {tr('Save Snapshot Checkpoint')}
                 </button>
               </div>
             )}
@@ -779,8 +780,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleHeatmap}
-          title="Toggle Student Confusion Heatmap pins"
-          aria-label="Toggle Confusion Heatmap"
+          title={tr('Toggle Student Confusion Heatmap pins')}
+          aria-label={tr('Toggle Confusion Heatmap')}
           aria-pressed={showHeatmap}
           className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             showHeatmap
@@ -799,7 +800,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleDrawOverWidgets}
-          title="Draw ink directly on top of pinned widgets"
+          title={tr('Draw ink directly on top of pinned widgets')}
           aria-pressed={drawOverWidgets}
           className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             drawOverWidgets
@@ -808,7 +809,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>Ink Over</span>
+          <span>{tr('Ink Over')}</span>
         </button>
       )}
 
@@ -818,8 +819,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <button
         type="button"
         onClick={onUndo}
-        title="Undo last item (Cmd/Ctrl+Z)"
-        aria-label="Undo"
+        title={tr('Undo last item (Cmd/Ctrl+Z)')}
+        aria-label={tr('Undo')}
         className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
         <Undo2 className="w-4 h-4" />
@@ -829,8 +830,8 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <button
           type="button"
           onClick={() => togglePopover('clear')}
-          title="Clear current slide"
-          aria-label="Clear slide"
+          title={tr('Clear current slide')}
+          aria-label={tr('Clear slide')}
           aria-expanded={openPopover === 'clear'}
           className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${
             openPopover === 'clear'
@@ -843,9 +844,9 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
         {openPopover === 'clear' && (
           <div className="absolute bottom-full right-0 mb-2.5 w-60 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-2.5 whitespace-normal">
-            <div className="text-xs font-semibold text-slate-900">Clear this slide?</div>
+            <div className="text-xs font-semibold text-slate-900">{tr('Clear this slide?')}</div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Removes all ink and shapes on the current slide. A backup snapshot is saved first.
+              {tr('Removes all ink and shapes on the current slide. A backup snapshot is saved first.')}
             </p>
             <div className="flex items-center justify-end gap-1.5">
               <button
@@ -853,7 +854,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 onClick={() => setOpenPopover(null)}
                 className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               <button
                 type="button"
@@ -863,7 +864,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 }}
                 className="h-8 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
               >
-                Clear Slide
+                {tr('Clear Slide')}
               </button>
             </div>
           </div>

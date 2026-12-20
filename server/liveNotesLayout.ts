@@ -143,8 +143,10 @@ function stableId(pageId: string, index: number, kind: string): string {
 export function renderLiveNotesPages(
   doc: LiveNotesDoc,
   existing: BoardPage[],
-  opts: { lessonTitle?: string; now?: number } = {}
+  opts: { lessonTitle?: string; now?: number; language?: 'en' | 'el' } = {}
 ): BoardPage[] {
+  const greek = opts.language === 'el';
+  const pageTitle = greek ? 'Ζωντανές σημειώσεις' : LIVE_NOTES_PAGE_TITLE;
   const now = opts.now ?? Date.now();
   const { placed, pageCount } = layout(doc);
   const pages: BoardPage[] = [];
@@ -152,7 +154,7 @@ export function renderLiveNotesPages(
   for (let p = 0; p < pageCount; p++) {
     const prev = existing[p];
     const pageId = prev?.id || `page-live-${crypto.randomUUID().slice(0, 8)}`;
-    const title = p === 0 ? LIVE_NOTES_PAGE_TITLE : `${LIVE_NOTES_PAGE_TITLE} (${p + 1})`;
+    const title = p === 0 ? pageTitle : `${pageTitle} (${p + 1})`;
     const elements: BoardElement[] = [];
 
     const heading = doc.title || opts.lessonTitle || '';
@@ -187,7 +189,7 @@ export function renderLiveNotesPages(
         kind: 'text',
         x: MARGIN_X,
         y: CONTENT_TOP + 8,
-        text: 'Notes will appear here as you teach.',
+        text: greek ? 'Οι σημειώσεις θα εμφανίζονται εδώ καθώς διδάσκετε.' : 'Notes will appear here as you teach.',
         color: MUTED,
         fontSize: 22,
         createdAt: now,

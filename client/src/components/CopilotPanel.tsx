@@ -34,6 +34,7 @@ import { GenerateButton } from './fx/GenerateButton';
 import { LumenField } from './fx/LumenField';
 import { ThinkingOrb } from './fx/ThinkingOrb';
 import { responseToPlainText } from '../utils/boardComposer';
+import { t as tr, tx } from '../i18n';
 
 export interface CopilotPendingRequest {
   nonce: number;
@@ -82,24 +83,24 @@ const QUICK_ACTIONS: Array<{
   icon: React.ReactNode;
   teacherOnly?: boolean;
 }> = [
-  { mode: 'explain', label: 'Explain simply', icon: <Lightbulb className="h-3.5 w-3.5" /> },
-  { mode: 'solve', label: 'Worked solution', icon: <ListChecks className="h-3.5 w-3.5" /> },
-  { mode: 'hint', label: 'Hint ladder', icon: <HelpCircle className="h-3.5 w-3.5" /> },
-  { mode: 'examples', label: 'Real-world examples', icon: <ScanEye className="h-3.5 w-3.5" /> },
-  { mode: 'misconceptions', label: 'Misconceptions', icon: <TriangleAlert className="h-3.5 w-3.5" /> },
-  { mode: 'warmup', label: 'Warm-up questions', icon: <MessageCircleQuestion className="h-3.5 w-3.5" /> },
-  { mode: 'outline', label: 'Lesson → slides', icon: <Layers3 className="h-3.5 w-3.5" />, teacherOnly: true },
+  { mode: 'explain', label: tr('Explain simply'), icon: <Lightbulb className="h-3.5 w-3.5" /> },
+  { mode: 'solve', label: tr('Worked solution'), icon: <ListChecks className="h-3.5 w-3.5" /> },
+  { mode: 'hint', label: tr('Hint ladder'), icon: <HelpCircle className="h-3.5 w-3.5" /> },
+  { mode: 'examples', label: tr('Real-world examples'), icon: <ScanEye className="h-3.5 w-3.5" /> },
+  { mode: 'misconceptions', label: tr('Misconceptions'), icon: <TriangleAlert className="h-3.5 w-3.5" /> },
+  { mode: 'warmup', label: tr('Warm-up questions'), icon: <MessageCircleQuestion className="h-3.5 w-3.5" /> },
+  { mode: 'outline', label: tr('Lesson → slides'), icon: <Layers3 className="h-3.5 w-3.5" />, teacherOnly: true },
 ];
 
 const MODE_LABEL: Record<CopilotMode, string> = {
-  chat: 'Question',
-  explain: 'Explain simply',
-  solve: 'Worked solution',
-  hint: 'Hint ladder',
+  chat: tr('Question'),
+  explain: tr('Explain simply'),
+  solve: tr('Worked solution'),
+  hint: tr('Hint ladder'),
   examples: 'Real-world examples',
-  misconceptions: 'Misconceptions',
+  misconceptions: tr('Misconceptions'),
   warmup: 'Warm-up questions',
-  outline: 'Lesson outline',
+  outline: tr('Lesson outline'),
 };
 
 function renderLatex(latex: string): string {
@@ -199,7 +200,7 @@ const ResponseCard: React.FC<{
 
       {response.slides && response.slides.length > 0 && onBuildSlides && (
         <GenerateButton size="sm" tone="violet" fullWidth onClick={onBuildSlides} icon={<Layers3 className="h-3.5 w-3.5" />}>
-          Build {response.slides.length} slides from this plan
+          {tr('Build')}{' '}{response.slides.length}{' '}{tr('slides from this plan')}
         </GenerateButton>
       )}
 
@@ -207,28 +208,28 @@ const ResponseCard: React.FC<{
         <button type="button" onClick={onPlace} className={`${actionClass} ${entry.placed ? 'border-emerald-200 text-emerald-700' : ''}`}>
           {entry.placed ? <Check className="h-3.5 w-3.5" /> : <PenLine className="h-3.5 w-3.5 text-indigo-600" />}
           {entry.placed === 'new-slide'
-            ? 'Added on a new slide'
+            ? tr('Added on a new slide')
             : entry.placed
-            ? 'On board'
+            ? tr('On board')
             : entry.anchor
-            ? 'Place beside selection'
-            : 'Place on board'}
+            ? tr('Place beside selection')
+            : tr('Place on board')}
         </button>
         {onAddSlide && (
-          <button type="button" onClick={onAddSlide} className={actionClass} title="Add this answer as a new slide">
+          <button type="button" onClick={onAddSlide} className={actionClass} title={tr('Add this answer as a new slide')}>
             <FilePlus2 className="h-3.5 w-3.5 text-indigo-600" />
-            New slide
+            {tr('New slide')}
           </button>
         )}
         {audience === 'teacher' && onMakeQuiz && (
-          <button type="button" onClick={onMakeQuiz} className={actionClass} title="Generate a live quiz from this answer">
+          <button type="button" onClick={onMakeQuiz} className={actionClass} title={tr('Generate a live quiz from this answer')}>
             <BookOpenCheck className="h-3.5 w-3.5 text-emerald-700" />
-            Quiz it
+            {tr('Quiz it')}
           </button>
         )}
         <button type="button" onClick={copy} className={actionClass} aria-live="polite">
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? tr('Copied') : tr('Copy')}
         </button>
       </div>
 
@@ -329,13 +330,13 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           }),
         });
         const data = (await res.json()) as { response?: CopilotResponse; error?: string };
-        if (!res.ok || !data.response) throw new Error(data.error || 'Copilot could not answer.');
+        if (!res.ok || !data.response) throw new Error(data.error || tr('Copilot could not answer.'));
         setThread((prev) => prev.map((t) => (t.id === entryId ? { ...t, response: data.response } : t)));
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
         setThread((prev) =>
           prev.map((t) =>
-            t.id === entryId ? { ...t, error: err instanceof Error ? err.message : 'Copilot could not answer.' } : t
+            t.id === entryId ? { ...t, error: err instanceof Error ? err.message : tr('Copilot could not answer.') } : t
           )
         );
       } finally {
@@ -382,14 +383,14 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               </span>
               <div>
                 <div className="text-sm font-bold text-slate-900">
-                  {audience === 'teacher' ? 'Teaching Copilot' : 'Study Copilot'}
+                  {audience === 'teacher' ? tr('Teaching Copilot') : tr('Study Copilot')}
                 </div>
                 <button
                   type="button"
                   onClick={onOpenSettings}
                   disabled={!onOpenSettings}
                   className="text-[11px] font-medium text-indigo-700 hover:underline disabled:no-underline"
-                  title="AI provider settings"
+                  title={tr('AI provider settings')}
                 >
                   {providerLabel}
                 </button>
@@ -401,8 +402,8 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 onClick={() => setThread([])}
                 disabled={loading}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-white/70 hover:text-slate-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                title="Clear conversation"
-                aria-label="Clear conversation"
+                title={tr('Clear conversation')}
+                aria-label={tr('Clear conversation')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -420,8 +421,8 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           >
             <span className="flex items-center gap-1.5">
               <PanelTop className="h-3.5 w-3.5" />
-              {useBoard ? 'Reading the current slide' : 'Not reading the board'}
-              {transcriptSnippet && useBoard ? ' + recent speech' : ''}
+              {useBoard ? tr('Reading the current slide') : tr('Not reading the board')}
+              {transcriptSnippet && useBoard ? tr(' + recent speech') : ''}
             </span>
             <span className={`h-4 w-7 rounded-full p-0.5 transition-colors ${useBoard ? 'bg-indigo-600' : 'bg-slate-300'}`}>
               <span
@@ -455,7 +456,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           </div>
 
           {(onGroupStickies || onMakeHandout) && (
-            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Whole-board tools">
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={tr('Whole-board tools')}>
               {onGroupStickies && (
                 <button
                   type="button"
@@ -463,7 +464,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                   className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2 text-[11px] font-semibold text-amber-900 shadow-surface transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <Shapes className="h-3.5 w-3.5 flex-shrink-0" />
-                  <span className="truncate">Group stickies</span>
+                  <span className="truncate">{tr('Group stickies')}</span>
                 </button>
               )}
               {onMakeHandout && (
@@ -473,7 +474,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                   className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/90 px-2 text-[11px] font-semibold text-emerald-900 shadow-surface transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <FileText className="h-3.5 w-3.5 flex-shrink-0" />
-                  <span className="truncate">Lesson handout</span>
+                  <span className="truncate">{tr('Lesson handout')}</span>
                 </button>
               )}
             </div>
@@ -486,11 +487,10 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         {thread.length === 0 && !loading && (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-4 text-xs leading-relaxed text-slate-600 space-y-2">
             <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-              <Wand2 className="h-3.5 w-3.5 text-violet-600" /> Ask anything about this lesson
+              <Wand2 className="h-3.5 w-3.5 text-violet-600" />{' '}{tr('Ask anything about this lesson')}
             </div>
             <p>
-              Pick a quick action, type a question, or drag the <strong className="font-semibold text-slate-900">AI Lasso</strong> over
-              a problem and choose Explain, Solve or Hint. Answers can be placed straight onto the board.
+              {tx('Pick a quick action, type a question, or drag the {aiLasso} over a problem and choose Explain, Solve or Hint. Answers can be placed straight onto the board.', { aiLasso: <strong className="font-semibold text-slate-900">{tr('AI Lasso')}</strong> })}
             </p>
           </div>
         )}
@@ -501,13 +501,13 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               <div className="rounded-xl rounded-tr-sm bg-slate-900 px-3 py-2 text-xs leading-relaxed text-white">
                 {entry.prompt}
                 {entry.usedBoard && (
-                  <span className="mt-1 block text-[10px] font-medium text-slate-300">with board context</span>
+                  <span className="mt-1 block text-[10px] font-medium text-slate-300">{tr('with board context')}</span>
                 )}
               </div>
               {entry.thumbnail && (
                 <img
                   src={entry.thumbnail}
-                  alt="Board region sent to the Copilot"
+                  alt={tr('Board region sent to the Copilot')}
                   className="h-10 w-14 flex-shrink-0 rounded-md border border-slate-200 bg-white object-cover"
                 />
               )}
@@ -535,7 +535,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
             {!entry.response && !entry.error && loading && (
               <div className="flex items-center gap-2.5 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-2.5 text-xs font-medium text-violet-800">
                 <ThinkingOrb size={20} tone="violet" />
-                Thinking about {entry.usedBoard ? 'your board' : 'your question'}…
+                {tr('Thinking about')}{' '}{entry.usedBoard ? tr('your board') : tr('your question')}…
               </div>
             )}
           </div>
@@ -551,7 +551,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         className="rounded-xl border border-slate-200 bg-white p-2 shadow-surface space-y-2"
       >
         <label htmlFor="copilot-input" className="sr-only">
-          Ask the Copilot
+          {tr('Ask the Copilot')}
         </label>
         <textarea
           id="copilot-input"
@@ -566,15 +566,15 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           rows={2}
           placeholder={
             audience === 'teacher'
-              ? 'e.g. “Give me a harder version of this problem”'
-              : 'e.g. “Why does the ball keep moving sideways at the top?”'
+              ? tr('e.g. “Give me a harder version of this problem”')
+              : tr('e.g. “Why does the ball keep moving sideways at the top?”')
           }
           className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:bg-white focus:outline-none"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-500">Enter to send · Shift+Enter new line</span>
+          <span className="text-[11px] text-slate-500">{tr('Enter to send · Shift+Enter new line')}</span>
           <GenerateButton type="submit" size="sm" loading={loading} disabled={!input.trim()} icon={<Send className="h-3.5 w-3.5" />}>
-            Ask
+            {tr('Ask')}
           </GenerateButton>
         </div>
       </form>

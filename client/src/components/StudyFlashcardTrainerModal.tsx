@@ -15,6 +15,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { t, tx } from '../i18n';
 
 interface StudyFlashcardTrainerModalProps {
   isOpen: boolean;
@@ -197,11 +198,10 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
             </div>
             <div>
               <h2 id="flashcard-trainer-title" className="text-sm font-bold text-slate-900">
-                Active-Recall Flashcards Studio
+                {t('Active-Recall Flashcards Studio')}
               </h2>
               <p className="text-xs text-slate-600">
-                {space.title} · Press <kbd className="font-mono font-semibold">Space</kbd> to flip ·{' '}
-                <kbd className="font-mono font-semibold">1–4</kbd> to rate confidence
+                {tx('{title} · Press {space} to flip · {part} to rate confidence', { title: space.title, space: <kbd className="font-mono font-semibold">Space</kbd>, part: <kbd className="font-mono font-semibold">1–4</kbd> })}
               </p>
             </div>
           </div>
@@ -218,7 +218,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
               ) : (
                 <Sparkles className="h-3.5 w-3.5" />
               )}
-              <span>{generating ? 'Generating...' : 'AI Generate Cards'}</span>
+              <span>{generating ? t('Generating...') : t('AI Generate Cards')}</span>
             </button>
             <button
               type="button"
@@ -226,12 +226,12 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Card</span>
+              <span>{t('Add Card')}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close flashcard trainer"
+              aria-label={t('Close flashcard trainer')}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
@@ -243,13 +243,13 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800">
-              {stats.mastered} Mastered
+              {stats.mastered}{' '}{t('Mastered')}
             </span>
             <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800">
-              {stats.learning} Learning
+              {stats.learning}{' '}{t('Learning')}
             </span>
             <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-700">
-              {stats.review} Need Review
+              {stats.review}{' '}{t('Need Review')}
             </span>
           </div>
 
@@ -265,7 +265,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 filterMode === 'due' ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600'
               }`}
             >
-              Due Now ({dueCount})
+              {t('Due Now (')}{dueCount})
             </button>
             <button
               type="button"
@@ -278,7 +278,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 filterMode === 'all' ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600'
               }`}
             >
-              All ({allCards.length})
+              {t('All (')}{allCards.length})
             </button>
             <button
               type="button"
@@ -291,7 +291,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 filterMode === 'review' ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600'
               }`}
             >
-              Need Review ({allCards.length - stats.mastered})
+              {t('Need Review (')}{allCards.length - stats.mastered})
             </button>
           </div>
         </div>
@@ -306,13 +306,13 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
               <input
                 value={newTopic}
                 onChange={(e) => setNewTopic(e.target.value)}
-                placeholder={`Topic (e.g. ${space.subject})`}
+                placeholder={t('Topic (e.g. {subject})', { subject: space.subject })}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               />
               <input
                 value={newFront}
                 onChange={(e) => setNewFront(e.target.value)}
-                placeholder="Question or prompt ($...$ math supported)"
+                placeholder={t('Question or prompt ($...$ math supported)')}
                 required
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:col-span-2 focus:border-indigo-600 focus:outline-none"
               />
@@ -321,7 +321,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
               <input
                 value={newBack}
                 onChange={(e) => setNewBack(e.target.value)}
-                placeholder="Answer / key equation"
+                placeholder={t('Answer / key equation')}
                 required
                 className="h-8 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               />
@@ -329,7 +329,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 type="submit"
                 className="h-8 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
               >
-                Save Card
+                {t('Save Card')}
               </button>
             </div>
           </form>
@@ -351,13 +351,13 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
               <Sparkles className="mx-auto h-8 w-8 text-indigo-600" />
               <div className="text-sm font-semibold text-slate-900">
                 {allCards.length === 0
-                  ? 'No flashcards built yet'
-                  : 'Every card in this deck is Mastered!'}
+                  ? t('No flashcards built yet')
+                  : t('Every card in this deck is Mastered!')}
               </div>
               <p className="mx-auto max-w-md text-xs text-slate-600">
                 {allCards.length === 0
-                  ? 'Generate active-recall flashcards automatically from your imported lesson notes, formulas, and open knowledge gaps.'
-                  : 'Switch to All Cards above to review mastered topics or generate fresh challenge cards.'}
+                  ? t('Generate active-recall flashcards automatically from your imported lesson notes, formulas, and open knowledge gaps.')
+                  : t('Switch to All Cards above to review mastered topics or generate fresh challenge cards.')}
               </p>
               <button
                 type="button"
@@ -366,7 +366,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Generate Lesson Flashcards</span>
+                <span>{t('Generate Lesson Flashcards')}</span>
               </button>
             </div>
           ) : currentCard ? (
@@ -377,7 +377,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     {currentCard.topic}
                   </span>
                   <span className="font-mono font-semibold tabular-nums">
-                    Card {index + 1} of {visibleCards.length}
+                    {t('Card')}{' '}{index + 1} of {visibleCards.length}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -385,12 +385,12 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     type="button"
                     onClick={() => {
                       onFlagGap(currentCard.topic, currentCard.back.slice(0, 140));
-                      setFlaggedBanner(`Added "${currentCard.topic}" to your Knowledge Gaps tracker.`);
+                      setFlaggedBanner(t('Added “{topic}” to your Knowledge Gaps tracker.', { topic: currentCard.topic }));
                     }}
                     className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                   >
                     <Target className="h-3 w-3" />
-                    <span>Flag Gap</span>
+                    <span>{t('Flag Gap')}</span>
                   </button>
                   <button
                     type="button"
@@ -398,7 +398,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                       onUpdateCards(allCards.filter((c) => c.id !== currentCard.id));
                       setFlipped(false);
                     }}
-                    title="Delete card"
+                    title={t('Delete card')}
                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -421,10 +421,10 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <span>{flipped ? 'Answer & Core Formula' : 'Recall Prompt'}</span>
+                  <span>{flipped ? t('Answer & Core Formula') : t('Recall Prompt')}</span>
                   <span className="inline-flex items-center gap-1 text-indigo-600">
                     <RotateCw className="h-3 w-3" />
-                    <span>Click or Space to flip</span>
+                    <span>{t('Click or Space to flip')}</span>
                   </span>
                 </div>
 
@@ -443,11 +443,11 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                       className="inline-flex items-center gap-1 font-semibold text-amber-800 hover:underline"
                     >
                       <HelpCircle className="h-3.5 w-3.5" />
-                      <span>{showHint ? `Hint: ${currentCard.hint}` : 'Show Hint'}</span>
+                      <span>{showHint ? t('Hint: {hint}', { hint: currentCard.hint }) : t('Show Hint')}</span>
                     </button>
                   ) : (
                     <span className="text-[11px] text-slate-500">
-                      Reviewed {currentCard.reviewCount || 0}x
+                      {t('Reviewed')}{' '}{currentCard.reviewCount || 0}x
                     </span>
                   )}
 
@@ -471,7 +471,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                   >
                     <ChevronLeft className="h-4 w-4" />
-                    <span>Prev</span>
+                    <span>{t('Prev')}</span>
                   </button>
                   <button
                     type="button"
@@ -483,7 +483,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     }}
                     className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
                   >
-                    <span>Next</span>
+                    <span>{t('Next')}</span>
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
@@ -495,7 +495,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-indigo-600"
                   >
                     <RotateCw className="h-3.5 w-3.5" />
-                    <span>Reveal Answer</span>
+                    <span>{t('Reveal Answer')}</span>
                   </button>
                 ) : (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -504,21 +504,21 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                       onClick={() => rateCard('again')}
                       className="h-9 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                     >
-                      1 · Again (Now)
+                      {t('1 · Again (Now)')}
                     </button>
                     <button
                       type="button"
                       onClick={() => rateCard('hard')}
                       className="h-9 rounded-lg border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                     >
-                      2 · Hard (10m)
+                      {t('2 · Hard (10m)')}
                     </button>
                     <button
                       type="button"
                       onClick={() => rateCard('good')}
                       className="inline-flex h-9 items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                     >
-                      <span>3 · Good (1d)</span>
+                      <span>{t('3 · Good (1d)')}</span>
                     </button>
                     <button
                       type="button"
@@ -526,7 +526,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                       className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>4 · Easy (4d)</span>
+                      <span>{t('4 · Easy (4d)')}</span>
                     </button>
                   </div>
                 )}

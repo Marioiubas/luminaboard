@@ -9,6 +9,7 @@ import {
   History,
   Radio,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface TimelineScrubberProps {
   snapshots: TimelineSnapshot[];
@@ -67,12 +68,12 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             {!isRewinding ? (
               <>
                 <span className="h-2 w-2 rounded-full bg-emerald-300 animate-pulse" />
-                <span>Live Board</span>
+                <span>{t('Live Board')}</span>
               </>
             ) : (
               <>
                 <Radio className="h-3.5 w-3.5 text-amber-700" />
-                <span>Jump to Live</span>
+                <span>{t('Jump to Live')}</span>
               </>
             )}
           </button>
@@ -84,7 +85,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
                 {activeSnap.label}
               </span>
               <span className="shrink-0 font-mono text-[11px] tabular-nums text-amber-700">
-                {activeIdx + 1}/{snapshots.length} &bull;{' '}
+                {activeIdx + 1}/{snapshots.length}{' '}&bull;{' '}
                 {new Date(activeSnap.timestamp).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -103,7 +104,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
               <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
               <span className="truncate">
-                Board checkpoints save automatically as slides update so you can rewind anytime.
+                {t('Board checkpoints save automatically as slides update so you can rewind anytime.')}
               </span>
             </div>
           ) : (
@@ -111,7 +112,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               <span className="font-mono tabular-nums font-semibold text-slate-700">
                 {snapshots.length}
               </span>{' '}
-              {snapshots.length === 1 ? 'checkpoint' : 'checkpoints'} saved
+              {snapshots.length === 1 ? 'checkpoint' : 'checkpoints'}{' '}{t('saved')}
             </span>
           )}
         </div>
@@ -122,8 +123,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               type="button"
               onClick={handleStepPrev}
               disabled={!canStepPrev}
-              title="Previous checkpoint"
-              aria-label="Previous checkpoint"
+              title={t('Previous checkpoint')}
+              aria-label={t('Previous checkpoint')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -132,8 +133,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               type="button"
               onClick={handleStepNext}
               disabled={!canStepNext}
-              title="Next checkpoint or Live"
-              aria-label="Next checkpoint or Live"
+              title={t('Next checkpoint or Live')}
+              aria-label={t('Next checkpoint or Live')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" />
@@ -144,7 +145,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               aria-expanded={expanded}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 whitespace-nowrap transition hover:bg-slate-100"
             >
-              <span>History</span>
+              <span>{t('History')}</span>
               <span className="rounded-full bg-white px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-600 border border-slate-200">
                 {snapshots.length}
               </span>
@@ -163,7 +164,7 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
         <div className="border-t border-slate-200 bg-slate-50 px-3 py-2 space-y-1.5">
           {isRewinding && activeSnap?.transcriptSnippet && (
             <div className="lg:hidden rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs italic text-amber-900">
-              Teacher said: &ldquo;{activeSnap.transcriptSnippet}&rdquo;
+              {t('Teacher said: “')}{activeSnap.transcriptSnippet}&rdquo;
             </div>
           )}
           <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-0.5">

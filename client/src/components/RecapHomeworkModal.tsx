@@ -19,6 +19,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { t, tx } from '../i18n';
 
 interface RecapHomeworkModalProps {
   isOpen: boolean;
@@ -88,12 +89,12 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to generate recap.');
+      if (!res.ok) throw new Error(data.error || t('Failed to generate recap.'));
       setRecap(data.recap);
       setHomework(data.homework);
       setSubmissions([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Recap generation failed.');
+      setError(err instanceof Error ? err.message : t('Recap generation failed.'));
     } finally {
       setLoading(false);
     }
@@ -125,11 +126,10 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Parent Recap &amp; AI Homework
+                {t('Parent Recap & AI Homework')}
               </h2>
               <p className="text-xs text-slate-600">
-                Shareable session report, auto-graded targeted practice, Anki deck &amp; CSV
-                gradebook.
+                {t('Shareable session report, auto-graded targeted practice, Anki deck & CSV gradebook.')}
               </p>
             </div>
           </div>
@@ -137,7 +137,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
             type="button"
             onClick={onClose}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close recap modal"
+            aria-label={t('Close recap modal')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -159,7 +159,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                 <Sparkles className="h-4 w-4" />
               )}
               <span>
-                {recap ? 'Regenerate Recap & Homework' : 'Generate Parent Recap & AI Homework'}
+                {recap ? t('Regenerate Recap & Homework') : t('Generate Parent Recap & AI Homework')}
               </span>
             </button>
 
@@ -170,7 +170,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 <Download className="h-3.5 w-3.5 text-indigo-600" />
-                <span>Anki (.tsv)</span>
+                <span>{t('Anki (.tsv)')}</span>
               </a>
 
               <a
@@ -179,7 +179,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
-                <span>Gradebook (.csv)</span>
+                <span>{t('Gradebook (.csv)')}</span>
               </a>
             </div>
           </div>
@@ -196,7 +196,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">
-                    Shareable Parent / Student Recap
+                    {t('Shareable Parent / Student Recap')}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div
@@ -209,17 +209,17 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                       type="button"
                       onClick={() => void copyUrl('recap', recapUrl)}
                       className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                      title="Copy recap URL"
+                      title={t('Copy recap URL')}
                     >
                       {copiedKey === 'recap' ? (
                         <>
                           <Check className="h-3.5 w-3.5 text-emerald-700" />
-                          <span className="text-emerald-700">Copied</span>
+                          <span className="text-emerald-700">{t('Copied')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3.5 w-3.5" />
-                          <span>Copy</span>
+                          <span>{t('Copy')}</span>
                         </>
                       )}
                     </button>
@@ -228,8 +228,8 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100"
-                      title="Open recap page"
-                      aria-label="Open recap page"
+                      title={t('Open recap page')}
+                      aria-label={t('Open recap page')}
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -239,7 +239,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                 {hwUrl && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                      Targeted Homework ({homework?.questions.length || 0} Qs)
+                      {t('Targeted Homework (')}{homework?.questions.length || 0}{' '}{t('Qs)')}
                     </div>
                     <div className="flex items-center gap-1.5">
                       <div
@@ -252,17 +252,17 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                         type="button"
                         onClick={() => void copyUrl('hw', hwUrl)}
                         className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                        title="Copy homework URL"
+                        title={t('Copy homework URL')}
                       >
                         {copiedKey === 'hw' ? (
                           <>
                             <Check className="h-3.5 w-3.5 text-emerald-700" />
-                            <span className="text-emerald-700">Copied</span>
+                            <span className="text-emerald-700">{t('Copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="h-3.5 w-3.5" />
-                            <span>Copy</span>
+                            <span>{t('Copy')}</span>
                           </>
                         )}
                       </button>
@@ -271,8 +271,8 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 transition hover:bg-emerald-100"
-                        title="Open homework page"
-                        aria-label="Open homework page"
+                        title={t('Open homework page')}
+                        aria-label={t('Open homework page')}
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
@@ -284,21 +284,21 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
               {/* Session Summary */}
               <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-surface space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Session Summary{' '}
+                  {t('Session Summary')}{' '}
                   {recap.durationMinutes ? (
-                    <span className="font-mono tabular-nums">({recap.durationMinutes} min)</span>
+                    <span className="font-mono tabular-nums">({recap.durationMinutes}{' '}{t('min)')}</span>
                   ) : null}
                 </div>
                 <p className="text-sm leading-relaxed text-slate-800">{recap.summary}</p>
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                  <strong className="font-semibold">Next Step:</strong> {recap.tutorRecommendation}
+                  <strong className="font-semibold">{t('Next Step:')}</strong> {recap.tutorRecommendation}
                 </div>
               </div>
 
               {recap.examFocus.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-                    Exam Focus Highlights
+                    {t('Exam Focus Highlights')}
                   </div>
                   <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-950">
                     {recap.examFocus.map((item, idx) => (
@@ -312,10 +312,9 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-800">
-                    Homework Submissions{' '}
-                    <span className="font-mono tabular-nums text-slate-500">
+                    {tx('Homework Submissions {part}', { part: <span className="font-mono tabular-nums text-slate-500">
                       ({submissions.length})
-                    </span>
+                    </span> })}
                   </span>
                   <button
                     type="button"
@@ -323,13 +322,12 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                     className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Refresh</span>
+                    <span>{t('Refresh')}</span>
                   </button>
                 </div>
                 {submissions.length === 0 ? (
                   <p className="mt-2 text-xs text-slate-500">
-                    Share the homework link above &mdash; student scores appear here as soon as they
-                    submit.
+                    {t('Share the homework link above — student scores appear here as soon as they submit.')}
                   </p>
                 ) : (
                   <div className="mt-2.5 space-y-1.5">
@@ -350,9 +348,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs leading-relaxed text-slate-600">
-              Click <strong className="text-slate-900">Generate Parent Recap &amp; AI Homework</strong>{' '}
-              to synthesize today&apos;s board slides, AI listener insights, confusion hotspots, and
-              quiz analytics into shareable links.
+              {tx('Click {generateParentRecap} to synthesize today\'s board slides, AI listener insights, confusion hotspots, and quiz analytics into shareable links.', { generateParentRecap: <strong className="text-slate-900">{t('Generate Parent Recap & AI Homework')}</strong> })}
             </div>
           )}
         </div>

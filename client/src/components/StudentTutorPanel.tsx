@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 function renderMathText(text: string): React.ReactNode {
   const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
@@ -39,32 +40,32 @@ function renderMathText(text: string): React.ReactNode {
 }
 
 function getStarterPrompts(subject?: string): string[] {
-  const s = (subject || '').toLowerCase();
-  if (s.includes('phys')) {
+  const s = (subject || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (s.includes('phys') || s.includes('φυσικ')) {
     return [
-      'Walk me through the variables on the board',
-      'What common mistake should I watch out for here?',
-      'Give me a quick intuition check on this law',
+      t('Walk me through the variables on the board'),
+      t('What common mistake should I watch out for here?'),
+      t('Give me a quick intuition check on this law'),
     ];
   }
-  if (s.includes('math') || s.includes('calc') || s.includes('alg')) {
+  if (s.includes('math') || s.includes('calc') || s.includes('alg') || s.includes('μαθηματ') || s.includes('αλγεβρ') || s.includes('γεωμετρ') || s.includes('αναλυσ')) {
     return [
-      'Explain the step between the last two lines',
-      'How do I know which formula applies here?',
-      'Give me a simpler practice example first',
+      t('Explain the step between the last two lines'),
+      t('How do I know which formula applies here?'),
+      t('Give me a simpler practice example first'),
     ];
   }
-  if (s.includes('chem') || s.includes('bio')) {
+  if (s.includes('chem') || s.includes('bio') || s.includes('χημει') || s.includes('βιολογ')) {
     return [
-      'Break down this mechanism step by step',
-      'How do these key terms connect together?',
-      'Quiz me with one quick check-in question',
+      t('Break down this mechanism step by step'),
+      t('How do these key terms connect together?'),
+      t('Quiz me with one quick check-in question'),
     ];
   }
   return [
-    'Summarize the key idea on this slide simply',
-    'Walk me through the hardest step here',
-    'Give me one quick check-in question',
+    t('Summarize the key idea on this slide simply'),
+    t('Walk me through the hardest step here'),
+    t('Give me one quick check-in question'),
   ];
 }
 
@@ -107,7 +108,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
   const sendQuestion = async (rawQuestion: string) => {
     const q =
       rawQuestion.trim() ||
-      (pendingCapture ? 'Can you walk me through this part of the board step by step?' : '');
+      (pendingCapture ? t('Can you walk me through this part of the board step by step?') : '');
     if (!q || loading) return;
 
     const userMsg: TutorMessage = {
@@ -142,7 +143,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         guardrailTriggered?: boolean;
       };
       const fullReply = [
-        data.reply || 'Let’s look at the core variables on the board together.',
+        data.reply || t('Let’s look at the core variables on the board together.'),
         data.guidingQuestion ? `\n\nCheck-in: ${data.guidingQuestion}` : '',
       ].join('');
       onAddMessage({
@@ -155,7 +156,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
       onAddMessage({
         id: `tm-${Math.random().toString(36).slice(2, 9)}`,
         role: 'tutor',
-        text: 'Could not reach the AI Tutor right now—try asking again in a moment.',
+        text: t('Could not reach the AI Tutor right now—try asking again in a moment.'),
         createdAt: Date.now(),
       });
     } finally {
@@ -175,7 +176,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
             <Sparkles className="h-4 w-4 text-emerald-700" />
-            <span>Socratic AI Tutor</span>
+            <span>{t('Socratic AI Tutor')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             {language !== 'en' && (
@@ -186,12 +187,12 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
             )}
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
               <ShieldCheck className="h-3 w-3" />
-              Private
+              {t('Private')}
             </span>
           </div>
         </div>
         <p className="text-xs leading-relaxed text-slate-600">
-          Step-by-step guidance without interrupting class or spoiling active quizzes.
+          {t('Step-by-step guidance without interrupting class or spoiling active quizzes.')}
         </p>
         <button
           type="button"
@@ -203,7 +204,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
           }`}
         >
           <Crop className="h-3.5 w-3.5" />
-          <span>{lassoActive ? 'Drag a box on the board...' : 'Lasso Part of Board'}</span>
+          <span>{lassoActive ? t('Drag a box on the board...') : t('Lasso Part of Board')}</span>
         </button>
       </div>
 
@@ -212,7 +213,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         {messages.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-surface">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Quick Starters
+              {t('Quick Starters')}
             </div>
             <div className="space-y-1.5">
               {starterPrompts.map((prompt) => (
@@ -228,7 +229,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
               ))}
             </div>
             <p className="text-xs text-slate-500">
-              Or lasso any diagram or equation on the board to ask about it directly.
+              {t('Or lasso any diagram or equation on the board to ask about it directly.')}
             </p>
           </div>
         ) : (
@@ -244,7 +245,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
               {m.thumbnail && (
                 <img
                   src={m.thumbnail}
-                  alt="Selected board snippet"
+                  alt={t('Selected board snippet')}
                   className="max-h-24 w-full rounded-lg border border-slate-200 bg-white object-contain"
                 />
               )}
@@ -273,12 +274,12 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
                     {savedId === m.id ? (
                       <>
                         <BookmarkCheck className="h-3.5 w-3.5" />
-                        <span>Saved to Notes</span>
+                        <span>{t('Saved to Notes')}</span>
                       </>
                     ) : (
                       <>
                         <BookmarkPlus className="h-3.5 w-3.5" />
-                        <span>Save to Notes</span>
+                        <span>{t('Save to Notes')}</span>
                       </>
                     )}
                   </button>
@@ -290,7 +291,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         {loading && (
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-surface">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
-            <span>Thinking of a helpful hint...</span>
+            <span>{t('Thinking of a helpful hint...')}</span>
           </div>
         )}
         <div ref={bottomRef} />
@@ -302,19 +303,19 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
           <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2">
             <img
               src={pendingCapture.imageDataUrl}
-              alt="Captured board region"
+              alt={t('Captured board region')}
               className="h-10 w-16 rounded-lg border border-emerald-200 bg-white object-cover"
             />
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-emerald-900">
-                Board snippet attached
+                {t('Board snippet attached')}
               </div>
-              <div className="text-[11px] text-emerald-700">Ask a question or press Send</div>
+              <div className="text-[11px] text-emerald-700">{t('Ask a question or press Send')}</div>
             </div>
             <button
               type="button"
               onClick={onClearPendingCapture}
-              aria-label="Remove board snippet"
+              aria-label={t('Remove board snippet')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-800 transition hover:bg-emerald-100"
             >
               <X className="h-4 w-4" />
@@ -327,13 +328,13 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask your private AI tutor..."
+            placeholder={t('Ask your private AI tutor...')}
             className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"
           />
           <button
             type="submit"
             disabled={loading || (!input.trim() && !pendingCapture)}
-            aria-label="Send message to AI tutor"
+            aria-label={t('Send message to AI tutor')}
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-surface transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Send className="h-4 w-4" />

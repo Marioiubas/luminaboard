@@ -3,7 +3,7 @@ import { generateWithAnthropic } from './anthropicClient';
 import { generateWithGemini } from './geminiClient';
 import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
 import { memoryBlockFor } from '../schoolMemory';
-import { withCorePrompt } from '../prompts';
+import { languageInstruction, withCorePrompt } from '../prompts';
 
 export function getEnvAIStatus(): AIProviderStatus {
   return {
@@ -39,7 +39,7 @@ export async function runConfiguredJsonAI(params: {
   // Every call starts with Lumina's core rules, then the feature's own prompt, then what Lumina
   // remembers about this school that fits the request.
   const memory = params.memory === false || mode === 'demo' ? '' : memoryBlockFor(currentAIContext(), params.userPrompt);
-  const systemPrompt = withCorePrompt(params.systemPrompt) + memory;
+  const systemPrompt = withCorePrompt(params.systemPrompt) + memory + languageInstruction(currentAIContext()?.language);
 
   const callGemini = async () => {
     const raw = await generateWithGemini({

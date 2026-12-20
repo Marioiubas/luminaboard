@@ -20,6 +20,7 @@ import {
   Users,
   Video,
 } from 'lucide-react';
+import { t as tr } from '../i18n';
 
 interface LiveBoardCreationWizardProps {
   templates: TemplateMetadata[];
@@ -32,10 +33,10 @@ interface LiveBoardCreationWizardProps {
 }
 
 const GRADE_LABELS: Record<GradeLevel | 'all', string> = {
-  all: 'All Levels',
-  middle: 'Middle School',
-  high_ap: 'High School / AP',
-  university: 'University',
+  all: tr('All Levels'),
+  middle: tr('Middle School'),
+  high_ap: tr('High School / AP'),
+  university: tr('University'),
 };
 
 const DELIVERY_MODES: Array<{
@@ -46,34 +47,34 @@ const DELIVERY_MODES: Array<{
 }> = [
   {
     id: 'classroom',
-    title: 'Classroom Lecture',
-    desc: 'Teacher-led whiteboard, live quizzes, AI listener & Study Packs.',
+    title: tr('Classroom Lecture'),
+    desc: tr('Teacher-led whiteboard, live quizzes, AI listener & Study Packs.'),
     icon: <Users className="h-4 w-4 text-indigo-600" />,
   },
   {
     id: 'tutoring',
-    title: '1-on-1 Tutoring',
-    desc: 'Auto-enables Student Co-Draw & live named dual cursors.',
+    title: tr('1-on-1 Tutoring'),
+    desc: tr('Auto-enables Student Co-Draw & live named dual cursors.'),
     icon: <PenTool className="h-4 w-4 text-emerald-700" />,
   },
   {
     id: 'online',
-    title: 'Online Cohort',
-    desc: 'Auto-enables Waiting Room Guard, Mini-Boards & Voice Audio.',
+    title: tr('Online Cohort'),
+    desc: tr('Auto-enables Waiting Room Guard, Mini-Boards & Voice Audio.'),
     icon: <Video className="h-4 w-4 text-amber-700" />,
   },
 ];
 
 const SUBJECT_SUGGESTIONS = [
-  'Physics',
-  'Calculus',
+  tr('Physics'),
+  tr('Calculus'),
   'Pre-Calculus',
-  'Biology',
-  'Chemistry',
-  'Computer Science',
-  'Environmental Science',
-  'Humanities',
-  'General STEM',
+  tr('Biology'),
+  tr('Chemistry'),
+  tr('Computer Science'),
+  tr('Environmental Science'),
+  tr('Humanities'),
+  tr('General STEM'),
 ];
 
 const PAPER_SWATCHES: Array<{
@@ -82,11 +83,11 @@ const PAPER_SWATCHES: Array<{
   desc: string;
   style?: React.CSSProperties;
 }> = [
-  { id: 'auto', label: 'Deck Default', desc: 'Use recommended surface for deck' },
+  { id: 'auto', label: tr('Deck Default'), desc: tr('Use recommended surface for deck') },
   {
     id: 'dots',
-    label: 'Dotted Grid',
-    desc: 'Clean alignment guides',
+    label: tr('Dotted Grid'),
+    desc: tr('Clean alignment guides'),
     style: {
       backgroundImage: 'radial-gradient(#cbd5e1 1.2px, transparent 1.2px)',
       backgroundSize: '12px 12px',
@@ -94,27 +95,27 @@ const PAPER_SWATCHES: Array<{
   },
   {
     id: 'grid',
-    label: 'Math Graph',
-    desc: 'XY plotting & geometry',
+    label: tr('Math Graph'),
+    desc: tr('XY plotting & geometry'),
     style: {
       backgroundImage:
         'linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
       backgroundSize: '14px 14px',
     },
   },
-  { id: 'cornell', label: 'Cornell Notes', desc: 'Cues + notes + summary' },
+  { id: 'cornell', label: tr('Cornell Notes'), desc: tr('Cues + notes + summary') },
   {
     id: 'lined',
-    label: 'Notebook Lined',
-    desc: 'Ruled written notes',
+    label: tr('Notebook Lined'),
+    desc: tr('Ruled written notes'),
     style: {
       backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0 11px, #e2e8f0 11px 12px)',
     },
   },
-  { id: 'chalkboard', label: 'Dark Chalkboard', desc: 'High-contrast chalk board' },
+  { id: 'chalkboard', label: tr('Dark Chalkboard'), desc: tr('High-contrast chalk board') },
 ];
 
-const WIZARD_STEPS = ['Mode', 'Starter Deck', 'Title & Subject', 'Paper & Launch'] as const;
+const WIZARD_STEPS = [tr('Mode'), tr('Starter Deck'), tr('Title & Subject'), tr('Paper & Launch')] as const;
 
 export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = ({
   templates,
@@ -137,10 +138,10 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
   const [sessionMode, setSessionMode] = useState<SessionMode>(initialMode);
   const [templateId, setTemplateId] = useState<TemplateId | ''>(initialTemplateId);
   const [title, setTitle] = useState(
-    initialTpl ? initialTpl.title : 'Live Classroom Session'
+    initialTpl ? initialTpl.title : tr('Live Classroom Session')
   );
   const [subject, setSubject] = useState(
-    initialTpl ? initialTpl.subject : 'Physics & Kinematics'
+    initialTpl ? initialTpl.subject : tr('Physics & Kinematics')
   );
   const [paperOverride, setPaperOverride] = useState<BoardBackground | 'auto'>('auto');
   const [lockedOnCreate, setLockedOnCreate] = useState(initialMode === 'online');
@@ -200,8 +201,8 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
   const pickDeck = (tpl: TemplateMetadata | null) => {
     if (!tpl) {
       setTemplateId('');
-      setTitle('Open Whiteboard Session');
-      setSubject('General STEM');
+      setTitle(tr('Open Whiteboard Session'));
+      setSubject(tr('General STEM'));
     } else {
       setTemplateId(tpl.id);
       setTitle(tpl.title);
@@ -229,14 +230,14 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
         }),
       });
       if (!res.ok) {
-        setError('Could not launch live whiteboard room.');
+        setError(tr('Could not launch live whiteboard room.'));
         setCreating(false);
         return;
       }
       const data = (await res.json()) as { room: { code: string }; teacherToken: string };
       onCreatedRoom(data.room.code, data.teacherToken);
     } catch {
-      setError('Could not reach classroom server.');
+      setError(tr('Could not reach classroom server.'));
       setCreating(false);
     }
   };
@@ -253,12 +254,12 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{step > 1 ? 'Previous' : 'All Whiteboards'}</span>
+              <span>{step > 1 ? tr('Previous') : tr('All Whiteboards')}</span>
             </button>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Launch New Live Whiteboard</h2>
+              <h2 className="text-sm font-bold text-slate-900">{tr('Launch New Live Whiteboard')}</h2>
               <p className="text-[11px] text-slate-600">
-                Step {step} of 4 · {remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'} remaining
+                {tr('Step')}{' '}{step}{' '}{tr('of 4 ·')}{' '}{remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'}{' '}{tr('remaining')}
               </p>
             </div>
           </div>
@@ -270,7 +271,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <BookOpen className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Import PDF instead</span>
+              <span>{tr('Import PDF instead')}</span>
             </button>
             <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-indigo-700">
               {progressPct}%
@@ -326,13 +327,13 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
           <div className="space-y-4">
             <div>
               <div className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                Required · Delivery Style
+                {tr('Required · Delivery Style')}
               </div>
               <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                How are you teaching or tutoring today?
+                {tr('How are you teaching or tutoring today?')}
               </h3>
               <p className="text-xs text-slate-600">
-                Each mode tunes co-drawing permissions and waiting-room controls automatically.
+                {tr('Each mode tunes co-drawing permissions and waiting-room controls automatically.')}
               </p>
             </div>
 
@@ -375,14 +376,14 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 onClick={onBack}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => markDoneAndGo(1, 2)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                <span>Continue with {DELIVERY_MODES.find((d) => d.id === sessionMode)?.title}</span>
+                <span>{tr('Continue with')}{' '}{DELIVERY_MODES.find((d) => d.id === sessionMode)?.title}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -394,13 +395,13 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Optional · Can Skip
+                  {tr('Optional · Can Skip')}
                 </div>
                 <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                  Load a ready-to-teach curriculum deck?
+                  {tr('Load a ready-to-teach curriculum deck?')}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Start with diagrams &amp; starter formulas already placed, or skip for a blank canvas.
+                  {tr('Start with diagrams & starter formulas already placed, or skip for a blank canvas.')}
                 </p>
               </div>
               <button
@@ -409,7 +410,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <SkipForward className="h-3.5 w-3.5 text-slate-500" />
-                <span>Skip (Blank Canvas)</span>
+                <span>{tr('Skip (Blank Canvas)')}</span>
               </button>
             </div>
 
@@ -426,7 +427,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {cat}
+                    {tr(cat)}
                   </button>
                 ))}
               </div>
@@ -435,7 +436,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 <input
                   value={deckSearch}
                   onChange={(e) => setDeckSearch(e.target.value)}
-                  placeholder="Search decks..."
+                  placeholder={tr('Search decks...')}
                   className="h-8 w-full rounded-lg border border-slate-300 bg-slate-50 pl-8 pr-2.5 text-xs focus:border-indigo-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -465,7 +466,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{tpl.description}</p>
                     <div className="mt-2 text-[10px] font-semibold text-slate-500">
-                      {tpl.category} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
+                      {tr(tpl.category)} · {GRADE_LABELS[tpl.gradeLevel] || tpl.gradeLevel}
                     </div>
                   </button>
                 );
@@ -478,14 +479,14 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 onClick={() => setStep(1)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {tr('Back')}
               </button>
               <button
                 type="button"
                 onClick={() => markDoneAndGo(2, 3)}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                <span>{selectedDeck ? 'Use Deck & Continue' : 'Continue Blank'}</span>
+                <span>{selectedDeck ? tr('Use Deck & Continue') : tr('Continue Blank')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -502,30 +503,30 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
           >
             <div>
               <div className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                Required · Session Details
+                {tr('Required · Session Details')}
               </div>
               <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                Title this whiteboard &amp; confirm its subject
+                {tr('Title this whiteboard & confirm its subject')}
               </h3>
               <p className="text-xs text-slate-600">
-                Students see this title when joining via your 6-character code or recap link.
+                {tr('Students see this title when joining via your 6-character code or recap link.')}
               </p>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">Lesson Title</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">{tr('Lesson Title')}</label>
               <input
                 required
                 autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. AP Physics — Conservation of Momentum"
+                placeholder={tr('e.g. AP Physics — Conservation of Momentum')}
                 className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700">Subject</label>
+              <label className="block text-xs font-semibold text-slate-700">{tr('Subject')}</label>
               <div className="flex flex-wrap gap-1.5">
                 {SUBJECT_SUGGESTIONS.map((chip) => (
                   <button
@@ -546,7 +547,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="Or enter a custom subject..."
+                placeholder={tr('Or enter a custom subject...')}
                 className="h-9 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-900 focus:border-indigo-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -557,13 +558,13 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 onClick={() => setStep(2)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {tr('Back')}
               </button>
               <button
                 type="submit"
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
               >
-                <span>Final Step: Paper &amp; Guardrails</span>
+                <span>{tr('Final Step: Paper & Guardrails')}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -575,13 +576,13 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  Final Step · Optional Settings
+                  {tr('Final Step · Optional Settings')}
                 </div>
                 <h3 className="mt-1.5 text-base font-bold text-slate-900">
-                  Pick surface paper &amp; classroom guardrails
+                  {tr('Pick surface paper & classroom guardrails')}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Everything can still be toggled inside the live board header later.
+                  {tr('Everything can still be toggled inside the live board header later.')}
                 </p>
               </div>
               <button
@@ -591,7 +592,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 <SkipForward className="h-3.5 w-3.5 text-slate-500" />
-                <span>Skip &amp; Launch</span>
+                <span>{tr('Skip & Launch')}</span>
               </button>
             </div>
 
@@ -632,7 +633,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                   className="h-4 w-4 accent-indigo-600"
                 />
                 <Lock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                <span>Waiting Room Guard (approve students first)</span>
+                <span>{tr('Waiting Room Guard (approve students first)')}</span>
               </label>
 
               <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-800 hover:bg-white">
@@ -643,7 +644,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                   className="h-4 w-4 accent-emerald-700"
                 />
                 <PenTool className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-                <span>Allow Student Co-Draw immediately</span>
+                <span>{tr('Allow Student Co-Draw immediately')}</span>
               </label>
             </div>
 
@@ -659,7 +660,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 onClick={() => setStep(3)}
                 className="h-9 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
-                Back
+                {tr('Back')}
               </button>
               <button
                 type="button"
@@ -672,7 +673,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                <span>{creating ? 'Launching Studio...' : 'Launch Live Whiteboard'}</span>
+                <span>{creating ? tr('Launching Studio...') : tr('Launch Live Whiteboard')}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

@@ -8,6 +8,7 @@ import {
   normaliseFormulaInput,
   parseFormula,
 } from '../../utils/chemistryData';
+import { t } from '../../i18n';
 
 const PRESETS = ['H2O', 'NaCl', 'CO2', 'C6H12O6', 'Ca(OH)2', 'H2SO4', 'CuSO4·5H2O'];
 
@@ -114,7 +115,7 @@ export const MolarMassWidget: React.FC = () => {
       return { ok: true, data: parseFormula(formula) };
     } catch (err) {
       if (err instanceof FormulaError) return { ok: false, error: err };
-      return { ok: false, error: new FormulaError('Could not read that formula.', '', 0) };
+      return { ok: false, error: new FormulaError(t('Could not read that formula.'), '', 0) };
     }
   }, [formula]);
 
@@ -138,9 +139,9 @@ export const MolarMassWidget: React.FC = () => {
     'h-8 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs tabular-nums text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 disabled:cursor-not-allowed disabled:bg-slate-100';
 
   const convFields: Array<{ field: ConvField; label: string; unit: string; hint: string }> = [
-    { field: 'mass', label: 'Mass', unit: 'g', hint: 'e.g. 10' },
-    { field: 'moles', label: 'Amount', unit: 'mol', hint: 'e.g. 0.5' },
-    { field: 'particles', label: 'Particles', unit: '', hint: 'e.g. 6.022e23' },
+    { field: 'mass', label: t('Mass'), unit: 'g', hint: 'e.g. 10' },
+    { field: 'moles', label: t('Amount'), unit: 'mol', hint: 'e.g. 0.5' },
+    { field: 'particles', label: t('Particles'), unit: '', hint: 'e.g. 6.022e23' },
   ];
 
   return (
@@ -154,10 +155,10 @@ export const MolarMassWidget: React.FC = () => {
         <input
           value={formula}
           onChange={(e) => setFormula(e.target.value)}
-          aria-label="Chemical formula"
+          aria-label={t('Chemical formula')}
           aria-invalid={!outcome.ok}
           aria-describedby={statusId}
-          placeholder="Formula, e.g. CuSO4·5H2O or K4[Fe(CN)6]"
+          placeholder={t('Formula, e.g. CuSO4·5H2O or K4[Fe(CN)6]')}
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
@@ -172,7 +173,7 @@ export const MolarMassWidget: React.FC = () => {
           <button
             type="button"
             onClick={() => setFormula('')}
-            aria-label="Clear formula"
+            aria-label={t('Clear formula')}
             className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             <X className="h-3.5 w-3.5" />
@@ -191,14 +192,14 @@ export const MolarMassWidget: React.FC = () => {
         {outcome.ok ? (
           <>
             <div className="min-w-0">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Molar mass</div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t('Molar mass')}</div>
               <div className="truncate font-mono text-sm font-semibold text-slate-900">
                 {renderPrettyFormula(formula)}
               </div>
             </div>
             <div className="font-mono text-lg font-bold tabular-nums text-indigo-600">
               {outcome.data.molarMass.toFixed(3)}
-              <span className="ml-1 text-xs font-semibold text-slate-600">g/mol</span>
+              <span className="ml-1 text-xs font-semibold text-slate-600">{t('g/mol')}</span>
             </div>
           </>
         ) : (
@@ -211,7 +212,7 @@ export const MolarMassWidget: React.FC = () => {
 
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 custom-scrollbar">
         {/* Presets */}
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Formula presets">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Formula presets')}>
           {PRESETS.map((p) => {
             const active = normaliseFormulaInput(formula) === normaliseFormulaInput(p);
             return (
@@ -219,7 +220,7 @@ export const MolarMassWidget: React.FC = () => {
                 key={p}
                 type="button"
                 onClick={() => setFormula(p)}
-                aria-label={`Load ${p}`}
+                aria-label={t('Load {p}', { p })}
                 aria-pressed={active}
                 className={`inline-flex h-7 items-center rounded-full border px-2.5 font-mono text-[11px] font-medium transition-colors ${
                   active
@@ -236,17 +237,17 @@ export const MolarMassWidget: React.FC = () => {
         {outcome.ok && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-2.5">
             {/* Element breakdown */}
-            <section aria-label="Element breakdown" className="min-w-0 rounded-xl border border-slate-200 bg-white">
+            <section aria-label={t('Element breakdown')} className="min-w-0 rounded-xl border border-slate-200 bg-white">
               <div className="border-b border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Element breakdown
+                {t('Element breakdown')}
               </div>
               <table className="w-full table-fixed text-xs">
                 <thead>
                   <tr className="text-left text-[11px] text-slate-500">
-                    <th scope="col" className="w-[34%] px-2.5 py-1 font-medium">Element</th>
-                    <th scope="col" className="w-[14%] px-1 py-1 text-right font-medium">Atoms</th>
-                    <th scope="col" className="w-[24%] px-1 py-1 text-right font-medium">g/mol</th>
-                    <th scope="col" className="w-[28%] px-2.5 py-1 text-right font-medium">% mass</th>
+                    <th scope="col" className="w-[34%] px-2.5 py-1 font-medium">{t('Element')}</th>
+                    <th scope="col" className="w-[14%] px-1 py-1 text-right font-medium">{t('Atoms')}</th>
+                    <th scope="col" className="w-[24%] px-1 py-1 text-right font-medium">{t('g/mol')}</th>
+                    <th scope="col" className="w-[28%] px-2.5 py-1 text-right font-medium">{t('% mass')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -283,7 +284,7 @@ export const MolarMassWidget: React.FC = () => {
                 <tfoot>
                   <tr className="border-t border-slate-200 bg-slate-50">
                     <th scope="row" colSpan={2} className="px-2.5 py-1.5 text-left text-[11px] font-semibold text-slate-600">
-                      Total
+                      {t('Total')}
                     </th>
                     <td className="px-1 py-1.5 text-right font-mono font-semibold tabular-nums text-indigo-600">
                       {outcome.data.molarMass.toFixed(3)}
@@ -295,16 +296,16 @@ export const MolarMassWidget: React.FC = () => {
               {outcome.data.usesMassNumbers && (
                 <p className="flex items-start gap-1.5 border-t border-slate-200 px-2.5 py-1.5 text-[11px] text-amber-700">
                   <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 flex-shrink-0" />
-                  Bracketed values are mass numbers of long-lived isotopes (no standard atomic weight).
+                  {t('Bracketed values are mass numbers of long-lived isotopes (no standard atomic weight).')}
                 </p>
               )}
             </section>
 
             {/* Converter */}
-            <section aria-label="Mass, moles and particles converter" className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+            <section aria-label={t('Mass, moles and particles converter')} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
               <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <ArrowLeftRight aria-hidden="true" className="h-3.5 w-3.5" />
-                Mass ↔ moles ↔ particles
+                {t('Mass ↔ moles ↔ particles')}
               </div>
               <div className="space-y-1.5">
                 {convFields.map(({ field, label, unit, hint }) => {
@@ -329,15 +330,15 @@ export const MolarMassWidget: React.FC = () => {
               </div>
               {conversion && !conversion.valid && (
                 <p className="mt-1.5 text-[11px] font-medium text-rose-700">
-                  Enter a non-negative number (e.g. 2.5, 3e22 or 6.022×10^23).
+                  {t('Enter a non-negative number (e.g. 2.5, 3e22 or 6.022×10^23).')}
                 </p>
               )}
               {conversion && conversion.valid && molarMass !== null && (
                 <div className="mt-2 space-y-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-mono text-[11px] leading-relaxed tabular-nums text-slate-600">
                   <div>
-                    n = m ÷ M = <SciNumber value={conversion.mass} /> g ÷ {molarMass.toFixed(3)} g/mol ={' '}
+                    n = m ÷ M = <SciNumber value={conversion.mass} /> g ÷ {molarMass.toFixed(3)}{' '}{t('g/mol =')}{' '}
                     <span className="font-semibold text-slate-900">
-                      <SciNumber value={conversion.moles} /> mol
+                      <SciNumber value={conversion.moles} />{' '}{t('mol')}
                     </span>
                   </div>
                   <div>
@@ -345,12 +346,12 @@ export const MolarMassWidget: React.FC = () => {
                     <span className="font-semibold text-slate-900">
                       <SciNumber value={conversion.particles} />
                     </span>{' '}
-                    particles
+                    {t('particles')}
                   </div>
                 </div>
               )}
               <p className="mt-1.5 text-[11px] text-slate-500">
-                N<sub>A</sub> = 6.02214076 × 10<sup>23</sup> mol<sup>−1</sup>. Particles = molecules or formula units.
+                N<sub>A</sub> = 6.02214076 × 10<sup>23</sup>{' '}{t('mol')}<sup>−1</sup>{t('. Particles = molecules or formula units.')}
               </p>
             </section>
           </div>

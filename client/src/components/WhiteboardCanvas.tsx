@@ -54,6 +54,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 const SHAPE_TOOL_IDS = new Set<string>([
   'line',
@@ -821,7 +822,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             pageId: '',
             x: Math.max(20, Math.min(BOARD_WIDTH - 240, pt.x - 100)),
             y: Math.max(20, Math.min(BOARD_HEIGHT - 160, pt.y - 40)),
-            text: 'My note...',
+            text: t('My note...'),
             color: 'amber',
             createdAt: Date.now(),
           };
@@ -1354,7 +1355,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                   <button
                     type="button"
                     onClick={() => setActivePinId(isSelected ? null : pin.id)}
-                    title={pin.note || 'Student tapped here as confusing'}
+                    title={pin.note || t('Student tapped here as confusing')}
                     className={`relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-white shadow-float transition-transform hover:scale-110 ${
                       mode === 'teacher' ? 'bg-rose-600' : 'bg-amber-600'
                     }`}
@@ -1364,9 +1365,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
                   {isSelected && (
                     <div className="mt-1.5 w-56 rounded-xl border border-rose-200 bg-white p-3 shadow-float text-xs space-y-2">
-                      <div className="font-semibold text-rose-700">Confusion Pin</div>
+                      <div className="font-semibold text-rose-700">{t('Confusion Pin')}</div>
                       <p className="text-slate-600 leading-relaxed">
-                        {pin.note || 'Student flagged this exact region as confusing.'}
+                        {pin.note || t('Student flagged this exact region as confusing.')}
                       </p>
                       {mode === 'teacher' && onResolveConfusionCluster && (
                         <button
@@ -1378,7 +1379,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                           className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          Mark Area Clarified
+                          {t('Mark Area Clarified')}
                         </button>
                       )}
                     </div>
@@ -1398,7 +1399,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
               className="absolute z-40 w-60 rounded-xl border border-rose-200 bg-white p-3.5 shadow-float space-y-2.5"
             >
               <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-700">
-                <Flame className="w-3.5 h-3.5" /> Flag Confusing Spot
+                <Flame className="w-3.5 h-3.5" />{' '}{t('Flag Confusing Spot')}
               </div>
               <input
                 autoFocus
@@ -1413,7 +1414,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     setPinDraft(null);
                   }
                 }}
-                placeholder="Optional: what confused you?"
+                placeholder={t('Optional: what confused you?')}
                 className="h-8 w-full rounded-lg border border-slate-300 px-2.5 text-xs text-slate-900 placeholder:text-slate-500 outline-none focus:border-rose-600"
               />
               <div className="flex justify-end gap-1.5">
@@ -1422,7 +1423,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                   onClick={() => setPinDraft(null)}
                   className="h-8 rounded-lg px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="button"
@@ -1432,7 +1433,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                   }}
                   className="h-8 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-700 transition-colors"
                 >
-                  Pin Spot
+                  {t('Pin Spot')}
                 </button>
               </div>
             </div>
@@ -1496,18 +1497,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     style={{ left: Math.max(4, Math.min(drawW - 190, left)), top: Math.max(4, barTop) }}
                     onPointerDown={(ev) => ev.stopPropagation()}
                     role="toolbar"
-                    aria-label="Selected item actions"
+                    aria-label={t('Selected item actions')}
                     className="absolute z-40 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-float backdrop-blur-md"
                   >
-                    <button type="button" onClick={duplicateSelected} className={actionBtn} title="Duplicate (Ctrl/Cmd+D)" aria-label="Duplicate">
+                    <button type="button" onClick={duplicateSelected} className={actionBtn} title={t('Duplicate (Ctrl/Cmd+D)')} aria-label={t('Duplicate')}>
                       <Copy className="h-3.5 w-3.5" />
                     </button>
                     {selectedElement.kind !== 'image' && (
-                      <button type="button" onClick={recolorSelected} className={actionBtn} title="Apply current ink colour" aria-label="Apply current ink colour">
+                      <button type="button" onClick={recolorSelected} className={actionBtn} title={t('Apply current ink colour')} aria-label={t('Apply current ink colour')}>
                         <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
                       </button>
                     )}
-                    <button type="button" onClick={bringSelectedToFront} className={actionBtn} title="Bring to front" aria-label="Bring to front">
+                    <button type="button" onClick={bringSelectedToFront} className={actionBtn} title={t('Bring to front')} aria-label={t('Bring to front')}>
                       <ArrowUpToLine className="h-3.5 w-3.5" />
                     </button>
                     <span className="mx-0.5 h-5 w-px bg-slate-200" />
@@ -1515,8 +1516,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                       type="button"
                       onClick={deleteSelected}
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                      title="Delete (Del)"
-                      aria-label="Delete"
+                      title={t('Delete (Del)')}
+                      aria-label={t('Delete')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1549,9 +1550,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                   }
                 }}
                 onBlur={commitTextDraft}
-                aria-label={textDraft.sticky ? 'Sticky note text' : 'Board text'}
+                aria-label={textDraft.sticky ? t('Sticky note text') : t('Board text')}
                 placeholder={
-                  textDraft.sticky ? 'Sticky note… (Shift+Enter for a new line)' : 'Type note & press Enter...'
+                  textDraft.sticky ? t('Sticky note… (Shift+Enter for a new line)') : t('Type note & press Enter...')
                 }
                 rows={textDraft.sticky ? 3 : 2}
                 style={
@@ -1570,7 +1571,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 }`}
               />
               <div className="mt-1 text-[11px] font-medium text-slate-500">
-                Enter to place · Shift+Enter new line · Esc to cancel
+                {t('Enter to place · Shift+Enter new line · Esc to cancel')}
               </div>
             </div>
           )}
@@ -1600,7 +1601,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
               >
                 <div className="flex items-center justify-between gap-1 mb-1 cursor-grab active:cursor-grabbing">
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider opacity-75">
-                    <Pin className="w-3 h-3" /> Personal Note
+                    <Pin className="w-3 h-3" />{' '}{t('Personal Note')}
                   </span>
                   <div className="flex items-center gap-1">
                     {(['amber', 'sky', 'emerald', 'rose'] as StickyColor[]).map((c) => (
@@ -1620,7 +1621,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                             ? 'bg-emerald-300'
                             : 'bg-rose-300'
                         }`}
-                        title="Change sticky color"
+                        title={t('Change sticky color')}
                       />
                     ))}
                     <button
@@ -1630,7 +1631,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                         onPrivateStickyDelete?.(sticky.id);
                       }}
                       className="p-0.5 rounded hover:bg-black/10"
-                      title="Delete sticky note"
+                      title={t('Delete sticky note')}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -1658,7 +1659,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     }}
                     className="text-xs font-medium whitespace-pre-wrap cursor-text min-h-[34px]"
                   >
-                    {sticky.text || 'Click to write...'}
+                    {sticky.text || t('Click to write...')}
                   </p>
                 )}
               </div>
@@ -1674,7 +1675,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            title="Zoom out"
+            title={t('Zoom out')}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -1685,7 +1686,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             type="button"
             onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            title="Zoom in"
+            title={t('Zoom in')}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -1697,7 +1698,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 setPan({ x: 0, y: 0 });
               }}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-indigo-600 hover:bg-indigo-50 transition-colors"
-              title="Reset zoom & pan"
+              title={t('Reset zoom & pan')}
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -1707,38 +1708,38 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         {/* Helpful Hints */}
         {mode === 'teacher' && activeTool === 'ai-lasso' && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Drag around any equation, diagram, or region for Classroom AI or Math Beautify
+            {t('Drag around any equation, diagram, or region for Classroom AI or Math Beautify')}
           </div>
         )}
         {mode === 'teacher' && activeTool === 'select' && !selectedElement && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Click anything to move it · Double-click text to edit · Del removes · Ctrl/Cmd+D duplicates
+            {t('Click anything to move it · Double-click text to edit · Del removes · Ctrl/Cmd+D duplicates')}
           </div>
         )}
         {mode === 'teacher' && activeTool === 'sticky' && !textDraft && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Click the board to place a sticky note everyone can see
+            {t('Click the board to place a sticky note everyone can see')}
           </div>
         )}
         {mode === 'student' && activeTool === 'chalk-sticky' && !textDraft && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Tap the board to post a sticky note the whole class can see
+            {t('Tap the board to post a sticky note the whole class can see')}
           </div>
         )}
         {mode === 'student' && activeTool === 'student-lost-pin' && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-rose-600 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Tap anywhere on the board that confused you to alert the teacher anonymously
+            {t('Tap anywhere on the board that confused you to alert the teacher anonymously')}
           </div>
         )}
         {mode === 'student' && activeTool === 'student-tutor-lasso' && (
           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            Drag a box over any part of the board to ask your Private AI Tutor
+            {t('Drag a box over any part of the board to ask your Private AI Tutor')}
           </div>
         )}
         {fileDragOver && (
           <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-4 border-dashed border-indigo-600 bg-indigo-600/10">
             <div className="rounded-2xl border border-indigo-200 bg-white px-6 py-4 text-sm font-semibold text-indigo-700 shadow-modal">
-              Drop Image or PDF to import onto Whiteboard Slides
+              {t('Drop Image or PDF to import onto Whiteboard Slides')}
             </div>
           </div>
         )}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus, RotateCcw } from 'lucide-react';
+import { t as tr, tn } from '../../i18n';
 
 type Mode = 'coin' | 'd6' | 'two-dice' | 'spinner';
 
@@ -44,10 +45,10 @@ const GRID = '#e2e8f0';
 const TICK_FONT = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const MODES: Array<{ id: Mode; label: string }> = [
-  { id: 'coin', label: 'Coin flip' },
-  { id: 'd6', label: 'Single die (d6)' },
-  { id: 'two-dice', label: 'Sum of two dice' },
-  { id: 'spinner', label: 'Custom spinner' },
+  { id: 'coin', label: tr('Coin flip') },
+  { id: 'd6', label: tr('Single die (d6)') },
+  { id: 'two-dice', label: tr('Sum of two dice') },
+  { id: 'spinner', label: tr('Custom spinner') },
 ];
 
 const SECTORS = [
@@ -70,15 +71,15 @@ function buildOutcomes(mode: Mode, weights: number[]): Outcome[] {
   switch (mode) {
     case 'coin':
       return [
-        { short: 'H', label: 'Heads', color: INDIGO, prob: 0.5 },
-        { short: 'T', label: 'Tails', color: INDIGO, prob: 0.5 },
+        { short: 'H', label: tr('Heads'), color: INDIGO, prob: 0.5 },
+        { short: 'T', label: tr('Tails'), color: INDIGO, prob: 0.5 },
       ];
     case 'd6':
-      return [1, 2, 3, 4, 5, 6].map((f) => ({ short: String(f), label: `Face ${f}`, color: INDIGO, prob: 1 / 6 }));
+      return [1, 2, 3, 4, 5, 6].map((f) => ({ short: String(f), label: tr('Face {f}', { f }), color: INDIGO, prob: 1 / 6 }));
     case 'two-dice':
       return Array.from({ length: 11 }, (_, i) => {
         const s = i + 2;
-        return { short: String(s), label: `Sum ${s}`, color: INDIGO, prob: (6 - Math.abs(s - 7)) / 36 };
+        return { short: String(s), label: tr('Sum {s}', { s }), color: INDIGO, prob: (6 - Math.abs(s - 7)) / 36 };
       });
     case 'spinner': {
       const total = weights.reduce((a, b) => a + b, 0);
@@ -290,7 +291,7 @@ const FrequencyChart: React.FC<{
           viewBox={`0 0 ${w} ${h}`}
           className="absolute inset-0 h-full w-full"
           role="img"
-          aria-label={`Bar chart of observed relative frequency against theoretical probability after ${fmtInt(total)} trials`}
+          aria-label={tr('Bar chart of observed relative frequency against theoretical probability after {v} trials', { v: fmtInt(total) })}
         >
           <g shapeRendering="crispEdges">
             {yTicks.map((t) => (
@@ -314,7 +315,7 @@ const FrequencyChart: React.FC<{
             fontWeight={600}
             fill={MUTED_INK}
           >
-            Relative frequency
+            {tr('Relative frequency')}
           </text>
 
           {outcomes.map((o, i) => {
@@ -324,7 +325,7 @@ const FrequencyChart: React.FC<{
             return (
               <g key={`${o.short}-${i}`}>
                 <title>
-                  {`${o.label}: observed ${fmtPct(observed[i])} (${fmtInt(counts[i] ?? 0)} of ${fmtInt(total)}), theoretical ${fmtPct(o.prob)}`}
+                  {tr('{label}: observed {v} ({v2} of {v3}), theoretical {v4}', { label: o.label, v: fmtPct(observed[i]), v2: fmtInt(counts[i] ?? 0), v3: fmtInt(total), v4: fmtPct(o.prob) })}
                 </title>
                 <rect x={cx - slot / 2} y={m.top} width={slot} height={ph} fill="transparent" />
                 {total > 0 && (
@@ -359,7 +360,7 @@ const FrequencyChart: React.FC<{
           })}
           <text x={m.left + pw / 2} y={h - 4} textAnchor="middle" fontSize={10} fontWeight={600} fill={MUTED_INK}>
             {xTitle}
-            {showCounts ? ' (count below)' : ''}
+            {showCounts ? tr(' (count below)') : ''}
           </text>
         </svg>
       )}
@@ -410,8 +411,8 @@ const ConvergenceChart: React.FC<{
           role="img"
           aria-label={
             n === 0
-              ? 'Convergence chart: no trials yet'
-              : `Running proportion after ${fmtInt(lastTrial)} trials is ${fmtPct(series[n - 1])}; theoretical ${fmtPct(prob)}`
+              ? tr('Convergence chart: no trials yet')
+              : tr('Running proportion after {v} trials is {v2}; theoretical {v3}', { v: fmtInt(lastTrial), v2: fmtPct(series[n - 1]), v3: fmtPct(prob) })
           }
         >
           <g shapeRendering="crispEdges">
@@ -428,7 +429,7 @@ const ConvergenceChart: React.FC<{
             {n > 0 && (
               <>
                 <text x={m.left} y={h - 3} textAnchor="start">
-                  trial {fmtInt(firstTrial)}
+                  {tr('trial')}{' '}{fmtInt(firstTrial)}
                 </text>
                 <text x={m.left + pw} y={h - 3} textAnchor="end">
                   {fmtInt(lastTrial)}
@@ -449,7 +450,7 @@ const ConvergenceChart: React.FC<{
           {n > 1 && <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />}
           {n === 0 && (
             <text x={m.left + pw / 2} y={m.top + ph / 2 - 4} textAnchor="middle" fontSize={10} fill={MUTED_INK}>
-              Run trials to watch the proportion settle
+              {tr('Run trials to watch the proportion settle')}
             </text>
           )}
         </svg>
@@ -591,11 +592,11 @@ export const ProbabilityLabWidget: React.FC = () => {
   const tracked = outcomes[safeTrack];
   const observedTracked = total > 0 ? (counts[safeTrack] ?? 0) / total : null;
   const xTitle =
-    mode === 'coin' ? 'Outcome' : mode === 'd6' ? 'Face' : mode === 'two-dice' ? 'Sum of two dice' : 'Sector';
+    mode === 'coin' ? tr('Outcome') : mode === 'd6' ? tr('Face') : mode === 'two-dice' ? tr('Sum of two dice') : tr('Sector');
 
   const lastTrial = display?.trial ?? null;
   const lastText = (() => {
-    if (!lastTrial) return 'No trials yet';
+    if (!lastTrial) return tr('No trials yet');
     const o = outcomes[lastTrial.outcome];
     if (!o) return '';
     if (mode === 'two-dice' && lastTrial.dice) return `${lastTrial.dice[0]} + ${lastTrial.dice[1]} = ${lastTrial.outcome + 2}`;
@@ -645,7 +646,7 @@ export const ProbabilityLabWidget: React.FC = () => {
     <div className="flex flex-shrink-0 flex-col gap-2">
       <div className="flex items-center gap-1.5">
         <select
-          aria-label="Experiment"
+          aria-label={tr('Experiment')}
           value={mode}
           onChange={(e) => changeMode(e.target.value as Mode)}
           className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 focus:border-indigo-600 focus:outline-none"
@@ -662,18 +663,18 @@ export const ProbabilityLabWidget: React.FC = () => {
           className="inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-600 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset
+          {tr('Reset')}
         </button>
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Run trials">
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={tr('Run trials')}>
         {RUN_SIZES.map((n) => (
           <button
             key={n}
             type="button"
             onClick={() => run(n)}
             disabled={running || !canRun}
-            aria-label={`Run ${fmtInt(n)} trial${n === 1 ? '' : 's'}`}
+            aria-label={tn(n, 'Run {count} trial', 'Run {count} trials', { count: fmtInt(n) })}
             className="h-8 rounded-lg bg-indigo-600 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             ×{fmtInt(n)}
@@ -684,14 +685,14 @@ export const ProbabilityLabWidget: React.FC = () => {
       {mode === 'spinner' && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Sector weights</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Sector weights')}</span>
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => changeWeights(weights.slice(0, -1))}
                 disabled={weights.length <= 3}
-                aria-label="Remove last sector"
-                title="Remove sector"
+                aria-label={tr('Remove last sector')}
+                title={tr('Remove sector')}
                 className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -700,8 +701,8 @@ export const ProbabilityLabWidget: React.FC = () => {
                 type="button"
                 onClick={() => changeWeights([...weights, 1])}
                 disabled={weights.length >= SECTORS.length}
-                aria-label="Add a sector"
-                title="Add sector"
+                aria-label={tr('Add a sector')}
+                title={tr('Add sector')}
                 className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -735,11 +736,11 @@ export const ProbabilityLabWidget: React.FC = () => {
             })}
           </div>
           {weightTotal > 0 ? (
-            <p className="mt-1.5 text-[11px] text-slate-500">Changing weights resets the trials.</p>
+            <p className="mt-1.5 text-[11px] text-slate-500">{tr('Changing weights resets the trials.')}</p>
           ) : (
             <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-amber-700">
               <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
-              Give at least one sector a weight above 0.
+              {tr('Give at least one sector a weight above 0.')}
             </p>
           )}
         </div>
@@ -748,17 +749,17 @@ export const ProbabilityLabWidget: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
         {lastVisual}
         <div className="min-w-[88px] flex-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Last result</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Last result')}</div>
           <div
             className="text-xs font-semibold leading-tight text-slate-900"
             aria-live={running ? 'off' : 'polite'}
             aria-atomic="true"
           >
-            {display?.tumbling ? (mode === 'spinner' ? 'Spinning…' : 'Rolling…') : lastText}
+            {display?.tumbling ? (mode === 'spinner' ? tr('Spinning…') : tr('Rolling…')) : lastText}
           </div>
         </div>
         <div className="ml-auto flex-shrink-0 text-right">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Trials</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Trials')}</div>
           <div className="font-mono text-base font-bold tabular-nums text-slate-900">{fmtInt(total)}</div>
         </div>
       </div>
@@ -768,7 +769,7 @@ export const ProbabilityLabWidget: React.FC = () => {
   const frequencyPanel = (
     <div className="flex min-h-[170px] flex-1 flex-col rounded-xl border border-slate-200 bg-white p-2">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Observed vs theoretical</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{tr('Observed vs theoretical')}</span>
         <span className="flex items-center gap-3 text-[11px] text-slate-600">
           <span className="inline-flex items-center gap-1">
             <span
@@ -781,25 +782,25 @@ export const ProbabilityLabWidget: React.FC = () => {
                     : INDIGO,
               }}
             />
-            Observed
+            {tr('Observed')}
           </span>
           <span className="inline-flex items-center gap-1">
             <svg aria-hidden="true" viewBox="0 0 16 4" className="h-1 w-4">
               <line x1={0} x2={16} y1={2} y2={2} stroke={INK} strokeWidth={2} strokeDasharray="5 3" />
             </svg>
-            Theoretical
+            {tr('Theoretical')}
           </span>
         </span>
       </div>
       <FrequencyChart outcomes={outcomes} counts={counts} total={total} xTitle={xTitle} />
       <table className="sr-only">
-        <caption>Outcome counts</caption>
+        <caption>{tr('Outcome counts')}</caption>
         <thead>
           <tr>
-            <th scope="col">Outcome</th>
-            <th scope="col">Count</th>
-            <th scope="col">Observed</th>
-            <th scope="col">Theoretical</th>
+            <th scope="col">{tr('Outcome')}</th>
+            <th scope="col">{tr('Count')}</th>
+            <th scope="col">{tr('Observed')}</th>
+            <th scope="col">{tr('Theoretical')}</th>
           </tr>
         </thead>
         <tbody>
@@ -820,7 +821,7 @@ export const ProbabilityLabWidget: React.FC = () => {
     <div className="flex h-[130px] flex-shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-2">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <label htmlFor={`${ids}-track`} className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Law of large numbers
+          {tr('Law of large numbers')}
         </label>
         <div className="flex min-w-0 items-center gap-1.5">
           <select
@@ -831,7 +832,7 @@ export const ProbabilityLabWidget: React.FC = () => {
           >
             {outcomes.map((o, i) => (
               <option key={`${o.short}-${i}`} value={i}>
-                Track: {o.label}
+                {tr('Track:')}{' '}{o.label}
               </option>
             ))}
           </select>

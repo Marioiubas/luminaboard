@@ -11,6 +11,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface InsightsDigestModalProps {
   roomCode: string;
@@ -65,9 +66,9 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
               <BarChart3 className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900">End-of-Class Teacher Insights Digest</h3>
+              <h3 className="text-base font-extrabold text-slate-900">{t('End-of-Class Teacher Insights Digest')}</h3>
               <p className="text-xs text-slate-500">
-                Synthesizing quizzes, confusion heatmap, Q&amp;A, and Classroom AI Listener
+                {t('Synthesizing quizzes, confusion heatmap, Q&A, and Classroom AI Listener')}
               </p>
             </div>
           </div>
@@ -79,7 +80,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
               >
                 <Download className="w-4 h-4" />
-                Export Digest (.md)
+                {t('Export Digest (.md)')}
               </button>
             )}
             <button
@@ -96,20 +97,20 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
           {loading || !digest ? (
             <div className="flex items-center justify-center py-16 gap-2 text-sm font-bold text-slate-600">
               <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-              Compiling classroom insights...
+              {t('Compiling classroom insights...')}
             </div>
           ) : (
             <>
               {/* Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5">
-                  <div className="text-[11px] font-bold uppercase text-indigo-800">Students</div>
+                  <div className="text-[11px] font-bold uppercase text-indigo-800">{t('Students')}</div>
                   <div className="text-2xl font-extrabold text-indigo-950 mt-0.5">
                     {digest.metrics.studentsJoined}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
-                  <div className="text-[11px] font-bold uppercase text-emerald-800">Quiz Accuracy</div>
+                  <div className="text-[11px] font-bold uppercase text-emerald-800">{t('Quiz Accuracy')}</div>
                   <div className="text-2xl font-extrabold text-emerald-950 mt-0.5">
                     {digest.metrics.averageQuizAccuracyPct !== null
                       ? `${digest.metrics.averageQuizAccuracyPct}%`
@@ -117,14 +118,14 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                   </div>
                 </div>
                 <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
-                  <div className="text-[11px] font-bold uppercase text-rose-800">Confusion Pins</div>
+                  <div className="text-[11px] font-bold uppercase text-rose-800">{t('Confusion Pins')}</div>
                   <div className="text-2xl font-extrabold text-rose-950 mt-0.5">
                     {digest.metrics.resolvedConfusionPins}/{digest.metrics.totalConfusionPins}{' '}
-                    <span className="text-xs font-semibold">cleared</span>
+                    <span className="text-xs font-semibold">{t('cleared')}</span>
                   </div>
                 </div>
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-                  <div className="text-[11px] font-bold uppercase text-amber-800">Audio Segments</div>
+                  <div className="text-[11px] font-bold uppercase text-amber-800">{t('Audio Segments')}</div>
                   <div className="text-2xl font-extrabold text-amber-950 mt-0.5">
                     {digest.metrics.transcriptSegments}
                   </div>
@@ -135,7 +136,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
               {digest.quizBreakdown.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-                    Quiz Performance Breakdown
+                    {t('Quiz Performance Breakdown')}
                   </h4>
                   <div className="space-y-2.5">
                     {digest.quizBreakdown.map((qz) => (
@@ -143,12 +144,12 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                         <div className="flex items-center justify-between font-bold text-slate-900">
                           <span>{qz.title}</span>
                           <span className="text-indigo-700">
-                            Avg {qz.averageScore}/{qz.totalQuestions} ({qz.responses} responses)
+                            {t('Avg')}{' '}{qz.averageScore}/{qz.totalQuestions} ({qz.responses}{' '}{t('responses)')}
                           </span>
                         </div>
                         {qz.hardestQuestion && (
                           <div className="text-rose-700 font-medium">
-                            Hardest prompt ({qz.hardestQuestion.accuracyPct}% correct): {qz.hardestQuestion.prompt}
+                            {t('Hardest prompt (')}{qz.hardestQuestion.accuracyPct}{t('% correct):')}{' '}{qz.hardestQuestion.prompt}
                           </div>
                         )}
                       </div>
@@ -162,19 +163,19 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-rose-800">
                     <Flame className="w-4 h-4 text-rose-600" />
-                    Slide Confusion Hotspots
+                    {t('Slide Confusion Hotspots')}
                   </div>
                   {digest.confusionHotspots.length === 0 ? (
-                    <p className="text-xs text-slate-500">No board confusion pins dropped this session.</p>
+                    <p className="text-xs text-slate-500">{t('No board confusion pins dropped this session.')}</p>
                   ) : (
                     digest.confusionHotspots.map((hs, i) => (
                       <div key={i} className="rounded-xl bg-rose-50/70 border border-rose-100 p-2.5 text-xs">
                         <div className="font-bold text-slate-900">
-                          {hs.pageTitle} ({hs.count} pins, {hs.resolvedCount} clarified)
+                          {hs.pageTitle} ({hs.count}{' '}{t('pins,')}{' '}{hs.resolvedCount}{' '}{t('clarified)')}
                         </div>
                         {hs.sampleNotes.length > 0 && (
                           <div className="text-[11px] text-slate-600 mt-0.5">
-                            Notes: {hs.sampleNotes.join(' • ')}
+                            {t('Notes:')}{' '}{hs.sampleNotes.join(' • ')}
                           </div>
                         )}
                       </div>
@@ -185,7 +186,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-800">
                     <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-                    Emphasized Concepts &amp; Blind Spots
+                    {t('Emphasized Concepts & Blind Spots')}
                   </div>
                   {digest.intelligence.blindSpots.map((bs) => (
                     <div key={bs.id} className="rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-xs">
@@ -198,7 +199,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                   ))}
                   {digest.intelligence.examSignals.slice(0, 3).map((sig) => (
                     <div key={sig.id} className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-xs">
-                      <span className="font-bold text-amber-700">[Exam Signal] </span>
+                      <span className="font-bold text-amber-700">{t('[Exam Signal]')}{' '}</span>
                       {sig.concept}
                     </div>
                   ))}
@@ -209,7 +210,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
                   <Sparkles className="w-4 h-4 text-emerald-600" />
-                  Suggested Next-Class Warm-Ups
+                  {t('Suggested Next-Class Warm-Ups')}
                 </div>
                 <ul className="space-y-1.5 text-xs text-emerald-950">
                   {digest.nextClassWarmups.map((w, i) => (

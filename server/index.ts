@@ -88,6 +88,7 @@ import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb } from './db';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
+import { localizeCatalog } from './templatesEl';
 import { PROMPT_VERSIONS } from './prompts';
 import {
   AIRunContext,
@@ -115,6 +116,8 @@ import {
 } from './schoolMemory';
 import { learnFromLesson } from './ai/lessonMemoryEngine';
 import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } from '../shared/types';
+import { normalizeLessonLanguage } from '../shared/types';
+import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer } from './wsHandler';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -132,6 +135,7 @@ if (trustProxyEnabled) {
 app.use(securityHeadersMiddleware);
 app.use(createCorsMiddleware());
 app.use(express.json({ limit: '15mb' }));
+app.use(translateResponses);
 app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
 
@@ -152,6 +156,7 @@ function resolveAIContext(req: express.Request): AIRunContext {
           ownerUserId: roomManager.getOwnerUserId(room.code),
           demo: room.demo,
           memoryHint: [room.title, room.subject].filter(Boolean).join(' — '),
+          language: room.language,
         }
       : undefined
   );
@@ -559,8 +564,8 @@ app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
 });
 
 // Rooms & Persistent Archive endpoints
-app.get('/api/templates', (_req, res) => {
-  res.json({ templates: TEMPLATE_CATALOG });
+app.get('/api/templates', (req, res) => {
+  res.json({ templates: localizeCatalog(TEMPLATE_CATALOG, requestLanguage(req)) });
 });
 
 app.get('/api/rooms', requireAuthIfEnabled, (req, res) => {
@@ -581,8 +586,10 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     coDrawEnabled,
     background,
     demo,
+    language,
   } = (req.body || {}) as {
     demo?: boolean;
+    language?: string;
     title?: string;
     subject?: string;
     templateId?: TemplateId;
@@ -604,6 +611,7 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     background,
     ownerUserId: authReq.authUser?.id || null,
     demo: demo === true,
+    language: normalizeLessonLanguage(language) ?? normalizeLessonLanguage(req.get('x-lumina-lang')),
   });
   res.status(201).json({ room, teacherToken });
 });
@@ -656,6 +664,7 @@ app.get('/api/rooms/:code', (req, res) => {
     code: room.code,
     title: room.title,
     subject: room.subject,
+    language: room.language,
     teacherConnected: room.teacherConnected,
     studentCount: room.students.filter((s) => s.online).length,
   });

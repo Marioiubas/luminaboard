@@ -6,6 +6,7 @@ import {
   toNumberParts,
   type AngleMode,
 } from '../../utils/calcEngine';
+import { t } from '../../i18n';
 
 type KeyKind = 'digit' | 'op' | 'fn' | 'action' | 'danger' | 'equals';
 
@@ -77,7 +78,7 @@ const NumberView: React.FC<{ value: number; className?: string }> = ({ value, cl
 
 const plainNumber = (value: number) => {
   const { mantissa, exponent } = toNumberParts(value, 12);
-  return exponent === null ? mantissa : `${mantissa} times 10 to the power ${exponent}`;
+  return exponent === null ? mantissa : t('{mantissa} times 10 to the power {exponent}', { mantissa, exponent });
 };
 
 export const ScientificCalculatorWidget: React.FC = () => {
@@ -188,11 +189,11 @@ export const ScientificCalculatorWidget: React.FC = () => {
       setHistory((h) =>
         [{ id: historyId.current++, expr, value: res.value, mode: angleMode }, ...h].slice(0, MAX_HISTORY)
       );
-      setAnnouncement(`Result ${plainNumber(res.value)}`);
+      setAnnouncement(t('Result {v}', { v: plainNumber(res.value) }));
     } else {
       setCommitted({ kind: 'error', message: res.error });
       setJustEvaluated(false);
-      setAnnouncement(`Error: ${res.error}`);
+      setAnnouncement(t('Error: {error}', { error: res.error }));
     }
   };
 
@@ -228,19 +229,19 @@ export const ScientificCalculatorWidget: React.FC = () => {
   };
 
   const keys: KeyDef[] = [
-    { label: 'sin', aria: 'Sine', kind: 'fn', onPress: () => insert('sin(', 'value') },
-    { label: 'cos', aria: 'Cosine', kind: 'fn', onPress: () => insert('cos(', 'value') },
-    { label: 'tan', aria: 'Tangent', kind: 'fn', onPress: () => insert('tan(', 'value') },
-    { label: <>sin<sup>−1</sup></>, aria: 'Inverse sine', kind: 'fn', onPress: () => insert('asin(', 'value') },
-    { label: <>cos<sup>−1</sup></>, aria: 'Inverse cosine', kind: 'fn', onPress: () => insert('acos(', 'value') },
-    { label: <>tan<sup>−1</sup></>, aria: 'Inverse tangent', kind: 'fn', onPress: () => insert('atan(', 'value') },
+    { label: 'sin', aria: t('Sine'), kind: 'fn', onPress: () => insert('sin(', 'value') },
+    { label: 'cos', aria: t('Cosine'), kind: 'fn', onPress: () => insert('cos(', 'value') },
+    { label: 'tan', aria: t('Tangent'), kind: 'fn', onPress: () => insert('tan(', 'value') },
+    { label: <>{t('sin')}<sup>−1</sup></>, aria: t('Inverse sine'), kind: 'fn', onPress: () => insert('asin(', 'value') },
+    { label: <>{t('cos')}<sup>−1</sup></>, aria: t('Inverse cosine'), kind: 'fn', onPress: () => insert('acos(', 'value') },
+    { label: <>{t('tan')}<sup>−1</sup></>, aria: t('Inverse tangent'), kind: 'fn', onPress: () => insert('atan(', 'value') },
 
-    { label: 'ln', aria: 'Natural logarithm', kind: 'fn', onPress: () => insert('ln(', 'value') },
+    { label: 'ln', aria: t('Natural logarithm'), kind: 'fn', onPress: () => insert('ln(', 'value') },
     { label: 'log', aria: 'Logarithm base 10', kind: 'fn', onPress: () => insert('log(', 'value') },
-    { label: '√', aria: 'Square root', kind: 'fn', onPress: () => insert('√(', 'value') },
-    { label: <>x<sup>y</sup></>, aria: 'Power', kind: 'fn', onPress: () => insert('^', 'operator') },
-    { label: '(', aria: 'Open bracket', kind: 'fn', onPress: () => insert('(', 'value') },
-    { label: ')', aria: 'Close bracket', kind: 'fn', onPress: () => insert(')', 'operator') },
+    { label: '√', aria: t('Square root'), kind: 'fn', onPress: () => insert('√(', 'value') },
+    { label: <>x<sup>y</sup></>, aria: t('Power'), kind: 'fn', onPress: () => insert('^', 'operator') },
+    { label: '(', aria: t('Open bracket'), kind: 'fn', onPress: () => insert('(', 'value') },
+    { label: ')', aria: t('Close bracket'), kind: 'fn', onPress: () => insert(')', 'operator') },
 
     { label: '7', aria: '7', kind: 'digit', onPress: () => insert('7', 'value') },
     { label: '8', aria: '8', kind: 'digit', onPress: () => insert('8', 'value') },
@@ -252,28 +253,28 @@ export const ScientificCalculatorWidget: React.FC = () => {
       kind: 'action',
       onPress: deleteBack,
     },
-    { label: 'AC', aria: 'All clear', kind: 'danger', onPress: clearAll },
+    { label: t('AC'), aria: t('All clear'), kind: 'danger', onPress: clearAll },
 
     { label: '4', aria: '4', kind: 'digit', onPress: () => insert('4', 'value') },
     { label: '5', aria: '5', kind: 'digit', onPress: () => insert('5', 'value') },
     { label: '6', aria: '6', kind: 'digit', onPress: () => insert('6', 'value') },
     { label: 'e', aria: "Euler's number e", kind: 'fn', onPress: () => insert('e', 'value') },
-    { label: '×', aria: 'Multiply', kind: 'op', onPress: () => insert('×', 'operator') },
-    { label: '÷', aria: 'Divide', kind: 'op', onPress: () => insert('÷', 'operator') },
+    { label: '×', aria: t('Multiply'), kind: 'op', onPress: () => insert('×', 'operator') },
+    { label: '÷', aria: t('Divide'), kind: 'op', onPress: () => insert('÷', 'operator') },
 
     { label: '1', aria: '1', kind: 'digit', onPress: () => insert('1', 'value') },
     { label: '2', aria: '2', kind: 'digit', onPress: () => insert('2', 'value') },
     { label: '3', aria: '3', kind: 'digit', onPress: () => insert('3', 'value') },
-    { label: <>x<sup>2</sup></>, aria: 'Square', kind: 'fn', onPress: () => insert('^2', 'operator') },
-    { label: '+', aria: 'Plus', kind: 'op', onPress: () => insert('+', 'operator') },
-    { label: '−', aria: 'Minus', kind: 'op', onPress: () => insert('−', 'operator') },
+    { label: <>x<sup>2</sup></>, aria: t('Square'), kind: 'fn', onPress: () => insert('^2', 'operator') },
+    { label: '+', aria: t('Plus'), kind: 'op', onPress: () => insert('+', 'operator') },
+    { label: '−', aria: t('Minus'), kind: 'op', onPress: () => insert('−', 'operator') },
 
     { label: '0', aria: '0', kind: 'digit', onPress: () => insert('0', 'value') },
-    { label: '.', aria: 'Decimal point', kind: 'digit', onPress: () => insert('.', 'value') },
-    { label: '±', aria: 'Toggle sign', kind: 'fn', onPress: toggleSign },
-    { label: 'n!', aria: 'Factorial', kind: 'fn', onPress: () => insert('!', 'operator') },
-    { label: 'ANS', aria: 'Previous answer', kind: 'fn', onPress: () => insert('ANS', 'value') },
-    { label: '=', aria: 'Equals', kind: 'equals', onPress: evaluate },
+    { label: '.', aria: t('Decimal point'), kind: 'digit', onPress: () => insert('.', 'value') },
+    { label: '±', aria: t('Toggle sign'), kind: 'fn', onPress: toggleSign },
+    { label: 'n!', aria: t('Factorial'), kind: 'fn', onPress: () => insert('!', 'operator') },
+    { label: t('ANS'), aria: t('Previous answer'), kind: 'fn', onPress: () => insert('ANS', 'value') },
+    { label: '=', aria: t('Equals'), kind: 'equals', onPress: evaluate },
   ];
 
   const reuseHistory = (entry: HistoryEntry) => insert(numberToExpression(entry.value), 'value');
@@ -283,7 +284,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
       return (
         <div className="flex min-w-0 flex-wrap items-baseline justify-end gap-x-2">
           <span className="text-right text-[11px] font-medium leading-tight text-rose-600">{committed.message}</span>
-          <span className="font-mono text-xl font-bold text-rose-600">Error</span>
+          <span className="font-mono text-xl font-bold text-rose-600">{t('Error')}</span>
         </div>
       );
     }
@@ -311,8 +312,8 @@ export const ScientificCalculatorWidget: React.FC = () => {
       type="button"
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => setHistory([])}
-      aria-label="Clear history"
-      title="Clear history"
+      aria-label={t('Clear history')}
+      title={t('Clear history')}
       className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
     >
       <Trash2 className="h-3.5 w-3.5" />
@@ -324,7 +325,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
       type="button"
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => reuseHistory(h)}
-      aria-label={`Reuse ${plainNumber(h.value)} from ${h.expr}`}
+      aria-label={t('Reuse {v} from {expr}', { v: plainNumber(h.value), expr: h.expr })}
       title={`${h.expr} (${h.mode.toUpperCase()})`}
       className={`rounded-lg border border-slate-200 bg-white text-left transition-colors hover:border-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
         compact ? 'flex h-7 max-w-[132px] items-center px-2' : 'flex w-full flex-col px-2 py-1'
@@ -343,14 +344,14 @@ export const ScientificCalculatorWidget: React.FC = () => {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           <History className="h-3.5 w-3.5" aria-hidden="true" />
-          History
+          {t('History')}
         </div>
         {history.length > 0 && clearHistoryButton}
       </div>
       {history.length === 0 ? (
-        <p className="text-[11px] text-slate-500">Results appear here. Click one to reuse it.</p>
+        <p className="text-[11px] text-slate-500">{t('Results appear here. Click one to reuse it.')}</p>
       ) : (
-        <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto custom-scrollbar pr-0.5" aria-label="History">
+        <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto custom-scrollbar pr-0.5" aria-label={t('History')}>
           {history.map((h) => (
             <li key={h.id}>{historyButton(h, false)}</li>
           ))}
@@ -362,7 +363,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
   const historyStrip = (
     <div className="flex flex-shrink-0 items-center gap-1.5">
       <History className="h-3.5 w-3.5 flex-shrink-0 text-slate-500" aria-hidden="true" />
-      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto custom-scrollbar" aria-label="History">
+      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto custom-scrollbar" aria-label={t('History')}>
         {history.map((h) => (
           <li key={h.id} className="flex-shrink-0">
             {historyButton(h, true)}
@@ -376,7 +377,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
   return (
     <div ref={rootRef} className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       <div className="flex flex-shrink-0 items-center justify-between gap-2">
-        <div role="group" aria-label="Angle mode" className="inline-flex h-8 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+        <div role="group" aria-label={t('Angle mode')} className="inline-flex h-8 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
           {(['deg', 'rad'] as const).map((mode) => (
             <button
               key={mode}
@@ -384,7 +385,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => changeMode(mode)}
               aria-pressed={angleMode === mode}
-              title={mode === 'deg' ? 'Degrees: trig input and inverse-trig output in °' : 'Radians'}
+              title={mode === 'deg' ? t('Degrees: trig input and inverse-trig output in °') : t('Radians')}
               className={`rounded-md px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
                 angleMode === mode ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
@@ -393,14 +394,14 @@ export const ScientificCalculatorWidget: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="min-w-0 truncate font-mono text-[11px] tabular-nums text-slate-500" title="Previous answer (ANS)">
-          ANS = <NumberView value={ans} className="text-slate-700" />
+        <div className="min-w-0 truncate font-mono text-[11px] tabular-nums text-slate-500" title={t('Previous answer (ANS)')}>
+          {t('ANS =')}{' '}<NumberView value={ans} className="text-slate-700" />
         </div>
       </div>
 
       <div className="flex-shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
         <label htmlFor={inputId} className="sr-only">
-          Calculator expression. Press Enter to evaluate, Escape to clear.
+          {t('Calculator expression. Press Enter to evaluate, Escape to clear.')}
         </label>
         <div className="relative">
           <input
@@ -414,7 +415,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
             }}
             onKeyDown={onInputKeyDown}
             onClick={() => setJustEvaluated(false)}
-            placeholder="Type or tap, e.g. 2sin(30) + √2"
+            placeholder={t('Type or tap, e.g. 2sin(30) + √2')}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
@@ -429,8 +430,8 @@ export const ScientificCalculatorWidget: React.FC = () => {
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={evaluate}
-            aria-label="Evaluate"
-            title="Evaluate (Enter)"
+            aria-label={t('Evaluate')}
+            title={t('Evaluate (Enter)')}
             className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
           >
             <CornerDownLeft className="h-3.5 w-3.5" />
@@ -444,7 +445,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
 
       <div className={`flex min-h-0 flex-1 gap-2.5 ${isWide ? 'flex-row' : 'flex-col'}`}>
         {!isWide && history.length > 0 && historyStrip}
-        <div className="grid min-h-[198px] flex-1 grid-cols-6 grid-rows-6 gap-1.5" role="group" aria-label="Keypad">
+        <div className="grid min-h-[198px] flex-1 grid-cols-6 grid-rows-6 gap-1.5" role="group" aria-label={t('Keypad')}>
           {keys.map((k, i) => (
             <button
               key={i}

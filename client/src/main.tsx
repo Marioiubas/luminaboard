@@ -4,9 +4,11 @@ import 'katex/dist/katex.min.css';
 import App from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { installErrorReporting } from './utils/errorReporting';
+import { installLanguageHeader } from './i18n';
 import './index.css';
 
 installErrorReporting();
+installLanguageHeader();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

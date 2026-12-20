@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { t } from '../i18n';
 
 interface QuestionBankModalProps {
   isOpen: boolean;
@@ -26,7 +27,7 @@ interface QuestionBankModalProps {
 export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   isOpen,
   courseId = null,
-  defaultSubject = 'General STEM',
+  defaultSubject = t('General STEM'),
   roomCode,
   activePoll,
   confusionHotspotTopic,
@@ -41,7 +42,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
 
   const [prompt, setPrompt] = useState('');
   const [topic, setTopic] = useState(defaultSubject);
-  const [optText, setOptText] = useState('Option A,Option B,Option C,Option D');
+  const [optText, setOptText] = useState(t('Option A,Option B,Option C,Option D'));
   const [correctIndex, setCorrectIndex] = useState(0);
   const [explanation, setExplanation] = useState('');
   const [saving, setSaving] = useState(false);
@@ -110,7 +111,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
       if (res.ok) {
         setPrompt('');
         setExplanation('');
-        setBanner('Saved question to Course Question Bank!');
+        setBanner(t('Saved question to Course Question Bank!'));
         await loadItems();
       }
     } finally {
@@ -137,7 +138,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
       }),
     });
     if (res.ok) {
-      setBanner('Captured live poll into Question Bank!');
+      setBanner(t('Captured live poll into Question Bank!'));
       await loadItems();
     }
   };
@@ -166,7 +167,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
       }),
     });
     if (res.ok) {
-      setBanner(`Generated exit question for hotspot "${confusionHotspotTopic}"!`);
+      setBanner(t('Generated exit question for hotspot "{confusionHotspotTopic}"!', { confusionHotspotTopic }));
       await loadItems();
     }
   };
@@ -194,7 +195,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           itemIds: Array.from(selectedIds),
-          title: `Live Exit Ticket — ${defaultSubject}`,
+          title: t('Live Exit Ticket — {defaultSubject}', { defaultSubject }),
         }),
       });
       if (res.ok) {
@@ -225,10 +226,10 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5">
           <div>
             <h2 id="question-bank-title" className="text-sm font-bold text-slate-900">
-              Exit-Ticket &amp; Course Question Bank ({items.length})
+              {t('Exit-Ticket & Course Question Bank (')}{items.length})
             </h2>
             <p className="text-xs text-slate-600">
-              Save polls, confusion hotspot checks, or custom problems for live Exit Tickets &amp; Study Lab pulls.
+              {t('Save polls, confusion hotspot checks, or custom problems for live Exit Tickets & Study Lab pulls.')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -246,15 +247,15 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                 )}
                 <span>
                   {selectedIds.size > 0
-                    ? `Launch Exit Ticket (${selectedIds.size})`
-                    : 'Launch Exit Ticket'}
+                    ? t('Launch Exit Ticket ({size})', { size: selectedIds.size })
+                    : t('Launch Exit Ticket')}
                 </span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close question bank"
+              aria-label={t('Close question bank')}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
@@ -276,7 +277,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           {(activePoll || confusionHotspotTopic) && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                1-Click Capture:
+                {t('1-Click Capture:')}
               </span>
               {activePoll && (
                 <button
@@ -285,7 +286,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                 >
                   <Sparkles className="h-3 w-3" />
-                  <span>Save Active Poll</span>
+                  <span>{t('Save Active Poll')}</span>
                 </button>
               )}
               {confusionHotspotTopic && (
@@ -295,7 +296,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
                 >
                   <Flame className="h-3 w-3" />
-                  <span>Turn Hotspot &quot;{confusionHotspotTopic}&quot; into Check</span>
+                  <span>{t('Turn Hotspot "')}{confusionHotspotTopic}{t('" into Check')}</span>
                 </button>
               )}
             </div>
@@ -306,18 +307,18 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
             onSubmit={(e) => void handleSaveManual(e)}
             className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2.5"
           >
-            <div className="text-xs font-semibold text-slate-900">Add Bank Question</div>
+            <div className="text-xs font-semibold text-slate-900">{t('Add Bank Question')}</div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <input
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                placeholder="Topic tag"
+                placeholder={t('Topic tag')}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               />
               <input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Enter question stem..."
+                placeholder={t('Enter question stem...')}
                 required
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:col-span-2 focus:border-indigo-600 focus:outline-none"
               />
@@ -326,7 +327,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               <input
                 value={optText}
                 onChange={(e) => setOptText(e.target.value)}
-                placeholder="Comma-separated MCQ options"
+                placeholder={t('Comma-separated MCQ options')}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:col-span-2 focus:border-indigo-600 focus:outline-none"
               />
               <select
@@ -334,17 +335,17 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                 onChange={(e) => setCorrectIndex(Number(e.target.value))}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               >
-                <option value={0}>Correct: Option 1</option>
-                <option value={1}>Correct: Option 2</option>
-                <option value={2}>Correct: Option 3</option>
-                <option value={3}>Correct: Option 4</option>
+                <option value={0}>{t('Correct: Option 1')}</option>
+                <option value={1}>{t('Correct: Option 2')}</option>
+                <option value={2}>{t('Correct: Option 3')}</option>
+                <option value={3}>{t('Correct: Option 4')}</option>
               </select>
             </div>
             <div className="flex gap-2">
               <input
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
-                placeholder="Optional short explanation shown after grading"
+                placeholder={t('Optional short explanation shown after grading')}
                 className="h-8 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               />
               <button
@@ -353,7 +354,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                 className="inline-flex h-8 items-center gap-1 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Save to Bank</span>
+                <span>{t('Save to Bank')}</span>
               </button>
             </div>
           </form>
@@ -362,11 +363,11 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           {loading ? (
             <div className="flex items-center justify-center py-8 text-xs text-slate-500">
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
-              Loading question bank...
+              {t('Loading question bank...')}
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
-              No banked questions yet. Save a live poll, confusion hotspot, missed Study Lab question, or add one above!
+              {t('No banked questions yet. Save a live poll, confusion hotspot, missed Study Lab question, or add one above!')}
             </div>
           ) : (
             <div className="space-y-2">
@@ -384,7 +385,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                         type="button"
                         onClick={() => toggleSelect(item.id)}
                         className="mt-0.5 text-emerald-700"
-                        aria-label={`Select ${item.prompt}`}
+                        aria-label={t('Select {prompt}', { prompt: item.prompt })}
                       >
                         {picked ? (
                           <CheckSquare className="h-4 w-4" />
@@ -423,7 +424,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleDelete(item.id)}
-                      title="Remove from Question Bank"
+                      title={t('Remove from Question Bank')}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

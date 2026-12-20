@@ -13,6 +13,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { t, tn } from '../i18n';
 
 interface ClassroomPulsePanelProps {
   role: UserRole;
@@ -87,7 +88,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
             <Users className="w-4 h-4 text-indigo-600" />
-            Classroom Pulse ({totalOnline} online)
+            {t('Classroom Pulse (')}{totalOnline}{' '}{t('online)')}
           </span>
         </div>
 
@@ -96,28 +97,28 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
             {confusionRatio >= 0.25 && totalOnline > 0 && (
               <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 animate-pulse">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-                {slowCount + lostCount} of {totalOnline} students need a slower pace or recap!
+                {slowCount + lostCount} of {totalOnline}{' '}{t('students need a slower pace or recap!')}
               </div>
             )}
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 py-2 px-1">
                 <div className="text-base font-extrabold text-emerald-700">{followingCount}</div>
-                <div className="text-[10px] font-bold text-emerald-800">Following</div>
+                <div className="text-[10px] font-bold text-emerald-800">{t('Following')}</div>
               </div>
               <div className="rounded-xl bg-amber-50 border border-amber-200 py-2 px-1">
                 <div className="text-base font-extrabold text-amber-700">{slowCount}</div>
-                <div className="text-[10px] font-bold text-amber-800">Slow Down</div>
+                <div className="text-[10px] font-bold text-amber-800">{t('Slow Down')}</div>
               </div>
               <div className="rounded-xl bg-rose-50 border border-rose-200 py-2 px-1">
                 <div className="text-base font-extrabold text-rose-700">{lostCount}</div>
-                <div className="text-[10px] font-bold text-rose-800">I&apos;m Lost</div>
+                <div className="text-[10px] font-bold text-rose-800">{t('I\'m Lost')}</div>
               </div>
             </div>
 
             {onGrantChalk && onlineStudents.length > 0 && (
               <div className="pt-2 border-t border-slate-100 space-y-1.5">
                 <div className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
-                  <span>Hand the Chalk (Board Collaboration)</span>
+                  <span>{t('Hand the Chalk (Board Collaboration)')}</span>
                 </div>
                 <div className="space-y-1 max-h-28 overflow-y-auto custom-scrollbar">
                   {onlineStudents.map((st) => {
@@ -149,7 +150,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                           }`}
                         >
                           <PenTool className="w-3 h-3" />
-                          {hasChalk ? 'Take Back' : 'Hand Chalk'}
+                          {hasChalk ? t('Take Back') : t('Hand Chalk')}
                         </button>
                       </div>
                     );
@@ -162,9 +163,9 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
           <div className="grid grid-cols-3 gap-2">
             {(
               [
-                { id: 'following', label: 'Following', active: 'bg-emerald-600 text-white border-emerald-600' },
-                { id: 'slow_down', label: 'Slow Down', active: 'bg-amber-500 text-white border-amber-500' },
-                { id: 'lost', label: "I'm Lost", active: 'bg-rose-600 text-white border-rose-600' },
+                { id: 'following', label: t('Following'), active: 'bg-emerald-600 text-white border-emerald-600' },
+                { id: 'slow_down', label: t('Slow Down'), active: 'bg-amber-500 text-white border-amber-500' },
+                { id: 'lost', label: t('I\'m Lost'), active: 'bg-rose-600 text-white border-rose-600' },
               ] as const
             ).map((btn) => (
               <button
@@ -189,7 +190,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
             <BarChart2 className="w-4 h-4 text-emerald-600" />
-            Live Quick Poll
+            {t('Live Quick Poll')}
           </span>
           <div className="flex items-center gap-2">
             {role === 'teacher' && activePoll && onSavePollToBank && (
@@ -198,7 +199,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                 onClick={() => onSavePollToBank(activePoll)}
                 className="text-[11px] font-semibold text-indigo-600 hover:underline"
               >
-                Save to Bank
+                {t('Save to Bank')}
               </button>
             )}
             {role === 'teacher' && activePoll && !activePoll.closed && (
@@ -207,7 +208,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                 onClick={() => onClosePoll?.(activePoll.id)}
                 className="text-[11px] font-bold text-rose-600 hover:underline"
               >
-                Close Poll
+                {t('Close Poll')}
               </button>
             )}
           </div>
@@ -218,7 +219,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-900">{activePoll.question}</div>
               <span className="text-[10px] font-semibold text-slate-500">
-                {totalPollVotes} vote{totalPollVotes === 1 ? '' : 's'}
+                {tn(totalPollVotes, '{n} vote', '{n} votes')}
               </span>
             </div>
             <div className="space-y-1.5">
@@ -259,10 +260,10 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => launchPresetPoll('Did that derivation make sense?', ['Yes, clear!', 'Almost', 'Review again'])}
+                onClick={() => launchPresetPoll(t('Did that derivation make sense?'), ['Yes, clear!', t('Almost'), t('Review again')])}
                 className="rounded-lg bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-700"
               >
-                + Check Understanding
+                {t('+ Check Understanding')}
               </button>
               <button
                 type="button"
@@ -273,10 +274,10 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => launchPresetPoll('Confidence Level (1–5)', ['1', '2', '3', '4', '5'])}
+                onClick={() => launchPresetPoll(t('Confidence Level (1–5)'), ['1', '2', '3', '4', '5'])}
                 className="rounded-lg bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700"
               >
-                + 1–5 Confidence
+                {t('+ 1–5 Confidence')}
               </button>
             </div>
             <div className="space-y-1.5">
@@ -284,7 +285,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                 type="text"
                 value={pollQuestion}
                 onChange={(e) => setPollQuestion(e.target.value)}
-                placeholder="Custom poll question..."
+                placeholder={t('Custom poll question...')}
                 className="w-full rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500"
               />
               <div className="flex gap-1.5">
@@ -292,7 +293,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                   type="text"
                   value={pollOptionsText}
                   onChange={(e) => setPollOptionsText(e.target.value)}
-                  placeholder="Comma-separated options"
+                  placeholder={t('Comma-separated options')}
                   className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500"
                 />
                 <button
@@ -310,7 +311,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                   }}
                   className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
                 >
-                  Launch
+                  {t('Launch')}
                 </button>
               </div>
             </div>
@@ -322,7 +323,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
       <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-3 shadow-sm">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
           <HelpCircle className="w-4 h-4 text-violet-600" />
-          Student Q&amp;A ({questions.filter((q) => !q.answered).length} open)
+          {t('Student Q&A (')}{questions.filter((q) => !q.answered).length}{' '}{t('open)')}
         </div>
 
         {role === 'student' && onAskQuestion && (
@@ -340,14 +341,14 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                 type="text"
                 value={qaText}
                 onChange={(e) => setQaText(e.target.value)}
-                placeholder="Ask the teacher a question..."
+                placeholder={t('Ask the teacher a question...')}
                 className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-indigo-500"
               />
               <button
                 type="submit"
                 disabled={!qaText.trim()}
                 className="rounded-xl bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-700 disabled:opacity-40"
-                title="Send question"
+                title={t('Send question')}
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
@@ -359,7 +360,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                 onChange={(e) => setQaAnon(e.target.checked)}
                 className="rounded border-slate-300 text-indigo-600"
               />
-              Ask anonymously
+              {t('Ask anonymously')}
             </label>
           </form>
         )}
@@ -368,7 +369,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
           {sortedQuestions.length === 0 ? (
             <div className="text-center py-4 text-xs text-slate-400">
               <MessageSquarePlus className="w-5 h-5 mx-auto mb-1 opacity-60" />
-              No questions yet.
+              {t('No questions yet.')}
             </div>
           ) : (
             sortedQuestions.map((q) => {
@@ -401,7 +402,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-slate-500">
                     <span>
-                      {q.authorName} &bull;{' '}
+                      {q.authorName}{' '}&bull;{' '}
                       {new Date(q.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                     {role === 'teacher' && (
@@ -413,7 +414,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                             q.pinned ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-900'
                           }`}
                         >
-                          <Pin className="w-3 h-3" /> {q.pinned ? 'Pinned' : 'Pin'}
+                          <Pin className="w-3 h-3" /> {q.pinned ? t('Pinned') : t('Pin')}
                         </button>
                         <button
                           type="button"
@@ -424,11 +425,11 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                         >
                           {q.answered ? (
                             <>
-                              <XCircle className="w-3 h-3" /> Reopen
+                              <XCircle className="w-3 h-3" />{' '}{t('Reopen')}
                             </>
                           ) : (
                             <>
-                              <CheckCircle2 className="w-3 h-3" /> Answered
+                              <CheckCircle2 className="w-3 h-3" />{' '}{t('Answered')}
                             </>
                           )}
                         </button>

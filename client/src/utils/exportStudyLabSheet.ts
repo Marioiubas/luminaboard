@@ -1,4 +1,5 @@
 import { StudySpace } from '@shared/types';
+import { t as tr } from '../i18n';
 
 function computeReadinessPct(space: StudySpace): number {
   const gaps = space.gaps || [];
@@ -104,7 +105,7 @@ export function buildStudyLabMarkdown(space: StudySpace): string {
       const best =
         ass.attempts.length > 0
           ? `${Math.max(...ass.attempts.map((a) => a.percentage))}%`
-          : 'Not attempted yet';
+          : tr('Not attempted yet');
       lines.push(`- **${ass.title}** (${ass.questions.length} Qs) — Best Score: ${best}`);
     }
     lines.push('');

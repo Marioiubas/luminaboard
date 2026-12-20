@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getLang } from '../i18n';
 import {
   BoardElement,
   ClientWSMessage,
@@ -154,6 +155,7 @@ export function useClassroomSocket({
             clientId,
             name,
             teacherToken,
+            lang: getLang(),
           } satisfies ClientWSMessage)
         );
         const queued = speechOutboxRef.current;
@@ -445,6 +447,10 @@ export function useClassroomSocket({
             setRoomState((prev) => (prev ? { ...prev, locked: msg.locked } : prev));
             break;
 
+          case 'room:language_updated':
+            setRoomState((prev) => (prev ? { ...prev, language: msg.language } : prev));
+            break;
+
           case 'room:waiting_status':
             setWaitingStatus(msg.status);
             if (msg.status === 'admitted' && ws.readyState === WebSocket.OPEN) {
@@ -456,6 +462,7 @@ export function useClassroomSocket({
                   clientId,
                   name,
                   teacherToken,
+                  lang: getLang(),
                 } satisfies ClientWSMessage)
               );
             }

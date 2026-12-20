@@ -24,6 +24,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
+import { t } from '../../i18n';
 
 interface ArtifactOverlayModalProps {
   artifact: AIArtifact;
@@ -49,10 +50,10 @@ interface ArtifactOverlayModalProps {
 }
 
 const KIND_META = {
-  quiz: { label: 'Live Quiz', icon: <HelpCircle className="w-4 h-4" />, badge: 'bg-indigo-100 text-indigo-700' },
-  dashboard: { label: 'Interactive Graph', icon: <BarChart3 className="w-4 h-4" />, badge: 'bg-emerald-100 text-emerald-700' },
-  animation: { label: 'Interactive Simulation', icon: <PlayCircle className="w-4 h-4" />, badge: 'bg-violet-100 text-violet-700' },
-  notes: { label: 'Study Notes', icon: <BookOpenCheck className="w-4 h-4" />, badge: 'bg-amber-100 text-amber-700' },
+  quiz: { label: t('Live Quiz'), icon: <HelpCircle className="w-4 h-4" />, badge: 'bg-indigo-100 text-indigo-700' },
+  dashboard: { label: t('Interactive Graph'), icon: <BarChart3 className="w-4 h-4" />, badge: 'bg-emerald-100 text-emerald-700' },
+  animation: { label: t('Interactive Simulation'), icon: <PlayCircle className="w-4 h-4" />, badge: 'bg-violet-100 text-violet-700' },
+  notes: { label: t('Study Notes'), icon: <BookOpenCheck className="w-4 h-4" />, badge: 'bg-amber-100 text-amber-700' },
 };
 
 export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
@@ -97,7 +98,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                 {role === 'student' && isLiveActive && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse" />
-                    Pushed Live by Teacher
+                    {t('Pushed Live by Teacher')}
                   </span>
                 )}
               </div>
@@ -113,7 +114,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                     syncMode === 'follow_teacher' ? 'student_sandbox' : 'follow_teacher'
                   )
                 }
-                title="Choose whether students follow your slider adjustments in lockstep or explore independently"
+                title={t('Choose whether students follow your slider adjustments in lockstep or explore independently')}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
                   syncMode === 'follow_teacher'
                     ? 'bg-amber-50 border-amber-200 text-amber-800'
@@ -122,11 +123,11 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
               >
                 {syncMode === 'follow_teacher' ? (
                   <>
-                    <Lock className="w-3.5 h-3.5" /> Follow Teacher
+                    <Lock className="w-3.5 h-3.5" />{' '}{t('Follow Teacher')}
                   </>
                 ) : (
                   <>
-                    <Unlock className="w-3.5 h-3.5" /> Explore Freely
+                    <Unlock className="w-3.5 h-3.5" />{' '}{t('Explore Freely')}
                   </>
                 )}
               </button>
@@ -137,11 +138,11 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                 type="button"
                 onClick={onToggleAnswerKey}
                 aria-pressed={!answerKeyHidden}
-                title="Your screen may be on the projector. Hide the answers here until you reveal them to the class."
+                title={t('Your screen may be on the projector. Hide the answers here until you reveal them to the class.')}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
                 {answerKeyHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                {answerKeyHidden ? 'Answer key hidden' : 'Hide answer key'}
+                {answerKeyHidden ? t('Answer key hidden') : t('Hide answer key')}
               </button>
             )}
 
@@ -149,11 +150,11 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
               <button
                 type="button"
                 onClick={onPinToBoard}
-                title="Pin directly onto the whiteboard canvas so you can draw annotations around or over it"
+                title={t('Pin directly onto the whiteboard canvas so you can draw annotations around or over it')}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
               >
                 <Pin className="w-3.5 h-3.5" />
-                Pin to Board
+                {t('Pin to Board')}
               </button>
             )}
 
@@ -166,7 +167,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-rose-700"
                   >
                     <Cast className="w-4 h-4" />
-                    Live on Student Screens (Stop)
+                    {t('Live on Student Screens (Stop)')}
                   </button>
                 ) : (
                   <button
@@ -175,14 +176,14 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
                   >
                     <Cast className="w-4 h-4" />
-                    Push Live to Students
+                    {t('Push Live to Students')}
                   </button>
                 )}
                 {onDelete && (
                   <button
                     type="button"
                     onClick={onDelete}
-                    title="Delete artifact"
+                    title={t('Delete artifact')}
                     className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -195,7 +196,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
               type="button"
               onClick={onClose}
               className="rounded-xl p-2 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
-              title="Close"
+              title={t('Close')}
             >
               <X className="w-5 h-5" />
             </button>

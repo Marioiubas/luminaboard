@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Search, Terminal } from 'lucide-react';
+import { t } from '../i18n';
 
 const CODE_PRESETS: Array<{ label: string; code: string }> = [
   {
-    label: 'Projectile Range',
+    label: t('Projectile Range'),
     code: `const v0 = 28;\nconst g = 9.81;\nfor (const deg of [15, 30, 45, 60, 75]) {\n  const rad = (deg * Math.PI) / 180;\n  const range = (v0 * v0 * Math.sin(2 * rad)) / g;\n  console.log(\`\${deg} deg -> Range = \${range.toFixed(2)} m\`);\n}`,
   },
   {
-    label: 'Recursion & Fib',
+    label: t('Recursion & Fib'),
     code: `function fib(n) {\n  if (n <= 1) return n;\n  return fib(n - 1) + fib(n - 2);\n}\nconsole.log('First 8 Fibonacci:', [0,1,2,3,4,5,6,7].map(fib));`,
   },
   {
-    label: 'Quadratic Roots',
+    label: t('Quadratic Roots'),
     code: `const a = 2, b = -7, c = 3;\nconst disc = b * b - 4 * a * c;\nconst r1 = (-b + Math.sqrt(disc)) / (2 * a);\nconst r2 = (-b - Math.sqrt(disc)) / (2 * a);\nconsole.log({ discriminant: disc, roots: [r1, r2] });`,
   },
 ];
@@ -19,7 +20,7 @@ const CODE_PRESETS: Array<{ label: string; code: string }> = [
 export const CodeSandboxWidget: React.FC = () => {
   const [presetIndex, setPresetIndex] = useState(0);
   const [code, setCode] = useState(CODE_PRESETS[0].code);
-  const [logs, setLogs] = useState<string[]>(['Click "Run JS" to execute inside the isolated sandbox.']);
+  const [logs, setLogs] = useState<string[]>([t('Click "Run JS" to execute inside the isolated sandbox.')]);
   const [runNonce, setRunNonce] = useState(0);
   const [srcDoc, setSrcDoc] = useState('');
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -38,7 +39,7 @@ export const CodeSandboxWidget: React.FC = () => {
         return;
       }
       const next = [...(data.logs || [])];
-      if (data.error) next.push(`Error: ${data.error}`);
+      if (data.error) next.push(t('Error: {error}', { error: data.error }));
       setLogs(next.length > 0 ? next : ['(Executed cleanly with no console output)']);
     };
     window.addEventListener('message', handler);
@@ -82,7 +83,7 @@ export const CodeSandboxWidget: React.FC = () => {
     <div className="flex h-full flex-col gap-2.5 bg-white p-3 text-slate-900">
       <div className="flex items-center justify-between gap-2">
         <select
-          aria-label="Code preset"
+          aria-label={t('Code preset')}
           value={presetIndex}
           onChange={(e) => {
             const idx = Number(e.target.value);
@@ -93,7 +94,7 @@ export const CodeSandboxWidget: React.FC = () => {
         >
           {CODE_PRESETS.map((p, idx) => (
             <option key={p.label} value={idx}>
-              Preset: {p.label}
+              {t('Preset:')}{' '}{p.label}
             </option>
           ))}
         </select>
@@ -103,7 +104,7 @@ export const CodeSandboxWidget: React.FC = () => {
           className="inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800 transition-colors"
         >
           <Play className="h-3.5 w-3.5" />
-          Run JS
+          {t('Run JS')}
         </button>
       </div>
 
@@ -117,7 +118,7 @@ export const CodeSandboxWidget: React.FC = () => {
       <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5 font-mono text-xs text-slate-100">
         <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           <Terminal className="h-3.5 w-3.5" />
-          Sandboxed Console
+          {t('Sandboxed Console')}
         </div>
         <div className="max-h-24 space-y-0.5 overflow-y-auto custom-scrollbar-dark text-slate-200">
           {logs.map((line, i) => (
@@ -132,7 +133,7 @@ export const CodeSandboxWidget: React.FC = () => {
         <iframe
           key={runNonce}
           ref={iframeRef}
-          title="Isolated JS Sandbox"
+          title={t('Isolated JS Sandbox')}
           sandbox="allow-scripts"
           srcDoc={srcDoc}
           className="hidden"
@@ -153,34 +154,34 @@ interface ChemElement {
 }
 
 const ELEMENTS: ChemElement[] = [
-  { z: 1, sym: 'H', name: 'Hydrogen', mass: '1.008', group: 'Nonmetal', config: '1s1', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 2, sym: 'He', name: 'Helium', mass: '4.0026', group: 'Noble Gas', config: '1s2', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 3, sym: 'Li', name: 'Lithium', mass: '6.94', group: 'Alkali Metal', config: '[He] 2s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 4, sym: 'Be', name: 'Beryllium', mass: '9.012', group: 'Alkaline Earth', config: '[He] 2s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 1, sym: 'H', name: 'Hydrogen', mass: '1.008', group: t('Nonmetal'), config: '1s1', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 2, sym: 'He', name: 'Helium', mass: '4.0026', group: t('Noble Gas'), config: '1s2', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 3, sym: 'Li', name: 'Lithium', mass: '6.94', group: t('Alkali Metal'), config: '[He] 2s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 4, sym: 'Be', name: 'Beryllium', mass: '9.012', group: t('Alkaline Earth'), config: '[He] 2s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   { z: 5, sym: 'B', name: 'Boron', mass: '10.81', group: 'Metalloid', config: '[He] 2s2 2p1', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 6, sym: 'C', name: 'Carbon', mass: '12.011', group: 'Nonmetal', config: '[He] 2s2 2p2', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 7, sym: 'N', name: 'Nitrogen', mass: '14.007', group: 'Nonmetal', config: '[He] 2s2 2p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 8, sym: 'O', name: 'Oxygen', mass: '15.999', group: 'Nonmetal', config: '[He] 2s2 2p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 9, sym: 'F', name: 'Fluorine', mass: '18.998', group: 'Halogen', config: '[He] 2s2 2p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 10, sym: 'Ne', name: 'Neon', mass: '20.180', group: 'Noble Gas', config: '[He] 2s2 2p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 11, sym: 'Na', name: 'Sodium', mass: '22.990', group: 'Alkali Metal', config: '[Ne] 3s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 12, sym: 'Mg', name: 'Magnesium', mass: '24.305', group: 'Alkaline Earth', config: '[Ne] 3s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 6, sym: 'C', name: 'Carbon', mass: '12.011', group: t('Nonmetal'), config: '[He] 2s2 2p2', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 7, sym: 'N', name: 'Nitrogen', mass: '14.007', group: t('Nonmetal'), config: '[He] 2s2 2p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 8, sym: 'O', name: 'Oxygen', mass: '15.999', group: t('Nonmetal'), config: '[He] 2s2 2p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 9, sym: 'F', name: 'Fluorine', mass: '18.998', group: t('Halogen'), config: '[He] 2s2 2p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 10, sym: 'Ne', name: 'Neon', mass: '20.180', group: t('Noble Gas'), config: '[He] 2s2 2p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 11, sym: 'Na', name: 'Sodium', mass: '22.990', group: t('Alkali Metal'), config: '[Ne] 3s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 12, sym: 'Mg', name: 'Magnesium', mass: '24.305', group: t('Alkaline Earth'), config: '[Ne] 3s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
   { z: 13, sym: 'Al', name: 'Aluminum', mass: '26.982', group: 'Post-Transition', config: '[Ne] 3s2 3p1', tone: 'bg-slate-100 text-slate-800 border-slate-300' },
   { z: 14, sym: 'Si', name: 'Silicon', mass: '28.085', group: 'Metalloid', config: '[Ne] 3s2 3p2', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 15, sym: 'P', name: 'Phosphorus', mass: '30.974', group: 'Nonmetal', config: '[Ne] 3s2 3p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 16, sym: 'S', name: 'Sulfur', mass: '32.06', group: 'Nonmetal', config: '[Ne] 3s2 3p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
-  { z: 17, sym: 'Cl', name: 'Chlorine', mass: '35.45', group: 'Halogen', config: '[Ne] 3s2 3p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 18, sym: 'Ar', name: 'Argon', mass: '39.948', group: 'Noble Gas', config: '[Ne] 3s2 3p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
-  { z: 19, sym: 'K', name: 'Potassium', mass: '39.098', group: 'Alkali Metal', config: '[Ar] 4s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
-  { z: 20, sym: 'Ca', name: 'Calcium', mass: '40.078', group: 'Alkaline Earth', config: '[Ar] 4s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
-  { z: 26, sym: 'Fe', name: 'Iron', mass: '55.845', group: 'Transition Metal', config: '[Ar] 3d6 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 29, sym: 'Cu', name: 'Copper', mass: '63.546', group: 'Transition Metal', config: '[Ar] 3d10 4s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 30, sym: 'Zn', name: 'Zinc', mass: '65.38', group: 'Transition Metal', config: '[Ar] 3d10 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 35, sym: 'Br', name: 'Bromine', mass: '79.904', group: 'Halogen', config: '[Ar] 3d10 4s2 4p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 47, sym: 'Ag', name: 'Silver', mass: '107.87', group: 'Transition Metal', config: '[Kr] 4d10 5s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 53, sym: 'I', name: 'Iodine', mass: '126.90', group: 'Halogen', config: '[Kr] 4d10 5s2 5p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
-  { z: 79, sym: 'Au', name: 'Gold', mass: '196.97', group: 'Transition Metal', config: '[Xe] 4f14 5d10 6s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
-  { z: 92, sym: 'U', name: 'Uranium', mass: '238.03', group: 'Actinide', config: '[Rn] 5f3 6d1 7s2', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 15, sym: 'P', name: 'Phosphorus', mass: '30.974', group: t('Nonmetal'), config: '[Ne] 3s2 3p3', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 16, sym: 'S', name: 'Sulfur', mass: '32.06', group: t('Nonmetal'), config: '[Ne] 3s2 3p4', tone: 'bg-sky-50 text-sky-900 border-sky-200' },
+  { z: 17, sym: 'Cl', name: 'Chlorine', mass: '35.45', group: t('Halogen'), config: '[Ne] 3s2 3p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 18, sym: 'Ar', name: 'Argon', mass: '39.948', group: t('Noble Gas'), config: '[Ne] 3s2 3p6', tone: 'bg-indigo-50 text-indigo-900 border-indigo-200' },
+  { z: 19, sym: 'K', name: 'Potassium', mass: '39.098', group: t('Alkali Metal'), config: '[Ar] 4s1', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
+  { z: 20, sym: 'Ca', name: 'Calcium', mass: '40.078', group: t('Alkaline Earth'), config: '[Ar] 4s2', tone: 'bg-amber-50 text-amber-900 border-amber-200' },
+  { z: 26, sym: 'Fe', name: 'Iron', mass: '55.845', group: t('Transition Metal'), config: '[Ar] 3d6 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 29, sym: 'Cu', name: 'Copper', mass: '63.546', group: t('Transition Metal'), config: '[Ar] 3d10 4s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 30, sym: 'Zn', name: 'Zinc', mass: '65.38', group: t('Transition Metal'), config: '[Ar] 3d10 4s2', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 35, sym: 'Br', name: 'Bromine', mass: '79.904', group: t('Halogen'), config: '[Ar] 3d10 4s2 4p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 47, sym: 'Ag', name: 'Silver', mass: '107.87', group: t('Transition Metal'), config: '[Kr] 4d10 5s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 53, sym: 'I', name: 'Iodine', mass: '126.90', group: t('Halogen'), config: '[Kr] 4d10 5s2 5p5', tone: 'bg-emerald-50 text-emerald-900 border-emerald-200' },
+  { z: 79, sym: 'Au', name: 'Gold', mass: '196.97', group: t('Transition Metal'), config: '[Xe] 4f14 5d10 6s1', tone: 'bg-slate-100 text-slate-900 border-slate-300' },
+  { z: 92, sym: 'U', name: 'Uranium', mass: '238.03', group: t('Actinide'), config: '[Rn] 5f3 6d1 7s2', tone: 'bg-rose-50 text-rose-900 border-rose-200' },
 ];
 
 export const PeriodicTableWidget: React.FC = () => {
@@ -208,9 +209,9 @@ export const PeriodicTableWidget: React.FC = () => {
             <span className="font-mono text-xs tabular-nums text-slate-500">Z = {selected.z}</span>
           </div>
           <div className="mt-0.5 text-xs text-slate-600">
-            Mass: <span className="font-mono tabular-nums font-medium text-slate-800">{selected.mass} u</span>
+            {t('Mass:')}{' '}<span className="font-mono tabular-nums font-medium text-slate-800">{selected.mass} u</span>
             {' · '}
-            Config: <code className="font-mono font-medium text-emerald-700">{selected.config}</code>
+            {t('Config:')}{' '}<code className="font-mono font-medium text-emerald-700">{selected.config}</code>
           </div>
         </div>
         <span className={`flex-shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${selected.tone}`}>
@@ -223,7 +224,7 @@ export const PeriodicTableWidget: React.FC = () => {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter element (e.g. Carbon, C, 6)..."
+          placeholder={t('Filter element (e.g. Carbon, C, 6)...')}
           className="h-8 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none"
         />
       </div>
@@ -262,12 +263,12 @@ export const ProtractorWidget: React.FC = () => {
     angle === 0 || angle === 180 || angle === 360
       ? 'Straight / Zero'
       : angle === 90
-      ? 'Right'
+      ? t('Right')
       : angle < 90
-      ? 'Acute'
+      ? t('Acute')
       : angle < 180
-      ? 'Obtuse'
-      : 'Reflex';
+      ? t('Obtuse')
+      : t('Reflex');
 
   return (
     <div className="flex h-full flex-col justify-between gap-2 bg-white p-3 text-slate-900">
@@ -311,24 +312,24 @@ export const ProtractorWidget: React.FC = () => {
           max={180}
           value={angle}
           onChange={(e) => setAngle(Number(e.target.value))}
-          aria-label="Protractor angle in degrees"
+          aria-label={t('Protractor angle in degrees')}
           className="w-full accent-indigo-600"
         />
         <div className="grid grid-cols-3 gap-1.5 text-center">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">Degrees</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('Degrees')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-amber-700">
-              {angle}&deg; · {kind}
+              {angle}{'° ·'}{' '}{kind}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">Radians</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('Radians')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-indigo-600">
-              {rad.toFixed(3)} rad
+              {rad.toFixed(3)}{' '}{t('rad')}
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-            <div className="text-[11px] font-medium text-slate-500">sin / cos</div>
+            <div className="text-[11px] font-medium text-slate-500">{t('sin / cos')}</div>
             <div className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
               {Math.sin(rad).toFixed(2)} / {Math.cos(rad).toFixed(2)}
             </div>

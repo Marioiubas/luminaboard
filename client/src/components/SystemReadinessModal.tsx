@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchSystemReadiness } from '../utils/authApi';
+import { t, tx } from '../i18n';
 
 interface SystemReadinessModalProps {
   isOpen: boolean;
@@ -36,7 +37,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
       const data = await fetchSystemReadiness();
       setStatus(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not fetch server readiness.');
+      setError(err instanceof Error ? err.message : t('Could not fetch server readiness.'));
     } finally {
       setLoading(false);
     }
@@ -79,10 +80,10 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
             </span>
             <div>
               <h2 id="ship-readiness-title" className="text-sm font-bold text-slate-900">
-                System &amp; Ship Readiness
+                {t('System & Ship Readiness')}
               </h2>
               <p className="text-xs text-slate-500">
-                Live AI keys, daily spend quota, TLS mic status, WebRTC TURN, and SQLite health
+                {t('Live AI keys, daily spend quota, TLS mic status, WebRTC TURN, and SQLite health')}
               </p>
             </div>
           </div>
@@ -92,7 +93,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
               type="button"
               onClick={() => void loadStatus()}
               disabled={loading}
-              title="Refresh checks"
+              title={t('Refresh checks')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -100,7 +101,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close readiness dialog"
+              aria-label={t('Close readiness dialog')}
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800"
             >
               <X className="h-4 w-4" />
@@ -112,7 +113,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
           {loading && !status && (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-              <span>Checking server environment...</span>
+              <span>{t('Checking server environment...')}</span>
             </div>
           )}
 
@@ -129,7 +130,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                     <Cpu className="h-4 w-4 text-indigo-600" />
-                    <span>AI Engines &amp; Server Quota</span>
+                    <span>{t('AI Engines & Server Quota')}</span>
                   </div>
                   <button
                     type="button"
@@ -139,44 +140,44 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                     }}
                     className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
                   >
-                    Configure Keys / Models
+                    {t('Configure Keys / Models')}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div className="rounded-lg border border-slate-200 bg-white p-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
-                      <span>Google Gemini</span>
+                      <span>{t('Google Gemini')}</span>
                       {status.ai.geminiConfiguredInEnv ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" /> .env active
+                          <CheckCircle2 className="h-3 w-3" />{' '}{t('.env active')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                          Demo / Browser key
+                          {t('Demo / Browser key')}
                         </span>
                       )}
                     </div>
                     <div className="mt-1 font-mono text-[11px] text-slate-500">
-                      Model: {status.ai.defaultGeminiModel}
+                      {t('Model:')}{' '}{status.ai.defaultGeminiModel}
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-slate-200 bg-white p-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
-                      <span>Anthropic Claude</span>
+                      <span>{t('Anthropic Claude')}</span>
                       {status.ai.anthropicConfiguredInEnv ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" /> .env active
+                          <CheckCircle2 className="h-3 w-3" />{' '}{t('.env active')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                          Optional fallback
+                          {t('Optional fallback')}
                         </span>
                       )}
                     </div>
                     <div className="mt-1 font-mono text-[11px] text-slate-500">
-                      Model: {status.ai.defaultAnthropicModel}
+                      {t('Model:')}{' '}{status.ai.defaultAnthropicModel}
                     </div>
                   </div>
                 </div>
@@ -184,10 +185,10 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-slate-600">
                     <span>
-                      Daily Server AI Quota ({status.ai.dailyQuotaUsed} / {status.ai.dailyQuotaLimit} used)
+                      {t('Daily Server AI Quota (')}{status.ai.dailyQuotaUsed} / {status.ai.dailyQuotaLimit}{' '}{t('used)')}
                     </span>
                     <span className="font-semibold text-slate-800">
-                      {status.ai.dailyQuotaRemaining} remaining today
+                      {status.ai.dailyQuotaRemaining}{' '}{t('remaining today')}
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
@@ -202,11 +203,11 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] text-slate-600">
                       <span>
-                        AI allowance for {status.ai.schoolUsage.schoolLabel} ({status.ai.schoolUsage.used} /{' '}
-                        {status.ai.schoolUsage.limit} units today)
+                        {t('AI allowance for')}{' '}{status.ai.schoolUsage.schoolLabel} ({status.ai.schoolUsage.used} /{' '}
+                        {status.ai.schoolUsage.limit}{' '}{t('units today)')}
                       </span>
                       <span className="font-semibold text-slate-800">
-                        {status.ai.schoolUsage.remaining} left · resets at midnight UTC
+                        {status.ai.schoolUsage.remaining}{' '}{t('left · resets at midnight UTC')}
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
@@ -218,7 +219,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                       />
                     </div>
                     <p className="text-[11px] text-slate-500">
-                      Live notes and voice commands use 1 unit each; full AI generations use 3.
+                      {t('Live notes and voice commands use 1 unit each; full AI generations use 3.')}
                     </p>
                   </div>
                 )}
@@ -230,7 +231,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <Globe className="h-3.5 w-3.5 text-emerald-700" />
-                      Browser Context &amp; Mic
+                      {t('Browser Context & Mic')}
                     </span>
                     {secureContext ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -240,8 +241,8 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   </div>
                   <p className="text-[11px] text-slate-600">
                     {secureContext
-                      ? 'Secure context active — microphone WebRTC voice & AI Listener supported.'
-                      : 'Non-HTTPS remote origin — deploy behind HTTPS for mic & speech recognition.'}
+                      ? t('Secure context active — microphone WebRTC voice & AI Listener supported.')
+                      : t('Non-HTTPS remote origin — deploy behind HTTPS for mic & speech recognition.')}
                   </p>
                 </div>
 
@@ -249,7 +250,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <Radio className="h-3.5 w-3.5 text-indigo-600" />
-                      WebRTC Audio Relay (TURN)
+                      {t('WebRTC Audio Relay (TURN)')}
                     </span>
                     {status.webrtc.turnConfigured ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -259,8 +260,8 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   </div>
                   <p className="text-[11px] text-slate-600">
                     {status.webrtc.turnConfigured
-                      ? 'STUN + TURN credentials configured for restrictive school NATs.'
-                      : 'STUN only — add WEBRTC_TURN_URLS in .env for strict campus firewalls.'}
+                      ? t('STUN + TURN credentials configured for restrictive school NATs.')
+                      : t('STUN only — add WEBRTC_TURN_URLS in .env for strict campus firewalls.')}
                   </p>
                 </div>
 
@@ -268,16 +269,14 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
-                      Accounts &amp; Security
+                      {t('Accounts & Security')}
                     </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
                       {status.security.corsMode}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    Auth mode: <strong>{status.auth.requireAuth ? 'Required' : 'Optional'}</strong> ·
-                    Session secret: <strong>{status.auth.sessionSecretConfigured ? 'Set' : 'Dev ephemeral'}</strong> ·
-                    Limits: {status.security.rateLimitPerMin}/min ({status.security.aiRateLimitPerMin} AI/min)
+                    {tx('Auth mode: {part} · Session secret: {part2} · Limits: {ratelimitpermin}/min ({airatelimitpermin} AI/min)', { part: <strong>{status.auth.requireAuth ? t('Required') : t('Optional')}</strong>, part2: <strong>{status.auth.sessionSecretConfigured ? t('Set') : t('Dev ephemeral')}</strong>, ratelimitpermin: status.security.rateLimitPerMin, airatelimitpermin: status.security.aiRateLimitPerMin })}
                   </p>
                 </div>
 
@@ -285,7 +284,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                       <Database className="h-3.5 w-3.5 text-emerald-700" />
-                      SQLite Persistence
+                      {t('SQLite Persistence')}
                     </span>
                     {status.db.ok ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -294,8 +293,8 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                     )}
                   </div>
                   <p className="text-[11px] text-slate-600">
-                    {status.db.roomsCount} classrooms · {status.db.studySpacesCount} Study Labs ·{' '}
-                    {status.db.usersCount} users
+                    {status.db.roomsCount}{' '}{t('classrooms ·')}{' '}{status.db.studySpacesCount}{' '}{t('Study Labs ·')}{' '}
+                    {status.db.usersCount}{' '}{t('users')}
                   </p>
                   <div className="truncate font-mono text-[10px] text-slate-400" title={status.db.dataDir}>
                     {status.db.dataDir}
@@ -308,14 +307,14 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
 
         <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
           <span className="text-[11px] text-slate-500">
-            Env: <strong className="font-mono text-slate-700">{status?.nodeEnv || '...'}</strong>
+            {tx('Env: {part}', { part: <strong className="font-mono text-slate-700">{status?.nodeEnv || '...'}</strong> })}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="h-8 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800"
           >
-            Done
+            {t('Done')}
           </button>
         </div>
       </div>

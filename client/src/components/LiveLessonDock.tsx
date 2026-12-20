@@ -16,18 +16,19 @@ import {
 } from 'lucide-react';
 import { LiveNotesDoc, LiveNotesState, QuizDelivery } from '../../../shared/types';
 import { LiveSpeechStatus } from '../hooks/useLiveSpeech';
+import { t } from '../i18n';
 
 export const SPEECH_LANGUAGES: Array<{ code: string; label: string }> = [
-  { code: 'en-US', label: 'English (US)' },
-  { code: 'en-GB', label: 'English (UK)' },
-  { code: 'es-ES', label: 'Español' },
-  { code: 'fr-FR', label: 'Français' },
-  { code: 'de-DE', label: 'Deutsch' },
-  { code: 'it-IT', label: 'Italiano' },
-  { code: 'pt-BR', label: 'Português (BR)' },
-  { code: 'ro-RO', label: 'Română' },
-  { code: 'nl-NL', label: 'Nederlands' },
-  { code: 'pl-PL', label: 'Polski' },
+  { code: 'en-US', label: t('English (US)') },
+  { code: 'en-GB', label: t('English (UK)') },
+  { code: 'es-ES', label: t('Español') },
+  { code: 'fr-FR', label: t('Français') },
+  { code: 'de-DE', label: t('Deutsch') },
+  { code: 'it-IT', label: t('Italiano') },
+  { code: 'pt-BR', label: t('Português (BR)') },
+  { code: 'ro-RO', label: t('Română') },
+  { code: 'nl-NL', label: t('Nederlands') },
+  { code: 'pl-PL', label: t('Polski') },
   { code: 'el-GR', label: 'Ελληνικά' },
 ];
 
@@ -61,34 +62,34 @@ interface Props {
 }
 
 export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
-  { say: 'Lumina, next slide', does: 'Next, previous, or “go to slide 3”' },
-  { say: 'Lumina, new slide called Cells', does: 'Adds a slide' },
-  { say: 'Lumina, write on the board: …', does: 'Writes your words on the slide' },
-  { say: 'Lumina, start a five minute timer', does: 'Class timer (“stop the timer”)' },
-  { say: 'Lumina, quick test', does: 'Quiz from this lesson, to your default place' },
-  { say: 'Lumina, quick test on their phones', does: 'Override: send it to students’ devices' },
-  { say: 'Lumina, show the answers', does: 'Reveals the answers to the class' },
-  { say: 'Lumina, group the sticky notes', does: 'Sorts stickies by theme' },
-  { say: 'Lumina, make a handout', does: 'Turns the board into a handout' },
-  { say: 'Lumina, show Maria’s work', does: 'Spotlights a mini-board' },
-  { say: 'Lumina, share this with the class', does: 'Sends what’s open to students' },
-  { say: 'Lumina, close', does: 'Closes the open quiz or window' },
-  { say: 'Lumina, undo', does: 'Takes back the last voice action' },
+  { say: t('Lumina, next slide'), does: t('Next, previous, or “go to slide 3”') },
+  { say: t('Lumina, new slide called Cells'), does: t('Adds a slide') },
+  { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
+  { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)') },
+  { say: t('Lumina, quick test'), does: t('Quiz from this lesson, to your default place') },
+  { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },
+  { say: t('Lumina, show the answers'), does: t('Reveals the answers to the class') },
+  { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
+  { say: t('Lumina, make a handout'), does: t('Turns the board into a handout') },
+  { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
+  { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
+  { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
+  { say: t('Lumina, undo'), does: t('Takes back the last voice action') },
 ];
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
-  if (props.connected === false) return { text: 'Connection lost. Reconnecting…', tone: 'warn' };
-  if (paused) return { text: 'Paused. Lumina is not listening.', tone: 'idle' };
-  if (speechStatus === 'blocked') return { text: 'Microphone blocked', tone: 'warn' };
-  if (speechStatus === 'unsupported') return { text: 'Voice needs Chrome or Edge. Type below instead.', tone: 'warn' };
-  if (speechStatus === 'starting') return { text: 'Starting the microphone…', tone: 'busy' };
-  if (liveNotes.writing) return { text: 'Writing notes…', tone: 'busy' };
-  if (liveNotes.lastError && /allowance/i.test(liveNotes.lastError)) {
-    return { text: 'Today’s AI allowance is used up', tone: 'warn' };
+  if (props.connected === false) return { text: t('Connection lost. Reconnecting…'), tone: 'warn' };
+  if (paused) return { text: t('Paused. Lumina is not listening.'), tone: 'idle' };
+  if (speechStatus === 'blocked') return { text: t('Microphone blocked'), tone: 'warn' };
+  if (speechStatus === 'unsupported') return { text: t('Voice needs Chrome or Edge. Type below instead.'), tone: 'warn' };
+  if (speechStatus === 'starting') return { text: t('Starting the microphone…'), tone: 'busy' };
+  if (liveNotes.writing) return { text: t('Writing notes…'), tone: 'busy' };
+  if (liveNotes.lastError && /allowance|όριο AI/i.test(liveNotes.lastError)) {
+    return { text: t('Today’s AI allowance is used up'), tone: 'warn' };
   }
-  if (liveNotes.lastError) return { text: 'Couldn’t update notes. Retrying with the next sentence.', tone: 'warn' };
-  return { text: 'Listening', tone: 'live' };
+  if (liveNotes.lastError) return { text: t('Couldn’t update notes. Retrying with the next sentence.'), tone: 'warn' };
+  return { text: t('Listening'), tone: 'live' };
 }
 
 export const LiveLessonDock: React.FC<Props> = (props) => {
@@ -183,7 +184,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
   return (
     <section
       role="region"
-      aria-label="Live lesson"
+      aria-label={t('Live lesson')}
       className="pointer-events-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white/95 shadow-float backdrop-blur"
     >
       {/* Status row */}
@@ -194,7 +195,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           )}
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${toneClass}`} />
         </span>
-        <span className="text-xs font-semibold text-slate-900">Live lesson</span>
+        <span className="text-xs font-semibold text-slate-900">{t('Live lesson')}</span>
         <span className="truncate text-xs text-slate-600" role="status" aria-live="polite">
           {status.text}
           {status.tone === 'busy' && liveNotes.writing && (
@@ -205,8 +206,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <button
             type="button"
             onClick={onPauseToggle}
-            title={paused ? 'Resume listening' : 'Pause listening'}
-            aria-label={paused ? 'Resume listening' : 'Pause listening'}
+            title={paused ? t('Resume listening') : t('Pause listening')}
+            aria-label={paused ? t('Resume listening') : t('Pause listening')}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
             {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -214,8 +215,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <button
             type="button"
             onClick={() => setTyping((v) => !v)}
-            title="Type instead of speaking"
-            aria-label="Type instead of speaking"
+            title={t('Type instead of speaking')}
+            aria-label={t('Type instead of speaking')}
             aria-pressed={typing}
             className={`flex h-7 w-7 items-center justify-center rounded-lg hover:bg-slate-100 ${
               typing ? 'text-indigo-700' : 'text-slate-600'
@@ -226,8 +227,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            title={expanded ? 'Hide notes' : 'Show notes'}
-            aria-label={expanded ? 'Hide notes' : 'Show notes'}
+            title={expanded ? t('Hide notes') : t('Show notes')}
+            aria-label={expanded ? t('Hide notes') : t('Show notes')}
             aria-expanded={expanded}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
@@ -236,12 +237,12 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <button
             type="button"
             onClick={onStop}
-            title="End live lesson"
-            aria-label="End live lesson"
+            title={t('End live lesson')}
+            aria-label={t('End live lesson')}
             className="inline-flex h-7 items-center gap-1 rounded-lg bg-slate-900 px-2 text-[11px] font-semibold text-white hover:bg-slate-700"
           >
             <Square className="h-3 w-3" />
-            End
+            {t('End')}
           </button>
         </div>
       </div>
@@ -256,14 +257,14 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           >
             <Sparkles className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-violet-600" />
             <span className="line-clamp-2 text-violet-900">
-              <span className="font-semibold">Command: </span>
-              {commandText || 'listening…'}
+              <span className="font-semibold">{t('Command:')}{' '}</span>
+              {commandText || t('listening…')}
             </span>
           </div>
         ) : (
         <div
           className="flex min-h-[32px] items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
-          title="What Lumina heard"
+          title={t('What Lumina heard')}
         >
           {paused ? (
             <MicOff className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
@@ -274,17 +275,17 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
             {heard
               ? heard
               : speechStatus === 'unsupported'
-                ? 'This browser can’t turn speech into text. Use Chrome or Edge, or type below.'
-                : 'Start teaching. Say “Lumina, …” for a command.'}
+                ? t('This browser can’t turn speech into text. Use Chrome or Edge, or type below.')
+                : t('Start teaching. Say “Lumina, …” for a command.')}
           </span>
         </div>
         ))}
         {props.connected === false && (
           <p role="status" className="mt-1.5 text-[11px] leading-snug text-amber-700">
-            Notes and voice commands pause until LuminaBoard reconnects. Keep teaching; what you say is caught up when it’s back.
+            {t('Notes and voice commands pause until LuminaBoard reconnects. Keep teaching; what you say is caught up when it’s back.')}
           </p>
         )}
-        {liveNotes.lastError && /allowance/i.test(liveNotes.lastError) && (
+        {liveNotes.lastError && /allowance|όριο AI/i.test(liveNotes.lastError) && (
           <p role="status" className="mt-1.5 text-[11px] leading-snug text-amber-700">{liveNotes.lastError}</p>
         )}
         {speechError && speechStatus !== 'unsupported' && (
@@ -304,15 +305,15 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              placeholder="Type a sentence you said…"
-              aria-label="Type a sentence you said"
+              placeholder={t('Type a sentence you said…')}
+              aria-label={t('Type a sentence you said')}
               className="h-8 min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 text-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             <button
               type="submit"
               className="h-8 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
             >
-              Add
+              {t('Add')}
             </button>
           </form>
         )}
@@ -322,10 +323,10 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
         <div className="border-t border-slate-100">
           <div className="flex items-center gap-2 px-3 pt-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Notes {pointCount > 0 ? `· ${pointCount}` : ''}
+              {t('Notes')}{' '}{pointCount > 0 ? `· ${pointCount}` : ''}
             </span>
             {liveNotes.lastLatencyMs !== null && !liveNotes.lastError && (
-              <span className="font-mono text-[11px] tabular-nums text-slate-400" title="Time from your sentence to the notes updating">
+              <span className="font-mono text-[11px] tabular-nums text-slate-400" title={t('Time from your sentence to the notes updating')}>
                 {(liveNotes.lastLatencyMs / 1000).toFixed(1)}s
               </span>
             )}
@@ -336,7 +337,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
               >
                 <Eye className="h-3.5 w-3.5" />
-                Show on board
+                {t('Show on board')}
               </button>
               {sectionCount > 0 &&
                 (confirmClear ? (
@@ -349,14 +350,14 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                     onBlur={() => setConfirmClear(false)}
                     className="h-7 rounded-lg bg-rose-600 px-2 text-[11px] font-semibold text-white hover:bg-rose-700"
                   >
-                    Clear all notes?
+                    {t('Clear all notes?')}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setConfirmClear(true)}
-                    title="Clear all notes"
-                    aria-label="Clear all notes"
+                    title={t('Clear all notes')}
+                    aria-label={t('Clear all notes')}
                     className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -367,8 +368,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <div ref={listRef} className="custom-scrollbar max-h-[34vh] overflow-y-auto px-3 pb-3 pt-1">
             {sectionCount === 0 ? (
               <p className="py-2 text-xs leading-relaxed text-slate-500">
-                Definitions, key facts, examples and formulas you say will be written here and on the
-                “Live notes” slide. Click a note to fix it.
+                {t('Definitions, key facts, examples and formulas you say will be written here and on the “Live notes” slide. Click a note to fix it.')}
               </p>
             ) : (
               liveNotes.doc.sections.map((section, si) => (
@@ -378,8 +378,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                     <button
                       type="button"
                       onClick={() => removeSection(si)}
-                      title={`Delete section ${section.heading}`}
-                      aria-label={`Delete section ${section.heading}`}
+                      title={t('Delete section {heading}', { heading: section.heading })}
+                      aria-label={t('Delete section {heading}', { heading: section.heading })}
                       className="ml-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 group-hover/section:opacity-100"
                     >
                       <X className="h-3 w-3" />
@@ -399,7 +399,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                               if (e.key === 'Enter') saveEdit();
                               if (e.key === 'Escape') setEditing(null);
                             }}
-                            aria-label="Edit note"
+                            aria-label={t('Edit note')}
                             className="h-6 min-w-0 flex-1 rounded border border-indigo-300 px-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-100"
                           />
                         ) : (
@@ -410,7 +410,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                               setEditText(point);
                             }}
                             className="flex-1 rounded px-0.5 text-left hover:bg-slate-100"
-                            title="Click to edit"
+                            title={t('Click to edit')}
                           >
                             {point}
                           </button>
@@ -418,8 +418,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                         <button
                           type="button"
                           onClick={() => removePoint(si, pi)}
-                          title="Delete note"
-                          aria-label={`Delete note: ${point}`}
+                          title={t('Delete note')}
+                          aria-label={t('Delete note: {point}', { point })}
                           className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-slate-400 opacity-0 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 group-hover/point:opacity-100"
                         >
                           <X className="h-3 w-3" />
@@ -432,8 +432,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                         <button
                           type="button"
                           onClick={() => removeFormula(si, fi)}
-                          title="Delete formula"
-                          aria-label={`Delete formula ${f}`}
+                          title={t('Delete formula')}
+                          aria-label={t('Delete formula {f}', { f })}
                           className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-slate-400 opacity-0 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 group-hover/point:opacity-100"
                         >
                           <X className="h-3 w-3" />
@@ -447,7 +447,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </div>
           <div className="flex items-center gap-2 border-t border-slate-100 px-3 py-2">
             <label htmlFor="live-lang" className="text-[11px] text-slate-500">
-              Language
+              {t('Language')}
             </label>
             <select
               id="live-lang"
@@ -464,7 +464,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
             </select>
             {liveNotes.providerUsed && (
               <span className="ml-auto truncate text-[11px] text-slate-400" title={liveNotes.providerUsed}>
-                {liveNotes.providerUsed === 'Offline notes' ? 'Offline notes (no AI key)' : liveNotes.providerUsed}
+                {liveNotes.providerUsed === 'Offline notes' ? t('Offline notes (no AI key)') : liveNotes.providerUsed}
               </span>
             )}
           </div>
@@ -477,7 +477,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-50"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Voice commands
+                {t('Voice commands')}
                 {showHelp ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
               </button>
               <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
@@ -487,18 +487,18 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                   onChange={(e) => onConfirmSendsChange(e.target.checked)}
                   className="h-3.5 w-3.5 rounded border-slate-300 text-violet-600"
                 />
-                Ask before sending to students
+                {t('Ask before sending to students')}
               </label>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <span id="quiz-delivery-label" className="text-[11px] text-slate-600">
-                Quick tests go to
+                {t('Quick tests go to')}
               </span>
               <div role="radiogroup" aria-labelledby="quiz-delivery-label" className="ml-auto inline-flex rounded-lg bg-slate-100 p-0.5">
                 {(
                   [
-                    ['screen', 'My screen'],
-                    ['devices', 'Students’ devices'],
+                    ['screen', t('My screen')],
+                    ['devices', t('Students’ devices')],
                   ] as Array<[QuizDelivery, string]>
                 ).map(([value, label]) => (
                   <button
@@ -517,15 +517,15 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               </div>
             </div>
             {showHelp && (
-              <ul aria-label="Things you can say" className="mt-1.5 space-y-1">
+              <ul aria-label={t('Things you can say')} className="mt-1.5 space-y-1">
                 {VOICE_COMMAND_EXAMPLES.map((ex) => (
                   <li key={ex.say} className="text-[11px] leading-snug">
-                    <span className="font-semibold text-slate-800">“{ex.say}”</span>
+                    <span className="font-semibold text-slate-800">{t('“{text}”', { text: ex.say })}</span>
                     <span className="text-slate-500"> · {ex.does}</span>
                   </li>
                 ))}
                 <li className="pt-0.5 text-[11px] text-slate-500">
-                  Anything else, just ask in your own words. Every action can be undone.
+                  {t('Anything else, just ask in your own words. Every action can be undone.')}
                 </li>
               </ul>
             )}

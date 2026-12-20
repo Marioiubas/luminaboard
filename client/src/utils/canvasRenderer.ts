@@ -411,7 +411,7 @@ function drawAxes(ctx: CanvasRenderingContext2D, shape: ShapeElement): void {
   ctx.stroke();
 
   ctx.fillStyle = shape.color;
-  ctx.font = 'italic 600 18px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.font = 'italic 600 18px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif';
   ctx.textBaseline = 'top';
   ctx.fillText('x', x + w - 14, oy + 10);
   ctx.textBaseline = 'middle';
@@ -433,7 +433,7 @@ export const STICKY_PADDING = 16;
 
 function drawText(ctx: CanvasRenderingContext2D, item: TextElement): void {
   ctx.save();
-  ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   ctx.textBaseline = 'top';
   const lines = item.text.split('\n');
   const lineHeight = item.fontSize * 1.32;

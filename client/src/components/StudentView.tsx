@@ -55,6 +55,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface StudentViewProps {
   roomCode: string;
@@ -67,10 +69,10 @@ interface StudentViewProps {
 type PrivateTool = 'student-pen' | 'student-highlighter' | 'student-sticky' | 'student-eraser';
 
 const PRIVATE_INK_COLORS = [
-  { hex: '#d97706', label: 'Amber' },
-  { hex: '#047857', label: 'Emerald' },
-  { hex: '#db2777', label: 'Rose' },
-  { hex: '#2563eb', label: 'Blue' },
+  { hex: '#d97706', label: tr('Amber') },
+  { hex: '#047857', label: tr('Emerald') },
+  { hex: '#db2777', label: tr('Rose') },
+  { hex: '#2563eb', label: tr('Blue') },
 ];
 
 export const StudentView: React.FC<StudentViewProps> = ({
@@ -129,6 +131,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
   const [openedArtifactId, setOpenedArtifactId] = useState<string | null>(null);
   const [dismissedLiveId, setDismissedLiveId] = useState<string | null>(null);
+
+  // A student who never picked a language sees the app in the lesson's language.
+  const roomLanguage = roomState?.language;
+  useEffect(() => {
+    if (roomLanguage && !hasChosenLang()) setLang(roomLanguage);
+  }, [roomLanguage]);
 
   const hasChalk = roomState?.chalkHolderClientId === clientId;
   const canDrawShared = hasChalk || Boolean(roomState?.coDrawEnabled);
@@ -313,13 +321,13 @@ export const StudentView: React.FC<StudentViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `Study Lab: ${roomState.title}`,
+          title: tr('Study Lab: {title}', { title: roomState.title }),
           subject: roomState.subject,
           studentName: studentName.trim() || 'Student',
           importRoomCode: roomState.code,
           courseId: roomState.courseId || undefined,
           extraNote: {
-            title: `My Live Notes (${roomState.code})`,
+            title: tr('My Live Notes ({code})', { code: roomState.code }),
             content: freeformNotebook,
             stickies: privateLayer.stickies.map((s) => s.text),
           },
@@ -344,7 +352,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-slate-900">Unable to Join Classroom</h2>
+            <h2 className="text-base font-semibold text-slate-900">{tr('Unable to Join Classroom')}</h2>
             <p className="text-sm text-slate-600">{error}</p>
           </div>
           <button
@@ -352,7 +360,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             onClick={onExit}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-slate-900 px-5 text-xs font-semibold text-white transition hover:bg-slate-800"
           >
-            Return to Join Screen
+            {tr('Return to Join Screen')}
           </button>
         </div>
       </div>
@@ -367,17 +375,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
             <Lock className="h-6 w-6 animate-pulse" />
           </div>
           <div className="space-y-1.5">
-            <h2 className="text-base font-semibold text-slate-900">Classroom Waiting Room</h2>
+            <h2 className="text-base font-semibold text-slate-900">{tr('Classroom Waiting Room')}</h2>
             <p className="text-[13px] leading-relaxed text-slate-600">
-              Room <strong className="font-mono text-slate-900">{roomCode}</strong> is locked by
-              your teacher. You joined as{' '}
-              <strong className="text-slate-900">{studentName}</strong> — stay on this page to
-              enter automatically once admitted.
+              {tx('Room {part} is locked by your teacher. You joined as {part2} — stay on this page to enter automatically once admitted.', { part: <strong className="font-mono text-slate-900">{roomCode}</strong>, part2: <strong className="text-slate-900">{studentName}</strong> })}
             </p>
           </div>
           <div className="inline-flex items-center justify-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-700" />
-            <span>Waiting for teacher approval...</span>
+            <span>{tr('Waiting for teacher approval...')}</span>
           </div>
           <div>
             <button
@@ -385,7 +390,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
               onClick={onExit}
               className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              Leave Waiting Room
+              {tr('Leave Waiting Room')}
             </button>
           </div>
         </div>
@@ -401,9 +406,9 @@ export const StudentView: React.FC<StudentViewProps> = ({
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-base font-semibold text-slate-900">Entry Declined</h2>
+            <h2 className="text-base font-semibold text-slate-900">{tr('Entry Declined')}</h2>
             <p className="text-[13px] text-slate-600">
-              The teacher did not admit this request for room{' '}
+              {tr('The teacher did not admit this request for room')}{' '}
               <span className="font-mono font-semibold text-slate-900">{roomCode}</span>.
             </p>
           </div>
@@ -412,7 +417,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             onClick={onExit}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-indigo-600 px-5 text-xs font-semibold text-white transition hover:bg-indigo-700"
           >
-            Return to Home
+            {tr('Return to Home')}
           </button>
         </div>
       </div>
@@ -425,7 +430,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-800 shadow-surface">
           <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
           <span>
-            Syncing live whiteboard{' '}
+            {tr('Syncing live whiteboard')}{' '}
             <span className="font-mono text-slate-900">{roomCode}</span>...
           </span>
         </div>
@@ -473,8 +478,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
           <button
             type="button"
             onClick={onExit}
-            title="Leave class"
-            aria-label="Leave class"
+            title={tr('Leave class')}
+            aria-label={tr('Leave class')}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -498,11 +503,11 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     : 'bg-amber-600'
                 }`}
               />
-              <span>{roomState.teacherConnected ? 'Live' : 'Offline'}</span>
+              <span>{roomState.teacherConnected ? tr('Live') : tr('Offline')}</span>
             </span>
             <span
               className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500"
-              title={`Joined as ${studentName} in room ${roomState.code}`}
+              title={tr('Joined as {studentName} in room {code}', { studentName, code: roomState.code })}
             >
               <span className="font-mono tabular-nums font-medium text-slate-600">
                 {roomState.code}
@@ -516,7 +521,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
         {/* Center: Clean 3-Way Mode Switch (Watch / My Notes / Co-Draw) */}
         <div
           role="group"
-          aria-label="Board interaction mode"
+          aria-label={tr('Board interaction mode')}
           className="hidden md:flex shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-100 p-0.5"
         >
           <button
@@ -529,7 +534,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             }`}
           >
             <Eye className="h-3.5 w-3.5" />
-            <span>Watch</span>
+            <span>{tr('Watch')}</span>
           </button>
 
           <button
@@ -542,7 +547,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             }`}
           >
             <Pen className="h-3.5 w-3.5" />
-            <span>My Notes</span>
+            <span>{tr('My Notes')}</span>
           </button>
 
           {canDrawShared && (
@@ -558,16 +563,17 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
                   : 'text-indigo-700 hover:bg-indigo-50'
               }`}
-              title="Draw directly onto the shared classroom whiteboard"
+              title={tr('Draw directly onto the shared classroom whiteboard')}
             >
               <PenTool className="h-3.5 w-3.5" />
-              <span>{hasChalk ? 'Live Chalk' : 'Co-Draw'}</span>
+              <span>{hasChalk ? tr('Live Chalk') : tr('Co-Draw')}</span>
             </button>
           )}
         </div>
 
         {/* Right: Compact Classroom Utilities */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <LanguageSwitcher compact />
           {livePushedArtifact && openedArtifactId !== livePushedArtifact.id && (
             <button
               type="button"
@@ -582,7 +588,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {roomState.examLockActive && (
             <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700">
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Exam Lock</span>
+              <span className="hidden lg:inline">{tr('Exam Lock')}</span>
             </span>
           )}
 
@@ -594,21 +600,21 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             }`}
-            title="Open My Mini-Board Scratchpad"
+            title={tr('Open My Mini-Board Scratchpad')}
           >
             <LayoutGrid className="h-3.5 w-3.5 text-amber-700" />
-            <span className="hidden lg:inline">Mini-Board</span>
+            <span className="hidden lg:inline">{tr('Mini-Board')}</span>
           </button>
 
           <button
             type="button"
             disabled={roomState.examLockActive}
             onClick={() => setShowStudyPack(true)}
-            title={roomState.examLockActive ? 'Disabled during Exam Lock' : 'Open Study Pack'}
+            title={roomState.examLockActive ? tr('Disabled during Exam Lock') : tr('Open Study Pack')}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Study Pack</span>
+            <span className="hidden sm:inline">{tr('Study Pack')}</span>
           </button>
 
           <div className="h-5 w-px bg-slate-200 mx-0.5" />
@@ -621,8 +627,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
-            title="Toggle Live Voice Audio Bar"
-            aria-label="Toggle Live Voice Audio Bar"
+            title={tr('Toggle Live Voice Audio Bar')}
+            aria-label={tr('Toggle Live Voice Audio Bar')}
           >
             <Radio className="h-4 w-4" />
           </button>
@@ -635,8 +641,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 ? 'border-slate-900 bg-slate-900 text-white'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
-            title="High-Contrast & Wide-Spacing Legibility Mode"
-            aria-label="Toggle High-Contrast Legibility Mode"
+            title={tr('High-Contrast & Wide-Spacing Legibility Mode')}
+            aria-label={tr('Toggle High-Contrast Legibility Mode')}
             aria-pressed={highContrastMode}
           >
             <Type className="h-4 w-4" />
@@ -645,8 +651,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
           <button
             type="button"
             onClick={() => setShowTourModal(true)}
-            title="Student Companion Guide (?)"
-            aria-label="Open Student Companion Guide"
+            title={tr('Student Companion Guide (?)')}
+            aria-label={tr('Open Student Companion Guide')}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-indigo-700"
           >
             <HelpCircle className="h-4 w-4" />
@@ -655,8 +661,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? 'Hide companion sidebar' : 'Show companion sidebar'}
-            aria-label={sidebarOpen ? 'Hide companion sidebar' : 'Show companion sidebar'}
+            title={sidebarOpen ? tr('Hide companion sidebar') : tr('Show companion sidebar')}
+            aria-label={sidebarOpen ? tr('Hide companion sidebar') : tr('Show companion sidebar')}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
           >
             {sidebarOpen ? (
@@ -696,18 +702,17 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
             {/* Non-Intrusive First-Visit Guidance Pill */}
             {!studentTipDismissed && !roomState.classTimer && (
-              <div className="pointer-events-auto absolute top-3 right-3 z-30 hidden lg:flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-float backdrop-blur-md">
+              <div className="pointer-events-auto absolute top-3 right-36 z-30 hidden max-w-[calc(100%-20rem)] lg:flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-float backdrop-blur-md">
                 <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                 <span>
-                  Use <strong>My Notes</strong> to annotate privately or{' '}
-                  <strong>Tap Lost</strong> if stuck.
+                  {tx('Use {myNotes} to annotate privately or {tapLost} if stuck.', { myNotes: <strong>{tr('My Notes')}</strong>, tapLost: <strong>{tr('Tap Lost')}</strong> })}
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowTourModal(true)}
                   className="font-semibold text-indigo-700 hover:underline"
                 >
-                  Guide
+                  {tr('Guide')}
                 </button>
                 <button
                   type="button"
@@ -715,7 +720,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     setStudentTipDismissed(true);
                     localStorage.setItem('luminaboard:student-tip-dismissed', '1');
                   }}
-                  aria-label="Dismiss tip"
+                  aria-label={tr('Dismiss tip')}
                   className="text-slate-400 hover:text-slate-700"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -728,23 +733,23 @@ export const StudentView: React.FC<StudentViewProps> = ({
               {activeSnapshot ? (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                   <History className="h-3 w-3" />
-                  Past Checkpoint
+                  {tr('Past Checkpoint')}
                 </span>
               ) : isChalkTool ? (
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                  {hasChalk ? 'Live Chalk — Shared Board' : 'Co-Drawing on Shared Board'}
+                  {hasChalk ? tr('Live Chalk — Shared Board') : tr('Co-Drawing on Shared Board')}
                 </span>
               ) : studentTool === 'student-lost-pin' ? (
                 <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
-                  Tap Where You Are Stuck
+                  {tr('Tap Where You Are Stuck')}
                 </span>
               ) : studentTool === 'student-tutor-lasso' ? (
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  Drag Box to Ask AI Tutor
+                  {tr('Drag Box to Ask AI Tutor')}
                 </span>
               ) : isPrivateTool ? (
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                  Private Notes Layer
+                  {tr('Private Notes Layer')}
                 </span>
               ) : null}
             </div>
@@ -852,10 +857,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   <>
                     {(
                       [
-                        { id: 'chalk-pen', label: 'Draw', icon: Pen },
-                        { id: 'chalk-highlighter', label: 'Highlight', icon: Highlighter },
-                        { id: 'chalk-sticky', label: 'Sticky', icon: StickyNote },
-                        { id: 'chalk-eraser', label: 'Erase', icon: Eraser },
+                        { id: 'chalk-pen', label: tr('Draw'), icon: Pen },
+                        { id: 'chalk-highlighter', label: tr('Highlight'), icon: Highlighter },
+                        { id: 'chalk-sticky', label: tr('Sticky'), icon: StickyNote },
+                        { id: 'chalk-eraser', label: tr('Erase'), icon: Eraser },
                       ] as const
                     ).map((t) => {
                       const Icon = t.icon;
@@ -881,10 +886,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   <>
                     {(
                       [
-                        { id: 'student-pen', label: 'Pen', icon: Pen },
-                        { id: 'student-highlighter', label: 'Highlight', icon: Highlighter },
-                        { id: 'student-sticky', label: 'Sticky', icon: StickyNote },
-                        { id: 'student-eraser', label: 'Erase', icon: Eraser },
+                        { id: 'student-pen', label: tr('Pen'), icon: Pen },
+                        { id: 'student-highlighter', label: tr('Highlight'), icon: Highlighter },
+                        { id: 'student-sticky', label: tr('Sticky'), icon: StickyNote },
+                        { id: 'student-eraser', label: tr('Erase'), icon: Eraser },
                       ] as const
                     ).map((t) => {
                       const Icon = t.icon;
@@ -908,13 +913,13 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     {(studentTool === 'student-pen' || studentTool === 'student-highlighter') && (
                       <>
                         <div className="mx-1 h-5 w-px bg-slate-200" />
-                        <div className="flex items-center gap-0.5" role="group" aria-label="Private ink color">
+                        <div className="flex items-center gap-0.5" role="group" aria-label={tr('Private ink color')}>
                           {PRIVATE_INK_COLORS.map((c) => (
                             <button
                               key={c.hex}
                               type="button"
                               onClick={() => setPrivateColor(c.hex)}
-                              aria-label={`${c.label} private ink`}
+                              aria-label={tr('{label} private ink', { label: c.label })}
                               aria-pressed={privateColor === c.hex}
                               className={`inline-flex h-6 w-6 items-center justify-center rounded-full transition ${
                                 privateColor === c.hex
@@ -941,7 +946,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                     >
                       <Pen className="h-3.5 w-3.5 text-slate-600" />
-                      <span>Take Notes</span>
+                      <span>{tr('Take Notes')}</span>
                     </button>
                     {canDrawShared && (
                       <button
@@ -950,7 +955,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
                       >
                         <PenTool className="h-3.5 w-3.5" />
-                        <span>{hasChalk ? 'Live Chalk' : 'Co-Draw'}</span>
+                        <span>{hasChalk ? tr('Live Chalk') : tr('Co-Draw')}</span>
                       </button>
                     )}
                     <div className="mx-1 h-5 w-px bg-slate-200" />
@@ -972,7 +977,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   }`}
                 >
                   <Flame className="h-3.5 w-3.5" />
-                  <span>Tap Lost</span>
+                  <span>{tr('Tap Lost')}</span>
                 </button>
 
                 <button
@@ -985,8 +990,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   }
                   title={
                     roomState.examLockActive
-                      ? 'AI Tutor disabled during Exam Lock'
-                      : 'Lasso any part of the board to ask the Socratic AI Tutor'
+                      ? tr('AI Tutor disabled during Exam Lock')
+                      : tr('Lasso any part of the board to ask the Socratic AI Tutor')
                   }
                   className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     studentTool === 'student-tutor-lasso'
@@ -995,7 +1000,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   }`}
                 >
                   <Crop className="h-3.5 w-3.5" />
-                  <span>Ask Tutor</span>
+                  <span>{tr('Ask Tutor')}</span>
                 </button>
               </div>
             </div>
@@ -1016,31 +1021,31 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 [
                   {
                     id: 'activities',
-                    label: 'AI',
+                    label: tr('AI'),
                     icon: Sparkles,
                     count: roomState.artifacts.length,
                   },
                   {
                     id: 'intel',
-                    label: 'Intel',
+                    label: tr('Intel'),
                     icon: Radio,
                     count: examSignalCount,
                   },
                   {
                     id: 'tutor',
-                    label: 'Tutor',
+                    label: tr('Tutor'),
                     icon: MessageSquare,
                     count: 0,
                   },
                   {
                     id: 'notebook',
-                    label: 'Notes',
+                    label: tr('Notes'),
                     icon: NotebookPen,
                     count: notesUnreadCount,
                   },
                   {
                     id: 'pulse',
-                    label: 'Pulse',
+                    label: tr('Pulse'),
                     icon: Users,
                     count: 0,
                   },
@@ -1113,12 +1118,11 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 {sidebarTab === 'activities' && (
                   <div className="space-y-2.5">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Interactive Classroom Activities
+                      {tr('Interactive Classroom Activities')}
                     </div>
                     {roomState.artifacts.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-xs leading-relaxed text-slate-500">
-                        Quizzes, interactive graphs, animations, and study notes generated by your
-                        teacher will appear here in real time.
+                        {tr('Quizzes, interactive graphs, animations, and study notes generated by your teacher will appear here in real time.')}
                       </div>
                     ) : (
                       roomState.artifacts.map((art) => {
@@ -1139,14 +1143,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
                               </span>
                               {isLive && (
                                 <span className="text-[11px] font-semibold text-rose-600">
-                                  &bull; Live Now
+                                  {'• ' + tr('Live Now')}
                                 </span>
                               )}
                             </div>
                             <div className="text-sm font-semibold text-slate-900">{art.title}</div>
                             {submitted && (
                               <div className="font-mono text-xs font-semibold tabular-nums text-emerald-700">
-                                Completed &bull; Score: {submitted.score}/{submitted.total}
+                                {tr('Completed') + ' • ' + tr('Score:')}{' '}{submitted.score}/{submitted.total}
                               </div>
                             )}
                           </button>
@@ -1161,7 +1165,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-surface">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                         <Globe className="h-3.5 w-3.5 text-indigo-600" />
-                        <span>Language</span>
+                        <span>{tr('Language')}</span>
                       </span>
                       <div className="flex items-center gap-1.5">
                         {translatingIntel && (
@@ -1170,17 +1174,17 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         <select
                           value={language}
                           onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                          aria-label="Select translation language"
+                          aria-label={tr('Select translation language')}
                           className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-600"
                         >
-                          <option value="en">English (Original)</option>
-                          <option value="el">Ελληνικά (Greek)</option>
-                          <option value="es">Español (Spanish)</option>
-                          <option value="fr">Français (French)</option>
-                          <option value="de">Deutsch (German)</option>
-                          <option value="ar">العربية (Arabic)</option>
-                          <option value="zh">中文 (Chinese)</option>
-                          <option value="hi">हिन्दी (Hindi)</option>
+                          <option value="en">{tr('English (Original)')}</option>
+                          <option value="el">{tr('Ελληνικά (Greek)')}</option>
+                          <option value="es">{tr('Español (Spanish)')}</option>
+                          <option value="fr">{tr('Français (French)')}</option>
+                          <option value="de">{tr('Deutsch (German)')}</option>
+                          <option value="ar">{tr('العربية (Arabic)')}</option>
+                          <option value="zh">{tr('中文 (Chinese)')}</option>
+                          <option value="hi">{tr('हिन्दी (Hindi)')}</option>
                         </select>
                       </div>
                     </div>
@@ -1200,11 +1204,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-center space-y-2">
                     <ShieldAlert className="mx-auto h-8 w-8 text-rose-600" />
                     <div className="text-sm font-semibold text-rose-900">
-                      Exam Lock Mode Active
+                      {tr('Exam Lock Mode Active')}
                     </div>
                     <p className="text-xs leading-relaxed text-rose-700">
-                      Your teacher has temporarily paused AI Socratic Tutor hints and Study Pack
-                      exports during this assessment.
+                      {tr('Your teacher has temporarily paused AI Socratic Tutor hints and Study Pack exports during this assessment.')}
                     </p>
                   </div>
                 )}
@@ -1214,11 +1217,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     {onOpenStudySpace && !roomState.examLockActive && (
                       <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-2 shadow-surface">
                         <div className="text-xs font-bold text-emerald-950">
-                          Turn Today&apos;s Class into Self-Study Practice
+                          {tr('Turn Today\'s Class into Self-Study Practice')}
                         </div>
                         <p className="text-[11px] leading-relaxed text-emerald-800">
-                          Carry slides, your personal notebook, and {privateLayer.stickies.length}{' '}
-                          sticky note{privateLayer.stickies.length === 1 ? '' : 's'} into Study Lab for flashcards &amp; mock exams.
+                          {tn(privateLayer.stickies.length, 'Carry slides, your personal notebook, and {n} sticky note into Study Lab for flashcards & mock exams.', 'Carry slides, your personal notebook, and {n} sticky notes into Study Lab for flashcards & mock exams.')}
                         </p>
                         <button
                           type="button"
@@ -1232,7 +1234,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                             <Target className="h-3.5 w-3.5" />
                           )}
                           <span>
-                            {creatingStudySpace ? 'Creating Study Lab...' : 'Continue in Study Lab'}
+                            {creatingStudySpace ? tr('Creating Study Lab...') : tr('Continue in Study Lab')}
                           </span>
                         </button>
                       </div>
@@ -1240,16 +1242,16 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
                     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-surface">
                       <div className="text-sm font-semibold text-slate-900">
-                        Personal Class Notebook
+                        {tr('Personal Class Notebook')}
                       </div>
                       <p className="text-xs text-slate-500">
-                        Saved privately on your device and included when you export your Study Pack.
+                        {tr('Saved privately on your device and included when you export your Study Pack.')}
                       </p>
                       <textarea
                         value={freeformNotebook}
                         onChange={(e) => handleNotebookChange(e.target.value)}
                         rows={8}
-                        placeholder="Jot down questions, key reminders, or formulas in your own words..."
+                        placeholder={tr('Jot down questions, key reminders, or formulas in your own words...')}
                         className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-[13px] text-slate-800 placeholder-slate-500 outline-none focus:border-emerald-700 focus:bg-white"
                       />
                     </div>
@@ -1257,7 +1259,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-surface">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-slate-900">
-                          Pinned Board Stickies
+                          {tr('Pinned Board Stickies')}
                         </span>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-slate-600">
                           {privateLayer.stickies.length}
@@ -1265,9 +1267,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       </div>
                       {privateLayer.stickies.length === 0 ? (
                         <p className="text-xs text-slate-500">
-                          Switch to <strong className="text-slate-700">My Notes</strong> and choose{' '}
-                          <strong className="text-slate-700">Sticky</strong> in the bottom dock to
-                          pin a personal note on the board.
+                          {tx('Switch to {myNotes} and choose {sticky} in the bottom dock to pin a personal note on the board.', { myNotes: <strong className="text-slate-700">{tr('My Notes')}</strong>, sticky: <strong className="text-slate-700">{tr('Sticky')}</strong> })}
                         </p>
                       ) : (
                         <ul className="space-y-1.5 text-xs text-slate-800">
@@ -1321,7 +1321,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           }`}
         >
           <Pen className="h-4 w-4" />
-          <span className="text-[11px]">Notes</span>
+          <span className="text-[11px]">{tr('Notes')}</span>
         </button>
         <button
           type="button"
@@ -1333,7 +1333,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           }`}
         >
           <Flame className="h-4 w-4" />
-          <span className="text-[11px]">Lost</span>
+          <span className="text-[11px]">{tr('Lost')}</span>
         </button>
         <button
           type="button"
@@ -1344,7 +1344,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs font-semibold text-emerald-800"
         >
           <MessageSquare className="h-4 w-4" />
-          <span className="text-[11px]">Tutor</span>
+          <span className="text-[11px]">{tr('Tutor')}</span>
         </button>
         <button
           type="button"
@@ -1355,7 +1355,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs font-semibold text-indigo-700"
         >
           <Users className="h-4 w-4" />
-          <span className="text-[11px]">Pulse</span>
+          <span className="text-[11px]">{tr('Pulse')}</span>
         </button>
         <button
           type="button"
@@ -1364,7 +1364,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           className="flex flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-40"
         >
           <BookOpen className="h-4 w-4" />
-          <span className="text-[11px]">Pack</span>
+          <span className="text-[11px]">{tr('Pack')}</span>
         </button>
       </nav>
 
@@ -1422,33 +1422,33 @@ export const StudentView: React.FC<StudentViewProps> = ({
       <CommandPaletteModal
         isOpen={showCommandPalette}
         onClose={() => setShowCommandPalette(false)}
-        placeholder="Jump to Watch/Notes, AI Tutor, Study Pack, or Study Lab..."
+        placeholder={tr('Jump to Watch/Notes, AI Tutor, Study Pack, or Study Lab...')}
         commands={[
           {
             id: 'st-watch',
-            label: 'Switch to Watch Mode (Read-Only Live View)',
-            group: 'Board Mode',
+            label: tr('Switch to Watch Mode (Read-Only Live View)'),
+            group: tr('Board Mode'),
             icon: <Eye className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool('view'),
           },
           {
             id: 'st-notes',
-            label: 'Switch to My Private Notes Layer',
-            description: 'Draw private ink & pin sticky notes only you see',
-            group: 'Board Mode',
+            label: tr('Switch to My Private Notes Layer'),
+            description: tr('Draw private ink & pin sticky notes only you see'),
+            group: tr('Board Mode'),
             icon: <Pen className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool(lastPrivateTool),
           },
           {
             id: 'st-lost',
-            label: 'Tap Lost on Board (Anonymous Signal)',
-            group: 'Live Interaction',
+            label: tr('Tap Lost on Board (Anonymous Signal)'),
+            group: tr('Live Interaction'),
             icon: <Flame className="h-3.5 w-3.5" />,
             onSelect: () => setStudentTool('student-lost-pin'),
           },
           {
             id: 'st-tutor',
-            label: 'Ask Socratic AI Tutor (Lasso Board Region)',
+            label: tr('Ask Socratic AI Tutor (Lasso Board Region)'),
             group: 'AI Support',
             icon: <Crop className="h-3.5 w-3.5" />,
             onSelect: () => {
@@ -1459,8 +1459,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
           },
           {
             id: 'st-intel',
-            label: 'View Translated Classroom Intelligence & Exam Signals',
-            group: 'Sidebar',
+            label: tr('View Translated Classroom Intelligence & Exam Signals'),
+            group: tr('Sidebar'),
             icon: <Radio className="h-3.5 w-3.5" />,
             onSelect: () => {
               setSidebarOpen(true);
@@ -1469,8 +1469,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
           },
           {
             id: 'st-pack',
-            label: 'Open Study Pack (Export Notes / PDF)',
-            group: 'Export & Study',
+            label: tr('Open Study Pack (Export Notes / PDF)'),
+            group: tr('Export & Study'),
             icon: <BookOpen className="h-3.5 w-3.5" />,
             onSelect: () => {
               if (!roomState.examLockActive) setShowStudyPack(true);
@@ -1480,9 +1480,9 @@ export const StudentView: React.FC<StudentViewProps> = ({
             ? [
                 {
                   id: 'st-study-lab',
-                  label: 'Continue Lesson in Personal Study Lab',
-                  description: 'Carry today’s board slides & your private stickies into Self-Study',
-                  group: 'Export & Study',
+                  label: tr('Continue Lesson in Personal Study Lab'),
+                  description: tr('Carry today’s board slides & your private stickies into Self-Study'),
+                  group: tr('Export & Study'),
                   icon: <Target className="h-3.5 w-3.5" />,
                   onSelect: () => void handleContinueInStudyLab(),
                 },
@@ -1490,8 +1490,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
             : []),
           {
             id: 'st-tour',
-            label: 'Open Student Companion Walkthrough',
-            group: 'Help',
+            label: tr('Open Student Companion Walkthrough'),
+            group: tr('Help'),
             shortcut: '?',
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
