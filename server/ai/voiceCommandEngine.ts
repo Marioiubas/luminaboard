@@ -210,6 +210,21 @@ const AND_VERB =
 const STYLE_WORDS =
   /(?:κόκκιν|κοκκιν|μπλε|πράσιν|πρασιν|μαύρ|μαυρ|πορτοκαλ|μωβ|καφέ|καφε|γκρι|άσπρ|ασπρ|λευκ|πάνω|πανω|κάτω|κατω|δεξιά|δεξια|αριστερά|αριστερα|στο κέντρο|στη μέση|μεγάλ|μεγαλ|μικρ|\bred\b|\bblue\b|\bgreen\b|\bblack\b|\borange\b|\bpurple\b|\bbig(?:ger)?\b|\blarge\b|\bsmall(?:er)?\b|top|bottom|\bleft\b|\bright\b|\bcent(?:er|re)\b)/i;
 
+const PLAIN_SHAPE =
+  /^(?:draw|make|add|put|σχεδίασε|σχεδιάσε|κάνε|ζωγράφισε|βάλε)\s+(?:(?:a|an|one|ένα|έναν|μια|μία)\s+)?(?:\S+\s+)?(?:circle|square|rectangle|box|triangle|oval|ellipse|arrow|line|diamond|κύκλο|τετράγωνο|ορθογώνιο|τρίγωνο|βέλος|γραμμή|ρόμβο|έλλειψη)(?=[\s,.!?]|$)/i;
+const DIAGRAM_WORDS =
+  /(?:\b(?:radius|diameter|angles?|tangent|chord|inscribed|forces?|graph|circuit)\b|ακτίνα|διάμετρο|γωνία|εφαπτομένη|χορδή|εγγεγραμμέν|δύναμ|γράφημα|κύκλωμα)/i;
+
+/**
+ * A rule matched, but the sentence says more than the rule can do: a "write" with a colour, size
+ * or place, or "draw a circle" (one plain shape, not a geometry diagram).
+ */
+export function ruleNeedsPlanner(text: string, kind: string): boolean {
+  if (kind === 'write_on_board') return STYLE_WORDS.test(text);
+  if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
+  return false;
+}
+
 export function needsPlanner(text: string): boolean {
   return MULTI_STEP.test(text) || AND_VERB.test(text);
 }
@@ -224,7 +239,7 @@ export interface VoicePlanResult {
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
   const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
-  const styled = ruled?.kind === 'write_on_board' && STYLE_WORDS.test(req.text);
+  const styled = ruled ? ruleNeedsPlanner(req.text, ruled.kind) : false;
   if (ruled && !styled) {
     return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
   }
