@@ -956,6 +956,17 @@ export type ClientWSMessage =
       type: 'live:notes_clear';
     }
   | {
+      /** Words the teacher said after the wake phrase ("Lumina, next slide"). */
+      type: 'live:command';
+      id: string;
+      text: string;
+      context?: VoiceCommandContext;
+    }
+  | {
+      type: 'board:page_delete';
+      pageId: string;
+    }
+  | {
       type: 'listener:dismiss_blindspot';
       blindSpotId: string;
     }
@@ -1093,6 +1104,11 @@ export type ServerWSMessage =
   | {
       type: 'live:notes_updated';
       liveNotes: LiveNotesState;
+    }
+  | {
+      /** Sent only to the teacher who spoke the command. */
+      type: 'live:command_result';
+      result: VoiceCommandResult;
     }
   | {
       type: 'board:laser';
@@ -1641,4 +1657,64 @@ export interface LiveNotesState {
   lastLatencyMs: number | null;
   /** Timestamp of the newest transcript segment already turned into notes. */
   processedUntil: number;
+}
+
+// ---------- Live lesson: voice commands ----------
+
+export type VoiceActionKind =
+  | 'next_slide'
+  | 'previous_slide'
+  | 'go_to_slide'
+  | 'new_slide'
+  | 'write_on_board'
+  | 'make_quiz'
+  | 'group_stickies'
+  | 'lesson_handout'
+  | 'start_timer'
+  | 'stop_timer'
+  | 'spotlight_student'
+  | 'share_with_class'
+  | 'show_notes'
+  | 'close'
+  | 'undo'
+  | 'pause_listening'
+  | 'end_live_lesson'
+  | 'confirm'
+  | 'cancel'
+  | 'none';
+
+export interface VoiceAction {
+  kind: VoiceActionKind;
+  /** go_to_slide: 1-based slide number. */
+  slideNumber?: number;
+  /** new_slide: optional title. */
+  title?: string;
+  /** write_on_board: the exact words to write. */
+  text?: string;
+  /** start_timer: length in seconds. */
+  seconds?: number;
+  /** spotlight_student: the name as spoken. */
+  studentName?: string;
+  /** make_quiz: what the quiz should cover, and how many questions. */
+  topic?: string;
+  questionCount?: number;
+  /** none: a short reason shown to the teacher. */
+  reply?: string;
+}
+
+/** What the teacher's screen knows that the server does not. */
+export interface VoiceCommandContext {
+  openArtifactTitle?: string;
+  pendingConfirmation?: string;
+}
+
+export interface VoiceCommandResult {
+  id: string;
+  heard: string;
+  action: VoiceAction;
+  /** rules = matched instantly without AI; ai = model picked it; offline = no AI key and no rule matched. */
+  source: 'rules' | 'ai' | 'offline';
+  latencyMs: number;
+  providerUsed: string | null;
+  error?: string;
 }

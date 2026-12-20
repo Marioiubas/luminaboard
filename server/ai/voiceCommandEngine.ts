@@ -1,0 +1,270 @@
+import { VoiceAction, VoiceActionKind } from '../../shared/types';
+import { runConfiguredJsonAI } from './providerRunner';
+
+/**
+ * Turns what the teacher said after "Lumina, ..." into one board action.
+ * Common commands are matched instantly by rules; anything else goes to the fast model,
+ * which may only pick from the fixed action list below.
+ */
+
+const KINDS: VoiceActionKind[] = [
+  'next_slide',
+  'previous_slide',
+  'go_to_slide',
+  'new_slide',
+  'write_on_board',
+  'make_quiz',
+  'group_stickies',
+  'lesson_handout',
+  'start_timer',
+  'stop_timer',
+  'spotlight_student',
+  'share_with_class',
+  'show_notes',
+  'close',
+  'undo',
+  'pause_listening',
+  'end_live_lesson',
+  'confirm',
+  'cancel',
+  'none',
+];
+
+const NUMBER_WORDS: Record<string, number> = {
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, half: 0.5,
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, last: -1,
+};
+
+function toNumber(word: string | undefined): number | null {
+  if (!word) return null;
+  const w = word.toLowerCase();
+  if (/^\d+(\.\d+)?$/.test(w)) return Number(w);
+  return w in NUMBER_WORDS ? NUMBER_WORDS[w] : null;
+}
+
+const NUM = '(\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|half)';
+
+export function normalizeCommand(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[“”"]/g, '')
+    .replace(/[.!?,;:]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^(please|can you|could you|would you|now|okay|ok|and|then|um|uh)\s+/g, '')
+    .replace(/^(please|can you|could you|would you)\s+/g, '')
+    .replace(/\s+please$/, '')
+    .trim();
+}
+
+/** Instant match for the commands teachers use most. Returns null when the model should decide. */
+export function matchVoiceRule(raw: string): VoiceAction | null {
+  const t = normalizeCommand(raw);
+  if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
+
+  if (/^(yes|yeah|yep|confirm|confirmed|do it|go ahead|send it|ok send it|okay send it|share it|correct)$/.test(t)) {
+    return { kind: 'confirm' };
+  }
+  if (/^(no|nope|cancel|cancel that|never ?mind|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
+
+  if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
+
+  if (/^((go|move|skip) (on )?to )?(the )?next (slide|page)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
+    return { kind: 'next_slide' };
+  }
+  const goToOrdinal = t.match(/^(go to|show|open|jump to) (the )?(first|second|third|fourth|fifth|last) (slide|page)$/);
+  if (goToOrdinal) {
+    const n = toNumber(goToOrdinal[3]);
+    if (n) return { kind: 'go_to_slide', slideNumber: n };
+  }
+  if (/^((go|move) (back )?to )?(the )?(previous|last|prior) (slide|page)$|^(go )?back( one slide)?$|^previous$/.test(t)) {
+    return { kind: 'previous_slide' };
+  }
+  const goTo = t.match(new RegExp(`^(go to|show|open|jump to|switch to) (slide|page) (number )?${NUM}$`));
+  if (goTo) {
+    const n = toNumber(goTo[4]);
+    if (n && n >= 1) return { kind: 'go_to_slide', slideNumber: Math.round(n) };
+  }
+
+  const newSlide = t.match(/^(make |add |create |give me |start )?(a )?(new|blank|fresh|empty) (slide|page)( called (.+)| titled (.+)| for (.+)| about (.+))?$/);
+  if (newSlide) {
+    const title = (newSlide[6] || newSlide[7] || newSlide[8] || newSlide[9] || '').trim();
+    return title ? { kind: 'new_slide', title: capitalize(title).slice(0, 80) } : { kind: 'new_slide' };
+  }
+
+  if (/^(stop|cancel|clear|end|reset) (the )?timer$/.test(t)) return { kind: 'stop_timer' };
+  const timer =
+    t.match(new RegExp(`^(start |set |put on |give them |give us )?(a |an )?${NUM}[ -](minute|min|second|sec)s?( timer| countdown)?$`)) ||
+    t.match(new RegExp(`^(start |set )?(a )?(timer|countdown) (for )?${NUM} (minute|min|second|sec)s?$`));
+  if (timer) {
+    const numWord = timer[3] && !/timer|countdown/.test(timer[3]) ? timer[3] : timer[5];
+    const unit = timer[3] && !/timer|countdown/.test(timer[3]) ? timer[4] : timer[6];
+    const n = toNumber(numWord);
+    if (n && n > 0) {
+      const seconds = Math.round(/^sec/.test(unit) ? n : n * 60);
+      return { kind: 'start_timer', seconds: Math.min(seconds, 3 * 3600) };
+    }
+  }
+
+  if (/^(pause|stop|mute) (listening|the mic|the microphone|recording)$|^stop listening for now$/.test(t)) {
+    return { kind: 'pause_listening' };
+  }
+  if (/^(end|stop|finish) (the )?(live )?(lesson|class|session)$/.test(t)) return { kind: 'end_live_lesson' };
+
+  if (/^(show|open|go to) (me )?(the )?(live )?notes( slide)?$/.test(t)) return { kind: 'show_notes' };
+  if (/^(close|hide|dismiss|exit)( (this|that|it|the (quiz|handout|window|panel|popup|results)))?$/.test(t)) return { kind: 'close' };
+
+  if (/^(group|sort|cluster|organi[sz]e) (the |these |all the |our )?(sticky notes|stickies|sticky|post[- ]?its|notes on this slide|ideas)$/.test(t)) {
+    return { kind: 'group_stickies' };
+  }
+  if (/^(make|create|build|write|turn this into|generate) (a |the )?(lesson )?handout$|^handout$/.test(t)) {
+    return { kind: 'lesson_handout' };
+  }
+
+  const quiz = t.match(
+    /^(?:let'?s |let us )?(?:make|give|create|start|run|do|have|set)(?: them| us| me| the class)?(?: a| an)?(?: quick| short| little| pop)?(?: (\S+)[ -]question)?(?: quick| short| little| pop)? (quiz|test|quick test|check for understanding|exit ticket)(?: (?:on|about|for) (.+))?$/
+  );
+  if (quiz) {
+    const n = toNumber(quiz[1]);
+    const topic = quiz[3]?.trim();
+    const action: VoiceAction = { kind: 'make_quiz' };
+    if (n && n >= 1) action.questionCount = Math.min(15, Math.round(n));
+    if (topic && !/^(this|that|it|what we did|today|this lesson|the lesson)$/.test(topic)) action.topic = topic.slice(0, 160);
+    return action;
+  }
+
+  const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
+    || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
+  if (write) {
+    const text = capitalize(write[1].trim().replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
+    if (text && !/^(on|onto|to) the board$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
+  }
+
+  return null;
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export const VOICE_SYSTEM_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
+The teacher said a command after the wake word "Lumina". Pick exactly ONE action from this list and fill its fields.
+
+Actions:
+- next_slide | previous_slide
+- go_to_slide {slideNumber: 1-based}
+- new_slide {title?}
+- write_on_board {text}: the exact words the teacher wants written, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP").
+- make_quiz {topic?, questionCount?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students.
+- group_stickies: group or sort the sticky notes on this slide by theme.
+- lesson_handout: turn the board into a handout, summary sheet or study notes.
+- start_timer {seconds}
+- stop_timer
+- spotlight_student {studentName}: show one student's work to the class.
+- share_with_class: send what is open on the teacher's screen to the students.
+- show_notes: open the live notes slide.
+- close: close whatever window is open on the teacher's screen (quiz, handout, grouping panel).
+- undo: take back the last change.
+- pause_listening | end_live_lesson
+- confirm | cancel: answer to a pending question ("yes", "send it", "no").
+- none {reply}: the words are not a board command (chatting, teaching content, unclear). reply = under 12 words saying what you can do.
+
+Rules:
+- Only use the actions above. Never invent new ones.
+- Speech recognition makes mistakes: read for intent ("next lied" = next slide, "quiz me" = make_quiz).
+- If a slide number is out of range, still return it; the app will check.
+- Match student names against the class list when one is given; use the closest name.
+- Commands may be in any language; fields like text and title stay in the teacher's language.
+
+Reply with JSON only: {"action": {"kind": "...", ...fields}}`;
+
+export interface VoiceCommandRequest {
+  text: string;
+  slideCount: number;
+  currentSlide: number;
+  slideTitles: string[];
+  studentNames: string[];
+  openArtifactTitle?: string;
+  pendingConfirmation?: string;
+  subject?: string;
+}
+
+export function sanitizeVoiceAction(input: unknown): VoiceAction {
+  const src = (input && typeof input === 'object' ? (input as Record<string, unknown>) : {}) as Record<string, unknown>;
+  const action = (src.action && typeof src.action === 'object' ? src.action : src) as Record<string, unknown>;
+  const kind = KINDS.includes(action.kind as VoiceActionKind) ? (action.kind as VoiceActionKind) : 'none';
+  const out: VoiceAction = { kind };
+  const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+  const num = (v: unknown) => {
+    const n = typeof v === 'string' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+  };
+  if (kind === 'go_to_slide') {
+    const n = num(action.slideNumber);
+    if (n === undefined) return { kind: 'none', reply: 'Which slide number?' };
+    out.slideNumber = Math.round(n);
+  }
+  if (kind === 'new_slide') out.title = str(action.title, 80);
+  if (kind === 'write_on_board') {
+    out.text = str(action.text, 400);
+    if (!out.text) return { kind: 'none', reply: 'What should I write?' };
+  }
+  if (kind === 'make_quiz') {
+    out.topic = str(action.topic, 160);
+    const n = num(action.questionCount);
+    if (n !== undefined) out.questionCount = Math.max(1, Math.min(15, Math.round(n)));
+  }
+  if (kind === 'start_timer') {
+    const n = num(action.seconds);
+    if (!n || n <= 0) return { kind: 'none', reply: 'How long should the timer run?' };
+    out.seconds = Math.min(Math.round(n), 3 * 3600);
+  }
+  if (kind === 'spotlight_student') {
+    out.studentName = str(action.studentName, 80);
+    if (!out.studentName) return { kind: 'none', reply: 'Whose work should I show?' };
+  }
+  if (kind === 'none') out.reply = str(action.reply, 120) || 'I can change slides, write, run timers, quizzes and more.';
+  return out;
+}
+
+export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
+  action: VoiceAction;
+  source: 'rules' | 'ai' | 'offline';
+  providerUsed: string | null;
+}> {
+  const ruled = matchVoiceRule(req.text);
+  if (ruled) return { action: ruled, source: 'rules', providerUsed: null };
+
+  const userPrompt = [
+    req.subject ? `Subject: ${req.subject}` : '',
+    `Slides: ${req.slideCount} (on slide ${req.currentSlide})`,
+    req.slideTitles.length ? `Slide titles: ${req.slideTitles.map((t, i) => `${i + 1}. ${t}`).join(' | ')}` : '',
+    req.studentNames.length ? `Students: ${req.studentNames.join(', ')}` : 'Students: none joined',
+    req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
+    req.pendingConfirmation ? `Waiting for the teacher to confirm: ${req.pendingConfirmation}` : '',
+    '',
+    `Teacher said: "Lumina, ${req.text}"`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const ai = await runConfiguredJsonAI({
+    systemPrompt: VOICE_SYSTEM_PROMPT,
+    userPrompt,
+    maxTokens: 200,
+    fast: true,
+    timeoutMs: 8000,
+  });
+  if (!ai) {
+    return {
+      action: {
+        kind: 'none',
+        reply: 'Without an AI key I know: next slide, new slide, timer, undo, write …',
+      },
+      source: 'offline',
+      providerUsed: null,
+    };
+  }
+  return { action: sanitizeVoiceAction(ai.raw), source: 'ai', providerUsed: ai.providerUsed };
+}

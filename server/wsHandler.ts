@@ -3,6 +3,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
+import { interpretVoiceCommand } from './ai/voiceCommandEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 
 const MAX_WS_PER_IP = 60;
@@ -12,6 +13,20 @@ interface ClientMeta {
   role: UserRole;
   clientId: string;
   name: string;
+}
+
+/** At most 30 voice commands per room per minute (each may call the AI). */
+const voiceCommandLog = new Map<string, number[]>();
+function allowVoiceCommand(roomCode: string): boolean {
+  const now = Date.now();
+  const recent = (voiceCommandLog.get(roomCode) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 30) {
+    voiceCommandLog.set(roomCode, recent);
+    return false;
+  }
+  recent.push(now);
+  voiceCommandLog.set(roomCode, recent);
+  return true;
 }
 
 export function attachWebSocketServer(server: http.Server): WebSocketServer {
@@ -626,6 +641,77 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         case 'live:notes_clear': {
           if (!isTeacher) return;
           liveNotes.clear(roomCode);
+          break;
+        }
+        case 'live:command': {
+          if (!isTeacher) return;
+          if (typeof msg.text !== 'string' || typeof msg.id !== 'string') return;
+          const text = msg.text.trim().slice(0, 300);
+          const id = msg.id.slice(0, 64);
+          const started = Date.now();
+          if (!allowVoiceCommand(roomCode)) {
+            send(ws, {
+              type: 'live:command_result',
+              result: {
+                id,
+                heard: text,
+                action: { kind: 'none', reply: 'Too many commands at once. Try again in a moment.' },
+                source: 'rules',
+                latencyMs: 0,
+                providerUsed: null,
+              },
+            });
+            return;
+          }
+          const current = roomManager.getRoom(roomCode);
+          if (!current) return;
+          const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
+          const pageIdx = current.pages.findIndex((p) => p.id === current.currentPageId);
+          interpretVoiceCommand({
+            text,
+            slideCount: current.pages.length,
+            currentSlide: pageIdx + 1,
+            slideTitles: current.pages.slice(0, 40).map((p) => p.title.slice(0, 60)),
+            studentNames: current.students.slice(0, 80).map((st) => st.name.slice(0, 40)),
+            openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
+            pendingConfirmation:
+              typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
+            subject: current.subject,
+          })
+            .then(({ action, source, providerUsed }) => {
+              send(ws, {
+                type: 'live:command_result',
+                result: { id, heard: text, action, source, providerUsed, latencyMs: Date.now() - started },
+              });
+            })
+            .catch((err: unknown) => {
+              console.warn('[voice] command failed:', err instanceof Error ? err.message : err);
+              send(ws, {
+                type: 'live:command_result',
+                result: {
+                  id,
+                  heard: text,
+                  action: { kind: 'none', reply: 'Lumina could not reach the AI. Try again or use the buttons.' },
+                  source: 'ai',
+                  providerUsed: null,
+                  latencyMs: Date.now() - started,
+                  error: 'AI unavailable',
+                },
+              });
+            });
+          break;
+        }
+        case 'board:page_delete': {
+          if (!isTeacher) return;
+          const pages = roomManager.deletePage(roomCode, msg.pageId);
+          if (pages) {
+            broadcastToRoom(roomCode, {
+              type: 'board:page_sync',
+              page: pages.current,
+              currentPageId: pages.current.id,
+              pages: pages.all,
+            });
+          }
           break;
         }
         case 'listener:intelligence_update': {

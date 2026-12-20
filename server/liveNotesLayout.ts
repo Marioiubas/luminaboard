@@ -227,11 +227,13 @@ export function renderLiveNotesPages(
         elements.push(text);
       });
 
+    // Keep anything the teacher drew or wrote on the notes slide; only Lumina's own elements are redrawn.
+    const teacherAdded = prev ? prev.elements.filter((el) => !el.id.startsWith('ln-')) : [];
     pages.push({
       id: pageId,
       title,
       background: prev?.background || 'white',
-      elements,
+      elements: [...elements, ...teacherAdded],
       createdAt: prev?.createdAt || now,
     });
   }

@@ -19,6 +19,7 @@ import {
   TemplateId,
   TextElement,
   TimelineSnapshot,
+  VoiceCommandResult,
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
 import { loadAISettings, saveAISettings } from '../utils/aiSettingsStorage';
@@ -35,6 +36,8 @@ import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/p
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
+import { splitWakePhrase } from '../utils/wakePhrase';
+import { VoiceCommandToasts, VoiceToast } from './VoiceCommandToasts';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
@@ -121,6 +124,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     quizResults,
     remoteCursors,
     lastRtcSignal,
+    voiceResult,
     send,
   } = useClassroomSocket({
     roomCode,
@@ -229,12 +233,139 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       },
     });
   };
+  // ---------- Voice commands: "Lumina, next slide" ----------
+  const [voiceToasts, setVoiceToasts] = useState<VoiceToast[]>([]);
+  const voiceToastsRef = useRef<VoiceToast[]>([]);
+  voiceToastsRef.current = voiceToasts;
+  const voiceUndoRef = useRef(new Map<string, () => void>());
+  const voiceConfirmRef = useRef(new Map<string, () => void>());
+  const lastVoiceUndoIdRef = useRef<string | null>(null);
+  const voiceTimersRef = useRef(new Map<string, number>());
+  /** Set when the teacher said only "Lumina": the next sentence is the command. */
+  const [commandArmedUntil, setCommandArmedUntil] = useState(0);
+  const commandArmedUntilRef = useRef(0);
+  commandArmedUntilRef.current = commandArmedUntil;
+  const [confirmSends, setConfirmSends] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lumina.voiceConfirmSends') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const changeConfirmSends = (value: boolean) => {
+    setConfirmSends(value);
+    try {
+      window.localStorage.setItem('lumina.voiceConfirmSends', value ? '1' : '0');
+    } catch {
+      // storage unavailable
+    }
+  };
+  const removeVoiceToast = useCallback((id: string) => {
+    const timer = voiceTimersRef.current.get(id);
+    if (timer) window.clearTimeout(timer);
+    voiceTimersRef.current.delete(id);
+    voiceConfirmRef.current.delete(id);
+    setVoiceToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+  const patchVoiceToast = useCallback(
+    (id: string, patch: Partial<VoiceToast>) => {
+      setVoiceToasts((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+      const status = patch.status;
+      if (!status || status === 'thinking') return;
+      const old = voiceTimersRef.current.get(id);
+      if (old) window.clearTimeout(old);
+      // Results fade on their own; a pending confirmation waits longer, then counts as cancelled.
+      const ms = status === 'confirm' ? 30000 : status === 'done' && patch.canUndo ? 10000 : 7000;
+      voiceTimersRef.current.set(id, window.setTimeout(() => removeVoiceToast(id), ms));
+    },
+    [removeVoiceToast]
+  );
+  useEffect(
+    () => () => {
+      voiceTimersRef.current.forEach((t) => window.clearTimeout(t));
+    },
+    []
+  );
+  const roomStateRef = useRef(roomState);
+  roomStateRef.current = roomState;
+  const openedArtifactTitleRef = useRef<string | undefined>(undefined);
+  const sendVoiceCommand = (command: string) => {
+    const text = command.trim();
+    if (!text) return;
+    const id = `vc-${Math.random().toString(36).slice(2, 10)}`;
+    const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
+    setVoiceToasts((prev) => [
+      ...prev.slice(-2),
+      { id, heard: text, status: 'thinking', title: 'Working on it…', createdAt: Date.now() },
+    ]);
+    send({
+      type: 'live:command',
+      id,
+      text,
+      context: { openArtifactTitle: openedArtifactTitleRef.current, pendingConfirmation: pending?.title },
+    });
+    // If the answer never comes (connection dropped), don't leave a spinner forever.
+    voiceTimersRef.current.set(
+      id,
+      window.setTimeout(() => {
+        const t = voiceToastsRef.current.find((x) => x.id === id);
+        if (t?.status === 'thinking') {
+          patchVoiceToast(id, { status: 'error', title: 'No answer from Lumina', detail: 'Check the connection and try again.' });
+        }
+      }, 15000)
+    );
+  };
+  /** Every final sentence goes through here: lesson speech to the notes, "Lumina, ..." to commands. */
+  const handleHeard = (text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const split = splitWakePhrase(clean);
+    if (!split) {
+      if (commandArmedUntilRef.current > Date.now()) {
+        setCommandArmedUntil(0);
+        setLastHeard(clean);
+        sendVoiceCommand(clean);
+        return;
+      }
+      pushTeacherSpeech(clean);
+      return;
+    }
+    if (split.before) pushTeacherSpeech(split.before);
+    if (split.command) {
+      setCommandArmedUntil(0);
+      setLastHeard(`Lumina, ${split.command}`);
+      sendVoiceCommand(split.command);
+    } else {
+      setCommandArmedUntil(Date.now() + 8000);
+    }
+  };
+  useEffect(() => {
+    if (!commandArmedUntil) return;
+    const timer = window.setTimeout(() => setCommandArmedUntil(0), Math.max(0, commandArmedUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [commandArmedUntil]);
+  const runVoiceActionRef = useRef<((r: VoiceCommandResult) => void) | null>(null);
+  const handledVoiceIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
+    handledVoiceIdsRef.current.add(voiceResult.id);
+    const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
+    if (pendingTimer) window.clearTimeout(pendingTimer);
+    runVoiceActionRef.current?.(voiceResult);
+  }, [voiceResult]);
+
   const liveSpeech = useLiveSpeech({
     active: liveOn,
     paused: livePaused,
     lang: speechLang,
-    onFinal: pushTeacherSpeech,
+    onFinal: handleHeard,
   });
+  const wakeInInterim = liveSpeech.interim ? splitWakePhrase(liveSpeech.interim) : null;
+  const commandText: string | null = wakeInInterim
+    ? wakeInInterim.command
+    : commandArmedUntil > 0
+      ? liveSpeech.interim
+      : null;
   const setLiveLesson = (enabled: boolean) => {
     setLivePaused(false);
     if (!enabled) setLastHeard('');
@@ -389,7 +520,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     action: AIAction,
     capture: CaptureResult,
     customPrompt = ''
-  ) => {
+  ): Promise<AIArtifact | null> => {
     setAiLoading(action);
     setAiError(null);
     try {
@@ -417,8 +548,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       send({ type: 'ai:publish_artifact', artifact: data.artifact });
       setLassoState(null);
       setOpenedArtifactId(data.artifact.id);
+      return data.artifact;
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'AI generation failed');
+      return null;
     } finally {
       setAiLoading(null);
     }
@@ -888,6 +1021,301 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     createSnapshot(currentPage.title, true);
     send({ type: 'board:page_add', background: currentPage.background });
     setOpenHeaderMenu(null);
+  };
+
+  // ---------- Voice commands: run what Lumina understood ----------
+  openedArtifactTitleRef.current = openedArtifact?.title;
+
+  const liveNotesText = (): string => {
+    const doc = roomState.liveNotes?.doc;
+    if (!doc || doc.sections.length === 0) return '';
+    return [
+      doc.title,
+      ...doc.sections.map((sec) => [sec.heading, ...sec.points.map((pt) => `- ${pt}`), ...sec.formulas].join('\n')),
+    ].join('\n\n');
+  };
+
+  /** Deletes any slide that did not exist before (used to undo new slides and spotlights). */
+  const removeSlidesAddedSince = (beforeIds: Set<string>, returnTo: string) => {
+    const latest = roomStateRef.current;
+    if (!latest) return;
+    latest.pages
+      .filter((p) => !beforeIds.has(p.id))
+      .forEach((p) => send({ type: 'board:page_delete', pageId: p.id }));
+    if (latest.pages.some((p) => p.id === returnTo)) send({ type: 'board:page_switch', pageId: returnTo });
+  };
+
+  const findMiniBoardStudent = (spoken: string): { clientId: string; name: string } | null => {
+    const norm = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/'s\b/g, '').trim();
+    const target = norm(spoken);
+    if (!target) return null;
+    const distance = (a: string, b: string) => {
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+      for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++)
+        for (let j = 1; j <= b.length; j++)
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return dp[a.length][b.length];
+    };
+    let best: { clientId: string; name: string; score: number } | null = null;
+    for (const [clientId, mb] of Object.entries(roomState.miniBoards)) {
+      const name = norm(mb.studentName || '');
+      if (!name) continue;
+      const first = name.split(/\s+/)[0];
+      const score =
+        name === target ? 0 : first === target || name.startsWith(target) || target.startsWith(first) ? 1 : name.includes(target) ? 2 : distance(first, target.split(/\s+/)[0]) <= 2 ? 3 : 99;
+      if (score < 99 && (!best || score < best.score)) best = { clientId, name: mb.studentName, score };
+    }
+    return best ? { clientId: best.clientId, name: best.name } : null;
+  };
+
+  runVoiceActionRef.current = (result: VoiceCommandResult) => {
+    const id = result.id;
+    const a = result.action;
+    const pageIds = roomState.pages.map((p) => p.id);
+    const here = currentPage.id;
+    const done = (title: string, undo?: () => void, detail?: string) => {
+      if (undo) {
+        voiceUndoRef.current.set(id, undo);
+        lastVoiceUndoIdRef.current = id;
+      }
+      patchVoiceToast(id, { status: 'done', title, detail, canUndo: Boolean(undo) });
+    };
+    const info = (title: string, detail?: string) => patchVoiceToast(id, { status: 'info', title, detail });
+    /** Anything that reaches students waits for a yes when the teacher asked for that. */
+    const sendingToStudents = (question: string, label: string, run: () => void) => {
+      if (!confirmSends) {
+        run();
+        return;
+      }
+      voiceConfirmRef.current.set(id, run);
+      patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label });
+    };
+    const goTo = (pageId: string, title: string) => {
+      if (pageId === here) {
+        info(`Already on “${roomState.pages.find((p) => p.id === pageId)?.title || 'that slide'}”`);
+        return;
+      }
+      switchToPage(pageId);
+      done(title, () => send({ type: 'board:page_switch', pageId: here }));
+    };
+
+    if (result.error && a.kind === 'none') {
+      patchVoiceToast(id, { status: 'error', title: a.reply || 'Something went wrong', detail: result.error });
+      return;
+    }
+
+    switch (a.kind) {
+      case 'next_slide': {
+        if (currentPageIndex >= pageIds.length - 1) return info('This is the last slide', 'Say “Lumina, new slide” to add one.');
+        return goTo(pageIds[currentPageIndex + 1], `Slide ${currentPageIndex + 2}: ${roomState.pages[currentPageIndex + 1].title}`);
+      }
+      case 'previous_slide': {
+        if (currentPageIndex <= 0) return info('This is the first slide');
+        return goTo(pageIds[currentPageIndex - 1], `Slide ${currentPageIndex}: ${roomState.pages[currentPageIndex - 1].title}`);
+      }
+      case 'go_to_slide': {
+        const n = a.slideNumber === -1 ? pageIds.length : a.slideNumber || 0;
+        if (n < 1 || n > pageIds.length) return info(`There is no slide ${n}`, `This lesson has ${pageIds.length} slides.`);
+        return goTo(pageIds[n - 1], `Slide ${n}: ${roomState.pages[n - 1].title}`);
+      }
+      case 'new_slide': {
+        const before = new Set(pageIds);
+        createSnapshot(currentPage.title, true);
+        send({ type: 'board:page_add', title: a.title, background: currentPage.background });
+        return done(a.title ? `Added slide “${a.title}”` : 'Added a new slide', () => removeSlidesAddedSince(before, here));
+      }
+      case 'write_on_board': {
+        const text = (a.text || '').trim();
+        const words = text.split(/\s+/);
+        const lines: string[] = [];
+        for (const w of words) {
+          const last = lines[lines.length - 1];
+          if (last && (last + ' ' + w).length <= 46) lines[lines.length - 1] = `${last} ${w}`;
+          else lines.push(w);
+        }
+        const fontSize = lines.length > 4 ? 26 : 32;
+        const w = Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24);
+        const h = lines.length * fontSize * 1.3 + 24;
+        const at = findOpenArea(currentPage.elements, w, h);
+        const element: TextElement = {
+          id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: at.x,
+          y: at.y,
+          text: lines.join('\n'),
+          color: activeColor,
+          fontSize,
+          fontWeight: 'normal',
+          createdAt: Date.now(),
+        };
+        send({ type: 'board:element_add', pageId: here, element });
+        return done('Wrote it on the board', () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+      }
+      case 'make_quiz': {
+        const count = a.questionCount || 5;
+        const topic = a.topic || roomState.liveNotes?.doc.title || currentPage.title;
+        const capture = getBoardContext();
+        const notes = liveNotesText();
+        const material = [notes, capture?.extractedText || ''].filter(Boolean).join('\n\n');
+        if (!material.trim() && !a.topic) {
+          return info('Nothing to quiz on yet', 'Teach for a bit, or say the topic: “Lumina, quiz on fractions”.');
+        }
+        return sendingToStudents(`Make a ${count}-question quiz on “${topic}” and send it to students?`, 'Make quiz', async () => {
+          patchVoiceToast(id, { status: 'thinking', title: `Writing a ${count}-question quiz…` });
+          const artifact = await runAIGeneration(
+            'quiz',
+            { imageDataUrl: capture?.imageDataUrl || '', extractedText: material },
+            `Write a ${count}-question check-for-understanding quiz on: ${topic}. Use only what was taught.`
+          );
+          if (!artifact) {
+            patchVoiceToast(id, { status: 'error', title: 'Couldn’t make the quiz', detail: 'Try again, or use the AI tab.' });
+            return;
+          }
+          done(`Quiz ready: ${artifact.title}`, () => {
+            send({ type: 'ai:delete_artifact', artifactId: artifact.id });
+            setOpenedArtifactId(null);
+          });
+        });
+      }
+      case 'group_stickies': {
+        const stickies = currentPage.elements.filter((el) => el.kind === 'text' && el.boxColor).length;
+        if (stickies < 2) return info('Not enough sticky notes on this slide', 'Group needs at least 2 sticky notes.');
+        openStickyGrouping();
+        return done(`Grouping ${stickies} sticky notes`, () => setClusterPageId(null));
+      }
+      case 'lesson_handout': {
+        setShowHandout(true);
+        return done('Opened the lesson handout', () => setShowHandout(false));
+      }
+      case 'start_timer': {
+        const sec = a.seconds || 60;
+        const prev = roomState.classTimer;
+        const label = sec % 60 === 0 ? `${sec / 60} min` : `${sec} sec`;
+        send({ type: 'timer:set', label: `${label} timer`, durationSeconds: sec, autoStart: true });
+        return done(`Started a ${label} timer`, () => {
+          if (prev) send({ type: 'timer:set', label: prev.label, durationSeconds: prev.remainingSeconds, autoStart: prev.running });
+          else send({ type: 'timer:clear' });
+        });
+      }
+      case 'stop_timer': {
+        const prev = roomState.classTimer;
+        if (!prev) return info('No timer is running');
+        send({ type: 'timer:clear' });
+        const left = prev.endsAt ? Math.max(1, Math.round((prev.endsAt - Date.now()) / 1000)) : prev.remainingSeconds;
+        return done('Stopped the timer', () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
+      }
+      case 'spotlight_student': {
+        const match = findMiniBoardStudent(a.studentName || '');
+        if (!match) {
+          const names = Object.values(roomState.miniBoards).map((mb) => mb.studentName).filter(Boolean);
+          return info(
+            `No mini-board from “${a.studentName}”`,
+            names.length ? `Mini-boards: ${names.slice(0, 6).join(', ')}` : 'Open Mini-boards so students can send their work.'
+          );
+        }
+        return sendingToStudents(`Show ${match.name}’s work to the whole class?`, 'Show', () => {
+          const before = new Set(roomStateRef.current?.pages.map((p) => p.id) || pageIds);
+          createSnapshot(currentPage.title, true);
+          send({ type: 'miniboard:spotlight', studentClientId: match.clientId, anonymous: false });
+          done(`Showing ${match.name}’s work`, () => removeSlidesAddedSince(before, here));
+        });
+      }
+      case 'share_with_class': {
+        if (!openedArtifact) return info('Nothing open to share', 'Open a quiz or handout first, then say “share this”.');
+        const art = openedArtifact;
+        const prevActive = roomState.activeArtifactId;
+        return sendingToStudents(`Send “${art.title}” to every student?`, 'Send', () => {
+          send({ type: 'ai:focus_artifact', artifactId: art.id });
+          done(`Sent “${art.title}” to students`, () => send({ type: 'ai:focus_artifact', artifactId: prevActive || null }));
+        });
+      }
+      case 'show_notes': {
+        const first = roomState.liveNotes?.pageIds.find((pid) => pageIds.includes(pid));
+        if (!first) return info('No notes slide yet', 'Notes appear once Lumina hears some teaching.');
+        return goTo(first, 'Showing the live notes');
+      }
+      case 'close': {
+        if (openedArtifactId) {
+          const reopen = openedArtifactId;
+          setOpenedArtifactId(null);
+          return done('Closed it', () => setOpenedArtifactId(reopen));
+        }
+        if (showHandout) {
+          setShowHandout(false);
+          return done('Closed the handout', () => setShowHandout(true));
+        }
+        if (clusterPageId) {
+          const reopen = clusterPageId;
+          setClusterPageId(null);
+          return done('Closed sticky grouping', () => setClusterPageId(reopen));
+        }
+        return info('Nothing is open');
+      }
+      case 'undo': {
+        const lastId = lastVoiceUndoIdRef.current;
+        const undo = lastId ? voiceUndoRef.current.get(lastId) : undefined;
+        if (lastId && undo) {
+          undo();
+          voiceUndoRef.current.delete(lastId);
+          lastVoiceUndoIdRef.current = null;
+          const what = voiceToastsRef.current.find((t) => t.id === lastId)?.title;
+          if (what) patchVoiceToast(lastId, { status: 'info', title: `Undone: ${what}`, canUndo: false });
+          return done(what ? `Undid “${what}”` : 'Undid the last voice action');
+        }
+        send({ type: 'board:undo', pageId: here });
+        return done('Undid the last change on this slide');
+      }
+      case 'pause_listening': {
+        setLivePaused(true);
+        return done('Paused listening', () => setLivePaused(false), 'Press Resume to start again.');
+      }
+      case 'end_live_lesson': {
+        setLiveLesson(false);
+        return done('Ended the live lesson', () => setLiveLesson(true), 'Your notes are kept.');
+      }
+      case 'confirm':
+      case 'cancel': {
+        const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm' && t.id !== id);
+        removeVoiceToast(id);
+        if (!pending) {
+          setVoiceToasts((prev) => [
+            ...prev.slice(-2),
+            { id, heard: result.heard, status: 'info', title: 'Nothing is waiting for an answer', createdAt: Date.now() },
+          ]);
+          patchVoiceToast(id, { status: 'info' });
+          return;
+        }
+        if (a.kind === 'confirm') confirmVoiceToast(pending.id);
+        else cancelVoiceToast(pending.id);
+        return;
+      }
+      default:
+        return info(a.reply || 'That isn’t a board command', 'Open “Voice commands” in the Live lesson panel for ideas.');
+    }
+  };
+
+  const confirmVoiceToast = (toastId: string) => {
+    const run = voiceConfirmRef.current.get(toastId);
+    voiceConfirmRef.current.delete(toastId);
+    if (!run) return;
+    patchVoiceToast(toastId, { status: 'thinking', title: 'On it…' });
+    run();
+  };
+  const cancelVoiceToast = (toastId: string) => {
+    const t = voiceToastsRef.current.find((x) => x.id === toastId);
+    voiceConfirmRef.current.delete(toastId);
+    if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: 'Cancelled. Nothing was sent.' });
+    else removeVoiceToast(toastId);
+  };
+  const undoVoiceToast = (toastId: string) => {
+    const undo = voiceUndoRef.current.get(toastId);
+    if (!undo) return;
+    undo();
+    voiceUndoRef.current.delete(toastId);
+    if (lastVoiceUndoIdRef.current === toastId) lastVoiceUndoIdRef.current = null;
+    const t = voiceToastsRef.current.find((x) => x.id === toastId);
+    patchVoiceToast(toastId, { status: 'info', title: `Undone: ${t?.title || 'last action'}`, canUndo: false });
   };
 
   const toggleHeaderMenu = (menu: 'class' | 'controls' | 'slides') => {
@@ -1698,13 +2126,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   const first = roomState.liveNotes?.pageIds[0];
                   if (first && roomState.pages.some((p) => p.id === first)) switchToPage(first);
                 }}
-                onTypeLine={pushTeacherSpeech}
+                onTypeLine={handleHeard}
                 onEditDoc={(doc) => send({ type: 'live:notes_set_doc', doc })}
                 onClear={() => send({ type: 'live:notes_clear' })}
                 viewingNotesSlide={roomState.liveNotes.pageIds.includes(currentPage.id)}
+                commandText={commandText}
+                confirmSends={confirmSends}
+                onConfirmSendsChange={changeConfirmSends}
               />
             </div>
           )}
+
+          <VoiceCommandToasts
+            toasts={voiceToasts}
+            onUndo={undoVoiceToast}
+            onConfirm={confirmVoiceToast}
+            onDismiss={cancelVoiceToast}
+          />
 
           <div className="pointer-events-none absolute bottom-3 inset-x-4 flex justify-center z-40">
             <TeacherToolbar

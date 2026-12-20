@@ -9,6 +9,7 @@ import {
   MicOff,
   Pause,
   Play,
+  Sparkles,
   Square,
   Trash2,
   X,
@@ -47,7 +48,26 @@ interface Props {
   onClear: () => void;
   /** True while the teacher is looking at the Live notes slide itself. */
   viewingNotesSlide?: boolean;
+  /** Words heard after "Lumina" while a command is being spoken; null when no command is in progress. */
+  commandText?: string | null;
+  /** Ask before anything is sent to students by voice. */
+  confirmSends: boolean;
+  onConfirmSendsChange: (value: boolean) => void;
 }
+
+export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
+  { say: 'Lumina, next slide', does: 'Next, previous, or “go to slide 3”' },
+  { say: 'Lumina, new slide called Cells', does: 'Adds a slide' },
+  { say: 'Lumina, write on the board: …', does: 'Writes your words on the slide' },
+  { say: 'Lumina, start a five minute timer', does: 'Class timer (“stop the timer”)' },
+  { say: 'Lumina, make a quick quiz', does: 'Quiz from today’s notes' },
+  { say: 'Lumina, group the sticky notes', does: 'Sorts stickies by theme' },
+  { say: 'Lumina, make a handout', does: 'Turns the board into a handout' },
+  { say: 'Lumina, show Maria’s work', does: 'Spotlights a mini-board' },
+  { say: 'Lumina, share this with the class', does: 'Sends what’s open to students' },
+  { say: 'Lumina, close', does: 'Closes the open quiz or window' },
+  { say: 'Lumina, undo', does: 'Takes back the last voice action' },
+];
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
@@ -77,7 +97,11 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
     onClear,
     speechStatus,
     viewingNotesSlide = false,
+    commandText = null,
+    confirmSends,
+    onConfirmSendsChange,
   } = props;
+  const [showHelp, setShowHelp] = useState(false);
   const [expanded, setExpanded] = useState(!viewingNotesSlide);
   const [typing, setTyping] = useState(speechStatus === 'unsupported');
   const [typed, setTyped] = useState('');
@@ -212,7 +236,18 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
       {/* What Lumina heard */}
       <div className="px-3 pb-2 pt-1.5">
         {/* Folded with the typing box open, the box takes this line's place to keep the dock short. */}
-        {!(typing && !expanded) && (
+        {!(typing && !expanded) && (commandText !== null ? (
+          <div
+            role="status"
+            className="flex min-h-[32px] items-start gap-2 rounded-lg bg-violet-50 px-2.5 py-1.5 text-xs ring-1 ring-violet-200"
+          >
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-violet-600" />
+            <span className="line-clamp-2 text-violet-900">
+              <span className="font-semibold">Command: </span>
+              {commandText || 'listening…'}
+            </span>
+          </div>
+        ) : (
         <div
           className="flex min-h-[32px] items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs"
           title="What Lumina heard"
@@ -227,10 +262,10 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               ? heard
               : speechStatus === 'unsupported'
                 ? 'This browser can’t turn speech into text. Use Chrome or Edge, or type below.'
-                : 'Start teaching. What Lumina hears shows up here.'}
+                : 'Start teaching. Say “Lumina, …” for a command.'}
           </span>
         </div>
-        )}
+        ))}
         {speechError && speechStatus !== 'unsupported' && (
           <p className="mt-1.5 text-[11px] leading-snug text-amber-700">{speechError}</p>
         )}
@@ -410,6 +445,42 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               <span className="ml-auto truncate text-[11px] text-slate-400" title={liveNotes.providerUsed}>
                 {liveNotes.providerUsed === 'Offline notes' ? 'Offline notes (no AI key)' : liveNotes.providerUsed}
               </span>
+            )}
+          </div>
+          <div className="border-t border-slate-100 px-3 py-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowHelp((v) => !v)}
+                aria-expanded={showHelp}
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-violet-700 hover:bg-violet-50"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Voice commands
+                {showHelp ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              </button>
+              <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={confirmSends}
+                  onChange={(e) => onConfirmSendsChange(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-violet-600"
+                />
+                Ask before sending to students
+              </label>
+            </div>
+            {showHelp && (
+              <ul aria-label="Things you can say" className="mt-1.5 space-y-1">
+                {VOICE_COMMAND_EXAMPLES.map((ex) => (
+                  <li key={ex.say} className="text-[11px] leading-snug">
+                    <span className="font-semibold text-slate-800">“{ex.say}”</span>
+                    <span className="text-slate-500"> · {ex.does}</span>
+                  </li>
+                ))}
+                <li className="pt-0.5 text-[11px] text-slate-500">
+                  Anything else, just ask in your own words. Every action can be undone.
+                </li>
+              </ul>
             )}
           </div>
         </div>
