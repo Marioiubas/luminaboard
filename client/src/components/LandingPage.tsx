@@ -1201,7 +1201,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             <div>
                               <div className="flex items-center justify-between gap-2">
                                 <span className="truncate rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
-                                  {rm.subject}
+                                  {tr(rm.subject)}
                                 </span>
                                 <span className="font-mono text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded px-1.5 py-0.5">
                                   {rm.code}

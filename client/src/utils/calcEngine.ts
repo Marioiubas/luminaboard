@@ -452,8 +452,8 @@ export function evaluateExpression(
   const compiled = compileExpression(expr, { ...options, variables: Object.keys(scope) });
   if (!compiled.ok) return compiled;
   const value = compiled.evaluate(scope);
-  if (Number.isNaN(value)) return { ok: false, error: 'Math error — undefined result' };
-  if (!Number.isFinite(value)) return { ok: false, error: 'Math error — result is infinite' };
+  if (Number.isNaN(value)) return { ok: false, error: tr('Math error — undefined result') };
+  if (!Number.isFinite(value)) return { ok: false, error: tr('Math error — result is infinite') };
   return { ok: true, value: Object.is(value, -0) ? 0 : value };
 }
 

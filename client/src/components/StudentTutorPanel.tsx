@@ -143,7 +143,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         guardrailTriggered?: boolean;
       };
       const fullReply = [
-        data.reply || 'Let’s look at the core variables on the board together.',
+        data.reply || t('Let’s look at the core variables on the board together.'),
         data.guidingQuestion ? `\n\nCheck-in: ${data.guidingQuestion}` : '',
       ].join('');
       onAddMessage({

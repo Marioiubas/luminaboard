@@ -62,33 +62,33 @@ interface Props {
 }
 
 export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
-  { say: 'Lumina, next slide', does: 'Next, previous, or “go to slide 3”' },
-  { say: 'Lumina, new slide called Cells', does: t('Adds a slide') },
-  { say: 'Lumina, write on the board: …', does: t('Writes your words on the slide') },
-  { say: 'Lumina, start a five minute timer', does: 'Class timer (“stop the timer”)' },
-  { say: 'Lumina, quick test', does: t('Quiz from this lesson, to your default place') },
-  { say: 'Lumina, quick test on their phones', does: 'Override: send it to students’ devices' },
-  { say: 'Lumina, show the answers', does: t('Reveals the answers to the class') },
-  { say: 'Lumina, group the sticky notes', does: t('Sorts stickies by theme') },
-  { say: 'Lumina, make a handout', does: t('Turns the board into a handout') },
-  { say: 'Lumina, show Maria’s work', does: t('Spotlights a mini-board') },
-  { say: 'Lumina, share this with the class', does: t('Sends what’s open to students') },
-  { say: 'Lumina, close', does: t('Closes the open quiz or window') },
-  { say: 'Lumina, undo', does: t('Takes back the last voice action') },
+  { say: t('Lumina, next slide'), does: t('Next, previous, or “go to slide 3”') },
+  { say: t('Lumina, new slide called Cells'), does: t('Adds a slide') },
+  { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
+  { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)') },
+  { say: t('Lumina, quick test'), does: t('Quiz from this lesson, to your default place') },
+  { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },
+  { say: t('Lumina, show the answers'), does: t('Reveals the answers to the class') },
+  { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
+  { say: t('Lumina, make a handout'), does: t('Turns the board into a handout') },
+  { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
+  { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
+  { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
+  { say: t('Lumina, undo'), does: t('Takes back the last voice action') },
 ];
 
 function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn' | 'idle' } {
   const { speechStatus, liveNotes, paused } = props;
   if (props.connected === false) return { text: t('Connection lost. Reconnecting…'), tone: 'warn' };
-  if (paused) return { text: 'Paused. Lumina is not listening.', tone: 'idle' };
+  if (paused) return { text: t('Paused. Lumina is not listening.'), tone: 'idle' };
   if (speechStatus === 'blocked') return { text: t('Microphone blocked'), tone: 'warn' };
   if (speechStatus === 'unsupported') return { text: t('Voice needs Chrome or Edge. Type below instead.'), tone: 'warn' };
   if (speechStatus === 'starting') return { text: t('Starting the microphone…'), tone: 'busy' };
   if (liveNotes.writing) return { text: t('Writing notes…'), tone: 'busy' };
   if (liveNotes.lastError && /allowance|όριο AI/i.test(liveNotes.lastError)) {
-    return { text: 'Today’s AI allowance is used up', tone: 'warn' };
+    return { text: t('Today’s AI allowance is used up'), tone: 'warn' };
   }
-  if (liveNotes.lastError) return { text: 'Couldn’t update notes. Retrying with the next sentence.', tone: 'warn' };
+  if (liveNotes.lastError) return { text: t('Couldn’t update notes. Retrying with the next sentence.'), tone: 'warn' };
   return { text: t('Listening'), tone: 'live' };
 }
 
@@ -258,7 +258,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
             <Sparkles className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-violet-600" />
             <span className="line-clamp-2 text-violet-900">
               <span className="font-semibold">{t('Command:')}{' '}</span>
-              {commandText || 'listening…'}
+              {commandText || t('listening…')}
             </span>
           </div>
         ) : (
@@ -498,7 +498,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 {(
                   [
                     ['screen', t('My screen')],
-                    ['devices', 'Students’ devices'],
+                    ['devices', t('Students’ devices')],
                   ] as Array<[QuizDelivery, string]>
                 ).map(([value, label]) => (
                   <button
@@ -520,7 +520,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               <ul aria-label={t('Things you can say')} className="mt-1.5 space-y-1">
                 {VOICE_COMMAND_EXAMPLES.map((ex) => (
                   <li key={ex.say} className="text-[11px] leading-snug">
-                    <span className="font-semibold text-slate-800">“{ex.say}”</span>
+                    <span className="font-semibold text-slate-800">{t('“{text}”', { text: ex.say })}</span>
                     <span className="text-slate-500"> · {ex.does}</span>
                   </li>
                 ))}

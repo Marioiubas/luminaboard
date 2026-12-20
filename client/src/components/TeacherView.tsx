@@ -403,7 +403,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (split.before) pushTeacherSpeech(split.before);
     if (split.command) {
       setCommandArmedUntil(0);
-      setLastHeard(`Lumina, ${split.command}`);
+      setLastHeard(tr('Lumina, {command}', { command: split.command }));
       sendVoiceCommand(split.command);
     } else {
       setCommandArmedUntil(Date.now() + 8000);
@@ -1191,11 +1191,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
     switch (a.kind) {
       case 'next_slide': {
-        if (currentPageIndex >= pageIds.length - 1) return info('This is the last slide', 'Say “Lumina, new slide” to add one.');
+        if (currentPageIndex >= pageIds.length - 1) return info(t('This is the last slide'), t('Say “Lumina, new slide” to add one.'));
         return goTo(pageIds[currentPageIndex + 1], t('Slide {n}: {title}', { n: currentPageIndex + 2, title: roomState.pages[currentPageIndex + 1].title }));
       }
       case 'previous_slide': {
-        if (currentPageIndex <= 0) return info('This is the first slide');
+        if (currentPageIndex <= 0) return info(t('This is the first slide'));
         return goTo(pageIds[currentPageIndex - 1], t('Slide {n}: {title}', { n: currentPageIndex, title: roomState.pages[currentPageIndex - 1].title }));
       }
       case 'go_to_slide': {
@@ -1244,7 +1244,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           roomState.transcript.some((seg) => seg.speaker === 'teacher') ||
           currentPage.elements.some((el) => el.kind === 'text');
         if (!hasMaterial) {
-          return info('Nothing to test yet', 'Teach for a bit first. Lumina builds the test from what you said.');
+          return info(t('Nothing to test yet'), t('Teach for a bit first. Lumina builds the test from what you said.'));
         }
         const about = a.topic || '';
         const start = () => {
@@ -1278,9 +1278,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           (openedArtifact?.kind === 'quiz' ? openedArtifact : null) ||
           roomState.artifacts.find((art) => art.kind === 'quiz' && art.id === roomState.activeArtifactId) ||
           null;
-        if (!quiz || quiz.kind !== 'quiz') return info('No quiz is open', 'Open a quiz first, or say “Lumina, quick test”.');
+        if (!quiz || quiz.kind !== 'quiz') return info(t('No quiz is open'), t('Open a quiz first, or say “Lumina, quick test”.'));
         const show = a.show !== false;
-        if (quiz.revealed === show) return info(show ? 'The answers are already showing' : 'The answers are already hidden');
+        if (quiz.revealed === show) return info(show ? t('The answers are already showing') : t('The answers are already hidden'));
         send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: show });
         return done(show ? t('Showing the answers') : t('Hid the answers'), () =>
           send({ type: 'quiz:reveal', artifactId: quiz.id, revealed: !show })
@@ -1288,7 +1288,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'group_stickies': {
         const stickies = currentPage.elements.filter((el) => el.kind === 'text' && el.boxColor).length;
-        if (stickies < 2) return info('Not enough sticky notes on this slide', 'Group needs at least 2 sticky notes.');
+        if (stickies < 2) return info(t('Not enough sticky notes on this slide'), t('Group needs at least 2 sticky notes.'));
         openStickyGrouping();
         return done(t('Grouping {n} sticky notes', { n: stickies }), () => setClusterPageId(null));
       }
@@ -1308,7 +1308,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'stop_timer': {
         const prev = roomState.classTimer;
-        if (!prev) return info('No timer is running');
+        if (!prev) return info(t('No timer is running'));
         send({ type: 'timer:clear' });
         const left = prev.endsAt ? Math.max(1, Math.round((prev.endsAt - Date.now()) / 1000)) : prev.remainingSeconds;
         return done(t('Stopped the timer'), () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
@@ -1330,7 +1330,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         });
       }
       case 'share_with_class': {
-        if (!openedArtifact) return info('Nothing open to share', 'Open a quiz or handout first, then say “share this”.');
+        if (!openedArtifact) return info(t('Nothing open to share'), t('Open a quiz or handout first, then say “share this”.'));
         const art = openedArtifact;
         const prevActive = roomState.activeArtifactId;
         return sendingToStudents(t('Send “{title}” to every student?', { title: art.title }), t('Send'), () => {
@@ -1340,7 +1340,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'show_notes': {
         const first = roomState.liveNotes?.pageIds.find((pid) => pageIds.includes(pid));
-        if (!first) return info('No notes slide yet', 'Notes appear once Lumina hears some teaching.');
+        if (!first) return info(t('No notes slide yet'), t('Notes appear once Lumina hears some teaching.'));
         return goTo(first, t('Showing the live notes'));
       }
       case 'close': {
@@ -1358,7 +1358,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           setClusterPageId(null);
           return done(t('Closed sticky grouping'), () => setClusterPageId(reopen));
         }
-        return info('Nothing is open');
+        return info(t('Nothing is open'));
       }
       case 'undo': {
         const lastId = lastVoiceUndoIdRef.current;
@@ -1380,7 +1380,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'end_live_lesson': {
         setLiveLesson(false);
-        return done('Ended the live lesson', () => setLiveLesson(true), t('Your notes are kept.'));
+        return done(t('Ended the live lesson'), () => setLiveLesson(true), t('Your notes are kept.'));
       }
       case 'confirm':
       case 'cancel': {
@@ -1399,7 +1399,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return;
       }
       default:
-        return info(a.reply || 'That isn’t a board command', 'Open “Voice commands” in the Live lesson panel for ideas.');
+        return info(a.reply || t('That isn’t a board command'), t('Open “Voice commands” in the Live lesson panel for ideas.'));
     }
   };
 

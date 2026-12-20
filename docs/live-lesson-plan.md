@@ -60,6 +60,14 @@ The pilot runs in Greek Λύκειο classes, so this comes first and every late
 - Greek notation in every AI prompt: ημ, συν, εφ, σφ instead of sin, cos, tan; decimal comma; Greek units and terms used in Λύκειο textbooks.
 - Live notes, quick tests, handouts and AI answers come out in the lesson's language. Check and keep the speed: Greek text uses more tokens, and the first Greek quick test on the live site took 5.5 s against 2–2.5 s in English.
 
+Built as:
+- `client/src/i18n`: `t('English text')` with the English as the key, `tn()` for plurals and `tx()` for sentences with bold or code inside. `el.ts` holds all 2,560 Greek texts; a missing one falls back to English. `npm run i18n:check` lists untranslated and unused texts.
+- The language is saved per browser (`lumina.lang`). A Greek browser starts in Greek, a student with no saved choice follows the classroom's language, and a switcher sits in the landing, teacher and student headers. Switching also sets the microphone to el-GR or en-GB.
+- Classrooms carry a `language`. Server errors and live messages are translated per request (`X-Lumina-Lang`) and per socket, and templates are built in Greek (`server/templatesEl.ts`, Greek notation: ημ, συν, decimal comma, υ for speed).
+- Greek voice rules with the wake word «Λούμινα», Greek keyword matching in the listener and tutor, and a Greek-capable font (Manrope) behind Plus Jakarta Sans.
+- Tests: `npm test` (Greek voice rules, server translations, template coverage, placeholder checks) and a Greek voice E2E (el-GR mic, slide, timer, write, quick-test confirm and cancel, student following the room language).
+- Still English: Markdown/HTML exports of study packs and the insights digest, the offline copilot's canned content, and the prompts sent to the AI (the AI is told to answer in Greek).
+
 ### Phase 7: Math and physics in LaTeX
 - Lumina writes formulas on the board as rendered LaTeX: by voice («Λούμινα, γράψε τον τύπο του βεληνεκούς»), in live notes, and in worked steps.
 - Quizzes, quick tests, handouts and the tutor render LaTeX in questions, answers and explanations, on the teacher's screen and students' devices.

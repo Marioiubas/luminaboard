@@ -449,8 +449,8 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
                             {rm.title}
                           </h3>
                           <p className="mt-0.5 truncate text-xs text-slate-600 tabular-nums">
-                            {rm.subject} · {rm.pageCount} {rm.pageCount === 1 ? 'slide' : 'slides'} ·{' '}
-                            {rm.artifactCount}{' '}{tr('AI')}{' '}{rm.artifactCount === 1 ? 'item' : 'items'}
+                            {tr(rm.subject)} · {tn(rm.pageCount, '{n} slide', '{n} slides')} ·{' '}
+                            {tn(rm.artifactCount, '{n} AI item', '{n} AI items')}
                           </p>
                         </div>
 

@@ -274,7 +274,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => launchPresetPoll('Confidence Level (1–5)', ['1', '2', '3', '4', '5'])}
+                onClick={() => launchPresetPoll(t('Confidence Level (1–5)'), ['1', '2', '3', '4', '5'])}
                 className="rounded-lg bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700"
               >
                 {t('+ 1–5 Confidence')}
