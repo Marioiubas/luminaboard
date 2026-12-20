@@ -106,3 +106,12 @@ test('"Lumina, write the formula …" in Greek and English', async () => {
   });
   assert.equal(sanitizeVoiceAction({ action: { kind: 'write_formula' } }).kind, 'none');
 });
+
+test('Greek notation inside formulas', async () => {
+  const { toGreekNotation } = await import('../shared/mathText');
+  assert.equal(toGreekNotation('v^2 = v_0^2 + 2\\,a\\,x'), 'υ^2 = υ_0^2 + 2\\,α\\,x');
+  assert.equal(toGreekNotation('n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2'), 'n_1 \\ημ\\theta_1 = n_2 \\ημ\\theta_2');
+  assert.equal(toGreekNotation('a^2 + b^2 = c^2'), 'a^2 + b^2 = c^2', 'no speed: letters stay');
+  assert.equal(toGreekNotation('v = 3\\,\\text{m/s at a}'), 'υ = 3\\,\\text{m/s at a}', 'text is left alone');
+  assert.equal(toGreekNotation('\\varphi = \\omega t'), '\\varphi = \\omega t');
+});

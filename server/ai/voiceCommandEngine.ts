@@ -3,7 +3,8 @@ import { runConfiguredJsonAI } from './providerRunner';
 import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
-import { isEquationLike, plainToLatex } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
+import { currentAIContext } from '../aiContext';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into one board action.
@@ -315,7 +316,10 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     const result = await writeFormula({ request: action.text, subject });
     return result.latex ? { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label } : action;
   }
-  if (action.kind !== 'write_formula' || action.latex) return action;
+  if (action.kind === 'write_formula' && action.latex) {
+    return currentAIContext()?.language === 'el' ? { ...action, latex: toGreekNotation(action.latex) } : action;
+  }
+  if (action.kind !== 'write_formula') return action;
   const request = action.text || '';
   if (isEquationLike(request)) return { ...action, latex: plainToLatex(request) };
   const result = await writeFormula({ request, subject });

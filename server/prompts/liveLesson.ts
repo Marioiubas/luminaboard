@@ -79,7 +79,7 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.1';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.2';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),
@@ -89,6 +89,6 @@ export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. 
 Reply with JSON only: {"latex":"...","label":"..."}
 - "latex": the formula as bare KaTeX LaTeX, with no $ signs. Several lines (e.g. a system of equations or worked steps) use \\begin{aligned} … \\end{aligned} with & before = and \\\\ between lines.
 - "label": a short name for it in the class's language ("Βεληνεκές", "Kinetic energy"), or "" if the teacher only dictated math.
-- Use the standard textbook form, with the symbols the class uses (see the language rules). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.
+- Use the standard textbook form, with the symbols the class uses (see the language rules). In a Greek class this applies inside the LaTeX too: υ (not v) for speed, α (not a) for acceleration, \\ημ \\συν \\εφ \\σφ (not \\sin \\cos \\tan \\cot). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.
 - In spoken Greek, «συν» between two terms means plus (not cosine unless followed by an angle as in «συν θήτα»), «πλην»/«μείον» minus, «επί» times, «διά» divided by, «στο τετράγωνο» squared, «στον κύβο» cubed, «ρίζα» square root, «υ μηδέν» υ_0, «δέλτα» Δ.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;

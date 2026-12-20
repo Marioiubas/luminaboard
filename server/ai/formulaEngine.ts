@@ -1,6 +1,6 @@
 import { runConfiguredJsonAI } from './providerRunner';
 import { FORMULA_PROMPT } from '../prompts/liveLesson';
-import { isEquationLike, plainToLatex } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { findCommonFormula } from '../../shared/commonFormulas';
 import { currentAIContext } from '../aiContext';
 
@@ -55,7 +55,8 @@ export async function writeFormula(req: { request: string; subject?: string }): 
       latencyMs: Date.now() - started,
     };
   }
-  const latex = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 600) : '';
+  const rawLatex = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 600) : '';
+  const latex = currentAIContext()?.language === 'el' ? toGreekNotation(rawLatex) : rawLatex;
   const label = typeof ai.raw.label === 'string' ? ai.raw.label.trim().slice(0, 60) : '';
   const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 160) : '';
   return {
