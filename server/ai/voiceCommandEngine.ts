@@ -255,6 +255,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
     .join('\n');
 
   const ai = await runConfiguredJsonAI({
+    memory: false, // picking a board action needs no memory, and this call must stay fast
     systemPrompt: VOICE_SYSTEM_PROMPT,
     userPrompt,
     maxTokens: 200,

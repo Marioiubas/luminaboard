@@ -45,6 +45,13 @@ Rewriting the server in Rust would only speed up the "under 10 ms" row, so it is
 - Short-lived cache of the current lesson's context in the server, so each Claude call doesn't rebuild it.
 - Relevant memory is added to each Claude request; teachers can view and delete what's stored.
 
+Built as:
+- `server/schoolMemory.ts`: notes per school (`school:<email domain>`) or per account (`user:<id>`), kept in the server's SQLite tables `school_memory` and `teacher_prefs`, which cloud sync copies to Supabase. Visitors and classrooms with no signed-in owner keep no memory, and demo lessons never use it.
+- Every AI call (except voice commands and the lesson summariser) gets up to 1,800 characters of the notes that match the lesson and request, behind the `memory-block` prompt. Each school's notes are cached for a minute, and the chosen notes for each lesson for five minutes; any change clears the cache.
+- "Save this lesson" (and every recap) stores a short summary, the terms taught and the mistakes made, with student names removed. Quiz questions that most students got wrong are recorded from the answers themselves, without the AI. Saving again replaces that classroom's earlier notes.
+- Teacher preferences: quick test length, where quick tests appear, live note style, and memory on or off.
+- The daily AI allowance (`ai_usage` table) is synced too, so a redeploy no longer resets it.
+
 ### Phase 6: Friendlier UI
 - First-run walkthrough for teachers ("Turn on Live lesson, try saying 'Lumina, next slide'").
 - A visible command cheat-sheet and a "what Lumina heard" strip so teachers trust what it's doing.

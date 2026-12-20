@@ -20,6 +20,7 @@ import {
   TextElement,
   QuickTestResult,
   QuizDelivery,
+  TeacherPreferences,
   TimelineSnapshot,
   VoiceCommandResult,
 } from '@shared/types';
@@ -54,6 +55,8 @@ import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
 import { GuidedTourModal } from './GuidedTourModal';
 import { HandoutModal } from './HandoutModal';
+import { SchoolMemoryModal } from './SchoolMemoryModal';
+import { fetchMemory, saveTeacherPrefs } from '../utils/memoryApi';
 import { InsightsDigestModal } from './InsightsDigestModal';
 import { JoinRoomModal } from './JoinRoomModal';
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
@@ -99,6 +102,7 @@ import {
   Shapes,
   ShieldAlert,
   SlidersHorizontal,
+  Brain,
   Sparkles,
   StopCircle,
   Unlock,
@@ -280,12 +284,44 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       return 'screen';
     }
   });
-  const changeQuizDelivery = (value: QuizDelivery) => {
+  const rememberQuizDelivery = (value: QuizDelivery) => {
     setQuizDelivery(value);
     try {
       window.localStorage.setItem('lumina.quizDelivery', value);
     } catch {
       // storage unavailable
+    }
+  };
+  /** The signed-in teacher's saved preferences (null when not signed in). */
+  const [teacherPrefs, setTeacherPrefs] = useState<TeacherPreferences | null>(null);
+  const [showMemory, setShowMemory] = useState(false);
+  const closeMemory = useCallback(() => setShowMemory(false), []);
+  useEffect(() => {
+    let cancelled = false;
+    fetchMemory()
+      .then((m) => {
+        if (cancelled) return;
+        setTeacherPrefs(m.prefs);
+        rememberQuizDelivery(m.prefs.quizDelivery);
+      })
+      .catch(() => {
+        // Not signed in or offline: local settings apply.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const applyTeacherPrefs = (prefs: TeacherPreferences) => {
+    setTeacherPrefs(prefs);
+    rememberQuizDelivery(prefs.quizDelivery);
+  };
+  const changeQuizDelivery = (value: QuizDelivery) => {
+    rememberQuizDelivery(value);
+    if (teacherPrefs) {
+      setTeacherPrefs({ ...teacherPrefs, quizDelivery: value });
+      saveTeacherPrefs({ quizDelivery: value }).catch(() => {
+        // Kept locally; the server copy updates next time.
+      });
     }
   };
   /** Quiz whose answer key is hidden on the teacher's (projected) screen. */
@@ -1184,7 +1220,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done('Wrote it on the board', () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
       }
       case 'make_quiz': {
-        const count = a.questionCount || 5;
+        const count = a.questionCount || teacherPrefs?.quizLength || 5;
         const delivery: QuizDelivery = a.delivery || quizDelivery;
         const hasMaterial =
           (roomState.liveNotes?.doc.sections.length || 0) > 0 ||
@@ -1756,6 +1792,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <FileText className="w-4 h-4 text-emerald-700" />
                   Lesson Handout (Print / PDF)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowMemory(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <Brain className="w-4 h-4 text-indigo-600" />
+                  School memory
                 </button>
               </div>
             )}
@@ -2816,6 +2863,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       {showDigest && (
         <InsightsDigestModal roomCode={roomState.code} onClose={() => setShowDigest(false)} />
       )}
+
+      <SchoolMemoryModal
+        isOpen={showMemory}
+        onClose={closeMemory}
+        roomCode={roomState.demo ? undefined : roomState.code}
+        roomTitle={roomState.title}
+        roomSubject={roomState.subject}
+        onPrefsChange={applyTeacherPrefs}
+      />
 
       {showHandout && currentPage && (
         <HandoutModal

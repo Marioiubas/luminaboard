@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { LiveNoteSection, LiveNotesDoc, LiveNotesState } from '../../shared/types';
+import { LiveNoteSection, LiveNotesDoc, LiveNotesState, NoteStyle } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LIVE_NOTES_PROMPT } from '../prompts/liveLesson';
 
@@ -241,6 +241,8 @@ export interface NoteUpdateRequest {
   slideTitle: string;
   subject?: string;
   roomTitle?: string;
+  /** The teacher's preference: concise (default) or detailed notes. */
+  style?: NoteStyle;
 }
 
 export interface NoteUpdateResult {
@@ -262,6 +264,9 @@ export async function generateNoteOps(req: NoteUpdateRequest): Promise<NoteUpdat
     `New words from the teacher: "${req.newSpeech}"`,
     '',
     `A new section would be number ${nextSection}.`,
+    req.style === 'detailed'
+      ? 'Style: this teacher wants fuller notes. A bullet may add a short explanation or example (up to 30 words), and noting more of what is said is welcome.'
+      : '',
   ]
     .filter((line, i, arr) => line !== '' || arr[i - 1] !== '')
     .join('\n');

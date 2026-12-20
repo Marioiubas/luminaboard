@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
+import type { SchoolMemoryRow } from './schoolMemory';
 import {
   AuthUser,
   CourseProfile,
@@ -158,6 +159,35 @@ class LuminaDatabase {
       );
 
       CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id);
+
+      CREATE TABLE IF NOT EXISTS school_memory (
+        id TEXT PRIMARY KEY,
+        school_key TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        subject TEXT,
+        text TEXT NOT NULL,
+        source TEXT NOT NULL,
+        room_code TEXT,
+        room_title TEXT,
+        created_by TEXT,
+        created_by_name TEXT,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_school_memory_school ON school_memory(school_key, created_at);
+
+      CREATE TABLE IF NOT EXISTS teacher_prefs (
+        user_id TEXT PRIMARY KEY,
+        data_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ai_usage (
+        school_key TEXT NOT NULL,
+        day TEXT NOT NULL,
+        used INTEGER NOT NULL,
+        PRIMARY KEY (school_key, day)
+      );
     `);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
@@ -1113,6 +1143,88 @@ class LuminaDatabase {
   }
 
   /** Raw SQLite handle for the cloud sync layer. */
+  // School memory ------------------------------------------------------------------------------
+
+  listSchoolMemory(schoolKey: string): SchoolMemoryRow[] {
+    return this.db
+      .prepare(
+        `SELECT id, school_key, kind, subject, text, source, room_code, room_title, created_by, created_by_name, created_at
+         FROM school_memory WHERE school_key = ? ORDER BY created_at DESC`
+      )
+      .all(schoolKey) as unknown as SchoolMemoryRow[];
+  }
+
+  insertSchoolMemory(row: SchoolMemoryRow): void {
+    this.db
+      .prepare(
+        `INSERT INTO school_memory (id, school_key, kind, subject, text, source, room_code, room_title, created_by, created_by_name, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        row.id,
+        row.school_key,
+        row.kind,
+        row.subject ?? null,
+        row.text,
+        row.source,
+        row.room_code ?? null,
+        row.room_title ?? null,
+        row.created_by ?? null,
+        row.created_by_name ?? null,
+        row.created_at
+      );
+  }
+
+  deleteSchoolMemory(schoolKey: string, ids: string[]): number {
+    let removed = 0;
+    const stmt = this.db.prepare('DELETE FROM school_memory WHERE school_key = ? AND id = ?');
+    for (const id of ids) removed += Number(stmt.run(schoolKey, id).changes || 0);
+    return removed;
+  }
+
+  getTeacherPrefs(userId: string): Record<string, unknown> | null {
+    const row = this.db.prepare('SELECT data_json FROM teacher_prefs WHERE user_id = ?').get(userId) as
+      | { data_json: string }
+      | undefined;
+    if (!row) return null;
+    try {
+      return JSON.parse(row.data_json) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+
+  saveTeacherPrefs(userId: string, prefs: Record<string, unknown>): void {
+    this.db
+      .prepare(
+        `INSERT INTO teacher_prefs (user_id, data_json, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`
+      )
+      .run(userId, JSON.stringify(prefs), Date.now());
+  }
+
+  // Daily AI allowance --------------------------------------------------------------------------
+
+  loadAIUsage(day: string): Record<string, number> {
+    const rows = this.db.prepare('SELECT school_key, used FROM ai_usage WHERE day = ?').all(day) as Array<{
+      school_key: string;
+      used: number;
+    }>;
+    const out: Record<string, number> = {};
+    for (const r of rows) out[r.school_key] = Number(r.used) || 0;
+    return out;
+  }
+
+  saveAIUsage(day: string, used: Record<string, number>): void {
+    const stmt = this.db.prepare(
+      `INSERT INTO ai_usage (school_key, day, used) VALUES (?, ?, ?)
+       ON CONFLICT(school_key, day) DO UPDATE SET used = excluded.used WHERE ai_usage.used <> excluded.used`
+    );
+    for (const [key, n] of Object.entries(used)) stmt.run(key, day, n);
+    // Older days are no longer needed.
+    this.db.prepare('DELETE FROM ai_usage WHERE day < ?').run(day);
+  }
+
   rawHandle(): DatabaseSync {
     return this.db;
   }

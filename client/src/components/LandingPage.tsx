@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AISettings,
   AuthUser,
@@ -24,6 +24,7 @@ import { GuidedTourModal } from './GuidedTourModal';
 import { LiveBoardCreationWizard } from './LiveBoardCreationWizard';
 import { StudyLabHubView } from './StudyLabHubView';
 import { SystemReadinessModal } from './SystemReadinessModal';
+import { SchoolMemoryModal } from './SchoolMemoryModal';
 import {
   Archive,
   ArrowRight,
@@ -41,6 +42,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Brain,
   Sparkles,
   Target,
   User,
@@ -441,6 +443,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showReadinessModal, setShowReadinessModal] = useState(false);
+  const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const closeMemoryModal = useCallback(() => setShowMemoryModal(false), []);
   const [showAISettingsModal, setShowAISettingsModal] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -901,6 +905,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
                       <span>System &amp; Ship Status</span>
                     </button>
+                    {authUser.role === 'teacher' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAccountMenu(false);
+                          setShowMemoryModal(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        <Brain className="h-3.5 w-3.5 text-indigo-600" />
+                        <span>School memory</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1819,6 +1836,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           setAuthVersion((v) => v + 1);
         }}
       />
+
+      <SchoolMemoryModal isOpen={showMemoryModal} onClose={closeMemoryModal} />
 
       <SystemReadinessModal
         isOpen={showReadinessModal}
