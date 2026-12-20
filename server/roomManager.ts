@@ -28,6 +28,7 @@ import {
   TranscriptSegment,
   WaitingStudent,
   LessonLanguage,
+  SketchState,
 } from '../shared/types';
 import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
@@ -634,6 +635,21 @@ class RoomManager {
     if (!active) {
       room.latestScreenFrame = null;
     }
+  }
+
+  /** Updates the teacher's sketch. elements undefined = keep the current drawing. */
+  setSketch(code: string, patch: { open: boolean; live: boolean; elements?: unknown[] }): SketchState | null | undefined {
+    const room = this.getRoom(code);
+    if (!room) return undefined;
+    const prev = room.sketch ?? null;
+    room.sketch = {
+      open: patch.open,
+      live: patch.live,
+      elements: patch.elements ?? prev?.elements ?? [],
+      updatedAt: Date.now(),
+    };
+    this.scheduleSave(code);
+    return room.sketch;
   }
 
   setScreenFrame(code: string, frameDataUrl: string): void {

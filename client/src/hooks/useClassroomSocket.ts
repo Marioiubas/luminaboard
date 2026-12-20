@@ -272,6 +272,10 @@ export function useClassroomSocket({
             );
             break;
 
+          case 'sketch:updated':
+            setRoomState((prev) => (prev ? { ...prev, sketch: msg.sketch } : prev));
+            break;
+
           case 'screen:frame':
             setRoomState((prev) =>
               prev ? { ...prev, latestScreenFrame: msg.frameDataUrl } : prev

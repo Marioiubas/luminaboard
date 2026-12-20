@@ -96,13 +96,26 @@ Built as:
 - Insert → Diagram (also the command palette): describe it, or pick one of 13 ready-made Λύκειο diagrams that need no AI; preview, style (hand-drawn/clean), size. Double-click a diagram with the Select tool to change it in words («κάνε τη γωνία 45°»): the AI gets the current description and returns the changed one.
 - Voice: «Λούμινα, σχεδίασε …», «κάνε τη γραφική παράσταση της y = x² − 4», "Lumina, draw / sketch / plot …" (`draw_diagram`, `voice-commands@2026-12-20.3`). The diagram goes into free space on the slide, smaller if needed, with Undo.
 - Without AI: a function given as `y = …` is plotted directly, and short plain requests use the ready-made diagrams. Requests with details (numbers, more objects) go to the AI (`diagram@2026-12-20.1`, `POST /api/ai/diagram`), with the ready-made diagram as the fallback. `POST /api/diagram/layout` lays out a description without AI.
-- Not built: breaking a diagram apart into separate shapes for freehand editing, which fits better with the Excalidraw canvas in Phase 9.
+- Breaking a diagram apart into separate shapes for freehand editing was built in Phase 9 ("Edit freely in sketch").
 - Tests: `tests/diagram.test.ts` (parser, every ready-made diagram in both languages stays inside its box, sanitizer, every kind, matching, voice rules) and E2E for the window, double-click changes, Greek voice with Undo and the student view.
 
 ### Phase 9: Excalidraw canvas
 - An Excalidraw canvas teachers can open beside the board for free-form diagrams, synced live to students.
 - Lumina can draw into it too, and a finished drawing can be placed on the board as an image.
 - Loaded only when opened, so the board stays fast.
+
+**Built as:**
+- A sketch canvas (Excalidraw 0.18) that opens beside the board from Insert → Sketch canvas or the command palette. It can widen to the full board. Its tools are in Greek: Excalidraw hides Greek because its translation is under 85% complete, so we add it back, and missing labels fall back to English.
+- Live for students by default. Students see a read-only copy over their board that follows the teacher's drawing and zooms to fit. They can shrink it to look at the board. With "Only you" on, the server sends students nothing of the drawing. Only the teacher can change it.
+- The drawing is saved with the room, so it comes back after a reload. Closing the sketch keeps the drawing.
+- Lumina draws into it: the "Ask Lumina to draw…" box, and voice ("Lumina, draw …") while the sketch is open. Diagrams become ordinary grouped shapes, lines, arrows and text that can be moved, recoloured, ungrouped or erased. A new drawing goes beside the earlier ones.
+- In the Diagram window, "Edit freely in sketch" breaks a diagram apart (the step left over from Phase 8).
+- LaTeX labels become plain Unicode (F₁, 45°, Ω, ½…). Vector arrows are drawn as small arrow shapes, because the sketch fonts can't show the combining arrow.
+- "Place on board" puts a PNG of the sketch on the slide, sized to be readable, with Undo. The drawing is kept inside the picture, so double-clicking it reopens it, and "Update on board" replaces the same picture.
+- Excalidraw is in separate files loaded only when a sketch opens. The main bundle grew by about 29 KB.
+- Excalidraw's fonts are served from our own site (`/excalidraw-assets/`), except the 13 MB Chinese font.
+- Sketches are capped at 4,000 elements and 2.5 MB. Images and embeds are turned off, and links other than http(s) are removed.
+- Tests: `tests/sketch.test.ts` (LaTeX → Unicode, sanitizer, every preset breaks apart in place in both styles, vector arrows), plus an E2E test with a teacher and a student covering live sync, Live on and off, a student trying to edit, reload, place, edit again, undo, diagram to sketch, voice into the sketch, and fonts.
 
 ### Phase 10: Friendlier UI
 - First-run walkthrough for teachers ("Turn on Live lesson, try saying 'Lumina, next slide'"), in Greek and English.

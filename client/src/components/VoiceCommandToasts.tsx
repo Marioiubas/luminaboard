@@ -53,9 +53,11 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 flex-shrink-0">{ICON[t.status]}</span>
             <div className="min-w-0 flex-1">
+              {t.heard && (
               <p className="truncate text-[11px] text-slate-500" title={t.heard}>
                 {tr('“Lumina, {heard}”', { heard: t.heard })}
               </p>
+              )}
               <p className="text-sm font-semibold leading-snug text-slate-900">{t.title}</p>
               {t.detail && <p className="mt-0.5 text-xs leading-snug text-slate-600">{t.detail}</p>}
               {t.status === 'confirm' && (

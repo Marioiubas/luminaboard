@@ -55,8 +55,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
+import { getLang, hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { StudentSketchView } from './sketch/StudentSketchView';
 
 interface StudentViewProps {
   roomCode: string;
@@ -753,6 +754,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 </span>
               ) : null}
             </div>
+
+            {!activeSnapshot && roomState.sketch?.open && roomState.sketch.live && (
+              <StudentSketchView sketch={roomState.sketch} lang={getLang() === 'el' ? 'el' : 'en'} />
+            )}
 
             <WhiteboardCanvas
               mode="student"

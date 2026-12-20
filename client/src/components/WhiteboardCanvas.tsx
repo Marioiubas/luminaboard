@@ -19,6 +19,7 @@ import {
   CursorPresence,
   MathElement,
   DiagramElement,
+  ImageElement,
   PinnedWidget,
   Point,
   PrivateStickyNote,
@@ -167,6 +168,8 @@ interface WhiteboardCanvasProps {
   onEditMath?: (element: MathElement) => void;
   /** Double-click a diagram with the Select tool: change it in words. */
   onEditDiagram?: (element: DiagramElement) => void;
+  /** Double-click on an image made in the sketch canvas reopens it there. */
+  onEditSketch?: (element: ImageElement) => void;
   onLaserMove?: (point: Point | null) => void;
   onLassoComplete?: (rect: SelectionRect, screenAnchor: { x: number; y: number }, capture: CaptureResult) => void;
   onDropFiles?: (files: FileList) => void;
@@ -262,6 +265,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onElementDelete,
       onEditMath,
       onEditDiagram,
+      onEditSketch,
       onLaserMove,
       onLassoComplete,
       onDropFiles,
@@ -1237,7 +1241,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           // Select tool: double-click a text or sticky note to edit it in place
           if (mode !== 'teacher' || activeTool !== 'select') return;
           const pt = toBoardPoint(e.clientX, e.clientY);
-          const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'math' || el.kind === 'diagram') && hitTestElement(el, pt, 6));
+          const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'math' || el.kind === 'diagram' || (el.kind === 'image' && Boolean(el.sketch))) && hitTestElement(el, pt, 6));
           if (hit?.kind === 'text') {
             setSelectedId(hit.id);
             openTextEditor(hit);
@@ -1247,6 +1251,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           } else if (hit?.kind === 'diagram' && onEditDiagram) {
             setSelectedId(hit.id);
             onEditDiagram(hit);
+          } else if (hit?.kind === 'image' && onEditSketch) {
+            setSelectedId(hit.id);
+            onEditSketch(hit);
           }
         }}
         onDragOver={(e) => {

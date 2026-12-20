@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, ServerWSMessage, UserRole } from '../shared/types';
+import { ClientWSMessage, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
 import { roomManager } from './roomManager';
@@ -109,6 +110,25 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
   const liveNotes = createLiveNotesController(broadcastToRoom);
 
+  /** What a student may see of the teacher's sketch: the drawing only while it is shared live. */
+  function sketchForStudents(sketch: SketchState | null | undefined): SketchState | null {
+    if (!sketch) return null;
+    if (sketch.open && sketch.live) return sketch;
+    return { ...sketch, elements: [] };
+  }
+
+  /** Sends the sketch to everyone else in the room: full to teachers, filtered to students. */
+  function broadcastSketch(roomCode: string, sketch: SketchState | null, excludeWs?: WebSocket): void {
+    const sockets = roomSockets.get(roomCode);
+    if (!sockets) return;
+    const full = JSON.stringify({ type: 'sketch:updated', sketch } satisfies ServerWSMessage);
+    const forStudents = JSON.stringify({ type: 'sketch:updated', sketch: sketchForStudents(sketch) } satisfies ServerWSMessage);
+    for (const sock of sockets) {
+      if (sock === excludeWs || sock.readyState !== WebSocket.OPEN) continue;
+      sock.send(clientMetaMap.get(sock)?.role === 'teacher' ? full : forStudents);
+    }
+  }
+
 
   wss.on('connection', (ws, req) => {
     const remoteIp = getUpgradeClientIp(req);
@@ -186,7 +206,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
 
         send(ws, {
           type: 'room:state',
-          room,
+          room: msg.role === 'teacher' ? room : { ...room, sketch: sketchForStudents(room.sketch) },
           quizResults: roomManager.getAllQuizResults(roomCode),
           myQuizSubmissions: roomManager.getStudentSubmissions(roomCode, meta.clientId),
         });
@@ -380,6 +400,25 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               pages: room.pages,
             });
           }
+          break;
+        }
+        case 'sketch:update': {
+          if (!isTeacher) return;
+          let elements: unknown[] | undefined;
+          if (msg.elements !== undefined) {
+            const clean = sanitizeSketchElements(msg.elements);
+            if (!clean) {
+              send(ws, { type: 'room:error', message: 'The sketch is too big to share. Remove some parts and try again.' });
+              return;
+            }
+            elements = clean;
+          }
+          const sketch = roomManager.setSketch(roomCode, {
+            open: Boolean(msg.open),
+            live: Boolean(msg.live),
+            elements,
+          });
+          if (sketch !== undefined) broadcastSketch(roomCode, sketch, ws);
           break;
         }
         case 'board:laser': {
