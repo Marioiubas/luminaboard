@@ -18,6 +18,7 @@ import {
   ConfusionPin,
   CursorPresence,
   MathElement,
+  DiagramElement,
   PinnedWidget,
   Point,
   PrivateStickyNote,
@@ -164,6 +165,8 @@ interface WhiteboardCanvasProps {
   onElementDelete?: (elementId: string) => void;
   /** Double-clicking a formula with the Select tool opens it in the formula editor. */
   onEditMath?: (element: MathElement) => void;
+  /** Double-click a diagram with the Select tool: change it in words. */
+  onEditDiagram?: (element: DiagramElement) => void;
   onLaserMove?: (point: Point | null) => void;
   onLassoComplete?: (rect: SelectionRect, screenAnchor: { x: number; y: number }, capture: CaptureResult) => void;
   onDropFiles?: (files: FileList) => void;
@@ -258,6 +261,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onElementAdd,
       onElementDelete,
       onEditMath,
+      onEditDiagram,
       onLaserMove,
       onLassoComplete,
       onDropFiles,
@@ -1233,13 +1237,16 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           // Select tool: double-click a text or sticky note to edit it in place
           if (mode !== 'teacher' || activeTool !== 'select') return;
           const pt = toBoardPoint(e.clientX, e.clientY);
-          const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'math') && hitTestElement(el, pt, 6));
+          const hit = [...elements].reverse().find((el) => (el.kind === 'text' || el.kind === 'math' || el.kind === 'diagram') && hitTestElement(el, pt, 6));
           if (hit?.kind === 'text') {
             setSelectedId(hit.id);
             openTextEditor(hit);
           } else if (hit?.kind === 'math' && onEditMath) {
             setSelectedId(hit.id);
             onEditMath(hit);
+          } else if (hit?.kind === 'diagram' && onEditDiagram) {
+            setSelectedId(hit.id);
+            onEditDiagram(hit);
           }
         }}
         onDragOver={(e) => {

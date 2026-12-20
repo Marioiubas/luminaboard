@@ -23,3 +23,5 @@ To change a prompt:
 | `formula@2026-12-20.1` | New: turns a description, spoken math (with Greek spoken operators: «συν» = plus, «επί» = times) or loose typing into one board formula as bare LaTeX plus a short label. |
 | `voice-commands@2026-12-20.2` | New `write_formula` action (text, optional latex and label) so "Lumina, write the formula for …" / «γράψε τον τύπο …» puts a typeset formula on the board. |
 | `formula@2026-12-20.2` | Greek classes: υ/α and \ημ/\συν/\εφ inside the LaTeX too (the model was writing v and a). The server also converts kinematics formulas to Greek notation. |
+| `diagram@2026-12-20.1` | New: Lumina describes a diagram (forces, graph, projectile, circuit, geometry, flowchart) as JSON and the server lays it out; also used to change an existing diagram. |
+| `voice-commands@2026-12-20.3` | New `draw_diagram` action (text) so "Lumina, draw …" / «σχεδίασε …» puts a laid-out diagram on the board. |

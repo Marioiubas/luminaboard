@@ -779,7 +779,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const slideText =
             page && !current.liveNotes?.pageIds.includes(page.id)
               ? page.elements
-                  .map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? el.latex : ''))
+                  .map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? el.latex : el.kind === 'diagram' ? `[diagram] ${el.spec.title || el.spec.type}` : ''))
                   .filter(Boolean)
                   .join('\n')
                   .slice(0, 2000)

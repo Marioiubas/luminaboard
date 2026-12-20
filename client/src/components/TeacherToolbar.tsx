@@ -76,6 +76,7 @@ interface TeacherToolbarProps {
   onOpenBookImporter?: () => void;
   /** Opens the LaTeX formula editor. */
   onOpenFormulaEditor?: () => void;
+  onOpenDiagram?: () => void;
   /** Opens AI theme grouping for the sticky notes on this slide. */
   onGroupStickies?: () => void;
   hideHeatmap?: boolean;
@@ -211,6 +212,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onPinSubjectToolkit,
   onOpenBookImporter,
   onOpenFormulaEditor,
+  onOpenDiagram,
   onGroupStickies,
   hideHeatmap = false,
 }) => {
@@ -725,6 +727,19 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 >
                   <Sigma className="w-4 h-4 text-indigo-600" />
                   {tr('Formula')}
+                </button>
+              )}
+              {onOpenDiagram && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onOpenDiagram();
+                  }}
+                  className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <Shapes className="w-4 h-4 text-indigo-600" />
+                  {tr('Diagram')}
                 </button>
               )}
             </div>

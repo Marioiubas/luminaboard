@@ -1,3 +1,5 @@
+import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
+export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
 export const BOARD_WIDTH = 1600;
 export const BOARD_HEIGHT = 900;
 
@@ -109,12 +111,31 @@ export interface MathElement {
   createdAt: number;
 }
 
+/** A diagram Lumina drew: the AI's short description plus the laid-out drawing (in its own units). */
+export interface DiagramElement {
+  id: string;
+  kind: 'diagram';
+  x: number;
+  y: number;
+  /** Drawn size on the board; prims are scaled from layout.width/height to this. */
+  width: number;
+  height: number;
+  style: DiagramStyle;
+  color: string;
+  spec: DiagramSpec;
+  layout: DiagramLayout;
+  /** What the teacher asked for, shown when editing. */
+  request?: string;
+  createdAt: number;
+}
+
 export type BoardElement =
   | StrokeElement
   | ShapeElement
   | TextElement
   | ImageElement
-  | MathElement;
+  | MathElement
+  | DiagramElement;
 
 export interface BoardPage {
   id: string;
@@ -1776,6 +1797,7 @@ export type VoiceActionKind =
   | 'new_slide'
   | 'write_on_board'
   | 'write_formula'
+  | 'draw_diagram'
   | 'make_quiz'
   | 'group_stickies'
   | 'lesson_handout'
@@ -1804,6 +1826,8 @@ export interface VoiceAction {
   /** write_formula: the formula as bare KaTeX LaTeX, and a short name for it. */
   latex?: string;
   label?: string;
+  /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
+  diagram?: { spec: DiagramSpec; layout: DiagramLayout };
   /** start_timer: length in seconds. */
   seconds?: number;
   /** spotlight_student: the name as spoken. */

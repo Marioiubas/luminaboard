@@ -10,6 +10,7 @@ import {
   CopilotResponse,
   ImageElement,
   MathElement,
+  DiagramElement,
   NotesArtifact,
   PinnedWidget,
   Point,
@@ -32,6 +33,7 @@ import {
   buildSlidesFromPlan,
   composeResponseOnBoard,
   findOpenArea,
+  findOpenSpot,
   responseToPlainText,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
@@ -53,6 +55,8 @@ import { AISettingsModal } from './AISettingsModal';
 import { AudioRoomBar } from './AudioRoomBar';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
 import { FormulaDraft, FormulaEditorModal } from './FormulaEditorModal';
+import { DiagramDraft, DiagramModal } from './DiagramModal';
+import { richTextToPlain } from '../utils/latex';
 import { ClassTimerWidget } from './ClassTimerWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
@@ -186,6 +190,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showBookImporter, setShowBookImporter] = useState(false);
   /** Formula editor: `null` closed, `'new'` for a new formula, or the math element being edited. */
   const [formulaEditing, setFormulaEditing] = useState<'new' | MathElement | null>(null);
+  const [diagramEditing, setDiagramEditing] = useState<'new' | DiagramElement | null>(null);
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
   const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
@@ -741,6 +746,43 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setFormulaEditing(null);
   };
 
+  /** A diagram element from a draft: replaces `editing` in place, or goes in the middle of the view. */
+  const diagramFromDraft = (draft: DiagramDraft, editing: DiagramElement | null): DiagramElement => {
+    const width = Math.round(draft.layout.width * draft.scale);
+    const height = Math.round(draft.layout.height * draft.scale);
+    if (editing) {
+      return { ...editing, spec: draft.spec, layout: draft.layout, style: draft.style, width, height, request: draft.request ?? editing.request };
+    }
+    let x = 600;
+    let y = 300;
+    const view = canvasHandleRef.current?.getViewRect();
+    if (view) {
+      x = Math.round(view.x + view.w / 2 - width / 2);
+      y = Math.round(view.y + Math.max(24, view.h / 2 - height / 2));
+    }
+    return {
+      id: `diagram-${Math.random().toString(36).slice(2, 9)}`,
+      kind: 'diagram',
+      x,
+      y,
+      width,
+      height,
+      style: draft.style,
+      color: '#1e293b',
+      spec: draft.spec,
+      layout: draft.layout,
+      request: draft.request,
+      createdAt: Date.now(),
+    };
+  };
+
+  const saveDiagram = (draft: DiagramDraft) => {
+    if (!currentPage) return;
+    const editing = diagramEditing && diagramEditing !== 'new' ? diagramEditing : null;
+    send({ type: 'board:element_add', pageId: currentPage.id, element: diagramFromDraft(draft, editing) });
+    setDiagramEditing(null);
+  };
+
   const handleImportFiles = async (files: FileList) => {
     if (!currentPage || importingFiles) return;
     setImportingFiles(true);
@@ -975,6 +1017,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         showHandout ||
         showBookImporter ||
         formulaEditing !== null ||
+        diagramEditing !== null ||
         showRecapModal ||
         showMiniBoards ||
         showQuestionBank ||
@@ -1033,6 +1076,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     showHandout,
     showBookImporter,
     formulaEditing,
+    diagramEditing,
     showRecapModal,
     showMiniBoards,
     showTourModal,
@@ -1297,6 +1341,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
           () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
           t('Double-click it to edit.')
+        );
+      }
+      case 'draw_diagram': {
+        if (!a.diagram) return info(t('What should I draw?'), t('Say for example “Lumina, draw the forces on a box on an incline”.'));
+        const { spec, layout } = a.diagram;
+        // At most about 560 board pixels tall; shrink step by step to fit beside the work already
+        // on the slide, and only overlap it when even the smallest size has no room.
+        const full = Math.min(1, 560 / Math.max(1, layout.height));
+        let element = diagramFromDraft({ spec, layout, style: 'sketch', scale: full, request: a.text }, null);
+        let at: { x: number; y: number } | null = null;
+        for (const f of [1, 0.82, 0.68, 0.55]) {
+          const candidate = diagramFromDraft({ spec, layout, style: 'sketch', scale: full * f, request: a.text }, null);
+          at = findOpenSpot(currentPage.elements, candidate.width + 28, candidate.height + 28);
+          if (at) {
+            element = candidate;
+            break;
+          }
+        }
+        at ??= findOpenArea(currentPage.elements, element.width + 28, element.height + 28);
+        element.x = at.x + 14;
+        element.y = at.y + 14;
+        send({ type: 'board:element_add', pageId: here, element });
+        return done(
+          spec.title ? t('Drew it: {name}', { name: richTextToPlain(spec.title) }) : t('Drew the diagram on the board'),
+          () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
+          t('Double-click it to change it in words.')
         );
       }
       case 'make_quiz': {
@@ -2317,6 +2387,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 send({ type: 'board:element_delete', pageId: currentPage.id, elementId })
               }
               onEditMath={(element) => setFormulaEditing(element)}
+              onEditDiagram={(element) => setDiagramEditing(element)}
               onLaserMove={(point: Point | null) =>
                 send({ type: 'board:laser', pageId: currentPage.id, point })
               }
@@ -2402,6 +2473,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onPinSubjectToolkit={pinSubjectToolkit}
               onOpenBookImporter={() => setShowBookImporter(true)}
               onOpenFormulaEditor={() => setFormulaEditing('new')}
+              onOpenDiagram={() => setDiagramEditing('new')}
               onGroupStickies={openStickyGrouping}
             />
           </div>
@@ -3012,6 +3084,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         />
       )}
 
+      {diagramEditing !== null && (
+        <DiagramModal
+          initial={diagramEditing === 'new' ? undefined : diagramEditing}
+          subject={roomState.subject}
+          roomCode={roomCode}
+          onSave={saveDiagram}
+          onClose={() => setDiagramEditing(null)}
+        />
+      )}
+
       <BookPaperImportModal
         isOpen={showBookImporter}
         subjectDefault={roomState.subject}
@@ -3199,6 +3281,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: t('Insert'),
             icon: <Sigma className="h-3.5 w-3.5" />,
             onSelect: () => setFormulaEditing('new'),
+          },
+          {
+            id: 't-diagram',
+            label: tr('Draw a diagram (forces, graph, circuit, geometry…)'),
+            group: t('Insert'),
+            icon: <Shapes className="h-3.5 w-3.5" />,
+            onSelect: () => setDiagramEditing('new'),
           },
           {
             id: 't-import-book',

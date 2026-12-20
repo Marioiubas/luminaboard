@@ -61,6 +61,7 @@ import {
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
+import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -325,6 +326,31 @@ app.post('/api/ai/generate', aiRateLimiter, async (req, res) => {
       error: err instanceof Error ? err.message : 'Failed to generate AI artifact.',
     });
   }
+});
+
+/** Diagram window and voice: a description (or a change to the current diagram) → a laid-out diagram. */
+app.post('/api/ai/diagram', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as { request?: unknown; subject?: unknown; previous?: unknown };
+    const request = typeof body.request === 'string' ? body.request : '';
+    if (!request.trim()) return res.status(400).json({ error: 'Describe the diagram you want.' });
+    const result = await drawDiagram({
+      request,
+      subject: typeof body.subject === 'string' ? body.subject.slice(0, 80) : undefined,
+      previous: body.previous,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t draw the diagram.' });
+  }
+});
+
+/** Lays out a diagram description without AI (ready-made diagrams, edits, tests). */
+app.post('/api/diagram/layout', (req, res) => {
+  const body = (req.body || {}) as { spec?: unknown; lang?: unknown };
+  const out = layoutSpec(body.spec, body.lang === 'en' ? 'en' : 'el');
+  if (!out) return res.status(400).json({ error: 'That diagram description isn’t valid.' });
+  res.json(out);
 });
 
 /** Formula editor: a description or spoken math → LaTeX for the board. */

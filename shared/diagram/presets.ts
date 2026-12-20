@@ -1,0 +1,280 @@
+import { foldForMatch } from '../commonFormulas';
+import type { DiagramSpec } from './types';
+import { compileExpression } from './expr';
+
+/**
+ * Ready-made diagrams for common Λύκειο requests. They draw instantly without AI, and they are the
+ * example chips in the Diagram window. `keys` are folded (no accents, lower case) word stems that
+ * must all appear in the request.
+ */
+export interface DiagramPreset {
+  id: string;
+  name: { en: string; el: string };
+  keys: string[][];
+  spec: (lang: 'el' | 'en') => DiagramSpec;
+}
+
+const W = (lang: 'el' | 'en') => (lang === 'el' ? '$\\vec{B}$' : '$\\vec{W}$');
+const FR = (lang: 'el' | 'en') => (lang === 'el' ? '$\\vec{T}$' : '$\\vec{f}$');
+
+export const DIAGRAM_PRESETS: DiagramPreset[] = [
+  {
+    id: 'incline',
+    name: { en: 'Block on an incline', el: 'Σώμα σε κεκλιμένο επίπεδο' },
+    keys: [['κεκλιμεν'], ['incline'], ['πλαγι', 'επιπεδ'], ['ramp']],
+    spec: (lang) => ({
+      type: 'forces',
+      title: lang === 'el' ? 'Σώμα σε κεκλιμένο επίπεδο' : 'Block on an incline',
+      body: 'box',
+      surface: 'incline',
+      angle: 30,
+      angleLabel: '$\\varphi$',
+      axes: true,
+      forces: [
+        { label: W(lang), dir: 'down' },
+        { label: '$\\vec{N}$', dir: 'normal', from: 'surface', size: 0.87 },
+        { label: FR(lang), dir: 'along_up', from: 'surface', size: 0.4 },
+      ],
+    }),
+  },
+  {
+    id: 'floor',
+    name: { en: 'Pushed block with friction', el: 'Σώμα σε δάπεδο με τριβή' },
+    keys: [['δαπεδ'], ['οριζοντι', 'επιπεδ'], ['floor'], ['τριβ', 'σωμα'], ['friction', 'block']],
+    spec: (lang) => ({
+      type: 'forces',
+      title: lang === 'el' ? 'Σώμα σε οριζόντιο δάπεδο' : 'Block on a rough floor',
+      body: 'box',
+      surface: 'floor',
+      motion: 'right',
+      forces: [
+        { label: W(lang), dir: 'down' },
+        { label: '$\\vec{N}$', dir: 'up' },
+        { label: '$\\vec{F}$', dir: 'right', size: 1.2 },
+        { label: FR(lang), dir: 'left', from: 'surface', size: 0.5 },
+      ],
+    }),
+  },
+  {
+    id: 'hanging',
+    name: { en: 'Body hanging from a rope', el: 'Σώμα κρεμασμένο από νήμα' },
+    keys: [['κρεμ'], ['hanging'], ['hangs']],
+    spec: (lang) => ({
+      type: 'forces',
+      title: lang === 'el' ? 'Σώμα κρεμασμένο από νήμα' : 'Body hanging from a rope',
+      body: 'ball',
+      surface: 'ceiling',
+      hanging: true,
+      forces: [
+        { label: W(lang), dir: 'down' },
+        { label: '$\\vec{T}$', dir: 'up' },
+      ],
+    }),
+  },
+  {
+    id: 'horizontal-launch',
+    name: { en: 'Horizontal launch', el: 'Οριζόντια βολή' },
+    keys: [['οριζοντι', 'βολ'], ['horizontal', 'launch'], ['horizontal', 'projectile']],
+    spec: (lang) => ({ type: 'projectile', title: lang === 'el' ? 'Οριζόντια βολή' : 'Horizontal launch', launch: 'horizontal', showVelocity: true, showComponents: true }),
+  },
+  {
+    id: 'oblique-launch',
+    name: { en: 'Projectile at an angle', el: 'Πλάγια βολή' },
+    keys: [['πλαγι', 'βολ'], ['projectile'], ['angle', 'launch']],
+    spec: (lang) => ({ type: 'projectile', title: lang === 'el' ? 'Πλάγια βολή' : 'Projectile at an angle', launch: 'angled', angle: 45, showVelocity: true, showComponents: true }),
+  },
+  {
+    id: 'v-t',
+    name: { en: 'Velocity–time graph (uniform acceleration)', el: 'Διάγραμμα υ–t (ευθύγραμμη ομαλά επιταχυνόμενη)' },
+    keys: [['υ', 't'], ['ταχυτητ', 'χρον'], ['velocity', 'time'], ['επιταχυνομεν']],
+    spec: (lang) => ({
+      type: 'graph',
+      title: lang === 'el' ? 'Διάγραμμα υ–t' : 'Velocity–time graph',
+      x: { label: 't (s)', min: 0, max: 10 },
+      y: { label: lang === 'el' ? 'υ (m/s)' : 'v (m/s)', min: 0, max: 25 },
+      curves: [{ expr: '5 + 2*x', label: lang === 'el' ? '$υ = υ_0 + αt$' : '$v = v_0 + at$' }],
+      shade: { curve: 0, from: 0, to: 8, label: 'Δx' },
+    }),
+  },
+  {
+    id: 'parabola',
+    name: { en: 'Parabola y = x² − 4', el: 'Παραβολή y = x² − 4' },
+    keys: [['παραβολ'], ['parabola'], ['τετραγωνικ']],
+    spec: () => ({
+      type: 'graph',
+      title: '$y = x^2 - 4$',
+      x: { label: 'x', min: -4, max: 4 },
+      y: { label: 'y', min: -5, max: 8 },
+      curves: [{ expr: 'x^2 - 4' }],
+      points: [
+        { x: -2, y: 0, label: '-2' },
+        { x: 2, y: 0, label: '2' },
+        { x: 0, y: -4, label: 'Κ' },
+      ],
+    }),
+  },
+  {
+    id: 'sine',
+    name: { en: 'Sine wave', el: 'Γραφική παράσταση ημιτόνου' },
+    keys: [['ημιτον'], ['sine'], ['ημ', 'x']],
+    spec: (lang) => ({
+      type: 'graph',
+      title: lang === 'el' ? '$y = ημx$' : '$y = \\sin x$',
+      x: { label: 'x', min: -0.5, max: 6.8 },
+      y: { label: 'y', min: -1.5, max: 1.5 },
+      curves: [{ expr: 'sin(x)' }],
+      lines: [{ y: 1, dashed: true }, { y: -1, dashed: true }],
+    }),
+  },
+  {
+    id: 'series',
+    name: { en: 'Series circuit', el: 'Κύκλωμα με αντιστάτες σε σειρά' },
+    keys: [['σειρα'], ['series']],
+    spec: (lang) => ({
+      type: 'circuit',
+      title: lang === 'el' ? 'Αντιστάτες σε σειρά' : 'Resistors in series',
+      source: { kind: 'battery', label: 'E' },
+      parts: [{ kind: 'switch_closed' }, { kind: 'resistor', label: '$R_1$' }, { kind: 'resistor', label: '$R_2$' }, { kind: 'ammeter' }],
+    }),
+  },
+  {
+    id: 'parallel',
+    name: { en: 'Parallel circuit', el: 'Κύκλωμα με αντιστάτες παράλληλα' },
+    keys: [['παραλληλ'], ['parallel']],
+    spec: (lang) => ({
+      type: 'circuit',
+      title: lang === 'el' ? 'Αντιστάτες παράλληλα' : 'Resistors in parallel',
+      source: { kind: 'battery', label: 'E' },
+      parts: [{ kind: 'ammeter' }],
+      branches: [[{ kind: 'resistor', label: '$R_1$' }], [{ kind: 'resistor', label: '$R_2$' }], [{ kind: 'voltmeter' }]],
+    }),
+  },
+  {
+    id: 'right-triangle',
+    name: { en: 'Right triangle', el: 'Ορθογώνιο τρίγωνο' },
+    keys: [['ορθογωνι', 'τριγων'], ['right', 'triangle'], ['πυθαγορ'], ['pythagor']],
+    spec: (lang) => ({
+      type: 'geometry',
+      title: lang === 'el' ? 'Ορθογώνιο τρίγωνο' : 'Right triangle',
+      points: [
+        { name: 'A', x: 0, y: 0 },
+        { name: 'B', x: 4, y: 0 },
+        { name: 'Γ', x: 0, y: 3 },
+      ],
+      polygons: [{ points: ['A', 'B', 'Γ'] }],
+      segments: [
+        { from: 'A', to: 'B', label: 'γ' },
+        { from: 'A', to: 'Γ', label: 'β' },
+        { from: 'B', to: 'Γ', label: 'α' },
+      ],
+      angles: [
+        { at: 'A', from: 'B', to: 'Γ', right: true },
+        { at: 'B', from: 'Γ', to: 'A', label: '$\\hat{B}$' },
+      ],
+    }),
+  },
+  {
+    id: 'circle',
+    name: { en: 'Circle with a central angle', el: 'Κύκλος με επίκεντρη γωνία' },
+    keys: [['κυκλ'], ['circle'], ['επικεντρ']],
+    spec: (lang) => ({
+      type: 'geometry',
+      title: lang === 'el' ? 'Επίκεντρη γωνία' : 'Central angle',
+      points: [
+        { name: 'O', x: 0, y: 0 },
+        { name: 'A', x: 3, y: 0 },
+        { name: 'B', x: -1.8, y: 2.4 },
+      ],
+      circles: [{ center: 'O', through: 'A' }],
+      segments: [{ from: 'O', to: 'A', label: 'ρ' }, { from: 'O', to: 'B' }],
+      angles: [{ at: 'O', from: 'A', to: 'B', label: '$\\omega$' }],
+    }),
+  },
+  {
+    id: 'flow-sign',
+    name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },
+    keys: [['διαγραμμα', 'ροησ'], ['flowchart'], ['αλγοριθμ'], ['algorithm']],
+    spec: (lang) => {
+      const el = lang === 'el';
+      return {
+        type: 'flowchart',
+        title: el ? 'Θετικός αριθμός;' : 'Is the number positive?',
+        nodes: [
+          { id: 's', text: el ? 'Αρχή' : 'Start', shape: 'start' },
+          { id: 'r', text: el ? 'Διάβασε α' : 'Read a', shape: 'io' },
+          { id: 'd', text: el ? 'α > 0 ;' : 'a > 0 ?', shape: 'decision' },
+          { id: 'y', text: el ? 'Τύπωσε «θετικός»' : 'Print "positive"', shape: 'io' },
+          { id: 'n', text: el ? 'Τύπωσε «μη θετικός»' : 'Print "not positive"', shape: 'io' },
+          { id: 'e', text: el ? 'Τέλος' : 'End', shape: 'end' },
+        ],
+        edges: [
+          { from: 's', to: 'r' },
+          { from: 'r', to: 'd' },
+          { from: 'd', to: 'y', label: el ? 'ναι' : 'yes' },
+          { from: 'd', to: 'n', label: el ? 'όχι' : 'no' },
+          { from: 'y', to: 'e' },
+          { from: 'n', to: 'e' },
+        ],
+      };
+    },
+  },
+];
+
+/**
+ * The preset a short request names, if any. Only short requests match, so "a block on an incline
+ * with two ropes and a pulley" still goes to the AI.
+ */
+export function findDiagramPreset(request: string): DiagramPreset | null {
+  const folded = foldForMatch(request);
+  const words = folded.split(' ').filter(Boolean);
+  if (!words.length || words.length > 12) return null;
+  const has = (stem: string) => words.some((w) => w === stem || (stem.length > 2 && w.startsWith(stem)));
+  for (const preset of DIAGRAM_PRESETS) {
+    if (preset.keys.some((group) => group.every(has))) return preset;
+  }
+  return null;
+}
+
+/**
+ * "y = x² − 4", "τη γραφική παράσταση της f(x) = 2x + 1": a graph of the function, with axes
+ * ranged to fit, drawn without AI. Null when the request holds no formula we can evaluate.
+ */
+export function graphFromFormula(request: string): DiagramSpec | null {
+  const m = request.match(/(?:\b[yf]\s*(?:\(\s*x\s*\))?|\bf\s*\(\s*x\s*\))\s*=\s*([^,;]+?)\s*\.?$/i);
+  if (!m) return null;
+  const expr = m[1].trim();
+  let fn: (x: number) => number;
+  try {
+    fn = compileExpression(expr);
+  } catch {
+    return null;
+  }
+  const xmin = -5;
+  const xmax = 5;
+  const ys: number[] = [];
+  for (let i = 0; i <= 100; i++) {
+    const y = fn(xmin + ((xmax - xmin) * i) / 100);
+    if (Number.isFinite(y)) ys.push(y);
+  }
+  if (ys.length < 20) return null;
+  ys.sort((a, b) => a - b);
+  // Ignore the steepest 5% at each end so 1/x or e^x keep a readable range.
+  let lo = ys[Math.floor(ys.length * 0.05)];
+  let hi = ys[Math.ceil(ys.length * 0.95) - 1];
+  lo = Math.min(lo, 0);
+  hi = Math.max(hi, 0);
+  if (hi - lo < 1) {
+    lo -= 1;
+    hi += 1;
+  }
+  const pad = (hi - lo) * 0.12;
+  const pretty = expr.replace(/\*\*/g, '^').replace(/\*/g, '·');
+  return {
+    type: 'graph',
+    title: `$y = ${pretty.replace(/·/g, '\\cdot ')}$`,
+    x: { label: 'x', min: xmin, max: xmax },
+    y: { label: 'y', min: Math.floor(lo - pad), max: Math.ceil(hi + pad) },
+    curves: [{ expr }],
+    ticks: true,
+  };
+}

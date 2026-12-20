@@ -1,3 +1,4 @@
+import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { escapeHtml, latexToHtml, richTextToHtml, richTextToPlain, splitRichText } from './latex';
 import {
   BOARD_HEIGHT,
@@ -498,6 +499,28 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
     });
 }
 
+/** One diagram label: plain text, or text with $…$ typeset (falls back to plain until it is ready). */
+const diagramRichLine: RichLineDrawer = (ctx, line, x, y, fontSize, color, bold, onLoad) => {
+  ctx.font = `${bold ? '700' : '500'} ${fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textBaseline = 'middle';
+  if (lineHasMath(line)) {
+    const item = { fontSize, fontWeight: bold ? 'bold' : undefined } as TextElement;
+    const cached = richLines.get(richLineKey(line, item, color));
+    if (cached && typeof cached === 'object') {
+      ctx.drawImage(cached.img, x, y, cached.w, cached.h);
+      // The image is padded by one font size on the right.
+      return { w: cached.w - fontSize, h: cached.h };
+    }
+    if (!cached && typeof document !== 'undefined') void loadRichLine(ctx, line, item, color, onLoad);
+    const plain = richTextToPlain(line);
+    ctx.fillText(plain, x, y + fontSize * 0.7);
+    return { w: ctx.measureText(plain).width, h: fontSize * 1.4 };
+  }
+  ctx.fillText(line, x, y + fontSize * 0.7);
+  return { w: ctx.measureText(line).width, h: fontSize * 1.4 };
+};
+
 function drawText(ctx: CanvasRenderingContext2D, item: TextElement, onLoad?: () => void): void {
   ctx.save();
   ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
@@ -640,6 +663,14 @@ export async function preloadMathImages(elements: BoardElement[]): Promise<void>
   const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
   for (const el of elements) {
     if (el.kind === 'math') jobs.push(requestMathImage(el));
+    if (el.kind === 'diagram' && ctx) {
+      const sc = Math.min(el.width / Math.max(1, el.layout.width), el.height / Math.max(1, el.layout.height));
+      for (const p of el.layout.prims) {
+        if (p.t !== 'label' || !lineHasMath(p.text)) continue;
+        const item = { fontSize: Math.max(8, p.size * sc), fontWeight: p.bold ? 'bold' : undefined } as TextElement;
+        jobs.push(loadRichLine(ctx, p.text, item, p.c || el.color || '#1e293b'));
+      }
+    }
     if (el.kind === 'text' && ctx) {
       const color = el.boxColor ? (el.color && el.color !== '#ffffff' ? el.color : (STICKY_PAPER[el.boxColor] || STICKY_PAPER.amber).ink) : el.color;
       for (const line of el.text.split('\n')) if (lineHasMath(line)) jobs.push(loadRichLine(ctx, line, el, color));
@@ -701,6 +732,8 @@ export function drawBoardElement(
     drawImageElement(ctx, el, opts?.onImageLoad);
   } else if (el.kind === 'math' && !opts?.skipMathCanvasText) {
     drawMath(ctx, el, opts?.onImageLoad);
+  } else if (el.kind === 'diagram') {
+    drawDiagramElement(ctx, el, diagramRichLine, opts?.onImageLoad);
   }
 }
 
@@ -790,6 +823,7 @@ export function getElementBounds(el: BoardElement): SelectionRect {
     return { x: el.x, y: el.y, w: el.width, h: el.height };
   }
   if (el.kind === 'math') return { x: el.x, y: el.y, ...mathBoxSize(el) };
+  if (el.kind === 'diagram') return diagramBounds(el);
   const lines = el.text.split('\n');
   const maxLen = Math.max(...lines.map((l) => l.length), 4);
   const textW = maxLen * el.fontSize * 0.56;
@@ -844,6 +878,10 @@ export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect
         approxW: Math.max(...lines.map((l) => l.length), 4) * el.fontSize * 0.56,
         approxH: lines.length * el.fontSize * 1.32,
       });
+    } else if (el.kind === 'diagram') {
+      const b = diagramBounds(el);
+      const words = el.layout.prims.flatMap((p) => (p.t === 'label' ? [richTextToPlain(p.text)] : []));
+      texts.push({ x: b.x, y: b.y, text: words.join(' · '), approxW: b.w, approxH: b.h });
     } else if (el.kind === 'math') {
       texts.push({
         x: el.x,
