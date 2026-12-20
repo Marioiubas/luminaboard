@@ -1,7 +1,8 @@
 import { AIProviderMode, AIProviderStatus } from '../../shared/types';
 import { generateWithAnthropic } from './anthropicClient';
 import { generateWithGemini } from './geminiClient';
-import { chargeAICall, unitsForCall } from '../aiContext';
+import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
+import { memoryBlockFor } from '../schoolMemory';
 import { withCorePrompt } from '../prompts';
 
 export function getEnvAIStatus(): AIProviderStatus {
@@ -25,6 +26,8 @@ export async function runConfiguredJsonAI(params: {
   maxTokens?: number;
   fast?: boolean;
   timeoutMs?: number;
+  /** Add the school's memory to the system prompt (default true). */
+  memory?: boolean;
 }): Promise<{ raw: Record<string, unknown>; providerUsed: string } | null> {
   const envStatus = getEnvAIStatus();
   const geminiKey = params.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
@@ -33,8 +36,10 @@ export async function runConfiguredJsonAI(params: {
   const anthropicModel = params.anthropicModel?.trim() || envStatus.defaultAnthropicModel;
   const mode = params.provider || 'auto';
   const maxTokens = params.maxTokens || 8192;
-  // Every call starts with Lumina's core rules, then the feature's own prompt.
-  const systemPrompt = withCorePrompt(params.systemPrompt);
+  // Every call starts with Lumina's core rules, then the feature's own prompt, then what Lumina
+  // remembers about this school that fits the request.
+  const memory = params.memory === false || mode === 'demo' ? '' : memoryBlockFor(currentAIContext(), params.userPrompt);
+  const systemPrompt = withCorePrompt(params.systemPrompt) + memory;
 
   const callGemini = async () => {
     const raw = await generateWithGemini({

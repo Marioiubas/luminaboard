@@ -166,6 +166,61 @@ export interface AIUsageStatus {
   remaining: number;
   resetsAt: number;
 }
+// ---------------------------------------------------------------------------------------------
+// School memory: what Lumina remembers for a school (or one teacher's account) between lessons.
+// ---------------------------------------------------------------------------------------------
+
+/** curriculum: curriculum and terms to use; lesson: a past lesson's summary; misconception: what students mixed up; preference: how the teacher likes things. */
+export type SchoolMemoryKind = 'curriculum' | 'lesson' | 'misconception' | 'preference';
+
+export interface SchoolMemoryItem {
+  id: string;
+  kind: SchoolMemoryKind;
+  text: string;
+  subject?: string;
+  /** teacher: typed in by a teacher. lesson: learned from a lesson. quiz: from quiz answers. */
+  source: 'teacher' | 'lesson' | 'quiz';
+  roomCode?: string;
+  roomTitle?: string;
+  createdAt: number;
+  createdByName?: string;
+}
+
+export type NoteStyle = 'concise' | 'detailed';
+
+export interface TeacherPreferences {
+  /** Questions in a spoken quick test when the teacher doesn't say a number. */
+  quizLength: number;
+  /** Where quick tests appear unless the teacher says otherwise. */
+  quizDelivery: 'screen' | 'devices';
+  /** How much the live notes write. */
+  noteStyle: NoteStyle;
+  /** Whether Lumina adds school memory to AI requests in this teacher's classrooms. */
+  useMemory: boolean;
+}
+
+export const DEFAULT_TEACHER_PREFERENCES: TeacherPreferences = {
+  quizLength: 5,
+  quizDelivery: 'screen',
+  noteStyle: 'concise',
+  useMemory: true,
+};
+
+export interface SchoolMemoryResponse {
+  /** "oakfield.edu" (shared with colleagues on that email domain) or "your account". */
+  schoolLabel: string;
+  shared: boolean;
+  items: SchoolMemoryItem[];
+  prefs: TeacherPreferences;
+  limits: { maxItems: number; maxTextLength: number };
+}
+
+export interface RememberLessonResult {
+  added: SchoolMemoryItem[];
+  /** Why nothing was learned, e.g. the lesson was too short. */
+  note?: string;
+}
+
 export type AIAction = 'quiz' | 'dashboard' | 'animation' | 'notes';
 
 export interface QuizQuestion {

@@ -17,6 +17,10 @@ export interface AIRunContext {
   schoolLabel: string;
   /** A "Try a demo" classroom: ready-made sample content is allowed. */
   demo: boolean;
+  /** The teacher whose preferences apply (the classroom's owner, else the signed-in teacher). */
+  teacherUserId?: string | null;
+  /** The lesson's title and subject, used to pick the school memory that fits. */
+  memoryHint?: string;
 }
 
 const als = new AsyncLocalStorage<AIRunContext>();
@@ -55,22 +59,35 @@ export function schoolForUser(userId: string | null | undefined): { schoolKey: s
   return { schoolKey: `user:${user.id}`, schoolLabel: 'your account' };
 }
 
-export function contextForRoom(roomCode: string, ownerUserId: string | null | undefined, demo = false): AIRunContext {
+export function contextForRoom(
+  roomCode: string,
+  ownerUserId: string | null | undefined,
+  demo = false,
+  memoryHint?: string
+): AIRunContext {
   const school = schoolForUser(ownerUserId);
   return {
     schoolKey: school?.schoolKey ?? `room:${roomCode}`,
     schoolLabel: school?.schoolLabel ?? 'this classroom',
     demo,
+    teacherUserId: ownerUserId ?? null,
+    memoryHint,
   };
 }
 
-export function contextForRequest(req: Request, fallbackIp: string, room?: { code: string; ownerUserId?: string | null; demo?: boolean }): AIRunContext {
+export function contextForRequest(
+  req: Request,
+  fallbackIp: string,
+  room?: { code: string; ownerUserId?: string | null; demo?: boolean; memoryHint?: string }
+): AIRunContext {
   const user = (req as RequestWithAuth).authUser;
   const school = schoolForUser(user?.id) ?? (room ? schoolForUser(room.ownerUserId) : null);
   return {
     schoolKey: school?.schoolKey ?? (room ? `room:${room.code}` : `ip:${fallbackIp}`),
     schoolLabel: school?.schoolLabel ?? 'this device',
     demo: Boolean(room?.demo),
+    teacherUserId: user?.id ?? room?.ownerUserId ?? null,
+    memoryHint: room?.memoryHint,
   };
 }
 
@@ -123,45 +140,73 @@ interface UsageFile {
   used: Record<string, number>;
 }
 
+/** Where today's usage is kept. The server plugs in its database (synced to the cloud) at start-up. */
+export interface AIUsageStore {
+  load(day: string): Record<string, number>;
+  save(day: string, used: Record<string, number>): void;
+}
+
 const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 const nextMidnight = (now = Date.now()) => {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
 };
 
+function fileStore(): AIUsageStore {
+  const file = () => path.join(process.env.DATA_DIR?.trim() || path.join(process.cwd(), 'data'), 'ai-usage.json');
+  return {
+    load(day) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(file(), 'utf8')) as UsageFile;
+        return parsed?.day === day && parsed.used && typeof parsed.used === 'object' ? parsed.used : {};
+      } catch {
+        return {};
+      }
+    },
+    save(day, used) {
+      fs.mkdirSync(path.dirname(file()), { recursive: true });
+      fs.writeFileSync(file(), JSON.stringify({ day, used }));
+    },
+  };
+}
+
+let store: AIUsageStore = fileStore();
 let usage: UsageFile = { day: dayKey(), used: {} };
 let loaded = false;
 let saveTimer: NodeJS.Timeout | null = null;
 
-function usagePath(): string {
-  const dir = process.env.DATA_DIR?.trim() || path.join(process.cwd(), 'data');
-  return path.join(dir, 'ai-usage.json');
+export function setAIUsageStore(next: AIUsageStore): void {
+  store = next;
+  loaded = false;
 }
 
 function ensureLoaded(): void {
-  if (!loaded) {
+  const today = dayKey();
+  if (!loaded || usage.day !== today) {
+    if (loaded) saveNow(); // finish yesterday's count before starting today's
     loaded = true;
     try {
-      const parsed = JSON.parse(fs.readFileSync(usagePath(), 'utf8')) as UsageFile;
-      if (parsed && typeof parsed.day === 'string' && parsed.used && typeof parsed.used === 'object') usage = parsed;
-    } catch {
-      // First run or unreadable file: start from zero.
+      usage = { day: today, used: { ...store.load(today) } };
+    } catch (err) {
+      console.warn('[ai-usage] could not load:', err instanceof Error ? err.message : err);
+      usage = { day: today, used: {} };
     }
   }
-  const today = dayKey();
-  if (usage.day !== today) usage = { day: today, used: {} };
+}
+
+function saveNow(): void {
+  try {
+    store.save(usage.day, usage.used);
+  } catch (err) {
+    console.warn('[ai-usage] could not save:', err instanceof Error ? err.message : err);
+  }
 }
 
 function scheduleSave(): void {
   if (saveTimer) return;
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    try {
-      fs.mkdirSync(path.dirname(usagePath()), { recursive: true });
-      fs.writeFileSync(usagePath(), JSON.stringify(usage));
-    } catch (err) {
-      console.warn('[ai-usage] could not save:', err instanceof Error ? err.message : err);
-    }
+    saveNow();
   }, 2000);
   saveTimer.unref?.();
 }
@@ -171,12 +216,7 @@ export function flushAIUsage(): void {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
-  try {
-    fs.mkdirSync(path.dirname(usagePath()), { recursive: true });
-    fs.writeFileSync(usagePath(), JSON.stringify(usage));
-  } catch {
-    // Best effort on shutdown.
-  }
+  if (loaded) saveNow();
 }
 
 export function getAIUsage(schoolKey: string, schoolLabel: string): AIUsageStatus {

@@ -371,7 +371,8 @@ class RoomManager {
   /** Whose AI allowance a classroom's AI calls count against. */
   getAIContext(code: string): AIRunContext {
     const internal = this.getInternalRoom(code);
-    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo));
+    const hint = internal ? [internal.state.title, internal.state.subject].filter(Boolean).join(' — ') : undefined;
+    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo), hint);
   }
 
   getOwnerUserId(code: string): string | null {

@@ -89,7 +89,32 @@ import { cloudSync, luminaDb } from './db';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
 import { PROMPT_VERSIONS } from './prompts';
-import { AIRunContext, setAIUserLookup, contextForRequest, demoContentAllowed, flushAIUsage, getAIUsage } from './aiContext';
+import {
+  AIRunContext,
+  setAIUserLookup,
+  setAIUsageStore,
+  contextForRequest,
+  demoContentAllowed,
+  flushAIUsage,
+  getAIUsage,
+  runWithAIContext,
+  schoolForUser,
+} from './aiContext';
+import {
+  addMemory,
+  clearMemory,
+  deleteMemory,
+  getTeacherPrefs,
+  listMemory,
+  memoryAvailableFor,
+  MEMORY_LIMITS,
+  misconceptionsFromQuizzes,
+  rememberLesson,
+  saveTeacherPrefs,
+  setMemoryStore,
+} from './schoolMemory';
+import { learnFromLesson } from './ai/lessonMemoryEngine';
+import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } from '../shared/types';
 import { attachWebSocketServer } from './wsHandler';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -121,11 +146,27 @@ function resolveAIContext(req: express.Request): AIRunContext {
   return contextForRequest(
     req,
     getClientIp(req),
-    room ? { code: room.code, ownerUserId: roomManager.getOwnerUserId(room.code), demo: room.demo } : undefined
+    room
+      ? {
+          code: room.code,
+          ownerUserId: roomManager.getOwnerUserId(room.code),
+          demo: room.demo,
+          memoryHint: [room.title, room.subject].filter(Boolean).join(' — '),
+        }
+      : undefined
   );
 }
 setAIContextResolver(resolveAIContext);
 setAIUserLookup((id) => luminaDb.findUserById(id));
+// School memory and the daily AI allowance live in the database, which is copied to the cloud.
+setAIUsageStore({ load: (day) => luminaDb.loadAIUsage(day), save: (day, used) => luminaDb.saveAIUsage(day, used) });
+setMemoryStore({
+  list: (key) => luminaDb.listSchoolMemory(key),
+  insert: (row) => luminaDb.insertSchoolMemory(row),
+  remove: (key, ids) => luminaDb.deleteSchoolMemory(key, ids),
+  getPrefs: (id) => luminaDb.getTeacherPrefs(id),
+  savePrefs: (id, prefs) => luminaDb.saveTeacherPrefs(id, prefs),
+});
 registerAuthRoutes(app, authRateLimiter);
 
 function paramStr(val: string | string[] | undefined): string {
@@ -798,6 +839,158 @@ app.post('/api/ai/source-to-board', aiRateLimiter, async (req, res) => {
   }
 });
 
+// School memory ----------------------------------------------------------------------------------
+
+const MEMORY_KINDS: SchoolMemoryKind[] = ['curriculum', 'lesson', 'misconception', 'preference'];
+
+/** The signed-in teacher and the memory they share: their school's (email domain) or their own. */
+function memoryOwner(req: express.Request, res: express.Response) {
+  const user = (req as RequestWithAuth).authUser;
+  if (!user) {
+    res.status(401).json({ error: 'Sign in to see what Lumina remembers. Memory is kept per school account.' });
+    return null;
+  }
+  if (user.role === 'student') {
+    res.status(403).json({ error: 'Only teachers can see school memory.' });
+    return null;
+  }
+  const school = schoolForUser(user.id);
+  if (!school || !memoryAvailableFor(school.schoolKey)) {
+    res.status(403).json({ error: 'This account can’t keep school memory.' });
+    return null;
+  }
+  return { user, ...school };
+}
+
+function memoryResponse(owner: NonNullable<ReturnType<typeof memoryOwner>>): SchoolMemoryResponse {
+  return {
+    schoolLabel: owner.schoolLabel,
+    shared: owner.schoolKey.startsWith('school:'),
+    items: listMemory(owner.schoolKey),
+    prefs: getTeacherPrefs(owner.user.id),
+    limits: { maxItems: MEMORY_LIMITS.maxItems, maxTextLength: MEMORY_LIMITS.maxTextLength },
+  };
+}
+
+app.get('/api/memory', (req, res) => {
+  const owner = memoryOwner(req, res);
+  if (owner) res.json(memoryResponse(owner));
+});
+
+app.post('/api/memory', (req, res) => {
+  const owner = memoryOwner(req, res);
+  if (!owner) return;
+  const body = (req.body || {}) as { kind?: unknown; text?: unknown; subject?: unknown };
+  const kind = MEMORY_KINDS.includes(body.kind as SchoolMemoryKind) ? (body.kind as SchoolMemoryKind) : null;
+  if (!kind || kind === 'lesson') {
+    res.status(400).json({ error: 'Choose curriculum, preference or misconception.' });
+    return;
+  }
+  if (typeof body.text !== 'string' || body.text.trim().length < 3) {
+    res.status(400).json({ error: 'Write at least a few words.' });
+    return;
+  }
+  if (body.text.trim().length > MEMORY_LIMITS.maxTextLength) {
+    res.status(400).json({ error: `Keep it under ${MEMORY_LIMITS.maxTextLength} characters.` });
+    return;
+  }
+  const item = addMemory(owner.schoolKey, {
+    kind,
+    text: body.text,
+    subject: typeof body.subject === 'string' ? body.subject : undefined,
+    source: 'teacher',
+    createdBy: owner.user.id,
+    createdByName: owner.user.name,
+  });
+  if (!item) {
+    res.status(400).json({ error: 'That note could not be saved.' });
+    return;
+  }
+  console.log(`[memory] ${owner.schoolKey} added ${kind}`);
+  res.status(201).json({ item, memory: memoryResponse(owner) });
+});
+
+app.delete('/api/memory/:id', (req, res) => {
+  const owner = memoryOwner(req, res);
+  if (!owner) return;
+  const removed = deleteMemory(owner.schoolKey, [paramStr(req.params.id)]);
+  if (!removed) {
+    res.status(404).json({ error: 'That note is already gone.' });
+    return;
+  }
+  res.json(memoryResponse(owner));
+});
+
+/** Forget everything, or one kind of note (?kind=lesson). */
+app.delete('/api/memory', (req, res) => {
+  const owner = memoryOwner(req, res);
+  if (!owner) return;
+  const kind = typeof req.query.kind === 'string' && MEMORY_KINDS.includes(req.query.kind as SchoolMemoryKind)
+    ? (req.query.kind as SchoolMemoryKind)
+    : undefined;
+  const removed = clearMemory(owner.schoolKey, kind);
+  console.log(`[memory] ${owner.schoolKey} cleared ${removed} ${kind || 'notes'}`);
+  res.json(memoryResponse(owner));
+});
+
+app.put('/api/memory/prefs', (req, res) => {
+  const owner = memoryOwner(req, res);
+  if (!owner) return;
+  saveTeacherPrefs(owner.user.id, req.body || {});
+  res.json(memoryResponse(owner));
+});
+
+/** Runs "remember this lesson" for a classroom, counted against its school's AI allowance. */
+async function rememberRoom(code: string, by?: { id: string; name: string } | null): Promise<RememberLessonResult> {
+  const room = roomManager.getRoom(code);
+  if (!room) return { added: [], note: 'Classroom not found.' };
+  const ctx = roomManager.getAIContext(room.code);
+  const quizResults = roomManager.getAllQuizResults(room.code);
+  return runWithAIContext(ctx, () =>
+    rememberLesson({
+      schoolKey: ctx.schoolKey,
+      room,
+      quizResults,
+      createdBy: by?.id ?? null,
+      createdByName: by?.name ?? null,
+      learn: (digest) =>
+        learnFromLesson(digest, {
+          title: room.title,
+          subject: room.subject,
+          quizMistakes: misconceptionsFromQuizzes(room, quizResults),
+        }),
+    })
+  );
+}
+
+app.post('/api/rooms/:code/remember', aiRateLimiter, async (req, res) => {
+  const code = paramStr(req.params.code).trim().toUpperCase();
+  const room = roomManager.getRoom(code);
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  const user = (req as RequestWithAuth).authUser || null;
+  const ownerId = roomManager.getOwnerUserId(code);
+  if (!user || !ownerId || !canMutateOwnedResource(ownerId, user)) {
+    res.status(403).json({ error: 'Only the teacher who owns this classroom can save it to school memory.' });
+    return;
+  }
+  if (room.demo) {
+    res.json({ added: [], note: 'Demo lessons aren’t saved to school memory.' } satisfies RememberLessonResult);
+    return;
+  }
+  try {
+    const started = Date.now();
+    const result = await rememberRoom(code, { id: user.id, name: user.name });
+    console.log(`[memory] ${code} remembered ${result.added.length} notes in ${Date.now() - started}ms${result.note ? ` (${result.note})` : ''}`);
+    res.json(result);
+  } catch (err) {
+    console.warn('[memory] remember failed:', err instanceof Error ? err.message : err);
+    res.status(500).json({ error: 'Lumina couldn’t save this lesson. Try again in a moment.' });
+  }
+});
+
 // Session Recap, Auto-Graded Homework & Exports
 app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
   try {
@@ -823,6 +1016,12 @@ app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
       anthropicModel: body.anthropicModel,
     });
     res.json(result);
+    // A recap marks the end of a lesson: keep what it taught for the school's next lessons.
+    if (memoryAvailableFor(roomManager.getAIContext(room.code).schoolKey) && !room.demo) {
+      void rememberRoom(room.code)
+        .then((r) => console.log(`[memory] ${room.code} remembered ${r.added.length} notes after the recap`))
+        .catch((err) => console.warn('[memory] remember after recap failed:', err instanceof Error ? err.message : err));
+    }
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Failed to generate recap and homework.',

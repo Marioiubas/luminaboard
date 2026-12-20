@@ -7,6 +7,7 @@ import { interpretVoiceCommand } from './ai/voiceCommandEngine';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
+import { getTeacherPrefs } from './schoolMemory';
 
 const MAX_WS_PER_IP = 60;
 
@@ -769,7 +770,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             notes,
             slideText,
             topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined,
-            questionCount: Number(msg.questionCount) || 5,
+            questionCount: Number(msg.questionCount) || getTeacherPrefs(roomManager.getOwnerUserId(roomCode)).quizLength,
             subject: current.subject,
             roomTitle: current.title,
           }))

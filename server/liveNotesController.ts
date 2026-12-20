@@ -3,6 +3,7 @@ import { applyNoteOps, generateNoteOps, NoteOp, sanitizeLiveNotesDoc } from './a
 import { renderLiveNotesPages } from './liveNotesLayout';
 import { roomManager } from './roomManager';
 import { runWithAIContext } from './aiContext';
+import { getTeacherPrefs } from './schoolMemory';
 
 type Broadcast = (roomCode: string, msg: ServerWSMessage) => void;
 
@@ -155,6 +156,7 @@ export function createLiveNotesController(broadcast: Broadcast) {
           slideTitle,
           subject: room.subject,
           roomTitle: room.title,
+          style: getTeacherPrefs(roomManager.getOwnerUserId(code)).noteStyle,
         })
       );
       const latest = roomManager.getLiveNotes(code);
