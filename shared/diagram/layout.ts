@@ -221,10 +221,22 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
         fn = null;
       }
     }
-    return { c, fn };
+    // Point curves are straight segments between the points; used for the shaded area.
+    let along = fn;
+    const pts = [...(c.points || [])].sort((m, n) => m[0] - n[0]);
+    if (!along && pts.length >= 2) {
+      along = (x: number) => {
+        if (x < pts[0][0] || x > pts[pts.length - 1][0]) return NaN;
+        const k = Math.max(1, pts.findIndex((q) => q[0] >= x));
+        const [x0, y0] = pts[k - 1];
+        const [x1, y1] = pts[k];
+        return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+      };
+    }
+    return { c, fn, along };
   });
-  if (spec.shade && curves[spec.shade.curve]?.fn) {
-    const fn = curves[spec.shade.curve].fn!;
+  if (spec.shade && curves[spec.shade.curve]?.along) {
+    const fn = curves[spec.shade.curve].along!;
     const a = Math.max(xmin, Math.min(spec.shade.from, spec.shade.to));
     const b = Math.min(xmax, Math.max(spec.shade.from, spec.shade.to));
     const pts: Array<[number, number]> = [[sx(a), Y0]];
@@ -760,11 +772,13 @@ function layoutFlowchart(spec: FlowchartSpec): DiagramPrim[] {
       if (e.label) p.push(label(x1 + 10, y1 + 16, e.label, { size: 15, align: 'left', c: '#475569' }));
     } else {
       // Back to an earlier step: around the right-hand side.
+      // Leave from the bottom and drop below the row first, so the line never crosses a box
+      // standing beside the source on the same row.
       const lane = rightEdge + i * 14;
-      const x1 = a.x + sa.w / 2;
+      const below = a.y + sa.h / 2 + 18 + i * 6;
       const x2 = b.x + sb.w / 2;
-      p.push({ t: 'poly', pts: [[x1, a.y], [lane, a.y], [lane, b.y], [x2, b.y]], w: 2, arrow: 'end' });
-      if (e.label) p.push(label(x1 + 10, a.y - 14, e.label, { size: 15, align: 'left', c: '#475569' }));
+      p.push({ t: 'poly', pts: [[a.x, a.y + sa.h / 2], [a.x, below], [lane, below], [lane, b.y], [x2, b.y]], w: 2, arrow: 'end' });
+      if (e.label) p.push(label(a.x + 10, a.y + sa.h / 2 + 10, e.label, { size: 15, align: 'left', c: '#475569' }));
     }
   });
   return p;

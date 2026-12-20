@@ -94,7 +94,7 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - In spoken Greek, «συν» between two terms means plus (not cosine unless followed by an angle as in «συν θήτα»), «πλην»/«μείον» minus, «επί» times, «διά» divided by, «στο τετράγωνο» squared, «στον κύβο» cubed, «ρίζα» square root, «υ μηδέν» υ_0, «δέλτα» Δ.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
-export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-20.1';
+export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-20.2';
 
 export const DIAGRAM_PROMPT = `You draw one diagram on a classroom whiteboard for a Λύκειο (ages 15–18) physics or math lesson. You do not draw: you describe the diagram as JSON and the board lays it out neatly.
 
@@ -105,7 +105,7 @@ Reply with JSON only: {"diagram":{...}} using exactly one of these types. Leave 
    - size: relative arrow length 0.3–2 (weight 1; bigger forces longer). Friction and the normal force start at the surface ("from":"surface").
    - axes: true for an incline when the teacher wants components (x along the slope).
 2. Graph on axes: {"type":"graph","title":"…","x":{"label":"t (s)","min":0,"max":10},"y":{"label":"υ (m/s)","min":0,"max":25},"curves":[{"expr":"5+2*x","label":"…","dashed":false}],"points":[{"x":6,"y":17,"label":"A","guides":true}],"lines":[{"x":2,"label":"…","dashed":true}],"shade":{"curve":0,"from":0,"to":6,"label":"Δx"}}
-   - expr uses x as the variable (also for time): + - * / ^, sqrt, sin, cos, tan, abs, exp, ln, log, pi. Or give "points":[[x,y],…] for piecewise lines (e.g. a υ–t graph with stages).
+   - expr uses x as the variable (also for time): + - * / ^, sqrt, sin, cos, tan, abs, exp, ln, log, pi. Or give "points" as [x,y] pairs for a piecewise line, e.g. a υ–t graph that speeds up from 0 to 20 m/s in 4 s then stays constant until 10 s: {"points":[[0,0],[4,20],[10,20]]}. Every graph needs at least one curve.
    - Choose min/max so every curve and point fits with a little margin.
 3. Projectile: {"type":"projectile","title":"…","launch":"horizontal|angled","angle":45,"showVelocity":true,"showComponents":true}
 4. Electric circuit: {"type":"circuit","title":"…","source":{"kind":"battery","label":"E"},"parts":[{"kind":"resistor","label":"$R_1$"}],"branches":[[{"kind":"resistor","label":"$R_2$"}],[{"kind":"lamp"}]]}

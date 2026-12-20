@@ -82,3 +82,33 @@ test('voice: draw commands in Greek and English', () => {
   assert.equal(matchVoiceRule('κάνε ένα κουίζ')?.kind, 'make_quiz');
   assert.equal(matchVoiceRule('δείξε τον τύπο της ορμής')?.kind, 'write_formula');
 });
+
+test('production fixes: {x,y} points, shading under point curves, loops clear the boxes', () => {
+  const vt = sanitizeDiagramSpec({ type: 'graph', x: { min: 0, max: 12 }, y: { min: 0, max: 25 }, curves: [{ points: [{ x: 0, y: 0 }, { x: 4, y: 20 }, { x: 10, y: 20 }] }], shade: { curve: 0, from: 0, to: 4 } });
+  assert.ok(vt?.type === 'graph' && vt.curves[0].points?.length === 3, '{x,y} points kept');
+  const shaded = layoutDiagram(vt!).prims.some((p) => p.t === 'poly' && p.closed && p.fill === '#bfdbfe');
+  assert.ok(shaded, 'area under a point curve is shaded');
+  assert.equal(sanitizeDiagramSpec({ type: 'graph', x: {}, y: {}, curves: [] }), null, 'empty axes are not a diagram');
+
+  const flow = sanitizeDiagramSpec({
+    type: 'flowchart',
+    nodes: [
+      { id: 's', text: 'Αρχή', shape: 'start' }, { id: 'd', text: 'i ≤ 100;', shape: 'decision' },
+      { id: 'a', text: 'S ← S + i' }, { id: 'o', text: 'Εμφάνισε S', shape: 'io' },
+      { id: 'b', text: 'i ← i + 1' }, { id: 'e', text: 'Τέλος', shape: 'end' },
+    ],
+    edges: [{ from: 's', to: 'd' }, { from: 'd', to: 'a', label: 'ναι' }, { from: 'd', to: 'o', label: 'όχι' }, { from: 'a', to: 'b' }, { from: 'o', to: 'e' }, { from: 'b', to: 'd' }],
+  })!;
+  const L = layoutDiagram(flow);
+  const boxes = L.prims.filter((p): p is Extract<typeof p, { t: 'rect' }> => p.t === 'rect');
+  const loop = L.prims.find((p) => p.t === 'poly' && !p.closed && p.arrow && p.pts.length === 5);
+  assert.ok(loop && loop.t === 'poly', 'loop edge found');
+  for (let k = 1; k < loop.pts.length; k++) {
+    const [[x1, y1], [x2, y2]] = [loop.pts[k - 1], loop.pts[k]];
+    if (y1 !== y2) continue; // horizontal runs are the ones that could cut through a box
+    for (const r of boxes) {
+      const crosses = y1 > r.y + 2 && y1 < r.y + r.h - 2 && Math.max(x1, x2) > r.x + 2 && Math.min(x1, x2) < r.x + r.w - 2;
+      assert.ok(!crosses || k === loop.pts.length - 1, `loop crosses a box at y=${y1}`);
+    }
+  }
+});

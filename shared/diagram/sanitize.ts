@@ -76,8 +76,13 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
         .map((c): GraphCurve | null => {
           const co = obj(c);
           const expr = str(co.expr, 160);
+          // [x, y] pairs, or {x, y} objects (also {t, v}) as models sometimes write them.
           const points = arr(co.points)
-            .map((p) => arr(p).map(num))
+            .map((p) => {
+              if (Array.isArray(p)) return p.map(num);
+              const po = obj(p);
+              return [num(po.x ?? po.t), num(po.y ?? po.v ?? po.υ)];
+            })
             .filter((p) => p.length >= 2 && p[0] !== undefined && p[1] !== undefined)
             .map((p) => [p[0], p[1]] as [number, number])
             .slice(0, 50);
@@ -87,6 +92,9 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
         .filter(Boolean)
         .slice(0, 5) as GraphCurve[];
       const shade = obj(o.shade);
+      const graphPoints = arr(o.points);
+      // Axes with nothing on them are not a diagram: let the caller ask again or explain.
+      if (!curves.length && !graphPoints.length && !arr(o.lines).length) return null;
       return {
         type: 'graph',
         title,
