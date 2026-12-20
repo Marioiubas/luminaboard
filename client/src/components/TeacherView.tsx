@@ -1520,7 +1520,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'new_slide': {
         const before = new Set(pageIds);
         createSnapshot(currentPage.title, true);
-        send({ type: 'board:page_add', title: a.title, background: currentPage.background });
+        send({ type: 'board:page_add', title: a.title, background: a.background || currentPage.background });
         return done(a.title ? t('Added slide “{title}”', { title: a.title }) : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
       }
       case 'write_on_board': {

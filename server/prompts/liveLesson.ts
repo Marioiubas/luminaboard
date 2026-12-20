@@ -28,7 +28,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.5';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.7';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -45,12 +45,13 @@ Rules:
 - To change an item already on the board use edit_element / move_element / delete_element, never write it again.
 - Style words belong in the inputs, not in the text: «γράψε με κόκκινο ενέργεια» -> write_on_board {text:"Ενέργεια", color:"red"}. But when the colour is part of the meaning («το αίμα είναι κόκκινο») keep it in the text.
 - Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary and notes. Never invent facts.
-- Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α).
+- Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α). «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
 - pause_listening and end_live_lesson ONLY when the teacher clearly asks you to stop listening or end the lesson.
 - If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
 - Texts, titles, poll questions and replies stay in the teacher's language.
 
-Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}`;
+Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}
+"say" tells what you are about to do, not that it is done: steps that change the class wait for the teacher's yes and may not happen.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
 
@@ -70,7 +71,7 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.3';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.4';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),
@@ -82,11 +83,11 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - "label": a short name for it in the class's language ("Βεληνεκές", "Kinetic energy"), or "" if the teacher only dictated math.
 - Use the standard textbook form, with the symbols the class uses (see the language rules). In a Greek class this applies inside the LaTeX too: υ (not v) for speed, α (not a) for acceleration, \\ημ \\συν \\εφ \\σφ (not \\sin \\cos \\tan \\cot). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.
 - In spoken Greek, «συν» between two terms means plus (not cosine unless followed by an angle as in «συν θήτα»), «πλην»/«μείον» minus, «επί» times, «διά» divided by, «στο τετράγωνο» squared, «στον κύβο» cubed, «ρίζα» square root, «υ μηδέν» υ_0, «δέλτα» Δ.
-- Greek speech recognition spells Latin letters the way they are said: «εφ» F, «εμ»/«μι» m, «α»/«έι» a, «βε»/«βι» v, «τι» t, «χι»/«ιξ» x, «ψι»/«γουάι» y, «κει» k, «τζι» g, «ρο» ρ. Read them as symbols: «εφ ίσον μα» or «εφ ίσον εμ α» is Newton's second law, which a Greek class writes $\\Sigma\\vec{F} = m\\vec{α}$ or $F = m\\cdot α$.
+- Greek speech recognition spells Latin letters the way they are said: «εφ» F, «εμ»/«μι» m, «α»/«έι» a, «βε»/«βι» v, «τι» t, «χι»/«ιξ» x, «ψι»/«γουάι» y, «κει» k, «τζι» g, «ρο» ρ. Read them as symbols: «εφ ίσον μα» or «εφ ίσον εμ α» is Newton's second law, which a Greek class writes $\\Sigma\\vec{F} = m\\vec{α}$ or $F = m\\cdot α$. «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
 - Prefer writing the most likely textbook formula over asking back. Ask only when no well-known formula fits.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
-export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-20.2';
+export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-20.3';
 
 export const DIAGRAM_PROMPT = `You draw one diagram on a classroom whiteboard for a Λύκειο (ages 15–18) physics or math lesson. You do not draw: you describe the diagram as JSON and the board lays it out neatly.
 
@@ -99,6 +100,9 @@ Reply with JSON only: {"diagram":{...}} using exactly one of these types. Leave 
 2. Graph on axes: {"type":"graph","title":"…","x":{"label":"t (s)","min":0,"max":10},"y":{"label":"υ (m/s)","min":0,"max":25},"curves":[{"expr":"5+2*x","label":"…","dashed":false}],"points":[{"x":6,"y":17,"label":"A","guides":true}],"lines":[{"x":2,"label":"…","dashed":true}],"shade":{"curve":0,"from":0,"to":6,"label":"Δx"}}
    - expr uses x as the variable (also for time): + - * / ^, sqrt, sin, cos, tan, abs, exp, ln, log, pi. Or give "points" as [x,y] pairs for a piecewise line, e.g. a υ–t graph that speeds up from 0 to 20 m/s in 4 s then stays constant until 10 s: {"points":[[0,0],[4,20],[10,20]]}. Every graph needs at least one curve.
    - Choose min/max so every curve and point fits with a little margin.
+   - A straight line, such as a tangent, is one more curve: the tangent to x^2 at x=1 is {"expr":"2*x-1","label":"…","dashed":true}, with the point of contact in "points".
+   - "The derivative" of a named function: draw f and f′ together, f′ dashed, unless only one is asked for. With no function named ("a graph for derivatives"), pick a simple textbook one (x^2 or x^3-3x) and show the derivative as the slope of a tangent at one point, labelled $f'(x_0)$.
+   - Greek speech: «εφ του χι» / «φ του χ» is f(x), not εφ x; «εφ τόνος» is f′(x).
 3. Projectile: {"type":"projectile","title":"…","launch":"horizontal|angled","angle":45,"showVelocity":true,"showComponents":true}
 4. Electric circuit: {"type":"circuit","title":"…","source":{"kind":"battery","label":"E"},"parts":[{"kind":"resistor","label":"$R_1$"}],"branches":[[{"kind":"resistor","label":"$R_2$"}],[{"kind":"lamp"}]]}
    - kinds: battery, resistor, lamp, switch, switch_closed, ammeter, voltmeter, capacitor, coil, diode. "parts" are in series with the source; "branches" (optional) are parallel branches, each a list in series.

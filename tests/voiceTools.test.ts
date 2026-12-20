@@ -164,3 +164,15 @@ test('enum aliases fit the list they are used in', () => {
   assert.equal(blueNote.stickyColor, 'sky');
   assert.equal(sanitizeVoiceStep({ kind: 'add_shape', shape: 'circle' }).shape, 'ellipse');
 });
+
+test('a plain shape goes to the planner, a real diagram keeps its rule', async () => {
+  const { ruleNeedsPlanner } = await import('../server/ai/voiceCommandEngine');
+  assert.equal(ruleNeedsPlanner('draw a circle bottom right labelled Earth', 'draw_diagram'), true);
+  assert.equal(ruleNeedsPlanner('σχεδίασε έναν κόκκινο κύκλο', 'draw_diagram'), true);
+  assert.equal(ruleNeedsPlanner('draw a triangle', 'draw_diagram'), true);
+  assert.equal(ruleNeedsPlanner('draw a circle with its radius and a tangent', 'draw_diagram'), false);
+  assert.equal(ruleNeedsPlanner('draw the forces on a box on an incline', 'draw_diagram'), false);
+  assert.equal(ruleNeedsPlanner('σχεδίασε κύκλο με εγγεγραμμένη γωνία', 'draw_diagram'), false);
+  assert.equal(ruleNeedsPlanner('write energy is conserved', 'write_on_board'), false);
+  assert.equal(ruleNeedsPlanner('write energy is conserved in red', 'write_on_board'), true);
+});
