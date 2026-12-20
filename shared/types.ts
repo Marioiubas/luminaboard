@@ -929,6 +929,11 @@ export type ClientWSMessage =
       background: BoardBackground;
     }
   | {
+      type: 'board:page_rename';
+      pageId: string;
+      title: string;
+    }
+  | {
       type: 'board:page_add';
       title?: string;
       background?: BoardBackground;
@@ -1824,6 +1829,34 @@ export interface LiveNotesState {
 // ---------- Live lesson: voice commands ----------
 
 export type VoiceActionKind =
+  | 'rename_slide'
+  | 'delete_slide'
+  | 'set_background'
+  | 'load_template'
+  | 'add_shape'
+  | 'add_sticky'
+  | 'edit_element'
+  | 'move_element'
+  | 'delete_element'
+  | 'resolve_confusion'
+  | 'create_poll'
+  | 'close_poll'
+  | 'qa_pin'
+  | 'qa_answered'
+  | 'give_chalk'
+  | 'take_chalk'
+  | 'set_codraw'
+  | 'assign_miniboard'
+  | 'clear_miniboards'
+  | 'set_room_lock'
+  | 'set_exam_lock'
+  | 'admit_student'
+  | 'pause_timer'
+  | 'resume_timer'
+  | 'make_interactive'
+  | 'open_sketch'
+  | 'answer'
+  | 'set_language'
   | 'next_slide'
   | 'previous_slide'
   | 'go_to_slide'
@@ -1873,20 +1906,47 @@ export interface VoiceAction {
   delivery?: QuizDelivery;
   /** reveal_answers: true = show the answers, false = hide them again. */
   show?: boolean;
-  /** none: a short reason shown to the teacher. */
+  /** none: a short reason shown to the teacher. answer: Lumina's answer. */
   reply?: string;
+  /** Board tools: the item the teacher meant, as the AI named it ("#3") and as the server resolved it. */
+  target?: string;
+  elementId?: string;
+  /** Q&A tools: the resolved question. Student tools: the resolved student. */
+  questionId?: string;
+  studentClientId?: string;
+  color?: string;
+  size?: 'small' | 'normal' | 'large' | 'bigger' | 'smaller';
+  position?: 'top-left' | 'top' | 'top-right' | 'left' | 'center' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right';
+  shape?: ShapeType;
+  stickyColor?: StickyColor;
+  background?: BoardBackground;
+  templateId?: TemplateId;
+  /** create_poll */
+  question?: string;
+  options?: string[];
+  /** set_codraw, set_room_lock, set_exam_lock, admit_student */
+  enabled?: boolean;
+  language?: LessonLanguage;
+  interactive?: 'animation' | 'dashboard';
 }
 
 /** What the teacher's screen knows that the server does not. */
 export interface VoiceCommandContext {
   openArtifactTitle?: string;
   pendingConfirmation?: string;
+  /** The last few things Lumina did, newest last, so "make it bigger" has a target. */
+  recent?: string[];
 }
 
 export interface VoiceCommandResult {
   id: string;
   heard: string;
+  /** The first (often only) step. */
   action: VoiceAction;
+  /** Every step, in order, when the sentence asked for more than one thing. */
+  steps?: VoiceAction[];
+  /** A short line from Lumina about the whole plan. */
+  say?: string;
   /** rules = matched instantly without AI; ai = model picked it; offline = no AI key and no rule matched. */
   source: 'rules' | 'ai' | 'offline';
   latencyMs: number;

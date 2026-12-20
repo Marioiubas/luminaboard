@@ -14,7 +14,19 @@ export interface VoiceToast {
   canUndo?: boolean;
   /** Label for the confirm button when status is "confirm". */
   confirmLabel?: string;
+  /** Shown when the teacher says no; the default says nothing was sent. */
+  cancelNote?: string;
+  /** The teacher said no to this one. */
+  cancelled?: boolean;
   createdAt: number;
+  /** One step of a several-step command: shown only when it needs an answer or went wrong. */
+  step?: boolean;
+}
+
+/** Keeps the last two cards plus any step still waiting, before a new card is added. */
+export function recentToasts(prev: VoiceToast[]): VoiceToast[] {
+  const keep = new Set(prev.filter((t) => !t.step).slice(-2).map((t) => t.id));
+  return prev.filter((t) => keep.has(t.id) || (t.step && (t.status === 'confirm' || t.status === 'thinking'))).slice(-8);
 }
 
 interface Props {
@@ -34,14 +46,15 @@ const ICON: Record<VoiceToastStatus, React.ReactNode> = {
 
 /** Feedback for "Lumina, ..." commands: what was heard, what happened, and Undo or Confirm. */
 export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm, onDismiss }) => {
-  if (toasts.length === 0) return null;
+  const shown = toasts.filter((t) => !t.step || t.status === 'confirm' || t.status === 'error');
+  if (shown.length === 0) return null;
   return (
     <div
       aria-live="polite"
       aria-label={tr('Voice commands')}
       className="pointer-events-none fixed bottom-20 left-1/2 z-[70] flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 flex-col gap-2"
     >
-      {toasts.map((t) => (
+      {shown.map((t) => (
         <div
           key={t.id}
           role={t.status === 'confirm' ? 'alertdialog' : 'status'}

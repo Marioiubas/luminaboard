@@ -28,3 +28,4 @@ To change a prompt:
 | `diagram@2026-12-20.2` | Shows the piecewise-graph format with a worked υ–t example and says every graph needs a curve: the first production probe returned a υ–t graph whose points did not come through. |
 | `voice-commands@2026-12-20.4` | Adds `clear_board`. Pause/end listening only on a clear request, and unknown commands ("lock the board") answer `none` instead of a near miss; production picked pause_listening for «κλείδωσε τον πίνακα». |
 | `formula@2026-12-20.3` | Greek speech recognition spells Latin letters as syllables («εφ ίσον μα» = F = m·α); read them as symbols and prefer the likely textbook formula over asking back. |
+| `voice-commands@2026-12-20.5` | Phase 11: the tool list is generated from `shared/voiceTools.ts` (51 tools). The model now returns a plan of up to 5 steps, sees the open slide's items with refs (#1…), student questions (q1…), the class state and the lesson notes, and can answer questions about the class. |

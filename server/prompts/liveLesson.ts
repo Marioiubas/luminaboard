@@ -1,3 +1,5 @@
+import { describeVoiceTools, MAX_VOICE_STEPS } from '../../shared/voiceTools';
+
 /**
  * Live lesson prompts. Change a prompt only together with its version and a line in
  * server/prompts/CHANGELOG.md, so a bad change is easy to spot in the logs and roll back.
@@ -26,42 +28,29 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.4';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.5';
 
+/** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
-The teacher said a command after the wake word "Lumina". Pick exactly ONE action from this list and fill its fields.
+The teacher spoke to you ("Lumina, ..."). Turn what they asked into a short plan of steps using ONLY the tools below, in the order they should run.
 
-Actions:
-- next_slide | previous_slide
-- go_to_slide {slideNumber: 1-based}
-- new_slide {title?}
-- write_on_board {text}: the exact words the teacher wants written, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP").
-- write_formula {text, latex?, label?}: the teacher wants a formula, equation or law written or shown ("write the formula for the range", "γράψε τον τύπο της κινητικής ενέργειας", or words to write that are an equation like "F equals m a"). text = the formula asked for, in the teacher's words. latex = the formula as bare KaTeX LaTeX (no $), only when you are sure of it; use the symbols of the teacher's language (Greek school physics: υ for velocity, α for acceleration, \\ημ \\συν \\εφ). label = a 2-5 word name, in the teacher's language.
-- draw_diagram {text}: the teacher wants a drawing, diagram, graph, plot, circuit, geometric figure or flowchart on the board ("draw the forces on a box on an incline", «σχεδίασε ένα κύκλωμα με δύο αντιστάτες παράλληλα», «κάνε τη γραφική παράσταση της y = x²»). text = what to draw, in the teacher's words, with every detail they gave.
-- make_quiz {topic?, questionCount?, delivery?}: any request for a quiz, quick test, check for understanding, exit ticket or questions for students. delivery: "devices" if the teacher says it goes to students' phones/tablets/laptops, "screen" if they say on the board/screen/projector; leave it out otherwise.
-- reveal_answers {show}: show (true) or hide (false) the answers of the open quiz.
-- group_stickies: group or sort the sticky notes on this slide by theme.
-- lesson_handout: turn the board into a handout, summary sheet or study notes.
-- start_timer {seconds}
-- stop_timer
-- spotlight_student {studentName}: show one student's work to the class.
-- share_with_class: send what is open on the teacher's screen to the students (also "send it to their phones").
-- show_notes: open the live notes slide.
-- close: close whatever window is open on the teacher's screen (quiz, handout, grouping panel).
-- undo: take back the last change.
-- clear_board: wipe everything off the current slide («σβήσε τον πίνακα», "clear the board"). The app keeps a copy so it can be undone.
-- pause_listening | end_live_lesson: ONLY when the teacher clearly asks you to stop listening or to end the live lesson.
-- confirm | cancel: answer to a pending question ("yes", "send it", "no").
-- none {reply}: the words are not a board command (chatting, teaching content, unclear). reply = under 12 words saying what you can do.
+Tools (name {inputs}: what it does — a Greek example):
+${describeVoiceTools()}
+
+You also get a summary of the teacher's screen: the slides, every item on the open slide with a ref (#1, #2, …), the students, the open poll, student questions (q1, q2, …), the timer and the lesson notes.
 
 Rules:
-- Only use the actions above. Never invent new ones. If nothing fits (for example "lock the board"), use none; never pick a different action that only sounds close.
-- Speech recognition makes mistakes: read for intent ("next lied" = next slide, "quiz me" = make_quiz).
-- If a slide number is out of range, still return it; the app will check.
-- Match student names against the class list when one is given; use the closest name.
-- Commands may be in any language; fields like text and title stay in the teacher's language.
+- One step per thing asked, at most ${MAX_VOICE_STEPS}. "Write X in red and then make a quiz" = write_on_board {text, color:"red"} then make_quiz.
+- Point at items with their ref from the board list. "The title" is usually the top, largest text; "that" / "it" is usually the newest item or what Lumina just did; "the second line" counts texts from the top.
+- To change an item already on the board use edit_element / move_element / delete_element, never write it again.
+- Style words belong in the inputs, not in the text: «γράψε με κόκκινο ενέργεια» -> write_on_board {text:"Ενέργεια", color:"red"}. But when the colour is part of the meaning («το αίμα είναι κόκκινο») keep it in the text.
+- Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary and notes. Never invent facts.
+- Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α).
+- pause_listening and end_live_lesson ONLY when the teacher clearly asks you to stop listening or end the lesson.
+- If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
+- Texts, titles, poll questions and replies stay in the teacher's language.
 
-Reply with JSON only: {"action": {"kind": "...", ...fields}}`;
+Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
 

@@ -1,4 +1,6 @@
-import { QuizDelivery, VoiceAction, VoiceActionKind } from '../../shared/types';
+import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
+import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
+import { buildVoiceContext, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
@@ -8,37 +10,12 @@ import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/math
 import { currentAIContext } from '../aiContext';
 
 /**
- * Turns what the teacher said after "Lumina, ..." into one board action.
- * Common commands are matched instantly by rules; anything else goes to the fast model,
- * which may only pick from the fixed action list below.
+ * Turns what the teacher said after "Lumina, ..." into board actions.
+ * Common commands are matched instantly by rules; anything else goes to the fast model, which
+ * plans up to five steps using only the tools in shared/voiceTools.ts.
  */
 
-const KINDS: VoiceActionKind[] = [
-  'next_slide',
-  'previous_slide',
-  'go_to_slide',
-  'new_slide',
-  'write_on_board',
-  'write_formula',
-  'draw_diagram',
-  'make_quiz',
-  'group_stickies',
-  'lesson_handout',
-  'start_timer',
-  'stop_timer',
-  'spotlight_student',
-  'share_with_class',
-  'show_notes',
-  'reveal_answers',
-  'close',
-  'undo',
-  'clear_board',
-  'pause_listening',
-  'end_live_lesson',
-  'confirm',
-  'cancel',
-  'none',
-];
+
 
 const NUMBER_WORDS: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -210,81 +187,51 @@ export const VOICE_SYSTEM_PROMPT = VOICE_COMMANDS_PROMPT;
 
 export interface VoiceCommandRequest {
   text: string;
-  slideCount: number;
-  currentSlide: number;
-  slideTitles: string[];
-  studentNames: string[];
+  room: RoomState;
   openArtifactTitle?: string;
   pendingConfirmation?: string;
-  subject?: string;
+  recent?: string[];
+  /** Names of students who answered the quiz shown to the class. */
+  quizSubmitters?: string[];
 }
 
+/** Kept for older callers and tests: one action, checked against its tool. */
 export function sanitizeVoiceAction(input: unknown): VoiceAction {
-  const src = (input && typeof input === 'object' ? (input as Record<string, unknown>) : {}) as Record<string, unknown>;
-  const action = (src.action && typeof src.action === 'object' ? src.action : src) as Record<string, unknown>;
-  const kind = KINDS.includes(action.kind as VoiceActionKind) ? (action.kind as VoiceActionKind) : 'none';
-  const out: VoiceAction = { kind };
-  const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
-  const num = (v: unknown) => {
-    const n = typeof v === 'string' ? Number(v) : v;
-    return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
-  };
-  if (kind === 'go_to_slide') {
-    const n = num(action.slideNumber);
-    if (n === undefined) return { kind: 'none', reply: 'Which slide number?' };
-    out.slideNumber = Math.round(n);
-  }
-  if (kind === 'new_slide') out.title = str(action.title, 80);
-  if (kind === 'write_formula') {
-    out.text = str(action.text, 200);
-    out.latex = str(action.latex, 600);
-    out.label = str(action.label, 80);
-    if (!out.text && !out.latex) return { kind: 'none', reply: 'Which formula?' };
-  }
-  if (kind === 'draw_diagram') {
-    out.text = str(action.text, 300);
-    if (!out.text) return { kind: 'none', reply: 'What should I draw?' };
-  }
-  if (kind === 'write_on_board') {
-    out.text = str(action.text, 400);
-    if (!out.text) return { kind: 'none', reply: 'What should I write?' };
-  }
-  if (kind === 'make_quiz') {
-    out.topic = str(action.topic, 160);
-    const n = num(action.questionCount);
-    if (n !== undefined) out.questionCount = Math.max(1, Math.min(15, Math.round(n)));
-    if (action.delivery === 'devices' || action.delivery === 'screen') out.delivery = action.delivery;
-  }
-  if (kind === 'start_timer') {
-    const n = num(action.seconds);
-    if (!n || n <= 0) return { kind: 'none', reply: 'How long should the timer run?' };
-    out.seconds = Math.min(Math.round(n), 3 * 3600);
-  }
-  if (kind === 'spotlight_student') {
-    out.studentName = str(action.studentName, 80);
-    if (!out.studentName) return { kind: 'none', reply: 'Whose work should I show?' };
-  }
-  if (kind === 'reveal_answers') out.show = action.show !== false;
-  if (kind === 'none') out.reply = str(action.reply, 120) || 'I can change slides, write, run timers, quizzes and more.';
-  return out;
+  const src = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  return sanitizeVoiceStep(src.action && typeof src.action === 'object' ? src.action : src);
 }
 
-export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
-  action: VoiceAction;
+/** Several things in one sentence ("… and then …"): the rules handle single commands only. */
+const MULTI_STEP =
+  /(?:^|[\s,])(?:και (?:μετά|ύστερα|έπειτα|μετα|υστερα|επειτα)|μετά από αυτό|έπειτα|and then|then|after that|afterwards)\s/i;
+const AND_VERB =
+  /(?:,|\s)(?:και|and)\s+(?:κάνε|κανε|φτιάξε|φτιαξε|γράψε|γραψε|βάλε|βαλε|δείξε|δειξε|στείλε|στειλε|σβήσε|σβησε|πήγαινε|πηγαινε|άνοιξε|ανοιξε|κλείσε|κλεισε|σχεδίασε|σχεδιασε|πρόσθεσε|προσθεσε|μετακίνησε|μετακινησε|make|write|draw|send|show|go|add|start|open|close|put|clear|move|delete)(?=[\s,.!?]|$)/i;
+/** Colour, place or size words: a plain "write …" rule would write them as text. */
+const STYLE_WORDS =
+  /(?:κόκκιν|κοκκιν|μπλε|πράσιν|πρασιν|μαύρ|μαυρ|πορτοκαλ|μωβ|καφέ|καφε|γκρι|άσπρ|ασπρ|λευκ|πάνω|πανω|κάτω|κατω|δεξιά|δεξια|αριστερά|αριστερα|στο κέντρο|στη μέση|μεγάλ|μεγαλ|μικρ|\bred\b|\bblue\b|\bgreen\b|\bblack\b|\borange\b|\bpurple\b|\bbig(?:ger)?\b|\blarge\b|\bsmall(?:er)?\b|top|bottom|\bleft\b|\bright\b|\bcent(?:er|re)\b)/i;
+
+export function needsPlanner(text: string): boolean {
+  return MULTI_STEP.test(text) || AND_VERB.test(text);
+}
+
+export interface VoicePlanResult {
+  steps: VoiceAction[];
+  say?: string;
   source: 'rules' | 'ai' | 'offline';
   providerUsed: string | null;
-}> {
-  const ruled = matchVoiceRule(req.text);
-  if (ruled) {
-    const action = await completeFormula(ruled, req.subject);
-    return { action, source: 'rules', providerUsed: null };
+}
+
+export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
+  const subject = req.room.subject;
+  const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
+  const styled = ruled?.kind === 'write_on_board' && STYLE_WORDS.test(req.text);
+  if (ruled && !styled) {
+    return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
   }
 
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters });
   const userPrompt = [
-    req.subject ? `Subject: ${req.subject}` : '',
-    `Slides: ${req.slideCount} (on slide ${req.currentSlide})`,
-    req.slideTitles.length ? `Slide titles: ${req.slideTitles.map((t, i) => `${i + 1}. ${t}`).join(' | ')}` : '',
-    req.studentNames.length ? `Students: ${req.studentNames.join(', ')}` : 'Students: none joined',
+    ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
     req.pendingConfirmation ? `Waiting for the teacher to confirm: ${req.pendingConfirmation}` : '',
     '',
@@ -294,25 +241,27 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
     .join('\n');
 
   const ai = await runConfiguredJsonAI({
-    memory: false, // picking a board action needs no memory, and this call must stay fast
+    memory: false, // planning board actions needs no memory, and this call must stay fast
     systemPrompt: VOICE_SYSTEM_PROMPT,
     userPrompt,
-    maxTokens: 200,
+    maxTokens: 700,
     fast: true,
-    timeoutMs: 8000,
+    timeoutMs: 9000,
   });
   if (!ai) {
+    // Without AI a plain "write …" still works, just without the styling.
+    if (ruled) return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
     return {
-      action: {
-        kind: 'none',
-        reply: 'Without an AI key I know: next slide, new slide, timer, undo, write …',
-      },
+      steps: [{ kind: 'none', reply: 'Without an AI key I know: next slide, new slide, timer, undo, write …' }],
       source: 'offline',
       providerUsed: null,
     };
   }
-  const action = await completeFormula(sanitizeVoiceAction(ai.raw), req.subject);
-  return { action, source: 'ai', providerUsed: ai.providerUsed };
+  const plan = sanitizeVoicePlan(ai.raw);
+  const resolved = plan.steps.map((step) => resolveVoiceStep(step, req.room, ctx));
+  // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
+  const steps = await Promise.all(resolved.map((step) => completeFormula(step, subject)));
+  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed };
 }
 
 /**
