@@ -26,6 +26,7 @@ import {
   MoveHorizontal,
   MoveUpRight,
   Pen,
+  PenLine,
   PaintBucket,
   Plus,
   Shapes,
@@ -77,6 +78,8 @@ interface TeacherToolbarProps {
   /** Opens the LaTeX formula editor. */
   onOpenFormulaEditor?: () => void;
   onOpenDiagram?: () => void;
+  /** Opens the free-form sketch canvas beside the board. */
+  onOpenSketch?: () => void;
   /** Opens AI theme grouping for the sticky notes on this slide. */
   onGroupStickies?: () => void;
   hideHeatmap?: boolean;
@@ -213,6 +216,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onOpenBookImporter,
   onOpenFormulaEditor,
   onOpenDiagram,
+  onOpenSketch,
   onGroupStickies,
   hideHeatmap = false,
 }) => {
@@ -740,6 +744,20 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 >
                   <Shapes className="w-4 h-4 text-indigo-600" />
                   {tr('Diagram')}
+                </button>
+              )}
+              {onOpenSketch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onOpenSketch();
+                  }}
+                  data-testid="open-sketch"
+                  className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <PenLine className="w-4 h-4 text-indigo-600" />
+                  {tr('Sketch canvas')}
                 </button>
               )}
             </div>

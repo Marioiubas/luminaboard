@@ -56,6 +56,7 @@ import { AudioRoomBar } from './AudioRoomBar';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
 import { FormulaDraft, FormulaEditorModal } from './FormulaEditorModal';
 import { DiagramDraft, DiagramModal } from './DiagramModal';
+import { SketchPanel, SketchPanelHandle } from './sketch/SketchPanel';
 import { richTextToPlain } from '../utils/latex';
 import { ClassTimerWidget } from './ClassTimerWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
@@ -107,6 +108,7 @@ import {
   QrCode,
   Radio,
   Shapes,
+  PenLine,
   ShieldAlert,
   SlidersHorizontal,
   Brain,
@@ -191,6 +193,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** Formula editor: `null` closed, `'new'` for a new formula, or the math element being edited. */
   const [formulaEditing, setFormulaEditing] = useState<'new' | MathElement | null>(null);
   const [diagramEditing, setDiagramEditing] = useState<'new' | DiagramElement | null>(null);
+  /** The sketch canvas beside the board (Excalidraw). Its drawing is kept on the server. */
+  const [sketchOpen, setSketchOpen] = useState(false);
+  const [sketchLive, setSketchLive] = useState(true);
+  /** Changes to remount the canvas with a different drawing. */
+  const [sketchKey, setSketchKey] = useState(0);
+  const [sketchInitial, setSketchInitial] = useState<unknown[]>([]);
+  /** The picture on the board being edited, when the sketch was reopened from it. */
+  const [sketchImage, setSketchImage] = useState<{ id: string; pageId: string; x: number; y: number; width: number } | null>(null);
+  const sketchPanelRef = useRef<SketchPanelHandle>(null);
+  const sketchElementsRef = useRef<unknown[] | null>(null);
+  const sketchSendTimerRef = useRef<number | null>(null);
+  const sketchRestoredRef = useRef(false);
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
   const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
@@ -783,6 +797,118 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setDiagramEditing(null);
   };
 
+  // ---- Sketch canvas ----
+  const sendSketch = (open: boolean, live: boolean, elements?: unknown[]) =>
+    send({ type: 'sketch:update', open, live, ...(elements ? { elements } : {}) });
+  // Reopen the sketch after a reload if it was open.
+  useEffect(() => {
+    if (sketchRestoredRef.current || !roomState) return;
+    sketchRestoredRef.current = true;
+    const saved = roomState.sketch;
+    if (saved) {
+      sketchElementsRef.current = saved.elements;
+      setSketchLive(saved.live);
+      if (saved.open) {
+        setSketchInitial(saved.elements);
+        setSketchKey((k) => k + 1);
+        setSketchOpen(true);
+      }
+    }
+  }, [roomState]);
+  const flushSketch = () => {
+    if (sketchSendTimerRef.current) {
+      window.clearTimeout(sketchSendTimerRef.current);
+      sketchSendTimerRef.current = null;
+    }
+  };
+  const onSketchElements = (elements: unknown[]) => {
+    sketchElementsRef.current = elements;
+    if (sketchSendTimerRef.current) return;
+    // At most about 7 updates a second while drawing; the last change always goes out.
+    sketchSendTimerRef.current = window.setTimeout(() => {
+      sketchSendTimerRef.current = null;
+      sendSketch(true, sketchLiveRef.current, sketchElementsRef.current ?? []);
+    }, 140);
+  };
+  const sketchLiveRef = useRef(sketchLive);
+  sketchLiveRef.current = sketchLive;
+  const openSketch = (opts: { elements?: unknown[]; image?: typeof sketchImage } = {}) => {
+    const elements = opts.elements ?? sketchElementsRef.current ?? roomState?.sketch?.elements ?? [];
+    sketchElementsRef.current = elements;
+    setSketchImage(opts.image ?? null);
+    setSketchInitial(elements);
+    setSketchKey((k) => k + 1);
+    setSketchOpen(true);
+    sendSketch(true, sketchLive, opts.elements ? elements : undefined);
+  };
+  const closeSketch = () => {
+    flushSketch();
+    setSketchOpen(false);
+    setSketchImage(null);
+    sendSketch(false, sketchLive, sketchElementsRef.current ?? undefined);
+  };
+  const changeSketchLive = (live: boolean) => {
+    setSketchLive(live);
+    flushSketch();
+    sendSketch(true, live, sketchElementsRef.current ?? undefined);
+  };
+  /** Opens a picture made in the sketch, to change it. A drawing already in the sketch is asked about first. */
+  const editSketchImage = (image: ImageElement) => {
+    if (!currentPage || !image.sketch) return;
+    const current = sketchElementsRef.current ?? [];
+    if (current.length && !window.confirm(t('Replace the drawing in the sketch with this picture’s drawing?'))) return;
+    openSketch({
+      elements: image.sketch.elements,
+      image: { id: image.id, pageId: currentPage.id, x: image.x, y: image.y, width: image.width },
+    });
+  };
+  const notice = (title: string, detail?: string, undo?: () => void) => {
+    const id = `note-${Math.random().toString(36).slice(2, 9)}`;
+    setVoiceToasts((prev) => [...prev.slice(-2), { id, heard: '', status: 'info', title, createdAt: Date.now() }]);
+    if (undo) completeVoiceToast(id, title, undo, detail);
+    else patchVoiceToast(id, { status: 'info', title, detail });
+  };
+  const placeSketch = (png: { dataUrl: string; width: number; height: number }, elements: unknown[]) => {
+    if (!currentPage) return;
+    const editing = sketchImage && sketchImage.pageId === currentPage.id ? sketchImage : null;
+    // Fit on the slide: at most 900 × 600 board units, or the old picture's width when updating.
+    const maxW = editing ? Math.max(editing.width, 200) : 900;
+    // New pictures are drawn at a readable size (up to 2.5× the sketch), never past the slide.
+    const scale = Math.min(maxW / png.width, 600 / png.height, editing ? 1 : 2.5);
+    const w = Math.round(png.width * scale);
+    const h = Math.round(png.height * scale);
+    const at = editing ?? findOpenArea(currentPage.elements, w, h);
+    const element: ImageElement = {
+      id: editing?.id ?? `sketch-${Math.random().toString(36).slice(2, 9)}`,
+      kind: 'image',
+      x: Math.round(at.x),
+      y: Math.round(at.y),
+      width: w,
+      height: h,
+      dataUrl: png.dataUrl,
+      label: t('Sketch'),
+      sketch: { elements },
+      createdAt: Date.now(),
+    };
+    const pageId = currentPage.id;
+    const before = editing ? currentPage.elements.find((el) => el.id === editing.id) : undefined;
+    send({ type: 'board:element_add', pageId, element });
+    // The drawing now lives on the board; start the next sketch empty.
+    flushSketch();
+    sketchElementsRef.current = [];
+    setSketchOpen(false);
+    setSketchImage(null);
+    sendSketch(false, sketchLive, []);
+    notice(
+      editing ? t('Updated the sketch on the board') : t('Placed the sketch on the board'),
+      t('Double-click it to edit it again.'),
+      () => {
+        if (before) send({ type: 'board:element_add', pageId, element: before });
+        else send({ type: 'board:element_delete', pageId, elementId: element.id });
+      }
+    );
+  };
+
   const handleImportFiles = async (files: FileList) => {
     if (!currentPage || importingFiles) return;
     setImportingFiles(true);
@@ -1009,6 +1135,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return;
       }
       if (isTypingTarget(ev.target)) return;
+      // Keys pressed while drawing in the sketch belong to the sketch.
+      if (ev.target instanceof Element && ev.target.closest('[data-testid="sketch-panel"]')) return;
       const anyModalOpen =
         showAISettings ||
         showInviteModal ||
@@ -1346,6 +1474,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'draw_diagram': {
         if (!a.diagram) return info(t('What should I draw?'), t('Say for example “Lumina, draw the forces on a box on an incline”.'));
         const { spec, layout } = a.diagram;
+        // With the sketch open, Lumina draws there as editable parts.
+        if (sketchOpen && sketchPanelRef.current?.insertDiagram(layout)) {
+          return done(
+            spec.title ? t('Drew it in the sketch: {name}', { name: richTextToPlain(spec.title) }) : t('Drew it in the sketch'),
+            undefined,
+            t('Press Ctrl+Z in the sketch to remove it.')
+          );
+        }
         // At most about 560 board pixels tall; shrink step by step to fit beside the work already
         // on the slide, and only overlap it when even the smallest size has no room.
         const full = Math.min(1, 560 / Math.max(1, layout.height));
@@ -2388,6 +2524,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               }
               onEditMath={(element) => setFormulaEditing(element)}
               onEditDiagram={(element) => setDiagramEditing(element)}
+              onEditSketch={editSketchImage}
               onLaserMove={(point: Point | null) =>
                 send({ type: 'board:laser', pageId: currentPage.id, point })
               }
@@ -2398,6 +2535,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onDropFiles={handleImportFiles}
             />
           </div>
+
+          {sketchOpen && (
+            <SketchPanel
+              key={sketchKey}
+              ref={sketchPanelRef}
+              lang={getLang() === 'el' ? 'el' : 'en'}
+              live={sketchLive}
+              initialElements={sketchInitial}
+              subject={roomState.subject}
+              roomCode={roomCode}
+              editingImage={Boolean(sketchImage)}
+              onLiveChange={changeSketchLive}
+              onElementsChange={onSketchElements}
+              onPlace={placeSketch}
+              onClose={closeSketch}
+              onNotice={(text) => notice(text)}
+            />
+          )}
 
           {liveOn && roomState.liveNotes && (
             <div className="pointer-events-none absolute left-3 top-3 z-40">
@@ -2474,6 +2629,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onOpenBookImporter={() => setShowBookImporter(true)}
               onOpenFormulaEditor={() => setFormulaEditing('new')}
               onOpenDiagram={() => setDiagramEditing('new')}
+              onOpenSketch={() => (sketchOpen ? undefined : openSketch())}
               onGroupStickies={openStickyGrouping}
             />
           </div>
@@ -3090,6 +3246,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           subject={roomState.subject}
           roomCode={roomCode}
           onSave={saveDiagram}
+          onEditInSketch={(layout) => {
+            setDiagramEditing(null);
+            if (!sketchOpen) openSketch();
+            // The canvas loads on first open; draw once it is ready (give up after ~6 s).
+            let tries = 0;
+            const tryInsert = () => {
+              if (sketchPanelRef.current?.insertDiagram(layout) || ++tries > 40) return;
+              window.setTimeout(tryInsert, 150);
+            };
+            tryInsert();
+          }}
           onClose={() => setDiagramEditing(null)}
         />
       )}
@@ -3288,6 +3455,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: t('Insert'),
             icon: <Shapes className="h-3.5 w-3.5" />,
             onSelect: () => setDiagramEditing('new'),
+          },
+          {
+            id: 't-sketch',
+            label: t('Open the sketch canvas (free drawing, live for students)'),
+            group: t('Insert'),
+            icon: <PenLine className="h-3.5 w-3.5" />,
+            onSelect: () => (sketchOpen ? undefined : openSketch()),
           },
           {
             id: 't-import-book',

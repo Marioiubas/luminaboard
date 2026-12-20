@@ -10,6 +10,7 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'The sketch is too big to share. Remove some parts and try again.': 'Το σχέδιο είναι πολύ μεγάλο για να μοιραστεί. Αφαιρέστε κάποια κομμάτια και δοκιμάστε ξανά.',
   // Accounts
   'Authentication required. Please sign in to create or access workspaces.':
     'Απαιτείται σύνδεση. Συνδεθείτε για να δημιουργήσετε ή να ανοίξετε χώρους εργασίας.',

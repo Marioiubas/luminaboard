@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, PenTool, Shapes, Sparkles, X } from 'lucide-react';
+import { Loader2, PenLine, PenTool, Shapes, Sparkles, X } from 'lucide-react';
 import { getLang, t } from '../i18n';
 import type { DiagramElement, DiagramLayout, DiagramSpec, DiagramStyle } from '@shared/types';
 import { layoutDiagram } from '@shared/diagram/layout';
@@ -21,6 +21,8 @@ interface Props {
   subject?: string;
   roomCode?: string;
   onSave: (draft: DiagramDraft) => void;
+  /** Opens the diagram in the sketch canvas as separate parts to edit by hand. */
+  onEditInSketch?: (layout: DiagramLayout) => void;
   onClose: () => void;
 }
 
@@ -77,7 +79,7 @@ function DiagramPreview({ draft }: { draft: DiagramDraft | null }) {
   return <canvas ref={ref} data-testid="diagram-preview" className="h-auto max-h-[46vh] w-auto max-w-full" />;
 }
 
-export function DiagramModal({ initial, subject, roomCode, onSave, onClose }: Props) {
+export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketch, onClose }: Props) {
   const lang = getLang() === 'el' ? 'el' : 'en';
   const [describe, setDescribe] = useState('');
   const [busy, setBusy] = useState(false);
@@ -273,7 +275,20 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onClose }: Pr
 
         <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3">
           <span className="text-xs text-slate-500">{t('Double-click a diagram on the board to change it.')}</span>
-          <button type="button" onClick={onClose} className="ml-auto h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+          {onEditInSketch && (
+            <button
+              type="button"
+              onClick={() => draft && onEditInSketch(draft.layout)}
+              disabled={!draft}
+              data-testid="diagram-to-sketch"
+              title={t('Break the diagram into parts you can move, recolour and draw over, in the sketch canvas.')}
+              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <PenLine className="h-4 w-4" />
+              {t('Edit freely in sketch')}
+            </button>
+          )}
+          <button type="button" onClick={onClose} className={`${onEditInSketch ? '' : 'ml-auto '}h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100`}>
             {t('Cancel')}
           </button>
           <button

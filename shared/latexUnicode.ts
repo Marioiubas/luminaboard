@@ -1,0 +1,123 @@
+/**
+ * Turns short LaTeX labels into plain Unicode text, for places that can't typeset math
+ * (the sketch canvas). Handles what diagram labels use: vectors, sub/superscripts,
+ * Greek letters, units and simple fractions. Anything unknown keeps its letters.
+ */
+
+const SYMBOLS: Record<string, string> = {
+  alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', varepsilon: 'ε', zeta: 'ζ', eta: 'η',
+  theta: 'θ', vartheta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π',
+  rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+  Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ',
+  Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
+  circ: '°', degree: '°', cdot: '·', times: '×', div: '÷', pm: '±', mp: '∓', le: '≤', leq: '≤',
+  ge: '≥', geq: '≥', ne: '≠', neq: '≠', approx: '≈', sim: '∼', equiv: '≡', infty: '∞', to: '→',
+  rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftrightarrow: '⇔', perp: '⊥', parallel: '∥',
+  angle: '∠', triangle: '△', partial: '∂', nabla: '∇', sum: 'Σ', int: '∫', sqrt: '√', cdots: '⋯',
+  ldots: '…', dots: '…', quad: '  ', qquad: '    ', ',': ' ', ';': ' ', ':': ' ', '!': '', ' ': ' ',
+  '%': '%', '$': '$', '{': '{', '}': '}', '\\': ' ', in: '∈', cup: '∪', cap: '∩', emptyset: '∅',
+  sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', max: 'max', min: 'min', lim: 'lim',
+  ημ: 'ημ', συν: 'συν', εφ: 'εφ', σφ: 'σφ', left: '', right: '', displaystyle: '', ell: 'ℓ',
+};
+
+const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'log', 'ln', 'ημ', 'συν', 'εφ', 'σφ', 'lim']);
+
+const SUP: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
+  '+': '⁺', '-': '⁻', '−': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', n: 'ⁿ', i: 'ⁱ', x: 'ˣ', '°': '°',
+};
+const SUB: Record<string, string> = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
+  '+': '₊', '-': '₋', '−': '₋', '=': '₌', '(': '₍', ')': '₎', a: 'ₐ', e: 'ₑ', o: 'ₒ', x: 'ₓ', h: 'ₕ',
+  k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', p: 'ₚ', s: 'ₛ', t: 'ₜ', i: 'ᵢ', r: 'ᵣ', u: 'ᵤ', v: 'ᵥ', j: 'ⱼ',
+  β: 'ᵦ', γ: 'ᵧ', ρ: 'ᵨ', φ: 'ᵩ', χ: 'ᵪ',
+};
+
+/** Reads a {group} or one token starting at i. Returns [content, nextIndex]. */
+function readArg(src: string, i: number): [string, number] {
+  while (src[i] === ' ') i++;
+  if (src[i] === '{') {
+    let depth = 0;
+    for (let j = i; j < src.length; j++) {
+      if (src[j] === '{') depth++;
+      else if (src[j] === '}' && --depth === 0) return [src.slice(i + 1, j), j + 1];
+    }
+    return [src.slice(i + 1), src.length];
+  }
+  if (src[i] === '\\') {
+    const m = /^\\([A-Za-zΑ-Ωα-ωά-ώ]+|.)/.exec(src.slice(i));
+    if (m) return [m[0], i + m[0].length];
+  }
+  return [src[i] ?? '', i + 1];
+}
+
+function script(text: string, map: Record<string, string>, mark: string): string {
+  const chars = [...text];
+  if (chars.length && chars.every((c) => map[c])) return chars.map((c) => map[c]).join('');
+  return chars.length === 1 ? `${mark}${text}` : `${mark}(${text})`;
+}
+
+/** LaTeX source → readable Unicode. */
+export function latexToUnicode(latex: string): string {
+  const src = latex;
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === '\\') {
+      const m = /^\\([A-Za-zΑ-Ωα-ωά-ώ]+|.)/.exec(src.slice(i));
+      const name = m ? m[1] : '';
+      i += m ? m[0].length : 1;
+      if (name === 'vec' || name === 'overrightarrow') {
+        const [arg, next] = readArg(src, i);
+        i = next;
+        const inner = latexToUnicode(arg);
+        // Put the arrow over the letter, before any subscript: \vec{F_1} → F⃗₁
+        const k = /^[^₀-₉ₐ-ₜᵢ-ᵪⱼ_(]+/u.exec(inner)?.[0] ?? inner;
+        out += `${k}\u20D7${inner.slice(k.length)}`;
+      } else if (name === 'frac' || name === 'dfrac' || name === 'tfrac') {
+        const [a, n1] = readArg(src, i);
+        const [b, n2] = readArg(src, n1);
+        i = n2;
+        const wrap = (t: string) => (/^[\w\u0370-\u03ff.,]+$/u.test(t) ? t : `(${t})`);
+        out += `${wrap(latexToUnicode(a))}/${wrap(latexToUnicode(b))}`;
+      } else if (name === 'sqrt') {
+        const [a, next] = readArg(src, i);
+        i = next;
+        const inner = latexToUnicode(a);
+        out += inner.length > 1 ? `√(${inner})` : `√${inner}`;
+      } else if (['text', 'mathrm', 'textrm', 'mathbf', 'textbf', 'mathit', 'operatorname', 'boldsymbol', 'bar', 'overline', 'hat', 'mathbb'].includes(name)) {
+        const [a, next] = readArg(src, i);
+        i = next;
+        out += name.startsWith('text') || name === 'operatorname' ? a : latexToUnicode(a);
+      } else if (FUNCTIONS.has(name)) {
+        out += `${name} `;
+      } else if (name in SYMBOLS) {
+        out += SYMBOLS[name];
+      } else {
+        out += name;
+      }
+    } else if (ch === '^' || ch === '_') {
+      const [a, next] = readArg(src, i + 1);
+      i = next;
+      const inner = latexToUnicode(a);
+      out += ch === '^' ? script(inner, SUP, '^') : script(inner, SUB, '_');
+    } else if (ch === '{' || ch === '}') {
+      i++;
+    } else if (ch === '~') {
+      out += ' ';
+      i++;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out.replace(/ {2,}/g, ' ').trim();
+}
+
+/** Rich text with $…$ math (as used on the board) → plain Unicode text. */
+export function richTextToUnicode(text: string): string {
+  return (text || '')
+    .replace(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$|\\\(([\s\S]+?)\\\)/g, (_m, a, b, c) => latexToUnicode(a ?? b ?? c ?? ''))
+    .replace(/\*\*([^*]+)\*\*/g, '$1');
+}

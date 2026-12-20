@@ -96,6 +96,8 @@ export interface ImageElement {
   height: number;
   dataUrl: string;
   label?: string;
+  /** Set when the image was made in the sketch canvas: double-click reopens it for editing. */
+  sketch?: { elements: unknown[] };
   createdAt: number;
 }
 
@@ -757,6 +759,15 @@ export function normalizeLessonLanguage(value: unknown): LessonLanguage | undefi
   return undefined;
 }
 
+/** The teacher's sketch canvas. Elements are Excalidraw elements, kept as plain JSON. */
+export interface SketchState {
+  open: boolean;
+  /** Students see the sketch while it is open and live. */
+  live: boolean;
+  elements: unknown[];
+  updatedAt: number;
+}
+
 export interface RoomState {
   code: string;
   title: string;
@@ -788,6 +799,8 @@ export interface RoomState {
   demo?: boolean;
   /** The lesson's language ('el' Greek, 'en' English): the AI writes notes, quizzes and replies in it. */
   language?: LessonLanguage;
+  /** The teacher's free-form sketch canvas (Excalidraw), shown live to students while open. */
+  sketch?: SketchState | null;
   // v3.0 state
   sessionMode: SessionMode;
   courseId: string | null;
@@ -838,6 +851,13 @@ export interface AIGenerateRequest {
 }
 
 export type ClientWSMessage =
+  | {
+      /** Teacher only. elements left out = only open/live changed. */
+      type: 'sketch:update';
+      open: boolean;
+      live: boolean;
+      elements?: unknown[];
+    }
   | {
       type: 'room:join';
       roomCode: string;
@@ -1167,6 +1187,10 @@ export type ClientWSMessage =
     };
 
 export type ServerWSMessage =
+  | {
+      type: 'sketch:updated';
+      sketch: SketchState | null;
+    }
   | {
       type: 'room:state';
       room: RoomState;
