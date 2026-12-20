@@ -13,6 +13,7 @@ import {
   Check,
   ClipboardCopy,
   FilePlus2,
+  FileText,
   HelpCircle,
   Layers3,
   Lightbulb,
@@ -22,6 +23,7 @@ import {
   PenLine,
   ScanEye,
   Send,
+  Shapes,
   Sparkles,
   Trash2,
   TriangleAlert,
@@ -69,6 +71,9 @@ interface CopilotPanelProps {
   onBuildSlides?: (response: CopilotResponse) => void;
   onMakeQuiz?: (response: CopilotResponse) => void;
   onOpenSettings?: () => void;
+  /** Whole-board tools: group sticky notes by theme, turn the lesson into a handout. */
+  onGroupStickies?: () => void;
+  onMakeHandout?: () => void;
 }
 
 const QUICK_ACTIONS: Array<{
@@ -259,6 +264,8 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   onBuildSlides,
   onMakeQuiz,
   onOpenSettings,
+  onGroupStickies,
+  onMakeHandout,
 }) => {
   const [thread, setThread] = useState<ThreadEntry[]>([]);
   const [input, setInput] = useState('');
@@ -446,6 +453,31 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               </button>
             ))}
           </div>
+
+          {(onGroupStickies || onMakeHandout) && (
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Whole-board tools">
+              {onGroupStickies && (
+                <button
+                  type="button"
+                  onClick={onGroupStickies}
+                  className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2 text-[11px] font-semibold text-amber-900 shadow-surface transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <Shapes className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="truncate">Group stickies</span>
+                </button>
+              )}
+              {onMakeHandout && (
+                <button
+                  type="button"
+                  onClick={onMakeHandout}
+                  className="flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/90 px-2 text-[11px] font-semibold text-emerald-900 shadow-surface transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+                  <span className="truncate">Lesson handout</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

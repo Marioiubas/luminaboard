@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
+import katex from 'katex';
 import { NotesArtifact } from '@shared/types';
 import { BookOpen, CheckCircle2, Layers, RotateCw } from 'lucide-react';
+
+/** LaTeX formulas (e.g. from a lesson handout) are typeset; plain-text formulas stay as code. */
+function formulaHtml(formula: string): string | null {
+  if (!/[\\^_{}]/.test(formula)) return null;
+  try {
+    return katex.renderToString(formula, { throwOnError: false, displayMode: false });
+  } catch {
+    return null;
+  }
+}
 
 interface NotesArtifactViewProps {
   artifact: NotesArtifact;
@@ -50,14 +61,23 @@ export const NotesArtifactView: React.FC<NotesArtifactViewProps> = ({ artifact }
             Formulas & Core Expressions
           </h4>
           <div className="flex flex-wrap gap-2">
-            {artifact.formulas.map((f, i) => (
-              <code
-                key={i}
-                className="rounded-xl bg-white border border-indigo-200 px-3 py-1.5 font-mono text-xs font-semibold text-indigo-950 shadow-sm"
-              >
-                {f}
-              </code>
-            ))}
+            {artifact.formulas.map((f, i) => {
+              const html = formulaHtml(f);
+              return html ? (
+                <span
+                  key={i}
+                  className="max-w-full overflow-x-auto rounded-xl bg-white border border-indigo-200 px-3 py-1.5 text-sm text-indigo-950 shadow-sm"
+                  dangerouslySetInnerHTML={{ __html: html }}
+                />
+              ) : (
+                <code
+                  key={i}
+                  className="rounded-xl bg-white border border-indigo-200 px-3 py-1.5 font-mono text-xs font-semibold text-indigo-950 shadow-sm"
+                >
+                  {f}
+                </code>
+              );
+            })}
           </div>
         </div>
       )}

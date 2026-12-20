@@ -136,7 +136,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const isChalkTool =
     studentTool === 'chalk-pen' ||
     studentTool === 'chalk-highlighter' ||
-    studentTool === 'chalk-eraser';
+    studentTool === 'chalk-eraser' ||
+    studentTool === 'chalk-sticky';
 
   const isPrivateTool =
     studentTool === 'student-pen' ||
@@ -837,6 +838,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       [
                         { id: 'chalk-pen', label: 'Draw', icon: Pen },
                         { id: 'chalk-highlighter', label: 'Highlight', icon: Highlighter },
+                        { id: 'chalk-sticky', label: 'Sticky', icon: StickyNote },
                         { id: 'chalk-eraser', label: 'Erase', icon: Eraser },
                       ] as const
                     ).map((t) => {

@@ -113,6 +113,7 @@ export type CanvasActiveTool =
   | 'chalk-pen'
   | 'chalk-highlighter'
   | 'chalk-eraser'
+  | 'chalk-sticky'
   | 'view';
 
 interface WhiteboardCanvasProps {
@@ -757,6 +758,18 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       const pt = toBoardPoint(e.clientX, e.clientY);
       const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
 
+      // Student shared sticky note (Co-Draw): posts to the shared board for everyone
+      if (mode === 'student' && activeTool === 'chalk-sticky') {
+        e.preventDefault();
+        setTextDraft({
+          x: Math.max(8, Math.min(BOARD_WIDTH - 260, pt.x)),
+          y: Math.max(8, Math.min(BOARD_HEIGHT - 120, pt.y)),
+          value: '',
+          sticky: stickyColor,
+        });
+        return;
+      }
+
       // Student shared-chalk drawing tools
       if (
         mode === 'student' &&
@@ -1192,7 +1205,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         ? movePreview
           ? 'cursor-grabbing'
           : 'cursor-default'
-        : activeTool === 'text' || activeTool === 'sticky'
+        : activeTool === 'text' || activeTool === 'sticky' || activeTool === 'chalk-sticky'
         ? 'cursor-text'
         : activeTool === 'eraser' || activeTool === 'student-eraser' || activeTool === 'chalk-eraser'
         ? 'cursor-cell'
@@ -1705,6 +1718,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         {mode === 'teacher' && activeTool === 'sticky' && !textDraft && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
             Click the board to place a sticky note everyone can see
+          </div>
+        )}
+        {mode === 'student' && activeTool === 'chalk-sticky' && !textDraft && (
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
+            Tap the board to post a sticky note the whole class can see
           </div>
         )}
         {mode === 'student' && activeTool === 'student-lost-pin' && (
