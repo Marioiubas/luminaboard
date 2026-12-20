@@ -10,6 +10,7 @@ import {
   ServerWSMessage,
   StrokeElement,
   UserRole,
+  VoiceCommandResult,
 } from '@shared/types';
 
 function upsertElementInRoom(
@@ -92,6 +93,9 @@ export function useClassroomSocket({
     data: unknown;
     ts: number;
   } | null>(null);
+
+  /** Latest answer to a "Lumina, ..." voice command (teacher only). */
+  const [voiceResult, setVoiceResult] = useState<VoiceCommandResult | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -399,6 +403,10 @@ export function useClassroomSocket({
             setRoomState((prev) => (prev ? { ...prev, liveNotes: msg.liveNotes } : prev));
             break;
 
+          case 'live:command_result':
+            setVoiceResult(msg.result);
+            break;
+
           case 'listener:status_updated':
             setRoomState((prev) => (prev ? { ...prev, listenerActive: msg.active } : prev));
             break;
@@ -554,6 +562,7 @@ export function useClassroomSocket({
     waitingStatus,
     remoteCursors,
     lastRtcSignal,
+    voiceResult,
     send,
   };
 }

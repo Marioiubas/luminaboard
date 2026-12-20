@@ -509,6 +509,24 @@ class RoomManager {
     return firstCreated;
   }
 
+  /** Removes a slide (never the last one). Returns the new current slide and all slides. */
+  deletePage(code: string, pageId: string): { current: BoardPage; all: BoardPage[] } | undefined {
+    const room = this.getRoom(code);
+    if (!room || room.pages.length <= 1 || typeof pageId !== 'string') return undefined;
+    const idx = room.pages.findIndex((p) => p.id === pageId);
+    if (idx < 0) return undefined;
+    room.pages.splice(idx, 1);
+    if (room.currentPageId === pageId) {
+      room.currentPageId = room.pages[Math.max(0, idx - 1)].id;
+    }
+    if (room.liveNotes?.pageIds.includes(pageId)) {
+      room.liveNotes = { ...room.liveNotes, pageIds: room.liveNotes.pageIds.filter((id) => id !== pageId) };
+    }
+    this.scheduleSave(code);
+    const current = room.pages.find((p) => p.id === room.currentPageId) || room.pages[0];
+    return { current, all: room.pages };
+  }
+
   switchPage(code: string, pageId: string): BoardPage | undefined {
     const room = this.getRoom(code);
     if (!room) return undefined;
