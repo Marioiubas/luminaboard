@@ -66,6 +66,7 @@ export const VOICE_COMMAND_EXAMPLES: Array<{ say: string; does: string }> = [
   { say: t('Lumina, new slide called Cells'), does: t('Adds a slide') },
   { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
   { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide') },
+  { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words') },
   { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)') },
   { say: t('Lumina, quick test'), does: t('Quiz from this lesson, to your default place') },
   { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },

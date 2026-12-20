@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { compileExpression } from '../shared/diagram/expr';
+import { layoutDiagram, primBounds } from '../shared/diagram/layout';
+import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
+import { DIAGRAM_PRESETS, findDiagramPreset, graphFromFormula } from '../shared/diagram/presets';
+import { matchVoiceRule } from '../server/ai/voiceCommandEngine';
+
+test('expression evaluator: school notation, no eval', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  near(compileExpression('2x+1')(3), 7);
+  near(compileExpression('x^2 - 4')(-3), 5);
+  near(compileExpression('ημ(x)')(Math.PI / 2), 1);
+  near(compileExpression('2,5·x')(2), 5);
+  near(compileExpression('√x')(9), 3);
+  near(compileExpression('x²')(4), 16);
+  for (const bad of ['process.exit()', 'x)', 'alert(1)', 'constructor', '2**']) {
+    assert.throws(() => compileExpression(bad), bad);
+  }
+});
+
+test('every preset lays out inside its own box, Greek and English', () => {
+  for (const preset of DIAGRAM_PRESETS) {
+    for (const lang of ['el', 'en'] as const) {
+      const spec = sanitizeDiagramSpec(preset.spec(lang));
+      assert.ok(spec, `${preset.id} sanitizes`);
+      const layout = layoutDiagram(spec, { lang });
+      assert.ok(layout.prims.length > 3, `${preset.id} draws`);
+      for (const p of layout.prims) {
+        const b = primBounds(p);
+        assert.ok(b.x1 >= -1 && b.y1 >= -1 && b.x2 <= layout.width + 1 && b.y2 <= layout.height + 1, `${preset.id} ${p.t} inside`);
+      }
+      const labels = layout.prims.flatMap((p) => (p.t === 'label' ? [p.text] : []));
+      if (lang === 'en') assert.ok(!labels.some((l) => l.includes('υ')), `${preset.id}: English uses v`);
+    }
+  }
+});
+
+test('sanitizer drops junk and keeps what is drawable', () => {
+  assert.equal(sanitizeDiagramSpec({ type: 'forces', forces: [] }), null);
+  assert.equal(sanitizeDiagramSpec({ type: 'script' }), null);
+  const s = sanitizeDiagramSpec({ diagram: { type: 'forces', forces: [{ label: 'B', dir: 'down' }, { label: 'X', dir: 'sideways' }, { dir: 'up' }], color: 'red' } });
+  assert.equal(s?.type, 'forces');
+  assert.equal(s?.type === 'forces' && s.forces.length, 1);
+  const g = sanitizeDiagramSpec({ type: 'graph', x: { min: 5, max: 1 }, y: {}, curves: [{ expr: 'x', color: 'javascript:1' }] });
+  assert.ok(g?.type === 'graph' && g.x.max > g.x.min && g.curves[0].color === undefined);
+  const f = sanitizeDiagramSpec({ type: 'flowchart', nodes: [{ id: 'a', text: 'A' }], edges: [{ from: 'a', to: 'missing' }] });
+  assert.ok(f?.type === 'flowchart' && f.edges.length === 0);
+});
+
+test('every diagram kind lays out from an AI-style spec', () => {
+  const specs = [
+    { type: 'graph', x: { label: 't', min: 0, max: 10 }, y: { label: 'x', min: -5, max: 5 }, curves: [{ points: [[0, 0], [4, 4], [8, -2]] }, { expr: '1/(x-5)' }] },
+    { type: 'projectile', launch: 'angled', angle: 60 },
+    { type: 'circuit', parts: [{ kind: 'capacitor' }, { kind: 'coil' }, { kind: 'diode' }] },
+    { type: 'geometry', points: [{ name: 'A', x: 0, y: 0 }, { name: 'B', x: 2, y: 0 }], segments: [{ from: 'A', to: 'B', marks: 2 }] },
+  ];
+  for (const raw of specs) {
+    const spec = sanitizeDiagramSpec(raw);
+    assert.ok(spec, raw.type);
+    const L = layoutDiagram(spec);
+    assert.ok(L.prims.length > 2 && L.width > 100 && L.height > 40, raw.type);
+    assert.ok(L.prims.every((p) => Object.values(p).every((v) => typeof v !== 'number' || Number.isFinite(v))), `${raw.type}: finite numbers`);
+  }
+});
+
+test('ready-made diagrams and formula plots match what teachers say', () => {
+  assert.equal(findDiagramPreset('σώμα σε κεκλιμένο επίπεδο')?.id, 'incline');
+  assert.equal(findDiagramPreset('ένα κύκλωμα με δύο αντιστάτες παράλληλα')?.id, 'parallel');
+  assert.equal(findDiagramPreset('οριζόντια βολή')?.id, 'horizontal-launch');
+  assert.equal(findDiagramPreset('διάγραμμα ροής')?.id, 'flow-sign');
+  assert.equal(findDiagramPreset('τροχαλία με δύο μάζες και νήμα'), null);
+  const g = graphFromFormula('τη γραφική παράσταση της y = x² - 4');
+  assert.ok(g?.type === 'graph' && g.y.min <= -4 && g.y.max >= 21);
+  assert.equal(graphFromFormula('a pulley'), null);
+});
+
+test('voice: draw commands in Greek and English', () => {
+  assert.deepEqual(matchVoiceRule('σχεδίασε ένα ορθογώνιο τρίγωνο'), { kind: 'draw_diagram', text: 'ένα ορθογώνιο τρίγωνο' });
+  assert.equal(matchVoiceRule('κάνε τη γραφική παράσταση της y = x²')?.kind, 'draw_diagram');
+  assert.equal(matchVoiceRule('draw the forces on a box on an incline')?.kind, 'draw_diagram');
+  assert.equal(matchVoiceRule('κάνε ένα κουίζ')?.kind, 'make_quiz');
+  assert.equal(matchVoiceRule('δείξε τον τύπο της ορμής')?.kind, 'write_formula');
+});

@@ -1,0 +1,96 @@
+import { runConfiguredJsonAI } from './providerRunner';
+import { DIAGRAM_PROMPT } from '../prompts/liveLesson';
+import { currentAIContext } from '../aiContext';
+import { layoutDiagram } from '../../shared/diagram/layout';
+import { sanitizeDiagramSpec } from '../../shared/diagram/sanitize';
+import { findDiagramPreset, graphFromFormula } from '../../shared/diagram/presets';
+import type { DiagramLayout, DiagramSpec } from '../../shared/diagram/types';
+
+export interface DiagramResult {
+  spec: DiagramSpec | null;
+  layout: DiagramLayout | null;
+  /** Why nothing came back (AI unsure, no AI key). */
+  reply?: string;
+  /** preset = a ready-made diagram; ai = described by the model. */
+  source: 'preset' | 'ai';
+  providerUsed: string | null;
+  latencyMs: number;
+}
+
+function lessonLang(request: string): 'el' | 'en' {
+  return (currentAIContext()?.language ?? (/[\u0370-\u03ff]/.test(request) ? 'el' : 'en')) === 'el' ? 'el' : 'en';
+}
+
+/** Lays out a diagram description (already sanitized or not). Null when it isn't drawable. */
+export function layoutSpec(input: unknown, lang: 'el' | 'en'): { spec: DiagramSpec; layout: DiagramLayout } | null {
+  const spec = sanitizeDiagramSpec(input);
+  if (!spec) return null;
+  const layout = layoutDiagram(spec, { lang });
+  return layout.prims.length ? { spec, layout } : null;
+}
+
+/**
+ * Turns a teacher's request into a laid-out diagram. Common requests use a ready-made diagram;
+ * anything else, and every change to an existing diagram, goes to the fast model.
+ */
+export async function drawDiagram(req: { request: string; subject?: string; previous?: unknown }): Promise<DiagramResult> {
+  const started = Date.now();
+  const request = (req.request || '').trim().slice(0, 500);
+  const lang = lessonLang(request);
+  const done = (r: Omit<DiagramResult, 'latencyMs'>): DiagramResult => ({ ...r, latencyMs: Date.now() - started });
+  if (!request) return done({ spec: null, layout: null, reply: 'What should I draw?', source: 'ai', providerUsed: null });
+
+  const previous = req.previous ? sanitizeDiagramSpec(req.previous) : null;
+  if (!previous) {
+    const plotted = graphFromFormula(request);
+    if (plotted) {
+      const out = layoutSpec(plotted, lang);
+      if (out) return done({ ...out, source: 'preset', providerUsed: null });
+    }
+  }
+  // A ready-made diagram answers a short, plain request at once. A request with details (numbers,
+  // more objects) goes to the AI so they are drawn; the ready-made one is then only the fallback.
+  const preset = previous ? null : findDiagramPreset(request);
+  const plain = !/\d/.test(request) && request.split(/\s+/).length <= 8;
+  const usePreset = () => {
+    const out = preset ? layoutSpec(preset.spec(lang), lang) : null;
+    return out ? done({ ...out, source: 'preset', providerUsed: null }) : null;
+  };
+  if (preset && plain) {
+    const out = usePreset();
+    if (out) return out;
+  }
+
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: DIAGRAM_PROMPT,
+    userPrompt: [
+      req.subject ? `Lesson subject: ${req.subject}` : '',
+      previous ? `Current diagram:\n${JSON.stringify(previous)}\nChange requested by the teacher: ${request}` : `Teacher's request: ${request}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    maxTokens: 1200,
+    fast: true,
+    timeoutMs: 15000,
+  });
+  if (!ai) {
+    const fallback = usePreset();
+    if (fallback) return fallback;
+    return done({
+      spec: null,
+      layout: null,
+      reply: previous
+        ? 'Changing a diagram in words needs an AI key.'
+        : 'Drawing that needs an AI key. Pick one of the ready-made diagrams instead.',
+      source: 'ai',
+      providerUsed: null,
+    });
+  }
+  const out = layoutSpec(ai.raw, lang);
+  if (!out) {
+    const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 160) : '';
+    return done({ spec: null, layout: null, reply: reply || 'I couldn’t tell what to draw.', source: 'ai', providerUsed: ai.providerUsed });
+  }
+  return done({ ...out, source: 'ai', providerUsed: ai.providerUsed });
+}

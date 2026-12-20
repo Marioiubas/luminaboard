@@ -118,7 +118,7 @@ function elementIntersectsRect(
     const cy = (el.y1 + el.y2) / 2;
     return cx >= rect.x && cx <= rx2 && cy >= rect.y && cy <= ry2;
   }
-  if (el.kind === 'text' || el.kind === 'math') {
+  if (el.kind === 'text' || el.kind === 'math' || el.kind === 'diagram') {
     return el.x >= rect.x && el.x <= rx2 && el.y >= rect.y && el.y <= ry2;
   }
   return false;

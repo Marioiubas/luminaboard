@@ -29,6 +29,16 @@ const EL_EXACT: Record<string, string> = {
   'I couldn’t tell which formula you meant.': 'Δεν κατάλαβα ποιον τύπο εννοείτε.',
   'Describe the formula you want.': 'Περιγράψτε τον τύπο που θέλετε.',
 
+  // Diagrams
+  'What should I draw?': 'Τι να σχεδιάσω;',
+  'Changing a diagram in words needs an AI key.': 'Για να αλλάξει ένα διάγραμμα με λόγια χρειάζεται κλειδί AI.',
+  'Drawing that needs an AI key. Pick one of the ready-made diagrams instead.':
+    'Για αυτό το σχέδιο χρειάζεται κλειδί AI. Διαλέξτε ένα από τα έτοιμα διαγράμματα.',
+  'I couldn’t tell what to draw.': 'Δεν κατάλαβα τι να σχεδιάσω.',
+  'Describe the diagram you want.': 'Περιγράψτε το διάγραμμα που θέλετε.',
+  'That diagram description isn’t valid.': 'Η περιγραφή του διαγράμματος δεν είναι έγκυρη.',
+  'Couldn’t draw the diagram.': 'Δεν ήταν δυνατό να σχεδιαστεί το διάγραμμα.',
+
   // Classrooms
   'Classroom not found.': 'Η τάξη δεν βρέθηκε.',
   'Classroom room not found.': 'Η τάξη δεν βρέθηκε.',

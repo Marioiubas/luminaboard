@@ -3,7 +3,9 @@ import { runConfiguredJsonAI } from './providerRunner';
 import { VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
-import { isEquationLike, plainToLatex } from '../../shared/mathText';
+import { drawDiagram } from './diagramEngine';
+import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
+import { currentAIContext } from '../aiContext';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into one board action.
@@ -18,6 +20,7 @@ const KINDS: VoiceActionKind[] = [
   'new_slide',
   'write_on_board',
   'write_formula',
+  'draw_diagram',
   'make_quiz',
   'group_stickies',
   'lesson_handout',
@@ -180,6 +183,13 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
 
+  // "draw a free-body diagram of a box on an incline" / "plot y = x^2" / "sketch a series circuit"
+  const draw = t.match(/^(?:please )?(?:draw|sketch|plot|graph|make|show)(?: me| us)?(?: on the board)? (.+)$/);
+  if (draw && (/^(?:draw|sketch|plot|graph) /.test(t.replace(/^please /, '')) || /\b(?:diagram|graph|plot|circuit|flowchart|flow chart|sketch)\b/.test(draw[1]))) {
+    const what = raw.trim().replace(/^(?:please\s+)?(?:draw|sketch|plot|graph|make|show)(?:\s+(?:me|us))?(?:\s+on the board)?\s+/i, '').replace(/[.!]+$/, '').trim();
+    if (what) return { kind: 'draw_diagram', text: what.slice(0, 300) };
+  }
+
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
     || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
   if (write) {
@@ -228,6 +238,10 @@ export function sanitizeVoiceAction(input: unknown): VoiceAction {
     out.latex = str(action.latex, 600);
     out.label = str(action.label, 80);
     if (!out.text && !out.latex) return { kind: 'none', reply: 'Which formula?' };
+  }
+  if (kind === 'draw_diagram') {
+    out.text = str(action.text, 300);
+    if (!out.text) return { kind: 'none', reply: 'What should I draw?' };
   }
   if (kind === 'write_on_board') {
     out.text = str(action.text, 400);
@@ -306,6 +320,11 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<{
 const SPOKEN_EQUATION = /(?:^|\s)(?:ίσον|ίσο με|ισούται με|ισούται|equals|is equal to)(?:\s|$)/i;
 
 export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
+  if (action.kind === 'draw_diagram') {
+    const result = await drawDiagram({ request: action.text || '', subject });
+    if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
+    return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
+  }
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text)) {
     return { kind: 'write_formula', text: action.text, latex: plainToLatex(action.text) };
   }
@@ -315,7 +334,10 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     const result = await writeFormula({ request: action.text, subject });
     return result.latex ? { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label } : action;
   }
-  if (action.kind !== 'write_formula' || action.latex) return action;
+  if (action.kind === 'write_formula' && action.latex) {
+    return currentAIContext()?.language === 'el' ? { ...action, latex: toGreekNotation(action.latex) } : action;
+  }
+  if (action.kind !== 'write_formula') return action;
   const request = action.text || '';
   if (isEquationLike(request)) return { ...action, latex: plainToLatex(request) };
   const result = await writeFormula({ request, subject });

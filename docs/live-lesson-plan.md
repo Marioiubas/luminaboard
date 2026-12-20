@@ -88,6 +88,17 @@ Built as:
 - The AI returns a small diagram description; the server lays it out, so diagrams are neat, editable, undoable and synced live to students.
 - Ready-made kinds for Λύκειο physics and math: forces, motion and trajectories, circuits, graphs on axes, geometry, flowcharts.
 
+Built as:
+- One new board element, `diagram`: the description (`spec`, `shared/diagram/types.ts`) plus the laid-out drawing (`layout`, lines, shapes, arcs and labels). It syncs, undoes and appears in handouts and exports like any other element, and students see it live.
+- Six kinds, laid out by `shared/diagram/layout.ts`: free-body diagrams (floor, incline with axes along the slope, ceiling/rope, wall; forces from the centre or the contact surface; motion arrow), graphs on axes (formula curves, point lists, shaded area, marked points with guides, asymptotes; decimal comma in Greek), horizontal and oblique projectiles with velocity components, circuits (series and parallel; battery, resistor, lamp, switch, ammeter, voltmeter, capacitor, coil, diode), geometry (points, polygons, circles, equal-length marks, angle arcs and right angles) and flowcharts (start/end, process, decision, input/output).
+- Formulas in graphs go through a small safe parser (`shared/diagram/expr.ts`, no `eval`) that understands ημ/συν/εφ, √, ², implicit multiplication and the decimal comma. AI output is checked by `shared/diagram/sanitize.ts`.
+- Drawn hand-drawn with roughjs (a stable seed per diagram, so it does not wobble) or clean, on a white sheet so it reads on any board background; labels use the board's LaTeX renderer.
+- Insert → Diagram (also the command palette): describe it, or pick one of 13 ready-made Λύκειο diagrams that need no AI; preview, style (hand-drawn/clean), size. Double-click a diagram with the Select tool to change it in words («κάνε τη γωνία 45°»): the AI gets the current description and returns the changed one.
+- Voice: «Λούμινα, σχεδίασε …», «κάνε τη γραφική παράσταση της y = x² − 4», "Lumina, draw / sketch / plot …" (`draw_diagram`, `voice-commands@2026-12-20.3`). The diagram goes into free space on the slide, smaller if needed, with Undo.
+- Without AI: a function given as `y = …` is plotted directly, and short plain requests use the ready-made diagrams. Requests with details (numbers, more objects) go to the AI (`diagram@2026-12-20.1`, `POST /api/ai/diagram`), with the ready-made diagram as the fallback. `POST /api/diagram/layout` lays out a description without AI.
+- Not built: breaking a diagram apart into separate shapes for freehand editing, which fits better with the Excalidraw canvas in Phase 9.
+- Tests: `tests/diagram.test.ts` (parser, every ready-made diagram in both languages stays inside its box, sanitizer, every kind, matching, voice rules) and E2E for the window, double-click changes, Greek voice with Undo and the student view.
+
 ### Phase 9: Excalidraw canvas
 - An Excalidraw canvas teachers can open beside the board for free-form diagrams, synced live to students.
 - Lumina can draw into it too, and a finished drawing can be placed on the board as an image.

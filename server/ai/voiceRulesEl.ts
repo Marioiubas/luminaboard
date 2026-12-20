@@ -205,6 +205,15 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
 
+  // "Σχεδίασε ένα διάγραμμα δυνάμεων…" / "Κάνε τη γραφική παράσταση της y = x²": a laid-out diagram.
+  const draw =
+    folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:σχεδιασε|ζωγραφισε|σχεδιαστε)(?:\s+(?:μου|μασ))?(?:\s+(?:στον|στο) πινακα)?\s+/) ||
+    folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:κανε|φτιαξε|δειξε)(?:\s+(?:μου|μασ))?(?:\s+(?:στον|στο) πινακα)?\s+(?=(?:(?:ενα|μια|το|τη|την)\s+)?(?:διαγραμμα|σχημα|σχεδιο|γραφικη|κυκλωμα))/);
+  if (draw) {
+    const what = raw.slice(draw[0].length).trim().replace(/[.!]+$/, '').trim();
+    if (what) return { kind: 'draw_diagram', text: what.slice(0, 300) };
+  }
+
   // "Γράψε στον πίνακα: ..." / "Γράψε ...": the text keeps its accents.
   const write =
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|βαλε|προσθεσε)\s+(?:αυτο\s+|το\s+)?(?:στον|στο|στη|στην)\s+(?:πινακα|διαφανεια)[\s:,-]+/) ||

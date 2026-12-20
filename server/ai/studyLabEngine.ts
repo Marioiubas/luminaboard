@@ -9,6 +9,7 @@ import {
   ExplainStyle,
   HomeworkAssignment,
   MathElement,
+  DiagramElement,
   NotesArtifact,
   QuizArtifact,
   RoomState,
@@ -74,8 +75,8 @@ export function buildStudyContextText(space: StudySpace, focusText?: string): st
   const boardSnippets: string[] = [];
   for (const pg of space.pages.slice(0, 6)) {
     const texts = pg.elements
-      .filter((e): e is TextElement | MathElement => e.kind === 'text' || e.kind === 'math')
-      .map((e) => (e.kind === 'math' ? `$${e.latex}$` : e.text))
+      .filter((e): e is TextElement | MathElement | DiagramElement => e.kind === 'text' || e.kind === 'math' || e.kind === 'diagram')
+      .map((e) => (e.kind === 'math' ? `$${e.latex}$` : e.kind === 'diagram' ? `[diagram] ${e.spec.title || e.spec.type}` : e.text))
       .filter(Boolean);
     if (texts.length > 0) {
       boardSnippets.push(`Slide "${pg.title}": ${texts.join(' | ')}`);
@@ -1179,8 +1180,8 @@ export async function gradeHandwrittenSteps(params: {
   const currentSlide =
     space.pages.find((p) => p.id === space.currentPageId) || space.pages[0];
   const slideTextLines = (currentSlide?.elements || [])
-    .filter((e): e is TextElement | MathElement => e.kind === 'text' || e.kind === 'math')
-    .map((e) => (e.kind === 'math' ? `$${e.latex}$` : e.text))
+    .filter((e): e is TextElement | MathElement | DiagramElement => e.kind === 'text' || e.kind === 'math' || e.kind === 'diagram')
+    .map((e) => (e.kind === 'math' ? `$${e.latex}$` : e.kind === 'diagram' ? `[diagram] ${e.spec.title || e.spec.type}` : e.text))
     .map((s) => s.trim())
     .filter(Boolean);
 

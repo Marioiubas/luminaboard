@@ -38,3 +38,25 @@ export function plainToLatex(text: string): string {
     .replace(/±|\+-/g, '\\pm ');
   return s.replace(/\s{2,}/g, ' ').trim();
 }
+
+/**
+ * Greek school notation for a formula in a Greek lesson: ημ/συν/εφ/σφ for the trig functions and,
+ * in kinematics (a formula with a speed in it), υ for speed and α for acceleration. Letters inside
+ * \text{} and command names are left alone.
+ */
+export function toGreekNotation(latex: string): string {
+  const parts = latex.split(/(\\text\{[^}]*\}|\\mathrm\{[^}]*\}|\\operatorname\{[^}]*\})/);
+  const kinematics = /(?<![\\a-zA-Z])v(?![a-zA-Z])/.test(parts.filter((_, i) => i % 2 === 0).join(' '));
+  return parts
+    .map((p, i) => {
+      if (i % 2 === 1) return p;
+      let s = p
+        .replace(/\\sin(?![a-zA-Z])/g, '\\ημ')
+        .replace(/\\cos(?![a-zA-Z])/g, '\\συν')
+        .replace(/\\tan(?![a-zA-Z])/g, '\\εφ')
+        .replace(/\\cot(?![a-zA-Z])/g, '\\σφ');
+      if (kinematics) s = s.replace(/(?<![\\a-zA-Z])v(?![a-zA-Z])/g, 'υ').replace(/(?<![\\a-zA-Z])a(?![a-zA-Z])/g, 'α');
+      return s;
+    })
+    .join('');
+}
