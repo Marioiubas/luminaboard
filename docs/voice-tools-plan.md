@@ -376,9 +376,16 @@ From an outside review of how commands run. DeepSeek was considered and dropped.
 
 ### Setup and hosting notes
 
-- Live voice needs `GEMINI_API_KEY` on the server (Render → Environment). Without it the button
-  says "Live voice isn't set up on this server" and everything else works as before.
-  `GEMINI_LIVE_KEY`, `GEMINI_LIVE_URL` and `GEMINI_LIVE_MODEL` override the key, endpoint and model.
+- Live voice needs `GEMINI_LIVE_KEY` on the server (Render → Environment). Use this name, not
+  `GEMINI_API_KEY`: with the provider on "auto", `GEMINI_API_KEY` also moves every text AI feature
+  (quizzes, diagrams, solving…) from Claude to Gemini. Without a key Live voice says it is not set
+  up and the browser listener is used, as before. `GEMINI_LIVE_URL` and `GEMINI_LIVE_MODEL`
+  override the endpoint and model.
+- Starting a Live lesson starts Lumina's Gemini listening by itself (the browser's own speech
+  recognition missed most Greek speech). What Gemini hears goes into the lesson notes and the
+  "heard" strip; words addressed to Lumina stay out of the notes. If Gemini is unavailable or
+  fails, the browser listener takes over. A teacher who switches it off keeps the browser
+  listener for later lessons on that device (`lumina.realtimeAuto` in local storage).
 - The API runs on Render's free plan, which sleeps after about 15 minutes idle. The first request
   after that wakes it, which takes up to a minute: the first "Talk with Lumina" of the day (or the
   first page load) can be slow, and a lesson that starts on a cold server waits for it. Kept as is

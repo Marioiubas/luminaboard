@@ -19,7 +19,12 @@ interface Options {
   onRealtime: (fn: (m: RealtimeServerMessage) => void) => () => void;
   onToolCall: (m: Extract<RealtimeServerMessage, { type: 'rt:tool_call' }>, heard: string) => void;
   onToolCancel?: (callIds: string[]) => void;
+  /** A finished stretch of what the teacher said (Gemini's transcript), for the lesson notes. */
+  onHeard?: (text: string) => void;
 }
+
+/** The teacher's words count as one sentence once nothing new has arrived for this long. */
+const HEARD_PAUSE_MS = 1200;
 
 /** Collects microphone samples off the audio thread. */
 const WORKLET = `
@@ -49,7 +54,7 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
-export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }: Options) {
+export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHeard }: Options) {
   const [state, setState] = useState<RealtimeState | 'off'>('off');
   const [reason, setReason] = useState<string | undefined>();
   const [lines, setLines] = useState<RealtimeLine[]>([]);
@@ -68,7 +73,19 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
   onToolCallRef.current = onToolCall;
   const onToolCancelRef = useRef(onToolCancel);
   onToolCancelRef.current = onToolCancel;
+  const onHeardRef = useRef(onHeard);
+  onHeardRef.current = onHeard;
   const activeRef = useRef(false);
+  // Gemini sends the teacher's words in small pieces: they are joined into sentences for the notes.
+  const utteranceRef = useRef('');
+  const utteranceTimerRef = useRef<number | undefined>(undefined);
+  const flushHeard = useCallback(() => {
+    if (utteranceTimerRef.current) window.clearTimeout(utteranceTimerRef.current);
+    utteranceTimerRef.current = undefined;
+    const text = utteranceRef.current.replace(/\s+/g, ' ').trim();
+    utteranceRef.current = '';
+    if (text) onHeardRef.current?.(text);
+  }, []);
 
   const stopPlayback = useCallback(() => {
     sourcesRef.current.forEach((s) => {
@@ -107,6 +124,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
   }, []);
 
   const release = useCallback(() => {
+    flushHeard();
     activeRef.current = false;
     nodeRef.current?.disconnect();
     nodeRef.current = null;
@@ -116,7 +134,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
     void ctxRef.current?.close().catch(() => undefined);
     ctxRef.current = null;
     pendingRef.current = [];
-  }, [stopPlayback]);
+  }, [flushHeard, stopPlayback]);
 
   useEffect(
     () =>
@@ -135,7 +153,14 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
             stopPlayback();
             break;
           case 'rt:transcript':
-            if (m.who === 'teacher') heardRef.current = `${heardRef.current}${m.text}`.slice(-400);
+            if (m.who === 'teacher') {
+              heardRef.current = `${heardRef.current}${m.text}`.slice(-400);
+              utteranceRef.current = `${utteranceRef.current}${m.text}`.slice(-2000);
+              if (utteranceTimerRef.current) window.clearTimeout(utteranceTimerRef.current);
+              utteranceTimerRef.current = window.setTimeout(flushHeard, HEARD_PAUSE_MS);
+            } else {
+              flushHeard();
+            }
             setLines((prev) => {
               const last = prev[prev.length - 1];
               if (last && last.who === m.who) return [...prev.slice(0, -1), { who: m.who, text: `${last.text}${m.text}`.slice(-400) }];
@@ -143,6 +168,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
             });
             break;
           case 'rt:turn_done':
+            flushHeard();
             heardRef.current = '';
             break;
           case 'rt:tool_call':
@@ -153,7 +179,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
             break;
         }
       }),
-    [onRealtime, play, release, stopPlayback]
+    [flushHeard, onRealtime, play, release, stopPlayback]
   );
 
   const start = useCallback(async () => {
@@ -173,6 +199,8 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel }
       streamRef.current = stream;
       const ctx = new AudioContext();
       ctxRef.current = ctx;
+      // Started outside a click the context can begin suspended: then no microphone audio flows.
+      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
       const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
       await ctx.audioWorklet.addModule(url);
       URL.revokeObjectURL(url);

@@ -282,8 +282,9 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
         const on = rt.state === 'connecting' || rt.state === 'live' || rt.state === 'reconnecting';
         const last = rt.lines.slice(-2);
         // Folded, the dock must stay small enough to sit above the slide: the strip shows only
-        // while a session is running or there is something to say about it.
-        if (!expanded && !on && rt.state !== 'unavailable' && rt.state !== 'error') return null;
+        // while a session is running. Every Live lesson tries Gemini first; when it is not available
+        // or fails, the browser listener takes over, and the reason shows in the opened dock.
+        if (!expanded && !on) return null;
         return (
           <div className="mx-3 mt-2 rounded-xl border border-violet-200 bg-violet-50/70 px-2.5 py-1.5" data-testid="realtime-strip">
             <div className="flex items-center gap-2">

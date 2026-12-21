@@ -81,6 +81,22 @@ const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
 /** How a step of a several-step command really ended ("pending" = still working when we moved on). */
 type VoiceOutcome = 'done' | 'partial' | 'info' | 'error' | 'cancelled' | 'pending';
 /** Longer than the server's own deadline, so the server always answers (or stops) first. */
+/** Whether a Live lesson starts Lumina's Gemini listening by itself (on unless the teacher turned it off). */
+const REALTIME_AUTO_KEY = 'lumina.realtimeAuto';
+function realtimeAutoOn(): boolean {
+  try {
+    return window.localStorage.getItem(REALTIME_AUTO_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+function setRealtimeAuto(on: boolean) {
+  try {
+    window.localStorage.setItem(REALTIME_AUTO_KEY, on ? '1' : '0');
+  } catch {
+    // private window: only this lesson is affected
+  }
+}
 const VOICE_CLIENT_TIMEOUT_MS = 18000;
 /** How long one step of a plan is waited for before it is reported as still working. */
 const VOICE_STEP_LIMIT_MS = 90000;
@@ -1032,6 +1048,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const id = realtimeCardsRef.current.get(callId);
         if (id && voiceToastsRef.current.some((t) => t.id === id && (t.status === 'thinking' || t.status === 'confirm'))) cancelVoiceToast(id);
       }),
+    // What Lumina hears goes to the lesson notes. Gemini runs the commands itself, so the words
+    // spoken to Lumina stay out of the notes and are not sent anywhere a second time.
+    onHeard: (text) => {
+      const split = splitWakePhrase(text);
+      const lessonPart = split ? split.before : text;
+      if (lessonPart) {
+        pushTeacherSpeech(lessonPart);
+        recentSpeechRef.current = [...recentSpeechRef.current.slice(-5), lessonPart.slice(0, 300)];
+      }
+      if (split) setLastHeard(split.command ? tr('Lumina, {command}', { command: split.command }) : text);
+    },
   });
   const realtimeOn = realtime.active;
   // Lumina sees what the teacher has selected ("make this red").
@@ -1046,10 +1073,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [realtimeOn, send]);
-  // Ending the live lesson ends the voice session too.
+  // Ending the live lesson ends the voice session too. Only on the change from live to not live:
+  // the session starts with the click, before the server has confirmed the lesson is live.
+  const wasLiveRef = useRef(liveOn);
   useEffect(() => {
-    if (!liveOn && realtimeOn) realtime.stop();
-  }, [liveOn, realtimeOn]);
+    const was = wasLiveRef.current;
+    wasLiveRef.current = liveOn;
+    if (was && !liveOn && realtimeOn) realtime.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveOn]);
 
   const liveSpeech = useLiveSpeech({
     active: liveOn,
@@ -1084,6 +1116,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const setLiveLesson = (enabled: boolean) => {
     setLivePaused(false);
     if (!enabled) setLastHeard('');
+    // Lumina listens through Gemini when the server has it: it hears Greek far better than the
+    // browser's recogniser, which stays as the fallback (it takes over if Gemini is unavailable).
+    // Started here, inside the click, so the browser lets the audio run.
+    if (enabled && !realtimeOn && realtimeAutoOn()) void realtime.start();
     send({ type: 'live:notes_toggle', enabled });
   };
   // Older classrooms have no lesson language yet: take it from the language the teacher speaks.
@@ -3704,7 +3740,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 onOpenCheatSheet={() => setCheatSheetOpen(true)}
                 lastCommand={voiceLog.length ? voiceLog[voiceLog.length - 1] : null}
                 realtime={{ state: realtime.state, reason: realtime.reason, lines: realtime.lines, speaking: realtime.speaking }}
-                onRealtimeToggle={() => (realtimeOn ? realtime.stop() : void realtime.start())}
+                onRealtimeToggle={() => {
+                  // Remembered: a teacher who turns Lumina's live voice off keeps the browser listener.
+                  setRealtimeAuto(!realtimeOn);
+                  if (realtimeOn) realtime.stop();
+                  else void realtime.start();
+                }}
               />
             </div>
           )}
