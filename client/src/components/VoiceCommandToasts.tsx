@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { latexToHtml } from '../utils/latex';
+import { latexToHtml, richTextToHtml } from '../utils/latex';
 import type { VoiceAction } from '@shared/types';
 
 /** partial = a several-step command where only some steps were done (never shown as done). */
@@ -34,6 +34,12 @@ export interface VoiceToast {
 export function recentToasts(prev: VoiceToast[]): VoiceToast[] {
   const keep = new Set(prev.filter((t) => !t.step).slice(-2).map((t) => t.id));
   return prev.filter((t) => keep.has(t.id) || (t.step && (t.status === 'confirm' || t.status === 'thinking'))).slice(-8);
+}
+
+/** Card text with formulas typeset: Lumina's answers write math as $…$. */
+function ToastText({ text }: { text: string }) {
+  if (!text.includes('$')) return <>{text}</>;
+  return <span dangerouslySetInnerHTML={{ __html: richTextToHtml(text) }} />;
 }
 
 interface Props {
@@ -79,8 +85,8 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
                 {t.overheard ? tr('Heard: “{heard}”', { heard: t.heard }) : tr('“Lumina, {heard}”', { heard: t.heard })}
               </p>
               )}
-              <p className="text-sm font-semibold leading-snug text-slate-900">{t.title}</p>
-              {t.detail && <p className="mt-0.5 text-xs leading-snug text-slate-600">{t.detail}</p>}
+              <p className="text-sm font-semibold leading-snug text-slate-900"><ToastText text={t.title} /></p>
+              {t.detail && <p className="mt-0.5 text-xs leading-snug text-slate-600"><ToastText text={t.detail} /></p>}
               {t.looked && t.looked.length > 0 && (
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
                   <span aria-hidden>🔎</span>
