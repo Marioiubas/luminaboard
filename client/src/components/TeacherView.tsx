@@ -188,6 +188,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     quickTestResult,
     send,
     beginActionAcks,
+    runInOperation,
+    bindOperation,
     waitForActionAcks,
     onRealtime,
   } = useClassroomSocket({
@@ -710,8 +712,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), voiceStepLimitMs()));
       await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
       const before = roomStateRef.current;
-      const endAcks = beginActionAcks();
-      runVoiceActionRef.current?.({ ...result, id: subId, action: step, steps: undefined });
+      const endAcks = beginActionAcks(subId);
+      runInOperation(subId, () => runVoiceActionRef.current?.({ ...result, id: subId, action: step, steps: undefined }));
       let status = await Promise.race([outcome, limit]);
       voiceOutcomeWaitersRef.current.delete(subId);
       const shownTitle0 = finalTitle || voiceToastsRef.current.find((x) => x.id === subId)?.title;
@@ -804,7 +806,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   /** One action: runs it, then checks with the server that its changes really landed. */
   const runVoiceSingle = async (r: VoiceCommandResult): Promise<{ status: VoiceOutcome | 'confirm'; title: string }> => {
-    const endAcks = beginActionAcks();
+    const endAcks = beginActionAcks(r.id);
     let finalTitle = '';
     const outcome = new Promise<VoiceOutcome>((resolve) =>
       voiceOutcomeWaitersRef.current.set(r.id, (st, title) => {
@@ -821,7 +823,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         resolve('confirm');
       })
     );
-    runVoiceActionRef.current?.(r);
+    runInOperation(r.id, () => runVoiceActionRef.current?.(r));
     const status = await Promise.race([outcome, limit, asked]);
     voiceOutcomeWaitersRef.current.delete(r.id);
     voiceAskWaitersRef.current.delete(r.id);
@@ -1006,7 +1008,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         cancelVoiceToast(pending.id);
         return reply({ status: 'done', summary: 'Cancelled. Nothing was sent or changed.' });
       }
-      const endAcks = beginActionAcks();
+      const endAcks = beginActionAcks(pending.id);
       let title = '';
       const outcome = new Promise<VoiceOutcome>((resolve) =>
         voiceOutcomeWaitersRef.current.set(pending.id, (st, t) => {
@@ -1015,7 +1017,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         })
       );
       const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), voiceStepLimitMs()));
-      confirmVoiceToast(pending.id);
+      runInOperation(pending.id, () => confirmVoiceToast(pending.id));
       let status = await Promise.race([outcome, limit]);
       voiceOutcomeWaitersRef.current.delete(pending.id);
       const ackIds = endAcks();
@@ -2537,10 +2539,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const capture = getBoardContext();
         if (!capture) return info(t('The board isn’t ready yet'));
         patchVoiceToast(id, { status: 'thinking', title: kind === 'animation' ? t('Building the simulation…') : t('Building the dashboard…') });
-        void runAIGeneration(kind, capture, a.text || '').then((art) => {
+        void runAIGeneration(kind, capture, a.text || '').then(bindOperation((art: Awaited<ReturnType<typeof runAIGeneration>>) => {
           if (art) done(t('Opened “{title}”', { title: art.title }), () => send({ type: 'ai:delete_artifact', artifactId: art.id }), t('Say “Lumina, share it” to send it to students.'));
           else patchVoiceToast(id, { status: 'error', title: t('Lumina couldn’t build it'), detail: t('Try again in a moment.') });
-        });
+        }));
         return;
       }
       case 'open_sketch': {
@@ -2597,7 +2599,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const fill = () => {
           const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
           if (!fresh) {
-            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            if (Date.now() - started < 4000) window.setTimeout(bindOperation(fill), 120);
             else patchVoiceToast(id, { status: 'error', title: t('Couldn’t copy the slide') });
             return;
           }
@@ -2672,7 +2674,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const fill = () => {
           const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
           if (!fresh) {
-            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            if (Date.now() - started < 4000) window.setTimeout(bindOperation(fill), 120);
             else patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') });
             return;
           }

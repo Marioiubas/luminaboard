@@ -137,3 +137,56 @@ test('cancelling a call that is still being prepared stops it before the board s
     await g.close();
   }
 });
+
+import { OperationTracker } from '../client/src/runtime/operations';
+import { affectedBy, noteAckEffect, runWithAck } from '../server/actionAck';
+import { changesBoard, type ActionAckResult } from '../shared/actionAck';
+
+test('receipts: only the operation’s own code is tagged, never a manual edit made meanwhile', async () => {
+  const ops = new OperationTracker();
+  const end = ops.begin('op1');
+  // The teacher drags a note while Lumina's step is open: not Lumina's change.
+  assert.equal(ops.tag('board:element_add'), null);
+  const a = ops.run('op1', () => ops.tag('board:element_add'));
+  assert.deepEqual(a, { ackId: 'a1', operationId: 'op1' });
+  // Untracked traffic is never tagged, even inside the operation.
+  assert.equal(ops.run('op1', () => ops.tag('board:cursor')), null);
+  // A later callback the step bound stays inside it.
+  const later = ops.run('op1', () => ops.bind(() => ops.tag('board:page_add')));
+  assert.equal(ops.tag('board:background'), null);
+  const b = await new Promise<ReturnType<typeof ops.tag>>((r) => setTimeout(() => r(later()), 5));
+  assert.equal(b?.operationId, 'op1');
+  assert.deepEqual(end(), ['a1', b!.ackId]);
+  // Closed: its leftover callbacks are no longer tagged.
+  assert.equal(later(), null);
+});
+
+test('receipts: two operations at once keep their own changes', () => {
+  const ops = new OperationTracker();
+  const endA = ops.begin('A');
+  const endB = ops.begin('B');
+  ops.run('A', () => ops.tag('board:element_add'));
+  ops.run('B', () => {
+    ops.tag('board:element_add');
+    ops.run('A', () => ops.tag('board:background'));
+    ops.tag('board:page_add');
+  });
+  assert.equal(endA().length, 2);
+  assert.equal(endB().length, 2);
+});
+
+test('receipts: what a change touched, and which changes move the board revision', async () => {
+  assert.deepEqual(affectedBy({ type: 'board:element_add', pageId: 'p', element: { id: 'e1' } }), ['element:e1']);
+  assert.deepEqual(affectedBy({ type: 'board:page_upsert', page: { id: 'p2' } }), ['page:p2']);
+  assert.deepEqual(affectedBy({ type: 'poll:updated' }), ['poll']);
+  assert.equal(changesBoard('board:element_add'), true);
+  assert.equal(changesBoard('board:cursor'), false);
+  assert.equal(changesBoard('poll:create'), false);
+  const got = await new Promise<ActionAckResult>((r) =>
+    runWithAck(r, () => {
+      noteAckEffect(undefined, ['element:e1']);
+      noteAckEffect(undefined, ['page:p1']);
+    })
+  );
+  assert.deepEqual(got, { ok: true, applied: true, affected: ['element:e1', 'page:p1'] });
+});

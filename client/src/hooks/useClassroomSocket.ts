@@ -14,7 +14,8 @@ import {
   UserRole,
   VoiceCommandResult,
 } from '@shared/types';
-import { ACK_WAIT_MS, isTrackedAction, type ActionAckResult } from '@shared/actionAck';
+import { ACK_WAIT_MS, type ActionAckResult } from '@shared/actionAck';
+import { OperationTracker } from '../runtime/operations';
 import type { RealtimeServerMessage } from '@shared/realtime';
 
 function upsertElementInRoom(
@@ -118,11 +119,10 @@ export function useClassroomSocket({
   const unmountedRef = useRef(false);
 
   /**
-   * Phase 18: open ack scopes (one per Lumina step running). Every change sent while a scope is
-   * open carries an ack id, and the step waits for the server's answer before counting as done.
+   * Phase 20: Lumina operations. A change carries an ack id (and its operation id) only when the
+   * operation's own code sends it, so a manual edit made meanwhile never counts as Lumina's.
    */
-  const ackScopesRef = useRef(new Set<string[]>());
-  const ackSeqRef = useRef(0);
+  const opsRef = useRef(new OperationTracker());
   const ackResultsRef = useRef(new Map<string, ActionAckResult>());
   const ackWaitersRef = useRef(new Map<string, () => void>());
   const settleAck = (ackId: string, result: ActionAckResult) => {
@@ -131,15 +131,12 @@ export function useClassroomSocket({
     if (ackResultsRef.current.size > 500) ackResultsRef.current.delete(ackResultsRef.current.keys().next().value as string);
     ackWaitersRef.current.get(ackId)?.();
   };
-  /** Starts tagging changes; the returned function stops and gives the ack ids sent meanwhile. */
-  const beginActionAcks = useCallback(() => {
-    const ids: string[] = [];
-    ackScopesRef.current.add(ids);
-    return () => {
-      ackScopesRef.current.delete(ids);
-      return ids;
-    };
-  }, []);
+  /** Opens an operation; the returned function closes it and gives the ack ids its code sent. */
+  const beginActionAcks = useCallback((operationId: string) => opsRef.current.begin(operationId), []);
+  /** Runs an operation's code so that what it sends is tagged with it. */
+  const runInOperation = useCallback(<T,>(operationId: string, fn: () => T): T => opsRef.current.run(operationId, fn), []);
+  /** Keeps a later callback (timer, promise) inside the operation running now. */
+  const bindOperation = useCallback(<A extends unknown[], R>(fn: (...args: A) => R) => opsRef.current.bind(fn), []);
   /** The server's answer for each ack id (undefined: none arrived in time). */
   const waitForActionAcks = useCallback(
     (ids: string[], ms = ACK_WAIT_MS) =>
@@ -165,11 +162,8 @@ export function useClassroomSocket({
   );
 
   const send = useCallback((msg: ClientWSMessage) => {
-    let ackId: string | undefined;
-    if (ackScopesRef.current.size && isTrackedAction(msg.type)) {
-      ackId = `a${++ackSeqRef.current}`;
-      for (const ids of ackScopesRef.current) ids.push(ackId);
-    }
+    const tag = opsRef.current.tag(msg.type);
+    const ackId = tag?.ackId;
     if (msg.type === 'board:stroke_end') {
       setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.stroke));
     } else if (msg.type === 'board:element_add') {
@@ -190,7 +184,7 @@ export function useClassroomSocket({
 
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(ackId ? { ...msg, ackId } : msg));
+      ws.send(JSON.stringify(tag ? { ...msg, ackId: tag.ackId, operationId: tag.operationId } : msg));
     } else if (ackId) {
       // Not sent at all: the step must not count as done.
       settleAck(ackId, { ok: false, applied: false, error: 'offline' });
@@ -244,7 +238,7 @@ export function useClassroomSocket({
 
         switch (msg.type) {
           case 'action:ack':
-            settleAck(msg.ackId, { ok: msg.ok, applied: msg.applied, error: msg.error });
+            settleAck(msg.ackId, { ok: msg.ok, applied: msg.applied, error: msg.error, affected: msg.affected });
             break;
 
           case 'room:state':
@@ -673,6 +667,8 @@ export function useClassroomSocket({
     announcement,
     send,
     beginActionAcks,
+    runInOperation,
+    bindOperation,
     waitForActionAcks,
     onRealtime,
   };

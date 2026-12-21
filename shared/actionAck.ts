@@ -3,7 +3,20 @@
  * screen sends for it carries an ack id; the server answers each one with what actually happened
  * (applied, refused, or nothing changed), so a step is only "done" once the server confirms it.
  */
-export type ActionAckResult = { ok: boolean; applied: boolean; error?: string };
+export type ActionAckResult = { ok: boolean; applied: boolean; error?: string; affected?: string[] };
+
+/**
+ * Phase 20: the server's receipt for one change. It names the operation (the Lumina step) that
+ * sent it, the board revision after it, and what it touched, so a step is proven by its own
+ * changes only, never by a manual edit the teacher made meanwhile.
+ */
+export type ActionReceipt = ActionAckResult & { ackId: string; operationId?: string; revision?: number };
+
+/** Board messages that do not change the board (no new revision). */
+const NO_REVISION = new Set(['board:cursor', 'board:laser', 'board:stroke_start', 'board:stroke_point']);
+export function changesBoard(type: string): boolean {
+  return type.startsWith('board:') && !NO_REVISION.has(type);
+}
 
 /** Messages that never get an ack: live drawing, pointers, speech and Lumina's own traffic. */
 const UNTRACKED = new Set<string>([
