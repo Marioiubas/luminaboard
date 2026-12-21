@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import { answerKeywords, gradeShortAnswer, normalizeForMatch } from '../../shared/textGrading';
+import { answerKeywords, normalizeForMatch } from '../../shared/textGrading';
+import { markAnswer, sanitizeRubric } from '../../shared/answerCheck';
 import {
   AIArtifact,
   AIProviderMode,
@@ -522,6 +523,8 @@ Return ONLY valid JSON:
       "options": ["required array of 4 strings for mcq or 2 for tf; omit for short"],
       "correctIndex": 0,
       "sampleAnswer": "exact correct option or strong model short-answer",
+      "answer": "short questions with one exact result only: that result, a number with its unit (\"20 m/s\") or a formula; omit otherwise",
+      "rubric": [{ "describe": "what a full short answer must say", "points": 1, "anyOf": ["ways of saying it"] }],
       "explanation": "clear 1-2 sentence explanation referencing the concept",
       "hint": "helpful non-spoiler hint",
       "points": ${cfg.pointsPerQ}
@@ -601,6 +604,8 @@ ${contextText}`;
               hint: q.hint ? String(q.hint) : undefined,
               points: typeof q.points === 'number' && q.points > 0 ? q.points : cfg.pointsPerQ,
               difficulty,
+              ...(rawType === 'short' && typeof q.answer === 'string' && q.answer.trim() ? { answer: q.answer.trim().slice(0, 120) } : {}),
+              ...(rawType === 'short' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
             };
           });
       }
@@ -663,7 +668,7 @@ export function gradeStudyAssessment(params: {
           : `Missed. Expected: "${q.options?.[q.correctIndex ?? 0] || q.sampleAnswer}". ${q.explanation}`,
       };
     } else {
-      const mark = gradeShortAnswer(ans, `${q.sampleAnswer} ${q.topic}`, pts);
+      const mark = markAnswer(ans, q, pts);
       if (mark.verdict === 'blank') {
         questionFeedback[q.id] = {
           correct: false,
@@ -680,7 +685,9 @@ export function gradeStudyAssessment(params: {
         score += mark.points;
         questionFeedback[q.id] = {
           correct: false,
-          feedback: `Partial credit (+${mark.points}/${pts}). Try explicitly mentioning key concepts from: ${q.sampleAnswer}`,
+          feedback: mark.reason
+            ? `Partial credit (+${mark.points}/${pts}). ${mark.reason} Expected: ${q.answer || q.sampleAnswer}`
+            : `Partial credit (+${mark.points}/${pts}). Try explicitly mentioning key concepts from: ${q.sampleAnswer}`,
         };
       } else if (mark.verdict === 'unchecked') {
         questionFeedback[q.id] = {
@@ -690,7 +697,7 @@ export function gradeStudyAssessment(params: {
       } else {
         questionFeedback[q.id] = {
           correct: false,
-          feedback: `This misses the key ideas. Strong answer: ${q.sampleAnswer}`,
+          feedback: mark.reason ? `${mark.reason} Strong answer: ${q.answer || q.sampleAnswer}` : `This misses the key ideas. Strong answer: ${q.sampleAnswer}`,
         };
       }
     }

@@ -3060,4 +3060,9 @@ export const el: Record<string, string> = {
   'Make share link': 'Δημιουργία συνδέσμου',
   'Your answers were sent to your teacher, who will mark them.': 'Οι απαντήσεις σας στάλθηκαν στον καθηγητή σας, που θα τις διορθώσει.',
   'To mark': 'Για διόρθωση',
+  'Still missing:': 'Λείπει ακόμη:',
+  'Right number, but the unit is missing.': 'Σωστός αριθμός, αλλά λείπει η μονάδα.',
+  'The unit is not the right kind of quantity.': 'Η μονάδα δεν αντιστοιχεί στο σωστό μέγεθος.',
+  'The value is not right.': 'Η τιμή δεν είναι σωστή.',
+  'Not equivalent to the expected expression.': 'Δεν είναι ισοδύναμη με την αναμενόμενη έκφραση.',
 };

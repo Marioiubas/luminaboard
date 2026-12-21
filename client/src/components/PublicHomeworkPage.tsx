@@ -21,6 +21,17 @@ interface PublicHomeworkPageProps {
   onBackHome: () => void;
 }
 
+/** The grader's reasons, in the student's language. */
+function markReason(reason: string, t: (s: string) => string): string {
+  const known: Record<string, string> = {
+    'Right number, but the unit is missing.': t('Right number, but the unit is missing.'),
+    'The unit is not the right kind of quantity.': t('The unit is not the right kind of quantity.'),
+    'The value is not right.': t('The value is not right.'),
+    'Not equivalent to the expected expression.': t('Not equivalent to the expected expression.'),
+  };
+  return known[reason] || reason;
+}
+
 export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   homeworkId,
   shareToken,
@@ -380,10 +391,36 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                           placeholder={t('Write your clear explanation or worked steps...')}
                           className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none transition focus:border-indigo-600 focus:bg-white focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
                         />
-                        {submission && q.sampleAnswer && (
+                        {submission?.marks?.[q.id] && (() => {
+                          const m = submission.marks[q.id];
+                          const full = m.points >= m.max;
+                          return (
+                            <div
+                              data-testid="hw-mark"
+                              className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                                full
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                                  : m.points > 0
+                                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                  : 'border-rose-200 bg-rose-50 text-rose-900'
+                              }`}
+                            >
+                              <strong className="font-semibold tabular-nums">
+                                {m.points} / {m.max}
+                              </strong>
+                              {m.reason && <span>{' · '}{markReason(m.reason, t)}</span>}
+                              {m.missed && m.missed.length > 0 && (
+                                <span>
+                                  {' · '}{t('Still missing:')}{' '}{m.missed.join('; ')}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
+                        {submission && (q.answer || q.sampleAnswer) && (
                           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">
                             <strong className="font-semibold">{t('Model Guidance:')}</strong>{' '}
-                            {renderRichMathText(q.sampleAnswer)}
+                            {renderRichMathText(q.answer && q.answer !== q.sampleAnswer ? `${q.answer}${q.sampleAnswer ? ` — ${q.sampleAnswer}` : ''}` : q.sampleAnswer)}
                           </div>
                         )}
                       </div>

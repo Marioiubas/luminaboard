@@ -62,7 +62,7 @@ export function shareTokenFrom(req: Request): string | undefined {
 
 /** A homework question as a student sees it before answering: no answer key. */
 export function questionForStudent(q: HomeworkQuestion): HomeworkQuestion {
-  const { correctIndex: _correct, sampleAnswer: _sample, ...rest } = q;
+  const { correctIndex: _correct, sampleAnswer: _sample, answer: _answer, rubric: _rubric, ...rest } = q;
   return { ...rest, sampleAnswer: '' };
 }
 
