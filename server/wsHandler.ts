@@ -23,6 +23,7 @@ import { RealtimeSession, readToolResult } from './ai/liveSession';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
 import { finishVoiceSteps } from './ai/voiceCommandEngine';
 import { runVoiceLookups } from './ai/voiceLookups';
+import { classLearningReport, describeClassLearning } from './learningReport';
 import { readVoiceLookups } from '../shared/voiceLookups';
 import { chargeAICall } from './aiContext';
 import { RT_MAX_AUDIO_B64 } from '../shared/realtime';
@@ -181,6 +182,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       quiz: latestQuiz(roomCode, current),
       pollChoices: roomManager.getPollChoices(roomCode),
       slideTimes: roomManager.getSlideTimes(roomCode),
+      learning: () => describeClassLearning(classLearningReport(roomCode)),
       // A reading still being made of what was just written is waited for briefly.
       handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
     })));
@@ -247,7 +249,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const looks = readVoiceLookups(raw);
           if (!room || !looks.length) return 'Nothing to look up.';
           return runWithAIContext(aiCtx(), () =>
-            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) })
+            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), learning: () => describeClassLearning(classLearningReport(roomCode)) })
           );
         },
         charge: (units) => runWithAIContext(aiCtx(), () => chargeAICall(units)),

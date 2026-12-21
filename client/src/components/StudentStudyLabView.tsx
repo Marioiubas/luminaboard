@@ -72,15 +72,17 @@ import {
   Target,
   Trash2,
   X,
+  CalendarDays,
 } from 'lucide-react';
 import { t as tr, tn, tx } from '../i18n';
+import { StudyPlanPanel } from './StudyPlanPanel';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
   onExit: () => void;
 }
 
-type LabTab = 'coach' | 'gaps' | 'practice' | 'visuals';
+type LabTab = 'coach' | 'gaps' | 'practice' | 'visuals' | 'plan';
 
 export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   studySpaceId,
@@ -1358,13 +1360,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50 p-1 gap-1">
+            <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 p-1 gap-1">
               {(
                 [
                   { id: 'coach' as LabTab, label: tr('Coach'), icon: MessageSquareText, badge: 0 },
                   { id: 'gaps' as LabTab, label: tr('Gaps'), icon: Target, badge: openGaps.length },
                   { id: 'practice' as LabTab, label: tr('Practice'), icon: FileCheck2, badge: 0 },
                   { id: 'visuals' as LabTab, label: tr('Visuals'), icon: BarChart3, badge: 0 },
+                  { id: 'plan' as LabTab, label: tr('Plan'), icon: CalendarDays, badge: 0 },
                 ] as const
               ).map((t) => {
                 const Icon = t.icon;
@@ -1374,6 +1377,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id)}
+                    data-testid={`lab-tab-${t.id}`}
                     className={`flex h-9 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-emerald-700 text-white shadow-surface'
@@ -1395,6 +1399,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 );
               })}
             </div>
+
+            {activeTab === 'plan' && <StudyPlanPanel studySpaceId={space.id} version={space.updatedAt} />}
 
             {/* TAB 1: LESSON-GROUNDED AI COACH */}
             {activeTab === 'coach' && (

@@ -17,6 +17,8 @@ export interface VoiceLookupInput {
   pollChoices?: Map<string, string>;
   /** Milliseconds each slide has been open (pageId → ms). */
   slideTimes?: Map<string, number>;
+  /** Phase 24: the class learning picture, as text (built only when asked for). */
+  learning?: () => string;
 }
 
 const MAX_RESULT = 1800;
@@ -310,6 +312,7 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'questions': body = questionsList(input); break;
         case 'lesson_clock': body = lessonClock(input); break;
         case 'constants': body = constantsList(l.query); break;
+        case 'class_mastery': body = input.learning ? input.learning() : 'Mastery is not available here.'; break;
       }
       } catch (err) {
         console.warn('[voice] look-up failed', l.kind, err);

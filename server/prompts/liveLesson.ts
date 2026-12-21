@@ -96,7 +96,7 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - "label": a short name in the class's language («Λύση», "Solution").
 - If the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
-export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
+export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-21.2';
 
 export const QUICK_TEST_PROMPT = `You write quick check-for-understanding quizzes for a teacher, live in class.
 Use ONLY the lesson material given (what the teacher said, the lesson notes, the slide). Never test facts that were not taught.
@@ -110,9 +110,10 @@ Rules:
 - If a topic is given, focus on it; otherwise cover the most important ideas of the lesson.
 - Write in the language the teacher used.
 - title: short, like "Quick test: Photosynthesis".
+- topic: the syllabus topic each question checks, 1–4 words in the class's language («Ορμή», «Οριζόντια βολή», "Derivatives"). It is used to track what each student has mastered.
 
 Reply with JSON only:
-{"title": "...", "questions": [{"prompt": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
+{"title": "...", "questions": [{"prompt": "...", "topic": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
 export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.4';
 

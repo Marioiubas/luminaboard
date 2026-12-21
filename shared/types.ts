@@ -261,6 +261,8 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+  /** The syllabus topic it checks (Phase 24: per-student mastery). */
+  topic?: string;
 }
 
 export interface QuizArtifact {

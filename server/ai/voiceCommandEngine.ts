@@ -220,6 +220,8 @@ export interface VoiceCommandRequest {
   pollChoices?: Map<string, string>;
   /** pageId → ms open in this lesson. */
   slideTimes?: Map<string, number>;
+  /** Phase 24: the class learning picture for the class_mastery look-up. */
+  learning?: () => string;
 }
 
 export type Addressee = 'lumina' | 'student' | 'class' | 'self';
@@ -304,7 +306,7 @@ async function askPlanner(
   if (!looks.length) return { raw, providerUsed: first.providerUsed, looked: [] };
   // Heard without the name and not meant for Lumina: nothing to look up.
   if (req.overheard && readAddressee(raw).for !== 'lumina') return { raw, providerUsed: first.providerUsed, looked: [] };
-  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz, pollChoices: req.pollChoices, slideTimes: req.slideTimes });
+  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz, pollChoices: req.pollChoices, slideTimes: req.slideTimes, learning: req.learning });
   const second = await ask(`${userPrompt}\n\nLook-up results:\n${results}\n\nNow reply with the plan. No more look-ups.`);
   const looked = looks.map((l) => l.kind);
   if (!second) return { raw: { steps: [{ kind: 'none', reply: 'I looked it up but couldn’t finish. Try again.' }] }, providerUsed: first.providerUsed, looked };

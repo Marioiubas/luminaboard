@@ -124,6 +124,7 @@ import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } fro
 import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer } from './wsHandler';
+import { classLearningReport, studySpacePlan } from './learningReport';
 import { homeworkForStudent, isRoomTeacher, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -729,6 +730,20 @@ app.get('/api/rooms/:code/digest', (req, res) => {
   }
   const digest = buildEndOfClassDigest(room, roomManager.getAllQuizResults(room.code));
   res.json({ digest });
+});
+
+// Phase 24: what each student has mastered across this course's lessons, and what to teach next.
+app.get('/api/rooms/:code/learning', (req, res) => {
+  const room = roomManager.getRoom(paramStr(req.params.code));
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  if (!isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+    return;
+  }
+  res.json({ report: classLearningReport(room.code) });
 });
 
 // Courses & Permanent Tutoring Links
@@ -1480,6 +1495,16 @@ app.get('/api/study-spaces/:id', requireAuthIfEnabled, (req, res) => {
   const auth = getAuthorizedStudySpace(req, res);
   if (!auth) return;
   res.json({ studySpace: auth.space });
+});
+
+// Phase 24: the student's mastery per concept and a day-by-day study plan.
+app.get('/api/study-spaces/:id/plan', requireAuthIfEnabled, (req, res) => {
+  const auth = getAuthorizedStudySpace(req, res);
+  if (!auth) return;
+  const days = Number(req.query.days) || 7;
+  const minutes = Number(req.query.minutes) || 30;
+  const lang = String(req.query.lang || '') === 'en' ? 'en' : 'el';
+  res.json(studySpacePlan(auth.space, { days, minutesPerDay: minutes, lang }));
 });
 
 app.put('/api/study-spaces/:id', requireAuthIfEnabled, (req, res) => {

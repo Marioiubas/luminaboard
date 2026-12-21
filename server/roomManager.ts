@@ -380,6 +380,16 @@ class RoomManager {
     return this.getInternalRoom(code)?.state;
   }
 
+  /** Other lessons of the same course with the same owner (Phase 24: learning across lessons). */
+  listCourseRooms(code: string): RoomState[] {
+    const me = this.getInternalRoom(code);
+    if (!me) return [];
+    if (!me.state.courseId) return [me.state];
+    return [...this.rooms.values()]
+      .filter((r) => r.state.courseId === me.state.courseId && (r.ownerUserId ?? null) === (me.ownerUserId ?? null))
+      .map((r) => r.state);
+  }
+
   /** Whose AI allowance a classroom's AI calls count against. */
   getAIContext(code: string): AIRunContext {
     const internal = this.getInternalRoom(code);
