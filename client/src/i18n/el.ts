@@ -3052,4 +3052,12 @@ export const el: Record<string, string> = {
   'Talk with Lumina': 'Μιλήστε με τη Λούμινα',
   'Stop talking': 'Τέλος συνομιλίας',
   'You': 'Εσείς',
+  'Could not change sharing.': 'Δεν ήταν δυνατή η αλλαγή της κοινοποίησης.',
+  'Download failed.': 'Η λήψη απέτυχε.',
+  'Shared by link: anyone with the link can see the recap and do the homework.': 'Κοινοποιείται με σύνδεσμο: όποιος έχει τον σύνδεσμο βλέπει την ανακεφαλαίωση και κάνει την εργασία.',
+  'Private: only you can see this recap. Make a link to share it with students and parents.': 'Ιδιωτικό: μόνο εσείς βλέπετε αυτή την ανακεφαλαίωση. Δημιουργήστε σύνδεσμο για να τη μοιραστείτε με μαθητές και γονείς.',
+  'Stop sharing': 'Διακοπή κοινοποίησης',
+  'Make share link': 'Δημιουργία συνδέσμου',
+  'Your answers were sent to your teacher, who will mark them.': 'Οι απαντήσεις σας στάλθηκαν στον καθηγητή σας, που θα τις διορθώσει.',
+  'To mark': 'Για διόρθωση',
 };

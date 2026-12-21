@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { answerKeywords, gradeShortAnswer, normalizeForMatch } from '../../shared/textGrading';
 import {
   AIArtifact,
   AIProviderMode,
@@ -662,36 +663,34 @@ export function gradeStudyAssessment(params: {
           : `Missed. Expected: "${q.options?.[q.correctIndex ?? 0] || q.sampleAnswer}". ${q.explanation}`,
       };
     } else {
-      const textAns = typeof ans === 'string' ? ans.trim() : '';
-      const keywords = uniqueStrings(
-        `${q.sampleAnswer} ${q.topic}`
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]/g, ' ')
-          .split(/\s+/)
-          .filter((w) => w.length >= 4),
-        12
-      );
-      const lowerAns = textAns.toLowerCase();
-      const hits = keywords.filter((kw) => lowerAns.includes(kw));
-
-      if (textAns.length < 6) {
+      const mark = gradeShortAnswer(ans, `${q.sampleAnswer} ${q.topic}`, pts);
+      if (mark.verdict === 'blank') {
         questionFeedback[q.id] = {
           correct: false,
           feedback: `No explanation written yet. Strong answer: ${q.sampleAnswer}`,
         };
-      } else if (hits.length >= 2 || (textAns.length >= 30 && hits.length >= 1) || keywords.length === 0) {
+      } else if (mark.verdict === 'full') {
         correct = true;
         score += pts;
         questionFeedback[q.id] = {
           correct: true,
           feedback: `Great worked reasoning! ${q.explanation}`,
         };
-      } else {
-        const partial = Math.max(1, Math.floor(pts / 2));
-        score += partial;
+      } else if (mark.verdict === 'partial') {
+        score += mark.points;
         questionFeedback[q.id] = {
           correct: false,
-          feedback: `Partial credit (+${partial}/${pts}). Try explicitly mentioning key concepts from: ${q.sampleAnswer}`,
+          feedback: `Partial credit (+${mark.points}/${pts}). Try explicitly mentioning key concepts from: ${q.sampleAnswer}`,
+        };
+      } else if (mark.verdict === 'unchecked') {
+        questionFeedback[q.id] = {
+          correct: false,
+          feedback: `Compare your answer with this one: ${q.sampleAnswer}`,
+        };
+      } else {
+        questionFeedback[q.id] = {
+          correct: false,
+          feedback: `This misses the key ideas. Strong answer: ${q.sampleAnswer}`,
         };
       }
     }
@@ -859,11 +858,7 @@ ${contextText}`;
   }
 
   // Deterministic note-grounded Smart Demo Coach
-  const qWords = question
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 4);
+  const qWords = answerKeywords(question, 24);
 
   const candidates = uniqueStrings([
     ...space.importedNotes.flatMap((n) => [...n.examSignals, ...n.keyPoints, ...n.formulas]),
@@ -873,7 +868,7 @@ ${contextText}`;
   const scored = candidates
     .map((line) => ({
       line,
-      hits: qWords.reduce((acc, w) => (line.toLowerCase().includes(w) ? acc + 1 : acc), 0),
+      hits: qWords.reduce((acc, w) => (normalizeForMatch(line).includes(w) ? acc + 1 : acc), 0),
     }))
     .sort((a, b) => b.hits - a.hits);
 

@@ -123,6 +123,7 @@ import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } fro
 import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer } from './wsHandler';
+import { homeworkForStudent, isRoomTeacher, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
@@ -714,9 +715,13 @@ app.get('/api/rooms/:code', (req, res) => {
 });
 
 app.get('/api/rooms/:code/digest', (req, res) => {
-  const room = roomManager.getRoom(req.params.code);
+  const room = roomManager.getRoom(paramStr(req.params.code));
   if (!room) {
     res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  if (!isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
     return;
   }
   const digest = buildEndOfClassDigest(room, roomManager.getAllQuizResults(room.code));
@@ -1055,6 +1060,10 @@ app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
       res.status(404).json({ error: 'Classroom not found.' });
       return;
     }
+    if (!isRoomTeacher(req, room.code)) {
+      res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+      return;
+    }
     const body = (req.body || {}) as {
       provider?: AIProviderMode;
       geminiKey?: string;
@@ -1085,36 +1094,88 @@ app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
   }
 });
 
+// Phase 19: recaps, homework, submissions and exports are the teacher's. Students and parents
+// see a recap or homework only through a share link the teacher made (and can stop).
+const NOT_YOURS = 'Only the teacher of this classroom can see this.';
+
 app.get('/api/recaps', (req, res) => {
-  const roomCode = typeof req.query.roomCode === 'string' ? req.query.roomCode : undefined;
-  res.json({ recaps: luminaDb.listRecaps(roomCode) });
+  const roomCode = typeof req.query.roomCode === 'string' ? req.query.roomCode.trim().toUpperCase() : undefined;
+  if (roomCode) {
+    if (!isRoomTeacher(req, roomCode)) {
+      res.status(403).json({ error: NOT_YOURS });
+      return;
+    }
+    res.json({ recaps: luminaDb.listRecaps(roomCode) });
+    return;
+  }
+  // Across rooms: only the classrooms the signed-in teacher owns.
+  const recaps = luminaDb
+    .listRecaps(undefined, 500)
+    .filter((r) => ownsRoom(req, r.roomCode))
+    .slice(0, 30);
+  res.json({ recaps });
 });
 
 app.get('/api/recaps/:id', (req, res) => {
-  const recap = luminaDb.getRecap(req.params.id);
-  if (!recap) {
+  const recap = luminaDb.getRecap(paramStr(req.params.id));
+  const teacher = Boolean(recap && isRoomTeacher(req, recap.roomCode));
+  const shared = Boolean(recap?.shareToken && sameSecret(shareTokenFrom(req), recap.shareToken));
+  if (!recap || (!teacher && !shared)) {
+    // The same answer whether it does not exist or is not shared: links cannot be probed.
     res.status(404).json({ error: 'Session recap not found.' });
     return;
   }
   const homework = recap.homeworkId ? luminaDb.getHomework(recap.homeworkId) || null : null;
-  res.json({ recap, homework });
+  if (teacher) {
+    res.json({ recap, homework });
+    return;
+  }
+  const { shareToken: _token, ...publicRecap } = recap;
+  res.json({ recap: publicRecap, homework: homework ? homeworkForStudent(homework) : null });
+});
+
+/** Teacher turns the share link for a recap (and its homework) on or off. */
+app.post('/api/recaps/:id/share', (req, res) => {
+  const recap = luminaDb.getRecap(paramStr(req.params.id));
+  if (!recap || !isRoomTeacher(req, recap.roomCode)) {
+    res.status(404).json({ error: 'Session recap not found.' });
+    return;
+  }
+  const enabled = Boolean((req.body || {}).enabled);
+  // A new token every time sharing is turned on: links given out before stay dead.
+  const token = enabled ? newShareToken() : undefined;
+  const nextRecap = { ...recap, shareToken: token };
+  if (!token) delete nextRecap.shareToken;
+  luminaDb.saveRecap(nextRecap);
+  const hw = recap.homeworkId ? luminaDb.getHomework(recap.homeworkId) : undefined;
+  if (hw) {
+    const nextHw = { ...hw, shareToken: token };
+    if (!token) delete nextHw.shareToken;
+    luminaDb.saveHomework(nextHw);
+  }
+  res.json({ recap: nextRecap, shareToken: token || null });
 });
 
 app.get('/api/homework/:id', (req, res) => {
-  const homework = luminaDb.getHomework(req.params.id);
-  if (!homework) {
+  const homework = luminaDb.getHomework(paramStr(req.params.id));
+  const teacher = Boolean(homework && isRoomTeacher(req, homework.roomCode));
+  const shared = Boolean(homework?.shareToken && sameSecret(shareTokenFrom(req), homework.shareToken));
+  if (!homework || (!teacher && !shared)) {
     res.status(404).json({ error: 'Homework assignment not found.' });
     return;
   }
-  res.json({
-    homework,
-    submissions: luminaDb.listHomeworkSubmissions(homework.id),
-  });
+  if (teacher) {
+    res.json({ homework, submissions: luminaDb.listHomeworkSubmissions(homework.id) });
+    return;
+  }
+  // Students: the questions without the answer key, and nobody's submissions.
+  const recap = luminaDb.listRecaps(homework.roomCode).find((r) => r.homeworkId === homework.id && r.shareToken);
+  res.json({ homework: homeworkForStudent(homework), recapId: recap?.id || null });
 });
 
 app.post('/api/homework/:id/submit', (req, res) => {
-  const homework = luminaDb.getHomework(req.params.id);
-  if (!homework) {
+  const homework = luminaDb.getHomework(paramStr(req.params.id));
+  if (!homework || !homework.shareToken || !sameSecret(shareTokenFrom(req), homework.shareToken)) {
     res.status(404).json({ error: 'Homework assignment not found.' });
     return;
   }
@@ -1122,23 +1183,40 @@ app.post('/api/homework/:id/submit', (req, res) => {
     studentName?: string;
     answers?: Record<string, string | number>;
   };
-  const studentName = body.studentName?.trim();
+  const studentName = body.studentName?.trim().slice(0, 80);
   if (!studentName) {
     res.status(400).json({ error: 'Student name is required.' });
     return;
   }
-  const submission = gradeHomeworkSubmission(homework, studentName, body.answers || {});
-  res.status(201).json({ submission });
+  const answers: Record<string, string | number> = {};
+  const ids = new Set(homework.questions.map((q) => q.id));
+  for (const [k, v] of Object.entries(body.answers || {})) {
+    if (!ids.has(k)) continue;
+    if (typeof v === 'number' && Number.isFinite(v)) answers[k] = v;
+    else if (typeof v === 'string') answers[k] = v.slice(0, 4000);
+  }
+  const submission = gradeHomeworkSubmission(homework, studentName, answers);
+  // After handing in, the student may see the answer key for their own review.
+  res.status(201).json({ submission, answerKey: homework.questions });
 });
 
 app.get('/api/homework/:id/submissions', (req, res) => {
-  res.json({ submissions: luminaDb.listHomeworkSubmissions(req.params.id) });
+  const homework = luminaDb.getHomework(paramStr(req.params.id));
+  if (!homework || !isRoomTeacher(req, homework.roomCode)) {
+    res.status(403).json({ error: NOT_YOURS });
+    return;
+  }
+  res.json({ submissions: luminaDb.listHomeworkSubmissions(homework.id) });
 });
 
 app.get('/api/rooms/:code/export-anki', (req, res) => {
-  const room = roomManager.getRoom(req.params.code);
+  const room = roomManager.getRoom(paramStr(req.params.code));
   if (!room) {
     res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  if (!isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: NOT_YOURS });
     return;
   }
   const tsv = buildAnkiTsv(room);
@@ -1148,9 +1226,13 @@ app.get('/api/rooms/:code/export-anki', (req, res) => {
 });
 
 app.get('/api/rooms/:code/export-csv', (req, res) => {
-  const room = roomManager.getRoom(req.params.code);
+  const room = roomManager.getRoom(paramStr(req.params.code));
   if (!room) {
     res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  if (!isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: NOT_YOURS });
     return;
   }
   const recaps = luminaDb.listRecaps(room.code);

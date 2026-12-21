@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { teacherHeaders } from '../utils/aiSettingsStorage';
 import { ClassDigestReport } from '@shared/types';
 import {
   AlertTriangle,
@@ -23,7 +24,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/rooms/${encodeURIComponent(roomCode)}/digest`)
+    fetch(`/api/rooms/${encodeURIComponent(roomCode)}/digest`, { headers: teacherHeaders(roomCode) })
       .then((r) => r.json())
       .then((data: { digest?: ClassDigestReport }) => {
         if (data.digest) setDigest(data.digest);
