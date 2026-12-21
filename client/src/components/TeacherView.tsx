@@ -71,6 +71,17 @@ import { SchoolMemoryModal } from './SchoolMemoryModal';
 import { fetchMemory, saveTeacherPrefs } from '../utils/memoryApi';
 import { InsightsDigestModal } from './InsightsDigestModal';
 import { JoinRoomModal } from './JoinRoomModal';
+
+/** Steps after which the open slide changes: the next step must wait until it has. */
+const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
+/** How a step of a several-step command really ended ("pending" = still working when we moved on). */
+type VoiceOutcome = 'done' | 'partial' | 'info' | 'error' | 'cancelled' | 'pending';
+/** Longer than the server's own deadline, so the server always answers (or stops) first. */
+const VOICE_CLIENT_TIMEOUT_MS = 18000;
+/** How long one step of a plan is waited for before it is reported as still working. */
+const VOICE_STEP_LIMIT_MS = 90000;
+/** Steps that only show or say something: there is no room update to wait for. */
+const NO_ROOM_ECHO = new Set<string>(['none', 'cancel', 'undo', 'help', 'zoom', 'go_to_page', 'next_page', 'prev_page', 'lesson_clock', 'poll_results', 'convert_units', 'lesson_summary', 'calc']);
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
 import { QuestionBankModal } from './QuestionBankModal';
 import { RecapHomeworkModal } from './RecapHomeworkModal';
@@ -403,12 +414,25 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   /** Quiz whose answer key is hidden on the teacher's (projected) screen. */
   const [hiddenKeyArtifactId, setHiddenKeyArtifactId] = useState<string | null>(null);
+  /**
+   * Who is waiting for a card's real outcome (a step of a several-step command). Resolved the
+   * moment the card leaves "thinking" for good, never by guessing from timers.
+   */
+  const voiceOutcomeWaitersRef = useRef(new Map<string, (status: VoiceOutcome, title?: string) => void>());
+  const settleVoiceOutcome = (id: string, status: VoiceOutcome, title?: string) => {
+    const resolve = voiceOutcomeWaitersRef.current.get(id);
+    if (!resolve) return;
+    voiceOutcomeWaitersRef.current.delete(id);
+    resolve(status, title);
+  };
   const removeVoiceToast = useCallback((id: string) => {
     const timer = voiceTimersRef.current.get(id);
     if (timer) window.clearTimeout(timer);
     voiceTimersRef.current.delete(id);
     voiceConfirmRef.current.delete(id);
     setVoiceToasts((prev) => prev.filter((t) => t.id !== id));
+    // A card that goes away before it finished (an unanswered question fading out) was not done.
+    settleVoiceOutcome(id, 'cancelled');
   }, []);
   const patchVoiceToast = useCallback(
     (id: string, patch: Partial<VoiceToast>) => {
@@ -420,6 +444,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       );
       const status = patch.status;
       if (!status || status === 'thinking') return;
+      if (status === 'done' || status === 'info' || status === 'error' || status === 'partial') settleVoiceOutcome(id, patch.cancelled ? 'cancelled' : status, patch.title);
       const old = voiceTimersRef.current.get(id);
       if (old) window.clearTimeout(old);
       // Results fade on their own; a pending confirmation waits longer, then counts as cancelled.
@@ -436,6 +461,34 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   );
   const roomStateRef = useRef(roomState);
   roomStateRef.current = roomState;
+  /** Resolved when the next room update from the server arrives (a step's change has landed). */
+  const roomEchoWaitersRef = useRef(new Set<() => void>());
+  useEffect(() => {
+    const waiting = [...roomEchoWaitersRef.current];
+    roomEchoWaitersRef.current.clear();
+    waiting.forEach((resolve) => resolve());
+  }, [roomState]);
+  const waitForRoomEcho = (ms: number) =>
+    new Promise<void>((resolve) => {
+      const done = () => {
+        window.clearTimeout(timer);
+        roomEchoWaitersRef.current.delete(done);
+        resolve();
+      };
+      const timer = window.setTimeout(done, ms);
+      roomEchoWaitersRef.current.add(done);
+    });
+  /** Several-step commands still running, so "stop" can end them between steps. */
+  const voicePlanRunsRef = useRef(new Map<string, { stopped: boolean }>());
+  /**
+   * Stops a command: its planning on the server (and the AI calls it started), and the rest of
+   * its steps if it is already running. id "*" stops everything in flight.
+   */
+  const stopVoiceCommand = (id: string) => {
+    const base = id === '*' ? '*' : id.split('~')[0];
+    send({ type: 'live:command_cancel', id: base });
+    for (const [planId, run] of voicePlanRunsRef.current) if (base === '*' || planId === base) run.stopped = true;
+  };
   const openedArtifactTitleRef = useRef<string | undefined>(undefined);
   /** The context every command carries; the preview sends the same so its plan can be reused. */
   const voiceCommandContext = () => {
@@ -444,6 +497,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       openArtifactTitle: openedArtifactTitleRef.current,
       pendingConfirmation: pending?.title,
       recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
+      selectedIds: (() => {
+        const sel = canvasHandleRef.current?.getSelectedId?.();
+        return sel ? [sel] : undefined;
+      })(),
     };
   };
   /**
@@ -468,15 +525,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     lastPreviewRef.current = '';
     send({ type: 'live:command', id, text, context: voiceCommandContext() });
-    // If the answer never comes (connection dropped), don't leave a spinner forever.
+    // If the answer never comes (connection dropped), don't leave a spinner forever, and tell the
+    // server to stop: a plan arriving after this must not be carried out behind the teacher's back.
     voiceTimersRef.current.set(
       id,
       window.setTimeout(() => {
         const t = voiceToastsRef.current.find((x) => x.id === id);
         if (t?.status === 'thinking') {
-          patchVoiceToast(id, { status: 'error', title: tr('No answer from Lumina'), detail: tr('Check the connection and try again.') });
+          stopVoiceCommand(id);
+          patchVoiceToast(id, { status: 'error', title: tr('No answer from Lumina'), detail: tr('Nothing was changed. Check the connection and try again.') });
         }
-      }, 15000)
+      }, VOICE_CLIENT_TIMEOUT_MS)
     );
   };
   /** The last few lesson sentences, so Lumina can tell who a sentence without her name was for. */
@@ -582,47 +641,86 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const runVoicePlan = async (result: VoiceCommandResult) => {
     const steps = result.steps || [result.action];
     const id = result.id;
-    const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-    const toastOf = (tid: string) => voiceToastsRef.current.find((x) => x.id === tid);
+    const run = { stopped: false };
+    voicePlanRunsRef.current.set(id, run);
     patchVoiceToast(id, { status: 'thinking', title: tr('Doing {n} things…', { n: steps.length }), detail: result.say });
-    const outcomes: Array<{ title: string; status: VoiceToastStatus }> = [];
+    const outcomes: Array<{ title: string; status: VoiceOutcome }> = [];
     const undos: Array<() => void> = [];
-    let stopped = false;
-    for (let i = 0; i < steps.length && !stopped; i++) {
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
+      if (run.stopped) {
+        outcomes.push({ title: tr('Not started'), status: 'cancelled' });
+        continue;
+      }
+      // A part the server could not plan is shown as not done, never skipped quietly.
+      if (step.failed || step.kind === 'none') {
+        outcomes.push({ title: step.reply ? tr(step.reply) : tr('Couldn’t do that part'), status: 'error' });
+        continue;
+      }
       const subId = `${id}~${i + 1}`;
+      patchVoiceToast(id, { title: tr('Step {i} of {n}…', { i: i + 1, n: steps.length }) });
       setVoiceToasts((prev) => [...prev, { id: subId, heard: '', status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), step: true }]);
-      await sleep(0);
+      let finalTitle: string | undefined;
+      const outcome = new Promise<VoiceOutcome>((resolve) =>
+        voiceOutcomeWaitersRef.current.set(subId, (st, title) => {
+          finalTitle = title;
+          resolve(st);
+        })
+      );
+      // A slow step (a quiz, a simulation) is waited for: the next step may build on it. A
+      // question to the teacher fades after 30 s and then counts as not done.
+      const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), VOICE_STEP_LIMIT_MS));
+      await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
       const before = roomStateRef.current;
-      runVoiceActionRef.current?.({ ...result, id: subId, action: steps[i], steps: undefined });
-      // Quick steps finish at once; slow ones (a quiz, a simulation) carry on in the background.
-      // The toast reaches the ref only after React renders, so "not there yet" also means waiting.
-      for (let waited = 0; waited < 2500; waited += 60) {
-        const status = toastOf(subId)?.status;
-        if (status && status !== 'thinking') break;
-        await sleep(60);
-      }
-      // A step that needs a yes holds the rest of the plan until the teacher answers.
-      for (let waited = 0; waited < 30000 && toastOf(subId)?.status === 'confirm'; waited += 150) await sleep(150);
-      const toast = toastOf(subId);
-      // A "no" (or no answer) to one step stops the rest: they were meant to follow it.
-      if (!toast || toast.status === 'confirm' || toast.cancelled) stopped = true;
-      if (toast?.status === 'done') {
-        // Let the server's echo arrive so the next step sees this one's result.
-        for (let waited = 0; waited < 900 && roomStateRef.current === before; waited += 40) await sleep(40);
-        await sleep(60);
-      }
-      if (toast?.status === 'error') stopped = true;
-      outcomes.push({ title: toast?.title || tr('Cancelled'), status: toast?.status || 'info' });
+      runVoiceActionRef.current?.({ ...result, id: subId, action: step, steps: undefined });
+      const status = await Promise.race([outcome, limit]);
+      voiceOutcomeWaitersRef.current.delete(subId);
+      const shownTitle = finalTitle || voiceToastsRef.current.find((x) => x.id === subId)?.title;
+      outcomes.push({ title: shownTitle && shownTitle !== tr('Working on it…') ? shownTitle : tr('Step {i}', { i: i + 1 }), status });
       const undo = voiceUndoRef.current.get(subId);
       if (undo) undos.push(undo);
       voiceUndoRef.current.delete(subId);
+      // The next step works on the board as this one left it: wait for the server's echo (for a
+      // new slide, until it is the open one; it arrives in a second update).
+      if (status === 'done' && !NO_ROOM_ECHO.has(step.kind)) {
+        const settledBy = Date.now() + 3000;
+        const landed = () =>
+          roomStateRef.current !== before &&
+          (!SWITCHES_SLIDE.has(step.kind) || roomStateRef.current?.currentPageId !== before?.currentPageId);
+        while (!landed() && Date.now() < settledBy && !run.stopped) await waitForRoomEcho(settledBy - Date.now());
+      }
+      // A "no" (or no answer) to one step stops the rest: they were meant to follow it.
+      if (status === 'cancelled') run.stopped = true;
+      if (status === 'error' && !step.failed) run.stopped = true;
     }
-    const doneCount = outcomes.filter((o) => o.status === 'done' || o.status === 'thinking').length;
-    const detail = outcomes.map((o) => `${o.status === 'done' ? '✓' : o.status === 'thinking' ? '…' : '✗'} ${o.title}`).join(' · ');
+    voicePlanRunsRef.current.delete(id);
+    const count = (s: VoiceOutcome) => outcomes.filter((o) => o.status === s).length;
+    const doneCount = count('done');
+    const mark: Record<VoiceOutcome, string> = { done: '✓', partial: '◐', info: '•', error: '✗', cancelled: '⏹', pending: '…' };
+    const detail = outcomes.map((o) => `${mark[o.status]} ${o.title}`).join(' · ');
     const undoAll = undos.length ? () => [...undos].reverse().forEach((u) => u()) : undefined;
-    if (doneCount === steps.length) completeVoiceToast(id, tr('Done: {n} steps', { n: steps.length }), undoAll, detail);
-    else if (doneCount > 0) completeVoiceToast(id, tr('Did {done} of {n} steps', { done: doneCount, n: steps.length }), undoAll, detail);
-    else patchVoiceToast(id, { status: 'info', title: tr('Nothing was done'), detail });
+    const settled = doneCount + count('info');
+    if (doneCount === steps.length || (settled === steps.length && doneCount > 0)) {
+      completeVoiceToast(id, tr('Done: {n} steps', { n: steps.length }), undoAll, detail);
+    } else if (doneCount > 0) {
+      if (undoAll) {
+        voiceUndoRef.current.set(id, undoAll);
+        lastVoiceUndoIdRef.current = id;
+      }
+      const still = count('pending');
+      patchVoiceToast(id, {
+        status: 'partial',
+        canUndo: Boolean(undoAll),
+        title: still
+          ? tr('Did {done} of {n} steps; {k} still working', { done: doneCount, n: steps.length, k: still })
+          : run.stopped && count('cancelled')
+            ? tr('Stopped after {done} of {n} steps', { done: doneCount, n: steps.length })
+            : tr('Did {done} of {n} steps', { done: doneCount, n: steps.length }),
+        detail,
+      });
+    } else {
+      patchVoiceToast(id, { status: count('cancelled') ? 'info' : 'error', title: count('cancelled') ? tr('Stopped. Nothing was done.') : tr('Nothing was done'), detail });
+    }
     setVoiceToasts((prev) => prev.filter((x) => !(x.step && x.id.startsWith(`${id}~`) && (x.status === 'done' || x.status === 'info'))));
   };
   /** Thresholds for a sentence heard without "Lumina": act, ask with a chip, or leave it. */
@@ -714,6 +812,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       constants: tr('the constants'),
     };
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
+    if (!voiceResult.addressee) {
+      // An answer that arrives after the teacher pressed Stop, or after we gave up waiting, is
+      // never carried out: the board may have moved on and nobody is expecting it any more.
+      const card = voiceToastsRef.current.find((x) => x.id === voiceResult.id);
+      if (card && card.status !== 'thinking') return;
+      if (voiceResult.cancelled) {
+        patchVoiceToast(voiceResult.id, { status: 'info', title: tr('Stopped. Nothing was changed.'), cancelled: true });
+        return;
+      }
+      // Planned for another slide: steps that point at things on that slide would hit the wrong
+      // thing (or nothing) here, so nothing is done.
+      const steps = voiceResult.steps?.length ? voiceResult.steps : [voiceResult.action];
+      const pointsAtElements = steps.some((st) => st.elementId || st.toElementId);
+      if (voiceResult.pageId && voiceResult.pageId !== roomStateRef.current?.currentPageId && pointsAtElements) {
+        patchVoiceToast(voiceResult.id, {
+          status: 'error',
+          title: tr('You moved to another slide while I was planning'),
+          detail: tr('Nothing was changed. Say it again on this slide.'),
+        });
+        return;
+      }
+    }
     if (looked) patchVoiceToast(voiceResult.id, { looked });
     if (voiceResult.addressee) {
       handleOverheardResult(voiceResult);
@@ -2426,6 +2546,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'cancel': {
         const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm' && t.id !== id);
         removeVoiceToast(id);
+        if (!pending && a.kind === 'cancel' && (voiceToastsRef.current.some((t) => t.status === 'thinking' && t.id !== id) || voicePlanRunsRef.current.size)) {
+          // "Stop" / «σταμάτα» with nothing to answer: stop whatever Lumina is still working on.
+          stopVoiceCommand('*');
+          voiceToastsRef.current
+            .filter((t) => t.status === 'thinking' && t.id !== id && !voicePlanRunsRef.current.has(t.id.split('~')[0]))
+            .forEach((t) => patchVoiceToast(t.id, { status: 'info', title: tr('Stopped. Nothing was changed.'), cancelled: true }));
+          setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: result.heard, status: 'info', title: tr('Stopped'), createdAt: Date.now() }]);
+          patchVoiceToast(id, { status: 'info' });
+          return;
+        }
         if (!pending) {
           setVoiceToasts((prev) => [
             ...recentToasts(prev),
@@ -2478,7 +2608,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const t = voiceToastsRef.current.find((x) => x.id === toastId);
     voiceConfirmRef.current.delete(toastId);
     if (t?.status === 'confirm') patchVoiceToast(toastId, { status: 'info', title: t.cancelNote || tr('Cancelled. Nothing was sent.'), cancelled: true });
-    else removeVoiceToast(toastId);
+    else if (t?.status === 'thinking') {
+      // "Stop" on a card still working: the server stops planning (and its AI calls); a plan
+      // already running stops before its next step and then reports what it did.
+      stopVoiceCommand(toastId);
+      const base = toastId.split('~')[0];
+      if (voicePlanRunsRef.current.has(base)) patchVoiceToast(base, { title: tr('Stopping after this step…') });
+      else patchVoiceToast(toastId, { status: 'info', title: tr('Stopped. Nothing was changed.'), cancelled: true });
+    } else removeVoiceToast(toastId);
   };
   const undoVoiceToast = (toastId: string) => {
     const undo = voiceUndoRef.current.get(toastId);

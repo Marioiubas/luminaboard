@@ -4,6 +4,7 @@ import { generateWithGemini } from './geminiClient';
 import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
 import { memoryBlockFor } from '../schoolMemory';
 import { languageInstruction, withCorePrompt } from '../prompts';
+import { combineSignals, currentAbortSignal } from './abortScope';
 
 export function getEnvAIStatus(): AIProviderStatus {
   return {
@@ -34,10 +35,15 @@ export async function runConfiguredJsonAI(params: {
   maxTokens?: number;
   fast?: boolean;
   timeoutMs?: number;
+  /** Stops the call early (the command was cancelled). The current abort scope is used when not given. */
+  signal?: AbortSignal;
   /** Add the school's memory to the system prompt (default true). */
   memory?: boolean;
 }): Promise<{ raw: Record<string, unknown>; providerUsed: string } | null> {
-  if (testOverride) return testOverride(params);
+  // The caller's signal (or the command's, from the abort scope) and this call's own timeout.
+  const cancel = params.signal ?? currentAbortSignal();
+  if (cancel?.aborted) throw cancel.reason ?? new DOMException('Cancelled', 'AbortError');
+  if (testOverride) return testOverride({ ...params, signal: cancel });
   const envStatus = getEnvAIStatus();
   const geminiKey = params.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
   const anthropicKey = params.anthropicKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim() || '';
@@ -58,6 +64,7 @@ export async function runConfiguredJsonAI(params: {
       userPrompt: params.userPrompt,
       imageBase64: params.imageBase64,
       maxOutputTokens: maxTokens,
+      signal: combineSignals(cancel, params.timeoutMs),
     });
     return { raw, providerUsed: `Google Gemini (${geminiModel})` };
   };
@@ -71,7 +78,7 @@ export async function runConfiguredJsonAI(params: {
       imageBase64: params.imageBase64,
       maxTokens,
       fast: params.fast,
-      timeoutMs: params.timeoutMs,
+      signal: combineSignals(cancel, params.timeoutMs),
     });
     return { raw, providerUsed: `Anthropic Claude (${anthropicModel})` };
   };
@@ -99,7 +106,8 @@ export async function runConfiguredJsonAI(params: {
     try {
       return await callGemini();
     } catch (err) {
-      if (anthropicKey) return await callAnthropic();
+      // A cancelled command stays cancelled: no second try on the other provider.
+      if (anthropicKey && !cancel?.aborted) return await callAnthropic();
       throw err;
     }
   }

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Check, Loader2, MessageSquareText, Play, Send, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Check, Loader2, MessageSquareText, Play, Send, Sparkles, X } from 'lucide-react';
 import { t } from '../i18n';
 import type { VoiceToastStatus } from './VoiceCommandToasts';
 
@@ -98,6 +98,7 @@ export interface VoiceLogEntry {
 const LOG_ICON: Record<VoiceToastStatus, React.ReactNode> = {
   thinking: <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-600" />,
   done: <Check className="h-3.5 w-3.5 text-emerald-600" />,
+  partial: <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />,
   confirm: <Send className="h-3.5 w-3.5 text-amber-600" />,
   info: <Sparkles className="h-3.5 w-3.5 text-violet-600" />,
   error: <X className="h-3.5 w-3.5 text-rose-600" />,

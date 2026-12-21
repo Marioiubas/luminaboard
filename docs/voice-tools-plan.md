@@ -314,3 +314,16 @@ and deploy. So Phase 15 cuts the waiting instead:
   rules, the clock line, the summary through the planner, preview keys, cache marking).
 - Local E2E (`p15-local-probe`): 11/11, 1–13 ms each, preview reuse confirmed.
 
+## Phase 16 — doing what it says (execution correctness)
+
+From an outside review of how commands run. DeepSeek was considered and dropped.
+
+- **No false "done".** A step of a several-step command counts only once its card really ends: done, answered, failed or turned down. A step still working after 90 s is reported as "still working", never as done. The summary says "Did 2 of 3 steps" (amber, with Undo) instead of "Done".
+- **Parts that can't be done are shown,** marked ✗ with the reason, instead of being dropped. A step that fails or is turned down stops the steps after it.
+- **Longer commands:** up to 1200 characters (was 300) and 10 steps (was 5); anything past 10 is reported ("I did the first 10 steps. Say the rest again.").
+- **Stop means stop.** "Stop" on a working card, or saying «σταμάτα» / "stop" (now recognised instantly, no AI call), sends `live:command_cancel`. The server aborts the planning and every AI call it started (one abort signal carried through `AsyncLocalStorage`, so look-ups, hints and summaries stop too). A plan already running stops before its next step.
+- **Deadlines everywhere.** Gemini calls now have a timeout like Anthropic's. The planner works within a 14 s budget and the server gives up at 15.5 s ("That took too long… Nothing was changed."). The teacher's screen waits 18 s, then cancels on the server. An answer arriving after that is ignored, never carried out late.
+- **Stale plans.** Each answer names the slide it was planned for. If the teacher has moved to another slide and the plan points at items on the old one, nothing is done and the card says so.
+- **Better view of the board.** Up to 120 items are listed (the first 40 in full) instead of 30. The teacher's selection is marked so "make this red" has a target. Handwriting is placed ("12 pen strokes at top-left") instead of only counted.
+- **Not in this phase:** reading the words of handwriting (needs a slide image and a vision call; planned next), and native real-time voice models (a separate plan).
+

@@ -1,4 +1,5 @@
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
+import { combineSignals } from './abortScope';
 
 /**
  * Request settings that cut response time on models that support them. Haiku 5.5 may run with
@@ -47,6 +48,8 @@ export async function generateWithAnthropic(params: {
   /** Lowest-latency settings for small, frequent calls (live notes, voice commands). */
   fast?: boolean;
   timeoutMs?: number;
+  /** Ends the request (cancelled command); combined with timeoutMs when both are given. */
+  signal?: AbortSignal;
 }): Promise<Record<string, unknown>> {
   const { apiKey, model, systemPrompt, userPrompt, imageBase64, maxTokens = 8192, fast, timeoutMs } = params;
   const effectiveMaxTokens =
@@ -80,7 +83,7 @@ export async function generateWithAnthropic(params: {
       Authorization: `Bearer ${apiKey}`,
       'anthropic-version': '2026-10-21',
     },
-    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    signal: combineSignals(params.signal, timeoutMs),
     body: JSON.stringify({
       model,
       max_tokens: effectiveMaxTokens,

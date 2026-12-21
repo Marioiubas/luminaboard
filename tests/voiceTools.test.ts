@@ -52,21 +52,31 @@ test('each step is checked against its tool', () => {
   assert.equal(sanitizeVoiceStep({ kind: 'write_on_board', text: 'x'.repeat(900) }).text?.length, 400);
 });
 
-test('a plan keeps up to five useful steps', () => {
+test('a plan keeps every step it was given, marks parts it cannot do, and says when it was cut short', () => {
   const plan = sanitizeVoicePlan({
     steps: [
       { kind: 'write_on_board', text: 'Ενέργεια', color: 'red' },
       { kind: 'nonsense' },
       { kind: 'make_quiz', questionCount: 3, delivery: 'devices' },
-      ...Array(6).fill({ kind: 'next_slide' }),
+      ...Array(MAX_VOICE_STEPS).fill({ kind: 'next_slide' }),
     ],
     say: 'Εντάξει',
   });
-  assert.equal(plan.steps.length, MAX_VOICE_STEPS - 1, 'the unknown step is dropped, the list is capped at 5 before that');
+  // MAX_VOICE_STEPS kept (the unknown one stays, marked failed) + one "say the rest again" note.
+  assert.equal(plan.steps.length, MAX_VOICE_STEPS + 1);
   assert.equal(plan.steps[0].color, 'red');
+  assert.equal(plan.steps[1].kind, 'none');
+  assert.equal(plan.steps[1].failed, true, 'a part that cannot be done is shown as not done, never dropped');
+  assert.equal(plan.steps[2].failed, undefined);
+  const last = plan.steps[plan.steps.length - 1];
+  assert.equal(last.failed, true);
+  assert.match(last.reply || '', new RegExp(`first ${MAX_VOICE_STEPS} steps`));
   assert.equal(plan.say, 'Εντάξει');
   assert.deepEqual(sanitizeVoicePlan({ action: { kind: 'undo' } }).steps, [{ kind: 'undo' }]);
-  assert.equal(sanitizeVoicePlan({ steps: [{ kind: 'nope' }] }).steps[0].kind, 'none');
+  const nothing = sanitizeVoicePlan({ steps: [{ kind: 'nope' }] });
+  assert.equal(nothing.steps.length, 1);
+  assert.equal(nothing.steps[0].kind, 'none');
+  assert.equal(nothing.steps[0].failed, undefined, 'a plain "I can’t do that" is an answer, not a failed step');
 });
 
 function room(): RoomState {
@@ -115,7 +125,7 @@ test('Lumina sees the open slide in reading order with refs', () => {
   assert.match(ctx.text, /#1 text "Δεύτερος νόμος" red 40px at top-left/);
   assert.match(ctx.text, /#2 text "Η δύναμη αλλάζει την κίνηση" black 28px at left/);
   assert.match(ctx.text, /#3 shape ellipse blue at bottom-right \(newest\)/);
-  assert.match(ctx.text, /Plus 1 handwritten pen strokes/);
+  assert.match(ctx.text, /Handwriting \(1 pen strokes\): 1 at top-left/);
   assert.match(ctx.text, /Open slide background: grid/);
   assert.match(ctx.text, /Not voted: Ελένη/);
   assert.match(ctx.text, /Students signalling trouble: Ελένη \(lost\)/);
