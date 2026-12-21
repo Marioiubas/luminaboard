@@ -56,6 +56,12 @@ interface Props {
   /** Ask before anything is sent to students by voice. */
   confirmSends: boolean;
   onConfirmSendsChange: (value: boolean) => void;
+  /** Act on instructions meant for Lumina even without her name. */
+  listenAll?: boolean;
+  onListenAllChange?: (value: boolean) => void;
+  /** Offer formulas and graphs for what the teacher is explaining (never placed without a click). */
+  followAlong?: boolean;
+  onFollowAlongChange?: (value: boolean) => void;
   /** Where spoken quick tests go unless the teacher says otherwise. */
   quizDelivery: QuizDelivery;
   onQuizDeliveryChange: (value: QuizDelivery) => void;
@@ -82,7 +88,7 @@ function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn
     return { text: t('Today’s AI allowance is used up'), tone: 'warn' };
   }
   if (liveNotes.lastError) return { text: t('Couldn’t update notes. Retrying with the next sentence.'), tone: 'warn' };
-  return { text: t('Listening'), tone: 'live' };
+  return { text: props.listenAll ? t('Always listening') : t('Listening'), tone: 'live' };
 }
 
 export const LiveLessonDock: React.FC<Props> = (props) => {
@@ -187,8 +193,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           )}
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${toneClass}`} />
         </span>
-        <span className="text-xs font-semibold text-slate-900">{t('Live lesson')}</span>
-        <span className="truncate text-xs text-slate-600" role="status" aria-live="polite">
+        <span className="whitespace-nowrap text-xs font-semibold text-slate-900">{t('Live lesson')}</span>
+        <span className="min-w-0 truncate text-xs text-slate-600" role="status" aria-live="polite" title={status.text}>
           {status.text}
           {status.tone === 'busy' && liveNotes.writing && (
             <Loader2 className="ml-1 inline h-3 w-3 animate-spin text-indigo-600" />
@@ -519,6 +525,37 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 {t('Ask before sending to students')}
               </label>
             </div>
+            {props.onListenAllChange && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <label
+                  className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600"
+                  title={t('Lumina acts on sentences meant for her without hearing her name. Talk to students and explanations are left alone.')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(props.listenAll)}
+                    onChange={(e) => props.onListenAllChange?.(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-violet-600"
+                  />
+                  {t('Act without hearing “Lumina”')}
+                </label>
+                {props.onFollowAlongChange && (
+                  <label
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600"
+                    title={t('While you explain, Lumina offers the formula or graph. Nothing goes on the board until you place it.')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(props.followAlong)}
+                      disabled={!props.listenAll}
+                      onChange={(e) => props.onFollowAlongChange?.(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-violet-600"
+                    />
+                    {t('Suggest formulas and graphs')}
+                  </label>
+                )}
+              </div>
+            )}
             <div className="mt-1.5 flex items-center gap-2">
               <span id="quiz-delivery-label" className="text-[11px] text-slate-600">
                 {t('Quick tests go to')}

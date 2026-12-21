@@ -183,6 +183,8 @@ export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log =
         </ul>
         <p className="mt-3 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] leading-snug text-slate-600">
           {t('Anything else, just ask in your own words. Every action can be undone.')}
+          {' '}
+          {t('With “Act without hearing “Lumina”” on, plain instructions like “next slide” work too; talk to students is left alone.')}
         </p>
       </div>
     </aside>

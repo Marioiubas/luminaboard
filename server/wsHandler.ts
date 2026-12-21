@@ -35,6 +35,20 @@ function allowVoiceCommand(roomCode: string): boolean {
   return true;
 }
 
+/** Overheard sentences have their own budget so lesson talk can't crowd out real commands. */
+const overheardLog = new Map<string, number[]>();
+function allowOverheard(roomCode: string): boolean {
+  const now = Date.now();
+  const recent = (overheardLog.get(roomCode) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 20) {
+    overheardLog.set(roomCode, recent);
+    return false;
+  }
+  recent.push(now);
+  overheardLog.set(roomCode, recent);
+  return true;
+}
+
 /** At most 6 quick tests per room per minute (each is a larger AI call). */
 const quickTestLog = new Map<string, number[]>();
 function allowQuickTest(roomCode: string): boolean {
@@ -740,7 +754,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const text = msg.text.trim().slice(0, 300);
           const id = msg.id.slice(0, 64);
           const started = Date.now();
-          if (!allowVoiceCommand(roomCode)) {
+          const overheard = msg.overheard === true;
+          // Overheard lesson talk over its budget is simply not looked at: nothing to tell the teacher.
+          if (overheard && !allowOverheard(roomCode)) return;
+          if (!overheard && !allowVoiceCommand(roomCode)) {
             send(ws, {
               type: 'live:command_result',
               result: {
@@ -771,8 +788,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               shown?.kind === 'quiz'
                 ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)
                 : undefined,
+            overheard,
+            followAlong: overheard && msg.followAlong === true,
+            speech: Array.isArray(ctx.speech)
+              ? ctx.speech.filter((r): r is string => typeof r === 'string').slice(-4).map((r) => r.slice(0, 300))
+              : undefined,
           }))
-            .then(({ steps, say, source, providerUsed }) => {
+            .then(({ steps, say, source, providerUsed, addressee, offer }) => {
               send(ws, {
                 type: 'live:command_result',
                 result: {
@@ -783,6 +805,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                   say,
                   source,
                   providerUsed,
+                  addressee,
+                  offer,
                   latencyMs: Date.now() - started,
                 },
               });

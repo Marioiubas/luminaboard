@@ -43,9 +43,10 @@ import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
+import { overheardCandidate, yesOrNo } from '@shared/addressee';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
+import { FollowAlongOffer, recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
 import { VoiceCheatSheet, VoiceLogEntry } from './VoiceCheatSheet';
 import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
@@ -309,6 +310,39 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       return true;
     }
   });
+  /** Phase 12: act on instructions meant for Lumina without hearing her name. On unless turned off. */
+  const [listenAll, setListenAll] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lumina.listenAll') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const listenAllRef = useRef(listenAll);
+  listenAllRef.current = listenAll;
+  /** Offers formulas and graphs while the teacher explains. Off unless turned on. */
+  const [followAlong, setFollowAlong] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lumina.followAlong') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const rememberSetting = (key: string, value: boolean) => {
+    try {
+      window.localStorage.setItem(key, value ? '1' : '0');
+    } catch {
+      // storage unavailable
+    }
+  };
+  const changeListenAll = (value: boolean) => {
+    setListenAll(value);
+    rememberSetting('lumina.listenAll', value);
+  };
+  const changeFollowAlong = (value: boolean) => {
+    setFollowAlong(value);
+    rememberSetting('lumina.followAlong', value);
+  };
   const changeConfirmSends = (value: boolean) => {
     setConfirmSends(value);
     try {
@@ -428,6 +462,41 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }, 15000)
     );
   };
+  /** The last few lesson sentences, so Lumina can tell who a sentence without her name was for. */
+  const recentSpeechRef = useRef<string[]>([]);
+  /** Sentences heard without "Lumina", sent to be judged: their text, to show if they are acted on. */
+  const overheardRef = useRef(new Map<string, string>());
+  const lastOfferAtRef = useRef(0);
+  const lastFollowAskAtRef = useRef(0);
+  const sendOverheard = (text: string) => {
+    const id = `oh-${Math.random().toString(36).slice(2, 10)}`;
+    overheardRef.current.set(id, text);
+    // One offer at a time: a follow-along card stays up a while, so don't ask for the next one at once.
+    const wantOffer = followAlong && Date.now() - lastOfferAtRef.current > 25000;
+    send({
+      type: 'live:command',
+      id,
+      text,
+      overheard: true,
+      followAlong: wantOffer,
+      context: {
+        openArtifactTitle: openedArtifactTitleRef.current,
+        recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
+        speech: recentSpeechRef.current.slice(-4),
+      },
+    });
+  };
+  /** A plain «ναι» / «όχι» answers the question Lumina is waiting on, without her name. */
+  const answerPendingConfirm = (clean: string): boolean => {
+    const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
+    if (!pending) return false;
+    const answer = yesOrNo(clean);
+    if (!answer) return false;
+    setLastHeard(clean);
+    if (answer === 'yes') confirmVoiceToast(pending.id);
+    else cancelVoiceToast(pending.id);
+    return true;
+  };
   /** Every final sentence goes through here: lesson speech to the notes, "Lumina, ..." to commands. */
   const handleHeard = (text: string) => {
     const clean = text.trim();
@@ -440,7 +509,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         sendVoiceCommand(clean);
         return;
       }
+      if (answerPendingConfirm(clean)) return;
       pushTeacherSpeech(clean);
+      if (listenAllRef.current) {
+        const students = (roomStateRef.current?.students || []).map((st) => st.name);
+        const offerOk = followAlong && Date.now() - lastOfferAtRef.current > 25000;
+        const check = overheardCandidate(clean, { students, followAlong: offerOk });
+        // Explanations only ask for an offer now and then; instructions always go through.
+        const followTooSoon = check.why === 'follow' && Date.now() - lastFollowAskAtRef.current < 10000;
+        if (check.candidate && !followTooSoon) {
+          if (check.why === 'follow') lastFollowAskAtRef.current = Date.now();
+          sendOverheard(clean);
+        }
+      }
+      recentSpeechRef.current = [...recentSpeechRef.current.slice(-5), clean.slice(0, 300)];
       return;
     }
     if (split.before) pushTeacherSpeech(split.before);
@@ -526,11 +608,82 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     else patchVoiceToast(id, { status: 'info', title: tr('Nothing was done'), detail });
     setVoiceToasts((prev) => prev.filter((x) => !(x.step && x.id.startsWith(`${id}~`) && (x.status === 'done' || x.status === 'info'))));
   };
+  /** Thresholds for a sentence heard without "Lumina": act, ask with a chip, or leave it. */
+  const OVERHEARD_ACT = 0.75;
+  const OVERHEARD_ASK = 0.45;
+  /** A formula or graph Lumina offers while the teacher explains (follow-along); never placed by itself. */
+  const [overheardOffer, setOverheardOffer] = useState<{ id: string; heard: string; action: VoiceCommandResult['action'] } | null>(null);
+  useEffect(() => {
+    if (!overheardOffer) return;
+    const timer = window.setTimeout(() => setOverheardOffer(null), 20000);
+    return () => clearTimeout(timer);
+  }, [overheardOffer]);
+  const runVoiceResult = (r: VoiceCommandResult) => {
+    if (r.steps && r.steps.length > 1) void runVoicePlan(r);
+    else runVoiceActionRef.current?.(r.steps?.length ? { ...r, action: r.steps[0] } : r);
+  };
+  const placeOverheardOffer = () => {
+    const offer = overheardOffer;
+    if (!offer) return;
+    setOverheardOffer(null);
+    const id = `${offer.id}-offer`;
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: offer.heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), overheard: true }]);
+    setVoiceLog((prev) => [...prev.slice(-11), { id, heard: offer.heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
+    window.setTimeout(() => runVoiceActionRef.current?.({ id, heard: offer.heard, action: offer.action, source: 'ai', latencyMs: 0, providerUsed: null }), 0);
+  };
+  /**
+   * The answer for a sentence heard without Lumina's name. Only one meant for Lumina is acted on:
+   * at once when the AI is sure, behind a «Να το κάνω;» chip that fades in 6 s when it is less sure.
+   */
+  const handleOverheardResult = (r: VoiceCommandResult) => {
+    const heard = overheardRef.current.get(r.id) || r.heard;
+    overheardRef.current.delete(r.id);
+    if (r.offer && r.offer.kind !== 'none') {
+      lastOfferAtRef.current = Date.now();
+      setOverheardOffer({ id: r.id, heard, action: r.offer });
+    }
+    const who = r.addressee;
+    const steps = r.steps?.length ? r.steps : [r.action];
+    if (!who || who.for !== 'lumina' || who.sure < OVERHEARD_ASK || !steps.some((st) => st.kind !== 'none')) return;
+    const result: VoiceCommandResult = { ...r, heard };
+    if (who.sure >= OVERHEARD_ACT) {
+      setVoiceToasts((prev) => [...recentToasts(prev), { id: r.id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), overheard: true }]);
+      setVoiceLog((prev) => [...prev.slice(-11), { id: r.id, heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
+      window.setTimeout(() => runVoiceResult(result), 0);
+      return;
+    }
+    voiceConfirmRef.current.set(r.id, () => runVoiceResult(result));
+    setVoiceToasts((prev) => [
+      ...recentToasts(prev),
+      {
+        id: r.id,
+        heard,
+        status: 'confirm',
+        title: tr('Do it?'),
+        detail: r.say,
+        confirmLabel: tr('Yes, do it'),
+        cancelNote: tr('Left it. Nothing was changed.'),
+        createdAt: Date.now(),
+        overheard: true,
+      },
+    ]);
+    // Unanswered, the chip just fades: the sentence was probably not for Lumina.
+    voiceTimersRef.current.set(
+      r.id,
+      window.setTimeout(() => {
+        if (voiceToastsRef.current.find((x) => x.id === r.id)?.status === 'confirm') removeVoiceToast(r.id);
+      }, 6000)
+    );
+  };
   useEffect(() => {
     if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
     handledVoiceIdsRef.current.add(voiceResult.id);
     const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
     if (pendingTimer) window.clearTimeout(pendingTimer);
+    if (voiceResult.addressee) {
+      handleOverheardResult(voiceResult);
+      return;
+    }
     if (voiceResult.steps && voiceResult.steps.length > 1) void runVoicePlan(voiceResult);
     else runVoiceActionRef.current?.(voiceResult);
   }, [voiceResult]);
@@ -541,7 +694,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     lang: speechLang,
     onFinal: handleHeard,
     // "Lumina, ..." runs as soon as the teacher pauses; lesson speech waits for the full sentence.
-    isUrgent: (text) => hasWakePhrase(text) || commandArmedUntilRef.current > Date.now(),
+    isUrgent: (text) =>
+      hasWakePhrase(text) ||
+      commandArmedUntilRef.current > Date.now() ||
+      // Short instructions without the name ("σβήσε τον πίνακα") also run on the pause.
+      (listenAllRef.current && text.length < 90 && overheardCandidate(text).why === 'command'),
   });
   const wakeInInterim = liveSpeech.interim ? splitWakePhrase(liveSpeech.interim) : null;
   const commandText: string | null = wakeInInterim
@@ -2938,6 +3095,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 commandText={commandText}
                 confirmSends={confirmSends}
                 onConfirmSendsChange={changeConfirmSends}
+                listenAll={listenAll}
+                onListenAllChange={changeListenAll}
+                followAlong={followAlong}
+                onFollowAlongChange={changeFollowAlong}
                 quizDelivery={quizDelivery}
                 onQuizDeliveryChange={changeQuizDelivery}
                 onOpenCheatSheet={() => setCheatSheetOpen(true)}
@@ -2964,6 +3125,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             canListen={liveSpeech.status !== 'unsupported'}
             onTry={(say) => handleHeard(say)}
           />
+
+          {overheardOffer && (
+            <FollowAlongOffer
+              heard={overheardOffer.heard}
+              action={overheardOffer.action}
+              onPlace={placeOverheardOffer}
+              onDismiss={() => setOverheardOffer(null)}
+            />
+          )}
 
           <VoiceCommandToasts
             toasts={voiceToasts}
