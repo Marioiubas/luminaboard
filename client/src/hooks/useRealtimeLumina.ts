@@ -1,3 +1,4 @@
+import { AudioGate, MIC_MAX_BUFFERED_BYTES, PLAYBACK_MAX_AHEAD_S } from '@shared/audioFlow';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientWSMessage } from '@shared/types';
 import { RT_INPUT_RATE, RT_OUTPUT_RATE, type RealtimeServerMessage, type RealtimeState } from '@shared/realtime';
@@ -21,6 +22,10 @@ interface Options {
   onToolCancel?: (callIds: string[]) => void;
   /** A finished stretch of what the teacher said (Gemini's transcript), for the lesson notes. */
   onHeard?: (text: string) => void;
+  /** Phase 21: bytes waiting on the classroom socket; microphone audio is dropped while it is backed up. */
+  socketBuffered?: () => number;
+  /** Phase 21: whether the classroom socket is connected; after a reconnect the session is taken back. */
+  connected?: boolean;
 }
 
 /** The teacher's words count as one sentence once nothing new has arrived for this long. */
@@ -54,7 +59,10 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
-export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHeard }: Options) {
+export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHeard, socketBuffered, connected }: Options) {
+  const micGateRef = useRef(new AudioGate(MIC_MAX_BUFFERED_BYTES));
+  const socketBufferedRef = useRef(socketBuffered);
+  socketBufferedRef.current = socketBuffered;
   const [state, setState] = useState<RealtimeState | 'off'>('off');
   const [reason, setReason] = useState<string | undefined>();
   const [lines, setLines] = useState<RealtimeLine[]>([]);
@@ -112,6 +120,8 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.connect(ctx.destination);
+    // Far too much queued already (a stalled link delivered a burst): skip, the moment has passed.
+    if (playAtRef.current - ctx.currentTime > PLAYBACK_MAX_AHEAD_S) return;
     const at = Math.max(ctx.currentTime + 0.02, playAtRef.current);
     src.start(at);
     playAtRef.current = at + buf.duration;
@@ -223,7 +233,8 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
         phaseRef.current = pos - input.length;
         while (out.length >= CHUNK) {
           const pcm = Int16Array.from(out.splice(0, CHUNK));
-          send({ type: 'rt:audio', data: toBase64(new Uint8Array(pcm.buffer)) });
+          // Phase 21: drop, don't queue, while the socket is backed up or down; stale audio only delays Lumina.
+          if (micGateRef.current.allow(socketBufferedRef.current?.() ?? 0)) send({ type: 'rt:audio', data: toBase64(new Uint8Array(pcm.buffer)) });
         }
       };
       ctx.createMediaStreamSource(stream).connect(node);
@@ -242,6 +253,15 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
   }, [release, send]);
 
   useEffect(() => () => release(), [release]);
+
+  // Phase 21: the classroom socket came back while Lumina was listening: take the session back
+  // (the server keeps it for a short while, with the same conversation).
+  const wasConnectedRef = useRef(connected);
+  useEffect(() => {
+    const was = wasConnectedRef.current;
+    wasConnectedRef.current = connected;
+    if (connected && was === false && activeRef.current && streamRef.current) send({ type: 'rt:start' });
+  }, [connected, send]);
 
   return { state, reason, lines, speaking, start, stop, active: state !== 'off' && state !== 'closed' && state !== 'error' && state !== 'unavailable' };
 }

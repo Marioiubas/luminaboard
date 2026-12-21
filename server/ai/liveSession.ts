@@ -1,3 +1,4 @@
+import { AudioGate, DOWNSTREAM_MAX_BUFFERED_BYTES, LatencyTrace, UPSTREAM_MAX_BUFFERED_BYTES } from '../../shared/audioFlow';
 import WebSocket from 'ws';
 import type { VoiceAction } from '../../shared/types';
 import { VOICE_TOOLS, sanitizeVoiceStep, type VoiceTool } from '../../shared/voiceTools';
@@ -63,8 +64,10 @@ export const TOOL_WAIT_MS = 25_000;
 export const SLOW_TOOL_WAIT_MS = 100_000;
 /** No audio for this long: the session is closed (Gemini closes idle sessions itself at 120 s). */
 export const IDLE_CLOSE_MS = 100_000;
-/** Board updates are sent at most this often, and only when something changed. */
-export const CONTEXT_EVERY_MS = 3_000;
+/** Fallback: board updates are checked this often (changes in the room also push one, see roomChanged). */
+export const CONTEXT_EVERY_MS = 8_000;
+/** Phase 21: a change in the room is sent to Lumina after this short pause (bursts become one update). */
+export const BOARD_CHANGE_DEBOUNCE_MS = 400;
 /** Budget: units charged when the session starts, then every minute it stays open. */
 export const START_UNITS = 2;
 export const UNITS_PER_MINUTE = 1;
@@ -156,6 +159,8 @@ export interface RealtimeHost {
   /** The teacher's language, for the first instruction. */
   language(): 'el' | 'en' | undefined;
   log?(line: string): void;
+  /** Phase 21: bytes already waiting on the link to the teacher's screen (backpressure). */
+  buffered?(): number;
 }
 
 export interface RealtimeOptions {
@@ -217,6 +222,15 @@ export class RealtimeSession {
   private blockedBy: string | null = null;
   private seq = 0;
   private closedReason: string | undefined;
+  /** Phase 21: audio is dropped, not queued, when a link falls behind. */
+  private upGate = new AudioGate(UPSTREAM_MAX_BUFFERED_BYTES);
+  private downGate = new AudioGate(DOWNSTREAM_MAX_BUFFERED_BYTES);
+  /** Phase 21: where the time goes (speech → first reply audio, tool call → board result, …). */
+  readonly trace = new LatencyTrace();
+  private heardAt = 0;
+  private replyStarted = false;
+  private contextSoon: NodeJS.Timeout | null = null;
+  private counts = { toolCalls: 0, cancelled: 0, reconnects: 0 };
 
   constructor(
     private host: RealtimeHost,
@@ -286,6 +300,7 @@ export class RealtimeSession {
       // A planned hand-over (GoAway) or a dropped line: pick the conversation up where it was.
       if (this.resumeHandle && this.state !== 'connecting') {
         this.state = 'reconnecting';
+        this.counts.reconnects++;
         setTimeout(() => this.state !== 'closed' && this.connect(), 300);
         return;
       }
@@ -306,10 +321,20 @@ export class RealtimeSession {
     if (content) {
       const turn = content.modelTurn as { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } | undefined;
       for (const part of turn?.parts || []) {
-        if (part.inlineData?.data) this.host.send({ type: 'rt:audio', data: part.inlineData.data });
+        if (!part.inlineData?.data) continue;
+        if (this.heardAt && !this.replyStarted) {
+          this.replyStarted = true;
+          this.trace.add('speech_to_reply_audio', Date.now() - this.heardAt);
+        }
+        // Lumina's voice is dropped, not queued, when the teacher's link is far behind.
+        if (this.downGate.allow(this.host.buffered?.() ?? 0)) this.host.send({ type: 'rt:audio', data: part.inlineData.data });
       }
       const heard = (content.inputTranscription as { text?: string } | undefined)?.text;
-      if (heard) this.host.send({ type: 'rt:transcript', who: 'teacher', text: heard });
+      if (heard) {
+        this.heardAt = Date.now();
+        this.replyStarted = false;
+        this.host.send({ type: 'rt:transcript', who: 'teacher', text: heard });
+      }
       const said = (content.outputTranscription as { text?: string } | undefined)?.text;
       if (said) this.host.send({ type: 'rt:transcript', who: 'lumina', text: said });
       if (content.interrupted) this.host.send({ type: 'rt:interrupted' });
@@ -341,6 +366,8 @@ export class RealtimeSession {
   private dispatch(fc: FunctionCall): void {
     const lane = laneFor(fc.name);
     const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController() };
+    this.counts.toolCalls++;
+    if (this.heardAt) this.trace.add('speech_to_tool_call', Date.now() - this.heardAt);
     this.calls.set(fc.id, record);
     if (this.calls.size > 200) this.calls.delete(this.calls.keys().next().value as string);
     const run = () => this.runCall(fc, record).catch((err) => this.host.log?.(`[realtime] ${fc.name} failed: ${err instanceof Error ? err.message : err}`));
@@ -364,6 +391,7 @@ export class RealtimeSession {
       const rec = this.calls.get(id);
       if (!rec) continue;
       rec.abort.abort();
+      this.counts.cancelled++;
       ours.push(rec.callId);
       this.pending.get(rec.callId)?.resolve({ status: 'cancelled', summary: 'Cancelled.' });
     }
@@ -418,6 +446,7 @@ export class RealtimeSession {
       return;
     }
     const callId = record.callId;
+    const sentAt = Date.now();
     const wait = SLOW_TOOL_KINDS.has(fc.name) ? (this.opts.slowToolWaitMs ?? SLOW_TOOL_WAIT_MS) : (this.opts.toolWaitMs ?? TOOL_WAIT_MS);
     const result = await new Promise<RealtimeToolResult>((resolve) => {
       const timer = setTimeout(() => {
@@ -435,6 +464,7 @@ export class RealtimeSession {
       });
       this.host.send({ type: 'rt:tool_call', callId, name: fc.name, steps });
     });
+    if (result.status !== 'running') this.trace.add(`board_roundtrip_${record.lane}`, Date.now() - sentAt);
     if (!background && record.lane === 'interactive' && result.status !== 'done' && result.status !== 'needs_confirmation') this.blockedBy = fc.name;
     this.respond(fc, result);
     // The board changed: Lumina gets the new summary (and new refs) before her next call.
@@ -449,6 +479,8 @@ export class RealtimeSession {
   audio(base64: string): void {
     this.lastAudioAt = Date.now();
     if (this.state !== 'live') return;
+    // Stale microphone audio is worse than none: drop it while the line to Gemini is backed up.
+    if (!this.upGate.allow(this.upstream?.bufferedAmount ?? 0)) return;
     this.upstreamSend({ realtimeInput: { audio: { data: base64, mimeType: 'audio/pcm;rate=16000' } } });
   }
 
@@ -460,6 +492,32 @@ export class RealtimeSession {
   /** Something changed that the board summary shows (a selection): send it without waiting. */
   contextChanged(): void {
     this.pushContext(false);
+  }
+
+  /**
+   * Phase 21: event-driven perception. The room changed (a board edit, a student joined, a poll
+   * vote): Lumina gets the new summary shortly after, batched so a burst of changes sends one.
+   */
+  roomChanged(delayMs = BOARD_CHANGE_DEBOUNCE_MS): void {
+    if (this.state !== 'live' || this.contextSoon) return;
+    this.contextSoon = setTimeout(() => {
+      this.contextSoon = null;
+      this.pushContext(false);
+    }, delayMs);
+    this.contextSoon.unref?.();
+  }
+
+  /** Phase 21: re-announce the current state (a teacher screen that reconnected and took the session back). */
+  announce(): void {
+    if (this.state === 'closed') return;
+    this.host.send({ type: 'rt:status', state: this.state === 'live' ? 'live' : this.state === 'reconnecting' ? 'reconnecting' : 'connecting' });
+    this.lastSignature = '';
+    this.pushContext(true);
+  }
+
+  /** Phase 21: numbers for this session (latency, dropped audio, calls). */
+  stats() {
+    return { latency: this.trace.summary(), audioUp: this.upGate.snapshot, audioDown: this.downGate.snapshot, ...this.counts };
   }
 
   private pushContext(force: boolean): void {
@@ -495,6 +553,9 @@ export class RealtimeSession {
     this.closedReason = reason;
     for (const t of [this.idleTimer, this.minuteTimer]) if (t) clearInterval(t);
     if (this.contextTimer) clearInterval(this.contextTimer);
+    if (this.contextSoon) clearTimeout(this.contextSoon);
+    this.contextSoon = null;
+    recordRealtimeSession(this.stats());
     for (const p of [...this.pending.values()]) p.resolve({ status: 'cancelled', summary: 'The voice session ended.' });
     const up = this.upstream;
     this.upstream = null;
@@ -518,3 +579,24 @@ export function readToolResult(raw: unknown): RealtimeToolResult {
   return out;
 }
 
+
+/**
+ * Phase 21: totals over every realtime session since the server started, for /api/health.
+ * Only numbers: no words, no names.
+ */
+const totals = { sessions: 0, toolCalls: 0, cancelled: 0, reconnects: 0, audioUpDropped: 0, audioDownDropped: 0 };
+const recentLatency = new LatencyTrace(500);
+
+export function recordRealtimeSession(s: ReturnType<RealtimeSession['stats']>): void {
+  totals.sessions++;
+  totals.toolCalls += s.toolCalls;
+  totals.cancelled += s.cancelled;
+  totals.reconnects += s.reconnects;
+  totals.audioUpDropped += s.audioUp.dropped;
+  totals.audioDownDropped += s.audioDown.dropped;
+  for (const [name, v] of Object.entries(s.latency)) recentLatency.add(name, v.p50);
+}
+
+export function realtimeHealth() {
+  return { ...totals, latencyP50OfSessions: recentLatency.summary() };
+}

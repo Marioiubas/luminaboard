@@ -161,6 +161,11 @@ export function useClassroomSocket({
     []
   );
 
+  /** Phase 21: bytes waiting to go out on the socket (for audio backpressure); Infinity when not open. */
+  const socketBuffered = useCallback(() => {
+    const ws = wsRef.current;
+    return ws && ws.readyState === WebSocket.OPEN ? ws.bufferedAmount : Number.POSITIVE_INFINITY;
+  }, []);
   const send = useCallback((msg: ClientWSMessage) => {
     const tag = opsRef.current.tag(msg.type);
     const ackId = tag?.ackId;
@@ -666,6 +671,7 @@ export function useClassroomSocket({
     quickTestResult,
     announcement,
     send,
+    socketBuffered,
     beginActionAcks,
     runInOperation,
     bindOperation,
