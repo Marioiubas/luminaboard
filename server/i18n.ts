@@ -123,6 +123,13 @@ const EL_EXACT: Record<string, string> = {
   'Everyone has taken part.': 'Όλοι έχουν συμμετάσχει.',
   'Groups need at least two students.': 'Χρειάζονται τουλάχιστον δύο μαθητές για ομάδες.',
   'Which problem should I solve?': 'Ποιο πρόβλημα να λύσω;',
+  'What should I work out?': 'Τι να υπολογίσω;',
+  'Give me numbers to work out, not a function of x.': 'Πείτε μου αριθμούς να υπολογίσω, όχι συνάρτηση του x.',
+  'That doesn’t give a number (a division by zero?).': 'Αυτό δεν βγάζει αριθμό (διαίρεση με το μηδέν;).',
+  'An exercise like which one?': 'Παρόμοια με ποια άσκηση;',
+  'A hint for which problem?': 'Υπόδειξη για ποιο πρόβλημα;',
+  'This needs an AI key.': 'Αυτό χρειάζεται κλειδί AI.',
+  'Which item should I mark?': 'Ποιο στοιχείο να σημειώσω;',
   'Solving step by step needs an AI key.': 'Η λύση βήμα βήμα χρειάζεται κλειδί AI.',
   'I couldn’t tell which problem you meant.': 'Δεν κατάλαβα ποιο πρόβλημα εννοείτε.',
   'I couldn’t tell which two items to connect.': 'Δεν κατάλαβα ποια δύο στοιχεία να ενώσω.',
@@ -155,6 +162,9 @@ const EL_EXACT: Record<string, string> = {
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */
 const EL_TEMPLATES: Array<[string, string]> = [
   ['I couldn’t read the function “{f}”.', 'Δεν κατάλαβα τη συνάρτηση «{f}».'],
+  ['I couldn’t read “{f}”.', 'Δεν κατάλαβα το «{f}».'],
+  ['No student called “{name}” is connected.', 'Δεν είναι συνδεδεμένος μαθητής με όνομα «{name}».'],
+  ['Nobody called “{name}” is waiting to come in.', 'Δεν περιμένει κανείς με όνομα «{name}».'],
   ['Lesson room "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
   ['Classroom "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
   ['Keep it under {n} characters.', 'Κρατήστε το κάτω από {n} χαρακτήρες.'],

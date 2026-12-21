@@ -803,6 +803,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               ? ctx.speech.filter((r): r is string => typeof r === 'string').slice(-4).map((r) => r.slice(0, 300))
               : undefined,
             quiz: latestQuiz(roomCode, current),
+            pollChoices: roomManager.getPollChoices(roomCode),
+            slideTimes: roomManager.getSlideTimes(roomCode),
           }))
             .then(({ steps, say, source, providerUsed, addressee, offer, looked }) => {
               send(ws, {
@@ -1229,6 +1231,27 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) : '';
           if (!text) return;
           broadcastToRoom(roomCode, { type: 'class:announcement', text, at: Date.now() });
+          break;
+        }
+        case 'class:message_student': {
+          if (!isTeacher) return;
+          const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+          const target = typeof msg.clientId === 'string' ? room.students.find((s) => s.clientId === msg.clientId) : undefined;
+          if (!text || !target) return;
+          sendToClientInRoom(roomCode, target.clientId, { type: 'class:announcement', text, at: Date.now(), private: true });
+          break;
+        }
+        case 'pulse:reset': {
+          if (!isTeacher) return;
+          const res = roomManager.resetPulses(roomCode);
+          if (res) {
+            broadcastToRoom(roomCode, {
+              type: 'presence:update',
+              teacherConnected: room.teacherConnected,
+              students: res.students,
+              chalkHolderClientId: room.chalkHolderClientId,
+            });
+          }
           break;
         }
       }

@@ -13,6 +13,10 @@ export interface VoiceQuizData {
 export interface VoiceLookupInput {
   room: RoomState;
   quiz?: VoiceQuizData;
+  /** Current poll: clientId → optionId (kept on the server only). */
+  pollChoices?: Map<string, string>;
+  /** Milliseconds each slide has been open (pageId → ms). */
+  slideTimes?: Map<string, number>;
 }
 
 const MAX_RESULT = 1800;
@@ -214,6 +218,78 @@ function lessonInsights(input: VoiceLookupInput): string {
 }
 
 /** Runs the look-ups and returns them as one block for the AI, each under its own heading. */
+function pollResults(input: VoiceLookupInput): string {
+  const poll = input.room.activePoll;
+  if (!poll) return 'No poll has been asked in this lesson.';
+  const online = input.room.students.filter((s) => s.online);
+  const nameOf = (id: string) => input.room.students.find((s) => s.clientId === id)?.name;
+  const total = poll.options.reduce((n, o) => n + o.votes, 0);
+  const lines = [`Poll "${short(poll.question, 120)}" (${poll.closed ? 'closed' : 'open'}): ${total} vote${total === 1 ? '' : 's'}.`];
+  for (const o of poll.options) {
+    const who = [...(input.pollChoices || new Map()).entries()].filter(([, opt]) => opt === o.id).map(([id]) => nameOf(id)).filter(Boolean);
+    lines.push(`- "${short(o.label, 60)}": ${o.votes}${total ? ` (${Math.round((o.votes / total) * 100)}%)` : ''}${who.length ? ` — ${who.join(', ')}` : ''}`);
+  }
+  const voted = new Set(poll.votedClientIds);
+  const not = online.filter((s) => !voted.has(s.clientId)).map((s) => s.name);
+  if (!poll.closed) lines.push(not.length ? `Not voted yet: ${not.join(', ')}.` : 'Everyone here has voted.');
+  return lines.join('\n');
+}
+
+function questionsList(input: VoiceLookupInput): string {
+  const qs = input.room.questions;
+  if (!qs.length) return 'No student has asked a question in this lesson.';
+  const sorted = [...qs].sort((a, b) => Number(a.answered) - Number(b.answered) || b.upvotes - a.upvotes || a.createdAt - b.createdAt);
+  const open = qs.filter((q) => !q.answered).length;
+  const lines = [`${qs.length} question${qs.length === 1 ? '' : 's'}, ${open} not answered yet.`];
+  for (const q of sorted.slice(0, 15)) {
+    lines.push(`- ${q.answered ? '[answered] ' : ''}${q.pinned ? '[pinned] ' : ''}"${short(q.text, 140)}" — ${q.anonymous ? 'anonymous' : q.authorName}, ${q.upvotes} up-vote${q.upvotes === 1 ? '' : 's'}, ${Math.round((Date.now() - q.createdAt) / 60000)} min ago`);
+  }
+  return lines.join('\n');
+}
+
+function lessonClock(input: VoiceLookupInput): string {
+  const { room } = input;
+  const mins = (ms: number) => Math.max(0, Math.round(ms / 60000));
+  const lines = [`The lesson has run ${mins(Date.now() - room.sessionStartedAt)} min. Open slide: ${room.pages.findIndex((p) => p.id === room.currentPageId) + 1} of ${room.pages.length}.`];
+  const timer = room.classTimer;
+  if (timer) {
+    const left = timer.running && timer.endsAt ? Math.max(0, Math.round((timer.endsAt - Date.now()) / 1000)) : timer.remainingSeconds;
+    lines.push(`Timer "${timer.label}": ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left of ${Math.round(timer.durationSeconds / 60)} min, ${timer.running ? 'running' : 'paused'}.`);
+  } else lines.push('No timer running.');
+  const times = input.slideTimes;
+  if (times?.size) {
+    const spent = room.pages
+      .map((p, i) => ({ n: i + 1, title: p.title, ms: times.get(p.id) || 0 }))
+      .filter((x) => x.ms >= 30_000);
+    if (spent.length) lines.push(`Time per slide: ${spent.map((x) => `${x.n} "${short(x.title || '', 30)}" ${mins(x.ms)} min`).join('; ')}.`);
+  }
+  return lines.join('\n');
+}
+
+const CONSTANTS: Array<{ keys: string; line: string }> = [
+  { keys: 'g gravity βαρυτητα επιταχυνση', line: 'g (acceleration of gravity, Λύκειο value) = 9.81 m/s² (often 10 m/s² in exercises)' },
+  { keys: 'c light φως ταχυτητα', line: 'c (speed of light) = 3.00 × 10^8 m/s' },
+  { keys: 'G gravitation παγκοσμια ελξη', line: 'G (gravitational constant) = 6.67 × 10^-11 N·m²/kg²' },
+  { keys: 'k coulomb ηλεκτρικη', line: 'k (Coulomb constant) = 9 × 10^9 N·m²/C²' },
+  { keys: 'e charge φορτιο ηλεκτρονιου στοιχειωδες', line: 'e (elementary charge) = 1.6 × 10^-19 C' },
+  { keys: 'me electron mass μαζα ηλεκτρονιου', line: 'm_e (electron mass) = 9.1 × 10^-31 kg' },
+  { keys: 'mp proton mass μαζα πρωτονιου', line: 'm_p (proton mass) = 1.67 × 10^-27 kg' },
+  { keys: 'na avogadro', line: 'N_A (Avogadro) = 6.02 × 10^23 mol^-1' },
+  { keys: 'r gas αεριων', line: 'R (gas constant) = 8.314 J/(mol·K)' },
+  { keys: 'h planck', line: 'h (Planck) = 6.63 × 10^-34 J·s' },
+  { keys: 'kb boltzmann', line: 'k_B (Boltzmann) = 1.38 × 10^-23 J/K' },
+  { keys: 'ε0 epsilon permittivity διηλεκτρικη', line: 'ε₀ (vacuum permittivity) = 8.85 × 10^-12 C²/(N·m²)' },
+  { keys: 'μ0 mu permeability μαγνητικη', line: 'μ₀ (vacuum permeability) = 4π × 10^-7 T·m/A' },
+  { keys: 'vm molar volume γραμμομοριακος ογκος stp', line: 'V_m (molar volume at STP) = 22.4 L/mol' },
+  { keys: 'atm pressure πιεση ατμοσφαιρικη', line: '1 atm = 1.013 × 10^5 Pa' },
+];
+
+function constantsList(query = ''): string {
+  const q = fold(query);
+  const hits = q ? CONSTANTS.filter((c) => q.split(/\s+/).some((w) => w.length > 0 && fold(c.keys).split(' ').some((k) => k === w || (w.length > 2 && k.startsWith(w))))) : [];
+  return (hits.length ? hits : CONSTANTS).map((c) => c.line).join('\n');
+}
+
 export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): string {
   return looks
     .map((l) => {
@@ -230,6 +306,10 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'lesson_notes': body = lessonNotes(input); break;
         case 'class_memory': body = classMemory(l.query); break;
         case 'lesson_insights': body = lessonInsights(input); break;
+        case 'poll_results': body = pollResults(input); break;
+        case 'questions': body = questionsList(input); break;
+        case 'lesson_clock': body = lessonClock(input); break;
+        case 'constants': body = constantsList(l.query); break;
       }
       } catch (err) {
         console.warn('[voice] look-up failed', l.kind, err);

@@ -347,6 +347,58 @@ export const VOICE_TOOLS: VoiceTool[] = [
     params: [{ name: 'pen', spec: { type: 'enum', values: ['pen', 'highlighter', 'eraser', 'select', 'text'] } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
   },
 
+  {
+    kind: 'mark_element',
+    group: 'board',
+    risk: 'safe',
+    does: 'put a big mark next to an item: tick (correct), cross (wrong), question (check this), star (important)',
+    example: 'βάλε ένα τικ δίπλα στη λύση',
+    params: [target, { name: 'mark', spec: { type: 'enum', values: ['tick', 'cross', 'question', 'star'] } }],
+    missing: 'Which item should I mark?',
+  },
+  {
+    kind: 'zoom_view',
+    group: 'board',
+    risk: 'safe',
+    does: "zoom the teacher's view: in, out, fit (whole slide), focus (on one item, needs target)",
+    example: 'μεγέθυνε τον τύπο',
+    params: [
+      { name: 'zoom', required: true, spec: { type: 'enum', values: ['in', 'out', 'fit', 'focus'] } },
+      { ...target, required: false },
+    ],
+  },
+  {
+    kind: 'calculate',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'work out a number exactly (the server computes, never you). expr = plain arithmetic with numbers you know: + - * / ^ ( ) sqrt sin cos ln pi, decimal point; put in constants\' values yourself (g = 9.81). onBoard = true when the teacher wants it written',
+    example: 'πόσο κάνει 9,81 επί 2,5 στο τετράγωνο;',
+    params: [
+      { name: 'expr', required: true, hint: 'numbers only, no x', spec: { type: 'string', max: 120 } },
+      { name: 'label', hint: 'what it is, e.g. "E_k"', spec: { type: 'string', max: 40 } },
+      { name: 'onBoard', spec: { type: 'boolean' } },
+    ],
+    missing: 'What should I work out?',
+  },
+  {
+    kind: 'similar_exercise',
+    group: 'board',
+    risk: 'safe',
+    does: 'write a new exercise like one on the board (same skill, different numbers); the answer goes to the teacher only. text = the original exercise copied with its numbers',
+    example: 'δώσε τους μια παρόμοια άσκηση',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
+    missing: 'An exercise like which one?',
+  },
+  {
+    kind: 'give_hint',
+    group: 'board',
+    risk: 'safe',
+    does: 'write only a hint or the next step for a problem (not the whole solution). text = the problem copied with its numbers',
+    example: 'δώσε ένα βοήθημα για την εξίσωση, όχι όλη τη λύση',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
+    missing: 'A hint for which problem?',
+  },
   // ---------- Running the class ----------
   {
     kind: 'make_quiz',
@@ -513,6 +565,22 @@ export const VOICE_TOOLS: VoiceTool[] = [
     missing: 'What should the message say?',
   },
 
+  {
+    kind: 'message_student',
+    group: 'class',
+    risk: 'students',
+    does: "show a short private message as a banner on one student's screen only",
+    example: 'πες στη Μαρία να ανεβάσει τη λύση της',
+    params: [studentName, { name: 'text', required: true, spec: { type: 'string', max: 160 } }],
+    missing: 'What should the message say?',
+  },
+  {
+    kind: 'clear_signals',
+    group: 'class',
+    risk: 'safe',
+    does: 'reset every student\'s "I\'m lost" / "slow down" signal to following (after the teacher explained again)',
+    example: 'μηδένισε τα σήματα',
+  },
   // ---------- Lesson content ----------
   {
     kind: 'make_interactive',

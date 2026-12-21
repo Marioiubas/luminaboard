@@ -1203,6 +1203,14 @@ export type ClientWSMessage =
       /** Teacher only: a short message shown as a banner on every student's screen. */
       type: 'class:announce';
       text: string;
+    }
+  | {
+      type: 'class:message_student';
+      clientId: string;
+      text: string;
+    }
+  | {
+      type: 'pulse:reset';
     };
 
 export type ServerWSMessage =
@@ -1211,6 +1219,8 @@ export type ServerWSMessage =
       type: 'class:announcement';
       text: string;
       at: number;
+      /** Only this student was sent it. */
+      private?: boolean;
     }
   | {
       type: 'sketch:updated';
@@ -1908,6 +1918,14 @@ export type VoiceActionKind =
   | 'remember'
   | 'add_note'
   | 'announce'
+  // Phase 14
+  | 'calculate'
+  | 'similar_exercise'
+  | 'give_hint'
+  | 'message_student'
+  | 'clear_signals'
+  | 'zoom_view'
+  | 'mark_element'
   | 'none';
 
 export interface VoiceAction {
@@ -1975,6 +1993,14 @@ export interface VoiceAction {
   toElementId?: string;
   /** set_pen: the teacher's drawing tool. */
   pen?: 'pen' | 'highlighter' | 'eraser' | 'select' | 'text';
+  /** calculate: also write it on the board. */
+  onBoard?: boolean;
+  /** mark_element: the mark put next to the item. */
+  mark?: 'tick' | 'cross' | 'question' | 'star';
+  /** zoom_view: what to do with the teacher's view (focus needs a target). */
+  zoom?: 'in' | 'out' | 'fit' | 'focus';
+  /** similar_exercise, give_hint: shown to the teacher only (the answer), never on the board. */
+  teacherNote?: string;
 }
 
 /** What the teacher's screen knows that the server does not. */
