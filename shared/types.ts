@@ -651,6 +651,30 @@ export interface HomeworkQuestion {
   hint: string;
   /** An open question with no model answer: the teacher marks it, so it is left out of the automatic score. */
   open?: boolean;
+  /** The exact final answer, when there is one: a number with its unit («20 m/s») or a formula («v = v0 + at»). */
+  answer?: string;
+  /** What a full answer must contain, criterion by criterion (for explain-why questions). */
+  rubric?: RubricCriterion[];
+}
+
+export interface RubricCriterion {
+  id: string;
+  /** What the teacher looks for, shown in feedback ("names Newton's second law"). */
+  describe: string;
+  points: number;
+  /** Ways of saying it; any one counts. Each is matched by its key words (most must appear). */
+  anyOf: string[];
+}
+
+/** How one answer was marked, so the student sees why. */
+export interface AnswerFeedback {
+  points: number;
+  max: number;
+  kind: 'numeric' | 'symbolic' | 'rubric' | 'text' | 'choice';
+  /** A short reason, in English (the client translates it). */
+  reason?: string;
+  /** Rubric criteria the answer missed, by their description. */
+  missed?: string[];
 }
 
 export interface HomeworkAssignment {
@@ -677,6 +701,8 @@ export interface HomeworkSubmission {
   score: number;
   total: number;
   submittedAt: number;
+  /** How each automatically marked answer was graded. */
+  marks?: Record<string, AnswerFeedback>;
 }
 
 export interface SessionRecap {
@@ -1522,6 +1548,9 @@ export interface StudyExerciseQuestion {
   hint?: string;
   points: number;
   difficulty: DifficultyLevel;
+  /** The exact final answer, when there is one (a number with its unit, or a formula). */
+  answer?: string;
+  rubric?: RubricCriterion[];
 }
 
 export interface StudyAssessmentAttempt {

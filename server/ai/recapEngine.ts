@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { gradeShortAnswer } from '../../shared/textGrading';
+import { feedbackOf, markAnswer, sanitizeRubric } from '../../shared/answerCheck';
 import {
   AIProviderMode,
   HomeworkAssignment,
@@ -151,10 +151,13 @@ Return ONLY valid JSON:
       "options": ["A", "B", "C", "D"],
       "correctIndex": 0,
       "sampleAnswer": "expected short answer or winning option",
+      "answer": "for a short question with one exact result: just that result, a number with its unit (\"20 m/s\") or a formula (\"v = v0 + a t\"); omit otherwise",
+      "rubric": [{ "describe": "what a full answer must say", "points": 1, "anyOf": ["two or three ways of saying it"] }],
       "hint": "helpful hint without giving it away"
     }
   ]
-}`,
+}
+Give "rubric" (2-3 criteria) only for short explain-why questions that have no exact "answer".`,
       userPrompt: `Session: ${room.title} (${room.subject}, mode=${room.sessionMode})\nTopics: ${topicsCovered.join(', ')}\nExam focus: ${examFocus.join(' | ')}\nConfusion notes: ${room.confusionPins.map((p) => p.note || p.topic).join('; ') || 'none'}\nQ&A: ${room.questions.map((q) => q.text).join('; ') || 'none'}`,
       maxTokens: 2400,
     });
@@ -174,9 +177,11 @@ Return ONLY valid JSON:
             options: Array.isArray(q.options) ? q.options.map(String) : undefined,
             correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
             sampleAnswer: String(q.sampleAnswer || ''),
+            ...(q.type !== 'mcq' && typeof q.answer === 'string' && q.answer.trim() ? { answer: q.answer.trim().slice(0, 120) } : {}),
+            ...(q.type !== 'mcq' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
             hint: String(q.hint || 'Review your Study Pack notes.'),
           }))
-          .map((q): HomeworkQuestion => (q.type === 'short' && !q.sampleAnswer.trim() ? { ...q, open: true } : q));
+          .map((q): HomeworkQuestion => (q.type === 'short' && !q.sampleAnswer.trim() && !q.answer && !q.rubric ? { ...q, open: true } : q));
       }
     }
   } catch {
@@ -226,16 +231,21 @@ export function gradeHomeworkSubmission(
 ): HomeworkSubmission {
   let score = 0;
   let total = 0;
+  const marks: NonNullable<HomeworkSubmission['marks']> = {};
   for (const q of hw.questions) {
     const ans = answers[q.id];
     // Open questions have no model answer to mark against: the teacher reads them.
     if (q.open) continue;
     total += 1;
     if (q.type === 'mcq') {
-      if (Number(ans) === q.correctIndex) score += 1;
+      const right = Number(ans) === q.correctIndex;
+      if (right) score += 1;
+      marks[q.id] = { points: right ? 1 : 0, max: 1, kind: 'choice' };
     } else {
-      // Key ideas of the model answer, in Greek or English; nothing to check against earns nothing.
-      score += gradeShortAnswer(ans, `${q.sampleAnswer} ${q.topic}`, 1).points;
+      // Numbers with units, formulas, rubric criteria, then the key ideas of the model answer.
+      const mark = markAnswer(ans, q, 1);
+      score += mark.points;
+      marks[q.id] = feedbackOf(mark, 1, q.rubric);
     }
   }
   score = Math.round(score * 10) / 10;
@@ -248,6 +258,7 @@ export function gradeHomeworkSubmission(
     score,
     total,
     submittedAt: Date.now(),
+    marks,
   };
   luminaDb.saveHomeworkSubmission(submission);
   return submission;
