@@ -105,6 +105,11 @@ export interface WhiteboardCanvasHandle {
   captureCompositePng: (rect?: SelectionRect, maxWidth?: number) => CaptureResult;
   /** The part of the board the teacher can see, in board coordinates. */
   getViewRect: () => SelectionRect;
+  /** The teacher's zoom and pan, to put back later (voice undo). */
+  getView: () => { zoom: number; pan: Point };
+  setView: (view: { zoom: number; pan: Point }) => void;
+  /** Zoom and pan so a board rectangle fills most of the view. */
+  focusBox: (box: { x: number; y: number; w: number; h: number }) => void;
 }
 
 export type CanvasActiveTool =
@@ -546,8 +551,27 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     useImperativeHandle(
       ref,
-      () => ({ captureCompositePng, getViewRect }),
-      [captureCompositePng, getViewRect]
+      () => ({
+        captureCompositePng,
+        getViewRect,
+        getView: () => ({ zoom, pan }),
+        setView: (view: { zoom: number; pan: Point }) => {
+          setZoom(Math.max(0.5, Math.min(2.5, view.zoom)));
+          setPan(view.pan);
+        },
+        focusBox: (box: { x: number; y: number; w: number; h: number }) => {
+          const pad = 60;
+          const z = Math.max(0.5, Math.min(2.5, Math.min(BOARD_WIDTH / (box.w + pad * 2), BOARD_HEIGHT / (box.h + pad * 2))));
+          const cx = box.x + box.w / 2;
+          const cy = box.y + box.h / 2;
+          setZoom(z);
+          setPan({
+            x: boxSize.width / 2 - baseOffsetX - cx * fitScale * z,
+            y: boxSize.height / 2 - baseOffsetY - cy * fitScale * z,
+          });
+        },
+      }),
+      [captureCompositePng, getViewRect, zoom, pan, boxSize, baseOffsetX, baseOffsetY, fitScale]
     );
 
     useEffect(() => {

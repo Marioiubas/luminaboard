@@ -208,7 +208,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
   }, [roomState?.activeArtifactId, dismissedLiveId]);
 
   // A message from the teacher (sent by Lumina) stays up for 12 seconds, or until closed.
-  const [shownAnnouncement, setShownAnnouncement] = useState<{ text: string; at: number } | null>(null);
+  const [shownAnnouncement, setShownAnnouncement] = useState<{ text: string; at: number; private?: boolean } | null>(null);
   useEffect(() => {
     if (!announcement) return;
     setShownAnnouncement(announcement);
@@ -488,9 +488,11 @@ export const StudentView: React.FC<StudentViewProps> = ({
           aria-live="assertive"
           className="fixed left-1/2 top-16 z-[70] flex w-[min(92vw,640px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-600 px-5 py-4 text-white shadow-2xl"
         >
-          <span className="mt-0.5 text-xl" aria-hidden>📣</span>
+          <span className="mt-0.5 text-xl" aria-hidden>{shownAnnouncement.private ? '✉️' : '📣'}</span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-100">{tr('From your teacher')}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-100">
+              {shownAnnouncement.private ? tr('From your teacher, just for you') : tr('From your teacher')}
+            </p>
             <p className="mt-0.5 break-words text-lg font-semibold leading-snug">{shownAnnouncement.text}</p>
           </div>
           <button

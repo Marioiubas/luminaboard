@@ -102,6 +102,10 @@ test('each look-up returns the detail behind the summary', () => {
   assert.match(q, /Q2 .*1 right, 2 wrong — Ελένη, Μαρία Κωνσταντίνου/);
   assert.match(q, /Not answered yet: Νίκος/);
   assert.match(out({ kind: 'student_work' }), /Μαρία Κωνσταντίνου: submitted, wrote "x\^2"/);
+  // A mini-board saved with text only (no strokes) must not break the look-up (seen live).
+  const textOnly = room();
+  (textOnly.miniBoards.s3 as { strokes?: unknown }).strokes = undefined;
+  assert.match(runVoiceLookups([{ kind: 'student_work' }], { room: textOnly }), /Μαρία Κωνσταντίνου: submitted, wrote "x\^2"/);
   const cls = out({ kind: 'class_status' });
   assert.match(cls, /Here \(4\)/);
   assert.match(cls, /not here now \(1\): Δημήτρης/);

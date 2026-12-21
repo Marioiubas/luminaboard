@@ -15,7 +15,11 @@ export type VoiceLookupKind =
   | 'transcript'
   | 'lesson_notes'
   | 'class_memory'
-  | 'lesson_insights';
+  | 'lesson_insights'
+  | 'poll_results'
+  | 'questions'
+  | 'lesson_clock'
+  | 'constants';
 
 export interface VoiceLookup {
   kind: VoiceLookupKind;
@@ -44,6 +48,10 @@ export const VOICE_LOOKUPS: VoiceLookupTool[] = [
   { kind: 'transcript', inputs: 'minutes?: number', does: 'what the teacher said in the last minutes, word for word', example: 'τι είπα πριν από πέντε λεπτά για την τριβή;' },
   { kind: 'lesson_notes', does: 'the full lesson notes so far', example: 'τι έχουμε καλύψει μέχρι τώρα;' },
   { kind: 'class_memory', inputs: 'query?: string', does: 'what Lumina remembers from earlier lessons with this class (struggles, preferences)', example: 'τι δυσκόλεψε την τάξη την προηγούμενη φορά;' },
+  { kind: 'poll_results', does: 'the current poll: votes per option and who chose what, who has not voted', example: 'τι ψήφισαν;' },
+  { kind: 'questions', does: 'the students\' questions: open first, most up-voted first, who asked, which are answered', example: 'ποια ερώτηση έχει τις περισσότερες ψήφους;' },
+  { kind: 'lesson_clock', does: 'how long the lesson has run, time left on the timer, minutes spent on each slide', example: 'πόση ώρα είμαστε σε αυτή τη διαφάνεια;' },
+  { kind: 'constants', inputs: 'query?: string', does: 'values of physics/chemistry constants (g, c, G, k, e, electron mass, N_A, R, h) in SI units, for calculate', example: 'πόσο είναι η σταθερά του Coulomb;' },
   { kind: 'lesson_insights', does: 'what the class seems to find hard, likely exam points, unanswered student questions, from the lesson so far', example: 'τι δεν έχουν καταλάβει;' },
 ];
 

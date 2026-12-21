@@ -99,7 +99,7 @@ export function useClassroomSocket({
   /** Latest answer to a "Lumina, ..." voice command (teacher only). */
   const [voiceResult, setVoiceResult] = useState<VoiceCommandResult | null>(null);
   const [quickTestResult, setQuickTestResult] = useState<QuickTestResult | null>(null);
-  const [announcement, setAnnouncement] = useState<{ text: string; at: number } | null>(null);
+  const [announcement, setAnnouncement] = useState<{ text: string; at: number; private?: boolean } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   /** What the teacher said while the connection was down; sent as soon as it is back. */
@@ -544,7 +544,7 @@ export function useClassroomSocket({
             break;
 
           case 'class:announcement':
-            setAnnouncement({ text: msg.text, at: msg.at });
+            setAnnouncement({ text: msg.text, at: msg.at, private: msg.private === true });
             break;
         }
       };

@@ -24,6 +24,7 @@ import {
   TeacherPreferences,
   TimelineSnapshot,
   VoiceCommandResult,
+  BOARD_WIDTH,
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
 import { useDemoAllowed } from '../utils/serverFlags';
@@ -693,6 +694,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       lesson_notes: tr('the notes'),
       class_memory: tr('class memory'),
       lesson_insights: tr('lesson insights'),
+      poll_results: tr('the poll results'),
+      questions: tr('the students’ questions'),
+      lesson_clock: tr('the lesson clock'),
+      constants: tr('the constants'),
     };
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
     if (looked) patchVoiceToast(voiceResult.id, { looked });
@@ -1748,7 +1753,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
           () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
-          t('Double-click it to edit.')
+          a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : t('Double-click it to edit.')
         );
       }
       case 'draw_diagram': {
@@ -2307,6 +2312,63 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'class:announce', text });
           done(t('Shown on students’ screens'), undefined, text);
         });
+      }
+      case 'mark_element': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        const box = getElementBounds(el);
+        const glyphs = { tick: { text: '✓', color: '#16a34a' }, cross: { text: '✗', color: '#dc2626' }, question: { text: '?', color: '#d97706' }, star: { text: '★', color: '#eab308' } } as const;
+        const g = glyphs[a.mark || 'tick'];
+        const fontSize = Math.round(Math.max(40, Math.min(96, box.h * 0.9)));
+        const element: TextElement = {
+          id: `vmark-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: Math.round(Math.min(BOARD_WIDTH - fontSize, box.x + box.w + 16)),
+          y: Math.round(box.y + box.h / 2 - fontSize * 0.65),
+          text: g.text,
+          color: g.color,
+          fontSize,
+          fontWeight: 'bold',
+          createdAt: Date.now(),
+        };
+        send({ type: 'board:element_add', pageId: here, element });
+        const names = { tick: t('a tick'), cross: t('a cross'), question: t('a question mark'), star: t('a star') };
+        return done(t('Marked it with {mark}', { mark: names[a.mark || 'tick'] }), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }));
+      }
+      case 'zoom_view': {
+        const handle = canvasHandleRef.current;
+        if (!handle) return info(t('Open the board to zoom'));
+        const prev = handle.getView();
+        const undoView = () => canvasHandleRef.current?.setView(prev);
+        if (a.zoom === 'focus') {
+          const el = findElement(a.elementId);
+          if (!el) return info(t('That item is no longer on the slide'));
+          handle.focusBox(getElementBounds(el));
+          return done(t('Zoomed in on it'), undoView);
+        }
+        if (a.zoom === 'fit') {
+          handle.setView({ zoom: 1, pan: { x: 0, y: 0 } });
+          return done(t('Showing the whole slide'), undoView);
+        }
+        const next = Math.max(0.5, Math.min(2.5, prev.zoom * (a.zoom === 'out' ? 1 / 1.35 : 1.35)));
+        handle.setView({ zoom: next, pan: prev.pan });
+        return done(a.zoom === 'out' ? t('Zoomed out') : t('Zoomed in'), undoView, `${Math.round(next * 100)}%`);
+      }
+      case 'message_student': {
+        const text = (a.text || '').trim();
+        const st = roomState.students.find((x) => x.clientId === a.studentClientId);
+        if (!st) return info(a.reply || t('That student isn’t connected'));
+        if (!text) return info(t('What should the message say?'));
+        return sendingToStudents(t('Show “{text}” to {name} only?', { text: text.length > 60 ? `${text.slice(0, 60)}…` : text, name: st.name }), t('Send it'), () => {
+          send({ type: 'class:message_student', clientId: st.clientId, text });
+          done(t('Sent to {name}', { name: st.name }), undefined, text);
+        });
+      }
+      case 'clear_signals': {
+        const lost = roomState.students.filter((x) => x.online && x.pulse !== 'following');
+        if (!lost.length) return info(t('Everyone is already following'));
+        send({ type: 'pulse:reset' });
+        return done(t('Cleared {n} signals', { n: lost.length }), undefined, lost.map((x) => x.name).join(', '));
       }
       case 'remember': {
         const text = (a.text || '').trim();

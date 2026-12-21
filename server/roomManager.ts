@@ -128,6 +128,10 @@ function elementIntersectsRect(
 class RoomManager {
   private rooms = new Map<string, InternalRoom>();
   private saveTimers = new Map<string, NodeJS.Timeout>();
+  /** Who chose what in the current poll (teacher-side only, never broadcast). */
+  private pollChoices = new Map<string, { pollId: string; choices: Map<string, string> }>();
+  /** How long each slide has been open in this lesson (for "how long have we spent on this?"). */
+  private slideClock = new Map<string, { pageId: string; since: number; totals: Map<string, number> }>();
 
   constructor() {
     const saved = luminaDb.loadAllRooms();
@@ -150,6 +154,7 @@ class RoomManager {
 
   private scheduleSave(code: string): void {
     const key = code.trim().toUpperCase();
+    this.tickSlideClock(key);
     const prev = this.saveTimers.get(key);
     if (prev) clearTimeout(prev);
     const timer = setTimeout(() => {
@@ -437,6 +442,54 @@ class RoomManager {
     }
     this.scheduleSave(code);
     return internal.state.students;
+  }
+
+  /** Who chose which option of the current poll: clientId → optionId. */
+  getPollChoices(code: string): Map<string, string> {
+    const room = this.getRoom(code);
+    const rec = this.pollChoices.get(code.trim().toUpperCase());
+    return room?.activePoll && rec && rec.pollId === room.activePoll.id ? rec.choices : new Map();
+  }
+
+  private tickSlideClock(key: string): void {
+    const room = this.rooms.get(key)?.state;
+    if (!room?.currentPageId) return;
+    const now = Date.now();
+    const clock = this.slideClock.get(key);
+    if (!clock) {
+      this.slideClock.set(key, { pageId: room.currentPageId, since: now, totals: new Map() });
+      return;
+    }
+    if (clock.pageId !== room.currentPageId) {
+      clock.totals.set(clock.pageId, (clock.totals.get(clock.pageId) || 0) + (now - clock.since));
+      clock.pageId = room.currentPageId;
+      clock.since = now;
+    }
+  }
+
+  /** Milliseconds each slide has been the open one in this lesson, the open slide included. */
+  getSlideTimes(code: string): Map<string, number> {
+    const key = code.trim().toUpperCase();
+    this.tickSlideClock(key);
+    const clock = this.slideClock.get(key);
+    const out = new Map(clock?.totals || []);
+    if (clock) out.set(clock.pageId, (out.get(clock.pageId) || 0) + (Date.now() - clock.since));
+    return out;
+  }
+
+  /** Every student back to "following" (the teacher explained again). Returns who was not. */
+  resetPulses(code: string): { students: StudentPresence[]; cleared: string[] } | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    const cleared: string[] = [];
+    for (const s of internal.state.students) {
+      if (s.pulse !== 'following') {
+        cleared.push(s.name);
+        s.pulse = 'following';
+      }
+    }
+    this.scheduleSave(code);
+    return { students: internal.state.students, cleared };
   }
 
   updateStudentPulse(code: string, clientId: string, pulse: PulseStatus): StudentPresence[] | undefined {
@@ -1096,6 +1149,13 @@ class RoomManager {
     if (!opt) return room.activePoll;
     opt.votes += 1;
     room.activePoll.votedClientIds.push(clientId);
+    const key = code.trim().toUpperCase();
+    let rec = this.pollChoices.get(key);
+    if (!rec || rec.pollId !== pollId) {
+      rec = { pollId, choices: new Map() };
+      this.pollChoices.set(key, rec);
+    }
+    rec.choices.set(clientId, optionId);
     this.scheduleSave(code);
     return room.activePoll;
   }
@@ -1327,7 +1387,7 @@ class RoomManager {
       clientId,
       studentName,
       thumbnailDataUrl: payload.thumbnailDataUrl,
-      strokes: payload.strokes,
+      strokes: Array.isArray(payload.strokes) ? payload.strokes : [],
       noteText: payload.noteText,
       submitted: payload.submitted ?? prev?.submitted ?? false,
       updatedAt: Date.now(),
@@ -1357,7 +1417,7 @@ class RoomManager {
         fontWeight: 'bold',
         createdAt: now,
       },
-      ...mb.strokes.map((s) => ({ ...s, id: makeId('spotstr') })),
+      ...(mb.strokes || []).map((s) => ({ ...s, id: makeId('spotstr') })),
     ];
 
     if (mb.noteText?.trim()) {

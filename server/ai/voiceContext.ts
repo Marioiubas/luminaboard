@@ -225,7 +225,9 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
  * becomes `none` with a clear reason, so nothing runs on the wrong thing.
  */
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
-  const needsElement = ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements'].includes(step.kind);
+  const needsElement =
+    ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element'].includes(step.kind) ||
+    (step.kind === 'zoom_view' && step.zoom === 'focus');
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);
@@ -244,7 +246,8 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
     if (!id) return { kind: 'none', reply: 'I couldn’t find that student question.' };
     return { ...step, target: ref, questionId: id };
   }
-  if (step.kind === 'give_chalk') {
+  if (step.kind === 'zoom_view' && step.zoom !== 'focus') return { ...step, target: undefined, elementId: undefined };
+  if (step.kind === 'give_chalk' || step.kind === 'message_student') {
     const who = closestName(step.studentName || '', room.students.filter((s) => s.online));
     if (!who) return { kind: 'none', reply: `No student called “${step.studentName}” is connected.` };
     return { ...step, studentName: who.name, studentClientId: who.clientId };

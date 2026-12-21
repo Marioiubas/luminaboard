@@ -10,7 +10,7 @@ import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/math
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { runVoiceLookups, type VoiceQuizData } from './voiceLookups';
-import { makeGroups, makeTable, pickStudents, solveSteps } from './voiceToolEngines';
+import { calculate, giveHint, makeGroups, makeTable, pickStudents, similarExercise, solveSteps } from './voiceToolEngines';
 import { removeStudentNames } from '../schoolMemory';
 import type { VoiceBoardContext } from './voiceContext';
 
@@ -206,6 +206,10 @@ export interface VoiceCommandRequest {
   speech?: string[];
   /** The latest quiz in the room and its answers, for look-ups and "pick someone who got it wrong". */
   quiz?: VoiceQuizData;
+  /** Current poll: who chose what (server-side only). */
+  pollChoices?: Map<string, string>;
+  /** pageId → ms open in this lesson. */
+  slideTimes?: Map<string, number>;
 }
 
 export type Addressee = 'lumina' | 'student' | 'class' | 'self';
@@ -284,7 +288,7 @@ async function askPlanner(
   if (!looks.length) return { raw, providerUsed: first.providerUsed, looked: [] };
   // Heard without the name and not meant for Lumina: nothing to look up.
   if (req.overheard && readAddressee(raw).for !== 'lumina') return { raw, providerUsed: first.providerUsed, looked: [] };
-  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz });
+  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz, pollChoices: req.pollChoices, slideTimes: req.slideTimes });
   const second = await ask(`${userPrompt}\n\nLook-up results:\n${results}\n\nNow reply with the plan. No more look-ups.`);
   const looked = looks.map((l) => l.kind);
   if (!second) return { raw: { steps: [{ kind: 'none', reply: 'I looked it up but couldn’t finish. Try again.' }] }, providerUsed: first.providerUsed, looked };
@@ -309,6 +313,12 @@ async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: 
           return makeTable(step, req.room);
         case 'solve_steps':
           return solveSteps(step, subject);
+        case 'calculate':
+          return calculate(step, req.room);
+        case 'similar_exercise':
+          return similarExercise(step, subject);
+        case 'give_hint':
+          return giveHint(step, subject);
         case 'remember':
           // Memory is about the class, never about one student.
           return { ...step, text: removeStudentNames(step.text || '', req.room.students.map((s) => s.name)) };

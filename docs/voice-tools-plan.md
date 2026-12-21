@@ -232,3 +232,44 @@ is speaking. The same functions could later be exposed through an MCP endpoint.
 - E2E `p13-tools` (Greek and English, 38/38) with the planner scripted (no AI key on dev);
   regression suites p12-overheard, p11-tools, p11-realtime, voice-e2e, p6-voice-el, p10-friendly,
   live-notes, p8-diagram all pass.
+
+## Phase 14 — more look-ups and tools
+
+### Live check of Phase 13 (production)
+
+- Heard without the name (122 sentences, populated board): **59/60** instructions acted on (was
+  51/60); 0 wrong actions after the browser's pre-check (one plural «σημειώστε…» the AI alone
+  took for Lumina was stopped by it). Median 0.79 s; p90 2.0 s, pulled up by diagram requests,
+  which make a second AI call (2.0–2.9 s).
+- New tools, one sentence each (29, Greek + English): 28 right, median 0.84 s, p90 1.8 s. The
+  miss: a mini-board saved with text only (no drawing) crashed the `student_work` look-up and the
+  command answered "AI unavailable". Strokes are now always a list, and one failing look-up can no
+  longer fail the whole command (unit-tested; to re-check live after the next deploy).
+
+### New look-ups
+
+| Look-up | Gives |
+| --- | --- |
+| `poll_results` | votes per option, who chose what (kept on the server, never sent to students), who has not voted |
+| `questions` | students' questions, open and most up-voted first; anonymous ones stay anonymous |
+| `lesson_clock` | lesson length, time left on the timer, minutes per slide |
+| `constants` | Λύκειο physics/chemistry constants in SI (g, c, G, k, e, m_e, N_A, R, h…) |
+
+### New tools
+
+| Tool | What it does |
+| --- | --- |
+| `calculate` | the server works the number out exactly (Greek decimal comma, powers of ten); on the card, or on the board when asked |
+| `similar_exercise` | a new exercise like one on the board; the answer only on the teacher's card |
+| `give_hint` | one hint or first step, never the answer |
+| `mark_element` | a big ✓ ✗ ? ★ next to an item |
+| `zoom_view` | zoom in / out / whole slide / onto one item (undo restores the view) |
+| `message_student` | a private banner to one student (asks first) |
+| `clear_signals` | everyone's "lost" / "slow down" back to following |
+
+### Checks
+
+- Unit: 64/64 (`tests/luminaTools14.test.ts`: poll choices, question order and anonymity, lesson
+  clock, constants, exact calculation and refusal of x / division by zero, target and name
+  resolution, exercise answer kept for the teacher and never in a hint).
+- E2E `p14-tools` 24/24 (Greek + English); regression suites pass; build and i18n pass.

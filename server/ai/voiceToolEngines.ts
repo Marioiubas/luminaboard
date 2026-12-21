@@ -2,7 +2,7 @@ import type { RoomState, VoiceAction } from '../../shared/types';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { runConfiguredJsonAI } from './providerRunner';
-import { SOLVE_PROMPT } from '../prompts/liveLesson';
+import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
 import type { VoiceQuizData } from './voiceLookups';
 
@@ -124,4 +124,82 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
   const latex = currentAIContext()?.language === 'el' ? toGreekNotation(raw) : raw;
   const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 60) : undefined;
   return { kind: 'write_formula', text: problem, latex, label, color: step.color, position: step.position };
+}
+
+/** A number for people: up to 6 significant digits, powers of ten when very large or small. */
+export function formatNumber(n: number, el: boolean): { text: string; latex: string } {
+  const comma = (v: string) => (el ? v.replace('.', ',') : v);
+  const abs = Math.abs(n);
+  if (abs !== 0 && (abs >= 1e7 || abs < 1e-3)) {
+    const exp = Math.floor(Math.log10(abs));
+    const mant = Number((n / 10 ** exp).toPrecision(3));
+    return { text: `${comma(String(mant))} × 10^${exp}`, latex: `${el ? String(mant).replace('.', '{,}') : mant} \\cdot 10^{${exp}}` };
+  }
+  const v = Number(n.toPrecision(6));
+  const s = Object.is(v, -0) ? '0' : String(v);
+  return { text: comma(s), latex: el ? s.replace('.', '{,}') : s };
+}
+
+/** calculate: the server works the number out (the model never does arithmetic itself). */
+export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
+  const expr = (step.expr || '').trim().replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
+  if (!expr) return { kind: 'none', reply: 'What should I work out?' };
+  let fn: (x: number) => number;
+  try {
+    fn = compileExpression(expr);
+  } catch {
+    return { kind: 'none', reply: `I couldn’t read “${expr}”.` };
+  }
+  const a = fn(0.37);
+  const b = fn(1.91);
+  if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > 1e-12) return { kind: 'none', reply: 'Give me numbers to work out, not a function of x.' };
+  if (!Number.isFinite(a)) return { kind: 'none', reply: 'That doesn’t give a number (a division by zero?).' };
+  const el = greek(room);
+  const value = formatNumber(a, el);
+  const shown = expr.replace(/\*/g, ' · ').replace(/\s+/g, ' ').trim();
+  const shownText = el ? shown.replace(/(\d)\.(\d)/g, '$1,$2') : shown;
+  const label = (step.label || '').trim().slice(0, 40);
+  if (step.onBoard) {
+    const left = plainToLatex(expr.replace(/\*/g, '·'));
+    return {
+      kind: 'write_formula',
+      text: expr,
+      latex: `${el ? left.replace(/(\d)\.(\d)/g, '$1{,}$2') : left} = ${value.latex}`,
+      label: label || undefined,
+      color: step.color,
+      position: step.position,
+    };
+  }
+  return { kind: 'answer', reply: `${label ? `${label} = ` : ''}${shownText} = ${value.text}` };
+}
+
+async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string): Promise<VoiceAction> {
+  const problem = (step.text || '').trim().slice(0, 400);
+  if (!problem) return { kind: 'none', reply: missing };
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: prompt,
+    userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Class language: ${greek() ? 'Greek' : 'English'}\nProblem: ${problem}`,
+    maxTokens: 700,
+    fast: true,
+    timeoutMs: 12000,
+  });
+  if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
+  const raw = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 1200) : '';
+  if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 160)) || 'I couldn’t tell which problem you meant.' };
+  const latex = greek() ? toGreekNotation(raw) : raw;
+  const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 40) : undefined;
+  const answer = typeof ai.raw.answer === 'string' ? ai.raw.answer.trim().slice(0, 200) : '';
+  return { kind: 'write_formula', text: problem, latex, label, color: step.color, position: step.position, teacherNote: answer || undefined };
+}
+
+/** similar_exercise: a new exercise like the one on the board; the answer goes to the teacher only. */
+export function similarExercise(step: VoiceAction, subject?: string): Promise<VoiceAction> {
+  return boardMath(EXERCISE_PROMPT, step, subject, 'An exercise like which one?');
+}
+
+/** give_hint: one hint or the first step, never the answer. */
+export async function giveHint(step: VoiceAction, subject?: string): Promise<VoiceAction> {
+  const out = await boardMath(HINT_PROMPT, step, subject, 'A hint for which problem?');
+  return out.kind === 'write_formula' ? { ...out, teacherNote: undefined } : out;
 }
