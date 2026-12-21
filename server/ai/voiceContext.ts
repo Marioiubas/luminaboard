@@ -99,7 +99,7 @@ export function describeElement(el: BoardElement): string {
 
 export function buildVoiceContext(
   room: RoomState,
-  extra: { recent?: string[]; selectedIds?: string[]; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
+  extra: { recent?: string[]; selectedIds?: string[]; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
 ): VoiceBoardContext {
   const lines: string[] = [];
   const elementRefs = new Map<string, string>();
@@ -123,7 +123,13 @@ export function buildVoiceContext(
     const inkAt = new Map<string, number>();
     boxed.filter((x) => x.el.kind === 'stroke').forEach((x) => inkAt.set(placeName(x.box), (inkAt.get(placeName(x.box)) || 0) + 1));
     const inkLine = strokes
-      ? `Handwriting (${strokes} pen strokes): ${[...inkAt].sort((a, b) => b[1] - a[1]).map(([where, n]) => `${n} at ${where}`).join(', ')}. Its words are not known.`
+      ? `Handwriting (${strokes} pen strokes): ${[...inkAt].sort((a, b) => b[1] - a[1]).map(([where, n]) => `${n} at ${where}`).join(', ')}.${
+          extra.handwriting?.items.length
+            ? ` It reads (from a picture of the slide${extra.handwriting.stale ? ', taken before the latest strokes' : ''}; may be imperfect): ${extra.handwriting.items.map((h) => `[${h.where}] ${h.text}`).join(' | ')}`
+            : extra.handwriting
+              ? ' A picture of it showed no readable writing.'
+              : ' Its words are not known yet.'
+        }`
       : '';
     const selected = new Set(extra.selectedIds || []);
     if (!items.length) lines.push(strokes ? `Open slide: only handwriting. ${inkLine}` : 'Open slide: empty.');

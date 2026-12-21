@@ -45,6 +45,7 @@ import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { overheardCandidate, yesOrNo } from '@shared/addressee';
+import { inkKey } from '@shared/ink';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { FollowAlongOffer, recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
@@ -844,6 +845,26 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (voiceResult.steps && voiceResult.steps.length > 1) void runVoicePlan(voiceResult);
     else runVoiceActionRef.current?.(voiceResult);
   }, [voiceResult]);
+
+  /**
+   * Phase 17: so Lumina can read the handwriting, a picture of the slide is sent once the pen has
+   * been still for a moment (during a live lesson only, and only when the ink changed).
+   */
+  const inkSentRef = useRef('');
+  const openInkKey = currentPage ? inkKey(currentPage.elements) : '';
+  useEffect(() => {
+    if (!liveOn || !currentPage || !openInkKey) return;
+    const sentFor = `${currentPage.id}|${openInkKey}`;
+    if (inkSentRef.current === sentFor) return;
+    const pageId = currentPage.id;
+    const timer = window.setTimeout(() => {
+      const shot = canvasHandleRef.current?.captureCompositePng(undefined, 1100);
+      if (!shot?.imageDataUrl) return;
+      inkSentRef.current = sentFor;
+      send({ type: 'live:ink_snapshot', pageId, key: openInkKey, image: shot.imageDataUrl });
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [liveOn, currentPage?.id, openInkKey]);
 
   const liveSpeech = useLiveSpeech({
     active: liveOn,

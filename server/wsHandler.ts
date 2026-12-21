@@ -4,6 +4,8 @@ import { ClientWSMessage, QuizArtifact, VoiceCommandContext, RoomState, ServerWS
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
+import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
+import { inkKey } from '../shared/ink';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -131,7 +133,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     const current = roomManager.getRoom(roomCode);
     if (!current) return undefined;
     const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
-    return runWithAIContext(roomManager.getAIContext(roomCode), () => withAbortSignal(signal, () => interpretVoiceCommand({
+    const page = current.pages.find((p) => p.id === current.currentPageId);
+    return runWithAIContext(roomManager.getAIContext(roomCode), () => withAbortSignal(signal, async () => interpretVoiceCommand({
       text,
       room: current,
       openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
@@ -154,6 +157,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       quiz: latestQuiz(roomCode, current),
       pollChoices: roomManager.getPollChoices(roomCode),
       slideTimes: roomManager.getSlideTimes(roomCode),
+      // A reading still being made of what was just written is waited for briefly.
+      handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
     })));
   }
   /** The preview plan for exactly these words, if one started in the last few seconds. */
@@ -903,6 +908,18 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               clearTimeout(deadline);
               inFlight.delete(id);
             });
+          break;
+        }
+        case 'live:ink_snapshot': {
+          // A picture of the slide a moment after the teacher stopped writing: read once, kept
+          // with the ink it shows, so commands can refer to the handwriting at no extra wait.
+          if (!isTeacher || typeof msg.pageId !== 'string' || typeof msg.key !== 'string' || typeof msg.image !== 'string') return;
+          if (!/^data:image\/(png|jpeg|webp);base64,/.test(msg.image) || msg.image.length > MAX_INK_IMAGE_CHARS) return;
+          const current = roomManager.getRoom(roomCode);
+          const page = current?.pages.find((p) => p.id === msg.pageId);
+          // Only a picture of the ink as it is now (one already rubbed out or added to is skipped).
+          if (!page || inkKey(page.elements) !== msg.key || !msg.key) return;
+          void runWithAIContext(roomManager.getAIContext(roomCode), () => readHandwriting(roomCode, page.id, msg.key, msg.image));
           break;
         }
         case 'live:command_cancel': {

@@ -1113,6 +1113,14 @@ export type ClientWSMessage =
       id: string;
     }
   | {
+      /** Phase 17: a picture of the open slide after the teacher wrote on it, to read the handwriting. */
+      type: 'live:ink_snapshot';
+      pageId: string;
+      /** inkKey() of the slide's strokes when the picture was taken. */
+      key: string;
+      image: string;
+    }
+  | {
       type: 'board:page_delete';
       pageId: string;
     }

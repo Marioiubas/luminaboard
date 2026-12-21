@@ -1,0 +1,95 @@
+import { runConfiguredJsonAI } from './providerRunner';
+import { HANDWRITING_PROMPT } from '../prompts/liveLesson';
+
+/**
+ * Phase 17: what the teacher's handwriting says. The teacher's screen sends a picture of the
+ * slide a moment after the writing stops; it is read once and kept with the ink fingerprint it
+ * was made from, so commands get it instantly and know when it is out of date.
+ */
+export interface HandwritingReading {
+  key: string;
+  items: Array<{ where: string; text: string }>;
+  at: number;
+}
+
+const readings = new Map<string, HandwritingReading>();
+const inFlight = new Map<string, { key: string; promise: Promise<HandwritingReading | null> }>();
+const slot = (roomCode: string, pageId: string) => `${roomCode}:${pageId}`;
+const PLACES = new Set(['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right']);
+/** Largest picture accepted (a data URL of a downscaled slide is far smaller). */
+export const MAX_INK_IMAGE_CHARS = 2_500_000;
+
+export function parseHandwriting(raw: Record<string, unknown>): Array<{ where: string; text: string }> {
+  const list = Array.isArray(raw.items) ? raw.items : [];
+  return list
+    .map((it) => {
+      const o = it && typeof it === 'object' ? (it as Record<string, unknown>) : {};
+      const text = typeof o.text === 'string' ? o.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+      const where = typeof o.where === 'string' && PLACES.has(o.where.trim().toLowerCase()) ? o.where.trim().toLowerCase() : 'center';
+      return { where, text };
+    })
+    .filter((x) => x.text)
+    .slice(0, 20);
+}
+
+/** Starts reading a slide picture (once per fingerprint). Returns the reading, or null if it failed. */
+export function readHandwriting(roomCode: string, pageId: string, key: string, image: string): Promise<HandwritingReading | null> {
+  const id = slot(roomCode, pageId);
+  if (readings.get(id)?.key === key) return Promise.resolve(readings.get(id)!);
+  const running = inFlight.get(id);
+  if (running?.key === key) return running.promise;
+  const promise = runConfiguredJsonAI({
+    systemPrompt: HANDWRITING_PROMPT,
+    userPrompt: 'Read the handwriting on this slide.',
+    imageBase64: image,
+    fast: true,
+    maxTokens: 900,
+    timeoutMs: 12000,
+    memory: false,
+  })
+    .then((out) => {
+      if (!out) return null;
+      const reading: HandwritingReading = { key, items: parseHandwriting(out.raw), at: Date.now() };
+      // A newer picture may have finished first; keep the newest writing.
+      const now = readings.get(id);
+      if (!now || now.at <= reading.at) {
+        readings.delete(id);
+        readings.set(id, reading);
+        // Kept for recent slides only (oldest first out), so a long-running server stays small.
+        while (readings.size > 2000) readings.delete(readings.keys().next().value as string);
+      }
+      return reading;
+    })
+    .catch(() => null)
+    .finally(() => {
+      if (inFlight.get(id)?.promise === promise) inFlight.delete(id);
+    });
+  inFlight.set(id, { key, promise });
+  return promise;
+}
+
+/**
+ * The reading for a slide as the planner should see it. Waits a little for a reading of the
+ * current ink that is still being made, so a command said just after writing sees it.
+ */
+export async function handwritingFor(roomCode: string, pageId: string, key: string, waitMs = 2000): Promise<{ items: HandwritingReading['items']; stale: boolean } | undefined> {
+  if (!key) return undefined;
+  const id = slot(roomCode, pageId);
+  const running = inFlight.get(id);
+  if (running?.key === key && readings.get(id)?.key !== key) {
+    await Promise.race([running.promise, new Promise((r) => setTimeout(r, waitMs))]);
+  }
+  const reading = readings.get(id);
+  if (!reading) return undefined;
+  return { items: reading.items, stale: reading.key !== key };
+}
+
+export function forgetHandwriting(roomCode: string): void {
+  for (const id of [...readings.keys()]) if (id.startsWith(`${roomCode}:`)) readings.delete(id);
+}
+
+/** Tests only. */
+export function setHandwritingForTests(roomCode: string, pageId: string, reading: HandwritingReading | null): void {
+  if (reading) readings.set(slot(roomCode, pageId), reading);
+  else readings.delete(slot(roomCode, pageId));
+}

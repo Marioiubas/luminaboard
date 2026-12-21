@@ -184,3 +184,13 @@ Reply with JSON only: {"title":"...","points":["...", "..."]}
 - "points": 3 to 6 short bullet points (at most 15 words each) with the key ideas, definitions and formulas actually covered, in the order taught. Formulas in $…$ with the class's notation. Nothing that was not covered.
 - If there is too little to sum up, reply {"title":"","points":[],"reply":"short reason"}.`;
 
+
+export const HANDWRITING_PROMPT_VERSION = 'handwriting@2026-12-21.1';
+/** Reads the teacher's handwriting on a slide image so voice commands can refer to it. */
+export const HANDWRITING_PROMPT = `You read a teacher's whiteboard slide from an image, for a classroom assistant that cannot see it.
+Report ONLY what is handwritten or hand-drawn with the pen (strokes). Typed text boxes, formulas set in type and shapes are already known; skip them unless the handwriting is written on them.
+For each handwritten piece give where it is on the slide (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right) and what it says or shows:
+- Writing: copy it exactly, in its language (often Greek). Math in LaTeX between $…$, e.g. $F = m\\cdot a$.
+- Drawings: say what they are in a few words ("a parabola with its vertex marked", "an arrow from the box to the circle", "a ticked answer").
+- Unclear writing: give your best reading followed by (?) — never invent content.
+Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
