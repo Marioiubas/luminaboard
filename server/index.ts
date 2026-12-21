@@ -1,3 +1,4 @@
+import { realtimeHealth } from './ai/liveSession';
 import 'dotenv/config';
 import { anthropicCacheStats } from './ai/anthropicClient';
 import express from 'express';
@@ -240,6 +241,8 @@ app.get('/api/health', (req, res) => {
     webrtc: {
       turnConfigured: rtc.turnConfigured,
     },
+    // Phase 21: live voice numbers (counts and latencies only).
+    realtime: realtimeHealth(),
     security: {
       corsMode: getCorsMode(),
       rateLimitPerMin: limits.apiRateLimitPerMin,

@@ -58,3 +58,10 @@ export function summarizeAcks(results: Array<ActionAckResult | undefined>): null
   if (results.some((r) => r!.applied)) return { status: 'applied' };
   return { status: 'unchanged' };
 }
+
+/** Phase 21: room updates that can change what Lumina sees in her summary (not pointers, audio or chatter). */
+const NOT_PERCEIVED = new Set(['board:cursor', 'board:laser', 'board:stroke_start', 'board:stroke_point', 'action:ack', 'room:error']);
+export function perceivedChange(type: string): boolean {
+  if (NOT_PERCEIVED.has(type)) return false;
+  return !type.startsWith('rt:') && !type.startsWith('rtc:') && !type.startsWith('listener:') && !type.startsWith('screen:') && !type.startsWith('live:');
+}

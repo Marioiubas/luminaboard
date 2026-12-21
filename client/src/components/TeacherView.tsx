@@ -186,6 +186,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     voiceResult,
     quickTestResult,
     send,
+    socketBuffered,
     beginActionAcks,
     runInOperation,
     bindOperation,
@@ -1005,6 +1006,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const realtime = useRealtimeLumina({
     send,
     onRealtime,
+    socketBuffered,
+    connected,
     onToolCall: (m, heard) => void runRealtimeToolCall(m, heard),
     // Lumina dropped a call (the teacher changed their mind): stop it if it is still running.
     onToolCancel: (ids) =>

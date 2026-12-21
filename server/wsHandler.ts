@@ -8,7 +8,7 @@ import { studentSafeMessage } from './studentView';
 import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
 import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
-import { changesBoard, isTrackedAction } from '../shared/actionAck';
+import { changesBoard, isTrackedAction, perceivedChange } from '../shared/actionAck';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -76,6 +76,14 @@ const voicePreviews = new WeakMap<WebSocket, Array<{ key: string; at: number; pr
 const voiceInFlight = new WeakMap<WebSocket, Map<string, AbortController>>();
 /** Phase 18: the teacher's live voice session (Gemini Live), one per teacher socket. */
 const realtimeSessions = new Map<WebSocket, RealtimeSession>();
+/**
+ * Phase 21: a teacher screen that dropped off (Wi-Fi blip, laptop lid) leaves its live voice
+ * session parked for a short while; when the screen comes back and asks again, it takes the
+ * same session (same Gemini conversation) instead of starting over.
+ */
+export const REALTIME_RECOVER_MS = 20_000;
+const parkedRealtime = new Map<string, { session: RealtimeSession; rebind: (ws: WebSocket) => void; timer: NodeJS.Timeout }>();
+const realtimeRebinds = new WeakMap<RealtimeSession, (ws: WebSocket) => void>();
 const realtimeSelection = new WeakMap<WebSocket, string[]>();
 /** The server gives up on a command after this, a little before the teacher's screen does (18 s). */
 export const VOICE_SERVER_DEADLINE_MS = VOICE_COMMAND_BUDGET_MS + 1500;
@@ -188,6 +196,18 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       send(ws, { type: 'rt:status', state: 'unavailable', reason: 'Live voice needs a Gemini API key on the server.' });
       return;
     }
+    // Phase 21: a session parked when this room's teacher screen dropped off is taken back as is.
+    const parked = parkedRealtime.get(roomCode);
+    if (parked) {
+      parkedRealtime.delete(roomCode);
+      clearTimeout(parked.timer);
+      if (parked.session.isOpen) {
+        parked.rebind(ws);
+        realtimeSessions.set(ws, parked.session);
+        parked.session.announce();
+        return;
+      }
+    }
     realtimeSessions.get(ws)?.stop('restarted');
     // One live session per room: a second teacher screen takes it over.
     for (const sock of roomSockets.get(roomCode) || []) {
@@ -195,16 +215,19 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     }
     let lastCtx: VoiceBoardContext | null = null;
     const aiCtx = () => roomManager.getAIContext(roomCode);
+    // The screen the session talks to; it changes when a reconnected screen takes the session back.
+    let target = ws;
     const session = new RealtimeSession(
       {
-        send: (m) => send(ws, m),
+        send: (m) => send(target, m),
+        buffered: () => target.bufferedAmount,
         boardSummary: async () => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return null;
           const page = room.pages.find((p) => p.id === room.currentPageId);
           const handwriting = page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), 0) : undefined;
           const ctx = buildVoiceContext(room, {
-            selectedIds: realtimeSelection.get(ws),
+            selectedIds: realtimeSelection.get(target),
             handwriting,
             slideTimes: roomManager.getSlideTimes(roomCode),
           });
@@ -214,7 +237,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         finishStep: async (step, signal) => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
-          const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(ws) });
+          const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target) });
           const run = () =>
             finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
           return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
@@ -236,6 +259,9 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       },
       { apiKey }
     );
+    realtimeRebinds.set(session, (next) => {
+      target = next;
+    });
     realtimeSessions.set(ws, session);
     session.start();
     if (!session.isOpen) realtimeSessions.delete(ws);
@@ -270,6 +296,9 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
 
   function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
     if (changesBoard(msg.type)) boardRevisions.set(roomCode, (boardRevisions.get(roomCode) || 0) + 1);
+    if (perceivedChange(msg.type)) {
+      for (const sock of roomSockets.get(roomCode) || []) realtimeSessions.get(sock)?.roomChanged();
+    }
     noteAckEffect(undefined, affectedBy(msg as unknown as { type: string } & Record<string, unknown>));
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
@@ -1516,8 +1545,21 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     };
 
     ws.on('close', () => {
-      realtimeSessions.get(ws)?.stop('disconnected');
+      const rt = realtimeSessions.get(ws);
       realtimeSessions.delete(ws);
+      const rtMeta = clientMetaMap.get(ws);
+      const rebind = rt && realtimeRebinds.get(rt);
+      if (rt?.isOpen && rebind && rtMeta?.role === 'teacher') {
+        // Park it: the screen may be back in a moment (it asks again with rt:start).
+        const old = parkedRealtime.get(rtMeta.roomCode);
+        if (old && old.session !== rt) old.session.stop('disconnected');
+        const timer = setTimeout(() => {
+          if (parkedRealtime.get(rtMeta.roomCode)?.session === rt) parkedRealtime.delete(rtMeta.roomCode);
+          rt.stop('disconnected');
+        }, REALTIME_RECOVER_MS);
+        timer.unref?.();
+        parkedRealtime.set(rtMeta.roomCode, { session: rt, rebind, timer });
+      } else rt?.stop('disconnected');
       voicePreviews.get(ws)?.forEach((p) => p.abort.abort(new DOMException('Disconnected', 'AbortError')));
       voicePreviews.delete(ws);
       voiceInFlight.get(ws)?.forEach((c) => c.abort(new DOMException('Disconnected', 'AbortError')));

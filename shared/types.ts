@@ -1704,6 +1704,8 @@ export interface SystemReadinessStatus {
     sessionSecretConfigured: boolean;
     signedIn: boolean;
   };
+  /** Phase 21: live voice numbers (counts and latencies only). */
+  realtime?: { sessions: number; toolCalls: number; cancelled: number; reconnects: number; audioUpDropped: number; audioDownDropped: number; latencyP50OfSessions: Record<string, { p50: number; p95: number; n: number }> };
   webrtc: {
     turnConfigured: boolean;
   };
