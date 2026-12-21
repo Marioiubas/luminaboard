@@ -2,7 +2,8 @@ import type { RoomState, VoiceAction } from '../../shared/types';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { runConfiguredJsonAI } from './providerRunner';
-import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT } from '../prompts/liveLesson';
+import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT, SUMMARY_PROMPT } from '../prompts/liveLesson';
+import { convertUnits } from './units';
 import { currentAIContext } from '../aiContext';
 import type { VoiceQuizData } from './voiceLookups';
 
@@ -140,6 +141,15 @@ export function formatNumber(n: number, el: boolean): { text: string; latex: str
   return { text: comma(s), latex: el ? s.replace('.', '{,}') : s };
 }
 
+const SUPERSCRIPT: Record<string, string> = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻' };
+/** "2,5^2" → "2,5²", "10^-3" → "10⁻³" for spoken/printed replies. */
+export function prettyPowers(s: string): string {
+  return s
+    .replace(/\bsqrt\(([\d.,]+)\)/g, '√$1')
+    .replace(/\bsqrt\(/g, '√(')
+    .replace(/\^\(?(-?\d{1,2})\)?/g, (_, n: string) => n.split('').map((c) => SUPERSCRIPT[c] || c).join(''));
+}
+
 /** calculate: the server works the number out (the model never does arithmetic itself). */
 export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   const expr = (step.expr || '').trim().replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
@@ -170,7 +180,9 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
       position: step.position,
     };
   }
-  return { kind: 'answer', reply: `${label ? `${label} = ` : ''}${shownText} = ${value.text}` };
+  // Only a worded label ("Δύναμη", "Force") goes in front; a label that just repeats the sum is dropped.
+  const named = /\p{L}{2,}/u.test(label) ? `${label}: ` : '';
+  return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} = ${value.text}` };
 }
 
 async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string): Promise<VoiceAction> {
@@ -203,3 +215,74 @@ export async function giveHint(step: VoiceAction, subject?: string): Promise<Voi
   const out = await boardMath(HINT_PROMPT, step, subject, 'A hint for which problem?');
   return out.kind === 'write_formula' ? { ...out, teacherNote: undefined } : out;
 }
+
+/** convert_units: the value in other units, worked out exactly on the server. */
+export function convertUnitsStep(step: VoiceAction, room?: RoomState): VoiceAction {
+  const value = typeof step.value === 'number' ? step.value : Number(String(step.value ?? '').replace(',', '.'));
+  if (!Number.isFinite(value) || !step.fromUnit || !step.toUnit) return { kind: 'none', reply: 'Which value, and from which unit to which?' };
+  const out = convertUnits(value, step.fromUnit, step.toUnit);
+  if ('error' in out) return { kind: 'none', reply: out.error };
+  const el = greek(room);
+  const a = formatNumber(value, el);
+  const b = formatNumber(out.value, el);
+  if (step.onBoard) {
+    const unit = (u: string) => `\\,\\mathrm{${u.replace(/°/g, '^{\\circ}').replace(/μ/g, '\\mu ').replace(/²/g, '^2').replace(/³/g, '^3')}}`;
+    return {
+      kind: 'write_formula',
+      text: `${value} ${out.from.symbol} → ${out.to.symbol}`,
+      latex: `${a.latex}${unit(out.from.symbol)} = ${b.latex}${unit(out.to.symbol)}`,
+      color: step.color,
+      position: step.position,
+    };
+  }
+  return { kind: 'answer', reply: `${a.text} ${out.from.symbol} = ${b.text} ${out.to.symbol}` };
+}
+
+/**
+ * lesson_summary: the lesson so far as bullets on a new slide. Two steps come back, a new slide
+ * and the text written on it, so one Undo takes back both.
+ */
+export async function lessonSummary(step: VoiceAction, room: RoomState): Promise<VoiceAction[]> {
+  const speech = (room.transcript || [])
+    .filter((t) => t.speaker === 'teacher')
+    .slice(-60)
+    .map((t) => t.text)
+    .join(' ')
+    .slice(-6000);
+  const notes = (room.liveNotes?.doc.sections || [])
+    .map((sec) => `${sec.heading}: ${sec.points.join('; ')}${sec.formulas.length ? ` [${sec.formulas.join('; ')}]` : ''}`)
+    .join('\n')
+    .slice(0, 3000);
+  const titles = room.pages.map((p) => p.title).filter(Boolean).join(' | ').slice(0, 600);
+  if (!speech.trim() && !notes.trim()) return [{ kind: 'none', reply: 'There is nothing to sum up yet: turn on Live lesson so I can hear the lesson.' }];
+  const want = typeof step.count === 'number' ? Math.max(3, Math.min(6, Math.round(step.count))) : undefined;
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: SUMMARY_PROMPT,
+    userPrompt: [
+      room.subject ? `Lesson subject: ${room.subject}` : '',
+      `Class language: ${greek(room) ? 'Greek' : 'English'}`,
+      want ? `Points wanted: ${want}` : '',
+      step.text ? `Focus: ${step.text.slice(0, 200)}` : '',
+      `Slide titles: ${titles}`,
+      notes ? `Lesson notes:\n${notes}` : '',
+      speech ? `What the teacher said (latest last):\n${speech}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    maxTokens: 700,
+    fast: true,
+    timeoutMs: 12000,
+  });
+  if (!ai) return [{ kind: 'none', reply: 'This needs an AI key.' }];
+  const points = Array.isArray(ai.raw.points)
+    ? ai.raw.points.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 6).map((x) => x.trim().slice(0, 160))
+    : [];
+  if (!points.length) return [{ kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 160)) || 'There is too little to sum up yet.' }];
+  const title = (typeof ai.raw.title === 'string' && ai.raw.title.trim()) || (greek(room) ? 'Σύνοψη' : 'Summary');
+  return [
+    { kind: 'new_slide', title: title.slice(0, 80) },
+    { kind: 'write_on_board', text: points.map((x) => `• ${x}`).join('\n') },
+  ];
+}
+

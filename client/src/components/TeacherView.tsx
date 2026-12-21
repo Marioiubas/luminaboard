@@ -437,23 +437,37 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const roomStateRef = useRef(roomState);
   roomStateRef.current = roomState;
   const openedArtifactTitleRef = useRef<string | undefined>(undefined);
+  /** The context every command carries; the preview sends the same so its plan can be reused. */
+  const voiceCommandContext = () => {
+    const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
+    return {
+      openArtifactTitle: openedArtifactTitleRef.current,
+      pendingConfirmation: pending?.title,
+      recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
+    };
+  };
+  /**
+   * «Λούμινα, …» words that held still while the teacher is still talking: the server starts
+   * planning now, and the final words reuse that plan if they come out the same.
+   */
+  const lastPreviewRef = useRef('');
+  const previewVoiceCommand = (heard: string) => {
+    const split = splitWakePhrase(heard.trim());
+    const command = split ? split.command : commandArmedUntilRef.current > Date.now() ? heard.trim() : '';
+    if (!command || command.split(/\s+/).length < 2 || command === lastPreviewRef.current) return;
+    // A «ναι»/«όχι» to a waiting question is answered on the spot, never planned.
+    if (yesOrNo(command) && voiceToastsRef.current.some((t) => t.status === 'confirm')) return;
+    lastPreviewRef.current = command;
+    send({ type: 'live:command_preview', text: command, context: voiceCommandContext() });
+  };
   const sendVoiceCommand = (command: string) => {
     const text = command.trim();
     if (!text) return;
     const id = `vc-${Math.random().toString(36).slice(2, 10)}`;
-    const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
     setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
-    send({
-      type: 'live:command',
-      id,
-      text,
-      context: {
-        openArtifactTitle: openedArtifactTitleRef.current,
-        pendingConfirmation: pending?.title,
-        recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
-      },
-    });
+    lastPreviewRef.current = '';
+    send({ type: 'live:command', id, text, context: voiceCommandContext() });
     // If the answer never comes (connection dropped), don't leave a spinner forever.
     voiceTimersRef.current.set(
       id,
@@ -716,6 +730,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     paused: livePaused,
     lang: speechLang,
     onFinal: handleHeard,
+    onPreview: previewVoiceCommand,
     // "Lumina, ..." runs as soon as the teacher pauses; lesson speech waits for the full sentence.
     isUrgent: (text) =>
       hasWakePhrase(text) ||

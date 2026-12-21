@@ -33,6 +33,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, tidy up the board'), does: t('Lines everything up, nothing overlapping'), tryable: true },
       { say: t('Lumina, give me the red pen'), does: t('Switches your pen, highlighter or eraser') },
       { say: t('Lumina, how much is 9.81 times 2.5 squared?'), does: t('Worked out exactly, never guessed') },
+      { say: t('Lumina, 72 kilometres per hour in metres per second'), does: t('Unit conversions, worked out exactly') },
       { say: t('Lumina, give them a similar exercise'), does: t('New numbers on the board; the answer only for you') },
       { say: t('Lumina, a hint for the equation, not the whole solution'), does: t('Just the first step') },
       { say: t('Lumina, put a tick next to the solution'), does: t('Or a cross, a question mark, a star') },
@@ -63,6 +64,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, quick test on their phones'), does: t('Override: send it to students’ devices') },
       { say: t('Lumina, show the answers'), does: t('Reveals the answers to the class') },
       { say: t('Lumina, make a handout'), does: t('Turns the board into a handout') },
+      { say: t('Lumina, sum up the lesson so far'), does: t('Key points on a new slide, from what you said') },
     ],
   },
   {

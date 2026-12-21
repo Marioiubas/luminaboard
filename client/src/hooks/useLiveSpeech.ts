@@ -57,6 +57,13 @@ export function useLiveSpeech(opts: {
   isUrgent?: (text: string) => boolean;
   /** How long the words must stay unchanged before urgent speech counts as said. */
   urgentPauseMs?: number;
+  /**
+   * Urgent words that have held still for a moment, before they count as said: the caller can
+   * start working on them early. They are not final, and may still change.
+   */
+  onPreview?: (text: string) => void;
+  /** How long urgent words must hold still before `onPreview` (default 450 ms). */
+  previewPauseMs?: number;
 }): { status: LiveSpeechStatus; interim: string; error: string | null; supported: boolean } {
   const { active, paused = false, lang } = opts;
   const [status, setStatus] = useState<LiveSpeechStatus>('off');
@@ -67,6 +74,9 @@ export function useLiveSpeech(opts: {
   const isUrgentRef = useRef(opts.isUrgent);
   isUrgentRef.current = opts.isUrgent;
   const urgentPauseMs = opts.urgentPauseMs ?? 1100;
+  const onPreviewRef = useRef(opts.onPreview);
+  onPreviewRef.current = opts.onPreview;
+  const previewPauseMs = Math.min(opts.previewPauseMs ?? 450, urgentPauseMs - 100);
   const supported = getSpeechRecognitionCtor() !== null;
 
   useEffect(() => {
@@ -96,6 +106,7 @@ export function useLiveSpeech(opts: {
     let committed = new Map<number, string>();
     let pendingByIndex = new Map<number, string>();
     let urgentTimer: number | undefined;
+    let previewTimer: number | undefined;
 
     const norm = (s: string) => s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     /** Hands on a result once, or only the words added since it was handed on early. */
@@ -174,6 +185,16 @@ export function useLiveSpeech(opts: {
         );
         // A command acts as soon as the teacher pauses, without waiting for the sentence to finish.
         if (urgentTimer) window.clearTimeout(urgentTimer);
+        if (previewTimer) window.clearTimeout(previewTimer);
+        if (pendingByIndex.size && isUrgentRef.current && onPreviewRef.current) {
+          previewTimer = window.setTimeout(() => {
+            previewTimer = undefined;
+            for (const [index, text] of pendingByIndex) {
+              if (committed.get(index) === text || !isUrgentRef.current?.(text)) continue;
+              onPreviewRef.current?.(text);
+            }
+          }, previewPauseMs);
+        }
         if (pendingByIndex.size && isUrgentRef.current) {
           urgentTimer = window.setTimeout(() => {
             urgentTimer = undefined;
@@ -199,7 +220,9 @@ export function useLiveSpeech(opts: {
       };
       rec.onend = () => {
         if (urgentTimer) window.clearTimeout(urgentTimer);
+        if (previewTimer) window.clearTimeout(previewTimer);
         urgentTimer = undefined;
+        previewTimer = undefined;
         // Words the browser never finished when it stopped would otherwise be lost.
         if (!stopped) flushPending(false);
         pendingByIndex = new Map();
@@ -222,6 +245,7 @@ export function useLiveSpeech(opts: {
     return () => {
       stopped = true;
       if (urgentTimer) window.clearTimeout(urgentTimer);
+      if (previewTimer) window.clearTimeout(previewTimer);
       if (restartTimer) window.clearTimeout(restartTimer);
       if (rec) {
         rec.onend = null;
@@ -233,7 +257,7 @@ export function useLiveSpeech(opts: {
       }
       setInterim('');
     };
-  }, [active, paused, lang, urgentPauseMs]);
+  }, [active, paused, lang, urgentPauseMs, previewPauseMs]);
 
   return { status, interim, error, supported };
 }

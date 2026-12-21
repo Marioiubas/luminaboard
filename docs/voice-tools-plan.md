@@ -273,3 +273,44 @@ is speaking. The same functions could later be exposed through an MCP endpoint.
   clock, constants, exact calculation and refusal of x / division by zero, target and name
   resolution, exercise answer kept for the teacher and never in a hint).
 - E2E `p14-tools` 24/24 (Greek + English); regression suites pass; build and i18n pass.
+
+## Phase 15 — faster replies and two more tools
+
+### Phase 14 in production
+
+24 live cases (Greek + English). The board tools (`mark_element`, `zoom_view`, `message_student`,
+`clear_signals`) were right in both languages at about 0.85–1.1 s; look-ups took 1.3–2.4 s; the
+mini-board look-up now works (the text-only crash fix). Three misses were real and are fixed here:
+«γράψε στον πίνακα πόσο κάνει…» was caught by the write rule, «πόση ώρα είμαστε σε αυτή τη
+διαφάνεια;» did not use the clock, and the calculate reply repeated the expression.
+
+### Where the time goes, and why not Rust
+
+A voice command spends almost all of its time waiting: on the speech recogniser deciding the
+sentence has ended (about 1.1 s of silence), then on the network and the model (about 0.7–2 s).
+The server's own work — rules, the board summary, the exact maths — takes 1–15 ms. Rewriting that
+part in Rust would save a few milliseconds out of 1–3 seconds, and add a second toolchain to build
+and deploy. So Phase 15 cuts the waiting instead:
+
+| Change | Effect |
+| --- | --- |
+| Instant sums | «πόσο κάνει 9,81 επί 2,5 στο τετράγωνο» / "what is 12 times 7" are read on the server and worked out exactly, no AI call: about 5 ms instead of about 1 s. Works without an AI key. |
+| More instant rules | zoom in / out / whole slide, clear the signals (Greek + English). |
+| Early planning | While the teacher is still finishing the sentence (0.45 s of silence) the client sends the words so far; the server starts planning at once. If the final words match, the plan is reused (`early: true`) — about 0.65 s sooner. Previews share the command rate limit and are dropped after 5 s. |
+| Prompt caching | The long, unchanging system prompt is cached for an hour on fast calls, so the model reads less each time. `/api/health` shows `ai.promptCache` (cached calls, tokens read from cache). |
+| Clock in the summary | Lesson time and minutes on the open slide ride along, so time questions need no look-up round. |
+
+### New tools
+
+| Tool | What it does |
+| --- | --- |
+| `convert_units` | exact unit conversion on the server (length, time, speed, mass, energy, power, force, pressure, volume, area, angle, charge, frequency, temperature); Greek and English unit names; on the card or on the board |
+| `lesson_summary` | the lesson so far as 3–6 points on a new slide, from what the teacher said and the live notes; one Undo removes both |
+
+### Checks
+
+- Unit: 75/75 (`tests/luminaTools15.test.ts`: spoken sums in Greek and English and what is *not* a
+  sum, the no-AI path, unit conversions and refusals, the write rule's exclusions, zoom/signal
+  rules, the clock line, the summary through the planner, preview keys, cache marking).
+- Local E2E (`p15-local-probe`): 11/11, 1–13 ms each, preview reuse confirmed.
+

@@ -157,6 +157,11 @@ const EL_EXACT: Record<string, string> = {
   'Lumina couldn’t save this lesson. Try again in a moment.': 'Η Lumina δεν μπόρεσε να αποθηκεύσει το μάθημα. Δοκιμάστε ξανά σε λίγο.',
   'Sign in to keep school memory. Classrooms without an account don’t keep notes.':
     'Συνδεθείτε για να κρατάτε μνήμη σχολείου. Οι τάξεις χωρίς λογαριασμό δεν κρατούν σημειώσεις.',
+  // Phase 15
+  'Which value, and from which unit to which?': 'Ποια τιμή, και από ποια μονάδα σε ποια;',
+  'There is nothing to sum up yet: turn on Live lesson so I can hear the lesson.':
+    'Δεν υπάρχει ακόμα κάτι για σύνοψη: ενεργοποιήστε το Ζωντανό μάθημα για να ακούω το μάθημα.',
+  'There is too little to sum up yet.': 'Είναι ακόμα πολύ λίγα για σύνοψη.',
 };
 
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */
@@ -190,6 +195,9 @@ const EL_TEMPLATES: Array<[string, string]> = [
     '{school} has used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.',
     'Το {school} εξάντλησε το σημερινό όριο AI. Ανανεώνεται τα μεσάνυχτα (UTC). Τα εργαλεία του πίνακα συνεχίζουν να λειτουργούν· το AI επιστρέφει αύριο.',
   ],
+  // Phase 15
+  ['I don’t know the unit “{u}”.', 'Δεν γνωρίζω τη μονάδα «{u}».'],
+  ['“{a}” and “{b}” measure different things.', 'Τα «{a}» και «{b}» μετρούν διαφορετικά μεγέθη.'],
 ];
 
 interface CompiledTemplate {
