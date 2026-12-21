@@ -14,6 +14,8 @@ import {
   UserRole,
   VoiceCommandResult,
 } from '@shared/types';
+import { ACK_WAIT_MS, isTrackedAction, type ActionAckResult } from '@shared/actionAck';
+import type { RealtimeServerMessage } from '@shared/realtime';
 
 function upsertElementInRoom(
   prev: RoomState | null,
@@ -102,12 +104,72 @@ export function useClassroomSocket({
   const [announcement, setAnnouncement] = useState<{ text: string; at: number; private?: boolean } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  /** Phase 18: whoever listens to the live voice session (audio, transcripts, tool calls). */
+  const realtimeListenersRef = useRef(new Set<(m: RealtimeServerMessage) => void>());
+  const onRealtime = useCallback((fn: (m: RealtimeServerMessage) => void) => {
+    realtimeListenersRef.current.add(fn);
+    return () => {
+      realtimeListenersRef.current.delete(fn);
+    };
+  }, []);
   /** What the teacher said while the connection was down; sent as soon as it is back. */
   const speechOutboxRef = useRef<ClientWSMessage[]>([]);
   const reconnectTimerRef = useRef<number | null>(null);
   const unmountedRef = useRef(false);
 
+  /**
+   * Phase 18: open ack scopes (one per Lumina step running). Every change sent while a scope is
+   * open carries an ack id, and the step waits for the server's answer before counting as done.
+   */
+  const ackScopesRef = useRef(new Set<string[]>());
+  const ackSeqRef = useRef(0);
+  const ackResultsRef = useRef(new Map<string, ActionAckResult>());
+  const ackWaitersRef = useRef(new Map<string, () => void>());
+  const settleAck = (ackId: string, result: ActionAckResult) => {
+    ackResultsRef.current.set(ackId, result);
+    // Answers are kept briefly only; a long lesson must not grow this map.
+    if (ackResultsRef.current.size > 500) ackResultsRef.current.delete(ackResultsRef.current.keys().next().value as string);
+    ackWaitersRef.current.get(ackId)?.();
+  };
+  /** Starts tagging changes; the returned function stops and gives the ack ids sent meanwhile. */
+  const beginActionAcks = useCallback(() => {
+    const ids: string[] = [];
+    ackScopesRef.current.add(ids);
+    return () => {
+      ackScopesRef.current.delete(ids);
+      return ids;
+    };
+  }, []);
+  /** The server's answer for each ack id (undefined: none arrived in time). */
+  const waitForActionAcks = useCallback(
+    (ids: string[], ms = ACK_WAIT_MS) =>
+      Promise.all(
+        ids.map(
+          (id) =>
+            new Promise<ActionAckResult | undefined>((resolve) => {
+              const have = ackResultsRef.current.get(id);
+              if (have) return resolve(have);
+              const timer = window.setTimeout(() => {
+                ackWaitersRef.current.delete(id);
+                resolve(undefined);
+              }, ms);
+              ackWaitersRef.current.set(id, () => {
+                window.clearTimeout(timer);
+                ackWaitersRef.current.delete(id);
+                resolve(ackResultsRef.current.get(id));
+              });
+            })
+        )
+      ),
+    []
+  );
+
   const send = useCallback((msg: ClientWSMessage) => {
+    let ackId: string | undefined;
+    if (ackScopesRef.current.size && isTrackedAction(msg.type)) {
+      ackId = `a${++ackSeqRef.current}`;
+      for (const ids of ackScopesRef.current) ids.push(ackId);
+    }
     if (msg.type === 'board:stroke_end') {
       setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.stroke));
     } else if (msg.type === 'board:element_add') {
@@ -128,7 +190,10 @@ export function useClassroomSocket({
 
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
+      ws.send(JSON.stringify(ackId ? { ...msg, ackId } : msg));
+    } else if (ackId) {
+      // Not sent at all: the step must not count as done.
+      settleAck(ackId, { ok: false, applied: false, error: 'offline' });
     } else if (msg.type === 'listener:transcript_add') {
       // Keep the lesson's words so live notes catch up after a network blip.
       speechOutboxRef.current = [...speechOutboxRef.current, msg].slice(-60);
@@ -172,7 +237,16 @@ export function useClassroomSocket({
           return;
         }
 
+        if (msg.type.startsWith('rt:')) {
+          realtimeListenersRef.current.forEach((fn) => fn(msg as RealtimeServerMessage));
+          return;
+        }
+
         switch (msg.type) {
+          case 'action:ack':
+            settleAck(msg.ackId, { ok: msg.ok, applied: msg.applied, error: msg.error });
+            break;
+
           case 'room:state':
             setRoomState(msg.room);
             setQuizResults(msg.quizResults || {});
@@ -551,6 +625,8 @@ export function useClassroomSocket({
 
       ws.onclose = () => {
         setConnected(false);
+        // The live voice session lives on this connection: it ended with it.
+        realtimeListenersRef.current.forEach((fn) => fn({ type: 'rt:status', state: 'closed', reason: 'offline' }));
         if (unmountedRef.current) return;
         const delay = Math.min(4000, 600 + attempt * 500);
         attempt += 1;
@@ -596,5 +672,8 @@ export function useClassroomSocket({
     quickTestResult,
     announcement,
     send,
+    beginActionAcks,
+    waitForActionAcks,
+    onRealtime,
   };
 }

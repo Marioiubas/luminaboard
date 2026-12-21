@@ -1,0 +1,444 @@
+import WebSocket from 'ws';
+import type { VoiceAction } from '../../shared/types';
+import { VOICE_TOOLS, sanitizeVoiceStep, type VoiceTool } from '../../shared/voiceTools';
+import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
+import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
+import { REALTIME_PROMPT } from '../prompts/liveLesson';
+
+/**
+ * Phase 18: Lumina as one continuous voice session (Gemini Live). The teacher's microphone audio
+ * streams in, Lumina's voice streams out, and she acts through the same board tools as the
+ * planner. Every tool call is run on the teacher's screen and answered with what really happened
+ * (done, failed, not started, waiting for a yes), never with a guess.
+ *
+ * The API key stays on the server: the browser talks to this relay over the classroom socket.
+ */
+
+export const DEFAULT_LIVE_URL =
+  'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+export const DEFAULT_LIVE_MODEL = 'gemini-live-1';
+
+/** Tools that take a while (an AI call of their own): Lumina keeps talking while they run. */
+export const SLOW_TOOL_KINDS = new Set<string>([
+  'make_quiz',
+  'draw_diagram',
+  'make_interactive',
+  'lesson_handout',
+  'similar_exercise',
+  'solve_steps',
+  'lesson_summary',
+  'group_stickies',
+  'give_hint',
+]);
+
+/** Not offered to the live model: it speaks answers itself, and "none" is not an action. */
+const NOT_OFFERED = new Set<string>(['none', 'answer']);
+
+/** How long a tool's result is waited for before Lumina is told it is still running. */
+export const TOOL_WAIT_MS = 25_000;
+export const SLOW_TOOL_WAIT_MS = 100_000;
+/** No audio for this long: the session is closed (Gemini closes idle sessions itself at 120 s). */
+export const IDLE_CLOSE_MS = 100_000;
+/** Board updates are sent at most this often, and only when something changed. */
+export const CONTEXT_EVERY_MS = 3_000;
+/** Budget: units charged when the session starts, then every minute it stays open. */
+export const START_UNITS = 2;
+export const UNITS_PER_MINUTE = 1;
+
+type GeminiSchema = {
+  type: 'OBJECT' | 'STRING' | 'NUMBER' | 'INTEGER' | 'BOOLEAN' | 'ARRAY';
+  description?: string;
+  enum?: string[];
+  items?: GeminiSchema;
+  properties?: Record<string, GeminiSchema>;
+  required?: string[];
+};
+
+export interface GeminiFunctionDeclaration {
+  name: string;
+  description: string;
+  parameters?: GeminiSchema;
+  behavior?: 'BLOCKING' | 'NON_BLOCKING';
+}
+
+function paramSchema(p: NonNullable<VoiceTool['params']>[number]): GeminiSchema {
+  const s = p.spec;
+  const description = p.hint;
+  switch (s.type) {
+    case 'string':
+      return { type: 'STRING', ...(description ? { description } : {}) };
+    case 'number':
+      return { type: s.integer ? 'INTEGER' : 'NUMBER', description: [description, `${s.min}..${s.max}`].filter(Boolean).join('; ') };
+    case 'boolean':
+      return { type: 'BOOLEAN', ...(description ? { description } : {}) };
+    case 'enum':
+      return { type: 'STRING', enum: [...s.values], ...(description ? { description } : {}) };
+    case 'strings':
+      return { type: 'ARRAY', items: { type: 'STRING' }, ...(description ? { description } : {}) };
+  }
+}
+
+/** The board tools, in the shape Gemini Live expects, plus look_up (read-only, answered here). */
+export function buildRealtimeTools(): GeminiFunctionDeclaration[] {
+  const out: GeminiFunctionDeclaration[] = [];
+  for (const tool of VOICE_TOOLS) {
+    if (NOT_OFFERED.has(tool.kind)) continue;
+    const params = tool.params || [];
+    const decl: GeminiFunctionDeclaration = {
+      name: tool.kind,
+      description: `${tool.does}${tool.example ? ` (e.g. «${tool.example}»)` : ''}${tool.risk === 'destructive' ? ' Asks the teacher first.' : ''}`,
+      behavior: SLOW_TOOL_KINDS.has(tool.kind) ? 'NON_BLOCKING' : 'BLOCKING',
+    };
+    if (params.length) {
+      decl.parameters = {
+        type: 'OBJECT',
+        properties: Object.fromEntries(params.map((p) => [String(p.name), paramSchema(p)])),
+      };
+      const required = params.filter((p) => p.required).map((p) => String(p.name));
+      if (required.length) decl.parameters.required = required;
+    }
+    out.push(decl);
+  }
+  out.push({
+    name: 'look_up',
+    description: `Read details the board update does not have. kind is one of: ${VOICE_LOOKUPS.map((l) => `${l.kind} (${l.does})`).join('; ')}.`,
+    behavior: 'BLOCKING',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        kind: { type: 'STRING', enum: VOICE_LOOKUPS.map((l) => l.kind) },
+        query: { type: 'STRING', description: 'what to look for, or a student name' },
+        slide: { type: 'INTEGER', description: '1-based slide for read_board' },
+        minutes: { type: 'NUMBER', description: 'how far back for transcript' },
+      },
+      required: ['kind'],
+    },
+  });
+  return out;
+}
+
+/** What the session needs from the room it lives in. Kept as callbacks so tests can drive it. */
+export interface RealtimeHost {
+  /** To the teacher's screen. */
+  send(msg: RealtimeServerMessage): void;
+  /** Board summary as Lumina should see it now; the same refs resolve the next tool call. */
+  boardSummary(): { text: string; signature: string } | null | Promise<{ text: string; signature: string } | null>;
+  /** Checks and finishes one step against the board summary last sent (refs, names, solutions). */
+  finishStep(step: VoiceAction): Promise<VoiceAction[]>;
+  /** Runs read-only look-ups. */
+  lookUp(raw: unknown): string;
+  /** Counts AI use against the school; throws when the allowance is used up. */
+  charge(units: number): void;
+  /** The teacher's language, for the first instruction. */
+  language(): 'el' | 'en' | undefined;
+  log?(line: string): void;
+}
+
+export interface RealtimeOptions {
+  apiKey: string;
+  url?: string;
+  model?: string;
+  /** Tests shorten the waits. */
+  toolWaitMs?: number;
+  slowToolWaitMs?: number;
+  idleCloseMs?: number;
+  contextEveryMs?: number;
+}
+
+interface FunctionCall {
+  id: string;
+  name: string;
+  args?: Record<string, unknown>;
+}
+
+interface PendingTool {
+  callId: string;
+  name: string;
+  resolve: (r: RealtimeToolResult) => void;
+}
+
+type State = 'connecting' | 'live' | 'reconnecting' | 'closed';
+
+export function realtimeAvailable(): boolean {
+  return Boolean(process.env.GEMINI_LIVE_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
+}
+
+export class RealtimeSession {
+  private upstream: WebSocket | null = null;
+  private state: State = 'connecting';
+  private resumeHandle: string | undefined;
+  private lastAudioAt = Date.now();
+  private idleTimer: NodeJS.Timeout | null = null;
+  private minuteTimer: NodeJS.Timeout | null = null;
+  private contextTimer: NodeJS.Timeout | null = null;
+  private lastSignature = '';
+  /** Tool calls are run one at a time, in the order Lumina made them. */
+  private queue: Promise<void> = Promise.resolve();
+  private pending = new Map<string, PendingTool>();
+  private cancelled = new Set<string>();
+  /** Set when a call in the current turn did not finish: later calls in that turn are not started. */
+  private blockedBy: string | null = null;
+  private seq = 0;
+  private closedReason: string | undefined;
+
+  constructor(
+    private host: RealtimeHost,
+    private opts: RealtimeOptions
+  ) {}
+
+  get isOpen(): boolean {
+    return this.state !== 'closed';
+  }
+
+  start(): void {
+    try {
+      this.host.charge(START_UNITS);
+    } catch (err) {
+      this.host.send({ type: 'rt:status', state: 'unavailable', reason: err instanceof Error ? err.message : 'budget' });
+      this.state = 'closed';
+      return;
+    }
+    this.connect();
+    this.minuteTimer = setInterval(() => {
+      try {
+        this.host.charge(UNITS_PER_MINUTE);
+      } catch (err) {
+        this.stop(err instanceof Error ? err.message : 'budget');
+      }
+    }, 60_000);
+    this.idleTimer = setInterval(() => {
+      if (Date.now() - this.lastAudioAt > (this.opts.idleCloseMs ?? IDLE_CLOSE_MS)) this.stop('idle');
+    }, 5_000);
+    this.contextTimer = setInterval(() => this.pushContext(false), this.opts.contextEveryMs ?? CONTEXT_EVERY_MS);
+  }
+
+  private connect(): void {
+    const url = `${this.opts.url || process.env.GEMINI_LIVE_URL || DEFAULT_LIVE_URL}?key=${encodeURIComponent(this.opts.apiKey)}`;
+    const ws = new WebSocket(url);
+    this.upstream = ws;
+    this.host.send({ type: 'rt:status', state: this.state === 'reconnecting' ? 'reconnecting' : 'connecting' });
+    ws.on('open', () => {
+      const lang = this.host.language();
+      const setup: Record<string, unknown> = {
+        model: `models/${this.opts.model || process.env.GEMINI_LIVE_MODEL || DEFAULT_LIVE_MODEL}`,
+        generationConfig: { responseModalities: ['AUDIO'] },
+        systemInstruction: {
+          parts: [{ text: `${REALTIME_PROMPT}\n\nThe teacher's language: ${lang === 'en' ? 'English' : 'Greek'}.` }],
+        },
+        tools: [{ functionDeclarations: buildRealtimeTools() }],
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        contextWindowCompression: { slidingWindow: {} },
+        sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
+      };
+      ws.send(JSON.stringify({ setup }));
+    });
+    ws.on('message', (data) => {
+      let msg: Record<string, unknown>;
+      try {
+        msg = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      this.onUpstream(msg);
+    });
+    ws.on('close', (code, reason) => {
+      if (this.upstream !== ws) return;
+      this.upstream = null;
+      if (this.state === 'closed') return;
+      // A planned hand-over (GoAway) or a dropped line: pick the conversation up where it was.
+      if (this.resumeHandle && this.state !== 'connecting') {
+        this.state = 'reconnecting';
+        setTimeout(() => this.state !== 'closed' && this.connect(), 300);
+        return;
+      }
+      this.finish(String(reason || '') || `closed (${code})`, 'error');
+    });
+    ws.on('error', (err) => this.host.log?.(`[realtime] upstream error: ${err.message}`));
+  }
+
+  private onUpstream(msg: Record<string, unknown>): void {
+    if (msg.setupComplete) {
+      this.state = 'live';
+      this.host.send({ type: 'rt:status', state: 'live' });
+      this.lastSignature = '';
+      this.pushContext(true);
+      return;
+    }
+    const content = msg.serverContent as Record<string, unknown> | undefined;
+    if (content) {
+      const turn = content.modelTurn as { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> } | undefined;
+      for (const part of turn?.parts || []) {
+        if (part.inlineData?.data) this.host.send({ type: 'rt:audio', data: part.inlineData.data });
+      }
+      const heard = (content.inputTranscription as { text?: string } | undefined)?.text;
+      if (heard) this.host.send({ type: 'rt:transcript', who: 'teacher', text: heard });
+      const said = (content.outputTranscription as { text?: string } | undefined)?.text;
+      if (said) this.host.send({ type: 'rt:transcript', who: 'lumina', text: said });
+      if (content.interrupted) this.host.send({ type: 'rt:interrupted' });
+      if (content.turnComplete) {
+        this.host.send({ type: 'rt:turn_done' });
+        // A new turn starts fresh: an unfinished step only blocks the calls made with it.
+        this.blockedBy = null;
+      }
+    }
+    const call = msg.toolCall as { functionCalls?: FunctionCall[] } | undefined;
+    if (call?.functionCalls?.length) {
+      for (const fc of call.functionCalls) this.queue = this.queue.then(() => this.runCall(fc)).catch(() => undefined);
+    }
+    const cancel = msg.toolCallCancellation as { ids?: string[] } | undefined;
+    if (cancel?.ids?.length) {
+      for (const id of cancel.ids) this.cancelled.add(id);
+      this.host.send({ type: 'rt:tool_cancel', callIds: cancel.ids });
+    }
+    const resume = msg.sessionResumptionUpdate as { resumable?: boolean; newHandle?: string } | undefined;
+    if (resume?.resumable && resume.newHandle) this.resumeHandle = resume.newHandle;
+    if (msg.goAway && this.resumeHandle && this.upstream) {
+      // The server will end this connection soon: move to a fresh one now, with the same conversation.
+      const old = this.upstream;
+      this.state = 'reconnecting';
+      this.upstream = null;
+      old.close();
+      this.connect();
+    }
+  }
+
+  private respond(fc: FunctionCall, result: RealtimeToolResult): void {
+    if (this.cancelled.has(fc.id)) return;
+    const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
+    // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
+    if (SLOW_TOOL_KINDS.has(fc.name)) response.scheduling = 'WHEN_IDLE';
+    this.upstreamSend({ toolResponse: { functionResponses: [response] } });
+  }
+
+  private async runCall(fc: FunctionCall): Promise<void> {
+    if (this.state === 'closed' || this.cancelled.has(fc.id)) return;
+    if (fc.name === 'look_up') {
+      this.respond(fc, { status: 'done', summary: this.host.lookUp({ look: [fc.args || {}] }) || 'Nothing found.' });
+      return;
+    }
+    // An earlier step of this turn did not finish: this one may build on it, so it waits.
+    if (this.blockedBy && fc.name !== 'cancel' && fc.name !== 'undo') {
+      this.respond(fc, { status: 'not_started', summary: `Not started: “${this.blockedBy}” did not finish.` });
+      return;
+    }
+    const step = sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
+    if (step.kind === 'none') {
+      this.respond(fc, { status: 'failed', summary: step.reply || 'Not a board action.', error: 'invalid' });
+      return;
+    }
+    let steps: VoiceAction[];
+    try {
+      steps = await this.host.finishStep(step);
+    } catch (err) {
+      this.respond(fc, { status: 'failed', summary: 'Could not prepare that.', error: err instanceof Error ? err.message : 'error' });
+      this.blockedBy = fc.name;
+      return;
+    }
+    const failedStep = steps.find((s) => s.kind === 'none');
+    if (!steps.length || (failedStep && steps.every((s) => s.kind === 'none'))) {
+      this.respond(fc, { status: 'failed', summary: failedStep?.reply || 'Could not do that.' });
+      this.blockedBy = fc.name;
+      return;
+    }
+    const callId = `rt${++this.seq}`;
+    const wait = SLOW_TOOL_KINDS.has(fc.name) ? (this.opts.slowToolWaitMs ?? SLOW_TOOL_WAIT_MS) : (this.opts.toolWaitMs ?? TOOL_WAIT_MS);
+    const result = await new Promise<RealtimeToolResult>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(callId);
+        resolve({ status: 'running', summary: 'Still working on the teacher’s screen; no result yet.' });
+      }, wait);
+      this.pending.set(callId, {
+        callId,
+        name: fc.name,
+        resolve: (r) => {
+          clearTimeout(timer);
+          this.pending.delete(callId);
+          resolve(r);
+        },
+      });
+      this.host.send({ type: 'rt:tool_call', callId, name: fc.name, steps });
+    });
+    if (result.status !== 'done' && result.status !== 'needs_confirmation') this.blockedBy = fc.name;
+    this.respond(fc, result);
+    // The board changed: Lumina gets the new summary (and new refs) before her next call.
+    await this.sendContext(false).catch(() => undefined);
+  }
+
+  /** The teacher's screen reports what a tool call really did. */
+  toolResult(callId: string, result: RealtimeToolResult): void {
+    this.pending.get(callId)?.resolve(result);
+  }
+
+  audio(base64: string): void {
+    this.lastAudioAt = Date.now();
+    if (this.state !== 'live') return;
+    this.upstreamSend({ realtimeInput: { audio: { data: base64, mimeType: 'audio/pcm;rate=16000' } } });
+  }
+
+  /** The microphone paused: whatever was said so far is a finished turn. */
+  audioEnd(): void {
+    if (this.state === 'live') this.upstreamSend({ realtimeInput: { audioStreamEnd: true } });
+  }
+
+  /** Something changed that the board summary shows (a selection): send it without waiting. */
+  contextChanged(): void {
+    this.pushContext(false);
+  }
+
+  private pushContext(force: boolean): void {
+    void this.sendContext(force).catch(() => undefined);
+  }
+
+  private async sendContext(force: boolean): Promise<void> {
+    if (this.state !== 'live') return;
+    const board = await this.host.boardSummary();
+    if (!board || this.state !== 'live') return;
+    if (!force && board.signature === this.lastSignature) return;
+    this.lastSignature = board.signature;
+    // Background knowledge, not a question: Lumina reads it and does not answer it.
+    this.upstreamSend({
+      clientContent: {
+        turns: [{ role: 'user', parts: [{ text: `[Board update — do not reply to this]\n${board.text}` }] }],
+        turnComplete: false,
+      },
+    });
+  }
+
+  private upstreamSend(payload: unknown): void {
+    if (this.upstream?.readyState === WebSocket.OPEN) this.upstream.send(JSON.stringify(payload));
+  }
+
+  stop(reason = 'stopped'): void {
+    this.finish(reason, 'closed');
+  }
+
+  private finish(reason: string, state: 'closed' | 'error'): void {
+    if (this.state === 'closed') return;
+    this.state = 'closed';
+    this.closedReason = reason;
+    for (const t of [this.idleTimer, this.minuteTimer]) if (t) clearInterval(t);
+    if (this.contextTimer) clearInterval(this.contextTimer);
+    for (const p of [...this.pending.values()]) p.resolve({ status: 'cancelled', summary: 'The voice session ended.' });
+    const up = this.upstream;
+    this.upstream = null;
+    up?.close();
+    this.host.send({ type: 'rt:status', state, reason });
+  }
+
+  get reason(): string | undefined {
+    return this.closedReason;
+  }
+}
+
+/** Accepts only what a tool result may say; the browser is not trusted to shape the reply. */
+export function readToolResult(raw: unknown): RealtimeToolResult {
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const statuses = ['done', 'partial', 'failed', 'not_started', 'needs_confirmation', 'cancelled', 'running'] as const;
+  const status = statuses.includes(src.status as (typeof statuses)[number]) ? (src.status as RealtimeToolResult['status']) : 'failed';
+  const out: RealtimeToolResult = { status, summary: typeof src.summary === 'string' ? src.summary.slice(0, 300) : '' };
+  if (typeof src.error === 'string') out.error = src.error.slice(0, 200);
+  if (Array.isArray(src.created)) out.created = src.created.filter((x): x is string => typeof x === 'string').slice(0, 20).map((x) => x.slice(0, 80));
+  return out;
+}
+

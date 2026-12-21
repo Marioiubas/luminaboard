@@ -3035,4 +3035,21 @@ export const el: Record<string, string> = {
   'Nothing was changed. Say it again on this slide.': 'Δεν άλλαξε τίποτα. Πες το ξανά σε αυτή τη διαφάνεια.',
   'Stopped': 'Σταμάτησα',
   'Stopping after this step…': 'Σταματώ μετά από αυτό το βήμα…',
+  // Phase 18
+  'Not started: step {i} is still running': 'Δεν ξεκίνησε: το βήμα {i} τρέχει ακόμα',
+  '{title}: not confirmed ({why})': '{title}: δεν επιβεβαιώθηκε ({why})',
+  '{title}: nothing changed': '{title}: δεν άλλαξε τίποτα',
+  'That': 'Αυτό',
+  'refused': 'απορρίφθηκε',
+  'no confirmation': 'καμία επιβεβαίωση',
+  'offline': 'χωρίς σύνδεση',
+  // Phase 18: live voice with Lumina
+  'Connecting to Lumina…': 'Σύνδεση με τη Λούμινα…',
+  'Talking with Lumina': 'Μιλάτε με τη Λούμινα',
+  'Reconnecting…': 'Επανασύνδεση…',
+  'Live voice isn’t set up on this server': 'Η ζωντανή φωνή δεν έχει ρυθμιστεί σε αυτόν τον διακομιστή',
+  'Live voice stopped. Try again.': 'Η ζωντανή φωνή σταμάτησε. Δοκιμάστε ξανά.',
+  'Talk with Lumina': 'Μιλήστε με τη Λούμινα',
+  'Stop talking': 'Τέλος συνομιλίας',
+  'You': 'Εσείς',
 };

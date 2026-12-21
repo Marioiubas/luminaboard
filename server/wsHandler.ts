@@ -6,6 +6,8 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
 import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
+import { noteAckEffect, runWithAck } from './actionAck';
+import { isTrackedAction } from '../shared/actionAck';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -16,6 +18,14 @@ import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
 import { getTeacherPrefs } from './schoolMemory';
+import { RealtimeSession, readToolResult } from './ai/liveSession';
+import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
+import { finishVoiceSteps } from './ai/voiceCommandEngine';
+import { runVoiceLookups } from './ai/voiceLookups';
+import { readVoiceLookups } from '../shared/voiceLookups';
+import { chargeAICall } from './aiContext';
+import { RT_MAX_AUDIO_B64 } from '../shared/realtime';
+import { createHash } from 'node:crypto';
 
 const MAX_WS_PER_IP = 60;
 
@@ -63,6 +73,9 @@ type VoicePlan = ReturnType<typeof interpretVoiceCommand>;
 const voicePreviews = new WeakMap<WebSocket, Array<{ key: string; at: number; promise: VoicePlan; abort: AbortController }>>();
 /** Commands still being planned for each teacher, so one can be cancelled (and its AI calls stopped). */
 const voiceInFlight = new WeakMap<WebSocket, Map<string, AbortController>>();
+/** Phase 18: the teacher's live voice session (Gemini Live), one per teacher socket. */
+const realtimeSessions = new Map<WebSocket, RealtimeSession>();
+const realtimeSelection = new WeakMap<WebSocket, string[]>();
 /** The server gives up on a command after this, a little before the teacher's screen does (18 s). */
 export const VOICE_SERVER_DEADLINE_MS = VOICE_COMMAND_BUDGET_MS + 1500;
 /** Same words = same plan: case, accents, punctuation and spacing don't matter. */
@@ -161,6 +174,69 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
     })));
   }
+  /**
+   * Phase 18: starts the teacher's live voice session. Lumina sees the board as the planner does
+   * (same summary, same refs), and each tool call is finished on the server, then run and
+   * confirmed on the teacher's screen.
+   */
+  function startRealtime(ws: WebSocket, roomCode: string): void {
+    const apiKey = process.env.GEMINI_LIVE_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+      send(ws, { type: 'rt:status', state: 'unavailable', reason: 'Live voice needs a Gemini API key on the server.' });
+      return;
+    }
+    realtimeSessions.get(ws)?.stop('restarted');
+    // One live session per room: a second teacher screen takes it over.
+    for (const sock of roomSockets.get(roomCode) || []) {
+      if (sock !== ws) realtimeSessions.get(sock)?.stop('Another screen started live voice.');
+    }
+    let lastCtx: VoiceBoardContext | null = null;
+    const aiCtx = () => roomManager.getAIContext(roomCode);
+    const session = new RealtimeSession(
+      {
+        send: (m) => send(ws, m),
+        boardSummary: async () => {
+          const room = roomManager.getRoom(roomCode);
+          if (!room) return null;
+          const page = room.pages.find((p) => p.id === room.currentPageId);
+          const handwriting = page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), 0) : undefined;
+          const ctx = buildVoiceContext(room, {
+            selectedIds: realtimeSelection.get(ws),
+            handwriting,
+            slideTimes: roomManager.getSlideTimes(roomCode),
+          });
+          lastCtx = ctx;
+          return { text: ctx.text, signature: createHash('sha1').update(ctx.text).digest('base64') };
+        },
+        finishStep: async (step) => {
+          const room = roomManager.getRoom(roomCode);
+          if (!room) return [];
+          const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(ws) });
+          return runWithAIContext(aiCtx(), () =>
+            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx)
+          );
+        },
+        lookUp: (raw) => {
+          const room = roomManager.getRoom(roomCode);
+          const looks = readVoiceLookups(raw);
+          if (!room || !looks.length) return 'Nothing to look up.';
+          return runWithAIContext(aiCtx(), () =>
+            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) })
+          );
+        },
+        charge: (units) => runWithAIContext(aiCtx(), () => chargeAICall(units)),
+        language: () => {
+          const lang = roomManager.getRoom(roomCode)?.language;
+          return lang === 'en' ? 'en' : 'el';
+        },
+        log: (line) => console.warn(line),
+      },
+      { apiKey }
+    );
+    realtimeSessions.set(ws, session);
+    session.start();
+    if (!session.isOpen) realtimeSessions.delete(ws);
+  }
   /** The preview plan for exactly these words, if one started in the last few seconds. */
   function takeVoicePreview(ws: WebSocket, text: string): { promise: VoicePlan; abort: AbortController } | undefined {
     const list = voicePreviews.get(ws);
@@ -172,6 +248,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function send(ws: WebSocket, msg: ServerWSMessage): void {
+    if (msg.type !== 'action:ack') noteAckEffect(msg.type === 'room:error' ? msg.message || 'refused' : undefined);
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(translateFields(languageFor(ws), msg)));
     }
@@ -186,6 +263,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
+    noteAckEffect();
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
     const payload = JSON.stringify(msg);
@@ -218,6 +296,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
 
   /** Sends the sketch to everyone else in the room: full to teachers, filtered to students. */
   function broadcastSketch(roomCode: string, sketch: SketchState | null, excludeWs?: WebSocket): void {
+    noteAckEffect();
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
     const full = JSON.stringify({ type: 'sketch:updated', sketch } satisfies ServerWSMessage);
@@ -240,6 +319,15 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         send(ws, { type: 'room:error', message: 'Malformed WebSocket JSON payload.' });
         return;
       }
+      // Phase 18: a change Lumina made carries an ack id; answer with what it actually did.
+      const ackId = (msg as { ackId?: unknown }).ackId;
+      if (typeof ackId === 'string' && ackId.length <= 64 && isTrackedAction(msg.type)) {
+        runWithAck((r) => send(ws, { type: 'action:ack', ackId, ...r }), () => handleMessage(msg));
+        return;
+      }
+      handleMessage(msg);
+    });
+    const handleMessage = (msg: ClientWSMessage) => {
 
       if (msg.type === 'room:join') {
         const joinLang = normalizeLessonLanguage(msg.lang);
@@ -922,6 +1010,39 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           void runWithAIContext(roomManager.getAIContext(roomCode), () => readHandwriting(roomCode, page.id, msg.key, msg.image));
           break;
         }
+        case 'rt:start': {
+          if (!isTeacher) return;
+          startRealtime(ws, roomCode);
+          break;
+        }
+        case 'rt:stop': {
+          realtimeSessions.get(ws)?.stop('stopped');
+          realtimeSessions.delete(ws);
+          break;
+        }
+        case 'rt:audio': {
+          if (typeof msg.data !== 'string' || msg.data.length > RT_MAX_AUDIO_B64) return;
+          realtimeSessions.get(ws)?.audio(msg.data);
+          break;
+        }
+        case 'rt:audio_end': {
+          realtimeSessions.get(ws)?.audioEnd();
+          break;
+        }
+        case 'rt:tool_result': {
+          if (typeof msg.callId !== 'string') return;
+          realtimeSessions.get(ws)?.toolResult(msg.callId.slice(0, 32), readToolResult(msg.result));
+          break;
+        }
+        case 'rt:context': {
+          if (!isTeacher) return;
+          realtimeSelection.set(
+            ws,
+            Array.isArray(msg.selectedIds) ? msg.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80)) : []
+          );
+          realtimeSessions.get(ws)?.contextChanged();
+          break;
+        }
         case 'live:command_cancel': {
           // "Cancel" on the card, the teacher's screen giving up, or «Λούμινα, άκυρο»: stop the
           // planning and every AI call it started. id "*" stops all of this teacher's commands.
@@ -1367,9 +1488,11 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           break;
         }
       }
-    });
+    };
 
     ws.on('close', () => {
+      realtimeSessions.get(ws)?.stop('disconnected');
+      realtimeSessions.delete(ws);
       voicePreviews.get(ws)?.forEach((p) => p.abort.abort(new DOMException('Disconnected', 'AbortError')));
       voicePreviews.delete(ws);
       voiceInFlight.get(ws)?.forEach((c) => c.abort(new DOMException('Disconnected', 'AbortError')));
@@ -1472,6 +1595,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function broadcastExceptSender(roomCode: string, sender: WebSocket, payload: ServerWSMessage) {
+    noteAckEffect();
     const set = roomSockets.get(roomCode);
     if (!set) return;
     const raw = JSON.stringify(payload);
@@ -1483,6 +1607,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function sendToClientInRoom(roomCode: string, targetClientId: string, payload: ServerWSMessage) {
+    noteAckEffect();
     const set = roomSockets.get(roomCode);
     if (!set) return;
     const raw = JSON.stringify(payload);
