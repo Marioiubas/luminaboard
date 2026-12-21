@@ -43,6 +43,10 @@ export function elementBox(el: BoardElement): { x: number; y: number; w: number;
 }
 
 /** "top-left", "center", … for where a box sits on the slide. */
+/** Items listed in full, and listed at all (short), for the open slide. */
+const MAX_DETAILED = 40;
+const MAX_LISTED = 120;
+
 export function placeName(box: { x: number; y: number; w: number; h: number }): string {
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
@@ -95,7 +99,7 @@ export function describeElement(el: BoardElement): string {
 
 export function buildVoiceContext(
   room: RoomState,
-  extra: { recent?: string[]; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
+  extra: { recent?: string[]; selectedIds?: string[]; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
 ): VoiceBoardContext {
   const lines: string[] = [];
   const elementRefs = new Map<string, string>();
@@ -115,17 +119,29 @@ export function buildVoiceContext(
     const items = boxed.filter((x) => x.el.kind !== 'stroke');
     const strokes = boxed.length - items.length;
     items.sort((a, b) => (Math.abs(a.box.y - b.box.y) < 40 ? a.box.x - b.box.x : a.box.y - b.box.y));
-    if (!items.length) lines.push(strokes ? `Open slide: only handwriting (${strokes} pen strokes).` : 'Open slide: empty.');
+    // Handwriting is placed, not just counted: "the pen work at top-left" then has a meaning.
+    const inkAt = new Map<string, number>();
+    boxed.filter((x) => x.el.kind === 'stroke').forEach((x) => inkAt.set(placeName(x.box), (inkAt.get(placeName(x.box)) || 0) + 1));
+    const inkLine = strokes
+      ? `Handwriting (${strokes} pen strokes): ${[...inkAt].sort((a, b) => b[1] - a[1]).map(([where, n]) => `${n} at ${where}`).join(', ')}. Its words are not known.`
+      : '';
+    const selected = new Set(extra.selectedIds || []);
+    if (!items.length) lines.push(strokes ? `Open slide: only handwriting. ${inkLine}` : 'Open slide: empty.');
     else {
       lines.push(`Items on the open slide (in reading order; newest is marked):`);
       const newest = items.reduce((a, b) => (b.el.createdAt > a.el.createdAt ? b : a), items[0]);
-      items.slice(0, 30).forEach((x, i) => {
+      const picked: string[] = [];
+      items.slice(0, MAX_LISTED).forEach((x, i) => {
         const ref = `#${i + 1}`;
         elementRefs.set(ref, x.el.id);
-        lines.push(`${ref} ${describeElement(x.el)} at ${placeName(x.box)}${x === newest ? ' (newest)' : ''}`);
+        if (selected.has(x.el.id)) picked.push(ref);
+        // The first ones in full; the rest short, so a busy slide still fits.
+        const what = i < MAX_DETAILED ? describeElement(x.el) : short(describeElement(x.el), 40);
+        lines.push(`${ref} ${what} at ${placeName(x.box)}${x === newest ? ' (newest)' : ''}${selected.has(x.el.id) ? ' (SELECTED)' : ''}`);
       });
-      if (items.length > 30) lines.push(`…and ${items.length - 30} more items.`);
-      if (strokes) lines.push(`Plus ${strokes} handwritten pen strokes.`);
+      if (items.length > MAX_LISTED) lines.push(`…and ${items.length - MAX_LISTED} more items.`);
+      if (inkLine) lines.push(inkLine);
+      if (picked.length) lines.push(`The teacher has selected ${picked.join(', ')}: "this", "that", "it" mean ${picked.length === 1 ? 'it' : 'them'}.`);
     }
     const pins = room.confusionPins.filter((p) => p.pageId === page.id && !p.resolved).length;
     if (pins) lines.push(`Students marked ${pins} confusing spot${pins === 1 ? '' : 's'} on this slide.`);

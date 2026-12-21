@@ -42,3 +42,4 @@ To change a prompt:
 | `hint@2026-12-21.1` | New: one hint or first step for a problem, never the final answer. |
 | `voice-commands@2026-12-21.3` | Phase 15: new tools `convert_units` (the model never converts units itself) and `lesson_summary`; lesson and slide time are answered from the summary's "Lesson time" line instead of a look-up round. |
 | `summary@2026-12-21.1` | New: the lesson so far as 3–6 short points and a slide title, from what the teacher said, the lesson notes and the slide titles; nothing that was not covered. |
+| `voice-commands@2026-12-21.4` | Phase 16: up to 10 steps per command (was 5); "this/that/it" means the item the teacher selected (marked SELECTED in the board list) before the newest item. |

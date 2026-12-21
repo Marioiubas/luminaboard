@@ -71,7 +71,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   if (/^(yes|yeah|yep|confirm|confirmed|do it|go ahead|send it|ok send it|okay send it|share it|correct)$/.test(t)) {
     return { kind: 'confirm' };
   }
-  if (/^(no|nope|cancel|cancel that|never ?mind|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
+  if (/^(no|nope|cancel|cancel that|never ?mind|stop|stop it|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
   if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
@@ -202,6 +202,8 @@ export interface VoiceCommandRequest {
   openArtifactTitle?: string;
   pendingConfirmation?: string;
   recent?: string[];
+  /** What the teacher has selected on the open slide (element ids). */
+  selectedIds?: string[];
   /** Names of students who answered the quiz shown to the class. */
   quizSubmitters?: string[];
   /** Phase 12: heard during the lesson without «Λούμινα»; the AI decides who it was for. */
@@ -273,19 +275,25 @@ type AIRaw = Record<string, unknown>;
  * One planner call, plus at most one more when the AI first asks to look something up
  * ({"look":[...]}): the server runs the read-only look-ups and asks again with the results.
  */
+/** Longest a command may take on the server, both planner calls included. */
+export const VOICE_COMMAND_BUDGET_MS = 14000;
+
 async function askPlanner(
   systemPrompt: string,
   userPrompt: string,
   req: VoiceCommandRequest
 ): Promise<{ raw: AIRaw; providerUsed: string | null; looked: string[] } | null> {
+  // One deadline for the whole command, look-up round included, so the answer (or a clear
+  // "took too long") always arrives before the teacher's screen gives up on it.
+  const deadline = Date.now() + VOICE_COMMAND_BUDGET_MS;
   const ask = (prompt: string) =>
     runConfiguredJsonAI({
       memory: false, // planning board actions needs no memory, and this call must stay fast
       systemPrompt,
       userPrompt: prompt,
-      maxTokens: 800,
+      maxTokens: 1400,
       fast: true,
-      timeoutMs: 9000,
+      timeoutMs: Math.max(1500, Math.min(9000, deadline - Date.now())),
     });
   const first = await ask(userPrompt);
   if (!first) return null;
@@ -338,7 +346,11 @@ async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: 
       }
     })
   );
-  return done.flat();
+  const out = done.flat();
+  // In a plan, a step that came back as `none` (its item or student isn't there, its engine
+  // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
+  if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
+  return out;
 }
 
 /** The AI's "who was this for" answer, checked. Unknown means "not for Lumina". */
@@ -385,7 +397,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
   }
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -451,7 +463,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,

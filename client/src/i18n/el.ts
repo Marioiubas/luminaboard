@@ -3021,4 +3021,18 @@ export const el: Record<string, string> = {
   "Unit conversions, worked out exactly": "Μετατροπές μονάδων, με ακρίβεια",
   "Lumina, sum up the lesson so far": "Λούμινα, κάνε μια σύνοψη του μαθήματος μέχρι τώρα",
   "Key points on a new slide, from what you said": "Τα βασικά σημεία σε νέα διαφάνεια, από όσα είπατε",
+  // Phase 16
+  'Nothing was changed. Check the connection and try again.': 'Δεν άλλαξε τίποτα. Έλεγξε τη σύνδεση και δοκίμασε ξανά.',
+  'Not started': 'Δεν ξεκίνησε',
+  'Couldn’t do that part': 'Αυτό το κομμάτι δεν έγινε',
+  'Step {i} of {n}…': 'Βήμα {i} από {n}…',
+  'Step {i}': 'Βήμα {i}',
+  'Did {done} of {n} steps; {k} still working': 'Έγιναν {done} από {n} βήματα· {k} ακόμη σε εξέλιξη',
+  'Stopped after {done} of {n} steps': 'Σταμάτησα μετά από {done} από {n} βήματα',
+  'Stopped. Nothing was done.': 'Σταμάτησα. Δεν έγινε τίποτα.',
+  'Stopped. Nothing was changed.': 'Σταμάτησα. Δεν άλλαξε τίποτα.',
+  'You moved to another slide while I was planning': 'Άλλαξες διαφάνεια όσο το σχεδίαζα',
+  'Nothing was changed. Say it again on this slide.': 'Δεν άλλαξε τίποτα. Πες το ξανά σε αυτή τη διαφάνεια.',
+  'Stopped': 'Σταμάτησα',
+  'Stopping after this step…': 'Σταματώ μετά από αυτό το βήμα…',
 };

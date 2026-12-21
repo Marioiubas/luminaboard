@@ -1108,6 +1108,11 @@ export type ClientWSMessage =
       context?: VoiceCommandContext;
     }
   | {
+      /** Stop planning a command (and its AI calls): the teacher cancelled, or their screen gave up. "*" stops all. */
+      type: 'live:command_cancel';
+      id: string;
+    }
+  | {
       type: 'board:page_delete';
       pageId: string;
     }
@@ -1944,6 +1949,8 @@ export type VoiceActionKind =
 
 export interface VoiceAction {
   kind: VoiceActionKind;
+  /** A step of a plan that could not be done (unknown tool, missing detail, over the step limit). */
+  failed?: boolean;
   /** go_to_slide: 1-based slide number. */
   slideNumber?: number;
   /** new_slide: optional title. */
@@ -2029,6 +2036,8 @@ export interface VoiceCommandContext {
   recent?: string[];
   /** Overheard sentences: the last few lesson sentences before this one, oldest first. */
   speech?: string[];
+  /** Phase 16: what the teacher has selected on the open slide, so "this" has a target. */
+  selectedIds?: string[];
 }
 
 export interface VoiceCommandResult {
@@ -2053,6 +2062,10 @@ export interface VoiceCommandResult {
   offer?: VoiceAction;
   /** What Lumina looked up before deciding (read-only tools), e.g. ["quiz_results"]. */
   looked?: string[];
+  /** The slide the plan was made for, so a plan that arrives after the teacher moved on is not run on another slide. */
+  pageId?: string;
+  /** The command was cancelled (by the teacher, or because it took too long); nothing was planned. */
+  cancelled?: boolean;
 }
 
 /** Where a spoken quick test goes: the teacher's (projected) screen, or every student's device. */

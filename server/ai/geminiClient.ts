@@ -8,6 +8,8 @@ export async function generateWithGemini(params: {
   imageBase64?: string;
   maxOutputTokens?: number;
   thinkingLevel?: 'low' | 'medium' | 'high';
+  /** Ends the request (timeout or cancelled command). */
+  signal?: AbortSignal;
 }): Promise<Record<string, unknown>> {
   const {
     apiKey,
@@ -50,6 +52,7 @@ export async function generateWithGemini(params: {
 
   const response = await fetch(endpoint, {
     method: 'POST',
+    signal: params.signal,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,

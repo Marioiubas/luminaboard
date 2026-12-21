@@ -10,6 +10,9 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  // Phase 16
+  'Cancelled. Nothing was changed.': 'Ακυρώθηκε. Δεν άλλαξε τίποτα.',
+  'That took too long, so I stopped. Nothing was changed. Try again.': 'Άργησε πολύ, οπότε σταμάτησα. Δεν άλλαξε τίποτα. Δοκίμασε ξανά.',
   'The sketch is too big to share. Remove some parts and try again.': 'Το σχέδιο είναι πολύ μεγάλο για να μοιραστεί. Αφαιρέστε κάποια κομμάτια και δοκιμάστε ξανά.',
   // Accounts
   'Sign in to confirm your email.': 'Συνδεθείτε για να επιβεβαιώσετε το email σας.',
@@ -166,6 +169,7 @@ const EL_EXACT: Record<string, string> = {
 
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */
 const EL_TEMPLATES: Array<[string, string]> = [
+  ['I did the first {n} steps. Say the rest again.', 'Έκανα τα πρώτα {n} βήματα. Πες ξανά τα υπόλοιπα.'],
   ['I couldn’t read the function “{f}”.', 'Δεν κατάλαβα τη συνάρτηση «{f}».'],
   ['I couldn’t read “{f}”.', 'Δεν κατάλαβα το «{f}».'],
   ['No student called “{name}” is connected.', 'Δεν είναι συνδεδεμένος μαθητής με όνομα «{name}».'],

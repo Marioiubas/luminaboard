@@ -102,6 +102,8 @@ export interface CaptureResult {
 }
 
 export interface WhiteboardCanvasHandle {
+  /** The element the teacher has selected, if any ("Lumina, make this red"). */
+  getSelectedId: () => string | null;
   captureCompositePng: (rect?: SelectionRect, maxWidth?: number) => CaptureResult;
   /** The part of the board the teacher can see, in board coordinates. */
   getViewRect: () => SelectionRect;
@@ -555,6 +557,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         captureCompositePng,
         getViewRect,
         getView: () => ({ zoom, pan }),
+        getSelectedId: () => selectedId,
         setView: (view: { zoom: number; pan: Point }) => {
           setZoom(Math.max(0.5, Math.min(2.5, view.zoom)));
           setPan(view.pan);
@@ -571,7 +574,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           });
         },
       }),
-      [captureCompositePng, getViewRect, zoom, pan, boxSize, baseOffsetX, baseOffsetY, fitScale]
+      [captureCompositePng, getViewRect, zoom, pan, boxSize, baseOffsetX, baseOffsetY, fitScale, selectedId]
     );
 
     useEffect(() => {

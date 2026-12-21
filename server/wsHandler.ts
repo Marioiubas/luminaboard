@@ -6,7 +6,9 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
-import { interpretVoiceCommand } from './ai/voiceCommandEngine';
+import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
+import { isAbortError, withAbortSignal } from './ai/abortScope';
+import { MAX_VOICE_COMMAND_CHARS } from '../shared/voiceTools';
 import type { VoiceQuizData } from './ai/voiceLookups';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
@@ -56,7 +58,11 @@ const quickTestLog = new Map<string, number[]>();
 /** How long a plan started from a command preview may be reused by the final words. */
 const VOICE_PREVIEW_TTL_MS = 5000;
 type VoicePlan = ReturnType<typeof interpretVoiceCommand>;
-const voicePreviews = new WeakMap<WebSocket, Array<{ key: string; at: number; promise: VoicePlan }>>();
+const voicePreviews = new WeakMap<WebSocket, Array<{ key: string; at: number; promise: VoicePlan; abort: AbortController }>>();
+/** Commands still being planned for each teacher, so one can be cancelled (and its AI calls stopped). */
+const voiceInFlight = new WeakMap<WebSocket, Map<string, AbortController>>();
+/** The server gives up on a command after this, a little before the teacher's screen does (18 s). */
+export const VOICE_SERVER_DEADLINE_MS = VOICE_COMMAND_BUDGET_MS + 1500;
 /** Same words = same plan: case, accents, punctuation and spacing don't matter. */
 export function voicePreviewKey(text: string): string {
   return text
@@ -119,18 +125,22 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     text: string,
     ctx: VoiceCommandContext,
     overheard: boolean,
-    followAlong: boolean
+    followAlong: boolean,
+    signal: AbortSignal
   ): ReturnType<typeof interpretVoiceCommand> | undefined {
     const current = roomManager.getRoom(roomCode);
     if (!current) return undefined;
     const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
-    return runWithAIContext(roomManager.getAIContext(roomCode), () => interpretVoiceCommand({
+    return runWithAIContext(roomManager.getAIContext(roomCode), () => withAbortSignal(signal, () => interpretVoiceCommand({
       text,
       room: current,
       openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
       pendingConfirmation: typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
       recent: Array.isArray(ctx.recent)
         ? ctx.recent.filter((r): r is string => typeof r === 'string').slice(-3).map((r) => r.slice(0, 120))
+        : undefined,
+      selectedIds: Array.isArray(ctx.selectedIds)
+        ? ctx.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80))
         : undefined,
       quizSubmitters:
         shown?.kind === 'quiz'
@@ -144,16 +154,16 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       quiz: latestQuiz(roomCode, current),
       pollChoices: roomManager.getPollChoices(roomCode),
       slideTimes: roomManager.getSlideTimes(roomCode),
-    }));
+    })));
   }
   /** The preview plan for exactly these words, if one started in the last few seconds. */
-  function takeVoicePreview(ws: WebSocket, text: string): ReturnType<typeof interpretVoiceCommand> | undefined {
+  function takeVoicePreview(ws: WebSocket, text: string): { promise: VoicePlan; abort: AbortController } | undefined {
     const list = voicePreviews.get(ws);
     if (!list?.length) return undefined;
     const key = voicePreviewKey(text);
     const hit = list.find((p) => p.key === key && Date.now() - p.at < VOICE_PREVIEW_TTL_MS);
     voicePreviews.set(ws, list.filter((p) => p !== hit));
-    return hit?.promise;
+    return hit;
   }
 
   function send(ws: WebSocket, msg: ServerWSMessage): void {
@@ -821,7 +831,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         case 'live:command': {
           if (!isTeacher) return;
           if (typeof msg.text !== 'string' || typeof msg.id !== 'string') return;
-          const text = msg.text.trim().slice(0, 300);
+          const text = msg.text.trim().slice(0, MAX_VOICE_COMMAND_CHARS);
           const id = msg.id.slice(0, 64);
           const started = Date.now();
           const overheard = msg.overheard === true;
@@ -830,69 +840,85 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           // A plan started from the preview of these same words is reused: it began while the teacher
           // was still talking, and it already counted against the command budget.
           const early = !overheard ? takeVoicePreview(ws, text) : undefined;
+          const reply = (result: Omit<NonNullable<Extract<ServerWSMessage, { type: 'live:command_result' }>['result']>, 'id' | 'heard' | 'latencyMs'>) =>
+            send(ws, { type: 'live:command_result', result: { id, heard: text, latencyMs: Date.now() - started, ...result } });
           if (!overheard && !early && !allowVoiceCommand(roomCode)) {
-            send(ws, {
-              type: 'live:command_result',
-              result: {
-                id,
-                heard: text,
-                action: { kind: 'none', reply: 'Too many commands at once. Try again in a moment.' },
-                source: 'rules',
-                latencyMs: 0,
-                providerUsed: null,
-              },
-            });
+            reply({ action: { kind: 'none', reply: 'Too many commands at once. Try again in a moment.' }, source: 'rules', providerUsed: null });
             return;
           }
           const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
-          const planned = early || planVoiceCommand(roomCode, text, ctx, overheard, overheard && msg.followAlong === true);
-          if (!planned) return;
+          // The slide the plan is made for: a plan arriving after the teacher moved on is not run elsewhere.
+          const pageId = roomManager.getRoom(roomCode)?.currentPageId;
+          const abort = early?.abort || new AbortController();
+          const deadline = setTimeout(() => abort.abort(new DOMException('Took too long', 'TimeoutError')), VOICE_SERVER_DEADLINE_MS);
+          const inFlight = voiceInFlight.get(ws) || new Map<string, AbortController>();
+          voiceInFlight.set(ws, inFlight);
+          inFlight.set(id, abort);
+          const planned = early?.promise || planVoiceCommand(roomCode, text, ctx, overheard, overheard && msg.followAlong === true, abort.signal);
+          if (!planned) {
+            clearTimeout(deadline);
+            inFlight.delete(id);
+            return;
+          }
           planned
             .then(({ steps, say, source, providerUsed, addressee, offer, looked }) => {
-              send(ws, {
-                type: 'live:command_result',
-                result: {
-                  id,
-                  heard: text,
-                  action: steps[0],
-                  steps: steps.length > 1 ? steps : undefined,
-                  say,
-                  source,
-                  providerUsed,
-                  addressee,
-                  offer,
-                  looked,
-                  latencyMs: Date.now() - started,
-                  ...(early ? { early: true } : {}),
-                },
+              // Cancelled while the answer was on its way: the teacher already moved on.
+              if (abort.signal.aborted) throw abort.signal.reason;
+              reply({
+                action: steps[0],
+                steps: steps.length > 1 ? steps : undefined,
+                say,
+                source,
+                providerUsed,
+                addressee,
+                offer,
+                looked,
+                pageId,
+                ...(early ? { early: true } : {}),
               });
             })
             .catch((err: unknown) => {
+              if (abort.signal.aborted || isAbortError(err)) {
+                const cancelled = (abort.signal.reason as { name?: string } | undefined)?.name === 'AbortError';
+                if (overheard) return;
+                reply(
+                  cancelled
+                    ? { action: { kind: 'none', reply: 'Cancelled. Nothing was changed.' }, source: 'ai', providerUsed: null, cancelled: true }
+                    : { action: { kind: 'none', reply: 'That took too long, so I stopped. Nothing was changed. Try again.' }, source: 'ai', providerUsed: null, error: 'Timed out' }
+                );
+                return;
+              }
               console.warn('[voice] command failed:', err instanceof Error ? err.message : err);
-              send(ws, {
-                type: 'live:command_result',
-                result: {
-                  id,
-                  heard: text,
-                  action: {
-                    kind: 'none',
-                    reply:
-                      err instanceof AIUnavailableError
-                        ? err.message
-                        : 'Lumina could not reach the AI. Try again or use the buttons.',
-                  },
-                  source: 'ai',
-                  providerUsed: null,
-                  latencyMs: Date.now() - started,
-                  error: 'AI unavailable',
+              reply({
+                action: {
+                  kind: 'none',
+                  reply: err instanceof AIUnavailableError ? err.message : 'Lumina could not reach the AI. Try again or use the buttons.',
                 },
+                source: 'ai',
+                providerUsed: null,
+                error: 'AI unavailable',
               });
+            })
+            .finally(() => {
+              clearTimeout(deadline);
+              inFlight.delete(id);
             });
+          break;
+        }
+        case 'live:command_cancel': {
+          // "Cancel" on the card, the teacher's screen giving up, or «Λούμινα, άκυρο»: stop the
+          // planning and every AI call it started. id "*" stops all of this teacher's commands.
+          if (!isTeacher || typeof msg.id !== 'string') return;
+          const inFlight = voiceInFlight.get(ws);
+          if (!inFlight) return;
+          for (const [cid, ctrl] of inFlight) {
+            if (msg.id === '*' || cid === msg.id) ctrl.abort(new DOMException('Cancelled', 'AbortError'));
+          }
           break;
         }
         case 'live:command_preview': {
           if (!isTeacher || typeof msg.text !== 'string') return;
-          const text = msg.text.trim().slice(0, 300);
+          const text = msg.text.trim().slice(0, MAX_VOICE_COMMAND_CHARS);
           if (text.split(/\s+/).length < 2) return;
           const list = voicePreviews.get(ws) || [];
           const key = voicePreviewKey(text);
@@ -902,10 +928,18 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (list.length && now - list[list.length - 1].at < 400) return;
           if (!allowVoiceCommand(roomCode)) return;
           const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
-          const promise = planVoiceCommand(roomCode, text, ctx, false, false);
+          const abort = new AbortController();
+          const promise = planVoiceCommand(roomCode, text, ctx, false, false, abort.signal);
           if (!promise) return;
           promise.catch(() => undefined); // a preview nobody claims must not crash on failure
-          voicePreviews.set(ws, [...list.filter((p) => now - p.at < VOICE_PREVIEW_TTL_MS).slice(-2), { key, at: now, promise }]);
+          // A preview nobody claims stops its AI calls once it can no longer be reused.
+          const entry = { key, at: now, promise, abort };
+          setTimeout(() => {
+            if ((voicePreviews.get(ws) || []).includes(entry)) abort.abort(new DOMException('Unused preview', 'AbortError'));
+          }, VOICE_PREVIEW_TTL_MS + 100);
+          const kept = list.filter((p) => now - p.at < VOICE_PREVIEW_TTL_MS).slice(-2);
+          for (const p of list) if (!kept.includes(p)) p.abort.abort(new DOMException('Unused preview', 'AbortError'));
+          voicePreviews.set(ws, [...kept, entry]);
           break;
         }
         case 'live:quick_test': {
@@ -1319,7 +1353,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     });
 
     ws.on('close', () => {
+      voicePreviews.get(ws)?.forEach((p) => p.abort.abort(new DOMException('Disconnected', 'AbortError')));
       voicePreviews.delete(ws);
+      voiceInFlight.get(ws)?.forEach((c) => c.abort(new DOMException('Disconnected', 'AbortError')));
+      voiceInFlight.delete(ws);
       const curIpCount = activeWsByIp.get(remoteIp) || 0;
       if (curIpCount <= 1) {
         activeWsByIp.delete(remoteIp);

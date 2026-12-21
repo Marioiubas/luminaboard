@@ -682,8 +682,11 @@ export const VOICE_TOOLS: VoiceTool[] = [
 
 export const VOICE_TOOL_BY_KIND = new Map<VoiceActionKind, VoiceTool>(VOICE_TOOLS.map((t) => [t.kind, t]));
 
-/** Most steps one sentence may turn into. */
-export const MAX_VOICE_STEPS = 5;
+/** Most steps one sentence may turn into. More than this is reported back, never dropped silently. */
+export const MAX_VOICE_STEPS = 10;
+
+/** Longest command, in characters, that is planned (a long compound instruction fits). */
+export const MAX_VOICE_COMMAND_CHARS = 1200;
 
 /** The tool list as the AI sees it. */
 export function describeVoiceTools(): string {
@@ -772,14 +775,22 @@ export function sanitizeVoiceStep(input: unknown): VoiceAction {
 
 /**
  * Reads the AI's plan. Accepts {"steps":[...]} (several actions), {"action":{...}} or a bare
- * action. Steps that turned into `none` are dropped when others are valid.
+ * action. A step that could not be understood stays in the plan as a `none` step with the reason,
+ * so the teacher sees which part was not done; nothing is dropped silently. Steps past
+ * MAX_VOICE_STEPS are not run, and a last `none` step says so.
  */
 export function sanitizeVoicePlan(input: unknown): { steps: VoiceAction[]; say?: string } {
   const src = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const rawSteps = Array.isArray(src.steps) ? src.steps : src.action ? [src.action] : [src];
   const steps = rawSteps.slice(0, MAX_VOICE_STEPS).map(sanitizeVoiceStep);
-  const useful = steps.filter((s) => s.kind !== 'none');
   const say = typeof src.say === 'string' && src.say.trim() ? src.say.trim().slice(0, 200) : undefined;
-  if (!useful.length) return { steps: [steps[0] || { kind: 'none', reply: 'I didn’t catch a command.' }], say };
-  return { steps: useful, say };
+  if (!steps.length) return { steps: [{ kind: 'none', reply: 'I didn’t catch a command.' }], say };
+  const useful = steps.filter((s) => s.kind !== 'none');
+  // One plain reply (a question back, "I can't do that") needs no failed-step framing.
+  if (!useful.length) return { steps: [steps.find((s) => s.reply) || steps[0]], say };
+  const out = steps.map((s) => (s.kind === 'none' ? { ...s, failed: true } : s));
+  if (rawSteps.length > MAX_VOICE_STEPS) {
+    out.push({ kind: 'none', failed: true, reply: `I did the first ${MAX_VOICE_STEPS} steps. Say the rest again.` });
+  }
+  return { steps: out, say };
 }
