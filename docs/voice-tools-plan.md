@@ -241,10 +241,10 @@ is speaking. The same functions could later be exposed through an MCP endpoint.
   51/60); 0 wrong actions after the browser's pre-check (one plural «σημειώστε…» the AI alone
   took for Lumina was stopped by it). Median 0.79 s; p90 2.0 s, pulled up by diagram requests,
   which make a second AI call (2.0–2.9 s).
-- New tools, one sentence each (31, Greek + English): all right after a fix; median 0.84 s. The
-  fix: a mini-board saved with text only (no drawing) crashed the `student_work` look-up and the
+- New tools, one sentence each (29, Greek + English): 28 right, median 0.84 s, p90 1.8 s. The
+  miss: a mini-board saved with text only (no drawing) crashed the `student_work` look-up and the
   command answered "AI unavailable". Strokes are now always a list, and one failing look-up can no
-  longer fail the whole command.
+  longer fail the whole command (unit-tested; to re-check live after the next deploy).
 
 ### New look-ups
 
