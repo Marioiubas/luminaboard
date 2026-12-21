@@ -7,8 +7,8 @@ import { translateFields } from './i18n';
 import { studentSafeMessage } from './studentView';
 import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
-import { noteAckEffect, runWithAck } from './actionAck';
-import { isTrackedAction } from '../shared/actionAck';
+import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
+import { changesBoard, isTrackedAction } from '../shared/actionAck';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -122,6 +122,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
 
   const clientMetaMap = new Map<WebSocket, ClientMeta>();
   const roomSockets = new Map<string, Set<WebSocket>>();
+  /** Phase 20: a counter per room that goes up with every board change, quoted in receipts. */
+  const boardRevisions = new Map<string, number>();
 
   /** The screen language each socket asked for (server messages to it are translated). */
   const socketLang = new WeakMap<WebSocket, LessonLanguage>();
@@ -209,13 +211,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           lastCtx = ctx;
           return { text: ctx.text, signature: createHash('sha1').update(ctx.text).digest('base64') };
         },
-        finishStep: async (step) => {
+        finishStep: async (step, signal) => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(ws) });
-          return runWithAIContext(aiCtx(), () =>
-            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx)
-          );
+          const run = () =>
+            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
+          return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
         },
         lookUp: (raw) => {
           const room = roomManager.getRoom(roomCode);
@@ -267,7 +269,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
-    noteAckEffect();
+    if (changesBoard(msg.type)) boardRevisions.set(roomCode, (boardRevisions.get(roomCode) || 0) + 1);
+    noteAckEffect(undefined, affectedBy(msg as unknown as { type: string } & Record<string, unknown>));
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
     const room = roomManager.getRoom(roomCode);
@@ -332,7 +335,16 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       // Phase 18: a change Lumina made carries an ack id; answer with what it actually did.
       const ackId = (msg as { ackId?: unknown }).ackId;
       if (typeof ackId === 'string' && ackId.length <= 64 && isTrackedAction(msg.type)) {
-        runWithAck((r) => send(ws, { type: 'action:ack', ackId, ...r }), () => handleMessage(msg));
+        // Phase 20: the receipt names the operation that sent the change and the board revision after it.
+        const opRaw = (msg as { operationId?: unknown }).operationId;
+        const operationId = typeof opRaw === 'string' && opRaw.length <= 64 ? opRaw : undefined;
+        runWithAck(
+          (r) => {
+            const code = clientMetaMap.get(ws)?.roomCode;
+            send(ws, { type: 'action:ack', ackId, ...r, ...(operationId ? { operationId } : {}), revision: code ? boardRevisions.get(code) || 0 : 0 });
+          },
+          () => handleMessage(msg)
+        );
         return;
       }
       handleMessage(msg);

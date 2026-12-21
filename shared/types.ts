@@ -1248,7 +1248,7 @@ export type ClientWSMessage =
 
 export type ServerWSMessage =
   | RealtimeServerMessage
-  | { type: 'action:ack'; ackId: string; ok: boolean; applied: boolean; error?: string }
+  | { type: 'action:ack'; ackId: string; ok: boolean; applied: boolean; error?: string; affected?: string[]; operationId?: string; revision?: number }
   | {
       /** A message from the teacher, shown as a banner on students' screens. */
       type: 'class:announcement';

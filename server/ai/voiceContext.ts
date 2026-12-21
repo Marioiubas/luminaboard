@@ -3,7 +3,7 @@ import { VOICE_COLOR_HEX } from '../../shared/voiceTools';
 
 /**
  * What Lumina knows about the classroom when the teacher speaks: a short, private summary of the
- * teacher's screen. Items on the open slide get refs (#1, #2, …) in reading order so the AI can
+ * teacher's screen. Items on the open slide get refs (#1, #2, …) that stay the same while they are on the board, so the AI can
  * say which one it means; the server turns the ref back into the real item before the step runs.
  */
 
@@ -97,6 +97,28 @@ export function describeElement(el: BoardElement): string {
   }
 }
 
+/**
+ * Phase 20: stable refs. An item keeps its ref (#3) for as long as it is on the board, so a ref
+ * Lumina read a few seconds ago still means the same item after something new is drawn above it.
+ * New items get the next free number in reading order; numbers of removed items are not reused
+ * while anything numbered is still on the board.
+ */
+const refRegistry = new Map<string, { next: number; byId: Map<string, number> }>();
+
+function stableRefs(room: RoomState): { next: number; byId: Map<string, number> } {
+  let reg = refRegistry.get(room.code);
+  if (!reg) {
+    reg = { next: 1, byId: new Map() };
+    refRegistry.set(room.code, reg);
+    if (refRegistry.size > 500) refRegistry.delete(refRegistry.keys().next().value as string);
+  }
+  const present = new Set<string>();
+  for (const p of room.pages) for (const el of p.elements) present.add(el.id);
+  for (const id of reg.byId.keys()) if (!present.has(id)) reg.byId.delete(id);
+  if (!reg.byId.size) reg.next = 1;
+  return reg;
+}
+
 export function buildVoiceContext(
   room: RoomState,
   extra: { recent?: string[]; selectedIds?: string[]; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
@@ -137,8 +159,14 @@ export function buildVoiceContext(
       lines.push(`Items on the open slide (in reading order; newest is marked):`);
       const newest = items.reduce((a, b) => (b.el.createdAt > a.el.createdAt ? b : a), items[0]);
       const picked: string[] = [];
+      const reg = stableRefs(room);
       items.slice(0, MAX_LISTED).forEach((x, i) => {
-        const ref = `#${i + 1}`;
+        let n = reg.byId.get(x.el.id);
+        if (!n) {
+          n = reg.next++;
+          reg.byId.set(x.el.id, n);
+        }
+        const ref = `#${n}`;
         elementRefs.set(ref, x.el.id);
         if (selected.has(x.el.id)) picked.push(ref);
         // The first ones in full; the rest short, so a busy slide still fits.
@@ -259,10 +287,13 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);
     if (!id) return { kind: 'none', reply: 'I couldn’t tell which item on the slide you meant.' };
+    // The summary may be a few seconds old: never act on an item that has since been removed.
+    if (!room.pages.some((p) => p.elements.some((el) => el.id === id))) return { kind: 'none', reply: 'That item is no longer on the board.' };
     if (step.kind === 'connect_elements') {
       const toRef = (step.toTarget || '').trim().replace(/^(?!#)/, '#');
       const toId = ctx.elementRefs.get(toRef);
       if (!toId || toId === id) return { kind: 'none', reply: 'I couldn’t tell which two items to connect.' };
+      if (!room.pages.some((p) => p.elements.some((el) => el.id === toId))) return { kind: 'none', reply: 'That item is no longer on the board.' };
       return { ...step, target: ref, elementId: id, toTarget: toRef, toElementId: toId };
     }
     return { ...step, target: ref, elementId: id };

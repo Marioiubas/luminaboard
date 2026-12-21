@@ -31,6 +31,30 @@ export const SLOW_TOOL_KINDS = new Set<string>([
   'give_hint',
 ]);
 
+/**
+ * Phase 20: execution lanes. Instant calls (stop, undo, yes, look-ups, view changes) never wait
+ * behind anything. Board steps run one at a time, in order. Slow tools are background jobs: they
+ * prepare and land on their own, so «next slide» is not stuck behind a quiz being written.
+ */
+export type ExecutionLane = 'instant' | 'interactive' | 'background';
+export const INSTANT_TOOL_KINDS = new Set<string>([
+  'look_up',
+  'cancel',
+  'confirm',
+  'undo',
+  'zoom_view',
+  'pause_listening',
+  'pause_timer',
+  'resume_timer',
+  'stop_timer',
+]);
+
+export function laneFor(name: string): ExecutionLane {
+  if (INSTANT_TOOL_KINDS.has(name)) return 'instant';
+  if (SLOW_TOOL_KINDS.has(name)) return 'background';
+  return 'interactive';
+}
+
 /** Not offered to the live model: it speaks answers itself, and "none" is not an action. */
 const NOT_OFFERED = new Set<string>(['none', 'answer']);
 
@@ -124,7 +148,7 @@ export interface RealtimeHost {
   /** Board summary as Lumina should see it now; the same refs resolve the next tool call. */
   boardSummary(): { text: string; signature: string } | null | Promise<{ text: string; signature: string } | null>;
   /** Checks and finishes one step against the board summary last sent (refs, names, solutions). */
-  finishStep(step: VoiceAction): Promise<VoiceAction[]>;
+  finishStep(step: VoiceAction, signal?: AbortSignal): Promise<VoiceAction[]>;
   /** Runs read-only look-ups. */
   lookUp(raw: unknown): string;
   /** Counts AI use against the school; throws when the allowance is used up. */
@@ -157,6 +181,15 @@ interface PendingTool {
   resolve: (r: RealtimeToolResult) => void;
 }
 
+/** One tool call from Gemini, tied to our own id for it and a way to stop its preparation. */
+interface CallRecord {
+  providerId: string;
+  callId: string;
+  name: string;
+  lane: ExecutionLane;
+  abort: AbortController;
+}
+
 type State = 'connecting' | 'live' | 'reconnecting' | 'closed';
 
 export function realtimeAvailable(): boolean {
@@ -172,8 +205,12 @@ export class RealtimeSession {
   private minuteTimer: NodeJS.Timeout | null = null;
   private contextTimer: NodeJS.Timeout | null = null;
   private lastSignature = '';
-  /** Tool calls are run one at a time, in the order Lumina made them. */
+  /** Board steps are run one at a time, in the order Lumina made them (background jobs are not). */
   private queue: Promise<void> = Promise.resolve();
+  /** Gemini's call id → our call id, lane and abort handle, so a cancellation reaches the right step. */
+  private calls = new Map<string, CallRecord>();
+  /** Background jobs running now (for tests and status). */
+  private background = new Set<string>();
   private pending = new Map<string, PendingTool>();
   private cancelled = new Set<string>();
   /** Set when a call in the current turn did not finish: later calls in that turn are not started. */
@@ -284,13 +321,10 @@ export class RealtimeSession {
     }
     const call = msg.toolCall as { functionCalls?: FunctionCall[] } | undefined;
     if (call?.functionCalls?.length) {
-      for (const fc of call.functionCalls) this.queue = this.queue.then(() => this.runCall(fc)).catch(() => undefined);
+      for (const fc of call.functionCalls) this.dispatch(fc);
     }
     const cancel = msg.toolCallCancellation as { ids?: string[] } | undefined;
-    if (cancel?.ids?.length) {
-      for (const id of cancel.ids) this.cancelled.add(id);
-      this.host.send({ type: 'rt:tool_cancel', callIds: cancel.ids });
-    }
+    if (cancel?.ids?.length) this.cancelCalls(cancel.ids);
     const resume = msg.sessionResumptionUpdate as { resumable?: boolean; newHandle?: string } | undefined;
     if (resume?.resumable && resume.newHandle) this.resumeHandle = resume.newHandle;
     if (msg.goAway && this.resumeHandle && this.upstream) {
@@ -303,6 +337,43 @@ export class RealtimeSession {
     }
   }
 
+  /** Sends a call to its lane: instant and background calls do not wait in the queue. */
+  private dispatch(fc: FunctionCall): void {
+    const lane = laneFor(fc.name);
+    const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController() };
+    this.calls.set(fc.id, record);
+    if (this.calls.size > 200) this.calls.delete(this.calls.keys().next().value as string);
+    const run = () => this.runCall(fc, record).catch((err) => this.host.log?.(`[realtime] ${fc.name} failed: ${err instanceof Error ? err.message : err}`));
+    if (lane === 'interactive') {
+      this.queue = this.queue.then(run, run);
+      return;
+    }
+    if (lane === 'background') {
+      this.background.add(record.callId);
+      void run().finally(() => this.background.delete(record.callId));
+      return;
+    }
+    void run();
+  }
+
+  /** Gemini dropped calls (the teacher changed their mind): stop preparing them, and stop them on the screen. */
+  private cancelCalls(providerIds: string[]): void {
+    const ours: string[] = [];
+    for (const id of providerIds) {
+      this.cancelled.add(id);
+      const rec = this.calls.get(id);
+      if (!rec) continue;
+      rec.abort.abort();
+      ours.push(rec.callId);
+      this.pending.get(rec.callId)?.resolve({ status: 'cancelled', summary: 'Cancelled.' });
+    }
+    if (ours.length) this.host.send({ type: 'rt:tool_cancel', callIds: ours });
+  }
+
+  get backgroundJobs(): number {
+    return this.background.size;
+  }
+
   private respond(fc: FunctionCall, result: RealtimeToolResult): void {
     if (this.cancelled.has(fc.id)) return;
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
@@ -311,14 +382,16 @@ export class RealtimeSession {
     this.upstreamSend({ toolResponse: { functionResponses: [response] } });
   }
 
-  private async runCall(fc: FunctionCall): Promise<void> {
+  private async runCall(fc: FunctionCall, record: CallRecord): Promise<void> {
     if (this.state === 'closed' || this.cancelled.has(fc.id)) return;
+    const background = record.lane === 'background';
     if (fc.name === 'look_up') {
       this.respond(fc, { status: 'done', summary: this.host.lookUp({ look: [fc.args || {}] }) || 'Nothing found.' });
       return;
     }
     // An earlier step of this turn did not finish: this one may build on it, so it waits.
-    if (this.blockedBy && fc.name !== 'cancel' && fc.name !== 'undo') {
+    // (Instant calls and background jobs do not build on board steps.)
+    if (this.blockedBy && record.lane === 'interactive') {
       this.respond(fc, { status: 'not_started', summary: `Not started: “${this.blockedBy}” did not finish.` });
       return;
     }
@@ -329,19 +402,22 @@ export class RealtimeSession {
     }
     let steps: VoiceAction[];
     try {
-      steps = await this.host.finishStep(step);
+      steps = await this.host.finishStep(step, record.abort.signal);
     } catch (err) {
+      if (record.abort.signal.aborted) return;
       this.respond(fc, { status: 'failed', summary: 'Could not prepare that.', error: err instanceof Error ? err.message : 'error' });
-      this.blockedBy = fc.name;
+      if (!background) this.blockedBy = fc.name;
       return;
     }
+    // Cancelled while it was being prepared: nothing reaches the board.
+    if (record.abort.signal.aborted || this.cancelled.has(fc.id) || !this.isOpen) return;
     const failedStep = steps.find((s) => s.kind === 'none');
     if (!steps.length || (failedStep && steps.every((s) => s.kind === 'none'))) {
       this.respond(fc, { status: 'failed', summary: failedStep?.reply || 'Could not do that.' });
-      this.blockedBy = fc.name;
+      if (!background) this.blockedBy = fc.name;
       return;
     }
-    const callId = `rt${++this.seq}`;
+    const callId = record.callId;
     const wait = SLOW_TOOL_KINDS.has(fc.name) ? (this.opts.slowToolWaitMs ?? SLOW_TOOL_WAIT_MS) : (this.opts.toolWaitMs ?? TOOL_WAIT_MS);
     const result = await new Promise<RealtimeToolResult>((resolve) => {
       const timer = setTimeout(() => {
@@ -359,7 +435,7 @@ export class RealtimeSession {
       });
       this.host.send({ type: 'rt:tool_call', callId, name: fc.name, steps });
     });
-    if (result.status !== 'done' && result.status !== 'needs_confirmation') this.blockedBy = fc.name;
+    if (!background && record.lane === 'interactive' && result.status !== 'done' && result.status !== 'needs_confirmation') this.blockedBy = fc.name;
     this.respond(fc, result);
     // The board changed: Lumina gets the new summary (and new refs) before her next call.
     await this.sendContext(false).catch(() => undefined);

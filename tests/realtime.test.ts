@@ -203,8 +203,11 @@ test('realtime session: invalid steps fail without reaching the board; cancellat
     await g.until(() => responses(g.got).some((x) => x.id === 'x1'));
     assert.equal(responses(g.got).find((x) => x.id === 'x1')?.response.status, 'failed');
     assert.ok(!h.sent.some((m) => m.type === 'rt:tool_call'));
-    g.say({ toolCallCancellation: { ids: ['zz'] } });
-    assert.deepEqual((await h.until('rt:tool_cancel')).callIds, ['zz']);
+    g.say({ toolCall: { functionCalls: [{ id: 'k1', name: 'next_slide' }] } });
+    const call = await h.until('rt:tool_call');
+    g.say({ toolCallCancellation: { ids: ['zz', 'k1'] } });
+    // The browser knows our call ids, not Gemini's: the cancel names the call it was shown.
+    assert.deepEqual((await h.until('rt:tool_cancel')).callIds, [call.callId]);
   } finally {
     s.stop();
     await g.close();

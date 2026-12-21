@@ -48,7 +48,7 @@ import type { RealtimeServerMessage, RealtimeToolResult } from '@shared/realtime
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { overheardCandidate, yesOrNo } from '@shared/addressee';
 import { inkKey } from '@shared/ink';
-import { summarizeAcks } from '@shared/actionAck';
+import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { FollowAlongOffer, recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
@@ -79,7 +79,6 @@ import { JoinRoomModal } from './JoinRoomModal';
 /** Steps after which the open slide changes: the next step must wait until it has. */
 const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
 /** How a step of a several-step command really ended ("pending" = still working when we moved on). */
-type VoiceOutcome = 'done' | 'partial' | 'info' | 'error' | 'cancelled' | 'pending';
 /** Longer than the server's own deadline, so the server always answers (or stops) first. */
 /** Whether a Live lesson starts Lumina's Gemini listening by itself (on unless the teacher turned it off). */
 const REALTIME_AUTO_KEY = 'lumina.realtimeAuto';
@@ -188,6 +187,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     quickTestResult,
     send,
     beginActionAcks,
+    runInOperation,
+    bindOperation,
     waitForActionAcks,
     onRealtime,
   } = useClassroomSocket({
@@ -446,6 +447,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const voiceOutcomeWaitersRef = useRef(new Map<string, (status: VoiceOutcome, title?: string) => void>());
   /** Phase 18: who wants to know the moment a card starts waiting for the teacher's yes. */
   const voiceAskWaitersRef = useRef(new Map<string, (question: string) => void>());
+  /** Phase 20: what the step runner needs from this screen (operations, receipts, outcomes). */
+  const operationDeps = (): OperationDeps => ({
+    beginActionAcks,
+    runInOperation,
+    waitForActionAcks,
+    outcomeWaiters: voiceOutcomeWaitersRef.current,
+    askWaiters: voiceAskWaitersRef.current,
+    limitMs: voiceStepLimitMs(),
+  });
   const settleVoiceOutcome = (id: string, status: VoiceOutcome, title?: string) => {
     const resolve = voiceOutcomeWaitersRef.current.get(id);
     if (!resolve) return;
@@ -698,40 +708,26 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const subId = `${id}~${i + 1}`;
       patchVoiceToast(id, { title: tr('Step {i} of {n}…', { i: i + 1, n: steps.length }) });
       setVoiceToasts((prev) => [...prev, { id: subId, heard: '', status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), step: true }]);
-      let finalTitle: string | undefined;
-      const outcome = new Promise<VoiceOutcome>((resolve) =>
-        voiceOutcomeWaitersRef.current.set(subId, (st, title) => {
-          finalTitle = title;
-          resolve(st);
-        })
-      );
       // A slow step (a quiz, a simulation) is waited for: the next step may build on it. A
       // question to the teacher fades after 30 s and then counts as not done.
-      const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), voiceStepLimitMs()));
       await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
       const before = roomStateRef.current;
-      const endAcks = beginActionAcks();
-      runVoiceActionRef.current?.({ ...result, id: subId, action: step, steps: undefined });
-      let status = await Promise.race([outcome, limit]);
-      voiceOutcomeWaitersRef.current.delete(subId);
-      const shownTitle0 = finalTitle || voiceToastsRef.current.find((x) => x.id === subId)?.title;
+      const res = await runOperation(operationDeps(), subId, () => runVoiceActionRef.current?.({ ...result, id: subId, action: step, steps: undefined }));
+      let status = res.status as VoiceOutcome;
+      const shownTitle0 = res.title || voiceToastsRef.current.find((x) => x.id === subId)?.title;
       let shownTitle = shownTitle0 && shownTitle0 !== tr('Working on it…') ? shownTitle0 : tr('Step {i}', { i: i + 1 });
       // "Done" on the screen is not proof: every change this step sent must be confirmed by the
       // server (applied, refused or nothing changed) before the next step builds on it.
-      const ackIds = endAcks();
-      if (status === 'done') {
-        const proof = summarizeAcks(await waitForActionAcks(ackIds));
-        if (proof?.status === 'failed') {
-          status = 'error';
-          shownTitle = tr('{title}: not confirmed ({why})', { title: shownTitle, why: tr(proof.error || 'refused') });
-          // Take back whatever the screen already shows of it, so screen and server agree.
-          voiceUndoRef.current.get(subId)?.();
-          voiceUndoRef.current.delete(subId);
-          patchVoiceToast(subId, { status: 'error', title: shownTitle, canUndo: false });
-        } else if (proof?.status === 'unchanged') {
-          status = 'info';
-          shownTitle = tr('{title}: nothing changed', { title: shownTitle });
-        }
+      if (res.proof === 'failed') {
+        status = 'error';
+        shownTitle = tr('{title}: not confirmed ({why})', { title: shownTitle, why: tr(res.error || 'refused') });
+        // Take back whatever the screen already shows of it, so screen and server agree.
+        voiceUndoRef.current.get(subId)?.();
+        voiceUndoRef.current.delete(subId);
+        patchVoiceToast(subId, { status: 'error', title: shownTitle, canUndo: false });
+      } else if (res.proof === 'unchanged') {
+        status = 'info';
+        shownTitle = tr('{title}: nothing changed', { title: shownTitle });
       }
       if (status === 'pending') run.waitingOn = i + 1;
       outcomes.push({ title: shownTitle, status });
@@ -752,28 +748,26 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (status === 'error' && !step.failed) run.stopped = true;
     }
     voicePlanRunsRef.current.delete(id);
-    const count = (s: VoiceOutcome) => outcomes.filter((o) => o.status === s).length;
-    const doneCount = count('done');
+    const verdict = planVerdict(outcomes, steps.length, run.stopped);
+    const doneCount = verdict.done;
     const mark: Record<VoiceOutcome, string> = { done: '✓', partial: '◐', info: '•', error: '✗', cancelled: '⏹', pending: '…' };
     const detail = outcomes.map((o) => `${mark[o.status]} ${o.title}`).join(' · ');
     const undoAll = undos.length ? () => [...undos].reverse().forEach((u) => u()) : undefined;
-    const settled = doneCount + count('info');
     let final: { status: VoiceOutcome; title: string };
-    if (doneCount === steps.length || (settled === steps.length && doneCount > 0)) {
+    if (verdict.status === 'done') {
       completeVoiceToast(id, tr('Done: {n} steps', { n: steps.length }), undoAll, detail);
       final = { status: 'done', title: `${tr('Done: {n} steps', { n: steps.length })} — ${detail}` };
-    } else if (doneCount > 0) {
+    } else if (verdict.status === 'partial') {
       if (undoAll) {
         voiceUndoRef.current.set(id, undoAll);
         lastVoiceUndoIdRef.current = id;
       }
-      const still = count('pending');
       patchVoiceToast(id, {
         status: 'partial',
         canUndo: Boolean(undoAll),
-        title: still
-          ? tr('Did {done} of {n} steps; {k} still working', { done: doneCount, n: steps.length, k: still })
-          : run.stopped && count('cancelled')
+        title: verdict.pending
+          ? tr('Did {done} of {n} steps; {k} still working', { done: doneCount, n: steps.length, k: verdict.pending })
+          : verdict.stoppedByTeacher
             ? tr('Stopped after {done} of {n} steps', { done: doneCount, n: steps.length })
             : tr('Did {done} of {n} steps', { done: doneCount, n: steps.length }),
         detail,
@@ -781,7 +775,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       final = { status: 'partial', title: detail };
     } else {
       // "Stopped" only when the teacher (or a "no") stopped it; a failed step is an error.
-      const stoppedOnly = count('cancelled') > 0 && count('error') === 0;
+      const stoppedOnly = verdict.status === 'cancelled';
       patchVoiceToast(id, { status: stoppedOnly ? 'info' : 'error', title: stoppedOnly ? tr('Stopped. Nothing was done.') : tr('Nothing was done'), detail });
       final = { status: stoppedOnly ? 'cancelled' : 'error', title: detail };
     }
@@ -804,33 +798,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   /** One action: runs it, then checks with the server that its changes really landed. */
   const runVoiceSingle = async (r: VoiceCommandResult): Promise<{ status: VoiceOutcome | 'confirm'; title: string }> => {
-    const endAcks = beginActionAcks();
-    let finalTitle = '';
-    const outcome = new Promise<VoiceOutcome>((resolve) =>
-      voiceOutcomeWaitersRef.current.set(r.id, (st, title) => {
-        finalTitle = title || '';
-        resolve(st);
-      })
-    );
-    const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), voiceStepLimitMs()));
     // A step that waits for the teacher's yes is reported as such at once (the live voice
     // session asks the teacher); its own result comes when the teacher answers.
-    const asked = new Promise<'confirm'>((resolve) =>
-      voiceAskWaitersRef.current.set(r.id, (q) => {
-        finalTitle = q;
-        resolve('confirm');
-      })
-    );
-    runVoiceActionRef.current?.(r);
-    const status = await Promise.race([outcome, limit, asked]);
-    voiceOutcomeWaitersRef.current.delete(r.id);
-    voiceAskWaitersRef.current.delete(r.id);
-    const ackIds = endAcks();
+    const res = await runOperation(operationDeps(), r.id, () => runVoiceActionRef.current?.(r), { allowAsk: true });
+    const status = res.status;
+    const finalTitle = res.title;
     const shown = () => finalTitle || voiceToastsRef.current.find((x) => x.id === r.id)?.title || '';
-    if (status !== 'done' || !ackIds.length) return { status, title: shown() };
-    const proof = summarizeAcks(await waitForActionAcks(ackIds));
-    if (proof?.status === 'unchanged') return { status: 'info', title: tr('{title}: nothing changed', { title: shown() || tr('That') }) };
-    if (proof?.status !== 'failed') return { status, title: shown() };
+    if (!res.proof) return { status, title: shown() };
+    const proof = { status: res.proof, error: res.error };
+    if (proof.status === 'unchanged') return { status: 'info', title: tr('{title}: nothing changed', { title: shown() || tr('That') }) };
+    if (proof.status !== 'failed') return { status, title: shown() };
     const title = shown() || tr('That');
     // Take back whatever the screen already shows of it, so screen and server agree.
     voiceUndoRef.current.get(r.id)?.();
@@ -1006,28 +983,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         cancelVoiceToast(pending.id);
         return reply({ status: 'done', summary: 'Cancelled. Nothing was sent or changed.' });
       }
-      const endAcks = beginActionAcks();
-      let title = '';
-      const outcome = new Promise<VoiceOutcome>((resolve) =>
-        voiceOutcomeWaitersRef.current.set(pending.id, (st, t) => {
-          title = t || '';
-          resolve(st);
-        })
-      );
-      const limit = new Promise<VoiceOutcome>((resolve) => window.setTimeout(() => resolve('pending'), voiceStepLimitMs()));
-      confirmVoiceToast(pending.id);
-      let status = await Promise.race([outcome, limit]);
-      voiceOutcomeWaitersRef.current.delete(pending.id);
-      const ackIds = endAcks();
-      if (status === 'done' && ackIds.length) {
-        const proof = summarizeAcks(await waitForActionAcks(ackIds));
-        if (proof?.status === 'failed') {
-          status = 'error';
-          title = tr('{title}: not confirmed ({why})', { title: title || tr('That'), why: tr(proof.error || 'refused') });
-          voiceUndoRef.current.get(pending.id)?.();
-          voiceUndoRef.current.delete(pending.id);
-          patchVoiceToast(pending.id, { status: 'error', title, canUndo: false });
-        }
+      const res = await runOperation(operationDeps(), pending.id, () => confirmVoiceToast(pending.id));
+      let status = res.status as VoiceOutcome;
+      let title = res.title;
+      if (res.proof === 'failed') {
+        status = 'error';
+        title = tr('{title}: not confirmed ({why})', { title: title || tr('That'), why: tr(res.error || 'refused') });
+        voiceUndoRef.current.get(pending.id)?.();
+        voiceUndoRef.current.delete(pending.id);
+        patchVoiceToast(pending.id, { status: 'error', title, canUndo: false });
       }
       return reply(toRealtimeResult(status, title || pending.title));
     }
@@ -2537,10 +2501,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const capture = getBoardContext();
         if (!capture) return info(t('The board isn’t ready yet'));
         patchVoiceToast(id, { status: 'thinking', title: kind === 'animation' ? t('Building the simulation…') : t('Building the dashboard…') });
-        void runAIGeneration(kind, capture, a.text || '').then((art) => {
+        void runAIGeneration(kind, capture, a.text || '').then(bindOperation((art: Awaited<ReturnType<typeof runAIGeneration>>) => {
           if (art) done(t('Opened “{title}”', { title: art.title }), () => send({ type: 'ai:delete_artifact', artifactId: art.id }), t('Say “Lumina, share it” to send it to students.'));
           else patchVoiceToast(id, { status: 'error', title: t('Lumina couldn’t build it'), detail: t('Try again in a moment.') });
-        });
+        }));
         return;
       }
       case 'open_sketch': {
@@ -2597,7 +2561,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const fill = () => {
           const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
           if (!fresh) {
-            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            if (Date.now() - started < 4000) window.setTimeout(bindOperation(fill), 120);
             else patchVoiceToast(id, { status: 'error', title: t('Couldn’t copy the slide') });
             return;
           }
@@ -2672,7 +2636,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const fill = () => {
           const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
           if (!fresh) {
-            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            if (Date.now() - started < 4000) window.setTimeout(bindOperation(fill), 120);
             else patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') });
             return;
           }
