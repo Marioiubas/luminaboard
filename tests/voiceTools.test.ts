@@ -17,6 +17,8 @@ const ALL_KINDS: Record<VoiceActionKind, true> = {
   group_stickies: true, lesson_handout: true, start_timer: true, stop_timer: true, spotlight_student: true,
   share_with_class: true, show_notes: true, reveal_answers: true, close: true, undo: true, clear_board: true,
   pause_listening: true, end_live_lesson: true, confirm: true, cancel: true, none: true,
+  pick_student: true, make_groups: true, make_table: true, solve_steps: true, highlight_element: true, connect_elements: true,
+  tidy_board: true, duplicate_slide: true, set_pen: true, remember: true, add_note: true, announce: true,
 };
 
 test('the tool list covers every action exactly once', () => {

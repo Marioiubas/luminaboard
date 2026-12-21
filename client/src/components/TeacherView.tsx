@@ -123,7 +123,9 @@ import {
   Sigma,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { moveToRegion, regionPoint, restyleElement, retextElement, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { connectArrow, highlightFor, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
+import type { VoiceLookupKind } from '@shared/voiceLookups';
 import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
 
 interface TeacherViewProps {
@@ -680,8 +682,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     handledVoiceIdsRef.current.add(voiceResult.id);
     const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
     if (pendingTimer) window.clearTimeout(pendingTimer);
+    const lookupLabels: Record<VoiceLookupKind, string> = {
+      read_board: tr('the slide'),
+      find_slides: tr('the slides'),
+      quiz_results: tr('quiz results'),
+      student_work: tr('mini-boards'),
+      class_status: tr('the class'),
+      student: tr('the student'),
+      transcript: tr('what you said'),
+      lesson_notes: tr('the notes'),
+      class_memory: tr('class memory'),
+      lesson_insights: tr('lesson insights'),
+    };
+    const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
+    if (looked) patchVoiceToast(voiceResult.id, { looked });
     if (voiceResult.addressee) {
       handleOverheardResult(voiceResult);
+      // The card for a sentence heard without the name is made just now.
+      if (looked) patchVoiceToast(voiceResult.id, { looked });
       return;
     }
     if (voiceResult.steps && voiceResult.steps.length > 1) void runVoicePlan(voiceResult);
@@ -2148,6 +2166,167 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(t('Opened the sketch'));
       }
       // ---------- Lumina ----------
+      // ---------- Phase 13 tools ----------
+      case 'highlight_element': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        const mark = highlightFor(getElementBounds(el), a.color, `vhl-${Math.random().toString(36).slice(2, 9)}`);
+        send({ type: 'board:element_add', pageId: here, element: mark });
+        return done(t('Highlighted it'), () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
+      }
+      case 'connect_elements': {
+        const from = findElement(a.elementId);
+        const to = findElement(a.toElementId);
+        if (!from || !to) return info(t('That item is no longer on the slide'));
+        const arrow = connectArrow(getElementBounds(from), getElementBounds(to), voiceColor(a.color) || activeColor, `varr-${Math.random().toString(36).slice(2, 9)}`);
+        const added: BoardElement[] = [arrow];
+        if (a.label) {
+          const fontSize = 24;
+          added.push({
+            id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
+            kind: 'text',
+            x: Math.round((arrow.x1 + arrow.x2) / 2 + 10),
+            y: Math.round((arrow.y1 + arrow.y2) / 2 - fontSize * 1.4),
+            text: a.label,
+            color: arrow.color,
+            fontSize,
+            fontWeight: 'normal',
+            createdAt: Date.now(),
+          });
+        }
+        added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })));
+      }
+      case 'tidy_board': {
+        const items = currentPage.elements.map((el) => ({ el, box: getElementBounds(el) }));
+        const moved = tidyLayout(items);
+        if (!moved.length) return info(t('The slide is already tidy'));
+        const before = moved.map((m) => currentPage.elements.find((el) => el.id === m.id)!).filter(Boolean);
+        moved.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(tn(moved.length, 'Tidied {n} item', 'Tidied {n} items'), () => before.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+      }
+      case 'duplicate_slide': {
+        const before = new Set(pageIds);
+        const copyOf = currentPage;
+        send({ type: 'board:page_add', title: t('{title} (copy)', { title: copyOf.title }), background: copyOf.background });
+        patchVoiceToast(id, { status: 'thinking', title: t('Copying the slide…') });
+        const started = Date.now();
+        const fill = () => {
+          const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
+          if (!fresh) {
+            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            else patchVoiceToast(id, { status: 'error', title: t('Couldn’t copy the slide') });
+            return;
+          }
+          const stamp = Math.random().toString(36).slice(2, 7);
+          copyOf.elements.forEach((el) => send({ type: 'board:element_add', pageId: fresh.id, element: { ...el, id: `${el.id}-c${stamp}` } }));
+          done(t('Copied the slide'), () => removeSlidesAddedSince(before, here));
+        };
+        fill();
+        return;
+      }
+      case 'set_pen': {
+        const prev = { tool: activeTool, color: activeColor, width: strokeWidth };
+        const tool = a.pen || (a.color ? 'pen' : activeTool);
+        setActiveTool(tool);
+        if (a.color) setActiveColor(voiceColor(a.color) || activeColor);
+        if (a.size) setStrokeWidth(a.size === 'large' || a.size === 'bigger' ? Math.min(16, Math.max(6, strokeWidth * 2)) : a.size === 'small' || a.size === 'smaller' ? Math.max(1, Math.round(strokeWidth / 2)) : 3);
+        const names: Record<string, string> = { pen: t('Pen'), highlighter: t('Highlighter'), eraser: t('Eraser'), select: t('Select'), text: t('Text') };
+        return done(t('Switched to: {tool}', { tool: names[tool] || tool }), () => {
+          setActiveTool(prev.tool);
+          setActiveColor(prev.color);
+          setStrokeWidth(prev.width);
+        });
+      }
+      case 'pick_student': {
+        const names = a.names || [];
+        if (!names.length) return info(a.reply || t('No students are connected.'));
+        const text = `🎯 ${names.join(', ')}`;
+        const fontSize = 34;
+        const w = Math.min(900, Math.max(220, text.length * fontSize * 0.58 + 40));
+        const at = placeAt(w, fontSize * 2.2);
+        const element: TextElement = {
+          id: `vpick-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: at.x,
+          y: at.y,
+          text,
+          color: STICKY_PAPER.rose.ink,
+          fontSize,
+          fontWeight: 'bold',
+          boxColor: 'rose',
+          createdAt: Date.now(),
+        };
+        send({ type: 'board:element_add', pageId: here, element });
+        return done(tn(names.length, 'Picked {n} student', 'Picked {n} students'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), names.join(', '));
+      }
+      case 'make_groups': {
+        const groups = a.groups || [];
+        if (!groups.length) return info(a.reply || t('Groups need at least two students.'));
+        const papers = ['amber', 'sky', 'emerald', 'violet', 'rose'] as const;
+        const perRow = Math.min(groups.length, 5);
+        const cardW = 280;
+        const added: TextElement[] = groups.map((g, i) => {
+          const text = `${t('Group {n}', { n: i + 1 })}\n${g.join('\n')}`;
+          const paper = papers[i % papers.length];
+          return {
+            id: `vgrp-${Math.random().toString(36).slice(2, 9)}`,
+            kind: 'text',
+            x: 48 + (i % perRow) * (cardW + 24),
+            y: 140 + Math.floor(i / perRow) * (g.length * 30 + 110),
+            text,
+            color: STICKY_PAPER[paper].ink,
+            fontSize: 22,
+            fontWeight: 'normal',
+            boxColor: paper,
+            createdAt: Date.now(),
+          };
+        });
+        const before = new Set(pageIds);
+        // Groups go on a slide of their own, so the lesson slide stays as it was.
+        send({ type: 'board:page_add', title: t('Groups'), background: 'white' });
+        const started = Date.now();
+        const fill = () => {
+          const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
+          if (!fresh) {
+            if (Date.now() - started < 4000) window.setTimeout(fill, 120);
+            else patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') });
+            return;
+          }
+          added.forEach((element) => send({ type: 'board:element_add', pageId: fresh.id, element }));
+          done(tn(groups.length, 'Made {n} group', 'Made {n} groups'), () => removeSlidesAddedSince(before, here), t('On a new slide called “Groups”.'));
+        };
+        patchVoiceToast(id, { status: 'thinking', title: t('Making the groups…') });
+        fill();
+        return;
+      }
+      case 'announce': {
+        const text = (a.text || '').trim();
+        if (!text) return info(t('What should the message say?'));
+        return sendingToStudents(t('Show “{text}” on students’ screens?', { text: text.length > 60 ? `${text.slice(0, 60)}…` : text }), t('Show it'), () => {
+          send({ type: 'class:announce', text });
+          done(t('Shown on students’ screens'), undefined, text);
+        });
+      }
+      case 'remember': {
+        const text = (a.text || '').trim();
+        if (!text) return info(t('What should I remember?'));
+        patchVoiceToast(id, { status: 'thinking', title: t('Saving to class memory…') });
+        void addMemoryNote(memoryKindFor(text), text, roomState.subject || undefined)
+          .then(({ item }) => done(t('I’ll remember that'), () => void deleteMemoryNote(item.id).catch(() => undefined), text.length > 70 ? `${text.slice(0, 70)}…` : text))
+          .catch((err: unknown) => patchVoiceToast(id, { status: 'error', title: t('Couldn’t save it to memory'), detail: err instanceof Error ? err.message : undefined }));
+        return;
+      }
+      case 'add_note': {
+        const text = (a.text || '').trim();
+        if (!text) return info(t('What should I add to the notes?'));
+        const prevDoc = roomState.liveNotes?.doc || { title: roomState.title, sections: [] };
+        const sections = prevDoc.sections.map((sec) => ({ ...sec, points: [...sec.points] }));
+        if (sections.length) sections[sections.length - 1].points.push(text);
+        else sections.push({ id: `n-${Math.random().toString(36).slice(2, 9)}`, heading: t('Key points'), points: [text], formulas: [] });
+        send({ type: 'live:notes_set_doc', doc: { ...prevDoc, sections } });
+        return done(t('Added to the notes'), () => send({ type: 'live:notes_set_doc', doc: prevDoc }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+      }
       case 'answer': {
         return patchVoiceToast(id, { status: 'info', title: a.reply || t('I don’t know that yet.') });
       }

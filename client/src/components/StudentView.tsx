@@ -94,6 +94,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
     waitingStatus,
     remoteCursors,
     lastRtcSignal,
+    announcement,
     send,
   } = useClassroomSocket({
     roomCode,
@@ -205,6 +206,15 @@ export const StudentView: React.FC<StudentViewProps> = ({
       setDismissedLiveId(null);
     }
   }, [roomState?.activeArtifactId, dismissedLiveId]);
+
+  // A message from the teacher (sent by Lumina) stays up for 12 seconds, or until closed.
+  const [shownAnnouncement, setShownAnnouncement] = useState<{ text: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!announcement) return;
+    setShownAnnouncement(announcement);
+    const timer = window.setTimeout(() => setShownAnnouncement((cur) => (cur?.at === announcement.at ? null : cur)), 12000);
+    return () => window.clearTimeout(timer);
+  }, [announcement]);
 
   const currentPage = useMemo(() => {
     if (!roomState) return null;
@@ -472,6 +482,27 @@ export const StudentView: React.FC<StudentViewProps> = ({
         highContrastMode ? 'contrast-125 tracking-wide leading-relaxed' : ''
       }`}
     >
+      {shownAnnouncement && (
+        <div
+          role="status"
+          aria-live="assertive"
+          className="fixed left-1/2 top-16 z-[70] flex w-[min(92vw,640px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-600 px-5 py-4 text-white shadow-2xl"
+        >
+          <span className="mt-0.5 text-xl" aria-hidden>📣</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-100">{tr('From your teacher')}</p>
+            <p className="mt-0.5 break-words text-lg font-semibold leading-snug">{shownAnnouncement.text}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShownAnnouncement(null)}
+            className="rounded-lg px-2 py-1 text-sm font-medium text-indigo-100 hover:bg-indigo-500"
+            aria-label={tr('Close')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {/* Slim h-12 Single-Row Student Header */}
       <header className="z-50 flex h-12 flex-shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 whitespace-nowrap">
         {/* Left: Exit + Room Identity */}

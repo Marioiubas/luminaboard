@@ -14,6 +14,14 @@ export function getEnvAIStatus(): AIProviderStatus {
   };
 }
 
+type JsonAIParams = Parameters<typeof runConfiguredJsonAI>[0];
+type JsonAIResult = Awaited<ReturnType<typeof runConfiguredJsonAI>>;
+let testOverride: ((params: JsonAIParams) => Promise<JsonAIResult> | JsonAIResult) | null = null;
+/** Tests only: answer every JSON AI call with this function (null restores the real providers). */
+export function setJsonAIForTests(fn: typeof testOverride): void {
+  testOverride = fn;
+}
+
 export async function runConfiguredJsonAI(params: {
   provider?: AIProviderMode;
   geminiKey?: string;
@@ -29,6 +37,7 @@ export async function runConfiguredJsonAI(params: {
   /** Add the school's memory to the system prompt (default true). */
   memory?: boolean;
 }): Promise<{ raw: Record<string, unknown>; providerUsed: string } | null> {
+  if (testOverride) return testOverride(params);
   const envStatus = getEnvAIStatus();
   const geminiKey = params.geminiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
   const anthropicKey = params.anthropicKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim() || '';

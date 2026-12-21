@@ -25,6 +25,8 @@ export interface VoiceToast {
   step?: boolean;
   /** Heard without "Lumina": the card shows the sentence as said. */
   overheard?: boolean;
+  /** What Lumina looked up first ("quiz results", "the class"), already translated. */
+  looked?: string[];
 }
 
 /** Keeps the last two cards plus any step still waiting, before a new card is added. */
@@ -77,6 +79,12 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
               )}
               <p className="text-sm font-semibold leading-snug text-slate-900">{t.title}</p>
               {t.detail && <p className="mt-0.5 text-xs leading-snug text-slate-600">{t.detail}</p>}
+              {t.looked && t.looked.length > 0 && (
+                <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                  <span aria-hidden>🔎</span>
+                  {tr('Looked at: {what}', { what: t.looked.join(', ') })}
+                </p>
+              )}
               {t.status === 'confirm' && (
                 <p className="mt-0.5 text-[11px] text-slate-500">
                   {t.overheard ? tr('Say “yes”, or just carry on.') : tr('Say “Lumina, yes” or “Lumina, cancel”.')}

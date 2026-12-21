@@ -8,6 +8,11 @@ import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
+import { readVoiceLookups } from '../../shared/voiceLookups';
+import { runVoiceLookups, type VoiceQuizData } from './voiceLookups';
+import { makeGroups, makeTable, pickStudents, solveSteps } from './voiceToolEngines';
+import { removeStudentNames } from '../schoolMemory';
+import type { VoiceBoardContext } from './voiceContext';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into board actions.
@@ -199,6 +204,8 @@ export interface VoiceCommandRequest {
   followAlong?: boolean;
   /** With overheard: the last few lesson sentences before this one, oldest first. */
   speech?: string[];
+  /** The latest quiz in the room and its answers, for look-ups and "pick someone who got it wrong". */
+  quiz?: VoiceQuizData;
 }
 
 export type Addressee = 'lumina' | 'student' | 'class' | 'self';
@@ -246,6 +253,70 @@ export interface VoicePlanResult {
   addressee?: { for: Addressee; sure: number };
   /** Follow-along: something Lumina offers to put on the board (never placed by itself). */
   offer?: VoiceAction;
+  /** Read-only look-ups the AI asked for before planning. */
+  looked?: string[];
+}
+
+type AIRaw = Record<string, unknown>;
+
+/**
+ * One planner call, plus at most one more when the AI first asks to look something up
+ * ({"look":[...]}): the server runs the read-only look-ups and asks again with the results.
+ */
+async function askPlanner(
+  systemPrompt: string,
+  userPrompt: string,
+  req: VoiceCommandRequest
+): Promise<{ raw: AIRaw; providerUsed: string | null; looked: string[] } | null> {
+  const ask = (prompt: string) =>
+    runConfiguredJsonAI({
+      memory: false, // planning board actions needs no memory, and this call must stay fast
+      systemPrompt,
+      userPrompt: prompt,
+      maxTokens: 800,
+      fast: true,
+      timeoutMs: 9000,
+    });
+  const first = await ask(userPrompt);
+  if (!first) return null;
+  const raw = (first.raw && typeof first.raw === 'object' ? first.raw : {}) as AIRaw;
+  const looks = readVoiceLookups(raw);
+  if (!looks.length) return { raw, providerUsed: first.providerUsed, looked: [] };
+  // Heard without the name and not meant for Lumina: nothing to look up.
+  if (req.overheard && readAddressee(raw).for !== 'lumina') return { raw, providerUsed: first.providerUsed, looked: [] };
+  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz });
+  const second = await ask(`${userPrompt}\n\nLook-up results:\n${results}\n\nNow reply with the plan. No more look-ups.`);
+  const looked = looks.map((l) => l.kind);
+  if (!second) return { raw: { steps: [{ kind: 'none', reply: 'I looked it up but couldn’t finish. Try again.' }] }, providerUsed: first.providerUsed, looked };
+  const raw2 = (second.raw && typeof second.raw === 'object' ? second.raw : {}) as AIRaw;
+  // The second answer may leave out "for"/"sure"; keep the first one's then.
+  if (req.overheard && raw2.for === undefined) Object.assign(raw2, { for: raw.for, sure: raw.sure });
+  return { raw: raw2, providerUsed: second.providerUsed, looked };
+}
+
+/** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
+async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
+  const subject = req.room.subject;
+  return Promise.all(
+    steps.map(async (raw) => {
+      const step = resolveVoiceStep(raw, req.room, ctx);
+      switch (step.kind) {
+        case 'pick_student':
+          return pickStudents(step, req.room, req.quiz);
+        case 'make_groups':
+          return makeGroups(step, req.room);
+        case 'make_table':
+          return makeTable(step, req.room);
+        case 'solve_steps':
+          return solveSteps(step, subject);
+        case 'remember':
+          // Memory is about the class, never about one student.
+          return { ...step, text: removeStudentNames(step.text || '', req.room.students.map((s) => s.name)) };
+        default:
+          return completeFormula(step, subject);
+      }
+    })
+  );
 }
 
 /** The AI's "who was this for" answer, checked. Unknown means "not for Lumina". */
@@ -297,14 +368,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     .filter(Boolean)
     .join('\n');
 
-  const ai = await runConfiguredJsonAI({
-    memory: false, // planning board actions needs no memory, and this call must stay fast
-    systemPrompt: VOICE_SYSTEM_PROMPT,
-    userPrompt,
-    maxTokens: 700,
-    fast: true,
-    timeoutMs: 9000,
-  });
+  const ai = await askPlanner(VOICE_SYSTEM_PROMPT, userPrompt, req);
   if (!ai) {
     // Without AI a plain "write …" still works, just without the styling.
     if (ruled) return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
@@ -315,10 +379,9 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     };
   }
   const plan = sanitizeVoicePlan(ai.raw);
-  const resolved = plan.steps.map((step) => resolveVoiceStep(step, req.room, ctx));
   // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
-  const steps = await Promise.all(resolved.map((step) => completeFormula(step, subject)));
-  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed };
+  const steps = await finishSteps(plan.steps, req, ctx);
+  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, looked: ai.looked.length ? ai.looked : undefined };
 }
 
 /**
@@ -371,14 +434,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   ]
     .filter(Boolean)
     .join('\n');
-  const ai = await runConfiguredJsonAI({
-    memory: false,
-    systemPrompt: [VOICE_SYSTEM_PROMPT, OVERHEARD_RULES, req.followAlong ? FOLLOW_ALONG_RULES : ''].filter(Boolean).join('\n\n'),
-    userPrompt,
-    maxTokens: 700,
-    fast: true,
-    timeoutMs: 9000,
-  });
+  const ai = await askPlanner([VOICE_SYSTEM_PROMPT, OVERHEARD_RULES, req.followAlong ? FOLLOW_ALONG_RULES : ''].filter(Boolean).join('\n\n'), userPrompt, req);
   if (!ai) return { steps: [{ kind: 'none' }], source: 'offline', providerUsed: null, addressee: { for: 'self', sure: 0 } };
   const addressee = readAddressee(ai.raw);
   const raw = ai.raw && typeof ai.raw === 'object' ? (ai.raw as Record<string, unknown>) : {};
@@ -392,7 +448,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   }
   if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
   const plan = sanitizeVoicePlan(ai.raw);
-  const steps = await Promise.all(plan.steps.map((step) => completeFormula(resolveVoiceStep(step, req.room, ctx), subject)));
-  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee };
+  const steps = await finishSteps(plan.steps, req, ctx);
+  return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee, looked: ai.looked.length ? ai.looked : undefined };
 }
 

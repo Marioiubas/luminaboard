@@ -1,12 +1,13 @@
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { ClientWSMessage, QuizArtifact, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand } from './ai/voiceCommandEngine';
+import type { VoiceQuizData } from './ai/voiceLookups';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
@@ -98,6 +99,14 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(translateFields(languageFor(ws), msg)));
     }
+  }
+
+  /** The quiz shown most recently in the room and the answers handed in, for Lumina's look-ups. */
+  function latestQuiz(roomCode: string, room: RoomState): VoiceQuizData | undefined {
+    const quizzes = room.artifacts.filter((a): a is QuizArtifact => a.kind === 'quiz');
+    const quiz = quizzes.find((a) => a.id === room.activeArtifactId) || [...quizzes].sort((a, b) => b.createdAt - a.createdAt)[0];
+    if (!quiz) return undefined;
+    return { artifact: quiz, submissions: Object.values(roomManager.getQuizSubmissions(roomCode, quiz.id)) };
   }
 
   function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
@@ -793,8 +802,9 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             speech: Array.isArray(ctx.speech)
               ? ctx.speech.filter((r): r is string => typeof r === 'string').slice(-4).map((r) => r.slice(0, 300))
               : undefined,
+            quiz: latestQuiz(roomCode, current),
           }))
-            .then(({ steps, say, source, providerUsed, addressee, offer }) => {
+            .then(({ steps, say, source, providerUsed, addressee, offer, looked }) => {
               send(ws, {
                 type: 'live:command_result',
                 result: {
@@ -807,6 +817,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                   providerUsed,
                   addressee,
                   offer,
+                  looked,
                   latencyMs: Date.now() - started,
                 },
               });
@@ -1211,6 +1222,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (roomManager.clearClassTimer(roomCode)) {
             broadcastToRoom(roomCode, { type: 'timer:updated', classTimer: null });
           }
+          break;
+        }
+        case 'class:announce': {
+          if (!isTeacher) return;
+          const text = typeof msg.text === 'string' ? msg.text.replace(/\s+/g, ' ').trim().slice(0, 160) : '';
+          if (!text) return;
+          broadcastToRoom(roomCode, { type: 'class:announcement', text, at: Date.now() });
           break;
         }
       }

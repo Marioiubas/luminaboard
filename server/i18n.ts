@@ -114,6 +114,27 @@ const EL_EXACT: Record<string, string> = {
   'I can change slides, write, run timers, quizzes and more.':
     'Μπορώ να αλλάζω διαφάνειες, να γράφω, να βάζω χρονόμετρο, να φτιάχνω τεστ και άλλα.',
 
+  // Phase 13 tools
+  'No students are connected.': 'Δεν είναι συνδεδεμένος κανένας μαθητής.',
+  'There has been no quiz yet.': 'Δεν έχει γίνει τεστ ακόμα.',
+  'Nobody has said they are lost.': 'Κανείς δεν έχει δηλώσει ότι χάθηκε.',
+  'Everyone has answered.': 'Όλοι έχουν απαντήσει.',
+  'Nobody got it wrong.': 'Κανείς δεν έκανε λάθος.',
+  'Everyone has taken part.': 'Όλοι έχουν συμμετάσχει.',
+  'Groups need at least two students.': 'Χρειάζονται τουλάχιστον δύο μαθητές για ομάδες.',
+  'Which problem should I solve?': 'Ποιο πρόβλημα να λύσω;',
+  'Solving step by step needs an AI key.': 'Η λύση βήμα βήμα χρειάζεται κλειδί AI.',
+  'I couldn’t tell which problem you meant.': 'Δεν κατάλαβα ποιο πρόβλημα εννοείτε.',
+  'I couldn’t tell which two items to connect.': 'Δεν κατάλαβα ποια δύο στοιχεία να ενώσω.',
+  'I couldn’t tell which item on the slide you meant.': 'Δεν κατάλαβα ποιο στοιχείο της διαφάνειας εννοείτε.',
+  'I looked it up but couldn’t finish. Try again.': 'Το έψαξα αλλά δεν ολοκλήρωσα. Δοκιμάστε ξανά.',
+  'Which item should I highlight?': 'Ποιο στοιχείο να τονίσω;',
+  'Which two items should I connect?': 'Ποια δύο στοιχεία να ενώσω;',
+  'A table for which function?': 'Πίνακα τιμών για ποια συνάρτηση;',
+  'What should the message say?': 'Τι να λέει το μήνυμα;',
+  'What should I remember?': 'Τι να θυμάμαι;',
+  'What should I add to the notes?': 'Τι να προσθέσω στις σημειώσεις;',
+
   // School memory
   'Sign in to see what Lumina remembers. Memory is kept per school account.':
     'Συνδεθείτε για να δείτε τι θυμάται η Lumina. Η μνήμη κρατιέται ανά σχολικό λογαριασμό.',
@@ -133,6 +154,7 @@ const EL_EXACT: Record<string, string> = {
 
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */
 const EL_TEMPLATES: Array<[string, string]> = [
+  ['I couldn’t read the function “{f}”.', 'Δεν κατάλαβα τη συνάρτηση «{f}».'],
   ['Lesson room "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
   ['Classroom "{code}" not found.', 'Η τάξη «{code}» δεν βρέθηκε.'],
   ['Keep it under {n} characters.', 'Κρατήστε το κάτω από {n} χαρακτήρες.'],
