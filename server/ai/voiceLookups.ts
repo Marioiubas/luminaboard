@@ -112,7 +112,7 @@ function studentWork(input: VoiceLookupInput): string {
   const boards = Object.values(room.miniBoards);
   const lines = [`Mini-board task: "${short(room.miniBoardPrompt.prompt, 120)}". ${boards.filter((b) => b.submitted).length} of ${boards.length} submitted.`];
   for (const b of boards.slice(0, 40)) {
-    lines.push(`- ${b.studentName}: ${b.submitted ? 'submitted' : 'working'}${b.noteText ? `, wrote "${short(b.noteText, 120)}"` : ''}${b.strokes.length ? `, ${b.strokes.length} drawn strokes` : ''}`);
+    lines.push(`- ${b.studentName}: ${b.submitted ? 'submitted' : 'working'}${b.noteText ? `, wrote "${short(b.noteText, 120)}"` : ''}${b.strokes?.length ? `, ${b.strokes.length} drawn strokes` : ''}`);
   }
   return lines.join('\n');
 }
@@ -217,7 +217,8 @@ function lessonInsights(input: VoiceLookupInput): string {
 export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): string {
   return looks
     .map((l) => {
-      let body: string;
+      let body = '';
+      try {
       switch (l.kind) {
         case 'read_board': body = readBoard(input, l.slide); break;
         case 'find_slides': body = findSlides(input, l.query); break;
@@ -229,6 +230,10 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'lesson_notes': body = lessonNotes(input); break;
         case 'class_memory': body = classMemory(l.query); break;
         case 'lesson_insights': body = lessonInsights(input); break;
+      }
+      } catch (err) {
+        console.warn('[voice] look-up failed', l.kind, err);
+        body = 'This look-up failed; say you could not check it.';
       }
       const label = `${l.kind}${l.query ? ` "${l.query}"` : ''}${l.slide ? ` slide ${l.slide}` : ''}${l.minutes ? ` ${l.minutes} min` : ''}`;
       return `[${label}]\n${body.length > MAX_RESULT ? `${body.slice(0, MAX_RESULT)}…` : body}`;

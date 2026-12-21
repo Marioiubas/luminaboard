@@ -1327,7 +1327,7 @@ class RoomManager {
       clientId,
       studentName,
       thumbnailDataUrl: payload.thumbnailDataUrl,
-      strokes: payload.strokes,
+      strokes: Array.isArray(payload.strokes) ? payload.strokes : [],
       noteText: payload.noteText,
       submitted: payload.submitted ?? prev?.submitted ?? false,
       updatedAt: Date.now(),
@@ -1357,7 +1357,7 @@ class RoomManager {
         fontWeight: 'bold',
         createdAt: now,
       },
-      ...mb.strokes.map((s) => ({ ...s, id: makeId('spotstr') })),
+      ...(mb.strokes || []).map((s) => ({ ...s, id: makeId('spotstr') })),
     ];
 
     if (mb.noteText?.trim()) {
