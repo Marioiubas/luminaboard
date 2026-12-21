@@ -21,12 +21,15 @@ import { t as tr, tx } from '../i18n';
 
 interface PublicRecapPageProps {
   recapId: string;
+  /** From the teacher's share link; the signed-in owner can open it without one. */
+  shareToken?: string;
   onBackHome: () => void;
   onOpenHomework: (homeworkId: string) => void;
 }
 
 export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
   recapId,
+  shareToken,
   onBackHome,
   onOpenHomework,
 }) => {
@@ -36,7 +39,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch(`/api/recaps/${encodeURIComponent(recapId)}`)
+    fetch(`/api/recaps/${encodeURIComponent(recapId)}${shareToken ? `?s=${encodeURIComponent(shareToken)}` : ''}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(tr('Session recap not found.'));
         return res.json();
@@ -46,7 +49,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
         setHomework(data.homework || null);
       })
       .catch((err) => setError(err instanceof Error ? err.message : tr('Unable to load recap.')));
-  }, [recapId]);
+  }, [recapId, shareToken]);
 
   useEffect(() => {
     if (zoomIndex === null || !recap) return;

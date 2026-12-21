@@ -582,14 +582,14 @@ class LuminaDatabase {
     }
   }
 
-  listRecaps(roomCode?: string): SessionRecap[] {
+  listRecaps(roomCode?: string, limit = 30): SessionRecap[] {
     const rows = roomCode
       ? (this.db
-          .prepare('SELECT data_json FROM recaps WHERE room_code = ? ORDER BY created_at DESC LIMIT 30')
-          .all(roomCode.trim().toUpperCase()) as Array<{ data_json: string }>)
+          .prepare('SELECT data_json FROM recaps WHERE room_code = ? ORDER BY created_at DESC LIMIT ?')
+          .all(roomCode.trim().toUpperCase(), limit) as Array<{ data_json: string }>)
       : (this.db
-          .prepare('SELECT data_json FROM recaps ORDER BY created_at DESC LIMIT 30')
-          .all() as Array<{ data_json: string }>);
+          .prepare('SELECT data_json FROM recaps ORDER BY created_at DESC LIMIT ?')
+          .all(limit) as Array<{ data_json: string }>);
     const out: SessionRecap[] = [];
     for (const r of rows) {
       try {

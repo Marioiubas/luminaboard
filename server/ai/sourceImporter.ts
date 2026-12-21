@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import dns from 'node:dns/promises';
-import net from 'node:net';
 import {
   AIProviderMode,
   BoardBackground,
@@ -10,74 +8,10 @@ import {
   QuizArtifact,
 } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { assertPublicUrlShape, safeFetchText } from '../safeFetch';
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-function isPrivateIp(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const norm = ip.toLowerCase();
-    if (norm === '::1' || norm === '::') return true;
-    if (norm.startsWith('fc') || norm.startsWith('fd') || norm.startsWith('fe80')) return true;
-    if (norm.startsWith('::ffff:')) {
-      return isPrivateIp(norm.slice(7));
-    }
-    return false;
-  }
-  return true;
-}
-
-async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error('Invalid URL format. Include https:// or http://.');
-  }
-
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Only http:// and https:// URLs are allowed.');
-  }
-
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === '0.0.0.0'
-  ) {
-    throw new Error('Local or private network URLs are blocked.');
-  }
-
-  if (net.isIP(host)) {
-    if (isPrivateIp(host)) {
-      throw new Error('Private IP addresses are blocked.');
-    }
-    return parsed;
-  }
-
-  try {
-    const records = await dns.lookup(host, { all: true });
-    if (records.length === 0 || records.some((r) => isPrivateIp(r.address))) {
-      throw new Error('URL resolves to a private or unreachable network address.');
-    }
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('private')) throw err;
-    throw new Error(`Could not resolve hostname "${host}".`);
-  }
-
-  return parsed;
 }
 
 function decodeHtmlEntities(text: string): string {
@@ -100,7 +34,7 @@ export interface FetchedSourceText {
 }
 
 export async function fetchSourceFromUrl(rawUrl: string): Promise<FetchedSourceText> {
-  let targetUrl = await assertSafePublicUrl(rawUrl);
+  let targetUrl = assertPublicUrlShape(rawUrl);
 
   // Convert arXiv PDF URLs into abstract URLs to grab clean metadata & abstract
   if (targetUrl.hostname.includes('arxiv.org') && targetUrl.pathname.startsWith('/pdf/')) {
@@ -108,26 +42,29 @@ export async function fetchSourceFromUrl(rawUrl: string): Promise<FetchedSourceT
     targetUrl = new URL(`https://arxiv.org/abs/${paperId}`);
   }
 
-  const res = await fetch(targetUrl.toString(), {
-    signal: AbortSignal.timeout(10000),
+  // Each redirect and the connection's own address are checked; the body stops at 2 MB.
+  const res = await safeFetchText(targetUrl, {
+    timeoutMs: 10000,
+    maxBytes: 2_000_000,
     headers: {
       'User-Agent': 'LuminaBoard-ClassroomImporter/3.0',
       Accept: 'text/html, text/plain;q=0.9',
     },
   });
+  targetUrl = new URL(res.url);
 
-  if (!res.ok) {
+  if (res.status < 200 || res.status >= 300) {
     throw new Error(`Failed to fetch URL (HTTP ${res.status}).`);
   }
 
-  const contentType = res.headers.get('content-type') || '';
+  const contentType = res.contentType;
   if (contentType.includes('application/pdf')) {
     throw new Error(
       'Direct binary PDF URLs cannot be parsed over URL fetch yet — download the PDF and drop it directly into the PDF Importer tab!'
     );
   }
 
-  const rawBody = (await res.text()).slice(0, 2_000_000);
+  const rawBody = res.body;
 
   if (targetUrl.hostname.includes('arxiv.org') && targetUrl.pathname.startsWith('/abs/')) {
     const titleMatch = rawBody.match(/<h1[^>]*class="title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i);

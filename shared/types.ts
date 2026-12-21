@@ -649,6 +649,8 @@ export interface HomeworkQuestion {
   correctIndex?: number;
   sampleAnswer: string;
   hint: string;
+  /** An open question with no model answer: the teacher marks it, so it is left out of the automatic score. */
+  open?: boolean;
 }
 
 export interface HomeworkAssignment {
@@ -660,6 +662,11 @@ export interface HomeworkAssignment {
   createdAt: number;
   focusTopics: string[];
   questions: HomeworkQuestion[];
+  /**
+   * Present only while the teacher shares the homework: students open it with this token in the
+   * link. Removed when sharing stops, which makes old links stop working.
+   */
+  shareToken?: string;
 }
 
 export interface HomeworkSubmission {
@@ -688,6 +695,8 @@ export interface SessionRecap {
   tutorRecommendation: string;
   snapshotThumbnails: string[];
   homeworkId?: string;
+  /** Present only while the teacher shares the recap (and its homework) by link. */
+  shareToken?: string;
 }
 
 export interface TopicAnalyticsRecord {
@@ -1359,6 +1368,8 @@ export type ServerWSMessage =
       type: 'quiz:revealed';
       artifactId: string;
       revealed: boolean;
+      /** Students only: the quiz's questions, with the answers when revealed and without them when hidden. */
+      questions?: QuizQuestion[];
     }
   | {
       type: 'quiz:results';

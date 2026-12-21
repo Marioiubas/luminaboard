@@ -431,7 +431,7 @@ export function useClassroomSocket({
                     ...prev,
                     artifacts: prev.artifacts.map((a) =>
                       a.id === msg.artifactId && a.kind === 'quiz'
-                        ? { ...a, revealed: msg.revealed }
+                        ? { ...a, revealed: msg.revealed, ...(msg.questions ? { questions: msg.questions } : {}) }
                         : a
                     ),
                   }

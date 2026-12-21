@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { normalizeForMatch } from '../../shared/textGrading';
 import { LiveNoteSection, LiveNotesDoc, LiveNotesState, NoteStyle } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LIVE_NOTES_PROMPT } from '../prompts/liveLesson';
@@ -60,8 +61,9 @@ function cleanText(value: unknown, max: number): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+/** Greek-safe: letters of any script count, accents and case are ignored. */
 function normalizeForCompare(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  return normalizeForMatch(text);
 }
 
 function isDuplicatePoint(section: LiveNoteSection, text: string): boolean {

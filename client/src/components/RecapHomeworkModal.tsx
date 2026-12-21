@@ -6,7 +6,7 @@ import {
   RoomState,
   SessionRecap,
 } from '@shared/types';
-import { loadAISettings } from '../utils/aiSettingsStorage';
+import { loadAISettings, teacherHeaders } from '../utils/aiSettingsStorage';
 import {
   Award,
   Check,
@@ -40,19 +40,20 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sharingBusy, setSharingBusy] = useState(false);
 
   const settings = aiSettings || loadAISettings();
 
   const loadExisting = async () => {
     try {
-      const res = await fetch(`/api/recaps?roomCode=${encodeURIComponent(room.code)}`);
+      const res = await fetch(`/api/recaps?roomCode=${encodeURIComponent(room.code)}`, { headers: teacherHeaders(room.code) });
       if (!res.ok) return;
       const data = await res.json();
       const latest = (data.recaps || [])[0] as SessionRecap | undefined;
       if (latest) {
         setRecap(latest);
         if (latest.homeworkId) {
-          const hwRes = await fetch(`/api/homework/${latest.homeworkId}`);
+          const hwRes = await fetch(`/api/homework/${latest.homeworkId}`, { headers: teacherHeaders(room.code) });
           if (hwRes.ok) {
             const hwData = await hwRes.json();
             setHomework(hwData.homework || null);
@@ -79,7 +80,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
     try {
       const res = await fetch(`/api/rooms/${room.code}/recap`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: teacherHeaders(room.code, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           provider: settings.provider,
           geminiKey: settings.geminiKey,
@@ -110,10 +111,52 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
     }
   };
 
-  const recapUrl = recap ? `${window.location.origin}/?view=recap&id=${recap.id}` : '';
+  // Links work only while the recap is shared: they carry its share token.
+  const shareQs = recap?.shareToken ? `&s=${encodeURIComponent(recap.shareToken)}` : '';
+  const recapUrl = recap ? `${window.location.origin}/?view=recap&id=${recap.id}${shareQs}` : '';
   const hwUrl = recap?.homeworkId
-    ? `${window.location.origin}/?view=homework&id=${recap.homeworkId}`
+    ? `${window.location.origin}/?view=homework&id=${recap.homeworkId}${shareQs}`
     : '';
+
+  const setSharing = async (enabled: boolean) => {
+    if (!recap) return;
+    setSharingBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/recaps/${encodeURIComponent(recap.id)}/share`, {
+        method: 'POST',
+        headers: teacherHeaders(room.code, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || t('Could not change sharing.'));
+      setRecap(data.recap as SessionRecap);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Could not change sharing.'));
+    } finally {
+      setSharingBusy(false);
+    }
+  };
+
+  /** Exports are teacher-only, so they are fetched with the teacher's token and saved from memory. */
+  const downloadExport = async (kind: 'anki' | 'csv') => {
+    setError(null);
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/export-${kind}`, { headers: teacherHeaders(room.code) });
+      if (!res.ok) throw new Error(t('Download failed.'));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = kind === 'anki' ? `${room.code}-flashcards.tsv` : `${room.code}-gradebook.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Download failed.'));
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
@@ -164,23 +207,23 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
             </button>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <a
-                href={`/api/rooms/${room.code}/export-anki`}
-                download={`${room.code}-flashcards.tsv`}
+              <button
+                type="button"
+                onClick={() => void downloadExport('anki')}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 <Download className="h-3.5 w-3.5 text-indigo-600" />
                 <span>{t('Anki (.tsv)')}</span>
-              </a>
+              </button>
 
-              <a
-                href={`/api/rooms/${room.code}/export-csv`}
-                download={`${room.code}-gradebook.csv`}
+              <button
+                type="button"
+                onClick={() => void downloadExport('csv')}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
                 <span>{t('Gradebook (.csv)')}</span>
-              </a>
+              </button>
             </div>
           </div>
 
@@ -192,7 +235,31 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
 
           {recap ? (
             <div className="space-y-4">
+              {/* Sharing: private until the teacher makes a link, which can be stopped again. */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3" data-testid="recap-sharing">
+                <div className="min-w-0 text-xs text-slate-600">
+                  {recap.shareToken
+                    ? t('Shared by link: anyone with the link can see the recap and do the homework.')
+                    : t('Private: only you can see this recap. Make a link to share it with students and parents.')}
+                </div>
+                <button
+                  type="button"
+                  disabled={sharingBusy}
+                  onClick={() => void setSharing(!recap.shareToken)}
+                  data-testid="recap-share-toggle"
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 ${
+                    recap.shareToken
+                      ? 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      : 'bg-indigo-700 text-white hover:bg-indigo-800'
+                  }`}
+                >
+                  {sharingBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  <span>{recap.shareToken ? t('Stop sharing') : t('Make share link')}</span>
+                </button>
+              </div>
+
               {/* Shareable Links */}
+              {recap.shareToken && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">
@@ -280,6 +347,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               {/* Session Summary */}
               <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-surface space-y-2">
@@ -338,7 +406,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                       >
                         <span className="font-semibold text-slate-900">{sub.studentName}</span>
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono font-semibold tabular-nums text-emerald-800">
-                          {sub.score} / {sub.total}
+                          {sub.total > 0 ? `${sub.score} / ${sub.total}` : t('To mark')}
                         </span>
                       </div>
                     ))}

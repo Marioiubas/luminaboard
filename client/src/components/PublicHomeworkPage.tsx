@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { renderRichMathText } from '../utils/richMath';
-import { HomeworkAssignment, HomeworkSubmission, SessionRecap } from '@shared/types';
+import { HomeworkAssignment, HomeworkSubmission } from '@shared/types';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,11 +16,14 @@ import { t } from '../i18n';
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
+  /** From the teacher's share link. */
+  shareToken?: string;
   onBackHome: () => void;
 }
 
 export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   homeworkId,
+  shareToken,
   onBackHome,
 }) => {
   const [homework, setHomework] = useState<HomeworkAssignment | null>(null);
@@ -42,7 +45,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/homework/${encodeURIComponent(homeworkId)}`)
+    fetch(`/api/homework/${encodeURIComponent(homeworkId)}${shareToken ? `?s=${encodeURIComponent(shareToken)}` : ''}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(t('Homework assignment not found.'));
         return res.json();
@@ -50,22 +53,11 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
       .then((data) => {
         const hw = data.homework as HomeworkAssignment;
         setHomework(hw);
-        // Discover linked session recap if not already known from sessionStorage
-        if (hw?.roomCode) {
-          fetch(`/api/recaps?roomCode=${encodeURIComponent(hw.roomCode)}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((recapData) => {
-              const list = (recapData?.recaps || []) as SessionRecap[];
-              const match = list.find((r) => r.homeworkId === hw.id) || list[0];
-              if (match?.id) {
-                setLinkedRecapId(match.id);
-              }
-            })
-            .catch(() => {});
-        }
+        // The recap shared with the same link, when there is one.
+        if (typeof data.recapId === 'string' && data.recapId) setLinkedRecapId(data.recapId);
       })
       .catch((err) => setError(err instanceof Error ? err.message : t('Unable to load homework.')));
-  }, [homeworkId]);
+  }, [homeworkId, shareToken]);
 
   const answeredCount = useMemo(() => {
     if (!homework) return 0;
@@ -92,11 +84,13 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
       const res = await fetch(`/api/homework/${homework.id}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName: studentName.trim(), answers }),
+        body: JSON.stringify({ studentName: studentName.trim(), answers, shareToken }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Failed to submit homework.'));
       setSubmission(data.submission);
+      // Handed in: the answer key arrives now, for the student's own review.
+      if (Array.isArray(data.answerKey)) setHomework((hw) => (hw ? { ...hw, questions: data.answerKey } : hw));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Submission error.'));
     } finally {
@@ -121,7 +115,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
     if (!linkedRecapId) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    const targetUrl = `/?view=recap&id=${encodeURIComponent(linkedRecapId)}`;
+    const targetUrl = `/?view=recap&id=${encodeURIComponent(linkedRecapId)}${shareToken ? `&s=${encodeURIComponent(shareToken)}` : ''}`;
     window.history.pushState({}, '', targetUrl);
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
@@ -176,7 +170,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
 
           {linkedRecapId && (
             <a
-              href={`/?view=recap&id=${encodeURIComponent(linkedRecapId)}`}
+              href={`/?view=recap&id=${encodeURIComponent(linkedRecapId)}${shareToken ? `&s=${encodeURIComponent(shareToken)}` : ''}`}
               onClick={handleOpenRecap}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
             >
@@ -243,13 +237,17 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                       {t('Submitted by')}{' '}{submission.studentName}
                     </div>
                     <div className="text-xs text-emerald-800">
-                      {t('Your score has been recorded for your teacher. Review feedback below.')}
+                      {submission.total > 0
+                        ? t('Your score has been recorded for your teacher. Review feedback below.')
+                        : t('Your answers were sent to your teacher, who will mark them.')}
                     </div>
                   </div>
                 </div>
-                <div className="rounded-xl bg-emerald-700 px-4 py-2 font-mono text-lg font-bold tabular-nums text-white shadow-surface">
-                  {submission.score} / {submission.total}
-                </div>
+                {submission.total > 0 && (
+                  <div className="rounded-xl bg-emerald-700 px-4 py-2 font-mono text-lg font-bold tabular-nums text-white shadow-surface">
+                    {submission.score} / {submission.total}
+                  </div>
+                )}
               </div>
             )}
 

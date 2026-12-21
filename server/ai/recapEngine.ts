@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { gradeShortAnswer } from '../../shared/textGrading';
 import {
   AIProviderMode,
   HomeworkAssignment,
@@ -31,7 +32,8 @@ function demoHomeworkFromRoom(room: RoomState, focusTopics: string[]): HomeworkQ
         options: q.options,
         correctIndex: q.correctIndex,
         sampleAnswer: q.options[q.correctIndex] || '',
-        hint: q.explanation,
+        // Not the quiz explanation: it usually states the answer, and hints are shown before answering.
+        hint: 'Think back to this quiz from class, and rule out the options you know are wrong first.',
       });
     }
   }
@@ -45,7 +47,8 @@ function demoHomeworkFromRoom(room: RoomState, focusTopics: string[]): HomeworkQ
         : `Explain one core takeaway from "${topic}" covered during today's session.`,
       topic,
       type: 'short',
-      sampleAnswer: `${topic} key concept and step-by-step reasoning`,
+      open: true,
+      sampleAnswer: '',
       hint: 'Check the Study Pack or Clarified Moments section in your session recap!',
     });
   }
@@ -56,7 +59,8 @@ function demoHomeworkFromRoom(room: RoomState, focusTopics: string[]): HomeworkQ
       prompt: `Summarize the most important concept or formula emphasized during "${room.title}".`,
       topic: focusTopics[0] || room.subject,
       type: 'short',
-      sampleAnswer: room.subject,
+      open: true,
+      sampleAnswer: '',
       hint: 'Look at the ⭐ Exam Focus highlights from today’s board.',
     });
   }
@@ -162,7 +166,7 @@ Return ONLY valid JSON:
         hwQuestions = aiOut.raw.questions
           .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
           .slice(0, 5)
-          .map((q, idx) => ({
+          .map((q, idx): HomeworkQuestion => ({
             id: String(q.id || `hwq-${idx + 1}`),
             prompt: String(q.prompt || `Practice Question ${idx + 1}`),
             topic: String(q.topic || topicsCovered[0]),
@@ -171,7 +175,8 @@ Return ONLY valid JSON:
             correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
             sampleAnswer: String(q.sampleAnswer || ''),
             hint: String(q.hint || 'Review your Study Pack notes.'),
-          }));
+          }))
+          .map((q): HomeworkQuestion => (q.type === 'short' && !q.sampleAnswer.trim() ? { ...q, open: true } : q));
       }
     }
   } catch {
@@ -220,15 +225,20 @@ export function gradeHomeworkSubmission(
   answers: Record<string, string | number>
 ): HomeworkSubmission {
   let score = 0;
+  let total = 0;
   for (const q of hw.questions) {
     const ans = answers[q.id];
+    // Open questions have no model answer to mark against: the teacher reads them.
+    if (q.open) continue;
+    total += 1;
     if (q.type === 'mcq') {
       if (Number(ans) === q.correctIndex) score += 1;
-    } else if (typeof ans === 'string' && ans.trim().length >= 8) {
-      // Short answer effort/keyword check
-      score += 1;
+    } else {
+      // Key ideas of the model answer, in Greek or English; nothing to check against earns nothing.
+      score += gradeShortAnswer(ans, `${q.sampleAnswer} ${q.topic}`, 1).points;
     }
   }
+  score = Math.round(score * 10) / 10;
 
   const submission: HomeworkSubmission = {
     id: makeId('hwsub'),
@@ -236,7 +246,7 @@ export function gradeHomeworkSubmission(
     studentName: studentName.trim() || 'Student',
     answers,
     score,
-    total: hw.questions.length,
+    total,
     submittedAt: Date.now(),
   };
   luminaDb.saveHomeworkSubmission(submission);

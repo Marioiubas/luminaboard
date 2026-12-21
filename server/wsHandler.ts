@@ -4,6 +4,7 @@ import { ClientWSMessage, QuizArtifact, VoiceCommandContext, RoomState, ServerWS
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
+import { studentSafeMessage } from './studentView';
 import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
 import { noteAckEffect, runWithAck } from './actionAck';
@@ -250,7 +251,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   function send(ws: WebSocket, msg: ServerWSMessage): void {
     if (msg.type !== 'action:ack') noteAckEffect(msg.type === 'room:error' ? msg.message || 'refused' : undefined);
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(translateFields(languageFor(ws), msg)));
+      const meta = clientMetaMap.get(ws);
+      const out = meta && meta.role !== 'teacher' ? studentSafeMessage(msg, roomManager.getRoom(meta.roomCode)) : msg;
+      if (!out) return;
+      ws.send(JSON.stringify(translateFields(languageFor(ws), out)));
     }
   }
 
@@ -266,20 +270,26 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     noteAckEffect();
     const sockets = roomSockets.get(roomCode);
     if (!sockets) return;
-    const payload = JSON.stringify(msg);
-    const roomLang = roomManager.getRoom(roomCode)?.language;
-    const translated = new Map<LessonLanguage | undefined, string>();
+    const room = roomManager.getRoom(roomCode);
+    const roomLang = room?.language;
+    // Students get their own version (no unrevealed quiz answers), worked out once per broadcast.
+    let studentMsg: ServerWSMessage | null | undefined;
+    const encoded = new Map<string, string>();
     for (const sock of sockets) {
       if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
-        const lang = socketLang.get(sock) ?? roomLang;
-        if (lang !== 'el') {
-          sock.send(payload);
-          continue;
+        const isStudent = clientMetaMap.get(sock)?.role !== 'teacher';
+        let out: ServerWSMessage | null = msg;
+        if (isStudent) {
+          if (studentMsg === undefined) studentMsg = studentSafeMessage(msg, room);
+          out = studentMsg;
         }
-        let text = translated.get(lang);
+        if (!out) continue;
+        const lang = socketLang.get(sock) ?? roomLang;
+        const key = `${isStudent ? 's' : 't'}:${lang === 'el' ? 'el' : ''}`;
+        let text = encoded.get(key);
         if (text === undefined) {
-          text = JSON.stringify(translateFields(lang, msg));
-          translated.set(lang, text);
+          text = JSON.stringify(lang === 'el' ? translateFields(lang, out) : out);
+          encoded.set(key, text);
         }
         sock.send(text);
       }
@@ -724,6 +734,9 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               artifactId: art.id,
               revealed: art.revealed,
             });
+            // Students were not sent the class's answer counts before the reveal.
+            const results = art.revealed ? roomManager.getAllQuizResults(roomCode)[art.id] : undefined;
+            if (results) broadcastToRoom(roomCode, { type: 'quiz:results', results });
           }
           break;
         }

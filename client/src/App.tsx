@@ -22,6 +22,8 @@ interface RouteState {
   teacherToken?: string;
   view?: 'recap' | 'homework' | 'study' | 'verify-email';
   viewId?: string;
+  /** The share token in a recap or homework link (`&s=`). */
+  shareToken?: string;
 }
 
 function readRouteFromUrl(): RouteState {
@@ -45,6 +47,7 @@ function readRouteFromUrl(): RouteState {
       studentName: name,
       view: viewParam,
       viewId,
+      shareToken: (params.get('s') || '').trim() || undefined,
     };
   }
 
@@ -100,11 +103,12 @@ export default function App() {
     return (
       <PublicRecapPage
         recapId={route.viewId}
+        shareToken={route.shareToken}
         onBackHome={goHome}
         onOpenHomework={(hwId) =>
           navigate(
-            { role: null, roomCode: '', courseCode: '', studentName: '', view: 'homework', viewId: hwId },
-            `/?view=homework&id=${encodeURIComponent(hwId)}`
+            { role: null, roomCode: '', courseCode: '', studentName: '', view: 'homework', viewId: hwId, shareToken: route.shareToken },
+            `/?view=homework&id=${encodeURIComponent(hwId)}${route.shareToken ? `&s=${encodeURIComponent(route.shareToken)}` : ''}`
           )
         }
       />
@@ -112,7 +116,7 @@ export default function App() {
   }
 
   if (route.view === 'homework' && route.viewId) {
-    return <PublicHomeworkPage homeworkId={route.viewId} onBackHome={goHome} />;
+    return <PublicHomeworkPage homeworkId={route.viewId} shareToken={route.shareToken} onBackHome={goHome} />;
   }
 
   if (route.view === 'study' && route.viewId) {

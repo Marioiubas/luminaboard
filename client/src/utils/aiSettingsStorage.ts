@@ -53,6 +53,12 @@ export function getTeacherToken(roomCode: string): string | undefined {
   return sessionStorage.getItem(`luminaboard:teacher-token:${roomCode.toUpperCase()}`) || undefined;
 }
 
+/** Headers that prove this tab is the classroom's teacher (for the teacher-only HTTP endpoints). */
+export function teacherHeaders(roomCode: string, extra?: Record<string, string>): Record<string, string> {
+  const token = getTeacherToken(roomCode);
+  return { ...(extra || {}), ...(token ? { 'x-teacher-token': token } : {}) };
+}
+
 export function setTeacherToken(roomCode: string, token: string): void {
   sessionStorage.setItem(`luminaboard:teacher-token:${roomCode.toUpperCase()}`, token);
 }
