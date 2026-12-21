@@ -178,3 +178,57 @@ The card shows "Working on it…" from the moment the teacher pauses.
 - Still to do after deploy: real Greek and English sentences against the live server, with the
   times (target under 1.5 s for one step, under 2.5 s for several) and the cost per lesson from
   the AI usage log.
+
+## Phase 13 — look-ups (read) and more write tools
+
+Lumina can now **look things up** before acting, and has 12 more things she can **do**.
+
+### Look-ups (read-only, `shared/voiceLookups.ts`, `server/ai/voiceLookups.ts`)
+
+The planner (and the overheard planner, when the sentence was for Lumina) may first answer
+`{"look":[...]}`, at most 3 look-ups. The server runs them in-process and asks the model once more
+with the results; the toast shows "🔎 Looked at: …".
+
+| Look-up | Gives |
+| --- | --- |
+| `read_board` | every item of a slide in full (not cut short) |
+| `find_slides` | slides whose content matches words ("the slide about momentum") |
+| `quiz_results` | per question: right/wrong counts, who, most common wrong answer, who hasn't answered |
+| `student_work` | what is on the students' mini-boards |
+| `class_status` | online / waiting / lost / quiet students, poll, timer, locks |
+| `student` | one student: online, answers, signals, questions |
+| `transcript` | what the teacher said in the last N minutes |
+| `lesson_notes` | the live lesson notes |
+| `class_memory` | what Lumina remembers about this class / school (no student names) |
+| `lesson_insights` | lesson intelligence (confusion, pace, exam emphasis) |
+
+These are tools inside the server, not an external MCP server: one extra AI round costs ~0.5–1 s,
+and an MCP hop would add network latency and a second auth surface for no gain while the teacher
+is speaking. The same functions could later be exposed through an MCP endpoint.
+
+### New write tools
+
+| Tool | What it does |
+| --- | --- |
+| `solve_steps` | worked solution of the problem on the board as aligned LaTeX (`solve` prompt) |
+| `make_table` | table of values, computed exactly on the server (Greek decimal comma) |
+| `highlight_element` | marks an item (highlighter stroke or frame) |
+| `connect_elements` | arrow from one item to another, optional label |
+| `tidy_board` | lines up the slide in reading order, no overlaps (undo restores) |
+| `set_pen` | pen / highlighter / eraser / select / text, colour and width |
+| `duplicate_slide` | copies a slide |
+| `pick_student` | random student: anyone, lost, not answered, got it wrong, quiet — online only |
+| `make_groups` | random groups on a new slide |
+| `announce` | banner on every student's screen (asks «ναι» first) |
+| `remember` | adds to class memory (student names removed) |
+| `add_note` | adds a line to the lesson notes |
+
+### Checks
+
+- Unit: 56/56 (`tests/luminaTools.test.ts`: look-ups described and read safely, each look-up's
+  detail, sanitizing, ref resolution, real class list for pick/groups, exact table values, one
+  look-up round, overheard look-up only when for Lumina, names stripped from memory, solve →
+  formula).
+- E2E `p13-tools` (Greek and English, 38/38) with the planner scripted (no AI key on dev);
+  regression suites p12-overheard, p11-tools, p11-realtime, voice-e2e, p6-voice-el, p10-friendly,
+  live-notes, p8-diagram all pass.

@@ -117,3 +117,112 @@ export function voiceShape(opts: {
     createdAt: Date.now(),
   };
 }
+
+// ---------- Phase 13 board tools ----------
+
+const MARKER: Record<string, string> = {
+  red: '#fca5a5',
+  blue: '#93c5fd',
+  green: '#86efac',
+  orange: '#fdba74',
+  purple: '#c4b5fd',
+  black: '#fde047',
+  gray: '#cbd5e1',
+  brown: '#fcd34d',
+  white: '#fde047',
+};
+
+/**
+ * A highlight for an item: a marker stroke through a line of text or a formula, or a frame around
+ * anything taller (a diagram, a paragraph).
+ */
+export function highlightFor(box: Box, colorName: string | undefined, id: string, now = Date.now()): BoardElement {
+  const marker = (colorName && MARKER[colorName]) || '#fde047';
+  if (box.h <= 90) {
+    const y = Math.round(box.y + box.h / 2);
+    return {
+      id,
+      kind: 'stroke',
+      tool: 'highlighter',
+      points: [
+        { x: Math.round(box.x - 8), y },
+        { x: Math.round(box.x + box.w + 8), y },
+      ],
+      color: marker,
+      width: Math.round(Math.min(80, box.h + 10)),
+      opacity: 0.4,
+      createdAt: now,
+    };
+  }
+  const pad = 14;
+  return {
+    id,
+    kind: 'shape',
+    shapeType: 'rect',
+    x1: Math.round(box.x - pad),
+    y1: Math.round(box.y - pad),
+    x2: Math.round(box.x + box.w + pad),
+    y2: Math.round(box.y + box.h + pad),
+    color: (colorName && VOICE_COLOR_HEX[colorName as keyof typeof VOICE_COLOR_HEX]) || '#eab308',
+    width: 5,
+    createdAt: now,
+  };
+}
+
+/** Where the line from a box's centre towards a point leaves the box, plus a small gap. */
+function edgePoint(box: Box, toward: Point, gap = 10): Point {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const dx = toward.x - cx;
+  const dy = toward.y - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const tx = dx ? (box.w / 2 + gap) / Math.abs(dx) : Infinity;
+  const ty = dy ? (box.h / 2 + gap) / Math.abs(dy) : Infinity;
+  const t = Math.min(tx, ty, 1);
+  return { x: Math.round(cx + dx * t), y: Math.round(cy + dy * t) };
+}
+
+/** An arrow from one item to another, starting and ending at their edges. */
+export function connectArrow(from: Box, to: Box, color: string, id: string, now = Date.now()): ShapeElement {
+  const fc = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
+  const tc = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
+  const a = edgePoint(from, tc);
+  const b = edgePoint(to, fc);
+  return { id, kind: 'shape', shapeType: 'arrow', x1: a.x, y1: a.y, x2: b.x, y2: b.y, color, width: 4, createdAt: now };
+}
+
+/**
+ * Tidies a slide: items in reading order, stacked in columns from the top left with even gaps.
+ * Handwriting stays where it is. Returns only the items that moved.
+ */
+export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>): BoardElement[] {
+  const sorted = items
+    .filter((x) => x.el.kind !== 'stroke')
+    .sort((a, b) => (Math.abs(a.box.y - b.box.y) < 40 ? a.box.x - b.box.x : a.box.y - b.box.y));
+  const gap = 28;
+  let x = MARGIN;
+  let y = MARGIN;
+  let colWidth = 0;
+  const moved: BoardElement[] = [];
+  for (const { el, box } of sorted) {
+    if (y > MARGIN && y + box.h > BOARD_HEIGHT - MARGIN) {
+      x += colWidth + 64;
+      y = MARGIN;
+      colWidth = 0;
+    }
+    const dx = Math.round(x - box.x);
+    const dy = Math.round(y - box.y);
+    if (dx || dy) moved.push(translateElement(el, dx, dy));
+    y += box.h + gap;
+    colWidth = Math.max(colWidth, box.w);
+  }
+  return moved;
+}
+
+/** A memory note's kind, from its words. */
+export function memoryKindFor(text: string): 'preference' | 'misconception' | 'curriculum' {
+  const t = text.toLowerCase();
+  if (/δυσκολ|λάθ|λαθ|μπερδ|δεν καταλαβ|σύγχυσ|συγχυσ|struggl|mistak|confus|wrong|hard for/.test(t)) return 'misconception';
+  if (/προτιμ|θέλω|θελω|πάντα|παντα|ποτέ|ποτε|prefer|always|never|i like|i want/.test(t)) return 'preference';
+  return 'curriculum';
+}

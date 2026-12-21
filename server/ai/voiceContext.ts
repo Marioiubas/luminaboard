@@ -13,7 +13,7 @@ export interface VoiceBoardContext {
   questionRefs: Map<string, string>;
 }
 
-const short = (s: string, n: number) => {
+export const short = (s: string, n: number) => {
   const one = s.replace(/\s+/g, ' ').trim();
   return one.length > n ? `${one.slice(0, n - 1)}…` : one;
 };
@@ -74,7 +74,7 @@ export function colorName(hex: string): string {
   return best;
 }
 
-function describeElement(el: BoardElement): string {
+export function describeElement(el: BoardElement): string {
   switch (el.kind) {
     case 'text':
       return el.boxColor
@@ -225,11 +225,17 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
  * becomes `none` with a clear reason, so nothing runs on the wrong thing.
  */
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
-  const needsElement = ['edit_element', 'move_element', 'delete_element'].includes(step.kind);
+  const needsElement = ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements'].includes(step.kind);
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);
     if (!id) return { kind: 'none', reply: 'I couldn’t tell which item on the slide you meant.' };
+    if (step.kind === 'connect_elements') {
+      const toRef = (step.toTarget || '').trim().replace(/^(?!#)/, '#');
+      const toId = ctx.elementRefs.get(toRef);
+      if (!toId || toId === id) return { kind: 'none', reply: 'I couldn’t tell which two items to connect.' };
+      return { ...step, target: ref, elementId: id, toTarget: toRef, toElementId: toId };
+    }
     return { ...step, target: ref, elementId: id };
   }
   if (step.kind === 'qa_pin' || step.kind === 'qa_answered') {

@@ -1198,9 +1198,20 @@ export type ClientWSMessage =
     }
   | {
       type: 'timer:clear';
+    }
+  | {
+      /** Teacher only: a short message shown as a banner on every student's screen. */
+      type: 'class:announce';
+      text: string;
     };
 
 export type ServerWSMessage =
+  | {
+      /** A message from the teacher, shown as a banner on students' screens. */
+      type: 'class:announcement';
+      text: string;
+      at: number;
+    }
   | {
       type: 'sketch:updated';
       sketch: SketchState | null;
@@ -1884,6 +1895,19 @@ export type VoiceActionKind =
   | 'end_live_lesson'
   | 'confirm'
   | 'cancel'
+  // Phase 13
+  | 'pick_student'
+  | 'make_groups'
+  | 'make_table'
+  | 'solve_steps'
+  | 'highlight_element'
+  | 'connect_elements'
+  | 'tidy_board'
+  | 'duplicate_slide'
+  | 'set_pen'
+  | 'remember'
+  | 'add_note'
+  | 'announce'
   | 'none';
 
 export interface VoiceAction {
@@ -1932,6 +1956,25 @@ export interface VoiceAction {
   enabled?: boolean;
   language?: LessonLanguage;
   interactive?: 'animation' | 'dashboard';
+  /** pick_student: who to choose from. */
+  who?: 'anyone' | 'not_answered' | 'lost' | 'quiet' | 'wrong_answer';
+  /** pick_student: how many; make_groups: students per group. */
+  count?: number;
+  /** make_groups: how many groups (instead of count). */
+  groupCount?: number;
+  /** pick_student, make_groups: filled in by the server from the class list. */
+  names?: string[];
+  groups?: string[][];
+  /** make_table: the function of x, and the x values. */
+  expr?: string;
+  from?: number;
+  to?: number;
+  step?: number;
+  /** connect_elements: the second item, as the AI named it and as the server resolved it. */
+  toTarget?: string;
+  toElementId?: string;
+  /** set_pen: the teacher's drawing tool. */
+  pen?: 'pen' | 'highlighter' | 'eraser' | 'select' | 'text';
 }
 
 /** What the teacher's screen knows that the server does not. */
@@ -1962,6 +2005,8 @@ export interface VoiceCommandResult {
   addressee?: { for: 'lumina' | 'student' | 'class' | 'self'; sure: number };
   /** Follow-along: a formula or graph Lumina offers to place (never placed by itself). */
   offer?: VoiceAction;
+  /** What Lumina looked up before deciding (read-only tools), e.g. ["quiz_results"]. */
+  looked?: string[];
 }
 
 /** Where a spoken quick test goes: the teacher's (projected) screen, or every student's device. */

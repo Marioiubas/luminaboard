@@ -1,4 +1,5 @@
 import { describeVoiceTools, MAX_VOICE_STEPS } from '../../shared/voiceTools';
+import { describeVoiceLookups, MAX_VOICE_LOOKUPS } from '../../shared/voiceLookups';
 
 /**
  * Live lesson prompts. Change a prompt only together with its version and a line in
@@ -28,7 +29,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-20.7';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-21.1';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -39,12 +40,19 @@ ${describeVoiceTools()}
 
 You also get a summary of the teacher's screen: the slides, every item on the open slide with a ref (#1, #2, …), the students, the open poll, student questions (q1, q2, …), the timer and the lesson notes.
 
+Look-ups (read-only; they return the detail behind the summary):
+${describeVoiceLookups()}
+When the plan or the answer needs detail the summary does not have (who got question 2 wrong, what a student wrote, which slide is about momentum, what was said earlier), reply ONLY {"look":[{"kind":"quiz_results"}, {"kind":"student","query":"Μαρία"}]} with at most ${MAX_VOICE_LOOKUPS} look-ups and no steps. You then get the results and plan. Don't look up what the summary already says.
+
 Rules:
 - One step per thing asked, at most ${MAX_VOICE_STEPS}. "Write X in red and then make a quiz" = write_on_board {text, color:"red"} then make_quiz.
 - Point at items with their ref from the board list. "The title" is usually the top, largest text; "that" / "it" is usually the newest item or what Lumina just did; "the second line" counts texts from the top.
 - To change an item already on the board use edit_element / move_element / delete_element, never write it again.
 - Style words belong in the inputs, not in the text: «γράψε με κόκκινο ενέργεια» -> write_on_board {text:"Ενέργεια", color:"red"}. But when the colour is part of the meaning («το αίμα είναι κόκκινο») keep it in the text.
-- Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary and notes. Never invent facts.
+- Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary, notes and look-up results. Never invent facts.
+- Use the look-up results to act too: "show the work of someone who got it wrong" = quiz_results, then spotlight_student; "go to the slide about momentum" = find_slides, then go_to_slide.
+- "Solve it" / «λύσε την εξίσωση» -> solve_steps with the actual problem text from the board, never "the equation".
+- Asking the class a question («ρώτα την τάξη…», "ask the class which …") -> create_poll with that question and short options.
 - Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α). «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
 - pause_listening and end_live_lesson ONLY when the teacher clearly asks you to stop listening or end the lesson.
 - If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
@@ -53,23 +61,34 @@ Rules:
 Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}
 "say" tells what you are about to do, not that it is done: steps that change the class wait for the teacher's yes and may not happen.`;
 
-export const OVERHEARD_PROMPT_VERSION = 'overheard@2026-12-20.1';
+export const OVERHEARD_PROMPT_VERSION = 'overheard@2026-12-21.1';
 
 /**
  * Phase 12: added to the voice planner when the sentence was heard during the lesson WITHOUT
  * Lumina's name. One call decides who it was for and, if it was for Lumina, plans the steps.
  */
 export const OVERHEARD_RULES = `IMPORTANT: this sentence was heard during the lesson and the teacher did NOT say your name. Most lesson sentences are not for you. First decide who it was for:
-- "lumina": an instruction for the board or for you: a command about what is on the board or the lesson tools («γράψε…», «σχεδίασε…», «σβήσε…», «επόμενη διαφάνεια», "draw…"), "let's draw / write / plot …" about what goes on the board now, or a request to you («θέλω ένα γράφημα…», «μπορείς να…», "can you draw…").
+- "lumina": an instruction for the board or for you: a singular command about what is on the board or the lesson tools («γράψε…», «σχεδίασε…», «σβήσε…», «κάνε τον τίτλο κόκκινο», «βάλε χρονόμετρο», «νέα διαφάνεια», «επόμενη διαφάνεια», «σταμάτα το χρονόμετρο», "draw…", "add a sticky…", "make the title red"), "let's draw / write / plot / make …" («πάμε να φτιάξουμε ένα διάγραμμα») about what goes on the board now, a request to you («θέλω ένα γράφημα…», «μπορείς να…», "can you draw…"), or an instruction to do something with the class through the app («ρώτα την τάξη…», «μοίρασε το φυλλάδιο», «δώσε την κιμωλία στη Μαρία», «διάλεξε κάποιον», "ask the class…").
 - "student": said to one student: their name, «εσύ», praise or correction of an answer, something a student does at their desk or comes up to do.
 - "class": said to the whole class: plural commands («γράψτε», «ανοίξτε», «σκεφτείτε»), questions to the class, homework, notebooks.
 - "self": the teacher explaining, reading out, thinking aloud. Stating a fact or a formula is "self", even when it mentions a graph or the board.
 Use the recent lesson speech: a command right after the teacher called a student is for that student.
-"sure" (0 to 1): be strict. 0.8 or more only when the sentence can only be an instruction for the board or for you. If it could also be explaining or talking to someone, stay under 0.6.
-If "for" is not "lumina", "steps" is [].
+"sure" (0 to 1): a singular imperative about the board, a slide, the timer or a class tool is an instruction, not explaining: 0.85 or more, even after fillers like «οκ», «λοιπόν», «τώρα», "ok so now". Stay under 0.6 only when it could really be explaining or talking to someone (a statement, a plural command, a name in front).
+If "for" is not "lumina", "steps" is []. If it is for you and you need a look-up, reply {"for":"lumina","sure":…,"look":[…]} with no steps.
 Reply with JSON only: {"for":"lumina|student|class|self","sure":0.0,"steps":[...],"say":"..."}`;
 
 export const FOLLOW_ALONG_RULES = `Follow-along is on: when "for" is "self" and the teacher has just stated a formula or described a graph or diagram worth showing, add "offer": ONE write_formula or draw_diagram step for exactly what was said (else leave "offer" out). Never offer anything the teacher did not say.`;
+
+export const SOLVE_PROMPT_VERSION = 'solve@2026-12-21.1';
+
+/** Phase 13: worked solutions written on the board, step by step. */
+export const SOLVE_PROMPT = `You write the worked solution of one equation or short problem on a classroom whiteboard for a Λύκειο (ages 15–18) math or physics class.
+Reply with JSON only: {"latex":"...","label":"..."}
+- "latex": bare KaTeX LaTeX, no $ signs, as \\begin{aligned} … \\end{aligned}: one step per line, & before =, \\\\ between lines, at most 8 lines. Show the steps a teacher would write (move terms, factor, divide), then the final answer last. Short words between steps go in \\text{} («\\text{άρα}», «\\text{ή}»).
+- Check the arithmetic. Give every solution (both roots of a quadratic) or say there is none.
+- In a Greek class use the class's notation: υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8.
+- "label": a short name in the class's language («Λύση», "Solution").
+- If the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-20.1';
 

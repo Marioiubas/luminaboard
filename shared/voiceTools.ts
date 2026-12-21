@@ -160,6 +160,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'διέγραψε αυτή τη διαφάνεια',
     params: [{ name: 'slideNumber', spec: { type: 'number', min: -1, max: 500, integer: true } }],
   },
+  { kind: 'duplicate_slide', group: 'slides', risk: 'safe', does: 'make a copy of the open slide right after it', example: 'κάνε αντίγραφο της διαφάνειας' },
   {
     kind: 'set_background',
     group: 'slides',
@@ -289,6 +290,62 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'καθάρισε τις σημάνσεις απορίας',
   },
   { kind: 'undo', group: 'board', risk: 'safe', does: 'take back the last thing Lumina did', example: 'αναίρεση' },
+  {
+    kind: 'highlight_element',
+    group: 'board',
+    risk: 'safe',
+    does: 'highlight an item with a marker colour behind it (to stress it, not to change it)',
+    example: 'υπογράμμισε τον τύπο',
+    params: [target, color],
+    missing: 'Which item should I highlight?',
+  },
+  {
+    kind: 'connect_elements',
+    group: 'board',
+    risk: 'safe',
+    does: 'draw an arrow from one item to another, with an optional word on it',
+    example: 'ένωσε τον τύπο με το γράφημα με ένα βέλος',
+    params: [
+      target,
+      { name: 'toTarget', required: true, hint: 'the second item ref, like "#4"', spec: { type: 'string', max: 8 } },
+      { name: 'label', spec: { type: 'string', max: 60 } },
+      color,
+    ],
+    missing: 'Which two items should I connect?',
+  },
+  { kind: 'tidy_board', group: 'board', risk: 'safe', does: 'tidy the open slide: line items up neatly in reading order, nothing overlapping', example: 'τακτοποίησε τον πίνακα' },
+  {
+    kind: 'make_table',
+    group: 'board',
+    risk: 'safe',
+    does: 'write a table of values of a function of x on the board (computed exactly)',
+    example: 'φτιάξε πίνακα τιμών για το x στο τετράγωνο από μείον δύο ως δύο',
+    params: [
+      { name: 'expr', required: true, hint: 'function of x: + - * / ^ sqrt sin cos ln abs pi', spec: { type: 'string', max: 80 } },
+      { name: 'from', spec: { type: 'number', min: -1000, max: 1000 } },
+      { name: 'to', spec: { type: 'number', min: -1000, max: 1000 } },
+      { name: 'step', spec: { type: 'number', min: 0.01, max: 500 } },
+    ],
+    missing: 'A table for which function?',
+  },
+  {
+    kind: 'solve_steps',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'solve an equation or short problem and write the worked solution step by step on the board. text = the problem itself, copied from the board or the teacher\'s words (with the numbers), not "the equation"',
+    example: 'λύσε την εξίσωση βήμα βήμα',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
+    missing: 'Which problem should I solve?',
+  },
+  {
+    kind: 'set_pen',
+    group: 'board',
+    risk: 'safe',
+    does: "switch the teacher's own drawing tool: pen, highlighter, eraser, select, text, with colour and size",
+    example: 'δώσε μου κόκκινο μαρκαδόρο',
+    params: [{ name: 'pen', spec: { type: 'enum', values: ['pen', 'highlighter', 'eraser', 'select', 'text'] } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
+  },
 
   // ---------- Running the class ----------
   {
@@ -423,6 +480,38 @@ export const VOICE_TOOLS: VoiceTool[] = [
   { kind: 'pause_timer', group: 'class', risk: 'safe', does: 'pause the running timer', example: 'πάγωσε το χρονόμετρο' },
   { kind: 'resume_timer', group: 'class', risk: 'safe', does: 'start the paused timer again', example: 'συνέχισε το χρονόμετρο' },
   { kind: 'stop_timer', group: 'class', risk: 'safe', does: 'stop and remove the timer', example: 'σταμάτα το χρονόμετρο' },
+  {
+    kind: 'pick_student',
+    group: 'class',
+    risk: 'safe',
+    does:
+      'choose students to answer and show their names big on the board. who: anyone (at random), not_answered (has not answered the quiz/poll), lost (signalled they are lost), quiet (has not taken part), wrong_answer (got the last quiz wrong)',
+    example: 'διάλεξε κάποιον τυχαία να απαντήσει',
+    params: [
+      { name: 'who', spec: { type: 'enum', values: ['anyone', 'not_answered', 'lost', 'quiet', 'wrong_answer'] } },
+      { name: 'count', spec: { type: 'number', min: 1, max: 10, integer: true } },
+    ],
+  },
+  {
+    kind: 'make_groups',
+    group: 'class',
+    risk: 'safe',
+    does: 'split the students who are here into random groups and post the groups on the board. count = students per group, or groupCount = number of groups',
+    example: 'χώρισε την τάξη σε ομάδες των τριών',
+    params: [
+      { name: 'count', spec: { type: 'number', min: 2, max: 15, integer: true } },
+      { name: 'groupCount', spec: { type: 'number', min: 2, max: 15, integer: true } },
+    ],
+  },
+  {
+    kind: 'announce',
+    group: 'class',
+    risk: 'students',
+    does: "show a short message as a banner on every student's screen",
+    example: 'πες στους μαθητές ότι έχουν δύο λεπτά ακόμα',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 160 } }],
+    missing: 'What should the message say?',
+  },
 
   // ---------- Lesson content ----------
   {
@@ -458,6 +547,24 @@ export const VOICE_TOOLS: VoiceTool[] = [
       'answer a question about the class or the lesson without changing anything ("how many students are here?", "who has not voted?", "what did we say about friction?"). reply = the answer in 1-2 short sentences, only from the class info and notes given',
     example: 'πόσοι μαθητές είναι συνδεδεμένοι;',
     params: [{ name: 'reply', required: true, spec: { type: 'string', max: 240 } }],
+  },
+  {
+    kind: 'remember',
+    group: 'lumina',
+    risk: 'safe',
+    does: 'remember something about this class for future lessons (a struggle, a preference, what to revise). Never a student\'s name',
+    example: 'θυμήσου ότι η τάξη δυσκολεύεται με τα διανύσματα',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
+    missing: 'What should I remember?',
+  },
+  {
+    kind: 'add_note',
+    group: 'lumina',
+    risk: 'safe',
+    does: 'add a point to the lesson notes (e.g. "this is important", homework, a key result)',
+    example: 'σημείωσε ότι αυτό θα πέσει στις εξετάσεις',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
+    missing: 'What should I add to the notes?',
   },
   {
     kind: 'set_language',
