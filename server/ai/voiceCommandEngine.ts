@@ -204,6 +204,8 @@ export interface VoiceCommandRequest {
   recent?: string[];
   /** What the teacher has selected on the open slide (element ids). */
   selectedIds?: string[];
+  /** Phase 17: what the handwriting on the open slide says (read from a picture). */
+  handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean };
   /** Names of students who answered the quiz shown to the class. */
   quizSubmitters?: string[];
   /** Phase 12: heard during the lesson without «Λούμινα»; the AI decides who it was for. */
@@ -397,7 +399,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
   }
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -463,7 +465,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,

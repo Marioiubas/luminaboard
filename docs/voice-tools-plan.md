@@ -325,5 +325,13 @@ From an outside review of how commands run. DeepSeek was considered and dropped.
 - **Deadlines everywhere.** Gemini calls now have a timeout like Anthropic's. The planner works within a 14 s budget and the server gives up at 15.5 s ("That took too long… Nothing was changed."). The teacher's screen waits 18 s, then cancels on the server. An answer arriving after that is ignored, never carried out late.
 - **Stale plans.** Each answer names the slide it was planned for. If the teacher has moved to another slide and the plan points at items on the old one, nothing is done and the card says so.
 - **Better view of the board.** Up to 120 items are listed (the first 40 in full) instead of 30. The teacher's selection is marked so "make this red" has a target. Handwriting is placed ("12 pen strokes at top-left") instead of only counted.
-- **Not in this phase:** reading the words of handwriting (needs a slide image and a vision call; planned next), and native real-time voice models (a separate plan).
+- **Not in this phase:** reading the words of handwriting (done in Phase 17), and native real-time voice models (a separate plan).
+
+## Phase 17 — reading the teacher's handwriting
+
+- During a live lesson, once the pen has been still for about 2.5 s, the teacher's screen sends one picture of the open slide (`live:ink_snapshot`, PNG, about 1100 px wide). Nothing is sent outside a live lesson, or when the ink hasn't changed.
+- The server reads it once with the vision model (`handwriting@2026-12-21.1`, fast model, 12 s limit, counted in the school's AI budget). The reading is kept with a fingerprint of the strokes (`shared/ink.ts`), so the same ink is never read twice. A picture of ink that has since changed is skipped.
+- Voice commands get the reading in the board summary: where each piece is and what it says, math as LaTeX, unclear writing marked (?). A command said straight after writing waits up to 2 s for a reading still being made. A reading older than the latest strokes is labelled as such. Overheard sentences never wait.
+- So "Lumina, solve the equation I wrote", "write what I wrote neatly" or "make a quiz from my notes" can use the handwriting.
+- Privacy: only the teacher's own slide is sent, only during a live lesson. Student boards are never read this way.
 
