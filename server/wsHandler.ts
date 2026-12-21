@@ -209,13 +209,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           lastCtx = ctx;
           return { text: ctx.text, signature: createHash('sha1').update(ctx.text).digest('base64') };
         },
-        finishStep: async (step) => {
+        finishStep: async (step, signal) => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(ws) });
-          return runWithAIContext(aiCtx(), () =>
-            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx)
-          );
+          const run = () =>
+            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
+          return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
         },
         lookUp: (raw) => {
           const room = roomManager.getRoom(roomCode);
