@@ -357,6 +357,35 @@ export const VOICE_TOOLS: VoiceTool[] = [
     missing: 'Which item should I mark?',
   },
   {
+    kind: 'set_parameter',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'change a number on a live diagram (the board list shows "settable: a=1, v0=20 m/s…"): a letter in a graph (a, b, k, ω) or a projectile\'s angle, v0, height, g. target = the diagram (leave out when there is only one); value in the units shown',
+    example: 'κάνε το α ίσο με 3',
+    params: [
+      { ...target, required: false },
+      { name: 'param', required: true, hint: 'name from "settable", e.g. a, angle, v0, g', spec: { type: 'string', max: 12 } },
+      { name: 'value', required: true, spec: { type: 'number', min: -1e6, max: 1e6 } },
+    ],
+    missing: 'Which number should I change, and to what?',
+  },
+  {
+    kind: 'animate_parameter',
+    group: 'board',
+    risk: 'safe',
+    does: 'sweep a number on a live diagram smoothly from one value to another so the class sees the graph or path change ("show what happens as the angle grows"). Ranges default to the slider range',
+    example: 'δείξε πώς αλλάζει η τροχιά όσο μεγαλώνει η γωνία',
+    params: [
+      { ...target, required: false },
+      { name: 'param', required: true, hint: 'name from "settable"', spec: { type: 'string', max: 12 } },
+      { name: 'from', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'to', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'seconds', spec: { type: 'number', min: 1, max: 20 } },
+    ],
+    missing: 'Which number should I animate?',
+  },
+  {
     kind: 'zoom_view',
     group: 'board',
     risk: 'safe',

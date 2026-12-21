@@ -1,0 +1,107 @@
+import type { DiagramParam, DiagramSpec, GraphSpec, ProjectileSpec } from './types';
+
+/**
+ * Living diagrams: the numbers a teacher can change on a drawn diagram (sliders, or by voice),
+ * and the diagram after a change. Graph curves may use letters besides x ("a*x^2 + b"); a
+ * projectile has its launch speed, angle, height and gravity.
+ */
+
+const KNOWN = ['sqrt', 'sin', 'cos', 'tan', 'exp', 'abs', 'log', 'ln', 'pi', 'ημ', 'συν', 'εφ', 'π'];
+const RESERVED = new Set(['x', 't', 'e', 'π']);
+
+export function isParamName(name: string): boolean {
+  return /^[a-zα-ω]$/.test(name) && !RESERVED.has(name);
+}
+
+/** Letters an expression uses besides x, t, e and function names ("a*x^2+b*sin(kx)" → a, b, k). */
+export function freeLetters(expr: string): string[] {
+  const found = new Set<string>();
+  for (const word of expr.toLowerCase().match(/[a-zα-ωάέήίόύώ]+/g) || []) {
+    let rest = word;
+    while (rest) {
+      const name = KNOWN.find((k) => rest.startsWith(k));
+      if (name) rest = rest.slice(name.length);
+      else {
+        if (isParamName(rest[0])) found.add(rest[0]);
+        rest = rest.slice(1);
+      }
+    }
+  }
+  return [...found].sort();
+}
+
+const PROJECTILE_DEFAULT = { v0: 20, height: 20, g: 9.81 };
+
+function projectileParams(spec: ProjectileSpec): DiagramParam[] {
+  const out: DiagramParam[] = [];
+  if (spec.launch === 'angled') out.push({ name: 'angle', label: 'θ', value: spec.angle ?? 45, min: 10, max: 80, step: 1, unit: '°' });
+  out.push({ name: 'v0', label: 'υ₀', value: spec.v0 ?? PROJECTILE_DEFAULT.v0, min: 1, max: 60, step: 0.5, unit: 'm/s' });
+  if (spec.launch === 'horizontal') out.push({ name: 'height', label: 'h', value: spec.height ?? PROJECTILE_DEFAULT.height, min: 1, max: 120, step: 0.5, unit: 'm' });
+  out.push({ name: 'g', label: 'g', value: spec.g ?? PROJECTILE_DEFAULT.g, min: 1, max: 25, step: 0.01, unit: 'm/s²' });
+  return out;
+}
+
+function graphParams(spec: GraphSpec): DiagramParam[] {
+  const declared = spec.params || [];
+  const used = new Set(spec.curves.flatMap((c) => (c.expr ? freeLetters(c.expr) : [])));
+  const out = declared.filter((p) => used.has(p.name) || !spec.curves.some((c) => c.expr));
+  for (const name of used) if (!out.some((p) => p.name === name)) out.push({ name, value: 1, min: -5, max: 5, step: 0.1 });
+  return out.slice(0, 4);
+}
+
+/** The numbers on a diagram that can be changed live; empty when there are none. */
+export function diagramParams(spec: DiagramSpec): DiagramParam[] {
+  if (spec.type === 'graph') return graphParams(spec);
+  if (spec.type === 'projectile') return projectileParams(spec);
+  return [];
+}
+
+/** The values a graph's curves are drawn with. */
+export function graphParamValues(spec: GraphSpec): Record<string, number> {
+  return Object.fromEntries(graphParams(spec).map((p) => [p.name, p.value]));
+}
+
+/** Finds a parameter by what the teacher called it: «a», «θ», «γωνία», «ταχύτητα», «g», «βαρύτητα». */
+export function resolveParamName(spec: DiagramSpec, said: string): string | null {
+  const params = diagramParams(spec);
+  const s = said.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!s) return params.length === 1 ? params[0].name : null;
+  const direct = params.find((p) => p.name === s || (p.label || '').toLowerCase() === s);
+  if (direct) return direct.name;
+  const aliases: Record<string, RegExp> = {
+    angle: /^(θ|theta|γωνια|angle)/,
+    v0: /^(υ0|υ₀|v0|v₀|u0|ταχυτητα|αρχικη ταχυτητα|speed|velocity|initial)/,
+    height: /^(h|υψος|height|ύψος)/,
+    g: /^(g|βαρυτητα|επιταχυνση βαρυτητας|gravity)/,
+  };
+  for (const p of params) if (aliases[p.name]?.test(s)) return p.name;
+  return null;
+}
+
+/** The diagram with one parameter changed (clamped to its range); null when it has no such parameter. */
+export function setDiagramParam(spec: DiagramSpec, name: string, value: number): DiagramSpec | null {
+  if (!Number.isFinite(value)) return null;
+  const param = diagramParams(spec).find((p) => p.name === name);
+  if (!param) return null;
+  const v = Math.min(param.max, Math.max(param.min, value));
+  if (spec.type === 'projectile') {
+    const next: ProjectileSpec = { ...spec, [name]: v };
+    // Any number makes the drawing quantitative; fill in the rest so it stays consistent.
+    next.v0 ??= PROJECTILE_DEFAULT.v0;
+    if (next.launch === 'horizontal') next.height ??= PROJECTILE_DEFAULT.height;
+    next.g ??= PROJECTILE_DEFAULT.g;
+    return next;
+  }
+  if (spec.type === 'graph') {
+    const params = graphParams(spec).map((p) => (p.name === name ? { ...p, value: v } : p));
+    return { ...spec, params };
+  }
+  return null;
+}
+
+/** The value a slider reads, for messages ("a = 2,5"). */
+export function formatParam(p: DiagramParam, lang: 'el' | 'en' = 'el'): string {
+  const decimals = p.step >= 1 ? 0 : p.step >= 0.1 ? 1 : 2;
+  const n = p.value.toFixed(decimals);
+  return `${p.label || p.name} = ${lang === 'el' ? n.replace('.', ',') : n}${p.unit ? (p.unit === '°' ? '°' : ` ${p.unit}`) : ''}`;
+}

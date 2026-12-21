@@ -55,8 +55,11 @@ import {
   Trash2,
   ZoomIn,
   ZoomOut,
+  LineChart,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { LiveDiagramControls } from './LiveDiagramControls';
+import { liveParamsOf } from '../utils/livingDiagram';
 
 const SHAPE_TOOL_IDS = new Set<string>([
   'line',
@@ -173,6 +176,8 @@ interface WhiteboardCanvasProps {
   onElementDelete?: (elementId: string) => void;
   /** Double-clicking a formula with the Select tool opens it in the formula editor. */
   onEditMath?: (element: MathElement) => void;
+  /** Draw the graph of a selected «y = …» formula, linked to it. */
+  onPlotMath?: (element: MathElement) => void;
   /** Double-click a diagram with the Select tool: change it in words. */
   onEditDiagram?: (element: DiagramElement) => void;
   /** Double-click on an image made in the sketch canvas reopens it there. */
@@ -272,6 +277,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onElementDelete,
       onEditMath,
       onEditDiagram,
+      onPlotMath,
       onEditSketch,
       onLaserMove,
       onLassoComplete,
@@ -1562,6 +1568,11 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                         <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
                       </button>
                     )}
+                    {selectedElement.kind === 'math' && onPlotMath && /^\s*(y|f\s*\(\s*x\s*\))\s*=/.test(selectedElement.latex) && (
+                      <button type="button" data-testid="plot-math" onClick={() => onPlotMath(selectedElement)} className={actionBtn} title={t('Plot this formula')} aria-label={t('Plot this formula')}>
+                        <LineChart className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button type="button" onClick={bringSelectedToFront} className={actionBtn} title={t('Bring to front')} aria-label={t('Bring to front')}>
                       <ArrowUpToLine className="h-3.5 w-3.5" />
                     </button>
@@ -1575,6 +1586,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+                )}
+                {selectedElement.kind === 'diagram' && onElementAdd && liveParamsOf(selectedElement).length > 0 && !movePreview?.dx && !movePreview?.dy && (
+                  <div
+                    style={{
+                      left: Math.max(4, Math.min(drawW - 264, left)),
+                      top: barTop > top ? Math.max(4, top - 8 - 40 * liveParamsOf(selectedElement).length - 36) : top + height + 8,
+                    }}
+                    className="absolute z-40"
+                  >
+                    <LiveDiagramControls element={selectedElement} onChange={(next) => onElementAdd(next)} />
                   </div>
                 )}
               </>

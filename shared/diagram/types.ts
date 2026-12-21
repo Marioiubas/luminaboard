@@ -56,8 +56,22 @@ export interface GraphCurve {
   color?: string;
 }
 
+/** A number on a diagram the teacher can change live (a slider), e.g. a in "a*x^2", or υ0. */
+export interface DiagramParam {
+  /** One letter used in the curve expressions (a, b, k, ω…), or a projectile field (angle, v0, height, g). */
+  name: string;
+  label?: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+}
+
 export interface GraphSpec {
   type: 'graph';
+  /** Letters the curves use besides x, with their current values and slider ranges. */
+  params?: DiagramParam[];
   title?: string;
   x: { label: string; min: number; max: number };
   y: { label: string; min: number; max: number };
@@ -77,6 +91,12 @@ export interface ProjectileSpec {
   launch: 'horizontal' | 'angled';
   /** Launch angle in degrees (angled only). */
   angle?: number;
+  /** With a launch speed (m/s) the drawing is to scale and the range and heights are worked out. */
+  v0?: number;
+  /** Launch height in metres (horizontal launch). */
+  height?: number;
+  /** Gravity in m/s² (9.81 unless changed, e.g. 1.62 on the Moon). */
+  g?: number;
   showVelocity?: boolean;
   showComponents?: boolean;
   labels?: { v0?: string; h?: string; R?: string; hmax?: string; x?: string; y?: string };
