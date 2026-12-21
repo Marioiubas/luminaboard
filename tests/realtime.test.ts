@@ -1,0 +1,271 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WebSocketServer, type WebSocket } from 'ws';
+import type { AddressInfo } from 'node:net';
+import { RealtimeSession, buildRealtimeTools, readToolResult, type RealtimeHost } from '../server/ai/liveSession';
+import type { RealtimeServerMessage } from '../shared/realtime';
+import type { VoiceAction } from '../shared/types';
+
+/** A stand-in for Gemini Live: records what it receives and lets the test speak for it. */
+async function fakeGemini() {
+  const wss = new WebSocketServer({ port: 0 });
+  await new Promise<void>((r) => wss.on('listening', () => r()));
+  const got: Array<Record<string, unknown>> = [];
+  const conns: WebSocket[] = [];
+  const urls: string[] = [];
+  const waiters: Array<() => void> = [];
+  wss.on('connection', (ws, req) => {
+    conns.push(ws);
+    urls.push(req.url || '');
+    ws.on('message', (d) => {
+      got.push(JSON.parse(String(d)));
+      waiters.splice(0).forEach((w) => w());
+    });
+  });
+  const url = `ws://127.0.0.1:${(wss.address() as AddressInfo).port}/live`;
+  const say = (msg: unknown, i = conns.length - 1) => conns[i].send(JSON.stringify(msg));
+  /** Waits until a received message matches. */
+  const until = async (pred: (m: Record<string, unknown>) => boolean, ms = 3000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const hit = got.find(pred);
+      if (hit) return hit;
+      if (Date.now() > end) throw new Error('timed out waiting for upstream message');
+      await new Promise<void>((r) => {
+        waiters.push(r);
+        setTimeout(r, 50);
+      });
+    }
+  };
+  return { wss, got, conns, urls, url, say, until, close: () => new Promise<void>((r) => wss.close(() => r())) };
+}
+
+function fakeHost(over: Partial<RealtimeHost> = {}) {
+  const sent: RealtimeServerMessage[] = [];
+  const waiters: Array<() => void> = [];
+  let board = 'Slides (1, open = 1): 1. Forces\n#1 text "F = m·a" top-left';
+  const host: RealtimeHost = {
+    send: (m) => {
+      sent.push(m);
+      waiters.splice(0).forEach((w) => w());
+    },
+    boardSummary: () => ({ text: board, signature: board }),
+    finishStep: async (s: VoiceAction) => [s],
+    lookUp: () => 'quiz: 3 of 4 right',
+    charge: () => undefined,
+    language: () => 'el',
+    ...over,
+  };
+  const until = async <T extends RealtimeServerMessage['type']>(type: T, ms = 3000, from = 0) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const hit = sent.slice(from).find((m) => m.type === type);
+      if (hit) return hit as Extract<RealtimeServerMessage, { type: T }>;
+      if (Date.now() > end) throw new Error(`timed out waiting for ${type}`);
+      await new Promise<void>((r) => {
+        waiters.push(r);
+        setTimeout(r, 50);
+      });
+    }
+  };
+  return { host, sent, until, setBoard: (b: string) => (board = b) };
+}
+
+const responses = (got: Array<Record<string, unknown>>) =>
+  got
+    .filter((m) => m.toolResponse)
+    .flatMap((m) => (m.toolResponse as { functionResponses: Array<{ id: string; response: { status: string; summary: string }; scheduling?: string }> }).functionResponses);
+
+test('realtime tools: every board tool in Gemini’s shape, slow ones non-blocking, plus look_up', () => {
+  const tools = buildRealtimeTools();
+  const by = new Map(tools.map((t) => [t.name, t]));
+  assert.ok(by.has('write_on_board'));
+  assert.ok(by.has('confirm') && by.has('cancel') && by.has('undo'));
+  assert.ok(!by.has('none') && !by.has('answer'), 'Lumina speaks answers herself');
+  assert.equal(by.get('make_quiz')?.behavior, 'NON_BLOCKING');
+  assert.equal(by.get('write_on_board')?.behavior, 'BLOCKING');
+  const color = by.get('write_on_board')?.parameters?.properties?.color;
+  assert.equal(color?.type, 'STRING');
+  assert.ok(color?.enum?.includes('red'));
+  const look = by.get('look_up');
+  assert.deepEqual(look?.parameters?.required, ['kind']);
+  assert.ok(look?.parameters?.properties?.kind.enum?.includes('quiz_results'));
+  for (const t of tools) assert.match(t.name, /^[a-z_]+$/);
+});
+
+test('realtime session: setup, board context, audio relay, results reported honestly, dependency stop', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400 });
+  try {
+    s.start();
+    const setup = (await g.until((m) => Boolean(m.setup))).setup as Record<string, unknown>;
+    assert.match(String(setup.model), /^models\//);
+    assert.ok(JSON.stringify(setup.tools).includes('write_on_board'));
+    assert.match(g.urls[0], /key=k/);
+    g.say({ setupComplete: {} });
+    assert.equal((await h.until('rt:status', 3000, 1)).state, 'live');
+    const ctx = await g.until((m) => Boolean(m.clientContent));
+    assert.equal((ctx.clientContent as { turnComplete: boolean }).turnComplete, false, 'board updates never ask for a reply');
+    assert.ok(JSON.stringify(ctx).includes('F = m·a'));
+
+    s.audio('AAAA');
+    const audio = await g.until((m) => Boolean(m.realtimeInput));
+    assert.equal((audio.realtimeInput as { audio: { mimeType: string } }).audio.mimeType, 'audio/pcm;rate=16000');
+
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, γράψε' } } });
+    g.say({ serverContent: { modelTurn: { parts: [{ inlineData: { data: 'BBBB', mimeType: 'audio/pcm;rate=24000' } }] } } });
+    assert.equal((await h.until('rt:transcript')).text, 'Λούμινα, γράψε');
+    assert.equal((await h.until('rt:audio')).data, 'BBBB');
+
+    // Three calls in one turn: the first is done, the second fails, the third must not start.
+    g.say({
+      toolCall: {
+        functionCalls: [
+          { id: 'c1', name: 'write_on_board', args: { text: 'Νόμος 2', color: 'red' } },
+          { id: 'c2', name: 'delete_element', args: { target: '#1' } },
+          { id: 'c3', name: 'write_on_board', args: { text: 'μετά' } },
+        ],
+      },
+    });
+    const call1 = await h.until('rt:tool_call');
+    assert.equal(call1.steps[0].kind, 'write_on_board');
+    assert.equal(call1.steps[0].color, 'red');
+    const from = h.sent.length;
+    s.toolResult(call1.callId, { status: 'done', summary: 'Wrote it in red' });
+    await g.until(() => responses(g.got).some((r) => r.id === 'c1'));
+    const call2 = await h.until('rt:tool_call', 3000, from);
+    s.toolResult(call2.callId, { status: 'failed', summary: 'Not confirmed', error: 'refused' });
+    await g.until(() => responses(g.got).some((r) => r.id === 'c3'));
+    const r = new Map(responses(g.got).map((x) => [x.id, x.response]));
+    assert.equal(r.get('c1')?.status, 'done');
+    assert.equal(r.get('c2')?.status, 'failed');
+    assert.equal(r.get('c3')?.status, 'not_started');
+    assert.equal(h.sent.filter((m) => m.type === 'rt:tool_call').length, 2, 'the third step was never sent to the board');
+
+    // A new turn starts clean; a step with no answer in time is "running", never "done".
+    g.say({ serverContent: { turnComplete: true } });
+    await h.until('rt:turn_done');
+    g.say({ toolCall: { functionCalls: [{ id: 'c4', name: 'next_slide' }] } });
+    await g.until(() => responses(g.got).some((x) => x.id === 'c4'));
+    assert.equal(new Map(responses(g.got).map((x) => [x.id, x.response])).get('c4')?.status, 'running');
+
+    // look_up is answered on the server, with nothing sent to the board.
+    g.say({ serverContent: { turnComplete: true } });
+    const calls = h.sent.filter((m) => m.type === 'rt:tool_call').length;
+    g.say({ toolCall: { functionCalls: [{ id: 'c5', name: 'look_up', args: { kind: 'quiz_results' } }] } });
+    await g.until(() => responses(g.got).some((x) => x.id === 'c5'));
+    assert.match(new Map(responses(g.got).map((x) => [x.id, x.response])).get('c5')?.summary || '', /3 of 4/);
+    assert.equal(h.sent.filter((m) => m.type === 'rt:tool_call').length, calls);
+
+    // A board change is sent once, as background.
+    h.setBoard('Slides (2, open = 2): 2. Momentum');
+    s.contextChanged();
+    await g.until((m) => JSON.stringify(m).includes('Momentum'));
+
+    // Barge-in reaches the screen so playback stops.
+    g.say({ serverContent: { interrupted: true } });
+    await h.until('rt:interrupted');
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('realtime session: a slow tool’s late answer is scheduled for when Lumina is free', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    g.say({ toolCall: { functionCalls: [{ id: 'q1', name: 'make_quiz', args: { topic: 'δυνάμεις' } }] } });
+    const call = await h.until('rt:tool_call');
+    s.toolResult(call.callId, { status: 'done', summary: 'Quiz ready' });
+    await g.until(() => responses(g.got).some((x) => x.id === 'q1'));
+    assert.equal(responses(g.got).find((x) => x.id === 'q1')?.scheduling, 'WHEN_IDLE');
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('realtime session: invalid steps fail without reaching the board; cancellation is passed on', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    g.say({ toolCall: { functionCalls: [{ id: 'x1', name: 'format_hard_drive' }] } });
+    await g.until(() => responses(g.got).some((x) => x.id === 'x1'));
+    assert.equal(responses(g.got).find((x) => x.id === 'x1')?.response.status, 'failed');
+    assert.ok(!h.sent.some((m) => m.type === 'rt:tool_call'));
+    g.say({ toolCallCancellation: { ids: ['zz'] } });
+    assert.deepEqual((await h.until('rt:tool_cancel')).callIds, ['zz']);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('realtime session: GoAway moves to a new connection with the resumption handle', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    g.say({ sessionResumptionUpdate: { resumable: true, newHandle: 'h-42' } });
+    await new Promise((r) => setTimeout(r, 50));
+    g.say({ goAway: { timeLeft: '10s' } });
+    const second = await g.until((m) => JSON.stringify(m).includes('h-42'));
+    assert.equal((second.setup as { sessionResumption: { handle: string } }).sessionResumption.handle, 'h-42');
+    assert.equal(g.conns.length, 2);
+    g.say({ setupComplete: {} }, 1);
+    await h.until('rt:status', 3000, h.sent.findIndex((m) => m.type === 'rt:status' && m.state === 'reconnecting') + 1);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('realtime session: no allowance means no session; stop ends waiting calls as cancelled', async () => {
+  const h = fakeHost({
+    charge: () => {
+      throw new Error('Daily AI allowance used up');
+    },
+  });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: 'ws://127.0.0.1:9' });
+  s.start();
+  const st = h.sent.find((m) => m.type === 'rt:status');
+  assert.equal(st?.type === 'rt:status' && st.state, 'unavailable');
+  assert.equal(s.isOpen, false);
+
+  const g = await fakeGemini();
+  const h2 = fakeHost();
+  const s2 = new RealtimeSession(h2.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s2.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    g.say({ toolCall: { functionCalls: [{ id: 'w1', name: 'next_slide' }] } });
+    await h2.until('rt:tool_call');
+    s2.stop('teacher stopped');
+    const last = h2.sent.filter((m) => m.type === 'rt:status').pop();
+    assert.equal(last?.type === 'rt:status' && last.state, 'closed');
+  } finally {
+    s2.stop();
+    await g.close();
+  }
+});
+
+test('readToolResult: only known statuses and bounded text from the browser', () => {
+  assert.deepEqual(readToolResult({ status: 'done', summary: 'ok', created: ['a', 3] }), { status: 'done', summary: 'ok', created: ['a'] });
+  assert.equal(readToolResult({ status: 'hacked' }).status, 'failed');
+  assert.equal(readToolResult(null).status, 'failed');
+  assert.equal(readToolResult({ status: 'done', summary: 'x'.repeat(999) }).summary.length, 300);
+});

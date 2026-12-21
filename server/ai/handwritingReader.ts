@@ -10,11 +10,15 @@ export interface HandwritingReading {
   key: string;
   items: Array<{ where: string; text: string }>;
   at: number;
+  /** Order in which the picture was taken (accepted by the server), per slide. A later picture always wins. */
+  seq: number;
 }
 
 const readings = new Map<string, HandwritingReading>();
 const inFlight = new Map<string, { key: string; promise: Promise<HandwritingReading | null> }>();
 const slot = (roomCode: string, pageId: string) => `${roomCode}:${pageId}`;
+/** Capture counter: pictures are numbered when they arrive, not when their reading finishes. */
+let captureSeq = 0;
 const PLACES = new Set(['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right']);
 /** Largest picture accepted (a data URL of a downscaled slide is far smaller). */
 export const MAX_INK_IMAGE_CHARS = 2_500_000;
@@ -38,6 +42,7 @@ export function readHandwriting(roomCode: string, pageId: string, key: string, i
   if (readings.get(id)?.key === key) return Promise.resolve(readings.get(id)!);
   const running = inFlight.get(id);
   if (running?.key === key) return running.promise;
+  const seq = ++captureSeq;
   const promise = runConfiguredJsonAI({
     systemPrompt: HANDWRITING_PROMPT,
     userPrompt: 'Read the handwriting on this slide.',
@@ -49,10 +54,11 @@ export function readHandwriting(roomCode: string, pageId: string, key: string, i
   })
     .then((out) => {
       if (!out) return null;
-      const reading: HandwritingReading = { key, items: parseHandwriting(out.raw), at: Date.now() };
-      // A newer picture may have finished first; keep the newest writing.
+      const reading: HandwritingReading = { key, items: parseHandwriting(out.raw), at: Date.now(), seq };
+      // A reading of an older picture can finish after a newer one: order by when the picture
+      // was taken, never by when its reading came back, so older writing never overwrites newer.
       const now = readings.get(id);
-      if (!now || now.at <= reading.at) {
+      if (!now || now.seq < reading.seq) {
         readings.delete(id);
         readings.set(id, reading);
         // Kept for recent slides only (oldest first out), so a long-running server stays small.
@@ -89,7 +95,7 @@ export function forgetHandwriting(roomCode: string): void {
 }
 
 /** Tests only. */
-export function setHandwritingForTests(roomCode: string, pageId: string, reading: HandwritingReading | null): void {
-  if (reading) readings.set(slot(roomCode, pageId), reading);
+export function setHandwritingForTests(roomCode: string, pageId: string, reading: (Omit<HandwritingReading, 'seq'> & { seq?: number }) | null): void {
+  if (reading) readings.set(slot(roomCode, pageId), { ...reading, seq: reading.seq ?? ++captureSeq });
   else readings.delete(slot(roomCode, pageId));
 }

@@ -335,3 +335,68 @@ From an outside review of how commands run. DeepSeek was considered and dropped.
 - So "Lumina, solve the equation I wrote", "write what I wrote neatly" or "make a quiz from my notes" can use the handwriting.
 - Privacy: only the teacher's own slide is sent, only during a live lesson. Student boards are never read this way.
 
+
+## Phase 18 — the realtime engine
+
+### Three execution defects fixed
+
+- **Handwriting race.** Each picture of the slide gets a capture number when it is taken. A reading
+  only replaces the stored one if it comes from a *later* capture, so a slow read of old ink that
+  finishes last can no longer overwrite a newer reading (it used to compare finish times).
+- **Action-specific acknowledgements.** While a voice step runs, every change it sends to the
+  server carries an `ackId`. The server answers each one with `action:ack`: applied, refused (with
+  the reason) or nothing changed. A step counts as done only when all its changes are confirmed;
+  a refused or unanswered change (4 s) marks it "not confirmed (why)", takes back what the screen
+  already showed, and stops the steps after it. Waiting for "some room update" is no longer proof.
+- **Dependencies.** A step still running past its deadline now blocks the rest of the plan: later
+  steps are shown as "Not started: step N is still running" instead of running on a board that
+  isn't ready. The same rule holds in the live session: a call that did not finish makes the later
+  calls of that turn come back `not_started`.
+
+### Live voice with Lumina (Gemini Live)
+
+- "Talk with Lumina" in the Live lesson panel opens one continuous voice session. The microphone
+  streams to our server (16 kHz PCM, 100 ms chunks); the server holds the Gemini Live connection
+  (`gemini-live-1`) and the key never reaches the browser. Lumina's voice streams back (24 kHz) and
+  stops the moment the teacher talks over her. What was heard and said shows in the strip.
+- While it is on, the browser's own speech recognition rests; it comes back when the session ends.
+- **Tools, not commands.** Every board tool in `shared/voiceTools.ts` is offered to the model as a
+  function, plus `look_up` (answered on the server). Each call is checked and finished on the server
+  exactly like a planned step (refs, names, solutions, formulas), run on the teacher's screen with
+  the usual card and Undo, confirmed by the server's acks, and only then answered: `done`,
+  `partial`, `failed` (why), `not_started`, `needs_confirmation` (the card waits for a yes; Lumina
+  asks, then calls `confirm` or `cancel`), `cancelled` or `running` (no result within 25 s; slow
+  tools get 100 s and run without blocking her).
+- **Board awareness.** Lumina gets the board summary (with refs, the selection and the handwriting
+  reading) as background whenever it changes (checked every 3 s, and right after each tool call),
+  never as a question.
+- **Session care.** One session per room; closed after 100 s without audio, when the teacher's
+  socket closes or the live lesson ends. A GoAway or dropped line reconnects with the resumption
+  handle. Cost: 2 units at start and 1 per minute against the school's daily AI allowance.
+
+### Setup and hosting notes
+
+- Live voice needs `GEMINI_API_KEY` on the server (Render → Environment). Without it the button
+  says "Live voice isn't set up on this server" and everything else works as before.
+  `GEMINI_LIVE_KEY`, `GEMINI_LIVE_URL` and `GEMINI_LIVE_MODEL` override the key, endpoint and model.
+- The API runs on Render's free plan, which sleeps after about 15 minutes idle. The first request
+  after that wakes it, which takes up to a minute: the first "Talk with Lumina" of the day (or the
+  first page load) can be slow, and a lesson that starts on a cold server waits for it. Kept as is
+  by choice; a paid instance removes the wait.
+
+### Greek intent benchmark
+
+- `tests/benchmarks/greekIntents.ts`: 39 things Greek Λύκειο teachers say, with the tools they
+  should become (slides, writing with colours and corrections, spoken f(x), class tools, content,
+  undo/cancel/confirm, several steps at once).
+- `tests/greekBench.test.ts` checks the 20 instant cases need no AI call and come out right.
+- `node --import tsx scripts/bench-greek-intents.ts` runs every case against the configured AI and
+  prints accuracy with p50/p95 planning time (one AI call per non-instant case).
+
+### Checks
+
+- Unit: 100/100 (`tests/phase18.test.ts`: capture order, ack bookkeeping; `tests/realtime.test.ts`:
+  tool schema, a fake Gemini Live server for setup, context, audio, honest results, the dependency
+  stop, slow-tool scheduling, invalid steps, cancellation, GoAway resumption, budget refusal).
+- Browser (`p18-exec`, `p18-realtime` with a fake microphone and a fake Gemini Live server), Greek
+  and English: refused and lost changes, the stuck-step stop, and the whole voice session.

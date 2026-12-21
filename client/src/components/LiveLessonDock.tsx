@@ -71,6 +71,26 @@ interface Props {
   onOpenCheatSheet?: () => void;
   /** The latest "Lumina, …" command and what came of it, so teachers can see what Lumina did. */
   lastCommand?: VoiceLogEntry | null;
+  /** Phase 18: talking with Lumina in one continuous voice session (she answers out loud). */
+  realtime?: { state: string; reason?: string; lines: Array<{ who: 'teacher' | 'lumina'; text: string }>; speaking: boolean };
+  onRealtimeToggle?: () => void;
+}
+
+function realtimeLabel(state: string, reason?: string): string {
+  switch (state) {
+    case 'connecting':
+      return t('Connecting to Lumina…');
+    case 'live':
+      return t('Talking with Lumina');
+    case 'reconnecting':
+      return t('Reconnecting…');
+    case 'unavailable':
+      return reason && /allowance|όριο/i.test(reason) ? t('Today’s AI allowance is used up') : t('Live voice isn’t set up on this server');
+    case 'error':
+      return reason === 'mic-denied' ? t('Microphone blocked') : t('Live voice stopped. Try again.');
+    default:
+      return t('Talk with Lumina');
+  }
 }
 
 // The examples now live with the cheat-sheet; re-exported for older imports.
@@ -256,6 +276,47 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </button>
         </div>
       </div>
+
+      {props.onRealtimeToggle && props.realtime && (() => {
+        const rt = props.realtime;
+        const on = rt.state === 'connecting' || rt.state === 'live' || rt.state === 'reconnecting';
+        const last = rt.lines.slice(-2);
+        // Folded, the dock must stay small enough to sit above the slide: the strip shows only
+        // while a session is running or there is something to say about it.
+        if (!expanded && !on && rt.state !== 'unavailable' && rt.state !== 'error') return null;
+        return (
+          <div className="mx-3 mt-2 rounded-xl border border-violet-200 bg-violet-50/70 px-2.5 py-1.5" data-testid="realtime-strip">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={props.onRealtimeToggle}
+                data-testid="realtime-toggle"
+                aria-pressed={on}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold ${
+                  on ? 'bg-violet-700 text-white hover:bg-violet-800' : 'bg-white text-violet-800 ring-1 ring-violet-300 hover:bg-violet-100'
+                }`}
+              >
+                {on ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                {on ? t('Stop talking') : t('Talk with Lumina')}
+              </button>
+              <span className="min-w-0 truncate text-[11px] text-violet-900" role="status" aria-live="polite" data-testid="realtime-state">
+                {rt.state === 'connecting' || rt.state === 'reconnecting' ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : null}
+                {on || rt.state === 'unavailable' || rt.state === 'error' ? realtimeLabel(rt.state, rt.reason) : ''}
+                {rt.speaking ? <Sparkles className="ml-1 inline h-3 w-3 animate-pulse text-violet-600" /> : null}
+              </span>
+            </div>
+            {on && last.length > 0 && (
+              <div className="mt-1 space-y-0.5" data-testid="realtime-lines">
+                {last.map((l, i) => (
+                  <p key={i} className={`truncate text-[11px] ${l.who === 'lumina' ? 'text-violet-800' : 'text-slate-600'}`}>
+                    <span className="font-semibold">{l.who === 'lumina' ? 'Lumina' : t('You')}:</span> {l.text}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* What Lumina heard */}
       <div className="px-3 pb-2 pt-1.5">

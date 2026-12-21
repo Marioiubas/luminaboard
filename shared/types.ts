@@ -1,4 +1,5 @@
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
+import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
 export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
 export const BOARD_WIDTH = 1600;
 export const BOARD_HEIGHT = 900;
@@ -856,6 +857,7 @@ export interface AIGenerateRequest {
 }
 
 export type ClientWSMessage =
+  | RealtimeClientMessage
   | {
       /** Teacher only. elements left out = only open/live changed. */
       type: 'sketch:update';
@@ -1236,6 +1238,8 @@ export type ClientWSMessage =
     };
 
 export type ServerWSMessage =
+  | RealtimeServerMessage
+  | { type: 'action:ack'; ackId: string; ok: boolean; applied: boolean; error?: string }
   | {
       /** A message from the teacher, shown as a banner on students' screens. */
       type: 'class:announcement';

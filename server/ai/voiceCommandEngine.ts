@@ -315,7 +315,7 @@ async function askPlanner(
 }
 
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
-async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
+export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
@@ -422,7 +422,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   }
   const plan = sanitizeVoicePlan(ai.raw);
   // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
-  const steps = await finishSteps(plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, looked: ai.looked.length ? ai.looked : undefined };
 }
 
@@ -490,7 +490,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   }
   if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
   const plan = sanitizeVoicePlan(ai.raw);
-  const steps = await finishSteps(plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee, looked: ai.looked.length ? ai.looked : undefined };
 }
 
