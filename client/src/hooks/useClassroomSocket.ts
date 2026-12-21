@@ -17,6 +17,7 @@ import {
 import { ACK_WAIT_MS, type ActionAckResult } from '@shared/actionAck';
 import { OperationTracker } from '../runtime/operations';
 import type { RealtimeServerMessage } from '@shared/realtime';
+import { OpJournal, journalKey } from '@shared/opJournal';
 
 function upsertElementInRoom(
   prev: RoomState | null,
@@ -113,8 +114,31 @@ export function useClassroomSocket({
       realtimeListenersRef.current.delete(fn);
     };
   }, []);
-  /** What the teacher said while the connection was down; sent as soon as it is back. */
-  const speechOutboxRef = useRef<ClientWSMessage[]>([]);
+  /**
+   * Phase 25: board changes (and what the teacher said) while the connection is down, kept on the
+   * device so they survive a reload, and replayed in order once the server has us back in the room.
+   */
+  const journalRef = useRef<OpJournal<ClientWSMessage> | null>(null);
+  const [offlineChanges, setOfflineChanges] = useState(0);
+  const journal = () => {
+    // Keyed by who is drawing, not by browser tab: a closed tab's changes are found by the next one.
+    const key = journalKey(roomCode, role === 'teacher' ? 'teacher' : `student:${name.trim().toLowerCase()}`);
+    if (!journalRef.current || journalRef.current.key !== key) {
+      let storage: Storage | null = null;
+      try {
+        storage = window.localStorage;
+      } catch {
+        storage = null;
+      }
+      journalRef.current = new OpJournal<ClientWSMessage>(storage, key);
+    }
+    return journalRef.current;
+  };
+  useEffect(() => {
+    // Changes left from before a reload show as waiting until the connection takes them.
+    setOfflineChanges(journal().size);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode, role, name]);
   const reconnectTimerRef = useRef<number | null>(null);
   const unmountedRef = useRef(false);
 
@@ -166,6 +190,14 @@ export function useClassroomSocket({
     const ws = wsRef.current;
     return ws && ws.readyState === WebSocket.OPEN ? ws.bufferedAmount : Number.POSITIVE_INFINITY;
   }, []);
+  /**
+   * Phase 25: can a message go out now? A socket can look open for a while after the network
+   * dropped (Wi-Fi off, laptop lid), so the browser's own offline signal counts too.
+   */
+  const socketUsable = () => {
+    const ws = wsRef.current;
+    return Boolean(ws && ws.readyState === WebSocket.OPEN && (typeof navigator === 'undefined' || navigator.onLine !== false));
+  };
   const send = useCallback((msg: ClientWSMessage) => {
     const tag = opsRef.current.tag(msg.type);
     const ackId = tag?.ackId;
@@ -173,6 +205,11 @@ export function useClassroomSocket({
       setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.stroke));
     } else if (msg.type === 'board:element_add') {
       setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
+    } else if (msg.type === 'board:element_delete' && !socketUsable()) {
+      // Offline: show the deletion now; the server confirms it when the journal is replayed.
+      setRoomState((prev) =>
+        prev ? { ...prev, pages: prev.pages.map((p) => (p.id === msg.pageId ? { ...p, elements: p.elements.filter((e) => e.id !== msg.elementId) } : p)) } : prev
+      );
     } else if (msg.type === 'ai:sync_state') {
       setRoomState((prev) =>
         prev
@@ -188,16 +225,15 @@ export function useClassroomSocket({
     }
 
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (ws && socketUsable()) {
       ws.send(JSON.stringify(tag ? { ...msg, ackId: tag.ackId, operationId: tag.operationId } : msg));
     } else if (ackId) {
       // Not sent at all: the step must not count as done.
       settleAck(ackId, { ok: false, applied: false, error: 'offline' });
-    } else if (msg.type === 'listener:transcript_add') {
-      // Keep the lesson's words so live notes catch up after a network blip.
-      speechOutboxRef.current = [...speechOutboxRef.current, msg].slice(-60);
+    } else if (journal().append(msg)) {
+      setOfflineChanges(journal().size);
     }
-  }, []);
+  }, [roomCode, role, name]);
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -223,9 +259,6 @@ export function useClassroomSocket({
             lang: getLang(),
           } satisfies ClientWSMessage)
         );
-        const queued = speechOutboxRef.current;
-        speechOutboxRef.current = [];
-        for (const m of queued) ws.send(JSON.stringify(m));
       };
 
       ws.onmessage = (ev) => {
@@ -246,13 +279,25 @@ export function useClassroomSocket({
             settleAck(msg.ackId, { ok: msg.ok, applied: msg.applied, error: msg.error, affected: msg.affected });
             break;
 
-          case 'room:state':
+          case 'room:state': {
             setRoomState(msg.room);
             setQuizResults(msg.quizResults || {});
             setMyQuizSubmissions(msg.myQuizSubmissions || {});
             setWaitingStatus('none');
             setError(null);
+            // Back in the room: send what was done offline, oldest first, then forget it.
+            const j = journal();
+            const pendingOps = j.pending();
+            if (pendingOps.length && ws.readyState === WebSocket.OPEN) {
+              for (const m of pendingOps) ws.send(JSON.stringify(m));
+              j.clear();
+              setOfflineChanges(0);
+            } else if (j.size) {
+              j.clear();
+              setOfflineChanges(0);
+            }
             break;
+          }
 
           case 'room:error':
             setError(msg.message);
@@ -623,6 +668,8 @@ export function useClassroomSocket({
       };
 
       ws.onclose = () => {
+        // A socket closed after a newer one replaced it (back online): nothing to do.
+        if (wsRef.current !== ws) return;
         setConnected(false);
         // The live voice session lives on this connection: it ended with it.
         realtimeListenersRef.current.forEach((fn) => fn({ type: 'rt:status', state: 'closed', reason: 'offline' }));
@@ -635,7 +682,26 @@ export function useClassroomSocket({
 
     connect();
 
+    // Phase 25: when the browser says the network is gone, stop trusting the socket at once:
+    // board changes go to the offline journal, and a fresh connection is made when it returns.
+    const onOffline = () => {
+      setConnected(false);
+      const ws = wsRef.current;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) ws.close();
+    };
+    const onOnline = () => {
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      if (reconnectTimerRef.current !== null) clearTimeout(reconnectTimerRef.current);
+      attempt = 0;
+      reconnectTimerRef.current = window.setTimeout(connect, 150);
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+
     return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
       unmountedRef.current = true;
       if (reconnectTimerRef.current !== null) {
         clearTimeout(reconnectTimerRef.current);
@@ -659,6 +725,8 @@ export function useClassroomSocket({
   return {
     roomState,
     connected,
+    /** Phase 25: changes made offline that are waiting to be sent. */
+    offlineChanges,
     error,
     liveStrokes,
     laser,

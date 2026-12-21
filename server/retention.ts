@@ -1,0 +1,103 @@
+/**
+ * Phase 25: data retention for finished lessons.
+ *
+ * After N days without activity, a classroom keeps what the teacher made (pages, slides, notes,
+ * quizzes, the class's aggregate results) and loses what was recorded about students: the spoken
+ * transcript, timeline snapshots, screen frames, student mini-board copies, and student names,
+ * which become «Μαθητής 1», «Μαθητής 2»… (consistently, so class results still add up per person).
+ *
+ * Pure function: no database, no clock. The periodic job in index.ts decides which rooms are due.
+ */
+import type { QuizSubmission, RoomState } from '../shared/types';
+
+export interface RetentionResult {
+  state: RoomState;
+  submissions: Map<string, Map<string, QuizSubmission>>;
+  changed: boolean;
+  pseudonymized: number;
+}
+
+/** Fields that hold a person's display name somewhere in the room state. */
+const NAME_KEYS = new Set(['name', 'studentName', 'authorName', 'askedBy', 'displayName', 'student', 'by', 'speaker']);
+
+export function lastActivityAt(state: RoomState): number {
+  let last = Math.max(state.createdAt || 0, state.sessionStartedAt || 0);
+  for (const s of state.students || []) last = Math.max(last, s.lastActiveAt || 0, s.joinedAt || 0);
+  for (const t of state.transcript || []) last = Math.max(last, Number((t as { createdAt?: number; at?: number }).createdAt || (t as { at?: number }).at || 0));
+  for (const s of state.snapshots || []) last = Math.max(last, Number((s as { createdAt?: number }).createdAt || 0));
+  return last;
+}
+
+export function retentionDue(state: RoomState, now: number, days: number, updatedAt?: number): boolean {
+  if (!days || days <= 0) return false;
+  // After a clean-up the save time no longer means activity: only a student coming back does.
+  const last = Math.max(lastActivityAt(state), state.retentionAppliedAt ? 0 : updatedAt || 0);
+  if (state.retentionAppliedAt && last <= state.retentionAppliedAt) return false;
+  return now - last >= days * 86_400_000;
+}
+
+function pseudonymFor(index: number, language: string | undefined): string {
+  return language === 'en' ? `Student ${index}` : `Μαθητής ${index}`;
+}
+
+function replaceNames(value: unknown, names: Map<string, string>, depth = 0): unknown {
+  if (depth > 12 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((v) => replaceNames(v, names, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (NAME_KEYS.has(k) && typeof v === 'string' && names.has(v)) out[k] = names.get(v);
+    else out[k] = replaceNames(v, names, depth + 1);
+  }
+  return out;
+}
+
+export function applyRetention(
+  state: RoomState,
+  submissions: Map<string, Map<string, QuizSubmission>>,
+  now: number
+): RetentionResult {
+  // Every name a student was seen under, in the order they joined.
+  const order: string[] = [];
+  const seen = new Set<string>();
+  const add = (n: unknown) => {
+    if (typeof n !== 'string') return;
+    const clean = n.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    order.push(clean);
+  };
+  for (const s of [...(state.students || [])].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))) add(s.name);
+  for (const w of state.waitingStudents || []) add((w as { name?: string }).name);
+  for (const map of submissions.values()) for (const sub of map.values()) add(sub.studentName);
+  for (const q of state.questions || []) add((q as { studentName?: string; name?: string }).studentName ?? (q as { name?: string }).name);
+
+  const names = new Map<string, string>();
+  order.forEach((n, i) => names.set(n, pseudonymFor(i + 1, state.language)));
+
+  const cleared: RoomState = {
+    ...state,
+    transcript: [],
+    snapshots: [],
+    latestScreenFrame: null,
+    screenShareActive: false,
+    miniBoards: {},
+    miniBoardPrompt: null,
+    audioParticipants: [],
+    waitingStudents: [],
+    retentionAppliedAt: now,
+  };
+  const renamed = replaceNames(cleared, names) as RoomState;
+  // Keep the teacher's own content untouched by name replacement (titles, pages, notes).
+  renamed.pages = state.pages;
+  renamed.title = state.title;
+  renamed.liveNotes = state.liveNotes;
+
+  const nextSubs = new Map<string, Map<string, QuizSubmission>>();
+  for (const [artifactId, map] of submissions) {
+    const m = new Map<string, QuizSubmission>();
+    for (const [cid, sub] of map) m.set(cid, { ...sub, studentName: names.get(sub.studentName?.trim()) ?? sub.studentName });
+    nextSubs.set(artifactId, m);
+  }
+
+  return { state: renamed, submissions: nextSubs, changed: true, pseudonymized: names.size };
+}
