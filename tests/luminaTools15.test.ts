@@ -147,3 +147,26 @@ test('long system prompts are marked for caching, short ones are not', () => {
   assert.deepEqual(cachedSystem(long, true), [{ type: 'text', text: long, cache_control: { type: 'ephemeral', ttl: '1h' } }]);
   assert.deepEqual(cachedSystem(long, false), [{ type: 'text', text: long, cache_control: { type: 'ephemeral' } }]);
 });
+
+test('a look-up written as a step, or in another shape, still runs the look-up', async () => {
+  const { readVoiceLookups } = await import('../shared/voiceLookups');
+  assert.deepEqual(readVoiceLookups({ say: 'Ελέγχω', steps: [{ kind: 'poll_results' }] }), [{ kind: 'poll_results' }]);
+  assert.deepEqual(readVoiceLookups({ steps: [{ kind: 'look', what: 'lesson_clock' }] }), [{ kind: 'lesson_clock' }]);
+  assert.deepEqual(readVoiceLookups({ look: 'questions' }), [{ kind: 'questions' }]);
+  assert.deepEqual(readVoiceLookups({ lookup: { kind: 'constants', query: 'c' } }), [{ kind: 'constants', query: 'c' }]);
+  assert.deepEqual(readVoiceLookups({ steps: [{ kind: 'next_slide' }] }), [], 'a real step is not a look-up');
+  let calls = 0;
+  setJsonAIForTests(async (p) => {
+    calls++;
+    if (p.userPrompt.includes('Look-up results')) return { raw: { steps: [{ kind: 'answer', reply: 'Δύο ψήφισαν «Η Α».' }] }, providerUsed: 'test' };
+    return { raw: { say: 'Ελέγχω τι ψήφισαν.', steps: [{ kind: 'poll_results' }] }, providerUsed: 'test' };
+  });
+  try {
+    const res = await interpretVoiceCommand({ text: 'τι ψήφισαν στην ψηφοφορία;', room: room() });
+    assert.equal(calls, 2);
+    assert.deepEqual(res.looked, ['poll_results']);
+    assert.equal(res.steps[0].kind, 'answer');
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
