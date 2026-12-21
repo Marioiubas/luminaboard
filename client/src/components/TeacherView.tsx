@@ -78,6 +78,8 @@ import { HandoutModal } from './HandoutModal';
 import { SchoolMemoryModal } from './SchoolMemoryModal';
 import { fetchMemory, saveTeacherPrefs } from '../utils/memoryApi';
 import { InsightsDigestModal } from './InsightsDigestModal';
+import { ClassLearningModal } from './ClassLearningModal';
+import { LessonReplayModal } from './LessonReplayModal';
 import { JoinRoomModal } from './JoinRoomModal';
 
 /** Steps after which the open slide changes: the next step must wait until it has. */
@@ -134,6 +136,7 @@ import {
   Cpu,
   ExternalLink,
   FileBarChart2,
+  Film,
   FileText,
   HelpCircle,
   LayoutGrid,
@@ -237,6 +240,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showStudyPack, setShowStudyPack] = useState(false);
   const [showDigest, setShowDigest] = useState(false);
+  const [showLearning, setShowLearning] = useState(false);
+  const [showReplay, setShowReplay] = useState(false);
   /** Page the sticky-grouping panel works on (stays fixed if the teacher changes slide). */
   const [clusterPageId, setClusterPageId] = useState<string | null>(null);
   const [showHandout, setShowHandout] = useState(false);
@@ -895,6 +900,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       questions: tr('the students’ questions'),
       lesson_clock: tr('the lesson clock'),
       constants: tr('the constants'),
+      class_mastery: tr('what each student has mastered'),
     };
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
     if (!voiceResult.addressee) {
@@ -1397,6 +1403,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }
   };
 
+  /** Phase 24: a quick check on a topic from the Class learning panel, through Lumina's quiz flow. */
+  const runQuickCheck = (topic: string) => {
+    const id = `learn-${Math.random().toString(36).slice(2, 9)}`;
+    const heard = tr('Quick check on {topic}', { topic });
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
+    window.setTimeout(() => runVoiceActionRef.current?.({ id, heard, action: { kind: 'make_quiz', topic }, source: 'ai', latencyMs: 0, providerUsed: null }), 0);
+  };
+
   /** A short notice in the Lumina toast stack, for actions started from a button. */
   const showLocalToast = (title: string) => {
     const id = `local-${Math.random().toString(36).slice(2, 9)}`;
@@ -1819,6 +1833,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         showInviteModal ||
         showStudyPack ||
         showDigest ||
+        showLearning ||
+        showReplay ||
         showHandout ||
         showBookImporter ||
         formulaEditing !== null ||
@@ -1878,6 +1894,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     showInviteModal,
     showStudyPack,
     showDigest,
+    showLearning,
+    showReplay,
     showHandout,
     showBookImporter,
     formulaEditing,
@@ -3273,6 +3291,30 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   type="button"
                   onClick={() => {
                     setOpenHeaderMenu(null);
+                    setShowLearning(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  data-testid="open-class-learning"
+                >
+                  <Brain className="w-4 h-4 text-violet-600" />
+                  {tr('Class learning')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowReplay(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  data-testid="open-lesson-replay"
+                >
+                  <Film className="w-4 h-4 text-sky-600" />
+                  {tr('Lesson replay')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
                     setShowStudyPack(true);
                   }}
                   className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
@@ -4426,6 +4468,27 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
       {showDigest && (
         <InsightsDigestModal roomCode={roomState.code} onClose={() => setShowDigest(false)} />
+      )}
+
+      {showLearning && (
+        <ClassLearningModal
+          roomCode={roomState.code}
+          onClose={() => setShowLearning(false)}
+          onQuickCheck={(topic) => {
+            setShowLearning(false);
+            runQuickCheck(topic);
+          }}
+        />
+      )}
+
+      {showReplay && (
+        <LessonReplayModal
+          title={roomState.title}
+          snapshots={roomState.snapshots}
+          transcript={roomState.transcript}
+          startedAt={roomState.sessionStartedAt}
+          onClose={() => setShowReplay(false)}
+        />
       )}
 
       <SchoolMemoryModal

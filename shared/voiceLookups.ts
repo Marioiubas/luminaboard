@@ -19,7 +19,8 @@ export type VoiceLookupKind =
   | 'poll_results'
   | 'questions'
   | 'lesson_clock'
-  | 'constants';
+  | 'constants'
+  | 'class_mastery';
 
 export interface VoiceLookup {
   kind: VoiceLookupKind;
@@ -52,6 +53,7 @@ export const VOICE_LOOKUPS: VoiceLookupTool[] = [
   { kind: 'questions', does: 'the students\' questions: open first, most up-voted first, who asked, which are answered', example: 'ποια ερώτηση έχει τις περισσότερες ψήφους;' },
   { kind: 'lesson_clock', does: 'how long the lesson has run, time left on the timer, minutes spent on each slide', example: 'πόση ώρα είμαστε σε αυτή τη διαφάνεια;' },
   { kind: 'constants', inputs: 'query?: string', does: 'values of physics/chemistry constants (g, c, G, k, e, electron mass, N_A, R, h) in SI units, for calculate', example: 'πόσο είναι η σταθερά του Coulomb;' },
+  { kind: 'class_mastery', does: 'what each student has mastered across lessons (quizzes, homework, confusion), the weakest concepts and who struggles, and what to teach next', example: 'ποιοι δυσκολεύονται ακόμη στην ορμή;' },
   { kind: 'lesson_insights', does: 'what the class seems to find hard, likely exam points, unanswered student questions, from the lesson so far', example: 'τι δεν έχουν καταλάβει;' },
 ];
 

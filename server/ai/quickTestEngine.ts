@@ -57,6 +57,7 @@ export function sanitizeQuickTest(raw: unknown, count: number): { title: string;
       options: options.slice(0, 5),
       correctIndex: correct,
       explanation: typeof q.explanation === 'string' ? q.explanation.trim().slice(0, 300) : '',
+      ...(typeof q.topic === 'string' && q.topic.trim() ? { topic: q.topic.trim().slice(0, 60) } : {}),
     });
     if (questions.length >= count) break;
   }
