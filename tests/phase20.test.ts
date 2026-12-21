@@ -190,3 +190,104 @@ test('receipts: what a change touched, and which changes move the board revision
   );
   assert.deepEqual(got, { ok: true, applied: true, affected: ['element:e1', 'page:p1'] });
 });
+
+import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
+import { planVerdict, runOperation, type VoiceOutcome } from '../client/src/runtime/stepRunner';
+import type { RoomState } from '../shared/types';
+
+function refsRoom(code: string, elements: Array<{ id: string; y: number }>): RoomState {
+  return {
+    code,
+    subject: 'Φυσική',
+    language: 'el',
+    currentPageId: 'p1',
+    pages: [{ id: 'p1', title: 'Δυνάμεις', background: 'white', elements: elements.map((e) => ({ id: e.id, kind: 'text', x: 80, y: e.y, text: e.id, color: '#000', fontSize: 30, createdAt: 1 })) }],
+    confusionPins: [],
+    students: [],
+    waitingStudents: [],
+    questions: [],
+    miniBoards: {},
+    artifacts: [],
+  } as unknown as RoomState;
+}
+
+test('stable refs: a ref keeps meaning the same item when something is drawn above it', () => {
+  const r = refsRoom('P20REF', [{ id: 'a', y: 300 }, { id: 'b', y: 500 }]);
+  const first = buildVoiceContext(r);
+  assert.equal(first.elementRefs.get('#1'), 'a');
+  assert.equal(first.elementRefs.get('#2'), 'b');
+  // A new item at the very top: reading order changes, refs do not.
+  r.pages[0].elements.push({ ...(r.pages[0].elements[0] as object), id: 'top', y: 20 } as never);
+  const second = buildVoiceContext(r);
+  assert.equal(second.elementRefs.get('#1'), 'a');
+  assert.equal(second.elementRefs.get('#2'), 'b');
+  assert.equal(second.elementRefs.get('#3'), 'top');
+  assert.match(second.text, /#3 [^\n]*top/);
+  // The AI acted on an older summary and the item has since been deleted: nothing runs.
+  r.pages[0].elements = r.pages[0].elements.filter((e) => e.id !== 'b');
+  const gone = resolveVoiceStep({ kind: 'delete_element', target: '#2' }, r, second);
+  assert.equal(gone.kind, 'none');
+  assert.match(gone.reply || '', /no longer on the board/);
+  assert.equal(resolveVoiceStep({ kind: 'delete_element', target: '#1' }, r, second).elementId, 'a');
+});
+
+function fakeDeps(acks: Record<string, { ok: boolean; applied: boolean; error?: string }>, limitMs = 200) {
+  const ops = new OperationTracker();
+  const outcomeWaiters = new Map<string, (s: VoiceOutcome, t?: string) => void>();
+  const askWaiters = new Map<string, (q: string) => void>();
+  return {
+    ops,
+    outcomeWaiters,
+    askWaiters,
+    deps: {
+      beginActionAcks: (id: string) => ops.begin(id),
+      runInOperation: <T,>(id: string, fn: () => T) => ops.run(id, fn),
+      waitForActionAcks: async (ids: string[]) => ids.map((i) => acks[i]),
+      outcomeWaiters,
+      askWaiters,
+      limitMs,
+    },
+  };
+}
+
+test('step runner: a step is proven by its own receipts', async () => {
+  const f = fakeDeps({ a1: { ok: true, applied: true } });
+  const ok = await runOperation(f.deps, 's1', () => {
+    f.ops.tag('board:element_add');
+    f.outcomeWaiters.get('s1')?.('done', 'Wrote it');
+  });
+  assert.deepEqual([ok.status, ok.title, ok.proof], ['done', 'Wrote it', 'applied']);
+
+  const g = fakeDeps({ a1: { ok: false, applied: false, error: 'Only the teacher can do that.' } });
+  const refused = await runOperation(g.deps, 's2', () => {
+    g.ops.tag('board:element_add');
+    g.outcomeWaiters.get('s2')?.('done');
+  });
+  assert.equal(refused.proof, 'failed');
+  assert.equal(refused.error, 'Only the teacher can do that.');
+
+  const h = fakeDeps({}, 30);
+  const slow = await runOperation(h.deps, 's3', () => undefined);
+  assert.equal(slow.status, 'pending');
+  assert.equal(h.outcomeWaiters.size, 0, 'waiters cleaned up');
+
+  const k = fakeDeps({});
+  const asked = await runOperation(k.deps, 's4', () => k.askWaiters.get('s4')?.('Send it to students?'), { allowAsk: true });
+  assert.deepEqual([asked.status, asked.title], ['confirm', 'Send it to students?']);
+
+  const m = fakeDeps({});
+  const threw = await runOperation(m.deps, 's5', () => {
+    throw new Error('boom');
+  });
+  assert.deepEqual([threw.status, threw.title], ['error', 'boom']);
+});
+
+test('plan verdict', () => {
+  const o = (...s: VoiceOutcome[]) => s.map((status) => ({ status }));
+  assert.equal(planVerdict(o('done', 'done'), 2, false).status, 'done');
+  assert.equal(planVerdict(o('done', 'info'), 2, false).status, 'done');
+  assert.deepEqual(planVerdict(o('done', 'pending'), 2, false), { status: 'partial', done: 1, pending: 1, stoppedByTeacher: false });
+  assert.equal(planVerdict(o('done', 'cancelled'), 2, true).stoppedByTeacher, true);
+  assert.equal(planVerdict(o('cancelled', 'cancelled'), 2, true).status, 'cancelled');
+  assert.equal(planVerdict(o('error', 'cancelled'), 2, true).status, 'error');
+});

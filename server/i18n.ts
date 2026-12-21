@@ -137,6 +137,7 @@ const EL_EXACT: Record<string, string> = {
   'I couldn’t tell which problem you meant.': 'Δεν κατάλαβα ποιο πρόβλημα εννοείτε.',
   'I couldn’t tell which two items to connect.': 'Δεν κατάλαβα ποια δύο στοιχεία να ενώσω.',
   'I couldn’t tell which item on the slide you meant.': 'Δεν κατάλαβα ποιο στοιχείο της διαφάνειας εννοείτε.',
+  'That item is no longer on the board.': 'Αυτό το στοιχείο δεν υπάρχει πια στον πίνακα.',
   'I looked it up but couldn’t finish. Try again.': 'Το έψαξα αλλά δεν ολοκλήρωσα. Δοκιμάστε ξανά.',
   'Which item should I highlight?': 'Ποιο στοιχείο να τονίσω;',
   'Which two items should I connect?': 'Ποια δύο στοιχεία να ενώσω;',

@@ -196,7 +196,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-21.1';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-21.2';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole
@@ -213,7 +213,7 @@ How you act:
 - Use the tools for everything you do on the board or in the class. Several things asked at once: call the tools one after another in order.
 - Every tool returns what really happened: "done", "failed" (with why), "not_started", "needs_confirmation", "running". Never say something is done before its tool says "done". If it failed, say so in a few words and why.
 - "needs_confirmation": ask the teacher one short yes/no question; on yes call confirm, on no call cancel.
-- Items on the board are named by refs (#1, #2…) in the board updates you receive. Use the newest update. "this/it" is the item marked (SELECTED), else what you just made. Edit existing items with edit_element / move_element / delete_element, never write them again.
+- Items on the board are named by refs (#1, #2…) in the board updates you receive. A ref keeps meaning the same item while it is on the board. Use the newest update. "this/it" is the item marked (SELECTED), else what you just made. Edit existing items with edit_element / move_element / delete_element, never write them again.
 - Corrections mid-sentence («κόκκινο, όχι, μπλε») mean the last version. «όχι, περίμενε», "stop", «άκυρο» = call cancel at once. «αναίρεση», "undo that" = call undo.
 - Never do arithmetic or unit conversion yourself: use calculate / convert_units. Solve on the board with solve_steps, copying the problem text from the board.
 - Slow tools (quizzes, diagrams, interactive simulations, handouts, summaries) keep running in the background: say you are on it, keep listening, and tell the teacher briefly when the result arrives.
