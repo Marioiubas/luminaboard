@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { anthropicCacheStats } from './ai/anthropicClient';
 import express from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -228,6 +229,7 @@ app.get('/api/health', (req, res) => {
       dailyQuotaResetsAt: quota.resetsAt,
       schoolUsage: getAIUsage(resolveAIContext(req).schoolKey, resolveAIContext(req).schoolLabel),
       demoContent: demoContentAllowed(),
+      promptCache: { ...anthropicCacheStats },
     },
     auth: {
       requireAuth: isRequireAuthEnabled(),

@@ -40,3 +40,5 @@ To change a prompt:
 | `voice-commands@2026-12-21.2` | Phase 14: 75 tools and 14 look-ups. Numbers always go to `calculate` (the server computes; the model never does arithmetic, constants come from the `constants` look-up). «παρόμοια άσκηση» → `similar_exercise`, «υπόδειξη, όχι όλη τη λύση» → `give_hint`, one student → `message_student`, the class → `announce`. |
 | `exercise@2026-12-21.1` | New: one practice exercise like the teacher's (same skill, new numbers, clean answer) as LaTeX; the answer goes to the teacher's card only. |
 | `hint@2026-12-21.1` | New: one hint or first step for a problem, never the final answer. |
+| `voice-commands@2026-12-21.3` | Phase 15: new tools `convert_units` (the model never converts units itself) and `lesson_summary`; lesson and slide time are answered from the summary's "Lesson time" line instead of a look-up round. |
+| `summary@2026-12-21.1` | New: the lesson so far as 3–6 short points and a slide title, from what the teacher said, the lesson notes and the slide titles; nothing that was not covered. |

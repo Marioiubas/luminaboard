@@ -1099,6 +1099,15 @@ export type ClientWSMessage =
       followAlong?: boolean;
     }
   | {
+      /**
+       * The words of a «Λούμινα, …» command while the teacher is still finishing it. The server
+       * starts planning at once; the final `live:command` with the same words reuses that plan.
+       */
+      type: 'live:command_preview';
+      text: string;
+      context?: VoiceCommandContext;
+    }
+  | {
       type: 'board:page_delete';
       pageId: string;
     }
@@ -1659,6 +1668,8 @@ export interface SystemReadinessStatus {
     schoolUsage?: AIUsageStatus;
     /** Sample content may be shown when the AI can't answer (development or demo). */
     demoContent?: boolean;
+    /** Prompt-cache use since the server started (Anthropic only). */
+    promptCache?: { calls: number; cachedCalls: number; cacheReadTokens: number; cacheWriteTokens: number; uncachedTokens: number };
   };
   auth: {
     requireAuth: boolean;
@@ -1926,6 +1937,9 @@ export type VoiceActionKind =
   | 'clear_signals'
   | 'zoom_view'
   | 'mark_element'
+  // Phase 15
+  | 'convert_units'
+  | 'lesson_summary'
   | 'none';
 
 export interface VoiceAction {
@@ -2001,6 +2015,10 @@ export interface VoiceAction {
   zoom?: 'in' | 'out' | 'fit' | 'focus';
   /** similar_exercise, give_hint: shown to the teacher only (the answer), never on the board. */
   teacherNote?: string;
+  /** convert_units: the number and the two units, as said ("72", "km/h", "m/s"). */
+  value?: number;
+  fromUnit?: string;
+  toUnit?: string;
 }
 
 /** What the teacher's screen knows that the server does not. */
@@ -2027,6 +2045,8 @@ export interface VoiceCommandResult {
   latencyMs: number;
   providerUsed: string | null;
   error?: string;
+  /** Planned from the preview while the teacher was still speaking (latencyMs counts from the final words). */
+  early?: boolean;
   /** Heard without Lumina's name: who the AI thinks it was for, and how sure (0–1). */
   addressee?: { for: 'lumina' | 'student' | 'class' | 'self'; sure: number };
   /** Follow-along: a formula or graph Lumina offers to place (never placed by itself). */

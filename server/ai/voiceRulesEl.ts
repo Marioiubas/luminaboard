@@ -175,6 +175,11 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   }
   if (/^(δειξε|αποκαλυψε|πεσ τουσ|δωσε)( τουσ)? (τισ )?(σωστεσ )?(απαντησεισ|λυσεισ)$/.test(t)) return { kind: 'reveal_answers', show: true };
   if (/^(κρυψε|καλυψε) (τισ )?(σωστεσ )?(απαντησεισ|λυσεισ)$/.test(t)) return { kind: 'reveal_answers', show: false };
+  // Phase 15: the simple forms of the Phase 14 tools run without the planner.
+  if (/^(ζουμ|ζουμαρε|ζουμαρισε|κανε ζουμ|μεγεθυνε|μεγαλωσε)( λιγο)?( (μεσα|μπροστα))?( στον πινακα| στη διαφανεια)?$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
+  if (/^(ζουμ αουτ|σμικρυνε|μικρυνε|απομακρυνε|κανε ζουμ (εξω|αουτ)|ζουμ (εξω|πισω))( λιγο)?$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
+  if (/^(δειξε|δειξε μου|δειξε μασ|φερε)( ολη| ολοκληρη)? (τη|την) (διαφανεια|σελιδα)( ολη| ολοκληρη)?$|^(ολη|ολοκληρη) (η|τη|την) (διαφανεια|σελιδα)$|^(επαναφορα|κανονικο) ζουμ$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
+  if (/^(καθαρισε|μηδενισε|σβησε|επαναφερε|ξεκαθαρισε)( ολα)? τα (σηματα|σημαδια|χερακια)( των μαθητων| τουσ| ολων)?$/.test(t)) return { kind: 'clear_signals' };
 
   const { rest: quizText, delivery } = splitDeliveryEl(t);
   const quiz = quizText.match(
@@ -221,6 +226,8 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   const write =
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|βαλε|προσθεσε)\s+(?:αυτο\s+|το\s+)?(?:στον|στο|στη|στην)\s+(?:πινακα|διαφανεια)[\s:,-]+/) ||
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?γραψε(?:\s+(?:κατω|στον πινακα))?[\s:,-]+/);
+  // "Γράψε στον πίνακα πόσο κάνει …" is a sum (calculate), and a hint / similar exercise is its own tool: leave those to the planner.
+  if (write && /^\s*(?:ποσο\s+(?:κανει|ειναι|βγαινει)|υπολογισε|το\s+αποτελεσμα|μια\s+(?:υποδειξη|παρομοια)|παρομοια\s+ασκηση|υποδειξη)/.test(folded.slice(write[0].length))) return null;
   if (write) {
     const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
     if (text && !/^(στον|στο) πίνακα$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };

@@ -1,3 +1,4 @@
+import { spokenArithmetic } from './spokenMath';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { buildVoiceContext, resolveVoiceStep } from './voiceContext';
@@ -10,7 +11,7 @@ import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/math
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { runVoiceLookups, type VoiceQuizData } from './voiceLookups';
-import { calculate, giveHint, makeGroups, makeTable, pickStudents, similarExercise, solveSteps } from './voiceToolEngines';
+import { calculate, convertUnitsStep, giveHint, lessonSummary, makeGroups, makeTable, pickStudents, similarExercise, solveSteps } from './voiceToolEngines';
 import { removeStudentNames } from '../schoolMemory';
 import type { VoiceBoardContext } from './voiceContext';
 
@@ -73,6 +74,10 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   if (/^(no|nope|cancel|cancel that|never ?mind|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
   if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
+  if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
+  if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
+  if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom)$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
+  if (/^(clear|reset)( all| everyone'?s?| the)? (signals|hands|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
   if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) (it|everything)$/.test(t)) return { kind: 'clear_board' };
 
   if (/^((go|move|skip) (on )?to )?(the )?next (slide|page)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
@@ -176,6 +181,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
 
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
     || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
+  if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {
     const text = capitalize(write[1].trim().replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
     if (text && !/^(on|onto|to) the board$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
@@ -301,8 +307,9 @@ async function askPlanner(
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
 async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
-  return Promise.all(
-    steps.map(async (raw) => {
+  // A tool may finish as several steps (lesson_summary = a new slide, then its text).
+  const done = await Promise.all(
+    steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
       const step = resolveVoiceStep(raw, req.room, ctx);
       switch (step.kind) {
         case 'pick_student':
@@ -319,6 +326,10 @@ async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: 
           return similarExercise(step, subject);
         case 'give_hint':
           return giveHint(step, subject);
+        case 'convert_units':
+          return convertUnitsStep(step, req.room);
+        case 'lesson_summary':
+          return lessonSummary(step, req.room);
         case 'remember':
           // Memory is about the class, never about one student.
           return { ...step, text: removeStudentNames(step.text || '', req.room.students.map((s) => s.name)) };
@@ -327,6 +338,7 @@ async function finishSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: 
       }
     })
   );
+  return done.flat();
 }
 
 /** The AI's "who was this for" answer, checked. Unknown means "not for Lumina". */
@@ -360,6 +372,12 @@ export function spokenFunctionNames(text: string): string {
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
+  // A plain spoken sum is worked out here at once: no model call, no wait.
+  const sum = spokenArithmetic(req.text);
+  if (sum) {
+    const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, req.room);
+    if (step.kind !== 'none') return { steps: [step], source: 'rules', providerUsed: null };
+  }
   const subject = req.room.subject;
   const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
   const styled = ruled ? ruleNeedsPlanner(req.text, ruled.kind) : false;
@@ -367,7 +385,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
   }
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -433,7 +451,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,

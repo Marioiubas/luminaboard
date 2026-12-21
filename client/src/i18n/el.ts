@@ -3016,4 +3016,9 @@ export const el: Record<string, string> = {
   "Everyone back to “following” after you explain again": "Όλοι πάλι «παρακολουθώ» αφού το εξηγήσετε ξανά",
   "Lumina, what did they vote?": "Λούμινα, τι ψήφισαν;",
   "Poll results, questions, time per slide, constants": "Ψηφοφορία, ερωτήσεις, χρόνος ανά διαφάνεια, σταθερές",
+  // Phase 15
+  "Lumina, 72 kilometres per hour in metres per second": "Λούμινα, 72 χιλιόμετρα την ώρα σε μέτρα ανά δευτερόλεπτο",
+  "Unit conversions, worked out exactly": "Μετατροπές μονάδων, με ακρίβεια",
+  "Lumina, sum up the lesson so far": "Λούμινα, κάνε μια σύνοψη του μαθήματος μέχρι τώρα",
+  "Key points on a new slide, from what you said": "Τα βασικά σημεία σε νέα διαφάνεια, από όσα είπατε",
 };

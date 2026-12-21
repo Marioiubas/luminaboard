@@ -399,6 +399,31 @@ export const VOICE_TOOLS: VoiceTool[] = [
     params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
     missing: 'A hint for which problem?',
   },
+  {
+    kind: 'convert_units',
+    group: 'board',
+    risk: 'safe',
+    does: 'convert a value between units exactly (the server computes). fromUnit/toUnit as said or as symbols: km/h, m/s, °C, K, atm, eV, kWh, μC … onBoard = true to write it',
+    example: 'μετάτρεψε 72 χιλιόμετρα την ώρα σε μέτρα ανά δευτερόλεπτο',
+    params: [
+      { name: 'value', required: true, spec: { type: 'number', min: -1e30, max: 1e30 } },
+      { name: 'fromUnit', required: true, spec: { type: 'string', max: 40 } },
+      { name: 'toUnit', required: true, spec: { type: 'string', max: 40 } },
+      { name: 'onBoard', spec: { type: 'boolean' } },
+    ],
+    missing: 'Which value, and from which unit to which?',
+  },
+  {
+    kind: 'lesson_summary',
+    group: 'board',
+    risk: 'safe',
+    does: 'sum up the lesson so far as 3–6 bullets on a new slide, from what was said and the notes. count = number of bullets if said; text = a focus if given',
+    example: 'κάνε μια σύνοψη του μαθήματος στον πίνακα',
+    params: [
+      { name: 'count', spec: { type: 'number', min: 3, max: 6, integer: true } },
+      { name: 'text', spec: { type: 'string', max: 200 } },
+    ],
+  },
   // ---------- Running the class ----------
   {
     kind: 'make_quiz',

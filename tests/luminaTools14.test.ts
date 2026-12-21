@@ -87,8 +87,8 @@ test('constants: the asked one, or the whole table', () => {
 });
 
 test('calculate works the number out on the server', () => {
-  assert.deepEqual(calculate({ kind: 'calculate', expr: '9.81*2.5^2' }, room('en')), { kind: 'answer', reply: '9.81 · 2.5^2 = 61.3125' });
-  assert.equal(calculate({ kind: 'calculate', expr: '9.81*2.5^2' }, room('el')).reply, '9,81 · 2,5^2 = 61,3125');
+  assert.deepEqual(calculate({ kind: 'calculate', expr: '9.81*2.5^2' }, room('en')), { kind: 'answer', reply: '9.81 · 2.5² = 61.3125' });
+  assert.equal(calculate({ kind: 'calculate', expr: '9.81*2.5^2' }, room('el')).reply, '9,81 · 2,5² = 61,3125');
   assert.equal(calculate({ kind: 'calculate', expr: '1/3' }, room('en')).reply, '1/3 = 0.333333');
   assert.equal(calculate({ kind: 'calculate', expr: '9*10^9*1.6*10^(-19)' }, room('en')).reply?.endsWith('= 1.44 × 10^-9'), true);
   const board = calculate({ kind: 'calculate', expr: '0.5*2*3^2', label: 'E_k', onBoard: true }, room('el'));

@@ -95,7 +95,7 @@ export function describeElement(el: BoardElement): string {
 
 export function buildVoiceContext(
   room: RoomState,
-  extra: { recent?: string[]; quizSubmitters?: string[] } = {}
+  extra: { recent?: string[]; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
 ): VoiceBoardContext {
   const lines: string[] = [];
   const elementRefs = new Map<string, string>();
@@ -141,6 +141,11 @@ export function buildVoiceContext(
       room.chalkHolderClientId ? `with ${room.students.find((s) => s.clientId === room.chalkHolderClientId)?.name || 'a student'}` : 'with the teacher'
     }.`
   );
+  // Clock facts are cheap, so they ride along in the summary: "how long on this slide?" needs no look-up round.
+  if (room.sessionStartedAt) {
+    const onSlide = page && extra.slideTimes?.get(page.id);
+    lines.push(`Lesson time: ${Math.max(0, Math.round((Date.now() - room.sessionStartedAt) / 60000))} min${onSlide ? `; on the open slide ${Math.max(1, Math.round(onSlide / 60000))} min` : ''}.`);
+  }
   if (room.classTimer) {
     const left = room.classTimer.endsAt ? Math.max(0, Math.round((room.classTimer.endsAt - Date.now()) / 1000)) : room.classTimer.remainingSeconds;
     lines.push(`Timer: ${room.classTimer.running ? 'running' : 'paused'}, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left.`);

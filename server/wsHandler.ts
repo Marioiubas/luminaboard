@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, QuizArtifact, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { ClientWSMessage, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
@@ -52,6 +52,21 @@ function allowOverheard(roomCode: string): boolean {
 
 /** At most 6 quick tests per room per minute (each is a larger AI call). */
 const quickTestLog = new Map<string, number[]>();
+
+/** How long a plan started from a command preview may be reused by the final words. */
+const VOICE_PREVIEW_TTL_MS = 5000;
+type VoicePlan = ReturnType<typeof interpretVoiceCommand>;
+const voicePreviews = new WeakMap<WebSocket, Array<{ key: string; at: number; promise: VoicePlan }>>();
+/** Same words = same plan: case, accents, punctuation and spacing don't matter. */
+export function voicePreviewKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ς/g, 'σ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
 function allowQuickTest(roomCode: string): boolean {
   const now = Date.now();
   const recent = (quickTestLog.get(roomCode) || []).filter((t) => now - t < 60_000);
@@ -93,6 +108,52 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     if (own) return own;
     const meta = clientMetaMap.get(ws);
     return meta ? roomManager.getRoom(meta.roomCode)?.language : undefined;
+  }
+
+  /**
+   * Plans one voice command against the room as it is now. Shared by live:command and the
+   * preview sent while the teacher is still speaking.
+   */
+  function planVoiceCommand(
+    roomCode: string,
+    text: string,
+    ctx: VoiceCommandContext,
+    overheard: boolean,
+    followAlong: boolean
+  ): ReturnType<typeof interpretVoiceCommand> | undefined {
+    const current = roomManager.getRoom(roomCode);
+    if (!current) return undefined;
+    const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
+    return runWithAIContext(roomManager.getAIContext(roomCode), () => interpretVoiceCommand({
+      text,
+      room: current,
+      openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
+      pendingConfirmation: typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
+      recent: Array.isArray(ctx.recent)
+        ? ctx.recent.filter((r): r is string => typeof r === 'string').slice(-3).map((r) => r.slice(0, 120))
+        : undefined,
+      quizSubmitters:
+        shown?.kind === 'quiz'
+          ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)
+          : undefined,
+      overheard,
+      followAlong,
+      speech: Array.isArray(ctx.speech)
+        ? ctx.speech.filter((r): r is string => typeof r === 'string').slice(-4).map((r) => r.slice(0, 300))
+        : undefined,
+      quiz: latestQuiz(roomCode, current),
+      pollChoices: roomManager.getPollChoices(roomCode),
+      slideTimes: roomManager.getSlideTimes(roomCode),
+    }));
+  }
+  /** The preview plan for exactly these words, if one started in the last few seconds. */
+  function takeVoicePreview(ws: WebSocket, text: string): ReturnType<typeof interpretVoiceCommand> | undefined {
+    const list = voicePreviews.get(ws);
+    if (!list?.length) return undefined;
+    const key = voicePreviewKey(text);
+    const hit = list.find((p) => p.key === key && Date.now() - p.at < VOICE_PREVIEW_TTL_MS);
+    voicePreviews.set(ws, list.filter((p) => p !== hit));
+    return hit?.promise;
   }
 
   function send(ws: WebSocket, msg: ServerWSMessage): void {
@@ -766,7 +827,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const overheard = msg.overheard === true;
           // Overheard lesson talk over its budget is simply not looked at: nothing to tell the teacher.
           if (overheard && !allowOverheard(roomCode)) return;
-          if (!overheard && !allowVoiceCommand(roomCode)) {
+          // A plan started from the preview of these same words is reused: it began while the teacher
+          // was still talking, and it already counted against the command budget.
+          const early = !overheard ? takeVoicePreview(ws, text) : undefined;
+          if (!overheard && !early && !allowVoiceCommand(roomCode)) {
             send(ws, {
               type: 'live:command_result',
               result: {
@@ -780,32 +844,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             });
             return;
           }
-          const current = roomManager.getRoom(roomCode);
-          if (!current) return;
           const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
-          const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
-          runWithAIContext(roomManager.getAIContext(roomCode), () => interpretVoiceCommand({
-            text,
-            room: current,
-            openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
-            pendingConfirmation:
-              typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
-            recent: Array.isArray(ctx.recent)
-              ? ctx.recent.filter((r): r is string => typeof r === 'string').slice(-3).map((r) => r.slice(0, 120))
-              : undefined,
-            quizSubmitters:
-              shown?.kind === 'quiz'
-                ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)
-                : undefined,
-            overheard,
-            followAlong: overheard && msg.followAlong === true,
-            speech: Array.isArray(ctx.speech)
-              ? ctx.speech.filter((r): r is string => typeof r === 'string').slice(-4).map((r) => r.slice(0, 300))
-              : undefined,
-            quiz: latestQuiz(roomCode, current),
-            pollChoices: roomManager.getPollChoices(roomCode),
-            slideTimes: roomManager.getSlideTimes(roomCode),
-          }))
+          const planned = early || planVoiceCommand(roomCode, text, ctx, overheard, overheard && msg.followAlong === true);
+          if (!planned) return;
+          planned
             .then(({ steps, say, source, providerUsed, addressee, offer, looked }) => {
               send(ws, {
                 type: 'live:command_result',
@@ -821,6 +863,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                   offer,
                   looked,
                   latencyMs: Date.now() - started,
+                  ...(early ? { early: true } : {}),
                 },
               });
             })
@@ -845,6 +888,24 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
                 },
               });
             });
+          break;
+        }
+        case 'live:command_preview': {
+          if (!isTeacher || typeof msg.text !== 'string') return;
+          const text = msg.text.trim().slice(0, 300);
+          if (text.split(/\s+/).length < 2) return;
+          const list = voicePreviews.get(ws) || [];
+          const key = voicePreviewKey(text);
+          const now = Date.now();
+          if (list.some((p) => p.key === key && now - p.at < VOICE_PREVIEW_TTL_MS)) return;
+          // At most a few plans per second from one teacher; previews never use the command budget twice.
+          if (list.length && now - list[list.length - 1].at < 400) return;
+          if (!allowVoiceCommand(roomCode)) return;
+          const ctx = msg.context && typeof msg.context === 'object' ? msg.context : {};
+          const promise = planVoiceCommand(roomCode, text, ctx, false, false);
+          if (!promise) return;
+          promise.catch(() => undefined); // a preview nobody claims must not crash on failure
+          voicePreviews.set(ws, [...list.filter((p) => now - p.at < VOICE_PREVIEW_TTL_MS).slice(-2), { key, at: now, promise }]);
           break;
         }
         case 'live:quick_test': {
@@ -1258,6 +1319,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     });
 
     ws.on('close', () => {
+      voicePreviews.delete(ws);
       const curIpCount = activeWsByIp.get(remoteIp) || 0;
       if (curIpCount <= 1) {
         activeWsByIp.delete(remoteIp);

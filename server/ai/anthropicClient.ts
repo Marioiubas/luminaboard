@@ -16,6 +16,27 @@ export function fastRequestOptions(model: string): Record<string, unknown> {
   return {};
 }
 
+/** Running totals of prompt-cache use, shown on /api/health so caching can be checked in production. */
+export const anthropicCacheStats = { calls: 0, cachedCalls: 0, cacheReadTokens: 0, cacheWriteTokens: 0, uncachedTokens: 0 };
+
+/**
+ * The system prompt as a cached block. Lumina's prompts are long and identical across calls of one
+ * kind, so after the first call the model reads them from cache, which cuts time to first token.
+ * Fast calls (voice commands during a lesson) keep the entry for an hour, since a teacher may go
+ * several minutes between commands; others use the default five minutes. Prompts under the
+ * model's cacheable minimum are simply not cached, which the API handles without error.
+ */
+export function cachedSystem(systemPrompt: string, fast?: boolean): string | Array<Record<string, unknown>> {
+  if (systemPrompt.length < 2000) return systemPrompt;
+  return [
+    {
+      type: 'text',
+      text: systemPrompt,
+      cache_control: fast ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' },
+    },
+  ];
+}
+
 export async function generateWithAnthropic(params: {
   apiKey: string;
   model: string;
@@ -64,7 +85,7 @@ export async function generateWithAnthropic(params: {
       model,
       max_tokens: effectiveMaxTokens,
       ...(fast ? fastRequestOptions(model) : {}),
-      system: systemPrompt,
+      system: cachedSystem(systemPrompt, fast),
       messages: [
         {
           role: 'user',
@@ -77,7 +98,16 @@ export async function generateWithAnthropic(params: {
   const data = (await response.json()) as {
     error?: { message?: string };
     content?: Array<{ type: string; text?: string }>;
+    usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
   };
+  if (data.usage) {
+    const read = data.usage.cache_read_input_tokens || 0;
+    anthropicCacheStats.calls += 1;
+    if (read > 0) anthropicCacheStats.cachedCalls += 1;
+    anthropicCacheStats.cacheReadTokens += read;
+    anthropicCacheStats.cacheWriteTokens += data.usage.cache_creation_input_tokens || 0;
+    anthropicCacheStats.uncachedTokens += data.usage.input_tokens || 0;
+  }
 
   if (!response.ok) {
     throw new Error(data.error?.message || `Anthropic API returned HTTP ${response.status}`);
