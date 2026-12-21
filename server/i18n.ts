@@ -10,6 +10,27 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  // Phase 25: schools, privacy, LMS export
+  'Sign in first.': 'Συνδεθείτε πρώτα.',
+  'Schools are for teacher accounts.': 'Τα σχολεία είναι για λογαριασμούς καθηγητών.',
+  'Something went wrong. Try again.': 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.',
+  'Give the school a name.': 'Δώστε όνομα στο σχολείο.',
+  'You already belong to a school. Leave it first.': 'Ανήκετε ήδη σε σχολείο. Αποχωρήστε πρώτα από αυτό.',
+  'Type the invite code.': 'Γράψτε τον κωδικό πρόσκλησης.',
+  'That invite code is not valid. Ask your school admin for a new one.': 'Ο κωδικός πρόσκλησης δεν είναι έγκυρος. Ζητήστε νέο από τον διαχειριστή του σχολείου.',
+  'You are not a member of this school.': 'Δεν είστε μέλος αυτού του σχολείου.',
+  'Choose owner, admin or teacher.': 'Επιλέξτε κάτοχο, διαχειριστή ή καθηγητή.',
+  'That person is not in this school.': 'Αυτό το άτομο δεν είναι σε αυτό το σχολείο.',
+  'Your role cannot make that change.': 'Ο ρόλος σας δεν επιτρέπει αυτή την αλλαγή.',
+  'A school needs at least one owner. Make someone else owner first.': 'Ένα σχολείο χρειάζεται τουλάχιστον έναν κάτοχο. Ορίστε πρώτα άλλον κάτοχο.',
+  'Your role cannot remove that person.': 'Ο ρόλος σας δεν επιτρέπει να αφαιρέσετε αυτό το άτομο.',
+  'Only admins can change the invite code.': 'Μόνο οι διαχειριστές αλλάζουν τον κωδικό πρόσκλησης.',
+  'Only admins can change school settings.': 'Μόνο οι διαχειριστές αλλάζουν τις ρυθμίσεις του σχολείου.',
+  'Only admins can rename the school.': 'Μόνο οι διαχειριστές μετονομάζουν το σχολείο.',
+  'Only school admins can see the overview.': 'Μόνο οι διαχειριστές του σχολείου βλέπουν την επισκόπηση.',
+  'Type your email address to confirm.': 'Γράψτε το email σας για επιβεβαίωση.',
+  'You are the only owner of your school. Make another teacher owner first.': 'Είστε ο μόνος κάτοχος του σχολείου σας. Ορίστε πρώτα άλλον καθηγητή ως κάτοχο.',
+  'This classroom has no quizzes or homework to export yet.': 'Αυτή η τάξη δεν έχει ακόμη κουίζ ή εργασίες για εξαγωγή.',
   // Phase 16
   'Cancelled. Nothing was changed.': 'Ακυρώθηκε. Δεν άλλαξε τίποτα.',
   'That took too long, so I stopped. Nothing was changed. Try again.': 'Άργησε πολύ, οπότε σταμάτησα. Δεν άλλαξε τίποτα. Δοκίμασε ξανά.',

@@ -26,6 +26,7 @@ import { LiveBoardCreationWizard } from './LiveBoardCreationWizard';
 import { StudyLabHubView } from './StudyLabHubView';
 import { SystemReadinessModal } from './SystemReadinessModal';
 import { SchoolMemoryModal } from './SchoolMemoryModal';
+import { SchoolPrivacyModal } from './SchoolPrivacyModal';
 import {
   Archive,
   ArrowRight,
@@ -456,6 +457,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [showMemoryModal, setShowMemoryModal] = useState(false);
   const closeMemoryModal = useCallback(() => setShowMemoryModal(false), []);
+  const [showSchoolPrivacy, setShowSchoolPrivacy] = useState(false);
   const [showAISettingsModal, setShowAISettingsModal] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -941,6 +943,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     >
                       <Cpu className="h-3.5 w-3.5 text-indigo-600" />
                       <span>{tr('AI Engine Settings')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="open-school-privacy"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        setShowSchoolPrivacy(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>{authUser.role === 'teacher' ? tr('School & privacy') : tr('Privacy')}</span>
                     </button>
                     <button
                       type="button"
@@ -1866,6 +1880,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       />
 
       <SchoolMemoryModal isOpen={showMemoryModal} onClose={closeMemoryModal} />
+      {authUser && (
+        <SchoolPrivacyModal
+          isOpen={showSchoolPrivacy}
+          onClose={() => setShowSchoolPrivacy(false)}
+          user={{ id: authUser.id, email: authUser.email, role: authUser.role }}
+          onAccountDeleted={() => {
+            setAuthUser(null);
+            setAuthVersion((v) => v + 1);
+          }}
+        />
+      )}
 
       <SystemReadinessModal
         isOpen={showReadinessModal}

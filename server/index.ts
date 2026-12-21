@@ -105,7 +105,12 @@ import {
   getAIUsage,
   runWithAIContext,
   schoolForUser,
+  setAIOrgLookup,
 } from './aiContext';
+import { OrgError, OrgStore } from './orgs';
+import { can as orgCan, type OrgOverview } from '../shared/orgPermissions';
+import { retentionDue } from './retention';
+import { buildMoodleXml } from './lmsExport';
 import {
   addMemory,
   clearMemory,
@@ -170,6 +175,12 @@ function resolveAIContext(req: express.Request): AIRunContext {
 }
 setAIContextResolver(resolveAIContext);
 setAIUserLookup((id) => luminaDb.findUserById(id));
+// Phase 25: school organizations (owner / admin / teacher), joined with an invite code.
+const orgStore = new OrgStore(luminaDb.rawHandle(), (id) => luminaDb.findUserById(id));
+setAIOrgLookup((userId) => {
+  const m = orgStore.membershipFor(userId);
+  return m ? { id: m.org.id, name: m.org.name, sharedMemory: m.org.settings.sharedMemory } : null;
+});
 // School memory and the daily AI allowance live in the database, which is copied to the cloud.
 setAIUsageStore({ load: (day) => luminaDb.loadAIUsage(day), save: (day, used) => luminaDb.saveAIUsage(day, used) });
 setMemoryStore({
@@ -1264,6 +1275,237 @@ app.get('/api/rooms/:code/export-csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${room.code}-gradebook.csv"`);
   res.send(csv);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase 25: school organizations
+// ---------------------------------------------------------------------------------------------
+
+function signedInTeacher(req: express.Request, res: express.Response) {
+  const user = (req as RequestWithAuth).authUser;
+  if (!user) {
+    res.status(401).json({ error: 'Sign in first.' });
+    return null;
+  }
+  if (user.role === 'student') {
+    res.status(403).json({ error: 'Schools are for teacher accounts.' });
+    return null;
+  }
+  return user;
+}
+
+function orgFail(res: express.Response, err: unknown): void {
+  if (err instanceof OrgError) {
+    res.status(err.status).json({ error: err.message });
+    return;
+  }
+  console.error('[orgs]', err);
+  res.status(500).json({ error: 'Something went wrong. Try again.' });
+}
+
+app.get('/api/orgs/mine', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  res.json({ org: orgStore.view(user.id) });
+});
+
+app.post('/api/orgs', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  try {
+    orgStore.create(user.id, (req.body || {}).name);
+    res.status(201).json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+app.post('/api/orgs/join', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  try {
+    orgStore.join(user.id, (req.body || {}).inviteCode);
+    res.json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+app.patch('/api/orgs/:id/members/:userId', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  try {
+    orgStore.setRole(paramStr(req.params.id), user.id, paramStr(req.params.userId), (req.body || {}).role);
+    res.json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+app.delete('/api/orgs/:id/members/:userId', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  try {
+    orgStore.remove(paramStr(req.params.id), user.id, paramStr(req.params.userId));
+    res.json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+app.post('/api/orgs/:id/invite/rotate', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  try {
+    orgStore.rotateInvite(paramStr(req.params.id), user.id);
+    res.json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+app.patch('/api/orgs/:id', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  const body = (req.body || {}) as { name?: unknown; settings?: unknown };
+  try {
+    const id = paramStr(req.params.id);
+    if (body.name !== undefined) orgStore.rename(id, user.id, body.name);
+    if (body.settings !== undefined) orgStore.updateSettings(id, user.id, body.settings);
+    res.json({ org: orgStore.view(user.id) });
+  } catch (err) {
+    orgFail(res, err);
+  }
+});
+
+/** Counts only: no student names, answers or lesson content. */
+app.get('/api/orgs/:id/overview', (req, res) => {
+  const user = signedInTeacher(req, res);
+  if (!user) return;
+  const m = orgStore.membershipFor(user.id);
+  if (!m || m.org.id !== paramStr(req.params.id) || !orgCan(m.role, 'view_overview')) {
+    res.status(403).json({ error: 'Only school admins can see the overview.' });
+    return;
+  }
+  const members = orgStore.members(m.org.id);
+  const ids = new Set(members.map((x) => x.userId));
+  const now = Date.now();
+  const monthAgo = now - 30 * 86_400_000;
+  const rooms = luminaDb.roomActivity().filter((r) => r.ownerUserId && ids.has(r.ownerUserId));
+  const recentCodes = new Set(rooms.filter((r) => r.updatedAt >= monthAgo).map((r) => r.code));
+  let lessons = 0;
+  for (const code of recentCodes) lessons += luminaDb.listRecaps(code, 200).filter((rc) => rc.createdAt >= monthAgo).length;
+  const overview: OrgOverview = {
+    teachers: members.length,
+    admins: members.filter((x) => x.role !== 'teacher').length,
+    classrooms: rooms.length,
+    activeClassroomsLast30Days: recentCodes.size,
+    lessonsLast30Days: lessons,
+  };
+  res.json({ overview });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phase 25: privacy — download my data, delete my account, retention
+// ---------------------------------------------------------------------------------------------
+
+app.get('/api/privacy/export', (req, res) => {
+  const user = (req as RequestWithAuth).authUser;
+  if (!user) {
+    res.status(401).json({ error: 'Sign in first.' });
+    return;
+  }
+  roomManager.flushAllSaves();
+  const data = { ...luminaDb.exportUserData(user.id), school: orgStore.view(user.id) };
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="luminaboard-my-data.json"');
+  res.send(JSON.stringify(data, null, 2));
+});
+
+app.delete('/api/privacy/account', (req, res) => {
+  const user = (req as RequestWithAuth).authUser;
+  if (!user) {
+    res.status(401).json({ error: 'Sign in first.' });
+    return;
+  }
+  const confirm = String((req.body || {}).confirmEmail || '').trim().toLowerCase();
+  if (!confirm || confirm !== user.email.trim().toLowerCase()) {
+    res.status(400).json({ error: 'Type your email address to confirm.' });
+    return;
+  }
+  if (orgStore.blocksAccountDeletion(user.id)) {
+    res.status(409).json({ error: 'You are the only owner of your school. Make another teacher owner first.' });
+    return;
+  }
+  const owned = luminaDb.roomActivity().filter((r) => r.ownerUserId === user.id).map((r) => r.code);
+  for (const code of owned) roomManager.deleteRoom(code);
+  orgStore.forget(user.id);
+  const result = luminaDb.deleteUserData(user.id);
+  console.log(`[privacy] account deleted with ${Math.max(result.rooms.length, owned.length)} classroom(s)`);
+  res.json({ deleted: true, classrooms: owned.length });
+});
+
+/** How many days a classroom of this owner keeps student records: the school's rule, else the server default. */
+function retentionDaysFor(ownerUserId: string | null): number {
+  const fallback = Math.max(0, Number(process.env.RETENTION_DAYS) || 0);
+  if (!ownerUserId) return fallback;
+  const m = orgStore.membershipFor(ownerUserId);
+  return m && m.org.settings.retentionDays > 0 ? m.org.settings.retentionDays : fallback;
+}
+
+function runRetentionSweep(now = Date.now()): number {
+  const saved = new Map(luminaDb.roomActivity().map((r) => [r.code, r.updatedAt]));
+  let cleaned = 0;
+  for (const rec of roomManager.roomRecords()) {
+    const days = retentionDaysFor(rec.ownerUserId);
+    if (!retentionDue(rec.state, now, days, saved.get(rec.code))) continue;
+    roomManager.applyRetention(rec.code, now);
+    cleaned += 1;
+  }
+  if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
+  return cleaned;
+}
+const retentionTimer = setInterval(() => {
+  try {
+    runRetentionSweep();
+  } catch (err) {
+    console.error('[privacy] retention sweep failed', err);
+  }
+}, 6 * 60 * 60 * 1000);
+retentionTimer.unref();
+setTimeout(() => {
+  try {
+    runRetentionSweep();
+  } catch (err) {
+    console.error('[privacy] retention sweep failed', err);
+  }
+}, 60_000).unref();
+
+// ---------------------------------------------------------------------------------------------
+// Phase 25: LMS export (Moodle XML question bank)
+// ---------------------------------------------------------------------------------------------
+
+app.get('/api/rooms/:code/export-moodle', (req, res) => {
+  const room = roomManager.getRoom(paramStr(req.params.code));
+  if (!room) {
+    res.status(404).json({ error: 'Classroom not found.' });
+    return;
+  }
+  if (!isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: NOT_YOURS });
+    return;
+  }
+  const quizzes = room.artifacts.filter((a): a is Extract<typeof a, { kind: 'quiz' }> => a.kind === 'quiz');
+  const homework = luminaDb.listHomeworkByRoomsOrCourse([room.code], null);
+  const { xml, questionCount } = buildMoodleXml({ roomTitle: room.title, quizzes, homework });
+  if (!questionCount) {
+    res.status(404).json({ error: 'This classroom has no quizzes or homework to export yet.' });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${room.code}-moodle.xml"`);
+  res.setHeader('X-Question-Count', String(questionCount));
+  res.send(xml);
 });
 
 // Live Multilingual Translation

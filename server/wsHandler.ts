@@ -29,7 +29,12 @@ import { chargeAICall } from './aiContext';
 import { RT_MAX_AUDIO_B64 } from '../shared/realtime';
 import { createHash } from 'node:crypto';
 
-const MAX_WS_PER_IP = 60;
+/**
+ * Concurrent connections from one IP address. Schools usually put every student behind one public
+ * address (NAT), so this must fit several full classes at once (Phase 25 load test found the old
+ * limit of 60 refused the third class). WS_MAX_PER_IP overrides it.
+ */
+const MAX_WS_PER_IP = Math.max(10, Number(process.env.WS_MAX_PER_IP) || 400);
 
 interface ClientMeta {
   roomCode: string;

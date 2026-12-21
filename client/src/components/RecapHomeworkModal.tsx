@@ -139,16 +139,20 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
   };
 
   /** Exports are teacher-only, so they are fetched with the teacher's token and saved from memory. */
-  const downloadExport = async (kind: 'anki' | 'csv') => {
+  const downloadExport = async (kind: 'anki' | 'csv' | 'moodle') => {
     setError(null);
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(room.code)}/export-${kind}`, { headers: teacherHeaders(room.code) });
-      if (!res.ok) throw new Error(t('Download failed.'));
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || t('Download failed.'));
+      }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = kind === 'anki' ? `${room.code}-flashcards.tsv` : `${room.code}-gradebook.csv`;
+      a.download =
+        kind === 'anki' ? `${room.code}-flashcards.tsv` : kind === 'moodle' ? `${room.code}-moodle.xml` : `${room.code}-gradebook.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -223,6 +227,17 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
                 <span>{t('Gradebook (.csv)')}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="export-moodle"
+                title={t('Quizzes and homework as a Moodle question bank (also imports into other LMSs that read Moodle XML).')}
+                onClick={() => void downloadExport('moodle')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                <Download className="h-3.5 w-3.5 text-amber-600" />
+                <span>{t('Moodle (.xml)')}</span>
               </button>
             </div>
           </div>

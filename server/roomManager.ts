@@ -34,6 +34,7 @@ import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
 import { localizeTemplatePage } from './templatesEl';
 import { emptyLiveNotesState } from './ai/liveNotesEngine';
+import { applyRetention as applyRetentionRules } from './retention';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_SNAPSHOTS = 40;
@@ -351,6 +352,22 @@ class RoomManager {
     this.flushSave(code);
 
     return { room: state, teacherToken };
+  }
+
+  /** Phase 25: rooms with their owner and last save, for retention and the school overview. */
+  roomRecords(): Array<{ code: string; ownerUserId: string | null; state: RoomState }> {
+    return [...this.rooms.entries()].map(([code, r]) => ({ code, ownerUserId: r.ownerUserId ?? null, state: r.state }));
+  }
+
+  /** Phase 25: clears a finished lesson's student records (see server/retention.ts). */
+  applyRetention(code: string, now: number): number {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return 0;
+    const result = applyRetentionRules(internal.state, internal.quizSubmissions, now);
+    internal.state = result.state;
+    internal.quizSubmissions = result.submissions;
+    this.flushSave(code);
+    return result.pseudonymized;
   }
 
   deleteRoom(code: string): boolean {

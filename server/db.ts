@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
+import { ORG_SCHEMA } from './orgs';
 import type { SchoolMemoryRow } from './schoolMemory';
 import {
   AuthUser,
@@ -199,6 +200,9 @@ class LuminaDatabase {
         PRIMARY KEY (school_key, day)
       );
     `);
+
+    // Phase 25: school organizations (created here so cloud sync tracks them from the start).
+    this.db.exec(ORG_SCHEMA);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
     this.ensureColumn('courses', 'owner_user_id', 'TEXT');
@@ -1069,6 +1073,102 @@ class LuminaDatabase {
     this.db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(user.id);
     const info = this.db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     return info.changes > 0;
+  }
+
+  /**
+   * Phase 25: everything this account owns, for "download my data". Secrets (password hash,
+   * session tokens, classroom teacher tokens, share tokens) are left out.
+   */
+  exportUserData(userId: string): Record<string, unknown> {
+    const parse = (text: string) => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        return null;
+      }
+    };
+    const user = this.findUserById(userId);
+    const rooms = (this.db.prepare('SELECT code, title, subject, created_at, updated_at, state_json, submissions_json FROM rooms WHERE owner_user_id = ?').all(userId) as Array<{
+      code: string; title: string; subject: string; created_at: number; updated_at: number; state_json: string; submissions_json: string;
+    }>).map((r) => ({ code: r.code, title: r.title, subject: r.subject, createdAt: r.created_at, updatedAt: r.updated_at, state: parse(r.state_json), quizSubmissions: parse(r.submissions_json) }));
+    const codes = rooms.map((r) => r.code);
+    const inCodes = (table: string) =>
+      codes.length
+        ? (this.db.prepare(`SELECT data_json FROM ${table} WHERE room_code IN (${codes.map(() => '?').join(',')})`).all(...codes) as Array<{ data_json: string }>).map((r) => parse(r.data_json))
+        : [];
+    const homework = inCodes('homework').map((h) => {
+      if (h && typeof h === 'object') delete (h as { shareToken?: string }).shareToken;
+      return h;
+    });
+    const recaps = inCodes('recaps').map((r) => {
+      if (r && typeof r === 'object') delete (r as { shareToken?: string }).shareToken;
+      return r;
+    });
+    const hwIds = homework.map((h) => (h as { id?: string })?.id).filter((x): x is string => Boolean(x));
+    const submissions = hwIds.length
+      ? (this.db.prepare(`SELECT data_json FROM homework_submissions WHERE homework_id IN (${hwIds.map(() => '?').join(',')})`).all(...hwIds) as Array<{ data_json: string }>).map((r) => parse(r.data_json))
+      : [];
+    const owned = (table: string, col = 'data_json') =>
+      (this.db.prepare(`SELECT * FROM ${table} WHERE owner_user_id = ?`).all(userId) as Array<Record<string, unknown>>).map((r) =>
+        col in r ? parse(String(r[col])) ?? r : r
+      );
+    const prefs = this.getTeacherPrefs(userId);
+    const memory = this.db.prepare('SELECT kind, subject, text, source, room_code, created_at FROM school_memory WHERE created_by = ?').all(userId);
+    return {
+      exportedAt: Date.now(),
+      account: user ? { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt, emailVerified: user.emailVerified } : null,
+      rooms: rooms.map((r) => {
+        const st = r.state as { pages?: unknown } | null;
+        return { ...r, state: st };
+      }),
+      recaps,
+      homework,
+      homeworkSubmissions: submissions,
+      courses: owned('courses'),
+      studySpaces: owned('study_spaces'),
+      questionBank: owned('question_bank'),
+      teacherPreferences: prefs,
+      memoryNotesYouWrote: memory,
+    };
+  }
+
+  /**
+   * Phase 25: deletes an account and everything it owns. Notes it wrote into a shared school
+   * memory stay (they belong to the school) but lose the author's name. Returns the room codes
+   * removed so the caller can close them in memory too.
+   */
+  deleteUserData(userId: string): { rooms: string[] } {
+    const codes = (this.db.prepare('SELECT code FROM rooms WHERE owner_user_id = ?').all(userId) as Array<{ code: string }>).map((r) => r.code);
+    this.db.exec('BEGIN');
+    try {
+      if (codes.length) {
+        const marks = codes.map(() => '?').join(',');
+        const hwIds = (this.db.prepare(`SELECT id FROM homework WHERE room_code IN (${marks})`).all(...codes) as Array<{ id: string }>).map((r) => r.id);
+        if (hwIds.length) this.db.prepare(`DELETE FROM homework_submissions WHERE homework_id IN (${hwIds.map(() => '?').join(',')})`).run(...hwIds);
+        this.db.prepare(`DELETE FROM homework WHERE room_code IN (${marks})`).run(...codes);
+        this.db.prepare(`DELETE FROM recaps WHERE room_code IN (${marks})`).run(...codes);
+        this.db.prepare(`DELETE FROM rooms WHERE code IN (${marks})`).run(...codes);
+      }
+      for (const table of ['courses', 'study_spaces', 'question_bank']) this.db.prepare(`DELETE FROM ${table} WHERE owner_user_id = ?`).run(userId);
+      this.db.prepare('DELETE FROM teacher_prefs WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM school_memory WHERE school_key = ?').run(`user:${userId}`);
+      this.db.prepare("UPDATE school_memory SET created_by = NULL, created_by_name = NULL WHERE created_by = ?").run(userId);
+      this.db.prepare('DELETE FROM auth_sessions WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(userId);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    return { rooms: codes };
+  }
+
+  /** Phase 25: last save of every room, for the retention job and the school overview. */
+  roomActivity(): Array<{ code: string; ownerUserId: string | null; updatedAt: number; createdAt: number }> {
+    return (this.db.prepare('SELECT code, owner_user_id, updated_at, created_at FROM rooms').all() as Array<{
+      code: string; owner_user_id: string | null; updated_at: number; created_at: number;
+    }>).map((r) => ({ code: r.code, ownerUserId: r.owner_user_id, updatedAt: r.updated_at, createdAt: r.created_at }));
   }
 
   createAuthSession(tokenHash: string, userId: string, expiresAt: number): void {

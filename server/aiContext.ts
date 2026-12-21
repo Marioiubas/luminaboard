@@ -63,10 +63,22 @@ export function setAIUserLookup(fn: UserLookup): void {
  * once their address is verified, so nobody joins a school by typing its domain. Until then they
  * keep their own (`pendingSchool` names the school they will join).
  */
+type OrgLookup = (userId: string) => { id: string; name: string; sharedMemory: boolean } | null;
+let findOrg: OrgLookup = () => null;
+
+/** Phase 25: the server passes in the school-organization lookup at start-up. */
+export function setAIOrgLookup(fn: OrgLookup): void {
+  findOrg = fn;
+}
+
 export function schoolForUser(
   userId: string | null | undefined
 ): { schoolKey: string; schoolLabel: string; pendingSchool?: string } | null {
   if (!userId) return null;
+  // A school organization (joined with its invite code) comes first: its teachers share memory
+  // and the AI allowance whatever their email address.
+  const org = findOrg(userId);
+  if (org?.sharedMemory) return { schoolKey: `school:org-${org.id}`, schoolLabel: org.name };
   const user = findUser(userId);
   if (!user) return { schoolKey: `user:${userId}`, schoolLabel: 'your account' };
   const domain = schoolDomainForEmail(user.email);

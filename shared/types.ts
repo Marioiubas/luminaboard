@@ -864,6 +864,8 @@ export interface RoomState {
   miniBoards: Record<string, StudentMiniBoard>;
   audioParticipants: Array<{ clientId: string; name: string; muted: boolean }>;
   classTimer?: ClassTimerState | null;
+  /** Phase 25: when the school's retention rule cleared this lesson's student records. */
+  retentionAppliedAt?: number;
 }
 
 export interface AIProviderStatus {

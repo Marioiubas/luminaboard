@@ -184,6 +184,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const {
     roomState,
     connected,
+    offlineChanges,
     error,
     liveStrokes,
     laser,
@@ -3001,6 +3002,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             />
             <span>{connected ? formatTimer(elapsedSec) : tr('Reconnecting')}</span>
           </span>
+          {offlineChanges > 0 && (
+            <span
+              className="inline-flex h-6 flex-shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2 text-xs font-medium text-amber-800"
+              title={tr('Your changes are saved on this device and will be sent when the connection is back.')}
+              data-testid="offline-changes"
+            >
+              {tn(offlineChanges, '1 change waiting', '{n} changes waiting')}
+            </span>
+          )}
         </div>
 
         {/* Center: Docked Slide Switcher (Multi-tab >=xl, Compact Dropdown <xl or >4 slides) */}
