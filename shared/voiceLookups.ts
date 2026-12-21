@@ -67,7 +67,19 @@ export function describeVoiceLookups(): string {
 /** Reads the AI's {"look":[...]} request. Accepts names or {kind|tool, ...inputs}. Unknown ones are dropped. */
 export function readVoiceLookups(raw: unknown): VoiceLookup[] {
   const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const list = Array.isArray(src.look) ? src.look : Array.isArray(src.lookups) ? src.lookups : [];
+  // The model sometimes varies the shape: one look-up instead of a list, a plain name, "lookup",
+  // or a look-up written as a step. All of these mean the same request.
+  const pick = (v: unknown): unknown[] =>
+    Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,\s]+/).filter(Boolean) : v && typeof v === 'object' ? [v] : [];
+  let list = [...pick(src.look), ...pick(src.lookups), ...pick(src.lookup)];
+  if (!list.length && Array.isArray(src.steps)) {
+    list = src.steps.flatMap((st) => {
+      if (!st || typeof st !== 'object') return [];
+      const o = st as Record<string, unknown>;
+      if (o.kind === 'look' || o.kind === 'lookup') return pick(o.look ?? o.lookups ?? o.what ?? o.query);
+      return VOICE_LOOKUP_KINDS.has(String(o.kind) as VoiceLookupKind) ? [o] : [];
+    });
+  }
   const out: VoiceLookup[] = [];
   for (const item of list) {
     const obj = typeof item === 'string' ? { kind: item } : item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
