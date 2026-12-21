@@ -5,8 +5,10 @@ import type {
   FlowNode,
   ForceDirection,
   ForceSpec,
+  DiagramParam,
   GraphCurve,
 } from './types';
+import { isParamName } from './params';
 
 /**
  * Checks and trims a diagram description written by the AI (or sent by a client). Anything
@@ -32,6 +34,26 @@ function part(v: unknown): CircuitPart | null {
   const o = obj(v);
   const kind = oneOf(o.kind, PARTS);
   return kind ? { kind, label: str(o.label, 40) } : null;
+}
+
+function clampNum(v: number | undefined, min: number, max: number): number | undefined {
+  return v === undefined ? undefined : Math.min(max, Math.max(min, v));
+}
+
+function sanitizeParams(raw: unknown): DiagramParam[] | undefined {
+  const out: DiagramParam[] = [];
+  for (const item of arr(raw).slice(0, 4)) {
+    const po = obj(item);
+    const name = (str(po.name, 2) || '').toLowerCase();
+    if (!isParamName(name) || out.some((q) => q.name === name)) continue;
+    let min = num(po.min) ?? -5;
+    let max = num(po.max) ?? 5;
+    if (!(max > min)) [min, max] = [-5, 5];
+    const value = Math.min(max, Math.max(min, num(po.value) ?? 1));
+    const step = Math.max((max - min) / 1000, Math.min((max - min) / 2, num(po.step) ?? (max - min) / 100));
+    out.push({ name, value, min, max, step, label: str(po.label, 30) || undefined, unit: str(po.unit, 12) || undefined });
+  }
+  return out.length ? out : undefined;
 }
 
 export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
@@ -122,6 +144,7 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
             ? { curve: Math.max(0, Math.round(num(shade.curve) ?? 0)), from: num(shade.from)!, to: num(shade.to)!, label: str(shade.label, 30) }
             : undefined,
         ticks: bool(o.ticks),
+        params: sanitizeParams(o.params),
       };
     }
     case 'projectile': {
@@ -131,6 +154,9 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
         title,
         launch: o.launch === 'angled' ? 'angled' : 'horizontal',
         angle: num(o.angle),
+        v0: clampNum(num(o.v0), 0.5, 200),
+        height: clampNum(num(o.height), 0.1, 1000),
+        g: clampNum(num(o.g), 0.5, 30),
         showVelocity: bool(o.showVelocity),
         showComponents: bool(o.showComponents),
         labels: { v0: str(labels.v0, 30), h: str(labels.h, 30), R: str(labels.R, 30), hmax: str(labels.hmax, 30), x: str(labels.x, 20), y: str(labels.y, 20) },

@@ -1,4 +1,5 @@
 import { compileExpression } from './expr';
+import { graphParamValues } from './params';
 import type {
   CircuitPart,
   CircuitSpec,
@@ -212,11 +213,12 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
   const Y0 = sy(ay0);
 
   // Shaded area first, under everything.
+  const values = graphParamValues(spec);
   const curves = spec.curves.slice(0, 5).map((c) => {
     let fn: ((x: number) => number) | null = null;
     if (c.expr) {
       try {
-        fn = compileExpression(c.expr);
+        fn = compileExpression(c.expr, values);
       } catch {
         fn = null;
       }
@@ -334,6 +336,25 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
 
 // ---------------------------------------------------------------- projectile
 
+/** A measured number as the class writes it: Greek decimal comma, at most one decimal. */
+function fmt1(n: number): string {
+  return fmt(Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
+}
+
+/** Range, maximum height and flight time when the launch speed is known. */
+export function projectileNumbers(spec: ProjectileSpec): { v0: number; g: number; R: number; hmax: number; height: number; time: number } | null {
+  if (!(typeof spec.v0 === 'number' && spec.v0 > 0)) return null;
+  const v0 = spec.v0;
+  const g = spec.g && spec.g > 0 ? spec.g : 9.81;
+  if (spec.launch === 'horizontal') {
+    const height = spec.height && spec.height > 0 ? spec.height : 20;
+    const time = Math.sqrt((2 * height) / g);
+    return { v0, g, height, time, R: v0 * time, hmax: height };
+  }
+  const th = rad(Math.min(80, Math.max(10, spec.angle ?? 45)));
+  return { v0, g, height: 0, R: (v0 * v0 * Math.sin(2 * th)) / g, hmax: (v0 * v0 * Math.sin(th) ** 2) / (2 * g), time: (2 * v0 * Math.sin(th)) / g };
+}
+
 function layoutProjectile(spec: ProjectileSpec): DiagramPrim[] {
   const p: DiagramPrim[] = [];
   const O: [number, number] = [70, 400];
@@ -345,9 +366,12 @@ function layoutProjectile(spec: ProjectileSpec): DiagramPrim[] {
   p.push(label(O[0] + W + 66, O[1], lab.x || 'x', { size: SMALL }));
   p.push(label(O[0], 34, lab.y || 'y', { size: SMALL }));
 
+  const q = projectileNumbers(spec);
   if (spec.launch === 'horizontal') {
-    const h = 280;
-    const R = 340;
+    // To scale when the numbers are known (the tallest/widest one fits the drawing).
+    const fit = q ? Math.min(280 / q.height, 420 / q.R, 280 / 20, 420 / 40) : 0;
+    const h = q ? Math.max(30, q.height * fit) : 280;
+    const R = q ? Math.max(30, q.R * fit) : 340;
     const top: [number, number] = [O[0], O[1] - h];
     p.push({ t: 'rect', x: O[0] - 46, y: top[1], w: 46, h, fill: '#f1f5f9', sw: 2 });
     const pts: Array<[number, number]> = [];
@@ -361,9 +385,10 @@ function layoutProjectile(spec: ProjectileSpec): DiagramPrim[] {
     p.push(label(top[0] + 60, top[1] - 22, lab.v0 || '$\\vec{υ}_0$', { c: RED }));
     // h and R markers
     p.push({ t: 'line', x1: O[0] - 70, y1: top[1], x2: O[0] - 70, y2: O[1], arrow: 'both', w: 1.5 });
-    p.push(label(O[0] - 86, O[1] - h / 2, lab.h || 'h', { align: 'right' }));
+    p.push(label(O[0] - 86, O[1] - h / 2, q ? `h = ${fmt1(q.height)} m` : lab.h || 'h', { align: 'right' }));
     p.push({ t: 'line', x1: O[0], y1: O[1] + 32, x2: O[0] + R, y2: O[1] + 32, arrow: 'both', w: 1.5 });
-    p.push(label(O[0] + R / 2, O[1] + 54, lab.R || 'R'));
+    p.push(label(O[0] + R / 2, O[1] + 54, q ? `R = ${fmt1(q.R)} m` : lab.R || 'R'));
+    if (q) p.push(label(top[0] + 120, top[1] - 22, `${fmt1(q.v0)} m/s`, { c: RED, size: SMALL, align: 'left' }));
     if (spec.showVelocity) {
       const s = 0.6;
       const x = top[0] + R * s;
@@ -382,8 +407,11 @@ function layoutProjectile(spec: ProjectileSpec): DiagramPrim[] {
     }
   } else {
     const angle = Math.min(80, Math.max(10, spec.angle ?? 45));
-    const R = 420;
-    const hmax = Math.min(300, (R / 4) * Math.tan(rad(angle)));
+    // To scale when the speed is known: 1 m is the same length across and up, and the drawing
+    // grows with the speed until the path fills it.
+    const fit = q ? Math.min(420 / Math.max(q.R, 40), 300 / Math.max(q.hmax, 1)) : 0;
+    const R = q ? Math.max(24, q.R * fit) : 420;
+    const hmax = q ? Math.max(8, q.hmax * fit) : Math.min(300, (R / 4) * Math.tan(rad(angle)));
     const pts: Array<[number, number]> = [];
     for (let i = 0; i <= 50; i++) {
       const s = i / 50;
@@ -397,9 +425,10 @@ function layoutProjectile(spec: ProjectileSpec): DiagramPrim[] {
     p.push(label(O[0] + 62, O[1] - 16, '$\\theta$', { size: SMALL }));
     const top: [number, number] = [O[0] + R / 2, O[1] - hmax];
     p.push({ t: 'line', x1: top[0], y1: top[1], x2: top[0], y2: O[1], dash: true, w: 1.5, c: GREY });
-    p.push(label(top[0] + 12, O[1] - hmax / 2, lab.hmax || '$h_{max}$', { align: 'left', size: SMALL }));
+    p.push(label(top[0] + 12, O[1] - hmax / 2, q ? `$h_{max}$ = ${fmt1(q.hmax)} m` : lab.hmax || '$h_{max}$', { align: 'left', size: SMALL }));
     p.push({ t: 'line', x1: O[0], y1: O[1] + 32, x2: O[0] + R, y2: O[1] + 32, arrow: 'both', w: 1.5 });
-    p.push(label(O[0] + R / 2, O[1] + 54, lab.R || 'R'));
+    p.push(label(O[0] + R / 2, O[1] + 54, q ? `R = ${fmt1(q.R)} m` : lab.R || 'R'));
+    if (q) p.push(label(O[0] + 62, O[1] - 40, `${fmt1(q.v0)} m/s, ${Math.round(angle)}°`, { c: RED, size: SMALL, align: 'left' }));
     if (spec.showVelocity) {
       p.push({ t: 'line', x1: top[0], y1: top[1], x2: top[0] + dx * 80, y2: top[1], arrow: 'end', w: 3, c: RED });
       p.push(label(top[0] + dx * 80 + 14, top[1] - 16, '$\\vec{υ}_x$', { c: RED, align: 'left', size: SMALL }));

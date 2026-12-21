@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { graphFromLatex } from '@shared/diagram/presets';
+import { layoutDiagram } from '@shared/diagram/layout';
+import { liveParamsOf, pickLiveDiagram, sweepDiagramParam, withDiagramParam } from '../utils/livingDiagram';
+import { formatParam } from '@shared/diagram/params';
 import {
   AIAction,
   AIArtifact,
@@ -1378,6 +1382,59 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         };
     send({ type: 'board:element_add', pageId: currentPage.id, element });
     setFormulaEditing(null);
+    // A formula that drives a graph redraws it, keeping the slider values it still uses.
+    if (editing?.drives && editing.latex !== element.latex) {
+      const graph = currentPage.elements.find((el): el is DiagramElement => el.id === editing.drives && el.kind === 'diagram');
+      const spec = graphFromLatex(element.latex);
+      if (graph && spec && spec.type === 'graph') {
+        const old = graph.spec.type === 'graph' ? graph.spec.params || [] : [];
+        const params = spec.params?.map((p) => old.find((o) => o.name === p.name) || p);
+        const nextSpec = { ...spec, ...(params ? { params } : {}) };
+        const layout = layoutDiagram(nextSpec, { lang: getLang() === 'en' ? 'en' : 'el' });
+        const scale = graph.width / Math.max(1, graph.layout.width);
+        send({ type: 'board:element_add', pageId: currentPage.id, element: { ...graph, spec: nextSpec, layout, width: Math.round(layout.width * scale), height: Math.round(layout.height * scale) } });
+      }
+    }
+  };
+
+  /** A short notice in the Lumina toast stack, for actions started from a button. */
+  const showLocalToast = (title: string) => {
+    const id = `local-${Math.random().toString(36).slice(2, 9)}`;
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: '', status: 'info', title, createdAt: Date.now() }]);
+    window.setTimeout(() => setVoiceToasts((prev) => prev.filter((x) => x.id !== id)), 5000);
+  };
+
+  /** Draws the graph of a formula on the board, beside it, and links the two. */
+  const plotMath = (math: MathElement) => {
+    if (!currentPage) return;
+    const spec = graphFromLatex(math.latex);
+    if (!spec) {
+      showLocalToast(t('Only a formula like y = … or f(x) = … in x can be plotted'));
+      return;
+    }
+    const layout = layoutDiagram(spec, { lang: getLang() === 'en' ? 'en' : 'el' });
+    const box = getElementBounds(math);
+    const scale = Math.min(1, 420 / Math.max(1, layout.width));
+    const width = Math.round(layout.width * scale);
+    const height = Math.round(layout.height * scale);
+    const at = findOpenSpot(currentPage.elements, width + 28, height + 28) || { x: Math.min(BOARD_WIDTH - width - 28, box.x + box.w + 24), y: box.y };
+    const diagram: DiagramElement = {
+      id: `diagram-${Math.random().toString(36).slice(2, 9)}`,
+      kind: 'diagram',
+      x: at.x + 14,
+      y: at.y + 14,
+      width,
+      height,
+      style: 'clean',
+      color: '#1e293b',
+      spec,
+      layout,
+      request: math.latex,
+      createdAt: Date.now(),
+    };
+    send({ type: 'board:element_add', pageId: currentPage.id, element: diagram });
+    send({ type: 'board:element_add', pageId: currentPage.id, element: { ...math, drives: diagram.id } });
+    showLocalToast(spec.type === 'graph' && spec.params?.length ? t('Plotted it. Select the graph to move its sliders.') : t('Plotted it. Edit the formula and the graph follows.'));
   };
 
   /** A diagram element from a draft: replaces `editing` in place, or goes in the middle of the view. */
@@ -2680,6 +2737,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const names = { tick: t('a tick'), cross: t('a cross'), question: t('a question mark'), star: t('a star') };
         return done(t('Marked it with {mark}', { mark: names[a.mark || 'tick'] }), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }));
       }
+      case 'set_parameter':
+      case 'animate_parameter': {
+        const picked = pickLiveDiagram(currentPage.elements, {
+          id: a.elementId,
+          selectedId: canvasHandleRef.current?.getSelectedId?.(),
+          param: a.param,
+        });
+        if (!picked) return info(t('There is no live diagram with that number on this slide'), t('Draw a graph with a letter in it, e.g. “y = a x²”, or a projectile.'));
+        const { el, name } = picked;
+        const param = liveParamsOf(el).find((p) => p.name === name)!;
+        const before = el;
+        const restore = () => send({ type: 'board:element_add', pageId: here, element: before });
+        if (a.kind === 'set_parameter') {
+          if (typeof a.value !== 'number') return info(t('What value should it take?'));
+          const next = withDiagramParam(el, name, a.value);
+          if (!next) return info(t('That number cannot be changed'));
+          send({ type: 'board:element_add', pageId: here, element: next });
+          const now = liveParamsOf(next).find((p) => p.name === name)!;
+          return done(t('Set {what}', { what: formatParam(now, getLang() === 'en' ? 'en' : 'el') }), restore);
+        }
+        const from = typeof a.from === 'number' ? a.from : param.min;
+        const to = typeof a.to === 'number' ? a.to : param.max;
+        const seconds = Math.min(20, Math.max(1, a.seconds || 5));
+        sweepDiagramParam(el, name, from, to, seconds, (next) => send({ type: 'board:element_add', pageId: here, element: next }));
+        return done(t('Animating {name} from {from} to {to}', { name: param.label || param.name, from: String(from).replace('.', getLang() === 'en' ? '.' : ','), to: String(to).replace('.', getLang() === 'en' ? '.' : ',') }), restore);
+      }
       case 'zoom_view': {
         const handle = canvasHandleRef.current;
         if (!handle) return info(t('Open the board to zoom'));
@@ -3642,6 +3725,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 send({ type: 'board:element_delete', pageId: currentPage.id, elementId })
               }
               onEditMath={(element) => setFormulaEditing(element)}
+              onPlotMath={plotMath}
               onEditDiagram={(element) => setDiagramEditing(element)}
               onEditSketch={editSketchImage}
               onLaserMove={(point: Point | null) =>

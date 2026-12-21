@@ -1,3 +1,4 @@
+import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
 import { VOICE_COLOR_HEX } from '../../shared/voiceTools';
 
@@ -86,8 +87,11 @@ export function describeElement(el: BoardElement): string {
         : `text "${short(el.text, 70)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
     case 'math':
       return `formula ${el.label ? `"${short(el.label, 40)}" ` : ''}$${short(el.latex, 60)}$ ${colorName(el.color)}`;
-    case 'diagram':
-      return `diagram "${short(el.spec.title || el.request || el.spec.type, 50)}" (${el.spec.type})`;
+    case 'diagram': {
+      const params = diagramParams(el.spec);
+      const live = params.length ? `, settable: ${params.map((p) => `${p.name}=${Number(p.value.toFixed(2))}${p.unit && p.unit !== '°' ? ` ${p.unit}` : p.unit || ''}`).join(', ')}` : '';
+      return `diagram "${short(el.spec.title || el.request || el.spec.type, 50)}" (${el.spec.type}${live})`;
+    }
     case 'shape':
       return `shape ${el.shapeType} ${colorName(el.color)}`;
     case 'image':
@@ -282,7 +286,9 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
   const needsElement =
     ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element'].includes(step.kind) ||
-    (step.kind === 'zoom_view' && step.zoom === 'focus');
+    (step.kind === 'zoom_view' && step.zoom === 'focus') ||
+    // A diagram parameter: with no item named, the teacher's screen picks the one live diagram.
+    ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && Boolean(step.target?.trim()));
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);

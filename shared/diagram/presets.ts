@@ -1,6 +1,7 @@
 import { foldForMatch } from '../commonFormulas';
 import type { DiagramSpec } from './types';
 import { compileExpression } from './expr';
+import { freeLetters } from './params';
 
 /**
  * Ready-made diagrams for common Λύκειο requests. They draw instantly without AI, and they are the
@@ -269,9 +270,12 @@ export function graphFromFormula(request: string): DiagramSpec | null {
   const m = request.match(/(?:\b[yf]\s*(?:\(\s*x\s*\))?|\bf\s*\(\s*x\s*\))\s*=\s*([^,;]+?)\s*\.?$/i);
   if (!m) return null;
   const expr = m[1].trim();
+  // Letters besides x become sliders, starting at 1 ("y = a x^2 + b").
+  const letters = freeLetters(expr);
+  const values = Object.fromEntries(letters.map((l) => [l, 1]));
   let fn: (x: number) => number;
   try {
-    fn = compileExpression(expr);
+    fn = compileExpression(expr, values);
   } catch {
     return null;
   }
@@ -302,5 +306,35 @@ export function graphFromFormula(request: string): DiagramSpec | null {
     y: { label: 'y', min: Math.floor(lo - pad), max: Math.ceil(hi + pad) },
     curves: [{ expr }],
     ticks: true,
+    ...(letters.length ? { params: letters.slice(0, 4).map((name) => ({ name, value: 1, min: -5, max: 5, step: 0.1 })) } : {}),
   };
+}
+
+/**
+ * A formula as written on the board (LaTeX) in the plain form graphs use:
+ * «y = \frac{1}{2} a x^{2} + \sqrt{x}» → «y = ((1)/(2)) a x^(2) + sqrt(x)».
+ */
+export function latexToPlain(latex: string): string {
+  const greekLetters: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', omega: 'ω', lambda: 'λ', kappa: 'κ', mu: 'μ', theta: 'θ', varphi: 'φ', phi: 'φ' };
+  let s = latex.replace(/\\left|\\right/g, '');
+  for (let i = 0; i < 4; i++) s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '(($1)/($2))');
+  s = s
+    .replace(/\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
+    .replace(/\\(cdot|times)/g, '*')
+    .replace(/\\(sin|cos|tan|ln|log|exp|pi)(?![a-z])/g, '$1')
+    .replace(/\\(ημ|συν|εφ)/g, '$1')
+    .replace(/\\(alpha|beta|gamma|omega|lambda|kappa|mu|theta|varphi|phi)(?![a-z])/g, (_, g: string) => greekLetters[g] || g)
+    .replace(/\\text\{[^{}]*\}/g, '')
+    .replace(/\\[,;:! ]/g, ' ')
+    .replace(/\{/g, '(')
+    .replace(/\}/g, ')')
+    .replace(/\\/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return s;
+}
+
+/** The graph of a formula written on the board, or null when it is not «y = …» / «f(x) = …» in x. */
+export function graphFromLatex(latex: string): DiagramSpec | null {
+  return graphFromFormula(latexToPlain(latex));
 }

@@ -112,6 +112,8 @@ export interface MathElement {
   color: string;
   fontSize: number;
   createdAt: number;
+  /** A graph on the slide drawn from this formula: editing the formula redraws it. */
+  drives?: string;
 }
 
 /** A diagram Lumina drew: the AI's short description plus the laid-out drawing (in its own units). */
@@ -1996,6 +1998,9 @@ export type VoiceActionKind =
   | 'clear_signals'
   | 'zoom_view'
   | 'mark_element'
+  // Phase 23: living diagrams
+  | 'set_parameter'
+  | 'animate_parameter'
   // Phase 15
   | 'convert_units'
   | 'lesson_summary'
@@ -2016,7 +2021,7 @@ export interface VoiceAction {
   label?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
   diagram?: { spec: DiagramSpec; layout: DiagramLayout };
-  /** start_timer: length in seconds. */
+  /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */
   seconds?: number;
   /** spotlight_student: the name as spoken. */
   studentName?: string;
@@ -2076,6 +2081,8 @@ export interface VoiceAction {
   zoom?: 'in' | 'out' | 'fit' | 'focus';
   /** similar_exercise, give_hint: shown to the teacher only (the answer), never on the board. */
   teacherNote?: string;
+  /** set_parameter, animate_parameter: which number on the diagram (a, k, angle, v0, height, g). */
+  param?: string;
   /** convert_units: the number and the two units, as said ("72", "km/h", "m/s"). */
   value?: number;
   fromUnit?: string;

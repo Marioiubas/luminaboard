@@ -24,7 +24,7 @@ const CONSTS: Record<string, number> = { pi: Math.PI, π: Math.PI, e: Math.E };
 
 type Tok = { k: 'num'; v: number } | { k: 'id'; v: string } | { k: 'op'; v: string };
 
-function tokenize(src: string): Tok[] {
+function tokenize(src: string, extra: Record<string, number> = {}): Tok[] {
   const s = src
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/[·×]/g, '*')
@@ -49,7 +49,7 @@ function tokenize(src: string): Tok[] {
     }
     const id = /^[A-Za-zΑ-Ωα-ωάέήίόύώ]+/.exec(s.slice(i));
     if (id) {
-      out.push(...splitIdentifier(id[0].toLowerCase()));
+      out.push(...splitIdentifier(id[0].toLowerCase(), extra));
       i += id[0].length;
       continue;
     }
@@ -64,10 +64,10 @@ function tokenize(src: string): Tok[] {
 }
 
 /** "xsinx" → x, sin, x; "2pi" stays; unknown letters fail. */
-function splitIdentifier(word: string): Tok[] {
+function splitIdentifier(word: string, extra: Record<string, number> = {}): Tok[] {
   const out: Tok[] = [];
   let rest = word;
-  const names = [...Object.keys(FUNCS), ...Object.keys(CONSTS), 'x', 't'].sort((a, b) => b.length - a.length);
+  const names = [...Object.keys(FUNCS), ...Object.keys(CONSTS), ...Object.keys(extra), 'x', 't'].sort((a, b) => b.length - a.length);
   while (rest) {
     const name = names.find((n) => rest.startsWith(n));
     if (!name) throw new Error(`Unknown name "${rest}"`);
@@ -77,9 +77,13 @@ function splitIdentifier(word: string): Tok[] {
   return out;
 }
 
-export function compileExpression(src: string): Fn {
+/**
+ * `params` are named numbers the expression may use besides x ("a*x^2 + b" with a, b set by
+ * sliders on the board).
+ */
+export function compileExpression(src: string, params: Record<string, number> = {}): Fn {
   if (src.length > 200) throw new Error('Expression too long');
-  const toks = tokenize(src);
+  const toks = tokenize(src, params);
   let pos = 0;
   const peek = () => toks[pos];
   const isOp = (v: string) => peek()?.k === 'op' && peek()!.v === v;
@@ -149,6 +153,10 @@ export function compileExpression(src: string): Fn {
     }
     if (t.k === 'id') {
       if (t.v === 'x' || t.v === 't') return (x) => x;
+      if (Object.prototype.hasOwnProperty.call(params, t.v)) {
+        const c = params[t.v];
+        return () => c;
+      }
       if (t.v in CONSTS) {
         const c = CONSTS[t.v];
         return () => c;
