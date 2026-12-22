@@ -96,3 +96,10 @@ test('a quick test before any teaching uses the named topic, or the chapter of t
   const taught = quickTestPrompt({ ...empty, transcript: 'Το ρεύμα είναι ανάλογο της τάσης.' }, lesson);
   assert.ok(taught.taught && !/Focus on|NO LESSON/.test(taught.prompt), 'what was taught comes before the whole chapter');
 });
+
+test('a test asked for in the other language says so last, after the Greek material', async () => {
+  const { quickTestPrompt } = await import('../server/ai/quickTestEngine');
+  const req = { transcript: 'Ο νόμος του Ohm λέει ότι I = V/R.', notes: '', slideText: 'Κεφάλαιο 2', questionCount: 3 };
+  assert.match(quickTestPrompt({ ...req, writeIn: 'en' }).prompt.trim(), /in English: title, questions, every option[^\n]*$/);
+  assert.doesNotMatch(quickTestPrompt(req).prompt, /Write everything in/);
+});

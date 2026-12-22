@@ -3,6 +3,7 @@ import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { currentAIContext, runWithAIContext } from '../aiContext';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { languageName } from '../prompts/language';
 import { QUICK_TEST_PROMPT } from '../prompts/liveLesson';
 
 /**
@@ -140,7 +141,7 @@ const questionCount = (req: QuickTestRequest) => Math.max(1, Math.min(15, Math.r
  * What the AI is asked. Before anything has been taught, a topic the teacher named or the chapter
  * the lesson is about is enough: «κάνε ένα τεστ για τον νόμο του Ohm» at the start of the hour.
  */
-export function quickTestPrompt(req: QuickTestRequest, lesson?: LessonChapter | null): { prompt: string; taught: boolean; about?: string } {
+export function quickTestPrompt(req: QuickTestRequest & { writeIn?: 'el' | 'en' }, lesson?: LessonChapter | null): { prompt: string; taught: boolean; about?: string } {
   const material = [
     req.notes ? `LESSON NOTES:\n${req.notes}` : '',
     req.slideText ? `ON THE SLIDE:\n${req.slideText}` : '',
@@ -159,6 +160,8 @@ export function quickTestPrompt(req: QuickTestRequest, lesson?: LessonChapter | 
     `Questions: ${questionCount(req)}`,
     '',
     taught ? material : 'NO LESSON MATERIAL YET: nothing has been said or written. Test the topic above from standard school knowledge.',
+    // The class, its book and its notes are in the other language: said last, so that wins.
+    req.writeIn ? `\nThe teacher asked for this test in ${languageName(req.writeIn)}. Write everything in ${languageName(req.writeIn)}: title, questions, every option and explanation. Translate terms that are in another language above.` : '',
   ]
     .filter((l, i) => l || i > 3)
     .join('\n');
@@ -169,11 +172,11 @@ export async function generateQuickTest(asked: QuickTestRequest): Promise<QuizAr
   const ctx = currentAIContext();
   const { topic, language } = quizLanguage(asked.topic, asked.subject);
   const req = { ...asked, topic };
-  if (ctx && language && language !== ctx.language) return runWithAIContext({ ...ctx, language }, () => writeQuickTest(req));
+  if (ctx && language && language !== ctx.language) return runWithAIContext({ ...ctx, language }, () => writeQuickTest({ ...req, writeIn: language }));
   return writeQuickTest(req);
 }
 
-async function writeQuickTest(req: QuickTestRequest): Promise<QuizArtifact> {
+async function writeQuickTest(req: QuickTestRequest & { writeIn?: 'el' | 'en' }): Promise<QuizArtifact> {
   const count = questionCount(req);
   const { prompt: userPrompt, taught, about } = quickTestPrompt(req, currentAIContext()?.lesson);
 

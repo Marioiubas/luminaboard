@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../shared/lab/models';
+import { showsCollision } from '../server/ai/voiceCommandEngine';
 import { runGlossa } from '../shared/lab/glossa';
 import { LABS, findLab, labsForChapter } from '../shared/lab/catalog';
 import { LYKEIO, bookUrl, lessonChapter, sanitizeLessonChapter, searchBooks, subjectTitle } from '../shared/books';
@@ -272,4 +273,6 @@ test('things that move into each other are the collisions experiment', () => {
   assert.equal(findLab('δύο μπάλες που συγκρούονται')?.id, 'collision');
   assert.equal(findLab('two balls colliding')?.id, 'collision');
   assert.equal(findLab('ένα σπίτι με δέντρα'), null);
+  for (const say of ['δύο μπάλες που συγκρούονται', 'δυο αμαξίδια να συγκρούονται', 'two carts colliding', 'a car crashing into a wall']) assert.equal(showsCollision(say), true, say);
+  for (const say of ['το διάγραμμα δυνάμεων σε δύο σώματα που συγκρούονται', 'δύο μπάλες', 'graph of momentum of colliding balls', 'ένα κεκλιμένο επίπεδο']) assert.equal(showsCollision(say), false, say);
 });
