@@ -1,3 +1,4 @@
+import { lessonTitle } from '@shared/books/types';
 import { labIdOf } from '@shared/lab/widget';
 import { openPinnedLab } from './PinnedWidgetCard';
 import { getToolkit } from './toolkits/toolkitRegistry';
@@ -1177,7 +1178,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       <a href={roomState.lesson.url} target="_blank" rel="noopener noreferrer" className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 hover:border-indigo-300">
                         <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><BookOpen className="h-4 w-4" /></span>
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold text-slate-900">{roomState.lesson.section ?? roomState.lesson.chapter ?? roomState.lesson.book}</span>
+                          <span className="block truncate text-sm font-semibold text-slate-900">{lessonTitle(roomState.lesson)}</span>
                           <span className="block text-xs text-slate-600">{tr('Open it in the school book')}</span>
                         </span>
                       </a>

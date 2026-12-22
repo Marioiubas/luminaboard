@@ -461,7 +461,9 @@ export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max:
           <g key={i} transform={`translate(${i * step + step / 2} 0)`}>
             <rect x={-Math.min(22, step * 0.32)} width={Math.min(44, step * 0.64)} y={it.value >= 0 ? zero - len : zero} height={len} rx={3} fill={it.color} />
             <text y={it.value >= 0 ? zero - len - 6 : zero + len + 13} {...ft(11)} fontWeight={700} fill={C.ink} textAnchor="middle">{it.text ?? num(it.value, 1)}</text>
-            <text y={h + 16 * (1 + (k - 1) * 0.5)} {...ft(11.5)} fill={C.ink} textAnchor="middle">{it.label}</text>
+            <text y={h + 16 * (1 + (k - 1) * 0.5)} {...ft(11.5)} fill={C.ink} textAnchor="middle">
+              {it.label.split(', ').map((part, n) => <tspan key={n} x={0} dy={n ? 13 * k : 0}>{part}</tspan>)}
+            </text>
           </g>
         );
       })}

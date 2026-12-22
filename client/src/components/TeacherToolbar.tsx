@@ -872,15 +872,16 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           type="button"
           onClick={onToggleDrawOverWidgets}
           title={tr('Draw ink directly on top of pinned widgets')}
+          aria-label={tr('Ink Over')}
           aria-pressed={drawOverWidgets}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+          className={`inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             drawOverWidgets
               ? 'border-amber-300 bg-amber-50 text-amber-800'
               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>{tr('Ink Over')}</span>
+          <span className="hidden whitespace-nowrap 2xl:inline">{tr('Ink Over')}</span>
         </button>
       )}
 

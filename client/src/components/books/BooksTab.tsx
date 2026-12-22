@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, Loader2, Presentation, Target } from 'lucide-react';
-import type { LessonChapter } from '@shared/books';
+import { lessonTitle, type LessonChapter } from '@shared/books/types';
 import { t as tr } from '../../i18n';
 import { startLesson, startPractice } from '../../utils/lessonActions';
 import { BooksBrowser } from './BooksBrowser';
@@ -10,7 +10,7 @@ const BooksTab: React.FC<{ onCreatedRoom: (code: string, token: string) => void;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const go = async (kind: 'teach' | 'study', c: LessonChapter) => {
-    const title = c.section ?? c.chapter ?? c.book;
+    const title = lessonTitle(c);
     setBusy(`${kind}${c.subjectId}${c.url}`);
     setError(null);
     if (kind === 'teach') {

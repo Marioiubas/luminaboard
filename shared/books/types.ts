@@ -45,3 +45,9 @@ export interface LessonChapter {
   /** Address of that page on ebooks.edu.gr. */
   url: string;
 }
+
+/** What to call a lesson about this chapter: its name without the number in front ("5 ΚΡΟΥΣΕΙΣ", "2.1. …"). */
+export const lessonTitle = (c: LessonChapter): string => {
+  const name = c.section ?? c.chapter ?? c.book;
+  return name.replace(/^\d+(?:\.\d+)*[.:)]?\s+(?=\p{L}{2})/u, '');
+};

@@ -171,10 +171,10 @@ function along(pts: Array<[number, number]>, s: number): [number, number] {
 
 const Resistor: React.FC<{ x: number; y: number; label: string; r: number; i: number; u: number }> = ({ x, y, label, r, i, u }) => (
   <g transform={`translate(${x} ${y})`}>
-    <rect x={-36} y={-13} width={72} height={26} fill="#fff" stroke={C.ink} strokeWidth={2.5} />
+    <rect x={-56} y={-15} width={112} height={30} fill="#fff" stroke={C.ink} strokeWidth={2.5} />
     <text y={1} {...ft(13)} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill={C.ink}>{label} = {num(r)} Ω</text>
-    <text y={-24} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.sky}>{num(i)} A</text>
-    <text y={32} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.rose}>{num(u)} V</text>
+    <text y={-23} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.sky}>{num(i)} A</text>
+    <text y={36} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.rose}>{num(u)} V</text>
   </g>
 );
 
@@ -391,7 +391,7 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
           {body(x1, s1, v.m1, hit ? r.v1 : v.u1, C.indigo, '#e0e7ff')}
           {body(x2, s2, v.m2, hit ? r.v2 : v.u2, C.amber, '#fef3c7')}
           <text x={16} y={166} {...ft(12)} fontWeight={700} fill={C.ink}>{tr('Momentum (kg·m/s)')}</text>
-          <Bars at={[10, 188]} size={[300, 138]} max={pMax} items={[
+          <Bars at={[10, 188]} size={[310, 122]} max={pMax} items={[
             { label: tr('1, before'), value: v.m1 * v.u1, color: '#a5b4fc' },
             { label: tr('2, before'), value: v.m2 * v.u2, color: '#fcd34d' },
             { label: tr('1, after'), value: meet ? v.m1 * r.v1 : v.m1 * v.u1, color: C.indigo },
@@ -399,7 +399,7 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
             { label: tr('Total'), value: r.momentum, color: C.green },
           ]} />
           <text x={350} y={166} {...ft(12)} fontWeight={700} fill={C.ink}>{tr('Kinetic energy (J)')}</text>
-          <Bars at={[350, 204]} size={[270, 122]} max={Math.max(1, r.before) * 1.1} items={[
+          <Bars at={[350, 204]} size={[270, 106]} max={Math.max(1, r.before) * 1.1} items={[
             { label: tr('Before'), value: r.before, color: C.sky },
             { label: tr('After'), value: meet ? r.after : r.before, color: C.green },
             { label: tr('Loss'), value: meet ? r.lost : 0, color: C.rose },

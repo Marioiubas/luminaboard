@@ -189,19 +189,19 @@ export const StackLab: React.FC<LabProps> = (props) => {
     <LabFrame
       locked={locked}
       stage={
-        <Stage w={W} h={330} label={tr('A stack and a queue in arrays')}>
-          <text x={40} y={24} {...ft(14)} fontWeight={700} fill={C.indigo}>{tr('Stack: last in, first out')}</text>
-          {cells(40, 62, (i) => stack[i - 1], '#e0e7ff')}
-          {stack.length > 0 ? pointer(40, 58, stack.length, 'top', C.indigo) : <text x={40} y={50} {...ft(13)} fontWeight={700} fill={C.indigo}>top = 0</text>}
-          <text x={40} y={182} {...ft(14)} fontWeight={700} fill={C.green}>{tr('Queue: first in, first out')}</text>
-          {cells(40, 224, (i) => (i >= front && i <= rear ? queue[i - front] : undefined), '#d1fae5')}
+        <Stage w={W} h={346} label={tr('A stack and a queue in arrays')}>
+          <text x={40} y={22} {...ft(14)} fontWeight={700} fill={C.indigo}>{tr('Stack: last in, first out')}</text>
+          {cells(40, 72, (i) => stack[i - 1], '#e0e7ff')}
+          {stack.length > 0 ? pointer(40, 68, stack.length, 'top', C.indigo) : <text x={40} y={56} {...ft(13)} fontWeight={700} fill={C.indigo}>top = 0</text>}
+          <text x={40} y={186} {...ft(14)} fontWeight={700} fill={C.green}>{tr('Queue: first in, first out')}</text>
+          {cells(40, 236, (i) => (i >= front && i <= rear ? queue[i - front] : undefined), '#d1fae5')}
           {queue.length > 0 ? (
             <>
-              {pointer(40, 220, front, 'front', C.green)}
-              {pointer(40, 290, rear, 'rear', C.amber, true)}
+              {pointer(40, 232, front, 'front', C.green)}
+              {pointer(40, 306, rear, 'rear', C.amber, true)}
             </>
           ) : (
-            <text x={40} y={212} {...ft(13)} fontWeight={700} fill={C.green}>{tr('empty')}</text>
+            <text x={40} y={222} {...ft(13)} fontWeight={700} fill={C.green}>{tr('empty')}</text>
           )}
         </Stage>
       }

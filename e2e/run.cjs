@@ -21,7 +21,7 @@ const SCRIPTS = {
   handover: { seconds: 31, own: true },
   restart: { seconds: 12, own: true },
   screens: { seconds: 15 },
-  lab: { seconds: 60 },
+  lab: { seconds: 10 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

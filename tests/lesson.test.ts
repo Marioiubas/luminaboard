@@ -65,3 +65,12 @@ test('experiments open by voice without waiting for the AI', async () => {
   }
   assert.equal(new Set(LABS.map((l) => l.id)).size, LABS.length);
 });
+
+test('a lesson is named after its chapter, without the number in front', async () => {
+  const { lessonTitle } = await import('../shared/books/types');
+  const of = (chapter: string) => lessonTitle({ chapter } as any);
+  assert.equal(of('5 ΚΡΟΥΣΕΙΣ'), 'ΚΡΟΥΣΕΙΣ');
+  assert.equal(of('2.1. Ηλεκτρονική δομή'), 'Ηλεκτρονική δομή');
+  assert.equal(of('Κεφάλαιο 4: Παράλληλες Ευθείες'), 'Κεφάλαιο 4: Παράλληλες Ευθείες');
+  assert.equal(of('1940 - 1944'), '1940 - 1944');
+});

@@ -44,9 +44,9 @@ export const AtomLab: React.FC<LabProps> = (props) => {
           <text x={cx} y={cy + 13} {...ft(13)} fontWeight={700} fill={C.soft} textAnchor="middle">{v.n} n⁰</text>
           <g transform="translate(462 74)">
             <rect width={150} height={168} rx={14} fill={C.paper} stroke={C.line} />
-            <text x={16} y={30} {...ft(15)} fontWeight={600} fill={C.soft}>{v.p + v.n}</text>
-            <text x={16} y={92} {...ft(15)} fontWeight={600} fill={C.soft}>{v.p}</text>
-            <text x={78} y={86} {...ft(50)} fontWeight={800} fill={C.ink} textAnchor="middle">{el.symbol}<tspan {...ft(26)} dy={-22} fill={C.rose}>{mark}</tspan></text>
+            <text x={10} y={30} {...ft(15)} fontWeight={600} fill={C.soft}>{v.p + v.n}</text>
+            <text x={10} y={96} {...ft(15)} fontWeight={600} fill={C.soft}>{v.p}</text>
+            <text x={86} y={84} fontSize={50} fontWeight={800} fill={C.ink} textAnchor="middle">{el.symbol}<tspan fontSize={26} dy={-22} fill={C.rose}>{mark}</tspan></text>
             <text x={75} y={126} {...ft(15)} fontWeight={700} fill={C.ink} textAnchor="middle">{el.name}</text>
             <text x={75} y={149} {...ft(12)} fill={C.soft} textAnchor="middle">{charge === 0 ? tr('neutral atom') : charge > 0 ? tr('cation') : tr('anion')}</text>
           </g>
@@ -251,7 +251,7 @@ export const EquilibriumLab: React.FC<LabProps> = (props) => {
           <path d="M36 40V318H186V40" fill="none" stroke={C.ink} strokeWidth={4} strokeLinejoin="round" />
           <rect x={39} y={306 - height} width={144} height={12} fill={C.soft} />
           <rect x={105} y={30} width={12} height={Math.max(0, 276 - height)} fill="#94a3b8" />
-          <text x={111} y={340} {...ft(12)} fontWeight={600} textAnchor="middle" fill={C.ink}>{tr('NO₂ is brown, N₂O₄ colourless')}</text>
+          <text x={34} y={341} {...ft(12)} fontWeight={600} fill={C.ink}>{tr('NO₂ is brown, N₂O₄ colourless')}</text>
           <Plot at={[206, 0]} size={[430, 322]} x={[-20, 0]} y={[0, top]} xLabel={tr('time (s)')} yLabel="mol/L" lines={[{ pts: pts('a'), color: C.sky, width: 3, label: 'N₂O₄' }, { pts: pts('b'), color: '#9a3412', width: 3, label: 'NO₂' }]} />
         </Stage>
       }
