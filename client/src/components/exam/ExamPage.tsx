@@ -6,7 +6,7 @@ import type { ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
 import type { ExamPaperView, ExamResult } from '@shared/exam/types';
 import { getLang, t as tr } from '../../i18n';
-import { ExamSheet, PLAIN, answered } from './ExamSheet';
+import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { MAIN, SIDE, api, clock } from './examApi';
 import { clearLog, dropSitting, loadLog, loadSitting, saveLog, saveSitting, type Sitting } from './examStore';
@@ -287,7 +287,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {sitting && <p className="text-xs text-slate-500">{tr('Questions made by the app, not official exam questions.')}</p>}
         {sitting && (
           <ExamSheet
-            questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over} plain={PLAIN.has(sitting.paper.subjectId)}
+            questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
             after={done ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} />; } : undefined}
           />

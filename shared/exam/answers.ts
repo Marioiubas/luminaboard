@@ -10,6 +10,8 @@ const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').repl
 export function readNumber(text: string, unit?: string): number | null {
   let s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
   if (unit && s.toLowerCase().endsWith(unit.toLowerCase())) s = s.slice(0, -unit.length).trim();
+  // 2x10^-5 and 2 χ 10^(-5), the way powers of ten are written by hand.
+  s = s.replace(/(\d)\s*[xχ×]\s*(?=10\s*[\^⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/gi, '$1*');
   if (!s) return null;
   if (FAR.test(s)) return Infinity;
   if (FARL.test(s)) return -Infinity;
@@ -33,7 +35,8 @@ export function sameNumber(text: string, want: number, tol = 0, unit?: string): 
   const gap = Math.abs(got - want);
   if (gap <= 1e-9 * Math.max(1, Math.abs(want)) || gap <= tol * Math.abs(want)) return true;
   const digits = /^[^\d]*\d+[.,](\d+)[^\d]*$/.exec(tidy(text))?.[1].length ?? 0;
-  return digits >= 2 && gap <= 0.51 * 10 ** -digits;
+  // Rounding to two decimals is fine for 2,72 but not for 0,00001.
+  return digits >= 2 && gap <= 0.51 * 10 ** -digits && gap <= 0.05 * Math.abs(want);
 }
 
 /** An interval: ends and whether they belong. */

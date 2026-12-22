@@ -294,6 +294,20 @@ export const LABS: LabInfo[] = [
     words: /χημικη ισορροπια|le chatelier|λε σατελιε|equilibrium/,
   },
   {
+    id: 'equilibrium-table', area: 'chemistry',
+    title: { el: 'Πίνακας ισορροπίας', en: 'Equilibrium table' },
+    about: { el: 'Αρχικά – μεταβολή – ισορροπία για έξι αντιδράσεις αερίων: Qc, η εξίσωση με το x, απόδοση, και νέα ισορροπία μετά από κάθε αλλαγή.', en: 'Start – change – equilibrium for six gas reactions: Qc, the equation for x, the yield, and a new equilibrium after every change.' },
+    fits: [{ grade: 'C', chapter: /χημικη ισορροπια/ }],
+    words: /σταθερα\S* (τησ )?(χημικησ )?ισορροπιασ|αποδοση (τησ )?αντιδρασ|πηλικο αντιδρασ|\bkc\b|\bqc\b|equilibrium constant|ice table/,
+  },
+  {
+    id: 'acid-table', area: 'chemistry',
+    title: { el: 'Πίνακας οξέων και βάσεων', en: 'Acid–base table' },
+    about: { el: 'Αναμείξτε δύο διαλύματα: τι αντιδρά, τι μένει, πίνακας ιοντισμού και pH βήμα βήμα, με έλεγχο των προσεγγίσεων.', en: 'Mix two solutions: what reacts, what is left, the ionisation table and the pH step by step, with a check of the approximations.' },
+    fits: [{ grade: 'C', chapter: /οξεα|ιοντικη|ιοντων|βασεισ/ }],
+    words: /ιοντισμ|εξουδετερωσ|ionisation|ionization|neutrali[sz]ation/,
+  },
+  {
     id: 'buffer', area: 'chemistry',
     title: { el: 'Ρυθμιστικό διάλυμα', en: 'Buffer solution' },
     about: { el: 'Το ίδιο οξύ ή βάση σε ρυθμιστικό και σε νερό: πόσο αλλάζει το pH;', en: 'The same acid or base in a buffer and in water: how far does the pH move?' },
@@ -332,9 +346,16 @@ export const LABS: LabInfo[] = [
   {
     id: 'genetics', area: 'biology',
     title: { el: 'Διασταυρώσεις', en: 'Genetic crosses' },
-    about: { el: 'Τετράγωνο του Punnett για μονοϋβριδισμό, διυβριδισμό, ατελή επικράτηση και φυλοσύνδετα, με τυχαίους απογόνους.', en: 'Punnett squares for one and two pairs, incomplete dominance and X-linked genes, with descendants at random.' },
+    about: { el: 'Τετράγωνο του Punnett για μονοϋβριδισμό, διυβριδισμό, ατελή επικράτηση, ομάδες αίματος, θνησιγόνα και φυλοσύνδετα, με τυχαίους απογόνους.', en: 'Punnett squares for one and two pairs, incomplete dominance, blood groups, lethal alleles and X-linked genes, with descendants at random.' },
     fits: [{ grade: 'C', chapter: /μενδελικη/ }],
-    words: /διασταυρωσ|μενδελ|κληρονομικοτητ|punnett|υβριδισμ|φυλοσυνδετ|mendel|inheritance|genetic cross/,
+    words: /διασταυρωσ|μενδελ|κληρονομικοτητ|punnett|υβριδισμ|φυλοσυνδετ|ομαδ\S* αιματοσ|θνησιγον|blood group|mendel|inheritance|genetic cross/,
+  },
+  {
+    id: 'pedigree', area: 'biology',
+    title: { el: 'Γενεαλογικό δέντρο', en: 'Family tree' },
+    about: { el: 'Ποιοι τρόποι κληρονομικότητας είναι δυνατοί και ποια οικογένεια αποκλείει τους άλλους· γονότυποι και πιθανότητα για το επόμενο παιδί.', en: 'Which ways of inheritance are possible and which family rules out the others; genotypes and the chance for the next child.' },
+    fits: [{ grade: 'C', chapter: /μενδελικη/ }],
+    words: /γενεαλογικ|τροπο\S* κληρονομ|pedigree|family tree/,
   },
   {
     id: 'culture', area: 'biology',

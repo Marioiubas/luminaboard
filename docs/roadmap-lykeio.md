@@ -38,7 +38,7 @@ answer by itself.
 | **29 Maths studio** ✓ | 27's formulas | study of a function, sign tables, tangents and areas, with exact steps | checked worked answers for maths |
 | **30 ΓΛΩΣΣΑ workbench** ✓ | the interpreter in the laboratory | breakpoints, trace tables, tasks marked on hidden inputs | checked answers for informatics |
 | **31 Exam studio** ✓ | 26's papers and days, answers worked out by 27–30 | timed papers in the official form, two-marker rule, mistakes by section; official, teacher's and generated questions always told apart | a record of mistakes per section and student |
-| **32 Chemistry and genetics** | 27, 31's question form | titration and equilibrium tables, crosses and pedigrees | checked answers for the third field |
+| **32 Chemistry and genetics** ✓ | 27, 31's question form | titration and equilibrium tables, crosses and pedigrees | checked answers for the third field |
 | **33 Sources and personal tutor** | 31's mistakes, 26's sections | search in the teacher's own files with page references; a tutor that finds the first wrong step | the evidence behind each suggestion |
 | **34 Lesson plans and groups** | 31 and 33 per student | a 45-minute plan that keeps time, groups by difficulty, work for each | lessons that adjust to the class |
 | **35 Ancient Greek, Latin, essays** | 31's rubric, 33's references | syntax and forms on the examined texts, essay remarks by criterion; the teacher gives the mark | the first field covered |

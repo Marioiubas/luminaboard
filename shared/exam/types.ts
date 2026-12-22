@@ -1,3 +1,5 @@
+import type { Person } from '../lab/genes';
+
 /**
  * Mock exams. A paper is made on the server from a subject and a number, so the same number gives
  * the same paper to a whole class. What is here is what a student may see; the answers stay on the
@@ -23,6 +25,12 @@ export interface ExamItem {
   /** Where in the examined material: book and paragraph, e.g. `2433/2.6`; one for each statement in `truth`. */
   at: string | string[];
   ask: string;
+  /** Said before the item, for a question made of parts that have nothing to do with each other. */
+  intro?: string;
+  /** Measurements that go with it: the first row is the heading. */
+  table?: string[][];
+  /** A family tree that goes with it. */
+  family?: Person[];
   kind: ExamItemKind;
   options?: string[];
   statements?: string[];
@@ -98,4 +106,4 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064'];

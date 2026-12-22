@@ -79,7 +79,7 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
         )}
       </div>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">{error}</p>}
-      <ExamSheet questions={desk.view.questions} answers={s.answers} locked onAnswer={() => undefined}
+      <ExamSheet signs={[]} questions={desk.view.questions} answers={s.answers} locked onAnswer={() => undefined}
         after={(item) => { const m = marks.get(item.id); return m && <ItemResult m={m} all given={s.mine.by[item.id]} onGive={s.mine.done || fixed ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} />; }} />
     </div>
   );

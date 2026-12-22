@@ -214,6 +214,17 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Μικρός όγκος', 'Small volume', { T: 320, V: 5 }, 'Προς τα πού μετατοπίζεται;', 'Which way does it shift?'),
     s('Θέρμανση', 'Heated', { T: 350, V: 10 }, 'Τι χρώμα θα πάρει;', 'What colour will it take?'),
   ],
+  'equilibrium-table': [
+    s('Ισομοριακό μείγμα', 'Equal amounts', { r: 'hi', n1: 1, n2: 1, n3: 0, V: 10, k: 14 }, 'Πόση είναι η απόδοση; Αλλάζει αν διπλασιάσετε τον όγκο;', 'What is the yield? Does it change when you double the volume?'),
+    s('Και από τις δύο πλευρές', 'From both sides', { r: 'co', n1: 1, n2: 1, n3: 2, n4: 1, V: 10, k: 6 }, 'Προς τα πού θα πάει; Υπολογίστε πρώτα το Qc.', 'Which way will it go? Work out Qc first.'),
+    s('Μόνο προϊόν', 'Product only', { r: 'no2', n1: 0, n2: 2, V: 10, k: 3 }, 'Μπορεί να ξεκινήσει η αντίδραση από τα δεξιά;', 'Can the reaction start from the right?'),
+  ],
+  'acid-table': [
+    s('Μισή εξουδετέρωση', 'Half neutralised', { pair: 'acid', pk: 5, a: 'weak', ca: 0.2, va: 500, b: 'base', cb: 0.1, vb: 500 }, 'Γιατί το pH ισούται με το pKa;', 'Why does the pH equal the pKa?'),
+    s('Πλήρης εξουδετέρωση', 'Fully neutralised', { pair: 'acid', pk: 5, a: 'weak', ca: 0.2, va: 500, b: 'base', cb: 0.2, vb: 500 }, 'Θα είναι ουδέτερο το διάλυμα;', 'Will the solution be neutral?'),
+    s('Κοινό ιόν', 'Common ion', { pair: 'acid', pk: 5, a: 'acid', ca: 0.2, va: 500, b: 'weak', cb: 0.2, vb: 500 }, 'Πόσο ιοντίζεται το ασθενές οξύ δίπλα στο ισχυρό;', 'How far does the weak acid ionise next to the strong one?'),
+    s('Όταν οι προσεγγίσεις δεν ισχύουν', 'When the approximations fail', { pair: 'acid', pk: 2, a: 'weak', ca: 0.05, va: 500, b: 'water', vb: 0 }, 'Πόσο απέχει το pH με και χωρίς προσεγγίσεις;', 'How far apart are the two values of the pH?'),
+  ],
   buffer: [
     s('Μικρή προσθήκη βάσης', 'A little base', { acid: 0.1, salt: 0.1, V: 1, add: 10 }, 'Πόσο αλλάζει το pH στο νερό και πόσο στο ρυθμιστικό;', 'How far does the pH move in water and in the buffer?'),
     s('Πέρα από τα όριά του', 'Past its limit', { acid: 0.1, salt: 0.1, V: 1, add: 110 }, 'Γιατί δεν κρατά πια;', 'Why does it no longer hold?'),
@@ -237,6 +248,14 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Δύο φορείς', 'Two carriers', { mode: 'mono', m: 'Aa', f: 'Aa' }, 'Ποια είναι η πιθανότητα για παιδί με την ασθένεια;', 'What is the chance of a child with the illness?'),
     s('Αιμορροφιλία', 'Haemophilia', { mode: 'x', m: 'Aa', f: 'AY' }, 'Ποια παιδιά μπορεί να πάσχουν;', 'Which children can be ill?'),
     s('Διασταύρωση ελέγχου', 'Test cross', { mode: 'di', m: 'AaBb', f: 'aabb' }, 'Ποια αναλογία περιμένετε;', 'Which ratio do you expect?'),
+    s('Ομάδες αίματος', 'Blood groups', { mode: 'blood', m: 'Ai', f: 'Bi' }, 'Ποιες ομάδες μπορεί να έχουν τα παιδιά;', 'Which groups can the children have?'),
+    s('Θνησιγόνο αλληλόμορφο', 'Lethal allele', { mode: 'lethal', m: 'Aa', f: 'Aa' }, 'Γιατί η αναλογία δεν είναι 3 : 1;', 'Why is the ratio not 3 : 1?'),
+    s('Δύο ασθένειες μαζί', 'Two illnesses at once', { mode: 'ax', m: 'AaDd', f: 'AaDY' }, 'Ποια είναι η πιθανότητα ένα παιδί να μην έχει καμία;', 'What is the chance that a child has neither?'),
+  ],
+  pedigree: [
+    s('Υγιείς γονείς, κόρη που πάσχει', 'Healthy parents, ill daughter', { shape: 'c', sexes: '', ills: '001000', mode: 'AR', couple: 0 }, 'Πόσοι τρόποι κληρονομικότητας μένουν;', 'How many ways of inheritance are left?'),
+    s('Υγιείς γονείς, γιος που πάσχει', 'Healthy parents, ill son', { shape: 'c', sexes: '', ills: '000100', mode: 'XR', couple: 0 }, 'Τι αλλάζει όταν πάσχει γιος και όχι κόρη;', 'What changes when a son is ill and not a daughter?'),
+    s('Ο πατέρας και όλες οι κόρες', 'The father and all his daughters', { shape: 'c', sexes: '', ills: '101010', mode: 'XD', couple: 0 }, 'Αποδεικνύει το δέντρο ότι η ασθένεια είναι φυλοσύνδετη;', 'Does the tree prove that the illness is X-linked?'),
   ],
   culture: [
     s('Στο ψυγείο', 'In the fridge', { mode: 'closed', T: 5 }, 'Σταματά ή απλώς καθυστερεί;', 'Does it stop, or only slow down?'),

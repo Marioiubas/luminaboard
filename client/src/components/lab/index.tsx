@@ -15,11 +15,13 @@ const physics2 = () => import('./physics2');
 const maths2 = () => import('./maths2');
 const chemistry2 = () => import('./chemistry2');
 const biology2 = () => import('./biology2');
+const pedigree = () => import('./pedigree');
 const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
 const solver = () => import('./solver');
 const studio = () => import('./studio');
+const tables = () => import('./tables');
 
 const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => lazy(async () => ({ default: pick(await load()) }));
 
@@ -42,6 +44,8 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   rate: one(chemistry, (m) => m.RateLab),
   equilibrium: one(chemistry, (m) => m.EquilibriumLab),
   titration: one(chemistry, (m) => m.TitrationLab),
+  'equilibrium-table': one(tables, (m) => m.EquilibriumTableLab),
+  'acid-table': one(tables, (m) => m.AcidTableLab),
   enzyme: one(biology, (m) => m.EnzymeLab),
   dna: one(biology, (m) => m.DnaLab),
   culture: one(biology, (m) => m.CultureLab),
@@ -73,6 +77,7 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   calorimetry: one(chemistry2, (m) => m.CalorimetryLab),
   buffer: one(chemistry2, (m) => m.BufferLab),
   genetics: one(biology2, (m) => m.GeneticsLab),
+  pedigree: one(pedigree, (m) => m.PedigreeLab),
   populations: one(biology2, (m) => m.PopulationsLab),
   immunity: one(biology2, (m) => m.ImmunityLab),
   osmosis: one(biology2, (m) => m.OsmosisLab),
