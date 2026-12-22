@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
 import { homeworkPseudonyms } from './retention';
 import { ORG_SCHEMA } from './orgs';
+import { MEMBERS_SCHEMA, StudentStore } from './students';
 import type { SchoolMemoryRow } from './schoolMemory';
 import {
   AuthUser,
@@ -208,6 +209,7 @@ class LuminaDatabase {
 
     // Phase 25: school organizations (created here so cloud sync tracks them from the start).
     this.db.exec(ORG_SCHEMA);
+    this.db.exec(MEMBERS_SCHEMA);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
     this.ensureColumn('rooms', 'op_marks_json', 'TEXT');
@@ -571,6 +573,7 @@ class LuminaDatabase {
   }
 
   deleteCourse(id: string): boolean {
+    this.db.prepare('DELETE FROM course_members WHERE scope = ?').run(`course:${id}`);
     const info = this.db.prepare('DELETE FROM courses WHERE id = ?').run(id);
     return info.changes > 0;
   }
@@ -667,7 +670,7 @@ class LuminaDatabase {
    * Retention: replaces student names on a classroom's homework answers handed in before a
    * moment. `known` holds the names the classroom itself just replaced, so both stay matched.
    */
-  pseudonymizeHomework(roomCode: string, before: number, language: string | undefined, known: Map<string, string>): number {
+  pseudonymizeHomework(roomCode: string, before: number, language: string | undefined, known: Map<string, string>, ids: Map<string, string> = new Map()): number {
     const rows = this.db
       .prepare(
         `SELECT s.id, s.submitted_at, s.student_name, s.data_json FROM homework_submissions s
@@ -681,10 +684,11 @@ class LuminaDatabase {
     for (const r of rows) {
       const inClassroom = known.has(r.student_name.trim());
       if (r.submitted_at >= before && !inClassroom) continue;
-      const next = nameFor(r.student_name);
-      if (next === r.student_name) continue;
       try {
-        update.run(next, JSON.stringify({ ...(JSON.parse(r.data_json) as HomeworkSubmission), studentName: next }), r.id);
+        const { studentId, ...sheet } = JSON.parse(r.data_json) as HomeworkSubmission;
+        const next = nameFor(r.student_name, studentId, studentId ? ids.get(studentId) : undefined);
+        if (next === r.student_name && !studentId) continue;
+        update.run(next, JSON.stringify({ ...sheet, studentName: next }), r.id);
         changed += 1;
       } catch (err) {
         console.error('[privacy] could not clean a homework answer sheet:', err);
@@ -1153,6 +1157,10 @@ class LuminaDatabase {
       (this.db.prepare(`SELECT * FROM ${table} WHERE owner_user_id = ?`).all(userId) as Array<Record<string, unknown>>).map((r) =>
         col in r ? parse(String(r[col])) ?? r : r
       );
+    const courseIds = (this.db.prepare('SELECT id FROM courses WHERE owner_user_id = ?').all(userId) as Array<{ id: string }>).map((r) => r.id);
+    const classMembers = [...codes.map((c) => `room:${c}`), ...courseIds.map((c) => `course:${c}`)].flatMap((scope) =>
+      this.db.prepare('SELECT scope, student_id, name, joined_at, last_seen_at, same_as FROM course_members WHERE scope = ?').all(scope)
+    );
     const prefs = this.getTeacherPrefs(userId);
     const memory = this.db.prepare('SELECT kind, subject, text, source, room_code, created_at FROM school_memory WHERE created_by = ?').all(userId);
     return {
@@ -1165,6 +1173,7 @@ class LuminaDatabase {
       recaps,
       homework,
       homeworkSubmissions: submissions,
+      classMembers,
       courses: owned('courses'),
       studySpaces: owned('study_spaces'),
       questionBank: owned('question_bank'),
@@ -1190,6 +1199,8 @@ class LuminaDatabase {
         this.db.prepare(`DELETE FROM recaps WHERE room_code IN (${marks})`).run(...codes);
         this.db.prepare(`DELETE FROM rooms WHERE code IN (${marks})`).run(...codes);
       }
+      const scopes = [...codes.map((c) => `room:${c}`), ...(this.db.prepare('SELECT id FROM courses WHERE owner_user_id = ?').all(userId) as Array<{ id: string }>).map((r) => `course:${r.id}`)];
+      for (const scope of scopes) this.db.prepare('DELETE FROM course_members WHERE scope = ?').run(scope);
       for (const table of ['courses', 'study_spaces', 'question_bank']) this.db.prepare(`DELETE FROM ${table} WHERE owner_user_id = ?`).run(userId);
       this.db.prepare('DELETE FROM teacher_prefs WHERE user_id = ?').run(userId);
       this.db.prepare('DELETE FROM school_memory WHERE school_key = ?').run(`user:${userId}`);
@@ -1428,6 +1439,7 @@ class LuminaDatabase {
 }
 
 export const luminaDb = new LuminaDatabase();
+export const studentStore = new StudentStore(luminaDb.rawHandle());
 
 // Durable cloud copy (Supabase / Postgres). Top-level await: modules that import the database
 // (room manager, auth, routes) only run after an empty local copy has been restored.

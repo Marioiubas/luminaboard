@@ -250,12 +250,14 @@ function scoreOf(marks: NonNullable<HomeworkSubmission['marks']>): { score: numb
 export function gradeHomeworkSubmission(
   hw: HomeworkAssignment,
   studentName: string,
-  answers: Record<string, string | number>
+  answers: Record<string, string | number>,
+  studentId?: string
 ): HomeworkSubmission {
   const marks = markHomework(hw, answers);
   const submission: HomeworkSubmission = {
     id: makeId('hwsub'),
     homeworkId: hw.id,
+    ...(studentId ? { studentId } : {}),
     studentName: studentName.trim() || 'Student',
     answers,
     ...scoreOf(marks),
@@ -309,8 +311,15 @@ export function buildGradebookCsv(
   hwSubmissions: HomeworkSubmission[]
 ): string {
   const lines: string[] = ['Student Name,Pulse Status,Homework Score,Homework Submitted At'];
-  for (const st of room.students) {
-    const sub = hwSubmissions.find((s) => s.studentName.trim().toLowerCase() === st.name.trim().toLowerCase());
+  // One line per person: a student who joined from two devices is still one.
+  const people = room.students.filter((st, i) => !st.studentId || room.students.findIndex((x) => x.studentId === st.studentId) === i);
+  const fold = (n: string) => n.trim().toLowerCase();
+  for (const st of people) {
+    const namesakes = people.filter((x) => fold(x.name) === fold(st.name)).length;
+    const sub =
+      (st.studentId && hwSubmissions.find((s) => s.studentId === st.studentId)) ||
+      // By name only when it can mean nobody else.
+      (namesakes === 1 ? hwSubmissions.find((s) => (!s.studentId || !st.studentId) && fold(s.studentName) === fold(st.name)) : undefined);
     const hwScore = sub ? `${sub.score}/${sub.total}` : 'Not submitted';
     const hwAt = sub ? new Date(sub.submittedAt).toISOString() : '';
     lines.push(`${csvCell(st.name)},${st.pulse},${hwScore},${hwAt}`);

@@ -11,11 +11,17 @@ load, and a way to move quizzes into the school's LMS.
 - While the connection is down, every board change (strokes, elements, deletions, pages, background,
   snapshots, transcript lines, notes, widgets, mini-boards) is written to a journal in the
   browser's `localStorage`. It replaced the old outbox, which kept only 60 speech events in memory.
-- The journal is keyed by **room + teacher** (or room + student name), not by browser tab, so a tab
-  closed while offline hands its changes to the next tab that opens the lesson.
-- When the server has the person back in the room (`room:state`), the journal is replayed in order
-  and cleared. Board changes are idempotent on the server (same element id replaces itself), so a
-  replay never duplicates.
+- The journal is keyed by **room + person** (teacher, or the student's profile on this device), not
+  by browser tab, so a tab closed while offline hands its changes to the next tab that opens the
+  lesson, and two students with the same name on one computer never get each other's.
+- **An entry stays until the server confirms it is stored for good.** Every entry carries
+  `{journalId, n}`. The server remembers the last `n` it took from each journal (`rooms.op_marks_json`,
+  saved in the same write as the board), so anything sent twice is applied once. After the write
+  *and* its cloud copy it answers `op:saved {journalId, upTo}`, and only then does the device let
+  go of the entries. A connection lost in the middle of a replay, or a server that restarts before
+  saving, costs nothing: what was not confirmed is sent again.
+- A change the server cannot take (no permission any more, the page was deleted) comes back as
+  *refused* with a reason, and the person is told; it is never dropped in silence.
 - Limits: 2,000 entries, 2.5 MB, 7 days. Consecutive page switches collapse to the last one. Past
   the limits the oldest entries are dropped and counted.
 - The browser's `offline` event closes the socket at once. A socket can look open for a while after
@@ -24,6 +30,40 @@ load, and a way to move quizzes into the school's LMS.
   board that has moved on), and anything students receive as an event (polls, quizzes). Those are
   refused while offline, as before.
 - The teacher's top bar shows an amber **"N αλλαγές σε αναμονή"** pill while changes wait.
+
+### What a receipt means
+
+`server/actionAck.ts`, `roomManager.whenSaved`, `cloudSync.whenUploaded`.
+
+- A Lumina action's receipt waits until the change is **written to the database**, not merely sent to
+  the class. If the write fails the receipt says `not_saved`, and Lumina does not claim it was done.
+- The confirmation that empties the offline journal waits for more: the database write and the copy
+  in the cloud, because the free server's own disk does not survive a restart.
+- Between the two there is a gap of about two seconds: a Lumina change made in that moment, on a
+  server that dies without warning, can still be lost. A normal restart copies everything first.
+- A failed write is tried again with growing pauses. Changes are written at most a second after
+  they are made, also while someone draws without stopping.
+
+## 1b. Who a student is
+
+`shared/studentCode.ts`, `server/students.ts`, `client/src/utils/studentProfiles.ts`,
+`client/src/components/StudentIdentity.tsx`.
+
+- Students still need no account. The first time someone joins under a name, their device makes a
+  random 12-character **code** and keeps it. The server works a pseudonymous id out of the code
+  (SHA-256) and stores only the id: quiz answers, homework and confusion pins carry it.
+- On a shared computer the join form says "This device knows Μαρία", with **I am someone else** for
+  another student with that name. **My code** and **I have a code** let a student continue on
+  another device. Whoever has the code is that student, so it is not to be shared. A lost code is
+  a new entry, which the teacher can join to the old one.
+- Taking part makes someone a **member** of the course, or of the single lesson when it belongs to
+  none (table `course_members`). Another course does not know them.
+- In *Class learning*, homework answers and the gradebook, namesakes are told apart: «Μαρία»,
+  «Μαρία (2)». The teacher can say that two entries are the **same student**, and take it back;
+  nothing is rewritten, only the link between them.
+- Records from before (a name and nothing else) go to the one member with that name. When several
+  have it, nobody can tell whose they are, so they are listed apart as "earlier, unclear which".
+- Classmates never receive these ids. They are part of the data export, and go with the account.
 
 ## 2. School organizations
 
@@ -67,7 +107,9 @@ UI: account menu → **Σχολείο & απόρρητο**.
   teacher's content (pages, slides, notes, quizzes, results) but clears the spoken transcript,
   timeline snapshots, screen frames, student mini-board copies, the waiting list and audio
   participants. Student names become «Μαθητής 1», «Μαθητής 2»… in the order the students joined.
-  The renaming is consistent, so per-student results still add up. Homework answer sheets older
+  The renaming is consistent, so per-student results still add up, and two students with one name
+  get two numbers. Student ids are removed, and so are members not seen since. «Μαθητής 1» of one
+  cleaned lesson is never counted together with «Μαθητής 1» of another. Homework answer sheets older
   than N days get the same replacement names, and so do the names on student questions. N comes from the school's
   setting (0, 30, 90, 180 or 365 days), else the `RETENTION_DAYS` env var (default 0 = keep
   everything). A sweep runs a minute after start and every 6 hours. A cleaned classroom is not

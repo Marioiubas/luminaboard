@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { t } from '../i18n';
 import { markReason } from '../utils/markReason';
+import { studentProfile } from '../utils/studentProfiles';
+import { StudentIdentity } from './StudentIdentity';
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
@@ -85,7 +87,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
       const res = await fetch(`/api/homework/${homework.id}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName: studentName.trim(), answers, shareToken }),
+        body: JSON.stringify({ studentName: studentName.trim(), studentKey: studentProfile(studentName).code, answers, shareToken }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Failed to submit homework.'));
@@ -275,6 +277,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                   placeholder={t('Enter your full name')}
                   className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder-slate-500 outline-none transition focus:border-indigo-600 focus:bg-white focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
                 />
+                {!submission && <StudentIdentity name={studentName} />}
               </div>
 
               {homework.questions.map((q, idx) => {
@@ -426,11 +429,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                   <div className="flex items-center gap-2 font-medium">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
                     <span>
-                      {t('You still have')}{' '}
-                      <strong className="font-mono tabular-nums">
-                        {totalQuestions - answeredCount}
-                      </strong>{' '}
-                      {t('unanswered')}{' '}{totalQuestions - answeredCount === 1 ? 'question' : 'questions'}{t('. Submit anyway?')}
+                      {totalQuestions - answeredCount === 1
+                        ? t('One question has no answer. Submit anyway?')
+                        : t('{n} questions have no answer. Submit anyway?', { n: totalQuestions - answeredCount })}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

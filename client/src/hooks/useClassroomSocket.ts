@@ -20,6 +20,7 @@ import { OperationTracker } from '../runtime/operations';
 import { getOrCreateTabClientKey } from '../utils/aiSettingsStorage';
 import type { RealtimeServerMessage } from '@shared/realtime';
 import { journalKey, type JournalStorage } from '@shared/opJournal';
+import { studentProfile } from '../utils/studentProfiles';
 import { JournalLink } from '@shared/journalLink';
 import { applyPagesLite } from '@shared/pageSync';
 
@@ -153,8 +154,9 @@ export function useClassroomSocket({
   const [offlineChanges, setOfflineChanges] = useState(0);
   const [refusedChanges, setRefusedChanges] = useState(0);
   const link = () => {
-    // Keyed by who is drawing, not by browser tab: a closed tab's changes are found by the next one.
-    const owner = journalKey(roomCode, role === 'teacher' ? 'teacher' : `student:${name.trim().toLowerCase()}`);
+    // Keyed by who is drawing, not by tab: a closed tab's changes are found by the next one, and two
+    // students with the same name on one computer never get each other's.
+    const owner = journalKey(roomCode, role === 'teacher' ? 'teacher' : `student:${studentProfile(name).id}`);
     if (linkRef.current?.owner !== owner) linkRef.current = new JournalLink<ClientWSMessage>(deviceStorage(), owner);
     return linkRef.current as JournalLink<ClientWSMessage>;
   };
@@ -285,7 +287,7 @@ export function useClassroomSocket({
             clientId,
             name,
             teacherToken,
-            ...(role === 'student' ? { clientKey: getOrCreateTabClientKey() } : {}),
+            ...(role === 'student' ? { clientKey: getOrCreateTabClientKey(), studentKey: studentProfile(name).code } : {}),
             litePages: true,
             lang: getLang(),
             journals: link().ids(),

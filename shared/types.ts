@@ -385,6 +385,8 @@ export type PulseStatus = 'following' | 'slow_down' | 'lost';
 
 export interface StudentPresence {
   clientId: string;
+  /** Who this is across lessons and devices (server/students.ts). Never sent to other students. */
+  studentId?: string;
   name: string;
   pulse: PulseStatus;
   online: boolean;
@@ -422,6 +424,7 @@ export interface StudentQuestion {
 
 export interface QuizSubmission {
   clientId: string;
+  studentId?: string;
   studentName: string;
   answers: number[];
   score: number;
@@ -711,6 +714,7 @@ export interface HomeworkAssignment {
 export interface HomeworkSubmission {
   id: string;
   homeworkId: string;
+  studentId?: string;
   studentName: string;
   answers: Record<string, string | number>;
   score: number;
@@ -936,6 +940,8 @@ export type ClientWSMessage =
       teacherToken?: string;
       /** Student only: this browser's secret, so nobody else can join in their place. */
       clientKey?: string;
+      /** Student only: their own code (shared/studentCode.ts), which tells students with the same name apart. */
+      studentKey?: string;
       /** This screen understands 'board:pages_lite' (a tab opened before an update may not). */
       litePages?: boolean;
       /** The language of this person's screen; server messages to them use it. */

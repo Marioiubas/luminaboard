@@ -3,7 +3,8 @@
  */
 import type { QuizSubmission, StudySpace } from '../shared/types';
 import { buildClassReport, buildStudyPlan, estimateMastery, type ClassLearningReport, type ConceptMastery, type StudyPlan } from '../shared/learning/mastery';
-import { luminaDb } from './db';
+import { luminaDb, studentStore } from './db';
+import { isStudentId, memberScope, Roster } from './students';
 import { roomEvidence, studySpaceEvidence } from './learningEvidence';
 import { roomManager } from './roomManager';
 
@@ -12,6 +13,9 @@ export function classLearningReport(code: string, now = Date.now()): ClassLearni
   const room = roomManager.getRoom(code);
   if (!room) return null;
   const rooms = roomManager.listCourseRooms(code);
+  const lang = room.language === 'en' ? 'en' : 'el';
+  const roster = new Roster(studentStore.members(memberScope(room)), rooms, lang);
+  const ids = new Map<string, string>();
   const evidence = rooms.flatMap((r) => {
     const subs: Record<string, QuizSubmission[]> = {};
     for (const art of r.artifacts) {
@@ -20,9 +24,19 @@ export function classLearningReport(code: string, now = Date.now()): ClassLearni
     const homework = luminaDb
       .listHomeworkByRoomsOrCourse([r.code], null)
       .map((assignment) => ({ assignment, submissions: luminaDb.listHomeworkSubmissions(assignment.id) }));
-    return roomEvidence({ room: r, quizSubmissions: subs, homework });
+    return roomEvidence({ room: r, quizSubmissions: subs, homework }).map((e) => {
+      const who = roster.who(e.studentId, e.student, r);
+      if (who && isStudentId(who.key)) ids.set(who.label, who.key);
+      return { ...e, student: who?.label ?? '' };
+    });
   });
-  return buildClassReport(evidence, { now, lang: room.language === 'en' ? 'en' : 'el' });
+  const report = buildClassReport(evidence, { now, lang });
+  for (const s of report.students) {
+    s.id = ids.get(s.student);
+    const includes = s.id ? roster.includes(s.id) : [];
+    if (includes.length) s.includes = includes;
+  }
+  return report;
 }
 
 export interface StudyPlanResponse {

@@ -60,7 +60,7 @@ export function pollForStudent(poll: RoomState['activePoll'] | undefined, me: st
 }
 
 export function studentsForStudent(students: RoomState['students'] | undefined, me: string): RoomState['students'] {
-  return (students || []).map((s) => (s.clientId === me ? s : { ...s, pulse: 'following' }));
+  return (students || []).map(({ studentId: _id, ...s }) => (s.clientId === me ? s : { ...s, pulse: 'following' }));
 }
 
 /** Messages whose student copy depends on who gets it (the others are worked out once per class). */

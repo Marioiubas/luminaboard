@@ -92,7 +92,8 @@ import {
 } from './ai/studyLabEngine';
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
-import { cloudSync, luminaDb } from './db';
+import { cloudSync, luminaDb, studentStore } from './db';
+import { isStudentId, memberScope, Roster, studentIdFor } from './students';
 import { mailConfigured } from './mailer';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
@@ -807,6 +808,22 @@ app.get('/api/rooms/:code/learning', (req, res) => {
   res.json({ report: classLearningReport(room.code) });
 });
 
+/** The teacher says two entries are the same student (into = the other one), or takes it back (null). */
+app.post('/api/rooms/:code/students/same', (req, res) => {
+  const room = roomManager.getRoom(paramStr(req.params.code));
+  if (!room || !isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+    return;
+  }
+  const body = (req.body || {}) as { studentId?: unknown; into?: unknown };
+  const into = body.into === null ? null : isStudentId(body.into) ? body.into : undefined;
+  if (!isStudentId(body.studentId) || into === undefined || !studentStore.setSame(memberScope(room), body.studentId, into)) {
+    res.status(400).json({ error: 'Student not found.' });
+    return;
+  }
+  res.json({ report: classLearningReport(room.code) });
+});
+
 // Courses & Permanent Tutoring Links
 function generateCourseCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1260,6 +1277,7 @@ app.post('/api/homework/:id/submit', (req, res) => {
   }
   const body = (req.body || {}) as {
     studentName?: string;
+    studentKey?: unknown;
     answers?: Record<string, string | number>;
   };
   const studentName = body.studentName?.trim().slice(0, 80);
@@ -1274,7 +1292,10 @@ app.post('/api/homework/:id/submit', (req, res) => {
     if (typeof v === 'number' && Number.isFinite(v)) answers[k] = v;
     else if (typeof v === 'string') answers[k] = v.slice(0, 4000);
   }
-  const submission = gradeHomeworkSubmission(homework, studentName, answers);
+  const studentId = studentIdFor(body.studentKey);
+  const homeworkRoom = roomManager.getRoom(homework.roomCode);
+  if (studentId && homeworkRoom) studentStore.seen(memberScope(homeworkRoom), studentId, studentName);
+  const submission = gradeHomeworkSubmission(homework, studentName, answers, studentId);
   // After handing in, the student may see the answer key for their own review.
   res.status(201).json({ submission, answerKey: homework.questions });
 });
@@ -1301,7 +1322,15 @@ app.get('/api/homework/:id/submissions', (req, res) => {
     res.status(403).json({ error: NOT_YOURS });
     return;
   }
-  res.json({ submissions: luminaDb.listHomeworkSubmissions(homework.id) });
+  const room = roomManager.getRoom(homework.roomCode);
+  const roster = room ? new Roster(studentStore.members(memberScope(room)), roomManager.listCourseRooms(room.code), room.language === 'en' ? 'en' : 'el') : null;
+  res.json({
+    submissions: luminaDb.listHomeworkSubmissions(homework.id).map((s) => {
+      // Two students with one name are told apart here too.
+      const label = room && s.studentId ? roster?.who(s.studentId, s.studentName, room)?.label : undefined;
+      return label ? { ...s, studentName: label } : s;
+    }),
+  });
 });
 
 app.get('/api/rooms/:code/export-anki', (req, res) => {
@@ -1525,12 +1554,14 @@ function runRetentionSweep(now = Date.now()): number {
     const days = retentionDaysFor(rec.ownerUserId);
     if (!days) continue;
     let names = new Map<string, string>();
+    let ids = new Map<string, string>();
     if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
-      names = roomManager.applyRetention(rec.code, now);
+      ({ names, ids } = roomManager.applyRetention(rec.code, now));
       cleaned += 1;
     }
     // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
-    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names);
+    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
+    if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, now - days * 86_400_000);
   }
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
   return cleaned;

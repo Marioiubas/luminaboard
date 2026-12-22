@@ -12,6 +12,7 @@ import { changesBoard, isTrackedAction, perceivedChange } from '../shared/action
 import { markKnown, toPagesLite } from '../shared/pageSync';
 import { cloudSync } from './db';
 import { roomManager } from './roomManager';
+import { studentIdFor } from './students';
 import { isJournalId, isJournaled, readJournalTag } from '../shared/opJournal';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -592,7 +593,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             }
             return;
           }
-          roomManager.upsertStudent(roomCode, msg.clientId, msg.name);
+          roomManager.upsertStudent(roomCode, msg.clientId, msg.name, studentIdFor(msg.studentKey));
         }
 
         const prev = clientMetaMap.get(ws);

@@ -33,7 +33,8 @@ import {
 } from '../shared/types';
 import type { LessonChapter } from '../shared/books/types';
 import { labWidget } from '../shared/lab/widget';
-import { luminaDb, type OpMarks, type ViewerScope } from './db';
+import { luminaDb, studentStore, type OpMarks, type ViewerScope } from './db';
+import { memberScope } from './students';
 import { buildTemplatePage } from './templates';
 import { localizeTemplatePage } from './templatesEl';
 import { emptyLiveNotesState } from './ai/liveNotesEngine';
@@ -466,14 +467,15 @@ class RoomManager {
   }
 
   /** Phase 25: clears a finished lesson's student records (see server/retention.ts). */
-  applyRetention(code: string, now: number): Map<string, string> {
+  applyRetention(code: string, now: number): { names: Map<string, string>; ids: Map<string, string> } {
     const internal = this.getInternalRoom(code);
-    if (!internal) return new Map();
+    if (!internal) return { names: new Map(), ids: new Map() };
     const result = applyRetentionRules(internal.state, internal.quizSubmissions, now);
     internal.state = result.state;
     internal.quizSubmissions = result.submissions;
     this.flushSave(code);
-    return result.names;
+    studentStore.forget(`room:${internal.state.code}`);
+    return { names: result.names, ids: result.ids };
   }
 
   /**
@@ -499,6 +501,7 @@ class RoomManager {
     this.settleSave(key, 'gone');
     this.rooms.delete(key);
     this.seats.delete(key);
+    studentStore.forget(`room:${key}`);
     return luminaDb.deleteRoom(key);
   }
 
@@ -571,12 +574,14 @@ class RoomManager {
     return true;
   }
 
-  upsertStudent(code: string, clientId: string, name: string): StudentPresence | undefined {
+  upsertStudent(code: string, clientId: string, name: string, studentId?: string): StudentPresence | undefined {
     const internal = this.getInternalRoom(code);
     if (!internal) return undefined;
     const now = Date.now();
+    if (studentId) studentStore.seen(memberScope(internal.state), studentId, name, now);
     const existing = internal.state.students.find((s) => s.clientId === clientId);
     if (existing) {
+      if (studentId) existing.studentId = studentId;
       existing.name = name.trim() || existing.name;
       existing.online = true;
       existing.lastActiveAt = now;
@@ -585,6 +590,7 @@ class RoomManager {
     }
     const created: StudentPresence = {
       clientId,
+      ...(studentId ? { studentId } : {}),
       name: name.trim() || `Student ${internal.state.students.length + 1}`,
       pulse: 'following',
       online: true,
@@ -1203,8 +1209,10 @@ class RoomManager {
       if (answers[idx] === q.correctIndex) score += 1;
     });
 
+    const studentId = internal.state.students.find((s) => s.clientId === clientId)?.studentId;
     const submission: QuizSubmission = {
       clientId,
+      ...(studentId ? { studentId } : {}),
       studentName,
       answers,
       score,

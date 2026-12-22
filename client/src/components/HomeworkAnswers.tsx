@@ -39,7 +39,8 @@ export const HomeworkAnswers: React.FC<HomeworkAnswersProps> = ({ roomCode, home
       });
       const data = (await res.json().catch(() => ({}))) as { submission?: HomeworkSubmission };
       if (!res.ok || !data.submission) throw new Error('mark');
-      onMarked(data.submission);
+      // The list may show a number after the name to tell namesakes apart: keep it.
+      onMarked({ ...data.submission, studentName: submission.studentName });
     } catch {
       setError(t('The mark was not saved. Please try again.'));
     } finally {

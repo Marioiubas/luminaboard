@@ -41,6 +41,7 @@ const SCRIPTS = {
   learning: { seconds: 10 },
   school: { seconds: 11 },
   security: { seconds: 2 },
+  identity: { seconds: 20 },
 };
 const LIMIT_MS = 180_000;
 

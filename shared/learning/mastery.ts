@@ -12,6 +12,8 @@ export type EvidenceSource = 'quiz' | 'homework' | 'confusion' | 'practice' | 'f
 export interface LearningEvidence {
   /** Who it is about; empty for the whole class (e.g. a confusing slide). */
   student: string;
+  /** The same person under any name (server/students.ts); absent for records with a name only. */
+  studentId?: string;
   topic: string;
   /** 0 = wrong / lost … 1 = right / sure. */
   score: number;
@@ -36,7 +38,11 @@ export interface ConceptMastery {
 }
 
 export interface StudentLearning {
+  /** Their name, made different for students who share one. */
   student: string;
+  id?: string;
+  /** Other entries the teacher said are this student too. */
+  includes?: Array<{ id: string; name: string }>;
   concepts: ConceptMastery[];
   /** Weighted average over concepts with evidence; null with none. */
   overall: number | null;
