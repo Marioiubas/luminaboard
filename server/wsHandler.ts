@@ -25,6 +25,7 @@ import { sanitizeSyncState } from '../shared/lab/widget';
 import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
 import { RealtimeSession, readToolResult } from './ai/liveSession';
+import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
 import { finishVoiceSteps } from './ai/voiceCommandEngine';
 import { runVoiceLookups } from './ai/voiceLookups';
@@ -96,6 +97,8 @@ export const REALTIME_RECOVER_MS = 20_000;
 const parkedRealtime = new Map<string, { session: RealtimeSession; rebind: (ws: WebSocket) => void; timer: NodeJS.Timeout }>();
 const realtimeRebinds = new WeakMap<RealtimeSession, (ws: WebSocket) => void>();
 const realtimeSelection = new WeakMap<WebSocket, string[]>();
+/** …and the experiment open there. */
+const realtimeLab = new WeakMap<WebSocket, LabVoice | undefined>();
 /** The server gives up on a command after this, a little before the teacher's screen does (18 s). */
 export const VOICE_SERVER_DEADLINE_MS = VOICE_COMMAND_BUDGET_MS + 1500;
 /** Same words = same plan: case, accents, punctuation and spacing don't matter. */
@@ -211,6 +214,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         ? ctx.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80))
         : undefined,
       touchedId: typeof ctx.touchedId === 'string' ? ctx.touchedId.slice(0, 80) : undefined,
+      lab: readLabVoice(ctx.lab),
       quizSubmitters:
         shown?.kind === 'quiz'
           ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)
@@ -271,6 +275,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const handwriting = page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), 0) : undefined;
           const ctx = buildVoiceContext(room, {
             selectedIds: realtimeSelection.get(target),
+            lab: realtimeLab.get(target),
             handwriting,
             slideTimes: roomManager.getSlideTimes(roomCode),
           });
@@ -280,7 +285,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         finishStep: async (step, signal) => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
-          const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target) });
+          const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target), lab: realtimeLab.get(target) });
           const run = () =>
             finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
           return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
@@ -1192,6 +1197,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             ws,
             Array.isArray(msg.selectedIds) ? msg.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80)) : []
           );
+          realtimeLab.set(ws, readLabVoice(msg.lab));
           realtimeSessions.get(ws)?.contextChanged();
           break;
         }

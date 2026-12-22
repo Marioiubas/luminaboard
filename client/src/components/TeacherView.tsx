@@ -63,7 +63,9 @@ import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
-import { labWidget } from '@shared/lab/widget';
+import { labIdOf, labWidget } from '@shared/lab/widget';
+import { actOnLab, describeOpenLab, labHasSetting, labOnSlide, labReady, labWidgetId, setOnLab, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
+import { openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
 import { labAbout, labTitle } from './lab';
 import { LabGallery } from './lab/LabGallery';
@@ -114,7 +116,7 @@ const VOICE_STEP_LIMIT_MS = 90000;
 /** The step limit (browser tests may shorten it to check what happens to a step that overruns). */
 const voiceStepLimitMs = () => (window as unknown as { __luminaStepLimitMs?: number }).__luminaStepLimitMs || VOICE_STEP_LIMIT_MS;
 /** Steps that only show or say something: there is no room update to wait for. */
-const NO_ROOM_ECHO = new Set<string>(['none', 'cancel', 'undo', 'help', 'zoom', 'go_to_page', 'next_page', 'prev_page', 'lesson_clock', 'poll_results', 'convert_units', 'lesson_summary', 'calc']);
+const NO_ROOM_ECHO = new Set<string>(['none', 'cancel', 'undo', 'help', 'zoom', 'go_to_page', 'next_page', 'prev_page', 'lesson_clock', 'poll_results', 'convert_units', 'lesson_summary', 'calc', 'run_experiment']);
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
 import { QuestionBankModal } from './QuestionBankModal';
 import { RecapHomeworkModal } from './RecapHomeworkModal';
@@ -573,6 +575,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return sel ? [sel] : undefined;
       })(),
       touchedId: touchedId(),
+      lab: describeOpenLab(),
     };
   };
   /**
@@ -632,6 +635,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
         speech: recentSpeechRef.current.slice(-4),
         touchedId: touchedId(),
+        lab: describeOpenLab(),
       },
     });
   };
@@ -1060,15 +1064,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     },
   });
   const realtimeOn = realtime.active;
-  // Lumina sees what the teacher has selected ("make this red").
+  // Lumina sees what the teacher has selected ("make this red") and the open experiment's settings.
   const rtSelectionRef = useRef('');
   useEffect(() => {
     if (!realtimeOn) return;
     const timer = window.setInterval(() => {
       const sel = canvasHandleRef.current?.getSelectedId?.() || '';
-      if (sel === rtSelectionRef.current) return;
-      rtSelectionRef.current = sel;
-      send({ type: 'rt:context', selectedIds: sel ? [sel] : [] });
+      const lab = describeOpenLab();
+      const now = JSON.stringify([sel, lab]);
+      if (now === rtSelectionRef.current) return;
+      rtSelectionRef.current = now;
+      send({ type: 'rt:context', selectedIds: sel ? [sel] : [], lab });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [realtimeOn, send]);
@@ -1695,11 +1701,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setOpenedArtifactId(null);
   };
 
+  /** An experiment just opened: the next spoken change is for it, also while it still loads. */
+  const openedLabRef = useRef<string | null>(null);
   /** Puts an experiment on this slide; the class sees the teacher's settings. */
   const openLab = (labId: string): PinnedWidget | null => {
     if (!currentPage) return null;
     const widget = labWidget(labId, currentPage.id, (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id).length);
     send({ type: 'widget:pin', widget });
+    openedLabRef.current = widget.id;
     setShowLabs(false);
     return widget;
   };
@@ -2120,6 +2129,49 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     /** Where a new item goes: the named part of the slide, else the first open space. */
     const placeAt = (w: number, h: number) =>
       a.position ? findOpenSpot(currentPage.elements, w, h, regionPoint(a.position, w, h)) || regionPoint(a.position, w, h) : findOpenArea(currentPage.elements, w, h);
+    /** Experiments on this slide, the newest last. */
+    const labCards = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && labIdOf(w.widgetKind));
+    /** The experiment meant: one just opened is waited for, otherwise the one last touched. */
+    const withLab = async (run: (lab: LabHandle | null) => void | Promise<void>) => {
+      try {
+        const newest = labCards[labCards.length - 1];
+        const fresh = newest && newest.id === openedLabRef.current ? await labReady(newest.id) : null;
+        if (fresh) {
+          openedLabRef.current = null;
+          touchLab(fresh);
+        }
+        await run(fresh || labOnSlide() || (newest ? await labReady(newest.id) : null));
+      } catch {
+        patchVoiceToast(id, { status: 'error', title: t('That did not work on this experiment') });
+      }
+    };
+    const tell = (out: LabOutcome) => ('done' in out ? done(out.done, out.undo, out.detail) : info(out.info, out.detail));
+    /** A number on a live diagram: set it, or sweep it. */
+    const onDiagram = () => {
+      const picked = pickLiveDiagram(currentPage.elements, {
+        id: a.elementId,
+        selectedId: canvasHandleRef.current?.getSelectedId?.(),
+        param: a.param,
+      });
+      if (!picked) return info(t('There is no live diagram with that number on this slide'), t('Draw a graph with a letter in it, e.g. “y = a x²”, or a projectile.'));
+      const { el, name } = picked;
+      const param = liveParamsOf(el).find((p) => p.name === name)!;
+      const before = el;
+      const restore = () => send({ type: 'board:element_add', pageId: here, element: before });
+      if (a.kind === 'set_parameter') {
+        if (typeof a.value !== 'number') return info(t('What value should it take?'));
+        const next = withDiagramParam(el, name, a.value);
+        if (!next) return info(t('That number cannot be changed'));
+        send({ type: 'board:element_add', pageId: here, element: next });
+        const now = liveParamsOf(next).find((p) => p.name === name)!;
+        return done(t('Set {what}', { what: formatParam(now, getLang() === 'en' ? 'en' : 'el') }), restore);
+      }
+      const from = typeof a.from === 'number' ? a.from : param.min;
+      const to = typeof a.to === 'number' ? a.to : param.max;
+      const seconds = Math.min(20, Math.max(1, a.seconds || 5));
+      sweepDiagramParam(el, name, from, to, seconds, (next) => send({ type: 'board:element_add', pageId: here, element: next }));
+      return done(t('Animating {name} from {from} to {to}', { name: param.label || param.name, from: String(from).replace('.', getLang() === 'en' ? '.' : ','), to: String(to).replace('.', getLang() === 'en' ? '.' : ',') }), restore);
+    };
     const slideAt = (n?: number) => (n === undefined ? currentPageIndex : n === -1 ? pageIds.length - 1 : n - 1);
     const goTo = (pageId: string, title: string) => {
       if (pageId === here) {
@@ -2801,31 +2853,43 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const names = { tick: t('a tick'), cross: t('a cross'), question: t('a question mark'), star: t('a star') };
         return done(t('Marked it with {mark}', { mark: names[a.mark || 'tick'] }), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }));
       }
+      case 'run_experiment':
+        void withLab(async (lab) => {
+          const widgetId = lab && labWidgetId(lab);
+          const widget = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
+          if (!lab || !widget) return info(t('No experiment is open on this slide'), t('Say for example “Lumina, open the collisions experiment”.'));
+          if (a.act === 'full_screen') {
+            openPinnedLab(widget.id);
+            return done(t('The experiment fills the screen'), () => shrinkPinnedLab(widget.id));
+          }
+          if (a.act === 'small_view') {
+            shrinkPinnedLab(widget.id);
+            return done(t('Back to the board'), () => openPinnedLab(widget.id));
+          }
+          if (a.act === 'close') {
+            const state = lab.snapshot();
+            stopSweep();
+            send({ type: 'widget:unpin', widgetId: widget.id });
+            return done(t('Closed the experiment: {name}', { name: lab.title }), () => {
+              send({ type: 'widget:pin', widget });
+              send({ type: 'ai:sync_state', artifactId: widget.artifactId, state });
+            });
+          }
+          tell(await actOnLab(lab, a));
+        });
+        return;
       case 'set_parameter':
       case 'animate_parameter': {
-        const picked = pickLiveDiagram(currentPage.elements, {
-          id: a.elementId,
-          selectedId: canvasHandleRef.current?.getSelectedId?.(),
-          param: a.param,
-        });
-        if (!picked) return info(t('There is no live diagram with that number on this slide'), t('Draw a graph with a letter in it, e.g. “y = a x²”, or a projectile.'));
-        const { el, name } = picked;
-        const param = liveParamsOf(el).find((p) => p.name === name)!;
-        const before = el;
-        const restore = () => send({ type: 'board:element_add', pageId: here, element: before });
-        if (a.kind === 'set_parameter') {
-          if (typeof a.value !== 'number') return info(t('What value should it take?'));
-          const next = withDiagramParam(el, name, a.value);
-          if (!next) return info(t('That number cannot be changed'));
-          send({ type: 'board:element_add', pageId: here, element: next });
-          const now = liveParamsOf(next).find((p) => p.name === name)!;
-          return done(t('Set {what}', { what: formatParam(now, getLang() === 'en' ? 'en' : 'el') }), restore);
+        const diagram = pickLiveDiagram(currentPage.elements, { id: a.elementId, selectedId: canvasHandleRef.current?.getSelectedId?.(), param: a.param });
+        // The open experiment first, unless a diagram was named or only a diagram has that number.
+        if (!a.elementId && labCards.length) {
+          void withLab(async (lab) => {
+            if (!lab || (diagram && !labHasSetting(lab, a))) return onDiagram();
+            tell(a.kind === 'set_parameter' ? await setOnLab(lab, a) : sweepOnLab(lab, a));
+          });
+          return;
         }
-        const from = typeof a.from === 'number' ? a.from : param.min;
-        const to = typeof a.to === 'number' ? a.to : param.max;
-        const seconds = Math.min(20, Math.max(1, a.seconds || 5));
-        sweepDiagramParam(el, name, from, to, seconds, (next) => send({ type: 'board:element_add', pageId: here, element: next }));
-        return done(t('Animating {name} from {from} to {to}', { name: param.label || param.name, from: String(from).replace('.', getLang() === 'en' ? '.' : ','), to: String(to).replace('.', getLang() === 'en' ? '.' : ',') }), restore);
+        return onDiagram();
       }
       case 'zoom_view': {
         const handle = canvasHandleRef.current;

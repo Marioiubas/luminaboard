@@ -1,5 +1,6 @@
 import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
+import { describeLab, type LabVoice } from '../../shared/lab/voice';
 import { VOICE_COLOR_HEX } from '../../shared/voiceTools';
 
 /**
@@ -125,7 +126,7 @@ function stableRefs(room: RoomState): { next: number; byId: Map<string, number> 
 
 export function buildVoiceContext(
   room: RoomState,
-  extra: { recent?: string[]; selectedIds?: string[]; touchedId?: string; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
+  extra: { recent?: string[]; selectedIds?: string[]; touchedId?: string; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number>; lab?: LabVoice } = {}
 ): VoiceBoardContext {
   const lines: string[] = [];
   const elementRefs = new Map<string, string>();
@@ -188,6 +189,7 @@ export function buildVoiceContext(
         if (last) lines.push(`Lumina last wrote or changed ${last}: "it" means ${last}, not the newest item.`);
       }
     }
+    if (extra.lab) lines.push(describeLab(extra.lab));
     const pins = room.confusionPins.filter((p) => p.pageId === page.id && !p.resolved).length;
     if (pins) lines.push(`Students marked ${pins} confusing spot${pins === 1 ? '' : 's'} on this slide.`);
   }
@@ -294,8 +296,8 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
   const needsElement =
     ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element'].includes(step.kind) ||
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
-    // A diagram parameter: with no item named, the teacher's screen picks the one live diagram.
-    ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && Boolean(step.target?.trim()));
+    // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
+    ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && /^#?\d+$/.test(step.target?.trim() ?? ''));
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);

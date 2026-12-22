@@ -1,3 +1,4 @@
+import type { LabVoice } from './lab/voice';
 import type { VoiceAction } from './types';
 
 /**
@@ -26,7 +27,7 @@ export type RealtimeClientMessage =
   | { type: 'rt:audio'; data: string }
   | { type: 'rt:audio_end' }
   | { type: 'rt:tool_result'; callId: string; result: RealtimeToolResult }
-  | { type: 'rt:context'; selectedIds?: string[] };
+  | { type: 'rt:context'; selectedIds?: string[]; lab?: LabVoice };
 
 export type RealtimeServerMessage =
   | { type: 'rt:status'; state: RealtimeState; reason?: string }

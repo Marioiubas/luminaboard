@@ -5,6 +5,7 @@ import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } fr
 import { splitLabState, writeLabLink } from '@shared/lab/widget';
 import type { SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
+import { dropLab, stopSweep, touchLab, type LabDesk, type LabHandle } from './remote';
 import { Bench, C, LabButton, Plot, Stage, num, type LabProps } from './kit';
 
 /**
@@ -215,18 +216,24 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
   const ask = typeof bench._ask === 'string' ? bench._ask.slice(0, 300) : '';
   const table = useMemo(() => readTable(bench._rows), [bench._rows]);
   const onUse = useCallback((what: 'time' | 'readings') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
-  const context = useMemo(() => ({ hidden, rate, onUse }), [hidden, rate, onUse]);
+  const [desk] = useState<LabDesk>(() => ({ controls: new Map(), play: { current: null } }));
+  const context = useMemo(() => ({ hidden, rate, onUse, desk }), [hidden, rate, onUse, desk]);
 
-  const record = () => {
+  /** The number of the new row; null when there is no room for it. */
+  const record = (): number | null => {
     const frame = root.current?.querySelector('[data-lab-frame]');
-    if (!frame) return;
+    if (!frame) return null;
     const row: Array<[string, string]> = [];
     frame.querySelectorAll<HTMLElement>('[data-setting]').forEach((e) => row.push([e.dataset.setting!, `${e.dataset.value ?? ''}${e.dataset.unit ? ` ${e.dataset.unit}` : ''}`]));
     frame.querySelectorAll<HTMLElement>('[data-reading]').forEach((e) => row.push([e.dataset.reading!, e.querySelector('dd')?.textContent?.trim() ?? '']));
     const next = addRow(table, row);
-    if (!next) return setSaid(tr('The table is full. Save it or clear it first.'));
+    if (!next) {
+      setSaid(tr('The table is full. Save it or clear it first.'));
+      return null;
+    }
     keep({ _rows: writeTable(next) });
     setSaid(tr('Measurement {n} is in the table below.', { n: next.rows.length }));
+    return next.rows.length;
   };
   const takePicture = async () => {
     const svg = root.current?.querySelector<SVGSVGElement>('[data-lab-frame] svg[role=img]');
@@ -266,14 +273,62 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
   };
 
   const ready: Setup[] = SETUPS[id] ?? [];
+
+  // What Lumina can do here when the teacher asks by voice.
+  const live = useRef<Omit<LabHandle, 'title' | 'root' | 'desk'>>(null!);
+  live.current = {
+    bench: () => ({ ask, hidden, rate, rates: RATES, measures: uses.readings, timed: uses.time, rows: table.rows.length }),
+    snapshot: () => ({ ...own.current, ...keptRef.current }),
+    restore: (all) => {
+      const back = splitLabState(all);
+      start.current = back.own;
+      own.current = back.own;
+      keptRef.current = back.bench;
+      setKept(back.bench);
+      now.current = epoch + 1;
+      setEpoch(epoch + 1);
+      emit();
+    },
+    keep,
+    startingSettings: () => apply({}),
+    setups: () => [...ready.map((s) => ({ name: s[lang], use: () => apply({ ...s.v }, s.ask?.[lang]) })), ...saved.map((s) => ({ name: s.name, use: () => apply({ ...s.v }) }))],
+    record,
+  };
+  const handle = useRef<LabHandle | null>(null);
+  useEffect(() => {
+    if (following) return;
+    const h: LabHandle = {
+      title,
+      desk,
+      root: () => root.current,
+      bench: () => live.current.bench(),
+      snapshot: () => live.current.snapshot(),
+      restore: (s) => live.current.restore(s),
+      keep: (p) => live.current.keep(p),
+      startingSettings: () => live.current.startingSettings(),
+      setups: () => live.current.setups(),
+      record: () => live.current.record(),
+    };
+    handle.current = h;
+    touchLab(h);
+    return () => {
+      handle.current = null;
+      dropLab(h);
+    };
+  }, [following, title, desk]);
+  const byHand = () => {
+    if (!handle.current) return;
+    stopSweep();
+    touchLab(handle.current);
+  };
   const toggle = (p: Exclude<Panel, null>) => setPanel(panel === p ? null : p);
   const item = 'flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
   return (
-    <div ref={root} data-lab-bench>
+    <div ref={root} data-lab-bench onPointerDownCapture={byHand}>
       {!following && (
         <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-2 py-1">
           <button type="button" aria-expanded={panel === 'setups'} onClick={() => toggle('setups')} className={tool(panel === 'setups')}><SlidersHorizontal className="h-3.5 w-3.5" />{tr('Set-ups')}</button>
-          {uses.readings && <button type="button" onClick={record} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
+          {uses.readings && <button type="button" onClick={() => record()} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
           {uses.readings && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
           <button type="button" aria-expanded={panel === 'ask'} onClick={() => toggle('ask')} className={tool(panel === 'ask')}><MessageSquareText className="h-3.5 w-3.5" />{tr('Question')}</button>
           {uses.time && (

@@ -492,7 +492,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
         <div
           role="status"
           aria-live="assertive"
-          className="fixed left-1/2 top-16 z-[70] flex w-[min(92vw,640px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-600 px-5 py-4 text-white shadow-2xl"
+          className="fixed left-1/2 top-16 z-[75] flex w-[min(92vw,640px)] -translate-x-1/2 items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-600 px-5 py-4 text-white shadow-2xl"
         >
           <span className="mt-0.5 text-xl" aria-hidden>{shownAnnouncement.private ? '✉️' : '📣'}</span>
           <div className="min-w-0 flex-1">

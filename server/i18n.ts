@@ -175,6 +175,7 @@ const EL_EXACT: Record<string, string> = {
   'Which item, and where to?': 'Ποιο στοιχείο, και πού να πάει;',
   'Which number should I animate?': 'Ποια τιμή να μεταβάλλω;',
   'Which number should I change, and to what?': 'Ποια τιμή να αλλάξω, και σε τι;',
+  'What should I do with the experiment?': 'Τι να κάνω με το πείραμα;',
   'Which question?': 'Ποια ερώτηση;',
   'Which student?': 'Ποιον μαθητή ή ποια μαθήτρια;',
   'Which item should I remove?': 'Ποιο στοιχείο να αφαιρέσω;',

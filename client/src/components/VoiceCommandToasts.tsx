@@ -66,7 +66,7 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
     <div
       aria-live="polite"
       aria-label={tr('Voice commands')}
-      className="pointer-events-none fixed bottom-20 left-1/2 z-[70] flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 flex-col gap-2"
+      className="pointer-events-none fixed bottom-20 left-1/2 z-[75] flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 flex-col gap-2"
     >
       {shown.map((t) => (
         <div

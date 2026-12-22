@@ -1,0 +1,320 @@
+import { fitNumber, changedNumber, foldName, pickName, type LabSetting, type LabVoice } from '@shared/lab/voice';
+import { splitLabState } from '@shared/lab/widget';
+import type { SyncedState, VoiceAction } from '@shared/types';
+import { t as tr } from '../../i18n';
+import { formatNumber as num } from './numbers';
+
+/**
+ * Lumina's hands on an open experiment. Every slider, choice, switch and text field of an
+ * experiment registers itself (see kit.tsx) and the tool bar offers the rest (bench.tsx), so what
+ * Lumina changes goes through the same path as a teacher's finger, and reaches the class the same way.
+ */
+
+export interface LabControl extends LabSetting {
+  set: (value: never) => void;
+  /** A text the experiment cannot use. */
+  bad?: boolean;
+}
+
+/** What the controls inside an experiment sign up to. */
+export interface LabDesk {
+  controls: Map<string, { current: LabControl }>;
+  play: { current: { playing: boolean; toggle: () => void; reset: () => void } | null };
+}
+
+export interface LabHandle {
+  title: string;
+  root: () => HTMLElement | null;
+  desk: LabDesk;
+  bench: () => { ask: string; hidden: boolean; rate: number; rates: number[]; measures: boolean; timed: boolean; rows: number };
+  /** The settings now, to come back to. */
+  snapshot: () => SyncedState;
+  restore: (state: SyncedState) => void;
+  keep: (patch: SyncedState) => void;
+  startingSettings: () => void;
+  setups: () => Array<{ name: string; use: () => void }>;
+  /** The number of the new row, or null when the table is full. */
+  record: () => number | null;
+}
+
+const handles = new Map<LabHandle, number>();
+let clock = 0;
+/** The experiment last touched is the one Lumina means. */
+export const touchLab = (h: LabHandle) => void handles.set(h, ++clock);
+export const dropLab = (h: LabHandle) => {
+  if (sweeping?.lab === h) stopSweep();
+  handles.delete(h);
+};
+
+export const labWidgetId = (h: LabHandle): string | undefined => h.root()?.closest<HTMLElement>('[data-widget-id]')?.dataset.widgetId;
+
+export function labOnSlide(): LabHandle | null {
+  return [...handles].filter(([h]) => h.root()?.isConnected).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+const pause = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+/** The experiment of this card, once it has loaded. */
+export async function labReady(widgetId: string, ms = 6000): Promise<LabHandle | null> {
+  const until = Date.now() + ms;
+  for (;;) {
+    const h = [...handles.keys()].find((x) => labWidgetId(x) === widgetId);
+    if (h?.desk.controls.size || (h && Date.now() > until - ms + 1200)) return h;
+    if (Date.now() > until) return null;
+    await pause(60);
+  }
+}
+
+const controlsOf = (h: LabHandle) => [...h.desk.controls.values()].map((c) => c.current);
+
+function buttonsOf(h: LabHandle): Array<{ name: string; press: () => void }> {
+  const out: Array<{ name: string; press: () => void }> = [];
+  h.root()
+    ?.querySelectorAll<HTMLButtonElement>('[data-lab-frame] button:not([role=radio])')
+    .forEach((b) => {
+      const name = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (name && !b.disabled && !b.closest('[data-lab-play]') && b.offsetParent && !out.some((o) => o.name === name)) out.push({ name: name.slice(0, 60), press: () => b.click() });
+    });
+  return out;
+}
+
+export function describeOpenLab(h: LabHandle | null = labOnSlide()): LabVoice | undefined {
+  if (!h) return undefined;
+  const { hidden, measures } = h.bench();
+  const play = h.desk.play.current;
+  const playing = sweeping?.lab === h ? true : play ? play.playing : null;
+  const results: Array<[string, string]> = [];
+  // While it runs they change all the time; hidden, they are nobody's to tell.
+  if (!hidden && !playing) h.root()?.querySelectorAll<HTMLElement>('[data-lab-frame] [data-reading]').forEach((e) => results.push([e.dataset.reading!, e.querySelector('dd')?.textContent?.trim() ?? '']));
+  return {
+    title: h.title,
+    settings: controlsOf(h).slice(0, 24).map(({ set: _set, bad: _bad, ...s }) => s),
+    buttons: buttonsOf(h).slice(0, 16).map((b) => b.name),
+    setups: h.setups().slice(0, 12).map((s) => s.name),
+    results: results.slice(0, 16),
+    measures,
+    hidden,
+    playing,
+  };
+}
+
+export type LabOutcome = { done: string; detail?: string; undo?: () => void } | { info: string; detail?: string };
+
+const show = (c: LabSetting): string => {
+  if (c.kind === 'number') return `${num(c.value as number, 3)}${c.unit ? (c.unit === '°' ? '°' : ` ${c.unit}`) : ''}`;
+  if (c.kind === 'switch') return c.value ? tr('on') : tr('off');
+  return String(c.value);
+};
+const say = (c: LabSetting): string => (c.name ? `${c.name}: ${show(c)}` : show(c));
+
+/** Back to how it was, also when the experiment was closed in full view and opened again since. */
+function undoTo(h: LabHandle): () => void {
+  const state = h.snapshot();
+  const widget = labWidgetId(h);
+  return () => {
+    stopSweep();
+    const now = handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget);
+    now?.restore(state);
+  };
+}
+
+/** The same for what the tool bar keeps (table, hidden results, question, speed): the experiment itself goes on undisturbed. */
+function undoBench(h: LabHandle): () => void {
+  const { bench } = splitLabState(h.snapshot());
+  const widget = labWidgetId(h);
+  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, ...bench });
+}
+
+/** The control a step is about: by its name, or by one of its choices. */
+function findControl(h: LabHandle, a: VoiceAction): { c: LabControl } | LabOutcome {
+  const every = controlsOf(h);
+  // «στο μέγιστο» is for a number, «ναι» for a switch: a choice or a text with the same name is not meant.
+  const all = every.filter((c) => (a.option?.trim() ? true : a.change || a.kind === 'animate_parameter' ? c.kind === 'number' : a.enabled !== undefined ? c.kind === 'switch' : true));
+  const names = all.map((c) => c.name);
+  const said = a.param?.trim() ?? '';
+  if (said) {
+    const exact = all.filter((c) => foldName(c.name) === foldName(said));
+    if (exact.length === 1) return { c: exact[0] };
+    const hit = pickName(said, names);
+    if (hit && 'at' in hit) return { c: all[hit.at] };
+    if (hit) return { info: tr('Which one: {names}?', { names: hit.many.map((i) => names[i]).join(', ') }) };
+  }
+  // A row of choices without a name, or «Σελήνη» given as the name.
+  const choices = all.filter((c) => c.kind === 'choice').flatMap((c) => (c.options ?? []).map((o) => ({ c, o })));
+  const want = a.option?.trim() || said;
+  const hit = want ? pickName(want, choices.map((x) => x.o)) : null;
+  if (hit && 'at' in hit) return { c: choices[hit.at].c };
+  const listed = every.map((c) => c.name).filter(Boolean).slice(0, 8).join(', ');
+  return said || want
+    ? { info: tr('This experiment has no setting called “{name}”', { name: said || want }), detail: listed ? tr('It has: {names}', { names: listed }) : undefined }
+    : { info: tr('Which setting of the experiment?'), detail: listed || undefined };
+}
+export const labHasSetting = (h: LabHandle, a: VoiceAction): boolean => 'c' in findControl(h, a);
+
+/** set_parameter on the experiment. */
+export async function setOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome> {
+  const found = findControl(h, a);
+  if (!('c' in found)) return found;
+  const { c } = found;
+  const ref = [...h.desk.controls.values()].find((r) => r.current === c)!;
+  const undo = undoTo(h);
+  const before = c.value;
+  stopSweep();
+  touchLab(h);
+  let note: string | undefined;
+  if (c.kind === 'number') {
+    const s = { value: c.value as number, min: c.min!, max: c.max!, step: c.step, unit: c.unit };
+    const typed = a.value ?? (a.option?.trim() ? Number(a.option.replace(',', '.').replace('−', '-')) : undefined);
+    const next = typeof typed === 'number' && Number.isFinite(typed) ? fitNumber(typed, s) : a.change ? changedNumber(s, a.change) : null;
+    if (next === null) return { info: tr('What value should it take?'), detail: tr('{name} goes from {a} to {b}', { name: c.name, a: num(s.min, 3), b: num(s.max, 3) }) };
+    if (typeof typed === 'number' && (typed > s.max || typed < s.min)) note = tr('It goes from {a} to {b}.', { a: num(s.min, 3), b: num(s.max, 3) });
+    c.set(next as never);
+  } else if (c.kind === 'switch') {
+    const word = foldName(a.option ?? '');
+    c.set((a.enabled ?? (word ? !/^(?:off|no|false|οχι|κλειστο|κλειστη)$/.test(word) : a.value !== undefined ? a.value !== 0 : !c.value)) as never);
+  } else if (c.kind === 'choice') {
+    const want = a.option?.trim() || (a.value !== undefined ? String(a.value) : a.param ?? '');
+    const options = c.options ?? [];
+    const exact = options.findIndex((o) => foldName(o) === foldName(want));
+    const hit = exact >= 0 ? { at: exact } : pickName(want, options);
+    if (!hit || !('at' in hit)) return { info: tr('Which one: {names}?', { names: options.join(', ') }) };
+    c.set(options[hit.at] as never);
+  } else {
+    if (a.option === undefined && a.value === undefined) return { info: tr('What should I write there?') };
+    c.set((a.option ?? String(a.value)) as never);
+  }
+  await pause(70);
+  const now = ref.current;
+  if (now.bad) return { done: tr('{what}. The experiment cannot use this text', { what: say(now) }), undo };
+  // Changing one setting may have taken this control away with it (another kind of experiment).
+  if (now.value === before) return { info: note ? `${tr('It is already {what}', { what: say(now) })}. ${note}` : tr('It is already {what}', { what: say(now) }) };
+  return { done: note ? `${say(now)}. ${note}` : say(now), undo };
+}
+
+/* ---------- Sweeps ---------- */
+
+let sweeping: { lab: LabHandle; timer: number } | null = null;
+export function stopSweep() {
+  if (sweeping) window.clearInterval(sweeping.timer);
+  sweeping = null;
+}
+
+/** animate_parameter on the experiment: the class watches the slider travel. */
+export function sweepOnLab(h: LabHandle, a: VoiceAction): LabOutcome {
+  const found = findControl(h, a);
+  if (!('c' in found)) return found;
+  if (found.c.kind !== 'number') return { info: tr('Only a number can change little by little') };
+  const ref = [...h.desk.controls.values()].find((r) => r.current === found.c)!;
+  const { name, min, max, step, unit } = found.c as { name: string; min: number; max: number; step?: number; unit?: string };
+  const lim = { min, max, step, unit };
+  const from = fitNumber(a.from ?? min, lim);
+  const to = fitNumber(a.to ?? max, lim);
+  if (from === to) return { info: tr('What value should it take?') };
+  const ms = Math.min(20, Math.max(1, a.seconds || 6)) * 1000;
+  const undo = undoTo(h);
+  stopSweep();
+  touchLab(h);
+  const began = Date.now();
+  const at = () => {
+    const k = Math.min(1, (Date.now() - began) / ms);
+    ref.current.set(fitNumber(from + (to - from) * k, lim) as never);
+    if (k === 1) stopSweep();
+  };
+  sweeping = { lab: h, timer: window.setInterval(at, 80) };
+  at();
+  return { done: tr('Animating {name} from {from} to {to}', { name, from: num(from, 3), to: num(to, 3) }), undo };
+}
+
+/* ---------- Everything else ---------- */
+
+/** run_experiment, except what changes the card itself (full view, closing). */
+export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome> {
+  const undo = undoTo(h);
+  const undoTools = undoBench(h);
+  const bench = h.bench();
+  const play = h.desk.play.current;
+  touchLab(h);
+  const pickFrom = (list: Array<{ name: string }>, none: string): number | LabOutcome => {
+    const names = list.map((x) => x.name);
+    const said = a.option?.trim() ?? '';
+    const exact = names.findIndex((n) => foldName(n) === foldName(said));
+    if (exact >= 0) return exact;
+    const hit = said ? pickName(said, names) : null;
+    if (hit && 'at' in hit) return hit.at;
+    if (!names.length) return { info: none };
+    return { info: tr('Which one: {names}?', { names: (hit ? hit.many.map((i) => names[i]) : names).slice(0, 8).join(', ') }) };
+  };
+  switch (a.act) {
+    case 'start':
+      if (!play) return { info: tr('This experiment has nothing to start') };
+      if (play.playing) return { info: tr('It is already running') };
+      play.toggle();
+      return { done: tr('The experiment is running'), undo };
+    case 'pause':
+      if (sweeping?.lab === h) stopSweep();
+      else if (!play?.playing) return { info: tr('It is not running') };
+      else play.toggle();
+      return { done: tr('The experiment is paused') };
+    case 'restart':
+      if (!play) return { info: tr('This experiment has nothing to start') };
+      stopSweep();
+      play.reset();
+      await pause(70);
+      h.desk.play.current?.toggle();
+      return { done: tr('Running from the beginning'), undo };
+    case 'record': {
+      if (!bench.measures) return { info: tr('This experiment has no measurements') };
+      if (bench.hidden) return { info: tr('Show the results first') };
+      const n = h.record();
+      return n === null ? { info: tr('The table is full. Save it or clear it first.') } : { done: tr('Measurement {n} is in the table below.', { n }), undo: undoTools };
+    }
+    case 'clear_measurements':
+      if (!bench.rows) return { info: tr('The table is empty') };
+      h.keep({ _rows: '' });
+      return { done: tr('Cleared the measurements'), undo: undoTools };
+    case 'hide_results':
+    case 'show_results': {
+      const hide = a.act === 'hide_results';
+      if (!bench.measures) return { info: tr('This experiment has no measurements') };
+      if (bench.hidden === hide) return { info: hide ? tr('The results are already hidden') : tr('The results are already showing') };
+      h.keep({ _hide: hide });
+      return { done: hide ? tr('The results are hidden') : tr('The results are showing'), undo: undoTools };
+    }
+    case 'starting_settings':
+      stopSweep();
+      h.startingSettings();
+      await pause(70);
+      return { done: tr('Back to the starting settings'), undo };
+    case 'setup': {
+      const list = h.setups();
+      const i = pickFrom(list, tr('This experiment has no ready set-ups'));
+      if (typeof i !== 'number') return i;
+      stopSweep();
+      list[i].use();
+      await pause(70);
+      return { done: tr('Set-up: {name}', { name: list[i].name }), undo };
+    }
+    case 'question': {
+      const ask = a.option?.trim() ?? '';
+      if (!ask) return { info: tr('What should I ask the class?') };
+      h.keep({ _ask: ask.slice(0, 300) });
+      return { done: tr('Asked above the experiment: {text}', { text: ask.slice(0, 300) }), undo: undoTools };
+    }
+    case 'speed': {
+      if (!bench.timed) return { info: tr('This experiment has nothing to start') };
+      const i = bench.rates.indexOf(bench.rate);
+      const want = a.value ?? (a.change === 'more' || a.change === 'double' ? bench.rates[Math.min(i + 1, bench.rates.length - 1)] : 0.5);
+      const rate = bench.rates.reduce((x, y) => (Math.abs(y - want) < Math.abs(x - want) ? y : x));
+      h.keep({ _rate: rate });
+      return { done: tr('Speed of the experiment: ×{n}', { n: num(rate) }), undo: undoTools };
+    }
+    case 'press': {
+      const list = buttonsOf(h);
+      const i = pickFrom(list, tr('This experiment has no buttons'));
+      if (typeof i !== 'number') return i;
+      list[i].press();
+      return { done: tr('Pressed “{name}”', { name: list[i].name }), undo };
+    }
+    default:
+      return { info: tr('What should I do with the experiment?') };
+  }
+}
+

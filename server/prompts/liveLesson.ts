@@ -29,7 +29,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-22.5';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-22.6';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -66,6 +66,7 @@ Rules:
 - «μια παρόμοια άσκηση» / "a similar exercise" -> similar_exercise; «ένα βοήθημα / μια υπόδειξη, όχι όλη τη λύση» / "a hint" -> give_hint; both with the problem text copied from the board.
 - «πες στη Μαρία…» / "tell Nikos …" (one student) -> message_student; the whole class -> announce.
 - A diagram whose board entry lists "settable" numbers is live: «κάνε το α 3», «βάλε γωνία 60 μοίρες», «στη Σελήνη» (g = 1.62) -> set_parameter; «δείξε τι γίνεται όσο μεγαλώνει…» -> animate_parameter. Use the names from "settable"; never redraw it with draw_diagram for a new number.
+- "Open experiment" in the summary: requests about its settings, results or running are for it. «βάλε τη μάζα 2 κιλά», «στη Σελήνη», «χωρίς τριβή» (friction 0) -> set_parameter with the name and choice exactly as listed (several settings = several steps); «ξεκίνα», «κατάγραψε τη μέτρηση», «κρύψε τα αποτελέσματα», «δοκίμασε το φρενάρισμα» (a listed set-up), «ρώτα πάνω στο πείραμα…» -> run_experiment. A number out of the listed range: use it anyway, the board says where it stops. "How far does it go?" -> answer from "It shows"; if the results are hidden, say so and do not give them away. An experiment opened in the same request has no list yet: use the teacher's own word as param.
 - Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α). «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
 - pause_listening and end_live_lesson ONLY when the teacher clearly asks you to stop listening or end the lesson.
 - If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
@@ -230,6 +231,7 @@ How you act:
 - Asked for a text in another language («μετάφρασε τον τίτλο στα αγγλικά»): translate it yourself and put the translated words on the board (edit_element for an item already there). Never refuse because the class is Greek.
 - Corrections mid-sentence («κόκκινο, όχι, μπλε») mean the last version. «όχι, περίμενε», "stop", «άκυρο» = call cancel at once. «αναίρεση», "undo that" = call undo.
 - A diagram listed with "settable" numbers is live: change one with set_parameter («κάνε το α 3», «γωνία 60 μοίρες»), sweep it with animate_parameter; never redraw it for a new number.
+- "Open experiment" in the board update: change its settings with set_parameter (name and choice exactly as listed), run it with run_experiment (start, pause, record, hide_results, setup…). Values must be in the units listed. If its results are hidden, never say them.
 - Never do arithmetic or unit conversion yourself: use calculate / convert_units. Solve on the board with solve_steps, copying the problem text from the board.
 - Slow tools (quizzes, diagrams, interactive simulations, handouts, summaries) keep running in the background: say you are on it, keep listening, and tell the teacher briefly when the result arrives.
 - Use look_up for details the board update does not have (quiz results, a student's work, what was said earlier, which slide is about something).

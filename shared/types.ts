@@ -1,5 +1,6 @@
 import type { LessonChapter } from './books/types';
 import type { PagesLiteMessage } from './pageSync';
+import type { LabAct, LabChange, LabVoice } from './lab/voice';
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
 import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
 export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
@@ -2040,6 +2041,7 @@ export type VoiceActionKind =
   | 'lesson_summary'
   // The laboratory
   | 'open_lab'
+  | 'run_experiment'
   | 'none';
 
 export interface VoiceAction {
@@ -2119,8 +2121,13 @@ export interface VoiceAction {
   zoom?: 'in' | 'out' | 'fit' | 'focus';
   /** similar_exercise, give_hint: shown to the teacher only (the answer), never on the board. */
   teacherNote?: string;
-  /** set_parameter, animate_parameter: which number on the diagram (a, k, angle, v0, height, g). */
+  /** set_parameter, animate_parameter: which number on the diagram (a, k, angle, v0, height, g), or which setting of the open experiment. */
   param?: string;
+  /** set_parameter on an experiment: the choice to pick (or the text to write), or how to change the number. run_experiment: the button, set-up or question. */
+  option?: string;
+  change?: LabChange;
+  /** run_experiment: what to do with the experiment on the slide. */
+  act?: LabAct;
   /** convert_units: the number and the two units, as said ("72", "km/h", "m/s"). */
   value?: number;
   fromUnit?: string;
@@ -2139,6 +2146,8 @@ export interface VoiceCommandContext {
   selectedIds?: string[];
   /** The item Lumina last added or changed, when nothing newer was put on the slide: "it" in "make it red". */
   touchedId?: string;
+  /** The experiment open on the slide: its settings, buttons and results. */
+  lab?: LabVoice;
 }
 
 export interface VoiceCommandResult {

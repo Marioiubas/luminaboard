@@ -1,4 +1,5 @@
 import { LABS } from './lab/catalog';
+import { LAB_ACTS, LAB_CHANGES } from './lab/voice';
 import type { VoiceAction, VoiceActionKind } from './types';
 
 /**
@@ -372,12 +373,15 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'change a number on a live diagram (the board list shows "settable: a=1, v0=20 m/s…"): a letter in a graph (a, b, k, ω) or a projectile\'s angle, v0, height, g. target = the diagram (leave out when there is only one); value in the units shown',
-    example: 'κάνε το α ίσο με 3',
+      'change one setting of the open experiment (the board list shows "Open experiment" with its settings), or a number on a live diagram ("settable: a=1, v0=20 m/s…"). param = the name exactly as listed. A number: value in the units listed, or change (more, less, max, min, double, half) when they gave no number. A choice: option = the choice as listed. An on/off setting: enabled. A text setting: option = the text. target = a diagram\'s ref (leave out for the experiment or the only diagram)',
+    example: 'βάλε τη γωνία στις 30 μοίρες',
     params: [
       { ...target, required: false },
-      { name: 'param', required: true, hint: 'name from "settable", e.g. a, angle, v0, g', spec: { type: 'string', max: 12 } },
-      { name: 'value', required: true, spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'param', hint: 'name as listed, e.g. "Γωνία", a, v0; leave out for a choice without a name', spec: { type: 'string', max: 80 } },
+      { name: 'value', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'change', spec: { type: 'enum', values: LAB_CHANGES } },
+      { name: 'option', spec: { type: 'string', max: 120 } },
+      { name: 'enabled', spec: { type: 'boolean' } },
     ],
     missing: 'Which number should I change, and to what?',
   },
@@ -385,16 +389,30 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'animate_parameter',
     group: 'board',
     risk: 'safe',
-    does: 'sweep a number on a live diagram smoothly from one value to another so the class sees the graph or path change ("show what happens as the angle grows"). Ranges default to the slider range',
+    does: 'sweep a number of the open experiment or of a live diagram smoothly from one value to another so the class sees what changes ("show what happens as the angle grows"). Ranges default to the slider range',
     example: 'δείξε πώς αλλάζει η τροχιά όσο μεγαλώνει η γωνία',
     params: [
       { ...target, required: false },
-      { name: 'param', required: true, hint: 'name from "settable"', spec: { type: 'string', max: 12 } },
+      { name: 'param', required: true, hint: 'name as listed', spec: { type: 'string', max: 80 } },
       { name: 'from', spec: { type: 'number', min: -1e6, max: 1e6 } },
       { name: 'to', spec: { type: 'number', min: -1e6, max: 1e6 } },
       { name: 'seconds', spec: { type: 'number', min: 1, max: 20 } },
     ],
     missing: 'Which number should I animate?',
+  },
+  {
+    kind: 'run_experiment',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'work the experiment that is open on the slide. act = start, pause, restart (from the beginning, same settings), record (write the measurement in its table), clear_measurements, hide_results, show_results (so the class guesses first), starting_settings (undo all changes to it), setup (option = one of its ready set-ups), question (option = a question for the class, shown above it), speed (value 0.25, 0.5, 1 or 2), press (option = one of its buttons as listed), full_screen, small_view, close. Opening one is open_lab',
+    example: 'κατάγραψε τη μέτρηση',
+    params: [
+      { name: 'act', required: true, spec: { type: 'enum', values: LAB_ACTS } },
+      { name: 'option', spec: { type: 'string', max: 300 } },
+      { name: 'value', spec: { type: 'number', min: 0.1, max: 10 } },
+    ],
+    missing: 'What should I do with the experiment?',
   },
   {
     kind: 'zoom_view',

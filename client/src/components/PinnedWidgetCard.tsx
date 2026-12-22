@@ -39,7 +39,10 @@ interface PinnedWidgetCardProps {
 
 /** Opens a pinned experiment in full view from anywhere on the screen; the card keeps its settings. */
 const OPEN_LAB = 'lumina:open-lab';
+const CLOSE_LAB = 'lumina:close-lab';
 export const openPinnedLab = (widgetId: string) => window.dispatchEvent(new CustomEvent(OPEN_LAB, { detail: widgetId }));
+/** Back from the full view to the board. */
+export const shrinkPinnedLab = (widgetId: string) => window.dispatchEvent(new CustomEvent(CLOSE_LAB, { detail: widgetId }));
 
 export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   widget,
@@ -120,8 +123,13 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   useEffect(() => {
     if (!isLab) return;
     const open = (e: Event) => (e as CustomEvent<string>).detail === widget.id && setBig(true);
+    const shrink = (e: Event) => (e as CustomEvent<string>).detail === widget.id && setBig(false);
     window.addEventListener(OPEN_LAB, open);
-    return () => window.removeEventListener(OPEN_LAB, open);
+    window.addEventListener(CLOSE_LAB, shrink);
+    return () => {
+      window.removeEventListener(OPEN_LAB, open);
+      window.removeEventListener(CLOSE_LAB, shrink);
+    };
   }, [isLab, widget.id]);
   useEffect(() => {
     if (!big) return;
@@ -143,6 +151,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
 
   return (
     <div
+      data-widget-id={widget.id}
       style={{
         left: widget.x * scale,
         top: widget.y * scale,
@@ -240,7 +249,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
         {!big && labScreen}
         {big &&
           createPortal(
-            <div role="dialog" aria-modal="true" aria-label={titleText} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-[70] flex flex-col bg-white">
+            <div role="dialog" data-widget-id={widget.id} aria-modal="true" aria-label={titleText} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-[70] flex flex-col bg-white">
               <div className="flex h-12 flex-shrink-0 items-center gap-2 border-b border-slate-200 px-3">
                 <span className={`h-2 w-2 flex-shrink-0 rounded-full ${accentDotClass}`} />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{titleText}</span>
