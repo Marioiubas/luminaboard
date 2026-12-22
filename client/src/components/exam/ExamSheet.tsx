@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { readNumber, readNumbers, readSet } from '@shared/exam/answers';
 import type { ExamAnswer, ExamAnswers, ExamItem, ExamQuestion } from '@shared/exam/types';
 import { parseMath } from '@shared/math/equivalence';
@@ -62,8 +63,10 @@ const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => 
                 onClick={(e) => {
                   const box = e.currentTarget.parentElement!.parentElement!.querySelector('input')!;
                   const at = document.activeElement === box ? box.selectionStart ?? value.length : value.length;
-                  onChange(value.slice(0, at) + c + value.slice(at));
-                  requestAnimationFrame(() => { box.focus(); box.setSelectionRange(at + c.length, at + c.length); });
+                  // Written before the cursor moves, or the next key lands in front of the sign.
+                  flushSync(() => onChange(value.slice(0, at) + c + value.slice(at)));
+                  box.focus();
+                  box.setSelectionRange(at + c.length, at + c.length);
                 }}
                 className="h-9 min-w-[36px] rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700 hover:bg-slate-50">{c}</button>
             ))}
