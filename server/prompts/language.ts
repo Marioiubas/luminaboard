@@ -5,13 +5,14 @@ import type { LessonLanguage } from '../../shared/types';
  * screen) is in a language other than English. Greek is the pilot: Λύκειο (ages 15–18), so the
  * notation rules follow what Greek upper-secondary textbooks use.
  */
-export const LANGUAGE_PROMPT_VERSION = 'language@2026-12-20.1';
+export const LANGUAGE_PROMPT_VERSION = 'language@2026-12-22.1';
 
 const GREEK_BLOCK = `
 
 LANGUAGE: GREEK (Ελληνικά)
 - Write every word a teacher or student will read or hear in Greek: notes, titles, questions, answer options, explanations, feedback, spoken replies. Use modern monotonic Greek with correct accents (τόνοι).
 - This is true even when the request, the transcript or the source material is partly in English. Keep English only for proper names, code, and terms the teacher used in English on purpose.
+- One exception: when the teacher asks for a text in another language (a translation, «στα αγγλικά», "in French"), write that text in the language they asked for, and never refuse because the class is Greek. What you say to the teacher stays Greek.
 - Keep every JSON key, enum value, tool name and id exactly as specified in English. Only the human-readable string values are Greek.
 - The class is Greek Λύκειο (ages 15–18). Use the terms and notation of Greek school textbooks:
   - Trigonometry: ημ, συν, εφ, σφ (not sin, cos, tan, cot). In LaTeX write \\operatorname{ημ}x, \\operatorname{συν}x, \\operatorname{εφ}x, \\operatorname{σφ}x.

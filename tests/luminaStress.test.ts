@@ -24,7 +24,8 @@ test('stress set: the instant rules never do the wrong thing, and everyday phras
   const slow: string[] = [];
   const running = { label: '', durationSeconds: 600, running: true, endsAt: Date.now() + 595_000, remainingSeconds: 595 };
   for (const c of STRESS) {
-    if (c.ctx) continue; // what these mean depends on the moment: the planner's job
+    // What these mean depends on the moment. The planner's job, unless the screen says which item "it" is.
+    if (c.ctx && !c.ctx.touchedId && !c.ctx.selectedIds) continue;
     const { action } = instantAction(spokenFunctionNames(c.say), c.group === 'context' ? { ...stressRoom(), classTimer: running } : stressRoom(), c.ctx);
     if (!action) {
       if (c.instant) slow.push(c.say);
@@ -39,6 +40,18 @@ test('stress set: the instant rules never do the wrong thing, and everyday phras
   }
   assert.deepEqual(wrong, []);
   assert.deepEqual(slow, []);
+});
+
+test('a text in another language goes to the AI, never copied; switching the lesson is something else', async () => {
+  const { asksForTranslation, instantAction } = await import('../server/ai/voiceCommandEngine');
+  const { languageInstruction } = await import('../server/prompts');
+  for (const said of ['μετάφρασε τον τίτλο στα αγγλικά', 'Μετάφρασέ το στα αγγλικά.', 'κάνε τον τίτλο στα αγγλικά', 'γράψε στα αγγλικά η ενέργεια διατηρείται', 'γράψε η ενέργεια διατηρείται στα αγγλικά', 'γράψε από κάτω την αγγλική μετάφραση του τίτλου', 'translate the title into Greek', 'write energy is conserved in Greek']) {
+    assert.equal(asksForTranslation(said), true, said);
+    assert.equal(instantAction(said, stressRoom()).action, null, said);
+  }
+  for (const said of ['άλλαξε τη γλώσσα στα αγγλικά', 'κάνε τη γλώσσα στα αγγλικά', 'switch to English', 'γράψε η αγγλική επανάσταση', 'write the Greek alphabet has 24 letters', 'κάνε τον τίτλο κόκκινο']) assert.equal(asksForTranslation(said), false, said);
+  assert.equal(instantAction('γράψε η αγγλική επανάσταση', stressRoom()).action?.kind, 'write_on_board');
+  assert.match(languageInstruction('el'), /exception.*another language/i);
 });
 
 test('number words become digits', () => {
