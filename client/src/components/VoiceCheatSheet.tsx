@@ -41,6 +41,17 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     ],
   },
   {
+    title: t('Experiments'),
+    examples: [
+      { say: t('Lumina, open the collisions experiment'), does: t('Any experiment of the laboratory, on this slide'), tryable: true },
+      { say: t('Lumina, set the angle to 30 degrees'), does: t('Any slider or choice of the open experiment, by its name') },
+      { say: t('Lumina, start the experiment'), does: t('Also pause, from the beginning, slower') },
+      { say: t('Lumina, record the measurement'), does: t('Writes the settings and results in a table') },
+      { say: t('Lumina, hide the results'), does: t('So the class guesses first; “show the results” brings them back') },
+      { say: t('Lumina, show what happens as the angle grows'), does: t('The slider moves by itself while the class watches') },
+    ],
+  },
+  {
     title: t('Class'),
     examples: [
       { say: t('Lumina, start a five minute timer'), does: t('Class timer (“stop the timer”)'), tryable: true },

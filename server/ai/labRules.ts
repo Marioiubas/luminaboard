@@ -1,0 +1,111 @@
+import { changedNumber, foldName, nameWords, pickName, unitFits, type LabChange, type LabSetting, type LabVoice } from '../../shared/lab/voice';
+import type { VoiceAction } from '../../shared/types';
+import { foldedWithDigits } from './spokenNumbers';
+
+/**
+ * Commands for the experiment on the slide that need no AI: «βάλε τη γωνία στις 30 μοίρες»,
+ * «κατάγραψε τη μέτρηση», «κρύψε τα αποτελέσματα», "set the mass to 2 kg". They only fire while an
+ * experiment is open and when the words fit one of its own settings; anything less certain is
+ * left for the AI, which gets the same list of settings.
+ */
+
+const THE_EXPERIMENT = '(?:το |την |τη |the )?(?:πειραμα|προσομοιωση|κινηση|εφε|experiment|simulation|motion)';
+const START = new RegExp(`^(?:ξεκινα|ξεκινησε|αρχισε|τρεξε|παιξε|start|run|play|begin)(?: ${THE_EXPERIMENT})?$`);
+const PAUSE = new RegExp(`^(?:(?:σταματα|σταματησε|παγωσε|κανε παυση|παυση|pause|stop|freeze)(?: (?:σε |σ)?${THE_EXPERIMENT})?)$`);
+const RESTART = new RegExp(`^(?:(?:παλι |ξεκινα |ξεκινησε |βαλε |παμε )?(?:${THE_EXPERIMENT} )?(?:απο την αρχη|απ την αρχη|ξανα απο την αρχη)|(?:restart|rewind)(?: ${THE_EXPERIMENT})?|start (?:${THE_EXPERIMENT} )?(?:over|again|from the beginning))$`);
+const RECORD =
+  /^(?:(?:καταγραψε|κατεγραψε|κρατα|κρατησε|σημειωσε|αποθηκευσε|γραψε)(?: αυτη)? (?:τη |την |τισ |μια |αλλη μια )?(?:μετρηση|μετρησεισ|τιμη|τιμεσ)(?: στον πινακα(?: μετρησεων)?)?|(?:παρε|καταγραψε) (?:μια |αλλη μια )?μετρηση|(?:record|take|note|save)(?: down)? (?:the |a |this |another )?(?:measurement|reading|readings|value|values))$/;
+const RESULTS = '(?:(?:ολα )?τα |τισ |the )?(?:αποτελεσματα|μετρησεισ|τιμεσ|results|readings)(?: (?:του πειραματοσ|of the experiment))?';
+const HIDE = new RegExp(`^(?:κρυψε|αποκρυψε|καλυψε|hide|cover) ${RESULTS}$`);
+const SHOW = new RegExp(`^(?:δειξε|εμφανισε|αποκαλυψε|φανερωσε|show|reveal)(?: (?:μασ|τουσ|us|them))? ${RESULTS}$`);
+const DEFAULTS = /^(?:(?:βαλε |γυρνα |γυρισε |επαναφερε )?(?:σε |στισ |τισ )?αρχικεσ (?:ρυθμισεισ|τιμεσ)(?: του πειραματοσ)?|επαναφορα (?:του πειραματοσ|των ρυθμισεων)|(?:back to |restore |use )?(?:the )?(?:starting|default|initial) (?:settings|values)|reset (?:the )?(?:experiment|settings))$/;
+const CLOSE = /^(?:κλεισε|βγαλε|αφαιρεσε|σβησε|close|remove) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)$/;
+const BIG = /^(?:μεγαλωσε|ανοιξε|βαλε|δειξε|show|open|make|put) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)(?: (?:σε|in|on|to))? ?(?:πληρη προβολη|ολη την οθονη|πληρη οθονη|μεγαλο|full screen|full view|bigger|the whole screen)$/;
+
+const SET = '(?:βαλε|βαλτε|κανε|αλλαξε|ρυθμισε|θεσε|ορισε|πηγαινε|παμε|ανεβασε|κατεβασε|αυξησε|μειωσε|set|make|put|change|turn|move|raise|lower|increase|decrease|bring)';
+const TO = '(?:στισ|στουσ|στο|στη|στην|στον|στα|σε|ισο με|ιση με|ισα με|ισον|να ειναι|να γινει|ωσ|μεχρι|to be|equal to|to|at|as|=)';
+const NUMBER = '([-−]?\\d+(?:[.,]\\d+)?)';
+/** «βάλε τη γωνία στις 30 μοίρες», "set the angle to 30 degrees", and just «γωνία 30 μοίρες». */
+const SET_NUMBER = new RegExp(`^(?:(${SET})(?: μου| μασ)? )?(.+?)(?: (${TO}))? (μειον |minus )?${NUMBER} ?(\\D*)$`, 'u');
+const BY = new RegExp(`^(αυξησε|μεγαλωσε|ανεβασε|μειωσε|μικρυνε|κατεβασε|χαμηλωσε|increase|raise|decrease|reduce|lower) (.+?) (?:κατα|by) ${NUMBER} ?(\\D*)$`, 'u');
+const CHANGES: Array<[RegExp, LabChange]> = [
+  [/^(?:βαλε|κανε|παμε|πηγαινε|ανεβασε|set|put|turn) (.+?) (?:στο|στη|στην|to|to the|at the|at) (?:μεγιστο|μεγιστη|τερμα|maximum|max|highest)$/, 'max'],
+  [/^(?:βαλε|κανε|παμε|πηγαινε|κατεβασε|set|put|turn) (.+?) (?:στο|στη|στην|to|to the|at the|at) (?:ελαχιστο|ελαχιστη|minimum|min|lowest)$/, 'min'],
+  [/^(?:διπλασιασε|double) (.+)$/, 'double'],
+  [/^(?:υποδιπλασιασε|halve) (.+)$/, 'half'],
+  [/^(?:αυξησε|μεγαλωσε|ανεβασε|increase|raise)(?: λιγο)? (.+?)(?: λιγο| a (?:bit|little))?$/, 'more'],
+  [/^(?:μειωσε|μικρυνε|κατεβασε|χαμηλωσε|decrease|reduce|lower)(?: λιγο)? (.+?)(?: λιγο| a (?:bit|little))?$/, 'less'],
+];
+const PICK = /^(?:βαλε|διαλεξε|επιλεξε|κανε|αλλαξε|παμε|πηγαινε|ας παμε|choose|pick|select|use|set|switch to|go to|put)(?: (?:το|τη|την|τον|the|it))? (.+)$/;
+const ON_OFF = /^(δειξε|εμφανισε|αναψε|ενεργοποιησε|show|turn on|switch on|κρυψε|σβησε|αποκρυψε|απενεργοποιησε|hide|turn off|switch off)(?: (?:μασ|us))? (.+)$/;
+
+const act = (a: NonNullable<VoiceAction['act']>, more: Partial<VoiceAction> = {}): VoiceAction => ({ kind: 'run_experiment', act: a, ...more });
+
+/** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
+export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; waiting?: boolean } = {}): VoiceAction | null {
+  const t = foldedWithDigits(foldName(said))
+    .replace(/(\d),(?=\d)/g, '$1.')
+    .replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:(?:σε )?παρακαλω|μπορεισ να|please|can you|could you) /, '')
+    .replace(/ (?:(?:σε )?παρακαλω|τωρα|please|now)$/, '');
+  if (!t || t.split(' ').length > 12) return null;
+
+  if (lab.playing !== null) {
+    if (RESTART.test(t)) return act('restart');
+    if (START.test(t) && !now.waiting) return act('start');
+    // A bare «σταμάτα» is the experiment's while it runs; otherwise it stops Lumina herself.
+    if (PAUSE.test(t) && !now.waiting && (lab.playing || /πειραμα|προσομοιωσ|κινηση|experiment|simulation|motion/.test(t))) return act('pause');
+  }
+  if (lab.measures) {
+    if (RECORD.test(t)) return act('record');
+    if (HIDE.test(t) && !now.busy) return act('hide_results');
+    if (SHOW.test(t) && (lab.hidden || !now.busy)) return act('show_results');
+  }
+  if (DEFAULTS.test(t)) return act('starting_settings');
+  if (CLOSE.test(t)) return act('close');
+  if (BIG.test(t)) return act('full_screen');
+
+  const numbers = lab.settings.filter((s) => s.kind === 'number' && s.name);
+  /** The one setting meant, or null when none or several fit. */
+  const only = (name: string): LabSetting | null => {
+    const hit = pickName(name, numbers.map((s) => s.name));
+    return hit && 'at' in hit ? numbers[hit.at] : null;
+  };
+  const by = BY.exec(t);
+  if (by) {
+    const s = only(by[2]);
+    if (!s || !unitFits(by[4], s.unit)) return null;
+    const down = /^(?:μει|μικ|κατ|χαμ|dec|red|low)/.test(by[1]);
+    return { kind: 'set_parameter', param: s.name, value: Number(((s.value as number) + (down ? -1 : 1) * Number(by[3])).toFixed(6)) };
+  }
+  const set = SET_NUMBER.exec(t);
+  if (set) {
+    const s = only(set[2]);
+    // Said without a verb and without a unit («μάζα 2»), it may be talk about "mass 2".
+    if (s && unitFits(set[6], s.unit) && (set[1] || set[3] || set[6])) {
+      const n = Number(set[5].replace('−', '-'));
+      return { kind: 'set_parameter', param: s.name, value: set[4] ? -Math.abs(n) : n };
+    }
+  }
+  for (const [re, change] of CHANGES) {
+    const m = re.exec(t);
+    const s = m && only(m[1]);
+    if (s) return { kind: 'set_parameter', param: s.name, change, value: changedNumber(s as Parameters<typeof changedNumber>[0], change) };
+  }
+  const flip = ON_OFF.exec(t);
+  if (flip) {
+    const switches = lab.settings.filter((s) => s.kind === 'switch');
+    // The names start with the verb themselves («Δείξε τις ταχύτητες»).
+    const hit = pickName(flip[2], switches.map((s) => s.name));
+    if (hit && 'at' in hit) return { kind: 'set_parameter', param: switches[hit.at].name, enabled: !/^(?:κρυψε|σβησε|αποκρυψε|απενεργ|hide|turn off|switch off)/.test(flip[1]) };
+  }
+  const pick = PICK.exec(t);
+  if (pick && nameWords(pick[1]).some((w) => w.length >= 3)) {
+    const all = lab.settings.filter((s) => s.kind === 'choice').flatMap((s) => (s.options || []).map((option) => ({ s, option })));
+    const hit = pickName(pick[1], all.map((o) => o.option));
+    if (hit && 'at' in hit) return { kind: 'set_parameter', param: all[hit.at].s.name || undefined, option: all[hit.at].option };
+  }
+  return null;
+}

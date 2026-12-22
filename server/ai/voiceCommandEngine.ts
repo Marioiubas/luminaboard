@@ -3,6 +3,9 @@ import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
+import { diagramParams } from '../../shared/diagram/params';
+import type { LabVoice } from '../../shared/lab/voice';
+import { labRule } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -230,6 +233,8 @@ export interface VoiceCommandRequest {
   selectedIds?: string[];
   /** The item Lumina last added or changed (element id). */
   touchedId?: string;
+  /** The experiment open on the slide, as the teacher's screen describes it. */
+  lab?: LabVoice;
   /** Phase 17: what the handwriting on the open slide says (read from a picture). */
   handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean };
   /** Names of students who answered the quiz shown to the class. */
@@ -371,7 +376,7 @@ export function answeredQuestion(text: string, room: Pick<RoomState, 'questions'
 }
 
 /** What "it" can mean: the teacher's selection, else what Lumina last added or changed. */
-type Pointed = Pick<VoiceCommandRequest, 'selectedIds' | 'touchedId'>;
+type Pointed = Pick<VoiceCommandRequest, 'selectedIds' | 'touchedId' | 'lab' | 'pendingConfirmation'>;
 function pointedElement(room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed) {
   const selected = pointed.selectedIds || [];
   if (selected.length > 1) return undefined;
@@ -624,6 +629,14 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (timer) return { action: timer };
   const answered = answeredQuestion(text, room);
   if (answered) return { action: answered };
+  if (pointed.lab && !needsPlanner(text)) {
+    const page = room.pages.find((p) => p.id === room.currentPageId);
+    // With a live diagram beside it, «κάνε το α 3» could mean either: the AI sees both.
+    const diagram = page?.elements.some((el) => el.kind === 'diagram' && diagramParams(el.spec).length > 0);
+    const shown = room.artifacts.find((a) => a.id === room.activeArtifactId);
+    const step = labRule(text, pointed.lab, { busy: shown?.kind === 'quiz' || Boolean(room.activePoll), waiting: Boolean(pointed.pendingConfirmation) });
+    if (step && !(diagram && step.kind === 'set_parameter')) return { action: step };
+  }
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
@@ -639,7 +652,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const { action: instant, backup: ruled } = instantAction(req.text, req.room, req);
   if (instant) return { steps: [await completeFormula(instant, subject)], source: 'rules', providerUsed: null };
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -722,7 +735,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,

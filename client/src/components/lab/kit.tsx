@@ -1,7 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import { fitNumber } from '@shared/lab/voice';
 import type { SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
+import { formatNumber as num } from './numbers';
+import type { LabControl, LabDesk } from './remote';
 
 /**
  * What every experiment is built from: its settings (kept in step with the class when it is on a
@@ -18,7 +21,19 @@ export interface LabProps {
 export type Values = Record<string, number | boolean | string>;
 
 /** What the tool bar around an experiment sets for everything inside it (see bench.tsx). */
-export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void }>({ hidden: false, rate: 1 });
+export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void; desk?: LabDesk }>({ hidden: false, rate: 1 });
+
+/** Signs a control up so that Lumina can work it by voice (see remote.ts). */
+function useVoice(control: LabControl) {
+  const { desk } = useContext(Bench);
+  const id = useId();
+  const now = useRef(control);
+  now.current = control;
+  useEffect(() => {
+    desk?.controls.set(id, now);
+    return () => void desk?.controls.delete(id);
+  }, [desk, id]);
+}
 
 export const C = {
   indigo: '#4f46e5',
@@ -37,17 +52,7 @@ export const C = {
 /** Greek school books write speed as υ. */
 export const V = getLang() === 'el' ? 'υ' : 'v';
 
-const LOCALE = getLang() === 'el' ? 'el-GR' : 'en-GB';
-export function num(n: number, digits = 2): string {
-  if (!Number.isFinite(n)) return '—';
-  const big = Math.abs(n) >= 1e6 || (n !== 0 && Math.abs(n) < 10 ** -digits / 2);
-  if (big && n !== 0) {
-    const e = Math.floor(Math.log10(Math.abs(n)));
-    return `${(n / 10 ** e).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}·10${sup(e)}`;
-  }
-  return (Object.is(n, -0) ? 0 : n).toLocaleString(LOCALE, { maximumFractionDigits: digits, useGrouping: Math.abs(n) >= 10000 });
-}
-export const sup = (n: number): string => [...String(n)].map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)])).join('');
+export { formatNumber as num, sup } from './numbers';
 export const sub = (s: string): string => s.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
 
 type Wide<D> = { [K in keyof D]: D[K] extends boolean ? boolean : D[K] extends number ? number : string };
@@ -248,9 +253,7 @@ const Exact: React.FC<{ label: string; text: string; min: number; max: number; s
     const n = Number(draft.trim().replace(/\s/g, '').replace('−', '-').replace(',', '.'));
     setDraft(null);
     if (!draft.trim() || !Number.isFinite(n)) return;
-    // Typed numbers may be ten times finer than the slider's own steps; whole things stay whole.
-    const fine = Number.isInteger(step) && Number.isInteger(min) && !unit ? step : step / 10;
-    onChange(Math.min(max, Math.max(min, Number((Math.round(n / fine) * fine).toFixed(6)))));
+    onChange(fitNumber(n, { min, max, step, unit }));
   };
   return (
     <span className="flex items-baseline whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-900">
@@ -279,6 +282,7 @@ const Exact: React.FC<{ label: string; text: string; min: number; max: number; s
 
 export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; digits?: number; onChange: (n: number) => void; show?: string }> = ({ label, value, min, max, step = 1, unit, digits, onChange, show }) => {
   const id = useId();
+  useVoice({ name: label, kind: 'number', value, min, max, step, unit, set: onChange });
   const places = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
   return (
     <div data-setting={label} data-value={show ?? num(value, Math.max(places, 3))} data-unit={show === undefined ? unit : undefined}>
@@ -296,6 +300,16 @@ export const Slider: React.FC<{ label: string; value: number; min: number; max: 
 };
 
 export function Choice<T extends string>({ label, value, options, onChange }: { label?: string; value: T; options: Array<{ id: T; label: string }>; onChange: (v: T) => void }) {
+  useVoice({
+    name: label ?? '',
+    kind: 'choice',
+    value: options.find((o) => o.id === value)?.label ?? '',
+    options: options.map((o) => o.label),
+    set: (said: string) => {
+      const o = options.find((x) => x.label === said);
+      if (o) onChange(o.id);
+    },
+  });
   return (
     <div>
       {label && <div className="mb-1 text-xs font-medium text-slate-700">{label}</div>}
@@ -319,12 +333,15 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
   );
 }
 
-export const Check: React.FC<{ label: string; value: boolean; onChange: (b: boolean) => void }> = ({ label, value, onChange }) => (
-  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
-    <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-indigo-600" />
-    {label}
-  </label>
-);
+export const Check: React.FC<{ label: string; value: boolean; onChange: (b: boolean) => void }> = ({ label, value, onChange }) => {
+  useVoice({ name: label, kind: 'switch', value, set: onChange });
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-indigo-600" />
+      {label}
+    </label>
+  );
+};
 
 export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }> = ({ primary, className = '', ...rest }) => (
   <button
@@ -336,19 +353,32 @@ export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> &
   />
 );
 
-export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset: () => void; t?: number; unit?: string; children?: React.ReactNode }> = ({ playing, onToggle, onReset, t, unit = 's', children }) => (
-  <div className="flex items-center gap-1.5">
-    <LabButton primary onClick={onToggle} className="flex-1">
-      {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-      {playing ? tr('Pause') : tr('Start')}
-    </LabButton>
-    <LabButton onClick={onReset} aria-label={tr('Start over')} title={tr('Start over')} className="w-9 px-0">
-      <RotateCcw className="h-3.5 w-3.5" />
-    </LabButton>
-    {children}
-    {t !== undefined && <span data-setting="t" data-value={num(t, 2)} data-unit={unit} className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
-  </div>
-);
+export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset: () => void; t?: number; unit?: string; children?: React.ReactNode }> = ({ playing, onToggle, onReset, t, unit = 's', children }) => {
+  const { desk } = useContext(Bench);
+  const play = useRef({ playing, toggle: onToggle, reset: onReset });
+  play.current = { playing, toggle: onToggle, reset: onReset };
+  useEffect(() => {
+    if (!desk) return;
+    const mine = { get playing() { return play.current.playing; }, toggle: () => play.current.toggle(), reset: () => play.current.reset() };
+    desk.play.current = mine;
+    return () => {
+      if (desk.play.current === mine) desk.play.current = null;
+    };
+  }, [desk]);
+  return (
+    <div className="flex items-center gap-1.5" data-lab-play>
+      <LabButton primary onClick={onToggle} className="flex-1">
+        {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+        {playing ? tr('Pause') : tr('Start')}
+      </LabButton>
+      <LabButton onClick={onReset} aria-label={tr('Start over')} title={tr('Start over')} className="w-9 px-0">
+        <RotateCcw className="h-3.5 w-3.5" />
+      </LabButton>
+      {children}
+      {t !== undefined && <span data-setting="t" data-value={num(t, 2)} data-unit={unit} className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
+    </div>
+  );
+};
 
 export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => {
   const { hidden, onUse } = useContext(Bench);
@@ -575,6 +605,7 @@ export const Drag: React.FC<{ x: number; y: number; step?: number; label: string
 };
 
 export const TextField: React.FC<{ label: string; value: string; onChange: (s: string) => void; ok?: boolean; error?: string; mono?: boolean; rows?: number; max?: number; placeholder?: string }> = ({ label, value, onChange, ok = true, error, mono, rows, max = 80, placeholder }) => {
+  useVoice({ name: label, kind: 'text', value, bad: !ok, set: (said: string) => onChange(said.slice(0, max)) });
   const look = `mt-1 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${mono ? 'font-mono' : ''} ${ok ? 'border-slate-200' : 'border-rose-400'}`;
   return (
     <div>
