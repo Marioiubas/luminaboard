@@ -17,6 +17,9 @@ export interface LabProps {
 
 export type Values = Record<string, number | boolean | string>;
 
+/** What the tool bar around an experiment sets for everything inside it (see bench.tsx). */
+export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void }>({ hidden: false, rate: 1 });
+
 export const C = {
   indigo: '#4f46e5',
   rose: '#e11d48',
@@ -113,8 +116,10 @@ export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: numbe
   const [t, setT] = useState(v.t);
   const now = useRef(v.t);
   const { max = Infinity, speed = 1 } = opts;
-  const lim = useRef({ max, speed });
-  lim.current = { max, speed };
+  const { rate, onUse } = useContext(Bench);
+  useEffect(() => onUse?.('time'), [onUse]);
+  const lim = useRef({ max, speed: speed * rate });
+  lim.current = { max, speed: speed * rate };
   const setRef = useRef(set);
   setRef.current = set;
   useEffect(() => {
@@ -140,8 +145,10 @@ export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: numbe
 
 /** Runs `step` every frame while mounted and visible. */
 export function useFrames(step: (dt: number) => void, on = true) {
+  const { rate, onUse } = useContext(Bench);
+  useEffect(() => onUse?.('time'), [onUse]);
   const f = useRef(step);
-  f.current = step;
+  f.current = (dt) => step(dt * rate);
   useEffect(() => {
     if (!on) return;
     let last = performance.now();
@@ -158,11 +165,19 @@ export function useFrames(step: (dt: number) => void, on = true) {
 
 /** How much larger letters must be drawn because the picture is shown small (a phone, a small card). */
 const TextScale = createContext(1);
+
+/** Results written inside a drawing: "?" while the teacher hides them. */
+export function useAnswer(): (text: string) => string {
+  const { hidden } = useContext(Bench);
+  return (text) => (hidden ? '?' : text);
+}
+export const Ans: React.FC<{ children: React.ReactNode }> = ({ children }) => <>{useContext(Bench).hidden ? '?' : children}</>;
 /** A letter size inside a Stage, in its own units; it grows as the picture shrinks. */
 export const ft = (n: number) => ({ style: { fontSize: `calc(${n}px * var(--lab-text, 1))` } });
 export const plotPad = (k: number) => ({ l: 40 * (1 + (k - 1) * 0.8), r: 14, t: 14 * (1 + (k - 1) * 0.4), b: 28 * k });
 
 export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactNode; readouts?: React.ReactNode; locked?: boolean; note?: React.ReactNode }> = ({ stage, controls, readouts, locked, note }) => {
+  const { hidden } = useContext(Bench);
   const box = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
@@ -182,7 +197,7 @@ export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactN
     <div ref={box} className={`flex min-h-full gap-3 p-3 ${wide ? 'flex-row' : 'flex-col'}`} data-lab-frame>
       <div className={wide ? 'sticky top-[calc(var(--lab-top,0px)+12px)] min-w-0 flex-1 space-y-2.5 self-start' : 'contents'}>
         <div ref={picture} className={wide ? 'space-y-2.5' : `space-y-2.5 ${pin ? 'sticky top-[var(--lab-top,0px)] z-10 -mx-3 -mt-3 bg-white px-3 pb-1 pt-3' : ''}`}>{stage}</div>
-        {note && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
+        {note && !hidden && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
       </div>
       <div className={`flex-shrink-0 space-y-3 ${wide ? 'w-[200px] lg:w-[230px]' : 'w-full'}`}>
         {locked && <p className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-medium text-indigo-800">{tr('You are following your teacher’s settings.')}</p>}
@@ -225,13 +240,55 @@ export const Stage: React.FC<{ w: number; h: number; label: string; children: Re
 
 /* ---------- Controls ---------- */
 
+/** The slider's number, which can also be typed. It is kept inside the slider's limits. */
+const Exact: React.FC<{ label: string; text: string; min: number; max: number; step: number; unit?: string; onChange: (n: number) => void }> = ({ label, text, min, max, step, unit, onChange }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const done = () => {
+    if (draft === null) return;
+    const n = Number(draft.trim().replace(/\s/g, '').replace('−', '-').replace(',', '.'));
+    setDraft(null);
+    if (!draft.trim() || !Number.isFinite(n)) return;
+    // Typed numbers may be ten times finer than the slider's own steps; whole things stay whole.
+    const fine = Number.isInteger(step) && Number.isInteger(min) && !unit ? step : step / 10;
+    onChange(Math.min(max, Math.max(min, Number((Math.round(n / fine) * fine).toFixed(6)))));
+  };
+  return (
+    <span className="flex items-baseline whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-900">
+      <input
+        value={draft ?? text}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={done}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') {
+            setDraft(null);
+            e.stopPropagation();
+          }
+        }}
+        inputMode={min < 0 ? 'text' : 'decimal'}
+        aria-label={tr('{name}: type a number', { name: label })}
+        title={tr('Type a number from {a} to {b}', { a: num(min, 3), b: num(max, 3) })}
+        style={{ width: `${Math.max(2, (draft ?? text).length) + 1}ch` }}
+        className="h-6 rounded border border-transparent bg-transparent px-0.5 text-right hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:hover:border-transparent"
+      />
+      {unit && <span className="ml-1">{unit}</span>}
+    </span>
+  );
+};
+
 export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; digits?: number; onChange: (n: number) => void; show?: string }> = ({ label, value, min, max, step = 1, unit, digits, onChange, show }) => {
   const id = useId();
+  const places = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
+    <div data-setting={label} data-value={show ?? num(value, Math.max(places, 3))} data-unit={show === undefined ? unit : undefined}>
+      <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="text-xs font-medium text-slate-700">{label}</label>
-        <output htmlFor={id} className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-900">{show ?? `${num(value, digits ?? (step < 0.1 ? 2 : step < 1 ? 1 : 0))}${unit ? ` ${unit}` : ''}`}</output>
+        {show !== undefined ? (
+          <output htmlFor={id} className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-900">{show}</output>
+        ) : (
+          <Exact label={label} text={num(value, Math.max(places, Math.min(3, (String(Number(value.toFixed(3))).split('.')[1] ?? '').length)))} min={min} max={max} step={step} unit={unit} onChange={onChange} />
+        )}
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 h-5 w-full cursor-pointer accent-indigo-600 disabled:cursor-default" />
     </div>
@@ -289,16 +346,20 @@ export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset
       <RotateCcw className="h-3.5 w-3.5" />
     </LabButton>
     {children}
-    {t !== undefined && <span className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
+    {t !== undefined && <span data-setting="t" data-value={num(t, 2)} data-unit={unit} className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
   </div>
 );
 
-export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => (
-  <div className="flex items-baseline justify-between gap-3 py-1.5">
-    <dt className="text-[11px] leading-tight text-slate-600">{k}</dt>
-    <dd className="text-right font-mono text-xs font-semibold tabular-nums" style={{ color: tone ? C[tone] : C.ink }}>{children}</dd>
-  </div>
-);
+export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => {
+  const { hidden, onUse } = useContext(Bench);
+  useEffect(() => onUse?.('readings'), [onUse]);
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1.5" data-reading={k}>
+      <dt className="text-[11px] leading-tight text-slate-600">{k}</dt>
+      <dd className="text-right font-mono text-xs font-semibold tabular-nums" style={{ color: hidden ? C.soft : tone ? C[tone] : C.ink }}>{hidden ? '?' : children}</dd>
+    </div>
+  );
+};
 
 /* ---------- Drawing ---------- */
 
@@ -346,7 +407,7 @@ export const Plot: React.FC<{
   dots?: PlotDot[];
   area?: { f: (x: number) => number; from: number; to: number; color: string };
   bars?: Array<{ x: number; w: number; h: number; color: string }>;
-  marks?: Array<{ x?: number; y?: number; color: string; label?: string }>;
+  marks?: Array<{ x?: number; left?: boolean; y?: number; color: string; label?: string }>;
   /** An axis without numbers, when only the shape matters. */
   bareX?: boolean;
 }> = ({ at = [0, 0], size: [w, h], x, y, xLabel, yLabel, lines = [], dots = [], area, bars = [], marks = [], bareX }) => {
@@ -420,7 +481,7 @@ export const Plot: React.FC<{
           <g key={i}>
             {m.x !== undefined && <line x1={X(m.x)} x2={X(m.x)} y1={pad.t} y2={pad.t + ih} stroke={m.color} strokeDasharray="4 4" strokeWidth={1.4} />}
             {m.y !== undefined && <line x1={pad.l} x2={pad.l + iw} y1={Y(m.y)} y2={Y(m.y)} stroke={m.color} strokeDasharray="4 4" strokeWidth={1.4} />}
-            {m.label && <text x={m.x !== undefined ? X(m.x) + 5 : pad.l + iw - 6} y={m.y !== undefined ? Y(m.y) - 6 : pad.t + 12} textAnchor={m.x !== undefined ? 'start' : 'end'} {...ft(11)} fontWeight={600} fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{m.label}</text>}
+            {m.label && <text x={m.x !== undefined ? X(m.x) + (m.left ? -5 : 5) : pad.l + iw - 6} y={m.y !== undefined ? Y(m.y) - 6 : pad.t + (yLabel && X(m.x!) < pad.l + 100 * k ? 26 : 12) * k} textAnchor={m.x !== undefined && !m.left ? 'start' : 'end'} {...ft(11)} fontWeight={600} fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{m.label}</text>}
           </g>
         ))}
         {lines.map((l, i) => <path key={i} d={path(l)} fill="none" stroke={l.color} strokeWidth={l.width ?? 2.5} strokeDasharray={l.dash ? '6 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />)}
@@ -460,7 +521,7 @@ export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max:
         return (
           <g key={i} transform={`translate(${i * step + step / 2} 0)`}>
             <rect x={-Math.min(22, step * 0.32)} width={Math.min(44, step * 0.64)} y={it.value >= 0 ? zero - len : zero} height={len} rx={3} fill={it.color} />
-            <text y={it.value >= 0 ? zero - len - 6 : zero + len + 13} {...ft(11)} fontWeight={700} fill={C.ink} textAnchor="middle">{it.text ?? num(it.value, 1)}</text>
+            <text y={it.value >= 0 ? zero - len - 6 : zero + len + 13} {...ft(11)} fontWeight={700} fill={C.ink} textAnchor="middle"><Ans>{it.text ?? num(it.value, 1)}</Ans></text>
             <text y={h + 16 * (1 + (k - 1) * 0.5)} {...ft(11.5)} fill={C.ink} textAnchor="middle">
               {it.label.split(', ').map((part, n) => <tspan key={n} x={0} dy={n ? 13 * k : 0}>{part}</tspan>)}
             </text>
@@ -473,3 +534,59 @@ export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max:
 
 /** Function names as the class writes them: ημ, συν, εφ in Greek. */
 export const FN = getLang() === 'el' ? { sin: 'ημ', cos: 'συν', tan: 'εφ' } : { sin: 'sin', cos: 'cos', tan: 'tan' };
+
+/** Something inside a Stage that is moved by hand, or with the arrow keys once focused. */
+export const Drag: React.FC<{ x: number; y: number; step?: number; label: string; off?: boolean; onMove: (x: number, y: number) => void; onPick?: () => void; children: React.ReactNode }> = ({ x, y, step = 10, label, off, onMove, onPick, children }) => {
+  const held = useRef(false);
+  const to = (e: React.PointerEvent<SVGGElement>) => {
+    const m = e.currentTarget.ownerSVGElement?.getScreenCTM()?.inverse();
+    if (!m) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+    onMove(p.x, p.y);
+  };
+  return (
+    <g
+      tabIndex={off ? undefined : 0}
+      role={off ? undefined : 'button'}
+      aria-label={label}
+      onPointerDown={(e) => {
+        if (off) return;
+        e.stopPropagation();
+        held.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onPick?.();
+      }}
+      onPointerMove={(e) => held.current && to(e)}
+      onPointerUp={() => (held.current = false)}
+      onPointerCancel={() => (held.current = false)}
+      onKeyDown={(e) => {
+        const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+        if (off || !d) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onPick?.();
+        onMove(x + d[0] * step, y + d[1] * step);
+      }}
+      className={off ? undefined : 'cursor-grab touch-none focus:outline-none focus-visible:[filter:drop-shadow(0_0_3px_#4f46e5)]'}
+    >
+      {children}
+    </g>
+  );
+};
+
+export const TextField: React.FC<{ label: string; value: string; onChange: (s: string) => void; ok?: boolean; error?: string; mono?: boolean; rows?: number; max?: number; placeholder?: string }> = ({ label, value, onChange, ok = true, error, mono, rows, max = 80, placeholder }) => {
+  const look = `mt-1 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${mono ? 'font-mono' : ''} ${ok ? 'border-slate-200' : 'border-rose-400'}`;
+  return (
+    <div>
+      <label className="block text-xs font-medium text-slate-700">
+        {label}
+        {rows ? (
+          <textarea rows={rows} value={value} maxLength={max} placeholder={placeholder} spellCheck={false} aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} py-2`} />
+        ) : (
+          <input value={value} maxLength={max} placeholder={placeholder} spellCheck={false} autoCapitalize="off" aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} h-9`} />
+        )}
+      </label>
+      {!ok && error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}
+    </div>
+  );
+};

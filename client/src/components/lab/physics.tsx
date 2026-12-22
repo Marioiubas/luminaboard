@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { circuit, collide, idealGas, incline, oscillator, projectile, refraction, waves } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
-import { Arrow, Bars, C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, useClock, useFrames, useLab, type LabProps, ft } from './kit';
+import { Ans, Arrow, Bars, C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, useClock, useFrames, useLab, type LabProps, ft } from './kit';
 
 const W = 640;
 
@@ -173,8 +173,8 @@ const Resistor: React.FC<{ x: number; y: number; label: string; r: number; i: nu
   <g transform={`translate(${x} ${y})`}>
     <rect x={-56} y={-15} width={112} height={30} fill="#fff" stroke={C.ink} strokeWidth={2.5} />
     <text y={1} {...ft(13)} fontWeight={700} textAnchor="middle" dominantBaseline="central" fill={C.ink}>{label} = {num(r)} Ω</text>
-    <text y={-23} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.sky}>{num(i)} A</text>
-    <text y={36} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.rose}>{num(u)} V</text>
+    <text y={-23} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.sky}><Ans>{num(i)} A</Ans></text>
+    <text y={36} {...ft(13)} fontWeight={700} textAnchor="middle" fill={C.rose}><Ans>{num(u)} V</Ans></text>
   </g>
 );
 
@@ -619,7 +619,7 @@ export const RefractionLab: React.FC<LabProps> = (props) => {
             <>
               <line x1={cx} y1={cy} x2={cx + Math.sin(rad(r.out)) * L} y2={cy + Math.cos(rad(r.out)) * L} stroke={C.rose} strokeWidth={4} strokeLinecap="round" />
               <path d={arc(180, 180 - r.out, 62)} fill="none" stroke={C.indigo} strokeWidth={2} />
-              <text x={cx + 82 * Math.sin(rad(r.out / 2))} y={cy + 84 * Math.cos(rad(r.out / 2))} {...ft(13)} fontWeight={700} fill={C.indigo} textAnchor="middle" dominantBaseline="central">{num(r.out, 1)}°</text>
+              <text x={cx + 82 * Math.sin(rad(r.out / 2))} y={cy + 84 * Math.cos(rad(r.out / 2))} {...ft(13)} fontWeight={700} fill={C.indigo} textAnchor="middle" dominantBaseline="central"><Ans>{num(r.out, 1)}°</Ans></text>
             </>
           )}
           <path d={arc(0, -v.angle, 62)} fill="none" stroke={C.amber} strokeWidth={2} />

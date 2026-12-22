@@ -46,3 +46,37 @@ export function sanitizeSyncState(raw: unknown): SyncedState | null {
   }
   return out;
 }
+
+/** Settings the tool bar keeps next to the experiment's own: `_ask`, `_hide`, `_rate`, `_rows`. */
+export const splitLabState = (state: SyncedState | undefined): { own: SyncedState; bench: SyncedState } => {
+  const own: SyncedState = {}, bench: SyncedState = {};
+  for (const [k, v] of Object.entries(state ?? {})) (k.startsWith('_') ? bench : own)[k] = v;
+  return { own, bench };
+};
+
+const MAX_LINK = 6000;
+
+/** An experiment's settings as part of its address. Null when they are too long for one. */
+export function writeLabLink(state: SyncedState): string | null {
+  const { own, bench } = splitLabState(state);
+  const keep = { ...own, ...(bench._ask ? { _ask: bench._ask } : {}), ...(bench._hide ? { _hide: true } : {}) };
+  if ('playing' in keep) keep.playing = false;
+  const bytes = new TextEncoder().encode(JSON.stringify(keep));
+  let raw = '';
+  for (const b of bytes) raw += String.fromCharCode(b);
+  const text = btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return text.length > MAX_LINK ? null : text;
+}
+
+/** The same settings from an address somebody opened. Anything odd is ignored. */
+export function readLabLink(text: string | null | undefined): SyncedState | undefined {
+  if (!text || text.length > MAX_LINK) return undefined;
+  try {
+    const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    const state = sanitizeSyncState(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))));
+    if (state && typeof state._ask === 'string') state._ask = state._ask.slice(0, 300);
+    return state ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
