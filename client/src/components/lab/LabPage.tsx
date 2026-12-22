@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useRef, useState } from 'react';
-import { ArrowLeft, Check, FlaskConical, Link2, Loader2, Presentation } from 'lucide-react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, FlaskConical, Loader2, Presentation } from 'lucide-react';
 import { labById } from '@shared/lab/catalog';
+import { readLabLink } from '@shared/lab/widget';
 import type { SyncedState } from '@shared/types';
 import { t as tr } from '../../i18n';
 import { startLesson } from '../../utils/lessonActions';
@@ -12,9 +13,15 @@ const LabChapters = lazy(() => import('../books/LabChapters'));
 /** The laboratory on its own page. No account needed, so its link can be given to a class. */
 export const LabPage: React.FC<{ id?: string; onOpen: (id: string) => void; onBack: () => void; onCreatedRoom: (code: string, token: string) => void }> = ({ id, onOpen, onBack, onCreatedRoom }) => {
   const lab = id ? labById(id) : undefined;
+  // A link somebody shared opens the experiment as they had it.
+  const given = useMemo(() => (id ? readLabLink(new URLSearchParams(window.location.search).get('s')) : undefined), [id]);
   const state = useRef<SyncedState>({});
+  const of = useRef<string | undefined>(undefined);
+  if (of.current !== id) {
+    of.current = id;
+    state.current = given ?? {};
+  }
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = lab && LAB_AREAS.find((a) => a.id === lab.area);
   const start = async () => {
@@ -38,21 +45,6 @@ export const LabPage: React.FC<{ id?: string; onOpen: (id: string) => void; onBa
           <h1 className="min-w-0 flex-1 truncate text-sm font-bold">{lab ? labTitle(lab) : tr('Laboratory')}</h1>
           {lab && (
             <>
-              <button
-                type="button"
-                onClick={() =>
-                  void navigator.clipboard?.writeText(window.location.href).then(() => {
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 2000);
-                  }, () => undefined)
-                }
-                aria-label={tr('Copy link')}
-                title={tr('Copy link')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {copied ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Link2 className="h-3.5 w-3.5" />}
-                <span className="hidden sm:inline">{copied ? tr('Copied') : tr('Copy link')}</span>
-              </button>
               <button type="button" disabled={busy} onClick={() => void start()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Presentation className="h-3.5 w-3.5" />}
                 {tr('Use it in a lesson')}
@@ -67,7 +59,7 @@ export const LabPage: React.FC<{ id?: string; onOpen: (id: string) => void; onBa
           <>
             <p className="max-w-3xl text-sm text-slate-600">{labAbout(lab)}</p>
             <div className="rounded-2xl border border-slate-200 bg-white shadow-surface">
-              <LabView key={lab.id} id={lab.id} onState={(s) => (state.current = s)} />
+              <LabView key={lab.id} id={lab.id} state={given} onState={(s) => (state.current = s)} />
             </div>
             <Suspense fallback={null}><LabChapters lab={lab} /></Suspense>
           </>

@@ -1,0 +1,345 @@
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, Camera, Check as CheckIcon, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, X } from 'lucide-react';
+import { SETUPS, type Setup } from '@shared/lab/setups';
+import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } from '@shared/lab/measure';
+import { splitLabState, writeLabLink } from '@shared/lab/widget';
+import type { SyncedState } from '@shared/types';
+import { getLang, t as tr } from '../../i18n';
+import { Bench, C, LabButton, Plot, Stage, num, type LabProps } from './kit';
+
+/**
+ * The tool bar every experiment gets: ready and saved set-ups, results hidden until the class has
+ * guessed, slow motion, a sentence for the class, a table of measurements with its graph, a picture
+ * and a link. What it sets travels with the experiment's own settings, so the class sees it too.
+ */
+const lang = getLang() === 'el' ? 'el' : 'en';
+const comma = lang === 'el';
+const RATES = [0.25, 0.5, 1, 2];
+
+type Panel = 'setups' | 'ask' | null;
+interface Saved { name: string; v: SyncedState }
+
+const savedKey = (id: string) => `lumina.lab.setups.${id}`;
+function readSaved(id: string): Saved[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(savedKey(id)) || '[]') as unknown;
+    return Array.isArray(list) ? (list as Saved[]).filter((s) => s && typeof s.name === 'string' && s.v && typeof s.v === 'object').slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
+
+function download(name: string, blob: Blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/** The picture of the experiment as a PNG, twice its drawn size. */
+async function picture(svg: SVGSVGElement): Promise<Blob | null> {
+  const box = svg.viewBox.baseVal;
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  copy.setAttribute('width', String(box.width * 2));
+  copy.setAttribute('height', String(box.height * 2));
+  copy.style.fontFamily = 'Inter, "Segoe UI", Roboto, Arial, sans-serif';
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = box.width * 2;
+  canvas.height = box.height * 2;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((done) => canvas.toBlob(done, 'image/png'));
+}
+
+const tool = (on: boolean) =>
+  `inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+    on ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-100'
+  }`;
+
+/** The measurements, and a graph of any one against any other. */
+const Measurements: React.FC<{ table: Table; onChange?: (t: Table) => void; title: string }> = ({ table, onChange, title }) => {
+  const cols = useMemo(() => columns(table, comma), [table]);
+  const [axes, setAxes] = useState<[string, string]>(['', '']);
+  const [line, setLine] = useState(false);
+  // What stayed the same is said once, under the table.
+  const shown = table.rows.length > 1 ? cols.filter((c) => !c.same) : cols;
+  const fixed = table.rows.length > 1 ? cols.filter((c) => c.same && c.texts[0]) : [];
+  const numeric = cols.filter((c) => c.numeric && !c.same);
+  const x = numeric.find((c) => c.name === axes[0]) ?? numeric[0];
+  const y = numeric.find((c) => c.name === axes[1]) ?? numeric.find((c) => c !== x && c.name !== 't') ?? numeric[1];
+  const points = x && y ? x.values.map((v, i) => [v, y.values[i]] as [number | null, number | null]).filter((p): p is [number, number] => p[0] !== null && p[1] !== null) : [];
+  const range = (vs: number[]): [number, number] => {
+    const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
+    const pad = (hi - lo || 1) * 0.08;
+    return [lo < 0 ? lo - pad : 0, hi > 0 ? hi + pad : 0];
+  };
+  const best = line ? fitLine(points) : null;
+  const pick = (i: 0 | 1, now?: string) => (
+    <label className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-700">
+      {i ? 'y' : 'x'}
+      <select value={now} onChange={(e) => setAxes(i ? [x!.name, e.target.value] : [e.target.value, y!.name])} className="h-8 min-w-0 max-w-[190px] rounded-lg border border-slate-200 bg-white px-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        {numeric.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <section className="space-y-3 border-t border-slate-200 p-3" data-lab-table>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex-1 text-sm font-semibold text-slate-900">{tr('Measurements')}</h3>
+        <LabButton onClick={() => download(`${title}.csv`, new Blob([toCsv(table, comma)], { type: 'text/csv;charset=utf-8' }))}><Download className="h-3.5 w-3.5" />{tr('For a spreadsheet')}</LabButton>
+        {onChange && <LabButton onClick={() => onChange({ cols: [], rows: [] })}><Trash2 className="h-3.5 w-3.5" />{tr('Clear the table')}</LabButton>}
+      </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 max-w-full flex-1 basis-[300px] overflow-x-auto">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr>
+                <th className="border-b border-slate-300 py-1.5 pr-2 text-left font-medium text-slate-500">{tr('No.')}</th>
+                {shown.map((c) => <th key={c.name} className="border-b border-slate-300 px-2 py-1.5 text-right font-semibold text-slate-800">{c.name}{c.unit && <span className="font-normal text-slate-500"> ({c.unit})</span>}</th>)}
+                {onChange && <th className="border-b border-slate-300" />}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((_, i) => (
+                <tr key={i} className="border-b border-slate-100">
+                  <td className="py-1 pr-2 text-slate-500">{i + 1}</td>
+                  {shown.map((c) => <td key={c.name} className="px-2 py-1 text-right font-mono tabular-nums text-slate-900">{c.values[i] !== null ? num(c.values[i]!, 4) : c.texts[i]}</td>)}
+                  {onChange && (
+                    <td className="w-8 text-right">
+                      <button type="button" aria-label={tr('Delete measurement {n}', { n: i + 1 })} onClick={() => onChange({ ...table, rows: table.rows.filter((__, k) => k !== i) })} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"><X className="h-3.5 w-3.5" /></button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {fixed.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-slate-600">{tr('The same in all:')} {fixed.map((c) => `${c.name} ${c.texts[0]}`).join(' · ')}</p>}
+        </div>
+        {x && y && points.length > 1 && (
+          <div className="min-w-0 flex-1 basis-[300px] space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {pick(1, y.name)}
+              {pick(0, x.name)}
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700"><input type="checkbox" checked={line} onChange={(e) => setLine(e.target.checked)} className="h-4 w-4 accent-indigo-600" />{tr('Best straight line')}</label>
+            </div>
+            <Stage w={440} h={270} label={tr('Graph of the measurements')}>
+              <Plot size={[440, 268]} x={range(points.map((p) => p[0]))} y={range(points.map((p) => p[1]))} xLabel={`${x.name}${x.unit ? ` (${x.unit})` : ''}`} yLabel={`${y.name}${y.unit ? ` (${y.unit})` : ''}`} lines={best ? [{ f: (q) => best.at0 + best.slope * q, color: C.amber, width: 2 }] : []} dots={points.map((p) => ({ x: p[0], y: p[1], color: C.indigo }))} />
+            </Stage>
+            {best && <p className="text-xs text-slate-700">{tr('Slope {m}, meets the y axis at {b}. Fit r² = {r}.', { m: num(best.slope, 4), b: num(best.at0, 4), r: num(best.r2, 3) })}</p>}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: React.ComponentType<LabProps>; loading: React.ReactNode }> = ({ id, title, Screen, loading, state, onState, following }) => {
+  const incoming = splitLabState(state);
+  const [epoch, setEpoch] = useState(0);
+  const now = useRef(epoch);
+  now.current = epoch;
+  const start = useRef(incoming.own);
+  const own = useRef(incoming.own);
+  const [kept, setKept] = useState(incoming.bench);
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
+  const [panel, setPanel] = useState<Panel>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved[]>(() => readSaved(id));
+  const [name, setName] = useState('');
+  const [uses, setUses] = useState({ time: false, readings: false });
+  const root = useRef<HTMLDivElement>(null);
+  const out = useRef(onState);
+  out.current = onState;
+
+  // A student who follows: whatever the teacher has. Left alone, they go on from there.
+  if (following) {
+    start.current = incoming.own;
+    own.current = incoming.own;
+  }
+  const was = useRef(following);
+  const last = useRef(incoming.bench);
+  if (following) last.current = incoming.bench;
+  useEffect(() => {
+    if (was.current && !following) {
+      keptRef.current = last.current;
+      setKept(last.current);
+      out.current?.({ ...own.current, ...last.current });
+    }
+    was.current = following;
+  }, [following]);
+  const bench = following ? incoming.bench : kept;
+
+  useEffect(() => {
+    if (!said) return;
+    const timer = window.setTimeout(() => setSaid(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [said]);
+
+  const emit = () => out.current?.({ ...own.current, ...keptRef.current });
+  const keep = (patch: SyncedState) => {
+    const next = { ...keptRef.current, ...patch };
+    for (const k of Object.keys(next)) if (next[k] === '' || next[k] === false || (k === '_rate' && next[k] === 1)) delete next[k];
+    keptRef.current = next;
+    setKept(next);
+    emit();
+  };
+  const fromScreen = useCallback((next: SyncedState) => {
+    // The screen being replaced sends its last settings as it leaves: those are not wanted any more.
+    if (now.current !== epoch) return;
+    own.current = splitLabState(next).own;
+    out.current?.({ ...own.current, ...keptRef.current });
+  }, [epoch]);
+  /** Starts the experiment again with these settings. */
+  const apply = (v: SyncedState, ask = '') => {
+    start.current = v;
+    own.current = v;
+    now.current = epoch + 1;
+    setEpoch(epoch + 1);
+    keep({ _ask: ask, _hide: Boolean(ask) });
+    setPanel(null);
+  };
+
+  const hidden = bench._hide === true;
+  const rate = RATES.includes(bench._rate as number) ? (bench._rate as number) : 1;
+  const ask = typeof bench._ask === 'string' ? bench._ask.slice(0, 300) : '';
+  const table = useMemo(() => readTable(bench._rows), [bench._rows]);
+  const onUse = useCallback((what: 'time' | 'readings') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
+  const context = useMemo(() => ({ hidden, rate, onUse }), [hidden, rate, onUse]);
+
+  const record = () => {
+    const frame = root.current?.querySelector('[data-lab-frame]');
+    if (!frame) return;
+    const row: Array<[string, string]> = [];
+    frame.querySelectorAll<HTMLElement>('[data-setting]').forEach((e) => row.push([e.dataset.setting!, `${e.dataset.value ?? ''}${e.dataset.unit ? ` ${e.dataset.unit}` : ''}`]));
+    frame.querySelectorAll<HTMLElement>('[data-reading]').forEach((e) => row.push([e.dataset.reading!, e.querySelector('dd')?.textContent?.trim() ?? '']));
+    const next = addRow(table, row);
+    if (!next) return setSaid(tr('The table is full. Save it or clear it first.'));
+    keep({ _rows: writeTable(next) });
+    setSaid(tr('Measurement {n} is in the table below.', { n: next.rows.length }));
+  };
+  const takePicture = async () => {
+    const svg = root.current?.querySelector<SVGSVGElement>('[data-lab-frame] svg[role=img]');
+    const png = svg && (await picture(svg).catch(() => null));
+    if (!png) return setSaid(tr('The picture could not be made.'));
+    download(`${title}.png`, png);
+    setSaid(tr('The picture was saved to your downloads.'));
+  };
+  const copyLink = async () => {
+    const s = writeLabLink({ ...own.current, ...keptRef.current });
+    if (s === null) return setSaid(tr('These settings are too long for a link.'));
+    const url = `${window.location.origin}/?view=lab&id=${encodeURIComponent(id)}${s === 'e30' ? '' : `&s=${s}`}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setSaid(tr('Link copied. It opens the experiment exactly like this.'));
+    } catch {
+      window.prompt(tr('Copy link'), url);
+    }
+  };
+  const store = (list: Saved[]) => {
+    setSaved(list);
+    try {
+      localStorage.setItem(savedKey(id), JSON.stringify(list));
+    } catch {
+      setSaid(tr('This browser does not keep set-ups.'));
+    }
+  };
+  const save = () => {
+    const label = name.trim().slice(0, 60);
+    if (!label) return;
+    const v = { ...own.current };
+    if ('playing' in v) v.playing = false;
+    if ('t' in v) v.t = 0;
+    store([...saved.filter((s) => s.name !== label), { name: label, v }].slice(-20));
+    setName('');
+    setSaid(tr('Saved on this device: {name}', { name: label }));
+  };
+
+  const ready: Setup[] = SETUPS[id] ?? [];
+  const toggle = (p: Exclude<Panel, null>) => setPanel(panel === p ? null : p);
+  const item = 'flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+  return (
+    <div ref={root} data-lab-bench>
+      {!following && (
+        <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-2 py-1">
+          <button type="button" aria-expanded={panel === 'setups'} onClick={() => toggle('setups')} className={tool(panel === 'setups')}><SlidersHorizontal className="h-3.5 w-3.5" />{tr('Set-ups')}</button>
+          {uses.readings && <button type="button" onClick={record} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
+          {uses.readings && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
+          <button type="button" aria-expanded={panel === 'ask'} onClick={() => toggle('ask')} className={tool(panel === 'ask')}><MessageSquareText className="h-3.5 w-3.5" />{tr('Question')}</button>
+          {uses.time && (
+            <label className={tool(rate !== 1)}>
+              <Gauge className="h-3.5 w-3.5" />
+              <span className="sr-only">{tr('Speed of the experiment')}</span>
+              <select value={rate} onChange={(e) => keep({ _rate: Number(e.target.value) })} className="cursor-pointer bg-transparent font-semibold focus:outline-none">
+                {RATES.map((r) => <option key={r} value={r}>×{num(r)}</option>)}
+              </select>
+            </label>
+          )}
+          <span className="flex-1" />
+          <button type="button" onClick={() => apply({})} aria-label={tr('Starting settings')} title={tr('Starting settings')} className={tool(false)}><RotateCcw className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => void takePicture()} aria-label={tr('Save the picture')} title={tr('Save the picture')} className={tool(false)}><Camera className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => void copyLink()} aria-label={tr('Copy a link with these settings')} title={tr('Copy a link with these settings')} className={tool(false)}><Link2 className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+      <p role="status" className={said ? 'border-b border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900' : 'sr-only'}>{said}</p>
+      {!following && panel === 'setups' && (
+        <div className="space-y-3 border-b border-slate-200 bg-slate-50 p-3" data-lab-setups>
+          {ready.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ready.map((s, i) => (
+                <button key={i} type="button" onClick={() => apply({ ...s.v }, s.ask?.[lang])} className={item}>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-slate-900">{s[lang]}</span>
+                    {s.ask && <span className="mt-0.5 block text-[11px] leading-snug text-slate-600">{s.ask[lang]}</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {saved.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {saved.map((s) => (
+                <div key={s.name} className="flex items-center gap-1">
+                  <button type="button" onClick={() => apply({ ...s.v })} className={item}><Bookmark className="h-3.5 w-3.5 flex-shrink-0 text-indigo-600" /><span className="min-w-0 truncate text-xs font-semibold text-slate-900">{s.name}</span></button>
+                  <button type="button" aria-label={tr('Delete the set-up {name}', { name: s.name })} onClick={() => store(saved.filter((q) => q !== s))} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex flex-wrap items-center gap-2">
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={tr('Name for the settings you have now')} aria-label={tr('Name for the settings you have now')} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <LabButton type="submit" disabled={!name.trim()}><Plus className="h-3.5 w-3.5" />{tr('Save set-up')}</LabButton>
+          </form>
+        </div>
+      )}
+      {!following && panel === 'ask' && (
+        <form onSubmit={(e) => { e.preventDefault(); setPanel(null); }} className="flex items-start gap-2 border-b border-slate-200 bg-slate-50 p-3">
+          <textarea autoFocus rows={2} maxLength={300} value={ask} onChange={(e) => keep({ _ask: e.target.value })} placeholder={tr('What should the class guess or find? It shows above the experiment.')} aria-label={tr('Question for the class')} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <LabButton primary type="submit"><CheckIcon className="h-3.5 w-3.5" />{tr('Done')}</LabButton>
+        </form>
+      )}
+      {(ask.trim() || hidden) && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2" data-lab-ask>
+          <p className="min-w-0 flex-1 whitespace-pre-line text-sm font-medium leading-snug text-amber-950">{ask.trim() || tr('The results are hidden. What do you expect?')}</p>
+          {hidden && !following && <LabButton onClick={() => keep({ _hide: false })}><Eye className="h-3.5 w-3.5" />{tr('Show results')}</LabButton>}
+        </div>
+      )}
+      <Bench.Provider value={context}>
+        <Suspense fallback={loading}>
+          <Screen key={epoch} state={following ? incoming.own : start.current} onState={fromScreen} following={following} />
+        </Suspense>
+      </Bench.Provider>
+      {table.rows.length > 0 && <Measurements table={table} title={title} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
+    </div>
+  );
+};

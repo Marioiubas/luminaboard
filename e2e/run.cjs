@@ -22,6 +22,7 @@ const SCRIPTS = {
   restart: { seconds: 12, own: true },
   screens: { seconds: 15 },
   lab: { seconds: 10 },
+  'lab-tools': { seconds: 15 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

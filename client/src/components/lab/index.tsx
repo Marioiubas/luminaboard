@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { Atom, Calculator, Code2, Dna, FlaskConical, Loader2 } from 'lucide-react';
-import type { LabArea, LabInfo } from '@shared/lab/catalog';
+import { labById, type LabArea, type LabInfo } from '@shared/lab/catalog';
 import { getLang, t as tr } from '../../i18n';
 import type { LabProps } from './kit';
 
@@ -10,6 +10,12 @@ const maths = () => import('./maths');
 const chemistry = () => import('./chemistry');
 const biology = () => import('./biology');
 const informatics = () => import('./informatics');
+const physics2 = () => import('./physics2');
+const maths2 = () => import('./maths2');
+const chemistry2 = () => import('./chemistry2');
+const biology2 = () => import('./biology2');
+const informatics2 = () => import('./informatics2');
+const build = () => import('./build');
 
 const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => lazy(async () => ({ default: pick(await load()) }));
 
@@ -40,16 +46,48 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   sorting: one(informatics, (m) => m.SortingLab),
   search: one(informatics, (m) => m.SearchLab),
   stack: one(informatics, (m) => m.StackLab),
+  motion: one(physics2, (m) => m.MotionLab),
+  orbit: one(physics2, (m) => m.OrbitLab),
+  charges: one(physics2, (m) => m.ChargesLab),
+  magnetic: one(physics2, (m) => m.MagneticLab),
+  induction: one(physics2, (m) => m.InductionLab),
+  rolling: one(physics2, (m) => m.RollingLab),
+  photoelectric: one(physics2, (m) => m.PhotoelectricLab),
+  doppler: one(physics2, (m) => m.DopplerLab),
+  carnot: one(physics2, (m) => m.CarnotLab),
+  'circuit-builder': one(build, (m) => m.CircuitBuilderLab),
+  custom: one(build, (m) => m.CustomLab),
+  quadratic: one(maths2, (m) => m.QuadraticLab),
+  vectors: one(maths2, (m) => m.VectorsLab),
+  'linear-system': one(maths2, (m) => m.LinearSystemLab),
+  progressions: one(maths2, (m) => m.ProgressionLab),
+  statistics: one(maths2, (m) => m.StatisticsLab),
+  probability: one(maths2, (m) => m.ProbabilityLab),
+  solution: one(chemistry2, (m) => m.SolutionLab),
+  organic: one(chemistry2, (m) => m.OrganicLab),
+  calorimetry: one(chemistry2, (m) => m.CalorimetryLab),
+  buffer: one(chemistry2, (m) => m.BufferLab),
+  genetics: one(biology2, (m) => m.GeneticsLab),
+  populations: one(biology2, (m) => m.PopulationsLab),
+  immunity: one(biology2, (m) => m.ImmunityLab),
+  osmosis: one(biology2, (m) => m.OsmosisLab),
+  logic: one(informatics2, (m) => m.LogicLab),
+  binary: one(informatics2, (m) => m.BinaryLab),
+  tree: one(informatics2, (m) => m.TreeLab),
 };
 
 export const hasLabScreen = (id: string): boolean => id in SCREENS;
 
+const LabBench = lazy(() => import('./bench').then((m) => ({ default: m.LabBench })));
+
 export const LabView: React.FC<LabProps & { id: string }> = ({ id, ...props }) => {
   const Screen = SCREENS[id];
-  if (!Screen) return null;
+  const info = labById(id);
+  if (!Screen || !info) return null;
+  const loading = <div className="flex h-40 items-center justify-center text-slate-500"><Loader2 className="h-5 w-5 animate-spin" aria-label={tr('Loading…')} /></div>;
   return (
-    <Suspense fallback={<div className="flex h-40 items-center justify-center text-slate-500"><Loader2 className="h-5 w-5 animate-spin" aria-label={tr('Loading…')} /></div>}>
-      <Screen {...props} />
+    <Suspense fallback={loading}>
+      <LabBench {...props} id={id} title={labTitle(info)} Screen={Screen} loading={loading} />
     </Suspense>
   );
 };

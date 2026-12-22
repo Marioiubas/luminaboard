@@ -676,8 +676,16 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
 const SPOKEN_EQUATION = /(?:^|\s)(?:ίσον|ίσο με|ισούται με|ισούται|equals|is equal to)(?:\s|$)/i;
 export const isSpokenEquation = (text: string): boolean => SPOKEN_EQUATION.test(text) && text.split(/\s+/).length <= 14;
 
+/** «δύο μπάλες που συγκρούονται», "two carts colliding". Not «το διάγραμμα ορμής στην κρούση» or a named kind of drawing. */
+export function showsCollision(text: string): boolean {
+  const t = text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+  return /συγκρου(?:ονται|ομεν)|που (?:πεφτουν η μια|χτυπ(?:ουν|ιουνται))|collid|crash(?:ing)? into|bump(?:ing)? into/.test(t) && !/διαγραμμα|γραφ|δυναμ|βελ(?:οσ|ος|η)|diagram|graph|force|arrow|plot/.test(t);
+}
+
 export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
   if (action.kind === 'draw_diagram') {
+    // Bodies running into each other can't be shown in a still force diagram; the experiment does it.
+    if (showsCollision(action.text || '')) return { kind: 'open_lab', lab: 'collision' };
     const result = await drawDiagram({ request: action.text || '', subject });
     if (!result.spec || !result.layout) {
       // «δύο μπάλες που συγκρούονται» can't be drawn, but the laboratory shows exactly that.

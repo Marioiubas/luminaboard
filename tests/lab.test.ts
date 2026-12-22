@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../shared/lab/models';
+import { showsCollision } from '../server/ai/voiceCommandEngine';
 import { runGlossa } from '../shared/lab/glossa';
 import { LABS, findLab, labsForChapter } from '../shared/lab/catalog';
 import { LYKEIO, bookUrl, lessonChapter, sanitizeLessonChapter, searchBooks, subjectTitle } from '../shared/books';
@@ -259,17 +260,26 @@ test('experiments: found by name, and every one fits a chapter of a real book', 
     ['άνοιξε το εργαστήριο για κρούσεις', 'collision'], ['δείξε την προσομοίωση με το ελατήριο', 'oscillation'], ['βάλε το πείραμα ογκομέτρησης', 'titration'],
     ['open the projectile lab', 'projectile'], ['πείραμα οριζόντια βολή', 'projectile'], ['στοίβα και ουρά', 'stack'], ['προσομοίωση ιδανικού αερίου', 'gas'],
     ['τριγωνομετρικός κύκλος', 'unit-circle'], ['ταξινόμηση φυσαλίδας', 'sorting'], ['μετάλλαξη στο DNA', 'dna'], ['χημική ισορροπία', 'equilibrium'], ['άνοιξε το πρόγραμμα σε ΓΛΩΣΣΑ ΑΕΠΠ', 'glossa'],
+    ['φτιάξε ένα κύκλωμα', 'circuit-builder'], ['κύκλωμα με αντιστάσεις', 'circuit'], ['ηλεκτρικό πεδίο', 'charges'], ['μαγνητικό πεδίο', 'magnetic'], ['ηλεκτρομαγνητική επαγωγή', 'induction'], ['φαινόμενο Doppler', 'doppler'],
+    ['φωτοηλεκτρικό', 'photoelectric'], ['μηχανή carnot', 'carnot'], ['κύλιση σφαίρας', 'rolling'], ['δορυφόρος', 'orbit'], ['ευθύγραμμη κίνηση με επιτάχυνση', 'motion'], ['τριώνυμο', 'quadratic'], ['γραμμικά συστήματα', 'linear-system'],
+    ['διανύσματα', 'vectors'], ['γεωμετρική πρόοδος', 'progressions'], ['ρίξε ζάρια', 'probability'], ['τυπική απόκλιση', 'statistics'], ['δικό μου πείραμα', 'custom'], ['αλκοόλες', 'organic'], ['θερμιδομετρία', 'calorimetry'], ['ρυθμιστικό διάλυμα', 'buffer'],
+    ['αραίωση διαλύματος', 'solution'], ['ώσμωση', 'osmosis'], ['διασταύρωση', 'genetics'], ['εμβόλιο', 'immunity'], ['εμβόλιο και αντισώματα', 'immunity'], ['θηρευτές και θηράματα', 'populations'], ['πίνακας αληθείας', 'logic'], ['δυαδικό σύστημα', 'binary'],
+    ['δυαδικό δέντρο αναζήτησης', 'tree'], ['binary search tree', 'tree'], ['δυαδική αναζήτηση', 'search'],
   ]) assert.equal(findLab(say)?.id, id, say);
+  for (const l of LABS) for (const t of [l.title.el, l.title.en]) assert.equal(findLab(t)?.id, l.id, t);
   assert.equal(findLab('τι ώρα είναι'), null);
   const used = new Set<string>();
   for (const s of LYKEIO.subjects) for (const id of s.books) for (const c of LYKEIO.books[id].chapters ?? []) {
     for (const l of labsForChapter(s.grade, s.area, [c[0], ...(c[2] ?? []).map((x) => x[0])])) used.add(l.id);
   }
-  assert.deepEqual(LABS.map((l) => l.id).filter((id) => !used.has(id)), []);
+  // This year's maths books have no chapter on statistics; schools still ask for it.
+  assert.deepEqual(LABS.map((l) => l.id).filter((id) => !used.has(id)), ['statistics']);
 });
 
 test('things that move into each other are the collisions experiment', () => {
   assert.equal(findLab('δύο μπάλες που συγκρούονται')?.id, 'collision');
   assert.equal(findLab('two balls colliding')?.id, 'collision');
   assert.equal(findLab('ένα σπίτι με δέντρα'), null);
+  for (const say of ['δύο μπάλες που συγκρούονται', 'δυο αμαξίδια να συγκρούονται', 'two carts colliding', 'a car crashing into a wall']) assert.equal(showsCollision(say), true, say);
+  for (const say of ['το διάγραμμα δυνάμεων σε δύο σώματα που συγκρούονται', 'δύο μπάλες', 'graph of momentum of colliding balls', 'ένα κεκλιμένο επίπεδο']) assert.equal(showsCollision(say), false, say);
 });

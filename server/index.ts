@@ -156,8 +156,9 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
   console.warn(`[cors] refused ${req.method} ${req.path}: ${err.message.slice(0, 200)}`);
   res.status(403).json({ error: 'This website may not use this server.' });
 });
-app.use(express.json({ limit: '15mb' }));
+// Before the body is read, so that a body that can't be read is answered in the reader's language too.
 app.use(translateResponses);
+app.use(express.json({ limit: '15mb' }));
 app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
 
@@ -2327,6 +2328,9 @@ if (fs.existsSync(path.join(distDir, 'index.html'))) {
 const server = http.createServer(app);
 const wss = attachWebSocketServer(server);
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not found.' });
+});
 app.use(answerRequestErrors);
 
 server.listen(PORT, '0.0.0.0', () => {
