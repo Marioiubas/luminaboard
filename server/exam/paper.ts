@@ -1,0 +1,170 @@
+/** Puts a paper together from a subject, a number and what to cover; marks what was handed in. */
+import { createHash } from 'node:crypto';
+import { NATIONAL_EXAMS, examPaperOf } from '../../shared/curriculum/index';
+import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
+import { examPlace, type ExamPlace } from '../../shared/exam/places';
+import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
+import { judgeGlossa } from '../lab/glossaJudge';
+import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './economics';
+import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
+import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
+import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
+import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
+
+type Part = 'Α' | 'Β' | 'Γ' | 'Δ';
+type Single = { at: string; make: (r: Rand) => MadeQuestion };
+interface Bank { parts: Record<Part, Maker[]>; statements: Statement[]; singles: Single[] }
+
+const PARTS: Part[] = ['Α', 'Β', 'Γ', 'Δ'];
+const maths: Bank = { parts: MATHS, statements: MATHS_TF, singles: MATHS_THEORY.map((m) => ({ at: m.item.at as string, make: () => ({ items: [m] }) })) };
+const physics: Bank = { parts: PHYSICS, statements: PHYSICS_TF, singles: [...PHYSICS_REASONS, ...PHYSICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
+const economics: Bank = {
+  parts: ECONOMICS_EXAM, statements: ECONOMICS_TF,
+  singles: [...ECONOMICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) })), ...ESSAYS.map((e) => ({ at: e.at, make: () => ({ items: [written({ at: e.at, marks: 25, ask: e.ask, criteria: e.criteria })] }) }))],
+};
+const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, singles: INFORMATICS_SINGLES };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics };
+export const EXAM_BANKS = BANKS;
+
+/** A paper with its answers. Stays on the server. */
+export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key: Key; answer: string; how?: string }> }
+
+const refsOf = (q: MadeQuestion) => q.items.flatMap((m) => m.item.at);
+
+/** The sections there are questions for, in the order of the decision; one it does not name is left out. */
+export function examSections(subjectId: string): Array<ExamPlace & { questions: number }> {
+  const bank = BANKS[subjectId];
+  if (!bank) return [];
+  const count = new Map<string, number>();
+  const add = (ref: string) => count.set(ref, (count.get(ref) ?? 0) + 1);
+  bank.statements.forEach((s) => add(s.at));
+  bank.singles.forEach((s) => add(s.at));
+  for (const p of PARTS.slice(1)) bank.parts[p].forEach((m) => m.at.forEach(add));
+  const natural = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+  return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
+}
+
+const marksOf = (q: MadeQuestion) => q.items.reduce((s, m) => s + m.item.marks, 0);
+
+/** Makes a question of which every part is examined; tries again with other choices when one is not. */
+function makeOpen(r: Rand, subjectId: string, from: Array<{ make: (r: Rand) => MadeQuestion }>): MadeQuestion | null {
+  for (let i = 0; i < 60 && from.length; i++) {
+    const q = r.pick(from).make(r);
+    if (refsOf(q).every((ref) => examPlace(subjectId, ref))) return q;
+  }
+  return null;
+}
+
+function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQuestion[] {
+  if (!examPlace(subjectId, ref)) return [];
+  const out: MadeQuestion[] = [];
+  const statements = bank.statements.filter((s) => s.at === ref);
+  if (statements.length) out.push({ items: [truth(r, statements, Math.min(5, statements.length) * 2, Math.min(5, statements.length))] });
+  const take = (from: Single[], n: number) => r.mix(from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s]); if (q) out.push(q); });
+  take(bank.singles.filter((s) => s.at === ref), 2);
+  const makers = PARTS.slice(1).flatMap((p) => bank.parts[p]).filter((m) => m.at.includes(ref) && m.id !== 'physics-B' && m.id !== 'economics-B' && !m.id.startsWith('informatics'));
+  take(makers.map((m) => ({ at: ref, make: m.make })), 2);
+  return out;
+}
+
+export const isScope = (subjectId: string, scope: string): boolean => scope === 'full' || PARTS.includes(scope as Part) || examSections(subjectId).some((s) => s.ref === scope);
+
+/** Null when we have no questions for it. */
+export function makePaper(subjectId: string, seed: number, scope = 'full'): ExamPaperMade | null {
+  const bank = BANKS[subjectId];
+  const form = examPaperOf(subjectId);
+  if (!bank || !form || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
+  const made: Array<{ id: string; q: MadeQuestion }> = [];
+  if (scope === 'full' || PARTS.includes(scope as Part)) {
+    for (const [i, p] of PARTS.entries()) {
+      if (scope !== 'full' && scope !== p) continue;
+      // Each part has its own numbers, so Θέμα Γ of paper 12 is the same alone and in the whole paper.
+      const q = makeOpen(new Rand(seed * 8 + i), subjectId, bank.parts[p]);
+      if (!q) return null;
+      made.push({ id: p, q });
+    }
+  } else {
+    practice(new Rand(seed * 8 + 5), subjectId, bank, scope).forEach((q, i) => made.push({ id: String(i + 1), q }));
+  }
+  if (!made.length) return null;
+
+  const keys: ExamPaperMade['keys'] = {};
+  const questions: ExamQuestion[] = made.map(({ id, q }) => {
+    let k = 0;
+    const items = q.items.map((m, i) => {
+      if (!m.tied) k++;
+      const half = m.tied ? 'β' : q.items[i + 1]?.tied ? 'α' : '';
+      const own = `${id}${/\d/.test(id) ? (q.items.length > 1 ? `.${k}` : '') : k}${half}`;
+      keys[own] = { key: m.key, answer: m.answer, ...(m.how ? { how: m.how } : {}) };
+      return { id: own, ...m.item };
+    });
+    return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), items };
+  });
+  const marks = questions.reduce((s, q) => s + q.marks, 0);
+  const minutes = scope === 'full' ? NATIONAL_EXAMS.minutes : Math.max(5, Math.round((marks * NATIONAL_EXAMS.minutes) / 100));
+  const rev = createHash('sha256').update(JSON.stringify(questions)).digest('hex').slice(0, 12);
+  return { view: { subjectId, subject: form.name, year: NATIONAL_EXAMS.examYear, seed, scope, minutes, marks, questions, rev }, keys };
+}
+
+/* ---------- Marking ---------- */
+
+const LETTERS = 'αβγδεζη';
+const share = (max: number, right: number, of: number) => Math.round(((max * right) / of) * 100) / 100;
+const textOf = (a: ExamAnswer | undefined) => (typeof a === 'string' ? a.trim().slice(0, 6000) : typeof a === 'number' ? String(a) : '');
+const listOf = (a: ExamAnswer | undefined, n: number) => Array.from({ length: n }, (_, i) => (Array.isArray(a) && Number.isInteger(a[i]) ? (a[i] as number) : null));
+
+function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQuestion['items'][number], said: ExamAnswer | undefined, seed: number): ItemMark {
+  const { key } = made;
+  const base = { id: item.id, max, answer: made.answer, ...(made.how ? { how: made.how } : {}) };
+  const whole = (ok: boolean | null): ItemMark => (ok === null ? { ...base, got: 0, state: 'hand', note: 'unread' } : { ...base, got: ok ? max : 0, state: ok ? 'right' : 'wrong' });
+  const lines = (got: Array<number | null>, want: number[]): ItemMark => {
+    const right = want.map((w, i) => got[i] === w);
+    const n = right.filter(Boolean).length;
+    return { ...base, got: share(max, n, want.length), state: got.every((g) => g === null) ? 'blank' : n === want.length ? 'right' : n ? 'part' : 'wrong', lines: right };
+  };
+  const text = textOf(said);
+  switch (key.k) {
+    case 'choice': {
+      const i = typeof said === 'number' ? said : null;
+      return i === null ? { ...base, got: 0, state: 'blank', answer: `${LETTERS[key.right]}. ${made.answer}` } : { ...whole(i === key.right), answer: `${LETTERS[key.right]}. ${made.answer}` };
+    }
+    case 'truth': return { ...lines(listOf(said, key.right.length), key.right.map(Number)), answer: key.right.map((x, i) => `${LETTERS[i]}. ${x ? 'Σωστό' : 'Λάθος'}`).join(' · '), why: key.why };
+    case 'match': return { ...lines(listOf(said, key.right.length), key.right), answer: key.right.map((x, i) => `${i + 1} – ${LETTERS[x]}`).join(' · ') };
+    case 'written': return { ...base, got: 0, state: 'hand', criteria: key.criteria };
+  }
+  if (!text) return { ...base, got: 0, state: 'blank' };
+  switch (key.k) {
+    case 'number': return whole(sameNumber(text, key.v, key.tol, item.unit));
+    case 'formula': return whole(sameFormula(text, key.src));
+    case 'set': return whole(sameSet(text, key.v, key.loose));
+    case 'numbers': {
+      const got = readNumbers(text);
+      if (!got) return whole(null);
+      if (got.length === key.v.length && got.every((g, i) => g === key.v[i])) return whole(true);
+      // Marks up to the first slip, as in a table of values.
+      const slip = got.findIndex((g, i) => g !== key.v[i]);
+      const n = slip < 0 ? Math.min(got.length, key.v.length) : slip;
+      const part = Math.min(max - 1, Math.floor((max * n) / key.v.length));
+      return { ...base, got: part, state: part ? 'part' : 'wrong' };
+    }
+    case 'code': {
+      if (text === item.task!.starter.trim()) return { ...base, got: 0, state: 'blank' };
+      const m = judgeGlossa(item.task!.id, text, seed);
+      if (!m) return whole(null);
+      if (m.ok) return { ...whole(true), note: 'tests', tests: [m.passed, m.total] };
+      if (m.problem?.kind === 'syntax') return { ...base, got: 0, state: 'wrong', note: 'syntax', tests: [0, m.total] };
+      // A program that gets a few cases right by luck is not half a program.
+      if (m.passed * 2 < m.total) return { ...base, got: 0, state: 'wrong', note: 'tests', tests: [m.passed, m.total] };
+      // Right results in a way the question rules out are worth half.
+      const used = m.problem?.kind === 'must' || m.problem?.kind === 'mustNot';
+      const got = Math.floor((max * m.passed) / m.total / (used ? 2 : 1));
+      return { ...base, got, state: got ? 'part' : 'wrong', note: 'tests', tests: [m.passed, m.total] };
+    }
+  }
+}
+
+export function markPaper(paper: ExamPaperMade, answers: ExamAnswers): ExamResult {
+  const marks = paper.view.questions.flatMap((q) => q.items.map((item) => markOne(item.marks, paper.keys[item.id], item, Object.hasOwn(answers, item.id) ? answers[item.id] : undefined, paper.view.seed)));
+  const hand = marks.filter((m) => m.state === 'hand').reduce((s, m) => s + m.max, 0);
+  return { marks, got: Math.round(marks.reduce((s, m) => s + m.got, 0) * 100) / 100, max: paper.view.marks, hand };
+}

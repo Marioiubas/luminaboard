@@ -1,0 +1,101 @@
+/**
+ * Mock exams. A paper is made on the server from a subject and a number, so the same number gives
+ * the same paper to a whole class. What is here is what a student may see; the answers stay on the
+ * server until the paper is handed in.
+ *
+ * No question is written by an AI. Each one comes with an answer the app worked out itself, or, for
+ * proofs and explanations, with a list of what the answer must contain for a person to mark.
+ */
+export type ExamItemKind =
+  | 'choice' // one of the options
+  | 'truth' // Σωστό or Λάθος for each statement
+  | 'match' // each left line to one of the right
+  | 'number'
+  | 'numbers' // several numbers, e.g. what a program writes
+  | 'formula'
+  | 'set' // intervals
+  | 'code' // a program in ΓΛΩΣΣΑ
+  | 'written'; // on paper, marked by a person
+
+export interface ExamItem {
+  id: string;
+  marks: number;
+  /** Where in the examined material: book and paragraph, e.g. `2433/2.6`; one for each statement in `truth`. */
+  at: string | string[];
+  ask: string;
+  kind: ExamItemKind;
+  options?: string[];
+  statements?: string[];
+  left?: string[];
+  right?: string[];
+  unit?: string;
+  /** Written before the field: «y =». */
+  label?: string;
+  task?: { id: string; sample: { input: string[]; output: string[] }; starter: string };
+}
+
+export interface ExamQuestion {
+  /** «Α», «Β», … or a number in practice on one section. */
+  id: string;
+  marks: number;
+  stem?: string;
+  /** A program or a table that goes with it, in fixed-width letters. */
+  code?: string;
+  items: ExamItem[];
+}
+
+/** full: the whole paper; Α, Β, Γ, Δ: one part; a place like `2433/2.6`: practice on that section. */
+export type ExamScope = string;
+
+export interface ExamPaperView {
+  subjectId: string;
+  subject: string;
+  year: number;
+  seed: number;
+  scope: ExamScope;
+  minutes: number;
+  marks: number;
+  questions: ExamQuestion[];
+  /** Changes when the questions do: an old paper is not marked with new answers. */
+  rev: string;
+}
+
+export type ExamAnswer = string | number | Array<number | null>;
+export type ExamAnswers = Record<string, ExamAnswer>;
+
+export type ItemState = 'right' | 'part' | 'wrong' | 'blank' | 'hand';
+export interface ItemMark {
+  id: string;
+  max: number;
+  /** For `hand` the marks wait for a person. */
+  got: number;
+  state: ItemState;
+  /** The answer, and how it comes out. */
+  answer: string;
+  how?: string;
+  /** For a person: what to look for and what each is worth. */
+  criteria?: Array<{ text: string; marks: number }>;
+  /** `truth` and `match`: which lines were right. */
+  lines?: boolean[];
+  /** Why each statement holds or not. */
+  why?: string[];
+  note?: 'unread' | 'syntax' | 'tests';
+  tests?: [passed: number, total: number];
+}
+
+export interface SectionScore {
+  at: string;
+  got: number;
+  max: number;
+}
+
+export interface ExamResult {
+  marks: ItemMark[];
+  /** Checked by the app, and still waiting for a person. */
+  got: number;
+  max: number;
+  hand: number;
+}
+
+/** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079'];

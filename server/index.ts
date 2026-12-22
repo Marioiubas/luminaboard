@@ -68,6 +68,8 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
+import { EXAM_BANKS, examSections, makePaper, markPaper } from './exam/paper';
+import type { ExamAnswers } from '../shared/exam/types';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -432,6 +434,24 @@ app.post('/api/lab/glossa/check', (req, res) => {
   const mark = judgeGlossa(body.task, body.code);
   if (!mark) return res.status(404).json({ error: 'This exercise doesn’t exist.' });
   res.json(mark);
+});
+
+/** Practice papers. The answers stay here until the paper is handed in. */
+app.get('/api/exam/subjects', (_req, res) => {
+  res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, sections: examSections(id) })) });
+});
+app.get('/api/exam/paper', (req, res) => {
+  const { subject, seed, scope } = req.query;
+  const made = typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
+  if (!made) return res.status(404).json({ error: 'There is no such paper.' });
+  res.json(made.view);
+});
+app.post('/api/exam/mark', (req, res) => {
+  const body = (req.body || {}) as { subject?: unknown; seed?: unknown; scope?: unknown; rev?: unknown; answers?: unknown };
+  const made = typeof body.subject === 'string' && Object.hasOwn(EXAM_BANKS, body.subject) && typeof body.scope === 'string' ? makePaper(body.subject, Number(body.seed), body.scope) : null;
+  if (!made) return res.status(404).json({ error: 'There is no such paper.' });
+  if (body.rev !== made.view.rev) return res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' });
+  res.json(markPaper(made, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
 });
 
 /** Lays out a diagram description without AI (ready-made diagrams, edits, tests). */

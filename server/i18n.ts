@@ -10,6 +10,8 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'There is no such paper.': 'Δεν υπάρχει τέτοιο διαγώνισμα.',
+  'The questions of this paper have changed since you started. Start it again.': 'Τα θέματα του διαγωνίσματος άλλαξαν από τότε που αρχίσατε. Ξεκινήστε το από την αρχή.',
   'The server is still loading saved data. Try again in a minute.': 'Ο διακομιστής φορτώνει ακόμη τα αποθηκευμένα δεδομένα. Δοκιμάστε ξανά σε ένα λεπτό.',
   'The question bank is empty. Add questions first.': 'Η τράπεζα ερωτήσεων είναι άδεια. Προσθέστε πρώτα ερωτήσεις.',
   'These questions have no answer choices. Pick multiple-choice or true/false questions.': 'Αυτές οι ερωτήσεις δεν έχουν επιλογές απάντησης. Επιλέξτε ερωτήσεις πολλαπλής επιλογής ή σωστό/λάθος.',

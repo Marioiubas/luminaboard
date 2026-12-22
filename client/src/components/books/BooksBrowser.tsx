@@ -4,6 +4,7 @@ import {
   GRADE_NAMES, LYKEIO, TRACK_NAMES, bookUrl, lessonChapter, pdfUrl, searchBooks, subjectById, subjectTitle,
   type LessonChapter, type LykeioGrade, type LykeioSubject, type LykeioTrack,
 } from '@shared/books';
+import { EXAM_SUBJECTS } from '@shared/exam/types';
 import { labsForChapter } from '@shared/lab/catalog';
 import { NATIONAL_EXAMS, decisionOf, examPaperOf, syllabusAt, syllabusOf, type SyllabusAnswer } from '@shared/curriculum';
 import { getLang, t as tr } from '../../i18n';
@@ -49,6 +50,7 @@ const ExamPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
         {paper.parts.map((p) => <li key={p.id}><b>{tr('Part {id}', { id: p.id })}</b> ({tr('{n} marks', { n: p.marks })}): {p.kind}. {tr('In recent papers: {text}', { text: p.items })}</li>)}
         {paper.notes && <li>{paper.notes}</li>}
         <li className="flex flex-wrap gap-x-3">
+          {EXAM_SUBJECTS.includes(subjectId) && <a href={`/?view=exam&id=${subjectId}`} className="font-semibold text-indigo-700 hover:underline">{tr('Write a practice paper')}</a>}
           {[paper.amended, NATIONAL_EXAMS.form, NATIONAL_EXAMS.timetable].map((x) => x && <a key={x.ref} href={x.url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">{x.ref}</a>)}
         </li>
       </ul>
