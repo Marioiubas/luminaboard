@@ -116,16 +116,18 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
         reply?: string;
         guidingQuestion?: string;
         guardrailTriggered?: boolean;
+        sources?: TutorMessage['sources'];
       };
       const fullReply = [
         data.reply || t('Let’s look at the core variables on the board together.'),
-        data.guidingQuestion ? `\n\nCheck-in: ${data.guidingQuestion}` : '',
+        data.guidingQuestion ? `\n\n${data.guidingQuestion}` : '',
       ].join('');
       onAddMessage({
         id: `tm-${Math.random().toString(36).slice(2, 9)}`,
         role: 'tutor',
         text: fullReply,
         createdAt: Date.now(),
+        sources: data.sources,
       });
     } catch {
       onAddMessage({
@@ -225,6 +227,11 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
                 />
               )}
               <div className="whitespace-pre-wrap">{renderRichMathText(m.text)}</div>
+              {m.sources?.length ? (
+                <p className="text-xs text-slate-600" data-tutor-sources>
+                  {t('From your teacher’s files:')} {m.sources.map((s) => (s.page ? `${s.title}, ${t('p. {n}', { n: s.page })}` : s.title)).join(' · ')}
+                </p>
+              ) : null}
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <span
                   className={`font-mono text-[11px] tabular-nums ${

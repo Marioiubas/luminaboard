@@ -33,3 +33,6 @@ The same slip in two different exercises or more is listed with the exercises.
 ## Privacy
 
 Papers and slips stay in the student's browser (`lumina-exam-log`, `lumina-slips`). A solution typed on this page is checked in the browser and is not sent anywhere.
+
+
+The tutor inside a lesson can also answer from [the teacher's own files](teacher-files.md), with the page.

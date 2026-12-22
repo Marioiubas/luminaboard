@@ -1,3 +1,4 @@
+import type { LibraryRef } from './library';
 import type { LessonChapter } from './books/types';
 import type { PagesLiteMessage } from './pageSync';
 import type { LabAct, LabChange, LabVoice } from './lab/voice';
@@ -569,6 +570,8 @@ export interface TutorMessage {
   text: string;
   createdAt: number;
   thumbnail?: string;
+  /** The teacher's files the answer leans on. */
+  sources?: LibraryRef[];
 }
 
 export interface RoomSummary {

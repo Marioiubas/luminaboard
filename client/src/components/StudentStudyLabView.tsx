@@ -1483,7 +1483,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                           >
                             {stepGradeResult.firstDivergenceStep
                               ? tr('Check Step {firstDivergenceStep}', { firstDivergenceStep: stepGradeResult.firstDivergenceStep })
-                              : stepGradeResult.overallStatus.replace('_', ' ')}
+                              : stepGradeResult.overallStatus === 'needs_fix' ? tr('Needs a fix') : tr('Not finished')}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-slate-700 leading-snug">
@@ -1525,7 +1525,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                                   : 'text-rose-700'
                               }`}
                             >
-                              {st.status === 'correct' ? tr('OK') : st.status}
+                              {st.status === 'correct' ? tr('OK') : st.status === 'warning' ? tr('Careful') : tr('Mistake')}
                             </span>
                           </div>
                           <div className="mt-0.5 text-slate-600 leading-snug">

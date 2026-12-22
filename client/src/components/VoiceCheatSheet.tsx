@@ -87,6 +87,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, who hasn’t voted yet?'), does: t('Answers from the board and the class, on screen') },
       { say: t('Lumina, who got question 2 wrong?'), does: t('Looks up quiz results, mini-boards, attendance, what you said') },
       { say: t('Lumina, go to the slide about momentum'), does: t('Finds the slide by what is on it') },
+      { say: t('Lumina, what do my notes say about momentum?'), does: t('Answers from your own files, with the page') },
       { say: t('Lumina, what did they vote?'), does: t('Poll results, questions, time per slide, constants') },
       { say: t('Lumina, remember that this class struggles with vectors'), does: t('Kept for future lessons (never students’ names)') },
       { say: t('Lumina, note that this will be in the exam'), does: t('Adds it to the lesson notes') },
