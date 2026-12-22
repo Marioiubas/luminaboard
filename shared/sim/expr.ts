@@ -234,3 +234,15 @@ export function constant(n: Node): number | null {
   if (n.k === 'op' && n.op === '/') { const a = constant(n.a), b = constant(n.b); return a === null || b === null ? null : a / b; }
   return null;
 }
+
+/** Plain numbers a formula multiplies or divides by (`100*x`, `x/100`). */
+export function scalesIn(n: Node, out: number[] = []): number[] {
+  if (n.k === 'neg') scalesIn(n.a, out);
+  else if (n.k === 'call') n.args.forEach((a) => scalesIn(a, out));
+  else if (n.k === 'op') {
+    if (n.op === '*' || n.op === '/') for (const side of [n.a, n.b]) { const v = constant(side); if (v) out.push(Math.abs(v)); }
+    scalesIn(n.a, out);
+    scalesIn(n.b, out);
+  }
+  return out;
+}

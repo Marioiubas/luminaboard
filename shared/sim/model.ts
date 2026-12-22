@@ -1,4 +1,4 @@
-import { ID, SimError, compile, constant, dimsOf, isTaken, namesIn, parse, readUnit, sameDims, showDims, type Dims, type Node, type SimUnit } from './expr';
+import { ID, SimError, compile, constant, dimsOf, isTaken, namesIn, parse, readUnit, sameDims, scalesIn, showDims, type Dims, type Node, type SimUnit } from './expr';
 import { MAX, say, type SimSpec, type SweepView } from './spec';
 
 /**
@@ -69,6 +69,49 @@ export class SimModel {
       const a = this.dims(this.formula(c.expr, 'check'));
       if (c.equals !== undefined && a) this.fits(this.formula(c.equals, 'check'), a, 'check');
     }
+    const slips = this.convertedByHand();
+    if (slips.length) throw new SimError(slips.slice(0, 6).join('; '));
+  }
+
+  /**
+   * Formulas that turn units by hand. Every quantity is already in base units inside a formula (20 % is
+   * 0.2, 5 km is 5000), so `f/100` with f in % is a hundred times too small. The units still fit and an
+   * energy check still holds, so nothing else would notice.
+   */
+  private convertedByHand(): string[] {
+    const { spec } = this;
+    const out: string[] = [];
+    const near = (a: number, b: number) => Math.abs(a / b - 1) < 1e-6;
+    const look = (src: string, where: string, unit?: string, over?: { id: string; unit?: string }) => {
+      const f = this.formula(src, where, over?.id);
+      const own = readUnit(unit).factor;
+      const plain = constant(f.node);
+      if (plain !== null) {
+        // "100" for a quantity in % is 10000 %.
+        if (own !== 1 && Object.keys(readUnit(unit).dims).length === 0 && Math.abs(plain / own) >= 200) out.push(`${where}: a plain ${plain} here means ${+(plain / own).toPrecision(4)} ${unit}, as formulas are in base units. Make it a const with unit "${unit}"`);
+        return;
+      }
+      const units: Array<[string, number]> = [...namesIn(f.node)].map((n) => [n === over?.id ? `${n} (${over.unit})` : n, n === over?.id ? readUnit(over.unit).factor : this.unit.get(n)!.factor]);
+      if (unit) units.push([`the result (${unit})`, own]);
+      for (const by of scalesIn(f.node)) {
+        const hit = units.find(([, k]) => k !== 1 && (near(by, k) || near(by, 1 / k) || (near(k, Math.PI / 180) && by === 180)));
+        if (hit) { out.push(`${where}: "${src}" converts ${hit[0]} by hand with ${by}. Leave that number out: values in formulas are already in base units (20 % is 0.2, 5 km is 5000 m) and the app turns the result into its unit. If ${by} is a real quantity, make it a const`); break; }
+      }
+    };
+    for (const s of spec.state ?? []) { look(s.start, `start of ${s.id}`, s.unit); look(s.rate, `rate of ${s.id}`); }
+    for (const o of spec.outputs) look(o.expr, `result ${o.id}`, o.unit);
+    for (const view of spec.views) {
+      if (view.kind === 'time') for (const c of view.curves) look(c.expr, 'graph', view.y.unit);
+      else if (view.kind === 'sweep') {
+        for (const c of view.curves) look(c.expr, 'curve', view.y.unit, view.over);
+        for (const p of view.points ?? []) { look(p.x, 'point', view.over.unit); look(p.y, 'point', view.y.unit); }
+      } else for (const it of view.items) {
+        const at = it.kind === 'dot' || it.kind === 'arrow' ? [it.x, it.y] : it.kind === 'box' ? [it.x, it.y, it.w, it.h] : [it.x1, it.y1, it.x2, it.y2];
+        for (const e of at) look(e, 'drawing');
+      }
+    }
+    for (const c of spec.checks ?? []) for (const e of [c.expr, c.equals]) if (e !== undefined) look(e, 'check');
+    return out;
   }
 
   private at<T>(where: string, f: () => T): T {
@@ -370,10 +413,12 @@ const number = (v: unknown, what: string): number => {
   if (typeof n !== 'number' || !Number.isFinite(n) || Math.abs(n) > 1e30) throw new SimError(`${what} must be a number`);
   return n;
 };
+/** As the books write it: m/s², not m/s^2. */
+const unitOf = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 24).replace(/\^2(?!\d)/g, '²').replace(/\^3(?!\d)/g, '³') : undefined);
 const TONES = ['indigo', 'rose', 'green', 'amber', 'sky', 'violet', 'ink', 'soft'];
 const tone = (v: unknown) => (TONES.includes(v as string) ? { tone: v as 'indigo' } : {});
 const opt = <T,>(k: string, v: T | undefined | '') => (v === undefined || v === '' ? {} : { [k]: v });
-const quantity = (r: Raw, what: string) => ({ id: str(r.id, `the id of a ${what}`), name: text(r.name ?? r.id, 60), ...opt('unit', typeof r.unit === 'string' ? r.unit.trim().slice(0, 24) : undefined) });
+const quantity = (r: Raw, what: string) => ({ id: str(r.id, `the id of a ${what}`), name: text(r.name ?? r.id, 60), ...opt('unit', unitOf(r.unit)) });
 
 /** Copies only what a spec may contain. Throws SimError, with words that help whoever wrote it. */
 export function readSpec(raw: unknown): SimSpec {
@@ -395,7 +440,7 @@ export function readSpec(raw: unknown): SimSpec {
   const views = list(r.views, MAX.views, 'views').map((w): SimSpec['views'][number] => {
     const title = opt('title', text(w.title, 70));
     const y = (w.y ?? {}) as Raw;
-    const yUnit = opt('unit', typeof y.unit === 'string' ? y.unit.trim().slice(0, 24) : undefined);
+    const yUnit = opt('unit', unitOf(y.unit));
     if (w.kind === 'time') return { kind: 'time', ...title, y: { name: text(y.name, 40), ...yUnit }, curves: curves(w.curves) };
     if (w.kind === 'sweep') {
       const over = (w.over ?? {}) as Raw;
