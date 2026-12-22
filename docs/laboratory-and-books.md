@@ -5,7 +5,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 
 ## Laboratory
 
-- 67 experiments. The list, their school years, matching chapters and the words that open them by
+- 68 experiments. The list, their school years, matching chapters and the words that open them by
   voice are in `shared/lab/catalog.ts`; the physics, maths, chemistry and biology behind them in
   `shared/lab/models.ts` and `models2.ts` (no drawing, unit-tested); the ΓΛΩΣΣΑ interpreter in `shared/lab/glossa.ts`.
 - One file per subject draws them: `client/src/components/lab/*.tsx`, on the shared kit `kit.tsx`.

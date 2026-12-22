@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
 import { homeworkPseudonyms } from './retention';
+import { CLASS_EXAM_SCHEMA } from './exam/classStore';
 import { ORG_SCHEMA } from './orgs';
 import { MEMBERS_SCHEMA, StudentStore } from './students';
 import type { SchoolMemoryRow } from './schoolMemory';
@@ -207,9 +208,11 @@ class LuminaDatabase {
       );
     `);
 
-    // Phase 25: school organizations (created here so cloud sync tracks them from the start).
+    // Every table has to exist before the cloud copy starts: one made later is neither copied
+    // nor restored, and is lost at the next restart (tests/privacyDb.test.ts watches this).
     this.db.exec(ORG_SCHEMA);
     this.db.exec(MEMBERS_SCHEMA);
+    this.db.exec(CLASS_EXAM_SCHEMA);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
     this.ensureColumn('rooms', 'op_marks_json', 'TEXT');

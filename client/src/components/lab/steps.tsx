@@ -49,11 +49,11 @@ export const verdictOf = (c: StepCheck): string =>
 const SIGNS: Array<[string, string]> = [['√', '√()'], ['^', '^'], ['π', 'π'], ['±', '±'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠'], ['∞', '∞'], ['ή', lang === 'el' ? ' ή ' : ' or '], ['∫', '∫']];
 
 const EXAMPLE = `(x+3)^2 = x^2+15\nx^2+9 = x^2+15\n9 = 15\n${lang === 'el' ? 'αδύνατη' : 'no solution'}`;
-export const STEPS_START = { text: EXAMPLE as string, checked: EXAMPLE as string, hint: 0 as number };
 
 /** `onCheck` hears each finished check, for the student's own record. */
 export const StepsLab: React.FC<LabProps & { onCheck?: (c: StepCheck, text: string) => void; empty?: boolean }> = (props) => {
-  const { v, set, locked } = useLab(props, props.empty ? { ...STEPS_START, text: '', checked: '' } : STEPS_START);
+  const example = props.empty ? '' : EXAMPLE;
+  const { v, set, locked } = useLab(props, { text: example, checked: example, hint: 0 });
   const { hidden } = useContext(Bench);
   const { check, busy, failed } = useStepCheck(v.checked);
   const told = useRef('');

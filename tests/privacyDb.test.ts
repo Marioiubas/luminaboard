@@ -120,3 +120,14 @@ test("a student's place belongs to the browser that took it", async () => {
   assert.equal(roomManager.claimSeat(code, 'c1', undefined), false);
   assert.equal(roomManager.claimSeat(code, 'c2', undefined), true, 'a tab opened before the update');
 });
+
+test('every table is there before the cloud copy starts', async () => {
+  const { luminaDb } = await import('../server/db');
+  const there = new Set((luminaDb.rawHandle().prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((t) => t.name));
+  const root = path.join(import.meta.dirname, '../server');
+  const named = (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((f) => f.endsWith('.ts'))
+    .flatMap((f) => [...fs.readFileSync(path.join(root, f), 'utf8').matchAll(/CREATE TABLE IF NOT EXISTS ([a-z]\w*) \(/g)].map((m) => m[1]));
+  assert.ok(named.length > 15, `${named.length}`);
+  assert.deepEqual(named.filter((n) => !there.has(n)), []);
+});
