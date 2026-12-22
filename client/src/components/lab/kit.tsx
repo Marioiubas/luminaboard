@@ -35,6 +35,28 @@ function useVoice(control: LabControl) {
   }, [desk, id]);
 }
 
+/** Words of what React is given to show, for whoever cannot look at the page. */
+export function plainText(n: React.ReactNode): string {
+  if (n === null || n === undefined || typeof n === 'boolean') return '';
+  if (typeof n === 'string' || typeof n === 'number') return String(n);
+  if (Array.isArray(n)) return n.map(plainText).join('');
+  return React.isValidElement(n) ? plainText((n.props as { children?: React.ReactNode }).children) : '';
+}
+
+/** Signs up a button of the experiment, so that it can be pressed by name. */
+export function useLabButton(b: { name: string; off?: boolean; press: () => void } | null) {
+  const { desk } = useContext(Bench);
+  const id = useId();
+  const on = Boolean(b);
+  const now = useRef({ name: '', off: true, press: () => {} });
+  if (b) now.current = { name: b.name.replace(/\s+/g, ' ').trim(), off: Boolean(b.off), press: b.press };
+  useEffect(() => {
+    if (!on) return;
+    desk?.buttons.set(id, now);
+    return () => void desk?.buttons.delete(id);
+  }, [desk, id, on]);
+}
+
 export const C = {
   indigo: '#4f46e5',
   rose: '#e11d48',
@@ -117,12 +139,12 @@ export function useLab<D extends Values>(props: LabProps, start: D): { v: Wide<D
 export interface ClockValues extends Values { playing: boolean; t: number }
 
 /** Seconds since the start, running while `playing`. Stops at `max`. */
-export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: number }) => void, opts: { max?: number; speed?: number } = {}) {
+export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: number }) => void, opts: { max?: number; speed?: number; /** Nothing moves: no speed to set. */ still?: boolean } = {}) {
   const [t, setT] = useState(v.t);
   const now = useRef(v.t);
-  const { max = Infinity, speed = 1 } = opts;
+  const { max = Infinity, speed = 1, still } = opts;
   const { rate, onUse } = useContext(Bench);
-  useEffect(() => onUse?.('time'), [onUse]);
+  useEffect(() => { if (!still) onUse?.('time'); }, [onUse, still]);
   const lim = useRef({ max, speed: speed * rate });
   lim.current = { max, speed: speed * rate };
   const setRef = useRef(set);
@@ -169,7 +191,7 @@ export function useFrames(step: (dt: number) => void, on = true) {
 /* ---------- Layout ---------- */
 
 /** How much larger letters must be drawn because the picture is shown small (a phone, a small card). */
-const TextScale = createContext(1);
+export const TextScale = createContext(1);
 
 /** Results written inside a drawing: "?" while the teacher hides them. */
 export function useAnswer(): (text: string) => string {
@@ -282,8 +304,8 @@ const Exact: React.FC<{ label: string; text: string; min: number; max: number; s
 
 export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; digits?: number; onChange: (n: number) => void; show?: string }> = ({ label, value, min, max, step = 1, unit, digits, onChange, show }) => {
   const id = useId();
-  useVoice({ name: label, kind: 'number', value, min, max, step, unit, set: onChange });
   const places = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
+  useVoice({ name: label, kind: 'number', value, min, max, step, unit, shown: show ?? `${num(value, Math.max(places, 3))}${unit ? ` ${unit}` : ''}`, set: onChange });
   return (
     <div data-setting={label} data-value={show ?? num(value, Math.max(places, 3))} data-unit={show === undefined ? unit : undefined}>
       <div className="flex items-center justify-between gap-2">
@@ -343,23 +365,36 @@ export const Check: React.FC<{ label: string; value: boolean; onChange: (b: bool
   );
 };
 
-export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }> = ({ primary, className = '', ...rest }) => (
-  <button
-    type="button"
-    {...rest}
-    className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 ${
-      primary ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-    } ${className}`}
-  />
-);
+export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; /** Not one of the experiment's own actions. */ quiet?: boolean }> = ({ primary, quiet, className = '', ...rest }) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLabButton(quiet || rest.type === 'submit' ? null : { name: rest['aria-label'] ?? plainText(rest.children), off: rest.disabled, press: () => ref.current?.click() });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      {...rest}
+      className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+        primary ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      } ${className}`}
+    />
+  );
+};
+
+/** A button of an experiment with a look of its own. */
+export const Press: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = (props) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLabButton({ name: props['aria-label'] ?? plainText(props.children), off: props.disabled, press: () => ref.current?.click() });
+  return <button ref={ref} type="button" {...props} />;
+};
 
 export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset: () => void; t?: number; unit?: string; children?: React.ReactNode }> = ({ playing, onToggle, onReset, t, unit = 's', children }) => {
   const { desk } = useContext(Bench);
-  const play = useRef({ playing, toggle: onToggle, reset: onReset });
-  play.current = { playing, toggle: onToggle, reset: onReset };
+  const at = t === undefined ? undefined : `${num(t, 2)} ${unit}`;
+  const play = useRef({ playing, toggle: onToggle, reset: onReset, at });
+  play.current = { playing, toggle: onToggle, reset: onReset, at };
   useEffect(() => {
     if (!desk) return;
-    const mine = { get playing() { return play.current.playing; }, toggle: () => play.current.toggle(), reset: () => play.current.reset() };
+    const mine = { get playing() { return play.current.playing; }, get at() { return play.current.at; }, toggle: () => play.current.toggle(), reset: () => play.current.reset() };
     desk.play.current = mine;
     return () => {
       if (desk.play.current === mine) desk.play.current = null;
@@ -367,11 +402,11 @@ export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset
   }, [desk]);
   return (
     <div className="flex items-center gap-1.5" data-lab-play>
-      <LabButton primary onClick={onToggle} className="flex-1">
+      <LabButton quiet primary onClick={onToggle} className="flex-1">
         {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         {playing ? tr('Pause') : tr('Start')}
       </LabButton>
-      <LabButton onClick={onReset} aria-label={tr('Start over')} title={tr('Start over')} className="w-9 px-0">
+      <LabButton quiet onClick={onReset} aria-label={tr('Start over')} title={tr('Start over')} className="w-9 px-0">
         <RotateCcw className="h-3.5 w-3.5" />
       </LabButton>
       {children}
@@ -381,8 +416,15 @@ export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset
 };
 
 export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => {
-  const { hidden, onUse } = useContext(Bench);
+  const { hidden, onUse, desk } = useContext(Bench);
   useEffect(() => onUse?.('readings'), [onUse]);
+  const id = useId();
+  const now = useRef({ name: k, text: '' });
+  now.current = { name: k, text: plainText(children).replace(/\s+/g, ' ').trim() };
+  useEffect(() => {
+    desk?.readings.set(id, now);
+    return () => void desk?.readings.delete(id);
+  }, [desk, id]);
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5" data-reading={k}>
       <dt className="text-[11px] leading-tight text-slate-600">{k}</dt>
@@ -437,10 +479,12 @@ export const Plot: React.FC<{
   dots?: PlotDot[];
   area?: { f: (x: number) => number; from: number; to: number; color: string };
   bars?: Array<{ x: number; w: number; h: number; color: string }>;
+  /** Closed shapes, e.g. what lies between two curves. */
+  fills?: Array<{ pts: Array<[number, number]>; color: string; label?: string }>;
   marks?: Array<{ x?: number; left?: boolean; y?: number; color: string; label?: string }>;
   /** An axis without numbers, when only the shape matters. */
   bareX?: boolean;
-}> = ({ at = [0, 0], size: [w, h], x, y, xLabel, yLabel, lines = [], dots = [], area, bars = [], marks = [], bareX }) => {
+}> = ({ at = [0, 0], size: [w, h], x, y, xLabel, yLabel, lines = [], dots = [], area, bars = [], fills = [], marks = [], bareX }) => {
   const k = useContext(TextScale);
   const id = useId().replace(/:/g, '');
   const pad = plotPad(k);
@@ -448,6 +492,11 @@ export const Plot: React.FC<{
   const ih = h - pad.t - pad.b;
   const X = (v: number) => pad.l + ((v - x[0]) / (x[1] - x[0])) * iw;
   const Y = (v: number) => pad.t + ih - ((v - y[0]) / (y[1] - y[0])) * ih;
+  /** A name that would run into the next dot's name goes to the left of its own dot. */
+  const leftward = (p: PlotDot) => {
+    const long = (p.label?.length ?? 0) * 7.5 * k;
+    return X(p.x) - 9 - long > pad.l && dots.some((q) => q !== p && q.label && X(q.x) > X(p.x) && X(q.x) - X(p.x) < long && Math.abs(Y(q.y) - Y(p.y)) < 14 * k);
+  };
   const span = y[1] - y[0];
   const path = (l: PlotLine): string => {
     let d = '';
@@ -506,6 +555,12 @@ export const Plot: React.FC<{
       <line x1={pad.l} x2={pad.l + iw} y1={Y(y0)} y2={Y(y0)} stroke="#94a3b8" strokeWidth={1.3} />
       <g clipPath={`url(#${id})`}>
         {bars.map((b, i) => <rect key={i} x={X(Math.min(b.x, b.x + b.w))} width={Math.max(0.5, Math.abs(X(b.x + b.w) - X(b.x)))} y={Math.min(Y(b.h), Y(0))} height={Math.abs(Y(b.h) - Y(0))} fill={b.color} fillOpacity={0.22} stroke={b.color} strokeWidth={0.8} />)}
+        {fills.map((f, i) => f.pts.length > 2 && (
+          <g key={`f${i}`}>
+            <path d={`M${f.pts.map(([a, b]) => `${X(a).toFixed(1)} ${Y(b).toFixed(1)}`).join('L')}Z`} fill={f.color} fillOpacity={0.16} />
+            {f.label && <text x={f.pts.reduce((n, q) => n + X(q[0]), 0) / f.pts.length} y={f.pts.reduce((n, q) => n + Y(q[1]), 0) / f.pts.length} {...ft(11)} fontWeight={600} textAnchor="middle" dominantBaseline="central" fill={f.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{f.label}</text>}
+          </g>
+        ))}
         {area && <path d={shade()} fill={area.color} fillOpacity={0.15} />}
         {marks.map((m, i) => (
           <g key={i}>
@@ -519,7 +574,7 @@ export const Plot: React.FC<{
           <g key={i}>
             {p.drop && <path d={`M${X(p.x)} ${Y(y0)}V${Y(p.y)}H${X(x0)}`} fill="none" stroke={p.color} strokeWidth={1.2} strokeDasharray="4 4" />}
             <circle cx={X(p.x)} cy={Y(p.y)} r={5.5} fill={p.hollow ? '#fff' : p.color} stroke={p.hollow ? p.color : '#fff'} strokeWidth={2} />
-            {p.label && <text x={X(p.x) + 9} y={Y(p.y) - 10} {...ft(12)} fontWeight={700} fill={p.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{p.label}</text>}
+            {p.label && <text x={X(p.x) + (leftward(p) ? -9 : 9)} y={Y(p.y) - 10} textAnchor={leftward(p) ? 'end' : undefined} {...ft(12)} fontWeight={700} fill={p.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{p.label}</text>}
           </g>
         ))}
       </g>

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AMINO, ENZYMES, culture, enzymeRate, express, mutationKind, select, type EnzymeId } from '@shared/lab/models';
 import { getLang, t as tr } from '../../i18n';
-import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft } from './kit';
+import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
 
@@ -134,7 +134,7 @@ export const DnaLab: React.FC<LabProps> = (props) => {
             <div className="mb-1 text-xs font-medium text-slate-700">{at === null ? tr('Choose a base on the picture') : tr('Base {n}: change it to', { n: at + 1 })}</div>
             <div className="flex gap-1.5">
               {['A', 'T', 'G', 'C'].map((b) => (
-                <button key={b} type="button" disabled={at === null || gene[at] === b} onClick={() => at !== null && set({ gene: gene.slice(0, at) + b + gene.slice(at + 1), was })} className="h-10 flex-1 rounded-lg border border-slate-200 text-sm font-bold text-slate-900 disabled:opacity-40" style={{ background: BASE_FILL[b] }}>{b}</button>
+                <Press key={b} type="button" disabled={at === null || gene[at] === b} onClick={() => at !== null && set({ gene: gene.slice(0, at) + b + gene.slice(at + 1), was })} className="h-10 flex-1 rounded-lg border border-slate-200 text-sm font-bold text-slate-900 disabled:opacity-40" style={{ background: BASE_FILL[b] }}>{b}</Press>
               ))}
             </div>
           </div>

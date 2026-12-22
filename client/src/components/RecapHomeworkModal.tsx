@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { t, tx } from '../i18n';
+import { HomeworkAnswers } from './HomeworkAnswers';
 
 interface RecapHomeworkModalProps {
   isOpen: boolean;
@@ -415,15 +416,13 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
                 ) : (
                   <div className="mt-2.5 space-y-1.5">
                     {submissions.map((sub) => (
-                      <div
+                      <HomeworkAnswers
                         key={sub.id}
-                        className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-surface"
-                      >
-                        <span className="font-semibold text-slate-900">{sub.studentName}</span>
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono font-semibold tabular-nums text-emerald-800">
-                          {sub.total > 0 ? `${sub.score} / ${sub.total}` : t('To mark')}
-                        </span>
-                      </div>
+                        roomCode={room.code}
+                        homework={homework}
+                        submission={sub}
+                        onMarked={(next) => setSubmissions((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
+                      />
                     ))}
                   </div>
                 )}

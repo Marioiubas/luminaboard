@@ -114,6 +114,8 @@ export class CloudSync {
     lastError: null,
   };
   private lastErrorLoggedAt = 0;
+  /** Who waits for their change to be in the cloud: the last log entry each one needs uploaded. */
+  private uploadWaiters: Array<{ target: number; resolve: (uploaded: boolean) => void }> = [];
 
   constructor(
     private readonly db: DatabaseSync,
@@ -209,8 +211,33 @@ export class CloudSync {
     }
   }
 
+  /**
+   * Resolves once everything written so far is in the cloud copy too (at once when there is none).
+   * It waits for the regular upload rather than forcing one. False: the server is stopping.
+   */
+  whenUploaded(): Promise<boolean> {
+    if (!this.status.enabled) return Promise.resolve(true);
+    if (this.stopped) return Promise.resolve(false);
+    const target = this.newestChange();
+    if (!target) return Promise.resolve(true);
+    return new Promise((resolve) => this.uploadWaiters.push({ target, resolve }));
+  }
+
+  private newestChange(): number {
+    const row = this.db.prepare(`SELECT MAX(id) AS id FROM ${LOG_TABLE}`).get() as { id: number | null } | undefined;
+    return Number(row?.id || 0);
+  }
+
+  private settleUploads(uploadedTo: number): void {
+    const done = this.uploadWaiters.filter((w) => w.target <= uploadedTo);
+    if (!done.length) return;
+    this.uploadWaiters = this.uploadWaiters.filter((w) => w.target > uploadedTo);
+    for (const w of done) w.resolve(true);
+  }
+
   async stop(): Promise<void> {
     this.stopped = true;
+    for (const w of this.uploadWaiters.splice(0)) w.resolve(false);
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.followUp) clearTimeout(this.followUp);
@@ -569,6 +596,7 @@ export class CloudSync {
       await client.query('COMMIT');
       for (const key of unique.keys()) this.ownRows.add(key);
       this.db.prepare(`DELETE FROM ${LOG_TABLE} WHERE id <= ?`).run(maxId);
+      this.settleUploads(maxId);
       this.status.connected = true;
       this.status.lastPushAt = Date.now();
       this.status.lastError = null;

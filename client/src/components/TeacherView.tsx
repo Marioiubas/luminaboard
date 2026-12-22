@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { OfflineChanges } from './OfflineChanges';
 import { graphFromLatex } from '@shared/diagram/presets';
 import { layoutDiagram } from '@shared/diagram/layout';
 import { liveParamsOf, pickLiveDiagram, sweepDiagramParam, withDiagramParam } from '../utils/livingDiagram';
@@ -26,6 +27,7 @@ import {
   QuickPoll,
   QuickTestResult,
   QuizDelivery,
+  SyncedState,
   TeacherPreferences,
   TimelineSnapshot,
   VoiceCommandResult,
@@ -194,6 +196,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     roomState,
     connected,
     offlineChanges,
+    refusedChanges,
     error,
     liveStrokes,
     laser,
@@ -927,6 +930,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       lesson_clock: tr('the lesson clock'),
       constants: tr('the constants'),
       class_mastery: tr('what each student has mastered'),
+      syllabus: tr('what is examined'),
     };
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
     if (!voiceResult.addressee) {
@@ -1704,10 +1708,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** An experiment just opened: the next spoken change is for it, also while it still loads. */
   const openedLabRef = useRef<string | null>(null);
   /** Puts an experiment on this slide; the class sees the teacher's settings. */
-  const openLab = (labId: string): PinnedWidget | null => {
+  const openLab = (labId: string, syncedState?: SyncedState): PinnedWidget | null => {
     if (!currentPage) return null;
     const widget = labWidget(labId, currentPage.id, (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id).length);
     send({ type: 'widget:pin', widget });
+    // After the experiment: the server takes settings only for one it knows. Here they are kept at once.
+    if (syncedState) send({ type: 'ai:sync_state', artifactId: widget.artifactId, state: syncedState });
     openedLabRef.current = widget.id;
     setShowLabs(false);
     return widget;
@@ -2269,6 +2275,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           t('Opened the experiment: {name}', { name: labTitle(lab) }),
           () => send({ type: 'widget:unpin', widgetId: widget.id }),
           t('The class sees your settings as you change them.')
+        );
+      }
+      case 'build_simulation': {
+        if (!a.simulation) return info(t('What should I simulate?'), t('Say for example “Lumina, build a simulation of a ball falling in oil”.'));
+        const widget = openLab('studio', { spec: a.simulation, ai: true });
+        if (!widget) return info(t('Couldn’t build the simulation.'));
+        return done(
+          t('Built the simulation: {name}', { name: a.label || '' }),
+          () => send({ type: 'widget:unpin', widgetId: widget.id }),
+          t('Units and numbers are checked. Read its formulas before you rely on it.')
         );
       }
       case 'draw_diagram': {
@@ -3112,15 +3128,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             />
             <span>{connected ? formatTimer(elapsedSec) : tr('Reconnecting')}</span>
           </span>
-          {offlineChanges > 0 && (
-            <span
-              className="inline-flex h-6 flex-shrink-0 items-center rounded-full border border-amber-200 bg-amber-50 px-2 text-xs font-medium text-amber-800"
-              title={tr('Your changes are saved on this device and will be sent when the connection is back.')}
-              data-testid="offline-changes"
-            >
-              {tn(offlineChanges, '1 change waiting', '{n} changes waiting')}
-            </span>
-          )}
+          <OfflineChanges waiting={offlineChanges} refused={refusedChanges} />
         </div>
 
         {/* Center: Docked Slide Switcher (Multi-tab >=xl, Compact Dropdown <xl or >4 slides) */}

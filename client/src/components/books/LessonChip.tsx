@@ -5,11 +5,12 @@ import { labsForChapter, type LabInfo } from '@shared/lab/catalog';
 import { t as tr } from '../../i18n';
 import { labTitle } from '../lab';
 
+const LessonSyllabus = lazy(() => import('./LessonSyllabus'));
 const BooksBrowser = lazy(() => import('./BooksBrowser').then((m) => ({ default: m.BooksBrowser })));
 
 const AREA: Record<string, LabInfo['area']> = {
   Φυσική: 'physics', Χημεία: 'chemistry', Βιολογία: 'biology', Άλγεβρα: 'maths', Γεωμετρία: 'maths', Μαθηματικά: 'maths',
-  Πληροφορική: 'informatics', 'Εφαρμογές Πληροφορικής': 'informatics', 'Αρχές της Επιστήμης των Η/Υ': 'informatics',
+  Πληροφορική: 'informatics', 'Εφαρμογές Πληροφορικής': 'informatics', 'Αρχές της Επιστήμης των Η/Υ': 'informatics', Οικονομία: 'economics',
 };
 /** The experiments that go with a lesson's chapter. */
 export function labsForLesson(l: LessonChapter | null | undefined): LabInfo[] {
@@ -65,6 +66,7 @@ export const LessonChip: React.FC<{ lesson?: LessonChapter | null; onChange?: (l
               <div className="text-xs text-slate-500">{lesson.subject} · {{ A: tr('Year 1 (Α΄)'), B: tr('Year 2 (Β΄)'), C: tr('Year 3 (Γ΄)') }[lesson.grade]}</div>
               <div className="text-sm font-semibold text-slate-900">{name}</div>
             </div>
+            <Suspense fallback={null}><LessonSyllabus lesson={lesson} /></Suspense>
             <a href={lesson.url} target="_blank" rel="noopener noreferrer" className={row}><ExternalLink className="h-3.5 w-3.5 text-indigo-600" />{tr('Open it in the school book')}</a>
             {labs.map((l) => (
               <button key={l.id} type="button" className={row} onClick={() => { setOpen(false); onOpenLab?.(l.id); }}><FlaskConical className="h-3.5 w-3.5 text-emerald-700" />{tr('Experiment: {name}', { name: labTitle(l) })}</button>

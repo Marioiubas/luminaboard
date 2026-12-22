@@ -12,6 +12,8 @@ import { formatNumber as num } from './numbers';
 
 export interface LabControl extends LabSetting {
   set: (value: never) => void;
+  /** A number as it is written on the screen, with its unit. */
+  shown?: string;
   /** A text the experiment cannot use. */
   bad?: boolean;
 }
@@ -19,8 +21,13 @@ export interface LabControl extends LabSetting {
 /** What the controls inside an experiment sign up to. */
 export interface LabDesk {
   controls: Map<string, { current: LabControl }>;
-  play: { current: { playing: boolean; toggle: () => void; reset: () => void } | null };
+  play: { current: { playing: boolean; toggle: () => void; reset: () => void; at?: string } | null };
+  /** Results as they are shown, in the order they appear. */
+  readings: Map<string, { current: { name: string; text: string } }>;
+  /** Buttons of the experiment itself ("Next generation"). */
+  buttons: Map<string, { current: { name: string; off: boolean; press: () => void } }>;
 }
+export const newDesk = (): LabDesk => ({ controls: new Map(), play: { current: null }, readings: new Map(), buttons: new Map() });
 
 export interface LabHandle {
   title: string;
@@ -67,12 +74,7 @@ const controlsOf = (h: LabHandle) => [...h.desk.controls.values()].map((c) => c.
 
 function buttonsOf(h: LabHandle): Array<{ name: string; press: () => void }> {
   const out: Array<{ name: string; press: () => void }> = [];
-  h.root()
-    ?.querySelectorAll<HTMLButtonElement>('[data-lab-frame] button:not([role=radio])')
-    .forEach((b) => {
-      const name = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
-      if (name && !b.disabled && !b.closest('[data-lab-play]') && b.offsetParent && !out.some((o) => o.name === name)) out.push({ name: name.slice(0, 60), press: () => b.click() });
-    });
+  for (const { current: b } of h.desk.buttons.values()) if (b.name && !b.off && !out.some((o) => o.name === b.name)) out.push({ name: b.name.slice(0, 60), press: b.press });
   return out;
 }
 
@@ -81,12 +83,11 @@ export function describeOpenLab(h: LabHandle | null = labOnSlide()): LabVoice | 
   const { hidden, measures } = h.bench();
   const play = h.desk.play.current;
   const playing = sweeping?.lab === h ? true : play ? play.playing : null;
-  const results: Array<[string, string]> = [];
   // While it runs they change all the time; hidden, they are nobody's to tell.
-  if (!hidden && !playing) h.root()?.querySelectorAll<HTMLElement>('[data-lab-frame] [data-reading]').forEach((e) => results.push([e.dataset.reading!, e.querySelector('dd')?.textContent?.trim() ?? '']));
+  const results = !hidden && !playing ? [...h.desk.readings.values()].map((r): [string, string] => [r.current.name, r.current.text]) : [];
   return {
     title: h.title,
-    settings: controlsOf(h).slice(0, 24).map(({ set: _set, bad: _bad, ...s }) => s),
+    settings: controlsOf(h).slice(0, 24).map(({ set: _set, bad: _bad, shown: _shown, ...s }) => s),
     buttons: buttonsOf(h).slice(0, 16).map((b) => b.name),
     setups: h.setups().slice(0, 12).map((s) => s.name),
     results: results.slice(0, 16),

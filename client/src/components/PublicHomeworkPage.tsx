@@ -13,23 +13,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { markReason } from '../utils/markReason';
+import { studentProfile } from '../utils/studentProfiles';
+import { StudentIdentity } from './StudentIdentity';
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
   /** From the teacher's share link. */
   shareToken?: string;
   onBackHome: () => void;
-}
-
-/** The grader's reasons, in the student's language. */
-function markReason(reason: string, t: (s: string) => string): string {
-  const known: Record<string, string> = {
-    'Right number, but the unit is missing.': t('Right number, but the unit is missing.'),
-    'The unit is not the right kind of quantity.': t('The unit is not the right kind of quantity.'),
-    'The value is not right.': t('The value is not right.'),
-    'Not equivalent to the expected expression.': t('Not equivalent to the expected expression.'),
-  };
-  return known[reason] || reason;
 }
 
 export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
@@ -95,7 +87,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
       const res = await fetch(`/api/homework/${homework.id}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName: studentName.trim(), answers, shareToken }),
+        body: JSON.stringify({ studentName: studentName.trim(), studentKey: studentProfile(studentName).code, answers, shareToken }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Failed to submit homework.'));
@@ -285,6 +277,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                   placeholder={t('Enter your full name')}
                   className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder-slate-500 outline-none transition focus:border-indigo-600 focus:bg-white focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
                 />
+                {!submission && <StudentIdentity name={studentName} />}
               </div>
 
               {homework.questions.map((q, idx) => {
@@ -398,7 +391,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                             <div
                               data-testid="hw-mark"
                               className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                                full
+                                m.review
+                                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                  : full
                                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                                   : m.points > 0
                                   ? 'border-amber-200 bg-amber-50 text-amber-900'
@@ -406,9 +401,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                               }`}
                             >
                               <strong className="font-semibold tabular-nums">
-                                {m.points} / {m.max}
+                                {m.review ? t('To mark') : `${m.points} / ${m.max}`}
                               </strong>
-                              {m.reason && <span>{' · '}{markReason(m.reason, t)}</span>}
+                              {m.reason && <span>{' · '}{markReason(m.reason)}</span>}
                               {m.missed && m.missed.length > 0 && (
                                 <span>
                                   {' · '}{t('Still missing:')}{' '}{m.missed.join('; ')}
@@ -434,11 +429,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                   <div className="flex items-center gap-2 font-medium">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
                     <span>
-                      {t('You still have')}{' '}
-                      <strong className="font-mono tabular-nums">
-                        {totalQuestions - answeredCount}
-                      </strong>{' '}
-                      {t('unanswered')}{' '}{totalQuestions - answeredCount === 1 ? 'question' : 'questions'}{t('. Submit anyway?')}
+                      {totalQuestions - answeredCount === 1
+                        ? t('One question has no answer. Submit anyway?')
+                        : t('{n} questions have no answer. Submit anyway?', { n: totalQuestions - answeredCount })}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

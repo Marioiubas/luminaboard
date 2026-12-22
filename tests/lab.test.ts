@@ -273,7 +273,8 @@ test('experiments: found by name, and every one fits a chapter of a real book', 
     for (const l of labsForChapter(s.grade, s.area, [c[0], ...(c[2] ?? []).map((x) => x[0])])) used.add(l.id);
   }
   // This year's maths books have no chapter on statistics; schools still ask for it.
-  assert.deepEqual(LABS.map((l) => l.id).filter((id) => !used.has(id)), ['statistics']);
+  // The studio is for any chapter.
+  assert.deepEqual(LABS.map((l) => l.id).filter((id) => !used.has(id)), ['studio', 'statistics']);
 });
 
 test('things that move into each other are the collisions experiment', () => {

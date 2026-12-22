@@ -5,7 +5,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 
 ## Laboratory
 
-- 54 experiments. The list, their school years, matching chapters and the words that open them by
+- 63 experiments. The list, their school years, matching chapters and the words that open them by
   voice are in `shared/lab/catalog.ts`; the physics, maths, chemistry and biology behind them in
   `shared/lab/models.ts` and `models2.ts` (no drawing, unit-tested); the ΓΛΩΣΣΑ interpreter in `shared/lab/glossa.ts`.
 - One file per subject draws them: `client/src/components/lab/*.tsx`, on the shared kit `kit.tsx`.
@@ -27,6 +27,29 @@ official books, so that a lesson starts from a chapter instead of an empty board
 To add one: an entry in the catalogue, its calculations in `models.ts` with a test, a component, its
 line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then opens it on a desktop and a phone by itself;
 `lab-tools` checks the tool bar.
+
+### Simulations written as data
+
+The economics experiments and everything in the Simulation studio are not screens but descriptions (`SimSpec`,
+`shared/sim/spec.ts`): sliders, constants, rates of change, results, drawings, and the laws that must hold. The same
+description is what Lumina writes when a teacher says «φτιάξε μια προσομοίωση με μια μπάλα που πέφτει σε λάδι».
+
+- Nothing in a description is ever run as code. Formulas are read by `shared/sim/expr.ts`, which knows numbers, names
+  and about twenty functions.
+- `buildSim` (`shared/sim/model.ts`) refuses a description whose units do not agree, that gives something other than a
+  number at the ends of its sliders, that moves too fast for the solver, or whose own law does not hold
+  (e.g. energy + heat = starting energy). The browser checks again what the server sends.
+- From the AI (`server/ai/simulationEngine.ts`, `POST /api/ai/simulation`): a refused description goes back once with
+  the list of mistakes. If the second is wrong too, the teacher is told so and nothing opens.
+- **What the checks cannot see:** a formula with the right units and the wrong idea. That is why the formulas are listed
+  under the picture, and why one from Lumina says to read them before class.
+- A short request that names a ready experiment opens that one («φτιάξε μια προσομοίωση με κρούσεις»).
+- In a lesson the description travels with the experiment's settings, so students see the same one, locked.
+- Economics (`shared/sim/economics.ts`): eight experiments on the chapters of the Γ΄ book. The numbers of worked
+  exercises are in `tests/sim.test.ts`. The production and cost curves are smooth, while the book's tables use
+  differences (ΔTP/ΔL); the screen says so.
+- To add one of these: a description, an entry in the catalogue, set-ups, and one line in `economics.tsx`.
+- Checks: `tests/sim.test.ts`, `tests/simulation.test.ts` and `node e2e/run.cjs studio` (the AI is played by the script).
 
 ### By voice
 
@@ -52,5 +75,5 @@ and the class sees it as if the teacher had moved the slider.
 - A lesson or study board can carry a chapter (`lesson`). The server accepts only chapters that are
   in the catalogue (`sanitizeLessonChapter`).
 - The AI is told the class, subject and chapter (`server/ai/lessonPrompt.ts`), must not quote the
-  book, and must not say what is in the exam material: that changes every year.
+  book, and says what is examined only from the official decision (see `curriculum.md`).
 - Run the script again each September; a changed chapter address only affects links.

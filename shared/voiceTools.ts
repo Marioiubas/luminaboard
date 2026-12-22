@@ -227,10 +227,20 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree. Nothing fits: none, and say so',
+      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
     example: 'άνοιξε το πείραμα με τις κρούσεις',
     params: [{ name: 'lab', required: true, spec: { type: 'enum', values: LABS.map((l) => l.id) } }],
     missing: 'Which experiment?',
+  },
+  {
+    kind: 'build_simulation',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'make a new simulation from a description, when no ready experiment of open_lab shows it or the teacher gives their own law ("simulate how a coffee cools", «φτιάξε προσομοίωση με δύο ελατήρια»). text = the phenomenon in the teacher\'s words with every number and law they said. With a studio simulation open, a change to its model (a new force, another law) also comes here; a change of a setting is set_parameter',
+    example: 'φτιάξε μια προσομοίωση για μια μπάλα που πέφτει μέσα σε λάδι',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 500 } }],
+    missing: 'What should I simulate?',
   },
   {
     kind: 'add_shape',

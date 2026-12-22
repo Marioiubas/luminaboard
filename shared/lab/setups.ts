@@ -1,3 +1,5 @@
+import { SIM_EXAMPLES } from '../sim/examples';
+import { say } from '../sim/spec';
 import type { SyncedState } from '../types';
 
 /** Ready set-ups of every experiment, most of them with a question to ask before the result is shown. */
@@ -6,6 +8,40 @@ export interface Setup { el: string; en: string; v: SyncedState; ask?: { el: str
 const s = (el: string, en: string, v: SyncedState, askEl?: string, askEn?: string): Setup => ({ el, en, v, ...(askEl && askEn ? { ask: { el: askEl, en: askEn } } : {}) });
 
 export const SETUPS: Record<string, Setup[]> = {
+  studio: Object.values(SIM_EXAMPLES).map((spec) => ({ el: say(spec.title, 'el'), en: say(spec.title, 'en'), v: { spec: JSON.stringify(spec) } })),
+  ppf: [
+    s('Ευθεία: σταθερό κόστος ευκαιρίας', 'Straight line: the same opportunity cost', { p_n: 1 }, 'Πόσο Ψ θυσιάζουμε για κάθε μονάδα Χ; Αλλάζει όσο προχωράμε;', 'How much Y does each unit of X cost? Does it change along the way?'),
+    s('Ανέφικτος συνδυασμός', 'Not possible', { p_X: 80, p_Y: 70 }, 'Μπορεί η οικονομία να παράγει αυτόν τον συνδυασμό;', 'Can the economy produce this combination?'),
+  ],
+  demand: [
+    s('Ανεβαίνει η τιμή', 'The price goes up', { p_P1: 10, p_P2: 15, p_s: 0 }, 'Μετατοπίζεται η καμπύλη ή κινούμαστε πάνω της;', 'Does the curve shift or do we move along it?'),
+    s('Αυξάνεται το εισόδημα', 'Income goes up', { p_P1: 10, p_P2: 10, p_s: 30 }, 'Κανονικό αγαθό: προς τα πού πάει η καμπύλη;', 'A normal good: which way does the curve go?'),
+  ],
+  elasticity: [
+    s('Ακριβό αγαθό', 'High on the curve', { p_a: 60, p_b: 5, p_P1: 8, p_P2: 10 }, 'Η τιμή ανεβαίνει. Αυξάνεται ή μειώνεται η συνολική δαπάνη;', 'The price goes up. Does total spending rise or fall?'),
+    s('Φτηνό αγαθό', 'Low on the curve', { p_a: 100, p_b: 5, p_P1: 2, p_P2: 4 }, 'Ίδια ερώτηση, χαμηλά στην καμπύλη: τι αλλάζει;', 'The same question, low on the curve: what is different?'),
+  ],
+  production: [
+    s('Στο μέγιστο προϊόν', 'At the most output', { p_L: 10, p_g: 6, p_d: 0.4 }, 'Πόσο είναι εδώ το οριακό προϊόν;', 'What is the marginal product here?'),
+    s('Στενός χώρος', 'A cramped workshop', { p_L: 5, p_g: 6, p_d: 0.6 }, 'Από ποιον εργάτη και μετά μειώνεται το οριακό προϊόν;', 'After which worker does the marginal product fall?'),
+  ],
+  costs: [
+    s('Χαμηλή τιμή', 'A low price', { p_P: 12 }, 'Συμφέρει την επιχείρηση να παράγει;', 'Is it worth producing at all?'),
+    s('Ακριβότερο ενοίκιο', 'A higher rent', { p_FC: 200 }, 'Ποιες καμπύλες αλλάζουν και ποιες μένουν ίδιες;', 'Which curves change and which stay the same?'),
+  ],
+  gdp: [
+    s('Αλλάζουν μόνο οι τιμές', 'Only prices change', { p_Qa1: 100, p_Qa2: 100, p_Qb1: 50, p_Qb2: 50, p_Pa1: 10, p_Pa2: 15, p_Pb1: 20, p_Pb2: 30 }, 'Μεγάλωσε στ’ αλήθεια η παραγωγή;', 'Did output really grow?'),
+    s('Αλλάζουν μόνο οι ποσότητες', 'Only quantities change', { p_Qa1: 100, p_Qa2: 120, p_Qb1: 50, p_Qb2: 60, p_Pa1: 10, p_Pa2: 10, p_Pb1: 20, p_Pb2: 20 }, 'Πόσο θα διαφέρουν το ονομαστικό και το πραγματικό ΑΕΠ;', 'How far apart will nominal and real GDP be?'),
+  ],
+  labour: [
+    s('Παύουν να ψάχνουν δουλειά', 'They stop looking for work', { p_E: 4000, p_U: 300 }, '200 χιλιάδες άνεργοι έπαψαν να ψάχνουν. Τι παθαίνει το ποσοστό ανεργίας;', '200 thousand stopped looking. What happens to the unemployment rate?'),
+    s('Ίδιος μισθός, άλλες τιμές', 'Same wage, new prices', { p_I1: 100, p_I2: 125, p_W: 1000 }, 'Πόσα αγοράζει τώρα ο ίδιος μισθός;', 'How much does the same wage buy now?'),
+  ],
+  market: [
+    s('Αυξάνεται η ζήτηση κατά 20%', 'Demand up by 20%', { p_sD: 20 }, 'Τι θα γίνει με την τιμή και την ποσότητα ισορροπίας;', 'What happens to the equilibrium price and quantity?'),
+    s('Ανώτατη τιμή', 'A price ceiling', { p_P: 6 }, 'Έλλειμμα ή πλεόνασμα; Πόσες μονάδες;', 'A shortage or a surplus? How many units?'),
+    s('Μειώνεται η προσφορά', 'Supply falls', { p_sS: -25 }, 'Προς τα πού κινείται το σημείο ισορροπίας;', 'Which way does the equilibrium point move?'),
+  ],
   motion: [
     s('Φρενάρισμα', 'Braking', { x0: 0, v0: 20, a: -4, T: 5 }, 'Σε πόσα μέτρα σταματά; Και αν είχε διπλάσια ταχύτητα;', 'How many metres until it stops? And at twice the speed?'),
     s('Σταθερή ταχύτητα', 'Constant speed', { x0: -20, v0: 6, a: 0, T: 8 }, 'Πώς θα είναι τα δύο διαγράμματα;', 'What will the two graphs look like?'),

@@ -42,6 +42,7 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [student, setStudent] = useState<string | null>(null);
+  const [joining, setJoining] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -58,6 +59,27 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
       alive = false;
     };
   }, [roomCode]);
+
+  /** Says that two entries are one student, or takes it back; the picture comes back worked out again. */
+  const setSame = async (studentId: string, into: string | null, show: string) => {
+    setJoining(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/students/same`, {
+        method: 'POST',
+        headers: teacherHeaders(roomCode, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ studentId, into }),
+      });
+      const data = (await r.json().catch(() => ({}))) as { report?: ClassLearningReport };
+      if (!r.ok || !data.report) throw new Error('same');
+      setReport(data.report);
+      setStudent(data.report.students.find((s) => s.id === show)?.student ?? null);
+    } catch {
+      setError(t('Could not change this. Please try again.'));
+    } finally {
+      setJoining(false);
+    }
+  };
 
   const known = useMemo(() => report?.concepts.filter((c) => c.level !== 'unknown') ?? [], [report]);
   const picked = report?.students.find((s) => s.student === student) ?? null;
@@ -83,7 +105,7 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
               <Loader2 className="h-4 w-4 animate-spin" /> {t('Loading…')}
             </div>
           )}
-          {!loading && error && <p className="py-6 text-sm text-rose-600">{error}</p>}
+          {!loading && error && <p className={`${report ? 'pb-3' : 'py-6'} text-sm text-rose-600`}>{error}</p>}
           {!loading && report && !report.evidenceCount && (
             <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600" data-testid="learning-empty">
               <GraduationCap className="mx-auto mb-2 h-8 w-8 text-slate-400" />
@@ -177,6 +199,37 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
                           <span className="tabular-nums">{c.level === 'unknown' ? '—' : pct(c.mastery)}</span>
                         </div>
                       ))}
+                      {picked.id && (
+                        <div className="mt-2 space-y-1.5 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                          {picked.includes?.map((x) => (
+                            <div key={x.id} className="flex items-center gap-2" data-testid="same-student">
+                              <span className="flex-1 truncate">{t('Also counted here: {name}', { name: x.name })}</span>
+                              <button type="button" disabled={joining} onClick={() => void setSame(x.id, null, picked.id as string)} className="font-semibold text-violet-700 hover:underline disabled:opacity-50">
+                                {t('Separate')}
+                              </button>
+                            </div>
+                          ))}
+                          {report.students.some((s) => s.id && s.id !== picked.id) && (
+                            <label className="flex flex-wrap items-center gap-2">
+                              {t('Same student as')}
+                              <select
+                                value=""
+                                disabled={joining}
+                                onChange={(e) => e.target.value && void setSame(picked.id as string, e.target.value, e.target.value)}
+                                className="h-7 min-w-0 rounded-md border border-slate-300 bg-white px-1.5"
+                                data-testid="same-student-as"
+                              >
+                                <option value="">{t('Choose a student')}</option>
+                                {report.students.filter((s) => s.id && s.id !== picked.id).map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.student}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>

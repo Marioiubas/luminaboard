@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { ClientWSMessage, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
@@ -12,6 +12,8 @@ import { changesBoard, isTrackedAction, perceivedChange } from '../shared/action
 import { markKnown, toPagesLite } from '../shared/pageSync';
 import { cloudSync } from './db';
 import { roomManager } from './roomManager';
+import { studentIdFor } from './students';
+import { isJournalId, isJournaled, readJournalTag } from '../shared/opJournal';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
 import { isAbortError, withAbortSignal } from './ai/abortScope';
@@ -47,6 +49,23 @@ interface ClientMeta {
   role: UserRole;
   clientId: string;
   name: string;
+}
+
+/** Changes a student may make on the board while drawing is open to them. */
+const STUDENT_DRAWING = new Set(['board:stroke_end', 'board:element_add', 'board:element_delete']);
+
+/** Why a journaled change cannot be made now (its sender may have drawn it long ago). */
+function journalRefusal(msg: ClientWSMessage, meta: ClientMeta, room: RoomState): OpRefusal | undefined {
+  if (meta.role !== 'teacher' && msg.type !== 'miniboard:update') {
+    const canDraw = room.coDrawEnabled || room.chalkHolderClientId === meta.clientId;
+    if (!canDraw || !STUDENT_DRAWING.has(msg.type)) return 'not_allowed';
+  }
+  const pageId = (msg as { pageId?: unknown }).pageId;
+  if (msg.type.startsWith('board:') && typeof pageId === 'string' && !room.pages.some((p) => p.id === pageId)) {
+    // Deleting a slide that is gone already is what was wanted; switching to it matters little.
+    return msg.type === 'board:page_delete' || msg.type === 'board:page_switch' ? undefined : 'page_gone';
+  }
+  return undefined;
 }
 
 /** At most 30 voice commands per room per minute (each may call the AI). */
@@ -392,16 +411,45 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   /** Everything about the classroom, for a screen that joins or lost track. */
-  function sendRoomState(ws: WebSocket, room: RoomState, meta: ClientMeta): void {
+  function sendRoomState(ws: WebSocket, room: RoomState, meta: ClientMeta, journals: string[] = []): void {
     send(ws, {
       type: 'room:state',
       room: meta.role === 'teacher' ? room : { ...room, sketch: sketchForStudents(room.sketch) },
       quizResults: roomManager.getAllQuizResults(meta.roomCode),
       myQuizSubmissions: roomManager.getStudentSubmissions(meta.roomCode, meta.clientId),
+      opMarks: Object.fromEntries(journals.map((id) => [id, roomManager.opMark(meta.roomCode, id)])),
     });
     markKnown(known, room.pages);
   }
   const liveNotes = createLiveNotesController(broadcastToRoom);
+
+  /** Confirmations owed to each socket, gathered while the last write is on its way. */
+  const owedConfirms = new WeakMap<WebSocket, Map<string, { upTo: number; refused: Array<{ seq: number; error: OpRefusal }> }>>();
+  function confirmWhenStored(ws: WebSocket, roomCode: string, journal: { id: string; seq: number }, error?: OpRefusal): void {
+    let owed = owedConfirms.get(ws);
+    const running = Boolean(owed);
+    if (!owed) owedConfirms.set(ws, (owed = new Map()));
+    const c = owed.get(journal.id) ?? { upTo: 0, refused: [] };
+    c.upTo = Math.max(c.upTo, journal.seq);
+    if (error) c.refused.push({ seq: journal.seq, error });
+    owed.set(journal.id, c);
+    if (running) return;
+    void (async () => {
+      while (owed.size && ws.readyState === WebSocket.OPEN) {
+        const batch = [...owed];
+        owed.clear();
+        // Written here, then in the cloud copy: this server's own disk does not outlive a restart.
+        let saved = await roomManager.whenSaved(roomCode);
+        while (saved === 'failed' && ws.readyState === WebSocket.OPEN) saved = await roomManager.whenSaved(roomCode);
+        if (saved !== 'saved' || !(await cloudSync.whenUploaded())) break;
+        for (const [journalId, b] of batch) send(ws, { type: 'op:saved', journalId, upTo: b.upTo, ...(b.refused.length ? { refused: b.refused } : {}) });
+      }
+      owedConfirms.delete(ws);
+    })().catch((err) => {
+      owedConfirms.delete(ws);
+      console.error('[ws] confirming journaled changes failed:', err instanceof Error ? err.message : err);
+    });
+  }
 
   /** What a student may see of the teacher's sketch: the drawing only while it is shared live. */
   function sketchForStudents(sketch: SketchState | null | undefined): SketchState | null {
@@ -462,11 +510,43 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             const code = clientMetaMap.get(ws)?.roomCode;
             send(ws, { type: 'action:ack', ackId, ...r, ...(operationId ? { operationId } : {}), revision: code ? boardRevisions.get(code) || 0 : 0 });
           },
-          () => handleMessage(msg)
+          () => handleMessage(msg),
+          undefined,
+          async () => {
+            const code = clientMetaMap.get(ws)?.roomCode;
+            return !code || (await roomManager.whenSaved(code, true)) !== 'failed';
+          }
         );
         return;
       }
-      handleMessage(msg);
+      const journal = readJournalTag(msg);
+      if (journal) takeJournaled(msg, journal);
+      else handleMessage(msg);
+    };
+
+    /**
+     * A board change kept in the sender's journal until it is stored for good. It is made once,
+     * however often it is sent, and confirmed only when it is written.
+     */
+    const takeJournaled = (msg: ClientWSMessage, journal: { id: string; seq: number }) => {
+      const meta = clientMetaMap.get(ws);
+      const room = meta && roomManager.getRoom(meta.roomCode);
+      // Not in the class (any more): the sender keeps it and sends it again after joining.
+      if (!meta || !room) return;
+      let error: OpRefusal | undefined;
+      if (journal.seq > roomManager.opMark(meta.roomCode, journal.id)) {
+        error = journalRefusal(msg, meta, room);
+        if (!error) {
+          try {
+            handleMessage(msg);
+          } catch (err) {
+            error = 'failed';
+            console.error('[ws] journaled change failed:', err instanceof Error ? err.stack || err.message : err);
+          }
+        }
+        roomManager.markOp(meta.roomCode, journal.id, journal.seq);
+      }
+      confirmWhenStored(ws, meta.roomCode, journal, error);
     };
     const handleMessage = (msg: ClientWSMessage) => {
 
@@ -513,7 +593,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             }
             return;
           }
-          roomManager.upsertStudent(roomCode, msg.clientId, msg.name);
+          roomManager.upsertStudent(roomCode, msg.clientId, msg.name, studentIdFor(msg.studentKey));
         }
 
         const prev = clientMetaMap.get(ws);
@@ -537,7 +617,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         set.add(ws);
 
         if (msg.litePages === true) litePages.add(ws);
-        sendRoomState(ws, room, meta);
+        sendRoomState(ws, room, meta, (Array.isArray(msg.journals) ? msg.journals : []).filter(isJournalId).slice(0, 50));
 
         broadcastToRoom(roomCode, {
           type: 'presence:update',

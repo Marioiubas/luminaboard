@@ -33,7 +33,8 @@ import {
 } from '../shared/types';
 import type { LessonChapter } from '../shared/books/types';
 import { labWidget } from '../shared/lab/widget';
-import { luminaDb, type ViewerScope } from './db';
+import { luminaDb, studentStore, type OpMarks, type ViewerScope } from './db';
+import { memberScope } from './students';
 import { buildTemplatePage } from './templates';
 import { localizeTemplatePage } from './templatesEl';
 import { emptyLiveNotesState } from './ai/liveNotesEngine';
@@ -49,6 +50,8 @@ export interface InternalRoom {
   ownerUserId?: string | null;
   quizSubmissions: Map<string, Map<string, QuizSubmission>>; // artifactId -> (clientId -> submission)
   admittedClientIds: Set<string>;
+  /** For each device journal, the last change taken in: saved with the board itself, so never apart from it. */
+  opMarks?: OpMarks;
 }
 
 function generateCode(length = 6): string {
@@ -140,8 +143,18 @@ function roomFromRow(row: ReturnType<typeof luminaDb.loadAllRooms>[number]): Int
     ownerUserId: row.ownerUserId ?? null,
     quizSubmissions: subMap,
     admittedClientIds: new Set((row.state.students || []).map((s) => s.clientId)),
+    opMarks: row.opMarks ?? {},
   };
 }
+
+/** A classroom is written this long after its last change… */
+const SAVE_DELAY_MS = 300;
+/** …but never later than this after the first unsaved one, however steadily changes come. */
+const SAVE_MAX_WAIT_MS = 1000;
+/** When someone waits for a receipt: long enough for a step's changes to share one write. */
+const SAVE_SOON_MS = 25;
+const MAX_OP_MARKS = 500;
+export type SaveOutcome = 'saved' | 'failed' | 'gone';
 
 class RoomManager {
   private rooms = new Map<string, InternalRoom>();
@@ -158,35 +171,100 @@ class RoomManager {
     }
   }
 
-  private scheduleSave(code: string): void {
+  /** Unsaved since when, so that steady drawing cannot put a save off for ever. */
+  private unsavedSince = new Map<string, number>();
+  /** Saves that failed in a row; the next try waits longer each time. */
+  private saveFailures = new Map<string, number>();
+  private saveWaiters = new Map<string, Array<(r: SaveOutcome) => void>>();
+
+  private scheduleSave(code: string, wait = SAVE_DELAY_MS): void {
     const key = code.trim().toUpperCase();
     this.tickSlideClock(key);
-    const prev = this.saveTimers.get(key);
-    if (prev) clearTimeout(prev);
-    const timer = setTimeout(() => {
-      this.saveTimers.delete(key);
-      this.flushSave(key);
-    }, 300);
-    this.saveTimers.set(key, timer);
+    // After a failed save the retry has its own pace.
+    if (this.saveFailures.has(key) && this.saveTimers.has(key)) return;
+    const now = Date.now();
+    const since = this.unsavedSince.get(key) ?? now;
+    this.unsavedSince.set(key, since);
+    this.setSaveTimer(key, Math.max(0, Math.min(wait, since + SAVE_MAX_WAIT_MS - now)));
   }
 
-  private flushSave(code: string): void {
-    const internal = this.getInternalRoom(code);
-    if (!internal) return;
-    luminaDb.saveRoom(
-      internal.state,
-      internal.teacherToken,
-      internal.quizSubmissions,
-      internal.ownerUserId
-    );
+  private setSaveTimer(key: string, wait: number): void {
+    const prev = this.saveTimers.get(key);
+    if (prev) clearTimeout(prev);
+    this.saveTimers.set(key, setTimeout(() => this.flushSave(key), wait));
+  }
+
+  /** Writes the classroom now. A failed write is kept for another try, never lost silently. */
+  private flushSave(code: string): boolean {
+    const key = code.trim().toUpperCase();
+    const timer = this.saveTimers.get(key);
+    if (timer) clearTimeout(timer);
+    this.saveTimers.delete(key);
+    const internal = this.getInternalRoom(key);
+    if (!internal) {
+      this.settleSave(key, 'gone');
+      return false;
+    }
+    try {
+      luminaDb.saveRoom(internal.state, internal.teacherToken, internal.quizSubmissions, internal.ownerUserId, internal.opMarks);
+    } catch (err) {
+      const failures = (this.saveFailures.get(key) ?? 0) + 1;
+      this.saveFailures.set(key, failures);
+      console.error(`[rooms] saving ${key} failed (try ${failures}):`, err instanceof Error ? err.message : err);
+      this.setSaveTimer(key, Math.min(30_000, 500 * 2 ** failures));
+      this.settleSave(key, 'failed');
+      return false;
+    }
+    this.saveFailures.delete(key);
+    this.unsavedSince.delete(key);
+    this.settleSave(key, 'saved');
+    return true;
+  }
+
+  private settleSave(key: string, outcome: SaveOutcome): void {
+    const waiting = this.saveWaiters.get(key);
+    this.saveWaiters.delete(key);
+    waiting?.forEach((fn) => fn(outcome));
+  }
+
+  /**
+   * Resolves when everything changed in this classroom so far is written to the database. `soon`
+   * brings the write forward (someone is waiting for a receipt). 'failed': this try did not work.
+   */
+  whenSaved(code: string, soon = false): Promise<SaveOutcome> {
+    const key = code.trim().toUpperCase();
+    if (!this.rooms.has(key)) return Promise.resolve('gone');
+    if (!this.saveTimers.has(key)) return Promise.resolve('saved');
+    if (soon) this.scheduleSave(key, SAVE_SOON_MS);
+    return new Promise((resolve) => {
+      const list = this.saveWaiters.get(key) ?? [];
+      list.push(resolve);
+      this.saveWaiters.set(key, list);
+    });
   }
 
   flushAllSaves(): void {
-    for (const [code, timer] of this.saveTimers.entries()) {
-      clearTimeout(timer);
-      this.saveTimers.delete(code);
-      this.flushSave(code);
+    for (const code of [...this.saveTimers.keys()]) this.flushSave(code);
+  }
+
+  /** The last change of this device journal that the classroom has taken in (0: none). */
+  opMark(code: string, journalId: string): number {
+    return this.getInternalRoom(code)?.opMarks?.[journalId]?.seq ?? 0;
+  }
+
+  /** Remembers that a journal's change was taken in; saved in the same write as the change. */
+  markOp(code: string, journalId: string, seq: number, now = Date.now()): void {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return;
+    const marks = (internal.opMarks ??= {});
+    marks[journalId] = { seq: Math.max(seq, marks[journalId]?.seq ?? 0), at: now };
+    const ids = Object.keys(marks);
+    if (ids.length > MAX_OP_MARKS) {
+      // Journals too old to be replayed go first, then the ones quiet for longest.
+      ids.sort((a, b) => marks[a].at - marks[b].at);
+      for (const id of ids.slice(0, ids.length - MAX_OP_MARKS)) delete marks[id];
     }
+    this.scheduleSave(code);
   }
 
   createRoom(opts?: {
@@ -389,14 +467,15 @@ class RoomManager {
   }
 
   /** Phase 25: clears a finished lesson's student records (see server/retention.ts). */
-  applyRetention(code: string, now: number): Map<string, string> {
+  applyRetention(code: string, now: number): { names: Map<string, string>; ids: Map<string, string> } {
     const internal = this.getInternalRoom(code);
-    if (!internal) return new Map();
+    if (!internal) return { names: new Map(), ids: new Map() };
     const result = applyRetentionRules(internal.state, internal.quizSubmissions, now);
     internal.state = result.state;
     internal.quizSubmissions = result.submissions;
     this.flushSave(code);
-    return result.names;
+    studentStore.forget(`room:${internal.state.code}`);
+    return { names: result.names, ids: result.ids };
   }
 
   /**
@@ -417,8 +496,12 @@ class RoomManager {
       clearTimeout(timer);
       this.saveTimers.delete(key);
     }
+    this.unsavedSince.delete(key);
+    this.saveFailures.delete(key);
+    this.settleSave(key, 'gone');
     this.rooms.delete(key);
     this.seats.delete(key);
+    studentStore.forget(`room:${key}`);
     return luminaDb.deleteRoom(key);
   }
 
@@ -491,12 +574,14 @@ class RoomManager {
     return true;
   }
 
-  upsertStudent(code: string, clientId: string, name: string): StudentPresence | undefined {
+  upsertStudent(code: string, clientId: string, name: string, studentId?: string): StudentPresence | undefined {
     const internal = this.getInternalRoom(code);
     if (!internal) return undefined;
     const now = Date.now();
+    if (studentId) studentStore.seen(memberScope(internal.state), studentId, name, now);
     const existing = internal.state.students.find((s) => s.clientId === clientId);
     if (existing) {
+      if (studentId) existing.studentId = studentId;
       existing.name = name.trim() || existing.name;
       existing.online = true;
       existing.lastActiveAt = now;
@@ -505,6 +590,7 @@ class RoomManager {
     }
     const created: StudentPresence = {
       clientId,
+      ...(studentId ? { studentId } : {}),
       name: name.trim() || `Student ${internal.state.students.length + 1}`,
       pulse: 'following',
       online: true,
@@ -1123,8 +1209,10 @@ class RoomManager {
       if (answers[idx] === q.correctIndex) score += 1;
     });
 
+    const studentId = internal.state.students.find((s) => s.clientId === clientId)?.studentId;
     const submission: QuizSubmission = {
       clientId,
+      ...(studentId ? { studentId } : {}),
       studentName,
       answers,
       score,

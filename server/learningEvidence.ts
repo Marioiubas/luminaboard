@@ -23,6 +23,7 @@ export interface RoomEvidenceInput {
 export function roomEvidence({ room, quizSubmissions, homework }: RoomEvidenceInput): LearningEvidence[] {
   const out: LearningEvidence[] = [];
   const names = new Map(room.students.map((s) => [s.clientId, s.name]));
+  const ids = new Map(room.students.map((s) => [s.clientId, s.studentId]));
 
   for (const art of room.artifacts) {
     if (art.kind !== 'quiz') continue;
@@ -33,6 +34,7 @@ export function roomEvidence({ room, quizSubmissions, homework }: RoomEvidenceIn
         if (answer === undefined || answer === null || answer < 0) return;
         out.push({
           student: sub.studentName || names.get(sub.clientId) || '',
+          studentId: sub.studentId ?? ids.get(sub.clientId),
           topic: topicFor(q.topic, q.prompt, quiz.title, quiz.sourceSummary),
           score: answer === q.correctIndex ? 1 : 0,
           weight: 1,
@@ -48,12 +50,13 @@ export function roomEvidence({ room, quizSubmissions, homework }: RoomEvidenceIn
       for (const q of assignment.questions) {
         const mark = sub.marks?.[q.id];
         let score: number | null = null;
+        if (mark?.review) continue; // the teacher has not decided yet
         if (mark && mark.max > 0) score = mark.points / mark.max;
         else if (q.type === 'mcq' && typeof q.correctIndex === 'number' && sub.answers[q.id] !== undefined) {
           score = Number(sub.answers[q.id]) === q.correctIndex ? 1 : 0;
         }
         if (score === null) continue;
-        out.push({ student: sub.studentName, topic: topicFor(q.topic, q.prompt, assignment.title), score, weight: 1.5, at: sub.submittedAt, source: 'homework' });
+        out.push({ student: sub.studentName, studentId: sub.studentId, topic: topicFor(q.topic, q.prompt, assignment.title), score, weight: 1.5, at: sub.submittedAt, source: 'homework' });
       }
     }
   }
@@ -62,6 +65,7 @@ export function roomEvidence({ room, quizSubmissions, homework }: RoomEvidenceIn
   for (const pin of room.confusionPins) {
     out.push({
       student: names.get(pin.clientId) || '',
+      studentId: ids.get(pin.clientId),
       topic: topicFor(pin.topic, pin.note, pageTitle.get(pin.pageId), room.title),
       score: pin.resolved ? 0.55 : 0.2,
       weight: 0.5,
@@ -82,7 +86,7 @@ export function studySpaceEvidence(space: StudySpace): LearningEvidence[] {
     for (const att of a.attempts) {
       for (const [qid, fb] of Object.entries(att.questionFeedback || {})) {
         const q = byId.get(qid);
-        if (!q) continue;
+        if (!q || fb.review) continue;
         out.push({ student: who, topic: topicFor(q.topic, q.prompt, a.title), score: fb.correct ? 1 : 0, weight: 1, at: att.submittedAt, source: 'practice' });
       }
     }

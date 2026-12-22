@@ -15,6 +15,8 @@ export interface RetentionResult {
   submissions: Map<string, Map<string, QuizSubmission>>;
   /** Real name → replacement, for records kept elsewhere (homework). */
   names: Map<string, string>;
+  /** Student id → replacement: two students with one name get two. */
+  ids: Map<string, string>;
 }
 
 /** Fields that hold a person's display name somewhere in the room state. */
@@ -42,13 +44,20 @@ const PSEUDONYM = /^(?:Μαθητής|Student) (\d+)$/;
  * Names for homework answers: the classroom's replacement when there is one (upper and lower case
  * don't matter, as in the gradebook), else the next free number.
  */
-export function homeworkPseudonyms(known: Map<string, string>, taken: Iterable<string>, language: string | undefined): (name: string) => string {
+export function homeworkPseudonyms(known: Map<string, string>, taken: Iterable<string>, language: string | undefined): (name: string, studentId?: string, given?: string) => string {
   const byKey = new Map([...known].map(([k, v]) => [k.toLowerCase(), v]));
   let last = 0;
   for (const n of [...taken, ...known.values()]) last = Math.max(last, Number(n.match(PSEUDONYM)?.[1] || 0));
-  return (name) => {
+  const byId = new Map<string, string>();
+  return (name, studentId, given) => {
     const clean = name.trim();
     if (!clean || PSEUDONYM.test(clean)) return clean;
+    if (given) return given;
+    if (studentId && !byKey.has(clean.toLowerCase())) {
+      let mine = byId.get(studentId);
+      if (!mine) byId.set(studentId, (mine = pseudonymFor(++last, language)));
+      return mine;
+    }
     const key = clean.toLowerCase();
     let out = byKey.get(key);
     if (!out) {
@@ -64,13 +73,16 @@ function pseudonymFor(index: number, language: string | undefined): string {
   return language === 'en' ? `Student ${index}` : `Μαθητής ${index}`;
 }
 
-function replaceNames(value: unknown, names: Map<string, string>, depth = 0): unknown {
+function replaceNames(value: unknown, names: Map<string, string>, byClient: Map<string, string>, depth = 0): unknown {
   if (depth > 12 || value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((v) => replaceNames(v, names, depth + 1));
+  if (Array.isArray(value)) return value.map((v) => replaceNames(v, names, byClient, depth + 1));
   const out: Record<string, unknown> = {};
+  const rec = value as Record<string, unknown>;
+  const person = byClient.get(String(rec.clientId ?? rec.studentClientId ?? ''));
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (NAME_KEYS.has(k) && typeof v === 'string' && names.has(v.trim())) out[k] = names.get(v.trim());
-    else out[k] = replaceNames(v, names, depth + 1);
+    if (k === 'studentId') continue;
+    if (NAME_KEYS.has(k) && typeof v === 'string' && names.has(v.trim())) out[k] = person ?? names.get(v.trim());
+    else out[k] = replaceNames(v, names, byClient, depth + 1);
   }
   return out;
 }
@@ -80,23 +92,25 @@ export function applyRetention(
   submissions: Map<string, Map<string, QuizSubmission>>,
   now: number
 ): RetentionResult {
-  // Every name a student was seen under, in the order they joined.
-  const order: string[] = [];
-  const seen = new Set<string>();
-  const add = (n: unknown) => {
+  // Every student, in the order they joined: by their id where there is one (two may share a name).
+  const names = new Map<string, string>();
+  const ids = new Map<string, string>();
+  const byClient = new Map<string, string>();
+  let count = 0;
+  const add = (n: unknown, studentId?: string, clientId?: string) => {
     if (typeof n !== 'string') return;
     const clean = n.trim();
-    if (!clean || seen.has(clean)) return;
-    seen.add(clean);
-    order.push(clean);
+    if (!clean) return;
+    let out = studentId ? ids.get(studentId) : names.get(clean);
+    if (!out) out = pseudonymFor(++count, state.language);
+    if (studentId) ids.set(studentId, out);
+    if (!names.has(clean)) names.set(clean, out);
+    if (clientId) byClient.set(clientId, out);
   };
-  for (const s of [...(state.students || [])].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))) add(s.name);
+  for (const s of [...(state.students || [])].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))) add(s.name, s.studentId, s.clientId);
   for (const w of state.waitingStudents || []) add((w as { name?: string }).name);
-  for (const map of submissions.values()) for (const sub of map.values()) add(sub.studentName);
+  for (const map of submissions.values()) for (const sub of map.values()) add(sub.studentName, sub.studentId, sub.clientId);
   for (const q of state.questions || []) if (!q.anonymous) add(q.authorName);
-
-  const names = new Map<string, string>();
-  order.forEach((n, i) => names.set(n, pseudonymFor(i + 1, state.language)));
 
   const cleared: RoomState = {
     ...state,
@@ -110,7 +124,7 @@ export function applyRetention(
     waitingStudents: [],
     retentionAppliedAt: now,
   };
-  const renamed = replaceNames(cleared, names) as RoomState;
+  const renamed = replaceNames(cleared, names, byClient) as RoomState;
   // Keep the teacher's own content untouched by name replacement (titles, pages, notes).
   renamed.pages = state.pages;
   renamed.title = state.title;
@@ -119,9 +133,9 @@ export function applyRetention(
   const nextSubs = new Map<string, Map<string, QuizSubmission>>();
   for (const [artifactId, map] of submissions) {
     const m = new Map<string, QuizSubmission>();
-    for (const [cid, sub] of map) m.set(cid, { ...sub, studentName: names.get(sub.studentName?.trim()) ?? sub.studentName });
+    for (const [cid, { studentId: _id, ...sub }] of map) m.set(cid, { ...sub, studentName: byClient.get(cid) ?? names.get(sub.studentName?.trim()) ?? sub.studentName });
     nextSubs.set(artifactId, m);
   }
 
-  return { state: renamed, submissions: nextSubs, names };
+  return { state: renamed, submissions: nextSubs, names, ids };
 }

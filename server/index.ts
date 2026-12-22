@@ -66,6 +66,7 @@ import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
+import { writeSimulation } from './ai/simulationEngine';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -77,6 +78,7 @@ import {
   buildGradebookCsv,
   generateSessionRecapAndHomework,
   gradeHomeworkSubmission,
+  teacherMarkAnswer,
 } from './ai/recapEngine';
 import { buildSmartLessonFromSource, fetchSourceFromUrl } from './ai/sourceImporter';
 import {
@@ -91,7 +93,8 @@ import {
 } from './ai/studyLabEngine';
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
-import { cloudSync, luminaDb } from './db';
+import { cloudSync, luminaDb, studentStore } from './db';
+import { isStudentId, memberScope, Roster, studentIdFor } from './students';
 import { mailConfigured } from './mailer';
 import { roomManager } from './roomManager';
 import { TEMPLATE_CATALOG } from './templates';
@@ -405,6 +408,19 @@ app.post('/api/ai/diagram', aiRateLimiter, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t draw the diagram.' });
+  }
+});
+
+/** The laboratory's studio: a phenomenon in words → a checked simulation, or why there is none. */
+app.post('/api/ai/simulation', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as { request?: unknown; previous?: unknown };
+    const request = typeof body.request === 'string' ? body.request : '';
+    if (!request.trim()) return res.status(400).json({ error: 'Describe what you want to simulate.' });
+    const { spec, reply } = await writeSimulation({ request, previous: body.previous });
+    res.json({ spec, reply });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t build the simulation.' });
   }
 });
 
@@ -801,6 +817,22 @@ app.get('/api/rooms/:code/learning', (req, res) => {
   }
   if (!isRoomTeacher(req, room.code)) {
     res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+    return;
+  }
+  res.json({ report: classLearningReport(room.code) });
+});
+
+/** The teacher says two entries are the same student (into = the other one), or takes it back (null). */
+app.post('/api/rooms/:code/students/same', (req, res) => {
+  const room = roomManager.getRoom(paramStr(req.params.code));
+  if (!room || !isRoomTeacher(req, room.code)) {
+    res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+    return;
+  }
+  const body = (req.body || {}) as { studentId?: unknown; into?: unknown };
+  const into = body.into === null ? null : isStudentId(body.into) ? body.into : undefined;
+  if (!isStudentId(body.studentId) || into === undefined || !studentStore.setSame(memberScope(room), body.studentId, into)) {
+    res.status(400).json({ error: 'Student not found.' });
     return;
   }
   res.json({ report: classLearningReport(room.code) });
@@ -1259,6 +1291,7 @@ app.post('/api/homework/:id/submit', (req, res) => {
   }
   const body = (req.body || {}) as {
     studentName?: string;
+    studentKey?: unknown;
     answers?: Record<string, string | number>;
   };
   const studentName = body.studentName?.trim().slice(0, 80);
@@ -1273,9 +1306,28 @@ app.post('/api/homework/:id/submit', (req, res) => {
     if (typeof v === 'number' && Number.isFinite(v)) answers[k] = v;
     else if (typeof v === 'string') answers[k] = v.slice(0, 4000);
   }
-  const submission = gradeHomeworkSubmission(homework, studentName, answers);
+  const studentId = studentIdFor(body.studentKey);
+  const homeworkRoom = roomManager.getRoom(homework.roomCode);
+  if (studentId && homeworkRoom) studentStore.seen(memberScope(homeworkRoom), studentId, studentName);
+  const submission = gradeHomeworkSubmission(homework, studentName, answers, studentId);
   // After handing in, the student may see the answer key for their own review.
   res.status(201).json({ submission, answerKey: homework.questions });
+});
+
+app.post('/api/homework/:id/submissions/:submissionId/mark', (req, res) => {
+  const homework = luminaDb.getHomework(paramStr(req.params.id));
+  if (!homework || !isRoomTeacher(req, homework.roomCode)) {
+    res.status(403).json({ error: NOT_YOURS });
+    return;
+  }
+  const submission = luminaDb.listHomeworkSubmissions(homework.id).find((x) => x.id === paramStr(req.params.submissionId));
+  const body = (req.body || {}) as { questionId?: unknown; share?: unknown };
+  const next = submission && teacherMarkAnswer(homework, submission, String(body.questionId ?? ''), typeof body.share === 'number' ? body.share : NaN);
+  if (!next) {
+    res.status(404).json({ error: 'Homework assignment not found.' });
+    return;
+  }
+  res.json({ submission: next });
 });
 
 app.get('/api/homework/:id/submissions', (req, res) => {
@@ -1284,7 +1336,15 @@ app.get('/api/homework/:id/submissions', (req, res) => {
     res.status(403).json({ error: NOT_YOURS });
     return;
   }
-  res.json({ submissions: luminaDb.listHomeworkSubmissions(homework.id) });
+  const room = roomManager.getRoom(homework.roomCode);
+  const roster = room ? new Roster(studentStore.members(memberScope(room)), roomManager.listCourseRooms(room.code), room.language === 'en' ? 'en' : 'el') : null;
+  res.json({
+    submissions: luminaDb.listHomeworkSubmissions(homework.id).map((s) => {
+      // Two students with one name are told apart here too.
+      const label = room && s.studentId ? roster?.who(s.studentId, s.studentName, room)?.label : undefined;
+      return label ? { ...s, studentName: label } : s;
+    }),
+  });
 });
 
 app.get('/api/rooms/:code/export-anki', (req, res) => {
@@ -1508,12 +1568,14 @@ function runRetentionSweep(now = Date.now()): number {
     const days = retentionDaysFor(rec.ownerUserId);
     if (!days) continue;
     let names = new Map<string, string>();
+    let ids = new Map<string, string>();
     if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
-      names = roomManager.applyRetention(rec.code, now);
+      ({ names, ids } = roomManager.applyRetention(rec.code, now));
       cleaned += 1;
     }
     // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
-    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names);
+    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
+    if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, now - days * 86_400_000);
   }
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
   return cleaned;

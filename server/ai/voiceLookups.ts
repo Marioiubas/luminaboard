@@ -3,6 +3,7 @@ import type { VoiceLookup } from '../../shared/voiceLookups';
 import { closestName, elementBox, short } from './voiceContext';
 import { memoryBlockFor } from '../schoolMemory';
 import { currentAIContext } from '../aiContext';
+import { syllabusLookup } from './lessonPrompt';
 
 /** The latest quiz shown in the room and what students handed in, gathered by the caller. */
 export interface VoiceQuizData {
@@ -312,6 +313,7 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'questions': body = questionsList(input); break;
         case 'lesson_clock': body = lessonClock(input); break;
         case 'constants': body = constantsList(l.query); break;
+        case 'syllabus': body = syllabusLookup(l.query, input.room.lesson); break;
         case 'class_mastery': body = input.learning ? input.learning() : 'Mastery is not available here.'; break;
       }
       } catch (err) {

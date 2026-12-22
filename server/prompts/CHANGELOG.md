@@ -56,3 +56,4 @@ To change a prompt:
 | `realtime@2026-12-22.1` | The same for the spoken conversation: a requested translation goes on the board. |
 | `voice-commands@2026-12-22.5` | «σβήσ' το» was sometimes read as "clear the whole board", and «σβήσε το» always as "undo", even with something selected. It now removes the selected item, else the one Lumina last wrote or changed, at once and without AI; when the screen doesn't know which, the AI picks an item or asks, and never clears the board. |
 | `realtime@2026-12-22.2` | The same for the spoken conversation: "delete it" is one item, not the board. |
+| `simulation@2026-12-22.1` | New (Phase 27): writes a simulation as data (sliders, rates, results, drawings, laws), never as code. The app checks units, numbers and laws; a refused answer goes back once with the list of mistakes. |

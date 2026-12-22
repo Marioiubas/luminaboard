@@ -1,3 +1,4 @@
+import { StudentIdentity } from './StudentIdentity';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LABS } from '@shared/lab/catalog';
 import { labAbout, labTitle } from './lab';
@@ -1468,6 +1469,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     placeholder={tr('e.g. Alex Rivera')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                   />
+                  <StudentIdentity name={studentName} />
                 </div>
 
                 {joinError && (
@@ -1741,6 +1743,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   placeholder={tr('e.g. Alex Rivera')}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-500 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
                 />
+                <StudentIdentity name={studentName} />
               </div>
 
               {joinError && (

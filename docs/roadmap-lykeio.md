@@ -1,0 +1,63 @@
+# Λύκειο roadmap: phases 26–36
+
+Two outside proposals (an "AI-native educational operating system" and a "Greek Lyceum expansion")
+were checked against the code, the official decisions and the tools that exist. This is what came of it.
+
+## What the check found
+
+| Claim or proposal | Finding | Decision |
+|---|---|---|
+| The catalogue omits a critical book (2415, Φυσική Γ΄ Τεύχος Α΄) | The Ministry's feed marks it as an old edition and the 2027 decision does not name it | Nothing to add |
+| A yearly curriculum engine is needed | True. Two decisions published in July–August 2026 cover the exams | Phase 26 |
+| Experiments are read from the page, not as data | True | Phase 27 |
+| Lumina should build simulations from a description, without writing code | Right, and safer than any alternative | Phase 27 |
+| No economics laboratory | True, and it is a subject of the fourth field | Phase 28 |
+| AI answers are not held to a schema | True | Phase 27 for simulations, then wherever an answer drives something |
+| Sources are cut at 6,200–7,500 characters | True | Phase 33 |
+| Students have no lasting identity; unclear answers are marked wrong | Fixed before this plan | Done |
+| 220 finished modules | A count is not a goal: one wrong experiment costs more trust than ten missing ones | Replaced by the coverage gate, phase 36 |
+| Bulk import of textbooks, past papers and the Τράπεζα Θεμάτων | Not allowed, or unclear, without written permission (`content-rights.md`) | Link, and write our own exercises |
+| Train our own model; university material | No evidence that either helps the pilot | Not now |
+
+Two facts that change the plan. The Ministry runs a free Ψηφιακό Φροντιστήριο and has announced AI
+exercises, so practice questions alone will not set us apart; the live lesson, the laboratory and marking
+that can be checked will. And part Β of Οικονομία changes form in 2027 (ΦΕΚ Β΄ 6700/2026), so
+old papers mislead there.
+
+## The order, and why
+
+Each phase uses what the one before leaves and leaves something the next needs. The mock exams come
+after the laboratory work and not before it: a generated question is worth setting only when the app can work out its
+answer by itself.
+
+| Phase | Uses | Builds | Leaves for the next |
+|---|---|---|---|
+| **26 What is examined** | the book catalogue | decisions, exam days and papers, marks per section, Lumina's look-up | the scope every later phase works inside |
+| **27 Open laboratory** | 26 for the scope | results and buttons as data; a simulation described in numbers and formulas, checked for units, limits and laws, run by our own solver; Lumina builds one from a request | one engine for any subject |
+| **28 Economics** | 27's engine, 26's chapters | eight experiments for the examined chapters | proof that a new subject needs no new screens |
+| **29 Maths studio** | 27's formulas | study of a function, sign tables, tangents and areas, with exact steps | checked worked answers for maths |
+| **30 ΓΛΩΣΣΑ workbench** | the interpreter in the laboratory | breakpoints, trace tables, tasks marked on hidden inputs | checked answers for informatics |
+| **31 Exam studio** | 26's papers and days, answers worked out by 27–30 | timed papers in the official form, two-marker rule, mistakes by section; official, teacher's and generated questions always told apart | a record of mistakes per section and student |
+| **32 Chemistry and genetics** | 27, 31's question form | titration and equilibrium tables, crosses and pedigrees | checked answers for the third field |
+| **33 Sources and personal tutor** | 31's mistakes, 26's sections | search in the teacher's own files with page references; a tutor that finds the first wrong step | the evidence behind each suggestion |
+| **34 Lesson plans and groups** | 31 and 33 per student | a 45-minute plan that keeps time, groups by difficulty, work for each | lessons that adjust to the class |
+| **35 Ancient Greek, Latin, essays** | 31's rubric, 33's references | syntax and forms on the examined texts, essay remarks by criterion; the teacher gives the mark | the first field covered |
+| **36 Coverage gate** | all of it | for every examined section: what we have, who checked it, what is missing | what to build next |
+
+All along: `TeacherView` gets smaller whenever a phase touches it, long work leaves the main thread, and
+each phase is finished only with unit tests, a browser check in Greek, and a page in `docs/`.
+
+## What each phase must show before the next begins
+
+- **26** every line of the decisions has its section, checked word for word; nothing is marked without a decision.
+- **27** a request in Greek gives a running experiment or a plain explanation of why not; a model with wrong units never opens.
+- **28** worked exercises give the book's kind of answer to the last digit; «αύξησε τη ζήτηση κατά 20%» works by voice.
+- **29–30** the app's answer is right on a fixed set of exercises, and says so when it cannot tell.
+- **31** no generated question is set unless the app has worked out its answer; a full paper runs with the timer.
+- **32–35** a teacher of the subject has read the content.
+- **36** the coverage table is public and shows the gaps.
+
+## Needs a person
+
+- Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.
+- A teacher per subject to read what phases 28–35 produce.

@@ -385,6 +385,8 @@ export type PulseStatus = 'following' | 'slow_down' | 'lost';
 
 export interface StudentPresence {
   clientId: string;
+  /** Who this is across lessons and devices (server/students.ts). Never sent to other students. */
+  studentId?: string;
   name: string;
   pulse: PulseStatus;
   online: boolean;
@@ -422,6 +424,7 @@ export interface StudentQuestion {
 
 export interface QuizSubmission {
   clientId: string;
+  studentId?: string;
   studentName: string;
   answers: number[];
   score: number;
@@ -686,6 +689,10 @@ export interface AnswerFeedback {
   reason?: string;
   /** Rubric criteria the answer missed, by their description. */
   missed?: string[];
+  /** Left for the teacher to decide: not counted in the score. */
+  review?: true;
+  /** The teacher gave this mark. */
+  byTeacher?: true;
 }
 
 export interface HomeworkAssignment {
@@ -707,6 +714,7 @@ export interface HomeworkAssignment {
 export interface HomeworkSubmission {
   id: string;
   homeworkId: string;
+  studentId?: string;
   studentName: string;
   answers: Record<string, string | number>;
   score: number;
@@ -932,10 +940,14 @@ export type ClientWSMessage =
       teacherToken?: string;
       /** Student only: this browser's secret, so nobody else can join in their place. */
       clientKey?: string;
+      /** Student only: their own code (shared/studentCode.ts), which tells students with the same name apart. */
+      studentKey?: string;
       /** This screen understands 'board:pages_lite' (a tab opened before an update may not). */
       litePages?: boolean;
       /** The language of this person's screen; server messages to them use it. */
       lang?: string;
+      /** Device journals about to be replayed: the server says how much of each it already has. */
+      journals?: string[];
     }
   | {
       type: 'board:stroke_start';
@@ -1300,6 +1312,9 @@ export type ClientWSMessage =
       type: 'pulse:reset';
     };
 
+/** Why a change kept on a device was not made: no permission to draw any more, its slide is gone, or it could not be read. */
+export type OpRefusal = 'not_allowed' | 'page_gone' | 'failed';
+
 export type ServerWSMessage =
   | { type: 'pong' }
   | RealtimeServerMessage
@@ -1321,6 +1336,15 @@ export type ServerWSMessage =
       room: RoomState;
       quizResults: Record<string, QuizAggregatedResults>;
       myQuizSubmissions: Record<string, QuizSubmission>;
+      /** The server confirms journaled changes (`op:saved`); for each journal asked about, its last change taken in. */
+      opMarks?: Record<string, number>;
+    }
+  | {
+      /** Every change of this journal up to `upTo` is stored for good; `refused` ones were not made. */
+      type: 'op:saved';
+      journalId: string;
+      upTo: number;
+      refused?: Array<{ seq: number; error: OpRefusal }>;
     }
   | {
       type: 'room:error';
@@ -1591,7 +1615,8 @@ export interface StudyAssessmentAttempt {
   maxScore: number;
   percentage: number;
   missedTopics: string[];
-  questionFeedback: Record<string, { correct: boolean; feedback: string }>;
+  /** `review`: could not be decided, so it is neither right nor wrong. */
+  questionFeedback: Record<string, { correct: boolean; feedback: string; review?: true }>;
   durationSeconds: number;
   submittedAt: number;
 }
@@ -2041,6 +2066,7 @@ export type VoiceActionKind =
   | 'lesson_summary'
   // The laboratory
   | 'open_lab'
+  | 'build_simulation'
   | 'run_experiment'
   | 'none';
 
@@ -2059,6 +2085,8 @@ export interface VoiceAction {
   label?: string;
   /** open_lab: the experiment. */
   lab?: string;
+  /** build_simulation: the checked simulation, as JSON (text holds what the teacher asked for). */
+  simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
   diagram?: { spec: DiagramSpec; layout: DiagramLayout };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */

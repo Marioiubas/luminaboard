@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { conic, integral, riemann, slope, type ConicKind, type Fn, type SumKind } from '@shared/lab/models';
 import { compileExpression } from '@shared/diagram/expr';
 import { t as tr } from '../../i18n';
-import { C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft, plotPad } from './kit';
+import { C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft, plotPad, Press } from './kit';
 
 const W = 640;
 
@@ -55,7 +55,7 @@ const FunctionInput: React.FC<{ value: string; ok: boolean; examples: string[]; 
     {!ok && <p className="mt-1 text-[11px] text-rose-700">{tr('I can’t read this function. Try x^2 - 3x or sin(x).')}</p>}
     <div className="mt-1.5 flex flex-wrap gap-1">
       {examples.map((e) => (
-        <button key={e} type="button" onClick={() => onChange(e)} className="rounded-md bg-slate-100 px-1.5 py-1 font-mono text-[11px] text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">{e}</button>
+        <Press key={e} type="button" onClick={() => onChange(e)} className="rounded-md bg-slate-100 px-1.5 py-1 font-mono text-[11px] text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">{e}</Press>
       ))}
     </div>
   </div>
