@@ -4,11 +4,12 @@ import { ClientWSMessage, QuizArtifact, VoiceCommandContext, RoomState, ServerWS
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
-import { studentSafeMessage } from './studentView';
+import { isPersonalMessage, studentSafeMessage } from './studentView';
 import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
 import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
 import { changesBoard, isTrackedAction, perceivedChange } from '../shared/actionAck';
+import { markKnown, toPagesLite } from '../shared/pageSync';
 import { cloudSync } from './db';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
@@ -319,7 +320,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     if (msg.type !== 'action:ack') noteAckEffect(msg.type === 'room:error' ? msg.message || 'refused' : undefined);
     if (ws.readyState === WebSocket.OPEN) {
       const meta = clientMetaMap.get(ws);
-      const out = meta && meta.role !== 'teacher' ? studentSafeMessage(msg, roomManager.getRoom(meta.roomCode)) : msg;
+      const out = meta && meta.role !== 'teacher' ? studentSafeMessage(msg, roomManager.getRoom(meta.roomCode), meta.clientId) : msg;
       if (!out) return;
       ws.send(JSON.stringify(translateFields(languageFor(ws), out)));
     }
@@ -333,6 +334,11 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     return { artifact: quiz, submissions: Object.values(roomManager.getQuizSubmissions(roomCode, quiz.id)) };
   }
 
+  /** Slides and what is on them that the screens in their room have been sent (see shared/pageSync.ts). */
+  const known = new WeakSet<object>();
+  /** Screens that understand the lighter slide updates. */
+  const litePages = new WeakSet<WebSocket>();
+
   function broadcastToRoom(roomCode: string, msg: ServerWSMessage, excludeWs?: WebSocket): void {
     if (changesBoard(msg.type)) boardRevisions.set(roomCode, (boardRevisions.get(roomCode) || 0) + 1);
     if (perceivedChange(msg.type)) {
@@ -345,26 +351,47 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     const roomLang = room?.language;
     // Students get their own version (no unrevealed quiz answers), worked out once per broadcast.
     let studentMsg: ServerWSMessage | null | undefined;
+    const personal = isPersonalMessage(msg.type);
+    const lite = msg.type === 'board:page_sync' ? toPagesLite(msg.pages, msg.page.id, msg.currentPageId, known) : undefined;
     const encoded = new Map<string, string>();
     for (const sock of sockets) {
       if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
-        const isStudent = clientMetaMap.get(sock)?.role !== 'teacher';
+        const meta = clientMetaMap.get(sock);
+        const isStudent = meta?.role !== 'teacher';
         let out: ServerWSMessage | null = msg;
         if (isStudent) {
-          if (studentMsg === undefined) studentMsg = studentSafeMessage(msg, room);
+          if (studentMsg === undefined || personal) studentMsg = studentSafeMessage(msg, room, meta?.clientId);
           out = studentMsg;
         }
         if (!out) continue;
+        const useLite = lite !== undefined && litePages.has(sock);
+        if (useLite) out = lite;
         const lang = socketLang.get(sock) ?? roomLang;
-        const key = `${isStudent ? 's' : 't'}:${lang === 'el' ? 'el' : ''}`;
-        let text = encoded.get(key);
+        const key = `${isStudent ? 's' : 't'}:${lang === 'el' ? 'el' : ''}${useLite ? ':lite' : ''}`;
+        const mine = personal && isStudent;
+        let text = mine ? undefined : encoded.get(key);
         if (text === undefined) {
           text = JSON.stringify(lang === 'el' ? translateFields(lang, out) : out);
-          encoded.set(key, text);
+          if (!mine) encoded.set(key, text);
         }
         sock.send(text);
       }
     }
+    if (msg.type === 'board:page_sync') markKnown(known, msg.pages);
+    else if (msg.type === 'board:page_upsert') markKnown(known, [msg.page]);
+    else if (msg.type === 'board:element_add') known.add(msg.element);
+    else if (msg.type === 'board:stroke_end') known.add(msg.stroke);
+  }
+
+  /** Everything about the classroom, for a screen that joins or lost track. */
+  function sendRoomState(ws: WebSocket, room: RoomState, meta: ClientMeta): void {
+    send(ws, {
+      type: 'room:state',
+      room: meta.role === 'teacher' ? room : { ...room, sketch: sketchForStudents(room.sketch) },
+      quizResults: roomManager.getAllQuizResults(meta.roomCode),
+      myQuizSubmissions: roomManager.getStudentSubmissions(meta.roomCode, meta.clientId),
+    });
+    markKnown(known, room.pages);
   }
   const liveNotes = createLiveNotesController(broadcastToRoom);
 
@@ -446,6 +473,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           }
           roomManager.setTeacherConnected(roomCode, true);
         } else {
+          if (!roomManager.claimSeat(roomCode, msg.clientId, msg.clientKey)) {
+            send(ws, { type: 'room:error', message: 'Someone else is using this place in the class. Reload the page to join again.' });
+            return;
+          }
           if (room.locked && !roomManager.isStudentAdmitted(roomCode, msg.clientId)) {
             const waitingStudents = roomManager.enqueueWaitingStudent(
               roomCode,
@@ -488,12 +519,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         }
         set.add(ws);
 
-        send(ws, {
-          type: 'room:state',
-          room: msg.role === 'teacher' ? room : { ...room, sketch: sketchForStudents(room.sketch) },
-          quizResults: roomManager.getAllQuizResults(roomCode),
-          myQuizSubmissions: roomManager.getStudentSubmissions(roomCode, meta.clientId),
-        });
+        if (msg.litePages === true) litePages.add(ws);
+        sendRoomState(ws, room, meta);
 
         broadcastToRoom(roomCode, {
           type: 'presence:update',
@@ -518,6 +545,10 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       }
 
       const isTeacher = role === 'teacher';
+      if (msg.type === 'room:resync') {
+        sendRoomState(ws, room, meta);
+        return;
+      }
       const canDraw = isTeacher || room.coDrawEnabled || room.chalkHolderClientId === clientId;
 
       switch (msg.type) {

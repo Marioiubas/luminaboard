@@ -90,6 +90,7 @@ const EL_EXACT: Record<string, string> = {
   'Teacher authorization failed. Please create a room or check your session token.':
     'Η ταυτοποίηση καθηγητή απέτυχε. Δημιουργήστε μια τάξη ή ανοίξτε την ξανά από τον λογαριασμό σας.',
   'Not authorized to duplicate this private classroom.': 'Δεν έχετε δικαίωμα να αντιγράψετε αυτή την ιδιωτική τάξη.',
+  'Someone else is using this place in the class. Reload the page to join again.': 'Κάποιος άλλος χρησιμοποιεί αυτή τη θέση στην τάξη. Ανανεώστε τη σελίδα για να μπείτε ξανά.',
   'This website may not use this server.': 'Αυτός ο ιστότοπος δεν επιτρέπεται να χρησιμοποιεί τον διακομιστή.',
   'Not authorized to delete this classroom.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτή την τάξη.',
   'Not authorized to launch exit tickets on this classroom.': 'Δεν έχετε δικαίωμα να ξεκινήσετε κάρτες εξόδου σε αυτή την τάξη.',

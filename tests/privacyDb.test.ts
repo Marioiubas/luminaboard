@@ -110,3 +110,13 @@ test('a garbled AI answer is asked for once more, a cut-off one is not', async (
     if (saved.g !== undefined) process.env.GEMINI_API_KEY = saved.g;
   }
 });
+
+test("a student's place belongs to the browser that took it", async () => {
+  const { roomManager } = await import('../server/roomManager');
+  const code = roomManager.createRoom({ title: 'Θέσεις' }).room.code;
+  assert.equal(roomManager.claimSeat(code, 'c1', 'secret-one'), true);
+  assert.equal(roomManager.claimSeat(code, 'c1', 'secret-one'), true, 'coming back after a drop');
+  assert.equal(roomManager.claimSeat(code.toLowerCase(), 'c1', 'secret-two'), false);
+  assert.equal(roomManager.claimSeat(code, 'c1', undefined), false);
+  assert.equal(roomManager.claimSeat(code, 'c2', undefined), true, 'a tab opened before the update');
+});

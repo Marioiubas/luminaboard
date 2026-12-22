@@ -25,9 +25,49 @@ export function artifactForStudents(artifact: AIArtifact): AIArtifact {
   return artifact;
 }
 
-export function roomForStudents(room: RoomState): RoomState {
-  return { ...room, artifacts: room.artifacts.map(artifactForStudents) };
+export function roomForStudents(room: RoomState, me = ''): RoomState {
+  return {
+    ...room,
+    artifacts: room.artifacts.map(artifactForStudents),
+    miniBoards: ownMiniBoard(room.miniBoards, me),
+    questions: questionsForStudent(room.questions, me),
+    activePoll: pollForStudent(room.activePoll, me),
+    confusionPins: (room.confusionPins || []).filter((p) => p.clientId === me),
+    students: studentsForStudent(room.students, me),
+    waitingStudents: [],
+  };
 }
+
+/**
+ * What a student may see about classmates: that they are there, and nothing they handed in,
+ * signalled or asked anonymously. `me` is the client id of the student the copy is for.
+ */
+export function ownMiniBoard(boards: RoomState['miniBoards'] | undefined, me: string): RoomState['miniBoards'] {
+  const mine = boards?.[me];
+  return mine ? { [me]: mine } : {};
+}
+
+export function questionsForStudent(questions: RoomState['questions'] | undefined, me: string): RoomState['questions'] {
+  return (questions || []).map((q) => ({
+    ...q,
+    clientId: q.clientId === me ? me : '',
+    upvotedBy: q.upvotedBy.includes(me) ? [me] : [],
+  }));
+}
+
+export function pollForStudent(poll: RoomState['activePoll'] | undefined, me: string): RoomState['activePoll'] {
+  return poll ? { ...poll, votedClientIds: poll.votedClientIds.includes(me) ? [me] : [] } : null;
+}
+
+export function studentsForStudent(students: RoomState['students'] | undefined, me: string): RoomState['students'] {
+  return (students || []).map((s) => (s.clientId === me ? s : { ...s, pulse: 'following' }));
+}
+
+/** Messages whose student copy depends on who gets it (the others are worked out once per class). */
+const PERSONAL = new Set<ServerWSMessage['type']>([
+  'room:state', 'presence:update', 'poll:updated', 'qa:updated', 'heatmap:updated', 'miniboard:prompt_updated', 'miniboard:student_updated',
+]);
+export const isPersonalMessage = (type: ServerWSMessage['type']): boolean => PERSONAL.has(type);
 
 function isRevealedQuiz(room: RoomState | undefined, artifactId: string): boolean {
   const art = room?.artifacts.find((a) => a.id === artifactId);
@@ -60,12 +100,12 @@ function emptyResults(results: QuizAggregatedResults): QuizAggregatedResults {
  * The version of a message a student may receive, or null when they get nothing.
  * `room` is the room's state at send time (after the change the message reports).
  */
-export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undefined): ServerWSMessage | null {
+export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undefined, me = ''): ServerWSMessage | null {
   switch (msg.type) {
     case 'room:state':
       return {
         ...msg,
-        room: roomForStudents(msg.room),
+        room: roomForStudents(msg.room, me),
         quizResults: quizResultsForStudents(msg.room, msg.quizResults),
       };
     case 'ai:artifact_published':
@@ -81,6 +121,20 @@ export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undef
       // The student's copy has no answers: revealing hands them over, hiding takes them back.
       return { ...msg, questions: msg.revealed ? art.questions : quizWithoutAnswers(art).questions };
     }
+    case 'presence:update':
+      return { ...msg, students: studentsForStudent(msg.students, me) };
+    case 'poll:updated':
+      return { ...msg, poll: pollForStudent(msg.poll, me) };
+    case 'qa:updated':
+      return { ...msg, questions: questionsForStudent(msg.questions, me) };
+    case 'heatmap:updated':
+      return { ...msg, confusionPins: msg.confusionPins.filter((p) => p.clientId === me) };
+    case 'miniboard:prompt_updated':
+      return { ...msg, miniBoards: ownMiniBoard(msg.miniBoards, me) };
+    case 'miniboard:student_updated':
+      return msg.miniBoard.clientId === me ? msg : null;
+    case 'room:waiting_updated':
+      return null;
     default:
       return msg;
   }

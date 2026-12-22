@@ -49,6 +49,17 @@ export function getOrCreateTabClientId(): string {
   return id;
 }
 
+/** This tab's secret: proves to the server that the client id above is ours. */
+export function getOrCreateTabClientKey(): string {
+  const storageKey = 'luminaboard:tab-client-key';
+  let key = sessionStorage.getItem(storageKey);
+  if (!key) {
+    key = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem(storageKey, key);
+  }
+  return key;
+}
+
 export function getTeacherToken(roomCode: string): string | undefined {
   return sessionStorage.getItem(`luminaboard:teacher-token:${roomCode.toUpperCase()}`) || undefined;
 }
