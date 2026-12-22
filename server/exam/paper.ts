@@ -5,6 +5,7 @@ import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam
 import { examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
+import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
 import { CHEMISTRY, CHEMISTRY_BALANCE, CHEMISTRY_CHOICES, CHEMISTRY_EXERCISES, CHEMISTRY_REASONS, CHEMISTRY_TF } from './chemistry';
 import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './economics';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
@@ -25,7 +26,8 @@ const economics: Bank = {
 };
 const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, singles: INFORMATICS_SINGLES };
 const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry };
+const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLOGY_EXERCISES, singles: BIOLOGY_SINGLES };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology };
 export const EXAM_BANKS = BANKS;
 
 /** A paper with its answers. Stays on the server. */

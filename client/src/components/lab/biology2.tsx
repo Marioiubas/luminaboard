@@ -1,30 +1,41 @@
 import React, { useMemo } from 'react';
 import { antibodies, cellVolume, cross, ecosystem, seeded } from '@shared/lab/models2';
 import { t as tr } from '../../i18n';
-import { Ans, C, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, ft, num, useClock, useLab, type LabProps } from './kit';
+import { Ans, C, Choice, LabButton, LabFrame, Pick, PlayBar, Plot, Read, Slider, Stage, ft, num, useClock, useLab, type LabProps } from './kit';
 
 const W = 640;
 
 /* ---------- Crosses ---------- */
 
-type Mode = 'mono' | 'codominant' | 'di' | 'x';
-const GENOTYPES: Record<Mode, string[]> = { mono: ['AA', 'Aa', 'aa'], codominant: ['AA', 'Aa', 'aa'], di: ['AABB', 'AaBB', 'AABb', 'AaBb', 'aaBb', 'Aabb', 'aabb'], x: ['AA', 'Aa', 'aa'] };
-const START: Record<Mode, [string, string]> = { mono: ['Aa', 'Aa'], codominant: ['Aa', 'Aa'], di: ['AaBb', 'AaBb'], x: ['Aa', 'AY'] };
+type Mode = 'mono' | 'codominant' | 'blood' | 'lethal' | 'di' | 'x' | 'ax';
+const GENOTYPES: Record<Mode, string[]> = { mono: ['AA', 'Aa', 'aa'], codominant: ['AA', 'Aa', 'aa'], di: ['AABB', 'AaBB', 'AABb', 'AaBb', 'aaBb', 'Aabb', 'aabb'], x: ['AA', 'Aa', 'aa'], blood: ['AA', 'Ai', 'BB', 'Bi', 'AB', 'ii'], lethal: ['Aa', 'aa'], ax: ['AaDD', 'AaDd', 'Aadd', 'aaDd', 'AADd'] };
+const START: Record<Mode, [string, string]> = { mono: ['Aa', 'Aa'], codominant: ['Aa', 'Aa'], di: ['AaBb', 'AaBb'], x: ['Aa', 'AY'], blood: ['Ai', 'Bi'], lethal: ['Aa', 'Aa'], ax: ['AaDd', 'AaDY'] };
+const SMALL: Record<string, string> = { A: 'Xᴬ', a: 'Xᵃ', D: 'Xᴰ', d: 'Xᵈ', Y: 'Y' };
 const FILL = { A: '#c4b5fd', mid: '#fbcfe8', a: '#f8fafc', AB: '#a5b4fc', Ab: '#fcd34d', aB: '#6ee7b7', ab: '#f8fafc' };
 
 export const GeneticsLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { mode: 'mono', m: 'Aa', f: 'Aa', born: 0, seed: 1 });
   const mode = (v.mode in GENOTYPES ? v.mode : 'mono') as Mode;
-  const fathers = mode === 'x' ? ['AY', 'aY'] : GENOTYPES[mode];
+  const fathers = mode === 'x' ? ['AY', 'aY'] : mode === 'ax' ? ['AaDY', 'AadY', 'aaDY', 'aadY', 'AADY'] : GENOTYPES[mode];
   const mother = GENOTYPES[mode].includes(v.m) ? v.m : START[mode][0];
   const father = fathers.includes(v.f) ? v.f : START[mode][1];
   const x = useMemo(() => cross(mother, father), [mother, father]);
   /** How a genotype is written: Xᴬ Xᵃ, or simply Aa. */
-  const write = (g: string) => (mode === 'x' ? [...g].map((ch) => (ch === 'Y' ? 'Y' : ch === 'A' ? 'Xᴬ' : 'Xᵃ')).join('') : mode === 'codominant' ? g.replace(/A/g, 'Κ¹').replace(/a/g, 'Κ²') : g);
+  const write = (g: string) => (mode === 'x' ? [...g].map((ch) => SMALL[ch]).join('')
+    : mode === 'ax' ? [...g].map((ch, i) => (i < g.length / 2 ? ch : SMALL[ch])).join('')
+    : mode === 'blood' ? [...g].map((ch) => ({ A: 'Iᴬ', B: 'Iᴮ' })[ch] ?? ch).join('') : mode === 'codominant' ? g.replace(/A/g, 'Κ¹').replace(/a/g, 'Κ²') : g);
   const look = (g: string): { name: string; fill: string } => {
     if (mode === 'di') {
       const A = g.includes('A'), B = g.includes('B');
       return { name: A ? (B ? 'A_B_' : 'A_bb') : B ? 'aaB_' : 'aabb', fill: A ? (B ? FILL.AB : FILL.Ab) : B ? FILL.aB : FILL.ab };
+    }
+    if (mode === 'blood') {
+      const A = g.includes('A'), B = g.includes('B');
+      return { name: tr('group {name}', { name: A ? (B ? 'AB' : 'A') : B ? 'B' : 'O' }), fill: A ? (B ? FILL.AB : FILL.Ab) : B ? FILL.aB : FILL.ab };
+    }
+    if (mode === 'ax') {
+      const one = g.slice(0, 2) === 'aa', two = !g.includes('D');
+      return { name: one ? (two ? tr('both illnesses') : tr('only the autosomal one')) : two ? tr('only the X-linked one') : tr('neither illness'), fill: one ? (two ? '#fda4af' : FILL.Ab) : two ? FILL.AB : FILL.ab };
     }
     if (mode === 'codominant') return g === 'AA' ? { name: tr('red'), fill: '#fda4af' } : g === 'aa' ? { name: tr('white'), fill: '#fff' } : { name: tr('pink'), fill: FILL.mid };
     if (mode === 'x') {
@@ -34,17 +45,21 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
     return g.includes('A') ? { name: tr('dominant'), fill: FILL.A } : { name: tr('recessive'), fill: FILL.a };
   };
   // Children with a Y keep it last, whatever the order of the letters was.
-  const tidy = (g: string) => (g[0] === 'Y' ? g[1] + g[0] : g);
+  const tidy = (g: string) => g.match(/../g)!.map((p) => (p[0] === 'Y' || p === 'BA' ? p[1] + p[0] : p)).join('');
+  const dead = (g: string) => mode === 'lethal' && g === 'AA';
   const cells = x.grid.map((row) => row.map(tidy));
+  const alive = cells.flat().filter((g) => !dead(g));
+  const genotypes = new Map<string, number>();
+  for (const g of alive) genotypes.set(g, (genotypes.get(g) ?? 0) + 1);
   const looks = new Map<string, { n: number; fill: string }>();
-  for (const g of cells.flat()) {
+  for (const g of alive) {
     const l = look(g);
     looks.set(l.name, { n: (looks.get(l.name)?.n ?? 0) + 1, fill: l.fill });
   }
   const born = useMemo(() => {
     const rand = seeded(v.seed);
     const count = new Map<string, number>();
-    const all = cells.flat();
+    const all = alive;
     for (let i = 0; i < v.born; i++) {
       const l = look(all[Math.floor(rand() * all.length)]).name;
       count.set(l, (count.get(l) ?? 0) + 1);
@@ -54,7 +69,7 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
   const n = x.mothers.length;
   const size = 300 / n;
   const ox = 84, oy = 84;
-  const top = Math.max(...[...looks.values()].map((l) => l.n / x.total), ...[...looks.keys()].map((l) => (v.born ? (born.get(l) ?? 0) / v.born : 0)));
+  const top = Math.max(...[...looks.values()].map((l) => l.n / alive.length), ...[...looks.keys()].map((l) => (v.born ? (born.get(l) ?? 0) / v.born : 0)));
   const change = (patch: Partial<typeof v>) => set({ ...patch, born: 0 });
   const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
   const g0 = [...looks.values()].reduce((a, l) => gcd(a, l.n), 0);
@@ -69,7 +84,8 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
           {x.mothers.map((g, k) => <text key={k} x={ox - 12} y={oy + size * (k + 0.5) + 5} {...ft(n > 2 ? 14 : 18)} fontWeight={700} fill={C.rose} textAnchor="end">{write(g)}</text>)}
           {cells.map((row, i) => row.map((g, k) => (
             <g key={`${i}-${k}`}>
-              <rect x={ox + k * size + 2} y={oy + i * size + 2} width={size - 4} height={size - 4} rx={8} fill={look(g).fill} stroke={C.line} strokeWidth={1.5} />
+              <rect x={ox + k * size + 2} y={oy + i * size + 2} width={size - 4} height={size - 4} rx={8} fill={dead(g) ? '#e2e8f0' : look(g).fill} stroke={C.line} strokeWidth={1.5} />
+              {dead(g) && <text x={ox + (k + 0.5) * size} y={oy + (i + 0.5) * size + 32} {...ft(12)} fill={C.ink} textAnchor="middle">{tr('is not born')}</text>}
               <text x={ox + (k + 0.5) * size} y={oy + (i + 0.5) * size + 1} {...ft(n > 2 ? 15 : 24)} fontWeight={700} fill={C.ink} textAnchor="middle" dominantBaseline="central">{write(g)}</text>
             </g>
           )))}
@@ -80,8 +96,8 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
                 <g key={name} transform={`translate(0 ${i * 74})`}>
                   <rect width={16} height={16} rx={4} fill={l.fill} stroke={C.soft} />
                   <text x={24} y={13} {...ft(13)} fontWeight={700} fill={C.ink}>{name}</text>
-                  <text x={208} y={33} {...ft(12)} fontWeight={700} fill={C.ink} textAnchor="end" stroke="#fff" strokeWidth={4} paintOrder="stroke"><Ans>{num((l.n / x.total) * 100, 1)}%</Ans></text>
-                  <rect y={24} width={(l.n / x.total / top) * 150} height={9} rx={3} fill={C.indigo} />
+                  <text x={208} y={33} {...ft(12)} fontWeight={700} fill={C.ink} textAnchor="end" stroke="#fff" strokeWidth={4} paintOrder="stroke"><Ans>{num((l.n / alive.length) * 100, 1)}%</Ans></text>
+                  <rect y={24} width={(l.n / alive.length / top) * 150} height={9} rx={3} fill={C.indigo} />
                   <rect y={36} width={(f / top) * 150} height={9} rx={3} fill={C.amber} />
                   {v.born > 0 && <text x={(f / top) * 150 + 5} y={45} {...ft(11)} fill={C.ink}>{born.get(name) ?? 0}</text>}
                 </g>
@@ -92,7 +108,7 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
       }
       controls={
         <>
-          <Choice label={tr('Kind of cross')} value={mode} options={[{ id: 'mono', label: tr('One pair, dominant – recessive') }, { id: 'codominant', label: tr('Incomplete dominance') }, { id: 'di', label: tr('Two pairs') }, { id: 'x', label: tr('Recessive on the X chromosome') }]} onChange={(id) => change({ mode: id, m: START[id][0], f: START[id][1] })} />
+          <Pick label={tr('Kind of cross')} value={mode} groups={[{ options: [{ id: 'mono', label: tr('One pair, dominant – recessive') }, { id: 'codominant', label: tr('Incomplete dominance') }, { id: 'blood', label: tr('Blood groups, three alleles') }, { id: 'lethal', label: tr('Lethal allele') }, { id: 'di', label: tr('Two pairs') }, { id: 'x', label: tr('Recessive on the X chromosome') }, { id: 'ax', label: tr('One autosomal and one X-linked') }] }]} onChange={(id) => change({ mode: id, m: START[id as Mode][0], f: START[id as Mode][1] })} />
           <Choice label={tr('Mother ♀')} value={mother} options={GENOTYPES[mode].map((g) => ({ id: g, label: write(g) }))} onChange={(m) => change({ m })} />
           <Choice label={tr('Father ♂')} value={father} options={fathers.map((g) => ({ id: g, label: write(g) }))} onChange={(f) => change({ f })} />
           <div className="grid grid-cols-3 gap-1.5">
@@ -104,7 +120,7 @@ export const GeneticsLab: React.FC<LabProps> = (props) => {
       }
       readouts={
         <>
-          <Read k={tr('Genotypes')}>{[...x.genotypes].map(([g, k]) => `${k} ${write(tidy(g))}`).slice(0, 4).join(' : ')}{x.genotypes.size > 4 ? '…' : ''}</Read>
+          <Read k={tr('Genotypes')}>{[...genotypes].map(([g, k]) => `${k} ${write(g)}`).slice(0, 4).join(' : ')}{genotypes.size > 4 ? '…' : ''}</Read>
           <Read k={tr('Ratio of appearances')} tone="indigo">{[...looks.values()].map((l) => l.n / g0).join(' : ')}</Read>
           <Read k={tr('Descendants born')} tone="amber">{num(v.born)}</Read>
         </>

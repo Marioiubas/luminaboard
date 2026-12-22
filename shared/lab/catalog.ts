@@ -346,9 +346,16 @@ export const LABS: LabInfo[] = [
   {
     id: 'genetics', area: 'biology',
     title: { el: 'Διασταυρώσεις', en: 'Genetic crosses' },
-    about: { el: 'Τετράγωνο του Punnett για μονοϋβριδισμό, διυβριδισμό, ατελή επικράτηση και φυλοσύνδετα, με τυχαίους απογόνους.', en: 'Punnett squares for one and two pairs, incomplete dominance and X-linked genes, with descendants at random.' },
+    about: { el: 'Τετράγωνο του Punnett για μονοϋβριδισμό, διυβριδισμό, ατελή επικράτηση, ομάδες αίματος, θνησιγόνα και φυλοσύνδετα, με τυχαίους απογόνους.', en: 'Punnett squares for one and two pairs, incomplete dominance, blood groups, lethal alleles and X-linked genes, with descendants at random.' },
     fits: [{ grade: 'C', chapter: /μενδελικη/ }],
-    words: /διασταυρωσ|μενδελ|κληρονομικοτητ|punnett|υβριδισμ|φυλοσυνδετ|mendel|inheritance|genetic cross/,
+    words: /διασταυρωσ|μενδελ|κληρονομικοτητ|punnett|υβριδισμ|φυλοσυνδετ|ομαδ\S* αιματοσ|θνησιγον|blood group|mendel|inheritance|genetic cross/,
+  },
+  {
+    id: 'pedigree', area: 'biology',
+    title: { el: 'Γενεαλογικό δέντρο', en: 'Family tree' },
+    about: { el: 'Ποιοι τρόποι κληρονομικότητας είναι δυνατοί και ποια οικογένεια αποκλείει τους άλλους· γονότυποι και πιθανότητα για το επόμενο παιδί.', en: 'Which ways of inheritance are possible and which family rules out the others; genotypes and the chance for the next child.' },
+    fits: [{ grade: 'C', chapter: /μενδελικη/ }],
+    words: /γενεαλογικ|τροπο\S* κληρονομ|pedigree|family tree/,
   },
   {
     id: 'culture', area: 'biology',

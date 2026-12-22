@@ -5,7 +5,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 
 ## Laboratory
 
-- 64 experiments. The list, their school years, matching chapters and the words that open them by
+- 67 experiments. The list, their school years, matching chapters and the words that open them by
   voice are in `shared/lab/catalog.ts`; the physics, maths, chemistry and biology behind them in
   `shared/lab/models.ts` and `models2.ts` (no drawing, unit-tested); the ΓΛΩΣΣΑ interpreter in `shared/lab/glossa.ts`.
 - One file per subject draws them: `client/src/components/lab/*.tsx`, on the shared kit `kit.tsx`.
@@ -27,6 +27,15 @@ official books, so that a lesson starts from a chapter instead of an empty board
 To add one: an entry in the catalogue, its calculations in `models.ts` with a test, a component, its
 line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then opens it on a desktop and a phone by itself;
 `lab-tools` checks the tool bar.
+
+### Chemistry and heredity
+
+- `shared/lab/chem.ts` (balancing, gas equilibrium, pH) and `shared/lab/genes.ts` (crosses, family trees) serve both the
+  experiments and the exam papers, so the two can never disagree.
+- `acid-table` works out the pH with the school's approximations and again from the balance of charges; when the two
+  drift apart it says that the approximation is not allowed.
+- `pedigree` tries every genotype of every person. A way of inheritance is ruled out only with the family that shows it,
+  and a probability is given only when the tree settles the parents' genotypes.
 
 ### Maths studio
 

@@ -248,6 +248,14 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Δύο φορείς', 'Two carriers', { mode: 'mono', m: 'Aa', f: 'Aa' }, 'Ποια είναι η πιθανότητα για παιδί με την ασθένεια;', 'What is the chance of a child with the illness?'),
     s('Αιμορροφιλία', 'Haemophilia', { mode: 'x', m: 'Aa', f: 'AY' }, 'Ποια παιδιά μπορεί να πάσχουν;', 'Which children can be ill?'),
     s('Διασταύρωση ελέγχου', 'Test cross', { mode: 'di', m: 'AaBb', f: 'aabb' }, 'Ποια αναλογία περιμένετε;', 'Which ratio do you expect?'),
+    s('Ομάδες αίματος', 'Blood groups', { mode: 'blood', m: 'Ai', f: 'Bi' }, 'Ποιες ομάδες μπορεί να έχουν τα παιδιά;', 'Which groups can the children have?'),
+    s('Θνησιγόνο αλληλόμορφο', 'Lethal allele', { mode: 'lethal', m: 'Aa', f: 'Aa' }, 'Γιατί η αναλογία δεν είναι 3 : 1;', 'Why is the ratio not 3 : 1?'),
+    s('Δύο ασθένειες μαζί', 'Two illnesses at once', { mode: 'ax', m: 'AaDd', f: 'AaDY' }, 'Ποια είναι η πιθανότητα ένα παιδί να μην έχει καμία;', 'What is the chance that a child has neither?'),
+  ],
+  pedigree: [
+    s('Υγιείς γονείς, κόρη που πάσχει', 'Healthy parents, ill daughter', { shape: 'c', sexes: '', ills: '001000', mode: 'AR', couple: 0 }, 'Πόσοι τρόποι κληρονομικότητας μένουν;', 'How many ways of inheritance are left?'),
+    s('Υγιείς γονείς, γιος που πάσχει', 'Healthy parents, ill son', { shape: 'c', sexes: '', ills: '000100', mode: 'XR', couple: 0 }, 'Τι αλλάζει όταν πάσχει γιος και όχι κόρη;', 'What changes when a son is ill and not a daughter?'),
+    s('Ο πατέρας και όλες οι κόρες', 'The father and all his daughters', { shape: 'c', sexes: '', ills: '101010', mode: 'XD', couple: 0 }, 'Αποδεικνύει το δέντρο ότι η ασθένεια είναι φυλοσύνδετη;', 'Does the tree prove that the illness is X-linked?'),
   ],
   culture: [
     s('Στο ψυγείο', 'In the fridge', { mode: 'closed', T: 5 }, 'Σταματά ή απλώς καθυστερεί;', 'Does it stop, or only slow down?'),

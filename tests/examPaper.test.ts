@@ -9,7 +9,7 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360'];
+const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064'];
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
 
 /** What a student who knows everything writes. */
@@ -56,6 +56,8 @@ test('every paper has the official form: four parts of 25, 180 minutes', () => {
   assert.deepEqual(items('C-2086', 'Α'), [15, 5, 5]);
   assert.deepEqual(items('C-2360', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2360', 'Β'), [6, 2, 4, 2, 4, 2, 5]);
+  assert.deepEqual(items('C-2064', 'Α'), [5, 5, 5, 5, 5]);
+  assert.deepEqual(items('C-2064', 'Β'), [6, 5, 7, 7]);
 });
 
 test('everything asked is in this year’s decision', () => {
@@ -88,7 +90,7 @@ test('an exercise says exactly which sections it asks about', () => {
 test('the paper a student gets does not hold the answers', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 20; seed++) {
     const p = makePaper(s, seed)!;
-    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table']);
+    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table', 'family']);
     for (const i of p.view.questions.flatMap((q) => q.items)) {
       for (const k of Object.keys(i)) assert.ok(allowed.has(k), k);
       if (i.right) assert.ok(Array.isArray(i.right) && i.right.every((x) => typeof x === 'string'));

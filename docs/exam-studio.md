@@ -1,11 +1,11 @@
 # Exam studio
 
-`/?view=exam` gives practice papers in the form of the Πανελλαδικές for Μαθηματικά, Φυσική, Οικονομία and
-Πληροφορική. No account is needed. The home page's books tab and each examined subject link to it.
+`/?view=exam` gives practice papers in the form of the Πανελλαδικές for Μαθηματικά, Φυσική, Χημεία, Βιολογία,
+Οικονομία and Πληροφορική. No account is needed. The home page's books tab and each examined subject link to it.
 
 ## Where a paper comes from
 
-- `server/exam/{maths,physics,economics,informatics}.ts` make the questions. A maker picks numbers, works out the answer
+- `server/exam/{maths,physics,chemistry,biology,economics,informatics}.ts` make the questions. A maker picks numbers, works out the answer
   and returns both. A question whose answer the app cannot work out (a proof, an explanation) is marked by a person, with
   criteria and marks for each. No AI writes or marks anything here.
 - Every item names the section of the book it asks about (`at`). `shared/exam/places.ts` looks it up in the ministry's
@@ -50,8 +50,11 @@ paper with its answers, so later changes to the questions do not touch it.
 - `tests/examTruth.test.ts` reads each question as a student would and solves it again another way (scans, small steps in
   time, sums), sharing nothing with the makers. It covers every numeric question of Β, Γ and Δ in maths and of Γ and Δ in
   physics and economics. Informatics answers come from running the program.
+- `tests/examChemTruth.test.ts` and `tests/examBioTruth.test.ts` do the same for chemistry (counting atoms, charge
+  balance) and biology (cutting strings, reading all four directions of a gene, trying every genotype of a family).
 - `tests/examPaper.test.ts`: form, sections, what is hidden, right, wrong and unreadable answers.
 - `e2e/exam.cjs`: a paper from start to marks in the browser.
 
 True or false statements, multiple choice and the criteria for proofs were written by us. No program can check those:
-**a teacher of each subject should read them** (`*_TF`, `*_CHOICES`, `MATHS_THEORY`, `PHYSICS_REASONS`, `ESSAYS`).
+**a teacher of each subject should read them** (`*_TF`, `*_CHOICES`, `MATHS_THEORY`, `PHYSICS_REASONS`,
+`CHEMISTRY_REASONS`, `BIOLOGY_WRITTEN`, `ESSAYS`).
