@@ -75,6 +75,17 @@ test('a lesson is named after its chapter, without the number in front', async (
   assert.equal(of('1940 - 1944'), '1940 - 1944');
 });
 
+test('«κουίζ στα αγγλικά» names the language of the test, not its topic', async () => {
+  const { quizLanguage } = await import('../server/ai/quickTestEngine');
+  assert.deepEqual(quizLanguage('αγγλικά', 'Φυσική'), { topic: undefined, language: 'en' });
+  assert.deepEqual(quizLanguage('νόμο του Ohm στα αγγλικά', 'Φυσική'), { topic: 'νόμο του Ohm', language: 'en' });
+  assert.deepEqual(quizLanguage('photosynthesis in Greek', 'Biology'), { topic: 'photosynthesis', language: 'el' });
+  assert.deepEqual(quizLanguage('αγγλικά', 'Αγγλικά'), { topic: 'αγγλικά' });
+  assert.deepEqual(quizLanguage('Business English', 'Economics'), { topic: 'Business English' });
+  assert.deepEqual(quizLanguage('νόμο του Ohm', 'Φυσική'), { topic: 'νόμο του Ohm' });
+  assert.deepEqual(quizLanguage(undefined), {});
+});
+
 test('a quick test before any teaching uses the named topic, or the chapter of the lesson', async () => {
   const { quickTestPrompt } = await import('../server/ai/quickTestEngine');
   const empty = { transcript: '', notes: '', slideText: '', questionCount: 3 };

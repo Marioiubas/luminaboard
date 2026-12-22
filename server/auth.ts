@@ -203,6 +203,9 @@ export function canMutateOwnedResource(ownerUserId: string | null, user: AuthUse
   return Boolean(user && ownerUserId === user.id);
 }
 
+/** What was sent, if it is text: anything else counts as left empty. */
+const textField = (value: unknown): string => (typeof value === 'string' ? value : '');
+
 export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): void {
   app.get('/api/auth/me', (req, res) => {
     const authReq = req as RequestWithAuth;
@@ -215,16 +218,11 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
   });
 
   app.post('/api/auth/register', authLimiter, async (req, res) => {
-    const body = (req.body || {}) as {
-      email?: string;
-      name?: string;
-      password?: string;
-      role?: UserRole;
-    };
+    const body = (req.body || {}) as Record<string, unknown>;
 
-    const email = body.email?.trim().toLowerCase() || '';
-    const name = body.name?.trim() || '';
-    const password = body.password || '';
+    const email = textField(body.email).trim().toLowerCase();
+    const name = textField(body.name).trim();
+    const password = textField(body.password);
     const role: UserRole = body.role === 'student' ? 'student' : 'teacher';
 
     if (!email || !email.includes('@') || email.length < 5) {
@@ -265,9 +263,9 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
   });
 
   app.post('/api/auth/login', authLimiter, (req, res) => {
-    const body = (req.body || {}) as { email?: string; password?: string };
-    const email = body.email?.trim().toLowerCase() || '';
-    const password = body.password || '';
+    const body = (req.body || {}) as Record<string, unknown>;
+    const email = textField(body.email).trim().toLowerCase();
+    const password = textField(body.password);
 
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });

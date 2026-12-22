@@ -424,7 +424,15 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     activeWsByIp.set(remoteIp, (activeWsByIp.get(remoteIp) || 0) + 1);
     alive.add(ws);
     ws.on('pong', () => alive.add(ws));
+    // One bad message must not leave the sender waiting or reach the process-wide error handler.
     ws.on('message', (raw) => {
+      try {
+        readMessage(raw);
+      } catch (err) {
+        console.error('[ws] message failed:', err instanceof Error ? err.stack || err.message : err);
+      }
+    });
+    const readMessage = (raw: { toString(): string }) => {
       alive.add(ws);
       let msg: ClientWSMessage;
       try {
@@ -433,6 +441,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         send(ws, { type: 'room:error', message: 'Malformed WebSocket JSON payload.' });
         return;
       }
+      if (!msg || typeof msg !== 'object') return;
       if (msg.type === 'ping') {
         send(ws, { type: 'pong' });
         return;
@@ -453,13 +462,13 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         return;
       }
       handleMessage(msg);
-    });
+    };
     const handleMessage = (msg: ClientWSMessage) => {
 
       if (msg.type === 'room:join') {
         const joinLang = normalizeLessonLanguage(msg.lang);
         if (joinLang) socketLang.set(ws, joinLang);
-        const roomCode = msg.roomCode.trim().toUpperCase();
+        const roomCode = String(msg.roomCode ?? '').trim().toUpperCase();
         const room = roomManager.getRoom(roomCode);
         if (!room) {
           send(ws, { type: 'room:error', message: cloudSync.restorePending ? STILL_LOADING : `Classroom "${roomCode}" not found.` });

@@ -267,3 +267,9 @@ test('experiments: found by name, and every one fits a chapter of a real book', 
   }
   assert.deepEqual(LABS.map((l) => l.id).filter((id) => !used.has(id)), []);
 });
+
+test('things that move into each other are the collisions experiment', () => {
+  assert.equal(findLab('δύο μπάλες που συγκρούονται')?.id, 'collision');
+  assert.equal(findLab('two balls colliding')?.id, 'collision');
+  assert.equal(findLab('ένα σπίτι με δέντρα'), null);
+});
