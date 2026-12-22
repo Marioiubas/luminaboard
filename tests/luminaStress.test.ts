@@ -208,3 +208,20 @@ test('«σβήσε το» removes the selection, else what Lumina last touched, 
   assert.deepEqual(await finish(touched), [{ kind: 'delete_element', elementId: 'st-formula' }]);
   assert.deepEqual(await finish({}), [{ kind: 'none', reply: 'Which item should I remove?' }]);
 });
+
+test('a planner reply with a value that lost its name is mended, not thrown away', () => {
+  const steps = [{ kind: 'delete_element', target: '#3' }, { kind: 'write_on_board', text: 'Κρούσεις, «Α: Β»' }];
+  const plan = JSON.stringify(steps);
+  assert.deepEqual(extractJsonObject(`{"steps":${plan},"Σβήνω το σχήμα, και γράφω: Κρούσεις"}`), { steps });
+  assert.deepEqual(extractJsonObject(`{"Σβήνω το σχήμα","steps":${plan}}`), { steps });
+  assert.deepEqual(extractJsonObject(`{"steps":${plan},"say" "Έγινε"}`), { steps, say: 'Έγινε' });
+  assert.deepEqual(extractJsonObject('{"steps":[{"kind":"delete_element","target":"#3"},{"write_on_board","text":"Κρούσεις, «Α: Β»"}]}'), { steps });
+  // Cut off, or not JSON: still asked again. The log shows the structure and never the words.
+  const fail = (raw: string) => { try { extractJsonObject(raw); } catch (e) { return e as Error; } throw new Error('parsed'); };
+  for (const raw of ['{"steps":[{"kind":"answer","reply":"Η Μαρία είπε "ναι" χθες"}]}', '{"steps":[{"kind":"answer" 5}]}']) {
+    const err = fail(raw);
+    assert.ok(err instanceof GarbledReplyError);
+    assert.match(err.message, /Shape: \{"steps":\[\{"kind":"<6>"/);
+    assert.doesNotMatch(err.message, /Μαρία|ναι|χθες|answer/);
+  }
+});

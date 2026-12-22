@@ -31,11 +31,69 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
       try {
         return repairLatexEscapes(JSON.parse(sliced)) as Record<string, unknown>;
       } catch (err) {
-        throw new GarbledReplyError(err instanceof Error ? err.message : '');
+        const mended = mendObjectKeys(sliced);
+        if (mended) {
+          try {
+            return repairLatexEscapes(JSON.parse(mended)) as Record<string, unknown>;
+          } catch {
+            // Broken in another way too: reported below.
+          }
+        }
+        throw new GarbledReplyError(`${err instanceof Error ? err.message.replace(/"[^"]*"\.*/g, '…') : ''} Shape: ${jsonShape(sliced)}`);
       }
     }
     throw new GarbledReplyError('');
   }
+}
+
+const JSON_TOKEN = /"(?:\\[\s\S]|[^"\\])*"|[{}[\],:]|[^\s"{}[\],:]+/g;
+
+/**
+ * One slip the voice planner makes again and again on the same command, so asking twice doesn't
+ * help: a value without its name inside an object ({"steps":[…],"I'm deleting it"} for
+ * "say":"…", {"write_on_board","text":…} for "kind":"…"), or a name without its colon. The lone
+ * value is dropped, or becomes the step's "kind" when it reads like a tool name; every plan is
+ * checked against the tool list afterwards. Null when there is nothing of the sort to mend.
+ */
+function mendObjectKeys(text: string): string | null {
+  const tokens = text.match(JSON_TOKEN) || [];
+  const open: string[] = [];
+  const out: string[] = [];
+  let mended = false;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    const before = out[out.length - 1];
+    const isKey = open[open.length - 1] === '{' && t[0] === '"' && (before === '{' || before === ',');
+    const next = tokens[i + 1];
+    if (isKey && next !== ':') {
+      if (next === ',' || next === '}') {
+        mended = true;
+        if (/^"[a-z]+(?:_[a-z]+)+"$/.test(t) && before === '{') out.push('"kind"', ':', t);
+        else if (next === ',') i++;
+        else if (before === ',') out.pop();
+        continue;
+      }
+      if (next?.[0] === '"') {
+        mended = true;
+        out.push(t, ':');
+        continue;
+      }
+      return null;
+    }
+    if (t === '{' || t === '[') open.push(t);
+    else if (t === '}' || t === ']') open.pop();
+    out.push(t);
+  }
+  return mended ? out.join('') : null;
+}
+
+/** The reply's structure for the log, without what it says: names of fields stay, values are lengths. */
+function jsonShape(text: string): string {
+  const tokens = text.match(JSON_TOKEN) || [];
+  return tokens
+    .map((t, i) => (t[0] === '"' ? (/^"[a-zA-Z_]{1,24}"$/.test(t) && tokens[i + 1] === ':' ? t : `"<${t.length - 2}>"`) : /^[{}[\],:]$/.test(t) ? t : '<…>'))
+    .join('')
+    .slice(0, 400);
 }
 
 /**
