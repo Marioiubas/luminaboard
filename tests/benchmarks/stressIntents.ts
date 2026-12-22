@@ -43,7 +43,7 @@ const CONTEXT: StressCase[] = [
   c('καρφίτσωσε την ερώτηση της Μαρίας', 'qa_pin'),
   c('τι ρώτησε η Μαρία', 'answer'),
   c('απάντησα στη Μαρία', 'qa_answered'),
-  c('κάνε αυτό πράσινο', 'edit_element', { target: '#3', color: 'green' }, { selectedIds: ['st-shape'] }),
+  c('κάνε αυτό πράσινο', 'edit_element', { elementId: 'st-shape', color: 'green' }, { selectedIds: ['st-shape'] }),
   c('σβήσ το', 'delete_element|undo', undefined, { recent: ['Formula written: Potential energy'] }),
   c('κάνε το κόκκινο', 'edit_element', { elementId: 'st-formula', color: 'red' }, { recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),
   c('καν το λίγο πιο μεγάλο', 'edit_element', { elementId: 'st-formula', size: 'bigger' }, { recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),

@@ -24,7 +24,8 @@ test('stress set: the instant rules never do the wrong thing, and everyday phras
   const slow: string[] = [];
   const running = { label: '', durationSeconds: 600, running: true, endsAt: Date.now() + 595_000, remainingSeconds: 595 };
   for (const c of STRESS) {
-    if (c.ctx) continue; // what these mean depends on the moment: the planner's job
+    // What these mean depends on the moment. The planner's job, unless the screen says which item "it" is.
+    if (c.ctx && !c.ctx.touchedId && !c.ctx.selectedIds) continue;
     const { action } = instantAction(spokenFunctionNames(c.say), c.group === 'context' ? { ...stressRoom(), classTimer: running } : stressRoom(), c.ctx);
     if (!action) {
       if (c.instant) slow.push(c.say);
