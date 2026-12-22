@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
 import { homeworkPseudonyms } from './retention';
 import { CLASS_EXAM_SCHEMA } from './exam/classStore';
+import { LIBRARY_SCHEMA } from './library';
 import { ORG_SCHEMA } from './orgs';
 import { MEMBERS_SCHEMA, StudentStore } from './students';
 import type { SchoolMemoryRow } from './schoolMemory';
@@ -213,6 +214,7 @@ class LuminaDatabase {
     this.db.exec(ORG_SCHEMA);
     this.db.exec(MEMBERS_SCHEMA);
     this.db.exec(CLASS_EXAM_SCHEMA);
+    this.db.exec(LIBRARY_SCHEMA);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
     this.ensureColumn('rooms', 'op_marks_json', 'TEXT');

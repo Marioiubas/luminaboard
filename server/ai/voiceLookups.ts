@@ -20,6 +20,8 @@ export interface VoiceLookupInput {
   slideTimes?: Map<string, number>;
   /** Phase 24: the class learning picture, as text (built only when asked for). */
   learning?: () => string;
+  /** The teacher's own files: passages with file and page. */
+  files?: (query: string) => string;
 }
 
 const MAX_RESULT = 1800;
@@ -314,6 +316,7 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'lesson_clock': body = lessonClock(input); break;
         case 'constants': body = constantsList(l.query); break;
         case 'syllabus': body = syllabusLookup(l.query, input.room.lesson); break;
+        case 'my_files': body = !input.files ? 'Files are not available here.' : l.query ? input.files(l.query) || 'Nothing about this in the teacher\'s files.' : 'Say what to look for in the files (query).'; break;
         case 'class_mastery': body = input.learning ? input.learning() : 'Mastery is not available here.'; break;
       }
       } catch (err) {

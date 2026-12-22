@@ -3,7 +3,7 @@ import { BoardBackground } from '@shared/types';
 import { t } from '../i18n';
 
 /** The PDF reader is large and most lessons never open a PDF: it is fetched on first use. */
-async function loadPdfjs() {
+export async function loadPdfjs() {
   const pdfjsLib = await import('pdfjs-dist');
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
   return pdfjsLib;
@@ -108,7 +108,7 @@ export async function importPdfFile(
     }
 
     slides.push({
-      title: targetPages.length > 1 || pdf.numPages > 1 ? `${cleanName.slice(0, 18)} p.${pageNum}` : cleanName.slice(0, 24),
+      title: targetPages.length > 1 || pdf.numPages > 1 ? `${cleanName.slice(0, 18)} ${t('p. {n}', { n: String(pageNum) })}` : cleanName.slice(0, 24),
       background: 'white',
       imageDataUrl: cv.toDataURL('image/jpeg', 0.82),
       width: cv.width,

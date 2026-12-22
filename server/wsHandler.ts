@@ -11,6 +11,8 @@ import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
 import { changesBoard, isTrackedAction, perceivedChange } from '../shared/actionAck';
 import { markKnown, toPagesLite } from '../shared/pageSync';
 import { cloudSync } from './db';
+import { libraryForAI, libraryKey } from './library';
+import { library } from './libraryStore';
 import { roomManager } from './roomManager';
 import { studentIdFor } from './students';
 import { isJournalId, isJournaled, readJournalTag } from '../shared/opJournal';
@@ -153,6 +155,8 @@ export function disconnectClientsForRestart(wss: WebSocketServer): void {
 /** How often each connection is checked; one that missed a whole round is gone. */
 const HEARTBEAT_MS = 30_000;
 
+const filesOf = (code: string) => (query: string) => libraryForAI(library.search(libraryKey(code, roomManager.getOwnerUserId(code)), query));
+
 export function attachWebSocketServer(server: http.Server): WebSocketServer {
   const activeWsByIp = new Map<string, number>();
 
@@ -247,6 +251,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       pollChoices: roomManager.getPollChoices(roomCode),
       slideTimes: roomManager.getSlideTimes(roomCode),
       learning: () => describeClassLearning(classLearningReport(roomCode)),
+      files: filesOf(roomCode),
       // A reading still being made of what was just written is waited for briefly.
       handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
     })));
@@ -314,7 +319,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const looks = readVoiceLookups(raw);
           if (!room || !looks.length) return 'Nothing to look up.';
           return runWithAIContext(aiCtx(), () =>
-            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), learning: () => describeClassLearning(classLearningReport(roomCode)) })
+            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), learning: () => describeClassLearning(classLearningReport(roomCode)), files: filesOf(roomCode) })
           );
         },
         charge: (units) => runWithAIContext(aiCtx(), () => chargeAICall(units)),

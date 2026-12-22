@@ -29,12 +29,15 @@ import { LiveBoardCreationWizard } from './LiveBoardCreationWizard';
 import { StudyLabHubView } from './StudyLabHubView';
 import { SystemReadinessModal } from './SystemReadinessModal';
 import { SchoolMemoryModal } from './SchoolMemoryModal';
+
+const LibraryModal = React.lazy(() => import('./library/LibraryModal'));
 import { SchoolPrivacyModal } from './SchoolPrivacyModal';
 import {
   Archive,
   ArrowRight,
   BookOpen,
   Brain,
+  FileText,
   Check,
   Clock,
   Cpu,
@@ -478,6 +481,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showReadinessModal, setShowReadinessModal] = useState(false);
   const [showMemoryModal, setShowMemoryModal] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   const closeMemoryModal = useCallback(() => setShowMemoryModal(false), []);
   const [showSchoolPrivacy, setShowSchoolPrivacy] = useState(false);
   const [showAISettingsModal, setShowAISettingsModal] = useState(false);
@@ -954,6 +958,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       >
                         <Brain className="h-3.5 w-3.5 text-indigo-600" />
                         <span>{tr('School memory')}</span>
+                      </button>
+                      )}
+                      {authUser.role === 'teacher' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAccountMenu(false);
+                          setShowLibrary(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-indigo-600" />
+                        <span>{tr('My files')}</span>
                       </button>
                     )}
                     <button
@@ -1939,6 +1956,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       />
 
       <SchoolMemoryModal isOpen={showMemoryModal} onClose={closeMemoryModal} />
+      {showLibrary && (
+        <React.Suspense fallback={null}>
+          <LibraryModal onClose={() => setShowLibrary(false)} />
+        </React.Suspense>
+      )}
       {authUser && (
         <SchoolPrivacyModal
           isOpen={showSchoolPrivacy}

@@ -94,6 +94,7 @@ import { LessonReplayModal } from './LessonReplayModal';
 import { JoinRoomModal } from './JoinRoomModal';
 
 const ClassExamsModal = React.lazy(() => import('./exam/ClassExamsModal'));
+const LibraryModal = React.lazy(() => import('./library/LibraryModal'));
 
 /** Steps after which the open slide changes: the next step must wait until it has. */
 const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
@@ -181,7 +182,7 @@ import {
 import { t as tr } from '../i18n';
 import { connectArrow, highlightFor, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, voiceColor, voiceShape } from '../utils/voiceBoardOps';
 import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
-import type { VoiceLookupKind } from '@shared/voiceLookups';
+import { lookupName } from '../utils/lookupNames';
 import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
 
 interface TeacherViewProps {
@@ -440,6 +441,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** The signed-in teacher's saved preferences (null when not signed in). */
   const [teacherPrefs, setTeacherPrefs] = useState<TeacherPreferences | null>(null);
   const [showMemory, setShowMemory] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   const closeMemory = useCallback(() => setShowMemory(false), []);
   useEffect(() => {
     let cancelled = false;
@@ -920,25 +922,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     handledVoiceIdsRef.current.add(voiceResult.id);
     const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
     if (pendingTimer) window.clearTimeout(pendingTimer);
-    const lookupLabels: Record<VoiceLookupKind, string> = {
-      read_board: tr('the slide'),
-      find_slides: tr('the slides'),
-      quiz_results: tr('quiz results'),
-      student_work: tr('mini-boards'),
-      class_status: tr('the class'),
-      student: tr('the student'),
-      transcript: tr('what you said'),
-      lesson_notes: tr('the notes'),
-      class_memory: tr('class memory'),
-      lesson_insights: tr('lesson insights'),
-      poll_results: tr('the poll results'),
-      questions: tr('the students’ questions'),
-      lesson_clock: tr('the lesson clock'),
-      constants: tr('the constants'),
-      class_mastery: tr('what each student has mastered'),
-      syllabus: tr('what is examined'),
-    };
-    const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
+    const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupName(k)))] : null;
     if (!voiceResult.addressee) {
       // An answer that arrives after the teacher pressed Stop, or after we gave up waiting, is
       // never carried out: the board may have moved on and nobody is expecting it any more.
@@ -3507,6 +3491,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <Brain className="w-4 h-4 text-indigo-600" />
                   {tr('School memory')}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowLibrary(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <FileText className="w-4 h-4 text-indigo-600" />
+                  {tr('My files')}
+                </button>
               </div>
             )}
           </div>
@@ -4638,6 +4633,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           startedAt={roomState.sessionStartedAt}
           onClose={() => setShowReplay(false)}
         />
+      )}
+
+      {showLibrary && (
+        <React.Suspense fallback={null}>
+          <LibraryModal
+            roomCode={roomState.code}
+            onClose={() => setShowLibrary(false)}
+            onPutPage={(pages) => {
+              if (currentPage) createSnapshot(t('{title} • Before import', { title: currentPage.title }), true);
+              send({ type: 'board:import_pages', pages });
+            }}
+          />
+        </React.Suspense>
       )}
 
       <SchoolMemoryModal

@@ -97,6 +97,8 @@ import {
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb, studentStore } from './db';
+import { libraryKey, libraryRoutes } from './library';
+import { library } from './libraryStore';
 import { isStudentId, memberScope, Roster, studentIdFor } from './students';
 import { mailConfigured } from './mailer';
 import { roomManager } from './roomManager';
@@ -437,6 +439,15 @@ app.post('/api/lab/glossa/check', (req, res) => {
   res.json(mark);
 });
 
+libraryRoutes(app, {
+  library,
+  ownerOf: (req) => {
+    const code = typeof req.query.room === 'string' ? req.query.room : '';
+    if (code) return isRoomTeacher(req, code) ? libraryKey(code, roomManager.getOwnerUserId(code)) : null;
+    const user = (req as RequestWithAuth).authUser;
+    return user && user.role !== 'student' ? `user:${user.id}` : null;
+  },
+});
 examRoutes(app, {
   store: classExams,
   isRoomTeacher,
@@ -556,6 +567,7 @@ app.post('/api/ai/tutor', aiRateLimiter, async (req, res) => {
       extractedText: body.extractedText,
       language: body.language,
       room,
+      passages: room ? library.search(libraryKey(room.code, roomManager.getOwnerUserId(room.code)), `${body.question} ${body.extractedText ?? ''}`, { students: true, limit: 3 }) : [],
       history: body.history,
       provider: body.provider,
       geminiKey: body.geminiKey,
@@ -801,6 +813,7 @@ app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
   }
   roomManager.deleteRoom(code);
   classExams.removeRooms([code.trim().toUpperCase()]);
+  library.removeOwners([libraryKey(code, null)]);
   res.json({ ok: true });
 });
 
@@ -1553,7 +1566,7 @@ app.get('/api/privacy/export', (req, res) => {
   }
   roomManager.flushAllSaves();
   const owned = luminaDb.exportUserData(user.id);
-  const data = { ...owned, classExams: classExams.export((owned.rooms as Array<{ code: string }>).map((r) => r.code)), school: orgStore.view(user.id) };
+  const data = { ...owned, classExams: classExams.export((owned.rooms as Array<{ code: string }>).map((r) => r.code)), files: library.export([`user:${user.id}`, ...(owned.rooms as Array<{ code: string }>).map((r) => libraryKey(r.code, null))]), school: orgStore.view(user.id) };
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="luminaboard-my-data.json"');
   res.send(JSON.stringify(data, null, 2));
@@ -1577,6 +1590,7 @@ app.delete('/api/privacy/account', (req, res) => {
   orgStore.forget(user.id);
   const rooms = roomManager.deleteOwner(user.id);
   classExams.removeRooms(rooms);
+  library.removeOwners([`user:${user.id}`, ...rooms.map((r) => libraryKey(r, null))]);
   console.log(`[privacy] account deleted with ${rooms.length} classroom(s)`);
   res.json({ deleted: true, classrooms: rooms.length });
 });
