@@ -2285,6 +2285,7 @@ app.post('/api/study-spaces/:id/grade-steps', requireAuthIfEnabled, aiRateLimite
 
     const result = await gradeHandwrittenSteps({
       space,
+      language: requestLanguage(req) === 'en' ? 'en' : 'el',
       imageBase64: body.imageBase64,
       extractedText: body.extractedText,
       problemContext: body.problemContext,

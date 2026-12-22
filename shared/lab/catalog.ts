@@ -167,6 +167,13 @@ export const LABS: LabInfo[] = [
     words: /μελετη (τησ |μιασ )?συναρτησ|πινακα(σ)? (προσημων|μεταβολων)|προσημο συναρτησ|μονοτονι|ακροτατ|ασυμπτωτ|κυρτοτητ|σημει(α|ο|ων) καμπησ|μαθηματικο εργαστηρι|ανισωσ|study of a function|curve sketching|sign table|monotonic|extrema|asymptote|convexity|inflection|inequalit/,
   },
   {
+    id: 'solution-check', area: 'maths',
+    title: { el: 'Έλεγχος λύσης', en: 'Check a solution' },
+    about: { el: 'Γράψτε μια λύση γραμμή γραμμή: βρίσκει το πρώτο βήμα που δεν προκύπτει από το προηγούμενο και λέει ποιο λάθος έγινε.', en: 'Write a solution line by line: it finds the first step that does not follow from the one before and says which slip was made.' },
+    fits: [{ grade: 'A', chapter: /εξισωσεισ|ανισωσεισ|πραγματικοι αριθμοι/ }, { grade: 'B', chapter: /πολυωνυμα|εκθετικη|λογαριθμικη/ }, { grade: 'C', chapter: /διαφορικ|ολοκληρωτικ/ }],
+    words: /ελεγχο(σ)? (τησ |μιασ )?(λυσ|πραξ)|(πρωτο|λαθοσ) (λαθοσ|βημα)|βρεσ το λαθοσ|check (a|the|my) solution|first (mistake|wrong step)|find the mistake/,
+  },
+  {
     id: 'quadratic', area: 'maths',
     title: { el: 'Τριώνυμο', en: 'Quadratic' },
     about: { el: 'Παραβολή, διακρίνουσα, ρίζες, κορυφή και πρόσημο, όλα μαζί καθώς αλλάζουν τα α, β, γ.', en: 'Parabola, discriminant, roots, vertex and sign together, as a, b, c change.' },

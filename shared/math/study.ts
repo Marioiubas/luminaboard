@@ -102,7 +102,7 @@ function needs(n: Node, out: Need[] = []): Need[] {
 }
 const OP = { '!=': '\\ne', '>': '>', '>=': '\\ge', '<': '<', '<=': '\\le' };
 
-function domainOf(n: Node, start: Part[], w: Work): Part[] {
+export function domainOf(n: Node, start: Part[], w: Work): Part[] {
   let D = start;
   const seen = new Set<string>();
   for (const { e, op } of needs(n)) {
