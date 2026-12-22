@@ -23,6 +23,7 @@ export const DEFAULT_LIVE_MODEL = 'gemini-live-1';
 export const SLOW_TOOL_KINDS = new Set<string>([
   'make_quiz',
   'draw_diagram',
+  'build_simulation',
   'make_interactive',
   'lesson_handout',
   'similar_exercise',

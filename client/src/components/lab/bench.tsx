@@ -5,7 +5,7 @@ import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } fr
 import { splitLabState, writeLabLink } from '@shared/lab/widget';
 import type { SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
-import { dropLab, stopSweep, touchLab, type LabDesk, type LabHandle } from './remote';
+import { dropLab, newDesk, stopSweep, touchLab, type LabDesk, type LabHandle } from './remote';
 import { Bench, C, LabButton, Plot, Stage, num, type LabProps } from './kit';
 
 /**
@@ -216,16 +216,17 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
   const ask = typeof bench._ask === 'string' ? bench._ask.slice(0, 300) : '';
   const table = useMemo(() => readTable(bench._rows), [bench._rows]);
   const onUse = useCallback((what: 'time' | 'readings') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
-  const [desk] = useState<LabDesk>(() => ({ controls: new Map(), play: { current: null } }));
+  const [desk] = useState<LabDesk>(newDesk);
   const context = useMemo(() => ({ hidden, rate, onUse, desk }), [hidden, rate, onUse, desk]);
 
   /** The number of the new row; null when there is no room for it. */
   const record = (): number | null => {
-    const frame = root.current?.querySelector('[data-lab-frame]');
-    if (!frame) return null;
     const row: Array<[string, string]> = [];
-    frame.querySelectorAll<HTMLElement>('[data-setting]').forEach((e) => row.push([e.dataset.setting!, `${e.dataset.value ?? ''}${e.dataset.unit ? ` ${e.dataset.unit}` : ''}`]));
-    frame.querySelectorAll<HTMLElement>('[data-reading]').forEach((e) => row.push([e.dataset.reading!, e.querySelector('dd')?.textContent?.trim() ?? '']));
+    for (const { current: c } of desk.controls.values()) if (c.kind === 'number') row.push([c.name, c.shown ?? String(c.value)]);
+    const at = desk.play.current?.at;
+    if (at) row.push(['t', at]);
+    for (const { current: r } of desk.readings.values()) row.push([r.name, r.text]);
+    if (!row.length) return null;
     const next = addRow(table, row);
     if (!next) {
       setSaid(tr('The table is full. Save it or clear it first.'));
@@ -274,6 +275,9 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
 
   const ready: Setup[] = SETUPS[id] ?? [];
 
+  /** Back to the start; a simulation Lumina built stays, with its own starting values. */
+  const toStart = () => apply(typeof own.current.spec === 'string' ? { spec: own.current.spec, ai: own.current.ai === true } : {});
+
   // What Lumina can do here when the teacher asks by voice.
   const live = useRef<Omit<LabHandle, 'title' | 'root' | 'desk'>>(null!);
   live.current = {
@@ -290,7 +294,7 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
       emit();
     },
     keep,
-    startingSettings: () => apply({}),
+    startingSettings: () => toStart(),
     setups: () => [...ready.map((s) => ({ name: s[lang], use: () => apply({ ...s.v }, s.ask?.[lang]) })), ...saved.map((s) => ({ name: s.name, use: () => apply({ ...s.v }) }))],
     record,
   };
@@ -341,7 +345,7 @@ export const LabBench: React.FC<LabProps & { id: string; title: string; Screen: 
             </label>
           )}
           <span className="flex-1" />
-          <button type="button" onClick={() => apply({})} aria-label={tr('Starting settings')} title={tr('Starting settings')} className={tool(false)}><RotateCcw className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => toStart()} aria-label={tr('Starting settings')} title={tr('Starting settings')} className={tool(false)}><RotateCcw className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => void takePicture()} aria-label={tr('Save the picture')} title={tr('Save the picture')} className={tool(false)}><Camera className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => void copyLink()} aria-label={tr('Copy a link with these settings')} title={tr('Copy a link with these settings')} className={tool(false)}><Link2 className="h-3.5 w-3.5" /></button>
         </div>

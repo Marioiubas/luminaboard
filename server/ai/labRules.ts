@@ -43,7 +43,8 @@ const act = (a: NonNullable<VoiceAction['act']>, more: Partial<VoiceAction> = {}
 
 /** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
 export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; waiting?: boolean } = {}): VoiceAction | null {
-  const t = foldedWithDigits(foldName(said))
+  // «τοις εκατό» is a sign, not the number 100.
+  const t = foldedWithDigits(foldName(said).replace(/ (?:τοισ εκατο|επι τοισ εκατο|per ?cent)(?![α-ωa-z])/g, '%'))
     .replace(/(\d),(?=\d)/g, '$1.')
     .replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ')
     .replace(/\s+/g, ' ')
@@ -69,20 +70,25 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
 
   const numbers = lab.settings.filter((s) => s.kind === 'number' && s.name);
   /** The one setting meant, or null when none or several fit. */
-  const only = (name: string): LabSetting | null => {
-    const hit = pickName(name, numbers.map((s) => s.name));
-    return hit && 'at' in hit ? numbers[hit.at] : null;
+  const only = (name: string, unit = ''): LabSetting | null => {
+    // «αύξησε τη ζήτηση κατά 20%»: of all that speak of demand, the one in per cent.
+    const fit = numbers.filter((s) => unit.trim() && s.unit && unitFits(unit, s.unit));
+    for (const some of fit.length ? [fit, numbers] : [numbers]) {
+      const hit = pickName(name, some.map((s) => s.name));
+      if (hit && 'at' in hit) return some[hit.at];
+    }
+    return null;
   };
   const by = BY.exec(t);
   if (by) {
-    const s = only(by[2]);
+    const s = only(by[2], by[4]);
     if (!s || !unitFits(by[4], s.unit)) return null;
     const down = /^(?:μει|μικ|κατ|χαμ|dec|red|low)/.test(by[1]);
     return { kind: 'set_parameter', param: s.name, value: Number(((s.value as number) + (down ? -1 : 1) * Number(by[3])).toFixed(6)) };
   }
   const set = SET_NUMBER.exec(t);
   if (set) {
-    const s = only(set[2]);
+    const s = only(set[2], set[6]);
     // Said without a verb and without a unit («μάζα 2»), it may be talk about "mass 2".
     if (s && unitFits(set[6], s.unit) && (set[1] || set[3] || set[6])) {
       const n = Number(set[5].replace('−', '-'));

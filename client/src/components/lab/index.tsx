@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Atom, Calculator, Code2, Dna, FlaskConical, Loader2 } from 'lucide-react';
+import { Atom, Calculator, Code2, Dna, FlaskConical, Loader2, TrendingUp } from 'lucide-react';
 import { labById, type LabArea, type LabInfo } from '@shared/lab/catalog';
 import { getLang, t as tr } from '../../i18n';
 import type { LabProps } from './kit';
@@ -16,6 +16,8 @@ const chemistry2 = () => import('./chemistry2');
 const biology2 = () => import('./biology2');
 const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
+const economics = () => import('./economics');
+const studio = () => import('./studio');
 
 const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => lazy(async () => ({ default: pick(await load()) }));
 
@@ -74,6 +76,15 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   logic: one(informatics2, (m) => m.LogicLab),
   binary: one(informatics2, (m) => m.BinaryLab),
   tree: one(informatics2, (m) => m.TreeLab),
+  studio: one(studio, (m) => m.StudioLab),
+  ppf: one(economics, (m) => m.PpfLab),
+  demand: one(economics, (m) => m.DemandLab),
+  elasticity: one(economics, (m) => m.ElasticityLab),
+  production: one(economics, (m) => m.ProductionLab),
+  costs: one(economics, (m) => m.CostsLab),
+  market: one(economics, (m) => m.MarketLab),
+  gdp: one(economics, (m) => m.GdpLab),
+  labour: one(economics, (m) => m.LabourLab),
 };
 
 export const hasLabScreen = (id: string): boolean => id in SCREENS;
@@ -102,4 +113,5 @@ export const LAB_AREAS: Array<{ id: LabArea; label: string; icon: React.ReactNod
   { id: 'chemistry', label: tr('Chemistry'), icon: <FlaskConical className="h-4 w-4" />, text: 'text-emerald-700', soft: 'bg-emerald-50', dot: 'bg-emerald-700' },
   { id: 'biology', label: tr('Biology'), icon: <Dna className="h-4 w-4" />, text: 'text-rose-700', soft: 'bg-rose-50', dot: 'bg-rose-600' },
   { id: 'informatics', label: tr('Computer Science'), icon: <Code2 className="h-4 w-4" />, text: 'text-sky-700', soft: 'bg-sky-50', dot: 'bg-sky-600' },
+  { id: 'economics', label: tr('Economics'), icon: <TrendingUp className="h-4 w-4" />, text: 'text-amber-800', soft: 'bg-amber-50', dot: 'bg-amber-600' },
 ];

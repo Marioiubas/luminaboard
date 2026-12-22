@@ -2066,6 +2066,7 @@ export type VoiceActionKind =
   | 'lesson_summary'
   // The laboratory
   | 'open_lab'
+  | 'build_simulation'
   | 'run_experiment'
   | 'none';
 
@@ -2084,6 +2085,8 @@ export interface VoiceAction {
   label?: string;
   /** open_lab: the experiment. */
   lab?: string;
+  /** build_simulation: the checked simulation, as JSON (text holds what the teacher asked for). */
+  simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
   diagram?: { spec: DiagramSpec; layout: DiagramLayout };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */

@@ -4,7 +4,7 @@ import type { LykeioArea, LykeioGrade } from '../books/types';
  * The laboratory's experiments: names, what each is for, where it fits in the Λύκειο and the
  * words that ask for it. No drawing here, so the server (Lumina) and the home page can use it.
  */
-export type LabArea = 'physics' | 'maths' | 'chemistry' | 'biology' | 'informatics';
+export type LabArea = 'physics' | 'maths' | 'chemistry' | 'biology' | 'informatics' | 'economics';
 
 export interface LabInfo {
   id: string;
@@ -145,6 +145,13 @@ export const LABS: LabInfo[] = [
     words: /διαθλασ|ανακλασ|snell|refract|reflect/,
   },
 
+  {
+    id: 'studio', area: 'physics',
+    title: { el: 'Στούντιο προσομοιώσεων', en: 'Simulation studio' },
+    about: { el: 'Περιγράψτε ένα φαινόμενο με λόγια και η Lumina φτιάχνει την προσομοίωση, με ελεγμένες μονάδες και αριθμούς.', en: 'Describe a phenomenon in words and Lumina builds the simulation, with units and numbers checked.' },
+    fits: [],
+    words: /στουντιο\S* προσομοιωσ|προσομοιωση με λογια|φθινουσ\S* ταλαντωσ|αντισταση του αερα|(ψυξη|κρυωνει) \S* ?καφε|φορτιση \S* ?πυκνωτ|διαδοση \S* ?(γριπη|επιδημια)|simulation studio|damped oscillat|air resistance|epidemic/,
+  },
   {
     id: 'custom', area: 'maths',
     title: { el: 'Δικό σας πείραμα', en: 'Your own experiment' },
@@ -399,6 +406,62 @@ export const LABS: LabInfo[] = [
     about: { el: 'Ώθηση, απώθηση, εισαγωγή και εξαγωγή σε πίνακα, με τους δείκτες top, front και rear.', en: 'Push, pop, enqueue and dequeue in an array, with the top, front and rear pointers.' },
     fits: [{ grade: 'C', chapter: /δομεσ δεδομενων/ }],
     words: /στοιβα|(?<![α-ω])ουρα(?![α-ω])|ωθηση|απωθηση|stack|queue/,
+  },
+  {
+    id: 'ppf', area: 'economics',
+    title: { el: 'Παραγωγικές δυνατότητες', en: 'Production possibilities' },
+    about: { el: 'Δύο αγαθά με περιορισμένους συντελεστές: εφικτοί συνδυασμοί και κόστος ευκαιρίας.', en: 'Two goods with limited resources: what is possible, and the opportunity cost.' },
+    fits: [{ grade: 'C', chapter: /βασικεσ οικονομικεσ εννοιεσ/ }],
+    words: /παραγωγικ\S* δυνατοτητ|(?<![α-ω])κπδ(?![α-ω])|κοστ\S* ευκαιρια|production possib|opportunity cost/,
+  },
+  {
+    id: 'elasticity', area: 'economics',
+    title: { el: 'Ελαστικότητα ζήτησης', en: 'Elasticity of demand' },
+    about: { el: 'Ελαστικότητα σημείου και τόξου, και τι παθαίνει η συνολική δαπάνη όταν αλλάζει η τιμή.', en: 'Point and arc elasticity, and what a new price does to total spending.' },
+    fits: [{ grade: 'C', chapter: /ζητηση/ }],
+    words: /ελαστικοτητ|συνολικ\S* δαπαν|elasticit/,
+  },
+  {
+    id: 'demand', area: 'economics',
+    title: { el: 'Ζήτηση και μετατόπιση', en: 'Demand and its shift' },
+    about: { el: 'Κίνηση πάνω στην καμπύλη ζήτησης ή μετατόπιση ολόκληρης της καμπύλης;', en: 'A move along the demand curve, or a shift of the whole curve?' },
+    fits: [{ grade: 'C', chapter: /ζητηση/ }],
+    words: /(καμπυλ|νομ|μετατοπισ)\S*( \S+)? (τησ )?ζητησησ|demand curve|law of demand|shift of demand/,
+  },
+  {
+    id: 'production', area: 'economics',
+    title: { el: 'Συνολικό, μέσο και οριακό προϊόν', en: 'Total, average and marginal product' },
+    about: { el: 'Προσθέτουμε εργάτες: πότε αρχίζει να μειώνεται το οριακό προϊόν;', en: 'Add workers: when does the marginal product start to fall?' },
+    fits: [{ grade: 'C', chapter: /παραγωγη τησ επιχειρησησ/ }],
+    words: /(οριακ|μεσ|συνολικ)\S* προ[ιϊ]ον|φθινουσ\S* αποδοσ|marginal product|diminishing returns/,
+  },
+  {
+    id: 'costs', area: 'economics',
+    title: { el: 'Κόστος και προσφορά της επιχείρησης', en: 'Costs and what a firm supplies' },
+    about: { el: 'Μέσο και οριακό κόστος, και η καμπύλη προσφοράς που βγαίνει από αυτά.', en: 'Average and marginal cost, and the supply curve they lead to.' },
+    fits: [{ grade: 'C', chapter: /παραγωγη τησ επιχειρησησ|προσφορα των αγαθων/ }],
+    words: /(οριακ|μεσ|μεταβλητ|σταθερ)\S* κοστοσ|κοστοσ παραγωγησ|marginal cost|average cost/,
+  },
+  {
+    id: 'market', area: 'economics',
+    title: { el: 'Αγορά και ισορροπία', en: 'Market and equilibrium' },
+    about: { el: 'Ζήτηση και προσφορά μαζί: ισορροπία, μετατοπίσεις, έλλειμμα και πλεόνασμα, ανώτατη και κατώτατη τιμή.', en: 'Demand and supply together: equilibrium, shifts, shortage and surplus, price limits.' },
+    fits: [{ grade: 'C', chapter: /προσφορα των αγαθων|προσδιορισμοσ/ }],
+    words: /(τιμ|ποσοτητ|σημει)\S* ισορροπια|ισορροπια\S* (τησ |στην )?αγορα|προσφορα\S* και (η |τη |τησ )?ζητησ|ζητησ\S* και (η |την |τησ )?προσφορα|(ανωτατ|κατωτατ)\S* τιμ|supply and demand|demand and supply|market equilibrium|price ceiling|price floor/,
+  },
+  {
+    id: 'gdp', area: 'economics',
+    title: { el: 'Ονομαστικό και πραγματικό ΑΕΠ', en: 'Nominal and real GDP' },
+    about: { el: 'Τιμές και ποσότητες δύο ετών: πόσο μεγάλωσε στ’ αλήθεια η παραγωγή;', en: 'Prices and quantities of two years: how much did output really grow?' },
+    fits: [{ grade: 'C', chapter: /ακαθαριστο εγχωριο/ }],
+    words: /(?<![α-ω])αεπ(?![α-ω])|ακαθαριστ\S* εγχωρι|αποπληθωριστ|\bgdp\b|gross domestic/,
+  },
+  {
+    id: 'labour', area: 'economics',
+    title: { el: 'Πληθωρισμός και ανεργία', en: 'Inflation and unemployment' },
+    about: { el: 'Δείκτης τιμών, ρυθμός πληθωρισμού, εργατικό δυναμικό και ποσοστό ανεργίας.', en: 'Price index, inflation, labour force and the unemployment rate.' },
+    fits: [{ grade: 'C', chapter: /οικονομικεσ διακυμανσεισ/ }],
+    words: /πληθωρισμ|ανεργι|δεικτ\S* τιμων|inflation|unemployment/,
   },
 ];
 

@@ -3,7 +3,7 @@ import { Play, SkipBack, SkipForward } from 'lucide-react';
 import { runGlossa, type GlossaResult } from '@shared/lab/glossa';
 import { searchSteps, sortSteps, type SortKind } from '@shared/lab/models';
 import { t as tr, tn } from '../../i18n';
-import { C, Choice, LabButton, LabFrame, PlayBar, Read, Slider, Stage, useClock, useLab, type LabProps, ft } from './kit';
+import { C, Choice, LabButton, LabFrame, PlayBar, Read, Slider, Stage, useClock, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
 
@@ -406,7 +406,7 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
             <div className="rounded-xl border border-slate-200">
               <div className="flex gap-1 border-b border-slate-200 p-1.5" role="tablist">
                 {(['out', 'table'] as const).map((x) => (
-                  <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`h-8 rounded-lg px-3 text-xs font-semibold ${tab === x ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900'}`}>{x === 'out' ? tr('Output') : tr('Value table')}</button>
+                  <Press key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`h-8 rounded-lg px-3 text-xs font-semibold ${tab === x ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900'}`}>{x === 'out' ? tr('Output') : tr('Value table')}</Press>
                 ))}
               </div>
               {tab === 'out' ? (

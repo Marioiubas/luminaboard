@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as M from '../shared/lab/models2';
 import { LABS } from '../shared/lab/catalog';
+import { ECONOMICS } from '../shared/sim/economics';
 import { SETUPS } from '../shared/lab/setups';
 import { MAX_ROWS, addRow, columns, fitLine, readQuantity, readTable, toCsv, writeTable, type Table } from '../shared/lab/measure';
 import { readLabLink, writeLabLink } from '../shared/lab/widget';
@@ -185,6 +186,11 @@ function defaultsOf(): Record<string, Record<string, string>> {
   const out: Record<string, Record<string, string>> = {};
   for (const [, id, file, screen] of index.matchAll(/^ {2}'?([\w-]+)'?: one\((\w+), \(m\) => m\.(\w+)\)/gm)) {
     const src = readFileSync(new URL(`${file}.tsx`, DIR), 'utf8');
+    // Written as data: its sliders are in the description.
+    if (src.includes(`export const ${screen} = simLab(ECONOMICS.${id})`)) {
+      out[id] = Object.fromEntries(ECONOMICS[id].params.map((p) => [`p_${p.id}`, String(p.value)]));
+      continue;
+    }
     const body = src.slice(src.indexOf(`export const ${screen}:`)).match(/useLab\(props, \{(.+)\}\);/)![1];
     out[id] = Object.fromEntries([...body.matchAll(/(?:^\s*|, )(\w+): (.+?)(?=, \w+: |\s*$)/g)].map((m) => [m[1], m[2]]));
   }

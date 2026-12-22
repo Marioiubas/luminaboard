@@ -66,6 +66,7 @@ import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
 import { testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
+import { writeSimulation } from './ai/simulationEngine';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -407,6 +408,19 @@ app.post('/api/ai/diagram', aiRateLimiter, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t draw the diagram.' });
+  }
+});
+
+/** The laboratory's studio: a phenomenon in words → a checked simulation, or why there is none. */
+app.post('/api/ai/simulation', aiRateLimiter, async (req, res) => {
+  try {
+    const body = (req.body || {}) as { request?: unknown; previous?: unknown };
+    const request = typeof body.request === 'string' ? body.request : '';
+    if (!request.trim()) return res.status(400).json({ error: 'Describe what you want to simulate.' });
+    const { spec, reply } = await writeSimulation({ request, previous: body.previous });
+    res.json({ spec, reply });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t build the simulation.' });
   }
 });
 

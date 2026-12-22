@@ -9,9 +9,11 @@ import { labRule } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { foldGreek, hasGreek, matchGreekVoiceRule, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
+import { foldGreek, hasGreek, matchGreekVoiceRule, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
+import { writeSimulation } from './simulationEngine';
+import { say } from '../../shared/sim/spec';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
@@ -196,6 +198,10 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
     const lab = findLab(t);
     if (lab) return { kind: 'open_lab', lab: lab.id };
   }
+
+  // "build a simulation of …": a ready experiment when it is one, else a new one.
+  const sim = t.match(/^(?:please )?(?:build|make|create|write)(?: me| us)? (?:a |an )?(?:new )?simulation (?:of |for |about |where |with |in which )?(.+)$/);
+  if (sim) return simulationOf(sim[1], raw.trim().replace(/^.*?simulation\s+/i, ''));
 
   // "draw a free-body diagram of a box on an incline" / "plot y = x^2" / "sketch a series circuit"
   const draw = t.match(/^(?:please )?(?:draw|sketch|plot|graph|make|show)(?: me| us)?(?: on the board)? (.+)$/);
@@ -707,6 +713,11 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     }
     if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
     return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
+  }
+  if (action.kind === 'build_simulation') {
+    const { spec, reply } = await writeSimulation({ request: action.text || '' });
+    if (!spec) return { kind: 'none', reply: reply || 'What should I simulate?' };
+    return { ...action, label: say(spec.title, 'el'), simulation: JSON.stringify(spec) };
   }
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text)) {
     return { kind: 'write_formula', text: action.text, latex: plainToLatex(action.text) };

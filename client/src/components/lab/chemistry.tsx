@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { REACTIONS, balanceOf, equivalenceVolume, nitrogenEquilibrium, nitrogenQ, reactionRate, shells, titrationPh, type Titration } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
 import { ELEMENTS } from '../../utils/chemistryData';
-import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, sub, sup, useClock, useFrames, useLab, type LabProps, ft } from './kit';
+import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, sub, sup, useClock, useFrames, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
 
@@ -87,9 +87,9 @@ export const BalanceLab: React.FC<LabProps> = (props) => {
   const pickCoeff = (i: number, d: number) => set({ [keys[i]]: Math.min(12, Math.max(1, coeff[i] + d)) });
   const cell = (f: string, i: number) => (
     <div key={i} className="flex flex-col items-center gap-1.5">
-      <button type="button" disabled={locked} onClick={() => pickCoeff(i, 1)} aria-label={tr('More {what}', { what: f })} className="flex h-9 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">+</button>
+      <Press type="button" disabled={locked} onClick={() => pickCoeff(i, 1)} aria-label={tr('More {what}', { what: f })} className="flex h-9 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">+</Press>
       <div className="whitespace-nowrap text-xl font-bold text-slate-900"><span className="text-indigo-700" data-coefficient>{coeff[i]}</span> {show(f)}</div>
-      <button type="button" disabled={locked} onClick={() => pickCoeff(i, -1)} aria-label={tr('Less {what}', { what: f })} className="flex h-9 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">−</button>
+      <Press type="button" disabled={locked} onClick={() => pickCoeff(i, -1)} aria-label={tr('Less {what}', { what: f })} className="flex h-9 w-12 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50">−</Press>
     </div>
   );
   const join = (items: React.ReactNode[]) => items.flatMap((x, i) => (i ? [<span key={`p${i}`} className="text-xl font-bold text-slate-400">+</span>, x] : [x]));

@@ -111,6 +111,14 @@ function capitalizeProse(s: string): string {
   return /^(?:\p{L}{2,}|[ηο]\s+\p{L}{3,})/u.test(s) ? capitalize(s) : s;
 }
 
+/** A short request that names a ready experiment opens it: it is tested. Anything with details of its own is built. */
+export function simulationOf(folded: string, asSaid: string): VoiceAction | null {
+  const text = asSaid.trim().replace(/[.;!]+$/, '').slice(0, 500);
+  if (!text) return null;
+  const lab = folded.trim().split(/\s+/).length <= 5 ? findLab(folded) : null;
+  return lab && lab.id !== 'studio' ? { kind: 'open_lab', lab: lab.id } : { kind: 'build_simulation', text };
+}
+
 /**
  * «Γράψε τον ορισμό της ορμής», «γράψε μου τρία παραδείγματα», «γράψε τη σημερινή ημερομηνία»: the
  * teacher wants Lumina to come up with it, not to copy the request onto the board.
@@ -271,6 +279,10 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     const lab = findLab(folded);
     if (lab) return { kind: 'open_lab', lab: lab.id };
   }
+
+  // «Φτιάξε μια προσομοίωση για …»: a ready experiment when it is one, else a new one.
+  const sim = folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:φτιαξε|κανε|δημιουργησε|κατασκευασε)(?:\s+(?:μου|μασ))?\s+(?:(?:μια|τη|την)\s+)?(?:νεα\s+|καινουργια\s+)?προσομοιωση\s+/);
+  if (sim) return simulationOf(folded.slice(sim[0].length), raw.slice(sim[0].length));
 
   // "Σχεδίασε ένα διάγραμμα δυνάμεων…" / "Κάνε τη γραφική παράσταση της y = x²": a laid-out diagram.
   const draw =
