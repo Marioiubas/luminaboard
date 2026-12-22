@@ -10,6 +10,11 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'This classroom has too many papers. Delete one first.': 'Η τάξη έχει πάρα πολλά διαγωνίσματα. Διαγράψτε πρώτα ένα.',
+  'The marks have been given to the class and no longer change.': 'Οι βαθμοί ανακοινώθηκαν στην τάξη και δεν αλλάζουν πια.',
+  'These marks can’t be saved. Give every answer a mark within its limits.': 'Αυτοί οι βαθμοί δεν αποθηκεύονται. Δώστε σε κάθε απάντηση βαθμό μέσα στα όριά της.',
+  'Your teacher has closed this paper.': 'Ο καθηγητής σας έκλεισε το διαγώνισμα.',
+  'This paper already has as many sheets as it can take.': 'Το διαγώνισμα έχει ήδη όσα γραπτά χωράει.',
   'There is no such paper.': 'Δεν υπάρχει τέτοιο διαγώνισμα.',
   'The questions of this paper have changed since you started. Start it again.': 'Τα θέματα του διαγωνίσματος άλλαξαν από τότε που αρχίσατε. Ξεκινήστε το από την αρχή.',
   'The server is still loading saved data. Try again in a minute.': 'Ο διακομιστής φορτώνει ακόμη τα αποθηκευμένα δεδομένα. Δοκιμάστε ξανά σε ένα λεπτό.',

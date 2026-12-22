@@ -1,0 +1,150 @@
+/** Practice papers (open to everyone) and class papers (the teacher's, their students' and the markers'). */
+import type { Express, Request, Response } from 'express';
+import type { Marker } from '../../shared/exam/marking';
+import type { ExamAnswers } from '../../shared/exam/types';
+import type { ClassExams } from './classStore';
+import { EXAM_BANKS, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
+
+interface Deps {
+  store: ClassExams;
+  isRoomTeacher: (req: Request, code: string | undefined | null) => boolean;
+  sameSecret: (a: string | undefined | null, b: string | undefined | null) => boolean;
+  shareTokenFrom: (req: Request) => string | undefined;
+  studentIdFor: (key: unknown) => string | undefined;
+  /** Makes the student a member of the class, as homework does. */
+  seen: (roomCode: string, studentId: string, name: string) => void;
+}
+const NO_PAPER = 'There is no such paper.';
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
+  typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
+
+export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen }: Deps): void {
+  /* Practice: nothing is kept. The answers stay here until the paper is handed in. */
+  app.get('/api/exam/subjects', (_req, res) => {
+    res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, sections: examSections(id) })) });
+  });
+  app.get('/api/exam/paper', (req, res) => {
+    const p = made(req.query.subject, req.query.seed, req.query.scope);
+    if (!p) return void res.status(404).json({ error: NO_PAPER });
+    res.json(p.view);
+  });
+  app.post('/api/exam/mark', (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
+    if (!p) return void res.status(404).json({ error: NO_PAPER });
+    if (body.rev !== p.view.rev) return void res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' });
+    res.json(markPaper(p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
+  });
+
+  /* A class's papers: its teacher. */
+  const code = (req: Request) => String(req.params.code ?? '').trim().toUpperCase();
+  const refuse = (res: Response) => void res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+  app.get('/api/rooms/:code/exams', (req, res) => {
+    if (!isRoomTeacher(req, code(req))) return refuse(res);
+    res.json({ papers: store.list(code(req)) });
+  });
+  app.post('/api/rooms/:code/exams', (req, res) => {
+    if (!isRoomTeacher(req, code(req))) return refuse(res);
+    const body = (req.body || {}) as Record<string, unknown>;
+    const p = made(body.subject, body.seed, body.scope);
+    if (!p) return void res.status(404).json({ error: NO_PAPER });
+    const paper = store.create(code(req), p, { title: text(body.title, 120) || p.view.subject, timed: body.timed !== false, markers: body.markers === 2 ? 2 : 1 });
+    if (!paper) return void res.status(409).json({ error: 'This classroom has too many papers. Delete one first.' });
+    res.status(201).json({ paper });
+  });
+  /** The teacher's paper, or nothing: whether it exists is not told apart. */
+  const mine = (req: Request, res: Response) => {
+    const p = store.paper(String(req.params.id));
+    if (p && isRoomTeacher(req, p.roomCode)) return p;
+    res.status(404).json({ error: NO_PAPER });
+    return null;
+  };
+  app.patch('/api/exams/:id', (req, res) => {
+    const p = mine(req, res);
+    if (p) res.json({ paper: store.update(p.id, (req.body || {}) as Record<string, unknown>) });
+  });
+  app.delete('/api/exams/:id', (req, res) => {
+    const p = mine(req, res);
+    if (!p) return;
+    store.remove(p.id);
+    res.json({ ok: true });
+  });
+  app.post('/api/exams/:id/sheets/:sheet/collect', (req, res) => {
+    const p = mine(req, res);
+    if (!p) return;
+    store.collect(p, String(req.params.sheet));
+    res.json({ paper: store.view(p) });
+  });
+  app.delete('/api/exams/:id/sheets/:sheet', (req, res) => {
+    const p = mine(req, res);
+    if (!p) return;
+    store.dropSheet(p, String(req.params.sheet));
+    res.json({ paper: store.view(p) });
+  });
+
+  /* Marking: the teacher is the first marker, the others come with their own link. */
+  const asMarker = (req: Request, res: Response): { p: NonNullable<ReturnType<ClassExams['paper']>>; marker: Marker } | null => {
+    const p = store.paper(String(req.params.id));
+    const link = shareTokenFrom(req);
+    if (p && !link && isRoomTeacher(req, p.roomCode)) return { p, marker: 1 };
+    for (const m of [2, 3] as const) if (p && p.markers === 2 && link && sameSecret(link, p.markerTokens[m])) return { p, marker: m };
+    res.status(404).json({ error: NO_PAPER });
+    return null;
+  };
+  app.get('/api/exams/:id/marking', (req, res) => {
+    const who = asMarker(req, res);
+    if (who) res.json(store.desk(who.p, who.marker));
+  });
+  app.post('/api/exams/:id/marking/:sheet', (req, res) => {
+    const who = asMarker(req, res);
+    if (!who) return;
+    if (who.p.released && who.marker !== 1) return void res.status(409).json({ error: 'The marks have been given to the class and no longer change.' });
+    const mine = store.mark(who.p, who.marker, String(req.params.sheet), (req.body || {}) as Record<string, unknown>);
+    if (!mine) return void res.status(400).json({ error: 'These marks can’t be saved. Give every answer a mark within its limits.' });
+    res.json({ mine });
+  });
+
+  /* Students: the class's link, then their own sheet's key. */
+  const shared = (req: Request, res: Response) => {
+    const p = store.paper(String(req.params.id));
+    if (p && sameSecret(shareTokenFrom(req), p.shareToken)) return p;
+    res.status(404).json({ error: NO_PAPER });
+    return null;
+  };
+  app.get('/api/exams/:id/about', (req, res) => {
+    const p = shared(req, res);
+    if (p) res.json({ title: p.title, subject: p.made.view.subject, minutes: p.timed ? p.made.view.minutes : null, marks: p.made.view.marks, open: p.open });
+  });
+  app.post('/api/exams/:id/start', (req, res) => {
+    const p = shared(req, res);
+    if (!p) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    const name = text(body.name, 80);
+    if (!name) return void res.status(400).json({ error: 'Student name is required.' });
+    const studentId = studentIdFor(body.studentKey);
+    const r = store.start(p, name, studentId);
+    if ('error' in r) return void res.status(409).json({ error: r.error === 'closed' ? 'Your teacher has closed this paper.' : 'This paper already has as many sheets as it can take.' });
+    if (studentId) seen(p.roomCode, studentId, name);
+    res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(p, r.sheet) });
+  });
+  const own = (req: Request, res: Response) => {
+    const p = shared(req, res);
+    if (!p) return null;
+    const s = store.byKey(p, String(req.params.sheet), String(req.headers['x-sheet-key'] ?? ''), sameSecret);
+    if (s) return { p, s };
+    res.status(404).json({ error: NO_PAPER });
+    return null;
+  };
+  app.get('/api/exams/:id/mine/:sheet', (req, res) => {
+    const o = own(req, res);
+    if (o) res.json({ sheet: store.mine(o.p, o.s) });
+  });
+  app.post('/api/exams/:id/mine/:sheet', (req, res) => {
+    const o = own(req, res);
+    if (!o) return;
+    const body = (req.body || {}) as Record<string, unknown>;
+    if (body.handIn === true) return void res.json({ sheet: store.mine(o.p, store.handIn(o.p, o.s, body.answers)) });
+    res.json({ kept: store.keep(o.p, o.s, body.answers) });
+  });
+}

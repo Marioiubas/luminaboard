@@ -6,8 +6,9 @@ import type { ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
 import type { ExamPaperView, ExamResult } from '@shared/exam/types';
 import { getLang, t as tr } from '../../i18n';
-import { ExamSheet, answered } from './ExamSheet';
+import { ExamSheet, PLAIN, answered } from './ExamSheet';
 import { ItemResult, SectionTable, num } from './ExamMarks';
+import { MAIN, SIDE, api, clock } from './examApi';
 import { clearLog, dropSitting, loadLog, loadSitting, saveLog, saveSitting, type Sitting } from './examStore';
 
 type Section = ExamPlace & { questions: number };
@@ -15,20 +16,6 @@ interface SubjectRow { id: string; sections: Section[] }
 /** A section with only a line or two about it makes no exercise of its own. */
 const ENOUGH = 2;
 const PARTS = ['Α', 'Β', 'Γ', 'Δ'];
-const BTN = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold disabled:opacity-60';
-const MAIN = `${BTN} bg-indigo-600 text-white hover:bg-indigo-700`;
-const SIDE = `${BTN} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
-
-async function api<T>(url: string, body?: unknown): Promise<{ ok: true; value: T } | { ok: false; status: number; error: string }> {
-  try {
-    const res = await fetch(url, body === undefined ? undefined : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-    return res.ok ? { ok: true, value: data } : { ok: false, status: res.status, error: data.error || tr('Something went wrong. Try again.') };
-  } catch {
-    return { ok: false, status: 0, error: tr('No connection. Your answers are kept in this browser. Try again.') };
-  }
-}
-
 const scopeName = (p: Pick<ExamPaperView, 'scope'>, sections?: Section[]): string => {
   if (p.scope === 'full') return tr('Whole paper');
   if (PARTS.includes(p.scope)) return tr('Part {id}', { id: p.scope });
@@ -36,11 +23,6 @@ const scopeName = (p: Pick<ExamPaperView, 'scope'>, sections?: Section[]): strin
   return s ? `${s.section} ${s.title}` : tr('One section');
 };
 const subjectName = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
-const clock = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const two = (v: number) => String(v).padStart(2, '0');
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`;
-};
 const address = (subject?: string, seed?: number, scope?: string) => `/?view=exam${subject ? `&id=${subject}` : ''}${seed ? `&n=${seed}` : ''}${scope && scope !== 'full' ? `&p=${encodeURIComponent(scope)}` : ''}`;
 
 /* ---------- Choosing ---------- */
@@ -305,7 +287,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {sitting && <p className="text-xs text-slate-500">{tr('Questions made by the app, not official exam questions.')}</p>}
         {sitting && (
           <ExamSheet
-            questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over}
+            questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over} plain={PLAIN.has(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
             after={done ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} />; } : undefined}
           />

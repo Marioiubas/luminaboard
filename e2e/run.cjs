@@ -28,6 +28,7 @@ const SCRIPTS = {
   'maths-studio': { seconds: 10 },
   glossa: { seconds: 10 },
   exam: { seconds: 25 },
+  'class-exam': { seconds: 25 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

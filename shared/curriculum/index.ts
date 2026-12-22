@@ -62,7 +62,8 @@ export const NATIONAL_EXAMS = examsJson as unknown as NationalExams;
 export const examPaperOf = (subjectId: string): ExamPaper | undefined => NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(subjectId));
 /** The final mark out of 20 from the markers' marks out of 100; null while a third marker is needed. */
 export function nationalMark(a: number, b: number, third?: number): number | null {
-  if (Math.abs(a - b) <= NATIONAL_EXAMS.marking.thirdMarkerOver) return (a + b) / 10;
+  // Marks for lines are thirds and fifths: a rounding error is not a difference.
+  if (Math.abs(a - b) <= NATIONAL_EXAMS.marking.thirdMarkerOver + 1e-9) return (a + b) / 10;
   if (third === undefined) return null;
   const [x, y] = [a, b, third].sort((p, q) => q - p);
   return (x + y) / 10;

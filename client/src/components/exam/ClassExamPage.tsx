@@ -1,0 +1,181 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlarmClock, ArrowLeft, Loader2, Send } from 'lucide-react';
+import type { MySheet } from '@shared/exam/marking';
+import { sectionScores } from '@shared/exam/scores';
+import type { ExamAnswers } from '@shared/exam/types';
+import { t as tr } from '../../i18n';
+import { studentProfile } from '../../utils/studentProfiles';
+import { StudentIdentity } from '../StudentIdentity';
+import { ExamSheet, PLAIN, answered } from './ExamSheet';
+import { ItemResult, SectionTable, num } from './ExamMarks';
+import { MAIN, SIDE, api, clock } from './examApi';
+
+interface About { title: string; subject: string; minutes: number | null; marks: number; open: boolean }
+interface Ticket { sheetId: string; sheetKey: string }
+const KEEP_EVERY = 30_000;
+const readKept = (key: string): (Ticket & { answers?: ExamAnswers }) | null => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as (Ticket & { answers?: ExamAnswers }) | null;
+  } catch {
+    return null; // start from the name
+  }
+};
+
+/** A paper the teacher gave, for the student who writes it. The server keeps the answers while they write. */
+export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: () => void }> = ({ id, shareToken, onBack }) => {
+  const store = `lumina-class-exam:${id}`;
+  const q = `?s=${encodeURIComponent(shareToken)}`;
+  const [about, setAbout] = useState<About | null>(null);
+  const [name, setName] = useState(() => { try { return localStorage.getItem('luminaboard:student-name') || ''; } catch { return ''; } });
+  const [sheet, setSheet] = useState<MySheet | null>(null);
+  const [answers, setAnswers] = useState<ExamAnswers>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [saved, setSaved] = useState<'yes' | 'no' | 'waiting'>('yes');
+  const [now, setNow] = useState(Date.now());
+  const ticket = useRef<Ticket | null>(null);
+  const live = useRef<ExamAnswers>({});
+  const dirty = useRef(false);
+  const sending = useRef(false);
+
+  const remember = useCallback((a: ExamAnswers) => {
+    try { localStorage.setItem(store, JSON.stringify({ ...ticket.current, answers: a })); } catch { /* the server has them */ }
+  }, [store]);
+  const take = useCallback((s: MySheet, local?: ExamAnswers) => {
+    // What this browser has is at least as new as what the server got from it.
+    const a = s.handedAt ? s.answers : { ...s.answers, ...local };
+    live.current = a;
+    setAnswers(a);
+    setSheet(s);
+    setNow(Date.now());
+  }, []);
+  const mine = useCallback(<T,>(body?: unknown) => api<T>(`/api/exams/${encodeURIComponent(id)}/mine/${ticket.current!.sheetId}${q}`, body, { 'x-sheet-key': ticket.current!.sheetKey }), [id, q]);
+
+  useEffect(() => {
+    void (async () => {
+      const r = await api<About>(`/api/exams/${encodeURIComponent(id)}/about${q}`);
+      if (!r.ok) return setError(r.status === 404 ? tr('This link no longer works. Ask your teacher for a new one.') : r.error);
+      setAbout(r.value);
+      const kept = readKept(store);
+      if (!kept?.sheetId || !kept.sheetKey) return;
+      ticket.current = { sheetId: kept.sheetId, sheetKey: kept.sheetKey };
+      const s = await mine<{ sheet: MySheet }>();
+      if (s.ok) take(s.value.sheet, kept.answers);
+      else if (s.status === 404) ticket.current = null;
+      else setError(s.error);
+    })();
+  }, [id, q, store, mine, take]);
+
+  const start = async () => {
+    const clean = name.trim();
+    if (!clean) return setError(tr('Please enter your name before submitting.'));
+    setBusy(true);
+    setError(null);
+    const r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    try { localStorage.setItem('luminaboard:student-name', clean); } catch { /* asked again next time */ }
+    ticket.current = { sheetId: r.value.sheetId, sheetKey: r.value.sheetKey };
+    take(r.value.sheet);
+    remember(live.current);
+    window.scrollTo(0, 0);
+  };
+
+  const writing = Boolean(sheet && !sheet.handedAt);
+  const over = Boolean(writing && sheet!.endsAt && now >= sheet!.endsAt);
+  const handIn = useCallback(async () => {
+    if (!ticket.current || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setAsking(false);
+    setError(null);
+    const r = await mine<{ sheet: MySheet }>({ handIn: true, answers: live.current });
+    sending.current = false;
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    dirty.current = false;
+    take(r.value.sheet);
+    remember(live.current);
+    window.scrollTo(0, 0);
+  }, [mine, take, remember]);
+
+  useEffect(() => {
+    if (!writing) return;
+    const tick = window.setInterval(() => setNow(Date.now()), 500);
+    const keep = window.setInterval(() => {
+      if (!dirty.current || sending.current) return;
+      dirty.current = false;
+      void mine({ answers: live.current }).then((r) => {
+        if (!r.ok) dirty.current = true;
+        setSaved(r.ok ? (dirty.current ? 'waiting' : 'yes') : 'no');
+      });
+    }, KEEP_EVERY);
+    return () => { window.clearInterval(tick); window.clearInterval(keep); };
+  }, [writing, mine]);
+  useEffect(() => { if (over) void handIn(); }, [over, handIn]);
+
+  const count = sheet ? answered(sheet.view.questions, answers) : null;
+  const rest = writing && sheet!.endsAt ? sheet!.endsAt - now : null;
+  const marked = sheet?.marked;
+  const byId = new Map(marked?.result.marks.map((m) => [m.id, m]));
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
+        <div className="mx-auto flex min-h-[52px] max-w-4xl flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 sm:px-4">
+          {!writing && <button type="button" onClick={onBack} aria-label={tr('Back')} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>}
+          <h1 className="min-w-0 flex-1 truncate text-sm font-bold">{sheet?.title ?? about?.title ?? tr('Class paper')}</h1>
+          {sheet && <span className="text-sm text-slate-600" data-no>{tr('no. {n}', { n: String(sheet.no) })}</span>}
+          {rest !== null && <span role="timer" data-clock className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold tabular-nums ${rest < 5 * 60_000 ? 'bg-rose-100 text-rose-900' : 'bg-slate-100 text-slate-800'}`}><AlarmClock className="h-4 w-4" />{clock(rest)}</span>}
+          {writing && <button type="button" disabled={busy} data-hand-in onClick={() => (over ? void handIn() : setAsking(true))} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}{tr('Hand in')}</button>}
+        </div>
+        {error && <p role="alert" className="border-t border-rose-200 bg-rose-50 px-4 py-2 text-center text-xs font-medium text-rose-800">{error}</p>}
+        {writing && saved === 'no' && !error && <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">{tr('No connection. Keep writing: your answers are kept on this device.')}</p>}
+        {asking && count && (
+          <div role="dialog" aria-label={tr('Hand in')} className="border-t border-slate-200 bg-white px-4 py-3">
+            <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 text-sm">
+              <span className="min-w-0 flex-1 basis-60">{count.done < count.of ? tr('{n} of {of} questions have an answer. Hand in anyway?', { n: count.done, of: count.of }) : tr('All questions have an answer. Hand in?')} {tr('You can’t change it after.')}</span>
+              <button type="button" onClick={() => setAsking(false)} className={`${SIDE} !h-9`}>{tr('Keep writing')}</button>
+              <button type="button" onClick={() => void handIn()} data-confirm-hand-in className={`${MAIN} !h-9`}>{tr('Hand in')}</button>
+            </div>
+          </div>
+        )}
+      </header>
+      <main className="mx-auto max-w-4xl space-y-5 px-3 py-4 sm:px-4">
+        {!about && !error && <p className="flex items-center gap-2 py-8 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{tr('Loading…')}</p>}
+        {about && !sheet && (
+          <form className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5" onSubmit={(e) => { e.preventDefault(); void start(); }}>
+            <p className="text-sm text-slate-700">{about.subject}, {tr('{n} marks', { n: about.marks })}. {about.minutes ? tr('You have {n} minutes from the moment you start. The clock goes on if you leave the page.', { n: about.minutes }) : tr('There is no time limit.')}</p>
+            {!about.open && <p className="text-sm font-medium text-amber-900">{tr('Your teacher has closed this paper. You can open it only if you had already started.')}</p>}
+            <label className="block text-sm font-medium">{tr('Your name')}
+              <input value={name} maxLength={80} autoComplete="name" data-name onChange={(e) => setName(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" />
+            </label>
+            <StudentIdentity name={name} />
+            <button type="submit" disabled={busy || !name.trim()} data-start className={MAIN}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Start')}</button>
+          </form>
+        )}
+        {sheet && writing && sheet.view.questions.some((x) => x.items.some((i) => i.kind === 'written')) && (
+          <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950">{tr('Some questions are answered on paper. Write number {n} on it, not your name, and give it to your teacher.', { n: String(sheet.no) })}</p>
+        )}
+        {sheet?.handedAt && !marked && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950" data-handed>{tr('Handed in. Your marks will be here when your teacher gives them.')}</p>}
+        {sheet?.handedAt && (
+          <button type="button" data-another className="text-sm font-medium text-indigo-700 hover:underline"
+            onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } ticket.current = null; live.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
+        )}
+        {sheet && marked && (
+          <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" data-result>
+            <p><span className="block text-xs font-medium text-slate-500">{tr('Out of 20')}</span><b className="text-3xl tabular-nums" data-total>{num(marked.mark)}</b></p>
+            <h2 className="text-sm font-bold">{tr('By section of the book')}</h2>
+            <SectionTable subjectId={sheet.view.subjectId} scores={sectionScores(sheet.view.questions, marked.result.marks, marked.marks)} />
+          </section>
+        )}
+        {sheet && (
+          <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} plain={PLAIN.has(sheet.view.subjectId)}
+            onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); dirty.current = true; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
+            after={marked ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={marked.marks[item.id]} />; } : undefined} />
+        )}
+      </main>
+    </div>
+  );
+};
+export default ClassExamPage;

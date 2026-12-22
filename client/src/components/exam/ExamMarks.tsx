@@ -22,9 +22,12 @@ const LOOK: Record<ItemMark['state'], string> = {
 const stateName = (m: ItemMark): string =>
   m.state === 'right' ? tr('Right answer') : m.state === 'part' ? tr('Partly right') : m.state === 'wrong' ? tr('Wrong answer') : m.state === 'blank' ? tr('No answer') : m.note === 'unread' ? tr('The app couldn’t read it') : tr('Marked by a person');
 
+/** `all`: a marker may change what the app gave too. */
 /** Under each answer: marks, the right answer and how it comes out; criteria where a person marks. */
-export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks: number | null) => void }> = ({ m, given, onGive }) => {
-  const shown = m.state === 'hand' ? given : m.got;
+export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks: number | null) => void; all?: boolean }> = ({ m, given, onGive, all }) => {
+  const shown = given ?? (m.state === 'hand' ? undefined : m.got);
+  // Marks for some of the lines of a question need not be whole.
+  const choices = [...new Set([...Array.from({ length: m.max + 1 }, (_, i) => i), ...(m.state === 'hand' ? [] : [m.got]), ...(given === undefined ? [] : [given])])].sort((a, b) => a - b);
   return (
     <div className={`space-y-2 rounded-lg border px-3 py-2.5 text-sm ${LOOK[m.state]}`} data-mark={m.id} data-state={m.state}>
       <p className="flex items-baseline justify-between gap-3">
@@ -48,12 +51,12 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
           </ul>
         </div>
       )}
-      {m.state === 'hand' && onGive && (
+      {(m.state === 'hand' || all) && onGive && (
         <label className="flex flex-wrap items-center gap-2 print:hidden">
           <span>{tr('Marks for this answer')}</span>
           <select value={given ?? ''} data-give={m.id} onChange={(e) => onGive(e.target.value === '' ? null : Number(e.target.value))} className="h-9 rounded-lg border border-indigo-300 bg-white px-2 text-sm text-slate-900">
             <option value="">–</option>
-            {Array.from({ length: m.max + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}
+            {choices.map((v) => <option key={v} value={v}>{num(v)}</option>)}
           </select>
           <span className="text-xs">/ {m.max}</span>
         </label>

@@ -252,8 +252,11 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
     next();
     return;
   }
-  const { apiRateLimitPerMin } = getRateLimitConfig();
-  const key = getClientIdentity(req as RequestWithAuth);
+  // Students writing a paper save every half minute, and a school's classes share one address: they
+  // have an allowance of their own, so that nobody's answers are turned away.
+  const writing = req.method === 'POST' && /^\/exams\/[^/]+\/mine\//.test(req.path);
+  const apiRateLimitPerMin = getRateLimitConfig().apiRateLimitPerMin * (writing ? 4 : 1);
+  const key = `${getClientIdentity(req as RequestWithAuth)}${writing ? ':writing' : ''}`;
   const hit = consumeFixedWindow(minuteGeneralBuckets, key, apiRateLimitPerMin, 60 * 1000);
   res.setHeader('X-RateLimit-Limit', String(apiRateLimitPerMin));
   res.setHeader('X-RateLimit-Remaining', String(hit.remaining));
