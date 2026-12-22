@@ -66,7 +66,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
 };
 
 /** The section's page in the official book, and experiments that go with it. */
-function helpFor(subjectId: string, ref: string): { title: string; url: string | null; lab: ReturnType<typeof labsForChapter>[number] | null } | null {
+export function helpFor(subjectId: string, ref: string): { title: string; url: string | null; lab: ReturnType<typeof labsForChapter>[number] | null } | null {
   const place = examPlace(subjectId, ref);
   if (!place) return null;
   const book = LYKEIO.books[place.bookId];

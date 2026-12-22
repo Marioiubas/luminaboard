@@ -1,3 +1,4 @@
+import { gradeWithoutAI, withProof } from './stepProof';
 import crypto from 'node:crypto';
 import { answerKeywords, normalizeForMatch } from '../../shared/textGrading';
 import { markAnswer, sanitizeRubric } from '../../shared/answerCheck';
@@ -1180,8 +1181,10 @@ export async function gradeHandwrittenSteps(params: {
   geminiModel?: string;
   anthropicKey?: string;
   anthropicModel?: string;
+  language?: 'el' | 'en';
 }): Promise<StepGradeResult> {
   const { space } = params;
+  const language = params.language ?? 'el';
   const contextText = buildStudyContextText(space, params.problemContext);
   const currentSlide =
     space.pages.find((p) => p.id === space.currentPageId) || space.pages[0];
@@ -1257,7 +1260,7 @@ ${contextText}`;
           typeof aiOut.raw.firstDivergenceStep === 'number'
             ? aiOut.raw.firstDivergenceStep
             : steps.find((s) => s.status === 'error')?.stepNumber ?? null;
-        return {
+        return withProof({
           summary: String(
             aiOut.raw.summary || 'Reviewed your derivation steps against your lesson notes.'
           ),
@@ -1276,107 +1279,13 @@ ${contextText}`;
             ? String(aiOut.raw.detectedGapTopic)
             : undefined,
           providerUsed: aiOut.providerUsed,
-        };
+        }, language);
       }
     }
   } catch {
-    // Fallback cleanly to deterministic step auditor
+    // Without AI, below.
   }
 
-  // Deterministic lesson-grounded step-by-step analyzer
-  const rawLines = studentWorkText
-    .split(/\n|;|\|/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 1)
-    .slice(0, 6);
-
-  const refFormula =
-    (space.importedNotes || []).flatMap((n) => n.formulas || [])[0] || '';
-  const openGapTopic = (space.gaps || []).find((g) => g.status === 'open')?.topic;
-
-  if (rawLines.length === 0) {
-    return {
-      summary:
-        'Captured your whiteboard canvas! Add written derivation steps or type intermediate equations on the slide for line-by-line checking.',
-      firstDivergenceStep: null,
-      overallStatus: 'incomplete',
-      steps: [
-        {
-          stepNumber: 1,
-          studentWork: 'Handwritten sketch / initial setup captured',
-          status: 'warning',
-          feedback: `State the governing law first${
-            refFormula ? ` (e.g., $${refFormula.replace(/^\$+|\$+$/g, '')}$)` : ''
-          } and substitute known variables step by step.`,
-          hint: 'Write one equation per line so each algebraic step can be verified.',
-        },
-      ],
-      nextHint:
-        openGapTopic
-          ? `Start by decomposing variables for "${openGapTopic}" before substituting numbers.`
-          : 'Write down your known quantities with units, then apply the core formula line by line.',
-      detectedGapTopic: openGapTopic || space.subject,
-      providerUsed: 'Smart Step Grader',
-    };
-  }
-
-  const steps: StepGradeItem[] = rawLines.map((line, idx) => {
-    const lower = line.toLowerCase();
-    let status: StepGradeItem['status'] = 'correct';
-    let feedback = 'Clean setup aligned with your imported lesson notes.';
-    let hint: string | undefined;
-
-    if (
-      (/y\s*=/.test(lower) && /\+\s*1\/2\s*g/.test(lower)) ||
-      (/\bg\s*=/.test(lower) && !/-9\.8|-10/.test(lower))
-    ) {
-      status = 'error';
-      feedback =
-        'Sign convention check: vertical acceleration due to gravity opposes upward displacement ($a_y = -g \\approx -9.8\\,\\text{m/s}^2$).';
-      hint = 'Check the negative sign on the $\\frac{1}{2}gt^2$ term.';
-    } else if (/apex|max height/.test(lower) && /v\s*=\s*0/.test(lower) && !/v_y/.test(lower)) {
-      status = 'error';
-      feedback =
-        'At the trajectory apex, only the vertical component vanishes ($v_y = 0$); horizontal velocity $v_x$ stays constant!';
-      hint = 'Separate $v_x$ and $v_y$ instead of setting total speed $v = 0$.';
-    } else if (/=\s*[0-9.]+$/.test(line) && !/(m\/s|m|s|j|n|kg|deg|rad|%)/i.test(line)) {
-      status = 'warning';
-      feedback = 'Numeric result lacks explicit physical units.';
-      hint = 'Carry units through the final substitution.';
-    } else if (idx > 0 && /=/.test(line) && line.length < 7) {
-      status = 'warning';
-      feedback = 'Compact transition — double-check intermediate sign cancellations.';
-    }
-
-    return {
-      stepNumber: idx + 1,
-      studentWork: line.slice(0, 120),
-      status,
-      feedback,
-      hint,
-    };
-  });
-
-  const firstErr = steps.find((s) => s.status === 'error');
-  const firstWarn = steps.find((s) => s.status === 'warning');
-  const firstDivergenceStep = firstErr?.stepNumber ?? firstWarn?.stepNumber ?? null;
-
-  return {
-    summary: firstErr
-      ? `Spotted a likely conceptual/sign divergence at Step ${firstErr.stepNumber} out of ${steps.length} lines.`
-      : firstWarn
-      ? `Your algebra looks solid through ${steps.length} steps — add explicit units/justification at Step ${firstWarn.stepNumber}.`
-      : `All ${steps.length} checked derivation steps align cleanly with ${space.subject} principles!`,
-    firstDivergenceStep,
-    overallStatus: firstErr ? 'needs_fix' : firstWarn ? 'incomplete' : 'correct',
-    steps,
-    nextHint:
-      firstErr?.hint ||
-      firstWarn?.hint ||
-      (refFormula
-        ? `Sanity-check boundary values directly against $${refFormula.replace(/^\$+|\$+$/g, '')}$.`
-        : 'Double-check limiting cases and units before boxing your final answer.'),
-    detectedGapTopic: firstErr ? openGapTopic || `${space.subject} Sign & Formula Setup` : undefined,
-    providerUsed: 'Smart Step Grader',
-  };
+  // Without AI only what can be proved is said.
+  return gradeWithoutAI(studentWorkText.split(/\n/).map((l) => l.trim()).filter(Boolean), language);
 }

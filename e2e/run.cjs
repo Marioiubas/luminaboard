@@ -31,6 +31,7 @@ const SCRIPTS = {
   'class-exam': { seconds: 25 },
   chemistry: { seconds: 12 },
   biology: { seconds: 12 },
+  tutor: { seconds: 12 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

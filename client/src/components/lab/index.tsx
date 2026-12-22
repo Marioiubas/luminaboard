@@ -16,6 +16,7 @@ const maths2 = () => import('./maths2');
 const chemistry2 = () => import('./chemistry2');
 const biology2 = () => import('./biology2');
 const pedigree = () => import('./pedigree');
+const steps = () => import('./steps');
 const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
@@ -66,6 +67,7 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   'circuit-builder': one(build, (m) => m.CircuitBuilderLab),
   custom: one(build, (m) => m.CustomLab),
   'maths-studio': one(solver, (m) => m.SolverLab),
+  'solution-check': one(steps, (m) => m.StepsLab),
   quadratic: one(maths2, (m) => m.QuadraticLab),
   vectors: one(maths2, (m) => m.VectorsLab),
   'linear-system': one(maths2, (m) => m.LinearSystemLab),

@@ -8,6 +8,8 @@ export interface Setup { el: string; en: string; v: SyncedState; ask?: { el: str
 
 const s = (el: string, en: string, v: SyncedState, askEl?: string, askEn?: string): Setup => ({ el, en, v, ...(askEl && askEn ? { ask: { el: askEl, en: askEn } } : {}) });
 
+const solution = (text: string) => ({ text, checked: text, hint: 0 });
+
 export const SETUPS: Record<string, Setup[]> = {
   studio: Object.values(SIM_EXAMPLES).map((spec) => ({ el: say(spec.title, 'el'), en: say(spec.title, 'en'), v: { spec: JSON.stringify(spec) } })),
   ppf: [
@@ -128,6 +130,13 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Κύκλος ή έλλειψη', 'Circle or ellipse', { mode: 'move', f: 'a*cos(w*t)', g: 'b*sin(w*t)', p: 'a,3,0,5;w,1,0,5;b,2,0,5', from: 0, to: 6.3 }, 'Πότε γίνεται κύκλος;', 'When is it a circle?'),
     s('Σχήματα Lissajous', 'Lissajous figures', { mode: 'move', f: 'sin(a*t)', g: 'sin(b*t)', p: 'a,3,1,8;b,2,1,8', from: 0, to: 6.3 }),
     s('Αύξηση πληθυσμού', 'Growing population', { mode: 'graph', f: 'k/(1 + a*exp(-r*x))', g: '', p: 'k,100,10,200;a,20,0,50;r,0.8,0,2', from: 0, to: 12, x: 4 }, 'Τι σημαίνει το k για τον πληθυσμό;', 'What does k mean for the population?'),
+  ],
+  'solution-check': [
+    s('Λάθος στην ταυτότητα', 'A slip in the identity', solution('(x+3)^2 = x^2+15\nx^2+9 = x^2+15\n9 = 15\nαδύνατη'), 'Σε ποια γραμμή είναι το λάθος;', 'On which line is the mistake?'),
+    s('Χαμένη λύση', 'A lost solution', solution('x^2 = 4x\nx = 4'), 'Ποια λύση χάθηκε και γιατί;', 'Which solution was lost, and why?'),
+    s('Ρίζα που απορρίπτεται', 'A root to reject', solution('√(x+3) = x-3\nx+3 = (x-3)^2\nx^2-7x+6 = 0\nx = 1 ή x = 6'), 'Γιατί χρειάζεται επαλήθευση στο τέλος;', 'Why is a check needed at the end?'),
+    s('Ανίσωση με αρνητικό', 'Inequality with a negative', solution('5-2x > 11\n-2x > 6\nx > -3'), 'Τι ξεχάστηκε στην τελευταία γραμμή;', 'What was forgotten on the last line?'),
+    s('Παράγωγος γινομένου', 'Derivative of a product', solution("f(x) = x^2 e^x\nf'(x) = 2x e^x\nf'(x) = 0\nx = 0"), 'Ποιος κανόνας παραγώγισης χρειάζεται;', 'Which rule of differentiation is needed?'),
   ],
   'maths-studio': [
     s('x ln x: πλήρης μελέτη', 'x ln x: full study', { ...STUDY_START, f: 'x ln x' }, 'Πού έχει ελάχιστο και πόσο είναι;', 'Where is its minimum and how much is it?'),
