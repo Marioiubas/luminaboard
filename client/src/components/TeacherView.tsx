@@ -929,6 +929,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       lesson_clock: tr('the lesson clock'),
       constants: tr('the constants'),
       class_mastery: tr('what each student has mastered'),
+      syllabus: tr('what is examined'),
     };
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupLabels[k as VoiceLookupKind] || k))] : null;
     if (!voiceResult.addressee) {

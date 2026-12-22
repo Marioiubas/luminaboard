@@ -5,8 +5,10 @@ import {
   type LessonChapter, type LykeioGrade, type LykeioSubject, type LykeioTrack,
 } from '@shared/books';
 import { labsForChapter } from '@shared/lab/catalog';
+import { NATIONAL_EXAMS, decisionOf, examPaperOf, syllabusAt, syllabusOf, type SyllabusAnswer } from '@shared/curriculum';
 import { getLang, t as tr } from '../../i18n';
 import { labTitle } from '../lab';
+import { DecisionLine, examName, useSyllabusMark } from './SyllabusMark';
 
 const lang = getLang() === 'el' ? 'el' : 'en';
 const KEY = 'luminaboard:book-subject';
@@ -24,6 +26,110 @@ function remembered(): string {
   }
   return LYKEIO.subjects[0].id;
 }
+
+/** Kept in the "examined only" view: what is examined, and what we cannot tell (never hidden as if it were out). */
+const examinedIn = (answers: SyllabusAnswer[]) => answers.some((a) => a.standing !== 'out');
+
+const HitMark: React.FC<{ chapter: LessonChapter }> = ({ chapter }) => {
+  const { mark, words } = useSyllabusMark(useMemo(() => syllabusAt(chapter), [chapter]));
+  return <>{mark}{words && <div className="order-last basis-full">{words}</div>}</>;
+};
+
+/** The day of the national exam and how the paper is made up. */
+const ExamPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
+  const paper = examPaperOf(subjectId);
+  if (!paper) return null;
+  const day = new Date(`${paper.date}T12:00:00`).toLocaleDateString(getLang() === 'el' ? 'el-GR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return (
+    <details className="text-sm text-slate-700" data-exam-paper>
+      <summary className="cursor-pointer">
+        {tr('{day}, {time}, {n} minutes', { day, time: NATIONAL_EXAMS.start, n: NATIONAL_EXAMS.minutes })} · {paper.parts.map((p) => `${p.id} ${p.marks}`).join(' · ')}
+      </summary>
+      <ul className="mt-1.5 space-y-1 text-xs">
+        {paper.parts.map((p) => <li key={p.id}><b>{tr('Part {id}', { id: p.id })}</b> ({tr('{n} marks', { n: p.marks })}): {p.kind}. {tr('In recent papers: {text}', { text: p.items })}</li>)}
+        {paper.notes && <li>{paper.notes}</li>}
+        <li className="flex flex-wrap gap-x-3">
+          {[paper.amended, NATIONAL_EXAMS.form, NATIONAL_EXAMS.timetable].map((x) => x && <a key={x.ref} href={x.url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">{x.ref}</a>)}
+        </li>
+      </ul>
+    </details>
+  );
+};
+
+/** Which decisions a subject's marks come from, the remarks that hold for all of it, and the switch to see only what is examined. */
+const ExamSummary: React.FC<{ subjectId: string; only: boolean; onOnly?: (on: boolean) => void }> = ({ subjectId, only, onOnly }) => {
+  const entries = syllabusOf(subjectId);
+  if (!entries.length) return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 px-3 py-2.5" data-exam-summary>
+      {entries.map((e) => (
+        <div key={e.decision}>
+          <p className="text-sm font-semibold text-slate-900">{examName(decisionOf(e))}</p>
+          {decisionOf(e).exam === 'national' && <ExamPaperLine subjectId={subjectId} />}
+          <DecisionLine d={decisionOf(e)} />
+          {(e.notes?.length ?? 0) > 0 && (
+            <details className="mt-1 text-xs text-slate-700">
+              <summary className="cursor-pointer font-medium">{tr('Remarks of the decision')}</summary>
+              {e.notes!.map((n, i) => <p key={i} className="mt-1 whitespace-pre-line">{n}</p>)}
+            </details>
+          )}
+        </div>
+      ))}
+      {onOnly && (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={only} onChange={(e) => onOnly(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
+          {tr('Show only what is examined')}
+        </label>
+      )}
+    </div>
+  );
+};
+
+const SectionRow: React.FC<{ title: string; url: string; answers: SyllabusAnswer[]; actions: React.ReactNode }> = ({ title, url, answers, actions }) => {
+  const { mark, words } = useSyllabusMark(answers);
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-1">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 basis-56 text-sm text-slate-700 hover:text-indigo-700 hover:underline">{title}</a>
+      {mark}
+      {actions}
+      {words}
+    </li>
+  );
+};
+
+const ChapterRow: React.FC<{
+  title: string;
+  sections: Array<[string, string]>;
+  url: string;
+  answers: SyllabusAnswer[];
+  open: boolean;
+  onToggle: () => void;
+  labs: React.ReactNode;
+  actions: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ title, sections, url, answers, open, onToggle, labs, actions, children }) => {
+  const { mark, words } = useSyllabusMark(answers);
+  // Some books only number their chapters: say what is inside.
+  const inside = /^κεφάλαιο\s*\d+\.?$/i.test(title.trim()) ? sections.slice(0, 3).map((s) => s[0]).join(' · ') : '';
+  return (
+    <li>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 py-2">
+        <button type="button" disabled={!sections.length} aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 basis-64 items-start gap-1.5 rounded-lg px-1 py-1 text-left disabled:cursor-default">
+          <ChevronRight className={`mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''} ${sections.length ? '' : 'invisible'}`} />
+          <span>
+            <span className="text-sm font-medium text-slate-900">{title}</span>
+            {inside && <span className="block text-xs text-slate-500">{inside}…</span>}
+          </span>
+        </button>
+        <span className="flex flex-wrap items-center gap-1.5">{mark}{labs}</span>
+        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={tr('Read “{title}” online', { title })} title={tr('Read online')} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></a>
+        {actions}
+        {words}
+      </div>
+      {open && <ul className="border-t border-slate-100 bg-slate-50/60 py-1 pl-8 pr-2">{children}</ul>}
+    </li>
+  );
+};
 
 /**
  * The official school books: class, subject, book, chapter. The books stay on the Ministry's site;
@@ -46,6 +152,8 @@ export const BooksBrowser: React.FC<{
   const [query, setQuery] = useState('');
   const grade = subject.grade;
   const book = LYKEIO.books[bookId] ?? LYKEIO.books[subject.books[0]];
+  const [onlyExam, setOnlyExam] = useState(false);
+  const examined = useMemo(() => syllabusOf(subject.id).some((e) => e.books.some((b) => b.id === bookId && b.parts.some((p) => p.chapter))), [subject.id, bookId]);
   const hits = useMemo(() => (query.trim().length > 1 ? searchBooks(query) : null), [query]);
   useEffect(() => {
     try {
@@ -99,6 +207,7 @@ export const BooksBrowser: React.FC<{
                 <a href={c.url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-slate-900 hover:text-indigo-700 hover:underline">{c.section ?? c.chapter}</a>
                 <div className="text-xs text-slate-500">{GRADE_NAMES[c.grade][lang]} · {c.subject}{c.section && c.chapter ? ` · ${c.chapter}` : ''}</div>
               </div>
+              <HitMark chapter={c} />
               {actions(c)}
             </li>
           ))}
@@ -152,38 +261,33 @@ export const BooksBrowser: React.FC<{
               {pdfUrl(book) && <a href={pdfUrl(book)!} target="_blank" rel="noopener noreferrer" className={outside}><FileText className="h-3.5 w-3.5" />PDF</a>}
               {!book.chapters?.length && actions(lessonChapter(subject, bookId))}
             </div>
+            <ExamSummary subjectId={subject.id} only={onlyExam} onOnly={book.chapters?.length && examined ? setOnlyExam : undefined} />
             {book.chapters?.length ? (
               <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200" data-chapters>
                 {book.chapters.map((c, ci) => {
-                  const sections = c[2] ?? [];
+                  const chapter = lessonChapter(subject, bookId, ci);
+                  const answers = syllabusAt(chapter);
+                  if (onlyExam && examined && !examinedIn(answers)) return null;
                   const isOpen = open === ci;
-                  // Some books only number their chapters: say what is inside.
-                  const inside = /^κεφάλαιο\s*\d+\.?$/i.test(c[0].trim()) ? sections.slice(0, 3).map((s) => s[0]).join(' · ') : '';
                   return (
-                    <li key={ci}>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 py-2">
-                        <button type="button" disabled={!sections.length} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : ci)} className="flex min-w-0 flex-1 basis-64 items-start gap-1.5 rounded-lg px-1 py-1 text-left disabled:cursor-default">
-                          <ChevronRight className={`mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''} ${sections.length ? '' : 'invisible'}`} />
-                          <span>
-                            <span className="text-sm font-medium text-slate-900">{c[0]}</span>
-                            {inside && <span className="block text-xs text-slate-500">{inside}…</span>}
-                          </span>
-                        </button>
-                        <span className="flex flex-wrap items-center gap-1.5">{labs([c[0], ...sections.map((s) => s[0])])}</span>
-                        <a href={bookUrl(book, c[1])} target="_blank" rel="noopener noreferrer" aria-label={tr('Read “{title}” online', { title: c[0] })} title={tr('Read online')} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></a>
-                        {actions(lessonChapter(subject, bookId, ci))}
-                      </div>
-                      {isOpen && (
-                        <ul className="border-t border-slate-100 bg-slate-50/60 py-1 pl-8 pr-2">
-                          {sections.map((s, si) => (
-                            <li key={si} className="flex flex-wrap items-center gap-2 py-1">
-                              <a href={bookUrl(book, s[1])} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 basis-56 text-sm text-slate-700 hover:text-indigo-700 hover:underline">{s[0]}</a>
-                              {actions(lessonChapter(subject, bookId, ci, si))}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
+                    <ChapterRow
+                      key={`${bookId}${ci}`}
+                      title={c[0]}
+                      sections={c[2] ?? []}
+                      url={bookUrl(book, c[1])}
+                      answers={answers}
+                      open={isOpen}
+                      onToggle={() => setOpen(isOpen ? null : ci)}
+                      labs={labs([c[0], ...(c[2] ?? []).map((s) => s[0])])}
+                      actions={actions(chapter)}
+                    >
+                      {(c[2] ?? []).map((s, si) => {
+                        const section = lessonChapter(subject, bookId, ci, si);
+                        const said = answers.length ? syllabusAt(section) : [];
+                        if (onlyExam && examined && !examinedIn(said)) return null;
+                        return <SectionRow key={si} title={s[0]} url={bookUrl(book, s[1])} answers={said} actions={actions(section)} />;
+                      })}
+                    </ChapterRow>
                   );
                 })}
               </ol>
@@ -195,7 +299,7 @@ export const BooksBrowser: React.FC<{
       )}
       <p className="text-xs text-slate-500">
         {tr('The books are on the Ministry of Education’s official site (ebooks.edu.gr) and open there. Contents as listed for {year}.', { year: LYKEIO.year })}{' '}
-        {tr('What is taught and examined each year is set by the Ministry’s own circulars.')}
+        {tr('What is examined is shown as the Ministry’s decision for that year words it; where there is no mark, we have no decision to show.')}
       </p>
     </div>
   );

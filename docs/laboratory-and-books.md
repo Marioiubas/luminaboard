@@ -52,5 +52,5 @@ and the class sees it as if the teacher had moved the slider.
 - A lesson or study board can carry a chapter (`lesson`). The server accepts only chapters that are
   in the catalogue (`sanitizeLessonChapter`).
 - The AI is told the class, subject and chapter (`server/ai/lessonPrompt.ts`), must not quote the
-  book, and must not say what is in the exam material: that changes every year.
+  book, and says what is examined only from the official decision (see `curriculum.md`).
 - Run the script again each September; a changed chapter address only affects links.

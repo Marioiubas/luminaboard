@@ -98,6 +98,19 @@ const LABS = [...fs.readFileSync(path.join(__dirname, '../shared/lab/catalog.ts'
   await home.getByRole('button', { name: /ΤΕΥΧΟΣ Γ'\)/ }).click();
   const row = home.locator('[data-chapters] > li').filter({ hasText: /ΚΡΟΥΣΕΙΣ/i }).first();
   check('a chapter lists its experiments', (await row.getByRole('button', { name: /Κρούσ/ }).count()) >= 1);
+  // What is examined, in the decision's own words.
+  check('the decision and the exam day are named', /Πανελλαδικές 2027/.test(await home.locator('[data-exam-summary]').innerText()) && /90176/.test(await home.locator('[data-exam-summary]').innerText()) && /4 Ιουνίου 2027/.test(await home.locator('[data-exam-paper]').innerText()));
+  const mark = row.locator('[data-syllabus]').first();
+  check('a chapter says whether it is examined', (await mark.getAttribute('data-syllabus')) === 'part');
+  await mark.click();
+  check('pressing it shows the decision’s words', /5\.2 Κρούσεις/.test(await home.locator('[data-syllabus-words]').innerText()));
+  await mark.click();
+  const fluids = home.locator('[data-chapters] > li').filter({ hasText: /ΡΕΥΣΤΑ/ });
+  check('a chapter that is not examined says so', (await fluids.locator('[data-syllabus]').first().getAttribute('data-syllabus')) === 'out');
+  await home.screenshot({ path: path.join(OUT, 'examined.png'), fullPage: true });
+  await home.getByLabel('Μόνο η εξεταστέα ύλη').check();
+  check('and can be hidden', (await fluids.count()) === 0);
+  await home.getByLabel('Μόνο η εξεταστέα ύλη').uncheck();
   await row.locator('[data-start=teach]').first().click();
   await home.waitForSelector('[data-testid=lesson-chip]', { timeout: 15000 });
   const code = new URL(home.url()).searchParams.get('room');
