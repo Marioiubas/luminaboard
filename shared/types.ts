@@ -1716,6 +1716,8 @@ export interface RtcConfigResponse {
 export interface SystemReadinessStatus {
   ok: boolean;
   service: string;
+  /** The running commit, where the host says it. */
+  commit?: string;
   timestamp: number;
   nodeEnv: string;
   /** Durable cloud copy of the database (Supabase / Postgres), when DATABASE_URL is set. */

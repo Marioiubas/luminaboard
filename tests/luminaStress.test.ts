@@ -216,12 +216,19 @@ test('a planner reply with a value that lost its name is mended, not thrown away
   assert.deepEqual(extractJsonObject(`{"Σβήνω το σχήμα","steps":${plan}}`), { steps });
   assert.deepEqual(extractJsonObject(`{"steps":${plan},"say" "Έγινε"}`), { steps, say: 'Έγινε' });
   assert.deepEqual(extractJsonObject('{"steps":[{"kind":"delete_element","target":"#3"},{"write_on_board","text":"Κρούσεις, «Α: Β»"}]}'), { steps });
+  // A quote too few or too many, which turns the rest of the reply inside out.
+  const full = { steps: [{ kind: 'delete_element', target: '#3' }, { kind: 'write_on_board', text: 'Κρούσεις, μέρος 1', color: 'black' }], say: 'Έγινε' };
+  const good = JSON.stringify(full);
+  for (const [from, to] of [['"#3"', '"#3'], ['"#3"', '"#3""'], ['"Κρούσεις, μέρος 1"', '"Κρούσεις, μέρος 1'], ['"black"', '"black'], ['"Έγινε"', '"Έγινε'], ['"#3"},', '"#3},\n '], ['"delete_element"', '"delete_element']]) {
+    assert.deepEqual(extractJsonObject(good.replace(from, to)), full, `${from} → ${to}`);
+  }
+  assert.deepEqual(extractJsonObject('{"steps":[{"kind":"write_on_board","text":"Κρούσεις\nΟρμή"}]}'), { steps: [{ kind: 'write_on_board', text: 'Κρούσεις\nΟρμή' }] });
   // Cut off, or not JSON: still asked again. The log shows the structure and never the words.
   const fail = (raw: string) => { try { extractJsonObject(raw); } catch (e) { return e as Error; } throw new Error('parsed'); };
   for (const raw of ['{"steps":[{"kind":"answer","reply":"Η Μαρία είπε "ναι" χθες"}]}', '{"steps":[{"kind":"answer" 5}]}']) {
     const err = fail(raw);
     assert.ok(err instanceof GarbledReplyError);
-    assert.match(err.message, /Shape: \{"steps":\[\{"kind":"<6>"/);
+    assert.match(err.message, /Shape: \('steps':\[\('kind':'<6>'/);
     assert.doesNotMatch(err.message, /Μαρία|ναι|χθες|answer/);
   }
 });

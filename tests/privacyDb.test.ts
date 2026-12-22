@@ -94,10 +94,10 @@ test('a garbled AI answer is asked for once more, a cut-off one is not', async (
   };
   const ask = () => runConfiguredJsonAI({ memory: false, systemPrompt: 's', userPrompt: 'u', maxTokens: 50, fast: true, timeoutMs: 5000 });
   try {
-    answer(['{"a": "unfinished }', '{"a": 1}']);
+    answer(['{"a": "he said "no" twice"}', '{"a": 1}']);
     assert.deepEqual((await ask())?.raw, { a: 1 });
     assert.equal(calls, 2);
-    answer(['{"a": "unfinished }']);
+    answer(['{"a": "he said "no" twice"}']);
     await assert.rejects(ask, /valid JSON/);
     assert.equal(calls, 2, 'once more, not for ever');
     answer(['{"a": "unfinished'], 'max_tokens');
