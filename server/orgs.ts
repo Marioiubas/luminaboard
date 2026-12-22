@@ -86,6 +86,19 @@ export class OrgStore {
     db.exec(ORG_SCHEMA);
   }
 
+  /** Runs several writes as one: a failure half-way leaves nothing behind. */
+  private atomically(fn: () => void): void {
+    this.db.exec('SAVEPOINT org_write');
+    try {
+      fn();
+      this.db.exec('RELEASE org_write');
+    } catch (err) {
+      this.db.exec('ROLLBACK TO org_write');
+      this.db.exec('RELEASE org_write');
+      throw err;
+    }
+  }
+
   private rowToOrg(row: Record<string, unknown> | undefined): OrgRow | null {
     if (!row) return null;
     let settings: OrgSettings = DEFAULT_ORG_SETTINGS;
@@ -140,10 +153,12 @@ export class OrgStore {
     if (this.membershipFor(userId)) throw new OrgError(409, 'You already belong to a school. Leave it first.');
     const id = `org_${crypto.randomBytes(8).toString('hex')}`;
     const at = this.now();
-    this.db
-      .prepare('INSERT INTO orgs (id, name, invite_code, owner_user_id, settings_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, clean, newInviteCode(), userId, JSON.stringify(DEFAULT_ORG_SETTINGS), at);
-    this.db.prepare('INSERT INTO org_members (org_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(id, userId, 'owner', at);
+    this.atomically(() => {
+      this.db
+        .prepare('INSERT INTO orgs (id, name, invite_code, owner_user_id, settings_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(id, clean, newInviteCode(), userId, JSON.stringify(DEFAULT_ORG_SETTINGS), at);
+      this.db.prepare('INSERT INTO org_members (org_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(id, userId, 'owner', at);
+    });
     return this.membershipFor(userId)!;
   }
 
@@ -192,9 +207,11 @@ export class OrgStore {
     if (target.role === 'owner' && this.ownerCount(orgId) <= 1 && others.length > 0) {
       throw new OrgError(409, 'A school needs at least one owner. Make someone else owner first.');
     }
-    this.db.prepare('DELETE FROM org_members WHERE org_id = ? AND user_id = ?').run(orgId, targetId);
-    // The last person out closes the school.
-    if (!others.length) this.db.prepare('DELETE FROM orgs WHERE id = ?').run(orgId);
+    this.atomically(() => {
+      this.db.prepare('DELETE FROM org_members WHERE org_id = ? AND user_id = ?').run(orgId, targetId);
+      // The last person out closes the school.
+      if (!others.length) this.db.prepare('DELETE FROM orgs WHERE id = ?').run(orgId);
+    });
   }
 
   rotateInvite(orgId: string, actorId: string): string {
@@ -256,7 +273,9 @@ export class OrgStore {
   forget(userId: string): void {
     const m = this.membershipFor(userId);
     if (!m) return;
-    this.db.prepare('DELETE FROM org_members WHERE user_id = ?').run(userId);
-    if (!this.members(m.org.id).length) this.db.prepare('DELETE FROM orgs WHERE id = ?').run(m.org.id);
+    this.atomically(() => {
+      this.db.prepare('DELETE FROM org_members WHERE user_id = ?').run(userId);
+      if (!this.members(m.org.id).length) this.db.prepare('DELETE FROM orgs WHERE id = ?').run(m.org.id);
+    });
   }
 }

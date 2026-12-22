@@ -283,6 +283,12 @@ export function buildAnkiTsv(room: RoomState): string {
   return rows.join('\n');
 }
 
+/** A CSV cell. Students choose their own names, so one starting like a formula is kept as text. */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function buildGradebookCsv(
   room: RoomState,
   quizResults: Record<string, QuizAggregatedResults>,
@@ -290,10 +296,10 @@ export function buildGradebookCsv(
 ): string {
   const lines: string[] = ['Student Name,Pulse Status,Homework Score,Homework Submitted At'];
   for (const st of room.students) {
-    const sub = hwSubmissions.find((s) => s.studentName.toLowerCase() === st.name.toLowerCase());
+    const sub = hwSubmissions.find((s) => s.studentName.trim().toLowerCase() === st.name.trim().toLowerCase());
     const hwScore = sub ? `${sub.score}/${sub.total}` : 'Not submitted';
     const hwAt = sub ? new Date(sub.submittedAt).toISOString() : '';
-    lines.push(`"${st.name.replace(/"/g, '""')}",${st.pulse},${hwScore},${hwAt}`);
+    lines.push(`${csvCell(st.name)},${st.pulse},${hwScore},${hwAt}`);
   }
   const quizzes = room.artifacts.filter((a): a is QuizArtifact => a.kind === 'quiz');
   if (quizzes.length > 0) {
@@ -302,7 +308,7 @@ export function buildGradebookCsv(
     for (const qz of quizzes) {
       const res = quizResults[qz.id];
       lines.push(
-        `"${qz.title.replace(/"/g, '""')}",${res?.totalResponses ?? 0},${res?.averageScore ?? 0},${qz.questions.length}`
+        `${csvCell(qz.title)},${res?.totalResponses ?? 0},${res?.averageScore ?? 0},${qz.questions.length}`
       );
     }
   }

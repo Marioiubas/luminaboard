@@ -1,3 +1,4 @@
+import { KeepAlive } from '@shared/keepAlive';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getLang } from '../i18n';
 import {
@@ -140,6 +141,7 @@ export function useClassroomSocket({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, role, name]);
   const reconnectTimerRef = useRef<number | null>(null);
+  const keepAliveRef = useRef(new KeepAlive());
   const unmountedRef = useRef(false);
 
   /**
@@ -199,6 +201,7 @@ export function useClassroomSocket({
     return Boolean(ws && ws.readyState === WebSocket.OPEN && (typeof navigator === 'undefined' || navigator.onLine !== false));
   };
   const send = useCallback((msg: ClientWSMessage) => {
+    keepAliveRef.current.used();
     const tag = opsRef.current.tag(msg.type);
     const ackId = tag?.ackId;
     if (msg.type === 'board:stroke_end') {
@@ -238,14 +241,19 @@ export function useClassroomSocket({
   useEffect(() => {
     unmountedRef.current = false;
     let attempt = 0;
+    /** The tab rests in the background: connect again when someone looks at it. */
+    let resting = false;
+    const keepAlive = keepAliveRef.current;
 
     function connect() {
       if (unmountedRef.current) return;
+      resting = false;
       const ws = new WebSocket(resolveSocketUrl());
       wsRef.current = ws;
 
       ws.onopen = () => {
         attempt = 0;
+        keepAlive.opened();
         setConnected(true);
         setError(null);
         ws.send(
@@ -269,6 +277,8 @@ export function useClassroomSocket({
           return;
         }
 
+        keepAlive.heard(msg.type);
+        if (msg.type === 'pong') return;
         if (msg.type.startsWith('rt:')) {
           realtimeListenersRef.current.forEach((fn) => fn(msg as RealtimeServerMessage));
           return;
@@ -667,14 +677,19 @@ export function useClassroomSocket({
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         // A socket closed after a newer one replaced it (back online): nothing to do.
         if (wsRef.current !== ws) return;
         setConnected(false);
         // The live voice session lives on this connection: it ended with it.
         realtimeListenersRef.current.forEach((fn) => fn({ type: 'rt:status', state: 'closed', reason: 'offline' }));
         if (unmountedRef.current) return;
-        const delay = Math.min(4000, 600 + attempt * 500);
+        if (keepAlive.resting(document.hidden)) {
+          resting = true;
+          return;
+        }
+        // 1012: the server is being replaced. Give the new one a moment to take the last changes.
+        const delay = ev.code === 1012 ? 2500 : Math.min(4000, 600 + attempt * 500);
         attempt += 1;
         reconnectTimerRef.current = window.setTimeout(connect, delay);
       };
@@ -696,10 +711,33 @@ export function useClassroomSocket({
       attempt = 0;
       reconnectTimerRef.current = window.setTimeout(connect, 150);
     };
+    /** Drops a socket that no longer answers; onclose for it may take minutes, so don't wait. */
+    const replaceDeadSocket = (ws: WebSocket) => {
+      ws.onclose = null;
+      ws.close();
+      setConnected(false);
+      realtimeListenersRef.current.forEach((fn) => fn({ type: 'rt:status', state: 'closed', reason: 'offline' }));
+      connect();
+    };
+    const beat = window.setInterval(() => {
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const step = keepAlive.step(document.hidden);
+      if (step === 'ping') ws.send(JSON.stringify({ type: 'ping' } satisfies ClientWSMessage));
+      else if (step === 'dead') replaceDeadSocket(ws);
+    }, 5000);
+    const onVisible = () => {
+      if (document.hidden) return;
+      keepAlive.used();
+      if (resting) connect();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
 
     return () => {
+      window.clearInterval(beat);
+      document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
       unmountedRef.current = true;

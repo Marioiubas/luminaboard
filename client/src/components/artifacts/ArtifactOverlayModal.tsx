@@ -6,7 +6,7 @@ import {
   UserRole,
 } from '@shared/types';
 import { AnimationArtifactView } from './AnimationArtifactView';
-import { DashboardArtifactView } from './DashboardArtifactView';
+import { DashboardArtifactView } from './LazyDashboard';
 import { NotesArtifactView } from './NotesArtifactView';
 import { QuizArtifactView } from './QuizArtifactView';
 import {

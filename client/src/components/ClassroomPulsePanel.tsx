@@ -1,3 +1,4 @@
+import { splitOptions } from '@shared/optionList';
 import React, { useState } from 'react';
 import { PulseStatus, QuickPoll, StudentPresence, StudentQuestion, UserRole } from '@shared/types';
 import {
@@ -293,17 +294,14 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
                   type="text"
                   value={pollOptionsText}
                   onChange={(e) => setPollOptionsText(e.target.value)}
-                  placeholder={t('Comma-separated options')}
+                  placeholder={t('Answer options, separated by commas or |')}
                   className="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500"
                 />
                 <button
                   type="button"
                   disabled={!pollQuestion.trim()}
                   onClick={() => {
-                    const opts = pollOptionsText
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean);
+                    const opts = splitOptions(pollOptionsText);
                     if (pollQuestion.trim() && opts.length >= 2) {
                       onCreatePoll?.(pollQuestion.trim(), opts);
                       setPollQuestion('');

@@ -126,6 +126,20 @@ function elementIntersectsRect(
   return false;
 }
 
+function roomFromRow(row: ReturnType<typeof luminaDb.loadAllRooms>[number]): InternalRoom {
+  const subMap = new Map<string, Map<string, QuizSubmission>>();
+  for (const [artId, entries] of Object.entries(row.submissions || {})) {
+    subMap.set(artId, new Map(Object.entries(entries)));
+  }
+  return {
+    state: normalizeHydratedState(row.state),
+    teacherToken: row.teacherToken,
+    ownerUserId: row.ownerUserId ?? null,
+    quizSubmissions: subMap,
+    admittedClientIds: new Set((row.state.students || []).map((s) => s.clientId)),
+  };
+}
+
 class RoomManager {
   private rooms = new Map<string, InternalRoom>();
   private saveTimers = new Map<string, NodeJS.Timeout>();
@@ -137,19 +151,7 @@ class RoomManager {
   constructor() {
     const saved = luminaDb.loadAllRooms();
     for (const row of saved) {
-      const subMap = new Map<string, Map<string, QuizSubmission>>();
-      for (const [artId, entries] of Object.entries(row.submissions || {})) {
-        subMap.set(artId, new Map(Object.entries(entries)));
-      }
-      this.rooms.set(row.code, {
-        state: normalizeHydratedState(row.state),
-        teacherToken: row.teacherToken,
-        ownerUserId: row.ownerUserId ?? null,
-        quizSubmissions: subMap,
-        admittedClientIds: new Set(
-          (row.state.students || []).map((s) => s.clientId)
-        ),
-      });
+      this.rooms.set(row.code, roomFromRow(row));
     }
   }
 
@@ -354,20 +356,47 @@ class RoomManager {
     return { room: state, teacherToken };
   }
 
+  /**
+   * Rooms that arrived from the cloud after the app started: load them into memory. A room with a
+   * change waiting to be saved here is newer than what arrived, so it stays as it is.
+   */
+  reloadRooms(codes: string[]): string[] {
+    const wanted = new Set(codes.filter((c) => !this.saveTimers.has(c)));
+    if (!wanted.size) return [];
+    const loaded: string[] = [];
+    for (const row of luminaDb.loadAllRooms()) {
+      if (!wanted.has(row.code)) continue;
+      this.rooms.set(row.code, roomFromRow(row));
+      loaded.push(row.code);
+    }
+    return loaded;
+  }
+
   /** Phase 25: rooms with their owner and last save, for retention and the school overview. */
   roomRecords(): Array<{ code: string; ownerUserId: string | null; state: RoomState }> {
     return [...this.rooms.entries()].map(([code, r]) => ({ code, ownerUserId: r.ownerUserId ?? null, state: r.state }));
   }
 
   /** Phase 25: clears a finished lesson's student records (see server/retention.ts). */
-  applyRetention(code: string, now: number): number {
+  applyRetention(code: string, now: number): Map<string, string> {
     const internal = this.getInternalRoom(code);
-    if (!internal) return 0;
+    if (!internal) return new Map();
     const result = applyRetentionRules(internal.state, internal.quizSubmissions, now);
     internal.state = result.state;
     internal.quizSubmissions = result.submissions;
     this.flushSave(code);
-    return result.pseudonymized;
+    return result.names;
+  }
+
+  /**
+   * Deletes an account with everything it owns. The saved data goes first: homework and recaps
+   * are found through their classroom, so the classrooms must still be there. Returns the codes.
+   */
+  deleteOwner(userId: string): string[] {
+    this.flushAllSaves();
+    const { rooms } = luminaDb.deleteUserData(userId);
+    for (const code of rooms) this.deleteRoom(code);
+    return rooms;
   }
 
   deleteRoom(code: string): boolean {

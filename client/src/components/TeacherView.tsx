@@ -23,6 +23,7 @@ import {
   SubjectWidgetKind,
   TemplateId,
   TextElement,
+  QuickPoll,
   QuickTestResult,
   QuizDelivery,
   TeacherPreferences,
@@ -271,6 +272,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showTourModal, setShowTourModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showQuestionBank, setShowQuestionBank] = useState(false);
+  const [bankPoll, setBankPoll] = useState<QuickPoll | null>(null);
   const [teachChecklistDismissed, setTeachChecklistDismissed] = useState(
     () => localStorage.getItem('luminaboard:teacher-checklist-dismissed') === '1'
   );
@@ -4309,23 +4311,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   onPinQuestion={(questionId, pinned) =>
                     send({ type: 'qa:pin', questionId, pinned })
                   }
-                  onSavePollToBank={async (poll) => {
-                    await fetch('/api/question-bank', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        courseId: roomState.courseId,
-                        subject: roomState.subject,
-                        topic: `${roomState.subject} Poll`,
-                        prompt: poll.question,
-                        type: 'mcq',
-                        options: poll.options.map((o) => o.label),
-                        correctIndex: 0,
-                        sampleAnswer: poll.options[0]?.label || '',
-                        explanation: 'Captured from live classroom poll.',
-                        sourceKind: 'poll',
-                      }),
-                    });
+                  onSavePollToBank={(poll) => {
+                    setBankPoll(poll);
                     setShowQuestionBank(true);
                   }}
                 />
@@ -4854,7 +4841,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           roomState.intelligence.topicConfusion[0]?.topic ||
           currentPage.title
         }
-        onClose={() => setShowQuestionBank(false)}
+        draftPoll={bankPoll}
+        onClose={() => {
+          setShowQuestionBank(false);
+          setBankPoll(null);
+        }}
         onLaunchExitTicket={(artifact) => {
           send({ type: 'ai:publish_artifact', artifact });
           setOpenedArtifactId(artifact.id);

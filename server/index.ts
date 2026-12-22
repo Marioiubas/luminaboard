@@ -24,7 +24,6 @@ import {
   HomeworkSubmission,
   PinnedWidget,
   QuestionBankItem,
-  QuizArtifact,
   RoomState,
   SessionMode,
   StudyFlashcard,
@@ -110,6 +109,7 @@ import {
 import { OrgError, OrgStore } from './orgs';
 import { can as orgCan, type OrgOverview } from '../shared/orgPermissions';
 import { retentionDue } from './retention';
+import { buildExitTicket } from './exitTicket';
 import { buildMoodleXml } from './lmsExport';
 import {
   addMemory,
@@ -128,7 +128,7 @@ import { learnFromLesson } from './ai/lessonMemoryEngine';
 import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } from '../shared/types';
 import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
-import { attachWebSocketServer } from './wsHandler';
+import { attachWebSocketServer, disconnectClientsForRestart, STILL_LOADING } from './wsHandler';
 import { classLearningReport, studySpacePlan } from './learningReport';
 import { homeworkForStudent, isRoomTeacher, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
 
@@ -210,6 +210,28 @@ function getLanIPv4Addresses(): string[] {
   return addresses;
 }
 
+/**
+ * While the saved data is still on its way (the cloud was unreachable at startup), "wrong password"
+ * and "classroom not found" would be false: say the server is still loading instead.
+ */
+app.use('/api', (_req, res, next) => {
+  if (cloudSync.restorePending) {
+    const json = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (cloudSync.restorePending && (res.statusCode === 401 || res.statusCode === 404)) {
+        res.status(503).setHeader('Retry-After', '20');
+        return json({ error: STILL_LOADING });
+      }
+      return json(body);
+    }) as typeof res.json;
+  }
+  next();
+});
+cloudSync.onRowsRestored((rows) => {
+  const codes = rows.filter((r) => r.table === 'rooms').map((r) => String(r.pk[0]));
+  if (codes.length) roomManager.reloadRooms(codes);
+});
+
 app.get('/api/health', (req, res) => {
   const dbStats = luminaDb.getHealthStats();
   const aiStatus = getEnvAIStatus();
@@ -227,6 +249,7 @@ app.get('/api/health', (req, res) => {
     cloudStorage: {
       enabled: sync.enabled,
       connected: sync.connected,
+      restorePending: sync.restorePending,
       pendingChanges: sync.pendingChanges,
       restoredRowsAtBoot: sync.hydratedRows,
       lastSyncAt: sync.lastPushAt,
@@ -1274,7 +1297,8 @@ app.get('/api/rooms/:code/export-csv', (req, res) => {
   const csv = buildGradebookCsv(room, roomManager.getAllQuizResults(room.code), hwSubmissions);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${room.code}-gradebook.csv"`);
-  res.send(csv);
+  // The byte-order mark makes Excel read the Greek names as UTF-8.
+  res.send(`\uFEFF${csv}`);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -1437,12 +1461,10 @@ app.delete('/api/privacy/account', (req, res) => {
     res.status(409).json({ error: 'You are the only owner of your school. Make another teacher owner first.' });
     return;
   }
-  const owned = luminaDb.roomActivity().filter((r) => r.ownerUserId === user.id).map((r) => r.code);
-  for (const code of owned) roomManager.deleteRoom(code);
   orgStore.forget(user.id);
-  const result = luminaDb.deleteUserData(user.id);
-  console.log(`[privacy] account deleted with ${Math.max(result.rooms.length, owned.length)} classroom(s)`);
-  res.json({ deleted: true, classrooms: owned.length });
+  const rooms = roomManager.deleteOwner(user.id);
+  console.log(`[privacy] account deleted with ${rooms.length} classroom(s)`);
+  res.json({ deleted: true, classrooms: rooms.length });
 });
 
 /** How many days a classroom of this owner keeps student records: the school's rule, else the server default. */
@@ -1458,9 +1480,14 @@ function runRetentionSweep(now = Date.now()): number {
   let cleaned = 0;
   for (const rec of roomManager.roomRecords()) {
     const days = retentionDaysFor(rec.ownerUserId);
-    if (!retentionDue(rec.state, now, days, saved.get(rec.code))) continue;
-    roomManager.applyRetention(rec.code, now);
-    cleaned += 1;
+    if (!days) continue;
+    let names = new Map<string, string>();
+    if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
+      names = roomManager.applyRetention(rec.code, now);
+      cleaned += 1;
+    }
+    // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
+    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names);
   }
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
   return cleaned;
@@ -2244,59 +2271,22 @@ app.post('/api/rooms/:code/launch-exit-ticket', requireAuthIfEnabled, (req, res)
       ? allBank.filter((it) => body.itemIds!.includes(it.id))
       : allBank.slice(0, 3);
 
-  const now = Date.now();
-  const artifact: QuizArtifact = {
-    id: `art-${crypto.randomUUID().slice(0, 8)}`,
-    kind: 'quiz',
-    title: body.title?.trim() || `Exit Ticket — ${room.subject}`,
-    createdAt: now,
-    providerUsed: 'Exit Ticket Bank',
-    liveOnStudents: true,
-    sourceSummary: `Exit ticket compiled from ${picked.length || 1} course question bank item(s) for ${room.subject}.`,
-    revealed: false,
-    questions:
-      picked.length > 0
-        ? picked.map((it, idx) => {
-            const opts =
-              it.options && it.options.length >= 2
-                ? it.options.slice(0, 4)
-                : [
-                    it.sampleAnswer || 'Apply the primary conservation / derivation rule',
-                    'Skip unit and sign checks',
-                    'Assume variables are constant without justification',
-                    'Reverse the numerator and denominator',
-                  ];
-            return {
-              id: `etq-${idx + 1}-${crypto.randomUUID().slice(0, 4)}`,
-              type: it.type === 'tf' ? 'tf' : 'mcq',
-              prompt: it.prompt,
-              options: opts,
-              correctIndex: Math.max(0, Math.min(opts.length - 1, it.correctIndex ?? 0)),
-              explanation: it.explanation,
-            };
-          })
-        : [
-            {
-              id: `etq-1-${crypto.randomUUID().slice(0, 4)}`,
-              type: 'mcq',
-              prompt: `Which step is most critical to verify before finalizing a ${room.subject} solution?`,
-              options: [
-                'Boundary conditions, sign conventions, and unit consistency',
-                'Rounding all intermediate values to one digit',
-                'Skipping component decomposition',
-                'Ignoring frame-of-reference axes',
-              ],
-              correctIndex: 0,
-              explanation: `Directly reinforces core reasoning from ${room.title}.`,
-            },
-          ],
-  };
-
+  if (!picked.length) {
+    res.status(400).json({ error: 'The question bank is empty. Add questions first.' });
+    return;
+  }
+  const artifact = buildExitTicket(picked, { title: body.title, subject: room.subject, language: room.language });
+  if (!artifact) {
+    res.status(400).json({ error: 'These questions have no answer choices. Pick multiple-choice or true/false questions.' });
+    return;
+  }
   res.json({ artifact });
 });
 
 const distDir = path.resolve(__dirname, '../dist');
 if (fs.existsSync(path.join(distDir, 'index.html'))) {
+  // Built files have their content's hash in the name, so they never change: cache them for good.
+  app.use('/assets', express.static(path.join(distDir, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
   app.use(express.static(distDir));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/ws')) {
@@ -2319,23 +2309,30 @@ function handleShutdown(signal: string): void {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[server] Received ${signal}, flushing saves and shutting down...`);
-  roomManager.flushAllSaves();
-  flushAIUsage();
+  let finished = false;
   const finish = () => {
+    if (finished) return;
+    finished = true;
     luminaDb.close();
     process.exit(0);
   };
-  // Upload any pending changes to the cloud database before the container goes away
-  const cloudFlush = cloudSync
-    .flush(9000)
-    .catch((err) => console.error('[server] Cloud flush failed:', err))
-    .then(() => cloudSync.stop());
-  wss.close(() => {
-    server.close(() => {
-      void cloudFlush.then(finish);
-    });
-  });
   setTimeout(finish, 12000).unref();
+  const upload = async (ms: number) => {
+    roomManager.flushAllSaves();
+    flushAIUsage();
+    await cloudSync.flush(ms).catch((err) => console.error('[server] Cloud flush failed:', err));
+  };
+  void (async () => {
+    server.close();
+    // Upload while classes are still connected, so the server taking over already has almost
+    // everything; then send them there and upload what they did in between. Nobody may stay on:
+    // what is drawn after the last upload would be lost.
+    await upload(5000);
+    disconnectClientsForRestart(wss);
+    await upload(4000);
+    await cloudSync.stop();
+    finish();
+  })();
 }
 
 process.on('unhandledRejection', (reason) => {
