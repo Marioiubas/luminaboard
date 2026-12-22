@@ -502,9 +502,28 @@ async function askPlanner(
   return { raw: raw2, providerUsed: second.providerUsed, looked };
 }
 
+/** Words that ask for a colour, or for something to stand out. Folded Greek, or English. */
+const COLOR_WORDS =
+  /χρωμα|κοκκιν|μπλε|γαλαζι|πρασιν|μαυρ|πορτοκαλ|μωβ|μοβ|καφε|γκρι|κιτριν|ροζ|τονισ|εντον|σημαντικ|colou?r|\b(?:red|blue|green|black|orange|purple|brown|gr[ae]y|yellow|pink|highlight|bold|important|stand out)\b/;
+
+/** Small habits of the AI, put right: a "cancel" before the real command, a colour nobody asked for. */
+export function tidySteps(steps: VoiceAction[], text: string): VoiceAction[] {
+  // The live voice calls a tool directly and has no sentence to compare with.
+  if (!text.trim()) return steps;
+  // «ναι, αλλά με πέντε ερωτήσεις»: the new quiz already takes the place of what was offered.
+  const real = steps.length > 1 && steps[0].kind === 'cancel' ? steps.slice(1) : steps;
+  if (COLOR_WORDS.test(foldGreek(text))) return real;
+  return real.map((s) => {
+    if (s.kind !== 'write_on_board' || !s.color) return s;
+    const { color: _unasked, ...rest } = s;
+    return rest;
+  });
+}
+
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
+  steps = tidySteps(steps, req.text);
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
