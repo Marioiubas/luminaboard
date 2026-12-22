@@ -160,6 +160,13 @@ export const LABS: LabInfo[] = [
     words: /δικ(ο|οσ|η|ησ|ου) (μου|μασ|σασ) (πειραμα|τυπο|συναρτηση)|(your|my|our) own (experiment|formula|function)/,
   },
   {
+    id: 'maths-studio', area: 'maths',
+    title: { el: 'Μελέτη συνάρτησης', en: 'Study of a function' },
+    about: { el: 'Μονοτονία, ακρότατα, κυρτότητα, ασύμπτωτες, ανισώσεις, εφαπτομένες, εμβαδά και όρια οποιασδήποτε συνάρτησης: ακριβείς τιμές, βήμα βήμα.', en: 'Monotonicity, extrema, convexity, asymptotes, inequalities, tangents, areas and limits of any function: exact values, step by step.' },
+    fits: [{ grade: 'C', chapter: /διαφορικ|ολοκληρωτικ|οριο/ }, { grade: 'B', chapter: /πολυωνυμα -|πολυωνυμα$|εκθετικη συναρτηση|εκθετικη και|ιδιοτητεσ συναρτησεων/ }, { grade: 'A', chapter: /ανισωσεισ/ }],
+    words: /μελετη (τησ |μιασ )?συναρτησ|πινακα(σ)? (προσημων|μεταβολων)|προσημο συναρτησ|μονοτονι|ακροτατ|ασυμπτωτ|κυρτοτητ|σημει(α|ο|ων) καμπησ|μαθηματικο εργαστηρι|ανισωσ|study of a function|curve sketching|sign table|monotonic|extrema|asymptote|convexity|inflection|inequalit/,
+  },
+  {
     id: 'quadratic', area: 'maths',
     title: { el: 'Τριώνυμο', en: 'Quadratic' },
     about: { el: 'Παραβολή, διακρίνουσα, ρίζες, κορυφή και πρόσημο, όλα μαζί καθώς αλλάζουν τα α, β, γ.', en: 'Parabola, discriminant, roots, vertex and sign together, as a, b, c change.' },

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { compile, dimsOf, parse, readUnit, sameDims } from '../shared/sim/expr';
 import { ECONOMICS } from '../shared/sim/economics';
 import { buildSim, type SimModel } from '../shared/sim/model';
+import { parseUnit } from '../shared/quantities';
 import type { SimSpec } from '../shared/sim/spec';
 
 const value = (src: string, names: Record<string, number> = {}) => {
@@ -107,6 +108,15 @@ test('a wrong model is refused, with the reason', () => {
   assert.match(problems(damped({ params: [{ id: 'sin', name: 's', value: 1, min: 0, max: 2 }] })), /taken/);
   assert.match(problems({ title: 'x' }), /view/);
   for (const junk of [null, 3, 'x', [], { title: 'x', params: 'y' }, { title: 'x', params: [null] }]) problems(junk);
+});
+
+test('every unit the prompt offers is a real one, and fits its law', () => {
+  // «H» was offered but unknown, so a right L/R was refused twice in the live check.
+  const coil = damped({ params: [{ id: 'L', name: 'L', unit: 'H', value: 2, min: 1, max: 5 }, { id: 'R', name: 'R', unit: 'Ω', value: 4, min: 1, max: 9 }], consts: [], time: undefined, state: [], outputs: [{ id: 'tau', name: 'τ', unit: 's', expr: 'L/R' }], views: [{ kind: 'sweep', over: { id: 'r', name: 'R', unit: 'Ω', from: '1', to: '9' }, y: { name: 'τ', unit: 's', from: '0', to: '5' }, curves: [{ expr: 'L/r' }] }], checks: [] });
+  const built = buildSim(coil);
+  assert.ok(built.ok, built.ok ? '' : built.problems.join('; '));
+  assert.equal(parseUnit('yr')!.factor / parseUnit('d')!.factor, 365.25);
+  for (const u of ['Ω', 'H', 'Wb', 'F', 'T', 'd', 'yr', 'h', 'min']) assert.ok(parseUnit(u), u);
 });
 
 test('units turned by hand are refused: slips the live AI really made', () => {

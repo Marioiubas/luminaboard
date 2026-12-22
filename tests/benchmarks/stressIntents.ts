@@ -165,6 +165,12 @@ export const STRESS: StressCase[] = [
     ['λύσε το χι τετράγωνο μείον πέντε χι συν έξι ίσον μηδέν', 'solve_steps'],
     ['βρες την παράγωγο του χι στον κύβο', 'solve_steps|write_formula|calculate'],
     ['δώσε μια βοήθεια για την άσκηση', 'give_hint|none'],
+    ['κάνε μελέτη της συνάρτησης χι επί λογάριθμο χι', 'study_function', { task: 'study' }, 'instant'],
+    ['λύσε την ανίσωση χι τετράγωνο μείον πέντε χι συν έξι μεγαλύτερο από μηδέν', 'study_function', { task: 'signs' }, 'instant'],
+    ['βρες την εφαπτομένη της χι στον κύβο στο ένα', 'study_function', { task: 'tangent', at: '1' }, 'instant'],
+    ['θέλω το εμβαδόν ανάμεσα στην χι τετράγωνο και την χι συν δύο', 'study_function', { task: 'area' }, 'instant'],
+    ['πες μας πού είναι κυρτή και πού κοίλη η χι στον κύβο μείον τρία χι', 'study_function', { task: 'study' }],
+    ['βρες το όριο του ημίτονο χι δια χι όταν το χι πάει στο μηδέν', 'study_function', { task: 'limit' }],
   ]),
   ...g('class', [
     ['βάλε πέντε λεπτά', 'start_timer', { seconds: 300 }, 'instant'],

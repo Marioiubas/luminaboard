@@ -25,6 +25,7 @@ const SCRIPTS = {
   'lab-tools': { seconds: 15 },
   'lab-voice': { seconds: 10 },
   studio: { seconds: 10 },
+  'maths-studio': { seconds: 10 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

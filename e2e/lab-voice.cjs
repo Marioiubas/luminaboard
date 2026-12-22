@@ -172,6 +172,15 @@ const FAKE_SPEECH = () => {
   await tell('αναίρεση', /ναίρεσ|πήρα πίσω/i);
   await teacher.waitForSelector('[data-lab-bench]', { timeout: 8000 }).catch(() => {});
   check('undo brings it back as it was', await is('Γωνία', '50'), await value('Γωνία'));
+  // The maths studio, from a formula said in words; a second question goes to the same card.
+  const answered = (q, re) => until(async () => re.test((await q.locator('[data-solver-f] annotation, [data-reading] annotation').allTextContents().catch(() => [])).join(' ').replace(/\s/g, '')));
+  await tell('κάνε μελέτη της χι επί λογάριθμο χι', /μελέτη συνάρτησης: x·ln\(x\)/i);
+  check('the study is on the board, for the class too', (await answered(teacher, /x\\lnx/)) && (await answered(student, /x\\lnx/)));
+  await tell('βρες το εμβαδόν ανάμεσα στην χι συν δύο και την χι τετράγωνο', /μελέτη συνάρτησης: x\+2/i);
+  check('the next question goes to the same card, with its exact answer', (await answered(student, /E=\\frac\{9\}\{2\}/)) && (await teacher.locator('[data-solver-f]').count()) === 1);
+  await tell('αναίρεση', /ναίρεσ|πήρα πίσω/i);
+  check('undo brings the first one back', await answered(student, /x\\lnx/));
+  await teacher.screenshot({ path: path.join(OUT, 'maths.png') });
   check('no page errors', !errors.length, errors.join(' | '));
   await browser.close();
   process.exit(failed ? 1 : 0);

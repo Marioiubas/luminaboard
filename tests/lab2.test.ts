@@ -1,3 +1,4 @@
+import { STUDY_START } from '../shared/math/ask';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -189,6 +190,11 @@ function defaultsOf(): Record<string, Record<string, string>> {
     // Written as data: its sliders are in the description.
     if (src.includes(`export const ${screen} = simLab(ECONOMICS.${id})`)) {
       out[id] = Object.fromEntries(ECONOMICS[id].params.map((p) => [`p_${p.id}`, String(p.value)]));
+      continue;
+    }
+    // Its settings are shared with the server.
+    if (src.slice(src.indexOf(`export const ${screen}:`)).includes('useLab(props, STUDY_START);')) {
+      out[id] = Object.fromEntries(Object.entries(STUDY_START).map(([k, v]) => [k, typeof v === 'string' ? `'${v}'` : String(v)]));
       continue;
     }
     const body = src.slice(src.indexOf(`export const ${screen}:`)).match(/useLab\(props, \{(.+)\}\);/)![1];

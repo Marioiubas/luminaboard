@@ -75,6 +75,9 @@ const EL_EXACT: Record<string, string> = {
   'Drawing that needs an AI key. Pick one of the ready-made diagrams instead.':
     'Για αυτό το σχέδιο χρειάζεται κλειδί AI. Διαλέξτε ένα από τα έτοιμα διαγράμματα.',
   'I haven’t changed anything. Tell me what to mark or write.': 'Δεν άλλαξα τίποτα. Πείτε μου τι να σημειώσω ή να γράψω.',
+  'Which function?': 'Ποια συνάρτηση;',
+  'Where does x go?': 'Πού τείνει το x;',
+  'The tangent at which point?': 'Σε ποιο σημείο είναι η εφαπτομένη;',
   'I couldn’t tell what to draw.': 'Δεν κατάλαβα τι να σχεδιάσω.',
   'Describe what you want to simulate.': 'Περιγράψτε τι θέλετε να προσομοιώσετε.',
   'Building a simulation needs an AI key. The ready ones are under “Set-ups”.': 'Για να φτιαχτεί προσομοίωση χρειάζεται κλειδί AI. Οι έτοιμες βρίσκονται στις «Διατάξεις».',

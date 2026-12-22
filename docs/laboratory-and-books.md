@@ -5,7 +5,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 
 ## Laboratory
 
-- 63 experiments. The list, their school years, matching chapters and the words that open them by
+- 64 experiments. The list, their school years, matching chapters and the words that open them by
   voice are in `shared/lab/catalog.ts`; the physics, maths, chemistry and biology behind them in
   `shared/lab/models.ts` and `models2.ts` (no drawing, unit-tested); the ΓΛΩΣΣΑ interpreter in `shared/lab/glossa.ts`.
 - One file per subject draws them: `client/src/components/lab/*.tsx`, on the shared kit `kit.tsx`.
@@ -27,6 +27,20 @@ official books, so that a lesson starts from a chapter instead of an empty board
 To add one: an entry in the catalogue, its calculations in `models.ts` with a test, a component, its
 line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then opens it on a desktop and a phone by itself;
 `lab-tools` checks the tool bar.
+
+### Maths studio
+
+`maths-studio` answers five questions about a formula of x: full study, equation or inequality, tangent, area, limit.
+
+- Nothing here comes from an AI. `shared/math/exact.ts` keeps expressions as fractions of polynomials in x, e^u, ln u,
+  roots, sin and cos with whole-number coefficients; `solve.ts` finds zeros, signs and limits; `integrate.ts` finds an
+  antiderivative and proves it by differentiating; `study.ts` writes the steps in Greek or English.
+- Every statement is also compared with plain numbers of the formula as typed. When no rule reaches an answer, that
+  part is marked and says why. Absolute values, cube roots, letters other than x and branches are refused by name.
+- Trigonometric functions are studied on [0, 2π] unless ends are given.
+- `tests/fixtures/mathsStudio.json` holds 46 studies and 20 areas worked out separately with SymPy.
+- By voice: tool `study_function`. «Κάνε μελέτη της χι επί λογάριθμο χι» needs no AI (`server/ai/spokenFormula.ts`); a
+  sentence that can be read in two ways («χι συν ένα δια χι») goes to the planner.
 
 ### Simulations written as data
 

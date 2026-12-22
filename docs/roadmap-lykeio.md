@@ -35,7 +35,7 @@ answer by itself.
 | **26 What is examined** | the book catalogue | decisions, exam days and papers, marks per section, Lumina's look-up | the scope every later phase works inside |
 | **27 Open laboratory** | 26 for the scope | results and buttons as data; a simulation described in numbers and formulas, checked for units, limits and laws, run by our own solver; Lumina builds one from a request | one engine for any subject |
 | **28 Economics** | 27's engine, 26's chapters | eight experiments for the examined chapters | proof that a new subject needs no new screens |
-| **29 Maths studio** | 27's formulas | study of a function, sign tables, tangents and areas, with exact steps | checked worked answers for maths |
+| **29 Maths studio** ✓ | 27's formulas | study of a function, sign tables, tangents and areas, with exact steps | checked worked answers for maths |
 | **30 ΓΛΩΣΣΑ workbench** | the interpreter in the laboratory | breakpoints, trace tables, tasks marked on hidden inputs | checked answers for informatics |
 | **31 Exam studio** | 26's papers and days, answers worked out by 27–30 | timed papers in the official form, two-marker rule, mistakes by section; official, teacher's and generated questions always told apart | a record of mistakes per section and student |
 | **32 Chemistry and genetics** | 27, 31's question form | titration and equilibrium tables, crosses and pedigrees | checked answers for the third field |
