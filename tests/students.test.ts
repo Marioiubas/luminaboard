@@ -39,6 +39,8 @@ test('two students with one name are two, one student on two devices is one', ()
   const b = lesson('course-1', 'q2');
   const [maria1, maria2] = [id(), id()];
   roomManager.upsertStudent(a.code, 'c1', 'Μαρία', maria1);
+  // The later one gets the «(2)»; within one millisecond nobody is later.
+  for (const t = Date.now(); Date.now() === t; );
   roomManager.upsertStudent(a.code, 'c2', 'Μαρία', maria2);
   roomManager.submitQuiz(a.code, 'q1', 'c1', 'Μαρία', right);
   roomManager.submitQuiz(a.code, 'q1', 'c2', 'Μαρία', wrong);

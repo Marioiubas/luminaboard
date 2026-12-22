@@ -728,3 +728,11 @@ export function solveMaths(ask: Ask, lang: Lang): Answer {
     return { ok: false, f: '', blocks: [], dots: [], guides: [], curves: [], window: { x: [-5, 5], y: [-5, 5] }, trouble: reason(e, lang) };
   }
 }
+
+const COMPARE = /<=|>=|≤|≥|<|>|=/;
+const bare = (s: string) => s.replace(/^\s*(?:[fghy]\s*\(\s*x\s*\)|y)\s*=/i, '');
+/** A formula of x that the studio can read; for an inequality, both its sides. */
+export function readable(src: string, task: Ask['what']): boolean {
+  const sides = task === 'signs' ? bare(src).split(COMPARE) : [bare(src)];
+  return sides.length <= 2 && sides.every((s) => s.trim() && graphOf(s) !== null);
+}

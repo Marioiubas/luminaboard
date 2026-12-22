@@ -66,6 +66,7 @@ import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
 import { labIdOf, labWidget } from '@shared/lab/widget';
+import { STUDY_START, studySettings } from '@shared/math/ask';
 import { actOnLab, describeOpenLab, labHasSetting, labOnSlide, labReady, labWidgetId, setOnLab, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
 import { openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
@@ -2275,6 +2276,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           t('Opened the experiment: {name}', { name: labTitle(lab) }),
           () => send({ type: 'widget:unpin', widgetId: widget.id }),
           t('The class sees your settings as you change them.')
+        );
+      }
+      case 'study_function': {
+        const state = studySettings(a);
+        const name = (a.expr || '').replace(/\*/g, '·');
+        // A studio already on this slide takes the new question, instead of a second one on top of it.
+        const open = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && labIdOf(w.widgetKind) === 'maths-studio').at(-1);
+        const before = open && roomStateRef.current?.artifactSyncStates[open.artifactId];
+        const widget = open ?? openLab('maths-studio', state);
+        if (!widget) return info(t('Which experiment?'));
+        if (open) send({ type: 'ai:sync_state', artifactId: open.artifactId, state });
+        return done(
+          t('In the maths studio: {name}', { name }),
+          () => (open ? send({ type: 'ai:sync_state', artifactId: open.artifactId, state: { ...STUDY_START, ...before } }) : send({ type: 'widget:unpin', widgetId: widget.id })),
+          t('Worked out exactly, step by step. Where it is not sure, it says so.')
         );
       }
       case 'build_simulation': {

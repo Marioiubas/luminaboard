@@ -2066,6 +2066,7 @@ export type VoiceActionKind =
   | 'lesson_summary'
   // The laboratory
   | 'open_lab'
+  | 'study_function'
   | 'build_simulation'
   | 'run_experiment'
   | 'none';
@@ -2085,6 +2086,14 @@ export interface VoiceAction {
   label?: string;
   /** open_lab: the experiment. */
   lab?: string;
+  /** study_function: what to find, the second formula (area), the ends, where x is or goes, a given slope or point ("0, -1"). The formula is in `expr`. */
+  task?: 'study' | 'signs' | 'tangent' | 'area' | 'limit';
+  expr2?: string;
+  start?: string;
+  end?: string;
+  at?: string;
+  slope?: string;
+  through?: string;
   /** build_simulation: the checked simulation, as JSON (text holds what the teacher asked for). */
   simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */

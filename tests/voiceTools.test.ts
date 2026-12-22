@@ -8,7 +8,7 @@ import { VOICE_COMMANDS_PROMPT } from '../server/prompts/liveLesson';
 
 // Every action kind the app knows must be a tool, and the other way round.
 const ALL_KINDS: Record<VoiceActionKind, true> = {
-  open_lab: true, build_simulation: true, run_experiment: true,
+  open_lab: true, build_simulation: true, study_function: true, run_experiment: true,
   rename_slide: true, delete_slide: true, set_background: true, load_template: true, add_shape: true, add_sticky: true,
   edit_element: true, move_element: true, delete_element: true, resolve_confusion: true, create_poll: true, close_poll: true,
   qa_pin: true, qa_answered: true, give_chalk: true, take_chalk: true, set_codraw: true, assign_miniboard: true,

@@ -18,7 +18,7 @@ import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/math
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { runVoiceLookups, type VoiceQuizData } from './voiceLookups';
-import { calculate, convertUnitsStep, giveHint, lessonSummary, makeGroups, makeTable, pickStudents, similarExercise, solveSteps } from './voiceToolEngines';
+import { calculate, convertUnitsStep, giveHint, lessonSummary, makeGroups, makeTable, pickStudents, similarExercise, solveSteps, studyFunction } from './voiceToolEngines';
 import { removeStudentNames } from '../schoolMemory';
 import type { VoiceBoardContext } from './voiceContext';
 
@@ -566,6 +566,8 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return makeGroups(step, req.room);
         case 'make_table':
           return makeTable(step, req.room);
+        case 'study_function':
+          return studyFunction(step);
         case 'solve_steps':
           return solveSteps(step, subject);
         case 'calculate':

@@ -1,3 +1,4 @@
+import { STUDY_START } from '../math/ask';
 import { SIM_EXAMPLES } from '../sim/examples';
 import { say } from '../sim/spec';
 import type { SyncedState } from '../types';
@@ -127,6 +128,15 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Κύκλος ή έλλειψη', 'Circle or ellipse', { mode: 'move', f: 'a*cos(w*t)', g: 'b*sin(w*t)', p: 'a,3,0,5;w,1,0,5;b,2,0,5', from: 0, to: 6.3 }, 'Πότε γίνεται κύκλος;', 'When is it a circle?'),
     s('Σχήματα Lissajous', 'Lissajous figures', { mode: 'move', f: 'sin(a*t)', g: 'sin(b*t)', p: 'a,3,1,8;b,2,1,8', from: 0, to: 6.3 }),
     s('Αύξηση πληθυσμού', 'Growing population', { mode: 'graph', f: 'k/(1 + a*exp(-r*x))', g: '', p: 'k,100,10,200;a,20,0,50;r,0.8,0,2', from: 0, to: 12, x: 4 }, 'Τι σημαίνει το k για τον πληθυσμό;', 'What does k mean for the population?'),
+  ],
+  'maths-studio': [
+    s('x ln x: πλήρης μελέτη', 'x ln x: full study', { ...STUDY_START, f: 'x ln x' }, 'Πού έχει ελάχιστο και πόσο είναι;', 'Where is its minimum and how much is it?'),
+    s('Ασύμπτωτες ρητής', 'Asymptotes of a fraction', { ...STUDY_START, f: '(x^2-3)/(x-2)' }, 'Ποιες ευθείες πλησιάζει η καμπύλη;', 'Which lines does the curve approach?'),
+    s('Σημεία καμπής', 'Points of inflection', { ...STUDY_START, f: 'e^(-x^2)' }, 'Πού αλλάζει η κυρτότητα;', 'Where does the convexity change?'),
+    s('Ανίσωση με πίνακα προσήμων', 'Inequality with a sign table', { ...STUDY_START, mode: 'signs', f: 'x^3-4x^2+x+6 > 0' }, 'Σε ποια διαστήματα αληθεύει;', 'On which intervals is it true?'),
+    s('Εφαπτομένη από σημείο', 'Tangent through a point', { ...STUDY_START, mode: 'tangent', f: 'ln x', how: 'point', px: '0', py: '0' }, 'Σε ποιο σημείο ακουμπά την καμπύλη;', 'Where does it touch the curve?'),
+    s('Εμβαδόν ανάμεσα σε δύο καμπύλες', 'Area between two curves', { ...STUDY_START, mode: 'area', f: 'x+2', g: 'x^2' }, 'Πού τέμνονται και πόσο είναι το εμβαδόν;', 'Where do they meet and how much is the area?'),
+    s('Όριο με κανόνα De L’Hospital', 'Limit with De L’Hospital', { ...STUDY_START, mode: 'limit', f: '(e^x-1-x)/x^2', at: '0' }, 'Ποια απροσδιοριστία έχουμε;', 'Which indeterminate form is it?'),
   ],
   quadratic: [
     s('Χωρίς ρίζες', 'No roots', { a: 1, b: 2, c: 4 }, 'Τι πρόσημο έχει παντού;', 'What sign does it have everywhere?'),

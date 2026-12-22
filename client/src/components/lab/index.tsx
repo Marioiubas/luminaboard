@@ -17,6 +17,7 @@ const biology2 = () => import('./biology2');
 const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
+const solver = () => import('./solver');
 const studio = () => import('./studio');
 
 const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => lazy(async () => ({ default: pick(await load()) }));
@@ -59,6 +60,7 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   carnot: one(physics2, (m) => m.CarnotLab),
   'circuit-builder': one(build, (m) => m.CircuitBuilderLab),
   custom: one(build, (m) => m.CustomLab),
+  'maths-studio': one(solver, (m) => m.SolverLab),
   quadratic: one(maths2, (m) => m.QuadraticLab),
   vectors: one(maths2, (m) => m.VectorsLab),
   'linear-system': one(maths2, (m) => m.LinearSystemLab),

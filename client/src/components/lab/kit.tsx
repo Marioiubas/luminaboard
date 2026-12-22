@@ -203,7 +203,7 @@ export const Ans: React.FC<{ children: React.ReactNode }> = ({ children }) => <>
 export const ft = (n: number) => ({ style: { fontSize: `calc(${n}px * var(--lab-text, 1))` } });
 export const plotPad = (k: number) => ({ l: 40 * (1 + (k - 1) * 0.8), r: 14, t: 14 * (1 + (k - 1) * 0.4), b: 28 * k });
 
-export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactNode; readouts?: React.ReactNode; locked?: boolean; note?: React.ReactNode }> = ({ stage, controls, readouts, locked, note }) => {
+export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactNode; readouts?: React.ReactNode; locked?: boolean; note?: React.ReactNode; /** Long text that goes under the picture; on a phone, under the controls. */ work?: React.ReactNode }> = ({ stage, controls, readouts, locked, note, work }) => {
   const { hidden } = useContext(Bench);
   const box = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
@@ -224,6 +224,7 @@ export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactN
     <div ref={box} className={`flex min-h-full gap-3 p-3 ${wide ? 'flex-row' : 'flex-col'}`} data-lab-frame>
       <div className={wide ? 'sticky top-[calc(var(--lab-top,0px)+12px)] min-w-0 flex-1 space-y-2.5 self-start' : 'contents'}>
         <div ref={picture} className={wide ? 'space-y-2.5' : `space-y-2.5 ${pin ? 'sticky top-[var(--lab-top,0px)] z-10 -mx-3 -mt-3 bg-white px-3 pb-1 pt-3' : ''}`}>{stage}</div>
+        {work && <div className={`space-y-2.5 ${wide ? '' : 'order-last'}`}>{work}</div>}
         {note && !hidden && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
       </div>
       <div className={`flex-shrink-0 space-y-3 ${wide ? 'w-[200px] lg:w-[230px]' : 'w-full'}`}>

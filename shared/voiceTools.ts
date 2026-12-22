@@ -227,10 +227,29 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
+      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, maths-studio exact study of a function, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
     example: 'άνοιξε το πείραμα με τις κρούσεις',
     params: [{ name: 'lab', required: true, spec: { type: 'enum', values: LABS.map((l) => l.id) } }],
     missing: 'Which experiment?',
+  },
+  {
+    kind: 'study_function',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'open the maths studio on a formula of x and find, exactly and step by step: study (domain, monotonicity, extrema, convexity, asymptotes, table), signs (an inequality or a sign table), tangent (at = x0, or slope, or through = a point it passes from), area (with the x axis, or between expr and expr2, from start to end), limit (at = where x goes). Use it whenever the formula itself is known: said now, or written on the board',
+    example: 'κάνε μελέτη της συνάρτησης x ln x',
+    params: [
+      { name: 'task', required: true, spec: { type: 'enum', values: ['study', 'signs', 'tangent', 'area', 'limit'] } },
+      { name: 'expr', required: true, hint: 'x^2 ln(x), e^x/x, sqrt(x+1), sin(x); for signs the inequality: x^2-3x+2 > 0', spec: { type: 'string', max: 120 } },
+      { name: 'expr2', hint: 'area only: the second function', spec: { type: 'string', max: 120 } },
+      { name: 'start', hint: 'left end: 0, pi/2, e', spec: { type: 'string', max: 40 } },
+      { name: 'end', spec: { type: 'string', max: 40 } },
+      { name: 'at', hint: 'tangent: x0. limit: 2, 1+, +oo, -oo', spec: { type: 'string', max: 40 } },
+      { name: 'slope', hint: 'tangent with this slope', spec: { type: 'string', max: 40 } },
+      { name: 'through', hint: 'tangent through this point, as "0, -1"', spec: { type: 'string', max: 60 } },
+    ],
+    missing: 'Which function?',
   },
   {
     kind: 'build_simulation',

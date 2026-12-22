@@ -1,4 +1,6 @@
 import type { RoomState, VoiceAction } from '../../shared/types';
+import { isTask } from '../../shared/math/ask';
+import { readable } from '../../shared/math/study';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -105,6 +107,16 @@ export function makeTable(step: VoiceAction, room?: RoomState): VoiceAction {
     color: step.color,
     position: step.position,
   };
+}
+
+/** study_function: opened only on a formula the maths studio can read; the finding is done there, never by the AI. */
+export function studyFunction(step: VoiceAction): VoiceAction {
+  const task = isTask(step.task) ? step.task : 'study';
+  const bad = !readable(step.expr || '', task) ? step.expr : step.expr2 && !readable(step.expr2, 'area') ? step.expr2 : '';
+  if (bad !== '') return { kind: 'none', reply: `I couldn’t read the function “${bad || ''}”.` };
+  if (task === 'limit' && !step.at) return { kind: 'none', reply: 'Where does x go?' };
+  if (task === 'tangent' && !step.at && !step.slope && !step.through) return { kind: 'none', reply: 'The tangent at which point?' };
+  return step;
 }
 
 /** solve_steps: the worked solution, from the fast model, written as an aligned formula. */
