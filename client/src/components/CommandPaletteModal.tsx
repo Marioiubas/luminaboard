@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CornerDownLeft, Search, X } from 'lucide-react';
 import { t } from '../i18n';
 
@@ -38,12 +38,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     });
   }, [commands, query]);
 
-  useEffect(() => {
+  // In the same step that opens it: after a delay, the first letters typed on a slow computer were lost.
+  useLayoutEffect(() => {
     if (!isOpen) return;
     setQuery('');
     setSelectedIndex(0);
-    const id = window.setTimeout(() => inputRef.current?.focus(), 20);
-    return () => window.clearTimeout(id);
+    inputRef.current?.focus();
   }, [isOpen]);
 
   useEffect(() => {

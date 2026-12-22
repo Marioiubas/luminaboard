@@ -120,3 +120,12 @@ WEBRTC_TURN_CREDENTIAL=your_credential
 ```
 
 You can verify live key status, daily AI quotas, TLS mic readiness, TURN status, and SQLite stats anytime in the app under **Sign In / Account -> System & Ship Status** (or `⌘K -> System & Ship Readiness Status`).
+
+## Automatic checks
+
+Every pull request runs `.github/workflows/checks.yml`: types, translations, unit tests, and the browser
+checks in `e2e/` on the built app, including a whole lesson with 28 people on production-like settings.
+No AI key is used. To run them yourself: `npm run build`, then `npm run e2e` (or `npm run e2e -- quiz`).
+
+`npm run stress:lumina` asks a running server's real AI a few hundred spoken requests and reports what
+Lumina got wrong. It uses the AI budget, so it is not part of the automatic checks.

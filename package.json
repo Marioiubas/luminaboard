@@ -9,6 +9,8 @@
     "start": "node --import tsx server/index.ts",
     "i18n:check": "node scripts/i18n-check.mjs",
     "test": "node --import tsx --test tests/*.test.ts",
+    "e2e": "node e2e/run.cjs",
+    "stress:lumina": "node --import tsx scripts/stress-lumina.ts",
     "load-test": "node scripts/load-test.mjs"
   },
   "dependencies": {

@@ -1,0 +1,176 @@
+// Phase 23: living diagrams. Plot a formula (linked graph), move its slider, edit the formula,
+// and change/animate numbers by voice through the realtime tool path (stand-in for Gemini Live).
+const { chromium } = require('playwright');
+const WebSocket = require('ws');
+const path = require('path');
+const fs = require('fs');
+const OUT = path.join(process.env.E2E_OUT, 'living-diagrams');
+fs.mkdirSync(OUT, { recursive: true });
+const BASE = process.env.E2E_URL;
+const API = process.env.E2E_URL;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+};
+let TOKEN = null;
+function joinTeacher(code) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const t = setTimeout(() => { ws.terminate(); reject(new Error('join timeout')); }, 6000);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'teacher', teacherToken: TOKEN, clientId: 'probe-' + Math.random().toString(36).slice(2), name: 'Probe' })));
+    ws.on('message', (d) => {
+      const m = JSON.parse(d.toString());
+      if (m.type === 'room:state') { clearTimeout(t); resolve({ ws, room: m.room }); }
+    });
+    ws.on('error', reject);
+  });
+}
+async function state(code) {
+  const { ws, room } = await joinTeacher(code);
+  ws.close();
+  return room;
+}
+const page0 = (room) => room.pages.find((p) => p.id === room.currentPageId);
+
+const { WebSocketServer } = require('ws');
+const gem = { conns: [], got: [] };
+const wss = new WebSocketServer({ port: Number(process.env.E2E_LIVE_PORT) });
+wss.on('connection', (ws) => { gem.conns.push(ws); ws.on('message', (d) => gem.got.push(JSON.parse(String(d)))); });
+const say = (m) => gem.conns[gem.conns.length - 1].send(JSON.stringify(m));
+const resp = (id) => gem.got.filter((m) => m.toolResponse).flatMap((m) => m.toolResponse.functionResponses).find((r) => r.id === id);
+async function response(id, ms = 12000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const r = resp(id); if (r) return r; await wait(50); }
+  return null;
+}
+async function until(pred, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const hit = gem.got.find(pred); if (hit) return hit; await wait(50); }
+  return null;
+}
+
+(async () => {
+  const lang = 'el';
+  const res = await fetch(`${API}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'P23 living', subject: 'Μαθηματικά', background: 'white', language: lang }) });
+  const { room, teacherToken } = await res.json();
+  const code = room.code;
+  TOKEN = teacherToken;
+  // A formula in the middle of the slide.
+  const { ws: tws, room: r0 } = await joinTeacher(code);
+  tws.send(JSON.stringify({ type: 'board:element_add', pageId: r0.currentPageId, element: { id: 'math-p23', kind: 'math', x: 700, y: 420, latex: 'y = a x^{2}', color: '#1e293b', fontSize: 40, createdAt: Date.now() } }));
+  await wait(500);
+  tws.close();
+
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'el-GR', permissions: ['microphone'] });
+  await ctx.addInitScript(([c, tok]) => {
+    sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+    localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
+    localStorage.setItem('luminaboard:tour-seen:live-walkthrough-v1', '1');
+    localStorage.setItem('lumina.lang', 'el');
+  }, [code, teacherToken]);
+  const teacher = await ctx.newPage();
+  teacher.on('pageerror', (e) => errors.push(e.message));
+  await teacher.goto(`${BASE}/?role=teacher&room=${code}`);
+  await teacher.waitForSelector('[aria-label="Εργαλεία πίνακα"]', { timeout: 15000 });
+  await wait(800);
+
+  // Select the formula and plot it.
+  await teacher.keyboard.press('v');
+  const canvas = teacher.locator('canvas').first();
+  const box = await canvas.boundingBox();
+  const sx = box.width / 1600;
+  await teacher.mouse.click(box.x + (700 + 60) * sx, box.y + (420 + 20) * sx);
+  await wait(400);
+  const plot = teacher.locator('[data-testid="plot-math"]');
+  check('a selected «y = …» formula offers Plot', (await plot.count()) === 1);
+  if (await plot.count()) await plot.click();
+  await wait(800);
+  let st = await state(code);
+  let els = page0(st).elements;
+  const graph = els.find((e) => e.kind === 'diagram');
+  const math = els.find((e) => e.id === 'math-p23');
+  check('Plot draws a graph with a slider for a', Boolean(graph && graph.spec.params && graph.spec.params[0].name === 'a'), graph && JSON.stringify(graph.spec.params));
+  check('…and links the formula to it', Boolean(math && graph && math.drives === graph.id));
+  await teacher.screenshot({ path: path.join(OUT, 'plotted.png') });
+
+  // Select the graph: sliders appear; moving one changes the shared graph.
+  const gx = box.x + (graph.x + graph.width / 2) * sx;
+  const gy = box.y + (graph.y + graph.height / 2) * sx;
+  await teacher.mouse.click(gx, gy);
+  await wait(400);
+  const panel = teacher.locator('[data-testid="live-diagram-controls"]');
+  check('a selected live graph shows its sliders', (await panel.count()) === 1);
+  const slider = teacher.locator('[data-testid="live-diagram-controls"] input[data-param="a"]');
+  if (await slider.count()) {
+    await slider.evaluate((el) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '3');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  await wait(700);
+  st = await state(code);
+  let g2 = page0(st).elements.find((e) => e.id === graph.id);
+  check('moving the slider redraws the graph for everyone (a = 3)', g2 && g2.spec.params[0].value === 3, g2 && JSON.stringify(g2.spec.params));
+  check('…in place, same position', g2 && g2.x === graph.x && g2.y === graph.y);
+  await teacher.screenshot({ path: path.join(OUT, 'slider.png') });
+
+  // Editing the formula redraws the linked graph (keeping a = 3).
+  const { ws: tw2, room: r2 } = await joinTeacher(code);
+  tw2.close();
+  await teacher.keyboard.press('Escape');
+  await teacher.mouse.dblclick(box.x + (700 + 60) * sx, box.y + (420 + 20) * sx);
+  await wait(600);
+  const input = teacher.locator('textarea, input[type="text"]').filter({ hasText: '' });
+  const ed = teacher.locator('[role="dialog"] textarea').first();
+  if (await ed.count()) {
+    await ed.fill('y = a x^{2} + b');
+    await teacher.locator('[role="dialog"] button').filter({ hasText: /Ενημέρωση|Αποθήκευση|Update|Save|Τοποθέτηση/ }).last().click();
+    await wait(800);
+    st = await state(code);
+    g2 = page0(st).elements.find((e) => e.id === graph.id);
+    check('editing the formula redraws its graph, keeping a = 3 and adding b', g2 && g2.spec.curves[0].expr.includes('b') && g2.spec.params.find((p) => p.name === 'a')?.value === 3 && g2.spec.params.some((p) => p.name === 'b'), g2 && JSON.stringify(g2.spec));
+  } else check('the formula editor opens on double-click', false);
+
+  // Voice through the realtime path: set and animate.
+  await teacher.keyboard.press('Escape');
+  await teacher.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+  const setup = await until((m) => m.setup);
+  check('realtime session declares set_parameter and animate_parameter', Boolean(setup && JSON.stringify(setup.setup.tools).includes('set_parameter') && JSON.stringify(setup.setup.tools).includes('animate_parameter')));
+  say({ setupComplete: {} });
+  const upd = await until((m) => m.clientContent && /settable: a=3/.test(JSON.stringify(m)), 8000);
+  check('Lumina’s board update lists the settable numbers', Boolean(upd));
+  say({ toolCall: { functionCalls: [{ id: 's1', name: 'set_parameter', args: { param: 'a', value: -2 } }] } });
+  const r1 = await response('s1');
+  st = await state(code);
+  g2 = page0(st).elements.find((e) => e.id === graph.id);
+  check('set_parameter by voice: a = −2, reported done', r1 && r1.response.status === 'done' && g2.spec.params.find((p) => p.name === 'a').value === -2, r1 && `${r1.response.status}: ${r1.response.summary}`);
+  say({ toolCall: { functionCalls: [{ id: 'a1', name: 'animate_parameter', args: { param: 'b', from: 0, to: 4, seconds: 1 } }] } });
+  const r2b = await response('a1');
+  await wait(1800);
+  st = await state(code);
+  g2 = page0(st).elements.find((e) => e.id === graph.id);
+  check('animate_parameter sweeps b to 4', r2b && r2b.response.status === 'done' && Math.abs(g2.spec.params.find((p) => p.name === 'b').value - 4) < 1e-9, r2b && `${r2b.response.status}; b=${g2.spec.params.find((p) => p.name === 'b')?.value}`);
+  say({ toolCall: { functionCalls: [{ id: 'n1', name: 'set_parameter', args: { param: 'z', value: 1 } }] } });
+  const r3 = await response('n1');
+  check('an unknown number is reported honestly (nothing changed)', r3 && /Δεν υπάρχει/.test(r3.response.summary), r3 && `${r3.response.status}: ${r3.response.summary}`);
+  await teacher.screenshot({ path: path.join(OUT, 'voice.png') });
+
+  // A student sees the live graph.
+  const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const student = await sctx.newPage();
+  student.on('pageerror', (e) => errors.push('student ' + e.message));
+  await student.goto(`${BASE}/?role=student&room=${code}&name=Maria`);
+  await wait(3000);
+  await student.screenshot({ path: path.join(OUT, 'student.png') });
+  check('no page errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+  wss.close();
+  const failed = results.filter((r) => !r.ok);
+  console.log(failed.length ? `\nFAILED ${failed.length}/${results.length}` : `\nALL PASS (${results.length})`);
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
