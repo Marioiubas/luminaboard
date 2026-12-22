@@ -1,18 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { UserRole } from '@shared/types';
-import { LandingPage } from './components/LandingPage';
-import { PublicHomeworkPage } from './components/PublicHomeworkPage';
-import { PublicRecapPage } from './components/PublicRecapPage';
-import { StudentStudyLabView } from './components/StudentStudyLabView';
-import { StudentView } from './components/StudentView';
-import { TeacherView } from './components/TeacherView';
-import { VerifyEmailPage } from './components/VerifyEmailPage';
+import { lazyScreen } from './utils/lazyScreen';
 import {
   getOrCreateTabClientId,
   getTeacherToken,
   setTeacherToken,
 } from './utils/aiSettingsStorage';
 import { t as tr } from './i18n';
+
+// Each screen is its own download: a student joining from a phone doesn't fetch the teacher's tools.
+const LandingPage = lazyScreen(() => import('./components/LandingPage').then((m) => ({ default: m.LandingPage })));
+const PublicHomeworkPage = lazyScreen(() => import('./components/PublicHomeworkPage').then((m) => ({ default: m.PublicHomeworkPage })));
+const PublicRecapPage = lazyScreen(() => import('./components/PublicRecapPage').then((m) => ({ default: m.PublicRecapPage })));
+const StudentStudyLabView = lazyScreen(() => import('./components/StudentStudyLabView').then((m) => ({ default: m.StudentStudyLabView })));
+const StudentView = lazyScreen(() => import('./components/StudentView').then((m) => ({ default: m.StudentView })));
+const TeacherView = lazyScreen(() => import('./components/TeacherView').then((m) => ({ default: m.TeacherView })));
+const VerifyEmailPage = lazyScreen(() => import('./components/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
 
 interface RouteState {
   role: UserRole | null;
@@ -79,6 +82,20 @@ function readRouteFromUrl(): RouteState {
 }
 
 export default function App() {
+  return (
+    <Suspense
+      fallback={
+        <div role="status" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+          {tr('Loading…')}
+        </div>
+      }
+    >
+      <Screens />
+    </Suspense>
+  );
+}
+
+function Screens() {
   const [clientId] = useState(getOrCreateTabClientId);
   const [route, setRoute] = useState<RouteState>(readRouteFromUrl);
 

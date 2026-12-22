@@ -1,9 +1,13 @@
-import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { BoardBackground } from '@shared/types';
 import { t } from '../i18n';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+/** The PDF reader is large and most lessons never open a PDF: it is fetched on first use. */
+async function loadPdfjs() {
+  const pdfjsLib = await import('pdfjs-dist');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  return pdfjsLib;
+}
 
 export interface ImportedSlidePayload {
   title: string;
@@ -16,7 +20,7 @@ export interface ImportedSlidePayload {
 
 export async function inspectPdfFile(file: File): Promise<{ numPages: number; title: string }> {
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pdf = await (await loadPdfjs()).getDocument({ data: buf }).promise;
   return {
     numPages: pdf.numPages,
     title: file.name.replace(/\.[^.]+$/, '') || 'PDF',
@@ -65,7 +69,7 @@ export async function importPdfFile(
   selectedPages?: number[]
 ): Promise<ImportedSlidePayload[]> {
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pdf = await (await loadPdfjs()).getDocument({ data: buf }).promise;
   const cleanName = file.name.replace(/\.[^.]+$/, '') || 'PDF';
   const targetPages =
     selectedPages && selectedPages.length > 0
@@ -121,7 +125,7 @@ export async function extractPdfTextPages(
   selectedPages?: number[]
 ): Promise<{ title: string; numPages: number; pageTexts: Array<{ pageNum: number; text: string }> }> {
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const pdf = await (await loadPdfjs()).getDocument({ data: buf }).promise;
   const cleanName = file.name.replace(/\.[^.]+$/, '') || 'PDF';
   const targetPages =
     selectedPages && selectedPages.length > 0

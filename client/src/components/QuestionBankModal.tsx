@@ -1,5 +1,5 @@
 import { renderRichMathText } from '../utils/richMath';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { QuestionBankItem, QuickPoll, QuizArtifact } from '@shared/types';
 import {
   CheckSquare,
@@ -12,7 +12,16 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { splitOptions } from '@shared/optionList';
 import { t } from '../i18n';
+
+function sourceLabel(kind: QuestionBankItem['sourceKind']): string {
+  if (kind === 'poll') return t('From a poll');
+  if (kind === 'hotspot') return t('From a hard spot');
+  if (kind === 'quiz') return t('From a quiz');
+  if (kind === 'study_gap') return t('From Study Lab');
+  return t('Added by you');
+}
 
 interface QuestionBankModalProps {
   isOpen: boolean;
@@ -21,6 +30,8 @@ interface QuestionBankModalProps {
   roomCode?: string;
   activePoll?: QuickPoll | null;
   confusionHotspotTopic?: string;
+  /** Open with this poll filled in, for the teacher to mark the correct answer. */
+  draftPoll?: QuickPoll | null;
   onClose: () => void;
   onLaunchExitTicket?: (artifact: QuizArtifact) => void;
 }
@@ -32,6 +43,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   roomCode,
   activePoll,
   confusionHotspotTopic,
+  draftPoll,
   onClose,
   onLaunchExitTicket,
 }) => {
@@ -40,11 +52,15 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [launching, setLaunching] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const promptRef = useRef<HTMLInputElement>(null);
 
   const [prompt, setPrompt] = useState('');
   const [topic, setTopic] = useState(defaultSubject);
   const [optText, setOptText] = useState(t('Option A,Option B,Option C,Option D'));
-  const [correctIndex, setCorrectIndex] = useState(0);
+  /** -1: not chosen yet. There is no default, so a question is never saved with a guessed answer. */
+  const [correctIndex, setCorrectIndex] = useState(-1);
+  const [sourceKind, setSourceKind] = useState<QuestionBankItem['sourceKind']>('manual');
   const [explanation, setExplanation] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -62,18 +78,41 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
     }
   };
 
+  // The parent passes a new onClose on every render: kept in a ref, or each class update would run
+  // the effect below again and wipe the topic the teacher is typing.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return;
     setTopic(defaultSubject);
+    setBanner(null);
+    setProblem(null);
+    if (draftPoll) capturePoll(draftPoll);
     void loadItems();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, courseId, defaultSubject, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, courseId, defaultSubject]);
+
+  /**
+   * A poll has no correct answer and a hotspot is only a topic, so both fill in the form for the
+   * teacher to finish. Saving them as they are would mark students against a guess.
+   */
+  function capturePoll(poll: QuickPoll) {
+    setPrompt(poll.question);
+    setOptText(poll.options.map((o) => o.label).join(' | '));
+    setCorrectIndex(-1);
+    setSourceKind('poll');
+    setBanner(t('The poll is in the form below. Choose the correct answer, then save it.'));
+  }
 
   if (!isOpen) return null;
+
+  const options = splitOptions(optText);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -87,12 +126,14 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   const handleSaveManual = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prompt.trim() || saving) return;
+    const opts = options;
+    if (opts.length >= 2 && !opts[correctIndex]) {
+      setProblem(t('Choose the correct answer first.'));
+      return;
+    }
     setSaving(true);
+    setProblem(null);
     try {
-      const opts = optText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
       const res = await fetch('/api/question-bank', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -103,74 +144,37 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           prompt: prompt.trim(),
           type: opts.length >= 2 ? 'mcq' : 'short',
           options: opts.length >= 2 ? opts : undefined,
-          correctIndex: opts.length >= 2 ? Math.min(correctIndex, opts.length - 1) : undefined,
-          sampleAnswer: opts[correctIndex] || 'Key derivation step verified.',
-          explanation: explanation.trim() || 'Grounded in live classroom instruction.',
-          sourceKind: 'manual',
+          correctIndex: opts.length >= 2 ? correctIndex : undefined,
+          sampleAnswer: opts.length >= 2 ? opts[correctIndex] : opts[0] || '',
+          explanation: explanation.trim(),
+          sourceKind,
         }),
       });
       if (res.ok) {
         setPrompt('');
         setExplanation('');
+        setCorrectIndex(-1);
+        setSourceKind('manual');
         setBanner(t('Saved question to Course Question Bank!'));
         await loadItems();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setProblem(data.error || t('Something went wrong. Try again.'));
       }
+    } catch {
+      setProblem(t('Something went wrong. Try again.'));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCapturePoll = async () => {
-    if (!activePoll) return;
-    const res = await fetch('/api/question-bank', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        courseId,
-        subject: defaultSubject,
-        topic: `${defaultSubject} Poll`,
-        prompt: activePoll.question,
-        type: 'mcq',
-        options: activePoll.options.map((o) => o.label),
-        correctIndex: 0,
-        sampleAnswer: activePoll.options[0]?.label || '',
-        explanation: 'Captured directly from classroom quick poll.',
-        sourceKind: 'poll',
-      }),
-    });
-    if (res.ok) {
-      setBanner(t('Captured live poll into Question Bank!'));
-      await loadItems();
-    }
-  };
-
-  const handleCaptureHotspot = async () => {
+  const handleCaptureHotspot = () => {
     if (!confusionHotspotTopic) return;
-    const res = await fetch('/api/question-bank', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        courseId,
-        subject: defaultSubject,
-        topic: confusionHotspotTopic,
-        prompt: `Exit Check (${confusionHotspotTopic}): Which common mistake should you check first when solving "${confusionHotspotTopic}"?`,
-        type: 'mcq',
-        options: [
-          'Sign convention & independent axis decomposition',
-          'Skip units during intermediate algebra',
-          'Treat instantaneous apex speed as zero overall',
-          'Ignore boundary conditions given in the stem',
-        ],
-        correctIndex: 0,
-        sampleAnswer: 'Sign convention & independent axis decomposition',
-        explanation: `Targeted check generated from classroom confusion pins on "${confusionHotspotTopic}".`,
-        sourceKind: 'hotspot',
-      }),
-    });
-    if (res.ok) {
-      setBanner(t('Generated exit question for hotspot "{confusionHotspotTopic}"!', { confusionHotspotTopic }));
-      await loadItems();
-    }
+    setTopic(confusionHotspotTopic);
+    setPrompt('');
+    setSourceKind('hotspot');
+    setBanner(t('Write a question that checks “{topic}”, then save it.', { topic: confusionHotspotTopic }));
+    promptRef.current?.focus();
   };
 
   const handleDelete = async (id: string) => {
@@ -190,6 +194,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   const handleLaunchTicket = async () => {
     if (!roomCode || !onLaunchExitTicket || launching) return;
     setLaunching(true);
+    setProblem(null);
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/launch-exit-ticket`, {
         method: 'POST',
@@ -205,7 +210,12 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           onLaunchExitTicket(data.artifact);
           onClose();
         }
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setProblem(data.error || t('Something went wrong. Try again.'));
       }
+    } catch {
+      setProblem(t('Something went wrong. Try again.'));
     } finally {
       setLaunching(false);
     }
@@ -274,6 +284,12 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
             </div>
           )}
 
+          {problem && (
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
+              {problem}
+            </div>
+          )}
+
           {/* Quick 1-Click Capture Pills */}
           {(activePoll || confusionHotspotTopic) && (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
@@ -283,7 +299,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               {activePoll && (
                 <button
                   type="button"
-                  onClick={() => void handleCapturePoll()}
+                  onClick={() => capturePoll(activePoll)}
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                 >
                   <Sparkles className="h-3 w-3" />
@@ -293,7 +309,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               {confusionHotspotTopic && (
                 <button
                   type="button"
-                  onClick={() => void handleCaptureHotspot()}
+                  onClick={handleCaptureHotspot}
                   className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50"
                 >
                   <Flame className="h-3 w-3" />
@@ -317,6 +333,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               />
               <input
+                ref={promptRef}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder={t('Enter question stem...')}
@@ -328,18 +345,23 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               <input
                 value={optText}
                 onChange={(e) => setOptText(e.target.value)}
-                placeholder={t('Comma-separated MCQ options')}
+                placeholder={t('Answer options, separated by commas or |')}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs sm:col-span-2 focus:border-indigo-600 focus:outline-none"
               />
               <select
-                value={correctIndex}
+                aria-label={t('Correct answer')}
+                value={options[correctIndex] ? correctIndex : -1}
+                disabled={options.length < 2}
                 onChange={(e) => setCorrectIndex(Number(e.target.value))}
                 className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs focus:border-indigo-600 focus:outline-none"
               >
-                <option value={0}>{t('Correct: Option 1')}</option>
-                <option value={1}>{t('Correct: Option 2')}</option>
-                <option value={2}>{t('Correct: Option 3')}</option>
-                <option value={3}>{t('Correct: Option 4')}</option>
+                <option value={-1}>{t('Choose the correct answer')}</option>
+                {options.length >= 2 &&
+                  options.map((o, i) => (
+                    <option key={i} value={i}>
+                      {t('Correct: {option}', { option: o })}
+                    </option>
+                  ))}
               </select>
             </div>
             <div className="flex gap-2">
@@ -397,8 +419,8 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700 uppercase">
-                          {item.sourceKind.replace('_', ' ')}
+                        <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-indigo-700">
+                          {sourceLabel(item.sourceKind)}
                         </span>
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-700">
                           {item.topic}

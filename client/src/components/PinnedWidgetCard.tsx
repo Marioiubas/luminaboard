@@ -9,7 +9,7 @@ import {
   UserRole,
 } from '@shared/types';
 import { AnimationArtifactView } from './artifacts/AnimationArtifactView';
-import { DashboardArtifactView } from './artifacts/DashboardArtifactView';
+import { DashboardArtifactView } from './artifacts/LazyDashboard';
 import { NotesArtifactView } from './artifacts/NotesArtifactView';
 import { QuizArtifactView } from './artifacts/QuizArtifactView';
 import { getToolkit } from './toolkits/toolkitRegistry';
