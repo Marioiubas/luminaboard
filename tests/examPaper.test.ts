@@ -9,7 +9,7 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079'];
+const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360'];
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
 
 /** What a student who knows everything writes. */
@@ -20,7 +20,7 @@ function rightAnswers(p: ExamPaperMade): ExamAnswers {
     if (key.k === 'choice') out[i.id] = key.right;
     else if (key.k === 'truth') out[i.id] = key.right.map(Number);
     else if (key.k === 'match') out[i.id] = key.right;
-    else if (key.k === 'number') out[i.id] = String(Number(key.v.toFixed(6))).replace('.', ',');
+    else if (key.k === 'number') out[i.id] = String(Number(key.v.toPrecision(8))).replace('.', ',');
     else if (key.k === 'numbers') out[i.id] = key.v.join(' ');
     else if (key.k === 'formula') out[i.id] = key.src;
     else if (key.k === 'set') out[i.id] = key.v.map((s) => plainTeX(span(s)).replace(', ', '; ')).join(' ∪ ') || '∅';
@@ -54,6 +54,8 @@ test('every paper has the official form: four parts of 25, 180 minutes', () => {
   assert.deepEqual(items('C-2358', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2358', 'Β'), [2, 6, 2, 6, 2, 7]);
   assert.deepEqual(items('C-2086', 'Α'), [15, 5, 5]);
+  assert.deepEqual(items('C-2360', 'Α'), [5, 5, 5, 5, 5]);
+  assert.deepEqual(items('C-2360', 'Β'), [6, 2, 4, 2, 4, 2, 5]);
 });
 
 test('everything asked is in this year’s decision', () => {
@@ -86,7 +88,7 @@ test('an exercise says exactly which sections it asks about', () => {
 test('the paper a student gets does not hold the answers', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 20; seed++) {
     const p = makePaper(s, seed)!;
-    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task']);
+    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table']);
     for (const i of p.view.questions.flatMap((q) => q.items)) {
       for (const k of Object.keys(i)) assert.ok(allowed.has(k), k);
       if (i.right) assert.ok(Array.isArray(i.right) && i.right.every((x) => typeof x === 'string'));
@@ -192,7 +194,7 @@ test('practice on one section keeps to it', () => {
       for (const q of p.view.questions) assert.ok(q.items.some((i) => [i.at].flat().includes(at.ref)), `${s} ${at.ref} ${q.id}`);
       assert.ok(p.view.minutes >= 5);
       const res = markPaper(p, rightAnswers(p));
-      assert.equal(res.got + res.hand, p.view.marks, `${s} ${at.ref} ${seed}`);
+      assert.equal(res.got + res.hand, p.view.marks, `${s} ${at.ref} ${seed} ${JSON.stringify(res.marks.filter((m) => m.state !== 'right' && m.state !== 'hand'))}`);
     }
   }
   assert.equal(isScope('C-2355', '2433/3.2'), false);
@@ -210,6 +212,10 @@ test('reading numbers and intervals the way students write them', () => {
   assert.equal(sameNumber('0,3', 1 / 3), false);
   assert.equal(sameNumber('2,72', Math.E), true);
   assert.equal(sameNumber('3', Math.E), false);
+  // Small numbers: two decimals are not enough.
+  for (const x of ['10^-5', '10^(-5)', '10⁻⁵', '0,00001', '1·10^-5', '1x10^-5', '1 x 10^(-5)', '1e-5']) assert.equal(sameNumber(x, 1e-5, 0.01), true, x);
+  for (const x of ['0,00', '0,01', '0', '10^-4', '10^5']) assert.equal(sameNumber(x, 1e-5, 0.01), false, x);
+  assert.equal(sameNumber('0,03', 0.0327), false);
   assert.deepEqual(readNumbers('3, 5, 7'), [3, 5, 7]);
   assert.deepEqual(readNumbers('3 5\n7'), [3, 5, 7]);
   assert.deepEqual(readNumbers('3,5,7'), [3, 5, 7]);

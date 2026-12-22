@@ -5,7 +5,9 @@ import { parseMath } from '@shared/math/equivalence';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
 
-export const PLAIN = new Set(['C-2086', 'C-2079']);
+/** Signs the answers of a subject need and a keyboard hides. */
+export const signsOf = (subjectId: string): string[] =>
+  ['C-2086', 'C-2079'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζη';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
@@ -35,10 +37,10 @@ function unreadable(item: ExamItem, text: string): string | null {
 
 const Label: React.FC<{ tex?: string }> = ({ tex }) => (tex ? <span className="flex-shrink-0 text-sm text-slate-700"><RichText text={`$${tex}$`} /></span> : null);
 
-const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => void; locked: boolean; plain?: boolean }> = ({ item, value, onChange, locked, plain }) => {
+const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => void; locked: boolean; signs: string[] }> = ({ item, value, onChange, locked, signs }) => {
   const [left, setLeft] = useState(false);
   const bad = left && !locked ? unreadable(item, value) : null;
-  const add = item.kind === 'set' ? ['∞', '∪', '[', ']'] : item.kind === 'numbers' || plain ? [] : ['√', 'π', '^', 'e'];
+  const add = item.kind === 'set' ? ['∞', '∪', '[', ']'] : item.kind === 'numbers' ? [] : signs;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
@@ -74,7 +76,7 @@ const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => 
 
 const listOf = (v: ExamAnswer | undefined, n: number): Array<number | null> => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? v[i] ?? null : null));
 
-export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; plain?: boolean }> = ({ item, value, onChange, locked, plain }) => {
+export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[] }> = ({ item, value, onChange, locked, signs }) => {
   if (item.kind === 'choice')
     return (
       <fieldset className="space-y-1.5" disabled={locked}>
@@ -143,7 +145,7 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
       </div>
     );
   }
-  return <Typed item={item} value={typeof value === 'string' ? value : ''} onChange={onChange} locked={locked} plain={plain} />;
+  return <Typed item={item} value={typeof value === 'string' ? value : ''} onChange={onChange} locked={locked} signs={signs} />;
 };
 
 /** The questions, with a place under each for its answer (and later for its marks). */
@@ -152,10 +154,10 @@ export const ExamSheet: React.FC<{
   answers: ExamAnswers;
   onAnswer: (id: string, v: ExamAnswer) => void;
   locked: boolean;
-  /** No buttons for √, π and e: the answers are plain numbers. */
-  plain?: boolean;
+  /** Buttons that write a sign, from `signsOf`. */
+  signs: string[];
   after?: (item: ExamItem) => React.ReactNode;
-}> = ({ questions, answers, onAnswer, locked, plain, after }) => (
+}> = ({ questions, answers, onAnswer, locked, signs, after }) => (
   <div className="space-y-5">
     {questions.map((q) => (
       <section key={q.id} id={`thema-${q.id}`} data-question={q.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 print:break-inside-auto print:border-0 print:p-0">
@@ -168,10 +170,19 @@ export const ExamSheet: React.FC<{
         <ol className="mt-1 divide-y divide-slate-100">
           {q.items.map((item) => (
             <li key={item.id} data-item={item.id} className="space-y-2.5 py-4 print:break-inside-avoid">
+              {item.intro && <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed print:bg-transparent print:px-0"><RichText text={item.intro} /></p>}
+              {item.table && (
+                <div className="overflow-x-auto">
+                  <table className="text-sm">
+                    <thead><tr>{item.table[0].map((h) => <th key={h} scope="col" className="border border-slate-200 bg-slate-50 px-3 py-1.5 text-left font-medium">{h}</th>)}</tr></thead>
+                    <tbody>{item.table.slice(1).map((row, i) => <tr key={i}>{row.map((x, j) => <td key={j} className="border border-slate-200 px-3 py-1.5 tabular-nums">{x}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              )}
               <p className="text-sm leading-relaxed">
                 <b className="mr-2">{item.id}.</b><RichText text={item.ask} /> <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>
               </p>
-              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} plain={plain} />
+              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} />
               {after?.(item)}
             </li>
           ))}

@@ -29,6 +29,7 @@ const SCRIPTS = {
   glossa: { seconds: 10 },
   exam: { seconds: 25 },
   'class-exam': { seconds: 25 },
+  chemistry: { seconds: 12 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

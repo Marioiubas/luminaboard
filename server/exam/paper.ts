@@ -5,6 +5,7 @@ import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam
 import { examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
+import { CHEMISTRY, CHEMISTRY_BALANCE, CHEMISTRY_CHOICES, CHEMISTRY_EXERCISES, CHEMISTRY_REASONS, CHEMISTRY_TF } from './chemistry';
 import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './economics';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
@@ -13,7 +14,7 @@ import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics
 
 type Part = 'Α' | 'Β' | 'Γ' | 'Δ';
 type Single = { at: string; make: (r: Rand) => MadeQuestion };
-interface Bank { parts: Record<Part, Maker[]>; statements: Statement[]; singles: Single[] }
+interface Bank { parts: Record<Part, Maker[]>; statements: Statement[]; singles: Single[]; /** For practice, when they are not the makers of Β, Γ and Δ. */ exercises?: Maker[] }
 
 const PARTS: Part[] = ['Α', 'Β', 'Γ', 'Δ'];
 const maths: Bank = { parts: MATHS, statements: MATHS_TF, singles: MATHS_THEORY.map((m) => ({ at: m.item.at as string, make: () => ({ items: [m] }) })) };
@@ -23,13 +24,16 @@ const economics: Bank = {
   singles: [...ECONOMICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) })), ...ESSAYS.map((e) => ({ at: e.at, make: () => ({ items: [written({ at: e.at, marks: 25, ask: e.ask, criteria: e.criteria })] }) }))],
 };
 const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, singles: INFORMATICS_SINGLES };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics };
+const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry };
 export const EXAM_BANKS = BANKS;
 
 /** A paper with its answers. Stays on the server. */
 export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key: Key; answer: string; how?: string }> }
 
 const refsOf = (q: MadeQuestion) => q.items.flatMap((m) => m.item.at);
+
+const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? PARTS.slice(1).flatMap((p) => bank.parts[p]);
 
 /** The sections there are questions for, in the order of the decision; one it does not name is left out. */
 export function examSections(subjectId: string): Array<ExamPlace & { questions: number }> {
@@ -39,7 +43,7 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   const add = (ref: string) => count.set(ref, (count.get(ref) ?? 0) + 1);
   bank.statements.forEach((s) => add(s.at));
   bank.singles.forEach((s) => add(s.at));
-  for (const p of PARTS.slice(1)) bank.parts[p].forEach((m) => m.at.forEach(add));
+  exercisesOf(bank).forEach((m) => m.at.forEach(add));
   const natural = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }
@@ -62,7 +66,7 @@ function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQues
   if (statements.length) out.push({ items: [truth(r, statements, Math.min(5, statements.length) * 2, Math.min(5, statements.length))] });
   const take = (from: Single[], n: number) => r.mix(from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s]); if (q) out.push(q); });
   take(bank.singles.filter((s) => s.at === ref), 2);
-  const makers = PARTS.slice(1).flatMap((p) => bank.parts[p]).filter((m) => m.at.includes(ref) && m.id !== 'physics-B' && m.id !== 'economics-B' && !m.id.startsWith('informatics'));
+  const makers = exercisesOf(bank).filter((m) => m.at.includes(ref) && !/^(?:physics|economics)-B$/.test(m.id) && !m.id.startsWith('informatics'));
   take(makers.map((m) => ({ at: ref, make: m.make })), 2);
   return out;
 }

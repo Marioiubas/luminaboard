@@ -20,6 +20,7 @@ const build = () => import('./build');
 const economics = () => import('./economics');
 const solver = () => import('./solver');
 const studio = () => import('./studio');
+const tables = () => import('./tables');
 
 const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => lazy(async () => ({ default: pick(await load()) }));
 
@@ -42,6 +43,8 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   rate: one(chemistry, (m) => m.RateLab),
   equilibrium: one(chemistry, (m) => m.EquilibriumLab),
   titration: one(chemistry, (m) => m.TitrationLab),
+  'equilibrium-table': one(tables, (m) => m.EquilibriumTableLab),
+  'acid-table': one(tables, (m) => m.AcidTableLab),
   enzyme: one(biology, (m) => m.EnzymeLab),
   dna: one(biology, (m) => m.DnaLab),
   culture: one(biology, (m) => m.CultureLab),

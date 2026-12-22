@@ -214,6 +214,17 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Μικρός όγκος', 'Small volume', { T: 320, V: 5 }, 'Προς τα πού μετατοπίζεται;', 'Which way does it shift?'),
     s('Θέρμανση', 'Heated', { T: 350, V: 10 }, 'Τι χρώμα θα πάρει;', 'What colour will it take?'),
   ],
+  'equilibrium-table': [
+    s('Ισομοριακό μείγμα', 'Equal amounts', { r: 'hi', n1: 1, n2: 1, n3: 0, V: 10, k: 14 }, 'Πόση είναι η απόδοση; Αλλάζει αν διπλασιάσετε τον όγκο;', 'What is the yield? Does it change when you double the volume?'),
+    s('Και από τις δύο πλευρές', 'From both sides', { r: 'co', n1: 1, n2: 1, n3: 2, n4: 1, V: 10, k: 6 }, 'Προς τα πού θα πάει; Υπολογίστε πρώτα το Qc.', 'Which way will it go? Work out Qc first.'),
+    s('Μόνο προϊόν', 'Product only', { r: 'no2', n1: 0, n2: 2, V: 10, k: 3 }, 'Μπορεί να ξεκινήσει η αντίδραση από τα δεξιά;', 'Can the reaction start from the right?'),
+  ],
+  'acid-table': [
+    s('Μισή εξουδετέρωση', 'Half neutralised', { pair: 'acid', pk: 5, a: 'weak', ca: 0.2, va: 500, b: 'base', cb: 0.1, vb: 500 }, 'Γιατί το pH ισούται με το pKa;', 'Why does the pH equal the pKa?'),
+    s('Πλήρης εξουδετέρωση', 'Fully neutralised', { pair: 'acid', pk: 5, a: 'weak', ca: 0.2, va: 500, b: 'base', cb: 0.2, vb: 500 }, 'Θα είναι ουδέτερο το διάλυμα;', 'Will the solution be neutral?'),
+    s('Κοινό ιόν', 'Common ion', { pair: 'acid', pk: 5, a: 'acid', ca: 0.2, va: 500, b: 'weak', cb: 0.2, vb: 500 }, 'Πόσο ιοντίζεται το ασθενές οξύ δίπλα στο ισχυρό;', 'How far does the weak acid ionise next to the strong one?'),
+    s('Όταν οι προσεγγίσεις δεν ισχύουν', 'When the approximations fail', { pair: 'acid', pk: 2, a: 'weak', ca: 0.05, va: 500, b: 'water', vb: 0 }, 'Πόσο απέχει το pH με και χωρίς προσεγγίσεις;', 'How far apart are the two values of the pH?'),
+  ],
   buffer: [
     s('Μικρή προσθήκη βάσης', 'A little base', { acid: 0.1, salt: 0.1, V: 1, add: 10 }, 'Πόσο αλλάζει το pH στο νερό και πόσο στο ρυθμιστικό;', 'How far does the pH move in water and in the buffer?'),
     s('Πέρα από τα όριά του', 'Past its limit', { acid: 0.1, salt: 0.1, V: 1, add: 110 }, 'Γιατί δεν κρατά πια;', 'Why does it no longer hold?'),

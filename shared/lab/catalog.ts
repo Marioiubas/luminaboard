@@ -294,6 +294,20 @@ export const LABS: LabInfo[] = [
     words: /χημικη ισορροπια|le chatelier|λε σατελιε|equilibrium/,
   },
   {
+    id: 'equilibrium-table', area: 'chemistry',
+    title: { el: 'Πίνακας ισορροπίας', en: 'Equilibrium table' },
+    about: { el: 'Αρχικά – μεταβολή – ισορροπία για έξι αντιδράσεις αερίων: Qc, η εξίσωση με το x, απόδοση, και νέα ισορροπία μετά από κάθε αλλαγή.', en: 'Start – change – equilibrium for six gas reactions: Qc, the equation for x, the yield, and a new equilibrium after every change.' },
+    fits: [{ grade: 'C', chapter: /χημικη ισορροπια/ }],
+    words: /σταθερα\S* (τησ )?(χημικησ )?ισορροπιασ|αποδοση (τησ )?αντιδρασ|πηλικο αντιδρασ|\bkc\b|\bqc\b|equilibrium constant|ice table/,
+  },
+  {
+    id: 'acid-table', area: 'chemistry',
+    title: { el: 'Πίνακας οξέων και βάσεων', en: 'Acid–base table' },
+    about: { el: 'Αναμείξτε δύο διαλύματα: τι αντιδρά, τι μένει, πίνακας ιοντισμού και pH βήμα βήμα, με έλεγχο των προσεγγίσεων.', en: 'Mix two solutions: what reacts, what is left, the ionisation table and the pH step by step, with a check of the approximations.' },
+    fits: [{ grade: 'C', chapter: /οξεα|ιοντικη|ιοντων|βασεισ/ }],
+    words: /ιοντισμ|εξουδετερωσ|ionisation|ionization|neutrali[sz]ation/,
+  },
+  {
     id: 'buffer', area: 'chemistry',
     title: { el: 'Ρυθμιστικό διάλυμα', en: 'Buffer solution' },
     about: { el: 'Το ίδιο οξύ ή βάση σε ρυθμιστικό και σε νερό: πόσο αλλάζει το pH;', en: 'The same acid or base in a buffer and in water: how far does the pH move?' },

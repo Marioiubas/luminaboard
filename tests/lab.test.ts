@@ -264,7 +264,7 @@ test('experiments: found by name, and every one fits a chapter of a real book', 
     ['φωτοηλεκτρικό', 'photoelectric'], ['μηχανή carnot', 'carnot'], ['κύλιση σφαίρας', 'rolling'], ['δορυφόρος', 'orbit'], ['ευθύγραμμη κίνηση με επιτάχυνση', 'motion'], ['τριώνυμο', 'quadratic'], ['γραμμικά συστήματα', 'linear-system'],
     ['διανύσματα', 'vectors'], ['γεωμετρική πρόοδος', 'progressions'], ['ρίξε ζάρια', 'probability'], ['τυπική απόκλιση', 'statistics'], ['δικό μου πείραμα', 'custom'], ['αλκοόλες', 'organic'], ['θερμιδομετρία', 'calorimetry'], ['ρυθμιστικό διάλυμα', 'buffer'],
     ['αραίωση διαλύματος', 'solution'], ['ώσμωση', 'osmosis'], ['διασταύρωση', 'genetics'], ['εμβόλιο', 'immunity'], ['εμβόλιο και αντισώματα', 'immunity'], ['θηρευτές και θηράματα', 'populations'], ['πίνακας αληθείας', 'logic'], ['δυαδικό σύστημα', 'binary'],
-    ['δυαδικό δέντρο αναζήτησης', 'tree'], ['binary search tree', 'tree'], ['δυαδική αναζήτηση', 'search'],
+    ['δυαδικό δέντρο αναζήτησης', 'tree'], ['σταθερά ισορροπίας', 'equilibrium-table'], ['πίνακας ιοντισμού', 'acid-table'], ['εξουδετέρωση οξέος με βάση', 'acid-table'], ['binary search tree', 'tree'], ['δυαδική αναζήτηση', 'search'],
   ]) assert.equal(findLab(say)?.id, id, say);
   for (const l of LABS) for (const t of [l.title.el, l.title.en]) assert.equal(findLab(t)?.id, l.id, t);
   assert.equal(findLab('τι ώρα είναι'), null);

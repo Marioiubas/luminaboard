@@ -6,7 +6,7 @@ import type { ExamAnswers } from '@shared/exam/types';
 import { t as tr } from '../../i18n';
 import { studentProfile } from '../../utils/studentProfiles';
 import { StudentIdentity } from '../StudentIdentity';
-import { ExamSheet, PLAIN, answered } from './ExamSheet';
+import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { MAIN, SIDE, api, clock } from './examApi';
 
@@ -170,7 +170,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
           </section>
         )}
         {sheet && (
-          <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} plain={PLAIN.has(sheet.view.subjectId)}
+          <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
             onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); dirty.current = true; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
             after={marked ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={marked.marks[item.id]} />; } : undefined} />
         )}
