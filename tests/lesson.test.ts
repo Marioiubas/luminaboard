@@ -74,3 +74,14 @@ test('a lesson is named after its chapter, without the number in front', async (
   assert.equal(of('Κεφάλαιο 4: Παράλληλες Ευθείες'), 'Κεφάλαιο 4: Παράλληλες Ευθείες');
   assert.equal(of('1940 - 1944'), '1940 - 1944');
 });
+
+test('a quick test before any teaching uses the named topic, or the chapter of the lesson', async () => {
+  const { quickTestPrompt } = await import('../server/ai/quickTestEngine');
+  const empty = { transcript: '', notes: '', slideText: '', questionCount: 3 };
+  const lesson = { chapter: '2. ΣΥΝΕΧΕΣ ΗΛΕΚΤΡΙΚΟ ΡΕΥΜΑ' } as any;
+  assert.throws(() => quickTestPrompt(empty), /Nothing has been taught yet/);
+  assert.match(quickTestPrompt({ ...empty, topic: 'νόμος του Ohm' }, lesson).prompt, /Focus on: νόμος του Ohm\n[^]*NO LESSON MATERIAL YET/);
+  assert.match(quickTestPrompt(empty, lesson).prompt, /Focus on: ΣΥΝΕΧΕΣ ΗΛΕΚΤΡΙΚΟ ΡΕΥΜΑ\n/);
+  const taught = quickTestPrompt({ ...empty, transcript: 'Το ρεύμα είναι ανάλογο της τάσης.' }, lesson);
+  assert.ok(taught.taught && !/Focus on|NO LESSON/.test(taught.prompt), 'what was taught comes before the whole chapter');
+});

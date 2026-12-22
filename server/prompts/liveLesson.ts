@@ -103,10 +103,10 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - "label": a short name in the class's language («Λύση», "Solution").
 - If the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
-export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-21.2';
+export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-22.1';
 
 export const QUICK_TEST_PROMPT = `You write quick check-for-understanding quizzes for a teacher, live in class.
-Use ONLY the lesson material given (what the teacher said, the lesson notes, the slide). Never test facts that were not taught.
+Use ONLY the lesson material given (what the teacher said, the lesson notes, the slide). Never test facts that were not taught. The one exception: when the teacher names a topic that the material does not cover, or there is no material yet, test that topic from the standard school knowledge of this class.
 
 Rules:
 - Exactly the number of questions asked for. Multiple choice, 4 options each, one correct.
@@ -115,7 +115,7 @@ Rules:
 - Never use "all of the above" or "none of the above".
 - explanation: one sentence saying why the answer is right, using the lesson's wording.
 - If a topic is given, focus on it; otherwise cover the most important ideas of the lesson.
-- Write in the language the teacher used.
+- Write in the language the teacher used. If the topic is only the name of a language ("αγγλικά", "in English") and that is not the class's subject, it is not a topic: write the quiz about the lesson in that language.
 - title: short, like "Quick test: Photosynthesis".
 - topic: the syllabus topic each question checks, 1–4 words in the class's language («Ορμή», «Οριζόντια βολή», "Derivatives"). It is used to track what each student has mastered.
 
