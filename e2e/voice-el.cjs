@@ -170,6 +170,31 @@ const FAKE_SPEECH = () => {
   check('"γράψε τον τύπο της κινητικής ενέργειας" typesets K = ½mυ²', ke && ke.latex === 'K = \\tfrac{1}{2} m υ^2', txt);
   await teacher.screenshot({ path: path.join(OUT, '02-write-on-board.png') });
 
+  // "Delete it": one item, whichever "it" is, never the whole board and never an undo.
+  const items = async () => { const r = await probeState(code); return r.pages.find((p) => p.id === r.currentPageId).elements; };
+  const all = await items();
+  await say('Λούμινα, σβήσε το');
+  await waitToast(/Αφαιρέθηκε/);
+  await wait(500);
+  let left = await items();
+  check('"σβήσε το" removes what Lumina wrote last, nothing else', left.length === all.length - 1 && !left.some((e) => e.id === ke.id), `${all.length} → ${left.length}: ${await lastToastText()}`);
+  await say('Λούμινα, αναίρεση');
+  await waitToast(/Αναιρέθηκε/);
+  await wait(500);
+  check('…and "αναίρεση" brings it back', (await items()).some((e) => e.id === ke.id));
+  const friction = all.find((e) => e.kind === 'math' && e.latex === 'F = μ·N');
+  const canvas = await teacher.locator('canvas').first().boundingBox();
+  await teacher.keyboard.press('v');
+  await teacher.mouse.click(canvas.x + ((friction.x + 20) / 1600) * canvas.width, canvas.y + ((friction.y + 14) / 900) * canvas.height);
+  await wait(300);
+  await teacher.screenshot({ path: path.join(OUT, '02b-selected.png') });
+  await say('Λούμινα, σβήσ’ το');
+  await waitToast(/Αφαιρέθηκε/);
+  await wait(500);
+  left = await items();
+  check('With an item selected, "σβήσ’ το" removes that one', left.length === all.length - 1 && !left.some((e) => e.id === friction.id) && left.some((e) => e.id === ke.id), `${all.length} → ${left.length}: ${await lastToastText()}`);
+  check('It never asks to clear the board', (await teacher.getByRole('alertdialog').count()) === 0);
+
   await say('Λούμινα, κάνε ένα κουίζ με τρεις ερωτήσεις για την τριβή στα κινητά τους');
   txt = await waitToast(/συσκευές των μαθητών;/);
   const dialog = teacher.getByRole('alertdialog');

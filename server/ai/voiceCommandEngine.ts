@@ -5,7 +5,7 @@ import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { foldGreek, hasGreek, matchGreekVoiceRule, splitDeliveryEl } from './voiceRulesEl';
+import { foldGreek, hasGreek, matchGreekVoiceRule, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
@@ -87,12 +87,12 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (/^(no|nope|cancel|cancel that|never ?mind|stop|stop it|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
   if (/^(erase|clear|wipe|delete) (everything|it all|all of it)( (on|from) (the|this) (board|slide|page))?$/.test(t)) return { kind: 'clear_board' };
-  if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
+  if (/^(undo|undo that|take that back|go back one step|scratch that)$/.test(t)) return { kind: 'undo' };
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
   if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
   if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom)$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
   if (/^(clear|reset)( all| everyone'?s?| the)? (signals|hands|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
-  if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) (it|everything)$/.test(t)) return { kind: 'clear_board' };
+  if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) everything$/.test(t)) return { kind: 'clear_board' };
 
   if (/^((go|move|skip) (on )?to )?(the )?next (slide|page|one)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
     return { kind: 'next_slide' };
@@ -365,6 +365,12 @@ export function answeredQuestion(text: string, room: Pick<RoomState, 'questions'
 
 /** What "it" can mean: the teacher's selection, else what Lumina last added or changed. */
 type Pointed = Pick<VoiceCommandRequest, 'selectedIds' | 'touchedId'>;
+function pointedElement(room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed) {
+  const selected = pointed.selectedIds || [];
+  if (selected.length > 1) return undefined;
+  const id = selected[0] || pointed.touchedId;
+  return id ? room.pages.find((p) => p.id === room.currentPageId)?.elements.find((e) => e.id === id) : undefined;
+}
 
 const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
   [/^(?:κοκκιν[οηα]|red)$/, 'red'],
@@ -391,14 +397,33 @@ export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'current
   const color = IT_COLORS.find(([re]) => re.test(m[1]))?.[1];
   const size = /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(m[1]) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(m[1]) ? 'smaller' : undefined;
   if (!color && !size) return null;
-  const selected = pointed.selectedIds || [];
-  if (selected.length > 1) return null;
-  const id = selected[0] || pointed.touchedId;
-  const el = id ? room.pages.find((p) => p.id === room.currentPageId)?.elements.find((e) => e.id === id) : undefined;
+  const el = pointedElement(room, pointed);
   // Pictures and diagrams have no single colour to change.
   if (!el || (color && (el.kind === 'image' || el.kind === 'diagram'))) return null;
   return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : { size }) };
 }
+
+const DELETE_IT_EL = new RegExp(
+  '^(?:(?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:τε|ε)? ?(?:το|τη|την|τον|αυτο|αυτη|αυτην|αυτον)|πετα(?:ξε)? ?(?:το|τη|την|τον)|(?:να )?(?:το|τη|την|τον) (?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:εισ|ετε))' +
+    '(?: εδω)?(?: απο (?:εδω|εκει|τον πινακα|τη διαφανεια|την διαφανεια))?(?: τωρα)?$'
+);
+const DELETE_IT_EN = /^(?:delete|erase|remove|clear|wipe|get rid of) (?:it|this|that)(?: one)?(?: (?:from|off) (?:here|the (?:board|slide|page|screen)))?(?: now)?$/;
+/** «σβήσε το», "delete it": nothing but a pronoun to remove. «σβήσε το σχήμα» and «σβήσε τον πίνακα» are not. */
+export function asksToDeleteIt(text: string): boolean {
+  return hasGreek(text) ? DELETE_IT_EL.test(normalizeGreekCommand(text)) : DELETE_IT_EN.test(normalizeCommand(text).replace(/ now$/, ''));
+}
+
+/**
+ * Removes what "it" means: the selection, else what Lumina last wrote or changed. Null when the
+ * screen doesn't know; then the AI plans it. "It" is one item, so it never clears the board, and
+ * it is no undo: with something selected that took back an unrelated step.
+ */
+export function deleteIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
+  if (!asksToDeleteIt(text)) return null;
+  const id = pointedElement(room, pointed)?.id;
+  return id ? { kind: 'delete_element', elementId: id } : null;
+}
+const DELETE_IT_NOTE = 'This asks to remove one item ("it"), never the whole board: delete_element with its ref (or undo, when the last thing Lumina did was not an item on the board). Not clear_board. When you can\'t tell which item, ask which one.';
 
 /**
  * The teacher says what they did themselves («απάντησα στη Μαρία», "I answered her") and the AI
@@ -474,6 +499,11 @@ async function askPlanner(
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
+  if (asksToDeleteIt(req.text)) {
+    const it = deleteIt(req.text, req.room, req);
+    if (it) return [it];
+    steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
+  }
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
@@ -556,6 +586,7 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (answered) return { action: answered };
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
+  if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
   return { action: ruled };
@@ -577,6 +608,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     `Teacher said: "Lumina, ${req.text}"`,
     asksForDefinition(req.text) ? DEFINITION_NOTE : '',
     asksForTranslation(req.text) ? TRANSLATION_NOTE : '',
+    asksToDeleteIt(req.text) ? DELETE_IT_NOTE : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -647,6 +679,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
     `Heard (no name said): "${req.text}"`,
     asksForDefinition(req.text) ? `If it is for you: ${DEFINITION_NOTE}` : '',
     asksForTranslation(req.text) ? `If it is for you: ${TRANSLATION_NOTE}` : '',
+    asksToDeleteIt(req.text) ? `If it is for you: ${DELETE_IT_NOTE}` : '',
   ]
     .filter(Boolean)
     .join('\n');

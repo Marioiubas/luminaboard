@@ -44,7 +44,11 @@ const CONTEXT: StressCase[] = [
   c('τι ρώτησε η Μαρία', 'answer'),
   c('απάντησα στη Μαρία', 'qa_answered'),
   c('κάνε αυτό πράσινο', 'edit_element', { elementId: 'st-shape', color: 'green' }, { selectedIds: ['st-shape'] }),
-  c('σβήσ το', 'delete_element|undo', undefined, { recent: ['Formula written: Potential energy'] }),
+  c('σβήσ το', 'delete_element|undo|none', undefined, { recent: ['Formula written: Potential energy'] }),
+  c('σβήσε το', 'delete_element|undo|none'),
+  c('σβήσε το', 'delete_element', { elementId: 'st-shape' }, { selectedIds: ['st-shape'], recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),
+  c('σβήσ’ το', 'delete_element', { elementId: 'st-formula' }, { recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),
+  c('σβήσ’ το και γράψε Κρούσεις', 'delete_element+write_on_board', undefined, { selectedIds: ['st-shape'] }),
   c('κάνε το κόκκινο', 'edit_element', { elementId: 'st-formula', color: 'red' }, { recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),
   c('καν το λίγο πιο μεγάλο', 'edit_element', { elementId: 'st-formula', size: 'bigger' }, { recent: ['Formula written: Potential energy'], touchedId: 'st-formula' }),
   // Said another way, so the AI plans it: it has to take the item it is told, not the newest one.
