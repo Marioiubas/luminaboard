@@ -27,7 +27,11 @@ export async function writeSimulation(req: { request: string; previous?: unknown
   ].join('\n');
   let ask = task;
   for (let turn = 0; turn < 2; turn++) {
-    const ai = await runConfiguredJsonAI({ memory: false, systemPrompt: SIMULATION_PROMPT, userPrompt: ask, maxTokens: 4000, timeoutMs: 40_000 });
+    const ai = await runConfiguredJsonAI({
+      memory: false, systemPrompt: SIMULATION_PROMPT, userPrompt: ask,
+      // Room to think as well: 4000 cut off two answers of nine in the live check.
+      maxTokens: 8000, timeoutMs: 60_000,
+    });
     if (!ai) return { spec: null, reply: 'Building a simulation needs an AI key. The ready ones are under “Set-ups”.', problems };
     const raw = (ai.raw.simulation ?? (ai.raw.views ? ai.raw : null)) as unknown;
     if (!raw) {
