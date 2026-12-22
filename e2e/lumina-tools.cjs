@@ -196,7 +196,8 @@ async function run(lang) {
   // 2. Connect the title to the formula with a labelled arrow.
   plan(/ένωσε|connect/i, { steps: [{ kind: 'connect_elements', target: '#1', elementId: 'title', toTarget: '#2', toElementId: 'f1', label: EL ? 'ορισμός' : 'definition', color: 'blue' }] });
   await say(EL ? 'ένωσε τον τίτλο με τον τύπο' : 'connect the title to the formula');
-  st = await until((s) => pageOf(s).elements.some((e) => e.kind === 'shape' && e.shapeType === 'arrow'));
+  // The arrow and its word arrive one after the other: wait for both.
+  st = await until((s) => pageOf(s).elements.some((e) => e.kind === 'shape' && e.shapeType === 'arrow') && pageOf(s).elements.some((e) => e.text === (EL ? 'ορισμός' : 'definition')));
   const arrow = pageOf(st).elements.find((e) => e.kind === 'shape' && e.shapeType === 'arrow');
   const lbl = pageOf(st).elements.find((e) => e.text === (EL ? 'ορισμός' : 'definition'));
   check(P('connect_elements: arrow from title toward formula, with its word'), !!arrow && !!lbl && arrow.x2 < arrow.x1 && arrow.y2 > arrow.y1, arrow && `(${arrow.x1},${arrow.y1})→(${arrow.x2},${arrow.y2})`);
@@ -204,16 +205,18 @@ async function run(lang) {
 
   // 3. Tidy the board, then undo.
   plan(/τακτοποίησε|tidy/i, { steps: [{ kind: 'tidy_board' }] });
-  const beforeTidy = JSON.stringify(pageOf(st).elements.filter((e) => e.kind === 'text' || e.kind === 'math').map((e) => [e.id, e.x, e.y]));
+  const texts = (s) => pageOf(s).elements.filter((e) => e.kind === 'text' || e.kind === 'math');
+  const places = (s) => JSON.stringify(texts(s).map((e) => [e.id, e.x, e.y]));
+  const beforeTidy = places(st);
   await say(EL ? 'τακτοποίησε τον πίνακα' : 'tidy up the board');
-  st = await until((s) => pageOf(s).elements.find((e) => e.id === 'title')?.x === 48);
-  const tidy = pageOf(st).elements.filter((e) => e.kind === 'text' || e.kind === 'math');
+  st = await until((s) => texts(s).every((e) => e.x === 48)); // items move one by one
+  const tidy = texts(st);
   const ys = tidy.map((e) => e.y).sort((a, b) => a - b);
   check(P('tidy_board: items stacked from the top left'), tidy.every((e) => e.x === 48) && ys[0] === 48, JSON.stringify(tidy.map((e) => [e.id.slice(0, 6), e.x, e.y])).slice(0, 160));
   await teacher.screenshot({ path: path.join(OUT, `${lang}-2-tidy.png`) });
   await undo();
-  st = await probeState(code);
-  check(P('…and undo puts them back'), JSON.stringify(pageOf(st).elements.filter((e) => e.kind === 'text' || e.kind === 'math').map((e) => [e.id, e.x, e.y])) === beforeTidy);
+  st = await until((s) => places(s) === beforeTidy);
+  check(P('…and undo puts them back'), places(st) === beforeTidy);
 
   // 4. Duplicate the slide.
   plan(/αντίγραφο|copy of/i, { steps: [{ kind: 'duplicate_slide' }] });
