@@ -93,6 +93,8 @@ import { ClassLearningModal } from './ClassLearningModal';
 import { LessonReplayModal } from './LessonReplayModal';
 import { JoinRoomModal } from './JoinRoomModal';
 
+const ClassExamsModal = React.lazy(() => import('./exam/ClassExamsModal'));
+
 /** Steps after which the open slide changes: the next step must wait until it has. */
 const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
 /** How a step of a several-step command really ended ("pending" = still working when we moved on). */
@@ -123,6 +125,7 @@ const NO_ROOM_ECHO = new Set<string>(['none', 'cancel', 'undo', 'help', 'zoom', 
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
 import { QuestionBankModal } from './QuestionBankModal';
 import { RecapHomeworkModal } from './RecapHomeworkModal';
+
 import { StudyPackModal } from './StudyPackModal';
 import { ClusterApplyHere, StickyClusterPanel } from './StickyClusterPanel';
 import { TeacherToolbar } from './TeacherToolbar';
@@ -133,6 +136,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   AudioLines,
+  AlarmClock,
   Award,
   BarChart3,
   Bot,
@@ -276,6 +280,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const sketchSendTimerRef = useRef<number | null>(null);
   const sketchRestoredRef = useRef(false);
   const [showRecapModal, setShowRecapModal] = useState(false);
+  const [showExams, setShowExams] = useState(false);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
   const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
   const [showAudioBar, setShowAudioBar] = useState(false);
@@ -1887,6 +1892,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         formulaEditing !== null ||
         diagramEditing !== null ||
         showRecapModal ||
+        showExams ||
         showMiniBoards ||
         showQuestionBank ||
         showTourModal ||
@@ -1948,6 +1954,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     formulaEditing,
     diagramEditing,
     showRecapModal,
+    showExams,
     showMiniBoards,
     showTourModal,
     showCommandPalette,
@@ -3422,6 +3429,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-open-exams
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowExams(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <AlarmClock className="w-4 h-4" />
+                  {tr('Class papers')}
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setOpenHeaderMenu(null);
                     setShowDigest(true);
@@ -4718,6 +4737,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }}
       />
 
+      {showExams && (
+        <React.Suspense fallback={null}>
+          <ClassExamsModal roomCode={roomState.code} subject={roomState.lesson?.subject ?? roomState.subject} onClose={() => setShowExams(false)} />
+        </React.Suspense>
+      )}
+
       <RecapHomeworkModal
         isOpen={showRecapModal}
         room={roomState}
@@ -4927,6 +4952,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             group: t('Class'),
             icon: <PlayCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowRecapModal(true),
+          },
+          {
+            id: 't-exams',
+            label: tr('Class papers (exam practice)'),
+            group: t('Class'),
+            icon: <AlarmClock className="h-3.5 w-3.5" />,
+            onSelect: () => setShowExams(true),
           },
           {
             id: 't-qbank',

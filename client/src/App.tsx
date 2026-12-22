@@ -15,6 +15,8 @@ const PublicRecapPage = lazyScreen(() => import('./components/PublicRecapPage').
 const StudentStudyLabView = lazyScreen(() => import('./components/StudentStudyLabView').then((m) => ({ default: m.StudentStudyLabView })));
 const StudentView = lazyScreen(() => import('./components/StudentView').then((m) => ({ default: m.StudentView })));
 const ExamPage = lazyScreen(() => import('./components/exam/ExamPage').then((m) => ({ default: m.ExamPage })));
+const ClassExamPage = lazyScreen(() => import('./components/exam/ClassExamPage').then((m) => ({ default: m.ClassExamPage })));
+const MarkingPage = lazyScreen(() => import('./components/exam/MarkingDesk').then((m) => ({ default: m.MarkingPage })));
 const LabPage = lazyScreen(() => import('./components/lab/LabPage').then((m) => ({ default: m.LabPage })));
 const TeacherView = lazyScreen(() => import('./components/TeacherView').then((m) => ({ default: m.TeacherView })));
 const VerifyEmailPage = lazyScreen(() => import('./components/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
@@ -25,7 +27,7 @@ interface RouteState {
   courseCode: string;
   studentName: string;
   teacherToken?: string;
-  view?: 'recap' | 'homework' | 'study' | 'lab' | 'exam' | 'verify-email';
+  view?: 'recap' | 'homework' | 'study' | 'lab' | 'exam' | 'class-exam' | 'marking' | 'verify-email';
   viewId?: string;
   /** The share token in a recap or homework link (`&s=`). */
   shareToken?: string;
@@ -44,7 +46,7 @@ function readRouteFromUrl(): RouteState {
     return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'verify-email', viewId: params.get('token') || '' };
   }
 
-  if ((viewParam === 'recap' || viewParam === 'homework' || viewParam === 'study') && viewId) {
+  if ((viewParam === 'recap' || viewParam === 'homework' || viewParam === 'study' || viewParam === 'class-exam' || viewParam === 'marking') && viewId) {
     return {
       role: null,
       roomCode: '',
@@ -127,6 +129,9 @@ function Screens() {
   };
 
   if (route.view === 'exam') return <ExamPage onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
+
+  if (route.view === 'class-exam') return <ClassExamPage id={route.viewId || ''} shareToken={route.shareToken || ''} onBack={goHome} />;
+  if (route.view === 'marking') return <MarkingPage id={route.viewId || ''} link={route.shareToken || ''} />;
 
   if (route.view === 'lab') {
     return (

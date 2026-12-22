@@ -68,8 +68,8 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { EXAM_BANKS, examSections, makePaper, markPaper } from './exam/paper';
-import type { ExamAnswers } from '../shared/exam/types';
+import { ClassExams } from './exam/classStore';
+import { examRoutes } from './exam/routes';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -201,6 +201,7 @@ function withStudyLesson(req: express.Request, ctx: AIRunContext): AIRunContext 
 setAIContextResolver((req) => withStudyLesson(req, resolveAIContext(req)));
 setAIUserLookup((id) => luminaDb.findUserById(id));
 // Phase 25: school organizations (owner / admin / teacher), joined with an invite code.
+const classExams = new ClassExams(luminaDb.rawHandle());
 const orgStore = new OrgStore(luminaDb.rawHandle(), (id) => luminaDb.findUserById(id));
 setAIOrgLookup((userId) => {
   const m = orgStore.membershipFor(userId);
@@ -436,22 +437,16 @@ app.post('/api/lab/glossa/check', (req, res) => {
   res.json(mark);
 });
 
-/** Practice papers. The answers stay here until the paper is handed in. */
-app.get('/api/exam/subjects', (_req, res) => {
-  res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, sections: examSections(id) })) });
-});
-app.get('/api/exam/paper', (req, res) => {
-  const { subject, seed, scope } = req.query;
-  const made = typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
-  if (!made) return res.status(404).json({ error: 'There is no such paper.' });
-  res.json(made.view);
-});
-app.post('/api/exam/mark', (req, res) => {
-  const body = (req.body || {}) as { subject?: unknown; seed?: unknown; scope?: unknown; rev?: unknown; answers?: unknown };
-  const made = typeof body.subject === 'string' && Object.hasOwn(EXAM_BANKS, body.subject) && typeof body.scope === 'string' ? makePaper(body.subject, Number(body.seed), body.scope) : null;
-  if (!made) return res.status(404).json({ error: 'There is no such paper.' });
-  if (body.rev !== made.view.rev) return res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' });
-  res.json(markPaper(made, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
+examRoutes(app, {
+  store: classExams,
+  isRoomTeacher,
+  sameSecret,
+  shareTokenFrom,
+  studentIdFor,
+  seen: (code, studentId, name) => {
+    const room = roomManager.getRoom(code);
+    if (room) studentStore.seen(memberScope(room), studentId, name);
+  },
 });
 
 /** Lays out a diagram description without AI (ready-made diagrams, edits, tests). */
@@ -805,6 +800,7 @@ app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
     return;
   }
   roomManager.deleteRoom(code);
+  classExams.removeRooms([code.trim().toUpperCase()]);
   res.json({ ok: true });
 });
 
@@ -1556,7 +1552,8 @@ app.get('/api/privacy/export', (req, res) => {
     return;
   }
   roomManager.flushAllSaves();
-  const data = { ...luminaDb.exportUserData(user.id), school: orgStore.view(user.id) };
+  const owned = luminaDb.exportUserData(user.id);
+  const data = { ...owned, classExams: classExams.export((owned.rooms as Array<{ code: string }>).map((r) => r.code)), school: orgStore.view(user.id) };
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="luminaboard-my-data.json"');
   res.send(JSON.stringify(data, null, 2));
@@ -1579,6 +1576,7 @@ app.delete('/api/privacy/account', (req, res) => {
   }
   orgStore.forget(user.id);
   const rooms = roomManager.deleteOwner(user.id);
+  classExams.removeRooms(rooms);
   console.log(`[privacy] account deleted with ${rooms.length} classroom(s)`);
   res.json({ deleted: true, classrooms: rooms.length });
 });
@@ -1605,6 +1603,7 @@ function runRetentionSweep(now = Date.now()): number {
     }
     // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
     luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
+    classExams.pseudonymize(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
     if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, now - days * 86_400_000);
   }
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);

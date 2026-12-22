@@ -26,7 +26,26 @@
 The paper being written and the results stay in the browser (`lumina-exam`, `lumina-exam-log`). The clock is a fixed end
 time, so closing the page does not stop it. At zero the paper hands itself in; without a network it waits for the button.
 
+## Class papers
+
+A teacher gives a paper from the classroom (Class menu, «Διαγωνίσματα τάξης»). `server/exam/classStore.ts` keeps the whole
+paper with its answers, so later changes to the questions do not touch it.
+
+- **Students** open a link, write their name and get a sheet with a number. The server saves the answers every half
+  minute, the browser at once. The clock runs from their own start. A late sheet is taken and marked as late. They never
+  see the paper's seed: it would lead to the answers on the practice page.
+- **Markers.** The teacher is the first. The app fills in what it worked out; any mark can be changed. With two markers, a
+  colleague gets a link that shows numbers, not names, and none of the first marker's marks.
+- **The rule** (`finalMark` in `shared/exam/marking.ts`) is the national one: the mean of the two, and when they are more
+  than 12 of 100 apart a third marks and the two highest count. On one part of a paper the limit is in proportion.
+- **Marks** reach students only when the teacher gives them, and only for finished sheets. The teacher also sees the class's
+  marks by section.
+- **Privacy.** Retention replaces names here as in homework. The papers are in the data export, and are deleted with the
+  classroom or the account.
+
 ## Tests
+
+- `tests/classExams.test.ts` and `e2e/class-exam.cjs`: sheets, lost connections, three markers, who sees what, privacy.
 
 - `tests/examTruth.test.ts` reads each question as a student would and solves it again another way (scans, small steps in
   time, sums), sharing nothing with the makers. It covers every numeric question of Β, Γ and Δ in maths and of Γ and Δ in
