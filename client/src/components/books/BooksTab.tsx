@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Loader2, Presentation, Target } from 'lucide-react';
+import { AlarmClock, ArrowRight, BookOpen, Loader2, Presentation, Target } from 'lucide-react';
 import { lessonTitle, type LessonChapter } from '@shared/books/types';
 import { t as tr } from '../../i18n';
 import { startLesson, startPractice } from '../../utils/lessonActions';
@@ -49,6 +49,11 @@ const BooksTab: React.FC<{ onCreatedRoom: (code: string, token: string) => void;
           <p className="text-sm text-slate-600">{tr('Every book of the General Lykeio. Pick a chapter and teach it live or practise it; Lumina then keeps to that class and chapter.')}</p>
         </div>
       </div>
+      <a href="/?view=exam" data-exam-link className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 hover:border-indigo-400">
+        <AlarmClock className="h-5 w-5 flex-shrink-0 text-indigo-700" />
+        <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">{tr('Exam practice')}</b><span className="block text-xs text-slate-700">{tr('Timed papers in the form of the Πανελλαδικές, marked at once, with your weak sections.')}</span></span>
+        <ArrowRight className="h-4 w-4 flex-shrink-0 text-indigo-700" />
+      </a>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800">{error}</p>}
       <BooksBrowser onOpenLab={onOpenLab} actions={(c) => <span className="flex gap-1.5">{button('teach', c)}{button('study', c)}</span>} />
     </section>

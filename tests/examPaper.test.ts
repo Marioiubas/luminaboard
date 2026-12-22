@@ -1,0 +1,224 @@
+/** Exam papers: form, sections, what is hidden, marking. Whether the answers are true is in examTruth.test.ts. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SYLLABUS, examPaperOf } from '../shared/curriculum/index';
+import { readNumber, readNumbers, readSet, sameNumber, sameSet } from '../shared/exam/answers';
+import { examPlace } from '../shared/exam/places';
+import { EXAM_SUBJECTS, type ExamAnswers } from '../shared/exam/types';
+import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaperMade } from '../server/exam/paper';
+import { Rand, span } from '../server/exam/kit';
+import { judgeSecrets } from '../server/lab/glossaJudge';
+
+const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079'];
+const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
+
+/** What a student who knows everything writes. */
+function rightAnswers(p: ExamPaperMade): ExamAnswers {
+  const out: ExamAnswers = {};
+  for (const q of p.view.questions) for (const i of q.items) {
+    const { key } = p.keys[i.id];
+    if (key.k === 'choice') out[i.id] = key.right;
+    else if (key.k === 'truth') out[i.id] = key.right.map(Number);
+    else if (key.k === 'match') out[i.id] = key.right;
+    else if (key.k === 'number') out[i.id] = String(Number(key.v.toFixed(6))).replace('.', ',');
+    else if (key.k === 'numbers') out[i.id] = key.v.join(' ');
+    else if (key.k === 'formula') out[i.id] = key.src;
+    else if (key.k === 'set') out[i.id] = key.v.map((s) => plainTeX(span(s)).replace(', ', '; ')).join(' ∪ ') || '∅';
+    else if (key.k === 'code') out[i.id] = judgeSecrets[i.task!.id].solution;
+  }
+  return out;
+}
+
+test('every paper has the official form: four parts of 25, 180 minutes', () => {
+  for (const s of SUBJECTS) for (let seed = 1; seed <= 150; seed++) {
+    const p = makePaper(s, seed)!;
+    assert.ok(p, `${s} ${seed}`);
+    assert.equal(p.view.minutes, 180);
+    assert.equal(p.view.marks, 100);
+    assert.deepEqual(p.view.questions.map((q) => q.id), ['Α', 'Β', 'Γ', 'Δ']);
+    for (const q of p.view.questions) {
+      assert.equal(q.marks, 25, `${s} ${seed} ${q.id}`);
+      assert.equal(q.items.reduce((a, i) => a + i.marks, 0), 25, `${s} ${seed} ${q.id}`);
+    }
+    const ids = p.view.questions.flatMap((q) => q.items.map((i) => i.id));
+    assert.equal(new Set(ids).size, ids.length, `${s} ${seed} ${ids}`);
+    for (const i of p.view.questions.flatMap((q) => q.items)) {
+      const { key } = p.keys[i.id];
+      if (key.k === 'written') assert.equal(key.criteria.reduce((a, c) => a + c.marks, 0), i.marks, `${s} ${i.ask}`);
+      if (i.options) assert.equal(new Set(i.options).size, i.options.length, `${s} ${seed} ${i.options}`);
+      assert.doesNotMatch(JSON.stringify([i, p.keys[i.id]]), /NaN|undefined|Infinity\$|\$\$|\\frac\{\}|- -|\+ -/, `${s} ${seed} ${i.ask}`);
+    }
+  }
+  const items = (s: string, part: string) => makePaper(s, 3, part)!.view.questions[0].items.map((i) => i.marks);
+  assert.deepEqual(items('C-2355', 'Α'), [6, 5, 1, 3, 10]);
+  assert.deepEqual(items('C-2358', 'Α'), [5, 5, 5, 5, 5]);
+  assert.deepEqual(items('C-2358', 'Β'), [2, 6, 2, 6, 2, 7]);
+  assert.deepEqual(items('C-2086', 'Α'), [15, 5, 5]);
+});
+
+test('everything asked is in this year’s decision', () => {
+  assert.deepEqual(EXAM_SUBJECTS, Object.keys(EXAM_BANKS));
+  for (const [s, bank] of Object.entries(EXAM_BANKS)) {
+    assert.ok(examPaperOf(s), s);
+    const refs = [...bank.statements.map((x) => x.at), ...bank.singles.map((x) => x.at), ...Object.values(bank.parts).flat().flatMap((m) => m.at)];
+    for (const ref of new Set(refs)) assert.ok(examPlace(s, ref), `${s}: ${ref} is not named by the decision`);
+    for (const p of ['Α', 'Β', 'Γ', 'Δ'] as const) for (const m of bank.parts[p]) for (let seed = 1; seed <= 40; seed++) {
+      for (const i of makePaper(s, seed, p)!.view.questions[0].items) for (const at of [i.at].flat()) assert.ok(examPlace(s, at), at);
+      assert.equal(m.marks, 25);
+    }
+  }
+  assert.equal(examPlace('C-2355', '2433/2.6')?.title, 'Συνέπειες του Θεωρήματος Μέσης Τιμής');
+  // 2.1 is not 2.10, and what was left out stays out.
+  assert.notEqual(examPlace('C-2355', '2433/2.1')?.title, examPlace('C-2355', '2433/2.10')?.title);
+  assert.equal(examPlace('C-2355', '2433/3.2'), null);
+  assert.equal(examPlace('C-2358', '2408/3.1'), null, 'fluids');
+  assert.ok(SYLLABUS.entries.length);
+});
+
+test('an exercise says exactly which sections it asks about', () => {
+  for (const s of SUBJECTS) for (const m of Object.values(EXAM_BANKS[s].parts).flat()) {
+    const real = new Set<string>();
+    for (let i = 1; i <= 1200; i++) m.make(new Rand(i)).items.flatMap((x) => x.item.at).forEach((at) => real.add(at));
+    assert.deepEqual([...real].sort(), [...m.at].sort(), m.id);
+  }
+});
+
+test('the paper a student gets does not hold the answers', () => {
+  for (const s of SUBJECTS) for (let seed = 1; seed <= 20; seed++) {
+    const p = makePaper(s, seed)!;
+    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task']);
+    for (const i of p.view.questions.flatMap((q) => q.items)) {
+      for (const k of Object.keys(i)) assert.ok(allowed.has(k), k);
+      if (i.right) assert.ok(Array.isArray(i.right) && i.right.every((x) => typeof x === 'string'));
+    }
+  }
+});
+
+test('the right answers are marked right, and only a person marks what is written', () => {
+  for (const s of SUBJECTS) for (let seed = 1; seed <= (s === 'C-2079' ? 12 : 120); seed++) {
+    const p = makePaper(s, seed)!;
+    const res = markPaper(p, rightAnswers(p));
+    for (const m of res.marks) {
+      const item = p.view.questions.flatMap((q) => q.items).find((i) => i.id === m.id)!;
+      if (item.kind === 'written') assert.equal(m.state, 'hand');
+      else assert.equal(m.state, 'right', `${s} ${seed} ${m.id}: ${item.ask} — ${JSON.stringify(rightAnswers(p)[m.id])} / ${m.answer}`);
+    }
+    assert.equal(res.got + res.hand, 100, `${s} ${seed}`);
+  }
+});
+
+test('what we print as the answer is itself accepted', () => {
+  for (const s of SUBJECTS) for (let seed = 1; seed <= 80; seed++) {
+    const p = makePaper(s, seed)!;
+    const said: ExamAnswers = {};
+    const items = p.view.questions.flatMap((q) => q.items).filter((i) => ['number', 'formula'].includes(i.kind));
+    for (const i of items) said[i.id] = plainTeX(p.keys[i.id].answer);
+    const res = markPaper(p, said);
+    for (const i of items) assert.equal(res.marks.find((m) => m.id === i.id)!.state, 'right', `${s} ${seed} ${i.id} ${said[i.id]}`);
+  }
+});
+
+test('wrong, empty and unreadable answers', () => {
+  for (const s of SUBJECTS) for (let seed = 1; seed <= 30; seed++) {
+    const p = makePaper(s, seed)!;
+    const blank = markPaper(p, {});
+    assert.equal(blank.got, 0);
+    assert.ok(blank.marks.every((m) => m.state === 'blank' || m.state === 'hand'));
+    const wrong: ExamAnswers = {};
+    for (const i of p.view.questions.flatMap((q) => q.items)) {
+      const { key } = p.keys[i.id];
+      if (key.k === 'choice') wrong[i.id] = (key.right + 1) % i.options!.length;
+      else if (key.k === 'truth') wrong[i.id] = key.right.map((x) => Number(!x));
+      else if (key.k === 'number') wrong[i.id] = String(key.v * 1.2 + 1);
+      else if (key.k === 'numbers') wrong[i.id] = [key.v[0] + 1, ...key.v.slice(1)].join(' ');
+      else if (key.k === 'formula') wrong[i.id] = `${key.src}+1`;
+      else if (key.k === 'set') wrong[i.id] = '(1000, 1001)';
+      else if (key.k === 'code') wrong[i.id] = 'ΠΡΟΓΡΑΜΜΑ Χ\nΑΡΧΗ\n  ΓΡΑΨΕ 1\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ';
+    }
+    const res = markPaper(p, wrong);
+    for (const m of res.marks) if (m.state !== 'hand' && m.state !== 'blank') assert.equal(m.got, 0, `${s} ${seed} ${m.id} ${wrong[m.id]}`);
+  }
+  const p = makePaper('C-2086', 5, 'Δ')!;
+  const first = p.view.questions[0].items[0].id;
+  assert.deepEqual(markPaper(p, { [first]: 'δεν ξέρω' }).marks[0].note, 'unread');
+  assert.equal(markPaper(p, { [first]: 'δεν ξέρω' }).marks[0].state, 'hand');
+  // Nothing sent from outside may break the marking.
+  for (const bad of [null, {}, [], true, [null, 'x'], { toString: 1 }] as unknown[]) for (const s of SUBJECTS) {
+    const q = makePaper(s, 9)!;
+    const all = Object.fromEntries(Object.keys(q.keys).map((k) => [k, bad]));
+    assert.equal(markPaper(q, all as ExamAnswers).got, 0);
+  }
+});
+
+test('part of the marks', () => {
+  const p = makePaper('C-2079', 2, 'Β')!;
+  const id = 'Β1';
+  const v = (p.keys[id].key as { v: number[] }).v;
+  const mark = (xs: number[]) => markPaper(p, { [id]: xs.join(' ') }).marks.find((m) => m.id === id)!;
+  assert.equal(mark(v).got, 10);
+  const half = mark(v.slice(0, 5));
+  assert.equal(half.state, 'part');
+  assert.ok(half.got > 0 && half.got < 10);
+  assert.ok(mark([...v, 7]).got < 10, 'one number too many');
+  const a = makePaper('C-2355', 2, 'Α')!;
+  const key = a.keys['Α4'].key as { right: boolean[] };
+  const said = key.right.map(Number); said[0] = 1 - said[0];
+  const m = markPaper(a, { 'Α4': said }).marks.find((x) => x.id === 'Α4')!;
+  assert.deepEqual([m.got, m.state, m.lines], [8, 'part', [false, true, true, true, true]]);
+});
+
+test('the same number gives the same paper; a part alone is the part in the whole', () => {
+  for (const s of SUBJECTS) {
+    assert.deepEqual(makePaper(s, 77), makePaper(s, 77));
+    assert.notEqual(makePaper(s, 77)!.view.rev, makePaper(s, 78)!.view.rev);
+    assert.deepEqual(makePaper(s, 77, 'Γ')!.view.questions[0], makePaper(s, 77)!.view.questions[2]);
+    assert.equal(makePaper(s, 77, 'Γ')!.view.minutes, 45);
+  }
+  // Different numbers give different papers, not three of them in turn.
+  for (const s of SUBJECTS) assert.ok(new Set(Array.from({ length: 40 }, (_, i) => makePaper(s, i + 1)!.view.rev)).size === 40);
+  assert.equal(makePaper('C-2074', 1), null);
+  assert.equal(makePaper('C-2355', 0), null);
+  assert.equal(makePaper('C-2355', 1.5), null);
+  assert.equal(makePaper('C-2355', 1, '2433/3.2'), null);
+});
+
+test('practice on one section keeps to it', () => {
+  for (const s of SUBJECTS) for (const at of examSections(s)) {
+    assert.ok(isScope(s, at.ref));
+    assert.ok(at.title.length > 2 && !/\(χωρίς|\(εκτός/.test(at.title), at.title);
+    for (let seed = 1; seed <= 6; seed++) {
+      const p = makePaper(s, seed, at.ref);
+      assert.ok(p, `${s} ${at.ref}`);
+      for (const q of p.view.questions) assert.ok(q.items.some((i) => [i.at].flat().includes(at.ref)), `${s} ${at.ref} ${q.id}`);
+      assert.ok(p.view.minutes >= 5);
+      const res = markPaper(p, rightAnswers(p));
+      assert.equal(res.got + res.hand, p.view.marks, `${s} ${at.ref} ${seed}`);
+    }
+  }
+  assert.equal(isScope('C-2355', '2433/3.2'), false);
+});
+
+test('reading numbers and intervals the way students write them', () => {
+  for (const [t, v] of [['3/2', 1.5], ['0,75', 0.75], ['x = -3', -3], ['√3/2', Math.sqrt(3) / 2], ['2π', 2 * Math.PI], ['ln2', Math.LN2], ['e^2', Math.E ** 2], ['e + 0,5', Math.E + 0.5], ['−4', -4], ['1/e', 1 / Math.E]] as const) {
+    const got = readNumber(t);
+    assert.ok(got !== null && Math.abs(got - v) < 1e-9, `${t} → ${got}`);
+  }
+  assert.equal(readNumber('12 m/s', 'm/s'), 12);
+  assert.equal(readNumber('περίπου τρία'), null);
+  assert.equal(readNumber('x+1'), null);
+  assert.equal(sameNumber('0,33', 1 / 3), true);
+  assert.equal(sameNumber('0,3', 1 / 3), false);
+  assert.equal(sameNumber('2,72', Math.E), true);
+  assert.equal(sameNumber('3', Math.E), false);
+  assert.deepEqual(readNumbers('3, 5, 7'), [3, 5, 7]);
+  assert.deepEqual(readNumbers('3 5\n7'), [3, 5, 7]);
+  assert.deepEqual(readNumbers('3,5,7'), [3, 5, 7]);
+  assert.deepEqual(readSet('(-∞, 1] ∪ [3, +∞)'), [[-Infinity, 1, false, true], [3, Infinity, true, false]]);
+  assert.deepEqual(readSet('x > 2'), [[2, Infinity, false, false]]);
+  assert.deepEqual(readSet('1 < x <= 3'), [[1, 3, false, true]]);
+  assert.deepEqual(readSet('R - {1}'), [[-Infinity, 1, false, false], [1, Infinity, false, false]]);
+  assert.deepEqual(readSet('(-0,5; 2)'), [[-0.5, 2, false, false]]);
+  assert.equal(sameSet('[1, 3]', [[1, 3, false, false]], false), false);
+  assert.equal(sameSet('[1, 3]', [[1, 3, false, false]], true), true);
+  assert.equal(readSet('όλα'), null);
+});

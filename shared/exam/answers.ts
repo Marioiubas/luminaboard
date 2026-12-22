@@ -1,0 +1,106 @@
+/** Reading what a student typed: numbers, intervals and formulas, with the decimal comma. */
+import { compareMath, parseMath, variablesIn } from '../math/equivalence';
+import { numberOf } from '../math/study';
+
+const FAR = /^[+]?(?:∞|oo|inf|απειρο)$/i;
+const FARL = /^-(?:∞|oo|inf|απειρο)$/i;
+const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').replace(/ά/g, 'α').trim();
+
+/** «3/2», «√3/2», «ln2», «2π», «0,75», «x = 3» or «12 m/s» when the unit is known. Null when it is not one number. */
+export function readNumber(text: string, unit?: string): number | null {
+  let s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
+  if (unit && s.toLowerCase().endsWith(unit.toLowerCase())) s = s.slice(0, -unit.length).trim();
+  if (!s) return null;
+  if (FAR.test(s)) return Infinity;
+  if (FARL.test(s)) return -Infinity;
+  const plain = s.replace(/\s/g, '');
+  if (/^[+-]?\d+(?:[.,]\d+)?$/.test(plain)) return Number(plain.replace(',', '.'));
+  try {
+    const n = parseMath(s);
+    if ([...variablesIn(n)].length) return null;
+    const v = numberOf(n, 0);
+    return Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Equal, or the same number rounded to at least two decimals (or whole, when it is large), or within `tol` where the subject rounds. */
+export function sameNumber(text: string, want: number, tol = 0, unit?: string): boolean | null {
+  const got = readNumber(text, unit);
+  if (got === null) return null;
+  if (got === want) return true;
+  const gap = Math.abs(got - want);
+  if (gap <= 1e-9 * Math.max(1, Math.abs(want)) || gap <= tol * Math.abs(want)) return true;
+  const digits = /^[^\d]*\d+[.,](\d+)[^\d]*$/.exec(tidy(text))?.[1].length ?? 0;
+  return digits >= 2 && gap <= 0.51 * 10 ** -digits;
+}
+
+/** An interval: ends and whether they belong. */
+export type Span = [from: number, to: number, inFrom: boolean, inTo: boolean];
+
+function cut(inside: string): [string, string] | null {
+  const by = inside.includes(';') ? inside.split(';') : inside.split(/,\s+/).length === 2 ? inside.split(/,\s+/) : inside.split(',');
+  return by.length === 2 ? [by[0], by[1]] : null;
+}
+
+/** «(-∞, 1) ∪ (2, +∞)», «(-∞,1] και [3,+∞)», «R», «x > 2», «1 < x < 3», «κανένα». Null when it cannot be read. */
+export function readSet(text: string): Span[] | null {
+  const s = tidy(text).replace(/^(?:x|D[a-z_]*|Δ|A)\s*(?:∈|=)\s*/i, '').replace(/^στ[οα]\s+/i, '').trim();
+  if (!s) return null;
+  if (/^(?:R|ℝ|ΙR|IR|\(-∞\s*[,;]\s*\+?∞\))$/i.test(s)) return [[-Infinity, Infinity, false, false]];
+  if (/^(?:∅|κανένα|κανενα|πουθενά|πουθενα)$/i.test(s)) return [];
+  const without = /^(?:R|ℝ)\s*(?:\\|-)\s*\{([^}]*)\}$/i.exec(s);
+  if (without) {
+    const pts = without[1].split(/[;]|,\s+|,(?=[^,]*$)/).map((x) => readNumber(x));
+    if (pts.some((p) => p === null || !Number.isFinite(p))) return null;
+    const ends = [-Infinity, ...(pts as number[]).sort((a, b) => a - b), Infinity];
+    return ends.slice(1).map((b, i) => [ends[i], b, false, false] as Span);
+  }
+  const out: Span[] = [];
+  for (const piece of s.split(/\s*(?:∪|\bU\b|\s+και\s+|\s+ή\s+|\s+η\s+)\s*/i).filter(Boolean)) {
+    const m = /^([([])(.+)([)\]])$/.exec(piece.replace(/[,.]$/, '').trim());
+    if (m) {
+      const ends = cut(m[2]);
+      const a = ends && readNumber(ends[0]), b = ends && readNumber(ends[1]);
+      if (a === null || b === null || a >= b) return null;
+      out.push([a, b, m[1] === '[' && Number.isFinite(a), m[3] === ']' && Number.isFinite(b)]);
+      continue;
+    }
+    const q = piece.replace(/≤|=</g, '<=').replace(/≥|=>/g, '>=');
+    const two = /^(.+?)(<=?)\s*x\s*(<=?)(.+)$/i.exec(q);
+    const one = /^x\s*([<>]=?)(.+)$/i.exec(q);
+    if (two) {
+      const a = readNumber(two[1]), b = readNumber(two[4]);
+      if (a === null || b === null || a >= b) return null;
+      out.push([a, b, two[2] === '<=', two[3] === '<=']);
+    } else if (one) {
+      const v = readNumber(one[2]);
+      if (v === null) return null;
+      out.push(one[1][0] === '<' ? [-Infinity, v, false, one[1] === '<='] : [v, Infinity, one[1] === '>=', false]);
+    } else return null;
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/** `loose`: the ends do not matter, as for where a continuous function increases. */
+export function sameSet(text: string, want: Span[], loose: boolean): boolean | null {
+  const got = readSet(text);
+  if (!got) return null;
+  const near = (a: number, b: number) => a === b || Math.abs(a - b) <= 6e-3 * Math.max(1, Math.abs(b));
+  return got.length === want.length && got.every((g, i) => near(g[0], want[i][0]) && near(g[1], want[i][1]) && (loose || (g[2] === want[i][2] && g[3] === want[i][3])));
+}
+
+/** The right side of what was written («f(x) = …», «y = …») against ours. Null when nobody can tell. */
+export function sameFormula(text: string, want: string): boolean | null {
+  const said = tidy(text).split('=').pop()!.trim();
+  if (!said) return null;
+  const v = compareMath(said, want).verdict;
+  return v === 'equal' ? true : v === 'different' ? false : null;
+}
+
+/** Numbers one after the other, as a program writes them. */
+export function readNumbers(text: string): number[] | null {
+  const parts = tidy(text).split(/[\s;]+|,\s+|,(?=-?\d+(?:,|$))/).filter(Boolean).map((x) => readNumber(x));
+  return parts.length && parts.every((p) => p !== null) ? (parts as number[]) : null;
+}

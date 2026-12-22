@@ -14,6 +14,7 @@ const PublicHomeworkPage = lazyScreen(() => import('./components/PublicHomeworkP
 const PublicRecapPage = lazyScreen(() => import('./components/PublicRecapPage').then((m) => ({ default: m.PublicRecapPage })));
 const StudentStudyLabView = lazyScreen(() => import('./components/StudentStudyLabView').then((m) => ({ default: m.StudentStudyLabView })));
 const StudentView = lazyScreen(() => import('./components/StudentView').then((m) => ({ default: m.StudentView })));
+const ExamPage = lazyScreen(() => import('./components/exam/ExamPage').then((m) => ({ default: m.ExamPage })));
 const LabPage = lazyScreen(() => import('./components/lab/LabPage').then((m) => ({ default: m.LabPage })));
 const TeacherView = lazyScreen(() => import('./components/TeacherView').then((m) => ({ default: m.TeacherView })));
 const VerifyEmailPage = lazyScreen(() => import('./components/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
@@ -24,7 +25,7 @@ interface RouteState {
   courseCode: string;
   studentName: string;
   teacherToken?: string;
-  view?: 'recap' | 'homework' | 'study' | 'lab' | 'verify-email';
+  view?: 'recap' | 'homework' | 'study' | 'lab' | 'exam' | 'verify-email';
   viewId?: string;
   /** The share token in a recap or homework link (`&s=`). */
   shareToken?: string;
@@ -55,6 +56,7 @@ function readRouteFromUrl(): RouteState {
     };
   }
 
+  if (viewParam === 'exam') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'exam', viewId: viewId || undefined };
   if (viewParam === 'lab') {
     return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'lab', viewId: viewId || undefined };
   }
@@ -123,6 +125,8 @@ function Screens() {
     setTeacherToken(roomCode, token);
     navigate({ role: 'teacher', roomCode, courseCode: '', studentName: tr('Teacher'), teacherToken: token }, `/?role=teacher&room=${encodeURIComponent(roomCode)}`);
   };
+
+  if (route.view === 'exam') return <ExamPage onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
 
   if (route.view === 'lab') {
     return (

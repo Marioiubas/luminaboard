@@ -1,0 +1,116 @@
+/** What the question makers of all subjects share. */
+import { seeded } from '../../shared/lab/models2';
+import type { Span } from '../../shared/exam/answers';
+import type { ExamItem } from '../../shared/exam/types';
+
+export class Rand {
+  private next: () => number;
+  constructor(seed: number) {
+    this.next = seeded(seed);
+    // Neighbouring numbers must not begin alike.
+    for (let i = 0; i < 5; i++) this.next();
+  }
+  int(a: number, b: number): number { return a + Math.floor(this.next() * (b - a + 1)); }
+  pick<T>(xs: readonly T[]): T { return xs[Math.floor(this.next() * xs.length)]; }
+  mix<T>(xs: readonly T[]): T[] {
+    const a = [...xs];
+    for (let i = a.length - 1; i > 0; i--) { const j = this.int(0, i); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+}
+
+export interface Criterion { text: string; marks: number }
+export type Key =
+  | { k: 'choice'; right: number }
+  | { k: 'truth'; right: boolean[]; why: string[] }
+  | { k: 'match'; right: number[] }
+  | { k: 'number'; v: number; tol: number }
+  | { k: 'numbers'; v: number[] }
+  | { k: 'formula'; src: string }
+  | { k: 'set'; v: Span[]; loose: boolean }
+  | { k: 'code' }
+  | { k: 'written'; criteria: Criterion[] };
+
+/** An item with its answer. `answer` and `how` are shown after handing in. */
+export interface Made {
+  item: Omit<ExamItem, 'id'>;
+  key: Key;
+  answer: string;
+  how?: string;
+  /** The second half of the item before it: Β1α and Β1β. */
+  tied?: boolean;
+}
+export interface MadeQuestion { stem?: string; code?: string; items: Made[] }
+
+/** Makes one question. The marks of its items add up to `marks`. */
+export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion }
+export interface Statement { at: string; text: string; right: boolean; why: string }
+
+/* ---------- Writing numbers ---------- */
+
+/** A number the way the books write it, with a decimal comma. */
+export const n = (v: number, digits = 4): string => String(Number(v.toFixed(digits)) + 0).replace('.', ',');
+/** The same inside a formula. */
+export const nt = (v: number, digits = 4): string => n(v, digits).replace(',', '{,}');
+export const frac = (a: number, b: number): string => {
+  const g = gcd(Math.abs(a), Math.abs(b)) || 1;
+  const p = (a / g) * Math.sign(b), q = Math.abs(b / g);
+  return q === 1 ? `${p}` : `${p < 0 ? '-' : ''}\\frac{${Math.abs(p)}}{${q}}`;
+};
+export const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** « + 3», « - 3» or nothing. */
+export const plus = (v: number): string => (v === 0 ? '' : v > 0 ? ` + ${nt(v)}` : ` - ${nt(-v)}`);
+/** A coefficient before a letter: x, -x, 3x. */
+export const co = (v: number, x: string): string => (v === 0 ? '' : v === 1 ? x : v === -1 ? `-${x}` : `${nt(v)}${x}`);
+export const coPlus = (v: number, x: string): string => (v === 0 ? '' : v > 0 ? ` + ${co(v, x)}` : ` - ${co(-v, x)}`);
+/** e^a in TeX; e^0 = 1 and e^1 = e. */
+export const eTo = (a: number | string): string => (a === 0 ? '1' : a === 1 ? 'e' : `e^{${typeof a === 'number' ? nt(a) : a}}`);
+export const span = (s: Span): string => `${s[2] ? '[' : '('}${s[0] === -Infinity ? '-\\infty' : nt(s[0])}, ${s[1] === Infinity ? '+\\infty' : nt(s[1])}${s[3] ? ']' : ')'}`;
+
+/* ---------- Items ---------- */
+
+type Base = { at: string; marks: number; ask: string };
+export const num = (b: Base & { v: number; tex?: string; unit?: string; label?: string; tol?: number; how?: string }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'number', ...(b.unit ? { unit: b.unit } : {}), ...(b.label ? { label: b.label } : {}) },
+  key: { k: 'number', v: b.v, tol: b.tol ?? 0 }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how,
+});
+export const formula = (b: Base & { src: string; tex: string; label?: string; how?: string }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'formula', ...(b.label ? { label: b.label } : {}) },
+  key: { k: 'formula', src: b.src }, answer: `$${b.label ? `${b.label} ` : ''}${b.tex}$`, how: b.how,
+});
+export const set = (b: Base & { v: Span[]; tex?: string; loose?: boolean; how?: string }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'set' },
+  key: { k: 'set', v: b.v, loose: b.loose ?? false }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how,
+});
+export const written = (b: Base & { criteria: Array<[string, number]>; how?: string }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'written' },
+  key: { k: 'written', criteria: b.criteria.map(([text, marks]) => ({ text, marks })) }, answer: '', how: b.how,
+});
+/** The right option is written first; the order is mixed here. */
+export function choice(r: Rand, b: Base & { options: string[]; how?: string; keep?: boolean }): Made {
+  const order = b.keep ? b.options.map((_, i) => i) : r.mix(b.options.map((_, i) => i));
+  const right = order.indexOf(0);
+  return { item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'choice', options: order.map((i) => b.options[i]) }, key: { k: 'choice', right }, answer: b.options[0], how: b.how };
+}
+export function truth(r: Rand, pool: Statement[], marks: number, count = 5, ask = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν ως Σωστές ή Λανθασμένες.'): Made {
+  // Never all right or all wrong, and no section twice while there is another.
+  let picked: Statement[] = [];
+  for (let i = 0; i < 40; i++) {
+    const seen = new Set<string>();
+    const mixed = r.mix(pool);
+    picked = [...mixed.filter((s) => !seen.has(s.at) && seen.add(s.at)), ...mixed].filter((s, j, a) => a.indexOf(s) === j).slice(0, count);
+    if (picked.length < 2 || (picked.some((s) => s.right) && picked.some((s) => !s.right)) || pool.every((s) => s.right === pool[0].right)) break;
+  }
+  return {
+    item: { at: picked.map((s) => s.at), marks, ask, kind: 'truth', statements: picked.map((s) => s.text) },
+    key: { k: 'truth', right: picked.map((s) => s.right), why: picked.map((s) => s.why) }, answer: '',
+  };
+}
+export function match(r: Rand, b: Base & { pairs: Array<[string, string]>; extra?: string[]; how?: string }): Made {
+  const right = r.mix([...b.pairs.map((p) => p[1]), ...(b.extra ?? [])]);
+  return {
+    item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'match', left: b.pairs.map((p) => p[0]), right },
+    key: { k: 'match', right: b.pairs.map((p) => right.indexOf(p[1])) }, answer: '', how: b.how,
+  };
+}
+export const S = (at: string, right: boolean, text: string, why: string): Statement => ({ at, text, right, why });
