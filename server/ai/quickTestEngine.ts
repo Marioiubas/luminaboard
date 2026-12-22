@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
+import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { runConfiguredJsonAI } from './providerRunner';
 import { QUICK_TEST_PROMPT } from '../prompts/liveLesson';
 
@@ -116,8 +117,13 @@ export function offlineQuickTest(notes: string[], count: number, rand: () => num
   return out;
 }
 
-export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArtifact> {
-  const count = Math.max(1, Math.min(15, Math.round(req.questionCount || 5)));
+const questionCount = (req: QuickTestRequest) => Math.max(1, Math.min(15, Math.round(req.questionCount || 5)));
+
+/**
+ * What the AI is asked. Before anything has been taught, a topic the teacher named or the chapter
+ * the lesson is about is enough: «κάνε ένα τεστ για τον νόμο του Ohm» at the start of the hour.
+ */
+export function quickTestPrompt(req: QuickTestRequest, lesson?: LessonChapter | null): { prompt: string; taught: boolean; about?: string } {
   const material = [
     req.notes ? `LESSON NOTES:\n${req.notes}` : '',
     req.slideText ? `ON THE SLIDE:\n${req.slideText}` : '',
@@ -125,18 +131,26 @@ export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArti
   ]
     .filter(Boolean)
     .join('\n\n');
-  if (!material.trim()) throw new Error('Nothing has been taught yet. Teach for a bit, then ask for a quick test.');
+  const taught = Boolean(material.trim());
+  const about = req.topic?.trim() || (!taught && lesson ? lessonTitle(lesson) : undefined);
+  if (!taught && !about) throw new Error('Nothing has been taught yet. Teach for a bit, then ask for a quick test.');
 
-  const userPrompt = [
+  const prompt = [
     req.subject ? `Subject: ${req.subject}` : '',
     req.roomTitle ? `Class: ${req.roomTitle}` : '',
-    req.topic ? `Focus on: ${req.topic}` : '',
-    `Questions: ${count}`,
+    about ? `Focus on: ${about}` : '',
+    `Questions: ${questionCount(req)}`,
     '',
-    material,
+    taught ? material : 'NO LESSON MATERIAL YET: nothing has been said or written. Test the topic above from standard school knowledge.',
   ]
     .filter((l, i) => l || i > 3)
     .join('\n');
+  return { prompt, taught, about };
+}
+
+export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArtifact> {
+  const count = questionCount(req);
+  const { prompt: userPrompt, taught, about } = quickTestPrompt(req, currentAIContext()?.lesson);
 
   const ai = await runConfiguredJsonAI({
     systemPrompt: QUICK_TEST_SYSTEM_PROMPT,
@@ -178,11 +192,11 @@ export async function generateQuickTest(req: QuickTestRequest): Promise<QuizArti
     liveOnStudents: false,
     sourceSummary:
       currentAIContext()?.language === 'el'
-        ? req.topic
-          ? `Γρήγορο τεστ για «${req.topic}», από αυτό το μάθημα.`
+        ? about
+          ? `Γρήγορο τεστ για «${about}»${taught ? ', από αυτό το μάθημα' : ''}.`
           : 'Γρήγορο τεστ από αυτό το μάθημα.'
-        : req.topic
-          ? `Quick test on ${req.topic}, from this lesson.`
+        : about
+          ? `Quick test on ${about}${taught ? ', from this lesson' : ''}.`
           : 'Quick test from this lesson.',
     questions,
     revealed: false,

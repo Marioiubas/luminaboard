@@ -2257,7 +2257,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
         const delivery: QuizDelivery = a.delivery || quizDelivery;
+        // A topic the teacher names, or the lesson's chapter, is enough before anything was taught.
         const hasMaterial =
+          Boolean(a.topic || roomState.lesson) ||
           (roomState.liveNotes?.doc.sections.length || 0) > 0 ||
           roomState.transcript.some((seg) => seg.speaker === 'teacher') ||
           currentPage.elements.some((el) => el.kind === 'text');
