@@ -381,6 +381,30 @@ export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> &
   );
 };
 
+/** One of many: a list that opens, for more options than fit in a row. */
+export function Pick<T extends string>({ label, value, groups, onChange }: { label: string; value: T; groups: Array<{ label?: string; options: Array<{ id: T; label: string }> }>; onChange: (v: T) => void }) {
+  const all = groups.flatMap((g) => g.options);
+  useVoice({
+    name: label,
+    kind: 'choice',
+    value: all.find((o) => o.id === value)?.label ?? '',
+    options: all.map((o) => o.label),
+    set: (said: string) => {
+      const o = all.find((x) => x.label === said);
+      if (o) onChange(o.id);
+    },
+  });
+  const line = (o: { id: T; label: string }) => <option key={o.id} value={o.id}>{o.label}</option>;
+  return (
+    <label className="block text-xs font-medium text-slate-700">
+      {label}
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)} className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        {groups.map((g, i) => (g.label ? <optgroup key={i} label={g.label}>{g.options.map(line)}</optgroup> : g.options.map(line)))}
+      </select>
+    </label>
+  );
+}
+
 /** A button of an experiment with a look of its own. */
 export const Press: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = (props) => {
   const ref = useRef<HTMLButtonElement>(null);

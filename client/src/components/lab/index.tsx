@@ -10,6 +10,7 @@ const maths = () => import('./maths');
 const chemistry = () => import('./chemistry');
 const biology = () => import('./biology');
 const informatics = () => import('./informatics');
+const glossa = () => import('./glossa');
 const physics2 = () => import('./physics2');
 const maths2 = () => import('./maths2');
 const chemistry2 = () => import('./chemistry2');
@@ -45,7 +46,7 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   dna: one(biology, (m) => m.DnaLab),
   culture: one(biology, (m) => m.CultureLab),
   selection: one(biology, (m) => m.SelectionLab),
-  glossa: one(informatics, (m) => m.GlossaLab),
+  glossa: one(glossa, (m) => m.GlossaLab),
   sorting: one(informatics, (m) => m.SortingLab),
   search: one(informatics, (m) => m.SearchLab),
   stack: one(informatics, (m) => m.StackLab),

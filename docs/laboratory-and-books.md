@@ -42,6 +42,21 @@ line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then ope
 - By voice: tool `study_function`. «Κάνε μελέτη της χι επί λογάριθμο χι» needs no AI (`server/ai/spokenFormula.ts`); a
   sentence that can be read in two ways («χι συν ένα δια χι») goes to the planner.
 
+### ΓΛΩΣΣΑ workbench
+
+`glossa` runs programs in the teaching language of Πληροφορική Γ΄ and goes through them one command at a time.
+
+- `shared/lab/glossa.ts` keeps an event for every command: its line, what it changed, what its condition came to. Steps,
+  stops (press a line's number) and the variables of whatever is running are read from those events.
+- The value table can be filled in by hand and checked, as on the exam paper.
+- `shared/lab/glossaLint.ts` finds mistakes by reading: undeclared names, a loop nothing ends, `/` into an ΑΚΕΡΑΙΑ, input
+  or output inside a function.
+- 18 exercises (`shared/lab/glossaTasks.ts`), written by us. `POST /api/lab/glossa/check` runs the program on the
+  example, on corner cases and on fresh random values, next to our own solution (`server/lab/glossaJudge.ts`). No AI. Words
+  written in front of a value do not matter; values and asked-for messages do. A failed hidden test says what kind of
+  values it had, not the values. The solutions never reach the browser, but this repository is public.
+- `tests/glossaWorkbench.test.ts` compares every solution with answers worked out separately in JavaScript.
+
 ### Simulations written as data
 
 The economics experiments and everything in the Simulation studio are not screens but descriptions (`SimSpec`,

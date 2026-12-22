@@ -67,6 +67,7 @@ import { testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
+import { judgeGlossa } from './lab/glossaJudge';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -422,6 +423,15 @@ app.post('/api/ai/simulation', aiRateLimiter, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t build the simulation.' });
   }
+});
+
+/** Marks a program in ΓΛΩΣΣΑ on values the student does not see. Runs nothing but our interpreter. */
+app.post('/api/lab/glossa/check', (req, res) => {
+  const body = (req.body || {}) as { task?: unknown; code?: unknown };
+  if (typeof body.task !== 'string' || typeof body.code !== 'string' || body.code.length > 5000) return res.status(400).json({ error: 'There is no program to check.' });
+  const mark = judgeGlossa(body.task, body.code);
+  if (!mark) return res.status(404).json({ error: 'This exercise doesn’t exist.' });
+  res.json(mark);
 });
 
 /** Lays out a diagram description without AI (ready-made diagrams, edits, tests). */

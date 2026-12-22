@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => {
   const errors = [];
   const open = async (size, lang = 'el') => {
     const ctx = await browser.newContext({ ...size, locale: lang });
-    await ctx.addInitScript((l) => localStorage.setItem('lumina_lang', l), lang);
+    await ctx.addInitScript((l) => localStorage.setItem('lumina.lang', l), lang);
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
     p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text().slice(0, 200)));
