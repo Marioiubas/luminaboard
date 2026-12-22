@@ -38,7 +38,8 @@ description is what Lumina writes when a teacher says «φτιάξε μια πρ
   and about twenty functions.
 - `buildSim` (`shared/sim/model.ts`) refuses a description whose units do not agree, that gives something other than a
   number at the ends of its sliders, that moves too fast for the solver, or whose own law does not hold
-  (e.g. energy + heat = starting energy). The browser checks again what the server sends.
+  (e.g. energy + heat = starting energy), or that turns units by hand (`f/100` with f in %: units and laws still fit, but
+  the number is a hundred times off; the first live check found this in 4 of 9 answers). The browser checks again what the server sends.
 - From the AI (`server/ai/simulationEngine.ts`, `POST /api/ai/simulation`): a refused description goes back once with
   the list of mistakes. If the second is wrong too, the teacher is told so and nothing opens.
 - **What the checks cannot see:** a formula with the right units and the wrong idea. That is why the formulas are listed

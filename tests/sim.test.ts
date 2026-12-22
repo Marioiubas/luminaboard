@@ -109,6 +109,33 @@ test('a wrong model is refused, with the reason', () => {
   for (const junk of [null, 3, 'x', [], { title: 'x', params: 'y' }, { title: 'x', params: [null] }]) problems(junk);
 });
 
+test('units turned by hand are refused: slips the live AI really made', () => {
+  const fine = (spec: unknown) => { const b = buildSim(spec); assert.ok(b.ok, b.ok ? '' : b.problems.join('; ')); };
+  // Units fit and the laws hold in all of these, yet the numbers are a hundred times off.
+  const share = (expr: string) => damped({ outputs: [{ id: 'E', name: 'E', unit: '%', expr }] });
+  assert.match(problems(share('100*x/A')), /by hand with 100/);
+  fine(share('x/A'));
+  const drawn = (y: string) => damped({ views: [{ kind: 'scene', x: ['-1', '1'], y: ['-1', '1'], items: [{ kind: 'box', x: '0', y, w: '0.2', h: '0.1' }] }] });
+  assert.match(problems(drawn('A/100')), /A by hand/);
+  fine(drawn('A/2'));
+  const decay = (start: string, total: string) => ({
+    title: 'Διάσπαση', params: [{ id: 'T', name: 'T', unit: 's', value: 2, min: 1, max: 6 }], time: { max: 12 },
+    state: [{ id: 'N', name: 'N', unit: '%', start, rate: '-ln(2)/T*N' }, { id: 'M', name: 'M', unit: '%', start: '0', rate: 'ln(2)/T*N' }],
+    outputs: [{ id: 'n', name: 'n', unit: '%', expr: 'N' }], views: [{ kind: 'time', y: { name: 'N', unit: '%' }, curves: [{ expr: 'N' }] }],
+    checks: [{ name: 'σύνολο', expr: 'N + M', equals: total }],
+  });
+  assert.match(problems(decay('100', '100')), /10000 %/);
+  fine(decay('1', '1'));
+  const slow = (start: string) => ({
+    title: 'Εκτόξευση', params: [{ id: 'f', name: 'f', unit: '%', value: 100, min: 50, max: 150 }], consts: [{ id: 'u', name: 'u', unit: 'm/s^2', value: 9 }, { id: 'vc', name: 'vc', unit: 'm/s', value: 7 }], time: { max: 1 },
+    state: [{ id: 'v', name: 'v', unit: 'm/s', start, rate: '-u' }], outputs: [{ id: 'V', name: 'V', unit: 'm/s', expr: 'v' }], views: [{ kind: 'time', y: { name: 'v', unit: 'm/s' }, curves: [{ expr: 'v' }] }],
+  });
+  assert.match(problems(slow('(f/100)*vc')), /f by hand/);
+  fine(slow('f*vc'));
+  const built = buildSim(slow('f*vc'));
+  assert.equal(built.ok && built.model.spec.consts![0].unit, 'm/s²', 'units are shown as in the books');
+});
+
 test('without damping the energy check holds', () => {
   const s = damped({ checks: [{ name: 'Διατήρηση ενέργειας', expr: 'E' }] });
   s.params[2] = { id: 'b', name: 'b', unit: 'kg/s', value: 0, min: 0, max: 1e-9 };
