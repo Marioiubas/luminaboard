@@ -266,6 +266,20 @@ async function run(lang) {
   check(P('Look-up chips name the new look-ups'), (EL ? /τα αποτελέσματα της ψηφοφορίας.*τον χρόνο του μαθήματος/ : /the poll results.*the lesson clock/).test(tt.replace(/\n/g, ' ')), one(tt));
   await teacher.screenshot({ path: path.join(OUT, `${lang}-5-lookup.png`) });
 
+  // 8. Not scripted: the server's own rules answer these at once, with no AI.
+  socks[0].send(JSON.stringify({ type: 'qa:ask', text: EL ? 'Γιατί βγαίνει 2x;' : 'Why is it 2x?', anonymous: false }));
+  await until((s) => (s.questions || []).length > 0);
+  await say(EL ? 'απάντησα στη Μαρία' : 'I answered Maria');
+  st = await until((s) => (s.questions || []).some((x) => x.answered));
+  check(P('“I answered Maria” marks her question as answered'), (st.questions || []).length === 1 && st.questions[0].answered, JSON.stringify(st.questions || []).slice(0, 120));
+  await say(EL ? 'σχεδίασε ένα τρίγωνο με πλευρές τρία τέσσερα πέντε' : 'draw a triangle with sides three four five');
+  st = await until((s) => pageOf(s).elements.some((e) => e.kind === 'diagram'));
+  const tri = pageOf(st).elements.find((e) => e.kind === 'diagram');
+  const legs = ((tri && tri.layout && tri.layout.prims) || []).filter((p) => p.t === 'line').map((p) => Math.hypot(p.x2 - p.x1, p.y2 - p.y1)).sort((x, y) => x - y);
+  check(P('a 3-4-5 triangle has those proportions'), legs.length === 3 && Math.abs(legs[0] / legs[2] - 0.6) < 0.01 && Math.abs(legs[1] / legs[2] - 0.8) < 0.01, legs.map(Math.round).join(' ') || JSON.stringify(tri || null).slice(0, 160));
+  await wait(700);
+  await teacher.screenshot({ path: path.join(OUT, `${lang}-6-triangle.png`) });
+
   check(P('No page errors'), errors.length === 0, errors.join(' | ').slice(0, 300));
   socks.forEach((s) => s.close());
   tws.close();

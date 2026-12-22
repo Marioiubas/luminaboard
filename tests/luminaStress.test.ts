@@ -116,3 +116,39 @@ test('a broken AI answer is recognised as such, and long replies end at a word',
   assert.ok((long.reply || '').length <= 420);
   assert.match(long.reply || '', /λέξη…$/);
 });
+
+test('«απάντησα στη Μαρία» ticks off her open question, and only when it is clear which', async () => {
+  const { answeredQuestion } = await import('../server/ai/voiceCommandEngine');
+  const q = (id: string, authorName: string, more = {}) => ({ id, authorName, clientId: `c-${id}`, anonymous: false, text: 'Γιατί;', upvotes: 0, upvotedBy: [], answered: false, pinned: false, createdAt: 1, ...more });
+  const room = (questions: unknown[], names: string[] = []) => ({ questions, students: names.map((name) => ({ name, clientId: name, online: true })) }) as never;
+  const hers = room([q('a', 'Μαρία Ιωάννου'), q('b', 'Νίκος Παππάς')], ['Μαρία Ιωάννου', 'Νίκος Παππάς', 'Μαρίνα Λέκκα']);
+  const id = (said: string, r = hers) => (answeredQuestion(said, r) as { questionId?: string } | null)?.questionId;
+  for (const said of ['απάντησα στη Μαρία', 'απαντησα στη μαρια', 'απάντησα στην ερώτηση της Μαρίας', 'η ερώτηση της Μαρίας απαντήθηκε', 'I answered Maria’s question'.replace('Maria', 'Μαρία')]) assert.equal(id(said), 'a', said);
+  assert.equal(id('απάντησα στον Νίκο'), 'b');
+  assert.equal(id('I answered Maria', room([q('m', 'Maria Jones')])), 'm');
+  assert.equal(id("I've answered Maria's question", room([q('m', 'Maria Jones')])), 'm');
+  // Not clear, or nothing to tick off: left to the planner.
+  assert.equal(id('απάντησα στη Μαρία', room([q('a', 'Μαρία Ι.'), q('c', 'Μαρία Ι.')])), undefined);
+  assert.equal(id('απάντησα στη Μαρία', room([q('a', 'Μαρία Ι.'), q('c', 'Μαρία Κ.')])), undefined);
+  assert.equal(id('απάντησα στη Μαρία', room([q('a', 'Μαρία', { answered: true })])), undefined);
+  assert.equal(id('απάντησα στη Μαρία', room([q('a', 'Μαρία', { anonymous: true })])), undefined, 'a name would give away who asked');
+  assert.equal(id('απάντησα στη Μαρία', room([q('a', 'Μαρίνα Λέκκα')], ['Μαρία Ιωάννου', 'Μαρίνα Λέκκα'])), undefined);
+  assert.equal(id('απάντησα σε όλους'), undefined);
+});
+
+test('a reply never claims something was recorded when nothing was', async () => {
+  const { claimsUndoneWork } = await import('../server/ai/voiceCommandEngine');
+  const answer = (reply: string) => [{ kind: 'answer' as const, reply }];
+  assert.equal(claimsUndoneWork('απάντησα στη Μαρία', answer('Καταγράφηκε ότι απαντήσατε στη Μαρία.')), true);
+  assert.equal(claimsUndoneWork('I answered Maria', answer('Noted, you answered Maria.')), true);
+  assert.equal(claimsUndoneWork('απάντησα στη Μαρία', [{ kind: 'qa_answered', target: 'q1' }]), false);
+  assert.equal(claimsUndoneWork('τι ρώτησε η Μαρία', answer('Σημειώθηκε μία ερώτηση για το ύψος.')), false);
+  assert.equal(claimsUndoneWork('έστειλες το κουίζ', answer('Αποθηκεύτηκε, αλλά δεν στάλθηκε ακόμη.')), false);
+  assert.equal(claimsUndoneWork('πόσοι είναι εδώ', answer('Είναι 12 μαθητές.')), false);
+});
+
+test('a definition request is told apart from a formula request', async () => {
+  const { asksForDefinition } = await import('../server/ai/voiceCommandEngine');
+  for (const t of ['γράψε τον ορισμό της ορμής', 'γράψε μου τον ορισμό της ταχύτητας', 'write a definition of inertia', 'define momentum on the board']) assert.equal(asksForDefinition(t), true, t);
+  for (const t of ['γράψε τον τύπο της ορμής', 'γράψε το ορισμένο ολοκλήρωμα του χι', 'write a definite integral']) assert.equal(asksForDefinition(t), false, t);
+});

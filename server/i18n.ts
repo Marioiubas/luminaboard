@@ -74,6 +74,7 @@ const EL_EXACT: Record<string, string> = {
   'Changing a diagram in words needs an AI key.': 'Για να αλλάξει ένα διάγραμμα με λόγια χρειάζεται κλειδί AI.',
   'Drawing that needs an AI key. Pick one of the ready-made diagrams instead.':
     'Για αυτό το σχέδιο χρειάζεται κλειδί AI. Διαλέξτε ένα από τα έτοιμα διαγράμματα.',
+  'I haven’t changed anything. Tell me what to mark or write.': 'Δεν άλλαξα τίποτα. Πείτε μου τι να σημειώσω ή να γράψω.',
   'I couldn’t tell what to draw.': 'Δεν κατάλαβα τι να σχεδιάσω.',
   'Describe the diagram you want.': 'Περιγράψτε το διάγραμμα που θέλετε.',
   'That diagram description isn’t valid.': 'Η περιγραφή του διαγράμματος δεν είναι έγκυρη.',
@@ -227,6 +228,7 @@ const EL_TEMPLATES: Array<[string, string]> = [
     '{school} has used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.',
     'Το {school} εξάντλησε το σημερινό όριο AI. Ανανεώνεται τα μεσάνυχτα (UTC). Τα εργαλεία του πίνακα συνεχίζουν να λειτουργούν· το AI επιστρέφει αύριο.',
   ],
+  ['No triangle has sides {sides}: two sides together must be longer than the third.', 'Δεν υπάρχει τρίγωνο με πλευρές {sides}: δύο πλευρές μαζί πρέπει να ξεπερνούν την τρίτη.'],
   // Phase 15
   ['I don’t know the unit “{u}”.', 'Δεν γνωρίζω τη μονάδα «{u}».'],
   ['“{a}” and “{b}” measure different things.', 'Τα «{a}» και «{b}» μετρούν διαφορετικά μεγέθη.'],

@@ -4,6 +4,8 @@ import { currentAIContext } from '../aiContext';
 import { layoutDiagram } from '../../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../../shared/diagram/sanitize';
 import { findDiagramPreset, graphFromFormula } from '../../shared/diagram/presets';
+import { isTriangle, triangleSides, triangleSpec } from '../../shared/diagram/triangles';
+import { foldedWithDigits } from './spokenNumbers';
 import type { DiagramLayout, DiagramSpec } from '../../shared/diagram/types';
 
 export interface DiagramResult {
@@ -42,6 +44,13 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
 
   const previous = req.previous ? sanitizeDiagramSpec(req.previous) : null;
   if (!previous) {
+    // Three given sides have one right drawing: worked out here, not left to the AI.
+    const sides = triangleSides(foldedWithDigits(request));
+    if (sides && !isTriangle(sides)) {
+      return done({ spec: null, layout: null, reply: `No triangle has sides ${sides.join(', ')}: two sides together must be longer than the third.`, source: 'preset', providerUsed: null });
+    }
+    const triangle = sides && layoutSpec(triangleSpec(sides, lang), lang);
+    if (triangle) return done({ ...triangle, source: 'preset', providerUsed: null });
     const plotted = graphFromFormula(request);
     if (plotted) {
       const out = layoutSpec(plotted, lang);
