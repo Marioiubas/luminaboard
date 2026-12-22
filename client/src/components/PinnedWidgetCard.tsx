@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AIArtifact,
   BOARD_HEIGHT,
@@ -6,6 +7,7 @@ import {
   PinnedWidget,
   QuizAggregatedResults,
   QuizSubmission,
+  SyncedState,
   UserRole,
 } from '@shared/types';
 import { AnimationArtifactView } from './artifacts/AnimationArtifactView';
@@ -13,7 +15,7 @@ import { DashboardArtifactView } from './artifacts/LazyDashboard';
 import { NotesArtifactView } from './artifacts/NotesArtifactView';
 import { QuizArtifactView } from './artifacts/QuizArtifactView';
 import { getToolkit } from './toolkits/toolkitRegistry';
-import { GripHorizontal, Layers, Maximize2, PinOff } from 'lucide-react';
+import { GripHorizontal, Layers, Maximize2, Minimize2, PinOff } from 'lucide-react';
 import { t } from '../i18n';
 
 interface PinnedWidgetCardProps {
@@ -23,17 +25,21 @@ interface PinnedWidgetCardProps {
   scale: number;
   drawOverMode: boolean;
   syncMode: 'follow_teacher' | 'student_sandbox';
-  syncedState?: Record<string, number | boolean>;
+  syncedState?: SyncedState;
   quizResults?: QuizAggregatedResults;
   myQuizSubmission?: QuizSubmission;
   onlineStudentCount: number;
   onUpdateWidget?: (patch: Partial<Pick<PinnedWidget, 'x' | 'y' | 'width' | 'height'>>) => void;
   onUnpin?: () => void;
   onExpand: () => void;
-  onSyncStateChange?: (state: Record<string, number | boolean>) => void;
+  onSyncStateChange?: (state: SyncedState) => void;
   onSubmitQuiz?: (answers: number[]) => void;
   onToggleQuizReveal?: (revealed: boolean) => void;
 }
+
+/** Opens a pinned experiment in full view from anywhere on the screen; the card keeps its settings. */
+const OPEN_LAB = 'lumina:open-lab';
+export const openPinnedLab = (widgetId: string) => window.dispatchEvent(new CustomEvent(OPEN_LAB, { detail: widgetId }));
 
 export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   widget,
@@ -106,6 +112,33 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   const isSubjectWidget = Boolean(toolkit);
   const ToolkitComponent = toolkit?.Component;
   const accentDotClass = toolkit?.accentDot || 'bg-indigo-600';
+  const isLab = Boolean(widget.widgetKind?.startsWith('lab:'));
+  // An experiment: the teacher's settings go to the class; a student follows them, or plays alone.
+  const following = isLab && role === 'student' && syncMode === 'follow_teacher';
+  const mine = useRef<SyncedState | undefined>(undefined);
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    if (!isLab) return;
+    const open = (e: Event) => (e as CustomEvent<string>).detail === widget.id && setBig(true);
+    window.addEventListener(OPEN_LAB, open);
+    return () => window.removeEventListener(OPEN_LAB, open);
+  }, [isLab, widget.id]);
+  useEffect(() => {
+    if (!big) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setBig(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [big]);
+  const labScreen = isLab && ToolkitComponent && (
+    <ToolkitComponent
+      state={following ? syncedState : mine.current ?? syncedState}
+      onState={(next) => {
+        mine.current = next;
+        if (role === 'teacher') onSyncStateChange?.(next);
+      }}
+      following={following}
+    />
+  );
   const titleText = toolkit?.title || artifact?.title || t('Pinned Widget');
 
   return (
@@ -151,6 +184,21 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">
+          {isLab && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setBig(true);
+              }}
+              title={t('Open full view')}
+              aria-label={t('Open full view')}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          )}
           {artifact && (
             <button
               type="button"
@@ -188,7 +236,25 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
           isSubjectWidget ? '' : 'p-3'
         }`}
       >
-        {ToolkitComponent && <ToolkitComponent />}
+        {ToolkitComponent && !isLab && <ToolkitComponent />}
+        {!big && labScreen}
+        {big &&
+          createPortal(
+            <div role="dialog" aria-modal="true" aria-label={titleText} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-[70] flex flex-col bg-white">
+              <div className="flex h-12 flex-shrink-0 items-center gap-2 border-b border-slate-200 px-3">
+                <span className={`h-2 w-2 flex-shrink-0 rounded-full ${accentDotClass}`} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{titleText}</span>
+                <button type="button" autoFocus onClick={() => setBig(false)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  {t('Back to the board')}
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto max-w-5xl">{labScreen}</div>
+              </div>
+            </div>,
+            document.body
+          )}
         {(!widget.widgetKind || widget.widgetKind === 'artifact') && artifact?.kind === 'dashboard' && (
           <DashboardArtifactView
             artifact={artifact}

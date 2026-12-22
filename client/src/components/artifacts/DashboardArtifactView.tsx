@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { DashboardArtifact, DashboardChart } from '@shared/types';
+import { DashboardArtifact, DashboardChart, SyncedState } from '@shared/types';
 import { evaluateSafeMath } from '../../utils/safeMath';
 import {
   Area,
@@ -26,9 +26,9 @@ import { t } from '../../i18n';
 interface DashboardArtifactViewProps {
   artifact: DashboardArtifact;
   syncMode?: 'follow_teacher' | 'student_sandbox';
-  syncedState?: Record<string, number | boolean>;
+  syncedState?: SyncedState;
   canEditSync?: boolean;
-  onSyncStateChange?: (next: Record<string, number | boolean>) => void;
+  onSyncStateChange?: (next: SyncedState) => void;
   compact?: boolean;
 }
 

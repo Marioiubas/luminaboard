@@ -1,0 +1,475 @@
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
+import type { SyncedState } from '@shared/types';
+import { getLang, t as tr } from '../../i18n';
+
+/**
+ * What every experiment is built from: its settings (kept in step with the class when it is on a
+ * live board), a clock, sliders, read-outs and a graph.
+ */
+export interface LabProps {
+  /** Settings shared with the class, when the experiment is on a live board. */
+  state?: SyncedState;
+  onState?: (next: SyncedState) => void;
+  /** A student who follows the teacher's settings. */
+  following?: boolean;
+}
+
+export type Values = Record<string, number | boolean | string>;
+
+export const C = {
+  indigo: '#4f46e5',
+  rose: '#e11d48',
+  green: '#047857',
+  amber: '#d97706',
+  sky: '#0284c7',
+  violet: '#7c3aed',
+  ink: '#0f172a',
+  soft: '#475569',
+  line: '#cbd5e1',
+  grid: '#e2e8f0',
+  paper: '#f8fafc',
+};
+
+/** Greek school books write speed as υ. */
+export const V = getLang() === 'el' ? 'υ' : 'v';
+
+const LOCALE = getLang() === 'el' ? 'el-GR' : 'en-GB';
+export function num(n: number, digits = 2): string {
+  if (!Number.isFinite(n)) return '—';
+  const big = Math.abs(n) >= 1e6 || (n !== 0 && Math.abs(n) < 10 ** -digits / 2);
+  if (big && n !== 0) {
+    const e = Math.floor(Math.log10(Math.abs(n)));
+    return `${(n / 10 ** e).toLocaleString(LOCALE, { maximumFractionDigits: 2 })}·10${sup(e)}`;
+  }
+  return (Object.is(n, -0) ? 0 : n).toLocaleString(LOCALE, { maximumFractionDigits: digits, useGrouping: Math.abs(n) >= 10000 });
+}
+export const sup = (n: number): string => [...String(n)].map((c) => (c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)])).join('');
+export const sub = (s: string): string => s.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)]);
+
+type Wide<D> = { [K in keyof D]: D[K] extends boolean ? boolean : D[K] extends number ? number : string };
+
+/** The experiment's settings and how to change them. */
+export function useLab<D extends Values>(props: LabProps, start: D): { v: Wide<D>; set: (patch: Partial<Wide<D>>) => void; locked: boolean } {
+  type T = Wide<D>;
+  const defaults = start as unknown as T;
+  const [own, setOwn] = useState<Partial<T>>(() => ({ ...props.state }) as Partial<T>);
+  const following = Boolean(props.following);
+  const latest = useRef(own);
+  latest.current = own;
+  const send = useRef(props.onState);
+  send.current = props.onState;
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    // Leaving with a change not sent yet: the class still gets the last setting.
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      send.current?.(latest.current as SyncedState);
+    }
+  }, []);
+  const teachers = useRef(props.state);
+  teachers.current = props.state;
+  const was = useRef(following);
+  useEffect(() => {
+    // Free to play alone now: go on from where the teacher was.
+    if (was.current && !following) {
+      latest.current = { ...teachers.current } as Partial<T>;
+      setOwn(latest.current);
+    }
+    was.current = following;
+  }, [following]);
+  const set = useCallback(
+    (patch: Partial<T>) => {
+      if (following) return;
+      latest.current = { ...latest.current, ...patch };
+      setOwn(latest.current);
+      if (send.current && timer.current === null) {
+        timer.current = window.setTimeout(() => {
+          timer.current = null;
+          send.current?.(latest.current as SyncedState);
+        }, 90);
+      }
+    },
+    [following]
+  );
+  const source = following ? (props.state as Partial<T> | undefined) : own;
+  const v = useMemo(() => {
+    const out = { ...defaults };
+    // Only settings this experiment knows, of the kind it expects.
+    for (const k of Object.keys(defaults) as Array<keyof T>) {
+      const x = source?.[k];
+      if (typeof x === typeof defaults[k] && (typeof x !== 'number' || Number.isFinite(x))) out[k] = x as T[keyof T];
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source]);
+  return { v, set, locked: following };
+}
+
+export interface ClockValues extends Values { playing: boolean; t: number }
+
+/** Seconds since the start, running while `playing`. Stops at `max`. */
+export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: number }) => void, opts: { max?: number; speed?: number } = {}) {
+  const [t, setT] = useState(v.t);
+  const now = useRef(v.t);
+  const { max = Infinity, speed = 1 } = opts;
+  const lim = useRef({ max, speed });
+  lim.current = { max, speed };
+  const setRef = useRef(set);
+  setRef.current = set;
+  useEffect(() => {
+    now.current = v.t;
+    setT(v.t);
+    if (!v.playing) return;
+    let last = performance.now();
+    let raf = requestAnimationFrame(function step(at) {
+      now.current = Math.min(lim.current.max, now.current + (Math.min(100, at - last) / 1000) * lim.current.speed);
+      last = at;
+      setT(now.current);
+      if (now.current >= lim.current.max) setRef.current({ playing: false, t: now.current });
+      else raf = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [v.playing, v.t]);
+  return {
+    t: Math.min(t, max),
+    toggle: () => (v.playing ? set({ playing: false, t: now.current }) : set({ playing: true, t: now.current >= max ? 0 : now.current })),
+    reset: () => set({ playing: false, t: 0 }),
+  };
+}
+
+/** Runs `step` every frame while mounted and visible. */
+export function useFrames(step: (dt: number) => void, on = true) {
+  const f = useRef(step);
+  f.current = step;
+  useEffect(() => {
+    if (!on) return;
+    let last = performance.now();
+    let raf = requestAnimationFrame(function tick(at) {
+      f.current(Math.min(50, at - last) / 1000);
+      last = at;
+      raf = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+}
+
+/* ---------- Layout ---------- */
+
+/** How much larger letters must be drawn because the picture is shown small (a phone, a small card). */
+const TextScale = createContext(1);
+/** A letter size inside a Stage, in its own units; it grows as the picture shrinks. */
+export const ft = (n: number) => ({ style: { fontSize: `calc(${n}px * var(--lab-text, 1))` } });
+export const plotPad = (k: number) => ({ l: 40 * (1 + (k - 1) * 0.8), r: 14, t: 14 * (1 + (k - 1) * 0.4), b: 28 * k });
+
+export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactNode; readouts?: React.ReactNode; locked?: boolean; note?: React.ReactNode }> = ({ stage, controls, readouts, locked, note }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(true);
+  // On a phone the picture stays in view while its sliders are moved, unless it is too tall for that.
+  const [pin, setPin] = useState(false);
+  useEffect(() => {
+    if (!box.current) return;
+    const ro = new ResizeObserver(() => {
+      setWide((box.current?.clientWidth ?? 0) >= 540);
+      setPin((picture.current?.offsetHeight ?? Infinity) < window.innerHeight * 0.45);
+    });
+    ro.observe(box.current);
+    if (picture.current) ro.observe(picture.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={box} className={`flex min-h-full gap-3 p-3 ${wide ? 'flex-row' : 'flex-col'}`} data-lab-frame>
+      <div className={wide ? 'sticky top-[calc(var(--lab-top,0px)+12px)] min-w-0 flex-1 space-y-2.5 self-start' : 'contents'}>
+        <div ref={picture} className={wide ? 'space-y-2.5' : `space-y-2.5 ${pin ? 'sticky top-[var(--lab-top,0px)] z-10 -mx-3 -mt-3 bg-white px-3 pb-1 pt-3' : ''}`}>{stage}</div>
+        {note && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
+      </div>
+      <div className={`flex-shrink-0 space-y-3 ${wide ? 'w-[200px] lg:w-[230px]' : 'w-full'}`}>
+        {locked && <p className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-medium text-indigo-800">{tr('You are following your teacher’s settings.')}</p>}
+        <fieldset disabled={locked} className="space-y-3 disabled:opacity-80">{controls}</fieldset>
+        {readouts && <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1" data-lab-readouts>{readouts}</dl>}
+      </div>
+    </div>
+  );
+};
+
+export const Stage: React.FC<{ w: number; h: number; label: string; children: React.ReactNode; className?: string; onPointer?: (x: number, y: number, k: number) => void }> = ({ w, h, label, children, className = '', onPointer }) => {
+  const svg = useRef<SVGSVGElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    if (!svg.current) return;
+    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setK(Math.round(Math.min(1.7, Math.max(1, (w * 0.83) / e.contentRect.width)) * 20) / 20));
+    ro.observe(svg.current);
+    return () => ro.disconnect();
+  }, [w]);
+  const at = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!onPointer || !(e.buttons & 1)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    onPointer(((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h, k);
+  };
+  return (
+    <svg
+      ref={svg}
+      viewBox={`0 0 ${w} ${h}`}
+      role="img"
+      aria-label={label}
+      onPointerDown={at}
+      onPointerMove={at}
+      className={`block w-full rounded-xl border border-slate-200 bg-white ${onPointer ? 'cursor-crosshair touch-pan-y' : ''} ${className}`}
+      style={{ fontFamily: 'inherit', ['--lab-text' as string]: k }}
+    >
+      <TextScale.Provider value={k}>{children}</TextScale.Provider>
+    </svg>
+  );
+};
+
+/* ---------- Controls ---------- */
+
+export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; digits?: number; onChange: (n: number) => void; show?: string }> = ({ label, value, min, max, step = 1, unit, digits, onChange, show }) => {
+  const id = useId();
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={id} className="text-xs font-medium text-slate-700">{label}</label>
+        <output htmlFor={id} className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-slate-900">{show ?? `${num(value, digits ?? (step < 0.1 ? 2 : step < 1 ? 1 : 0))}${unit ? ` ${unit}` : ''}`}</output>
+      </div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="mt-1 h-5 w-full cursor-pointer accent-indigo-600 disabled:cursor-default" />
+    </div>
+  );
+};
+
+export function Choice<T extends string>({ label, value, options, onChange }: { label?: string; value: T; options: Array<{ id: T; label: string }>; onChange: (v: T) => void }) {
+  return (
+    <div>
+      {label && <div className="mb-1 text-xs font-medium text-slate-700">{label}</div>}
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={`min-h-[30px] rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              value === o.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export const Check: React.FC<{ label: string; value: boolean; onChange: (b: boolean) => void }> = ({ label, value, onChange }) => (
+  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+    <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-indigo-600" />
+    {label}
+  </label>
+);
+
+export const LabButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }> = ({ primary, className = '', ...rest }) => (
+  <button
+    type="button"
+    {...rest}
+    className={`inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+      primary ? 'bg-indigo-600 text-white hover:bg-indigo-700' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+    } ${className}`}
+  />
+);
+
+export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset: () => void; t?: number; unit?: string; children?: React.ReactNode }> = ({ playing, onToggle, onReset, t, unit = 's', children }) => (
+  <div className="flex items-center gap-1.5">
+    <LabButton primary onClick={onToggle} className="flex-1">
+      {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+      {playing ? tr('Pause') : tr('Start')}
+    </LabButton>
+    <LabButton onClick={onReset} aria-label={tr('Start over')} title={tr('Start over')} className="w-9 px-0">
+      <RotateCcw className="h-3.5 w-3.5" />
+    </LabButton>
+    {children}
+    {t !== undefined && <span className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
+  </div>
+);
+
+export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => (
+  <div className="flex items-baseline justify-between gap-3 py-1.5">
+    <dt className="text-[11px] leading-tight text-slate-600">{k}</dt>
+    <dd className="text-right font-mono text-xs font-semibold tabular-nums" style={{ color: tone ? C[tone] : C.ink }}>{children}</dd>
+  </div>
+);
+
+/* ---------- Drawing ---------- */
+
+export const Arrow: React.FC<{ x: number; y: number; dx: number; dy: number; color: string; label?: string; width?: number; dash?: boolean; shift?: [number, number] }> = ({ x, y, dx, dy, color, label, width = 2.5, dash, shift }) => {
+  const len = Math.hypot(dx, dy);
+  if (len < 3) return null;
+  const ux = dx / len;
+  const uy = dy / len;
+  const head = Math.min(9, len * 0.45);
+  const ex = x + dx;
+  const ey = y + dy;
+  const bx = ex - ux * head;
+  const by = ey - uy * head;
+  const [sx, sy] = shift ?? [ux * 12 - uy * 4, uy * 12 + ux * 4];
+  return (
+    <g>
+      <line x1={x} y1={y} x2={bx} y2={by} stroke={color} strokeWidth={width} strokeDasharray={dash ? '5 4' : undefined} strokeLinecap="round" />
+      <path d={`M${ex} ${ey}L${bx - uy * head * 0.5} ${by + ux * head * 0.5}L${bx + uy * head * 0.5} ${by - ux * head * 0.5}Z`} fill={color} />
+      {label && <text x={ex + sx} y={ey + sy} fill={color} {...ft(14)} fontWeight={700} textAnchor="middle" dominantBaseline="central" stroke="#fff" strokeWidth={4} paintOrder="stroke">{label}</text>}
+    </g>
+  );
+};
+
+function ticks(lo: number, hi: number, want: number): number[] {
+  const raw = (hi - lo) / want;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  return out;
+}
+
+export interface PlotLine { f?: (x: number) => number; pts?: Array<[number, number]>; color: string; dash?: boolean; width?: number; from?: number; to?: number; label?: string }
+export interface PlotDot { x: number; y: number; color: string; label?: string; drop?: boolean; hollow?: boolean }
+
+/** A graph inside a Stage. Curves that leave the frame or jump are cut, not joined. */
+export const Plot: React.FC<{
+  at?: [number, number];
+  size: [number, number];
+  x: [number, number];
+  y: [number, number];
+  xLabel?: string;
+  yLabel?: string;
+  lines?: PlotLine[];
+  dots?: PlotDot[];
+  area?: { f: (x: number) => number; from: number; to: number; color: string };
+  bars?: Array<{ x: number; w: number; h: number; color: string }>;
+  marks?: Array<{ x?: number; y?: number; color: string; label?: string }>;
+  /** An axis without numbers, when only the shape matters. */
+  bareX?: boolean;
+}> = ({ at = [0, 0], size: [w, h], x, y, xLabel, yLabel, lines = [], dots = [], area, bars = [], marks = [], bareX }) => {
+  const k = useContext(TextScale);
+  const id = useId().replace(/:/g, '');
+  const pad = plotPad(k);
+  const iw = w - pad.l - pad.r;
+  const ih = h - pad.t - pad.b;
+  const X = (v: number) => pad.l + ((v - x[0]) / (x[1] - x[0])) * iw;
+  const Y = (v: number) => pad.t + ih - ((v - y[0]) / (y[1] - y[0])) * ih;
+  const span = y[1] - y[0];
+  const path = (l: PlotLine): string => {
+    let d = '';
+    let up = true;
+    let prev = NaN;
+    const point = (px: number, py: number) => {
+      if (!Number.isFinite(py) || Math.abs(py - (y[0] + y[1]) / 2) > span * 3 || (l.f && Math.abs(py - prev) > span * 1.2)) {
+        up = true;
+        prev = Number.isFinite(py) && Math.abs(py) < 1e9 ? py : NaN;
+        return;
+      }
+      d += `${up ? 'M' : 'L'}${X(px).toFixed(1)} ${Y(py).toFixed(1)}`;
+      up = false;
+      prev = py;
+    };
+    if (l.pts) l.pts.forEach(([a, b]) => point(a, b));
+    else if (l.f) {
+      const a = Math.max(x[0], l.from ?? x[0]);
+      const b = Math.min(x[1], l.to ?? x[1]);
+      for (let i = 0; i <= 400; i++) {
+        const px = a + ((b - a) * i) / 400;
+        point(px, l.f(px));
+      }
+    }
+    return d;
+  };
+  const shade = () => {
+    if (!area) return '';
+    const n = 160;
+    let d = `M${X(area.from)} ${Y(0)}`;
+    for (let i = 0; i <= n; i++) {
+      const px = area.from + ((area.to - area.from) * i) / n;
+      const py = area.f(px);
+      d += `L${X(px).toFixed(1)} ${Y(Number.isFinite(py) ? py : 0).toFixed(1)}`;
+    }
+    return `${d}L${X(area.to)} ${Y(0)}Z`;
+  };
+  const x0 = Math.min(Math.max(0, x[0]), x[1]);
+  const y0 = Math.min(Math.max(0, y[0]), y[1]);
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`}>
+      <defs><clipPath id={id}><rect x={pad.l} y={pad.t} width={iw} height={ih} /></clipPath></defs>
+      {ticks(x[0], x[1], Math.max(2, Math.round(iw / (60 * k)))).map((v) => (
+        <g key={`x${v}`}>
+          <line x1={X(v)} x2={X(v)} y1={pad.t} y2={pad.t + ih} stroke={C.grid} />
+          {!bareX && <text x={X(v)} y={h - 14 * k} {...ft(11)} fill={C.soft} textAnchor="middle">{num(v, 3)}</text>}
+        </g>
+      ))}
+      {ticks(y[0], y[1], Math.max(2, Math.round(ih / (42 * k)))).map((v) => (
+        <g key={`y${v}`}>
+          <line x1={pad.l} x2={pad.l + iw} y1={Y(v)} y2={Y(v)} stroke={C.grid} />
+          <text x={pad.l - 6} y={Y(v)} {...ft(11)} fill={C.soft} textAnchor="end" dominantBaseline="central">{num(v, 3)}</text>
+        </g>
+      ))}
+      <line x1={X(x0)} x2={X(x0)} y1={pad.t} y2={pad.t + ih} stroke="#94a3b8" strokeWidth={1.3} />
+      <line x1={pad.l} x2={pad.l + iw} y1={Y(y0)} y2={Y(y0)} stroke="#94a3b8" strokeWidth={1.3} />
+      <g clipPath={`url(#${id})`}>
+        {bars.map((b, i) => <rect key={i} x={X(Math.min(b.x, b.x + b.w))} width={Math.max(0.5, Math.abs(X(b.x + b.w) - X(b.x)))} y={Math.min(Y(b.h), Y(0))} height={Math.abs(Y(b.h) - Y(0))} fill={b.color} fillOpacity={0.22} stroke={b.color} strokeWidth={0.8} />)}
+        {area && <path d={shade()} fill={area.color} fillOpacity={0.15} />}
+        {marks.map((m, i) => (
+          <g key={i}>
+            {m.x !== undefined && <line x1={X(m.x)} x2={X(m.x)} y1={pad.t} y2={pad.t + ih} stroke={m.color} strokeDasharray="4 4" strokeWidth={1.4} />}
+            {m.y !== undefined && <line x1={pad.l} x2={pad.l + iw} y1={Y(m.y)} y2={Y(m.y)} stroke={m.color} strokeDasharray="4 4" strokeWidth={1.4} />}
+            {m.label && <text x={m.x !== undefined ? X(m.x) + 5 : pad.l + iw - 6} y={m.y !== undefined ? Y(m.y) - 6 : pad.t + 12} textAnchor={m.x !== undefined ? 'start' : 'end'} {...ft(11)} fontWeight={600} fill={m.color} stroke="#fff" strokeWidth={3} paintOrder="stroke">{m.label}</text>}
+          </g>
+        ))}
+        {lines.map((l, i) => <path key={i} d={path(l)} fill="none" stroke={l.color} strokeWidth={l.width ?? 2.5} strokeDasharray={l.dash ? '6 5' : undefined} strokeLinejoin="round" strokeLinecap="round" />)}
+        {dots.map((p, i) => Number.isFinite(p.y) && (
+          <g key={i}>
+            {p.drop && <path d={`M${X(p.x)} ${Y(y0)}V${Y(p.y)}H${X(x0)}`} fill="none" stroke={p.color} strokeWidth={1.2} strokeDasharray="4 4" />}
+            <circle cx={X(p.x)} cy={Y(p.y)} r={5.5} fill={p.hollow ? '#fff' : p.color} stroke={p.hollow ? p.color : '#fff'} strokeWidth={2} />
+            {p.label && <text x={X(p.x) + 9} y={Y(p.y) - 10} {...ft(12)} fontWeight={700} fill={p.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{p.label}</text>}
+          </g>
+        ))}
+      </g>
+      {xLabel && <text x={pad.l + iw} y={h - 2} {...ft(11.5)} fontWeight={600} fill={C.ink} textAnchor="end">{xLabel}</text>}
+      {yLabel && <text x={pad.l + 6} y={pad.t + 10 * k} {...ft(11.5)} fontWeight={600} fill={C.ink} stroke="#fff" strokeWidth={3} paintOrder="stroke">{yLabel}</text>}
+      {lines.some((l) => l.label) && (
+        <g transform={`translate(${pad.l + iw - 4} ${pad.t + 12 * k})`}>
+          {lines.filter((l) => l.label).map((l, i) => (
+            <text key={i} y={i * 15 * k} {...ft(12)} fontWeight={700} textAnchor="end" fill={l.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{l.label}</text>
+          ))}
+        </g>
+      )}
+    </g>
+  );
+};
+
+/** Bars that compare a few quantities, e.g. energies. */
+export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max: number; items: Array<{ label: string; value: number; color: string; text?: string }> }> = ({ at, size: [w, h], max, items }) => {
+  const k = useContext(TextScale);
+  const step = w / items.length;
+  const signed = items.some((i) => i.value < 0);
+  const zero = signed ? h / 2 : h;
+  const scale = (signed ? h / 2 : h) / Math.max(1e-9, max);
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`}>
+      <line x1={0} x2={w} y1={zero} y2={zero} stroke="#94a3b8" />
+      {items.map((it, i) => {
+        const len = Math.min(signed ? h / 2 : h, Math.abs(it.value) * scale);
+        return (
+          <g key={i} transform={`translate(${i * step + step / 2} 0)`}>
+            <rect x={-Math.min(22, step * 0.32)} width={Math.min(44, step * 0.64)} y={it.value >= 0 ? zero - len : zero} height={len} rx={3} fill={it.color} />
+            <text y={it.value >= 0 ? zero - len - 6 : zero + len + 13} {...ft(11)} fontWeight={700} fill={C.ink} textAnchor="middle">{it.text ?? num(it.value, 1)}</text>
+            <text y={h + 16 * (1 + (k - 1) * 0.5)} {...ft(11.5)} fill={C.ink} textAnchor="middle">
+              {it.label.split(', ').map((part, n) => <tspan key={n} x={0} dy={n ? 13 * k : 0}>{part}</tspan>)}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** Function names as the class writes them: ημ, συν, εφ in Greek. */
+export const FN = getLang() === 'el' ? { sin: 'ημ', cos: 'συν', tan: 'εφ' } : { sin: 'sin', cos: 'cos', tan: 'tan' };

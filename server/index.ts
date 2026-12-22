@@ -1,3 +1,5 @@
+import { sanitizeLessonChapter } from '../shared/books';
+import { isLab, sanitizeSyncState } from '../shared/lab/widget';
 import { realtimeHealth } from './ai/liveSession';
 import 'dotenv/config';
 import { anthropicCacheStats } from './ai/anthropicClient';
@@ -175,11 +177,19 @@ function resolveAIContext(req: express.Request): AIRunContext {
           demo: room.demo,
           memoryHint: [room.title, room.subject].filter(Boolean).join(' — '),
           language: room.language,
+          lesson: room.lesson,
         }
       : undefined
   );
 }
-setAIContextResolver(resolveAIContext);
+/** The first page of a new study board, in English and in Greek. */
+const STUDY_PAGE_TITLES = ['Study Scratchpad', 'Πρόχειρο'];
+/** Practice in a study space keeps to the chapter it was made for. */
+function withStudyLesson(req: express.Request, ctx: AIRunContext): AIRunContext {
+  const id = /^\/api\/study-spaces\/([^/]+)\//.exec(req.path)?.[1];
+  return id && !ctx.lesson ? { ...ctx, lesson: luminaDb.getStudySpace(id)?.lesson } : ctx;
+}
+setAIContextResolver((req) => withStudyLesson(req, resolveAIContext(req)));
 setAIUserLookup((id) => luminaDb.findUserById(id));
 // Phase 25: school organizations (owner / admin / teacher), joined with an invite code.
 const orgStore = new OrgStore(luminaDb.rawHandle(), (id) => luminaDb.findUserById(id));
@@ -677,7 +687,13 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     background,
     demo,
     language,
+    lesson,
+    lab,
+    labState,
   } = (req.body || {}) as {
+    lesson?: unknown;
+    lab?: unknown;
+    labState?: unknown;
     demo?: boolean;
     language?: string;
     title?: string;
@@ -702,6 +718,8 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     ownerUserId: authReq.authUser?.id || null,
     demo: demo === true,
     language: normalizeLessonLanguage(language) ?? normalizeLessonLanguage(req.get('x-lumina-lang')),
+    lesson: sanitizeLessonChapter(lesson),
+    lab: isLab(lab) ? { id: lab, state: sanitizeSyncState(labState) } : undefined,
   });
   res.status(201).json({ room, teacherToken });
 });
@@ -1610,7 +1628,7 @@ function mergeLessonIntoStudySpace(
     const isSingleUntouchedBlank =
       space.pages.length === 1 &&
       space.pages[0].elements.length === 0 &&
-      space.pages[0].title === 'Study Scratchpad';
+      STUDY_PAGE_TITLES.includes(space.pages[0].title);
     if (isSingleUntouchedBlank) {
       space.pages = bundle.clonedPages;
       space.currentPageId = bundle.clonedPages[0].id;
@@ -1688,6 +1706,7 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
     background?: BoardBackground;
     importRoomCode?: string;
     courseId?: string | null;
+    lesson?: unknown;
     extraNote?: {
       title?: string;
       content?: string;
@@ -1698,7 +1717,7 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
   const now = Date.now();
   const initialPage: BoardPage = {
     id: `spage-${crypto.randomUUID().slice(0, 8)}`,
-    title: 'Study Scratchpad',
+    title: STUDY_PAGE_TITLES[normalizeLessonLanguage(req.get('x-lumina-lang')) === 'el' ? 1 : 0],
     background: body.background || 'dots',
     elements: [],
     createdAt: now,
@@ -1708,6 +1727,7 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
   const sourceRoom = importCode ? roomManager.getRoom(importCode) : undefined;
 
   const space: StudySpace = {
+    lesson: sanitizeLessonChapter(body.lesson) ?? sourceRoom?.lesson ?? null,
     id: `study-${crypto.randomUUID().slice(0, 8)}`,
     title:
       body.title?.trim() ||

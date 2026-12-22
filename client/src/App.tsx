@@ -14,6 +14,7 @@ const PublicHomeworkPage = lazyScreen(() => import('./components/PublicHomeworkP
 const PublicRecapPage = lazyScreen(() => import('./components/PublicRecapPage').then((m) => ({ default: m.PublicRecapPage })));
 const StudentStudyLabView = lazyScreen(() => import('./components/StudentStudyLabView').then((m) => ({ default: m.StudentStudyLabView })));
 const StudentView = lazyScreen(() => import('./components/StudentView').then((m) => ({ default: m.StudentView })));
+const LabPage = lazyScreen(() => import('./components/lab/LabPage').then((m) => ({ default: m.LabPage })));
 const TeacherView = lazyScreen(() => import('./components/TeacherView').then((m) => ({ default: m.TeacherView })));
 const VerifyEmailPage = lazyScreen(() => import('./components/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
 
@@ -23,7 +24,7 @@ interface RouteState {
   courseCode: string;
   studentName: string;
   teacherToken?: string;
-  view?: 'recap' | 'homework' | 'study' | 'verify-email';
+  view?: 'recap' | 'homework' | 'study' | 'lab' | 'verify-email';
   viewId?: string;
   /** The share token in a recap or homework link (`&s=`). */
   shareToken?: string;
@@ -52,6 +53,10 @@ function readRouteFromUrl(): RouteState {
       viewId,
       shareToken: (params.get('s') || '').trim() || undefined,
     };
+  }
+
+  if (viewParam === 'lab') {
+    return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'lab', viewId: viewId || undefined };
   }
 
   if (roleParam === 'teacher' && room) {
@@ -111,6 +116,24 @@ function Screens() {
   };
 
   const goHome = () => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/');
+
+  const openLab = (id: string) =>
+    navigate({ role: null, roomCode: '', courseCode: '', studentName: '', view: 'lab', viewId: id }, `/?view=lab&id=${encodeURIComponent(id)}`);
+  const enterLesson = (roomCode: string, token: string) => {
+    setTeacherToken(roomCode, token);
+    navigate({ role: 'teacher', roomCode, courseCode: '', studentName: tr('Teacher'), teacherToken: token }, `/?role=teacher&room=${encodeURIComponent(roomCode)}`);
+  };
+
+  if (route.view === 'lab') {
+    return (
+      <LabPage
+        id={route.viewId}
+        onOpen={openLab}
+        onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=lab')}
+        onCreatedRoom={enterLesson}
+      />
+    );
+  }
 
   if (route.view === 'verify-email') {
     return <VerifyEmailPage token={route.viewId || ''} onDone={goHome} />;
@@ -192,13 +215,8 @@ function Screens() {
           `/?view=study&id=${encodeURIComponent(studySpaceId)}`
         );
       }}
-      onCreatedRoom={(roomCode, token) => {
-        setTeacherToken(roomCode, token);
-        navigate(
-          { role: 'teacher', roomCode, courseCode: '', studentName: tr('Teacher'), teacherToken: token },
-          `/?role=teacher&room=${encodeURIComponent(roomCode)}`
-        );
-      }}
+      onCreatedRoom={enterLesson}
+      onOpenLab={openLab}
       onJoinStudent={(roomCode, studentName) => {
         navigate(
           { role: 'student', roomCode, courseCode: '', studentName },

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LABS } from '@shared/lab/catalog';
+import { labAbout, labTitle } from './lab';
 import {
   AISettings,
   AuthUser,
@@ -31,33 +33,43 @@ import {
   Archive,
   ArrowRight,
   BookOpen,
+  Brain,
   Check,
   Clock,
   Cpu,
+  FlaskConical,
   GraduationCap,
   HelpCircle,
   Layers,
   LogIn,
   LogOut,
   PenTool,
+  Play,
   PlayCircle,
   Plus,
   Search,
   ShieldCheck,
-  Brain,
   Sparkles,
   Target,
   User,
   Users,
   Video,
   X,
-  Play,
 } from 'lucide-react';
 import { PrismCard } from './fx/PrismCard';
 import { t as tr } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
-type StudioTab = 'studio' | 'study' | 'courses' | 'archive';
+type StudioTab = 'studio' | 'study' | 'books' | 'lab' | 'courses' | 'archive';
+const TABS: StudioTab[] = ['studio', 'study', 'books', 'lab', 'courses', 'archive'];
+const BooksTab = lazy(() => import('./books/BooksTab'));
+const LabTab = lazy(() => import('./lab/LabPage').then((m) => ({ default: m.LabTab })));
+
+/** The tab named in the address (?tab=lab), so Back from an experiment returns to it. */
+function tabFromUrl(): StudioTab {
+  const tab = new URLSearchParams(window.location.search).get('tab') as StudioTab | null;
+  return tab && TABS.includes(tab) ? tab : 'studio';
+}
 
 interface LandingPageProps {
   initialRoomCode?: string;
@@ -65,6 +77,7 @@ interface LandingPageProps {
   onOpenStudySpace?: (studySpaceId: string) => void;
   onCreatedRoom: (roomCode: string, teacherToken: string) => void;
   onJoinStudent: (roomCode: string, studentName: string) => void;
+  onOpenLab: (id: string) => void;
 }
 
 const GRADE_LABELS: Record<GradeLevel | 'all', string> = {
@@ -393,8 +406,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenStudySpace,
   onCreatedRoom,
   onJoinStudent,
+  onOpenLab,
 }) => {
-  const [activeTab, setActiveTab] = useState<StudioTab>('studio');
+  const [activeTab, showTab] = useState<StudioTab>(tabFromUrl);
+  const setActiveTab = (tab: StudioTab) => {
+    showTab(tab);
+    const q = new URLSearchParams(window.location.search);
+    if (tab === 'studio') q.delete('tab');
+    else q.set('tab', tab);
+    window.history.replaceState({}, '', q.size ? `/?${q}` : '/');
+  };
   const [showJoinModal, setShowJoinModal] = useState(false);
 
   // Course direct-link banner state when ?course=CODE is present
@@ -782,7 +803,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>
           </button>
 
-          {/* 4 Streamlined Primary Nav Views */}
           <nav
             aria-label={tr('Studio navigation')}
             className="inline-flex min-w-0 overflow-x-auto items-center gap-1 rounded-xl bg-slate-100 p-1"
@@ -790,6 +810,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {[
               { id: 'studio' as StudioTab, label: tr('Studio'), shortLabel: tr('Studio'), icon: PenTool },
               { id: 'study' as StudioTab, label: tr('Study Lab'), shortLabel: tr('Study Lab'), icon: Target },
+              { id: 'books' as StudioTab, label: tr('School books'), shortLabel: tr('Books'), icon: BookOpen },
+              { id: 'lab' as StudioTab, label: tr('Laboratory'), shortLabel: tr('Lab'), icon: FlaskConical },
               { id: 'courses' as StudioTab, label: tr('Courses'), shortLabel: tr('Courses'), icon: GraduationCap },
               { id: 'archive' as StudioTab, label: tr('Archive & Recaps'), shortLabel: tr('Archive'), icon: Archive },
             ].map((item) => {
@@ -800,19 +822,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 lg:px-3 text-xs font-semibold transition whitespace-nowrap ${
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 2xl:px-3 text-xs font-semibold transition whitespace-nowrap ${
                     active
                       ? 'bg-white text-slate-900 shadow-surface'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="hidden h-3.5 w-3.5 2xl:block" />
                   {item.label === item.shortLabel ? (
                     <span>{item.label}</span>
                   ) : (
                     <>
-                      <span className="hidden lg:inline">{item.label}</span>
-                      <span className="lg:hidden">{item.shortLabel}</span>
+                      <span className="hidden 2xl:inline">{item.label}</span>
+                      <span className="2xl:hidden">{item.shortLabel}</span>
                     </>
                   )}
                   {item.id === 'courses' && liveCourses.length > 0 && (
@@ -1623,6 +1645,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           />
         )}
 
+        {(activeTab === 'books' || activeTab === 'lab') && (
+          <Suspense fallback={<p role="status" className="py-16 text-center text-sm text-slate-500">{tr('Loading…')}</p>}>
+            {activeTab === 'lab' ? (
+              <LabTab onOpen={onOpenLab} />
+            ) : (
+              <BooksTab onCreatedRoom={onCreatedRoom} onOpenStudySpace={(id) => onOpenStudySpace?.(id)} onOpenLab={onOpenLab} />
+            )}
+          </Suspense>
+        )}
+
         {/* VIEW 3: COURSES & 1-ON-1 TUTORING */}
         {activeTab === 'courses' && (
           <CoursesManagerView
@@ -1779,6 +1811,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             icon: <Target className="h-3.5 w-3.5" />,
             onSelect: () => setActiveTab('study'),
           },
+          {
+            id: 'nav-books',
+            label: tr('Open School Books'),
+            description: tr('The books of the General Lykeio, chapter by chapter'),
+            group: tr('Navigation'),
+            icon: <BookOpen className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTab('books'),
+          },
+          {
+            id: 'nav-lab',
+            label: tr('Open Laboratory'),
+            description: tr('Experiments in physics, maths, chemistry, biology and computer science'),
+            group: tr('Navigation'),
+            icon: <FlaskConical className="h-3.5 w-3.5" />,
+            onSelect: () => setActiveTab('lab'),
+          },
+          ...LABS.map((l) => ({
+            id: `lab-${l.id}`,
+            label: tr('Experiment: {name}', { name: labTitle(l) }),
+            description: labAbout(l),
+            group: tr('Laboratory'),
+            icon: <FlaskConical className="h-3.5 w-3.5" />,
+            onSelect: () => onOpenLab(l.id),
+          })),
           {
             id: 'nav-courses',
             label: tr('Open Courses & Permanent Links'),

@@ -20,6 +20,8 @@ import type { VoiceQuizData } from './ai/voiceLookups';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
+import { sanitizeLessonChapter } from '../shared/books';
+import { sanitizeSyncState } from '../shared/lab/widget';
 import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
 import { RealtimeSession, readToolResult } from './ai/liveSession';
@@ -831,14 +833,18 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           break;
         }
         case 'ai:sync_state': {
-          if (!isTeacher && room.artifactSyncMode === 'follow_teacher') return;
-          roomManager.setArtifactSyncState(roomCode, msg.artifactId, msg.state);
+          // Only the teacher's settings are the class's: a student who plays freely does so on their own screen.
+          if (!isTeacher) return;
+          const state = sanitizeSyncState(msg.state);
+          const known = room.artifacts.some((a) => a.id === msg.artifactId) || room.pinnedWidgets.some((w) => w.artifactId === msg.artifactId);
+          if (!state || !known) return;
+          roomManager.setArtifactSyncState(roomCode, msg.artifactId, state);
           broadcastToRoom(
             roomCode,
             {
               type: 'ai:sync_state_updated',
               artifactId: msg.artifactId,
-              state: msg.state,
+              state,
             },
             ws
           );
@@ -1343,6 +1349,12 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (!language) return;
           const updated = roomManager.setRoomLanguage(roomCode, language);
           if (updated) broadcastToRoom(roomCode, { type: 'room:language_updated', language: updated });
+          break;
+        }
+        case 'room:set_lesson': {
+          if (!isTeacher) return;
+          const lesson = sanitizeLessonChapter(msg.lesson);
+          if (roomManager.setLesson(roomCode, lesson)) broadcastToRoom(roomCode, { type: 'room:lesson_updated', lesson });
           break;
         }
         case 'room:lock': {

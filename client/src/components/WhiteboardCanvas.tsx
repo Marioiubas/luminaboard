@@ -28,6 +28,7 @@ import {
   ShapeElement,
   StickyColor,
   StrokeElement,
+  SyncedState,
   TextElement,
 } from '@shared/types';
 import {
@@ -153,14 +154,14 @@ interface WhiteboardCanvasProps {
   artifacts?: AIArtifact[];
   drawOverWidgets?: boolean;
   syncMode?: 'follow_teacher' | 'student_sandbox';
-  syncStates?: Record<string, Record<string, number | boolean>>;
+  syncStates?: Record<string, SyncedState>;
   quizResults?: Record<string, QuizAggregatedResults>;
   myQuizSubmissions?: Record<string, QuizSubmission>;
   onlineStudentCount?: number;
   onUpdateWidget?: (widgetId: string, patch: Partial<Pick<PinnedWidget, 'x' | 'y' | 'width' | 'height'>>) => void;
   onUnpinWidget?: (widgetId: string) => void;
   onExpandArtifact?: (artifactId: string) => void;
-  onSyncStateChange?: (artifactId: string, state: Record<string, number | boolean>) => void;
+  onSyncStateChange?: (artifactId: string, state: SyncedState) => void;
   onSubmitQuiz?: (artifactId: string, answers: number[]) => void;
   onToggleQuizReveal?: (artifactId: string, revealed: boolean) => void;
   // Confusion Heatmap
@@ -1336,14 +1337,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 scale={effectiveScale}
                 drawOverMode={drawOverWidgets}
                 syncMode={syncMode}
-                syncedState={art ? syncStates[art.id] : undefined}
+                syncedState={syncStates[widget.artifactId]}
                 quizResults={art ? quizResults[art.id] : undefined}
                 myQuizSubmission={art ? myQuizSubmissions[art.id] : undefined}
                 onlineStudentCount={onlineStudentCount}
                 onUpdateWidget={(patch) => onUpdateWidget?.(widget.id, patch)}
                 onUnpin={() => onUnpinWidget?.(widget.id)}
                 onExpand={() => art && onExpandArtifact?.(art.id)}
-                onSyncStateChange={(st) => art && onSyncStateChange?.(art.id, st)}
+                onSyncStateChange={(st) => onSyncStateChange?.(widget.artifactId, st)}
                 onSubmitQuiz={(ans) => art && onSubmitQuiz?.(art.id, ans)}
                 onToggleQuizReveal={(rev) => art && onToggleQuizReveal?.(art.id, rev)}
               />

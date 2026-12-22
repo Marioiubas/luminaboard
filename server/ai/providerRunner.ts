@@ -6,6 +6,7 @@ import { memoryBlockFor } from '../schoolMemory';
 import { languageInstruction, withCorePrompt } from '../prompts';
 import { combineSignals, currentAbortSignal } from './abortScope';
 import { GarbledReplyError } from './jsonHelper';
+import { lessonInstruction } from './lessonPrompt';
 
 export function getEnvAIStatus(): AIProviderStatus {
   return {
@@ -55,7 +56,7 @@ export async function runConfiguredJsonAI(params: {
   // Every call starts with Lumina's core rules, then the feature's own prompt, then what Lumina
   // remembers about this school that fits the request.
   const memory = params.memory === false || mode === 'demo' ? '' : memoryBlockFor(currentAIContext(), params.userPrompt);
-  const systemPrompt = withCorePrompt(params.systemPrompt) + memory + languageInstruction(currentAIContext()?.language);
+  const systemPrompt = withCorePrompt(params.systemPrompt) + memory + languageInstruction(currentAIContext()?.language) + lessonInstruction(currentAIContext()?.lesson);
 
   // A garbled reply is asked for once more, inside the same time limit.
   const startedAt = Date.now();
@@ -65,7 +66,8 @@ export async function runConfiguredJsonAI(params: {
     } catch (err) {
       const left = params.timeoutMs ? params.timeoutMs - (Date.now() - startedAt) : undefined;
       if (!(err instanceof GarbledReplyError) || cancel?.aborted || (left !== undefined && left < 800)) throw err;
-      console.warn('[ai] garbled reply, asking once more');
+      // The shape only, never the text: enough to teach extractJsonObject the slip.
+      console.warn(`[ai] garbled reply, asking once more. ${err.message}`);
       return await call(combineSignals(cancel, left));
     }
   };

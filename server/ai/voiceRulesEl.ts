@@ -1,3 +1,4 @@
+import { findLab } from '../../shared/lab/catalog';
 import type { QuizDelivery, VoiceAction } from '../../shared/types';
 import { digitsForNumberWords } from './spokenNumbers';
 
@@ -264,6 +265,12 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε)(?:\s+(?:μου|μασ|τουσ))?(?:\s+(?:στον|στο) πινακα)?\s+(?=(?:το |την |τη |τον |ενα )?(?:ολοκληρωμα|οριο|παραγωγο|αθροισμα|κλασμα|λογαριθμο|τετραγωνικη ριζα)(?![\p{L}]))/u
   );
   if (maths) return { kind: 'write_formula', text: raw.slice(maths[0].length).trim().replace(/[.;!]+$/, '').slice(0, 200) };
+
+  // «Άνοιξε το πείραμα με τις κρούσεις», «δείξε την προσομοίωση της ταλάντωσης»: from the laboratory.
+  if (/^\s*(?:(?:σε )?παρακαλω\s+)?(?:ανοιξε|δειξε|βαλε|φερε|ξεκινα)(?![α-ω])/.test(folded) && /πειραμα|προσομοιωσ|εργαστηρι/.test(folded) && folded.split(/\s+/).length <= 12) {
+    const lab = findLab(folded);
+    if (lab) return { kind: 'open_lab', lab: lab.id };
+  }
 
   // "Σχεδίασε ένα διάγραμμα δυνάμεων…" / "Κάνε τη γραφική παράσταση της y = x²": a laid-out diagram.
   const draw =

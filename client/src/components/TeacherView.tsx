@@ -62,6 +62,11 @@ import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
+import { LABS, labById } from '@shared/lab/catalog';
+import { labWidget } from '@shared/lab/widget';
+import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
+import { labAbout, labTitle } from './lab';
+import { LabGallery } from './lab/LabGallery';
 import { getToolkit, TOOLKITS } from './toolkits/toolkitRegistry';
 import { StudentPickerCard } from './StudentPickerCard';
 import { AISettingsModal } from './AISettingsModal';
@@ -119,6 +124,7 @@ import { TeacherToolbar } from './TeacherToolbar';
 import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
 import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
 import {
+  FlaskConical,
   AlertTriangle,
   ArrowLeft,
   AudioLines,
@@ -271,6 +277,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showTourModal, setShowTourModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showLabs, setShowLabs] = useState(false);
   const [showQuestionBank, setShowQuestionBank] = useState(false);
   const [bankPoll, setBankPoll] = useState<QuickPoll | null>(null);
   const [teachChecklistDismissed, setTeachChecklistDismissed] = useState(
@@ -1688,6 +1695,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setOpenedArtifactId(null);
   };
 
+  /** Puts an experiment on this slide; the class sees the teacher's settings. */
+  const openLab = (labId: string): PinnedWidget | null => {
+    if (!currentPage) return null;
+    const widget = labWidget(labId, currentPage.id, (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id).length);
+    send({ type: 'widget:pin', widget });
+    setShowLabs(false);
+    return widget;
+  };
+
   const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
     if (!currentPage) return;
     const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
@@ -2191,6 +2207,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
           a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : t('Double-click it to edit.'),
           element.id
+        );
+      }
+      case 'open_lab': {
+        const lab = labById(a.lab || '');
+        const widget = lab && openLab(lab.id);
+        if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
+        return done(
+          t('Opened the experiment: {name}', { name: labTitle(lab) }),
+          () => send({ type: 'widget:unpin', widgetId: widget.id }),
+          t('The class sees your settings as you change them.')
         );
       }
       case 'draw_diagram': {
@@ -3004,6 +3030,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               {tr('Demo')}
             </span>
           )}
+          <LessonChip lesson={roomState.lesson} onChange={(lesson) => send({ type: 'room:set_lesson', lesson })} onOpenLab={openLab} />
           <span
             title={connected ? tr('Connected · {sessionModeLabel}', { sessionModeLabel }) : tr('Reconnecting')}
             className={`inline-flex h-6 flex-shrink-0 items-center gap-1.5 rounded-full border px-2 font-mono text-xs font-medium tabular-nums ${
@@ -3907,6 +3934,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
           <div className="pointer-events-none absolute bottom-3 inset-x-4 flex justify-center z-40">
             <TeacherToolbar
+              onOpenLab={() => setShowLabs(true)}
               activeTool={activeTool}
               onSelectTool={setActiveTool}
               activeColor={activeColor}
@@ -4825,6 +4853,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             icon: <HelpCircle className="h-3.5 w-3.5" />,
             onSelect: () => setShowTourModal(true),
           },
+          ...LABS.map(
+            (l): CommandItem => ({
+              id: `lab-${l.id}`,
+              label: tr('Experiment: {name}', { name: labTitle(l) }),
+              description: labAbout(l),
+              group: tr('Laboratory'),
+              icon: <FlaskConical className="h-3.5 w-3.5" />,
+              onSelect: () => openLab(l.id),
+            })
+          ),
           ...TOOLKITS.map(
             (tk): CommandItem => ({
               id: `tk-${tk.kind}`,
@@ -4844,6 +4882,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           })),
         ]}
       />
+
+      {showLabs && (
+        <Sheet title={tr('Laboratory')} onClose={() => setShowLabs(false)}>
+          <LabGallery dense suggested={labsForLesson(roomState.lesson)} onPick={openLab} />
+        </Sheet>
+      )}
 
       <QuestionBankModal
         isOpen={showQuestionBank}

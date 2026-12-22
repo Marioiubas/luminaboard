@@ -232,3 +232,16 @@ test('a planner reply with a value that lost its name is mended, not thrown away
     assert.doesNotMatch(err.message, /Μαρία|ναι|χθες|answer/);
   }
 });
+
+test('a colour nobody asked for and a stray "cancel" are taken out of a plan', async () => {
+  const { tidySteps } = await import('../server/ai/voiceCommandEngine');
+  const red = { kind: 'write_on_board', text: 'Προσοχή', size: 'large', color: 'red' } as any;
+  assert.deepEqual(tidySteps([red], 'γράψε με μεγάλα γράμματα προσοχή'), [{ kind: 'write_on_board', text: 'Προσοχή', size: 'large' }]);
+  assert.deepEqual(tidySteps([red], 'γράψε προσοχή με κόκκινο'), [red]);
+  assert.deepEqual(tidySteps([red], 'write warning in red'), [red]);
+  assert.deepEqual(tidySteps([red], 'write the measured value'), [{ kind: 'write_on_board', text: 'Προσοχή', size: 'large' }]);
+  assert.deepEqual(tidySteps([red], ''), [red], 'the live voice passes no sentence');
+  const quiz = { kind: 'make_quiz', questionCount: 5 } as any;
+  assert.deepEqual(tidySteps([{ kind: 'cancel' }, quiz], 'ναι αλλά με πέντε ερωτήσεις'), [quiz]);
+  assert.deepEqual(tidySteps([{ kind: 'cancel' }], 'άκυρο'), [{ kind: 'cancel' }]);
+});

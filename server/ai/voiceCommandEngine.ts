@@ -1,3 +1,4 @@
+import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
@@ -185,6 +186,12 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (formula) {
     const what = formula[1].trim();
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
+  }
+
+  // "open the collisions experiment" / "show us the pendulum simulation": from the laboratory.
+  if (/^(?:please )?(?:open|show|start|launch|bring up|put up)\b/.test(t) && /\b(?:experiment|simulation|simulator|lab|laboratory)\b/.test(t) && t.split(/\s+/).length <= 12) {
+    const lab = findLab(t);
+    if (lab) return { kind: 'open_lab', lab: lab.id };
   }
 
   // "draw a free-body diagram of a box on an incline" / "plot y = x^2" / "sketch a series circuit"
@@ -495,9 +502,28 @@ async function askPlanner(
   return { raw: raw2, providerUsed: second.providerUsed, looked };
 }
 
+/** Words that ask for a colour, or for something to stand out. Folded Greek, or English. */
+const COLOR_WORDS =
+  /χρωμα|κοκκιν|μπλε|γαλαζι|πρασιν|μαυρ|πορτοκαλ|μωβ|μοβ|καφε|γκρι|κιτριν|ροζ|τονισ|εντον|σημαντικ|colou?r|\b(?:red|blue|green|black|orange|purple|brown|gr[ae]y|yellow|pink|highlight|bold|important|stand out)\b/;
+
+/** Small habits of the AI, put right: a "cancel" before the real command, a colour nobody asked for. */
+export function tidySteps(steps: VoiceAction[], text: string): VoiceAction[] {
+  // The live voice calls a tool directly and has no sentence to compare with.
+  if (!text.trim()) return steps;
+  // «ναι, αλλά με πέντε ερωτήσεις»: the new quiz already takes the place of what was offered.
+  const real = steps.length > 1 && steps[0].kind === 'cancel' ? steps.slice(1) : steps;
+  if (COLOR_WORDS.test(foldGreek(text))) return real;
+  return real.map((s) => {
+    if (s.kind !== 'write_on_board' || !s.color) return s;
+    const { color: _unasked, ...rest } = s;
+    return rest;
+  });
+}
+
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
+  steps = tidySteps(steps, req.text);
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
