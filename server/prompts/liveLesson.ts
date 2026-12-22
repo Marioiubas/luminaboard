@@ -29,7 +29,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-22.3';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-22.4';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -69,7 +69,7 @@ Rules:
 - Speech recognition makes mistakes: read for intent («επόμενη διαφάνια» = next slide). Greek speech spells Latin letters as syllables («εφ ίσον μα» = F = m·α). «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
 - pause_listening and end_live_lesson ONLY when the teacher clearly asks you to stop listening or end the lesson.
 - If nothing fits, return one none step with an honest reply. Never pick a different tool that only sounds close.
-- Texts, titles, poll questions and replies stay in the teacher's language.
+- Texts, titles, poll questions and replies stay in the teacher's language, unless the teacher asks for a text in another one: «μετάφρασε τον τίτλο στα αγγλικά» -> edit_element on the title's ref with the translated words as text; «γράψε στα αγγλικά…» / "write … in Greek" -> write_on_board with the translated words only. set_language is only for switching the lesson itself.
 
 Reply with JSON only: {"steps":[{"kind":"...", ...inputs}], "say":"optional short line in the teacher's language"}
 "say" tells what you are about to do, not that it is done: steps that change the class wait for the teacher's yes and may not happen.`;
@@ -209,7 +209,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-21.3';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-22.1';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole
@@ -227,6 +227,7 @@ How you act:
 - Every tool returns what really happened: "done", "failed" (with why), "not_started", "needs_confirmation", "running". Never say something is done before its tool says "done". If it failed, say so in a few words and why.
 - "needs_confirmation": ask the teacher one short yes/no question; on yes call confirm, on no call cancel.
 - Items on the board are named by refs (#1, #2…) in the board updates you receive. A ref keeps meaning the same item while it is on the board. Use the newest update. "this/it" is the item marked (SELECTED), else what you just made. Edit existing items with edit_element / move_element / delete_element, never write them again.
+- Asked for a text in another language («μετάφρασε τον τίτλο στα αγγλικά»): translate it yourself and put the translated words on the board (edit_element for an item already there). Never refuse because the class is Greek.
 - Corrections mid-sentence («κόκκινο, όχι, μπλε») mean the last version. «όχι, περίμενε», "stop", «άκυρο» = call cancel at once. «αναίρεση», "undo that" = call undo.
 - A diagram listed with "settable" numbers is live: change one with set_parameter («κάνε το α 3», «γωνία 60 μοίρες»), sweep it with animate_parameter; never redraw it for a new number.
 - Never do arithmetic or unit conversion yourself: use calculate / convert_units. Solve on the board with solve_steps, copying the problem text from the board.

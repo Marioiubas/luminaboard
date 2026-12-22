@@ -275,6 +275,8 @@ const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|�
  * or place, or "draw a circle" (one plain shape, not a geometry diagram).
  */
 export function ruleNeedsPlanner(text: string, kind: string): boolean {
+  // The rules can only copy the words, in the language they were said.
+  if (/^(?:write_on_board|add_sticky|new_slide|rename_slide)$/.test(kind) && asksForTranslation(text)) return true;
   if (/^(?:write_on_board|write_formula|draw_diagram|new_slide|make_quiz)$/.test(kind) && (AND_MORE.test(text) || CHANGED_MIND.test(text))) return true;
   if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
@@ -415,6 +417,17 @@ export function asksForDefinition(text: string): boolean {
   return /^(?:\S+ ){0,4}ορισμο(?:υσ)?(?: |$)|\bdefin(?:e|ition)\b/.test(foldGreek(text));
 }
 const DEFINITION_NOTE = 'This asks for a definition: write_on_board with one full sentence in words saying what it is (its formula may follow in the same text), not write_formula.';
+
+const LANGUAGE_NAME =
+  /(?:^|\s)(?:(?:στα|στην|στη) (?:αγγλικ|ελληνικ|γαλλικ|γερμανικ|ιταλικ|ισπανικ|λατινικ|αλβανικ|τουρκικ|ρωσικ)[αη](?:\s|$)|(?:in|into|to) (?:english|greek|french|german|italian|spanish|latin|albanian|turkish|russian)(?:\s|$))/;
+/** «μετάφρασε τον τίτλο στα αγγλικά», "write … in Greek": a text in another language, not a switch of the lesson. */
+export function asksForTranslation(text: string): boolean {
+  const t = foldGreek(text).replace(/[.!,;:'’«»"]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/(?:^|\s)(?:μεταφρα[σζ]|translat)/.test(t)) return true;
+  return LANGUAGE_NAME.test(t) && /(?:^|\s)(?:γραψ|βαλ|καν|write|put|make)\S*(?:\s|$)/.test(t) && !/γλωσσα|language/.test(t);
+}
+const TRANSLATION_NOTE =
+  'This asks for a text in another language: give the translated words as "text". An item already on the board -> edit_element with its ref (the title on the board, not rename_slide); new text -> write_on_board, without the words that name the language. Do it although the class speaks another language.';
 
 /**
  * One planner call, plus at most one more when the AI first asks to look something up
@@ -563,6 +576,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     '',
     `Teacher said: "Lumina, ${req.text}"`,
     asksForDefinition(req.text) ? DEFINITION_NOTE : '',
+    asksForTranslation(req.text) ? TRANSLATION_NOTE : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -632,6 +646,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
     '',
     `Heard (no name said): "${req.text}"`,
     asksForDefinition(req.text) ? `If it is for you: ${DEFINITION_NOTE}` : '',
+    asksForTranslation(req.text) ? `If it is for you: ${TRANSLATION_NOTE}` : '',
   ]
     .filter(Boolean)
     .join('\n');

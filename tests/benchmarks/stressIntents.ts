@@ -63,7 +63,12 @@ const CONTEXT: StressCase[] = [
   ),
   c('Λούμινα εξήγησε στα παιδιά τι είναι η δυναμική ενέργεια', 'write_on_board|answer|announce|add_sticky|make_interactive'),
   c('δώσε μου ένα παράδειγμα από την καθημερινή ζωή για τη δυναμική ενέργεια', 'write_on_board|answer|add_sticky'),
-  c('μετάφρασε τον τίτλο στα αγγλικά', 'edit_element', { target: '#1', text: /energy/i }),
+  c('μετάφρασε τον τίτλο στα αγγλικά', 'edit_element', { elementId: 'st-title', text: /^energy$/i }),
+  c('κάνε τον τίτλο στα αγγλικά', 'edit_element', { elementId: 'st-title', text: /^energy$/i }),
+  c('μετάφρασέ το στα αγγλικά', 'edit_element', { elementId: 'st-title', text: /^energy$/i }, { selectedIds: ['st-title'] }),
+  c('γράψε στα αγγλικά η ενέργεια διατηρείται', 'write_on_board', { text: /^(?!.*english).*energy.*conserved/i }),
+  c('γράψε από κάτω την αγγλική μετάφραση του τίτλου', 'write_on_board', { text: /^energy$/i }),
+  c('άλλαξε τη γλώσσα στα αγγλικά', 'set_language', { language: 'en' }),
   c('γράψε τη σημερινή ημερομηνία', 'write_on_board', { text: new RegExp(String(new Date().getFullYear())) }),
 ];
 
@@ -233,6 +238,8 @@ export const STRESS: StressCase[] = [
     ['με ακούς', 'answer|none'],
   ]),
   ...g('english', [
+    ['translate the title into Greek', 'edit_element', { elementId: 'st-title', text: /^ενέργεια$/i }],
+    ['write energy is conserved in Greek', 'write_on_board', { text: /ενέργεια.*διατηρείται/i }],
     ['go to the next one', 'next_slide', undefined, 'instant'],
     ['next slide please', 'next_slide', undefined, 'instant'],
     ['go to the first slide', 'go_to_slide', { slideNumber: 1 }, 'instant'],

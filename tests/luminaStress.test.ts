@@ -42,6 +42,18 @@ test('stress set: the instant rules never do the wrong thing, and everyday phras
   assert.deepEqual(slow, []);
 });
 
+test('a text in another language goes to the AI, never copied; switching the lesson is something else', async () => {
+  const { asksForTranslation, instantAction } = await import('../server/ai/voiceCommandEngine');
+  const { languageInstruction } = await import('../server/prompts');
+  for (const said of ['μετάφρασε τον τίτλο στα αγγλικά', 'Μετάφρασέ το στα αγγλικά.', 'κάνε τον τίτλο στα αγγλικά', 'γράψε στα αγγλικά η ενέργεια διατηρείται', 'γράψε η ενέργεια διατηρείται στα αγγλικά', 'γράψε από κάτω την αγγλική μετάφραση του τίτλου', 'translate the title into Greek', 'write energy is conserved in Greek']) {
+    assert.equal(asksForTranslation(said), true, said);
+    assert.equal(instantAction(said, stressRoom()).action, null, said);
+  }
+  for (const said of ['άλλαξε τη γλώσσα στα αγγλικά', 'κάνε τη γλώσσα στα αγγλικά', 'switch to English', 'γράψε η αγγλική επανάσταση', 'write the Greek alphabet has 24 letters', 'κάνε τον τίτλο κόκκινο']) assert.equal(asksForTranslation(said), false, said);
+  assert.equal(instantAction('γράψε η αγγλική επανάσταση', stressRoom()).action?.kind, 'write_on_board');
+  assert.match(languageInstruction('el'), /exception.*another language/i);
+});
+
 test('number words become digits', () => {
   const cases: Array<[string, string]> = [
     ['δωδεκα επι δεκατεσσερα', '12 επι 14'],
