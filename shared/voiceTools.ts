@@ -200,7 +200,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'write a formula, equation or law typeset. text = the formula asked for, in the teacher\'s words. latex = bare KaTeX only when sure (Greek school physics: υ speed, α acceleration, \\ημ \\συν \\εφ). label = 2-5 word name',
+      'write a formula, equation or law typeset (a definition in words is write_on_board). text = the formula asked for, in the teacher\'s words. latex = bare KaTeX only when sure (Greek school physics: υ speed, α acceleration, \\ημ \\συν \\εφ). label = 2-5 word name',
     example: 'γράψε τον τύπο της κινητικής ενέργειας',
     params: [
       { name: 'text', spec: { type: 'string', max: 200 } },
@@ -224,7 +224,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'add_shape',
     group: 'board',
     risk: 'safe',
-    does: 'draw one plain shape (rect, ellipse = circle, triangle, diamond, line, arrow, double_arrow, axes) with an optional label inside',
+    does: 'draw one plain shape (rect, ellipse = circle, triangle, diamond, line, arrow, double_arrow, axes) with an optional label inside. A shape with given sides, angles or radius is draw_diagram',
     example: 'κάνε έναν κόκκινο κύκλο πάνω δεξιά',
     params: [
       { name: 'shape', required: true, spec: { type: 'enum', values: VOICE_SHAPES } },

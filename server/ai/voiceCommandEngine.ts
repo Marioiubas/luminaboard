@@ -2,7 +2,7 @@ import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
-import { buildVoiceContext, resolveVoiceStep } from './voiceContext';
+import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { foldGreek, hasGreek, matchGreekVoiceRule, splitDeliveryEl } from './voiceRulesEl';
@@ -261,7 +261,7 @@ const STYLE_WORDS =
 const PLAIN_SHAPE =
   /^(?:draw|make|add|put|σχεδίασε|σχεδιάσε|κάνε|ζωγράφισε|βάλε)\s+(?:(?:a|an|one|ένα|έναν|μια|μία)\s+)?(?:\S+\s+)?(?:circle|square|rectangle|box|triangle|oval|ellipse|arrow|line|diamond|κύκλο|τετράγωνο|ορθογώνιο|τρίγωνο|βέλος|γραμμή|ρόμβο|έλλειψη)(?=[\s,.!?]|$)/i;
 const DIAGRAM_WORDS =
-  /(?:\b(?:radius|diameter|angles?|tangent|chord|inscribed|forces?|graph|circuit)\b|ακτίνα|διάμετρο|γωνία|εφαπτομένη|χορδή|εγγεγραμμέν|δύναμ|γράφημα|κύκλωμα)/i;
+  /(?:\b(?:radius|diameter|angles?|tangent|chord|inscribed|forces?|graph|circuit)\b|ακτίνα|διάμετρο|γωνία|εφαπτομένη|χορδή|εγγεγραμμέν|δύναμ|γράφημα|κύκλωμα|πλευρ|κάθετ|υποτείνουσα|ισόπλευρ|ισοσκελ|ορθογώνιο τρίγωνο|\bsides?\b|hypotenuse|equilateral|isosceles|\bright(?:-angled)? triangle)/i;
 
 /** «… και δίπλα ένα παράδειγμα», "… and next to it an example": one more thing, without a verb. */
 const AND_MORE = /(?:^|[\s,])(?:και|and)\s+(?:δίπλα|διπλα|από κάτω|απο κατω|από πάνω|απο πανω|μετά|μετα|επίσης|επισης|next to|below|under(?:neath)?|above|beside|also)(?=[\s,.!?]|$)/i;
@@ -335,6 +335,49 @@ export function adjustTimer(text: string, room: Pick<RoomState, 'classTimer'>): 
 }
 
 /**
+ * «απάντησα στη Μαρία», «η ερώτηση του Νίκου απαντήθηκε», "I answered Maria": ticks off that
+ * student's open question. Only when it is clear which one: one student by that name, with one
+ * open question under their name. Anything else is left to the planner.
+ */
+export function answeredQuestion(text: string, room: Pick<RoomState, 'questions' | 'students'>): VoiceAction | null {
+  const t = foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const name = '(\\p{L}+(?: \\p{L}+)?)';
+  const m =
+    new RegExp(`^(?:(?:οκ|ωραια|λοιπον|μολισ|ηδη|την|τησ|του) )*απαντησα(?: ηδη| μολισ)? (?:στην?|στον?|(?:στην?|την?) ερωτηση (?:τησ|του)) ${name}$`, 'u').exec(t) ||
+    new RegExp(`^(?:η )?ερωτηση (?:τησ|του) ${name} (?:εχει )?(?:ηδη )?απαντη(?:θηκε|θει)$`, 'u').exec(t) ||
+    new RegExp(`^(?:εχει )?απαντη(?:θηκε|θει) η ερωτηση (?:τησ|του) ${name}$`, 'u').exec(t) ||
+    new RegExp(`^(?:ok )?i(?: just|(?: ha|['’])ve(?: just| already)?)? answered ${name}(?:['’]?s question)?$`, 'u').exec(t) ||
+    new RegExp(`^${name}['’]?s question (?:is|was|has been) answered$`, 'u').exec(t);
+  if (!m) return null;
+  const said = m[1].replace(/['’]s$/, '');
+  const open = room.questions.filter((q) => !q.answered && !q.anonymous);
+  const authors = [...new Set(open.map((q) => q.authorName))].filter((who) => closestName(said, [{ name: who }]));
+  // «στη Μαρία» must not tick off Μαρίνα's question because Maria has none.
+  const best = closestName(said, [...room.students, ...authors.map((n) => ({ name: n }))]);
+  if (authors.length !== 1 || best?.name !== authors[0]) return null;
+  const theirs = open.filter((q) => q.authorName === authors[0]);
+  return theirs.length === 1 ? { kind: 'qa_answered', questionId: theirs[0].id } : null;
+}
+
+/**
+ * The teacher says what they did themselves («απάντησα στη Μαρία», "I answered her") and the AI
+ * replies «Καταγράφηκε» without a step that records anything. That reply is not true.
+ */
+export function claimsUndoneWork(said: string, steps: VoiceAction[]): boolean {
+  if (!steps.length || steps.some((s) => s.kind !== 'answer' && s.kind !== 'none')) return false;
+  if (!/^(?:\S+ ){0,2}\p{L}{2,}(?:σα|ξα|ψα)(?= |$)|^(?:\S+ )?i(?: |['’]ve )/u.test(foldGreek(said).replace(/[.!,]+/g, ' ').replace(/\s+/g, ' ').trim())) return false;
+  return steps.some((s) =>
+    /^(?:(?:οκ|ενταξει|εγινε|ωραια|ok|okay|done|got it)[\s,.!:]+)?(?:(?:το |την |τον )?(?:καταγραφηκε|καταγραψα|σημειωθηκε|σημειωσα|αποθηκευτηκε|αποθηκευσα|ενημερωθηκε|ενημερωσα)|(?:i(?: have|['’]ve)? )?(?:noted|recorded|marked|saved|updated))(?!\p{L})/u.test(foldGreek(s.reply || ''))
+  );
+}
+
+/** A request for a definition: the AI tends to answer it with the bare formula. */
+export function asksForDefinition(text: string): boolean {
+  return /^(?:\S+ ){0,4}ορισμο(?:υσ)?(?: |$)|\bdefin(?:e|ition)\b/.test(foldGreek(text));
+}
+const DEFINITION_NOTE = 'This asks for a definition: write_on_board with one full sentence in words saying what it is (its formula may follow in the same text), not write_formula.';
+
+/**
  * One planner call, plus at most one more when the AI first asks to look something up
  * ({"look":[...]}): the server runs the read-only look-ups and asks again with the results.
  */
@@ -378,6 +421,7 @@ async function askPlanner(
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
+  if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
@@ -456,6 +500,8 @@ export function instantAction(text: string, room: RoomState): { action: VoiceAct
   }
   const timer = adjustTimer(text, room);
   if (timer) return { action: timer };
+  const answered = answeredQuestion(text, room);
+  if (answered) return { action: answered };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
   return { action: ruled };
@@ -475,6 +521,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     req.pendingConfirmation ? `Waiting for the teacher to confirm: ${req.pendingConfirmation}` : '',
     '',
     `Teacher said: "Lumina, ${req.text}"`,
+    asksForDefinition(req.text) ? DEFINITION_NOTE : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -543,6 +590,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
     speech.length ? `Recent lesson speech (oldest first):\n${speech.map((l) => `- ${l}`).join('\n')}` : '',
     '',
     `Heard (no name said): "${req.text}"`,
+    asksForDefinition(req.text) ? `If it is for you: ${DEFINITION_NOTE}` : '',
   ]
     .filter(Boolean)
     .join('\n');

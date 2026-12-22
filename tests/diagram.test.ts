@@ -130,3 +130,34 @@ test('production fixes: {x,y} points, shading under point curves, loops clear th
     }
   }
 });
+
+test('a triangle with given sides is drawn to scale without AI', async () => {
+  const { drawDiagram } = await import('../server/ai/diagramEngine');
+  const { translate } = await import('../server/i18n');
+  const sides: Array<[string, number[], boolean]> = [
+    ['ένα τρίγωνο με πλευρές τρία τέσσερα πέντε', [3, 4, 5], true],
+    ['τρίγωνο με πλευρές 3,4,5', [3, 4, 5], true],
+    ['a 3-4-5 triangle', [3, 4, 5], true],
+    ['ένα τρίγωνο με πλευρές 5, 6 και 7', [5, 6, 7], false],
+    ['τρίγωνο με πλευρές 2,5 και 3,5 και 4', [2.5, 3.5, 4], false],
+    ['a triangle with sides 10, 2 and 11', [2, 10, 11], false],
+  ];
+  for (const [request, want, right] of sides) {
+    const out = await drawDiagram({ request });
+    assert.equal(out.source, 'preset', request);
+    assert.ok(out.spec?.type === 'geometry' && out.layout, request);
+    assert.equal(Boolean(out.spec.angles?.some((a) => a.right)), right, request);
+    // What is really drawn, not only what was asked for.
+    const drawn = out.layout.prims.flatMap((p) => (p.t === 'line' ? [Math.hypot(p.x2 - p.x1, p.y2 - p.y1)] : [])).sort((a, b) => a - b);
+    assert.equal(drawn.length, 3, request);
+    drawn.forEach((d, i) => assert.ok(Math.abs(d / drawn[2] - want[i] / want[2]) < 0.01, `${request}: ${drawn}`));
+  }
+  const none = await drawDiagram({ request: 'τρίγωνο με πλευρές 1, 2 και 5' });
+  assert.equal(none.spec, null);
+  assert.match(translate('el', none.reply || ''), /^Δεν υπάρχει τρίγωνο με πλευρές 1, 2, 5/);
+});
+
+test('a triangle request that says more is not answered with a plain one', async () => {
+  const { triangleSides } = await import('../shared/diagram/triangles');
+  for (const t of ['τριγωνο με γωνιεσ 30 60 90', 'τριγωνο με πλευρεσ 3 4 5 και τον εγγεγραμμενο κυκλο', 'ισοπλευρο τριγωνο με πλευρα 5', 'τετραγωνο με πλευρα 4', 'triangle with sides 3 and 4 and angle 60']) assert.equal(triangleSides(t), null, t);
+});
