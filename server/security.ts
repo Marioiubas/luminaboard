@@ -167,15 +167,16 @@ export function isOriginAllowed(origin: string | undefined, hostHeader?: string)
     return false;
   }
 
+  // Our own pages, whatever the allowlist says: it names the *other* sites that may call us.
+  const hostNorm = hostHeader?.trim().toLowerCase();
+  if (hostNorm && parsed.host.toLowerCase() === hostNorm) {
+    return true;
+  }
+
   const normalizedOrigin = parsed.origin.toLowerCase();
   const allowlist = getAllowedOriginsList();
   if (allowlist.length > 0) {
     return allowlist.some((entry) => originMatchesEntry(normalizedOrigin, entry));
-  }
-
-  const hostNorm = hostHeader?.trim().toLowerCase();
-  if (hostNorm && parsed.host.toLowerCase() === hostNorm) {
-    return true;
   }
 
   if (process.env.NODE_ENV !== 'production') {
