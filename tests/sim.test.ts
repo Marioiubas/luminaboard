@@ -64,6 +64,9 @@ test('units: what a formula gives', () => {
   assert.equal(readUnit('m³').factor, 1);
   assert.equal(readUnit('cm²').factor, 1e-4);
   assert.throws(() => dimsOf(parse('F + m'), of), /adds/);
+  // A plain number next to a unit is the usual slip of a written law: the refusal says how to mend it.
+  assert.throws(() => dimsOf(parse('100 - 2*m'), of), /its own unit, as a const or a param/);
+  assert.throws(() => dimsOf(parse('F + m'), of), (e: Error) => !/its own unit/.test(e.message));
   assert.throws(() => dimsOf(parse('sin(m)'), of), /sin/);
   assert.throws(() => dimsOf(parse('P + Q'), of));
   assert.notDeepEqual(readUnit('°C').dims, readUnit('K').dims, 'a law in kelvin does not take degrees Celsius');

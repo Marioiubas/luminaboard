@@ -191,7 +191,11 @@ const times = (a: Dims, b: Dims, s = 1): Dims => {
 export function dimsOf(n: Node, of: (name: string) => Dims, free = false): Dims | null {
   const at = (x: Node) => (free && constant(x) !== null ? null : dimsOf(x, of, free));
   const both = (a: Dims | null, b: Dims | null, what: string): Dims | null => {
-    if (a && b && !sameDims(a, b)) throw new SimError(`${what} ${showDims(a)} and ${showDims(b)}`);
+    if (a && b && !sameDims(a, b)) {
+      // Said so that whoever wrote it can mend it: «100 - 2*P» for pieces sold is the usual slip.
+      const bare = !Object.keys(a).length || !Object.keys(b).length;
+      throw new SimError(`${what} ${showDims(a)} and ${showDims(b)}${bare ? ' (give the plain number or coefficient its own unit, as a const or a param)' : ''}`);
+    }
     return a ?? b;
   };
   switch (n.k) {

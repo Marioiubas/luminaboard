@@ -367,10 +367,10 @@ export const LABS: LabInfo[] = [
 
   {
     id: 'glossa', area: 'informatics',
-    title: { el: 'Εκτέλεση ΓΛΩΣΣΑΣ', en: 'Run ΓΛΩΣΣΑ' },
-    about: { el: 'Γράψτε ένα πρόγραμμα σε ΓΛΩΣΣΑ και τρέξτε το: έξοδος, πίνακας τιμών και μηνύματα λαθών.', en: 'Write a program in ΓΛΩΣΣΑ (the Greek teaching language) and run it: output, value table and error messages.' },
+    title: { el: 'Εργαστήριο ΓΛΩΣΣΑΣ', en: 'ΓΛΩΣΣΑ workbench' },
+    about: { el: 'Γράψτε και τρέξτε πρόγραμμα σε ΓΛΩΣΣΑ, εντολή εντολή, με πίνακα τιμών και 18 ασκήσεις που διορθώνονται αμέσως.', en: 'Write and run a program in ΓΛΩΣΣΑ (the Greek teaching language), one command at a time, with a value table and 18 exercises marked at once.' },
     fits: [{ grade: 'C', chapter: /προγραμματισ|επιλογη|υποπρογραμματα|πινακεσ|αλγοριθμ|εκσφαλματωση/ }, { grade: 'B', chapter: /υπολογιστων/ }],
-    words: /(^|[^α-ω])γλωσσα(σ)? (προγραμματισμ|αεππ)|αεππ|ψευδογλωσσα|ψευδοκωδικ|glossa/,
+    words: /(^|[^α-ω])γλωσσα(σ)? (προγραμματισμ|αεππ)|αεππ|ψευδογλωσσα|ψευδοκωδικ|glossa|(εργαστηριο|προγραμμα|προγραμματα|ασκηση|ασκησεισ) (τησ |σε |στη |με )?γλωσσα/,
   },
   {
     id: 'logic', area: 'informatics',

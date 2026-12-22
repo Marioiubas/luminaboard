@@ -10,25 +10,52 @@ export type GValue = number | string | boolean;
 export type GType = 'ΑΚΕΡΑΙΑ' | 'ΠΡΑΓΜΑΤΙΚΗ' | 'ΧΑΡΑΚΤΗΡΑΣ' | 'ΛΟΓΙΚΗ';
 
 export class GlossaError extends Error {
-  constructor(message: string, public line: number) {
+  constructor(message: string, public line: number, public endless = false) {
     super(message);
     this.name = 'GlossaError';
   }
 }
 
 export interface TraceRow { line: number; vars: Record<string, string> }
+/** One command carried out, for going through a run step by step. */
+export interface GlossaEvent {
+  line: number;
+  /** 1 in the program itself, more inside what it calls. */
+  depth: number;
+  unit: string;
+  /** What it changed. */
+  set: Record<string, string>;
+  /** What its condition came to. */
+  test?: boolean;
+  /** Lines written so far. */
+  out: number;
+  /** A function or procedure starts here, with fresh variables. */
+  enter?: boolean;
+}
 export interface GlossaResult {
   output: string[];
   trace: TraceRow[];
   steps: number;
+  events: GlossaEvent[];
+  /** What was written, piece by piece: worked out, or words standing in the program. */
+  written: Array<Array<{ v: string; literal: boolean }>>;
+  /** Values that were read. */
+  taken: number;
   /** The program asked for more values than it was given. */
   needsInput?: boolean;
-  error?: { message: string; line: number };
+  error?: { message: string; line: number; endless?: boolean };
 }
 
 /* ---------- Words ---------- */
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().normalize('NFC');
+
+/** Capital letters that look the same: «Α_Μ» typed with a Latin A is still Α_Μ. */
+const TWINS: Record<string, string> = { A: 'Α', B: 'Β', E: 'Ε', Z: 'Ζ', H: 'Η', I: 'Ι', K: 'Κ', M: 'Μ', N: 'Ν', O: 'Ο', P: 'Ρ', T: 'Τ', Y: 'Υ', X: 'Χ' };
+export const foldWord = (s: string): string => {
+  const p = plain(s);
+  return /[A-Z]/.test(p) && !/[CDFGJLQRSUVW]/.test(p) ? p.replace(/[A-Z]/g, (c) => TWINS[c] ?? c) : p;
+};
 
 interface Tok { t: 'word' | 'num' | 'str' | 'op' | 'eol' | 'end'; v: string; line: number; raw: string }
 
@@ -56,7 +83,7 @@ function tokenize(src: string): Tok[] {
         push('num', m[0]);
         j += m[0].length;
       } else if ((m = rest.match(/^[\p{L}_][\p{L}\p{N}_]*/u))) {
-        push('word', plain(m[0]), m[0]);
+        push('word', foldWord(m[0]), m[0]);
         j += m[0].length;
       } else if ((m = rest.match(/^(?:<-|←|<=|>=|<>|≤|≥|≠|\.\.|[-+*/^=<>()[\],:])/))) {
         const op = ({ '←': '<-', '≤': '<=', '≥': '>=', '≠': '<>' } as Record<string, string>)[m[0]] ?? m[0];
@@ -87,7 +114,7 @@ type Stmt = { line: number } & (
   | { k: 'if'; arms: Array<{ c: Expr | null; body: Stmt[] }> }
   | { k: 'select'; e: Expr; arms: Array<{ tests: Array<{ op: string; a: Expr; b?: Expr }> | null; body: Stmt[] }> }
   | { k: 'while'; c: Expr; body: Stmt[] }
-  | { k: 'until'; c: Expr; body: Stmt[] }
+  | { k: 'until'; c: Expr; body: Stmt[]; end: number }
   | { k: 'for'; v: string; from: Expr; to: Expr; by: Expr | null; body: Stmt[] }
   | { k: 'call'; name: string; args: Expr[] }
 );
@@ -177,7 +204,7 @@ class Parser {
         do {
           const at = this.cur.line;
           const name = this.name();
-          if (u.vars!.has(name)) throw new GlossaError(`Η μεταβλητή «${name}» έχει δηλωθεί δύο φορές.`, at);
+          if (u.vars!.has(name)) throw new GlossaError(`Η μεταβλητή «${name}» έχει δηλωθεί δύο φορές (κεφαλαία, μικρά, ελληνικά και λατινικά που μοιάζουν είναι το ίδιο).`, at);
           u.vars!.set(name, { type, dims: this.eat('[') ? this.list(']') : null, line: at });
         } while (this.eat(','));
         this.eol();
@@ -297,10 +324,11 @@ class Parser {
     }
     if (this.eat('ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ')) {
       const body = this.block();
+      const end = this.cur.line;
       this.need('ΜΕΧΡΙΣ_ΟΤΟΥ');
       const c = this.expr();
       this.eol();
-      return { k: 'until', c, body, line };
+      return { k: 'until', c, body, line, end };
     }
     if (this.eat('ΓΙΑ')) {
       const v = this.name();
@@ -419,9 +447,30 @@ class NeedsInput extends Error {}
 const MAX_STEPS = 50000;
 const MAX_TRACE = 400;
 const MAX_OUTPUT = 500;
+const MAX_EVENTS = 3000;
+
+/** The program as a tree, or where it stops making sense. */
+export function parseGlossa(source: string): Unit[] {
+  return new Parser(tokenize(source)).program();
+}
+export type { Expr, Stmt, Unit };
+
+/** The variables at one moment of a run: those of the unit that is running, after `done` commands. */
+export function stateAt(events: GlossaEvent[], done: number): { unit: string; vars: Array<[string, string]>; changed: Set<string> } {
+  const frames: Array<Map<string, string>> = [];
+  let last: GlossaEvent | undefined;
+  for (const e of events.slice(0, done)) {
+    if (e.enter) frames[e.depth] = new Map();
+    frames.length = Math.min(frames.length, e.depth + 1);
+    const f = (frames[e.depth] ??= new Map());
+    for (const [k, v] of Object.entries(e.set)) f.set(k, v);
+    last = e;
+  }
+  return { unit: last?.unit ?? '', vars: last ? [...(frames[last.depth] ?? [])] : [], changed: new Set(Object.keys(last?.set ?? {})) };
+}
 
 export function runGlossa(source: string, input: string[] = []): GlossaResult {
-  const res: GlossaResult = { output: [], trace: [], steps: 0 };
+  const res: GlossaResult = { output: [], trace: [], steps: 0, events: [], written: [], taken: 0 };
   const queue = [...input];
   let line = 1;
   let depth = 0;
@@ -431,9 +480,16 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
     const subs = new Map(units.filter((u) => u !== main).map((u) => [u.name, u]));
 
     const fail = (m: string, at = line): never => { throw new GlossaError(m, at); };
-    const tick = (at: number) => {
+    const event = (at: number, unit: Unit, enter = false): GlossaEvent | null => {
+      if (res.events.length >= MAX_EVENTS) return null;
+      const e: GlossaEvent = { line: at, depth, unit: unit.label, set: {}, out: res.output.length, ...(enter ? { enter } : {}) };
+      res.events.push(e);
+      return e;
+    };
+    const tick = (at: number, unit: Unit) => {
       line = at;
-      if (++res.steps > MAX_STEPS) fail('Το πρόγραμμα δεν τελειώνει: μήπως έχει ατέρμονα βρόχο;');
+      event(at, unit);
+      if (++res.steps > MAX_STEPS) throw new GlossaError('Το πρόγραμμα δεν τελειώνει: μήπως έχει ατέρμονα βρόχο;', at, true);
     };
 
     const fit = (v: GValue, type: GType | null, name: string): GValue => {
@@ -501,6 +557,8 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
         }
       };
       const note = (vars: Record<string, string>) => {
+        const now = res.events[res.events.length - 1];
+        if (now && res.events.length < MAX_EVENTS) Object.assign(now.set, vars);
         if (u.kind === 'program' && res.trace.length < MAX_TRACE) res.trace.push({ line, vars });
       };
       const compare = (op: string, a: GValue, b: GValue): boolean => {
@@ -565,6 +623,7 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
         });
         const inner = runUnit(sub, slots);
         line = at;
+        event(at, u);
         // A procedure hands its parameters' new values back to the variables it was called with.
         if (sub.kind === 'procedure') {
           given.forEach((g, i) => {
@@ -577,27 +636,38 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
       const read = (t: Target) => {
         if (!queue.length) throw new NeedsInput();
         const raw = queue.shift()!.trim();
+        res.taken++;
         const s = slot(t.name, t.line, true);
         const type = t.index.length ? s.arr?.type : s.type;
         const n = Number(raw.replace(',', '.'));
         const isNumber = raw !== '' && Number.isFinite(n);
         if ((type === 'ΑΚΕΡΑΙΑ' || type === 'ΠΡΑΓΜΑΤΙΚΗ') && !isNumber) fail(`Το «${raw}» δεν είναι αριθμός για την «${t.name}».`);
-        const word = plain(raw);
-        set(t, type === 'ΧΑΡΑΚΤΗΡΑΣ' ? raw : type === 'ΛΟΓΙΚΗ' ? word === 'ΑΛΗΘΗΣ' : isNumber ? n : raw);
+        const answer = plain(raw);
+        set(t, type === 'ΧΑΡΑΚΤΗΡΑΣ' ? raw : type === 'ΛΟΓΙΚΗ' ? answer === 'ΑΛΗΘΗΣ' : isNumber ? n : raw);
+      };
+      const asks = (e: Expr): boolean => {
+        const now = res.events[res.events.length - 1];
+        const v = bool(e);
+        if (now) now.test = v;
+        return v;
       };
       const run = (body: Stmt[]): void => {
         for (const s of body) {
-          tick(s.line);
+          tick(s.line, u);
           switch (s.k) {
             case 'set': set(s.to, ev(s.e)); break;
             case 'read': s.to.forEach(read); break;
             case 'write': {
               if (res.output.length >= MAX_OUTPUT) fail('Το πρόγραμμα γράφει πάρα πολλές γραμμές.');
-              res.output.push(s.e.map((e) => show(ev(e), e.k === 'val' && e.real ? 'ΠΡΑΓΜΑΤΙΚΗ' : e.k === 'var' ? (env.get(e.name)?.arr?.type ?? env.get(e.name)?.type) : null)).join(' '));
+              const parts = s.e.map((e) => ({ v: show(ev(e), e.k === 'val' && e.real ? 'ΠΡΑΓΜΑΤΙΚΗ' : e.k === 'var' ? (env.get(e.name)?.arr?.type ?? env.get(e.name)?.type) : null), literal: e.k === 'val' && typeof e.v === 'string' }));
+              res.output.push(parts.map((p) => p.v).join(' '));
+              res.written.push(parts);
+              const now = res.events[res.events.length - 1];
+              if (now && res.events.length < MAX_EVENTS) now.out = res.output.length;
               break;
             }
             case 'if': {
-              const arm = s.arms.find((x) => !x.c || bool(x.c));
+              const arm = s.arms.find((x) => !x.c || asks(x.c));
               if (arm) run(arm.body);
               break;
             }
@@ -608,16 +678,16 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
               break;
             }
             case 'while':
-              while (bool(s.c)) {
+              while (asks(s.c)) {
                 run(s.body);
-                tick(s.line);
+                tick(s.line, u);
               }
               break;
             case 'until':
               do {
                 run(s.body);
-                tick(s.line);
-              } while (!bool(s.c));
+                tick(s.end, u);
+              } while (!asks(s.c));
               break;
             case 'for': {
               const t: Target = { k: 'var', name: s.v, index: [], line: s.line };
@@ -628,7 +698,7 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
                 line = s.line;
                 set(t, v);
                 run(s.body);
-                tick(s.line);
+                tick(s.line, u);
               }
               break;
             }
@@ -661,6 +731,10 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
         if (own.arr) env.set(p, args[i]);
         else if (args[i].value !== undefined) own.value = fit(args[i].value!, own.type, p);
       });
+      if (u.kind !== 'program') {
+        const start = event(u.line, u, true);
+        if (start) for (const p of u.params) { const s = env.get(p)!; start.set[p] = s.arr ? '[…]' : show(s.value, s.type); }
+      }
       run(u.body);
       depth--;
       return env;
@@ -669,7 +743,7 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
     runUnit(main, []);
   } catch (err) {
     if (err instanceof NeedsInput) res.needsInput = true;
-    else if (err instanceof GlossaError) res.error = { message: err.message, line: err.line };
+    else if (err instanceof GlossaError) res.error = { message: err.message, line: err.line, ...(err.endless ? { endless: true } : {}) };
     else if (err instanceof RangeError) res.error = { message: 'Πάρα πολλές κλήσεις η μία μέσα στην άλλη.', line };
     else throw err;
   }

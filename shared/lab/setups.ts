@@ -262,7 +262,13 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Το γράμμα A', 'The letter A', { n: 65, base: '2' }, 'Ποιοι διακόπτες είναι αναμμένοι;', 'Which switches are on?'),
     s('Ο μεγαλύτερος σε ένα byte', 'The largest in one byte', { n: 255, base: '16' }, 'Πώς γράφεται στο δεκαεξαδικό;', 'How is it written in hexadecimal?'),
   ],
-  glossa: [],
+  glossa: [
+    s('Άσκηση: περνά το μάθημα;', 'Exercise: does the student pass?', { task: 'pass' }, 'Τι γίνεται όταν ο μέσος όρος είναι ακριβώς 10;', 'What happens when the average is exactly 10?'),
+    s('Άσκηση: μέσος όρος άγνωστου πλήθους', 'Exercise: average of an unknown count', { task: 'mean' }, 'Τι πρέπει να γραφεί αν το πρώτο που δοθεί είναι 0;', 'What should be written if the first value is 0?'),
+    s('Άσκηση: μέγιστο και θέση του σε πίνακα', 'Exercise: maximum and its position in an array', { task: 'max' }, 'Από ποια τιμή ξεκινά το μέγιστο; Τι γίνεται αν είναι όλοι αρνητικοί;', 'Which value should the maximum start from? What if they are all negative?'),
+    s('Άσκηση: συνάρτηση ΜΚΔ', 'Exercise: function for the GCD', { task: 'gcd' }, 'Ποιες παραμέτρους παίρνει η συνάρτηση και τι επιστρέφει;', 'Which parameters does the function take and what does it give back?'),
+    s('Φυσαλίδα, εντολή εντολή', 'Bubble sort, one command at a time', { task: 'ex-bubble', ran: true, at: 0 }, 'Πόσες αντιμεταθέσεις θα γίνουν;', 'How many swaps will there be?'),
+  ],
   sorting: [
     s('Επιλογή αντί για φυσαλίδα', 'Selection instead of bubble', { kind: 'selection', n: 10 }, 'Ποια κάνει λιγότερες αντιμεταθέσεις;', 'Which one makes fewer swaps?'),
   ],
