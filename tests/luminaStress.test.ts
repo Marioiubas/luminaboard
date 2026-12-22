@@ -25,7 +25,7 @@ test('stress set: the instant rules never do the wrong thing, and everyday phras
   const running = { label: '', durationSeconds: 600, running: true, endsAt: Date.now() + 595_000, remainingSeconds: 595 };
   for (const c of STRESS) {
     if (c.ctx) continue; // what these mean depends on the moment: the planner's job
-    const { action } = instantAction(spokenFunctionNames(c.say), c.group === 'context' ? { ...stressRoom(), classTimer: running } : stressRoom());
+    const { action } = instantAction(spokenFunctionNames(c.say), c.group === 'context' ? { ...stressRoom(), classTimer: running } : stressRoom(), c.ctx);
     if (!action) {
       if (c.instant) slow.push(c.say);
       continue;
@@ -151,4 +151,24 @@ test('a definition request is told apart from a formula request', async () => {
   const { asksForDefinition } = await import('../server/ai/voiceCommandEngine');
   for (const t of ['γράψε τον ορισμό της ορμής', 'γράψε μου τον ορισμό της ταχύτητας', 'write a definition of inertia', 'define momentum on the board']) assert.equal(asksForDefinition(t), true, t);
   for (const t of ['γράψε τον τύπο της ορμής', 'γράψε το ορισμένο ολοκλήρωμα του χι', 'write a definite integral']) assert.equal(asksForDefinition(t), false, t);
+});
+
+test('«κάνε το κόκκινο» changes the selection, else what Lumina last touched, else asks the AI', async () => {
+  const { restyleIt } = await import('../server/ai/voiceCommandEngine');
+  const { buildVoiceContext } = await import('../server/ai/voiceContext');
+  const room = stressRoom();
+  const it = (said: string, pointed: object = { touchedId: 'st-formula' }) => restyleIt(said, room, pointed);
+  for (const said of ['κάνε το κόκκινο', 'κανε το κοκκινο', 'κάν’ το κόκκινο', 'κάντο κόκκινο', 'Make it red.', 'color it red']) assert.deepEqual(it(said), { kind: 'edit_element', elementId: 'st-formula', color: 'red' }, said);
+  assert.deepEqual(it('κάνε το πιο μεγάλο'), { kind: 'edit_element', elementId: 'st-formula', size: 'bigger' });
+  assert.deepEqual(it('make it smaller'), { kind: 'edit_element', elementId: 'st-formula', size: 'smaller' });
+  assert.equal(it('κάνε το μπλε', { touchedId: 'st-formula', selectedIds: ['st-shape'] })?.elementId, 'st-shape');
+  // Not certain, or more than a pronoun and a style.
+  assert.equal(it('κάνε το κόκκινο', {}), null);
+  assert.equal(it('κάνε το κόκκινο', { touchedId: 'gone' }), null);
+  assert.equal(it('κάνε το κόκκινο', { touchedId: 'st-formula', selectedIds: ['st-shape', 'st-title'] }), null);
+  for (const said of ['κάνε το τρίγωνο κόκκινο', 'κάνε το κουίζ', 'κάνε το ξανά', 'κάνε το κόκκινο και μεγαλύτερο', 'make it a quiz', 'κάνε τον τίτλο κόκκινο']) assert.equal(it(said), null, said);
+  const ctx = (extra: object) => buildVoiceContext(room, extra).text;
+  assert.match(ctx({ touchedId: 'st-formula' }), /last wrote or changed #2: "it" means #2/);
+  assert.doesNotMatch(ctx({ touchedId: 'st-formula', selectedIds: ['st-shape'] }), /last wrote or changed/);
+  assert.doesNotMatch(ctx({ touchedId: 'gone' }), /last wrote or changed/);
 });

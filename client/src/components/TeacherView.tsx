@@ -545,6 +545,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     for (const [planId, run] of voicePlanRunsRef.current) if (base === '*' || planId === base) run.stopped = true;
   };
   const openedArtifactTitleRef = useRef<string | undefined>(undefined);
+  /** The item Lumina last added or changed, so "make it red" has a target. */
+  const lastTouchedRef = useRef<{ id: string; at: number } | null>(null);
+  /** …unless it is gone, or something newer was put on the slide since: then "it" is not certain. */
+  const touchedId = () => {
+    const last = lastTouchedRef.current;
+    const page = roomStateRef.current?.pages.find((p) => p.id === roomStateRef.current?.currentPageId);
+    if (!last || !page?.elements.some((el) => el.id === last.id)) return undefined;
+    return page.elements.some((el) => el.id !== last.id && el.createdAt > last.at) ? undefined : last.id;
+  };
   /** The context every command carries; the preview sends the same so its plan can be reused. */
   const voiceCommandContext = () => {
     const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
@@ -556,6 +565,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const sel = canvasHandleRef.current?.getSelectedId?.();
         return sel ? [sel] : undefined;
       })(),
+      touchedId: touchedId(),
     };
   };
   /**
@@ -614,6 +624,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         openArtifactTitle: openedArtifactTitleRef.current,
         recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
         speech: recentSpeechRef.current.slice(-4),
+        touchedId: touchedId(),
       },
     });
   };
@@ -672,7 +683,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   }, [commandArmedUntil]);
   const handledVoiceIdsRef = useRef(new Set<string>());
   /** Marks a voice toast done, remembering its undo for "Lumina, undo". */
-  const completeVoiceToast = (id: string, title: string, undo?: () => void, detail?: string) => {
+  const completeVoiceToast = (id: string, title: string, undo?: () => void, detail?: string, touched?: string) => {
+    if (touched) lastTouchedRef.current = { id: touched, at: Date.now() };
     if (undo) {
       voiceUndoRef.current.set(id, undo);
       lastVoiceUndoIdRef.current = id;
@@ -2071,7 +2083,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const a = result.action;
     const pageIds = roomState.pages.map((p) => p.id);
     const here = currentPage.id;
-    const done = (title: string, undo?: () => void, detail?: string) => completeVoiceToast(id, title, undo, detail);
+    /** `touched`: the item this step added or changed, which "it" means in the next command. */
+    const done = (title: string, undo?: () => void, detail?: string, touched?: string) => completeVoiceToast(id, title, undo, detail, touched);
     const info = (title: string, detail?: string) => patchVoiceToast(id, { status: 'info', title, detail });
     /** Anything that reaches students waits for a yes when the teacher asked for that. */
     const sendingToStudents = (question: string, label: string, run: () => void) => {
@@ -2151,7 +2164,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           createdAt: Date.now(),
         };
         send({ type: 'board:element_add', pageId: here, element });
-        return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+        return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
       }
       case 'write_formula': {
         const latex = (a.latex || '').trim();
@@ -2176,7 +2189,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
           () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
-          a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : t('Double-click it to edit.')
+          a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : t('Double-click it to edit.'),
+          element.id
         );
       }
       case 'draw_diagram': {
@@ -2210,7 +2224,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(
           spec.title ? t('Drew it: {name}', { name: richTextToPlain(spec.title) }) : t('Drew the diagram on the board'),
           () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
-          t('Double-click it to change it in words.')
+          t('Double-click it to change it in words.'),
+          element.id
         );
       }
       case 'make_quiz': {
@@ -2415,7 +2430,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           });
         }
         added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Drew the shape'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })));
+        return done(t('Drew the shape'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, shape.id);
       }
       case 'add_sticky': {
         const text = (a.text || '').trim();
@@ -2437,7 +2452,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           createdAt: Date.now(),
         };
         send({ type: 'board:element_add', pageId: here, element });
-        return done(t('Added a sticky note'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text);
+        return done(t('Added a sticky note'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
       }
       case 'edit_element': {
         const el = findElement(a.elementId);
@@ -2451,14 +2466,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
         if (next === el) return info(t('Nothing to change'));
         send({ type: 'board:element_add', pageId: here, element: next });
-        return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
+        return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
       case 'move_element': {
         const el = findElement(a.elementId);
         if (!el || !a.position) return info(t('That item is no longer on the slide'));
         const moved = moveToRegion(el, getElementBounds(el), a.position);
         send({ type: 'board:element_add', pageId: here, element: moved });
-        return done(t('Moved it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
+        return done(t('Moved it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
       case 'delete_element': {
         const el = findElement(a.elementId);
@@ -2623,7 +2638,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           });
         }
         added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })));
+        return done(t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, arrow.id);
       }
       case 'tidy_board': {
         const items = currentPage.elements.map((el) => ({ el, box: getElementBounds(el) }));

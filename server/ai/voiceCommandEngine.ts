@@ -221,6 +221,8 @@ export interface VoiceCommandRequest {
   recent?: string[];
   /** What the teacher has selected on the open slide (element ids). */
   selectedIds?: string[];
+  /** The item Lumina last added or changed (element id). */
+  touchedId?: string;
   /** Phase 17: what the handwriting on the open slide says (read from a picture). */
   handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean };
   /** Names of students who answered the quiz shown to the class. */
@@ -359,6 +361,43 @@ export function answeredQuestion(text: string, room: Pick<RoomState, 'questions'
   return theirs.length === 1 ? { kind: 'qa_answered', questionId: theirs[0].id } : null;
 }
 
+/** What "it" can mean: the teacher's selection, else what Lumina last added or changed. */
+type Pointed = Pick<VoiceCommandRequest, 'selectedIds' | 'touchedId'>;
+
+const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
+  [/^(?:κοκκιν[οηα]|red)$/, 'red'],
+  [/^(?:μπλε|blue)$/, 'blue'],
+  [/^(?:πρασιν[οηα]|green)$/, 'green'],
+  [/^(?:μαυρ[οηα]|black)$/, 'black'],
+  [/^(?:πορτοκαλι|orange)$/, 'orange'],
+  [/^(?:μωβ|μοβ|purple)$/, 'purple'],
+  [/^(?:καφε|brown)$/, 'brown'],
+  [/^(?:γκρι|gray|grey)$/, 'gray'],
+];
+
+/**
+ * «κάνε το κόκκινο», "make it bigger": nothing but a pronoun and one colour or size. The AI had to
+ * guess which item that was and sometimes took the newest one. When the screen knows, it is done
+ * at once; otherwise the AI plans it.
+ */
+export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
+  const t = foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const m =
+    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)$/.exec(t) ||
+    /^(?:make|turn|colou?r) (?:it|this|that) (?:a (?:bit|little) )?(\S+)$/.exec(t);
+  if (!m) return null;
+  const color = IT_COLORS.find(([re]) => re.test(m[1]))?.[1];
+  const size = /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(m[1]) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(m[1]) ? 'smaller' : undefined;
+  if (!color && !size) return null;
+  const selected = pointed.selectedIds || [];
+  if (selected.length > 1) return null;
+  const id = selected[0] || pointed.touchedId;
+  const el = id ? room.pages.find((p) => p.id === room.currentPageId)?.elements.find((e) => e.id === id) : undefined;
+  // Pictures and diagrams have no single colour to change.
+  if (!el || (color && (el.kind === 'image' || el.kind === 'diagram'))) return null;
+  return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : { size }) };
+}
+
 /**
  * The teacher says what they did themselves («απάντησα στη Μαρία», "I answered her") and the AI
  * replies «Καταγράφηκε» without a step that records anything. That reply is not true.
@@ -492,7 +531,7 @@ export function spokenFunctionNames(text: string): string {
  * What is done at once, without asking the AI: a spoken sum, more time on the timer, or a phrase
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
  */
-export function instantAction(text: string, room: RoomState): { action: VoiceAction | null; backup?: VoiceAction } {
+export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
   const sum = spokenArithmetic(text);
   if (sum) {
     const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, room);
@@ -502,6 +541,8 @@ export function instantAction(text: string, room: RoomState): { action: VoiceAct
   if (timer) return { action: timer };
   const answered = answeredQuestion(text, room);
   if (answered) return { action: answered };
+  const restyled = restyleIt(text, room, pointed);
+  if (restyled) return { action: restyled };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
   return { action: ruled };
@@ -511,10 +552,10 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
   const subject = req.room.subject;
-  const { action: instant, backup: ruled } = instantAction(req.text, req.room);
+  const { action: instant, backup: ruled } = instantAction(req.text, req.room, req);
   if (instant) return { steps: [await completeFormula(instant, subject)], source: 'rules', providerUsed: null };
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -582,7 +623,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,

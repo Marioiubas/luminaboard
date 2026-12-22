@@ -125,7 +125,7 @@ function stableRefs(room: RoomState): { next: number; byId: Map<string, number> 
 
 export function buildVoiceContext(
   room: RoomState,
-  extra: { recent?: string[]; selectedIds?: string[]; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
+  extra: { recent?: string[]; selectedIds?: string[]; touchedId?: string; handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean }; quizSubmitters?: string[]; slideTimes?: Map<string, number> } = {}
 ): VoiceBoardContext {
   const lines: string[] = [];
   const elementRefs = new Map<string, string>();
@@ -183,6 +183,10 @@ export function buildVoiceContext(
       if (items.length > MAX_LISTED) lines.push(`…and ${items.length - MAX_LISTED} more items.`);
       if (inkLine) lines.push(inkLine);
       if (picked.length) lines.push(`The teacher has selected ${picked.join(', ')}: "this", "that", "it" mean ${picked.length === 1 ? 'it' : 'them'}.`);
+      else {
+        const last = [...elementRefs].find(([, id]) => id === extra.touchedId)?.[0];
+        if (last) lines.push(`Lumina last wrote or changed ${last}: "it" means ${last}, not the newest item.`);
+      }
     }
     const pins = room.confusionPins.filter((p) => p.pageId === page.id && !p.resolved).length;
     if (pins) lines.push(`Students marked ${pins} confusing spot${pins === 1 ? '' : 's'} on this slide.`);
