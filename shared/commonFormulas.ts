@@ -128,8 +128,15 @@ export function foldForMatch(text: string): string {
     .trim();
 }
 
-/** The common formula a short request names ("κινητικής ενέργειας", "the quadratic formula"), if any. */
-export function findCommonFormula(request: string): CommonFormula | null {
+/** Words that only say "the formula of …", in either language. */
+const JUST_NAMING =
+  /^(?:τ(?:ο|ον|ου|ησ|ην|η|α|ων|ουσ|ισ)|η|ο|οι|για|απο|τυπο\S*|εξισωση\S*|σχεση|σχεσησ|νομο\S*|θεωρημα\S*|ορισμο\S*|στον|στο|πινακα|μασ|μου|ενοσ|μιασ|σωματοσ|the|a|an|of|for|in|on|board|formula|equation|law|theorem|rule|identity|definition|expression|s|object|body)$/;
+
+/**
+ * The common formula a short request names ("κινητικής ενέργειας", "the quadratic formula"), if it
+ * asks for nothing more. `loose`: also when it says more, for when there is no AI to ask.
+ */
+export function findCommonFormula(request: string, opts: { loose?: boolean } = {}): CommonFormula | null {
   const q = ` ${foldForMatch(request)} `;
   if (!q.trim() || q.length > 90) return null;
   let best: { f: CommonFormula; len: number } | null = null;
@@ -140,5 +147,14 @@ export function findCommonFormula(request: string): CommonFormula | null {
       if (hit && (!best || key.length > best.len)) best = { f, len: key.length };
     }
   }
-  return best?.f ?? null;
+  if (!best) return null;
+  if (opts.loose) return best.f;
+  // Something more was asked for («παράγωγος ΤΟΥ ΗΜΙΤΟΝΟΥ», «ΣΧΕΣΗ ορμής ΚΑΙ ΔΥΝΑΜΗΣ», "CHANGE IN
+  // momentum"): that is another formula, and a wrong one on the board is worse than a short wait.
+  const words = new Set([...best.f.keys, foldForMatch(best.f.name.en), foldForMatch(best.f.name.el)].flatMap((k) => k.split(' ')));
+  const extra = q
+    .trim()
+    .split(' ')
+    .filter((w) => !JUST_NAMING.test(w) && ![...words].some((k) => w === k || (k.length > 3 && w.startsWith(k)) || (k.length > 5 && w.startsWith(k.slice(0, -2)))));
+  return extra.length ? null : best.f;
 }

@@ -1,4 +1,5 @@
 import type { QuizDelivery, VoiceAction } from '../../shared/types';
+import { digitsForNumberWords } from './spokenNumbers';
 
 /**
  * Instant matches for the commands Greek teachers use most ("Λούμινα, επόμενη διαφάνεια").
@@ -45,6 +46,20 @@ const NUM_EL =
   '(\\d+(?:[.,]\\d+)?|ενα|ενασ|μια|μιαν|μισο|μιση|εναμισι|εναμιση|δυο|τριων|τρια|τρεισ|τεσσαρων|τεσσερα|τεσσερισ|πεντε|εξι|επτα|εφτα|οκτω|οχτω|εννεα|εννια|δεκαπεντε|δεκα|εντεκα|δωδεκα|εικοσι|τριαντα|σαραντα|πενηντα|εξηντα)';
 const ORD_EL = '(πρωτη|δευτερη|τριτη|τεταρτη|πεμπτη|εκτη|εβδομη|ογδοη|ενατη|δεκατη|τελευταια)';
 const SLIDE = '(?:διαφανεια|σελιδα|διαφανεια νουμερο|σελιδα νουμερο)';
+/** What speech recognition makes of the board's own words, and the English ones teachers mix in. */
+const SAME_WORD: Array<[RegExp, string]> = [
+  [/(?<!\p{L})(?:διαφανια|διαφανειασ? διαφανεια|διαφανιεσ|slide|σλαιντ|σλαιντσ)(?!\p{L})/gu, 'διαφανεια'],
+  [/(?<!\p{L})(επομεν|προηγουμεν)ο διαφανεια/gu, '$1η διαφανεια'],
+  [/(?<!\p{L})(?:quiz|κουιζακι)(?!\p{L})/gu, 'κουιζ'],
+  [/(?<!\p{L})(?:test|τεστακι)(?!\p{L})/gu, 'τεστ'],
+  [/(?<!\p{L})(?:timer|ταιμερ|χρονο(?= (?:για )?\S+ (?:λεπτ|δευτερ)))(?!\p{L})/gu, 'χρονομετρο'],
+  [/(?<!\p{L})(\S+) λεφτα(?!\p{L})/gu, '$1 λεπτα'],
+  [/(?<!\p{L})(?:ενα )?διλεπτο(?!\p{L})/gu, 'δυο λεπτα'],
+  [/(?<!\p{L})(?:ενα )?τριλεπτο(?!\p{L})/gu, 'τρια λεπτα'],
+  [/(?<!\p{L})(?:ενα )?πενταλεπτο(?!\p{L})/gu, 'πεντε λεπτα'],
+  [/(?<!\p{L})(?:ενα )?δεκαλεπτο(?!\p{L})/gu, 'δεκα λεπτα'],
+  [/(?<!\p{L})(?:ενα )?τεταρτο(?= χρονομετρο|$)/gu, 'δεκαπεντε λεπτα'],
+];
 const TO = '(?:στη|στην|στο|στον|σε|για|στα|στισ|στουσ)';
 
 /** Polite openings and endings the rules can ignore. */
@@ -62,13 +77,13 @@ function stripPolite(t: string): string {
 
 /** The folded command with punctuation removed and spaces collapsed. */
 export function normalizeGreekCommand(raw: string): string {
-  return stripPolite(
-    foldGreek(raw)
-      .replace(/[“”"«»'’]/g, ' ')
-      .replace(/[.!?,;:·;]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-  );
+  let t = foldGreek(raw)
+    .replace(/[“”"«»'’]/g, ' ')
+    .replace(/[.!?,;:·;]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const [re, to] of SAME_WORD) t = t.replace(re, to);
+  return stripPolite(t);
 }
 
 const DEVICES_EL =
@@ -92,11 +107,26 @@ function dropArticle(s: string): string {
 
 /** Capitalize prose, but leave formulas alone ("υ = υ₀ + α·t" stays lower case). */
 function capitalizeProse(s: string): string {
-  return /^\p{L}{2,}/u.test(s) ? capitalize(s) : s;
+  return /^(?:\p{L}{2,}|[ηο]\s+\p{L}{3,})/u.test(s) ? capitalize(s) : s;
 }
+
+/**
+ * «Γράψε τον ορισμό της ορμής», «γράψε μου τρία παραδείγματα», «γράψε τη σημερινή ημερομηνία»: the
+ * teacher wants Lumina to come up with it, not to copy the request onto the board.
+ */
+const ASKS_FOR_CONTENT_EL =
+  /^(?:(?:μου|μασ|τουσ)\s|(?:(?:τον|το|την|τη|τα|τισ|τουσ|ενα|εναν|μια|μερικα|μερικεσ|καποια|καποιεσ|δυο|τρια|τρεισ|τεσσερα|τεσσερισ|πεντε|\d+)\s+)?(?:\S+(?:α|εσ|η|ο|ουσ)\s+)?(?:ορισμ\S*|παραδειγμα\S*|λιστα|βηματα|ημερομηνια|ιδιοτητεσ|χαρακτηριστικα|διαφορεσ|ομοιοτητεσ|μοναδα|μοναδεσ|πλεονεκτηματα|μειονεκτηματα|στοχουσ|περιληψη|συνοψη|αποδειξη|ερωτησεισ|ασκηση|ασκησεισ|προτασ\S*|εξηγηση|συμπερασμα|συμπερασματα|εφαρμογεσ|λυση|απαντηση)(?![\p{L}]))/u;
 
 export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   const t = normalizeGreekCommand(raw);
+  const said = matchGreek(t, raw);
+  if (said) return said;
+  // «βάλε δυόμισι λεπτά»: once more with the number words as digits.
+  const digits = digitsForNumberWords(t);
+  return digits === t ? null : matchGreek(digits, raw);
+}
+
+function matchGreek(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
 
   if (/^(ναι|ναι ναι|εντα[ξκ]ει|επιβεβαιωση|επιβεβαιωνω|προχωρα|προχωρησε|σωστα|στειλε το|στειλτο|στειλ το|ναι στειλε το|ναι στειλτο|κανε το|οκ|ok|ενταξει στειλε το|μοιρασε το)$/.test(t)) {
@@ -104,17 +134,19 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   }
   if (/^(οχι|ακυρο|ακυρωση|ακυρωσε( το)?|ασ ?το|ασε το|ασ το|ξεχνα το|μη|μην( το κανεισ)?|σταματα|σταματα αυτο|σταματα το)$/.test(t)) return { kind: 'cancel' };
 
-  if (/^(σβησε|καθαρισε|αδειασε|καθαρο)( ολο| ολοκληρο)?( τον| το| τη| την)? (πινακα|πινακα ολο|διαφανεια|σελιδα)( ολο| ολοκληρο)?$|^(σβησε|καθαρισε) (τα )?παντα$/.test(t)) {
+  if (/^(σβησε|καθαρισε|αδειασε|καθαρο)( ολο| ολοκληρο)?( τον| το| τη| την)? (πινακα|πινακα ολο|διαφανεια|σελιδα)( ολο| ολοκληρο)?$|^(σβησε|καθαρισε|σβηστα|σβησ τα) (τα )?(παντα|ολα)( απο τον πινακα| απο τη διαφανεια)?$/.test(t)) {
     return { kind: 'clear_board' };
   }
-  if (/^(αναιρεση|αναιρεσε( το| αυτο)?|παρε το πισω|σβησε το|σβησε αυτο|βγαλε το|γυρνα ενα βημα πισω)$/.test(t)) return { kind: 'undo' };
+  if (/^(κανε )?(undo|αναιρεση)$|^(ακυρωσε|αναιρεσε|παρε πισω) (αυτο|ο τι|οτι|το τελευταιο)( που)? ?(εκανεσ|εγραψεσ|εβαλεσ|σχεδιασεσ)?( τωρα| μολισ)?$|^(αναιρεσε( το| αυτο)?|παρ(ε|τ)? ?το πισω|σβησε το|σβησε αυτο|βγαλε το|γυρνα ενα βημα πισω)$/.test(t)) return { kind: 'undo' };
 
-  if (new RegExp(`^((πηγαινε|παμε|προχωρα|γυρνα) ${TO} )?(την )?επομενη( ${SLIDE})?$|^επομενο$|^μπροστα$|^παρακατω$`).test(t)) {
+  if (new RegExp(`^((πηγαινε|παμε|προχωρα|γυρνα) ${TO} )?(την )?επομενη( ${SLIDE})?$|^επομενο$|^μπροστα$|^(παμε |πηγαινε |προχωρα )?(παρακατω|μπροστα|στο επομενο)$|^αλλαξε( τη)? διαφανεια$|^προχωρα( μια)?( ${SLIDE})?( μπροστα)?$`).test(t)) {
     return { kind: 'next_slide' };
   }
-  if (new RegExp(`^((πηγαινε|παμε|γυρνα) ${TO} )?(την )?προηγουμενη( ${SLIDE})?$|^(γυρνα )?πισω( μια ${SLIDE})?$|^προηγουμενο$`).test(t)) {
+  if (new RegExp(`^((πηγαινε|παμε|γυρνα) ${TO} )?(την )?προηγουμενη( ${SLIDE})?$|^(γυρνα |παμε |πηγαινε )?πισω( (?:μια|μιαν) ${SLIDE})?$|^(?:γυρνα|παμε|πηγαινε) (?:μια|μιαν) ${SLIDE} πισω$|^προηγουμενο$`).test(t)) {
     return { kind: 'previous_slide' };
   }
+  if (new RegExp(`^(?:πηγαινε|παμε|γυρνα)(?: πισω)? στην αρχη(?: του μαθηματοσ| των διαφανειων)?$`).test(t)) return { kind: 'go_to_slide', slideNumber: 1 };
+  if (new RegExp(`^(?:πηγαινε|παμε) στο τελοσ(?: των διαφανειων)?$`).test(t)) return { kind: 'go_to_slide', slideNumber: -1 };
   const ordinal = t.match(new RegExp(`^(?:(?:πηγαινε|παμε|γυρνα|δειξε|ανοιξε|δειξε μου) )?(?:${TO} )?(?:την |τη )?${ORD_EL} ${SLIDE}$`));
   if (ordinal) {
     const n = toNumberEl(ordinal[1]);
@@ -126,6 +158,7 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
     if (n && n >= 1) return { kind: 'go_to_slide', slideNumber: Math.round(n) };
   }
 
+  if (new RegExp(`^(?:προσθεσε|φτιαξε|δημιουργησε|ανοιξε|βαλε) (?:αλλη )?(?:μια|μιαν) (?:αλλη |ακομα |ακομη )?${SLIDE}(?: ακομα| ακομη)?$`).test(t)) return { kind: 'new_slide' };
   const newSlide = t.match(
     new RegExp(`^(?:(?:φτιαξε|προσθεσε|ανοιξε|δημιουργησε|βαλε|κανε|θελω|δωσ μου|δωσε μου) )?(?:μια |μιαν )?(?:νεα|καινουρια|καινουργια|κενη|αδεια) ${SLIDE}(?: (?:με τιτλο|που λεγεται|με ονομα|για|σχετικα με|για το|για την|για τα|για τισ) (.+))?$`)
   );
@@ -141,9 +174,17 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   if (/^(σταματα|ακυρωσε|μηδενισε|σβησε|κλεισε|τελειωσε) (το )?χρονομετρο$|^σταματα την αντιστροφη μετρηση$/.test(t)) {
     return { kind: 'stop_timer' };
   }
+  const both = t.match(
+    new RegExp(`^(?:(?:βαλε τουσ|βαλε|ξεκινα|ξεκινησε|δωσε τουσ|δωσε) )?(?:ενα )?(?:(?:χρονομετρο|αντιστροφη μετρηση) )?(?:για )?${NUM_EL} λεπτ(?:α|ο|ων) (?:και )?${NUM_EL} δευτερολεπτ(?:α|ο|ων)$`)
+  );
+  if (both) {
+    const min = toNumberEl(both[1]);
+    const sec = toNumberEl(both[2]);
+    if (min !== null && sec !== null) return { kind: 'start_timer', seconds: Math.min(Math.round(min * 60 + sec), 3 * 3600) };
+  }
   const timer =
-    t.match(new RegExp(`^(?:(?:βαλε|ξεκινα|ξεκινησε|δωσε τουσ|δωσε μασ|δωσε) )?(?:ενα )?(?:χρονομετρο|αντιστροφη μετρηση) (?:για |στα |σε )?${NUM_EL} (λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων)$`)) ||
-    t.match(new RegExp(`^(?:(?:βαλε|ξεκινα|ξεκινησε|δωσε τουσ|δωσε μασ|δωσε) )?(?:ενα )?(?:χρονομετρο |αντιστροφη μετρηση )?${NUM_EL} (λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων)(?: χρονομετρο| αντιστροφη μετρηση)?$`)) ||
+    t.match(new RegExp(`^(?:(?:βαλε τουσ|βαλε μασ|βαλε|ξεκινα|ξεκινησε|δωσε τουσ|δωσε μασ|δωσε) )?(?:ενα )?(?:χρονομετρο|αντιστροφη μετρηση) (?:για |στα |σε )?${NUM_EL} (λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων)$`)) ||
+    t.match(new RegExp(`^(?:(?:βαλε τουσ|βαλε μασ|βαλε|ξεκινα|ξεκινησε|δωσε τουσ|δωσε μασ|δωσε) )?(?:ενα )?(?:χρονομετρο |αντιστροφη μετρηση )?${NUM_EL} (λεπτα|λεπτο|λεπτων|δευτερολεπτα|δευτερολεπτο|δευτερολεπτων)(?: χρονομετρο| αντιστροφη μετρηση)?$`)) ||
     t.match(new RegExp(`^(?:(?:βαλε|ξεκινα|ξεκινησε) )?(?:ενα )?χρονομετρο ${NUM_EL} (λεπτων|δευτερολεπτων)$`));
   if (timer) {
     const n = toNumberEl(timer[1]);
@@ -184,11 +225,11 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   const { rest: quizText, delivery } = splitDeliveryEl(t);
   const quiz = quizText.match(
     new RegExp(
-      `^(?:(?:κανε|φτιαξε|βαλε|δωσε|δωσε τουσ|ετοιμασε|ξεκινα|ξεκινησε|θελω|παμε) )?(?:ενα |μια )?(?:γρηγορο |συντομο |μικρο |συντομη |γρηγορη |μικρη )?(κουιζ|τεστ|διαγωνισμα|ερωτησεισ|ασκηση|αξιολογηση)(?: (?:με |απο |των |για )?${NUM_EL} ερωτησε(?:ισ|ων))?(?: (?:για|πανω σε|σχετικα με|στο|στην|στα|στισ|με θεμα) (.+))?$`
+      `^(?:(?:κανε τουσ|κανε μασ|κανε|φτιαξε μου|φτιαξε|βαλε τουσ|βαλε|δωσε τουσ|δωσε|ετοιμασε|ξεκινα|ξεκινησε|θελω|παμε) )?(?:ενα |μια )?(?:γρηγορο |συντομο |μικρο |συντομη |γρηγορη |μικρη )?(κουιζ|τεστ|διαγωνισμα|ερωτησεισ|ασκηση|αξιολογηση)(?: (?:με |απο |των |για )?${NUM_EL} (?:γρηγορεσ |συντομεσ )?ερωτησε(?:ισ|ων))?(?: (?:για|πανω σε|σχετικα με|στο|στην|στα|στισ|με θεμα) (.+))?$`
     )
   );
   const countFirst = quizText.match(
-    new RegExp(`^(?:(?:κανε|φτιαξε|βαλε|δωσε|δωσε τουσ|ετοιμασε) )?(?:ενα |μια )?(?:γρηγορο |συντομο |μικρο )?(?:κουιζ |τεστ )?${NUM_EL} ερωτησε(?:ισ|ων)(?: (?:για|πανω σε|σχετικα με|στο|στην|με θεμα) (.+))?$`)
+    new RegExp(`^(?:(?:κανε τουσ|κανε|φτιαξε|βαλε τουσ|βαλε|δωσε τουσ|δωσε|ετοιμασε) )?(?:ενα |μια )?(?:γρηγορο |συντομο |μικρο )?(?:κουιζ |τεστ )?${NUM_EL} ερωτησε(?:ισ|ων)(?: (?:για|πανω σε|σχετικα με|στο|στην|με θεμα) (.+))?$`)
   );
   if (quiz || countFirst) {
     const action: VoiceAction = { kind: 'make_quiz' };
@@ -197,7 +238,10 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
     if (n && n >= 1) action.questionCount = Math.min(15, Math.round(n));
     const topicFolded = (quiz ? quiz[3] : countFirst?.[2])?.trim();
     if (topicFolded && !/^(αυτο|αυτα|σημερα|το σημερινο|το μαθημα|το σημερινο μαθημα|οσα (καναμε|ειπαμε))$/.test(topicFolded)) {
-      action.topic = dropArticle(recoverOriginal(raw, topicFolded) || topicFolded).slice(0, 160);
+      const topic = recoverOriginal(raw, topicFolded);
+      // The words can't be found in what was said (a number turned into digits): the planner reads it whole.
+      if (!topic) return null;
+      action.topic = dropArticle(topic).slice(0, 160);
     }
     return action;
   }
@@ -205,13 +249,21 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   // "Γράψε τον τύπο της κινητικής ενέργειας" / "Δείξε την εξίσωση κίνησης": a typeset formula.
   const folded = foldGreek(raw);
   const formula = folded.match(
-    /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε|βαλε|δωσε)(?:\s+(?:μου|μασ))?(?:\s+(?:στον|στο) πινακα)?\s+(?:τον |το |την |τη |ενα |μια |εναν )?(?:τυπο|τυπουσ|εξισωση|εξισωσεισ|σχεση|νομο|ταυτοτητα)(?:\s+(?:του|τησ|των|για|που δινει)(?:\s+(?:το|τη|την|τον|τα|τουσ|τισ))?)?[\s:,-]+/
+    /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε|βαλε|δωσε)(?:\s+(?:μου|μασ|τουσ))?(?:\s+(?:στον|στο) πινακα)?\s+(?:τον |το |την |τη |τουσ |τισ |ενα |μια |εναν )?((?:(?:πρωτ|δευτερ|τριτ|τεταρτ)\S+\s+)?(?:τυπο|τυπουσ|εξισωση|εξισωσεισ|σχεση|σχεσεισ|νομο|νομουσ|ταυτοτητα))(?:\s+(?:του|τησ|των|για|που δινει)(?:\s+(?:το|τη|την|τον|τα|τουσ|τισ))?)?[\s:,-]+/
   );
   if (formula) {
-    let what = raw.slice(formula[0].length).trim().replace(/^["“«]|["”»]$/g, '');
+    // "the formula of X" is asked for as X; "the RELATION of X and Y", "the SECOND equation of X"
+    // or "the formulaS of X" would be another request without that word.
+    const start = /^(?:τυπο|εξισωση|ταυτοτητα)$/.test(formula[1]) ? formula[0].length : formula.index! + formula[0].indexOf(formula[1]);
+    let what = raw.slice(start).trim().replace(/^["“«]|["”»]$/g, '');
     what = what.replace(/\s+(?:στον|στο) πίνακα\.?$/i, '').replace(/[.;!]+$/, '').trim();
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
+  // «Γράψε το ολοκλήρωμα του χι…», «το όριο…», «την παράγωγο…»: maths to typeset, not words to copy.
+  const maths = folded.match(
+    /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε)(?:\s+(?:μου|μασ|τουσ))?(?:\s+(?:στον|στο) πινακα)?\s+(?=(?:το |την |τη |τον |ενα )?(?:ολοκληρωμα|οριο|παραγωγο|αθροισμα|κλασμα|λογαριθμο|τετραγωνικη ριζα)(?![\p{L}]))/u
+  );
+  if (maths) return { kind: 'write_formula', text: raw.slice(maths[0].length).trim().replace(/[.;!]+$/, '').slice(0, 200) };
 
   // "Σχεδίασε ένα διάγραμμα δυνάμεων…" / "Κάνε τη γραφική παράσταση της y = x²": a laid-out diagram.
   const draw =
@@ -229,7 +281,10 @@ export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   // "Γράψε στον πίνακα πόσο κάνει …" is a sum (calculate), and a hint / similar exercise is its own tool: leave those to the planner.
   if (write && /^\s*(?:ποσο\s+(?:κανει|ειναι|βγαινει)|υπολογισε|το\s+αποτελεσμα|μια\s+(?:υποδειξη|παρομοια)|παρομοια\s+ασκηση|υποδειξη)/.test(folded.slice(write[0].length))) return null;
   if (write) {
-    const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
+    const body = folded.slice(write[0].length).trim();
+    if (/^(?:ασ ?το|ασε(?: το)?|ακυρο|τιποτα|δεν πειραζει|ξεχνα το)(?![\p{L}])/u.test(body)) return { kind: 'cancel' };
+    if (ASKS_FOR_CONTENT_EL.test(body)) return null;
+    const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^(?:(?:ε{2,}|εμ+|μμ+|ε)[\s,.…]+)+/i, '').replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
     if (text && !/^(στον|στο) πίνακα$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 

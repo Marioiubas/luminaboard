@@ -90,6 +90,7 @@ const EL_EXACT: Record<string, string> = {
   'Teacher authorization failed. Please create a room or check your session token.':
     'Η ταυτοποίηση καθηγητή απέτυχε. Δημιουργήστε μια τάξη ή ανοίξτε την ξανά από τον λογαριασμό σας.',
   'Not authorized to duplicate this private classroom.': 'Δεν έχετε δικαίωμα να αντιγράψετε αυτή την ιδιωτική τάξη.',
+  'This website may not use this server.': 'Αυτός ο ιστότοπος δεν επιτρέπεται να χρησιμοποιεί τον διακομιστή.',
   'Not authorized to delete this classroom.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτή την τάξη.',
   'Not authorized to launch exit tickets on this classroom.': 'Δεν έχετε δικαίωμα να ξεκινήσετε κάρτες εξόδου σε αυτή την τάξη.',
   'roomCode is required.': 'Λείπει ο κωδικός τάξης.',
@@ -119,6 +120,7 @@ const EL_EXACT: Record<string, string> = {
   'AI unavailable': 'Το AI δεν είναι διαθέσιμο',
   'Lumina could not reach the AI. Try again or use the buttons.':
     'Η Lumina δεν μπόρεσε να συνδεθεί με το AI. Δοκιμάστε ξανά ή χρησιμοποιήστε τα κουμπιά.',
+  'I got mixed up on that one. Please say it again.': 'Μπερδεύτηκα με αυτό. Πείτε το ξανά, παρακαλώ.',
   'The quick test took too long. Try again in a moment.': 'Το γρήγορο τεστ άργησε πολύ. Δοκιμάστε ξανά σε λίγο.',
   'Too many quick tests at once. Wait a minute and try again.': 'Πάρα πολλά τεστ μαζί. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
   'Could not make the quick test.': 'Δεν ήταν δυνατό να φτιαχτεί το γρήγορο τεστ.',

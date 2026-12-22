@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { RoomSummary, SessionRecap, TopicAnalyticsRecord } from '@shared/types';
-import { getTeacherToken } from '../utils/aiSettingsStorage';
+import { getTeacherToken, teacherHeaders } from '../utils/aiSettingsStorage';
 import {
   Archive,
   Award,
@@ -153,6 +153,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
     try {
       const res = await fetch(`/api/rooms/${encodeURIComponent(code)}/duplicate`, {
         method: 'POST',
+        headers: teacherHeaders(code),
       });
       if (!res.ok) {
         setError(tr('Could not clone session {code}.', { code }));
@@ -171,7 +172,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
     setBusyCode(code);
     setError(null);
     try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(code)}`, { method: 'DELETE' });
+      const res = await fetch(`/api/rooms/${encodeURIComponent(code)}`, { method: 'DELETE', headers: teacherHeaders(code) });
       if (!res.ok) {
         setError(tr('Could not delete session {code}.', { code }));
         return;

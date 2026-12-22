@@ -101,6 +101,7 @@ export async function generateWithAnthropic(params: {
   const data = (await response.json()) as {
     error?: { message?: string };
     content?: Array<{ type: string; text?: string }>;
+    stop_reason?: string;
     usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
   };
   if (data.usage) {
@@ -125,7 +126,13 @@ export async function generateWithAnthropic(params: {
     throw new Error('Anthropic API returned an empty response.');
   }
 
-  return extractJsonObject(text);
+  try {
+    return extractJsonObject(text);
+  } catch (err) {
+    // Cut off at the length limit: the same request would be cut off again.
+    if (data.stop_reason === 'max_tokens') throw new Error('The AI answer was too long and was cut off.');
+    throw err;
+  }
 }
 
 export async function testAnthropicConnection(apiKey: string, model: string): Promise<{ ok: boolean; message: string }> {

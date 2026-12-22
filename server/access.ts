@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type { HomeworkAssignment, HomeworkQuestion } from '../shared/types';
 import type { RequestWithAuth } from './security';
 import { roomManager } from './roomManager';
+import { isRequireAuthEnabled } from './auth';
 
 /**
  * Phase 19: who may read a classroom's private data over HTTP.
@@ -38,6 +39,17 @@ export function isRoomTeacher(req: Request, roomCode: string | undefined | null)
   const user = (req as RequestWithAuth).authUser;
   const owner = roomManager.getOwnerUserId(code);
   return Boolean(user && owner && owner === user.id);
+}
+
+/**
+ * May this request delete or copy the classroom? The owner, or whoever holds its teacher token.
+ * Knowing the code is not enough: every student knows it. On a server without accounts nobody can
+ * prove owning an old classroom, so one with nobody in it stays open to clean up or copy.
+ */
+export function mayManageRoom(req: Request, roomCode: string): boolean {
+  if (isRoomTeacher(req, roomCode)) return true;
+  if (roomManager.getOwnerUserId(roomCode) || isRequireAuthEnabled()) return false;
+  return !roomManager.getRoom(roomCode)?.students.some((s) => s.online);
 }
 
 /** Room codes the signed-in user owns, for listings across rooms. */

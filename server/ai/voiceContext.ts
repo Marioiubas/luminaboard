@@ -134,6 +134,9 @@ export function buildVoiceContext(
   const page = room.pages[pageIdx];
 
   lines.push(`Subject: ${room.subject || 'not set'}. Lesson language: ${room.language || 'not set'}.`);
+  // Render's clock is UTC; a Greek class is in Athens.
+  const greek = room.language === 'el';
+  lines.push(`Today: ${new Date().toLocaleDateString(greek ? 'el-GR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...(greek ? { timeZone: 'Europe/Athens' } : {}) })}.`);
   lines.push(`Slides (${room.pages.length}, open = ${pageIdx + 1}): ${room.pages.slice(0, 40).map((p, i) => `${i + 1}. ${short(p.title, 40)}`).join(' | ')}`);
   if (page) {
     lines.push(`Open slide background: ${page.background}.`);

@@ -130,7 +130,7 @@ import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer, disconnectClientsForRestart, STILL_LOADING } from './wsHandler';
 import { classLearningReport, studySpacePlan } from './learningReport';
-import { homeworkForStudent, isRoomTeacher, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
+import { homeworkForStudent, isRoomTeacher, mayManageRoom, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
@@ -146,6 +146,12 @@ if (trustProxyEnabled) {
 }
 app.use(securityHeadersMiddleware);
 app.use(createCorsMiddleware());
+// A refused website gets a plain answer and one log line, not a stack trace for every request.
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!(err instanceof Error) || !/not allowed by CORS/.test(err.message)) return next(err);
+  console.warn(`[cors] refused ${req.method} ${req.path}: ${err.message.slice(0, 200)}`);
+  res.status(403).json({ error: 'This website may not use this server.' });
+});
 app.use(express.json({ limit: '15mb' }));
 app.use(translateResponses);
 app.use('/api', attachAuthUser);
@@ -706,8 +712,7 @@ app.post('/api/rooms/:code/duplicate', requireAuthIfEnabled, (req, res) => {
     return;
   }
   const authReq = req as RequestWithAuth;
-  const owner = luminaDb.getRoomOwner(code);
-  if (owner && !canMutateOwnedResource(owner, authReq.authUser || null)) {
+  if (!mayManageRoom(req, code)) {
     res.status(403).json({ error: 'Not authorized to duplicate this private classroom.' });
     return;
   }
@@ -726,9 +731,7 @@ app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
     res.status(404).json({ error: 'Classroom not found.' });
     return;
   }
-  const authReq = req as RequestWithAuth;
-  const owner = luminaDb.getRoomOwner(code);
-  if (!canMutateOwnedResource(owner, authReq.authUser || null)) {
+  if (!mayManageRoom(req, code)) {
     res.status(403).json({ error: 'Not authorized to delete this classroom.' });
     return;
   }

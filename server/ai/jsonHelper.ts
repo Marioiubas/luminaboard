@@ -6,6 +6,14 @@ export function stripDataUrlPrefix(dataUrl: string): { mimeType: string; base64:
   return { mimeType: 'image/png', base64: dataUrl };
 }
 
+/** The AI answered, but not with readable JSON (about 1 reply in 100). Asking again nearly always works. */
+export class GarbledReplyError extends Error {
+  constructor(detail: string) {
+    super(`Model response did not contain valid JSON. ${detail}`.trim());
+    this.name = 'GarbledReplyError';
+  }
+}
+
 export function extractJsonObject(raw: string): Record<string, unknown> {
   const trimmed = raw.trim();
   // Remove markdown code fences if present
@@ -20,9 +28,13 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
     const end = candidate.lastIndexOf('}');
     if (start >= 0 && end > start) {
       const sliced = candidate.slice(start, end + 1);
-      return repairLatexEscapes(JSON.parse(sliced)) as Record<string, unknown>;
+      try {
+        return repairLatexEscapes(JSON.parse(sliced)) as Record<string, unknown>;
+      } catch (err) {
+        throw new GarbledReplyError(err instanceof Error ? err.message : '');
+      }
     }
-    throw new Error('Model response did not contain valid JSON.');
+    throw new GarbledReplyError('');
   }
 }
 

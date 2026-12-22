@@ -1,10 +1,11 @@
 import { spokenArithmetic } from './spokenMath';
+import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { buildVoiceContext, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { hasGreek, matchGreekVoiceRule } from './voiceRulesEl';
+import { foldGreek, hasGreek, matchGreekVoiceRule, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
@@ -37,7 +38,7 @@ function toNumber(word: string | undefined): number | null {
   return w in NUMBER_WORDS ? NUMBER_WORDS[w] : null;
 }
 
-const NUM = '(\\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|half)';
+const NUM = '(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|half)';
 
 export function normalizeCommand(text: string): string {
   return text
@@ -66,6 +67,18 @@ export function splitDelivery(t: string): { rest: string; delivery?: QuizDeliver
 export function matchVoiceRule(raw: string): VoiceAction | null {
   if (hasGreek(raw)) return matchGreekVoiceRule(raw);
   const t = normalizeCommand(raw);
+  const said = matchEnglish(t, raw);
+  if (said) return said;
+  // "two and a half minutes", "ninety seconds": once more with the number words as digits.
+  const digits = digitsForNumberWords(t);
+  return digits === t ? null : matchEnglish(digits, raw);
+}
+
+/** "write a definition of inertia", "write the date": Lumina has to come up with it, not copy the request. */
+const ASKS_FOR_CONTENT_EN =
+  /^(?:(?:me|us|them)\s|(?:(?:the|a|an|some|two|three|four|five|\d+)\s+)?(?:\w+\s+)?(?:definitions?|examples?|list|steps|date|properties|differences|similarities|units?|pros|cons|advantages|disadvantages|summary|proof|questions?|exercises?|sentences?|explanation|conclusions?|applications?)\b)/i;
+
+function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
 
   if (/^(yes|yeah|yep|confirm|confirmed|do it|go ahead|send it|ok send it|okay send it|share it|correct)$/.test(t)) {
@@ -73,6 +86,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   }
   if (/^(no|nope|cancel|cancel that|never ?mind|stop|stop it|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
+  if (/^(erase|clear|wipe|delete) (everything|it all|all of it)( (on|from) (the|this) (board|slide|page))?$/.test(t)) return { kind: 'clear_board' };
   if (/^(undo|undo that|take that back|go back one step|scratch that|remove that)$/.test(t)) return { kind: 'undo' };
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
   if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
@@ -80,7 +94,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   if (/^(clear|reset)( all| everyone'?s?| the)? (signals|hands|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
   if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) (it|everything)$/.test(t)) return { kind: 'clear_board' };
 
-  if (/^((go|move|skip) (on )?to )?(the )?next (slide|page)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
+  if (/^((go|move|skip) (on )?to )?(the )?next (slide|page|one)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
     return { kind: 'next_slide' };
   }
   const goToOrdinal = t.match(/^(go to|show|open|jump to) (the )?(first|second|third|fourth|fifth|last) (slide|page)$/);
@@ -88,7 +102,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
     const n = toNumber(goToOrdinal[3]);
     if (n) return { kind: 'go_to_slide', slideNumber: n };
   }
-  if (/^((go|move) (back )?to )?(the )?(previous|last|prior) (slide|page)$|^(go )?back( one slide)?$|^previous$/.test(t)) {
+  if (/^((go|move) (back )?to )?(the )?(previous|last|prior) (slide|page|one)$|^(go )?back( one slide)?$|^previous$/.test(t)) {
     return { kind: 'previous_slide' };
   }
   const goTo = t.match(new RegExp(`^(go to|show|open|jump to|switch to) (slide|page) (number )?${NUM}$`));
@@ -97,6 +111,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
     if (n && n >= 1) return { kind: 'go_to_slide', slideNumber: Math.round(n) };
   }
 
+  if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$/.test(t)) return { kind: 'new_slide' };
   const newSlide = t.match(/^(make |add |create |give me |start )?(a )?(new|blank|fresh|empty) (slide|page)( called (.+)| titled (.+)| for (.+)| about (.+))?$/);
   if (newSlide) {
     const title = (newSlide[6] || newSlide[7] || newSlide[8] || newSlide[9] || '').trim();
@@ -106,7 +121,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   if (/^(stop|cancel|clear|end|reset) (the )?timer$/.test(t)) return { kind: 'stop_timer' };
   const timer =
     t.match(new RegExp(`^(start |set |put on |give them |give us )?(a |an )?${NUM}[ -](minute|min|second|sec)s?( timer| countdown)?$`)) ||
-    t.match(new RegExp(`^(start |set )?(a )?(timer|countdown) (for )?${NUM} (minute|min|second|sec)s?$`));
+    t.match(new RegExp(`^(start |set )?(a )?(timer|countdown) (for |of )?${NUM} (minute|min|second|sec)s?$`));
   if (timer) {
     const numWord = timer[3] && !/timer|countdown/.test(timer[3]) ? timer[3] : timer[5];
     const unit = timer[3] && !/timer|countdown/.test(timer[3]) ? timer[4] : timer[6];
@@ -174,6 +189,7 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
 
   // "draw a free-body diagram of a box on an incline" / "plot y = x^2" / "sketch a series circuit"
   const draw = t.match(/^(?:please )?(?:draw|sketch|plot|graph|make|show)(?: me| us)?(?: on the board)? (.+)$/);
+  if (draw && /^(?:attention|a (?:conclusion|distinction|comparison|parallel)|conclusions)\b/.test(draw[1])) return null;
   if (draw && (/^(?:draw|sketch|plot|graph) /.test(t.replace(/^please /, '')) || /\b(?:diagram|graph|plot|circuit|flowchart|flow chart|sketch)\b/.test(draw[1]))) {
     const what = raw.trim().replace(/^(?:please\s+)?(?:draw|sketch|plot|graph|make|show)(?:\s+(?:me|us))?(?:\s+on the board)?\s+/i, '').replace(/[.!]+$/, '').trim();
     if (what) return { kind: 'draw_diagram', text: what.slice(0, 300) };
@@ -181,9 +197,10 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
 
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
     || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
+  if (write && ASKS_FOR_CONTENT_EN.test(write[1].trim())) return null;
   if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {
-    const text = capitalize(write[1].trim().replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
+    const text = capitalize(write[1].trim().replace(/^(?:(?:um+|uh+|er+)[\s,.…]+)+/i, '').replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
     if (text && !/^(on|onto|to) the board$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 
@@ -246,17 +263,28 @@ const PLAIN_SHAPE =
 const DIAGRAM_WORDS =
   /(?:\b(?:radius|diameter|angles?|tangent|chord|inscribed|forces?|graph|circuit)\b|ακτίνα|διάμετρο|γωνία|εφαπτομένη|χορδή|εγγεγραμμέν|δύναμ|γράφημα|κύκλωμα)/i;
 
+/** «… και δίπλα ένα παράδειγμα», "… and next to it an example": one more thing, without a verb. */
+const AND_MORE = /(?:^|[\s,])(?:και|and)\s+(?:δίπλα|διπλα|από κάτω|απο κατω|από πάνω|απο πανω|μετά|μετα|επίσης|επισης|next to|below|under(?:neath)?|above|beside|also)(?=[\s,.!?]|$)/i;
+/** «γράψε μπλε, όχι, πράσινο», "… sorry, I mean …": only the last version counts. */
+const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|συγνωμη|λάθος,|εννοώ|εννοω|όχι,|καλύτερα|sorry|i mean|no wait|actually|scratch that)(?=[\s,.!?]|$)/i;
+
 /**
  * A rule matched, but the sentence says more than the rule can do: a "write" with a colour, size
  * or place, or "draw a circle" (one plain shape, not a geometry diagram).
  */
 export function ruleNeedsPlanner(text: string, kind: string): boolean {
-  if (kind === 'write_on_board') return STYLE_WORDS.test(text);
+  if (/^(?:write_on_board|write_formula|draw_diagram|new_slide|make_quiz)$/.test(kind) && (AND_MORE.test(text) || CHANGED_MIND.test(text))) return true;
+  if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
   return false;
 }
 
 export function needsPlanner(text: string): boolean {
+  // «κάνε ένα κουίζ και στείλ' το στα κινητά» is one thing: where the quiz goes is part of it.
+  if (hasGreek(text) ? /κουιζ|quiz|τεστ/.test(foldGreek(text)) : /quiz|test/i.test(text)) {
+    const { rest, delivery } = hasGreek(text) ? splitDeliveryEl(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim()) : splitDelivery(normalizeCommand(text));
+    if (delivery) return MULTI_STEP.test(rest) || AND_VERB.test(rest);
+  }
   return MULTI_STEP.test(text) || AND_VERB.test(text);
 }
 
@@ -274,6 +302,37 @@ export interface VoicePlanResult {
 }
 
 type AIRaw = Record<string, unknown>;
+
+/**
+ * «δώσε τους άλλα δύο λεπτά», "one more minute", «κόψε ένα λεπτό»: changes the timer that is on.
+ * With none on, "two more minutes" starts one of two minutes.
+ */
+export function adjustTimer(text: string, room: Pick<RoomState, 'classTimer'>): VoiceAction | null {
+  const t = foldedWithDigits(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const n = '(\\d+(?:\\.\\d+)?|ενα|μισο|one|a|half a)';
+  const unit = '(λεπτ\\S*|δευτερ\\S*|minutes?|mins?|seconds?|secs?)';
+  const more =
+    new RegExp(`^(?:(?:δωσε|βαλε|προσθεσε|κανε)(?: τουσ| μασ| στα παιδια)? )?(?:αλλα|αλλο|ακομα|ακομη) ${n} ${unit}(?: στο χρονομετρο| στον χρονο)?$`).exec(t) ||
+    new RegExp(`^(?:(?:δωσε|βαλε|προσθεσε)(?: τουσ| μασ| στα παιδια)? )${n} ${unit} (?:ακομα|ακομη|παραπανω|επιπλεον)$`).exec(t) ||
+    new RegExp(`^προσθεσε ${n} ${unit}(?: στο χρονομετρο| στον χρονο)?$`).exec(t) ||
+    new RegExp(`^(?:(?:give|allow) (?:them|us|everyone) |add )?${n} (?:more|extra) ${unit}(?: (?:to|on) the timer)?$`).exec(t) ||
+    new RegExp(`^(?:give (?:them|us|everyone) another|add) ${n} ${unit}(?: (?:to|on) the timer)?$`).exec(t);
+  const less = more
+    ? null
+    : new RegExp(`^(?:κοψε|βγαλε|αφαιρεσε) ${n} ${unit}(?: απο το χρονομετρο| απο τον χρονο)?$`).exec(t) ||
+      new RegExp(`^(?:take|cut) (?:off )?${n} ${unit}(?: off)?(?: (?:from |off )?the timer)?$`).exec(t);
+  const m = more || less;
+  if (!m) return null;
+  const amount = /^\d/.test(m[1]) ? Number(m[1]) : /μισο|half/.test(m[1]) ? 0.5 : 1;
+  const seconds = Math.round(/^(?:δευτ|sec)/.test(m[2]) ? amount : amount * 60);
+  const timer = room.classTimer;
+  const left = !timer ? 0 : timer.running && timer.endsAt ? Math.max(0, Math.round((timer.endsAt - Date.now()) / 1000)) : timer.remainingSeconds;
+  if (less) {
+    if (!left) return { kind: 'none', reply: 'No timer is running.' };
+    return left - seconds < 1 ? { kind: 'stop_timer' } : { kind: 'start_timer', seconds: left - seconds };
+  }
+  return { kind: 'start_timer', seconds: Math.min(left + seconds, 3 * 3600) };
+}
 
 /**
  * One planner call, plus at most one more when the AI first asks to look something up
@@ -385,21 +444,29 @@ export function spokenFunctionNames(text: string): string {
   );
 }
 
+/**
+ * What is done at once, without asking the AI: a spoken sum, more time on the timer, or a phrase
+ * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
+ */
+export function instantAction(text: string, room: RoomState): { action: VoiceAction | null; backup?: VoiceAction } {
+  const sum = spokenArithmetic(text);
+  if (sum) {
+    const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, room);
+    if (step.kind !== 'none') return { action: step };
+  }
+  const timer = adjustTimer(text, room);
+  if (timer) return { action: timer };
+  const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
+  if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
+  return { action: ruled };
+}
+
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
-  // A plain spoken sum is worked out here at once: no model call, no wait.
-  const sum = spokenArithmetic(req.text);
-  if (sum) {
-    const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, req.room);
-    if (step.kind !== 'none') return { steps: [step], source: 'rules', providerUsed: null };
-  }
   const subject = req.room.subject;
-  const ruled = needsPlanner(req.text) ? null : matchVoiceRule(req.text);
-  const styled = ruled ? ruleNeedsPlanner(req.text, ruled.kind) : false;
-  if (ruled && !styled) {
-    return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
-  }
+  const { action: instant, backup: ruled } = instantAction(req.text, req.room);
+  if (instant) return { steps: [await completeFormula(instant, subject)], source: 'rules', providerUsed: null };
 
   const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes });
   const userPrompt = [
@@ -433,6 +500,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
  * formula without AI; "the formula for kinetic energy" is written by the formula engine.
  */
 const SPOKEN_EQUATION = /(?:^|\s)(?:ίσον|ίσο με|ισούται με|ισούται|equals|is equal to)(?:\s|$)/i;
+export const isSpokenEquation = (text: string): boolean => SPOKEN_EQUATION.test(text) && text.split(/\s+/).length <= 14;
 
 export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
   if (action.kind === 'draw_diagram') {
@@ -445,7 +513,7 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
   }
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said.
-  if (action.kind === 'write_on_board' && action.text && SPOKEN_EQUATION.test(action.text) && action.text.split(/\s+/).length <= 14) {
+  if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {
     const result = await writeFormula({ request: action.text, subject });
     return result.latex ? { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label } : action;
   }

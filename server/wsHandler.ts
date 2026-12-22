@@ -19,6 +19,7 @@ import type { VoiceQuizData } from './ai/voiceLookups';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
+import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
 import { RealtimeSession, readToolResult } from './ai/liveSession';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
@@ -1084,11 +1085,16 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
               reply({
                 action: {
                   kind: 'none',
-                  reply: err instanceof AIUnavailableError ? err.message : 'Lumina could not reach the AI. Try again or use the buttons.',
+                  reply:
+                    err instanceof AIUnavailableError
+                      ? err.message
+                      : err instanceof GarbledReplyError
+                        ? 'I got mixed up on that one. Please say it again.'
+                        : 'Lumina could not reach the AI. Try again or use the buttons.',
                 },
                 source: 'ai',
                 providerUsed: null,
-                error: 'AI unavailable',
+                error: err instanceof GarbledReplyError ? 'Garbled answer' : 'AI unavailable',
               });
             })
             .finally(() => {
