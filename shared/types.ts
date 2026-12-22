@@ -1,3 +1,4 @@
+import type { LessonChapter } from './books/types';
 import type { PagesLiteMessage } from './pageSync';
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
 import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
@@ -437,7 +438,11 @@ export interface QuizAggregatedResults {
   }>;
 }
 
+/** What the experiments and AI-made visuals share with the class: their settings. */
+export type SyncedState = Record<string, number | boolean | string>;
+
 export type SubjectWidgetKind =
+  | `lab:${string}`
   | 'code_sandbox'
   | 'periodic_table'
   | 'protractor'
@@ -815,6 +820,8 @@ export interface SketchState {
 }
 
 export interface RoomState {
+  /** The chapter of the school book this lesson is about (Λύκειο). */
+  lesson?: LessonChapter | null;
   code: string;
   title: string;
   subject: string;
@@ -835,7 +842,7 @@ export interface RoomState {
   confusionPins: ConfusionPin[];
   chalkHolderClientId: string | null;
   artifactSyncMode: 'follow_teacher' | 'student_sandbox';
-  artifactSyncStates: Record<string, Record<string, number | boolean>>;
+  artifactSyncStates: Record<string, SyncedState>;
   listenerActive: boolean;
   transcript: TranscriptSegment[];
   intelligence: ClassroomIntelligence;
@@ -1038,7 +1045,7 @@ export type ClientWSMessage =
   | {
       type: 'ai:sync_state';
       artifactId: string;
-      state: Record<string, number | boolean>;
+      state: SyncedState;
     }
   | {
       type: 'quiz:reveal';
@@ -1196,6 +1203,7 @@ export type ClientWSMessage =
       type: 'room:lock';
       locked: boolean;
     }
+  | { type: 'room:set_lesson'; lesson: LessonChapter | null }
   | {
       type: 'room:set_language';
       language: LessonLanguage;
@@ -1409,7 +1417,7 @@ export type ServerWSMessage =
   | {
       type: 'ai:sync_state_updated';
       artifactId: string;
-      state: Record<string, number | boolean>;
+      state: SyncedState;
     }
   | {
       type: 'quiz:revealed';
@@ -1459,6 +1467,7 @@ export type ServerWSMessage =
       type: 'room:lock_updated';
       locked: boolean;
     }
+  | { type: 'room:lesson_updated'; lesson: LessonChapter | null }
   | {
       type: 'room:language_updated';
       language: LessonLanguage;
@@ -1602,6 +1611,8 @@ export interface StudyAssessment {
 }
 
 export interface StudySpace {
+  /** The chapter of the school book being studied (Λύκειο). */
+  lesson?: LessonChapter | null;
   id: string;
   title: string;
   subject: string;
@@ -2027,6 +2038,8 @@ export type VoiceActionKind =
   // Phase 15
   | 'convert_units'
   | 'lesson_summary'
+  // The laboratory
+  | 'open_lab'
   | 'none';
 
 export interface VoiceAction {
@@ -2042,6 +2055,8 @@ export interface VoiceAction {
   /** write_formula: the formula as bare KaTeX LaTeX, and a short name for it. */
   latex?: string;
   label?: string;
+  /** open_lab: the experiment. */
+  lab?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
   diagram?: { spec: DiagramSpec; layout: DiagramLayout };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */

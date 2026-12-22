@@ -1,3 +1,4 @@
+import { LABS } from './lab/catalog';
 import type { VoiceAction, VoiceActionKind } from './types';
 
 /**
@@ -219,6 +220,16 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'σχεδίασε τη γραφική παράσταση της f(x)=x² και της παραγώγου της',
     params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
     missing: 'What should I draw?',
+  },
+  {
+    kind: 'open_lab',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue. Nothing fits: none, and say so',
+    example: 'άνοιξε το πείραμα με τις κρούσεις',
+    params: [{ name: 'lab', required: true, spec: { type: 'enum', values: LABS.map((l) => l.id) } }],
+    missing: 'Which experiment?',
   },
   {
     kind: 'add_shape',

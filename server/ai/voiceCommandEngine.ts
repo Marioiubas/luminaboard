@@ -1,3 +1,4 @@
+import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
@@ -185,6 +186,12 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (formula) {
     const what = formula[1].trim();
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
+  }
+
+  // "open the collisions experiment" / "show us the pendulum simulation": from the laboratory.
+  if (/^(?:please )?(?:open|show|start|launch|bring up|put up)\b/.test(t) && /\b(?:experiment|simulation|simulator|lab|laboratory)\b/.test(t) && t.split(/\s+/).length <= 12) {
+    const lab = findLab(t);
+    if (lab) return { kind: 'open_lab', lab: lab.id };
   }
 
   // "draw a free-body diagram of a box on an incline" / "plot y = x^2" / "sketch a series circuit"

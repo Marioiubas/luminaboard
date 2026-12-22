@@ -39,6 +39,9 @@ import { StudyAssessmentRunnerModal } from './StudyAssessmentRunnerModal';
 import { StudyFlashcardTrainerModal } from './StudyFlashcardTrainerModal';
 import { StudyLessonImportModal } from './StudyLessonImportModal';
 import { TeacherToolbar } from './TeacherToolbar';
+import { labWidget } from '@shared/lab/widget';
+import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
+import { LabGallery } from './lab/LabGallery';
 import { getToolkit } from './toolkits/toolkitRegistry';
 import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
 import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
@@ -94,6 +97,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'dirty'>('saved');
 
   // Canvas & Toolbar state
+  const [showLabs, setShowLabs] = useState(false);
   const canvasRef = useRef<WhiteboardCanvasHandle>(null);
   const [activeTool, setActiveTool] = useState<BoardTool>('pen');
   const [activeColor, setActiveColor] = useState('#0f172a');
@@ -586,6 +590,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
     }));
   };
 
+  const openLab = (labId: string) => {
+    if (!currentPage) return;
+    const widget = labWidget(labId, currentPage.id, (space?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id).length);
+    mutateSpaceLocally((prev) => ({ ...prev, pinnedWidgets: [...prev.pinnedWidgets, widget] }));
+    setShowLabs(false);
+  };
+
   // AI Study Lab API Calls
   const askCoach = async (
     questionText: string,
@@ -962,6 +973,11 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   return (
     <div className="h-screen flex flex-col bg-slate-100 overflow-hidden">
       {/* Slim h-12 Single-Row Study Studio Header */}
+      {showLabs && (
+        <Sheet title={tr('Laboratory')} onClose={() => setShowLabs(false)}>
+          <LabGallery dense suggested={labsForLesson(space.lesson)} onPick={openLab} />
+        </Sheet>
+      )}
       <header className="h-12 flex-shrink-0 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2 z-50 whitespace-nowrap">
         {/* Left: Back + Title + Mastery + Save state */}
         <div className="flex items-center gap-2 min-w-0">
@@ -986,6 +1002,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               aria-label={tr('Study whiteboard title')}
               className="w-40 sm:w-52 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
+            <LessonChip lesson={space.lesson} onOpenLab={openLab} />
             <button
               type="button"
               onClick={() => {
@@ -1001,7 +1018,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
               <Target className="h-3 w-3" />
               {openGaps.length}{' '}{tr('Open /')}{' '}{masteredGaps.length}{' '}{tr('Mastered')}
             </button>
-            <span className="hidden xl:inline-block text-[11px] font-medium text-slate-500">
+            <span className="hidden 2xl:inline-block text-[11px] font-medium text-slate-500">
               {saveStatus === 'saving'
                 ? tr('Saving...')
                 : saveStatus === 'dirty'
@@ -1290,6 +1307,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           {/* Floating Study Dock (z-40 above pinned widgets z-25) */}
           <div className="pointer-events-none absolute bottom-3 inset-x-4 flex justify-center z-40">
             <TeacherToolbar
+              onOpenLab={() => setShowLabs(true)}
               activeTool={activeTool}
               onSelectTool={setActiveTool}
               activeColor={activeColor}

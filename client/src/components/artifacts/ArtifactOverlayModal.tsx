@@ -3,6 +3,7 @@ import {
   AIArtifact,
   QuizAggregatedResults,
   QuizSubmission,
+  SyncedState,
   UserRole,
 } from '@shared/types';
 import { AnimationArtifactView } from './AnimationArtifactView';
@@ -34,9 +35,9 @@ interface ArtifactOverlayModalProps {
   quizResults?: QuizAggregatedResults;
   myQuizSubmission?: QuizSubmission;
   syncMode?: 'follow_teacher' | 'student_sandbox';
-  syncedState?: Record<string, number | boolean>;
+  syncedState?: SyncedState;
   onChangeSyncMode?: (mode: 'follow_teacher' | 'student_sandbox') => void;
-  onSyncStateChange?: (state: Record<string, number | boolean>) => void;
+  onSyncStateChange?: (state: SyncedState) => void;
   onPinToBoard?: () => void;
   onClose: () => void;
   onPushLive?: () => void;

@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimationArtifact } from '@shared/types';
+import { AnimationArtifact, SyncedState } from '@shared/types';
 import { Lock, Maximize2, Minimize2, RotateCcw, Sparkles, Target } from 'lucide-react';
 import { t } from '../../i18n';
 
 interface AnimationArtifactViewProps {
   artifact: AnimationArtifact;
   syncMode?: 'follow_teacher' | 'student_sandbox';
-  syncedState?: Record<string, number | boolean>;
+  syncedState?: SyncedState;
   canEditSync?: boolean;
-  onSyncStateChange?: (next: Record<string, number | boolean>) => void;
+  onSyncStateChange?: (next: SyncedState) => void;
   compact?: boolean;
 }
 
@@ -74,7 +74,7 @@ export const AnimationArtifactView: React.FC<AnimationArtifactViewProps> = ({
       if (ev.source !== iframeRef.current?.contentWindow) return;
       if (ev.data?.type === 'lumina:sim_state' && ev.data?.state) {
         if (canEditSync && syncMode === 'follow_teacher') {
-          onSyncStateChange?.(ev.data.state as Record<string, number | boolean>);
+          onSyncStateChange?.(ev.data.state as SyncedState);
         }
       }
     };

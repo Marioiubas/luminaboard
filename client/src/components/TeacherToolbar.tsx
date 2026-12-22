@@ -7,6 +7,7 @@ import {
   SubjectWidgetKind,
 } from '@shared/types';
 import {
+  FlaskConical,
   BookOpen,
   Sigma,
   Camera,
@@ -74,6 +75,8 @@ interface TeacherToolbarProps {
   onClear: () => void;
   onManualSnapshot?: () => void;
   onPinSubjectToolkit?: (kind: SubjectWidgetKind) => void;
+  /** Opens the laboratory's experiments. */
+  onOpenLab?: () => void;
   onOpenBookImporter?: () => void;
   /** Opens the LaTeX formula editor. */
   onOpenFormulaEditor?: () => void;
@@ -213,6 +216,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onClear,
   onManualSnapshot,
   onPinSubjectToolkit,
+  onOpenLab,
   onOpenBookImporter,
   onOpenFormulaEditor,
   onOpenDiagram,
@@ -645,6 +649,23 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
 
         {openPopover === 'insert' && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-[min(460px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-modal z-40 space-y-2.5 whitespace-normal">
+            {onOpenLab && (
+              <button
+                type="button"
+                data-testid="open-lab"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onOpenLab();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-2.5 text-left transition-colors hover:border-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white"><FlaskConical className="h-4 w-4" /></span>
+                <span>
+                  <span className="block text-xs font-semibold text-slate-900">{tr('Laboratory experiment')}</span>
+                  <span className="block text-[11px] text-slate-600">{tr('Physics, maths, chemistry, biology, computer science')}</span>
+                </span>
+              </button>
+            )}
             {onPinSubjectToolkit && (
               <>
                 <div className="flex items-center justify-between gap-2">

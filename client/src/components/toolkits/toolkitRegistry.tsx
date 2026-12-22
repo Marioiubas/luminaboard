@@ -22,6 +22,10 @@ import { PunnettSquareWidget } from './PunnettSquareWidget';
 import { ScientificCalculatorWidget } from './ScientificCalculatorWidget';
 import { TimelineWidget } from './TimelineWidget';
 import { UnitConverterWidget } from './UnitConverterWidget';
+import { labById } from '@shared/lab/catalog';
+import { LAB_SIZE, labIdOf } from '@shared/lab/widget';
+import { LAB_AREAS, LabView, labAbout, labTitle } from '../lab';
+import type { LabProps } from '../lab/kit';
 import { t as tr } from '../../i18n';
 
 export type ToolkitCategory = 'Math' | 'Science' | 'Computing' | 'Humanities';
@@ -39,7 +43,7 @@ export interface ToolkitDefinition {
   accentSoft: string;
   icon: React.ReactNode;
   defaultSize: { width: number; height: number };
-  Component: React.FC;
+  Component: React.FC<LabProps>;
 }
 
 export const TOOLKIT_CATEGORIES: ToolkitCategory[] = ['Math', 'Science', 'Computing', 'Humanities'];
@@ -181,7 +185,32 @@ export const TOOLKITS: ToolkitDefinition[] = [
 
 const BY_KIND = new Map<SubjectWidgetKind, ToolkitDefinition>(TOOLKITS.map((t) => [t.kind, t]));
 
+/** The laboratory's experiments are pinned like the toolkits, under `lab:<id>`. */
+const labToolkits = new Map<string, ToolkitDefinition>();
+function labToolkit(id: string): ToolkitDefinition | undefined {
+  const known = labToolkits.get(id);
+  const info = labById(id);
+  if (known || !info) return known;
+  const area = LAB_AREAS.find((a) => a.id === info.area)!;
+  const made: ToolkitDefinition = {
+    kind: `lab:${id}`,
+    title: labTitle(info),
+    description: labAbout(info),
+    category: info.area === 'maths' ? 'Math' : info.area === 'informatics' ? 'Computing' : 'Science',
+    accentText: area.text,
+    accentDot: area.dot,
+    accentSoft: area.soft,
+    icon: area.icon,
+    defaultSize: LAB_SIZE,
+    Component: (props) => <LabView id={id} {...props} />,
+  };
+  labToolkits.set(id, made);
+  return made;
+}
+
 export function getToolkit(kind: string | undefined): ToolkitDefinition | undefined {
   if (!kind) return undefined;
+  const lab = labIdOf(kind);
+  if (lab) return labToolkit(lab);
   return BY_KIND.get(kind as SubjectWidgetKind);
 }

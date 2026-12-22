@@ -29,7 +29,10 @@ import {
   WaitingStudent,
   LessonLanguage,
   SketchState,
+  SyncedState,
 } from '../shared/types';
+import type { LessonChapter } from '../shared/books/types';
+import { labWidget } from '../shared/lab/widget';
 import { luminaDb, type ViewerScope } from './db';
 import { buildTemplatePage } from './templates';
 import { localizeTemplatePage } from './templatesEl';
@@ -200,6 +203,10 @@ class RoomManager {
     demo?: boolean;
     /** The lesson's language; AI notes, quizzes and replies use it. */
     language?: LessonLanguage;
+    /** The chapter of the school book, already checked against the catalogue. */
+    lesson?: LessonChapter | null;
+    /** An experiment to have on the first slide, with its settings. */
+    lab?: { id: string; state?: SyncedState | null };
   }): { room: RoomState; teacherToken: string } {
     const greek = opts?.language === 'el';
     let code = generateCode();
@@ -225,9 +232,11 @@ class RoomManager {
     const coDrawEnabled =
       opts?.coDrawEnabled !== undefined ? opts.coDrawEnabled : sessionMode === 'tutoring';
 
+    const lab = opts?.lab ? labWidget(opts.lab.id, initialPage.id) : null;
     const teacherToken = crypto.randomBytes(16).toString('hex');
     const state: RoomState = {
       code,
+      lesson: opts?.lesson ?? null,
       title: opts?.title?.trim() || (greek ? 'Ζωντανό μάθημα' : 'Live Classroom Session'),
       subject: opts?.subject?.trim() || (greek ? 'Θετικές επιστήμες' : 'General STEM'),
       createdAt: now,
@@ -242,11 +251,11 @@ class RoomManager {
       students: [],
       activePoll: null,
       questions: [],
-      pinnedWidgets: [],
+      pinnedWidgets: lab ? [lab] : [],
       confusionPins: [],
       chalkHolderClientId: null,
       artifactSyncMode: 'follow_teacher',
-      artifactSyncStates: {},
+      artifactSyncStates: lab && opts?.lab?.state ? { [lab.artifactId]: opts.lab.state } : {},
       listenerActive: false,
       transcript: [],
       intelligence: createEmptyIntelligence(),
@@ -308,6 +317,7 @@ class RoomManager {
     const teacherToken = crypto.randomBytes(16).toString('hex');
     const state: RoomState = {
       code,
+      lesson: source.state.lesson ?? null,
       title: `${source.state.title} (Copy)`,
       subject: source.state.subject,
       createdAt: now,
@@ -326,7 +336,8 @@ class RoomManager {
       confusionPins: [],
       chalkHolderClientId: null,
       artifactSyncMode: 'follow_teacher',
-      artifactSyncStates: {},
+      // The experiments keep the settings they were prepared with.
+      artifactSyncStates: Object.fromEntries(Object.entries(source.state.artifactSyncStates || {}).filter(([k]) => k.startsWith('lab:'))),
       listenerActive: false,
       transcript: [],
       intelligence: createEmptyIntelligence(),
@@ -441,7 +452,7 @@ class RoomManager {
   getAIContext(code: string): AIRunContext {
     const internal = this.getInternalRoom(code);
     const hint = internal ? [internal.state.title, internal.state.subject].filter(Boolean).join(' — ') : undefined;
-    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo), hint, internal?.state.language);
+    return contextForRoom(code, internal?.ownerUserId, Boolean(internal?.state.demo), hint, internal?.state.language, internal?.state.lesson);
   }
 
   getOwnerUserId(code: string): string | null {
@@ -870,12 +881,20 @@ class RoomManager {
   setArtifactSyncState(
     code: string,
     artifactId: string,
-    state: Record<string, number | boolean>
+    state: SyncedState
   ): void {
     const room = this.getRoom(code);
     if (!room) return;
     room.artifactSyncStates[artifactId] = state;
     this.scheduleSave(code);
+  }
+
+  setLesson(code: string, lesson: LessonChapter | null): boolean {
+    const room = this.getRoom(code);
+    if (!room) return false;
+    room.lesson = lesson;
+    this.scheduleSave(code);
+    return true;
   }
 
   pinWidget(code: string, widget: PinnedWidget): PinnedWidget[] | undefined {
@@ -908,7 +927,9 @@ class RoomManager {
   unpinWidget(code: string, widgetId: string): PinnedWidget[] | undefined {
     const room = this.getRoom(code);
     if (!room) return undefined;
+    const gone = room.pinnedWidgets.find((w) => w.id === widgetId);
     room.pinnedWidgets = room.pinnedWidgets.filter((w) => w.id !== widgetId);
+    if (gone?.artifactId.startsWith('lab:') && !room.pinnedWidgets.some((w) => w.artifactId === gone.artifactId)) delete room.artifactSyncStates[gone.artifactId];
     this.scheduleSave(code);
     return room.pinnedWidgets;
   }

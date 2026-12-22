@@ -601,6 +601,10 @@ export function useClassroomSocket({
             setRoomState((prev) => (prev ? { ...prev, locked: msg.locked } : prev));
             break;
 
+          case 'room:lesson_updated':
+            setRoomState((prev) => (prev ? { ...prev, lesson: msg.lesson } : prev));
+            break;
+
           case 'room:language_updated':
             setRoomState((prev) => (prev ? { ...prev, language: msg.language } : prev));
             break;
