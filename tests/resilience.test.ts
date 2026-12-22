@@ -7,6 +7,7 @@ import { CloudSync, type CloudSyncOptions } from '../server/cloudSync';
 import { buildExitTicket, exitTicketQuestion } from '../server/exitTicket';
 import { applyRetention, homeworkPseudonyms } from '../server/retention';
 import { OrgStore } from '../server/orgs';
+import { isOriginAllowed } from '../server/security';
 import { KeepAlive, PING_EVERY_MS, PONG_WAIT_MS, REST_AFTER_MS } from '../shared/keepAlive';
 import { splitOptions } from '../shared/optionList';
 import type { QuestionBankItem, QuizSubmission, RoomState } from '../shared/types';
@@ -224,4 +225,18 @@ test('keep-alive pings, notices a dead socket, and rests in a forgotten tab', ()
   assert.equal(k.resting(true), true);
   k.used();
   assert.equal(k.resting(true), false);
+});
+
+test('an allowlist for other sites does not lock out the server’s own pages', () => {
+  const before = process.env.ALLOWED_ORIGINS;
+  process.env.ALLOWED_ORIGINS = 'https://app.example';
+  try {
+    assert.equal(isOriginAllowed('https://api.example', 'api.example'), true);
+    assert.equal(isOriginAllowed('https://app.example', 'api.example'), true);
+    assert.equal(isOriginAllowed('https://evil.example', 'api.example'), false);
+    assert.equal(isOriginAllowed('https://api.example.evil.example', 'api.example'), false);
+  } finally {
+    if (before === undefined) delete process.env.ALLOWED_ORIGINS;
+    else process.env.ALLOWED_ORIGINS = before;
+  }
 });
