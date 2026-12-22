@@ -17,6 +17,9 @@ interface AckTrack {
   answer: (r: ActionAckResult) => void;
 }
 
+/** The change reached the class but not the database. */
+export const NOT_SAVED = 'not_saved';
+
 const scope = new AsyncLocalStorage<AckTrack>();
 
 /** Called by every room-visible send. `error` marks a refusal sent back to the sender. */
@@ -41,8 +44,19 @@ export function noteAckEffect(error?: string, affected?: string[]): void {
   }
 }
 
-/** Runs a message handler and answers with what it did. */
-export function runWithAck(answer: (r: ActionAckResult) => void, handler: () => void, graceMs = ACK_GRACE_MS): void {
+/**
+ * Runs a message handler and answers with what it did. A broadcast proves only that the class was
+ * told: with `saved`, "applied" goes out once the change is also written to the database, and a
+ * change that could not be written is reported as not saved.
+ */
+export function runWithAck(send: (r: ActionAckResult) => void, handler: () => void, graceMs = ACK_GRACE_MS, saved?: () => Promise<boolean>): void {
+  const answer = (r: ActionAckResult) => {
+    if (!saved || !r.ok || !r.applied) return send(r);
+    void saved().then(
+      (ok) => send(ok ? r : { ...r, ok: false, error: NOT_SAVED }),
+      () => send({ ...r, ok: false, error: NOT_SAVED })
+    );
+  };
   const track: AckTrack = { effects: 0, affected: new Set(), answered: false, answer };
   try {
     scope.run(track, handler);

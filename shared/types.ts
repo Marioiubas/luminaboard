@@ -940,6 +940,8 @@ export type ClientWSMessage =
       litePages?: boolean;
       /** The language of this person's screen; server messages to them use it. */
       lang?: string;
+      /** Device journals about to be replayed: the server says how much of each it already has. */
+      journals?: string[];
     }
   | {
       type: 'board:stroke_start';
@@ -1304,6 +1306,9 @@ export type ClientWSMessage =
       type: 'pulse:reset';
     };
 
+/** Why a change kept on a device was not made: no permission to draw any more, its slide is gone, or it could not be read. */
+export type OpRefusal = 'not_allowed' | 'page_gone' | 'failed';
+
 export type ServerWSMessage =
   | { type: 'pong' }
   | RealtimeServerMessage
@@ -1325,6 +1330,15 @@ export type ServerWSMessage =
       room: RoomState;
       quizResults: Record<string, QuizAggregatedResults>;
       myQuizSubmissions: Record<string, QuizSubmission>;
+      /** The server confirms journaled changes (`op:saved`); for each journal asked about, its last change taken in. */
+      opMarks?: Record<string, number>;
+    }
+  | {
+      /** Every change of this journal up to `upTo` is stored for good; `refused` ones were not made. */
+      type: 'op:saved';
+      journalId: string;
+      upTo: number;
+      refused?: Array<{ seq: number; error: OpRefusal }>;
     }
   | {
       type: 'room:error';

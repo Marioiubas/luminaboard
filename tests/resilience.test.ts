@@ -240,3 +240,29 @@ test('an allowlist for other sites does not lock out the server’s own pages', 
     else process.env.ALLOWED_ORIGINS = before;
   }
 });
+
+test('a change counts as stored only once it is in the cloud copy', async () => {
+  const cloud = new FakeCloud();
+  const db = localDb();
+  const s = sync(db, cloud);
+  assert.equal(await s.whenUploaded(), true, 'no cloud copy: nothing to wait for');
+  await s.start('postgres://x');
+  assert.equal(await s.whenUploaded(), true, 'nothing pending');
+
+  cloud.down = true;
+  put(db, 'A', 'offline');
+  let stored: boolean | undefined;
+  void s.whenUploaded().then((ok) => (stored = ok));
+  await s.flush(50);
+  assert.equal(stored, undefined, 'not while the cloud is unreachable');
+  cloud.down = false;
+  await s.flush();
+  await until(() => stored === true);
+  assert.equal(cloud.rows.has('rooms|["A"]'), true);
+
+  cloud.down = true;
+  put(db, 'B', 'too late');
+  const last = s.whenUploaded();
+  await s.stop();
+  assert.equal(await last, false, 'the server stopped first: the sender keeps it');
+});

@@ -1,3 +1,4 @@
+import { OfflineChanges } from './OfflineChanges';
 import { lessonTitle } from '@shared/books/types';
 import { labIdOf } from '@shared/lab/widget';
 import { openPinnedLab } from './PinnedWidgetCard';
@@ -102,6 +103,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
     lastRtcSignal,
     announcement,
     send,
+    offlineChanges,
+    refusedChanges,
   } = useClassroomSocket({
     roomCode,
     role: 'student',
@@ -546,6 +549,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
               />
               <span>{roomState.teacherConnected ? tr('Live') : tr('Offline')}</span>
             </span>
+            <OfflineChanges waiting={offlineChanges} refused={refusedChanges} />
             <span
               className="hidden xl:inline-flex items-center gap-1.5 text-xs text-slate-500"
               title={tr('Joined as {studentName} in room {code}', { studentName, code: roomState.code })}

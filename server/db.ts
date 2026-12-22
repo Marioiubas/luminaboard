@@ -35,7 +35,11 @@ export interface PersistedRoomRow {
   ownerUserId?: string | null;
   state: RoomState;
   submissions: Record<string, Record<string, QuizSubmission>>;
+  /** For each device journal, the last change of it this classroom has taken in. */
+  opMarks?: OpMarks;
 }
+
+export type OpMarks = Record<string, { seq: number; at: number }>;
 
 export interface PersistedUserRow {
   id: string;
@@ -206,6 +210,7 @@ class LuminaDatabase {
     this.db.exec(ORG_SCHEMA);
 
     this.ensureColumn('rooms', 'owner_user_id', 'TEXT');
+    this.ensureColumn('rooms', 'op_marks_json', 'TEXT');
     this.ensureColumn('courses', 'owner_user_id', 'TEXT');
     this.ensureColumn('study_spaces', 'owner_user_id', 'TEXT');
     this.ensureColumn('question_bank', 'owner_user_id', 'TEXT');
@@ -247,7 +252,8 @@ class LuminaDatabase {
     state: RoomState,
     teacherToken: string,
     quizSubmissions: Map<string, Map<string, QuizSubmission>>,
-    ownerUserId?: string | null
+    ownerUserId?: string | null,
+    opMarks?: OpMarks
   ): void {
     const compactState: RoomState = {
       ...state,
@@ -263,8 +269,8 @@ class LuminaDatabase {
 
     const now = Date.now();
     const stmt = this.db.prepare(`
-      INSERT INTO rooms (code, title, subject, teacher_token, owner_user_id, created_at, updated_at, state_json, submissions_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO rooms (code, title, subject, teacher_token, owner_user_id, created_at, updated_at, state_json, submissions_json, op_marks_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(code) DO UPDATE SET
         title = excluded.title,
         subject = excluded.subject,
@@ -272,7 +278,8 @@ class LuminaDatabase {
         owner_user_id = COALESCE(excluded.owner_user_id, rooms.owner_user_id),
         updated_at = excluded.updated_at,
         state_json = excluded.state_json,
-        submissions_json = excluded.submissions_json
+        submissions_json = excluded.submissions_json,
+        op_marks_json = excluded.op_marks_json
     `);
 
     stmt.run(
@@ -284,19 +291,21 @@ class LuminaDatabase {
       state.createdAt,
       now,
       JSON.stringify(compactState),
-      JSON.stringify(submissionsObj)
+      JSON.stringify(submissionsObj),
+      opMarks && Object.keys(opMarks).length ? JSON.stringify(opMarks) : null
     );
   }
 
   loadAllRooms(): PersistedRoomRow[] {
     const rows = this.db
-      .prepare('SELECT code, teacher_token, owner_user_id, state_json, submissions_json FROM rooms ORDER BY updated_at DESC')
+      .prepare('SELECT code, teacher_token, owner_user_id, state_json, submissions_json, op_marks_json FROM rooms ORDER BY updated_at DESC')
       .all() as Array<{
       code: string;
       teacher_token: string;
       owner_user_id: string | null;
       state_json: string;
       submissions_json: string;
+      op_marks_json: string | null;
     }>;
 
     const out: PersistedRoomRow[] = [];
@@ -313,6 +322,7 @@ class LuminaDatabase {
           ownerUserId: row.owner_user_id ?? null,
           state,
           submissions,
+          opMarks: row.op_marks_json ? (JSON.parse(row.op_marks_json) as OpMarks) : {},
         });
       } catch {
         // skip corrupted row

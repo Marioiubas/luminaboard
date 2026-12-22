@@ -20,41 +20,45 @@ class MemoryStorage implements JournalStorage {
   removeItem(k: string) {
     this.map.delete(k);
   }
+  keys() {
+    return [...this.map.keys()];
+  }
 }
 
 const add = (id: string) => ({ type: 'board:element_add', pageId: 'p1', element: { id } });
 
-test('offline journal keeps board edits only, survives a reload and clears after replay', () => {
+test('offline journal keeps board edits only, and forgets them only when confirmed', () => {
   const storage = new MemoryStorage();
-  const key = journalKey('ab12cd', 'client-1');
-  assert.equal(key, 'luminaboard:op-journal:AB12CD:client-1');
-  const j = new OpJournal(storage, key);
-  assert.equal(j.append(add('a')), true);
-  assert.equal(j.append({ type: 'cursor:move' }), false, 'pointer traffic is not journaled');
-  assert.equal(j.append({ type: 'live:command' }), false, 'Lumina commands must not run late');
-  assert.equal(j.append(add('b')), true);
-  assert.equal(j.size, 2);
+  const owner = journalKey('ab12cd', 'client-1');
+  assert.equal(owner, 'luminaboard:op-journal:AB12CD:client-1');
+  const j = new OpJournal(storage, owner);
+  assert.equal(j.append(add('a'))?.seq, 1);
+  assert.equal(j.append({ type: 'cursor:move' }), undefined, 'pointer traffic is not journaled');
+  assert.equal(j.append({ type: 'live:command' }), undefined, 'Lumina commands must not run late');
+  assert.equal(j.append(add('b'))?.seq, 2);
 
-  const reloaded = new OpJournal(storage, key);
-  assert.deepEqual(reloaded.pending().map((m) => (m as ReturnType<typeof add>).element.id), ['a', 'b']);
-  reloaded.clear();
-  assert.equal(storage.map.has(key), false, 'an empty journal leaves nothing in storage');
-  assert.equal(new OpJournal(storage, key).size, 0);
+  const [left] = OpJournal.leftBehind(storage, owner);
+  assert.equal(left.id, j.id, 'the next tab finds the journal under its own id');
+  assert.deepEqual(left.toReplay().map((e) => (e.msg as ReturnType<typeof add>).element.id), ['a', 'b']);
+  assert.equal(left.size, 2, 'sending alone forgets nothing');
+  left.confirm(1);
+  assert.deepEqual(left.toReplay().map((e) => e.seq), [2]);
+  left.confirm(2);
+  assert.equal(storage.map.size, 0, 'an empty journal leaves nothing in storage');
 });
 
 test('offline journal collapses page switches, drops stale entries and caps its size', () => {
   let now = 1_000_000;
-  const j = new OpJournal(new MemoryStorage(), 'k', () => now);
+  const j = new OpJournal(new MemoryStorage(), 'k', undefined, () => now);
   j.append({ type: 'board:page_switch', pageId: 'p2' } as never);
   j.append({ type: 'board:page_switch', pageId: 'p3' } as never);
   j.append(add('x'));
-  const pending = j.pending() as Array<{ type: string; pageId?: string }>;
-  assert.equal(pending.length, 2);
-  assert.equal(pending[0].pageId, 'p3');
+  assert.deepEqual(j.toReplay().map((e) => e.seq), [2, 3]);
+  assert.equal(j.size, 2, 'the collapsed switch does not stay counted as waiting');
 
   now += JOURNAL_MAX_AGE_MS + 1;
   j.append(add('fresh'));
-  assert.deepEqual((j.pending() as Array<ReturnType<typeof add>>).map((m) => m.element.id), ['fresh'], 'week-old edits are not replayed');
+  assert.deepEqual(j.toReplay().map((e) => (e.msg as ReturnType<typeof add>).element.id), ['fresh'], 'week-old edits are not replayed');
 
   const big = new OpJournal(null, 'mem');
   for (let i = 0; i < JOURNAL_MAX_ENTRIES + 25; i++) big.append(add(`e${i}`));
@@ -62,10 +66,14 @@ test('offline journal collapses page switches, drops stale entries and caps its 
   assert.equal(big.dropped, 25);
 });
 
-test('offline journal ignores a corrupt stored value', () => {
+test('offline journal ignores a corrupt stored value, and gives an old journal an id', () => {
   const storage = new MemoryStorage();
   storage.setItem('k', '{not json');
-  assert.equal(new OpJournal(storage, 'k').size, 0);
+  assert.equal(OpJournal.leftBehind(storage, 'k').length, 0);
+  storage.setItem('k', JSON.stringify({ v: 1, seq: 2, dropped: 0, entries: [{ seq: 1, at: Date.now(), msg: add('a') }, { seq: 2, at: Date.now(), msg: add('b') }] }));
+  const [old] = OpJournal.leftBehind(storage, 'k');
+  assert.equal(old.size, 2);
+  assert.equal(OpJournal.leftBehind(storage, 'k')[0].id, old.id, 'the id is kept, so its replay counts once');
 });
 
 test('school roles: admins run the school, only owners touch ownership', () => {
