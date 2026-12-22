@@ -644,7 +644,7 @@ export function gradeStudyAssessment(params: {
   const now = Date.now();
   let score = 0;
   let maxScore = 0;
-  const questionFeedback: Record<string, { correct: boolean; feedback: string }> = {};
+  const questionFeedback: Record<string, { correct: boolean; feedback: string; review?: true }> = {};
   const topicStats = new Map<string, { total: number; correctCount: number }>();
 
   for (const q of assessment.questions) {
@@ -690,9 +690,13 @@ export function gradeStudyAssessment(params: {
             : `Partial credit (+${mark.points}/${pts}). Try explicitly mentioning key concepts from: ${q.sampleAnswer}`,
         };
       } else if (mark.verdict === 'unchecked') {
+        // Not decided: neither right nor wrong, so it counts for nothing.
+        maxScore -= pts;
+        stat.total -= 1;
         questionFeedback[q.id] = {
           correct: false,
-          feedback: `Compare your answer with this one: ${q.sampleAnswer}`,
+          review: true,
+          feedback: `Compare your answer with this one: ${q.answer || q.sampleAnswer}`,
         };
       } else {
         questionFeedback[q.id] = {
@@ -711,7 +715,7 @@ export function gradeStudyAssessment(params: {
   for (const [topic, st] of topicStats.entries()) {
     if (st.correctCount < st.total) {
       missedTopics.push(topic);
-    } else {
+    } else if (st.total > 0) {
       passedTopics.push(topic);
     }
   }

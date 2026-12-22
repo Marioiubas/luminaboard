@@ -77,6 +77,7 @@ import {
   buildGradebookCsv,
   generateSessionRecapAndHomework,
   gradeHomeworkSubmission,
+  teacherMarkAnswer,
 } from './ai/recapEngine';
 import { buildSmartLessonFromSource, fetchSourceFromUrl } from './ai/sourceImporter';
 import {
@@ -1276,6 +1277,22 @@ app.post('/api/homework/:id/submit', (req, res) => {
   const submission = gradeHomeworkSubmission(homework, studentName, answers);
   // After handing in, the student may see the answer key for their own review.
   res.status(201).json({ submission, answerKey: homework.questions });
+});
+
+app.post('/api/homework/:id/submissions/:submissionId/mark', (req, res) => {
+  const homework = luminaDb.getHomework(paramStr(req.params.id));
+  if (!homework || !isRoomTeacher(req, homework.roomCode)) {
+    res.status(403).json({ error: NOT_YOURS });
+    return;
+  }
+  const submission = luminaDb.listHomeworkSubmissions(homework.id).find((x) => x.id === paramStr(req.params.submissionId));
+  const body = (req.body || {}) as { questionId?: unknown; share?: unknown };
+  const next = submission && teacherMarkAnswer(homework, submission, String(body.questionId ?? ''), typeof body.share === 'number' ? body.share : NaN);
+  if (!next) {
+    res.status(404).json({ error: 'Homework assignment not found.' });
+    return;
+  }
+  res.json({ submission: next });
 });
 
 app.get('/api/homework/:id/submissions', (req, res) => {

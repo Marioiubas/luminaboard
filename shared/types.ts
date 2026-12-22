@@ -686,6 +686,10 @@ export interface AnswerFeedback {
   reason?: string;
   /** Rubric criteria the answer missed, by their description. */
   missed?: string[];
+  /** Left for the teacher to decide: not counted in the score. */
+  review?: true;
+  /** The teacher gave this mark. */
+  byTeacher?: true;
 }
 
 export interface HomeworkAssignment {
@@ -1591,7 +1595,8 @@ export interface StudyAssessmentAttempt {
   maxScore: number;
   percentage: number;
   missedTopics: string[];
-  questionFeedback: Record<string, { correct: boolean; feedback: string }>;
+  /** `review`: could not be decided, so it is neither right nor wrong. */
+  questionFeedback: Record<string, { correct: boolean; feedback: string; review?: true }>;
   durationSeconds: number;
   submittedAt: number;
 }

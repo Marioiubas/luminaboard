@@ -48,6 +48,7 @@ export function roomEvidence({ room, quizSubmissions, homework }: RoomEvidenceIn
       for (const q of assignment.questions) {
         const mark = sub.marks?.[q.id];
         let score: number | null = null;
+        if (mark?.review) continue; // the teacher has not decided yet
         if (mark && mark.max > 0) score = mark.points / mark.max;
         else if (q.type === 'mcq' && typeof q.correctIndex === 'number' && sub.answers[q.id] !== undefined) {
           score = Number(sub.answers[q.id]) === q.correctIndex ? 1 : 0;
@@ -82,7 +83,7 @@ export function studySpaceEvidence(space: StudySpace): LearningEvidence[] {
     for (const att of a.attempts) {
       for (const [qid, fb] of Object.entries(att.questionFeedback || {})) {
         const q = byId.get(qid);
-        if (!q) continue;
+        if (!q || fb.review) continue;
         out.push({ student: who, topic: topicFor(q.topic, q.prompt, a.title), score: fb.correct ? 1 : 0, weight: 1, at: att.submittedAt, source: 'practice' });
       }
     }

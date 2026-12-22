@@ -224,44 +224,58 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
   return { recap, homework };
 }
 
-export function gradeHomeworkSubmission(
-  hw: HomeworkAssignment,
-  studentName: string,
-  answers: Record<string, string | number>
-): HomeworkSubmission {
-  let score = 0;
-  let total = 0;
+/** Marks every question that can be marked without a person. */
+function markHomework(hw: HomeworkAssignment, answers: Record<string, string | number>): NonNullable<HomeworkSubmission['marks']> {
   const marks: NonNullable<HomeworkSubmission['marks']> = {};
   for (const q of hw.questions) {
     const ans = answers[q.id];
     // Open questions have no model answer to mark against: the teacher reads them.
     if (q.open) continue;
-    total += 1;
-    if (q.type === 'mcq') {
-      const right = Number(ans) === q.correctIndex;
-      if (right) score += 1;
-      marks[q.id] = { points: right ? 1 : 0, max: 1, kind: 'choice' };
-    } else {
-      // Numbers with units, formulas, rubric criteria, then the key ideas of the model answer.
-      const mark = markAnswer(ans, q, 1);
-      score += mark.points;
-      marks[q.id] = feedbackOf(mark, 1, q.rubric);
-    }
+    if (q.type === 'mcq') marks[q.id] = { points: Number(ans) === q.correctIndex ? 1 : 0, max: 1, kind: 'choice' };
+    // Numbers with units, formulas, rubric criteria, then the key ideas of the model answer.
+    else marks[q.id] = feedbackOf(markAnswer(ans, q, 1), 1, q.rubric);
   }
-  score = Math.round(score * 10) / 10;
+  return marks;
+}
 
+/** The score over what has been decided: an answer waiting for the teacher is not a wrong answer. */
+function scoreOf(marks: NonNullable<HomeworkSubmission['marks']>): { score: number; total: number } {
+  const decided = Object.values(marks).filter((m) => !m.review);
+  return {
+    score: Math.round(decided.reduce((n, m) => n + m.points, 0) * 10) / 10,
+    total: decided.reduce((n, m) => n + m.max, 0),
+  };
+}
+
+export function gradeHomeworkSubmission(
+  hw: HomeworkAssignment,
+  studentName: string,
+  answers: Record<string, string | number>
+): HomeworkSubmission {
+  const marks = markHomework(hw, answers);
   const submission: HomeworkSubmission = {
     id: makeId('hwsub'),
     homeworkId: hw.id,
     studentName: studentName.trim() || 'Student',
     answers,
-    score,
-    total,
+    ...scoreOf(marks),
     submittedAt: Date.now(),
     marks,
   };
   luminaDb.saveHomeworkSubmission(submission);
   return submission;
+}
+
+/** The teacher's own mark for one answer, 0 to 1. undefined when there is no such question. */
+export function teacherMarkAnswer(hw: HomeworkAssignment, submission: HomeworkSubmission, questionId: string, share: number): HomeworkSubmission | undefined {
+  const q = hw.questions.find((x) => x.id === questionId);
+  if (!q || !Number.isFinite(share)) return undefined;
+  const marks = { ...(submission.marks ?? markHomework(hw, submission.answers)) };
+  const points = Math.round(Math.min(1, Math.max(0, share)) * 10) / 10;
+  marks[questionId] = { points, max: 1, kind: marks[questionId]?.kind ?? 'text', byTeacher: true };
+  const next: HomeworkSubmission = { ...submission, marks, ...scoreOf(marks) };
+  luminaDb.saveHomeworkSubmission(next);
+  return next;
 }
 
 export function buildAnkiTsv(room: RoomState): string {

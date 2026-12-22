@@ -13,23 +13,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { markReason } from '../utils/markReason';
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
   /** From the teacher's share link. */
   shareToken?: string;
   onBackHome: () => void;
-}
-
-/** The grader's reasons, in the student's language. */
-function markReason(reason: string, t: (s: string) => string): string {
-  const known: Record<string, string> = {
-    'Right number, but the unit is missing.': t('Right number, but the unit is missing.'),
-    'The unit is not the right kind of quantity.': t('The unit is not the right kind of quantity.'),
-    'The value is not right.': t('The value is not right.'),
-    'Not equivalent to the expected expression.': t('Not equivalent to the expected expression.'),
-  };
-  return known[reason] || reason;
 }
 
 export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
@@ -398,7 +388,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                             <div
                               data-testid="hw-mark"
                               className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${
-                                full
+                                m.review
+                                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                  : full
                                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                                   : m.points > 0
                                   ? 'border-amber-200 bg-amber-50 text-amber-900'
@@ -406,9 +398,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                               }`}
                             >
                               <strong className="font-semibold tabular-nums">
-                                {m.points} / {m.max}
+                                {m.review ? t('To mark') : `${m.points} / ${m.max}`}
                               </strong>
-                              {m.reason && <span>{' · '}{markReason(m.reason, t)}</span>}
+                              {m.reason && <span>{' · '}{markReason(m.reason)}</span>}
                               {m.missed && m.missed.length > 0 && (
                                 <span>
                                   {' · '}{t('Still missing:')}{' '}{m.missed.join('; ')}

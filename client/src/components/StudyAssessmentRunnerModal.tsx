@@ -208,7 +208,9 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
                 }}
                 className={`h-7 min-w-[28px] rounded-lg px-2 font-mono text-xs font-bold transition-colors ${
                   fb
-                    ? fb.correct
+                    ? fb.review
+                      ? 'bg-amber-500 text-white'
+                      : fb.correct
                       ? 'bg-emerald-700 text-white'
                       : 'bg-rose-600 text-white'
                     : idx === activeIndex
@@ -311,7 +313,9 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
                 onClick={() => setActiveIndex(idx)}
                 className={`space-y-3 rounded-xl border p-4 transition-colors ${
                   fb
-                    ? fb.correct
+                    ? fb.review
+                      ? 'border-amber-200 bg-amber-50/30'
+                      : fb.correct
                       ? 'border-emerald-200 bg-emerald-50/30'
                       : 'border-rose-200 bg-rose-50/30'
                     : 'border-slate-200 bg-white'
