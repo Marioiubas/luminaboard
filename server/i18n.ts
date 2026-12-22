@@ -10,6 +10,9 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'The server is still loading saved data. Try again in a minute.': 'Ο διακομιστής φορτώνει ακόμη τα αποθηκευμένα δεδομένα. Δοκιμάστε ξανά σε ένα λεπτό.',
+  'The question bank is empty. Add questions first.': 'Η τράπεζα ερωτήσεων είναι άδεια. Προσθέστε πρώτα ερωτήσεις.',
+  'These questions have no answer choices. Pick multiple-choice or true/false questions.': 'Αυτές οι ερωτήσεις δεν έχουν επιλογές απάντησης. Επιλέξτε ερωτήσεις πολλαπλής επιλογής ή σωστό/λάθος.',
   // Phase 25: schools, privacy, LMS export
   'Sign in first.': 'Συνδεθείτε πρώτα.',
   'Schools are for teacher accounts.': 'Τα σχολεία είναι για λογαριασμούς καθηγητών.',

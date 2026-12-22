@@ -67,7 +67,8 @@ UI: account menu → **Σχολείο & απόρρητο**.
   teacher's content (pages, slides, notes, quizzes, results) but clears the spoken transcript,
   timeline snapshots, screen frames, student mini-board copies, the waiting list and audio
   participants. Student names become «Μαθητής 1», «Μαθητής 2»… in the order the students joined.
-  The renaming is consistent, so per-student results still add up. N comes from the school's
+  The renaming is consistent, so per-student results still add up. Homework answer sheets older
+  than N days get the same replacement names, and so do the names on student questions. N comes from the school's
   setting (0, 30, 90, 180 or 365 days), else the `RETENTION_DAYS` env var (default 0 = keep
   everything). A sweep runs a minute after start and every 6 hours. A cleaned classroom is not
   cleaned again until a student comes back to it.

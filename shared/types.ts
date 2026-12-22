@@ -907,6 +907,10 @@ export type ClientWSMessage =
       elements?: unknown[];
     }
   | {
+      /** Keeps the connection (and a free-plan server) awake; answered with 'pong'. */
+      type: 'ping';
+    }
+  | {
       type: 'room:join';
       roomCode: string;
       role: UserRole;
@@ -1279,6 +1283,7 @@ export type ClientWSMessage =
     };
 
 export type ServerWSMessage =
+  | { type: 'pong' }
   | RealtimeServerMessage
   | { type: 'action:ack'; ackId: string; ok: boolean; applied: boolean; error?: string; affected?: string[]; operationId?: string; revision?: number }
   | {
@@ -1707,6 +1712,8 @@ export interface SystemReadinessStatus {
   cloudStorage?: {
     enabled: boolean;
     connected: boolean;
+    /** The server started without its data (cloud unreachable) and is still trying to get it. */
+    restorePending: boolean;
     pendingChanges: number;
     restoredRowsAtBoot: number;
     lastSyncAt: number | null;

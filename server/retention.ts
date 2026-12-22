@@ -13,8 +13,8 @@ import type { QuizSubmission, RoomState } from '../shared/types';
 export interface RetentionResult {
   state: RoomState;
   submissions: Map<string, Map<string, QuizSubmission>>;
-  changed: boolean;
-  pseudonymized: number;
+  /** Real name → replacement, for records kept elsewhere (homework). */
+  names: Map<string, string>;
 }
 
 /** Fields that hold a person's display name somewhere in the room state. */
@@ -36,6 +36,30 @@ export function retentionDue(state: RoomState, now: number, days: number, update
   return now - last >= days * 86_400_000;
 }
 
+const PSEUDONYM = /^(?:Μαθητής|Student) (\d+)$/;
+
+/**
+ * Names for homework answers: the classroom's replacement when there is one (upper and lower case
+ * don't matter, as in the gradebook), else the next free number.
+ */
+export function homeworkPseudonyms(known: Map<string, string>, taken: Iterable<string>, language: string | undefined): (name: string) => string {
+  const byKey = new Map([...known].map(([k, v]) => [k.toLowerCase(), v]));
+  let last = 0;
+  for (const n of [...taken, ...known.values()]) last = Math.max(last, Number(n.match(PSEUDONYM)?.[1] || 0));
+  return (name) => {
+    const clean = name.trim();
+    if (!clean || PSEUDONYM.test(clean)) return clean;
+    const key = clean.toLowerCase();
+    let out = byKey.get(key);
+    if (!out) {
+      last += 1;
+      out = pseudonymFor(last, language);
+      byKey.set(key, out);
+    }
+    return out;
+  };
+}
+
 function pseudonymFor(index: number, language: string | undefined): string {
   return language === 'en' ? `Student ${index}` : `Μαθητής ${index}`;
 }
@@ -45,7 +69,7 @@ function replaceNames(value: unknown, names: Map<string, string>, depth = 0): un
   if (Array.isArray(value)) return value.map((v) => replaceNames(v, names, depth + 1));
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (NAME_KEYS.has(k) && typeof v === 'string' && names.has(v)) out[k] = names.get(v);
+    if (NAME_KEYS.has(k) && typeof v === 'string' && names.has(v.trim())) out[k] = names.get(v.trim());
     else out[k] = replaceNames(v, names, depth + 1);
   }
   return out;
@@ -69,7 +93,7 @@ export function applyRetention(
   for (const s of [...(state.students || [])].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))) add(s.name);
   for (const w of state.waitingStudents || []) add((w as { name?: string }).name);
   for (const map of submissions.values()) for (const sub of map.values()) add(sub.studentName);
-  for (const q of state.questions || []) add((q as { studentName?: string; name?: string }).studentName ?? (q as { name?: string }).name);
+  for (const q of state.questions || []) if (!q.anonymous) add(q.authorName);
 
   const names = new Map<string, string>();
   order.forEach((n, i) => names.set(n, pseudonymFor(i + 1, state.language)));
@@ -99,5 +123,5 @@ export function applyRetention(
     nextSubs.set(artifactId, m);
   }
 
-  return { state: renamed, submissions: nextSubs, changed: true, pseudonymized: names.size };
+  return { state: renamed, submissions: nextSubs, names };
 }

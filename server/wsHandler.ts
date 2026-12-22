@@ -9,6 +9,7 @@ import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handw
 import { inkKey } from '../shared/ink';
 import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
 import { changesBoard, isTrackedAction, perceivedChange } from '../shared/actionAck';
+import { cloudSync } from './db';
 import { roomManager } from './roomManager';
 import { createLiveNotesController } from './liveNotesController';
 import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
@@ -112,6 +113,20 @@ function allowQuickTest(roomCode: string): boolean {
   return true;
 }
 
+export const STILL_LOADING = 'The server is still loading saved data. Try again in a minute.';
+
+/** Close code 1012 ("service restart"): the screen comes back by itself, to the next server. */
+export function disconnectClientsForRestart(wss: WebSocketServer): void {
+  wss.close();
+  for (const ws of wss.clients) {
+    ws.removeAllListeners('message');
+    ws.close(1012, 'Server restarting');
+  }
+}
+
+/** How often each connection is checked; one that missed a whole round is gone. */
+const HEARTBEAT_MS = 30_000;
+
 export function attachWebSocketServer(server: http.Server): WebSocketServer {
   const activeWsByIp = new Map<string, number>();
 
@@ -133,6 +148,22 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       done(true);
     },
   });
+
+  // Browsers answer protocol pings by themselves. Without this, a student whose device vanished
+  // would stay "online" until the network gives up, which can take many minutes.
+  const alive = new WeakSet<WebSocket>();
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) {
+        ws.terminate();
+        continue;
+      }
+      alive.delete(ws);
+      ws.ping();
+    }
+  }, HEARTBEAT_MS);
+  heartbeat.unref();
+  wss.on('close', () => clearInterval(heartbeat));
 
   const clientMetaMap = new Map<WebSocket, ClientMeta>();
   const roomSockets = new Map<string, Set<WebSocket>>();
@@ -360,12 +391,19 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   wss.on('connection', (ws, req) => {
     const remoteIp = getUpgradeClientIp(req);
     activeWsByIp.set(remoteIp, (activeWsByIp.get(remoteIp) || 0) + 1);
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
     ws.on('message', (raw) => {
+      alive.add(ws);
       let msg: ClientWSMessage;
       try {
         msg = JSON.parse(raw.toString());
       } catch {
         send(ws, { type: 'room:error', message: 'Malformed WebSocket JSON payload.' });
+        return;
+      }
+      if (msg.type === 'ping') {
+        send(ws, { type: 'pong' });
         return;
       }
       // Phase 18: a change Lumina made carries an ack id; answer with what it actually did.
@@ -393,7 +431,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         const roomCode = msg.roomCode.trim().toUpperCase();
         const room = roomManager.getRoom(roomCode);
         if (!room) {
-          send(ws, { type: 'room:error', message: `Classroom "${roomCode}" not found.` });
+          send(ws, { type: 'room:error', message: cloudSync.restorePending ? STILL_LOADING : `Classroom "${roomCode}" not found.` });
           return;
         }
 

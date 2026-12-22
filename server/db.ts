@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
+import { homeworkPseudonyms } from './retention';
 import { ORG_SCHEMA } from './orgs';
 import type { SchoolMemoryRow } from './schoolMemory';
 import {
@@ -650,6 +651,36 @@ class LuminaDatabase {
       }
     }
     return out;
+  }
+
+  /**
+   * Retention: replaces student names on a classroom's homework answers handed in before a
+   * moment. `known` holds the names the classroom itself just replaced, so both stay matched.
+   */
+  pseudonymizeHomework(roomCode: string, before: number, language: string | undefined, known: Map<string, string>): number {
+    const rows = this.db
+      .prepare(
+        `SELECT s.id, s.submitted_at, s.student_name, s.data_json FROM homework_submissions s
+         JOIN homework h ON h.id = s.homework_id WHERE h.room_code = ? ORDER BY s.submitted_at`
+      )
+      .all(roomCode) as Array<{ id: string; submitted_at: number; student_name: string; data_json: string }>;
+    if (!rows.length) return 0;
+    const nameFor = homeworkPseudonyms(known, rows.map((r) => r.student_name), language);
+    const update = this.db.prepare('UPDATE homework_submissions SET student_name = ?, data_json = ? WHERE id = ?');
+    let changed = 0;
+    for (const r of rows) {
+      const inClassroom = known.has(r.student_name.trim());
+      if (r.submitted_at >= before && !inClassroom) continue;
+      const next = nameFor(r.student_name);
+      if (next === r.student_name) continue;
+      try {
+        update.run(next, JSON.stringify({ ...(JSON.parse(r.data_json) as HomeworkSubmission), studentName: next }), r.id);
+        changed += 1;
+      } catch (err) {
+        console.error('[privacy] could not clean a homework answer sheet:', err);
+      }
+    }
+    return changed;
   }
 
   listHomeworkByRoomsOrCourse(

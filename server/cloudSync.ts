@@ -8,7 +8,10 @@
  *  - A background loop uploads changed rows to Postgres every couple of seconds
  *    (gzip-compressed, one row per SQLite row) and on shutdown.
  *  - On boot, an empty local database (fresh container, e.g. Render's free plan with no disk)
- *    is rebuilt from Postgres before the app starts serving.
+ *    is rebuilt from Postgres before the app starts serving. If Postgres can't be reached then,
+ *    the restore is retried in the background until it works, and nothing is uploaded before it.
+ *  - During a deploy the old server may still be saving while the new one restores, so for the
+ *    first minutes the new one also takes rows that were saved after its restore.
  *
  * Without DATABASE_URL nothing changes: the app runs on local SQLite only.
  */
@@ -22,6 +25,10 @@ const LOG_TABLE = '_sync_log';
 const PUSH_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_MS) || 2000;
 const PUSH_BATCH = 400;
 const STARTUP_BUDGET_MS = 20_000;
+const RESTORE_RETRY_MS = 5_000;
+/** How long, and how often, a restored server looks for rows the server it replaced saved late. */
+const CATCH_UP_MS = 90_000;
+const CATCH_UP_INTERVAL_MS = 1_000;
 
 type SqlValue = string | number | bigint | null | Uint8Array;
 type SqlRow = Record<string, SqlValue>;
@@ -35,6 +42,8 @@ interface TableInfo {
 export interface CloudSyncStatus {
   enabled: boolean;
   connected: boolean;
+  /** The local copy started empty and the cloud copy has not been restored yet. */
+  restorePending: boolean;
   hydratedRows: number;
   pendingChanges: number;
   lastPushAt: number | null;
@@ -43,6 +52,10 @@ export interface CloudSyncStatus {
 
 function quoteIdent(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
+}
+
+function rowKey(tbl: string, pk: string): string {
+  return `${tbl}\u0000${pk}`;
 }
 
 function encodeRow(row: SqlRow): Buffer {
@@ -59,14 +72,42 @@ function decodeRow(data: Buffer): SqlRow {
   ) as SqlRow;
 }
 
+interface RemoteRow {
+  tbl: string;
+  pk: string;
+  data: Buffer;
+}
+
+export interface RestoredRow {
+  table: string;
+  /** Primary key values, in key order. */
+  pk: SqlValue[];
+}
+
+export interface CloudSyncOptions {
+  /** Replaces the Postgres pool (tests). */
+  createPool?: (connectionString: string) => pg.Pool;
+  startupBudgetMs?: number;
+  restoreRetryMs?: number;
+}
+
 export class CloudSync {
   private pool: pg.Pool | null = null;
   private tables = new Map<string, TableInfo>();
   private timer: NodeJS.Timeout | null = null;
   private pushing: Promise<void> | null = null;
+  /** Background work after boot: a restore that is still owed, then catching up. */
+  private followUp: NodeJS.Timeout | null = null;
+  private stopped = false;
+  /** Rows this server has uploaded: its copy is newer than what a replaced server saved. */
+  private ownRows = new Set<string>();
+  /** Cloud clock of the newest row seen, to ask only for later ones. */
+  private seenUntil: string | null = null;
+  private restoredListeners = new Set<(rows: RestoredRow[]) => void>();
   private status: CloudSyncStatus = {
     enabled: false,
     connected: false,
+    restorePending: false,
     hydratedRows: 0,
     pendingChanges: 0,
     lastPushAt: null,
@@ -74,7 +115,21 @@ export class CloudSync {
   };
   private lastErrorLoggedAt = 0;
 
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly options: CloudSyncOptions = {}
+  ) {}
+
+  /** Called when rows arrive from the cloud after the app started (memory copies need a reload). */
+  onRowsRestored(fn: (rows: RestoredRow[]) => void): () => void {
+    this.restoredListeners.add(fn);
+    return () => this.restoredListeners.delete(fn);
+  }
+
+  /** True while the app runs on an empty copy and the real data is still in the cloud. */
+  get restorePending(): boolean {
+    return this.status.restorePending;
+  }
 
   getStatus(): CloudSyncStatus {
     try {
@@ -95,19 +150,22 @@ export class CloudSync {
     this.discoverTables();
     this.installTriggers();
 
-    this.pool = new pg.Pool({
-      connectionString: connectionString.trim(),
-      max: 3,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 6_000,
-      // Supabase requires TLS; its pooler certificate chain isn't in Node's default store
-      ssl: /localhost|127\.0\.0\.1/.test(connectionString) ? undefined : { rejectUnauthorized: false },
-    });
+    this.pool = this.options.createPool
+      ? this.options.createPool(connectionString.trim())
+      : new pg.Pool({
+          connectionString: connectionString.trim(),
+          max: 3,
+          idleTimeoutMillis: 30_000,
+          connectionTimeoutMillis: 6_000,
+          // Supabase requires TLS; its pooler certificate chain isn't in Node's default store
+          ssl: /localhost|127\.0\.0\.1/.test(connectionString) ? undefined : { rejectUnauthorized: false },
+        });
     this.pool.on('error', (err) => this.recordError('pool', err));
 
     // Retry briefly (a cold database can take a moment), but never hold startup for more than
     // ~20s: the platform's health check needs the server listening.
-    const deadline = Date.now() + STARTUP_BUDGET_MS;
+    const startedEmpty = this.localRowCount() === 0;
+    const deadline = Date.now() + (this.options.startupBudgetMs ?? STARTUP_BUDGET_MS);
     let lastErr: unknown = null;
     for (let attempt = 1; ; attempt++) {
       try {
@@ -125,9 +183,15 @@ export class CloudSync {
     }
     if (lastErr) {
       this.recordError('startup', lastErr);
+      this.status.restorePending = startedEmpty;
       console.error(
-        '[cloud-sync] Could not reach the cloud database at startup. Local changes are queued and will upload once it is reachable.'
+        startedEmpty
+          ? '[cloud-sync] Could not reach the cloud database at startup, so the saved data is not here yet. Retrying; nothing is uploaded until it is restored.'
+          : '[cloud-sync] Could not reach the cloud database at startup. Local changes are queued and will upload once it is reachable.'
       );
+      this.scheduleReconcile(startedEmpty);
+    } else if (startedEmpty) {
+      this.scheduleCatchUp(Date.now() + CATCH_UP_MS);
     }
 
     this.timer = setInterval(() => void this.pushOnce(), PUSH_INTERVAL_MS);
@@ -136,7 +200,7 @@ export class CloudSync {
 
   /** Uploads everything still pending (used on shutdown). */
   async flush(timeoutMs = 8000): Promise<void> {
-    if (!this.pool) return;
+    if (!this.pool || this.status.restorePending) return;
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       await this.pushOnce();
@@ -146,8 +210,11 @@ export class CloudSync {
   }
 
   async stop(): Promise<void> {
+    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    if (this.followUp) clearTimeout(this.followUp);
+    this.followUp = null;
     if (this.pool) {
       await this.pool.end().catch(() => {});
       this.pool = null;
@@ -230,6 +297,8 @@ export class CloudSync {
   }
 
   private async reconcileOnBoot(): Promise<void> {
+    // Taken before reading, so a row saved while we read is picked up by the catch-up.
+    this.seenUntil = await this.remoteClock();
     const localRows = this.localRowCount();
     const { rows: countRows } = await this.pool!.query<{ cnt: string }>(
       `SELECT COUNT(*)::text AS cnt FROM ${REMOTE_TABLE}`
@@ -262,18 +331,7 @@ export class CloudSync {
         const rows = result.rows;
         if (rows.length === 0) break;
         for (const r of rows) {
-          const table = this.tables.get(r.tbl);
-          if (!table) continue; // table no longer exists locally
-          const row = decodeRow(r.data);
-          const cols = table.columns.filter((c) => c in row);
-          if (cols.length === 0) continue;
-          this.db
-            .prepare(
-              `INSERT OR REPLACE INTO ${quoteIdent(table.name)} (${cols.map(quoteIdent).join(', ')})
-               VALUES (${cols.map(() => '?').join(', ')})`
-            )
-            .run(...cols.map((c) => row[c] as SqlValue));
-          restored += 1;
+          if (this.writeLocalRow(r)) restored += 1;
         }
         const last: { tbl: string; pk: string } = rows[rows.length - 1];
         lastKey = { tbl: last.tbl, pk: last.pk };
@@ -287,6 +345,150 @@ export class CloudSync {
     }
     this.status.hydratedRows = restored;
     console.log(`[cloud-sync] Restored ${restored} row(s) from the cloud database.`);
+  }
+
+  /** Writes one cloud row into SQLite. False when this version has no such table. */
+  private writeLocalRow(r: RemoteRow): boolean {
+    const table = this.tables.get(r.tbl);
+    if (!table) return false; // table no longer exists locally
+    const row = decodeRow(r.data);
+    const cols = table.columns.filter((c) => c in row);
+    if (cols.length === 0) return false;
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO ${quoteIdent(table.name)} (${cols.map(quoteIdent).join(', ')})
+         VALUES (${cols.map(() => '?').join(', ')})`
+      )
+      .run(...cols.map((c) => row[c] as SqlValue));
+    return true;
+  }
+
+  private async remoteClock(): Promise<string | null> {
+    const { rows } = await this.pool!.query<{ now: string }>('SELECT now()::text AS now');
+    return rows[0]?.now ?? null;
+  }
+
+  /** Keeps trying the first exchange with the cloud when it failed at startup. */
+  private scheduleReconcile(startedEmpty: boolean): void {
+    if (this.stopped) return;
+    this.followUp = setTimeout(() => {
+      void (async () => {
+        try {
+          await this.ensureRemoteSchema();
+          if (startedEmpty) {
+            this.seenUntil = await this.remoteClock();
+            const count = await this.pullRows(null);
+            this.status.hydratedRows += count;
+            this.status.restorePending = false;
+            console.log(`[cloud-sync] Restored ${count} row(s) from the cloud database after a late connection.`);
+          } else {
+            await this.reconcileOnBoot();
+          }
+          this.status.connected = true;
+          this.status.lastError = null;
+          if (startedEmpty) this.scheduleCatchUp(Date.now() + CATCH_UP_MS);
+        } catch (err) {
+          this.recordError('startup', err);
+          this.scheduleReconcile(startedEmpty);
+        }
+      })();
+    }, this.options.restoreRetryMs ?? RESTORE_RETRY_MS);
+    this.followUp.unref();
+  }
+
+  private scheduleCatchUp(until: number): void {
+    if (this.stopped || Date.now() > until) return;
+    this.followUp = setTimeout(() => {
+      void this.catchUp()
+        .catch((err) => this.recordError('catch-up', err))
+        .finally(() => this.scheduleCatchUp(until));
+    }, CATCH_UP_INTERVAL_MS);
+    this.followUp.unref();
+  }
+
+  /** Takes rows the server we replaced saved after our restore. Returns how many. */
+  async catchUp(): Promise<number> {
+    if (!this.pool || !this.seenUntil) return 0;
+    const count = await this.pullRows(this.seenUntil);
+    if (count) console.log(`[cloud-sync] Took ${count} row(s) saved by the previous server.`);
+    return count;
+  }
+
+  /**
+   * Reads cloud rows (all, or those saved since a moment) and writes the ones this server has not
+   * changed itself. Everything is read first: the app is running, so no SQLite transaction may
+   * stay open while we wait for the network.
+   */
+  private async pullRows(since: string | null): Promise<number> {
+    const fetched: RemoteRow[] = [];
+    let newest: string | null = null;
+    let lastKey: { tbl: string; pk: string } | null = null;
+    for (;;) {
+      const params: string[] = [];
+      const where: string[] = [];
+      if (since) {
+        params.push(since);
+        // A row's time is when its upload began, so look back far enough for one that was still running.
+        where.push(`updated_at >= $${params.length}::timestamptz - interval '30 seconds'`);
+      }
+      if (lastKey) {
+        params.push(lastKey.tbl, lastKey.pk);
+        where.push(`(tbl, pk) > ($${params.length - 1}, $${params.length})`);
+      }
+      const result: pg.QueryResult<RemoteRow & { at: string }> = await this.pool!.query(
+        `SELECT tbl, pk, data, updated_at::text AS at FROM ${REMOTE_TABLE}
+         ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+         ORDER BY tbl, pk LIMIT 200`,
+        params
+      );
+      for (const r of result.rows) {
+        fetched.push({ tbl: r.tbl, pk: r.pk, data: r.data });
+        if (!newest || r.at > newest) newest = r.at;
+      }
+      if (result.rows.length < 200) break;
+      const last: { tbl: string; pk: string } = result.rows[result.rows.length - 1];
+      lastKey = { tbl: last.tbl, pk: last.pk };
+    }
+    // The look-back returns rows we already have: only different ones count.
+    const fresh = fetched.filter((r) => !this.ownRows.has(rowKey(r.tbl, r.pk)) && this.differsFromLocal(r));
+    if (since && newest && newest > this.seenUntil!) this.seenUntil = newest;
+    if (!fresh.length) return 0;
+
+    const changedHere = this.db.prepare(`SELECT 1 FROM ${LOG_TABLE} WHERE tbl = ? AND pk = ? LIMIT 1`);
+    const restored: RestoredRow[] = [];
+    this.db.exec('BEGIN');
+    try {
+      const before = Number((this.db.prepare(`SELECT COALESCE(MAX(id), 0) AS id FROM ${LOG_TABLE}`).get() as { id: number }).id);
+      for (const r of fresh) {
+        if (changedHere.get(r.tbl, r.pk)) continue; // changed here meanwhile: ours is newer
+        if (this.writeLocalRow(r)) restored.push({ table: r.tbl, pk: JSON.parse(r.pk) as SqlValue[] });
+      }
+      // These rows came from the cloud: don't upload them again.
+      this.db.prepare(`DELETE FROM ${LOG_TABLE} WHERE id > ?`).run(before);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    if (restored.length) {
+      for (const fn of this.restoredListeners) {
+        try {
+          fn(restored);
+        } catch (err) {
+          console.error('[cloud-sync] A restore listener failed:', err);
+        }
+      }
+    }
+    return restored.length;
+  }
+
+  private differsFromLocal(r: RemoteRow): boolean {
+    const table = this.tables.get(r.tbl);
+    if (!table) return false;
+    const local = this.readRow(table, r.pk);
+    if (!local) return true;
+    const remote = decodeRow(r.data);
+    return table.columns.some((c) => c in remote && JSON.stringify(remote[c]) !== JSON.stringify(local[c]));
   }
 
   private markAllRowsDirty(): void {
@@ -312,7 +514,8 @@ export class CloudSync {
   }
 
   private pushOnce(): Promise<void> {
-    if (!this.pool) return Promise.resolve();
+    // Nothing goes up before an owed restore: this copy is not the real one yet.
+    if (!this.pool || this.status.restorePending) return Promise.resolve();
     if (this.pushing) return this.pushing;
     this.pushing = this.doPush().finally(() => {
       this.pushing = null;
@@ -329,7 +532,7 @@ export class CloudSync {
 
     // Coalesce repeated edits of the same row; read the row's latest state now
     const unique = new Map<string, { tbl: string; pk: string }>();
-    for (const e of entries) unique.set(`${e.tbl}\u0000${e.pk}`, { tbl: e.tbl, pk: e.pk });
+    for (const e of entries) unique.set(rowKey(e.tbl, e.pk), { tbl: e.tbl, pk: e.pk });
     const upserts: Array<{ tbl: string; pk: string; data: Buffer }> = [];
     const deletes: Array<{ tbl: string; pk: string }> = [];
     for (const { tbl, pk } of unique.values()) {
@@ -364,6 +567,7 @@ export class CloudSync {
         await client.query(`DELETE FROM ${REMOTE_TABLE} WHERE tbl = $1 AND pk = $2`, [d.tbl, d.pk]);
       }
       await client.query('COMMIT');
+      for (const key of unique.keys()) this.ownRows.add(key);
       this.db.prepare(`DELETE FROM ${LOG_TABLE} WHERE id <= ?`).run(maxId);
       this.status.connected = true;
       this.status.lastPushAt = Date.now();
