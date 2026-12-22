@@ -31,8 +31,9 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
       try {
         return repairLatexEscapes(JSON.parse(sliced)) as Record<string, unknown>;
       } catch (err) {
-        const mended = mendObjectKeys(sliced);
-        if (mended) {
+        const quoted = mendQuotes(sliced);
+        for (const mended of [quoted, mendObjectKeys(sliced), mendObjectKeys(quoted)]) {
+          if (!mended) continue;
           try {
             return repairLatexEscapes(JSON.parse(mended)) as Record<string, unknown>;
           } catch {
@@ -49,8 +50,20 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
 const JSON_TOKEN = /"(?:\\[\s\S]|[^"\\])*"|[{}[\],:]|[^\s"{}[\],:]+/g;
 
 /**
- * One slip the voice planner makes again and again on the same command, so asking twice doesn't
- * help: a value without its name inside an object ({"steps":[…],"I'm deleting it"} for
+ * A quote too few or too many turns everything after it inside out, and the voice planner drops
+ * the same one again when asked twice: {"target":"#3,"text":"…"}, {"text":"Κρούσεις}],"say":"…"},
+ * {"target":"#3""}. A value ends where the next field starts, or where only brackets are left.
+ */
+function mendQuotes(text: string): string {
+  return text
+    .replace(/([^\s:,[{\\])""(?=\s*[,}\]])/g, '$1"')
+    .replace(/(:\s*"(?:\\.|[^"\\])*?)([}\]\s]*,\s*\{?\s*"[a-zA-Z_]{1,24}"\s*:)/g, '$1"$2')
+    .replace(/(:\s*"(?:\\.|[^"\\])*?)([}\]\s]+)$/, '$1"$2')
+    .replace(JSON_TOKEN, (t) => (t[0] === '"' ? t.replace(/\r?\n/g, '\\n').replace(/\t/g, '\\t') : t));
+}
+
+/**
+ * Another slip: a value without its name inside an object ({"steps":[…],"I'm deleting it"} for
  * "say":"…", {"write_on_board","text":…} for "kind":"…"), or a name without its colon. The lone
  * value is dropped, or becomes the step's "kind" when it reads like a tool name; every plan is
  * checked against the tool list afterwards. Null when there is nothing of the sort to mend.
@@ -87,12 +100,16 @@ function mendObjectKeys(text: string): string | null {
   return mended ? out.join('') : null;
 }
 
-/** The reply's structure for the log, without what it says: names of fields stay, values are lengths. */
+/**
+ * The reply's structure for the log, without what it says: names of fields stay, values are
+ * lengths. Round brackets and single quotes, because the host's log viewer drops JSON from a line.
+ */
 function jsonShape(text: string): string {
   const tokens = text.match(JSON_TOKEN) || [];
   return tokens
     .map((t, i) => (t[0] === '"' ? (/^"[a-zA-Z_]{1,24}"$/.test(t) && tokens[i + 1] === ':' ? t : `"<${t.length - 2}>"`) : /^[{}[\],:]$/.test(t) ? t : '<…>'))
     .join('')
+    .replace(/[{}"]/g, (c) => (c === '{' ? '(' : c === '}' ? ')' : "'"))
     .slice(0, 400);
 }
 

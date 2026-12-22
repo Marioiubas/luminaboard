@@ -250,6 +250,8 @@ app.get('/api/health', (req, res) => {
   const payload: SystemReadinessStatus = {
     ok: dbStats.ok,
     service: 'luminaboard',
+    // Which version is running, to confirm a deploy.
+    commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7),
     timestamp: Date.now(),
     nodeEnv: process.env.NODE_ENV || 'development',
     cloudStorage: {
