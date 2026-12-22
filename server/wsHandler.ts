@@ -208,6 +208,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       selectedIds: Array.isArray(ctx.selectedIds)
         ? ctx.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80))
         : undefined,
+      touchedId: typeof ctx.touchedId === 'string' ? ctx.touchedId.slice(0, 80) : undefined,
       quizSubmitters:
         shown?.kind === 'quiz'
           ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)

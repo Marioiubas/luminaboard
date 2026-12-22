@@ -280,6 +280,31 @@ async function run(lang) {
   await wait(700);
   await teacher.screenshot({ path: path.join(OUT, `${lang}-6-triangle.png`) });
 
+  // 9. "Make it red" is what Lumina just wrote, not the title or the diagram. Once something newer
+  // is on the slide, "it" is not certain and the AI is asked (here: no AI, so nothing changes).
+  const known = new Set(pageOf(st).elements.map((e) => e.id));
+  await say(EL ? 'γράψε η ενέργεια διατηρείται' : 'write energy is conserved');
+  st = await until((s) => pageOf(s).elements.some((e) => !known.has(e.id)));
+  const wrote = pageOf(st).elements.find((e) => !known.has(e.id)) || {};
+  const item = (s) => pageOf(s).elements.find((e) => e.id === wrote.id) || {};
+  const reds = (s) => pageOf(s).elements.filter((e) => e.color === '#dc2626').map((e) => e.id);
+  const redBefore = reds(st);
+  await wait(400);
+  await say(EL ? 'κάνε το κόκκινο' : 'make it red');
+  st = await until((s) => item(s).color === '#dc2626');
+  check(P('“make it red” colours what Lumina just wrote, and only that'), Boolean(wrote.id) && reds(st).filter((x) => !redBefore.includes(x)).join() === wrote.id, `${wrote.id} | red now: ${reds(st)}`);
+  await wait(400);
+  await say(EL ? 'κάνε το πιο μεγάλο' : 'make it bigger');
+  st = await until((s) => item(s).fontSize > wrote.fontSize);
+  check(P('…and “bigger” right after is the same item, still red'), item(st).fontSize > wrote.fontSize && item(st).color === '#dc2626', `${wrote.fontSize} -> ${item(st).fontSize}`);
+  tws.send(JSON.stringify({ type: 'board:element_add', pageId: st.currentPageId, element: { id: 'by-hand', kind: 'text', x: 700, y: 800, text: 'x', color: '#0f172a', fontSize: 28, fontWeight: 'normal', createdAt: Date.now() } }));
+  await until((s) => pageOf(s).elements.some((e) => e.id === 'by-hand'));
+  await wait(400);
+  await say(EL ? 'κάνε το πράσινο' : 'make it green');
+  await wait(1500);
+  st = await probeState(code);
+  check(P('Something newer on the slide: no guessing'), item(st).color === '#dc2626' && pageOf(st).elements.find((e) => e.id === 'by-hand').color === '#0f172a');
+
   check(P('No page errors'), errors.length === 0, errors.join(' | ').slice(0, 300));
   socks.forEach((s) => s.close());
   tws.close();

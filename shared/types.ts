@@ -2120,6 +2120,8 @@ export interface VoiceCommandContext {
   speech?: string[];
   /** Phase 16: what the teacher has selected on the open slide, so "this" has a target. */
   selectedIds?: string[];
+  /** The item Lumina last added or changed, when nothing newer was put on the slide: "it" in "make it red". */
+  touchedId?: string;
 }
 
 export interface VoiceCommandResult {
