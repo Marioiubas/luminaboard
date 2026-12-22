@@ -407,6 +407,7 @@ class RoomManager {
       this.saveTimers.delete(key);
     }
     this.rooms.delete(key);
+    this.seats.delete(key);
     return luminaDb.deleteRoom(key);
   }
 
@@ -458,6 +459,25 @@ class RoomManager {
     if (!internal) return undefined;
     internal.state.teacherConnected = connected;
     return internal.state;
+  }
+
+  /** Which browser holds each student's place, by room. Only in memory: after a restart the first one back holds it. */
+  private seats = new Map<string, Map<string, string>>();
+
+  /**
+   * A student's client id is known to the class (it names them in presence and voice chat), so on
+   * its own it must not let anyone join, vote or answer as them. The browser also sends a secret
+   * of its own; once a place has one, only that browser may use it.
+   */
+  claimSeat(code: string, clientId: string, key: unknown): boolean {
+    const room = code.trim().toUpperCase();
+    const seats = this.seats.get(room) || new Map<string, string>();
+    this.seats.set(room, seats);
+    const given = typeof key === 'string' && key.length >= 8 && key.length <= 128 ? key : undefined;
+    const held = seats.get(clientId);
+    if (held) return held === given;
+    if (given) seats.set(clientId, given);
+    return true;
   }
 
   upsertStudent(code: string, clientId: string, name: string): StudentPresence | undefined {

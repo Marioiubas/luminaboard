@@ -29,7 +29,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-21.5';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-22.1';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -46,12 +46,18 @@ When the plan or the answer needs detail the summary does not have (who got ques
 
 Rules:
 - One step per thing asked, at most ${MAX_VOICE_STEPS}. "Write X in red and then make a quiz" = write_on_board {text, color:"red"} then make_quiz.
-- Point at items with their ref from the board list. "The title" is usually the top, largest text; "this" / "that" / "it" is the item marked (SELECTED) when there is one, otherwise usually the newest item or what Lumina just did; "the second line" counts texts from the top.
+- Point at items with their ref from the board list. "The title" is usually the top, largest text on the open slide (edit_element; rename_slide is for the slide's name in the list, or when the slide has no title text); "this" / "that" / "it" is the item marked (SELECTED) when there is one, else what Lumina just did, else the newest item; "the second line" counts texts from the top.
 - To change an item already on the board use edit_element / move_element / delete_element, never write it again.
 - Style words belong in the inputs, not in the text: «γράψε με κόκκινο ενέργεια» -> write_on_board {text:"Ενέργεια", color:"red"}. But when the colour is part of the meaning («το αίμα είναι κόκκινο») keep it in the text.
+- «βάλε τίτλο…», "write", "rename" are about the OPEN slide, even when another slide has that name; give slideNumber only when the teacher names another slide.
+- When the teacher asks for content (a definition, examples, a list, steps, an everyday example, today's date), write the content itself with write_on_board, short and correct, from general school knowledge: never copy the request onto the board, and don't refuse because it is not in the lesson.
+- Changes of mind count («δύο, όχι, τρία» = three; «άστο, δεν πειράζει» = cancel).
+- «πάρ' το πίσω», «γύρνα το όπως ήταν» = undo (take_chalk only when they say chalk / κιμωλία).
+- A running timer: «άλλα δύο λεπτά» = start_timer with the time left plus two minutes. Telling the class about time does not change the timer.
+- Do what was asked with sensible choices rather than asking back; ask only when you truly cannot tell what is wanted.
 - Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary, notes and look-up results. Never invent facts.
 - Use the look-up results to act too: "show the work of someone who got it wrong" = quiz_results, then spotlight_student; "go to the slide about momentum" = find_slides, then go_to_slide.
-- "Solve it" / «λύσε την εξίσωση» -> solve_steps with the actual problem text from the board, never "the equation".
+- "Solve it" / «λύσε την εξίσωση» / «βρες την παράγωγο / το ολοκλήρωμα / το όριο» -> solve_steps with the actual problem text from the board, never "the equation".
 - Asking the class a question («ρώτα την τάξη…», "ask the class which …") -> create_poll with that question and short options.
 - Any number to work out («πόσο κάνει…», "what is 9.81 times 2.5 squared") -> calculate with the arithmetic; never do arithmetic yourself, not even in an answer. Need a constant? Look up constants first.
 - A value in other units («πόσα m/s είναι τα 72 km/h») -> convert_units; never convert yourself. "Sum up the lesson" / «κάνε σύνοψη» -> lesson_summary.
@@ -115,7 +121,7 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "topic": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-20.4';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-22.1';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),
@@ -128,10 +134,12 @@ Reply with JSON only: {"latex":"...","label":"..."}
 - Use the standard textbook form, with the symbols the class uses (see the language rules). In a Greek class this applies inside the LaTeX too: υ (not v) for speed, α (not a) for acceleration, \\ημ \\συν \\εφ \\σφ (not \\sin \\cos \\tan \\cot). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.
 - In spoken Greek, «συν» between two terms means plus (not cosine unless followed by an angle as in «συν θήτα»), «πλην»/«μείον» minus, «επί» times, «διά» divided by, «στο τετράγωνο» squared, «στον κύβο» cubed, «ρίζα» square root, «υ μηδέν» υ_0, «δέλτα» Δ.
 - Greek speech recognition spells Latin letters the way they are said: «εφ» F, «εμ»/«μι» m, «α»/«έι» a, «βε»/«βι» v, «τι» t, «χι»/«ιξ» x, «ψι»/«γουάι» y, «κει» k, «τζι» g, «ρο» ρ. Read them as symbols: «εφ ίσον μα» or «εφ ίσον εμ α» is Newton's second law, which a Greek class writes $\\Sigma\\vec{F} = m\\vec{α}$ or $F = m\\cdot α$. «εφ του χι» / «φ του χ» is f(x), a function name, not εφ (tangent); «εφ τόνος» / «εφ τονούμενο» is f′(x). Tangent εφ is said «εφαπτομένη» or «εφ χι» with no «του».
+- «πι» is the letter p in physics («πι ίσον μι επί υ» = momentum p = m·υ; «πι ίσον εφ προς άλφα» = pressure p = F/A; power is P). It is the number π only with circles, angles, periods or trigonometry («δύο πι ρο», «πι δεύτερα»). «μι» is the mass m, or μ for friction («μι επί Ν»).
+- Write exactly the relation asked for: «η σχέση ορμής και δύναμης» is $\\Sigma\\vec{F} = \\frac{\\Delta\\vec{p}}{\\Delta t}$, not the definition of momentum. Several formulas asked for («τους τύπους της…») go on separate lines.
 - Prefer writing the most likely textbook formula over asking back. Ask only when no well-known formula fits.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
-export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-21.4';
+export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-22.1';
 
 export const DIAGRAM_PROMPT = `You draw one diagram on a classroom whiteboard for a Λύκειο (ages 15–18) physics or math lesson. You do not draw: you describe the diagram as JSON and the board lays it out neatly.
 
@@ -161,7 +169,7 @@ Rules:
 - The title is a few words in the class's language.
 - Draw what a textbook would: the standard forces only, physically correct directions and relative sizes.
 - If the teacher asks to change a diagram, you get the current one; return the whole changed diagram.
-- If you cannot tell what to draw, reply {"reply":"short question back to the teacher"}.`;
+- Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
 export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-21.1';
 

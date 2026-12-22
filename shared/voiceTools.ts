@@ -215,7 +215,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'draw a math/physics diagram, laid out neatly: a function graph on x–y axes (any function, its derivative, tangent lines, points, shaded area, x–t / υ–t graphs), forces, projectile, circuit, geometric figure, flowchart. Every request for a graph, plot or curve comes here, even a vague one ("a graph for derivatives"); never answer one with none. text = the teacher\'s request in their words, plus only what they point at on the board (e.g. the function written there); do not add details they did not ask for',
+      'draw a math/physics diagram, laid out neatly: a function graph on x–y axes (any function, its derivative («παραβολή» alone = y = x²), tangent lines, points, shaded area, x–t / υ–t graphs), forces, projectile, circuit, geometric figure, flowchart. Every request for a graph, plot or curve comes here, even a vague one ("a graph for derivatives"); never answer one with none. text = the teacher\'s request in their words, plus only what they point at on the board (e.g. the function written there); do not add details they did not ask for',
     example: 'σχεδίασε τη γραφική παράσταση της f(x)=x² και της παραγώγου της',
     params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
     missing: 'What should I draw?',
@@ -668,7 +668,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     does:
       'answer a question about the class or the lesson without changing anything ("how many students are here?", "who has not voted?", "what did we say about friction?"). reply = the answer in 1-2 short sentences, only from the class info and notes given',
     example: 'πόσοι μαθητές είναι συνδεδεμένοι;',
-    params: [{ name: 'reply', required: true, spec: { type: 'string', max: 240 } }],
+    params: [{ name: 'reply', required: true, spec: { type: 'string', max: 420 } }],
   },
   {
     kind: 'remember',
@@ -705,7 +705,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'lumina',
     risk: 'safe',
     does: 'nothing fits, or it is not a command. reply = under 12 words, honest about what you can\'t do',
-    params: [{ name: 'reply', spec: { type: 'string', max: 160 } }],
+    params: [{ name: 'reply', spec: { type: 'string', max: 260 } }],
   },
 ];
 
@@ -750,6 +750,15 @@ export function describeVoiceTools(): string {
   return lines.join('\n');
 }
 
+/** Something Lumina says is never cut in the middle of a word. */
+function cutAtWord(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max - 1);
+  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '), head.lastIndexOf('! '));
+  if (sentence > max * 0.5) return head.slice(0, sentence + 1);
+  return `${head.slice(0, Math.max(head.lastIndexOf(' '), 1)).replace(/[\s,.;:]+$/, '')}…`;
+}
+
 /**
  * Checks one step against its tool's declared inputs. Unknown tools become `none`; out-of-range
  * numbers are clamped; unknown enum values and extra fields are dropped. A missing required input
@@ -767,7 +776,7 @@ export function sanitizeVoiceStep(input: unknown): VoiceAction {
     const s = p.spec;
     let value: unknown;
     if (s.type === 'string') {
-      if (typeof v === 'string' && v.trim()) value = v.trim().slice(0, s.max);
+      if (typeof v === 'string' && v.trim()) value = p.name === 'reply' ? cutAtWord(v.trim(), s.max) : v.trim().slice(0, s.max);
       else if (typeof v === 'number') value = String(v);
     } else if (s.type === 'number') {
       const n = typeof v === 'string' ? Number(v) : v;

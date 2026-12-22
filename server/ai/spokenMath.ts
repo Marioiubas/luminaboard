@@ -1,4 +1,4 @@
-import { foldGreek } from './voiceRulesEl';
+import { foldedWithDigits } from './spokenNumbers';
 
 /**
  * Spoken arithmetic ("πόσο κάνει 9,81 επί 2,5 στο τετράγωνο", "what is 12 times 7") turned into an
@@ -31,13 +31,17 @@ const LEAD = new RegExp(
 );
 
 export function spokenArithmetic(raw: string): SpokenSum | null {
-  let s = foldGreek(raw).toLowerCase().replace(/[“”"«»]/g, ' ').trim();
+  // Digits or number words: «πόσο κάνει δώδεκα επί δεκατέσσερα».
+  let s = foldedWithDigits(raw).replace(/[“”"«»]/g, ' ').trim();
   if (!/\d/.test(s)) return null;
   const onBoard = ON_BOARD.test(s);
   s = s.replace(/[?;;!.]+$/g, '').replace(new RegExp(ON_BOARD.source, 'gu'), ' ').replace(/\s+/g, ' ').trim();
   s = s.replace(LEAD, '').replace(/^(?:το |τη |την |τον |η |ο |the )/, '').trim();
   s = s
     .replace(/(\d),(\d)/g, '$1.$2')
+    // «το 25% του 80», "15 percent of 240"
+    .replace(words('(\\d+(?:\\.\\d+)?) ?(?:τοισ (?:εκατο|100)|percent) (?:του|των|of)(?: the)?'), '$1/100*')
+    .replace(/(\d+(?:\.\d+)?) ?% (?:του|των|of) /g, '$1/100*')
     .replace(words('στο τετραγωνο|squared'), '^2')
     .replace(words('στον κυβο|cubed'), '^3')
     .replace(words(`(?:στην|εισ την|υψωμενο στην|to the(?: power of)?) (\\d+|${ORDINALS})(?:η|ην|st|nd|rd|th)?(?: power| δυναμη)?`), (_m, n: string) => `^${ORDINAL[n] || n}`)

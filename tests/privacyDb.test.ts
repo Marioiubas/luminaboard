@@ -49,3 +49,74 @@ test('the gradebook keeps a name that looks like a formula as text', async () =>
   const room = { students: [{ clientId: 'c', name: '=HYPERLINK("x")', pulse: 'ok' }], artifacts: [] } as unknown as RoomState;
   assert.match(buildGradebookCsv(room, {}, []), /"'=HYPERLINK\(""x""\)"/);
 });
+
+test('knowing the code is not enough to delete or copy a classroom', async () => {
+  const { roomManager } = await import('../server/roomManager');
+  const { mayManageRoom } = await import('../server/access');
+  const as = (extra: object = {}) => ({ headers: {}, ...extra }) as never;
+  const owned = roomManager.createRoom({ title: 'Με ιδιοκτήτη', ownerUserId: 'u9' });
+  const loose = roomManager.createRoom({ title: 'Χωρίς ιδιοκτήτη' });
+  const token = { headers: { 'x-teacher-token': loose.teacherToken } };
+  const before = process.env.REQUIRE_AUTH;
+  try {
+    process.env.REQUIRE_AUTH = 'true';
+    assert.equal(mayManageRoom(as({ authUser: { id: 'u9' } }), owned.room.code), true);
+    assert.equal(mayManageRoom(as({ authUser: { id: 'u8' } }), owned.room.code), false);
+    assert.equal(mayManageRoom(as({ authUser: { id: 'u8' } }), loose.room.code), false, 'a signed-in stranger');
+    assert.equal(mayManageRoom(as(token), loose.room.code), true);
+
+    // No accounts: an empty old classroom can be cleaned up, one with a class in it can't.
+    process.env.REQUIRE_AUTH = 'false';
+    assert.equal(mayManageRoom(as(), owned.room.code), false);
+    assert.equal(mayManageRoom(as(), loose.room.code), true);
+    loose.room.students.push({ clientId: 'c1', name: 'Άννα', pulse: 'following', online: true, joinedAt: 1, lastActiveAt: 1 });
+    assert.equal(mayManageRoom(as(), loose.room.code), false);
+    assert.equal(mayManageRoom(as(token), loose.room.code), true);
+  } finally {
+    if (before === undefined) delete process.env.REQUIRE_AUTH;
+    else process.env.REQUIRE_AUTH = before;
+  }
+});
+
+test('a garbled AI answer is asked for once more, a cut-off one is not', async () => {
+  const { runConfiguredJsonAI } = await import('../server/ai/providerRunner');
+  const realFetch = globalThis.fetch;
+  const saved = { a: process.env.ANTHROPIC_API_KEY, g: process.env.GEMINI_API_KEY };
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  delete process.env.GEMINI_API_KEY;
+  let calls = 0;
+  const answer = (texts: string[], stop = 'end_turn') => {
+    calls = 0;
+    globalThis.fetch = (async () => {
+      const text = texts[Math.min(calls++, texts.length - 1)];
+      return new Response(JSON.stringify({ content: [{ type: 'text', text }], stop_reason: stop, usage: {} }), { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+  };
+  const ask = () => runConfiguredJsonAI({ memory: false, systemPrompt: 's', userPrompt: 'u', maxTokens: 50, fast: true, timeoutMs: 5000 });
+  try {
+    answer(['{"a": "unfinished }', '{"a": 1}']);
+    assert.deepEqual((await ask())?.raw, { a: 1 });
+    assert.equal(calls, 2);
+    answer(['{"a": "unfinished }']);
+    await assert.rejects(ask, /valid JSON/);
+    assert.equal(calls, 2, 'once more, not for ever');
+    answer(['{"a": "unfinished'], 'max_tokens');
+    await assert.rejects(ask, /cut off/);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (saved.a === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = saved.a;
+    if (saved.g !== undefined) process.env.GEMINI_API_KEY = saved.g;
+  }
+});
+
+test("a student's place belongs to the browser that took it", async () => {
+  const { roomManager } = await import('../server/roomManager');
+  const code = roomManager.createRoom({ title: 'Θέσεις' }).room.code;
+  assert.equal(roomManager.claimSeat(code, 'c1', 'secret-one'), true);
+  assert.equal(roomManager.claimSeat(code, 'c1', 'secret-one'), true, 'coming back after a drop');
+  assert.equal(roomManager.claimSeat(code.toLowerCase(), 'c1', 'secret-two'), false);
+  assert.equal(roomManager.claimSeat(code, 'c1', undefined), false);
+  assert.equal(roomManager.claimSeat(code, 'c2', undefined), true, 'a tab opened before the update');
+});

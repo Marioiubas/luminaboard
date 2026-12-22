@@ -5,6 +5,7 @@ import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
 import { memoryBlockFor } from '../schoolMemory';
 import { languageInstruction, withCorePrompt } from '../prompts';
 import { combineSignals, currentAbortSignal } from './abortScope';
+import { GarbledReplyError } from './jsonHelper';
 
 export function getEnvAIStatus(): AIProviderStatus {
   return {
@@ -56,21 +57,34 @@ export async function runConfiguredJsonAI(params: {
   const memory = params.memory === false || mode === 'demo' ? '' : memoryBlockFor(currentAIContext(), params.userPrompt);
   const systemPrompt = withCorePrompt(params.systemPrompt) + memory + languageInstruction(currentAIContext()?.language);
 
+  // A garbled reply is asked for once more, inside the same time limit.
+  const startedAt = Date.now();
+  const once = async (call: (signal: AbortSignal | undefined) => Promise<Record<string, unknown>>) => {
+    try {
+      return await call(combineSignals(cancel, params.timeoutMs));
+    } catch (err) {
+      const left = params.timeoutMs ? params.timeoutMs - (Date.now() - startedAt) : undefined;
+      if (!(err instanceof GarbledReplyError) || cancel?.aborted || (left !== undefined && left < 800)) throw err;
+      console.warn('[ai] garbled reply, asking once more');
+      return await call(combineSignals(cancel, left));
+    }
+  };
+
   const callGemini = async () => {
-    const raw = await generateWithGemini({
+    const raw = await once((signal) => generateWithGemini({
       apiKey: geminiKey,
       model: geminiModel,
       systemPrompt,
       userPrompt: params.userPrompt,
       imageBase64: params.imageBase64,
       maxOutputTokens: maxTokens,
-      signal: combineSignals(cancel, params.timeoutMs),
-    });
+      signal,
+    }));
     return { raw, providerUsed: `Google Gemini (${geminiModel})` };
   };
 
   const callAnthropic = async () => {
-    const raw = await generateWithAnthropic({
+    const raw = await once((signal) => generateWithAnthropic({
       apiKey: anthropicKey,
       model: anthropicModel,
       systemPrompt,
@@ -78,8 +92,8 @@ export async function runConfiguredJsonAI(params: {
       imageBase64: params.imageBase64,
       maxTokens,
       fast: params.fast,
-      signal: combineSignals(cancel, params.timeoutMs),
-    });
+      signal,
+    }));
     return { raw, providerUsed: `Anthropic Claude (${anthropicModel})` };
   };
 

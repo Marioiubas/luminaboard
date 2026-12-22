@@ -17,8 +17,10 @@ import {
 } from '@shared/types';
 import { ACK_WAIT_MS, type ActionAckResult } from '@shared/actionAck';
 import { OperationTracker } from '../runtime/operations';
+import { getOrCreateTabClientKey } from '../utils/aiSettingsStorage';
 import type { RealtimeServerMessage } from '@shared/realtime';
 import { OpJournal, journalKey } from '@shared/opJournal';
+import { applyPagesLite } from '@shared/pageSync';
 
 function upsertElementInRoom(
   prev: RoomState | null,
@@ -264,6 +266,8 @@ export function useClassroomSocket({
             clientId,
             name,
             teacherToken,
+            ...(role === 'student' ? { clientKey: getOrCreateTabClientKey() } : {}),
+            litePages: true,
             lang: getLang(),
           } satisfies ClientWSMessage)
         );
@@ -380,6 +384,23 @@ export function useClassroomSocket({
                 : prev
             );
             break;
+
+          case 'board:pages_lite': {
+            setLiveStrokes({});
+            let missing = false;
+            setRoomState((prev) => {
+              if (!prev) return prev;
+              const pages = applyPagesLite(prev.pages, msg);
+              if (!pages) {
+                // Something it names never got here: ask once for the whole classroom.
+                if (!missing) setTimeout(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'room:resync' } satisfies ClientWSMessage)), 0);
+                missing = true;
+                return prev;
+              }
+              return { ...prev, pages, currentPageId: msg.currentPageId };
+            });
+            break;
+          }
 
           case 'board:laser':
             setLaser({

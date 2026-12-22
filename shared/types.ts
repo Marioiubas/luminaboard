@@ -1,3 +1,4 @@
+import type { PagesLiteMessage } from './pageSync';
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
 import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
 export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
@@ -900,6 +901,10 @@ export interface AIGenerateRequest {
 export type ClientWSMessage =
   | RealtimeClientMessage
   | {
+      /** This screen misses something an update referred to: send the whole classroom again. */
+      type: 'room:resync';
+    }
+  | {
       /** Teacher only. elements left out = only open/live changed. */
       type: 'sketch:update';
       open: boolean;
@@ -917,6 +922,10 @@ export type ClientWSMessage =
       clientId: string;
       name: string;
       teacherToken?: string;
+      /** Student only: this browser's secret, so nobody else can join in their place. */
+      clientKey?: string;
+      /** This screen understands 'board:pages_lite' (a tab opened before an update may not). */
+      litePages?: boolean;
       /** The language of this person's screen; server messages to them use it. */
       lang?: string;
     }
@@ -1341,6 +1350,7 @@ export type ServerWSMessage =
       currentPageId: string;
       pages: BoardPage[];
     }
+  | PagesLiteMessage
   | {
       /** Replace one page in place (or append it when it is new) without resending every page. */
       type: 'board:page_upsert';
