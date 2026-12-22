@@ -54,3 +54,5 @@ To change a prompt:
 | `language@2026-12-22.1` | "Write every word in Greek" had no exception, so a request for English was refused. A text the teacher asks for in another language is written in that language. |
 | `voice-commands@2026-12-22.4` | «μετάφρασε τον τίτλο στα αγγλικά» was refused, or renamed the slide in the list instead of changing the title on the board. A note on such requests backs the new rule, and the instant rules no longer copy «… στα αγγλικά» onto the board as text. |
 | `realtime@2026-12-22.1` | The same for the spoken conversation: a requested translation goes on the board. |
+| `voice-commands@2026-12-22.5` | «σβήσ' το» was sometimes read as "clear the whole board", and «σβήσε το» always as "undo", even with something selected. It now removes the selected item, else the one Lumina last wrote or changed, at once and without AI; when the screen doesn't know which, the AI picks an item or asks, and never clears the board. |
+| `realtime@2026-12-22.2` | The same for the spoken conversation: "delete it" is one item, not the board. |

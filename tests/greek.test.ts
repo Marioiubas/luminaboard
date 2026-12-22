@@ -30,7 +30,6 @@ test('Greek voice commands map to board actions', () => {
     ['άκυρο', { kind: 'cancel' }],
     ['σβήσε τον πίνακα', { kind: 'clear_board' }],
     ['καθάρισε τη διαφάνεια', { kind: 'clear_board' }],
-    ['σβήσε το', { kind: 'undo' }],
     ['γράψε τίτλο ηλεκτρικό ρεύμα', { kind: 'write_on_board', text: 'Ηλεκτρικό ρεύμα' }],
     ['αναίρεση', { kind: 'undo' }],
     ['σταμάτα να ακούς', { kind: 'pause_listening' }],

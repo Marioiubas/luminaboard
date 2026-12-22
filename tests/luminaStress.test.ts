@@ -185,3 +185,26 @@ test('«κάνε το κόκκινο» changes the selection, else what Lumina l
   assert.doesNotMatch(ctx({ touchedId: 'st-formula', selectedIds: ['st-shape'] }), /last wrote or changed/);
   assert.doesNotMatch(ctx({ touchedId: 'gone' }), /last wrote or changed/);
 });
+
+test('«σβήσε το» removes the selection, else what Lumina last touched, and never clears the board', async () => {
+  const { deleteIt, finishVoiceSteps, asksToDeleteIt, instantAction } = await import('../server/ai/voiceCommandEngine');
+  const { buildVoiceContext } = await import('../server/ai/voiceContext');
+  const room = stressRoom();
+  const touched = { touchedId: 'st-formula' };
+  const says = ['σβήσε το', 'σβήσ το', 'σβήσ’ το', "σβήσ' το τώρα", 'σβήστο', 'σβήστε το', 'σβήσε αυτό', 'σβήσε αυτό εδώ', 'διάγραψέ το', 'βγάλ’ το', 'βγάλε το από τον πίνακα', 'πέτα το', 'σε παρακαλώ σβήσε το', 'μπορείς να το σβήσεις;', 'Delete it.', 'delete this', 'erase that', 'remove it from the board', 'please remove that', 'clear it', 'get rid of it'];
+  for (const said of says) {
+    assert.deepEqual(instantAction(said, room, touched).action, { kind: 'delete_element', elementId: 'st-formula' }, said);
+    assert.equal(instantAction(said, room, { ...touched, selectedIds: ['st-shape'] }).action?.elementId, 'st-shape', said);
+    // Not certain which one: the AI plans it.
+    for (const unsure of [{}, { touchedId: 'gone' }, { ...touched, selectedIds: ['st-shape', 'st-title'] }]) assert.equal(instantAction(said, room, unsure).action, null, said);
+  }
+  for (const said of ['σβήσε το σχήμα', 'σβήσε τον πίνακα', 'σβήσε τα όλα', 'σβήσε το τελευταίο', 'σβήσε το και γράψε Ορμή', 'delete the title', 'clear the board', 'delete it all', 'delete everything']) assert.equal(asksToDeleteIt(said), false, said);
+  for (const said of ['σβήσε τον πίνακα', 'σβήσε τα όλα', 'delete it all', 'clear the board', 'clear everything']) assert.equal(instantAction(said, room, touched).action?.kind, 'clear_board', said);
+  for (const said of ['αναίρεση', 'πάρ’ το πίσω', 'undo that', 'scratch that']) assert.equal(instantAction(said, room, touched).action?.kind, 'undo', said);
+  assert.equal(deleteIt('σβήσε το σχήμα', room, touched), null);
+
+  // Whatever the AI plans for "it", the board stays.
+  const finish = (pointed: object) => finishVoiceSteps([{ kind: 'clear_board' }], { text: 'σβήσ’ το', room, ...pointed }, buildVoiceContext(room, pointed));
+  assert.deepEqual(await finish(touched), [{ kind: 'delete_element', elementId: 'st-formula' }]);
+  assert.deepEqual(await finish({}), [{ kind: 'none', reply: 'Which item should I remove?' }]);
+});
