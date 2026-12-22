@@ -47,6 +47,7 @@ import {
   requireAuthIfEnabled,
 } from './auth';
 import { startDevEnvWatcher } from './envWatcher';
+import { answerRequestErrors, forwardAsyncErrors } from './requestErrors';
 import {
   aiRateLimiter,
   authRateLimiter,
@@ -146,6 +147,7 @@ const trustProxyEnabled =
 if (trustProxyEnabled) {
   app.set('trust proxy', 1);
 }
+forwardAsyncErrors(app);
 app.use(securityHeadersMiddleware);
 app.use(createCorsMiddleware());
 // A refused website gets a plain answer and one log line, not a stack trace for every request.
@@ -339,12 +341,12 @@ app.get('/api/ai/status', (_req, res) => {
   res.json(getEnvAIStatus());
 });
 
-app.post('/api/ai/test', async (req, res) => {
-  const { provider, apiKey, model } = (req.body || {}) as {
-    provider?: 'gemini' | 'anthropic';
-    apiKey?: string;
-    model?: string;
-  };
+// Without a key of their own the server's key is used, so this needs an account and the AI limit.
+app.post('/api/ai/test', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {
+  const body = (req.body || {}) as { provider?: unknown; apiKey?: unknown; model?: unknown };
+  const { provider } = body;
+  const apiKey = typeof body.apiKey === 'string' ? body.apiKey : undefined;
+  const model = typeof body.model === 'string' ? body.model : undefined;
   const envStatus = getEnvAIStatus();
 
   if (provider === 'gemini') {
@@ -707,8 +709,8 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
   };
   const authReq = req as RequestWithAuth;
   const { room, teacherToken } = roomManager.createRoom({
-    title,
-    subject,
+    title: typeof title === 'string' ? title.slice(0, 200) : undefined,
+    subject: typeof subject === 'string' ? subject.slice(0, 120) : undefined,
     templateId,
     sessionMode,
     courseId,
@@ -2324,6 +2326,8 @@ if (fs.existsSync(path.join(distDir, 'index.html'))) {
 
 const server = http.createServer(app);
 const wss = attachWebSocketServer(server);
+
+app.use(answerRequestErrors);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`LuminaBoard API & WebSocket server listening on http://localhost:${PORT}`);

@@ -51,7 +51,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Κρούσεις', en: 'Collisions' },
     about: { el: 'Ελαστική, ανελαστική ή πλαστική κρούση δύο σωμάτων. Ορμή και κινητική ενέργεια πριν και μετά.', en: 'Elastic, inelastic or perfectly inelastic collision of two bodies. Momentum and energy before and after.' },
     fits: [{ grade: 'C', chapter: /κρουσ/ }, { grade: 'B', chapter: /(?<![α-ω])ορμη/ }],
-    words: /κρουσ|συγκρου|(?<![α-ω])ορμη|collision|momentum/,
+    words: /κρουσ|συγκρου|(?<![α-ω])ορμη|collision|collid|momentum/,
   },
   {
     id: 'oscillation', area: 'physics',

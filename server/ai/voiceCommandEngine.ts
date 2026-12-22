@@ -520,10 +520,24 @@ export function tidySteps(steps: VoiceAction[], text: string): VoiceAction[] {
   });
 }
 
+/**
+ * «βάλε έναν τίτλο που να λέει Κρούσεις» while another slide is already called «Κρούσεις»: giving
+ * that slide the name it has does nothing, so the open slide is the one that was meant.
+ */
+export function titleOpenSlide(steps: VoiceAction[], pages: Array<{ title: string }>): VoiceAction[] {
+  return steps.map((s) => {
+    if (s.kind !== 'rename_slide' || !s.slideNumber || !s.title) return s;
+    const named = pages[s.slideNumber - 1]?.title;
+    if (!named || foldGreek(named).trim() !== foldGreek(s.title).trim()) return s;
+    const { slideNumber: _other, ...rest } = s;
+    return rest;
+  });
+}
+
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
-  steps = tidySteps(steps, req.text);
+  steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages);
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
@@ -665,6 +679,11 @@ export const isSpokenEquation = (text: string): boolean => SPOKEN_EQUATION.test(
 export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
   if (action.kind === 'draw_diagram') {
     const result = await drawDiagram({ request: action.text || '', subject });
+    if (!result.spec || !result.layout) {
+      // «δύο μπάλες που συγκρούονται» can't be drawn, but the laboratory shows exactly that.
+      const lab = result.source === 'ai' && result.providerUsed ? findLab(action.text || '') : null;
+      if (lab) return { kind: 'open_lab', lab: lab.id };
+    }
     if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
     return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
   }

@@ -119,6 +119,10 @@ const EL_EXACT: Record<string, string> = {
   'Type a question for the Copilot.': 'Γράψτε μια ερώτηση για τον βοηθό.',
   'Add at least 3 sticky notes with text to group them.': 'Προσθέστε τουλάχιστον 3 αυτοκόλλητα με κείμενο για να τα ομαδοποιήσετε.',
   'There are no slides to build a handout from.': 'Δεν υπάρχουν διαφάνειες για να φτιαχτεί φυλλάδιο.',
+  'This is too large to send.': 'Είναι πολύ μεγάλο για να σταλεί.',
+  'The request could not be read.': 'Το αίτημα δεν ήταν δυνατό να διαβαστεί.',
+  'Something went wrong on the server. Please try again.': 'Κάτι πήγε στραβά στον διακομιστή. Δοκιμάστε ξανά.',
+  'Not found.': 'Δεν βρέθηκε.',
   'AI unavailable': 'Το AI δεν είναι διαθέσιμο',
   'Lumina could not reach the AI. Try again or use the buttons.':
     'Η Lumina δεν μπόρεσε να συνδεθεί με το AI. Δοκιμάστε ξανά ή χρησιμοποιήστε τα κουμπιά.',

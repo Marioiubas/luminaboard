@@ -245,3 +245,12 @@ test('a colour nobody asked for and a stray "cancel" are taken out of a plan', a
   assert.deepEqual(tidySteps([{ kind: 'cancel' }, quiz], 'ναι αλλά με πέντε ερωτήσεις'), [quiz]);
   assert.deepEqual(tidySteps([{ kind: 'cancel' }], 'άκυρο'), [{ kind: 'cancel' }]);
 });
+
+test('a title that another slide already has goes on the open slide', async () => {
+  const { titleOpenSlide } = await import('../server/ai/voiceCommandEngine');
+  const pages = [{ title: 'Ενέργεια' }, { title: 'Ορμή' }, { title: 'Κρούσεις' }];
+  const rename = (title: string, slideNumber?: number) => ({ kind: 'rename_slide', title, ...(slideNumber ? { slideNumber } : {}) }) as any;
+  assert.deepEqual(titleOpenSlide([rename('Κρούσεις', 3)], pages), [rename('Κρούσεις')]);
+  assert.deepEqual(titleOpenSlide([rename('Ώθηση', 2)], pages), [rename('Ώθηση', 2)], 'a new name for another slide stays there');
+  assert.deepEqual(titleOpenSlide([rename('Κρούσεις')], pages), [rename('Κρούσεις')]);
+});
