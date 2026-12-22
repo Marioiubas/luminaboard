@@ -1,0 +1,793 @@
+import { compareMath, normalizeMath, parseMath, variablesIn, type Node } from './equivalence';
+import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
+import { tex } from './print';
+import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
+import { domainOf, numberPt, pretty } from './study';
+
+/**
+ * Reads a solution line by line and finds the first line that does not follow from the one before.
+ *
+ * Every verdict is a proof: two lines agree when they have the same solutions (or are the same
+ * expression), found by exact algebra. A line nobody can judge is «unsure», never «wrong». The guess
+ * about *what* went wrong is given only when repeating that very slip produces the student's line.
+ */
+export type StepStatus = 'start' | 'ok' | 'care' | 'wrong' | 'follows' | 'unsure' | 'note';
+export interface StepLine {
+  /** Line of the text, from 1. */
+  line: number;
+  text: string;
+  status: StepStatus;
+  /** What is the matter, without giving the answer. */
+  say?: string;
+  /** The slip that gives exactly this line. */
+  slip?: string;
+  /** What should hold here. */
+  right?: string;
+}
+export interface StepCheck {
+  lines: StepLine[];
+  /** Line of the first mistake. */
+  first: number | null;
+  end: 'done' | 'going' | 'wrong' | 'unknown';
+  what: 'equation' | 'inequality' | 'expression' | 'function' | 'integral' | 'formula' | null;
+}
+
+const MAX_LINES = 40;
+
+/* ---------- Small tools on what was typed ---------- */
+
+const N = (v: number): Node => (v < 0 ? { k: 'neg', a: N(-v) } : { k: 'num', n: BigInt(v), d: 1n });
+const B = (op: '+' | '-' | '*' | '/' | '^', a: Node, b: Node): Node => ({ k: 'bin', op, a, b });
+const F = (name: string, a: Node): Node => ({ k: 'fn', name, a });
+const NEG = (a: Node): Node => ({ k: 'neg', a });
+const sameNode = (a: Node, b: Node): boolean => { try { return isZero(sub(fromNode(a), fromNode(b))); } catch { return false; } };
+const within = <T,>(work: () => T): T | null => {
+  try { return work(); } catch (e) {
+    if (e instanceof Cannot || e instanceof Beyond || e instanceof RangeError || (e instanceof Error && !(e instanceof TypeError))) return null;
+    throw e;
+  }
+};
+/** The one unknown, called x from here on. */
+const rename = (n: Node, from: string): Node =>
+  n.k === 'var' ? (n.name === from ? { k: 'var', name: 'x' } : n)
+    : n.k === 'bin' ? { ...n, a: rename(n.a, from), b: rename(n.b, from) }
+      : n.k === 'neg' || n.k === 'fn' ? { ...n, a: rename(n.a, from) } : n;
+
+type Rel = '=' | '<' | '<=' | '>' | '>=';
+const FLIP: Record<Rel, Rel> = { '=': '=', '<': '>', '>': '<', '<=': '>=', '>=': '<=' };
+/** One relation, a chain of them as written: 1 < x ≤ 3. */
+interface Claim { sides: string[]; rels: Rel[] }
+type Said =
+  | { k: 'claims'; any: Claim[]; dropped: Claim[] }
+  | { k: 'set'; parts: string }
+  | { k: 'none' } | { k: 'all' }
+  | { k: 'disc'; sides: string[] }
+  | { k: 'expr'; sides: string[]; lead: boolean }
+  | { k: 'note' };
+
+const WORDS = /^(?:και\s+)?(?:άρα|αρα|οπότε|οποτε|δηλαδή|δηλαδη|επομένως|επομενως|τότε|τοτε|έτσι|ετσι|έχουμε|εχουμε|είναι|ειναι|ισχύει|ισχυει|λύση|λυση|λύσεις|so|then|hence|thus|therefore|we have|solution)\s*:?\s+/iu;
+const tidy = (s: string) => s
+  .replace(/\$/g, '').replace(/\\(?:Leftrightarrow|iff|Rightarrow|implies)(?![A-Za-z])/g, '⇔')
+  .replace(/\\(?:le|leq|leqslant)(?![A-Za-z])|≤|=<|⩽/g, '<=').replace(/\\(?:ge|geq|geqslant)(?![A-Za-z])|≥|⩾/g, '>=').replace(/\\(?:ne|neq)(?![A-Za-z])|!=/g, '≠')
+  .replace(/\\lt(?![A-Za-z])/g, '<').replace(/\\gt(?![A-Za-z])/g, '>').replace(/\\approx(?![A-Za-z])/g, '≈').replace(/\\in(?![A-Za-z])/g, '∈').replace(/\\cup(?![A-Za-z])/g, '∪').replace(/\\infty/g, '∞')
+  .replace(/<=>|⟺|⇔|⟹|⇒|=>(?=\s)|→/g, '⇔')
+  .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2').replace(/₃/g, '3').replace(/₄/g, '4')
+  .trim();
+
+const FN = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim/giu;
+/** Words, not letters that stand for numbers. */
+const isWord = (t: string) => /^[\p{L}΄'’]+$/u.test(t) && (/^(?:να|η|ή|το|τα|τη|την|της|των|με|σε|αν|ότι|για|από|is|if|the|an?)$/iu.test(t) ? !/^(?:η|ή|a)$/iu.test(t) : t.replace(FN, '').length >= (/[α-ωά-ώ]/iu.test(t) ? 4 : 5));
+const prose = (s: string) => s.replace(/\\\p{L}+/gu, ' ').split(/[^\p{L}΄'’]+/u).some((t) => t && isWord(t));
+
+function strip(s: string): string {
+  let t = s.trim().replace(/^(?:\d{1,2}|[α-ωa-z])\)\s*(?=\S)/iu, (m) => (/[+\-*/^=<>]/.test(s.slice(m.length, m.length + 1)) || !/[(]/.test(s) ? (/[+\-*/^=<>]/.test(s.slice(m.length, m.length + 1)) ? m : '') : m));
+  for (let i = 0; i < 3; i++) t = t.replace(WORDS, '');
+  // «Να λυθεί η εξίσωση x^2 = 4»: the exercise is what follows the words.
+  for (;;) { const m = /^([\p{L}΄'’]+)[\s:,]+(?=\S)/u.exec(t); if (!m || !(isWord(m[1]) || (/^(?:η|την?|οι)$/iu.test(m[1]) && prose(t)))) break; t = t.slice(m[0].length); }
+  return t.replace(/[.;,]+$/, '').trim();
+}
+const RELS = /(<=|>=|=|<|>|≈)/;
+function claimOf(s: string): Claim | null {
+  const bits = s.split(RELS).map((x) => x.trim());
+  if (bits.length < 3 || bits.some((b, i) => i % 2 === 0 && !b)) return null;
+  return { sides: bits.filter((_, i) => i % 2 === 0), rels: bits.filter((_, i) => i % 2 === 1).map((r) => (r === '≈' ? '=' : (r as Rel))) };
+}
+const DROP = /\(?\s*(?:απορρ[ιί]πτ\p{L}*|απορ\.|rejected|not accepted)\s*\)?/iu;
+const KEEP = /\(?\s*(?:δεκτ[ήέηεόο]\p{L}*|accepted)\s*\)?/iu;
+
+function said(raw: string): Said {
+  const whole = raw.trim().replace(/[.;,]+$/, '').replace(WORDS, '');
+  if (/(?:για\s+κ[αά]θε|ταυτ[οό]τητα|α[οό]ριστη|for\s+(?:all|every)|identity)/iu.test(whole) && !/[=<>]/.test(whole)) return { k: 'all' };
+  const kept = KEEP.test(raw) && !/\s(?:ή|or)\s/iu.test(raw);
+  let s = strip(kept ? raw.replace(KEEP, ' ') : raw);
+  if (kept) s = s.replace(/^(?:η|την?|the)\s+/iu, '');
+  if (!s) return { k: 'note' };
+  if (/^(?:η\s+εξ[ιί]σωση\s+|η\s+αν[ιί]σωση\s+)?(?:αδ[υύ]νατη|δεν\s+[εέ]χει\s+(?:πραγματικ\p{L}*\s+)?(?:λ[υύ]σ|ρ[ιί]ζ)\p{L}*|no\s+(?:real\s+)?(?:solution|root)s?|impossible|x\s*∈\s*∅)/iu.test(s)) return { k: 'none' };
+  if (/^x\s*∈\s*(?:ℝ|R|IR|ΙR)$/i.test(s)) return { k: 'all' };
+  if (/^(?:Δ|D)\s*=/.test(s)) return { k: 'disc', sides: s.split('=').slice(1).map((x) => x.trim()) };
+  const set = /^(?:x|S|Λ)\s*(?:∈|=)\s*([[(\]{].*[\])}])$/iu.exec(s);
+  if (set && (/∈/.test(s) || /^[SΛ]/.test(s) || /\{/.test(s))) return { k: 'set', parts: set[1] };
+  if (/≠|∈/.test(s)) return { k: 'note' };
+  s = s.replace(/(\p{L})_?([1-4])(?=\s*(?:=|≈|,\s*\p{L}_?[1-4]\s*=))/gu, (m, l: string) => (/^x$/i.test(l) ? l : m)).replace(/x_?1\s*,\s*x_?2(?=\s*=)/gi, 'x').replace(/x1,2|x_\{?1,2\}?/gi, 'x');
+  const both = s.split(/\s+(?:ή|η|or|∨)\s+|\s*∨\s*|[,;]\s*(?=\p{L}[^=<>]{0,12}(?:<=|>=|=|<|>|≈))/iu).flatMap((p) => {
+    const parts = p.split(/\s+(?:και|and|&)\s+/iu);
+    // «x = 2 και x = 3» lists two solutions; «x > 1 και x < 3» is one condition, which stays whole.
+    return parts.length > 1 && parts.every((q) => /=|≈/.test(q) && !/[<>]/.test(q)) ? parts : [p];
+  }).map((x) => x.trim()).filter(Boolean);
+  if (both.some((b) => prose(b.replace(DROP, '').replace(KEEP, '')))) return { k: 'note' };
+  if (both.some((b) => RELS.test(b))) {
+    const any: Claim[] = [], dropped: Claim[] = [];
+    for (const b of both) {
+      const out = DROP.test(b);
+      const clean = b.replace(DROP, '').replace(KEEP, '').trim();
+      if (/^=/.test(clean)) return { k: 'expr', sides: clean.split('=').map((x) => x.trim()).filter(Boolean), lead: true };
+      const c = claimOf(clean);
+      if (!c) return { k: 'note' };
+      const many = c.sides.some((x) => x.includes('±')) ? [{ ...c, sides: c.sides.map((x) => x.replace('±', '+')) }, { ...c, sides: c.sides.map((x) => x.replace('±', '-')) }] : [c];
+      (out ? dropped : any).push(...many);
+    }
+    return { k: 'claims', any, dropped };
+  }
+  return { k: 'expr', sides: [s], lead: false };
+}
+
+/* ---------- Solutions ---------- */
+
+const point = (e: Edge): Part => ({ a: { ...e, in: true }, b: { ...e, in: true } });
+function union(list: Part[]): Part[] {
+  const out: Part[] = [];
+  for (const p of [...list].sort((x, y) => x.a.v - y.a.v || Number(y.a.in) - Number(x.a.in))) {
+    const last = out[out.length - 1];
+    if (last && (p.a.v < last.b.v - 1e-12 || (close(p.a.v, last.b.v) && (p.a.in || last.b.in)))) {
+      if (close(p.b.v, last.b.v)) last.b = { ...last.b, in: last.b.in || p.b.in };
+      else if (p.b.v > last.b.v) last.b = p.b;
+    } else out.push({ a: { ...p.a }, b: { ...p.b } });
+  }
+  return out;
+}
+function meet(a: Part[], b: Part[]): Part[] {
+  const out: Part[] = [];
+  for (const p of a) for (const r of b) {
+    const lo = close(p.a.v, r.a.v) ? { ...p.a, in: p.a.in && r.a.in } : p.a.v > r.a.v ? p.a : r.a;
+    const hi = close(p.b.v, r.b.v) ? { ...p.b, in: p.b.in && r.b.in } : p.b.v < r.b.v ? p.b : r.b;
+    if (lo.v < hi.v && !close(lo.v, hi.v) || (close(lo.v, hi.v) && lo.in && hi.in)) out.push({ a: lo, b: hi });
+  }
+  return union(out);
+}
+/** `slack`: how far a rounded answer may be. */
+const equalSets = (a: Part[], b: Part[], slack = 0): boolean =>
+  a.length === b.length && a.every((p, i) => [[p.a, b[i].a], [p.b, b[i].b]].every(([x, y]) => (x.v === y.v || close(x.v, y.v) || Math.abs(x.v - y.v) <= slack) && x.in === y.in));
+const holds = (big: Part[], small: Part[], slack = 0) => {
+  if (!slack) return equalSets(meet(big, small), small);
+  return small.every((s) => big.some((b) => (b.a.v <= s.a.v + slack) && (b.b.v >= s.b.v - slack)));
+};
+const isPoints = (s: Part[]) => s.every((p) => p.a.v === p.b.v);
+const minus = (a: Part[], b: Part[]): Part[] => a.filter((p) => !b.some((r) => close(r.a.v, p.a.v) && close(r.b.v, p.b.v)));
+
+const wavy = (e: El): boolean => [...pAtoms(e.num), ...pAtoms(e.den)].some((id) => { const a = atomOf(id); return a.x && (a.kind === 'sin' || a.kind === 'cos' || Boolean(a.u && wavy(a.u))); });
+
+/** Where a relation holds. Throws when the exact algebra cannot say. */
+function solve(l: Node, rel: Rel, r: Node, w: Work): Part[] {
+  const h = sub(fromNode(l), fromNode(r));
+  if (wavy(h)) throw new Cannot('periodic');
+  const D = domainOf(B('-', l, r), LINE, new Work(w.lang));
+  if (!hasX(h)) {
+    const v = isZero(h) ? 0 : valueOf(h, 0);
+    return (rel === '=' ? v === 0 : rel === '<' ? v < 0 : rel === '<=' ? v <= 0 : rel === '>' ? v > 0 : v >= 0) ? D : [];
+  }
+  if (rel === '=') return union(zerosOf(h, D, w).map((p) => point(shut(p))));
+  return union(where(h, D, rel, w));
+}
+
+interface Eq { l: Node; rel: Rel; r: Node }
+/** Everything a line says about x, as solutions, and the relations it was read from. */
+interface Line { sols: Part[]; eqs: Eq[]; shown: boolean; slack: number; broken?: [string, string] }
+
+const isX = (n: Node) => n.k === 'var' && n.name === 'x';
+const plainNumber = (n: Node) => variablesIn(n).size === 0;
+const places = (s: string) => { const m = /\d[.,](\d+)/.exec(s); return m ? 0.51 * 10 ** -m[1].length : 0; };
+
+function readClaims(any: Claim[], letter: string, w: Work, put?: (s: string) => Node | null): Line {
+  const side = (s: string) => put?.(s) ?? rename(parseMath(s), letter);
+  const eqs: Eq[] = [];
+  let slack = 0, broken: [string, string] | undefined;
+  const sets = any.map((c) => {
+    const pieces = c.sides.length === 1 ? [] : c.sides.map((s) => s.split(/\s+(?:και|and|&)\s+/iu));
+    // «x > 1 και x < 3»: every relation must hold.
+    const flat: Array<{ sides: string[]; rels: Rel[] }> = [{ sides: [], rels: [] }];
+    pieces.forEach((p, i) => {
+      flat[flat.length - 1].sides.push(p[0]);
+      if (p.length > 1) flat.push({ sides: [p[1]], rels: [] });
+      if (i < c.rels.length) flat[flat.length - 1].rels.push(c.rels[i]);
+    });
+    let sols: Part[] | null = null;
+    for (const f of flat) {
+      const nodes = f.sides.map(side);
+      if (f.rels.every((r) => r === '=')) {
+        // x = 9 − 5 = 4: one equation, and sums that must be right.
+        for (let i = 2; i < nodes.length; i++) if (!sameNode(nodes[i - 1], nodes[i]) && !(places(f.sides[i]) && plainNumber(nodes[i]) && Math.abs(valueOf(sub(fromNode(nodes[i - 1]), fromNode(nodes[i])), 0)) <= places(f.sides[i]))) broken ??= [f.sides[i - 1], f.sides[i]];
+        const last = broken || (isX(nodes[0]) && plainNumber(nodes[nodes.length - 1])) ? nodes[nodes.length - 1] : nodes[1];
+        if (isX(nodes[0])) slack = Math.max(slack, places(f.sides[f.sides.length - 1]));
+        eqs.push({ l: nodes[0], rel: '=', r: last });
+        const s = solve(nodes[0], '=', last, w);
+        sols = sols ? meet(sols, s) : s;
+      } else {
+        for (let i = 0; i < f.rels.length; i++) {
+          eqs.push({ l: nodes[i], rel: f.rels[i], r: nodes[i + 1] });
+          const s = solve(nodes[i], f.rels[i], nodes[i + 1], w);
+          sols = sols ? meet(sols, s) : s;
+        }
+      }
+    }
+    return sols ?? [];
+  });
+  const shown = eqs.every((e) => (isX(e.l) && plainNumber(e.r)) || (isX(e.r) && plainNumber(e.l)));
+  return { sols: union(sets.flat()), eqs, shown, slack, broken };
+}
+
+function readSet(text: string): Part[] {
+  if (/^\{/.test(text)) {
+    const inside = text.slice(1, -1).trim();
+    return inside ? union(inside.split(/\s*;\s*|,\s+|,(?!\d)/).map((p) => point(shut(numberPt(p))))) : [];
+  }
+  const far = (s: string): number | null => (/^[+]?\s*∞$/.test(s) ? Infinity : /^[-−]\s*∞$/.test(s) ? -Infinity : null);
+  return union(text.split(/\s*(?:∪|\s+ή\s+|\bU\b)\s*/).map((piece) => {
+    const m = /^([[(\]])\s*(.+?)\s*(?:;|,\s+|,(?!\d)|,(?=[^,]*$))\s*(.+?)\s*([\])[])$/.exec(piece.trim());
+    if (!m) throw new Cannot('read');
+    const edge = (s: string, closed: boolean): Edge => { const f = far(s); return f !== null ? { v: f, pt: null, in: false } : { v: numberPt(s).v, pt: numberPt(s), in: closed }; };
+    return { a: edge(m[2], m[1] === '['), b: edge(m[3], m[4] === ']') };
+  }));
+}
+
+/* ---------- Slips: the same step with one well-known mistake ---------- */
+
+type Slip = { n: Node; el: string; en: string };
+/** Every tree that comes from this one with a single slip somewhere. */
+function slips(n: Node): Slip[] {
+  const out: Slip[] = [];
+  const add = (m: Node, el: string, en: string) => out.push({ n: m, el, en });
+  if (n.k === 'bin' && n.op === '^' && plainNumber(n.b)) {
+    if (n.a.k === 'bin' && (n.a.op === '+' || n.a.op === '-') && n.b.k === 'num' && n.b.n === 2n) {
+      const sq = (e: Node) => B('^', e, n.b);
+      const say: [string, string] = n.a.op === '+'
+        ? ['Το $(α+β)^2$ έχει και τον όρο $2αβ$: $(α+β)^2=α^2+2αβ+β^2$.', '$(a+b)^2$ also has the term $2ab$: $(a+b)^2=a^2+2ab+b^2$.']
+        : ['Το $(α-β)^2$ έχει και τον όρο $-2αβ$, και το $β^2$ με συν: $(α-β)^2=α^2-2αβ+β^2$.', '$(a-b)^2$ also has the term $-2ab$, and $b^2$ with a plus: $(a-b)^2=a^2-2ab+b^2$.'];
+      add(B('+', sq(n.a.a), sq(n.a.b)), ...say);
+      if (n.a.op === '-') { add(B('-', sq(n.a.a), sq(n.a.b)), ...say); add(B('-', B('-', sq(n.a.a), B('*', N(2), B('*', n.a.a, n.a.b))), sq(n.a.b)), ...say); }
+      add(B(n.a.op, B('+', sq(n.a.a), sq(n.a.b)), B('*', n.a.a, n.a.b)), 'Ο μεσαίος όρος της ταυτότητας είναι το διπλάσιο γινόμενο $2αβ$, όχι το $αβ$.', 'The middle term of the identity is twice the product, $2ab$, not $ab$.');
+    }
+    if (n.a.k === 'bin' && (n.a.op === '*' || n.a.op === '/')) {
+      const say: [string, string] = ['Η δύναμη ανήκει σε όλους τους παράγοντες της παρένθεσης: $(αβ)^ν=α^ν β^ν$.', 'The power belongs to every factor in the brackets: $(ab)^n=a^n b^n$.'];
+      add(B(n.a.op, n.a.a, B('^', n.a.b, n.b)), ...say);
+      add(B(n.a.op, B('^', n.a.a, n.b), n.a.b), ...say);
+    }
+    if (n.a.k === 'neg') add(NEG(B('^', n.a.a, n.b)), 'Το μείον είναι μέσα στην παρένθεση, άρα υψώνεται κι αυτό: $(-α)^2=α^2$.', 'The minus is inside the brackets, so it is raised too: $(-a)^2=a^2$.');
+  }
+  if (n.k === 'bin' && n.op === '-' && n.b.k === 'bin' && (n.b.op === '+' || n.b.op === '-')) {
+    add(B(n.b.op, B('-', n.a, n.b.a), n.b.b), 'Το μείον μπροστά από την παρένθεση αλλάζει το πρόσημο σε **όλους** τους όρους της.', 'A minus before the brackets changes the sign of **every** term inside.');
+  }
+  // −k(a+b), read as a − k·(b+c).
+  if (n.k === 'bin' && n.op === '-' && n.b.k === 'bin' && n.b.op === '*') {
+    for (const [k, s] of [[n.b.a, n.b.b], [n.b.b, n.b.a]] as const) if (s.k === 'bin' && (s.op === '+' || s.op === '-')) {
+      add(B(s.op, B('-', n.a, B('*', k, s.a)), B('*', k, s.b)), 'Το μείον μπροστά από το γινόμενο αλλάζει το πρόσημο σε **όλους** τους όρους.', 'A minus before the product changes the sign of **every** term.');
+    }
+  }
+  if (n.k === 'neg' && n.a.k === 'bin' && (n.a.op === '+' || n.a.op === '-')) add(B(n.a.op, NEG(n.a.a), n.a.b), 'Το μείον μπροστά από την παρένθεση αλλάζει το πρόσημο σε **όλους** τους όρους της.', 'A minus before the brackets changes the sign of **every** term inside.');
+  if (n.k === 'bin' && n.op === '*') {
+    for (const [k, s] of [[n.a, n.b], [n.b, n.a]] as const) if (s.k === 'bin' && (s.op === '+' || s.op === '-')) {
+      const say: [string, string] = ['Στην επιμεριστική ιδιότητα πολλαπλασιάζεται **κάθε** όρος της παρένθεσης.', 'When expanding, **every** term in the brackets is multiplied.'];
+      add(B(s.op, B('*', k, s.a), s.b), ...say);
+      add(B(s.op, s.a, B('*', k, s.b)), ...say);
+    }
+    if (n.a.k === 'bin' && n.b.k === 'bin' && /[+-]/.test(n.a.op) && /[+-]/.test(n.b.op)) add(B(n.a.op === n.b.op ? '+' : '-', B('*', n.a.a, n.b.a), B('*', n.a.b, n.b.b)), 'Στο γινόμενο δύο παρενθέσεων πολλαπλασιάζεται κάθε όρος της πρώτης με **κάθε** όρο της δεύτερης: τέσσερα γινόμενα.', 'In a product of two brackets each term of the first multiplies **each** term of the second: four products.');
+  }
+  if (n.k === 'bin' && n.op === '/' && n.a.k === 'bin' && (n.a.op === '+' || n.a.op === '-')) {
+    const say: [string, string] = ['Ο παρονομαστής διαιρεί **όλους** τους όρους του αριθμητή.', 'The denominator divides **every** term of the numerator.'];
+    add(B(n.a.op, n.a.a, B('/', n.a.b, n.b)), ...say);
+    add(B(n.a.op, B('/', n.a.a, n.b), n.a.b), ...say);
+  }
+  if (n.k === 'bin' && n.op === '+' || n.k === 'bin' && n.op === '-') {
+    if (n.a.k === 'bin' && n.a.op === '/' && n.b.k === 'bin' && n.b.op === '/') add(B('/', B(n.op, n.a.a, n.b.a), B('+', n.a.b, n.b.b)), 'Τα κλάσματα προστίθενται αφού γίνουν ομώνυμα· οι παρονομαστές δεν προστίθενται.', 'Fractions are added over a common denominator; denominators are not added.');
+  }
+  if (n.k === 'fn' && n.a.k === 'bin' && (n.a.op === '+' || n.a.op === '-')) {
+    if (n.name === 'sqrt') add(B(n.a.op, F('sqrt', n.a.a), F('sqrt', n.a.b)), 'Η ρίζα αθροίσματος **δεν** είναι το άθροισμα των ριζών: $\\sqrt{α+β}\\ne\\sqrt{α}+\\sqrt{β}$.', 'The root of a sum is **not** the sum of the roots: $\\sqrt{a+b}\\ne\\sqrt{a}+\\sqrt{b}$.');
+    if (n.name === 'ln' || n.name === 'log') add(B(n.a.op, F(n.name, n.a.a), F(n.name, n.a.b)), 'Ο λογάριθμος αθροίσματος δεν «σπάει»: $\\ln α+\\ln β=\\ln(αβ)$.', 'The logarithm of a sum does not split: $\\ln a+\\ln b=\\ln(ab)$.');
+    if (n.name === 'sin' || n.name === 'cos') add(B(n.a.op, F(n.name, n.a.a), F(n.name, n.a.b)), 'Το ημίτονο ή συνημίτονο αθροίσματος δεν «σπάει» σε άθροισμα.', 'The sine or cosine of a sum does not split into a sum.');
+  }
+  if (n.k === 'bin' && /[+-]/.test(n.op) && n.a.k === 'fn' && n.b.k === 'fn' && n.a.name === n.b.name && /^(?:ln|log)$/.test(n.a.name)) {
+    add(F(n.a.name, B(n.op, n.a.a, n.b.a)), n.op === '+' ? 'Είναι $\\ln α+\\ln β=\\ln(αβ)$, όχι $\\ln(α+β)$.' : 'Είναι $\\ln α-\\ln β=\\ln\\frac{α}{β}$, όχι $\\ln(α-β)$.', n.op === '+' ? '$\\ln a+\\ln b=\\ln(ab)$, not $\\ln(a+b)$.' : '$\\ln a-\\ln b=\\ln\\frac{a}{b}$, not $\\ln(a-b)$.');
+  }
+  if (n.k === 'bin' && n.op === '*' && n.a.k === 'bin' && n.a.op === '^' && n.b.k === 'bin' && n.b.op === '^' && within(() => sameNode((n.a as { a: Node }).a, (n.b as { a: Node }).a))) {
+    add(B('^', n.a.a, B('*', n.a.b, n.b.b)), 'Στο γινόμενο δυνάμεων με την ίδια βάση οι εκθέτες **προστίθενται**.', 'In a product of powers of the same base the exponents are **added**.');
+  }
+  // The same, deeper.
+  if (n.k === 'neg' || n.k === 'fn') for (const s of slips(n.a)) out.push({ ...s, n: { ...n, a: s.n } });
+  if (n.k === 'bin') {
+    for (const s of slips(n.a)) out.push({ ...s, n: { ...n, a: s.n } });
+    for (const s of slips(n.b)) out.push({ ...s, n: { ...n, b: s.n } });
+  }
+  return out;
+}
+/** The terms of a sum, with their signs. */
+function terms(n: Node, sign = 1): Array<{ s: number; n: Node }> {
+  if (n.k === 'bin' && (n.op === '+' || n.op === '-')) return [...terms(n.a, sign), ...terms(n.b, n.op === '+' ? sign : -sign)];
+  return n.k === 'neg' ? terms(n.a, -sign) : [{ s: sign, n }];
+}
+
+/** Derivative by the rules, with the slip number `at` made once. */
+function wrongDerivatives(f: Node): Slip[] {
+  const out: Slip[] = [];
+  let count = 0, target = -1, note: [string, string] = ['', ''];
+  const slip = (el: string, en: string): boolean => { const hit = count++ === target; if (hit) note = [el, en]; return hit; };
+  const D = (n: Node): Node => {
+    if (!variablesIn(n).size) return slip('Η παράγωγος σταθεράς είναι 0.', 'The derivative of a constant is 0.') ? n : N(0);
+    switch (n.k) {
+      case 'var': return N(1);
+      case 'neg': return NEG(D(n.a));
+      case 'fn': {
+        const u = n.a, sq = (e: Node) => B('^', e, N(2));
+        let d: Node;
+        switch (n.name) {
+          case 'sin': d = slip('$(\\sin x)\'=\\cos x$, χωρίς μείον.', '$(\\sin x)\'=\\cos x$, with no minus.') ? NEG(F('cos', u)) : F('cos', u); break;
+          case 'cos': d = slip('$(\\cos x)\'=-\\sin x$: λείπει το μείον.', '$(\\cos x)\'=-\\sin x$: the minus is missing.') ? F('sin', u) : NEG(F('sin', u)); break;
+          case 'tan': d = B('/', N(1), sq(F('cos', u))); break;
+          case 'cot': d = NEG(B('/', N(1), sq(F('sin', u)))); break;
+          case 'ln': d = B('/', N(1), u); break;
+          case 'log': d = B('/', N(1), B('*', u, F('ln', N(10)))); break;
+          case 'exp': d = F('exp', u); break;
+          case 'sqrt': d = slip('$(\\sqrt{x})\'=\\frac{1}{2\\sqrt{x}}$: λείπει το 2 στον παρονομαστή.', '$(\\sqrt{x})\'=\\frac{1}{2\\sqrt{x}}$: the 2 in the denominator is missing.') ? B('/', N(1), F('sqrt', u)) : B('/', N(1), B('*', N(2), F('sqrt', u))); break;
+          default: throw new Beyond(n.name);
+        }
+        return chain(d, u);
+      }
+      case 'bin': {
+        const { a, b } = n;
+        if (n.op === '+' || n.op === '-') return B(n.op, D(a), D(b));
+        if (n.op === '*') {
+          if (!variablesIn(a).size) return B('*', a, D(b));
+          if (!variablesIn(b).size) return B('*', D(a), b);
+          if (slip('Η παράγωγος γινομένου **δεν** είναι το γινόμενο των παραγώγων: $(f g)\'=f\'g+f g\'$.', 'The derivative of a product is **not** the product of the derivatives: $(fg)\'=f\'g+fg\'$.')) return B('*', D(a), D(b));
+          if (slip('Στον κανόνα του γινομένου οι δύο όροι προστίθενται: $(f g)\'=f\'g+f g\'$.', 'In the product rule the two terms are added: $(fg)\'=f\'g+fg\'$.')) return B('-', B('*', D(a), b), B('*', a, D(b)));
+          return B('+', B('*', D(a), b), B('*', a, D(b)));
+        }
+        if (n.op === '/') {
+          if (!variablesIn(b).size) return B('/', D(a), b);
+          if (slip('Η παράγωγος πηλίκου **δεν** είναι το πηλίκο των παραγώγων: $\\left(\\frac{f}{g}\\right)\'=\\frac{f\'g-fg\'}{g^2}$.', 'The derivative of a quotient is **not** the quotient of the derivatives: $\\left(\\frac{f}{g}\\right)\'=\\frac{f\'g-fg\'}{g^2}$.')) return B('/', D(a), D(b));
+          const p = B('*', D(a), b), r = B('*', a, D(b));
+          if (slip('Στον κανόνα του πηλίκου η σειρά μετράει: πρώτα $f\'g$ και μετά $-fg\'$.', 'In the quotient rule the order matters: first $f\'g$, then $-fg\'$.')) return B('/', B('-', r, p), B('^', b, N(2)));
+          if (slip('Στον αριθμητή του πηλίκου υπάρχει μείον: $f\'g-fg\'$.', 'The numerator of the quotient rule has a minus: $f\'g-fg\'$.')) return B('/', B('+', p, r), B('^', b, N(2)));
+          if (slip('Ο παρονομαστής στον κανόνα του πηλίκου υψώνεται στο τετράγωνο.', 'The denominator in the quotient rule is squared.')) return B('/', B('-', p, r), b);
+          return B('/', B('-', p, r), B('^', b, N(2)));
+        }
+        if (!variablesIn(b).size) {
+          const less = B('^', a, B('-', b, N(1)));
+          if (slip('$(x^ν)\'=νx^{ν-1}$: λείπει ο εκθέτης μπροστά.', '$(x^n)\'=nx^{n-1}$: the exponent in front is missing.')) return chain(less, a);
+          if (slip('$(x^ν)\'=νx^{ν-1}$: ο εκθέτης μικραίνει κατά 1.', '$(x^n)\'=nx^{n-1}$: the exponent goes down by 1.')) return chain(B('*', b, n), a);
+          return chain(B('*', b, less), a);
+        }
+        if (!variablesIn(a).size) {
+          const e = a.k === 'const' && a.name === 'e';
+          if (slip('Η μεταβλητή είναι στον εκθέτη, οπότε ο κανόνας των δυνάμεων δεν ισχύει: $(e^x)\'=e^x$.', 'The variable is in the exponent, so the power rule does not apply: $(e^x)\'=e^x$.')) return B('*', b, B('^', a, B('-', b, N(1))));
+          if (e) return chain(n, b);
+          return chain(slip('$(α^x)\'=α^x\\ln α$: λείπει το $\\ln α$.', '$(a^x)\'=a^x\\ln a$: the $\\ln a$ is missing.') ? n : B('*', n, F('ln', a)), b);
+        }
+        throw new Beyond('power');
+      }
+      default: return N(0);
+    }
+  };
+  const chain = (outer: Node, u: Node): Node => {
+    if (isX(u)) return outer;
+    return slip('Σύνθετη συνάρτηση: λείπει η παράγωγος του μέσα, $\\left(f(g(x))\\right)\'=f\'(g(x))\\,g\'(x)$.', 'A composite function: the derivative of the inside is missing, $\\left(f(g(x))\\right)\'=f\'(g(x))\\,g\'(x)$.') ? outer : B('*', outer, D(u));
+  };
+  within(() => D(f));
+  const all = count;
+  for (let i = 0; i < Math.min(all, 40); i++) { count = 0; target = i; const n = within(() => D(f)); if (n && note[0]) out.push({ n, el: note[0], en: note[1] }); note = ['', '']; }
+  // A constant that kept its value is the rarest reading of the same line.
+  return out.sort((a, b) => Number(/σταθεράς/.test(a.el)) - Number(/σταθεράς/.test(b.el)));
+}
+
+/* ---------- The whole solution ---------- */
+
+export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  const L = (el: string, en: string) => (lang === 'el' ? el : en);
+  const lines: StepLine[] = [];
+  const rows = tidy(text).split('\n').slice(0, MAX_LINES)
+    .flatMap((t, i) => t.split('⇔').map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  const out: StepCheck = { lines, first: null, end: 'unknown', what: null };
+  // Words before the exercise.
+  const skipped: StepLine[] = [];
+  const isStart = (t: string) => { const q = said(t); return (q.k !== 'note' && !(q.k === 'expr' && /^[\d\s.,]*$/.test(q.sides.join(''))) && q.k !== 'all') || /∫|\\int/.test(t); };
+  while (rows.length > 1 && !isStart(rows[0].text) && rows.some((r) => isStart(r.text))) skipped.push({ ...rows.shift()!, status: 'note' });
+  lines.push(...skipped);
+  if (!rows.length) return out;
+  const until = Date.now() + 5000;
+  const w = () => new Work(lang);
+  const put = (r: { line: number; text: string }, status: StepStatus, more: Partial<StepLine> = {}) => {
+    lines.push({ ...r, status, ...more });
+    if (status === 'wrong' && out.first === null) out.first = r.line;
+  };
+  const wrongBefore = () => out.first !== null;
+  /** After a mistake, a right step is still a right step. */
+  const fine = (): StepStatus => (wrongBefore() ? 'follows' : 'ok');
+  const cant = L('Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.', 'I cannot check this line with certainty.');
+
+  const letters = (s: string): string[] => within(() => [...variablesIn(parseMath(s))]) ?? [];
+  const names = (x: Said): string[] => [...new Set((x.k === 'claims' ? [...x.any, ...x.dropped].flatMap((c) => c.sides) : x.k === 'expr' ? x.sides : []).flatMap((s) => s.split(/\s+(?:και|and|&)\s+/iu)).flatMap(letters))];
+  const setTex = (s: Part[]) => (!s.length ? L('καμία λύση', 'no solution') : isPoints(s) ? s.map((p) => `$x=${p.a.pt?.tex ?? p.a.v}$`).join(L(' ή ', ' or ')) : `$x\\in ${s.map((p) => (p.a.v === p.b.v ? `\\{${p.a.pt?.tex}\\}` : `${p.a.in ? '[' : '('}${p.a.pt?.tex ?? '-\\infty'},\\ ${p.b.pt?.tex ?? '+\\infty'}${p.b.in ? ']' : ')'}`)).join('\\cup')}$`);
+
+  /* ----- An equation or inequality in one unknown ----- */
+  interface Going { origin: Part[]; prev: Line; came: { line: number; extra: Part[]; at: number } | null; letter: string }
+  let going: Going | null = null;
+
+  const start = (l: Line, letter: string) => { going = { origin: l.sols, prev: l, came: null, letter }; };
+  const readLine = (x: Said, letter: string, sub_?: (s: string) => Node | null): Line | null => within(() => fresh(() => {
+    if (x.k === 'none') return { sols: [], eqs: [], shown: true, slack: 0 };
+    if (x.k === 'all') return { sols: LINE, eqs: [], shown: true, slack: 0 };
+    if (x.k === 'set') return { sols: readSet(x.parts), eqs: [], shown: true, slack: 0 };
+    if (x.k !== 'claims') return null;
+    return readClaims(x.any, letter, w(), sub_);
+  }));
+
+  /** What slip turns the line before into this one? */
+  const explain = (prev: Line, cur: Line): { slip?: string; right?: string } => within(() => fresh(() => {
+    if (prev.eqs.length !== 1 || !cur.eqs.length) return {};
+    const p = prev.eqs[0], one = cur.eqs.length === 1 ? cur.eqs[0] : null;
+    const H = (e: Eq) => sub(fromNode(e.l), fromNode(e.r));
+    const mine = one ? within(() => H(one)) : null;
+    const hits = (e: Eq): boolean => Boolean(within(() => {
+      if (one && mine) {
+        const h = H(e);
+        if (isZero(h) || isZero(mine)) return false;
+        const k = div(h, mine);
+        if (hasX(k)) return cur.shown && equalSets(solve(e.l, e.rel, e.r, w()), cur.sols, cur.slack);
+        const rel = valueOf(k, 0) > 0 ? one.rel : FLIP[one.rel];
+        return rel === e.rel;
+      }
+      return equalSets(solve(e.l, e.rel, e.r, w()), cur.sols, cur.slack);
+    }));
+    const h = H(p);
+    // Direction of an inequality.
+    if (p.rel !== '=' && one && mine && one.rel !== '=') {
+      const k = isZero(mine) ? null : div(h, mine);
+      if (k && !hasX(k)) {
+        const rel = valueOf(k, 0) > 0 ? one.rel : FLIP[one.rel];
+        if (rel === FLIP[p.rel]) return { slip: valueOf(k, 0) < 0 ? L('Όταν πολλαπλασιάζουμε ή διαιρούμε με **αρνητικό** αριθμό, η φορά της ανίσωσης αλλάζει.', 'When we multiply or divide by a **negative** number, the inequality turns round.') : L('Η φορά της ανίσωσης άλλαξε χωρίς λόγο: αλλάζει μόνο με αρνητικό αριθμό.', 'The inequality was turned round for no reason: that happens only with a negative number.') };
+        if (rel[0] === p.rel[0]) return { slip: L('Χάθηκε (ή προστέθηκε) η ισότητα: το $\\le$ και το $<$ δεν είναι το ίδιο.', 'The equality was lost (or added): $\\le$ and $<$ are not the same.') };
+      }
+    }
+    const tries: Slip[] = [];
+    for (const s of slips(p.l)) tries.push({ ...s, n: B('-', s.n, p.r) });
+    for (const s of slips(p.r)) tries.push({ ...s, n: B('-', p.l, s.n) });
+    const inside = (): { slip: string } | null => { for (const s of tries.slice(0, 60)) if (hits({ l: s.n, rel: p.rel, r: N(0) })) return { slip: L(s.el, s.en) }; return null; };
+    // One side left alone: the slip is inside the other. Otherwise a term was carried across with its old sign.
+    if (one && (sameNode(one.l, p.l) || sameNode(one.r, p.r))) { const s = inside(); if (s) return s; }
+    const cross = L('Όταν ένας όρος αλλάζει μέλος, αλλάζει και πρόσημο.', 'When a term changes side, its sign changes too.');
+    for (const [from, to, left] of [[p.l, p.r, true], [p.r, p.l, false]] as const) {
+      const ts = terms(from);
+      if (ts.length > 1) for (const t of ts) {
+        const gone = B(t.s > 0 ? '-' : '+', from, t.n), grown = B(t.s > 0 ? '+' : '-', to, t.n);
+        if (!isZero(fromNode(t.n)) && hits(left ? { l: gone, rel: p.rel, r: grown } : { l: grown, rel: p.rel, r: gone })) return { slip: cross };
+      }
+    }
+    const s1 = inside();
+    if (s1) return s1;
+    // αx = β.
+    const cs = pAtoms(h.den).length ? null : within(() => byAtom(h.num, 'x'));
+    if (cs && Math.max(...cs.keys()) === 1 && p.rel === '=' && isPoints(cur.sols) && cur.sols.length === 1) {
+      const a = poly(cs.get(1)!), c = poly(cs.get(0) ?? new Map()), v = cur.sols[0].a.v, A = valueOf(a, 0), Cc = isZero(c) ? 0 : valueOf(c, 0);
+      if (close(v, Cc / A) && Cc) return { slip: L('Το πρόσημο: από το $αx=β$ παίρνουμε $x=\\frac{β}{α}$, μαζί με τα πρόσημα των δύο.', 'The sign: from $ax=b$ we get $x=\\frac{b}{a}$, with the signs of both.') };
+      if (Cc && close(v, -A / Cc)) return { slip: L('Η διαίρεση έγινε ανάποδα: από το $αx=β$ παίρνουμε $x=\\frac{β}{α}$.', 'The division is upside down: from $ax=b$ we get $x=\\frac{b}{a}$.') };
+      if (close(v, -Cc - A)) return { slip: L('Στο $αx=β$ ο συντελεστής πολλαπλασιάζει το $x$: διαιρούμε με αυτόν, δεν τον αφαιρούμε.', 'In $ax=b$ the coefficient multiplies $x$: we divide by it, we do not subtract it.') };
+    }
+    // One coefficient is off.
+    if (one && mine && cs && !pAtoms(mine.den).length) {
+      const ms = within(() => byAtom(mine.num, 'x'));
+      if (ms) {
+        const deg = [...new Set([...cs.keys(), ...ms.keys()])];
+        const at = (m: Map<number, ReturnType<typeof poly>['num']>, k: number) => (m.has(k) ? poly(m.get(k)!) : ZERO);
+        const top = Math.max(...deg);
+        for (const k of [num(1), num(-1), ...(isZero(at(ms, top)) ? [] : [div(at(cs, top), at(ms, top))])]) {
+          const off = deg.filter((d) => !isZero(sub(at(cs, d), mul(k, at(ms, d)))));
+          if (off.length === 1 && deg.length > 1) {
+            const name = off[0] === 0 ? L('ο σταθερός όρος', 'the constant term') : L(`ο συντελεστής του $x${off[0] > 1 ? `^{${off[0]}}` : ''}$`, `the coefficient of $x${off[0] > 1 ? `^{${off[0]}}` : ''}$`);
+            return { slip: L(`Όλα τα άλλα συμφωνούν· μόνο ${name} βγήκε διαφορετικός. Ξανακάντε αυτή την πράξη.`, `Everything else agrees; only ${name} came out different. Do that sum again.`) };
+          }
+        }
+      }
+    }
+    return {};
+  }, 2500)) ?? {};
+
+  const step = (r: { line: number; text: string }, x: Said, rest: Array<{ line: number; text: string }>): void => {
+    const g = going!;
+    if (x.k === 'disc') return disc(r, x.sides);
+    if (x.k === 'expr' && x.lead) x = { k: 'note' };
+    if (x.k === 'note' || x.k === 'expr') return put(r, x.k === 'note' ? 'note' : 'unsure', x.k === 'note' ? {} : { say: L('Εδώ περίμενα εξίσωση ή ανίσωση.', 'I expected an equation or an inequality here.') });
+    if (x.k === 'claims' && !x.any.length) {
+      // Only «x = 1 απορρίπτεται».
+      const gone = within(() => fresh(() => readClaims((x as { dropped: Claim[] }).dropped, g.letter, w())));
+      if (!gone) return put(r, 'unsure', { say: cant });
+      const good = meet(g.origin, gone.sols).length === 0;
+      const left = minus(g.prev.sols, gone.sols);
+      if (!good) { put(r, 'wrong', { say: L('Απορρίφθηκε μια τιμή που είναι λύση της αρχικής.', 'A value was rejected that does solve the original.') }); g.origin = left; } else put(r, fine());
+      g.prev = { sols: left, eqs: [], shown: g.prev.shown, slack: 0 };
+      if (g.came && !minus(left, g.origin).length) g.came = null;
+      return;
+    }
+    const cur = readLine(x, g.letter);
+    if (!cur) return put(r, 'unsure', { say: cant });
+    if (cur.broken) {
+      put(r, 'wrong', { say: L(`Οι πράξεις μέσα στη γραμμή δεν συμφωνούν: το $${show(cur.broken[0])}$ δεν είναι ίσο με $${show(cur.broken[1])}$.`, `The sums inside this line do not agree: $${show(cur.broken[0])}$ is not equal to $${show(cur.broken[1])}$.`) });
+      Object.assign(g, { origin: cur.sols, prev: cur, came: null });
+      return;
+    }
+    const A = g.prev.sols, O = g.origin, C = cur.sols, sl = cur.slack;
+    const accept = (more: Partial<StepLine> = {}) => {
+      put(r, fine(), more);
+      g.prev = { ...cur, sols: sl ? A : C, slack: 0 };
+      if (g.came && !minus(C, O).length) g.came = null;
+    };
+    if (equalSets(A, C, sl) || equalSets(O, C, sl)) return accept(sl && !equalSets(A, C) && !equalSets(O, C) ? { say: L('Σωστό με στρογγυλοποίηση.', 'Right, rounded.') } : {});
+    if (holds(C, O) && holds(A, C)) return accept();
+    if (holds(C, A) && holds(C, O)) {
+      const extra = isPoints(C) && isPoints(A) ? minus(C, A) : [];
+      put(r, 'care', { say: extra.length
+        ? L(`Αυτή η γραμμή έχει και τη λύση ${setTex(extra)}, που δεν έχει η προηγούμενη. Επιτρέπεται (π.χ. ύψωση στο τετράγωνο, απαλοιφή παρονομαστών ή λογαρίθμων), αλλά στο τέλος πρέπει να ελεγχθεί και να απορριφθεί.`, `This line also has the solution ${setTex(extra)}, which the one before does not. That can happen (squaring, clearing denominators or logarithms), but it must be checked and rejected at the end.`)
+        : L('Αυτή η γραμμή έχει περισσότερες λύσεις από την προηγούμενη: χρειάζονται οι περιορισμοί στο τέλος.', 'This line has more solutions than the one before: the restrictions are needed at the end.') });
+      g.came ??= { line: r.line, extra, at: lines.length - 1 };
+      g.prev = cur;
+      return;
+    }
+    // One case at a time: x − 2 = 0, x = 2, x − 3 = 0, x = 3.
+    if (holds(A, C) && C.length && A.length > 1 && x.k === 'claims' && x.any.length === 1) {
+      let all = C;
+      const seen: Part[][] = [C];
+      let whole = 0;
+      for (const next of rest.slice(0, 7)) {
+        const l = readLine(said(next.text), g.letter);
+        // A line with every solution on it is the whole, not a case: the one before it did lose something.
+        if (!l || !holds(A, l.sols) || equalSets(l.sols, A)) break;
+        all = union([...all, ...l.sols]);
+        seen.push(l.sols);
+        if (equalSets(all, A) || equalSets(all, O)) whole = seen.length;
+      }
+      if (whole) {
+        put(r, fine(), { say: L('Μία περίπτωση τη φορά.', 'One case at a time.') });
+        cases = { left: seen.length - 1, all, shown: cur.shown };
+        return;
+      }
+    }
+    const lost = holds(A, C) && isPoints(A) && isPoints(C) ? minus(A, C) : [];
+    let say: string, slip: string | undefined;
+    if (lost.length) {
+      say = L(`Χάθηκε λύση: η προηγούμενη γραμμή έχει και άλλη λύση που δεν φαίνεται εδώ.`, 'A solution was lost: the line before has another solution that is missing here.');
+      const twin = lost.length === 1 && C.length === 1 && close(lost[0].a.v, -C[0].a.v);
+      const factor = within(() => fresh(() => { const [p, q] = [g.prev.eqs, cur.eqs]; if (p.length !== 1 || q.length !== 1) return null; const k = div(sub(fromNode(p[0].l), fromNode(p[0].r)), sub(fromNode(q[0].l), fromNode(q[0].r))); return hasX(k) && !pAtoms(k.den).some((id) => id === 'x') ? pretty(k) : null; }));
+      slip = twin ? L('Από το $x^2=α$ με $α>0$ παίρνουμε **δύο** λύσεις: $x=\\pm\\sqrt{α}$.', 'From $x^2=a$ with $a>0$ we get **two** solutions: $x=\\pm\\sqrt{a}$.')
+        : factor && !cur.shown || factor && lost.length ? L(`Διαιρέσατε με $${factor}$, που μπορεί να είναι και 0. Βγάλτε κοινό παράγοντα αντί να διαιρέσετε.`, `You divided by $${factor}$, which can be 0. Factor it out instead of dividing.`) : undefined;
+    } else {
+      say = L('Αυτή η γραμμή δεν προκύπτει από την προηγούμενη: δεν έχουν τις ίδιες λύσεις.', 'This line does not follow from the one before: they do not have the same solutions.');
+      slip = explain(g.prev, cur).slip;
+    }
+    put(r, 'wrong', { say, ...(slip ? { slip } : {}), right: L(`Εδώ οι λύσεις πρέπει να είναι: ${setTex(A)}.`, `The solutions here should be: ${setTex(A)}.`) });
+    Object.assign(g, { origin: C, prev: cur, came: null });
+  };
+  let cases: { left: number; all: Part[]; shown: boolean } | null = null;
+  const show = (s: string) => within(() => fresh(() => tex(fromNode(parseMath(s))))) ?? s;
+
+  const disc = (r: { line: number; text: string }, sides: string[]): void => {
+    const g = going;
+    const verdict = within(() => fresh(() => {
+      const nums = sides.map((s) => within(() => { const n = parseMath(s); return plainNumber(n) ? fromNode(n) : null; }));
+      const known = nums.filter((x): x is El => Boolean(x));
+      if (!known.length || !g || g.prev.eqs.length !== 1) return null;
+      for (let i = 1; i < known.length; i++) if (!isZero(sub(known[i - 1], known[i]))) return 'sum';
+      const e = g.prev.eqs[0], h = sub(fromNode(e.l), fromNode(e.r));
+      if (pAtoms(h.den).length) return null;
+      const cs = byAtom(h.num, 'x'), c = (k: number) => (cs.has(k) ? poly(cs.get(k)!) : ZERO);
+      if (Math.max(...cs.keys()) !== 2) return null;
+      const d = sub(mul(c(1), c(1)), mul(num(4), mul(c(2), c(0))));
+      if (isZero(sub(d, known[0]))) return 'ok';
+      const other = sub(mul(c(1), c(1)), mul(num(-4), mul(c(2), c(0))));
+      return { d: tex(d), sign: isZero(sub(other, known[0])) };
+    }));
+    if (!verdict) return put(r, 'note');
+    if (verdict === 'ok') return put(r, fine());
+    if (verdict === 'sum') return put(r, 'wrong', { say: L('Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ τους.', 'The sums inside this line do not agree with each other.') });
+    put(r, 'wrong', { say: L('Η διακρίνουσα δεν είναι αυτή.', 'That is not the discriminant.'), ...(verdict.sign ? { slip: L('Στο $Δ=β^2-4αγ$ μετράει και το πρόσημο του $α$ και του $γ$.', 'In $Δ=b^2-4ac$ the signs of $a$ and $c$ count.') } : {}), right: `$Δ=${verdict.d}$` });
+  };
+
+  /* ----- The same expression, line after line ----- */
+  const compare = (r: { line: number; text: string }, a: string, b: string, how: Slip[] | null): boolean => {
+    const v = compareMath(a, b);
+    if (v.verdict === 'equal') {
+      const only = v.domain === 'region' ? L('Οι δύο μορφές δεν ορίζονται για τις ίδιες τιμές: γράψτε για ποια $x$ ισχύει.', 'The two forms are not defined for the same values: say for which $x$ this holds.') : undefined;
+      put(r, only ? 'care' : fine(), only ? { say: only } : v.domain === 'points' ? { say: L('Σωστό, εκτός από τις τιμές όπου μηδενίζεται ο παρονομαστής.', 'Right, except where the denominator is zero.') } : {});
+      return true;
+    }
+    if (v.verdict === 'inconclusive') { put(r, 'unsure', { say: cant }); return true; }
+    const slip = within(() => fresh(() => { const mine = fromNode(parseMath(b)); for (const s of (how ?? slips(parseMath(a))).slice(0, 80)) if (within(() => isZero(sub(fromNode(s.n), mine)))) return L(s.el, s.en); return null; }, 2500));
+    const right = within(() => fresh(() => pretty(fromNode(parseMath(a)))));
+    put(r, 'wrong', { say: L('Αυτή η γραμμή δεν είναι ίση με την προηγούμενη.', 'This line is not equal to the one before.'), ...(slip ? { slip } : {}), ...(right ? { right: L(`Πρέπει να είναι ίσο με $${right}$.`, `It should be equal to $${right}$.`) } : {}) });
+    return false;
+  };
+
+  /* ----- First line: what kind of exercise? ----- */
+  const first = rows[0], s0 = said(first.text);
+  const integral = /^(?:([A-Za-zΙ])\s*=\s*)?(?:∫|\\int)\s*(.+?)\s*d\s*x\s*(?:=\s*(.*))?$/u.exec(strip(first.text));
+  const defined = /^([fghFGHyAA-ZΑ-Ω])\s*(\(\s*x\s*\))?\s*=\s*(.+)$/u.exec(strip(first.text));
+  const rest = (i: number) => rows.slice(i + 1);
+  const drive = (from: number) => {
+    for (let i = from; i < rows.length; i++) {
+      if (Date.now() > until) { put(rows[i], 'unsure', { say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') }); continue; }
+      if (cases) {
+        const c: { left: number; all: Part[]; shown: boolean } = cases;
+        const l = readLine(said(rows[i].text), going!.letter);
+        put(rows[i], fine());
+        c.shown = Boolean(l?.shown);
+        if (--c.left <= 0) { const g: Going = going!; g.prev = { sols: c.all, eqs: [], shown: c.shown, slack: 0 }; if (g.came && !minus(c.all, g.origin).length) g.came = null; cases = null; }
+        continue;
+      }
+      step(rows[i], said(rows[i].text), rest(i));
+    }
+    const g: Going = going!;
+    const extra = g.came && minus(g.prev.sols, g.origin).length ? minus(g.prev.sols, g.origin) : [];
+    if (g.came && g.prev.shown && (extra.length || !equalSets(g.prev.sols, g.origin))) {
+      const at = lines[g.came.at];
+      const bad = extra.length && isPoints(extra) ? setTex(extra) : '';
+      if (!wrongBefore()) out.first = at.line;
+      lines[lines.length - 1] = { ...lines[lines.length - 1], status: 'wrong', say: bad ? L(`Η τιμή ${bad} δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${at.line}.`, `The value ${bad} does not satisfy the original and must be rejected. It came in at line ${at.line}.`) : L(`Λείπουν οι περιορισμοί: η απάντηση έχει τιμές που δεν επιτρέπει η αρχική. Μπήκαν στη γραμμή ${at.line}.`, `The restrictions are missing: the answer has values the original does not allow. They came in at line ${at.line}.`) };
+    }
+    out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') && lines[lines.length - 1].status === 'unsure' ? 'unknown' : g.prev.shown && lines.length > 1 ? 'done' : 'going';
+  };
+
+  if (integral) {
+    out.what = 'integral';
+    put({ line: first.line, text: `∫(${integral[2].replace(/^\((.*)\)$/, (m, i: string) => (within(() => parseMath(i)) ? i : m))})dx` }, 'start');
+    const f = integral[2];
+    const todo = [...(integral[3] ? integral[3].split('=').map((t) => ({ line: first.line, text: t.trim() })) : []), ...rows.slice(1)];
+    let last = false;
+    for (const r of todo) for (const side of strip(r.text).split('=').map((t) => t.trim()).filter(Boolean)) {
+      if (/∫|\\int/.test(side)) { put({ line: r.line, text: side }, 'note'); continue; }
+      const c = /\s*\+\s*(?:c|C|σ)\s*$/u.test(side);
+      const F0 = side.replace(/\s*\+\s*(?:c|C|σ)\s*$/u, '');
+      const v = within(() => fresh(() => { const d = diff(fromNode(parseMath(F0))), want = fromNode(parseMath(f)); return isZero(sub(d, want)) ? { ok: true } : { ok: false, d: pretty(d) }; }));
+      last = false;
+      if (!v) put({ line: r.line, text: side }, 'unsure', { say: cant });
+      else if (v.ok) { put({ line: r.line, text: side }, c ? fine() : 'care', c ? { say: L('Σωστό: η παράγωγός του δίνει τη συνάρτηση μέσα στο ολοκλήρωμα.', 'Right: its derivative gives the function inside the integral.') } : { say: L('Λείπει η σταθερά: $+c$.', 'The constant is missing: $+c$.') }); last = c; }
+      else put({ line: r.line, text: side }, 'wrong', { say: L('Η παράγωγος αυτού που γράψατε δεν δίνει τη συνάρτηση μέσα στο ολοκλήρωμα.', 'The derivative of what you wrote does not give the function inside the integral.'), right: L(`Η παράγωγός του είναι $${v.d}$.`, `Its derivative is $${v.d}$.`) });
+    }
+    out.end = wrongBefore() ? 'wrong' : last ? 'done' : 'going';
+    return out;
+  }
+
+  const all = names(s0);
+  if (defined && !/[<>≤≥]/.test(first.text) && (defined[2] || !letters(defined[3].split('=')[0]).includes(defined[1])) && !/^x$/i.test(defined[1]) && !(s0.k === 'disc')) {
+    const name = defined[1];
+    const sides = defined[3].split('=').map((t) => t.trim());
+    if (sides.every((t) => within(() => parseMath(t)))) {
+      out.what = 'function';
+      put(first, 'start');
+      const forms: string[] = [sides[0]];
+      for (const t of sides.slice(1)) compare(first, forms[0], t, null) && (forms[0] = t);
+      const der = (k: number): string | null => { // kept as text so each check starts clean
+        if (forms[k]) return forms[k];
+        const before = der(k - 1);
+        return before && within(() => fresh(() => { const d = diff(fromNode(parseMath(before))); return plainText(d); }));
+      };
+      let at = 0;
+      const byName = new RegExp(`^${name}\\s*('{0,3}|’{0,3}|′{0,3})\\s*(?:\\(\\s*([^()]+)\\s*\\))?\\s*(<=|>=|=|<|>)\\s*(.+)$`, 'u');
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i], t = strip(r.text).replace(/''/g, "''");
+        const m = byName.exec(t);
+        if (!m) {
+          const lead = /^=/.test(t);
+          const x = said(t);
+          if ((lead || x.k === 'expr') && forms[at]) { for (const side of (x.k === 'expr' ? x.sides : [t])) { if (compare({ line: r.line, text: lead ? `= ${side}` : side }, forms[at], side, null) || within(() => parseMath(side))) forms[at] = side; } continue; }
+          if (going) { step(r, x, rest(i)); continue; }
+          // The formula solved for another letter.
+          if (x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && !/x/i.test(t)) {
+            const v = compareMath(`${name}=${sides[0]}`, `${x.any[0].sides[0]}=${x.any[0].sides[1]}`);
+            out.what = 'formula';
+            put(r, v.verdict === 'equal' ? fine() : v.verdict === 'different' ? 'wrong' : 'unsure', v.verdict === 'equal' ? {} : { say: v.verdict === 'different' ? L('Αυτός ο τύπος δεν προκύπτει από τον αρχικό.', 'This formula does not follow from the first one.') : cant });
+            continue;
+          }
+          put(r, 'note');
+          continue;
+        }
+        const k = m[1].length, arg = m[2]?.trim(), rel = m[3] as Rel, right = m[4].split('=').map((q) => q.trim());
+        const base = der(k);
+        if (!base) { put(r, 'unsure', { say: cant }); continue; }
+        if (arg && !/^x$/i.test(arg)) {
+          const v = within(() => fresh(() => { const val = fromNode(parseMath(base), fromNode(parseMath(arg))); return right.map((q) => { const e = fromNode(parseMath(q)); return isZero(sub(val, e)) || (places(q) > 0 && Math.abs(valueOf(sub(val, e), 0)) <= places(q)); }).every(Boolean) ? { ok: true } : { ok: false, v: tex(val) }; }));
+          if (!v) put(r, 'unsure', { say: cant });
+          else put(r, v.ok ? fine() : 'wrong', v.ok ? {} : { say: L('Η τιμή δεν βγαίνει αυτή.', 'The value does not come out like this.'), right: `$${name}${"'".repeat(k)}(${arg})=${v.v}$` });
+          continue;
+        }
+        // f'(x) = 0 starts an equation; f'(x) = 2x − 4 states the derivative.
+        const asks = rel !== '=' || (Boolean(k || arg || defined[2]) && right.length === 1 && within(() => fresh(() => { const e = fromNode(parseMath(right[0])); return !hasX(e) && hasX(fromNode(parseMath(base))); })));
+        if (asks) {
+          const l = readLine({ k: 'claims', any: [{ sides: [base, right[0]], rels: [rel] }], dropped: [] }, 'x');
+          put(r, l ? fine() : 'unsure', l ? { say: L(`Από εδώ λύνουμε για το $${name}${"'".repeat(k)}(x)$ που βρήκατε.`, `From here we solve with the $${name}${"'".repeat(k)}(x)$ you found.`) } : { say: cant });
+          if (l) start(l, 'x');
+          continue;
+        }
+        const had = Boolean(forms[k]);
+        const prior = k && !had ? within(() => wrongDerivatives(parseMath(der(k - 1)!))) : null;
+        let from = base;
+        for (const side of right) {
+          const good = compare({ line: r.line, text: right.length > 1 ? `${name}${"'".repeat(k)}(x) = ${side}` : r.text }, from, side, from === base ? prior : null);
+          if (!good && k && !had && from === base) { const l = lines[lines.length - 1]; l.say = L('Η παράγωγος δεν είναι αυτή.', 'That is not the derivative.'); }
+          if (within(() => parseMath(side))) from = side;
+        }
+        forms[k] = from;
+        at = k;
+      }
+      if (going) { const g: Going = going; out.end = wrongBefore() ? 'wrong' : g.prev.shown ? 'done' : 'going'; } else out.end = wrongBefore() ? 'wrong' : rows.length > 1 ? 'done' : 'going';
+      return out;
+    }
+  }
+
+  if (s0.k === 'claims' && all.length === 1) {
+    const l = readLine(s0, all[0]);
+    if (l && l.eqs.length) {
+      out.what = l.eqs.some((e) => e.rel !== '=') ? 'inequality' : 'equation';
+      put(first, 'start');
+      start({ ...l, slack: 0 }, all[0]);
+      drive(1);
+      return out;
+    }
+  }
+  if (s0.k === 'claims') {
+    // More letters, or beyond the exact algebra: compare each line with the first as formulas.
+    out.what = 'formula';
+    put(first, 'start');
+    let base = first.text;
+    for (const r of rows.slice(1)) {
+      const x = said(r.text);
+      if (x.k !== 'claims' || x.any.some((c) => c.rels.some((q) => q !== '=')) || /[<>]/.test(base)) { put(r, x.k === 'claims' ? 'unsure' : 'note', x.k === 'claims' ? { say: cant } : {}); continue; }
+      let v = compareMath(strip(base), strip(r.text)).verdict;
+      // General solutions (x = 2κπ + π/6) bring new letters, and one angle may be all an interval leaves.
+      const trig = (q: string) => /ημ|συν|εφ|σφ|sin|cos|tan|cot/.test(q);
+      if (v === 'different' && (names(x).some((q) => !letters(strip(base).split('=')[0]).includes(q) && !letters(strip(base).split('=')[1] ?? '').includes(q)) || (trig(base) && !trig(r.text)))) v = 'inconclusive';
+      if (v === 'different' && all.length > 1 && all.every((q) => /^[xyzwωφ]$/.test(q))) put(r, 'unsure', { say: L('Τα συστήματα εξισώσεων δεν ελέγχονται ακόμη.', 'Systems of equations are not checked yet.') });
+      else if (v === 'different') { put(r, 'wrong', { say: L('Αυτή η γραμμή δεν προκύπτει από την προηγούμενη.', 'This line does not follow from the one before.') }); base = r.text; }
+      else if (v === 'equal') { put(r, fine()); base = r.text; } else put(r, 'unsure', { say: cant });
+    }
+    out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'going';
+    return out;
+  }
+  if (s0.k === 'expr' && within(() => parseMath(s0.sides[0]))) {
+    out.what = 'expression';
+    put(first, 'start');
+    let base = s0.sides[0];
+    for (const r of rows.slice(1)) {
+      const x = said(r.text);
+      const sides = x.k === 'expr' ? x.sides : x.k === 'claims' && x.any.length === 1 && x.any[0].rels.every((q) => q === '=') ? x.any[0].sides : null;
+      if (!sides) { put(r, 'note'); continue; }
+      for (const side of sides) { compare({ line: r.line, text: sides.length > 1 ? `= ${side}` : r.text }, base, side, null); if (within(() => parseMath(side))) base = side; }
+    }
+    out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : lines.length > 1 ? 'done' : 'going';
+    return out;
+  }
+  // A chain on one line: (x+1)^2 − x^2 = x^2 + 2x + 1 − x^2 = 2x + 1 has x on every side, and is read as an equation above.
+  put(first, 'unsure', { say: L('Δεν μπόρεσα να διαβάσω την πρώτη γραμμή. Γράψτε εκεί την άσκηση, π.χ. x^2-5x+6=0.', 'I couldn’t read the first line. Write the exercise there, e.g. x^2-5x+6=0.') });
+  for (const r of rows.slice(1)) put(r, 'note');
+  return out;
+}
+
+/** An expression back as text the reader understands. */
+export function plainText(e: El): string {
+  const side = (p: El['num']): string => [...p.values()].map((t) => {
+    const bits = t.m.map(([id, k]) => {
+      const a = atomOf(id);
+      const base = a.kind === 'x' ? 'x' : a.kind === 'pi' ? 'pi' : a.kind === 'exp' ? `exp(${plainText(a.u!)})` : `${a.kind}(${plainText(a.u!)})`;
+      return k.n === 1n && k.d === 1n ? base : `(${base})^(${k.n}/${k.d})`;
+    });
+    return [`(${t.c.n}/${t.c.d})`, ...bits].join('*');
+  }).join('+') || '0';
+  const q = asQ(e);
+  if (q) return q.d === 1n ? `(${q.n})` : `(${q.n}/${q.d})`;
+  return `(${side(e.num)})/(${side(e.den)})`;
+}
