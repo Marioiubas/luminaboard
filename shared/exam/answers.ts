@@ -30,16 +30,24 @@ export function unitsAsked(item: { ask: string; unit?: string }): string[] {
   return item.unit ? [item.unit, ...(SAME[item.unit] ?? []), ...(kind ? [kind] : []), ...named] : named;
 }
 
+/** What is left without a name in front, a full stop and the unit. */
+function bareNumber(text: string, units: string[]): string {
+  const s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
+  return units.length ? withoutUnit(s, units) : s;
+}
+/** Thousands the Greek way, where it can be nothing else: 1.000.000 and 40.000,5. */
+const GROUPED = /^[+-]?[1-9]\d{0,2}(?:(?:\.\d{3}){2,}(?:,\d+)?|\.\d{3},\d+)$/;
+
 /** «3/2», «√3/2», «ln2», «2π», «0,75», «x = 3» or «12 m/s» when the unit is known. Null when it is not one number. */
 export function readNumber(text: string, units: string[] = []): number | null {
-  let s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
-  if (units.length) s = withoutUnit(s, units);
+  let s = bareNumber(text, units);
   // 2x10^-5 and 2 χ 10^(-5), the way powers of ten are written by hand.
   s = s.replace(/(\d)\s*[xχ×]\s*(?=10\s*[\^⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/gi, '$1*');
   if (!s) return null;
   if (FAR.test(s)) return Infinity;
   if (FARL.test(s)) return -Infinity;
   const plain = s.replace(/\s/g, '');
+  if (GROUPED.test(plain)) return Number(plain.replaceAll('.', '').replace(',', '.'));
   if (/^[+-]?\d+(?:[.,]\d+)?$/.test(plain)) return Number(plain.replace(',', '.'));
   try {
     const n = parseMath(s);
@@ -56,6 +64,9 @@ export function sameNumber(text: string, want: number, tol = 0, units: string[] 
   const got = readNumber(text, units);
   if (got === null) return null;
   if (got === want) return true;
+  // «40.000» is forty to a computer and forty thousand in a Greek book: right when either is the answer.
+  const thousands = /^([+-]?[1-9]\d{0,2})\.(\d{3})$/.exec(bareNumber(text, units).replace(/\s/g, ''));
+  if (thousands && Math.abs(want) >= 1000 && sameNumber(thousands[1] + thousands[2], want, tol)) return true;
   const gap = Math.abs(got - want);
   if (gap <= 1e-9 * Math.max(1, Math.abs(want)) || gap <= tol * Math.abs(want)) return true;
   const digits = /^[^\d]*\d+[.,](\d+)[^\d]*$/.exec(tidy(text))?.[1].length ?? 0;

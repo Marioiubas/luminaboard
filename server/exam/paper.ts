@@ -26,6 +26,7 @@ import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/sta
 import { GEOMETRY_A, GEOMETRY_A_TF, GEOMETRY_A_PROOFS } from './school/geometryA';
 import { GEOMETRY_B, GEOMETRY_B_TF, GEOMETRY_B_PROOFS } from './school/geometryB';
 import { PHYSICS_A, PHYSICS_A_SINGLES, PHYSICS_A_TF } from './school/physicsA';
+import { BIOLOGY_B, BIOLOGY_B_EXERCISES, BIOLOGY_B_SINGLES, BIOLOGY_B_TF } from './school/biologyB';
 import { CHEMISTRY_A, CHEMISTRY_A_SINGLES, CHEMISTRY_A_TF } from './school/chemistryA';
 import { PHYSICS_B, PHYSICS_B_SINGLES, PHYSICS_B_TF } from './school/physicsB';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
@@ -57,7 +58,8 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'B-2050': { parts: GEOMETRY_B, statements: GEOMETRY_B_TF, singles: GEOMETRY_B_PROOFS },
   'A-2032': { parts: PHYSICS_A, statements: PHYSICS_A_TF, singles: PHYSICS_A_SINGLES, exercises: [...PHYSICS_A[3], ...PHYSICS_A[4]] },
   'B-2056': { parts: PHYSICS_B, statements: PHYSICS_B_TF, singles: PHYSICS_B_SINGLES, exercises: [...PHYSICS_B[3], ...PHYSICS_B[4]] },
-  'A-2033': { parts: CHEMISTRY_A, statements: CHEMISTRY_A_TF, singles: CHEMISTRY_A_SINGLES, exercises: [...CHEMISTRY_A[3], ...CHEMISTRY_A[4]] } };
+  'A-2033': { parts: CHEMISTRY_A, statements: CHEMISTRY_A_TF, singles: CHEMISTRY_A_SINGLES, exercises: [...CHEMISTRY_A[3], ...CHEMISTRY_A[4]] },
+  'B-2040': { parts: BIOLOGY_B, statements: BIOLOGY_B_TF, singles: BIOLOGY_B_SINGLES, exercises: BIOLOGY_B_EXERCISES } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];

@@ -4765,6 +4765,7 @@ export const el: Record<string, string> = {
   "A second method, written apart, solves every numeric question again.": "Μια δεύτερη μέθοδος, γραμμένη ξεχωριστά, λύνει ξανά κάθε αριθμητική ερώτηση.",
   "A second method, written apart, solves the exercises of parts Γ and Δ again.": "Μια δεύτερη μέθοδος, γραμμένη ξεχωριστά, λύνει ξανά τις ασκήσεις των Θεμάτων Γ και Δ.",
   "A second method, written apart, solves the exercises again.": "Μια δεύτερη μέθοδος, γραμμένη ξεχωριστά, λύνει ξανά τις ασκήσεις.",
+  'What comes from a graph, a table or a calculation is worked out again by a second method. The rest was compared with the school book.': 'Όσα προκύπτουν από διάγραμμα, πίνακα ή υπολογισμό υπολογίζονται ξανά με δεύτερη μέθοδο. Τα υπόλοιπα συγκρίθηκαν με το σχολικό βιβλίο.',
   "The answers about programs come from running them.": "Οι απαντήσεις για τα προγράμματα προκύπτουν από την εκτέλεσή τους.",
   "The forms come from rules and were compared with an outside Latin tool. The lessons are not shown here: students open their book.": "Οι τύποι βγαίνουν από κανόνες και συγκρίθηκαν με ένα εξωτερικό εργαλείο για τα Λατινικά. Τα κείμενα των μαθημάτων δεν εμφανίζονται εδώ: ο μαθητής ανοίγει το βιβλίο του.",
   "The forms come from rules. For part of the words they were compared with an outside dictionary. The taught texts come from a scholarly edition.": "Οι τύποι βγαίνουν από κανόνες. Για ένα μέρος των λέξεων συγκρίθηκαν με εξωτερικό λεξικό. Τα διδαγμένα κείμενα προέρχονται από φιλολογική έκδοση.",

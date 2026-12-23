@@ -32,6 +32,8 @@ export interface ExamItem {
   table?: string[][];
   /** A family tree that goes with it. */
   family?: Person[];
+  /** A graph to be read. */
+  chart?: ExamChart;
   kind: ExamItemKind;
   options?: string[];
   statements?: string[];
@@ -47,6 +49,18 @@ export interface ExamItem {
   /** Written before the field: «y =». */
   label?: string;
   task?: { id: string; sample: { input: string[]; output: string[] }; starter: string };
+}
+
+/** Lines on one pair of axes. Papers are printed in black and white: the lines differ by their dashes and carry their names. */
+export interface ExamChart {
+  x: string;
+  y: string;
+  lines: Array<{ name?: string; points: Array<[number, number]> }>;
+  xTicks: number[];
+  /** Without them the graph shows only the shape. */
+  yTicks?: number[];
+  /** Moments worth a name: «ένεση». */
+  marks?: Array<{ x: number; label: string }>;
 }
 
 /** A text to read, with where it comes from. Without a kind it is Ancient Greek; `prose` has paragraphs the questions name by number. */
@@ -126,4 +140,4 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040'];

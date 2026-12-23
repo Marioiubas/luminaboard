@@ -32,6 +32,7 @@ const checkedByUs = (id: string): string => ({
   'A-2032': tr('A second method, written apart, solves the exercises again.'),
   'B-2056': tr('A second method, written apart, solves the exercises again.'),
   'A-2033': tr('A second method, written apart, solves the exercises again.'),
+  'B-2040': tr('What comes from a graph, a table or a calculation is worked out again by a second method. The rest was compared with the school book.'),
   'C-2069': tr('The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.'),
 })[id] ?? '';
 
