@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => {
     await p.locator('[data-subject]').first().waitFor();
     check('all 28 subjects of the two decisions, without an account', (await p.locator('[data-subject]').count()) === 28, String(await p.locator('[data-subject]').count()));
     const summary = async (id) => (await p.locator(`[data-subject="${id}"] [data-summary]`).innerText()).trim();
-    check('a subject with nothing says so', (await summary('C-2069')) === 'Καμία ερώτηση ακόμη, 19 γραμμές', await summary('C-2069'));
+    check('every line of history is covered', /^19 από τις 19 γραμμές έχουν ερωτήσεις/.test(await summary('C-2069')), await summary('C-2069'));
     check('a covered one says how much', /^25 από τις 25 γραμμές έχουν ερωτήσεις/.test(await summary('C-2360')), await summary('C-2360'));
     await p.screenshot({ path: path.join(OUT, '1-phone.png'), fullPage: true });
     const maths = p.locator('[data-subject="C-2355"]');

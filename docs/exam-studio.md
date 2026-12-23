@@ -17,6 +17,14 @@
 
 **Latin** has a whole paper: Α 20, Β 20, Γ 30, Δ 30. Part Α does not show the lesson: the student opens the book. See [languages.md](languages.md).
 
+**History** (Ιστορία Προσανατολισμού) has a whole paper, 4 × 25. Α: three terms (15) and a closed question the app marks, on statements, dates or
+matching (10). Β: two questions of knowledge (15, 10), never on the chapters Γ and Δ of the same paper ask about. Γ and Δ: a source each, in two halves (13, 12).
+The decision only sets two groups of 50; the split follows the papers of 2025 and 2026.
+- Questions: `server/exam/historyA.ts` to `historyD.ts`, one `Topic` for each of the 19 lines. Sources: `historySources.ts`. What builds them: `history.ts`.
+- A source is a genuine text (a state act, a treaty, a speech, an author dead for over seventy years) with its citation, or a table of figures. Never write one yourself, and don't add
+  modern authors or translations. `tests/history.test.ts` checks the shape; comparing with the book is done by hand, because the book's text must not be in this repository.
+- The questions, criteria and explanations are in our own words. The book is linked, not copied.
+
 **Ancient Greek** has a whole paper of three parts, like the official one: Α 10 and Β 40 on one taught text (folded the second time), Γ 50 on an unseen text (translation 20, comprehension 10, forms 10, syntax 10).
 
 **Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 marks are for a person: [essays.md](essays.md).

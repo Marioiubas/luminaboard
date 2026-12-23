@@ -32,7 +32,7 @@ A student sees their group's number, partners, note and exercises. Group numbers
 
 `makeWork` in `server/exam/paper.ts` takes exercises on one section from the exam studio: βασικά (statements and one-step questions), μεσαίο, πιο δύσκολο (exercises). Only what the app can mark; answers are marked and given back when the student hands in. A small section is filled up from the nearest sections of its chapter.
 
-There are exercises for the nine subjects of the Πανελλαδικές we cover. For a lesson of Α΄ or Β΄ Λυκείου nothing is chosen by itself; the teacher writes what the group should do, or picks a section.
+There are exercises for the ten subjects of the Πανελλαδικές we cover. For a lesson of Α΄ or Β΄ Λυκείου nothing is chosen by itself; the teacher writes what the group should do, or picks a section.
 
 ## Evidence
 
