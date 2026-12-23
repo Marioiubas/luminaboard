@@ -11,7 +11,9 @@ import { TURNS, makeTurn, sameSentence, turnShare } from '../shared/lang/latinTu
 import { ADJECTIVES, NOUNS, VERBS } from '../shared/lang/latinWords';
 import { Rand } from '../server/exam/kit';
 import { CADO_FAMILY, CLAUSES, DO_FAMILY, LATIN_STATEMENTS, MORE, ROLES } from '../server/exam/latin';
+import { LATIN_MORE } from '../server/exam/latinMore';
 import { KIN, LATIN_INTRO_OPEN, LATIN_LESSON_OPEN, LATIN_LESSON_TF, LESSON_NUMBERS, roman } from '../server/exam/latinTexts';
+import { coverage } from '../server/exam/coverage';
 import { EXAM_BANKS, examParts, examSections, isScope, makePaper, makeWork, markPaper, type ExamPaperMade } from '../server/exam/paper';
 
 const LATIN = 'C-2073';
@@ -218,4 +220,27 @@ test('a written form is recognised in every way it can be read', () => {
   assert.ok(what('capiendi').includes('capio: γερούνδιο, γενική'));
   assert.ok(what('melius').some((w) => /επίρρημα, συγκριτικός/.test(w)));
   for (const none of ['', 'xyz', 'constructor', 'puella puella']) assert.deepEqual(readForm(none), []);
+});
+
+test('every examined line has five questions, and nothing is asked twice', () => {
+  const rows = coverage().subjects.find((s) => s.id === LATIN && s.exam === 'national')!.parts.flatMap((p) => p.rows);
+  assert.deepEqual(rows.filter((r) => r.questions < 5).map((r) => r.line), []);
+  const roles = [...ROLES, ...CLAUSES, ...MORE].map((x) => `${x.at} ${x.s} ${x.w}`);
+  assert.deepEqual(roles.filter((x, i) => roles.indexOf(x) !== i), []);
+  const texts = LATIN_STATEMENTS.map((s) => s.text);
+  assert.deepEqual(texts.filter((x, i) => texts.indexOf(x) !== i), []);
+});
+
+test('the sentences of the later questions: every form exists, and is the one its answer names', () => {
+  // Checked by hand: words with one form, and four that are not in the tables.
+  const fixed = new Set('ne ad ab an non quid ut cum dum si ita tamen propter priusquam quoniam sicut velut etiamsi licet utrum num quominus nihil accedit impedit nesciebam anno'.split(' '));
+  for (const x of LATIN_MORE) for (const w of x.s.toLowerCase().match(/[a-z]+/g)!) assert.ok(fixed.has(w) || readForm(w).length, `${w} in ${x.s}`);
+  const named = [[/υποτακτική (ενεστώτα|παρατατικού|παρακειμένου|υπερσυντελίκου)/, 'υποτακτική'], [/προστακτική (ενεστώτα|μέλλοντα)/, 'προστακτική'], [/^(γενική|αφαιρετική|δοτική) /, '']] as const;
+  let seen = 0;
+  for (const x of LATIN_MORE.filter((y) => !y.w.includes(' ') && !fixed.has(y.w.toLowerCase()))) for (const [re, mood] of named) {
+    const m = re.exec(x.role); if (!m) continue;
+    seen++;
+    assert.ok(readForm(x.w).some((r) => r.what.includes(m[1]) && r.what.includes(mood)), `${x.w}: ${x.role}; ${readForm(x.w).map((r) => r.what).join(', ')}`);
+  }
+  assert.equal(seen, 12);
 });
