@@ -42,7 +42,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
           {m.why.map((w, i) => <li key={i}><b className="font-medium">{LETTERS[i]}.</b> {m.accents?.[i] ? <span className="font-medium">½ </span> : m.lines && !m.lines[i] && <span className="font-medium">✗ </span>}<RichText text={w} />{m.accents?.[i] && <span> ({tr('right letters, wrong accent or breathing: half the marks')})</span>}</li>)}
         </ul>
       )}
-      {m.how && <p className="overflow-x-auto text-[13px] leading-relaxed"><RichText text={m.how} /></p>}
+      {m.how && <p className="overflow-x-auto whitespace-pre-line text-[13px] leading-relaxed"><RichText text={m.how} /></p>}
       {m.criteria && (
         <div>
           <p className="font-medium">{tr('What the answer must have')}</p>

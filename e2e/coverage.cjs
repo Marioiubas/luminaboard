@@ -1,4 +1,4 @@
-// The public coverage table, in Greek on a phone: from the home page, a subject's lines, its gaps,
+// The public coverage table, in Greek on a phone: from the home page, a subject's lines, its thin lines,
 // and from a line straight into practice.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -36,11 +36,13 @@ const check = (name, ok, detail = '') => {
     check('each line of the decision, in its words', (await maths.locator('[data-row]').count()) === 22 && (await maths.locator('[data-gap]').count()) === 0);
     const language = p.locator('[data-subject="C-2074"]');
     await language.locator('summary').click();
-    check('a line with nothing says so', (await language.locator('[data-row]').count()) === 8 && /χωρίς ερωτήσεις/i.test(await language.innerText()));
+    check('every line of Modern Greek is covered', (await language.locator('[data-row]').count()) === 8 && (await language.locator('[data-gap]').count()) === 0);
     await maths.screenshot({ path: path.join(OUT, '2-maths.png') });
+    const all = await p.locator('[data-row]').count();
     await p.locator('[data-gaps]').check();
-    const left = await language.locator('[data-row]').count(), gaps = await language.locator('[data-gap]').count();
-    check('only the gaps', left < 8 && gaps === 2, `${left} lines, ${gaps} without questions`);
+    // Nothing is empty in the national exams; what is left are the lines with few questions.
+    const left = await language.locator('[data-row]').count(), gaps = await p.locator('[data-gap]').count(), few = await p.locator('[data-row]').count();
+    check('only the thin lines', left === 0 && /τουλάχιστον \d+ ερωτήσεις/.test(await language.innerText()) && gaps === 0 && few < all, `${few} of ${all} lines, ${gaps} without questions`);
     await p.locator('[data-gaps]').uncheck();
     check('the page doesn’t scroll sideways', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await maths.locator('[data-row]', { hasText: 'Παρ. 2.6' }).getByRole('link', { name: 'Εξάσκηση' }).click();

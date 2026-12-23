@@ -27,7 +27,7 @@ The decision only sets two groups of 50; the split follows the papers of 2025 an
 
 **Ancient Greek** has a whole paper of three parts, like the official one: Α 10 and Β 40 on one taught text (folded the second time), Γ 50 on an unseen text (translation 20, comprehension 10, forms 10, syntax 10).
 
-**Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 marks are for a person: [essays.md](essays.md).
+**Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 to 8 marks are for a person: [essays.md](essays.md).
 
 ## Marking
 

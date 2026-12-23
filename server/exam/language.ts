@@ -4,8 +4,9 @@
  * essay (30). The decision names the criteria; how the marks are shared among them is our own choice,
  * and the marking says so. The app marks only the true or false statements.
  */
-import { truth, written, type Criterion, type Made, type MadeQuestion, type Maker, type Rand } from './kit';
+import { choice, truth, written, type Criterion, type Made, type MadeQuestion, type Maker, type Rand } from './kit';
 import { ARTICLES, LITERARY, type Article, type Literary } from './languageTexts';
+import { PAIRS, type Pair } from './languagePairs';
 
 const at = (slug: string) => `language/${slug}`;
 const OURS = 'Η κατανομή των μονάδων στα κριτήρια είναι της εφαρμογής, όχι επίσημη.';
@@ -46,11 +47,43 @@ const essay = (a: Article): Made => written({
   how: `Τα παραδείγματα είναι ενδεικτικά: κάθε σχετική και αιτιολογημένη ιδέα μετρά. ${OURS}`,
 });
 
+const pairOf = (a: Article): Pair => PAIRS.find((p) => p.id === a.id)!;
+const second = (p: Pair): MadeQuestion['second'] => ({ kind: 'prose', title: p.title, source: 'Κείμενο γραμμένο για τις ερωτήσεις αυτές', text: p.paras.join('\n\n') });
+const PLACES = ['μόνο στο Κείμενο 1', 'μόνο στο Κείμενο 2', 'και στα δύο'];
+/** Which text says it. The app marks it. */
+function where(r: Rand, p: Pair): Made {
+  const ideas = r.mix(p.where);
+  return {
+    item: { at: at('compare'), marks: ideas.length, ask: 'Σε ποιο κείμενο βρίσκεται η κάθε ιδέα; Κάθε απάντηση μπορεί να χρησιμοποιηθεί περισσότερες φορές.', kind: 'match', left: ideas.map((i) => i[1]), right: PLACES },
+    key: { k: 'match', right: ideas.map((i) => (i[0] === 'both' ? 2 : i[0] - 1)) }, answer: '',
+    how: ideas.map(([, , one, two], i) => `${i + 1}. ${[one && `Κείμενο 1: «${one}»`, two && `Κείμενο 2: «${two}»`].filter(Boolean).join(' · ')}`).join('\n'),
+  };
+}
+const compare = (p: Pair): Made => written({ at: at('compare'), marks: 10, ask: p.compare.ask, typed: {}, criteria: p.compare.points, how: OURS });
+/** The same words said again: which one says something else (3), and one of the student's own (7). */
+const rephrase = (r: Rand, p: Pair): Made[] => [
+  choice(r, { at: at('transform'), marks: 3, ask: `Ποια από τις διατυπώσεις αλλάζει το νόημα της φράσης «${p.same.quote}»;`, options: p.same.options, how: p.same.how }),
+  { ...written({ at: at('transform'), marks: 7, ask: p.rewrite.ask, typed: {}, criteria: p.rewrite.points, how: `Μια δυνατή απάντηση: ${p.rewrite.example} ${OURS}` }), tied: true },
+];
+const recast = (p: Pair): Made => written({ at: at('transform'), marks: 10, ask: p.recast.ask, typed: { min: p.recast.min, max: p.recast.max }, criteria: p.recast.points, how: OURS });
+/** The second text goes with the questions that name it; beside it, the others say that they are about the first. */
+function texts(a: Article, items: Made[]): MadeQuestion {
+  if (!items.some((m) => /Κείμενο 2|δύο κείμενα/.test(m.item.ask))) return { reading: reading(a), items };
+  const named = (m: Made) => m.tied || /Κείμενο \d|δύο κείμενα|ποιο κείμενο/.test(m.item.ask);
+  return { reading: reading(a), second: second(pairOf(a)), items: items.map((m) => (named(m) ? m : { ...m, item: { ...m.item, ask: `(Κείμενο 1) ${m.item.ask}` } })) };
+}
+
+/** Β2 and Β3 of a paper: the text alone, or beside the second one. */
+function twoMore(r: Rand, a: Article): Made[] {
+  const p = pairOf(a);
+  return r.pick([() => [organise(a), means(a)], () => [organise(a), compare(p)], () => [means(a), compare(p)], () => [r.int(0, 1) ? organise(a) : means(a), ...rephrase(r, p)]])();
+}
+
 /** Α, Β and Δ of one paper are about the same article. */
 const articleOf = (r: Rand): Article => ARTICLES[r.paper ? (r.paper * 5 + Math.floor(r.paper / ARTICLES.length)) % ARTICLES.length : r.int(0, ARTICLES.length - 1)];
 export const LANGUAGE: Record<'Α' | 'Β' | 'Γ' | 'Δ', Maker[]> = {
   Α: [{ id: 'language-summary', marks: 20, at: [at('summary')], make: (r) => { const a = articleOf(r); return { reading: reading(a), items: [summary(a)] }; } }],
-  Β: [{ id: 'language-text', marks: 35, at: [at('understand'), at('organise'), at('means')], make: (r) => { const a = articleOf(r); return { reading: reading(a), items: [...understand(r, a), organise(a), means(a)] }; } }],
+  Β: [{ id: 'language-text', marks: 35, at: ['understand', 'organise', 'means', 'compare', 'transform'].map(at), make: (r) => { const a = articleOf(r); return texts(a, [...understand(r, a), ...twoMore(r, a)]); } }],
   Γ: [{ id: 'language-comment', marks: 15, at: [at('interpret')], make: (r) => comment(r.pick(LITERARY)) }],
   Δ: [{ id: 'language-essay', marks: 30, at: [at('essay')], make: (r) => { const a = articleOf(r); return { reading: reading(a), items: [essay(a)] }; } }],
 };
@@ -58,5 +91,10 @@ export const LANGUAGE: Record<'Α' | 'Β' | 'Γ' | 'Δ', Maker[]> = {
 const each = (slug: string, make: (r: Rand, a: Article) => Made[]) => ARTICLES.map((a) => ({ at: at(slug), make: (r: Rand): MadeQuestion => ({ reading: reading(a), items: make(r, a) }) }));
 export const LANGUAGE_SINGLES: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = [
   ...each('summary', (_, a) => [summary(a)]), ...each('understand', understand), ...each('organise', (_, a) => [organise(a)]), ...each('means', (_, a) => [means(a)]),
+  ...ARTICLES.flatMap((a) => [
+    { at: at('compare'), make: (r: Rand) => texts(a, [where(r, pairOf(a)), compare(pairOf(a))]) },
+    { at: at('transform'), make: (r: Rand) => texts(a, rephrase(r, pairOf(a))) },
+    { at: at('transform'), make: () => texts(a, [recast(pairOf(a))]) },
+  ]),
   ...LITERARY.map((t) => ({ at: at('interpret'), make: () => comment(t) })), ...each('essay', (_, a) => [essay(a)]),
 ];

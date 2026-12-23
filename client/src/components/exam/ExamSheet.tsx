@@ -216,7 +216,9 @@ export const ExamSheet: React.FC<{
           <span className="text-xs font-medium text-slate-500">{marksName(q.marks)}</span>
         </h2>
         {q.stem && <p className="mt-3 text-sm leading-relaxed"><RichText text={q.stem} /></p>}
+        {q.second && <h3 className="mt-4 text-sm font-semibold text-slate-700" lang="el">Κείμενο 1</h3>}
         {q.reading && <Reading reading={q.reading} before={questions.slice(0, n).find((x) => x.reading?.text === q.reading!.text)?.id} />}
+        {q.second && <><h3 className="mt-4 text-sm font-semibold text-slate-700" lang="el">Κείμενο 2</h3><Reading reading={q.second} /></>}
         {q.code && <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-5">{q.code}</pre>}
         <ol className="mt-1 divide-y divide-slate-100">
           {q.items.map((item) => (

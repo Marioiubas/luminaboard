@@ -129,7 +129,7 @@ function assemble(subjectId: string, subject: string, seed: number, scope: strin
       // In these subjects what a person marks is words, so it can be typed too.
       return { id: own, ...m.item, ...(m.key.k === 'written' && !m.item.typed && WORDS_ONLY.includes(subjectId) ? { typed: {} } : {}) };
     });
-    return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), ...(q.reading ? { reading: q.reading } : {}), items };
+    return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), ...(q.reading ? { reading: q.reading } : {}), ...(q.second ? { second: q.second } : {}), items };
   });
   const marks = questions.reduce((s, q) => s + q.marks, 0);
   const minutes = scope === 'full' ? NATIONAL_EXAMS.minutes : Math.max(5, Math.round((marks * NATIONAL_EXAMS.minutes) / 100));

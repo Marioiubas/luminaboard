@@ -60,6 +60,8 @@ export interface ExamQuestion {
   /** A program or a table that goes with it, in fixed-width letters. */
   code?: string;
   reading?: ExamReading;
+  /** A second text to set beside it: «Κείμενο 2». */
+  second?: ExamReading;
   items: ExamItem[];
 }
 
