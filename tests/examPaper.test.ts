@@ -230,3 +230,19 @@ test('reading numbers and intervals the way students write them', () => {
   assert.equal(sameSet('[1, 3]', [[1, 3, false, false]], true), true);
   assert.equal(readSet('όλα'), null);
 });
+
+test('a paper that was stored and read again gives the same marks, also for intervals that go to infinity', () => {
+  let open = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const p = makePaper('C-2355', seed)!, stored = JSON.parse(JSON.stringify(p)) as ExamPaperMade;
+    const answers: ExamAnswers = {};
+    for (const [id, { key }] of Object.entries(p.keys)) if (key.k === 'set') {
+      answers[id] = plainTeX(key.v.map(span).join(' ∪ '));
+      if (key.v.flat().some((x) => x === Infinity || x === -Infinity)) open++;
+    }
+    const res = markPaper(p, answers);
+    for (const id of Object.keys(answers)) { const m = res.marks.find((x) => x.id === id)!; assert.equal(m.got, m.max, `${seed} ${id} ${answers[id]}`); }
+    assert.deepEqual(markPaper(stored, answers), res);
+  }
+  assert.ok(open > 20);
+});

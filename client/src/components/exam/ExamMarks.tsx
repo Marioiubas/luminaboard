@@ -36,6 +36,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
       </p>
       {m.note === 'tests' && m.tests && <p>{tr('The program was right for {n} of {of} sets of values.', { n: m.tests[0], of: m.tests[1] })}</p>}
       {m.note === 'syntax' && <p>{tr('The program doesn’t run: there is a mistake in how a command is written.')}</p>}
+      {m.note === 'sampled' && <p>{tr('The app compared it with its own formula at many values of the variable and they agree. It has no algebraic proof that they are the same.')}</p>}
       {m.answer && <p className="overflow-x-auto"><span className="font-medium">{tr('Answer')}:</span> <RichText text={m.answer} /></p>}
       {m.why && (
         <ul className="space-y-1 text-[13px]">

@@ -135,3 +135,58 @@ test('names go with the retention, export has no links, deleting leaves nothing'
   assert.equal(store.paper(id), undefined);
   assert.deepEqual(store.list('ROOM1'), []);
 });
+
+test('two devices: for each question the answer written last stays', () => {
+  const { store, made, paper, pass } = setup();
+  const r = store.start(paper(), 'Μαρία', 'stu-1');
+  assert.ok('sheet' in r);
+  const now = () => store.byKey(paper(), r.sheet.id, r.sheet.key, same)!;
+  const [a, b] = made.view.questions[0].items.filter((i) => i.kind === 'number' || i.kind === 'formula').map((i) => i.id);
+  assert.ok(a && b);
+  const send = (edits: unknown) => store.keep(paper(), now(), undefined, edits);
+  send({ [a]: { v: '1', ago: 0 } });
+  pass(5 * MIN);
+  // The other device changes one answer. What the first wrote stays.
+  send({ [b]: { v: '2', ago: 1000 } });
+  assert.deepEqual(now().answers, { [a]: '1', [b]: '2' });
+  pass(MIN);
+  // The first was offline: what it wrote six minutes ago for b is older; an answer of now is newer.
+  send({ [b]: { v: 'old', ago: 5 * MIN }, [a]: { v: '3', ago: 0 } });
+  assert.deepEqual(now().answers, { [a]: '3', [b]: '2' });
+  // Rubbish changes nothing, and nobody writes in the future.
+  for (const e of [{ [a]: null }, { [a]: 'x' }, { [a]: {} }, { nonsense: { v: '9', ago: 0 } }, [], { __proto__: { [a]: { v: '9', ago: 0 } } }]) send(e);
+  assert.deepEqual(now().answers, { [a]: '3', [b]: '2' });
+  send({ [a]: { v: '4', ago: -1e12 } });
+  pass(1000);
+  send({ [a]: { v: '5', ago: 0 } });
+  // Clearing an answer is an answer.
+  send({ [b]: { v: '', ago: 0 } });
+  const handed = store.handIn(paper(), now(), undefined, { [b]: { v: 'older', ago: MIN } });
+  assert.deepEqual(handed.answers, { [a]: '5', [b]: '' });
+  assert.equal(store.keep(paper(), now(), undefined, { [a]: { v: '6', ago: 0 } }), false);
+});
+
+test('after the time an answer is not kept, and says so, until it is handed in late', () => {
+  const { store, made, paper, pass } = setup();
+  const r = store.start(paper(), 'Νίκος');
+  assert.ok('sheet' in r);
+  const id = made.view.questions[0].items.find((i) => i.kind === 'number')!.id;
+  pass(60 * MIN);
+  assert.equal(store.keep(paper(), r.sheet, undefined, { [id]: { v: '7', ago: 0 } }), false);
+  const handed = store.handIn(paper(), store.again(r.sheet), undefined, { [id]: { v: '7', ago: 0 } });
+  assert.deepEqual([handed.answers[id], handed.lateBy], ['7', 15]);
+});
+
+test('a marker’s other mark changes the class’s sections too', () => {
+  const { store, paper, view } = (() => { const s = setup('Α', 1); return s; })();
+  const r = store.start(paper(), 'Μαρία');
+  assert.ok('sheet' in r);
+  const p = paper().made;
+  const right = Object.fromEntries(Object.entries(p.keys).flatMap(([id, k]) => (k.key.k === 'truth' ? [[id, k.key.right.map(Number)]] : k.key.k === 'choice' ? [[id, k.key.right]] : [])));
+  store.handIn(paper(), r.sheet, right);
+  const by = Object.fromEntries(p.view.questions.flatMap((q) => q.items).map((i) => [i.id, i.marks]));
+  const many = p.view.questions.flatMap((q) => q.items).find((i) => Array.isArray(i.at))!;
+  store.mark(paper(), 1, view().sheets[0].id, { by: { ...by, [many.id]: many.marks - 5 }, done: true });
+  const got = store.sectionsOf('ROOM1')[0].sections.reduce((a, s) => a + s.got, 0);
+  assert.ok(Math.abs(got - (p.view.marks - 5)) < 0.1, `${got}`);
+});

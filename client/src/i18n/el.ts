@@ -4268,6 +4268,7 @@ export const el: Record<string, string> = {
   'The app couldn’t read it': 'Η εφαρμογή δεν μπόρεσε να το διαβάσει',
   'Marked by a person': 'Βαθμολογείται από άνθρωπο',
   'The program was right for {n} of {of} sets of values.': 'Το πρόγραμμα ήταν σωστό σε {n} από τις {of} δοκιμές.',
+  'The app compared it with its own formula at many values of the variable and they agree. It has no algebraic proof that they are the same.': 'Η εφαρμογή σύγκρινε τον τύπο με τον δικό της για πολλές τιμές της μεταβλητής και συμφωνούν. Δεν έχει αλγεβρική απόδειξη ότι είναι ίδιοι.',
   'The program doesn’t run: there is a mistake in how a command is written.': 'Το πρόγραμμα δεν εκτελείται: υπάρχει συντακτικό λάθος σε κάποια εντολή.',
   'What the answer must have': 'Τι πρέπει να έχει η απάντηση',
   'Marks for this answer': 'Μονάδες για την απάντηση',

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlarmClock, ArrowLeft, Loader2, Send } from 'lucide-react';
 import type { MySheet } from '@shared/exam/marking';
 import { sectionScores } from '@shared/exam/scores';
-import type { ExamAnswers } from '@shared/exam/types';
+import type { ExamAnswers, ExamEdits } from '@shared/exam/types';
 import { t as tr } from '../../i18n';
 import { studentProfile } from '../../utils/studentProfiles';
 import { StudentIdentity } from '../StudentIdentity';
@@ -14,9 +14,11 @@ import { MAIN, SIDE, api, clock } from './examApi';
 interface About { title: string; subject: string; minutes: number | null; marks: number; open: boolean }
 interface Ticket { sheetId: string; sheetKey: string }
 const KEEP_EVERY = 30_000;
-const readKept = (key: string): (Ticket & { answers?: ExamAnswers }) | null => {
+/** `pending`: when each answer the server does not have yet was written here. */
+type Kept = Ticket & { answers?: ExamAnswers; pending?: Record<string, number> };
+const readKept = (key: string): Kept | null => {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') as (Ticket & { answers?: ExamAnswers }) | null;
+    return JSON.parse(localStorage.getItem(key) ?? 'null') as Kept | null;
   } catch {
     return null; // start from the name
   }
@@ -37,21 +39,27 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
   const [now, setNow] = useState(Date.now());
   const ticket = useRef<Ticket | null>(null);
   const live = useRef<ExamAnswers>({});
-  const dirty = useRef(false);
+  const pending = useRef<Record<string, number>>({});
   const sending = useRef(false);
 
   const remember = useCallback((a: ExamAnswers) => {
-    try { localStorage.setItem(store, JSON.stringify({ ...ticket.current, answers: a })); } catch { /* the server has them */ }
+    try { localStorage.setItem(store, JSON.stringify({ ...ticket.current, answers: a, pending: pending.current })); } catch { /* the server has them */ }
   }, [store]);
-  const take = useCallback((s: MySheet, local?: ExamAnswers) => {
-    // What this browser has is at least as new as what the server got from it.
-    const a = s.handedAt ? s.answers : { ...s.answers, ...local };
+  /** The server's answers, with what was written here and has not reached it yet. */
+  const take = useCallback((s: MySheet) => {
+    if (s.handedAt) pending.current = {};
+    const a = { ...s.answers };
+    for (const id of Object.keys(pending.current)) if (id in live.current) a[id] = live.current[id];
     live.current = a;
     setAnswers(a);
     setSheet(s);
     setNow(Date.now());
   }, []);
   const mine = useCallback(<T,>(body?: unknown) => api<T>(`/api/exams/${encodeURIComponent(id)}/mine/${ticket.current!.sheetId}${q}`, body, { 'x-sheet-key': ticket.current!.sheetKey }), [id, q]);
+
+  const edits = (): ExamEdits => Object.fromEntries(Object.entries(pending.current).filter(([k]) => k in live.current).map(([k, at]) => [k, { v: live.current[k], ago: Math.max(0, Date.now() - at) }]));
+  /** Written again while it was being sent: it still has to go. */
+  const arrived = (sent: Record<string, number>) => { pending.current = Object.fromEntries(Object.entries(pending.current).filter(([k, at]) => sent[k] !== at)); };
 
   useEffect(() => {
     void (async () => {
@@ -61,8 +69,11 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
       const kept = readKept(store);
       if (!kept?.sheetId || !kept.sheetKey) return;
       ticket.current = { sheetId: kept.sheetId, sheetKey: kept.sheetKey };
+      live.current = kept.answers ?? {};
+      // Kept by an older version of this page, which did not note what had been sent.
+      pending.current = kept.pending ?? Object.fromEntries(Object.keys(live.current).map((k) => [k, Date.now()]));
       const s = await mine<{ sheet: MySheet }>();
-      if (s.ok) take(s.value.sheet, kept.answers);
+      if (s.ok) take(s.value.sheet);
       else if (s.status === 404) ticket.current = null;
       else setError(s.error);
     })();
@@ -78,6 +89,8 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     if (!r.ok) return setError(r.error);
     try { localStorage.setItem('luminaboard:student-name', clean); } catch { /* asked again next time */ }
     ticket.current = { sheetId: r.value.sheetId, sheetKey: r.value.sheetKey };
+    live.current = {};
+    pending.current = {};
     take(r.value.sheet);
     remember(live.current);
     window.scrollTo(0, 0);
@@ -91,11 +104,10 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     setBusy(true);
     setAsking(false);
     setError(null);
-    const r = await mine<{ sheet: MySheet }>({ handIn: true, answers: live.current });
+    const r = await mine<{ sheet: MySheet }>({ handIn: true, edits: edits() });
     sending.current = false;
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    dirty.current = false;
     take(r.value.sheet);
     remember(live.current);
     window.scrollTo(0, 0);
@@ -105,15 +117,26 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     if (!writing) return;
     const tick = window.setInterval(() => setNow(Date.now()), 500);
     const keep = window.setInterval(() => {
-      if (!dirty.current || sending.current) return;
-      dirty.current = false;
-      void mine({ answers: live.current }).then((r) => {
-        if (!r.ok) dirty.current = true;
-        setSaved(r.ok ? (dirty.current ? 'waiting' : 'yes') : 'no');
+      if (!Object.keys(pending.current).length || sending.current) return;
+      const sent = { ...pending.current };
+      void mine<{ kept: boolean; sheet: MySheet }>({ edits: edits() }).then((r) => {
+        if (sending.current) return;
+        if (r.ok) {
+          if (r.value.kept) arrived(sent);
+          take(r.value.sheet);
+          remember(live.current);
+        }
+        setSaved(r.ok ? (Object.keys(pending.current).length ? 'waiting' : 'yes') : 'no');
       });
     }, KEEP_EVERY);
-    return () => { window.clearInterval(tick); window.clearInterval(keep); };
-  }, [writing, mine]);
+    // Back from another tab or device: what was written there first.
+    const back = () => {
+      if (document.visibilityState !== 'visible' || sending.current) return;
+      void mine<{ sheet: MySheet }>().then((r) => { if (r.ok && !sending.current) { take(r.value.sheet); remember(live.current); } });
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => { window.clearInterval(tick); window.clearInterval(keep); document.removeEventListener('visibilitychange', back); };
+  }, [writing, mine, take, remember]);
   useEffect(() => { if (over) void handIn(); }, [over, handIn]);
 
   const count = sheet ? answered(sheet.view.questions, answers) : null;
@@ -161,7 +184,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         {sheet?.handedAt && !marked && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950" data-handed>{tr('Handed in. Your marks will be here when your teacher gives them.')}</p>}
         {sheet?.handedAt && (
           <button type="button" data-another className="text-sm font-medium text-indigo-700 hover:underline"
-            onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } ticket.current = null; live.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
+            onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } ticket.current = null; live.current = {}; pending.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
         )}
         {sheet && marked && (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" data-result>
@@ -172,7 +195,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         )}
         {sheet && (
           <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
-            onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); dirty.current = true; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
+            onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); pending.current = { ...pending.current, [item]: Date.now() }; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
             remarks={marked?.remarks}
             after={marked ? (item) => { const m = byId.get(item.id); const said = answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={marked.remarks?.[item.id] ?? []} />}<ItemResult m={m} given={marked.marks[item.id]} /></>; } : undefined} />
         )}

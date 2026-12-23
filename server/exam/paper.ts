@@ -214,7 +214,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(shownForms) } : {}) };
   switch (key.k) {
     case 'number': return whole(sameNumber(text, key.v, key.tol, item.unit));
-    case 'formula': return whole(sameFormula(text, key.src));
+    case 'formula': { const f = sameFormula(text, key.src); return { ...whole(f.same), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
     case 'set': return whole(sameSet(text, key.v, key.loose));
     case 'numbers': {
       const got = readNumbers(text);

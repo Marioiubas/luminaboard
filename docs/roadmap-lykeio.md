@@ -57,6 +57,31 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 - **32–35** a teacher of the subject has read the content.
 - **36** the coverage table is public and shows the gaps.
 
+## The review of 23 December 2026, and phases 37–44
+
+| Finding | Verdict | What happened |
+|---|---|---|
+| Marks by section ignored a changed mark | True, also for half credit on accents | Fixed, phase 37 |
+| Saving sends whole snapshots; an old device can overwrite newer answers | True | Fixed: saved per question |
+| A practice paper cannot be marked after an update | True | Fixed: sealed copy |
+| Formulas checked only at sample values look proved | True | Fixed: the mark says so |
+| (found while fixing the above) In class papers a right interval with an infinity, like [−1, +∞), got 0 | The stored paper lost the infinity | Fixed, also for papers already stored; sheets handed in before keep the mark they had |
+| No teacher has approved the questions | True, 0 of 10 subjects | Needs a person, phase 42 |
+| In-school exams of Α΄, Β΄ and Γ΄ have no questions | True, 18 subjects | Phase 38 |
+| Capacity on the live server is not measured | True; only rehearsed with 30 simulated students | Phase 43 |
+| Search in the teacher's files is by keyword; scans are not read | True | Phase 41 |
+
+| Phase | Builds | Needs first |
+|---|---|---|
+| **37 Marking** ✓ | the fixes above, at least five questions in every examined section, except in Φυσική and Πληροφορική (three) | |
+| **38 In-school exams** | the official form and scope for each class, then questions | the Ministry's current instructions, read before building |
+| **39 From experiment to exercise** | exercises whose answer the simulation works out | 27's engine |
+| **40 Greek conventions, common mistakes** | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
+| **41 Handwriting and scans** | reading photographed work, always confirmed by a person | real samples, with permission |
+| **42 Teachers read it** | a list per subject, approval recorded with date | a teacher per subject |
+| **43 Heavy use** | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
+| **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

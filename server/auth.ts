@@ -64,7 +64,7 @@ export function isSessionSecretConfigured(): boolean {
   return Boolean(process.env.SESSION_SECRET?.trim());
 }
 
-function getSigningSecret(): string {
+export function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured) return configured;
   if (process.env.NODE_ENV === 'production') {

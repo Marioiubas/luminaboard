@@ -79,10 +79,14 @@ export interface ExamPaperView {
   questions: ExamQuestion[];
   /** Changes when the questions do: an old paper is not marked with new answers. */
   rev: string;
+  /** Practice: the paper with its answers, which only the server can open. It marks a paper whose questions have changed since. */
+  sealed?: string;
 }
 
 export type ExamAnswer = string | number | Array<number | null>;
 export type ExamAnswers = Record<string, ExamAnswer>;
+/** Answers changed on one device, and how long ago in ms. Devices' clocks differ; how long ago does not. */
+export type ExamEdits = Record<string, { v: ExamAnswer; ago: number }>;
 
 export type ItemState = 'right' | 'part' | 'wrong' | 'blank' | 'hand';
 export interface ItemMark {
@@ -102,7 +106,8 @@ export interface ItemMark {
   accents?: boolean[];
   /** Why each statement holds or not. */
   why?: string[];
-  note?: 'unread' | 'syntax' | 'tests';
+  /** sampled: a formula that agrees with ours at every value tried, without a proof. */
+  note?: 'unread' | 'syntax' | 'tests' | 'sampled';
   tests?: [passed: number, total: number];
 }
 

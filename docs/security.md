@@ -88,6 +88,12 @@ class that draws together could send one.
   works. It finds the addresses and fields in the code, so a new one is not forgotten.
 - `e2e/run.cjs` fails any browser check in which the server refused one of the app's own messages.
 
+## Sealed practice papers
+
+A practice paper goes to the browser together with its answers, encrypted (`server/exam/sealed.ts`, AES-256-GCM), so that it can
+still be marked after the questions change. The browser cannot read or alter it. The key comes from `SESSION_SECRET`; a new
+secret only makes older copies unusable. Class papers do not use this: their answers stay on the server.
+
 ## Not covered yet
 
 - WebSocket messages other than quiz data are sent to students as before (for example classroom
