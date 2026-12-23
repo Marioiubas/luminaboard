@@ -50,8 +50,9 @@ const keysOf = (subject, seed, scope) => JSON.parse(execFileSync(process.execPat
   let p = await open('?tab=books', { viewport: { width: 1280, height: 900 } });
   await p.locator('[data-exam-link]').click();
   await p.waitForSelector('[data-start]');
-  check('the books tab leads to the exam page', (await p.locator('h1').first().textContent()).includes('Πανελλαδικές'));
-  check('ten subjects can be chosen', (await p.locator('[data-subject]').count()) === 10);
+  check('the books tab leads to the exam page', (await p.locator('h1').first().textContent()).includes('εξετάσεις'));
+  const inGroup = (name) => p.getByRole('group', { name }).locator('[data-subject]');
+  check('ten national subjects, and those of the school apart', (await inGroup('Πανελλαδικές').count()) === 10 && (await inGroup('Ενδοσχολικές εξετάσεις').allInnerTexts()).join('|') === 'Άλγεβρα, Α΄ Λυκείου|Άλγεβρα, Β΄ Λυκείου', (await p.locator('[data-subject]').allInnerTexts()).join('|'));
   await p.screenshot({ path: path.join(OUT, '1-choose.png') });
 
   // A part of economics, all right.
@@ -116,6 +117,22 @@ const keysOf = (subject, seed, scope) => JSON.parse(execFileSync(process.execPat
   await p.locator('[data-history] [data-section] button').first().click();
   await p.waitForSelector('[data-question]');
   check('a weak section opens practice on that section', !(await p.url()).includes('p=%CE%91') && /p=\d+/.test(p.url()), p.url());
+
+  // An exam inside the school: two hours, Θέματα 1 to 4, and who sets each. On a phone.
+  p = await open('?view=exam&id=A-2027&n=4&p=3', { viewport: { width: 375, height: 740 } });
+  await p.waitForSelector('[data-start]');
+  check('a school subject says its time and which parts come from the bank', /120 λεπτά.*Θέματα 2, 4/.test(await p.locator('[data-school-form]').innerText()) && (await p.locator('[data-scope]').inputValue()) === '3', await p.locator('[data-school-form]').innerText());
+  await p.screenshot({ path: path.join(OUT, '8-school-choose.png'), fullPage: true });
+  await p.locator('[data-start]').click();
+  await p.waitForSelector('[data-question]');
+  check('Θέμα 3 has half an hour of the two', /^(?:30:00|29:\d\d)$/.test(await p.locator('[data-clock]').innerText()) && /ΘΕΜΑ 3ο/.test(await p.locator('[data-question]').first().innerText()), await p.locator('[data-clock]').innerText());
+  await fill(p, keysOf('A-2027', 4, '3'));
+  check('the school paper doesn’t scroll sideways', await fits(p));
+  await p.screenshot({ path: path.join(OUT, '9-school-paper.png'), fullPage: true });
+  await p.locator('[data-hand-in]').click();
+  await p.locator('[data-confirm-hand-in]').click();
+  await p.waitForSelector('[data-result]');
+  check('and right answers get all of it', (await total(p)) === 25, String(await total(p)));
 
   // Informatics: a program is marked on hidden values. On a phone.
   p = await open('?view=exam&id=C-2079&n=7&p=%CE%93', { viewport: { width: 375, height: 740 } });

@@ -43,14 +43,14 @@ function byHand(subjectId: string): Map<string, number> {
 }
 
 function subjectOf(e: SyllabusEntry, id: string): CoverageSubject {
-  const exam = decisionOf(e).exam, national = exam === 'national';
+  const exam = decisionOf(e).exam;
   const subject = subjectById(id);
   const labs = (titles: Array<string | undefined>) => (subject ? labsForChapter(subject.grade, subject.area, titles).map((l) => l.id) : []);
-  const parts: Array<CoveragePart & { from: SyllabusPart | null }> = national && !e.books.length
+  const parts: Array<CoveragePart & { from: SyllabusPart | null }> = exam === 'national' && !e.books.length
     ? LANGUAGE_LINES.map(([heading, lines]) => ({ heading, rows: lines.map(row), labs: [], from: null }))
     : e.books.flatMap((b) => b.parts.map((p) => ({ heading: p.heading, rows: linesOf(p, b.parts).map(row), labs: labs([p.chapter, p.heading, ...p.lines]), from: p })));
-  const hand = national ? byHand(id) : new Map<string, number>();
-  const sections = national ? examSections(id) : [];
+  const hand = byHand(id);
+  const sections = examSections(id);
   for (const s of sections) {
     const line = placeLine(id, s.ref);
     // A question on the chapter as a whole goes to its line without a number, or to the first.
@@ -72,7 +72,7 @@ function subjectOf(e: SyllabusEntry, id: string): CoverageSubject {
   const total = (f: (x: CoverageRow) => number) => [...first.values()].reduce((a, x) => a + f(x), 0);
   return {
     id, name: e.name, exam, lines: rows.length, covered: rows.filter((x) => x.questions).length, questions: total((x) => x.questions), byHand: total((x) => x.byHand),
-    papers: national ? examParts(id) : [], labs: new Set(parts.flatMap((p) => p.labs)).size,
+    papers: examParts(id), labs: new Set(parts.flatMap((p) => p.labs)).size,
     parts: parts.map(({ heading, rows: rs, labs: ls }) => ({ heading, rows: rs, labs: ls })), checks: TEACHER_CHECKS.filter((c) => c.subjectId === id),
   };
 }

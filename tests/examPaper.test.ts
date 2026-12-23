@@ -1,15 +1,17 @@
 /** Exam papers: form, sections, what is hidden, marking. Whether the answers are true is in examTruth.test.ts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SYLLABUS, examPaperOf } from '../shared/curriculum/index';
-import { readNumber, readNumbers, readSet, sameNumber, sameSet } from '../shared/exam/answers';
+import { SYLLABUS, examFormOf, examPaperOf } from '../shared/curriculum/index';
+import { readNumber, readNumbers, readSet, sameFormula, sameNumber, sameSet } from '../shared/exam/answers';
 import { examPlace } from '../shared/exam/places';
 import { EXAM_SUBJECTS, type ExamAnswers } from '../shared/exam/types';
 import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064'];
+const SCHOOL = ['A-2027', 'B-2049'];
+const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
+const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
 
 /** What a student who knows everything writes. */
@@ -29,13 +31,14 @@ function rightAnswers(p: ExamPaperMade): ExamAnswers {
   return out;
 }
 
-test('every paper has the official form: four parts of 25, 180 minutes', () => {
+test('every paper has the official form: four parts of 25, 180 minutes, or 120 inside the school', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 150; seed++) {
     const p = makePaper(s, seed)!;
     assert.ok(p, `${s} ${seed}`);
-    assert.equal(p.view.minutes, 180);
+    assert.equal(p.view.minutes, SCHOOL.includes(s) ? 120 : 180);
+    assert.equal(p.view.minutes, examFormOf(s)!.minutes);
     assert.equal(p.view.marks, 100);
-    assert.deepEqual(p.view.questions.map((q) => q.id), ['Α', 'Β', 'Γ', 'Δ']);
+    assert.deepEqual(p.view.questions.map((q) => q.id), SCHOOL.includes(s) ? ['1', '2', '3', '4'] : ['Α', 'Β', 'Γ', 'Δ']);
     for (const q of p.view.questions) {
       assert.equal(q.marks, 25, `${s} ${seed} ${q.id}`);
       assert.equal(q.items.reduce((a, i) => a + i.marks, 0), 25, `${s} ${seed} ${q.id}`);
@@ -58,6 +61,8 @@ test('every paper has the official form: four parts of 25, 180 minutes', () => {
   assert.deepEqual(items('C-2360', 'Β'), [6, 2, 4, 2, 4, 2, 5]);
   assert.deepEqual(items('C-2064', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2064', 'Β'), [6, 5, 7, 7]);
+  // Five closed questions for 10 marks and one proof for 15: ΥΑ 102474/Δ2/2021.
+  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), [10, 15], s);
 });
 
 test('everything asked is in this year’s decision', () => {
@@ -66,7 +71,7 @@ test('everything asked is in this year’s decision', () => {
     assert.ok(examPaperOf(s), s);
     const refs = [...bank.statements.map((x) => x.at), ...bank.singles.map((x) => x.at), ...Object.values(bank.parts).flat().flatMap((m) => m.at)];
     for (const ref of new Set(refs)) assert.ok(examPlace(s, ref), `${s}: ${ref} is not named by the decision`);
-    for (const p of ['Α', 'Β', 'Γ', 'Δ'] as const) for (const m of bank.parts[p] ?? []) for (let seed = 1; seed <= 40; seed++) {
+    for (const p of partsOf(s)) for (const m of bank.parts[p as keyof typeof bank.parts] ?? []) for (let seed = 1; seed <= 40; seed++) {
       for (const i of makePaper(s, seed, p)!.view.questions[0].items) for (const at of [i.at].flat()) assert.ok(examPlace(s, at), at);
       assert.equal(m.marks, examPaperOf(s)!.parts.find((x) => x.id === p)!.marks);
     }
@@ -133,7 +138,7 @@ test('wrong, empty and unreadable answers', () => {
       const { key } = p.keys[i.id];
       if (key.k === 'choice') wrong[i.id] = (key.right + 1) % i.options!.length;
       else if (key.k === 'truth') wrong[i.id] = key.right.map((x) => Number(!x));
-      else if (key.k === 'number') wrong[i.id] = String(key.v * 1.2 + 1);
+      else if (key.k === 'number') wrong[i.id] = String(key.v + Math.abs(key.v) * 0.2 + 1);
       else if (key.k === 'numbers') wrong[i.id] = [key.v[0] + 1, ...key.v.slice(1)].join(' ');
       else if (key.k === 'formula') wrong[i.id] = `${key.src}+1`;
       else if (key.k === 'set') wrong[i.id] = '(1000, 1001)';
@@ -175,12 +180,14 @@ test('the same number gives the same paper; a part alone is the part in the whol
   for (const s of SUBJECTS) {
     assert.deepEqual(makePaper(s, 77), makePaper(s, 77));
     assert.notEqual(makePaper(s, 77)!.view.rev, makePaper(s, 78)!.view.rev);
-    assert.deepEqual(makePaper(s, 77, 'Γ')!.view.questions[0], makePaper(s, 77)!.view.questions[2]);
-    assert.equal(makePaper(s, 77, 'Γ')!.view.minutes, 45);
+    assert.deepEqual(makePaper(s, 77, partsOf(s)[2])!.view.questions[0], makePaper(s, 77)!.view.questions[2]);
+    assert.equal(makePaper(s, 77, partsOf(s)[2])!.view.minutes, SCHOOL.includes(s) ? 30 : 45);
   }
   // Different numbers give different papers, not three of them in turn.
   for (const s of SUBJECTS) assert.ok(new Set(Array.from({ length: 40 }, (_, i) => makePaper(s, i + 1)!.view.rev)).size === 40);
-  assert.equal(makePaper('B-2049', 1), null, 'no questions for this subject');
+  assert.equal(makePaper('A-2019', 1), null, 'no questions for this subject');
+  assert.equal(makePaper('B-2049', 1, 'Β'), null, 'its parts are 1 to 4');
+  assert.equal(makePaper('C-2355', 1, '2'), null);
   assert.equal(makePaper('C-2355', 0), null);
   assert.equal(makePaper('C-2355', 1.5), null);
   assert.equal(makePaper('C-2355', 1, '2433/3.2'), null);
@@ -229,6 +236,12 @@ test('reading numbers and intervals the way students write them', () => {
   assert.equal(sameSet('[1, 3]', [[1, 3, false, false]], false), false);
   assert.equal(sameSet('[1, 3]', [[1, 3, false, false]], true), true);
   assert.equal(readSet('όλα'), null);
+  // A Greek keyboard, and other letters than x.
+  assert.deepEqual(readSet('χ > 2'), [[2, Infinity, false, false]]);
+  assert.deepEqual(readSet('-1 < λ < 3'), [[-1, 3, false, false]]);
+  assert.deepEqual(readSet('λ ∈ (-1; 3)'), [[-1, 3, false, false]]);
+  for (const [t, want] of [['χ+2', 'x+2'], ['f(χ) = 3χ^2', '3*x^2'], ['3ημχ', '3*sin(x)'], ['5v-9', '5*ν-9'], ['\\frac{1}{\\lambda+2}', '1/(λ+2)'], ['Χ+2', 'x+2']] as const) assert.equal(sameFormula(t, want).same, true, t);
+  assert.equal(sameFormula('χ+3', 'x+2').same, false);
 });
 
 test('a paper that was stored and read again gives the same marks, also for intervals that go to infinity', () => {

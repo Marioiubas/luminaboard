@@ -51,7 +51,7 @@ const BooksTab: React.FC<{ onCreatedRoom: (code: string, token: string) => void;
       </div>
       <a href="/?view=exam" data-exam-link className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 hover:border-indigo-400">
         <AlarmClock className="h-5 w-5 flex-shrink-0 text-indigo-700" />
-        <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">{tr('Exam practice')}</b><span className="block text-xs text-slate-700">{tr('Timed papers in the form of the Πανελλαδικές, marked at once, with your weak sections.')}</span></span>
+        <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">{tr('Exam practice')}</b><span className="block text-xs text-slate-700">{tr('Timed papers in the form of the official exams, marked at once, with your weak sections.')}</span></span>
         <ArrowRight className="h-4 w-4 flex-shrink-0 text-indigo-700" />
       </a>
       <a href="/?view=tutor" data-tutor-link className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 hover:border-indigo-400">

@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Copy, Loader2, Plus, X } from 'lucide-react';
-import { subjectById, subjectTitle } from '@shared/books';
-import { NATIONAL_EXAMS } from '@shared/curriculum';
 import type { ClassPaper, FinalMark } from '@shared/exam/marking';
 import { itemMarks } from '@shared/exam/marking';
 import { addScores, sectionScores } from '@shared/exam/scores';
@@ -14,11 +12,11 @@ import { SectionTable, num } from './ExamMarks';
 import { MarkingDesk } from './MarkingDesk';
 import { ScopeOptions, firstScope } from './ScopeOptions';
 import { MAIN, SIDE, api } from './examApi';
+import { examGroups, examSubjectName as nameOf, onceEach } from './subjects';
 
 interface SubjectRow { id: string; parts: string[]; sections: Array<ExamPlace & { questions: number }> }
 const LINK = 'text-xs font-semibold text-indigo-700 hover:underline';
 const FIELD = 'mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal';
-const nameOf = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
 
 const CopyLink: React.FC<{ url: string; label: string; id: string }> = ({ url, label, id }) => {
   const [done, setDone] = useState(false);
@@ -59,8 +57,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
     void load();
     void api<{ subjects: SubjectRow[] }>('/api/exam/subjects').then((r) => {
       if (!r.ok) return;
-      const examOf = (id: string) => NATIONAL_EXAMS.subjects.find((x) => x.subjects.includes(id))?.name ?? id;
-      const once = r.value.subjects.filter((s, i, all) => all.findIndex((x) => examOf(x.id) === examOf(s.id)) === i);
+      const once = onceEach(r.value.subjects);
       setRows(once);
       const like = once.find((s) => subject && nameOf(s.id).slice(0, 5).toLowerCase() === subject.slice(0, 5).toLowerCase());
       setForm((f) => (f.subject ? f : { ...f, subject: (like ?? once[0])?.id || '', scope: firstScope(like ?? once[0]) }));
@@ -123,7 +120,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium">{tr('Subject')}
-                  <select value={form.subject} data-new-subject onChange={(e) => setForm({ ...form, subject: e.target.value, scope: firstScope(rows.find((r) => r.id === e.target.value)) })} className={FIELD}>{rows.map((r) => <option key={r.id} value={r.id}>{nameOf(r.id)}</option>)}</select>
+                  <select value={form.subject} data-new-subject onChange={(e) => setForm({ ...form, subject: e.target.value, scope: firstScope(rows.find((r) => r.id === e.target.value)) })} className={FIELD}>{examGroups(rows).map((g) => <optgroup key={g.title} label={g.title}>{g.rows.map((r) => <option key={r.id} value={r.id}>{nameOf(r.id)}</option>)}</optgroup>)}</select>
                 </label>
                 <label className="text-sm font-medium">{tr('What to write')}
                   <select value={form.scope} data-new-scope onChange={(e) => setForm({ ...form, scope: e.target.value })} className={FIELD}>
@@ -144,7 +141,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
           {view === 'list' && !paper && (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="min-w-0 flex-1 basis-60 text-sm text-slate-600">{tr('Give the class a paper in the form of the national exams. The app marks what it can work out; you mark the rest.')}</p>
+                <p className="min-w-0 flex-1 basis-60 text-sm text-slate-600">{tr('Give the class a paper in the form of the official exam. The app marks what it can work out; you mark the rest.')}</p>
                 <button type="button" data-new onClick={() => setView('new')} className={MAIN}><Plus className="h-4 w-4" />{tr('New paper')}</button>
               </div>
               {!papers && !error && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{tr('Loading…')}</p>}

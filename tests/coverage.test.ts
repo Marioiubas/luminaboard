@@ -26,7 +26,7 @@ test('every subject and every line of the decisions is there', () => {
 });
 
 test('every question is counted on one line, and only there', () => {
-  for (const s of national) {
+  for (const s of table.subjects.filter((x) => x.id in EXAM_BANKS)) {
     const rows = s.parts.flatMap((p) => p.rows);
     assert.equal(s.questions, examSections(s.id).reduce((a, x) => a + x.questions, 0), s.name);
     assert.equal([...new Map(rows.map((r) => [r.line, r.questions])).values()].reduce((a, q) => a + q, 0), s.questions, 'a line named twice counts once');
@@ -43,8 +43,14 @@ test('every question is counted on one line, and only there', () => {
   // A whole paper in Ancient Greek has three parts.
   assert.deepEqual([of('C-2062').papers, of('C-2073').papers, of('C-2069').papers], [['Α', 'Β', 'Γ'], ['Α', 'Β', 'Γ', 'Δ'], ['Α', 'Β', 'Γ', 'Δ']]);
   assert.ok(of('C-2074').byHand > of('C-2074').questions / 2 && of('C-2358').byHand < of('C-2358').questions);
-  // In-school exams have no questions of their own yet.
-  assert.ok(table.subjects.filter((s) => s.exam === 'school').every((s) => !s.questions && !s.papers.length));
+  // The exams inside the school get their questions subject by subject; the rest say they have none.
+  const school = table.subjects.filter((s) => s.exam === 'school');
+  assert.equal(school.length, 18);
+  for (const s of school) {
+    if (s.id in EXAM_BANKS) assert.deepEqual([s.covered, s.papers], [s.lines, ['1', '2', '3', '4']], s.name);
+    else assert.ok(!s.questions && !s.covered && !s.papers.length, s.name);
+  }
+  assert.deepEqual(school.filter((s) => s.questions).map((s) => s.id).sort(), ['A-2027', 'B-2049']);
 });
 
 test('a paper can be made for every section that has questions', () => {

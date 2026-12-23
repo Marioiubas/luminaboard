@@ -1,10 +1,11 @@
 /** Finds a place such as `2433/2.6` in the decision that sets what is examined this year. */
-import { SYLLABUS } from '../curriculum/index';
+import { SYLLABUS, examDecisionOf } from '../curriculum/index';
 
 export interface ExamPlace { ref: string; bookId: string; section: string; title: string; chapter: string | null; chapterTitle: string }
 
-const EXAM_DECISION = SYLLABUS.decisions.filter((d) => d.exam === 'national').sort((a, b) => b.examYear - a.examYear)[0];
-const clean = (s: string) => s.replace(/^(?:Παρ\.|Κεφάλαιο)\s*/i, '').replace(/^[\d.]+[.:]?\s*/, '').replace(/\s*\((?:χωρίς|εκτός|έως|μόνο|θα |Από )[\s\S]*$/i, '').replace(/[.\s]+$/, '');
+/** What the subject's own exam covers: the national and the school's exams are never mixed. */
+const entriesOf = (subjectId: string) => { const d = examDecisionOf(subjectId); return d ? SYLLABUS.entries.filter((e) => e.decision === d.id && e.subjects.includes(subjectId)) : []; };
+const clean = (s: string) => s.replace(/^(?:Παρ\.|Κεφάλαιο|Ενότητα)\s*/i, '').replace(/^(?:[Α-Ω]\.)?[\d.]+[.:]?\s*/, '').replace(/\s*\((?:χωρίς|εκτός|έως|μόνο|θα |Από )[\s\S]*$/i, '').replace(/[.\s]+$/, '');
 
 /** Latin has no numbered paragraphs: the decision names each point of grammar. In its order; `latin/bos` is a place. */
 export const LATIN_POINTS: Record<string, string> = {
@@ -52,7 +53,7 @@ const GREEK_GRAMMAR = '283', GREEK_UNITS = '5486', GREEK_BOOK = '2398', GREEK_FI
 /** In the order they are shown: the taught texts, the unseen text, the Gymnasium, the units, the introductions. */
 export const GREEK_ORDER: string[] = [...Object.keys(TAUGHT).map((k) => `greek/${k}`), 'greek/text', ...Object.keys(GYMNASIUM).map((k) => `greek/${k}`), ...Array.from({ length: 21 }, (_, i) => `${GREEK_UNITS}/${i + 1}`), ...Object.keys(INTROS).map((k) => `greek/${k}`)];
 function greekPlace(subjectId: string, ref: string, slug: string): Found | null {
-  const books = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books);
+  const books = entriesOf(subjectId).flatMap((e) => e.books);
   const own = (starts: string) => { const p = books.find((b) => b.id.startsWith(starts))?.parts[0]; return p && (p.lines[0] ?? p.heading); };
   const unseen = own('none:ΑΔΙΔΑΚΤΟ'), taught = own('none:Αρχαία Ελληνική Γλώσσα');
   if (slug === 'text') return unseen ? { line: unseen, place: { ref, bookId: GREEK_GRAMMAR, section: '', title: 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', chapter: null, chapterTitle: 'Αδίδακτο κείμενο' } } : null;
@@ -117,30 +118,29 @@ function find(subjectId: string, ref: string): Found | null {
   if (bookId === 'latin') {
     if (Object.hasOwn(LATIN_READING, section ?? '')) {
       const [starts, title, book, chapterTitle] = LATIN_READING[section];
-      const found = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books).filter((b) => b.id === book).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
+      const found = entriesOf(subjectId).flatMap((e) => e.books).filter((b) => b.id === book).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
       return found ? { line: found, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
     }
     const line = Object.hasOwn(LATIN_POINTS, section) ? LATIN_POINTS[section] : null;
-    const named = line && SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
+    const named = line && entriesOf(subjectId).some((e) => e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
     return named ? { line, place: { ref, bookId: LATIN_BOOK, section: '', title: LATIN_TITLES[section] ?? line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } } : null;
   }
   if (bookId === 'language') {
     if (!Object.hasOwn(LANGUAGE, section ?? '')) return null;
     const [says, title, book, chapterTitle] = LANGUAGE[section];
-    const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.notes?.some((l) => l.includes(says)));
+    const named = entriesOf(subjectId).some((e) => e.notes?.some((l) => l.includes(says)));
     return named ? { line: says, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'history') {
     if (!Object.hasOwn(HISTORY, section ?? '')) return null;
     const [line, title, chapterTitle] = HISTORY[section];
-    const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.id === HISTORY_BOOK && b.parts.some((p) => p.lines.includes(line))));
+    const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === HISTORY_BOOK && b.parts.some((p) => p.lines.includes(line))));
     return named ? { line, place: { ref, bookId: HISTORY_BOOK, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;
-  const starts = new RegExp(`^(?:(?:Παρ\\.|Κεφάλαιο)\\s*)?${section.replace(/\./g, '\\.')}(?:[.:]\\s|\\s)`);
-  for (const e of SYLLABUS.entries) {
-    if (e.decision !== EXAM_DECISION?.id || !e.subjects.includes(subjectId)) continue;
+  const starts = new RegExp(`^(?:(?:Παρ\\.|Κεφάλαιο|Ενότητα)\\s*)?${section.replace(/\./g, '\\.')}(?:[.:]\\s|\\s)`);
+  for (const e of entriesOf(subjectId)) {
     for (const p of e.books.find((b) => b.id === bookId)?.parts ?? []) {
       // This book has numbered units, each a chapter of its own.
       const named = bookId === GREEK_UNITS && p.chapter ? /^Ενότητα (\d+) : ([\s\S]*)$/.exec(p.chapter) : null;

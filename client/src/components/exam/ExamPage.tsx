@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlarmClock, ArrowLeft, Loader2, Printer, Send } from 'lucide-react';
-import { subjectById, subjectTitle } from '@shared/books';
-import { NATIONAL_EXAMS } from '@shared/curriculum';
+import { NATIONAL_EXAMS, SCHOOL_EXAMS, examFormOf, schoolPaperOf } from '@shared/curriculum';
 import { placeName, type ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
 import type { Remark } from '@shared/exam/essay';
@@ -12,20 +11,19 @@ import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { ScopeOptions, firstScope, hasWhole, partMarks } from './ScopeOptions';
 import { MAIN, SIDE, api, clock } from './examApi';
+import { examGroups, examOf, examSubjectName as subjectName, isPaper, isPart, onceEach } from './subjects';
 import { clearLog, dropSitting, loadLog, loadSitting, saveLog, saveSitting, type Sitting } from './examStore';
 
 type Section = ExamPlace & { questions: number };
 interface SubjectRow { id: string; parts: string[]; sections: Section[] }
 /** A section with only a line or two about it makes no exercise of its own. */
 const ENOUGH = 2;
-const PARTS = ['Α', 'Β', 'Γ', 'Δ'];
 const scopeName = (p: Pick<ExamPaperView, 'scope'>, sections?: Section[]): string => {
   if (p.scope === 'full') return tr('Whole paper');
-  if (PARTS.includes(p.scope)) return tr('Part {id}', { id: p.scope });
+  if (isPart(p.scope)) return tr('Part {id}', { id: p.scope });
   const s = sections?.find((x) => x.ref === p.scope);
   return s ? placeName(s) : tr('One section');
 };
-const subjectName = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
 const address = (subject?: string, seed?: number, scope?: string) => `/?view=exam${subject ? `&id=${subject}` : ''}${seed ? `&n=${seed}` : ''}${scope && scope !== 'full' ? `&p=${encodeURIComponent(scope)}` : ''}`;
 
 /* ---------- Choosing ---------- */
@@ -36,11 +34,11 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
   const [seed, setSeed] = useState(given.seed ? String(given.seed) : '');
   const row = rows.find((r) => r.id === subject) ?? rows[0];
   const sections = row.sections.filter((s) => s.questions >= ENOUGH);
-  const form = NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(row.id));
+  const form = examFormOf(row.id);
+  const national = NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(row.id)), school = national ? undefined : schoolPaperOf(row.id);
   const known = (scope === 'full' ? hasWhole(row) : row.parts.includes(scope) || sections.some((s) => s.ref === scope)) ? scope : firstScope(row);
-  const marks = known === 'full' ? 100 : PARTS.includes(known) ? partMarks(row.id, known) : 0;
-  const minutes = Math.round((marks * NATIONAL_EXAMS.minutes) / 100);
-  const others = NATIONAL_EXAMS.subjects.filter((s) => !s.subjects.some((id) => rows.some((r) => r.id === id)));
+  const marks = known === 'full' ? 100 : isPart(known) ? partMarks(row.id, known) : 0;
+  const minutes = Math.round((marks * (form?.minutes ?? 180)) / 100);
   const log = loadLog().filter((r) => r.subjectId === row.id);
   const [, again] = useState(0);
   const weak = addScores(log.slice(0, 10).map((r) => r.sections));
@@ -48,14 +46,21 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
   return (
     <div className="space-y-5">
       <div>
-        <p className="max-w-3xl text-sm text-slate-600">{tr('Papers in the form of the national exams, with new numbers each time. The app has worked out every answer it marks. Proofs and explanations are marked by a person, with criteria.')}</p>
+        <p className="max-w-3xl text-sm text-slate-600">{tr('Papers in the form of the official exam, with new numbers each time. The app has worked out every answer it marks. Proofs and explanations are marked by a person, with criteria.')}</p>
         {getLang() !== 'el' && <p className="mt-1 text-sm text-slate-600">{tr('The questions are in Greek, as in the exam.')}</p>}
       </div>
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr('Subject')}>
-          {rows.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={r.id === row.id} data-subject={r.id} onClick={() => { onSubject(r.id); setScope(firstScope(r)); }}
-              className={`h-10 rounded-lg border px-3.5 text-sm font-medium ${r.id === row.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{subjectName(r.id)}</button>
+        <div className="space-y-3" role="radiogroup" aria-label={tr('Subject')}>
+          {examGroups(rows).map((g) => (
+            <div key={g.title} role="group" aria-label={g.title}>
+              <p className="mb-1.5 text-xs font-medium text-slate-600">{g.title}</p>
+              <div className="flex flex-wrap gap-2">
+                {g.rows.map((r) => (
+                  <button key={r.id} type="button" role="radio" aria-checked={r.id === row.id} data-subject={r.id} onClick={() => { onSubject(r.id); setScope(firstScope(r)); }}
+                    className={`h-10 rounded-lg border px-3.5 text-sm font-medium ${r.id === row.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{subjectName(r.id)}</button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -80,7 +85,13 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
         <button type="button" disabled={busy} data-start onClick={() => onStart({ seed: Number(seed) || 1 + Math.floor(Math.random() * 999_998), scope: known, timed })} className={MAIN}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Start')}
         </button>
-        {form && <p className="text-xs text-slate-500">{tr('National exam {year}: {day}, {time}.', { year: String(NATIONAL_EXAMS.examYear), day: day(`${form.date}T12:00:00`), time: NATIONAL_EXAMS.start })} {form.notes ?? ''}</p>}
+        {national && <p className="text-xs text-slate-500">{tr('National exam {year}: {day}, {time}.', { year: String(NATIONAL_EXAMS.examYear), day: day(`${national.date}T12:00:00`), time: NATIONAL_EXAMS.start })} {national.notes ?? ''}</p>}
+        {school && (
+          <p className="text-xs text-slate-600" data-school-form>
+            {tr('Exam inside the school, {n} minutes. The ministry’s question bank gives parts {bank}; the teachers of the class set the rest.', { n: String(school.minutes), bank: school.bank.join(', ') })} {school.notes ?? ''}{' '}
+            <a href={SCHOOL_EXAMS.form.url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">{SCHOOL_EXAMS.form.ref}</a>
+          </p>
+        )}
       </section>
       {log.length > 0 && (
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" data-history>
@@ -100,14 +111,7 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
           <p className="text-xs text-slate-500">{tr('Kept only in this browser.')}</p>
         </section>
       )}
-      {others.length > 0 && (
-        <details className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm sm:px-5">
-          <summary className="cursor-pointer font-medium">{tr('Subjects without questions yet')}</summary>
-          <ul className="mt-2 space-y-1 text-slate-700">
-            {others.map((s) => <li key={s.name}><b className="font-medium">{s.name}</b>: {day(`${s.date}T12:00:00`)}, {s.parts.map((p) => `${p.id} ${p.marks}`).join(' · ')}</li>)}
-          </ul>
-        </details>
-      )}
+      <p className="text-sm"><a href="/?view=coverage" className="font-semibold text-indigo-700 hover:underline">{tr('What we cover and what is missing')}</a></p>
     </div>
   );
 };
@@ -136,8 +140,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const r = await api<{ subjects: SubjectRow[] }>('/api/exam/subjects');
     if (!r.ok) return setFailed(r.error);
     // Two books, one exam: the subject is listed once, and a link to either book finds it.
-    const examOf = (id: string) => NATIONAL_EXAMS.subjects.find((x) => x.subjects.includes(id))?.name ?? id;
-    const once = r.value.subjects.filter((s, i, all) => all.findIndex((x) => examOf(x.id) === examOf(s.id)) === i);
+    const once = onceEach(r.value.subjects);
     setSubject((id) => once.find((s) => examOf(s.id) === examOf(id))?.id ?? once[0]?.id ?? '');
     setRows(once);
   }, []);
@@ -300,7 +303,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {sitting && <p className="text-xs text-slate-500">{tr('Questions made by the app, not official exam questions.')}</p>}
         {sitting && (
           <ExamSheet
-            questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
+            questions={sitting.paper.questions} paper={isPaper(sitting.paper.scope)} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
             remarks={remarks}
             after={done ? (item) => { const m = byId.get(item.id); const said = sitting.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={remarks[item.id] ?? []} ask={sitting.paper.subjectId === 'C-2074' && !remarks[item.id] ? () => askRemarks(item.id, said) : undefined} askLabel={tr('Remarks from Lumina')} />}<ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} /></>; } : undefined}

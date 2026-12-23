@@ -23,6 +23,8 @@ const checkedByUs = (id: string): string => ({
   'C-2073': tr('The forms come from rules and were compared with an outside Latin tool. The lessons are not shown here: students open their book.'),
   'C-2062': tr('The forms come from rules. For part of the words they were compared with an outside dictionary. The taught texts come from a scholarly edition.'),
   'C-2074': tr('The literary texts were compared with Greek Wikisource. The articles are our own.'),
+  'A-2027': tr('A second method, written apart, solves the exercises again.'),
+  'B-2049': tr('A second method, written apart, solves the exercises again.'),
   'C-2069': tr('The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.'),
 })[id] ?? '';
 
@@ -32,29 +34,31 @@ const Mark: React.FC<{ row: CoverageRow }> = ({ row }) => !row.questions
 
 const Subject: React.FC<{ s: CoverageSubject; open: boolean; gaps: boolean }> = ({ s, open, gaps }) => {
   const national = s.exam === 'national';
-  const parts = s.parts.map((p) => ({ ...p, rows: gaps && national ? p.rows.filter((r) => r.questions < FEW) : p.rows })).filter((p) => p.rows.length);
+  /** The exams inside the school get their questions subject by subject. */
+  const counted = national || s.questions > 0;
+  const parts = s.parts.map((p) => ({ ...p, rows: gaps && counted ? p.rows.filter((r) => r.questions < FEW) : p.rows })).filter((p) => p.rows.length);
   return (
     <details open={open} data-subject={s.id} className="group rounded-2xl border border-slate-200 bg-white">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5">
         <span className="min-w-0 flex-1 basis-56">
           <b className="block text-base text-slate-900">{s.name}{!national && <span className="font-normal text-slate-600"> · {grade(s.id)}</span>}</b>
           <span className="block text-sm text-slate-700" data-summary>
-            {national
+            {counted
               ? s.questions ? tr('{covered} of {lines} lines have questions', { covered: String(s.covered), lines: String(s.lines) }) : tr('No questions yet, {lines} lines', { lines: String(s.lines) })
               : tn(s.lines, '{n} line, no questions', '{n} lines, no questions')}
             {s.labs > 0 && ` · ${tn(s.labs, '{n} experiment', '{n} experiments')}`}
           </span>
         </span>
-        {national && (
+        {counted && (
           <span className="h-2 w-28 overflow-hidden rounded-full bg-slate-200" aria-hidden>
             <span className="block h-full bg-indigo-600" style={{ width: `${(100 * s.covered) / s.lines}%` }} />
           </span>
         )}
       </summary>
       <div className="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
-        {national && (
+        {counted && (
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
-            <li>{!s.papers.length ? tr('Practice papers: none.') : s.papers.length === examPaperOf(s.id)?.parts.length ? tr('Practice papers: whole, with parts Α to {last}.', { last: s.papers.at(-1)! }) : tr('Practice papers: only part {parts}. We have no questions for the others.', { parts: s.papers.join(', ') })}</li>
+            <li>{!s.papers.length ? tr('Practice papers: none.') : s.papers.length === examPaperOf(s.id)?.parts.length ? tr('Practice papers: whole, with parts {first} to {last}.', { first: s.papers[0], last: s.papers.at(-1)! }) : tr('Practice papers: only part {parts}. We have no questions for the others.', { parts: s.papers.join(', ') })}</li>
             {s.questions > 0 && <li>{tn(s.questions, '{n} kind of question', '{n} kinds of question')}{s.byHand > 0 && `, ${tr('{n} of them marked only by a person', { n: String(s.byHand) })}`}.</li>}
             {checkedByUs(s.id) && s.questions > 0 && <li>{checkedByUs(s.id)}</li>}
             {s.questions > 0 && (s.checks.length
@@ -74,7 +78,7 @@ const Subject: React.FC<{ s: CoverageSubject; open: boolean; gaps: boolean }> = 
               {p.rows.map((r, j) => (
                 <li key={j} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2" data-row>
                   <span className="min-w-0 flex-1 basis-60 whitespace-pre-line break-words text-sm text-slate-800">{r.line}</span>
-                  {national && (
+                  {counted && (
                     <span className="flex flex-shrink-0 items-center gap-2">
                       <Mark row={r} />
                       {r.refs.length === 1 && <a href={`/?view=exam&id=${s.id}&p=${encodeURIComponent(r.refs[0])}`} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"><Repeat className="h-3.5 w-3.5" />{tr('Practise')}</a>}
@@ -123,7 +127,7 @@ export const CoveragePage: React.FC<{ id?: string; onBack: () => void }> = ({ id
             </section>
             <section className="space-y-3">
               <h2 className="text-lg font-bold">{tr('Exams inside the school')}</h2>
-              <p className="text-sm text-slate-800">{tr('For these there are the books, some experiments and the live lesson. We have written no exam questions for them.')}</p>
+              <p className="text-sm text-slate-800">{tr('Each says whether it has questions. For the others there are the books, some experiments and the live lesson.')}</p>
               {school.map((s) => <Subject key={`${s.id}${s.name}`} s={s} gaps={gaps} open={s.id === id} />)}
             </section>
           </>

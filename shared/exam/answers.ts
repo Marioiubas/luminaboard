@@ -49,7 +49,7 @@ function cut(inside: string): [string, string] | null {
 
 /** «(-∞, 1) ∪ (2, +∞)», «(-∞,1] και [3,+∞)», «R», «x > 2», «1 < x < 3», «κανένα». Null when it cannot be read. */
 export function readSet(text: string): Span[] | null {
-  const s = tidy(text).replace(/^(?:x|D[a-z_]*|Δ|A)\s*(?:∈|=)\s*/i, '').replace(/^στ[οα]\s+/i, '').trim();
+  const s = tidy(text).replace(/^(?:D[a-z_]*|\p{L})\s*(?:∈|=)\s*/iu, '').replace(/^στ[οα]\s+/i, '').trim();
   if (!s) return null;
   if (/^(?:R|ℝ|ΙR|IR|\(-∞\s*[,;]\s*\+?∞\))$/i.test(s)) return [[-Infinity, Infinity, false, false]];
   if (/^(?:∅|κανένα|κανενα|πουθενά|πουθενα)$/i.test(s)) return [];
@@ -71,8 +71,8 @@ export function readSet(text: string): Span[] | null {
       continue;
     }
     const q = piece.replace(/≤|=</g, '<=').replace(/≥|=>/g, '>=');
-    const two = /^(.+?)(<=?)\s*x\s*(<=?)(.+)$/i.exec(q);
-    const one = /^x\s*([<>]=?)(.+)$/i.exec(q);
+    const two = /^(.+?)(<=?)\s*\p{L}\s*(<=?)(.+)$/iu.exec(q);
+    const one = /^\p{L}\s*([<>]=?)(.+)$/iu.exec(q);
     if (two) {
       const a = readNumber(two[1]), b = readNumber(two[4]);
       if (a === null || b === null || a >= b) return null;
@@ -100,8 +100,10 @@ export function sameSet(text: string, want: Span[], loose: boolean): boolean | n
  * `sampled`: no algebra showed that they are the same; they agree at every value tried.
  */
 export function sameFormula(text: string, want: string): { same: boolean | null; sampled?: boolean } {
-  const said = tidy(text).split('=').pop()!.trim();
+  let said = tidy(text).split('=').pop()!.trim();
   if (!said) return { same: null };
+  // On a Greek keyboard x comes out as χ, and ν is often written v.
+  for (const [typed, meant] of [['χ', 'x'], ['v', 'ν']]) if (want.includes(meant) && !want.includes(typed)) said = said.replaceAll(typed, meant).replaceAll(typed.toUpperCase(), meant);
   const { verdict, proof } = compareMath(said, want);
   return verdict === 'equal' ? { same: true, ...(proof === 'sampled' ? { sampled: true } : {}) } : { same: verdict === 'different' ? false : null };
 }

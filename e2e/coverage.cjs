@@ -39,6 +39,10 @@ const check = (name, ok, detail = '') => {
     check('every line of Modern Greek is covered', (await language.locator('[data-row]').count()) === 8 && (await language.locator('[data-gap]').count()) === 0);
     await maths.screenshot({ path: path.join(OUT, '2-maths.png') });
     const all = await p.locator('[data-row]').count();
+    const algebra = p.locator('[data-subject="A-2027"]');
+    await algebra.locator('summary').click();
+    check('a school subject with questions shows them, one without says so', /^16 από τις 16 γραμμές έχουν ερωτήσεις/.test(await summary('A-2027')) && /με Θέματα 1 έως 4/.test(await algebra.innerText()) && !/έχουν ερωτήσεις/.test(await summary('A-2019')), await summary('A-2027'));
+    await algebra.screenshot({ path: path.join(OUT, '3-school.png') });
     await p.locator('[data-gaps]').check();
     // Nothing is empty in the national exams; what is left are the lines with few questions.
     const left = await language.locator('[data-row]').count(), gaps = await p.locator('[data-gap]').count(), few = await p.locator('[data-row]').count();
