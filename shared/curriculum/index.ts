@@ -1,7 +1,8 @@
 import type { LessonChapter } from '../books/types';
 import examsJson from './exams.json';
+import schoolExamsJson from './schoolExams.json';
 import syllabusJson from './syllabus.json';
-import type { ExamPaper, NationalExams, Standing, Syllabus, SyllabusAnswer, SyllabusEntry, SyllabusPart } from './types';
+import type { ExamForm, ExamPaper, NationalExams, SchoolExams, SchoolPaper, Standing, Syllabus, SyllabusAnswer, SyllabusDecision, SyllabusEntry, SyllabusPart } from './types';
 
 export * from './types';
 
@@ -59,7 +60,22 @@ export { decisionOf };
 
 /** Form, dates and fields of the national exams of one year. */
 export const NATIONAL_EXAMS = examsJson as unknown as NationalExams;
-export const examPaperOf = (subjectId: string): ExamPaper | undefined => NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(subjectId));
+/** Form of the exams inside the school. Subjects whose form is not written down yet are missing. */
+export const SCHOOL_EXAMS = schoolExamsJson as unknown as SchoolExams;
+export const schoolPaperOf = (subjectId: string): SchoolPaper | undefined => SCHOOL_EXAMS.subjects.find((s) => s.subjects.includes(subjectId));
+/** The form of a subject's exam: the national one when it has one, else the school's. */
+export function examFormOf(subjectId: string): ExamForm | undefined {
+  const national = NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(subjectId));
+  if (national) return { exam: 'national', examYear: NATIONAL_EXAMS.examYear, minutes: NATIONAL_EXAMS.minutes, paper: national };
+  const school = schoolPaperOf(subjectId);
+  return school && { exam: 'school', examYear: SCHOOL_EXAMS.examYear, minutes: school.minutes, paper: school };
+}
+export const examPaperOf = (subjectId: string): ExamPaper | undefined => examFormOf(subjectId)?.paper;
+/** The decision that says what a practice paper of a subject may ask: of the same exam and year as its form. */
+export function examDecisionOf(subjectId: string): SyllabusDecision | undefined {
+  const form = examFormOf(subjectId);
+  return form && SYLLABUS.decisions.find((d) => d.exam === form.exam && d.examYear === form.examYear);
+}
 /** The final mark out of 20 from the markers' marks out of 100; null while a third marker is needed. */
 export function nationalMark(a: number, b: number, third?: number): number | null {
   // Marks for lines are thirds and fifths: a rounding error is not a difference.

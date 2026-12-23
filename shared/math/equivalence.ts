@@ -33,6 +33,8 @@ const FUNCTIONS: Record<string, string> = {
 const FUNCTION_NAMES = Object.keys(FUNCTIONS).sort((a, b) => b.length - a.length);
 const SUPERSCRIPTS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', 'ⁿ': 'n' };
 
+const GREEK: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', rho: 'ρ', tau: 'τ', phi: 'φ', omega: 'ω' };
+
 /** LaTeX and typed notation to one plain form. */
 export function normalizeMath(src: string): string {
   let s = src
@@ -43,6 +45,10 @@ export function normalizeMath(src: string): string {
     .replace(/[−–]/g, '-')
     .replace(/_\{([^{}]{1,12})\}/g, (_m, sub: string) => `_${sub.replace(/[^\p{L}\p{N}]/gu, '')}`)
     .replace(/\\pm(?![A-Za-z])/g, '±')
+    .replace(/\\eta\s*\\mu(?![A-Za-z])/g, ' ημ ')
+    .replace(/\\sigma\s*\\upsilon\s*\\nu(?![A-Za-z])/g, ' συν ')
+    .replace(/\\varepsilon\s*\\varphi(?![A-Za-z])/g, ' εφ ')
+    .replace(/\\([a-z]+)/g, (m, name: string) => GREEK[name] ?? m)
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (m) => `^(${[...m].map((c) => SUPERSCRIPTS[c]).join('')})`);
   for (let i = 0; i < 6; i++) {
     const next = s

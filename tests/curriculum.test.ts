@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import catalogue from '../shared/books/lykeio.json';
-import { NATIONAL_EXAMS, SYLLABUS, examPaperOf, nationalMark, syllabusAt } from '../shared/curriculum';
+import { NATIONAL_EXAMS, SCHOOL_EXAMS, SYLLABUS, decisionOf, examFormOf, examPaperOf, nationalMark, syllabusAt } from '../shared/curriculum';
 import { examInstruction, syllabusLookup } from '../server/ai/lessonPrompt';
 
 const books = (catalogue as any).books as Record<string, { chapters: Array<[string, unknown, Array<[string]>?]> }>;
@@ -95,7 +95,24 @@ test('the national papers: 100 marks each, four subjects in every field, all wit
     assert.equal(new Set(days).size, 4, 'nobody sits two subjects on one day');
   }
   assert.equal(examPaperOf('C-2062')!.parts.length, 3, 'Ancient Greek has no part Δ');
-  assert.equal(examPaperOf('A-2032'), undefined);
+});
+
+test('the papers inside the school: 100 marks, their time, and which parts come from the question bank', () => {
+  assert.match(SCHOOL_EXAMS.checkedOn, /^2026-/);
+  const ids = SCHOOL_EXAMS.subjects.flatMap((p) => p.subjects);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const p of SCHOOL_EXAMS.subjects) {
+    assert.equal(p.parts.reduce((n, x) => n + x.marks, 0), 100, p.name);
+    assert.deepEqual(p.parts.map((x) => x.id), ['1', '2', '3', '4'], p.name);
+    assert.equal(p.minutes, 120, p.name);
+    assert.ok(p.bank.length === 2 && p.bank.every((b) => p.parts.some((x) => x.id === b)), p.name);
+    for (const id of p.subjects) assert.ok(SYLLABUS.entries.some((e) => decisionOf(e).exam === 'school' && e.subjects.includes(id)), `${p.name} ${id}`);
+  }
+  for (const s of [SCHOOL_EXAMS.form, SCHOOL_EXAMS.amended, SCHOOL_EXAMS.duration, SCHOOL_EXAMS.guidance]) assert.match(s.url, /^https:/);
+  assert.equal(examFormOf('A-2032')!.exam, 'school');
+  assert.equal(examFormOf('C-2355')!.exam, 'national');
+  assert.equal(examFormOf('C-2355')!.minutes, 180);
+  assert.equal(examPaperOf('A-2019'), undefined, 'its form is not in yet');
 });
 
 test('two markers, and a third when they are more than 12 apart', () => {

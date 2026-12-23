@@ -71,12 +71,23 @@ export const coPlus = (v: number, x: string): string => (v === 0 ? '' : v > 0 ? 
 export const eTo = (a: number | string): string => (a === 0 ? '1' : a === 1 ? 'e' : `e^{${typeof a === 'number' ? nt(a) : a}}`);
 export const span = (s: Span): string => `${s[2] ? '[' : '('}${s[0] === -Infinity ? '-\\infty' : nt(s[0])}, ${s[1] === Infinity ? '+\\infty' : nt(s[1])}${s[3] ? ']' : ')'}`;
 
+/** √n with the square taken out: 3√2. */
+export const root = (v: number): string => {
+  let out = 1, left = v;
+  for (let k = Math.floor(Math.sqrt(v)); k > 1; k--) if (left % (k * k) === 0) { out *= k; left /= k * k; }
+  return left === 1 ? `${out}` : `${out === 1 ? '' : out}\\sqrt{${left}}`;
+};
+
 /* ---------- Items ---------- */
 
-type Base = { at: string; marks: number; ask: string };
+type Base = { at: string | string[]; marks: number; ask: string };
 export const num = (b: Base & { v: number; tex?: string; unit?: string; label?: string; tol?: number; how?: string }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'number', ...(b.unit ? { unit: b.unit } : {}), ...(b.label ? { label: b.label } : {}) },
   key: { k: 'number', v: b.v, tol: b.tol ?? 0 }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how,
+});
+/** Several numbers in a given order. */
+export const list = (b: Base & { v: number[]; how?: string }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'numbers' }, key: { k: 'numbers', v: b.v }, answer: b.v.map((x) => n(x)).join(' '), how: b.how,
 });
 export const formula = (b: Base & { src: string; tex: string; label?: string; how?: string }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'formula', ...(b.label ? { label: b.label } : {}) },

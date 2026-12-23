@@ -1,6 +1,6 @@
 /** Puts a paper together from a subject, a number and what to cover; marks what was handed in. */
 import { createHash } from 'node:crypto';
-import { NATIONAL_EXAMS, examPaperOf } from '../../shared/curriculum/index';
+import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
 import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
 import { GREEK_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
@@ -18,13 +18,16 @@ import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Make
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
 import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin';
 import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
+import { ALGEBRA_A, ALGEBRA_A_PROOFS, ALGEBRA_A_TF } from './school/algebraA';
+import { ALGEBRA_B, ALGEBRA_B_PROOFS, ALGEBRA_B_TF } from './school/algebraB';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
-type Part = 'Α' | 'Β' | 'Γ' | 'Δ';
+/** Α–Δ in the national exams, 1–4 in the exams inside the school. */
+type Part = 'Α' | 'Β' | 'Γ' | 'Δ' | '1' | '2' | '3' | '4';
 type Single = { at: string; make: (r: Rand) => MadeQuestion };
-interface Bank { /** Without a part there is no whole paper. */ parts: Partial<Record<Part, Maker[]>>; statements: Statement[]; singles: Single[]; /** For practice, when they are not the makers of Β, Γ and Δ. */ exercises?: Maker[] }
+interface Bank { /** Without a part there is no whole paper. */ parts: Partial<Record<Part, Maker[]>>; statements: Statement[]; singles: Single[]; /** For practice, when they are not the makers of the parts after the first. */ exercises?: Maker[] }
 
-const PARTS: Part[] = ['Α', 'Β', 'Γ', 'Δ'];
+const LATER: Part[] = ['Β', 'Γ', 'Δ', '2', '3', '4'];
 const maths: Bank = { parts: MATHS, statements: MATHS_TF, singles: MATHS_THEORY.map((m) => ({ at: m.item.at as string, make: () => ({ items: [m] }) })) };
 const physics: Bank = { parts: PHYSICS, statements: PHYSICS_TF, singles: [...PHYSICS_REASONS, ...PHYSICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
 const economics: Bank = {
@@ -38,7 +41,8 @@ const latin: Bank = { parts: LATIN, statements: LATIN_STATEMENTS, exercises: LAT
 const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
 const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles: LANGUAGE_SINGLES };
 const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTORY_EXERCISES, singles: HISTORY_SINGLES };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
+  'A-2027': { parts: ALGEBRA_A, statements: ALGEBRA_A_TF, singles: ALGEBRA_A_PROOFS }, 'B-2049': { parts: ALGEBRA_B, statements: ALGEBRA_B_TF, singles: ALGEBRA_B_PROOFS } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
@@ -48,9 +52,9 @@ export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key
 
 const refsOf = (q: MadeQuestion) => q.items.flatMap((m) => m.item.at);
 
-export const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? PARTS.slice(1).flatMap((p) => bank.parts[p] ?? []);
+export const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? LATER.flatMap((p) => bank.parts[p] ?? []);
 /** The parts of the official paper we can make. */
-export const examParts = (subjectId: string): string[] => PARTS.filter((p) => BANKS[subjectId]?.parts[p]);
+export const examParts = (subjectId: string): string[] => (examPaperOf(subjectId)?.parts ?? []).map((p) => p.id).filter((p) => BANKS[subjectId]?.parts[p as Part]);
 
 /** The sections there are questions for, in the order of the decision; one it does not name is left out. */
 export function examSections(subjectId: string): Array<ExamPlace & { questions: number }> {
@@ -98,14 +102,13 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
   const form = examPaperOf(subjectId);
   if (!bank || !form || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
   const made: Array<{ id: string; q: MadeQuestion }> = [];
-  if (scope === 'full' || PARTS.includes(scope as Part)) {
-    for (const [i, p] of PARTS.entries()) {
-      // Not every paper has four parts: Ancient Greek has no Δ.
-      if (scope !== 'full' ? scope !== p : i >= form.parts.length) continue;
+  if (scope === 'full' || form.parts.some((p) => p.id === scope)) {
+    for (const [i, { id: p }] of form.parts.entries()) {
+      if (scope !== 'full' && scope !== p) continue;
       // Each part has its own numbers, so Θέμα Γ of paper 12 is the same alone and in the whole paper.
       const r = new Rand(seed * 8 + i);
       r.paper = seed;
-      const q = makeOpen(r, subjectId, bank.parts[p] ?? []);
+      const q = makeOpen(r, subjectId, bank.parts[p as Part] ?? []);
       if (!q) return null;
       made.push({ id: p, q });
     }
@@ -132,9 +135,10 @@ function assemble(subjectId: string, subject: string, seed: number, scope: strin
     return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), ...(q.reading ? { reading: q.reading } : {}), ...(q.second ? { second: q.second } : {}), items };
   });
   const marks = questions.reduce((s, q) => s + q.marks, 0);
-  const minutes = scope === 'full' ? NATIONAL_EXAMS.minutes : Math.max(5, Math.round((marks * NATIONAL_EXAMS.minutes) / 100));
+  const form = examFormOf(subjectId)!;
+  const minutes = scope === 'full' ? form.minutes : Math.max(5, Math.round((marks * form.minutes) / 100));
   const rev = createHash('sha256').update(JSON.stringify(questions)).digest('hex').slice(0, 12);
-  return { view: { subjectId, subject, year: NATIONAL_EXAMS.examYear, seed, scope, minutes, marks, questions, rev }, keys };
+  return { view: { subjectId, subject, year: form.examYear, seed, scope, minutes, marks, questions, rev }, keys };
 }
 
 /* ---------- Work for a group ---------- */

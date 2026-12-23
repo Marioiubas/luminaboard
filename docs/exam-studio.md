@@ -1,6 +1,6 @@
 # Exam studio
 
-`/?view=exam` gives practice papers in the form of the Πανελλαδικές for Μαθηματικά, Φυσική, Χημεία, Βιολογία,
+`/?view=exam` gives practice papers in the form of the official exam: the ten national subjects, and those inside the school as they are written. It began with Μαθηματικά, Φυσική, Χημεία, Βιολογία,
 Οικονομία and Πληροφορική. No account is needed. The home page's books tab and each examined subject link to it.
 
 ## Where a paper comes from
@@ -31,9 +31,26 @@ The decision only sets two groups of 50; the split follows the papers of 2025 an
 
 **Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 to 8 marks are for a person: [essays.md](essays.md).
 
+## Exams inside the school
+
+`shared/curriculum/schoolExams.json` holds the form of each paper of Α΄, Β΄ and Γ΄ Λυκείου that is not national: ΥΑ 102474/Δ2/2021 as
+changed by 104182/Δ2/2022, two hours, four Θέματα of 25. Two of them (`bank`) are drawn from the ministry's question bank; the
+teachers of the class set the rest. `examFormOf(id)` gives the form of any subject, national or not. Αρχαία, Λατινικά and Νεοελληνική are not in the file yet.
+
+| Subject | Questions |
+|---|---|
+| Άλγεβρα Α΄, Άλγεβρα Β΄ | `server/exam/school/algebraA.ts`, `algebraB.ts`: every line of the decision, at least five each |
+| the other 16 | none yet; the coverage page says so |
+
+- `theme1.ts` makes Θέμα 1: five true or false (10) and the proof of one proposition of the book (15), never a statement from the section of the proof.
+- The questions are our own. Those of the ministry's bank may not be used commercially without permission: don't copy them.
+- `tests/schoolAlgebraTruth.test.ts` reads each exercise as a student does and solves it again another way (scans for roots,
+  tries numbers in inequalities, adds up progressions). A new exercise without a second solution fails it.
+- To add a subject: a bank in `server/exam/school/`, its id in `BANKS` (`paper.ts`) and `EXAM_SUBJECTS` (`shared/exam/types.ts`), a truth test, and its line in `CoveragePage.tsx`.
+
 ## Marking
 
-- `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`. A formula is
+- `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`, also with the χ of a Greek keyboard. A formula is
   compared as mathematics. What cannot be read is never wrong by default: it goes to a person. When two formulas could only
   be compared at sample values and not proved equal, the mark says so.
 - A program runs on hidden values (`judgeGlossa`). It gets its share of the marks from half of them right and up.

@@ -6,7 +6,7 @@ import {
 } from '@shared/books';
 import { EXAM_SUBJECTS } from '@shared/exam/types';
 import { labsForChapter } from '@shared/lab/catalog';
-import { NATIONAL_EXAMS, decisionOf, examPaperOf, syllabusAt, syllabusOf, type SyllabusAnswer } from '@shared/curriculum';
+import { NATIONAL_EXAMS, SCHOOL_EXAMS, decisionOf, schoolPaperOf, syllabusAt, syllabusOf, type SyllabusAnswer } from '@shared/curriculum';
 import { getLang, t as tr } from '../../i18n';
 import { labTitle } from '../lab';
 import { DecisionLine, examName, useSyllabusMark } from './SyllabusMark';
@@ -38,7 +38,7 @@ const HitMark: React.FC<{ chapter: LessonChapter }> = ({ chapter }) => {
 
 /** The day of the national exam and how the paper is made up. */
 const ExamPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
-  const paper = examPaperOf(subjectId);
+  const paper = NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(subjectId));
   if (!paper) return null;
   const day = new Date(`${paper.date}T12:00:00`).toLocaleDateString(getLang() === 'el' ? 'el-GR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return (
@@ -58,6 +58,25 @@ const ExamPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
   );
 };
 
+/** How the paper of an exam inside the school is made up. The teachers of the class set the day. */
+const SchoolPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
+  const paper = schoolPaperOf(subjectId);
+  if (!paper) return null;
+  return (
+    <details className="text-sm text-slate-700" data-school-paper>
+      <summary className="cursor-pointer">{tr('{n} minutes', { n: paper.minutes })} · {paper.parts.map((p) => `${p.id}ο: ${p.marks}`).join(' · ')}</summary>
+      <ul className="mt-1.5 space-y-1 text-xs">
+        {paper.parts.map((p) => <li key={p.id}><b>{tr('Part {id}', { id: p.id })}</b> ({tr('{n} marks', { n: p.marks })}): {p.kind}. {p.items}. {paper.bank.includes(p.id) ? tr('From the ministry’s question bank.') : tr('Set by the teachers of the class.')}</li>)}
+        {paper.notes && <li>{paper.notes}</li>}
+        <li className="flex flex-wrap gap-x-3">
+          {EXAM_SUBJECTS.includes(subjectId) && <a href={`/?view=exam&id=${subjectId}`} className="font-semibold text-indigo-700 hover:underline">{tr('Write a practice paper')}</a>}
+          {[SCHOOL_EXAMS.form, SCHOOL_EXAMS.amended, SCHOOL_EXAMS.duration, SCHOOL_EXAMS.guidance].map((x) => <a key={x.ref} href={x.url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">{x.ref}</a>)}
+        </li>
+      </ul>
+    </details>
+  );
+};
+
 /** Which decisions a subject's marks come from, the remarks that hold for all of it, and the switch to see only what is examined. */
 const ExamSummary: React.FC<{ subjectId: string; only: boolean; onOnly?: (on: boolean) => void }> = ({ subjectId, only, onOnly }) => {
   const entries = syllabusOf(subjectId);
@@ -68,6 +87,7 @@ const ExamSummary: React.FC<{ subjectId: string; only: boolean; onOnly?: (on: bo
         <div key={e.decision}>
           <p className="text-sm font-semibold text-slate-900">{examName(decisionOf(e))}</p>
           {decisionOf(e).exam === 'national' && <ExamPaperLine subjectId={subjectId} />}
+          {decisionOf(e).exam === 'school' && decisionOf(e).examYear === SCHOOL_EXAMS.examYear && <SchoolPaperLine subjectId={subjectId} />}
           <DecisionLine d={decisionOf(e)} />
           {(e.notes?.length ?? 0) > 0 && (
             <details className="mt-1 text-xs text-slate-700">

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Presentation, Send, X } from 'lucide-react';
-import { subjectById, subjectTitle } from '@shared/books';
 import type { ClassPaper } from '@shared/exam/marking';
 import { placeName, type ExamPlace } from '@shared/exam/places';
 import { workLevelFor, type DraftGroup, type WorkLevel } from '@shared/learning/groups';
@@ -9,6 +8,7 @@ import { t as tr, tn } from '../../i18n';
 import { teacherHeaders } from '../../utils/aiSettingsStorage';
 import { MAIN, SIDE, api } from '../exam/examApi';
 import { num } from '../exam/ExamMarks';
+import { examSubjectName as nameOf } from '../exam/subjects';
 import { putGroupsOnBoard } from './board';
 
 export interface GroupsWish { /** Propose new ones even when groups are working. */ again?: boolean; count?: number; topic?: string; mixed?: boolean }
@@ -17,7 +17,6 @@ interface Row extends DraftGroup { note: string; ref: string; work: WorkLevel }
 interface SubjectRow { id: string; sections: Array<ExamPlace & { questions: number }> }
 
 const FIELD = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm';
-const nameOf = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
 /** Why these students are together. The teacher's screen only. */
 const why = (g: DraftGroup): string => {
   if (g.level === 'mixed') return tr('Mixed: strong and weak together');

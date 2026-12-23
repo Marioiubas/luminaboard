@@ -69,16 +69,18 @@ interface Source {
   ref: string;
   url: string;
 }
-/** One subject's paper in the national exams: what each part asks and what it is worth, out of 100. */
+/** One subject's paper: what each part asks and what it is worth, out of 100. */
 export interface ExamPaper {
   name: string;
   subjects: string[];
-  /** ISO day. */
-  date: string;
   /** `items` is how recent papers split the part; the law does not fix it. */
   parts: Array<{ id: string; marks: number; kind: string; items: string }>;
   notes?: string;
   amended?: Source;
+}
+export interface NationalPaper extends ExamPaper {
+  /** ISO day. */
+  date: string;
 }
 export interface NationalExams {
   examYear: number;
@@ -89,5 +91,29 @@ export interface NationalExams {
   timetable: Source;
   marking: Source & { thirdMarkerOver: number };
   fields: Array<{ n: number; title: string; subjects: string[] }>;
-  subjects: ExamPaper[];
+  subjects: NationalPaper[];
+}
+
+/** A paper of the exams inside the school. The teachers of the class set it on the day; there is no common date. */
+export interface SchoolPaper extends ExamPaper {
+  minutes: number;
+  /** Parts drawn from the ministry's question bank (Τράπεζα Θεμάτων). The teachers set the rest. */
+  bank: string[];
+}
+export interface SchoolExams {
+  examYear: number;
+  schoolYear: string;
+  checkedOn: string;
+  form: Source;
+  amended: Source;
+  duration: Source;
+  guidance: Source;
+  subjects: SchoolPaper[];
+}
+/** What a practice paper of a subject follows. */
+export interface ExamForm {
+  exam: ExamKind;
+  examYear: number;
+  minutes: number;
+  paper: ExamPaper;
 }

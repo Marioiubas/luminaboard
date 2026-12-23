@@ -199,6 +199,8 @@ const Reading: React.FC<{ reading: ExamReading; before?: string }> = ({ reading:
 /** The questions, with a place under each for its answer (and later for its marks). */
 export const ExamSheet: React.FC<{
   questions: ExamQuestion[];
+  /** A paper or a Θέμα of it, not practice on a section. */
+  paper?: boolean;
   answers: ExamAnswers;
   onAnswer: (id: string, v: ExamAnswer) => void;
   locked: boolean;
@@ -207,12 +209,12 @@ export const ExamSheet: React.FC<{
   after?: (item: ExamItem) => React.ReactNode;
   /** Remarks on typed answers, shown on their words. */
   remarks?: Record<string, Remark[]>;
-}> = ({ questions, answers, onAnswer, locked, signs, after, remarks }) => (
+}> = ({ questions, paper, answers, onAnswer, locked, signs, after, remarks }) => (
   <div className="space-y-5">
     {questions.map((q, n) => (
       <section key={q.id} id={`thema-${q.id}`} data-question={q.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 print:break-inside-auto print:border-0 print:p-0">
         <h2 className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2">
-          <span className="text-base font-bold">{/\d/.test(q.id) ? tr('Question {id}', { id: q.id }) : `ΘΕΜΑ ${q.id}`}</span>
+          <span className="text-base font-bold">{!/\d/.test(q.id) ? `ΘΕΜΑ ${q.id}` : paper ? `ΘΕΜΑ ${q.id}ο` : tr('Question {id}', { id: q.id })}</span>
           <span className="text-xs font-medium text-slate-500">{marksName(q.marks)}</span>
         </h2>
         {q.stem && <p className="mt-3 text-sm leading-relaxed"><RichText text={q.stem} /></p>}

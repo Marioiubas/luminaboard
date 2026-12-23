@@ -7,6 +7,7 @@ import { t as tr } from '../../i18n';
 import { studentProfile } from '../../utils/studentProfiles';
 import { StudentIdentity } from '../StudentIdentity';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
+import { isPaper } from './subjects';
 import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { MAIN, SIDE, api, clock } from './examApi';
@@ -194,7 +195,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
           </section>
         )}
         {sheet && (
-          <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
+          <ExamSheet questions={sheet.view.questions} paper={isPaper(sheet.view.scope)} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
             onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); pending.current = { ...pending.current, [item]: Date.now() }; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
             remarks={marked?.remarks}
             after={marked ? (item) => { const m = byId.get(item.id); const said = answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={marked.remarks?.[item.id] ?? []} />}<ItemResult m={m} given={marked.marks[item.id]} /></>; } : undefined} />
