@@ -4,7 +4,7 @@ import type { LykeioArea, LykeioGrade } from '../books/types';
  * The laboratory's experiments: names, what each is for, where it fits in the Λύκειο and the
  * words that ask for it. No drawing here, so the server (Lumina) and the home page can use it.
  */
-export type LabArea = 'physics' | 'maths' | 'chemistry' | 'biology' | 'informatics' | 'economics';
+export type LabArea = 'physics' | 'maths' | 'chemistry' | 'biology' | 'informatics' | 'economics' | 'classics';
 
 export interface LabInfo {
   id: string;
@@ -497,6 +497,34 @@ export const LABS: LabInfo[] = [
     about: { el: 'Δείκτης τιμών, ρυθμός πληθωρισμού, εργατικό δυναμικό και ποσοστό ανεργίας.', en: 'Price index, inflation, labour force and the unemployment rate.' },
     fits: [{ grade: 'C', chapter: /οικονομικεσ διακυμανσεισ/ }],
     words: /πληθωρισμ|ανεργι|δεικτ\S* τιμων|inflation|unemployment/,
+  },
+  {
+    id: 'latin-turns', area: 'classics',
+    title: { el: 'Λατινικά: συντακτικές μετατροπές', en: 'Latin: turning sentences' },
+    about: { el: 'Παθητική σύνταξη, απαρέμφατο, απόλυτη αφαιρετική, cum, γερουνδιακό, υποθετικοί λόγοι. Με έλεγχο και βήματα.', en: 'Passive, infinitive, ablative absolute, cum, gerundive, conditionals. Checked, with steps.' },
+    fits: [{ grade: 'C', area: 'latin', chapter: /μαθημ|προτασ|υποθετικ|χρησ|αφαιρετικη|αιτιο|ερωτησ|ακολουθια|απαγορευση|περιφραστικη|ελξη|οροσ|ειδικο|cum|dum|quod|προσδιορισμ/ }],
+    words: /(λατιν|latin)\S*.{0,30}(συνταξ|συντακτικ|μετατροπ|μετατρεψ|syntax|turn)|απολυτ\S* αφαιρετικ|ablative absolute|γερουνδιακ\S* ελξ/,
+  },
+  {
+    id: 'latin-verbs', area: 'classics',
+    title: { el: 'Λατινικά: ρήματα', en: 'Latin: verbs' },
+    about: { el: 'Όλοι οι χρόνοι και οι εγκλίσεις, απαρέμφατα, μετοχές, γερούνδιο, σουπίνο. Για διάβασμα ή για συμπλήρωση.', en: 'All tenses and moods, infinitives, participles, gerund, supine. To read or to fill in.' },
+    fits: [{ grade: 'B', area: 'latin' }, { grade: 'C', area: 'latin', chapter: /μαθημ|μεροσ|υποτακτικη|οριστικη|προστακτικη|μετοχη|απαρεμφατο|ρημα|γερουνδι|σουπιν|συντελεσμεν/ }],
+    words: /(λατιν|latin)\S*.{0,30}(ρημα|συζυγ|verb|conjug)|σουπιν|γερουνδι|supine|gerund/,
+  },
+  {
+    id: 'latin-words', area: 'classics',
+    title: { el: 'Λατινικά: ουσιαστικά, επίθετα, αντωνυμίες', en: 'Latin: nouns, adjectives, pronouns' },
+    about: { el: 'Κλίση κάθε λέξης, παραθετικά και επιρρήματα. Για διάβασμα ή για συμπλήρωση με έλεγχο.', en: 'Every word declined, with degrees and adverbs. To read, or to fill in and check.' },
+    fits: [{ grade: 'B', area: 'latin' }, { grade: 'C', area: 'latin', chapter: /μαθημ|μεροσ|επιθετ|αντωνυμι|ουσιαστικο|επιρρηματ|παραθετικ/ }],
+    words: /(λατιν|latin)\S*.{0,30}(κλισ|ουσιαστικ|επιθετ|αντωνυμ|declen|noun|adjective)|(κλινε|κλισ)\S*.{0,20}λατιν/,
+  },
+  {
+    id: 'latin-read', area: 'classics',
+    title: { el: 'Λατινικά: τι τύπος είναι;', en: 'Latin: what form is it?' },
+    about: { el: 'Γράφετε έναν τύπο και βλέπετε όλες τις λέξεις, τις πτώσεις και τους χρόνους στους οποίους μπορεί να ανήκει.', en: 'Write a form and see every word, case and tense it can belong to.' },
+    fits: [{ grade: 'B', area: 'latin' }, { grade: 'C', area: 'latin', chapter: /μαθημ|μεροσ/ }],
+    words: /(λατιν|latin)\S*.{0,30}(τυποσ|τυπο|αναγνωρισ|form)|λατινικ|latin/,
   },
 ];
 

@@ -45,6 +45,25 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Ανώτατη τιμή', 'A price ceiling', { p_P: 6 }, 'Έλλειμμα ή πλεόνασμα; Πόσες μονάδες;', 'A shortage or a surplus? How many units?'),
     s('Μειώνεται η προσφορά', 'Supply falls', { p_sS: -25 }, 'Προς τα πού κινείται το σημείο ισορροπίας;', 'Which way does the equilibrium point move?'),
   ],
+  'latin-words': [
+    s('Μια λέξη της γ΄ κλίσης', 'A third-declension noun', { word: 'n:rex', way: 'fill' }, 'Ποιες πτώσεις έχουν τον ίδιο τύπο;', 'Which cases share a form?'),
+    s('Παραθετικά με άλλο θέμα', 'Irregular degrees', { word: 'a:bonus', degree: 'comp' }, 'Σε τι διαφέρει η κλίση του συγκριτικού από του θετικού;', 'How does the comparative decline differently from the positive?'),
+    s('Αναφορική αντωνυμία', 'The relative pronoun', { word: 'p:qui' }, 'Από πού παίρνει το γένος και από πού την πτώση της μέσα στην πρόταση;', 'Where does it take its gender from, and where its case?'),
+  ],
+  'latin-verbs': [
+    s('Παθητική υποτακτική', 'Passive subjunctive', { verb: 'amo', mood: 'subj', voice: 'pass' }, 'Πώς φτιάχνονται ο παρατατικός και ο υπερσυντέλικος;', 'How are the imperfect and the pluperfect built?'),
+    s('Αποθετικό ρήμα', 'A deponent verb', { verb: 'sequor' }, 'Ποιοι τύποι του είναι ενεργητικοί στη μορφή;', 'Which of its forms are active in shape?'),
+    s('Συμπληρώστε το sum', 'Fill in sum', { verb: 'sum', way: 'fill' }, 'Ποιος χρόνος σάς δυσκόλεψε;', 'Which tense was the hardest?'),
+  ],
+  'latin-read': [
+    s('Τέσσερις πτώσεις, ένας τύπος', 'Four cases, one form', { form: 'puellae' }, 'Γράψτε μία πρόταση για κάθε πτώση.', 'Write one sentence for each case.'),
+    s('Απαρέμφατο ή προστακτική;', 'Infinitive or imperative?', { form: 'laudare' }, 'Τι σε μια πρόταση θα έδειχνε ποιο από τα τρία είναι;', 'What in a sentence would show which of the three it is?'),
+  ],
+  'latin-turns': [
+    s('Ενεργητική σε παθητική', 'Active to passive', { kind: 'passive', no: 3 }, 'Πότε το ποιητικό αίτιο παίρνει a ή ab και πότε όχι;', 'When does the agent take a or ab, and when not?'),
+    s('Απόλυτη αφαιρετική', 'Ablative absolute', { kind: 'ablAbs', no: 2 }, 'Γιατί δεν γίνεται μετοχή συνημμένη;', 'Why can it not agree with a word of the main clause?'),
+    s('Υποθετικός λόγος', 'A conditional', { kind: 'conditional', no: 4 }, 'Τι δηλώνει καθένα από τα τρία είδη;', 'What does each of the three kinds say?'),
+  ],
   motion: [
     s('Φρενάρισμα', 'Braking', { x0: 0, v0: 20, a: -4, T: 5 }, 'Σε πόσα μέτρα σταματά; Και αν είχε διπλάσια ταχύτητα;', 'How many metres until it stops? And at twice the speed?'),
     s('Σταθερή ταχύτητα', 'Constant speed', { x0: -20, v0: 6, a: 0, T: 8 }, 'Πώς θα είναι τα δύο διαγράμματα;', 'What will the two graphs look like?'),

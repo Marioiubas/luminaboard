@@ -29,6 +29,8 @@ export type Key =
   | { k: 'formula'; src: string }
   | { k: 'set'; v: Span[]; loose: boolean }
   | { k: 'code' }
+  /** Accepted spellings for each field. With `from` it is a sentence turned round: the order is free, and the words that had to change count. */
+  | { k: 'words'; want: string[][]; from?: string }
   | { k: 'written'; criteria: Criterion[] };
 
 /** An item with its answer. `answer` and `how` are shown after handing in. */
@@ -43,7 +45,7 @@ export interface Made {
 export interface MadeQuestion { stem?: string; code?: string; items: Made[] }
 
 /** Makes one question. The marks of its items add up to `marks`. */
-export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion }
+export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion; /** How many questions it is worth in a list, when it has many of one kind. */ count?: number }
 export interface Statement { at: string; text: string; right: boolean; why: string }
 
 /* ---------- Writing numbers ---------- */

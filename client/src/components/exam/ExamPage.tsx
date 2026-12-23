@@ -2,17 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlarmClock, ArrowLeft, Loader2, Printer, Send } from 'lucide-react';
 import { subjectById, subjectTitle } from '@shared/books';
 import { NATIONAL_EXAMS } from '@shared/curriculum';
-import type { ExamPlace } from '@shared/exam/places';
+import { placeName, type ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
 import type { ExamPaperView, ExamResult } from '@shared/exam/types';
 import { getLang, t as tr } from '../../i18n';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { ItemResult, SectionTable, num } from './ExamMarks';
+import { ScopeOptions, firstScope, hasWhole, partMarks } from './ScopeOptions';
 import { MAIN, SIDE, api, clock } from './examApi';
 import { clearLog, dropSitting, loadLog, loadSitting, saveLog, saveSitting, type Sitting } from './examStore';
 
 type Section = ExamPlace & { questions: number };
-interface SubjectRow { id: string; sections: Section[] }
+interface SubjectRow { id: string; parts: string[]; sections: Section[] }
 /** A section with only a line or two about it makes no exercise of its own. */
 const ENOUGH = 2;
 const PARTS = ['Α', 'Β', 'Γ', 'Δ'];
@@ -20,7 +21,7 @@ const scopeName = (p: Pick<ExamPaperView, 'scope'>, sections?: Section[]): strin
   if (p.scope === 'full') return tr('Whole paper');
   if (PARTS.includes(p.scope)) return tr('Part {id}', { id: p.scope });
   const s = sections?.find((x) => x.ref === p.scope);
-  return s ? `${s.section} ${s.title}` : tr('One section');
+  return s ? placeName(s) : tr('One section');
 };
 const subjectName = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
 const address = (subject?: string, seed?: number, scope?: string) => `/?view=exam${subject ? `&id=${subject}` : ''}${seed ? `&n=${seed}` : ''}${scope && scope !== 'full' ? `&p=${encodeURIComponent(scope)}` : ''}`;
@@ -34,8 +35,8 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
   const row = rows.find((r) => r.id === subject) ?? rows[0];
   const sections = row.sections.filter((s) => s.questions >= ENOUGH);
   const form = NATIONAL_EXAMS.subjects.find((s) => s.subjects.includes(row.id));
-  const known = scope === 'full' || PARTS.includes(scope) || sections.some((s) => s.ref === scope) ? scope : 'full';
-  const marks = known === 'full' ? 100 : PARTS.includes(known) ? form?.parts.find((p) => p.id === known)?.marks ?? 25 : 0;
+  const known = (scope === 'full' ? hasWhole(row) : row.parts.includes(scope) || sections.some((s) => s.ref === scope)) ? scope : firstScope(row);
+  const marks = known === 'full' ? 100 : PARTS.includes(known) ? partMarks(row.id, known) : 0;
   const minutes = Math.round((marks * NATIONAL_EXAMS.minutes) / 100);
   const others = NATIONAL_EXAMS.subjects.filter((s) => !s.subjects.some((id) => rows.some((r) => r.id === id)));
   const log = loadLog().filter((r) => r.subjectId === row.id);
@@ -51,17 +52,16 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={tr('Subject')}>
           {rows.map((r) => (
-            <button key={r.id} type="button" role="radio" aria-checked={r.id === row.id} data-subject={r.id} onClick={() => { onSubject(r.id); setScope('full'); }}
+            <button key={r.id} type="button" role="radio" aria-checked={r.id === row.id} data-subject={r.id} onClick={() => { onSubject(r.id); setScope(firstScope(r)); }}
               className={`h-10 rounded-lg border px-3.5 text-sm font-medium ${r.id === row.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{subjectName(r.id)}</button>
           ))}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium">{tr('What to write')}
             <select value={known} onChange={(e) => setScope(e.target.value)} data-scope className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal">
-              <option value="full">{tr('Whole paper')} (100)</option>
-              {PARTS.map((p) => <option key={p} value={p}>{tr('Part {id}', { id: p })} (25)</option>)}
+              <ScopeOptions row={row} />
               <optgroup label={tr('Practice on one section')}>
-                {sections.map((s) => <option key={s.ref} value={s.ref}>{s.section} {s.title}</option>)}
+                {sections.map((s) => <option key={s.ref} value={s.ref}>{placeName(s)}</option>)}
               </optgroup>
             </select>
           </label>
@@ -70,6 +70,7 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
             <span className="mt-1 block text-xs font-normal text-slate-500">{tr('The same number gives everyone the same paper.')}</span>
           </label>
         </div>
+        {!hasWhole(row) && <p className="text-sm text-slate-600" data-missing-parts>{tr('Only parts {parts}. The others ask about the texts you are taught, and the app has no questions on those.', { parts: row.parts.join(', ') })}</p>}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} data-timed className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
           {minutes ? tr('With a clock: {n} minutes', { n: minutes }) : tr('With a clock')}

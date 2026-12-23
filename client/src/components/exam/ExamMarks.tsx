@@ -1,7 +1,7 @@
 import React from 'react';
 import { BookOpen, FlaskConical, Repeat } from 'lucide-react';
 import { LYKEIO, bookUrl, subjectById } from '@shared/books';
-import { examPlace } from '@shared/exam/places';
+import { examPlace, placeName } from '@shared/exam/places';
 import { WEAK } from '@shared/exam/scores';
 import type { ItemMark, SectionScore } from '@shared/exam/types';
 import { labsForChapter } from '@shared/lab/catalog';
@@ -71,10 +71,10 @@ export function helpFor(subjectId: string, ref: string): { title: string; url: s
   if (!place) return null;
   const book = LYKEIO.books[place.bookId];
   const chapter = book?.chapters?.find((c) => c[0] === place.chapter);
-  const section = chapter?.[2]?.find((s) => new RegExp(`^${place.section.replace(/\./g, '\\.')}[.\\s]`).test(s[0]) || s[0].toLowerCase().includes(place.title.toLowerCase()));
+  const section = !place.section ? undefined : chapter?.[2]?.find((s) => new RegExp(`^${place.section.replace(/\./g, '\\.')}[.\\s]`).test(s[0]) || s[0].toLowerCase().includes(place.title.toLowerCase()));
   const subject = subjectById(subjectId);
   const lab = subject ? labsForChapter(subject.grade, subject.area, [place.title])[0] ?? null : null;
-  return { title: `${/\d\.\d/.test(place.section) ? place.section : tr('Chapter {n}', { n: place.section })} ${place.title}`, url: book ? bookUrl(book, section?.[1] ?? chapter?.[1]) : null, lab };
+  return { title: /^\d+$/.test(place.section) ? `${tr('Chapter {n}', { n: place.section })} ${place.title}` : placeName(place), url: book ? bookUrl(book, section?.[1] ?? chapter?.[1]) : null, lab };
 }
 
 /** Marks for each section, the weakest first, with where to go next. */

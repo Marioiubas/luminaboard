@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { BookOpen, ExternalLink, FlaskConical, Pencil, X } from 'lucide-react';
-import type { LessonChapter } from '@shared/books/types';
+import type { LessonChapter, LykeioArea } from '@shared/books/types';
 import { labsForChapter, type LabInfo } from '@shared/lab/catalog';
 import { t as tr } from '../../i18n';
 import { labTitle } from '../lab';
@@ -8,9 +8,9 @@ import { labTitle } from '../lab';
 const LessonSyllabus = lazy(() => import('./LessonSyllabus'));
 const BooksBrowser = lazy(() => import('./BooksBrowser').then((m) => ({ default: m.BooksBrowser })));
 
-const AREA: Record<string, LabInfo['area']> = {
+const AREA: Record<string, LykeioArea> = {
   Φυσική: 'physics', Χημεία: 'chemistry', Βιολογία: 'biology', Άλγεβρα: 'maths', Γεωμετρία: 'maths', Μαθηματικά: 'maths',
-  Πληροφορική: 'informatics', 'Εφαρμογές Πληροφορικής': 'informatics', 'Αρχές της Επιστήμης των Η/Υ': 'informatics', Οικονομία: 'economics',
+  Πληροφορική: 'informatics', 'Εφαρμογές Πληροφορικής': 'informatics', 'Αρχές της Επιστήμης των Η/Υ': 'informatics', Οικονομία: 'economics', Λατινικά: 'latin',
 };
 /** The experiments that go with a lesson's chapter. */
 export function labsForLesson(l: LessonChapter | null | undefined): LabInfo[] {

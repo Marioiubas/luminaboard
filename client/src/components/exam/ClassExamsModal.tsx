@@ -5,17 +5,17 @@ import { NATIONAL_EXAMS } from '@shared/curriculum';
 import type { ClassPaper, FinalMark } from '@shared/exam/marking';
 import { itemMarks } from '@shared/exam/marking';
 import { addScores, sectionScores } from '@shared/exam/scores';
-import type { ExamPlace } from '@shared/exam/places';
+import { placeName, type ExamPlace } from '@shared/exam/places';
 import type { ExamResult } from '@shared/exam/types';
 import type { MarkingDesk as Desk } from '@shared/exam/marking';
 import { t as tr, tn } from '../../i18n';
 import { teacherHeaders } from '../../utils/aiSettingsStorage';
 import { SectionTable, num } from './ExamMarks';
 import { MarkingDesk } from './MarkingDesk';
+import { ScopeOptions, firstScope } from './ScopeOptions';
 import { MAIN, SIDE, api } from './examApi';
 
-interface SubjectRow { id: string; sections: Array<ExamPlace & { questions: number }> }
-const PARTS = ['Α', 'Β', 'Γ', 'Δ'];
+interface SubjectRow { id: string; parts: string[]; sections: Array<ExamPlace & { questions: number }> }
 const LINK = 'text-xs font-semibold text-indigo-700 hover:underline';
 const FIELD = 'mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal';
 const nameOf = (id: string) => { const s = subjectById(id); return s ? subjectTitle(s) : id; };
@@ -63,7 +63,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
       const once = r.value.subjects.filter((s, i, all) => all.findIndex((x) => examOf(x.id) === examOf(s.id)) === i);
       setRows(once);
       const like = once.find((s) => subject && nameOf(s.id).slice(0, 5).toLowerCase() === subject.slice(0, 5).toLowerCase());
-      setForm((f) => ({ ...f, subject: f.subject || (like ?? once[0])?.id || '' }));
+      setForm((f) => (f.subject ? f : { ...f, subject: (like ?? once[0])?.id || '', scope: firstScope(like ?? once[0]) }));
     });
   }, [load, subject]);
   // Who has started and who has handed in changes while the class writes.
@@ -123,13 +123,12 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium">{tr('Subject')}
-                  <select value={form.subject} data-new-subject onChange={(e) => setForm({ ...form, subject: e.target.value, scope: 'full' })} className={FIELD}>{rows.map((r) => <option key={r.id} value={r.id}>{nameOf(r.id)}</option>)}</select>
+                  <select value={form.subject} data-new-subject onChange={(e) => setForm({ ...form, subject: e.target.value, scope: firstScope(rows.find((r) => r.id === e.target.value)) })} className={FIELD}>{rows.map((r) => <option key={r.id} value={r.id}>{nameOf(r.id)}</option>)}</select>
                 </label>
                 <label className="text-sm font-medium">{tr('What to write')}
                   <select value={form.scope} data-new-scope onChange={(e) => setForm({ ...form, scope: e.target.value })} className={FIELD}>
-                    <option value="full">{tr('Whole paper')} (100)</option>
-                    {PARTS.map((p) => <option key={p} value={p}>{tr('Part {id}', { id: p })} (25)</option>)}
-                    <optgroup label={tr('Practice on one section')}>{sections.map((s) => <option key={s.ref} value={s.ref}>{s.section} {s.title}</option>)}</optgroup>
+                    <ScopeOptions row={rows.find((r) => r.id === form.subject)} />
+                    <optgroup label={tr('Practice on one section')}>{sections.map((s) => <option key={s.ref} value={s.ref}>{placeName(s)}</option>)}</optgroup>
                   </select>
                 </label>
                 <label className="text-sm font-medium sm:col-span-2">{tr('Title')}

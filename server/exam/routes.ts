@@ -3,7 +3,7 @@ import type { Express, Request, Response } from 'express';
 import type { Marker } from '../../shared/exam/marking';
 import type { ExamAnswers } from '../../shared/exam/types';
 import type { ClassExams } from './classStore';
-import { EXAM_BANKS, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
+import { EXAM_BANKS, examParts, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
 
 interface Deps {
   store: ClassExams;
@@ -22,7 +22,7 @@ const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | 
 export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen }: Deps): void {
   /* Practice: nothing is kept. The answers stay here until the paper is handed in. */
   app.get('/api/exam/subjects', (_req, res) => {
-    res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, sections: examSections(id) })) });
+    res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, parts: examParts(id), sections: examSections(id) })) });
   });
   app.get('/api/exam/paper', (req, res) => {
     const p = made(req.query.subject, req.query.seed, req.query.scope);

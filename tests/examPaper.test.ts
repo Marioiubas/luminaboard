@@ -66,9 +66,9 @@ test('everything asked is in this year’s decision', () => {
     assert.ok(examPaperOf(s), s);
     const refs = [...bank.statements.map((x) => x.at), ...bank.singles.map((x) => x.at), ...Object.values(bank.parts).flat().flatMap((m) => m.at)];
     for (const ref of new Set(refs)) assert.ok(examPlace(s, ref), `${s}: ${ref} is not named by the decision`);
-    for (const p of ['Α', 'Β', 'Γ', 'Δ'] as const) for (const m of bank.parts[p]) for (let seed = 1; seed <= 40; seed++) {
+    for (const p of ['Α', 'Β', 'Γ', 'Δ'] as const) for (const m of bank.parts[p] ?? []) for (let seed = 1; seed <= 40; seed++) {
       for (const i of makePaper(s, seed, p)!.view.questions[0].items) for (const at of [i.at].flat()) assert.ok(examPlace(s, at), at);
-      assert.equal(m.marks, 25);
+      assert.equal(m.marks, examPaperOf(s)!.parts.find((x) => x.id === p)!.marks);
     }
   }
   assert.equal(examPlace('C-2355', '2433/2.6')?.title, 'Συνέπειες του Θεωρήματος Μέσης Τιμής');
