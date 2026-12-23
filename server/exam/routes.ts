@@ -5,6 +5,7 @@ import type { ExamAnswers } from '../../shared/exam/types';
 import { essayRemarks } from '../ai/essayEngine';
 import type { ClassExams } from './classStore';
 import { coverage } from './coverage';
+import { openPaper, sealPaper } from './sealed';
 import { EXAM_BANKS, examParts, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
 
 interface Deps {
@@ -51,21 +52,27 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
   app.get('/api/exam/paper', (req, res) => {
     const p = made(req.query.subject, req.query.seed, req.query.scope);
     if (!p) return void res.status(404).json({ error: NO_PAPER });
-    res.json(p.view);
+    res.json({ ...p.view, sealed: sealPaper(p) });
   });
+  /** The paper somebody started. When its questions have changed since, the one they took with them. */
+  const started = (body: Record<string, unknown>): { p: ExamPaperMade } | { changed: boolean } => {
+    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
+    if (p && body.rev === p.view.rev) return { p };
+    const own = openPaper(body.sealed);
+    return own && own.view.rev === body.rev ? { p: own } : { changed: Boolean(p) };
+  };
   app.post('/api/exam/mark', (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
-    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
-    if (!p) return void res.status(404).json({ error: NO_PAPER });
-    if (body.rev !== p.view.rev) return void res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' });
-    res.json(markPaper(p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
+    const s = started(body);
+    if (!('p' in s)) return void (s.changed ? res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' }) : res.status(404).json({ error: NO_PAPER }));
+    res.json(markPaper(s.p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
   });
 
   app.post('/api/exam/remarks', aiLimit, (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
-    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
-    if (!p || body.rev !== p.view.rev) return void res.status(404).json({ error: NO_PAPER });
-    void remarksOn(res, p, body.item, body.answer);
+    const s = started(body);
+    if (!('p' in s)) return void res.status(404).json({ error: NO_PAPER });
+    void remarksOn(res, s.p, body.item, body.answer);
   });
 
   /* A class's papers: its teacher. */
@@ -184,7 +191,9 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
     const o = own(req, res);
     if (!o) return;
     const body = (req.body || {}) as Record<string, unknown>;
-    if (body.handIn === true) return void res.json({ sheet: store.mine(o.p, store.handIn(o.p, o.s, body.answers)) });
-    res.json({ kept: store.keep(o.p, o.s, body.answers) });
+    if (body.handIn === true) return void res.json({ sheet: store.mine(o.p, store.handIn(o.p, o.s, body.answers, body.edits)) });
+    const kept = store.keep(o.p, o.s, body.answers, body.edits);
+    // What the student wrote on another device comes back with it.
+    res.json({ kept, sheet: store.mine(o.p, store.again(o.s)) });
   });
 }

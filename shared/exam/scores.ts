@@ -3,6 +3,22 @@ import type { ExamQuestion, ItemMark, SectionScore } from './types';
 
 const round = (v: number) => Math.round(v * 100) / 100;
 
+/** The mark that counts for an item: a person's when there is one, else the app's. Undefined while it waits for a person. */
+const given = (m: ItemMark, hand: Record<string, number>): number | undefined => (Object.hasOwn(hand, m.id) ? hand[m.id] : m.state === 'hand' ? undefined : m.got);
+
+/**
+ * The mark of an item with lines from different sections, line by line; it always adds up to `got`.
+ * The app knows what each line earned. When a person gave another mark, nobody knows which line they
+ * meant: a lower mark takes from the lines that had earned something, a higher one gives to those that had not.
+ */
+function spread(m: ItemMark, got: number, n: number): number[] {
+  const each = m.max / n;
+  const own = Array.from({ length: n }, (_, i) => (m.lines?.length === n ? (m.lines[i] ? each : m.accents?.[i] ? each / 2 : 0) : (m.got / n)));
+  const sum = own.reduce((a, v) => a + v, 0);
+  if (got <= sum) return own.map((v) => (sum ? (v * got) / sum : 0));
+  return own.map((v) => v + ((each - v) * (got - sum)) / (m.max - sum));
+}
+
 /** `hand`: marks a person gave to what the app cannot mark. Items still without a mark are left out. */
 export function sectionScores(questions: ExamQuestion[], marks: ItemMark[], hand: Record<string, number> = {}): SectionScore[] {
   const by = new Map(marks.map((m) => [m.id, m]));
@@ -15,12 +31,10 @@ export function sectionScores(questions: ExamQuestion[], marks: ItemMark[], hand
   for (const item of questions.flatMap((q) => q.items)) {
     const m = by.get(item.id);
     if (!m) continue;
-    const got = m.state === 'hand' || item.id in hand ? hand[item.id] : m.got;
+    const got = given(m, hand);
     if (got === undefined) continue;
-    if (Array.isArray(item.at)) {
-      const each = item.marks / item.at.length;
-      item.at.forEach((at, i) => add(at, m.lines?.[i] ? each : 0, each));
-    } else add(item.at, got, item.marks);
+    if (Array.isArray(item.at)) spread(m, got, item.at.length).forEach((v, i) => add(item.at[i], v, m.max / item.at.length));
+    else add(item.at, got, m.max);
   }
   return [...out.values()].map((s) => ({ at: s.at, got: round(s.got), max: round(s.max) })).sort((a, b) => a.got / a.max - b.got / b.max || b.max - a.max);
 }
@@ -42,9 +56,9 @@ export function totals(marks: ItemMark[], hand: Record<string, number> = {}): { 
   let got = 0, max = 0, open = 0;
   for (const m of marks) {
     max += m.max;
-    if (m.id in hand) got += hand[m.id];
-    else if (m.state === 'hand') open += m.max;
-    else got += m.got;
+    const v = given(m, hand);
+    if (v === undefined) open += m.max;
+    else got += v;
   }
   return { got: round(got), max, open };
 }

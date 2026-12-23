@@ -67,6 +67,25 @@ const check = (name, ok, detail = '') => {
   await maria.reload();
   await maria.waitForSelector('[data-question]');
   check('after a reload the student is back on the same sheet with the answers', (await maria.locator('[data-no]').innerText()).includes(no) && (await maria.locator('[data-item] input[type=text]').first().inputValue()) === '12345');
+  // The same student on a second device: each keeps what the other wrote last.
+  const store = await maria.evaluate(() => Object.fromEntries(Object.entries(localStorage).filter(([k]) => /student-profiles/.test(k))));
+  const tablet = await person();
+  await tablet.addInitScript((kept) => { for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v); }, store);
+  await tablet.goto(forStudents);
+  await tablet.locator('[data-name]').fill('Μαρία');
+  await tablet.locator('[data-start]').click();
+  await tablet.waitForSelector('[data-question]');
+  check('on a second device the student has the same sheet', (await tablet.locator('[data-no]').innerText()).includes(no));
+  const field = (p, i) => p.locator('[data-item] input[type=text]').nth(i);
+  const saved = (p) => p.waitForResponse((r) => /\/mine\//.test(r.url()) && r.request().method() === 'POST', { timeout: 40000 });
+  const both = Promise.all([saved(tablet), saved(maria)]);
+  await field(tablet, 1).fill('222');
+  await field(maria, 0).fill('12345');
+  await both;
+  await maria.reload();
+  await maria.waitForSelector('[data-question]');
+  check('and the first device gets what was written on the second', (await field(maria, 1).inputValue()) === '222' && (await field(maria, 0).inputValue()) === '12345', `${await field(maria, 0).inputValue()} / ${await field(maria, 1).inputValue()}`);
+  await tablet.close();
   const handIn = async (p) => { await p.locator('[data-hand-in]').click(); await p.locator('[data-confirm-hand-in]').click(); };
   await maria.route('**/api/exams/**', (r) => r.abort());
   await handIn(maria);

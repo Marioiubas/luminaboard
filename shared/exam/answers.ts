@@ -91,15 +91,19 @@ export function sameSet(text: string, want: Span[], loose: boolean): boolean | n
   const got = readSet(text);
   if (!got) return null;
   const near = (a: number, b: number) => a === b || Math.abs(a - b) <= 6e-3 * Math.max(1, Math.abs(b));
-  return got.length === want.length && got.every((g, i) => near(g[0], want[i][0]) && near(g[1], want[i][1]) && (loose || (g[2] === want[i][2] && g[3] === want[i][3])));
+  // A stored paper has null where it had an infinity: JSON knows no other way.
+  return got.length === want.length && got.every((g, i) => near(g[0], want[i][0] ?? -Infinity) && near(g[1], want[i][1] ?? Infinity) && (loose || (g[2] === want[i][2] && g[3] === want[i][3])));
 }
 
-/** The right side of what was written («f(x) = …», «y = …») against ours. Null when nobody can tell. */
-export function sameFormula(text: string, want: string): boolean | null {
+/**
+ * The right side of what was written («f(x) = …», «y = …») against ours. Null when nobody can tell.
+ * `sampled`: no algebra showed that they are the same; they agree at every value tried.
+ */
+export function sameFormula(text: string, want: string): { same: boolean | null; sampled?: boolean } {
   const said = tidy(text).split('=').pop()!.trim();
-  if (!said) return null;
-  const v = compareMath(said, want).verdict;
-  return v === 'equal' ? true : v === 'different' ? false : null;
+  if (!said) return { same: null };
+  const { verdict, proof } = compareMath(said, want);
+  return verdict === 'equal' ? { same: true, ...(proof === 'sampled' ? { sampled: true } : {}) } : { same: verdict === 'different' ? false : null };
 }
 
 /** Numbers one after the other, as a program writes them. */

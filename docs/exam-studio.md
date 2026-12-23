@@ -13,7 +13,9 @@
 - `server/exam/paper.ts` puts a paper together from a number (1 to 999999): the same number gives everyone the same paper.
   A paper can be the whole exam, one part (Α to Δ) or practice on one section. The time is 180 minutes or its share.
 - The page gets the questions only. `POST /api/exam/mark` makes the paper again, checks that its `rev` is still the one the
-  student saw, and marks it. After a new version of the questions an old paper is refused, not marked wrongly.
+  student saw, and marks it. When the questions have changed since, it opens the sealed copy instead: `/api/exam/paper`
+  also sends the paper with its answers, encrypted (`server/exam/sealed.ts`, AES-256-GCM, key from `SESSION_SECRET`). The
+  page keeps it and cannot read it. Without the copy, or with one the server cannot open, the paper is refused, not marked wrongly.
 
 **Latin** has a whole paper: Α 20, Β 20, Γ 30, Δ 30. Part Α does not show the lesson: the student opens the book. See [languages.md](languages.md).
 
@@ -32,10 +34,12 @@ The decision only sets two groups of 50; the split follows the papers of 2025 an
 ## Marking
 
 - `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`. A formula is
-  compared as mathematics. What cannot be read is never wrong by default: it goes to a person.
+  compared as mathematics. What cannot be read is never wrong by default: it goes to a person. When two formulas could only
+  be compared at sample values and not proved equal, the mark says so.
 - A program runs on hidden values (`judgeGlossa`). It gets its share of the marks from half of them right and up.
 - `shared/exam/scores.ts` adds the marks for each section, the weakest first, with links to the official book, an
-  experiment, and practice on that section.
+  experiment, and practice on that section. It uses the mark that counts: a person's when there is one, otherwise the app's.
+  An item over several sections shares its mark among them, and the shares always add up to it (`tests/examScores.test.ts`).
 
 The paper being written and the results stay in the browser (`lumina-exam`, `lumina-exam-log`). The clock is a fixed end
 time, so closing the page does not stop it. At zero the paper hands itself in; without a network it waits for the button.
@@ -48,6 +52,9 @@ paper with its answers, so later changes to the questions do not touch it.
 - **Students** open a link, write their name and get a sheet with a number. The server saves the answers every half
   minute, the browser at once. The clock runs from their own start. A late sheet is taken and marked as late. They never
   see the paper's seed: it would lead to the answers on the practice page.
+- **Two devices.** A page sends only the answers written since its last save, each with how long ago. The server keeps the
+  newest for each question, so an old tab cannot put back old answers. For the same question on both, the newest wins and
+  the other text is not kept. After the time and the grace period no more answers are saved.
 - **Markers.** The teacher is the first. The app fills in what it worked out; any mark can be changed. With two markers, a
   colleague gets a link that shows numbers, not names, and none of the first marker's marks.
 - **The rule** (`finalMark` in `shared/exam/marking.ts`) is the national one: the mean of the two, and when they are more
@@ -70,6 +77,9 @@ paper with its answers, so later changes to the questions do not touch it.
   examined section of computer science and physics has at least three questions.
 - `tests/latin.test.ts` looks up every form in the later Latin sentences, compares it with the case, tense and mood its
   answer names, and checks that every examined line has at least five questions.
+- `tests/examDepth.test.ts`: every examined line of maths, chemistry, biology, economics and Ancient Greek has at least
+  five questions, and no statement is there twice.
+- `tests/examSealed.test.ts`: a sealed paper is marked after the questions change; a changed or foreign one is refused.
 - `tests/examPaper.test.ts`: form, sections, what is hidden, right, wrong and unreadable answers.
 - `e2e/exam.cjs`: a paper from start to marks in the browser.
 

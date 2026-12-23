@@ -172,7 +172,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setError(null);
     setAsking(false);
     const p = s.paper;
-    const r = await api<ExamResult>('/api/exam/mark', { subject: p.subjectId, seed: p.seed, scope: p.scope, rev: p.rev, answers: s.answers });
+    const r = await api<ExamResult>('/api/exam/mark', { subject: p.subjectId, seed: p.seed, scope: p.scope, rev: p.rev, sealed: p.sealed, answers: s.answers });
     sending.current = false;
     setBusy(false);
     if (!r.ok) return setError(r.error);
@@ -212,7 +212,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const remarks = sitting?.remarks ?? {};
   const askRemarks = async (item: string, answer: string): Promise<Remark[] | string> => {
     const p = sitting!.paper;
-    const r = await api<{ remarks: Remark[] }>('/api/exam/remarks', { subject: p.subjectId, seed: p.seed, scope: p.scope, rev: p.rev, item, answer });
+    const r = await api<{ remarks: Remark[] }>('/api/exam/remarks', { subject: p.subjectId, seed: p.seed, scope: p.scope, rev: p.rev, sealed: p.sealed, item, answer });
     if (!r.ok) return r.error;
     // Another paper may have been opened while Lumina was reading.
     const s = live.current;

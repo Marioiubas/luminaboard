@@ -33,7 +33,7 @@ export const CLASS_EXAM_SCHEMA = `
 `;
 
 interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
-interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; result?: ExamResult; markings: Markings }
+interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings }
 
 export const MAX_PAPERS = 60;
 /** Group work of a lesson is counted apart: a few groups, a few times. */
@@ -163,24 +163,50 @@ export class ClassExams {
     return { sheet };
   }
 
-  /** Answers kept while writing; false once the sheet is in. */
-  keep(p: PaperRow, s: SheetRow, raw: unknown): boolean {
+  /**
+   * The answers with what a device sends. `edits` are only the answers changed there: for each question
+   * the one written last stays, so a device that was offline cannot undo what was written since on another.
+   * Without them `raw` is the whole sheet, as pages opened before this was added still send it.
+   */
+  private merged(p: PaperRow, s: SheetRow, raw: unknown, edits: unknown): Pick<SheetRow, 'answers' | 'times'> {
+    if (!edits || typeof edits !== 'object') return { answers: cleanAnswers(p.made, raw), ...(s.times ? { times: s.times } : {}) };
+    const now = this.now();
+    const of = (id: string) => (edits as Record<string, { v?: unknown; ago?: unknown } | null>)[id];
+    const said = cleanAnswers(p.made, Object.fromEntries(Object.keys(p.made.keys).flatMap((id) => (Object.hasOwn(edits, id) ? [[id, of(id)?.v]] : []))));
+    const answers = { ...s.answers }, times = { ...s.times };
+    for (const [id, v] of Object.entries(said)) {
+      const ago = of(id)?.ago;
+      const at = now - (typeof ago === 'number' && ago > 0 ? ago : 0);
+      if (at < (times[id] ?? 0)) continue;
+      answers[id] = v;
+      times[id] = at;
+    }
+    return { answers, times };
+  }
+
+  /** The sheet as it is stored now. */
+  again(s: SheetRow): SheetRow {
+    return this.sheet(s.paperId, s.id) ?? s;
+  }
+
+  /** Answers kept while writing; false when they are not: the sheet is in, or the time has passed. */
+  keep(p: PaperRow, s: SheetRow, raw: unknown, edits?: unknown): boolean {
     if (s.handedAt) return false;
     const end = this.endOf(p, s);
     // What is written after the time does not replace what was there: it comes with handing in, marked late.
-    if (end && this.now() > end + GRACE) return true;
-    this.saveSheet({ ...s, answers: cleanAnswers(p.made, raw) });
+    if (end && this.now() > end + GRACE) return false;
+    this.saveSheet({ ...s, ...this.merged(p, s, raw, edits) });
     return true;
   }
 
-  handIn(p: PaperRow, s: SheetRow, raw: unknown): SheetRow {
+  handIn(p: PaperRow, s: SheetRow, raw: unknown, edits?: unknown): SheetRow {
     if (s.handedAt) return s;
-    const answers = cleanAnswers(p.made, raw);
+    const { answers, times } = this.merged(p, s, raw, edits);
     const result = markPaper(p.made, answers);
     const at = this.now();
     const end = this.endOf(p, s);
     const lateBy = end && at > end + GRACE ? Math.ceil((at - end) / 60_000) : 0;
-    const next: SheetRow = { ...s, answers, result, handedAt: at, ...(lateBy ? { lateBy } : {}) };
+    const next: SheetRow = { ...s, answers, ...(times ? { times } : {}), result, handedAt: at, ...(lateBy ? { lateBy } : {}) };
     // Nothing waits for a person, unless an answer could not be read.
     if (p.auto && result.marks.every((m) => m.state !== 'hand')) next.markings = { 1: { by: Object.fromEntries(result.marks.map((m) => [m.id, m.got])), done: true, at } };
     this.saveSheet(next);
