@@ -42,7 +42,8 @@ teachers of the class set the rest. `examFormOf(id)` gives the form of any subje
 | Άλγεβρα Α΄, Άλγεβρα Β΄ | `server/exam/school/algebraA.ts`, `algebraB.ts`: every line of the decision, at least five each |
 | Μαθηματικά Προσανατολισμού Β΄ | `server/exam/school/orientationB.ts`: every line, at least five each |
 | Μαθηματικά Ανθρωπιστικών Σπουδών Γ΄ | `server/exam/school/statisticsC.ts`: every line, at least five each. Θέμα 1 asks for theory (definitions, or one proof of the book) |
-| the other 14 | none yet; the coverage page says so |
+| Γεωμετρία Α΄, Γεωμετρία Β΄ | `server/exam/school/geometryA.ts`, `geometryB.ts`: every line, at least five each. The proofs that the decision leaves out are not asked. Themes 2 to 4 have proofs too, marked by criteria. `tests/schoolGeometryTruth.test.ts` builds each figure from the numbers of the question and measures the answers on it |
+| the other 12 | none yet; the coverage page says so |
 
 - `theme1.ts` makes Θέμα 1: five true or false (10) and the proof of one proposition of the book (15), never a statement from the section of the proof.
 - The questions are our own. Those of the ministry's bank may not be used commercially without permission: don't copy them.

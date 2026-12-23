@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { readNumber, readNumbers, readSet } from '@shared/exam/answers';
+import { readNumber, readNumbers, readSet, unitsAsked } from '@shared/exam/answers';
 import type { Remark } from '@shared/exam/essay';
 import type { ExamAnswer, ExamAnswers, ExamItem, ExamQuestion, ExamReading } from '@shared/exam/types';
 import { parseMath } from '@shared/math/equivalence';
@@ -27,8 +27,8 @@ export function answered(questions: ExamQuestion[], answers: ExamAnswers): { don
 /** Can the app read what was typed? Said before the paper is handed in, not after. */
 function unreadable(item: ExamItem, text: string): string | null {
   if (!text.trim()) return null;
-  if (item.kind === 'number' && readNumber(text, item.unit) === null) return tr('This doesn’t read as a number. Write e.g. 3/2, -0.5, √3, e^2 or 2π.');
-  if (item.kind === 'numbers' && !readNumbers(text)) return tr('Write only numbers, with spaces between them.');
+  if (item.kind === 'number' && readNumber(text, unitsAsked(item)) === null) return tr('This doesn’t read as a number. Write e.g. 3/2, -0.5, √3, e^2 or 2π.');
+  if (item.kind === 'numbers' && !readNumbers(text, unitsAsked(item))) return tr('Write only numbers, with spaces between them.');
   if (item.kind === 'set' && !readSet(text)) return tr('This doesn’t read as an interval. Write e.g. (-∞, 1] ∪ [3, +∞) or x > 2.');
   if (item.kind === 'formula') {
     try {

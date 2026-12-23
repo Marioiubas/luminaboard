@@ -6,18 +6,30 @@ const FAR = /^[+]?(?:∞|oo|inf|απειρο)$/i;
 const FARL = /^-(?:∞|oo|inf|απειρο)$/i;
 const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').replace(/ά/g, 'α').trim();
 
-/** A unit without what is typed in different ways: accents, capitals, «m2» for m², «ευρώ» for €. */
-const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase().replace(/ευρω/g, '€');
-function withoutUnit(s: string, unit: string): string {
-  const want = bareUnit(unit);
-  for (let i = s.length - 1; i > 0; i--) if (bareUnit(s.slice(i)) === want) return s.slice(0, i).trim();
+/** A unit without what is typed in different ways: accents, capitals, «m2» or «m^2» for m², «ευρώ» for €. */
+const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s^]/g, '').toLowerCase().replace(/ευρω/g, '€');
+function withoutUnit(s: string, units: string[]): string {
+  const want = new Set(units.map(bareUnit));
+  for (let i = s.length - 1; i > 0; i--) if (want.has(bareUnit(s.slice(i)))) return s.slice(0, i).trim();
   return s;
 }
 
+/** Units a question can ask for in words, and how a student writes them after the number. */
+const NAMED: Array<[words: string, written: string[]]> = [
+  ['τετραγωνικά χιλιόμετρα', ['km²', 'χμ²']], ['τετραγωνικά εκατοστά', ['cm²', 'εκ²', 'τ.εκ']], ['τετραγωνικά μέτρα', ['m²', 'μ²', 'τ.μ']], ['κυβικά εκατοστά', ['cm³', 'εκ³']], ['κυβικά μέτρα', ['m³', 'μ³']],
+  ['μοίρες', ['°', 'º']], ['ακτίνια', ['rad']], ['χιλιόμετρα', ['km', 'χμ']], ['εκατοστά', ['cm', 'εκ']], ['μέτρα', ['m', 'μ']],
+  ['δευτερόλεπτα', ['s', 'sec', 'δευτ']], ['λεπτά', ['min']], ['ώρες', ['h']], ['ευρώ', ['€']],
+];
+/** «Πόσες μοίρες είναι …» → «90», «90°» and «90 μοίρες» all say it. Only the unit that is asked: metres do not answer «πόσα εκατοστά». */
+export function unitsAsked(item: { ask: string; unit?: string }): string[] {
+  const named = NAMED.filter(([words]) => new RegExp(`(?:^|[^\\p{L}])(?:πόσ(?:α|ες)|σε) ${words}(?!\\p{L})`, 'iu').test(item.ask)).flatMap(([words, written]) => [words, ...written]);
+  return item.unit ? [item.unit, ...named] : named;
+}
+
 /** «3/2», «√3/2», «ln2», «2π», «0,75», «x = 3» or «12 m/s» when the unit is known. Null when it is not one number. */
-export function readNumber(text: string, unit?: string): number | null {
+export function readNumber(text: string, units: string[] = []): number | null {
   let s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
-  if (unit) s = withoutUnit(s, unit);
+  if (units.length) s = withoutUnit(s, units);
   // 2x10^-5 and 2 χ 10^(-5), the way powers of ten are written by hand.
   s = s.replace(/(\d)\s*[xχ×]\s*(?=10\s*[\^⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/gi, '$1*');
   if (!s) return null;
@@ -36,8 +48,8 @@ export function readNumber(text: string, unit?: string): number | null {
 }
 
 /** Equal, or the same number rounded to at least two decimals (or whole, when it is large), or within `tol` where the subject rounds. */
-export function sameNumber(text: string, want: number, tol = 0, unit?: string): boolean | null {
-  const got = readNumber(text, unit);
+export function sameNumber(text: string, want: number, tol = 0, units: string[] = []): boolean | null {
+  const got = readNumber(text, units);
   if (got === null) return null;
   if (got === want) return true;
   const gap = Math.abs(got - want);
@@ -117,7 +129,8 @@ export function sameFormula(text: string, want: string): { same: boolean | null;
 }
 
 /** Numbers one after the other, as a program writes them. */
-export function readNumbers(text: string): number[] | null {
-  const parts = tidy(text).split(/[\s;]+|,\s+|,(?=-?\d+(?:,|$))/).filter(Boolean).map((x) => readNumber(x));
+export function readNumbers(text: string, units: string[] = []): number[] | null {
+  const bare = new Set(units.map(bareUnit));
+  const parts = tidy(text).split(/[\s;]+|,\s+|,(?=-?\d+(?:,|$))/).filter((x) => x && !bare.has(bareUnit(x))).map((x) => readNumber(x, units));
   return parts.length && parts.every((p) => p !== null) ? (parts as number[]) : null;
 }

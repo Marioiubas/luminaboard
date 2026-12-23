@@ -1,7 +1,7 @@
 /** Puts a paper together from a subject, a number and what to cover; marks what was handed in. */
 import { createHash } from 'node:crypto';
 import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
-import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
+import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
 import { GREEK_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
@@ -22,6 +22,8 @@ import { ALGEBRA_A, ALGEBRA_A_PROOFS, ALGEBRA_A_TF } from './school/algebraA';
 import { ALGEBRA_B, ALGEBRA_B_PROOFS, ALGEBRA_B_TF } from './school/algebraB';
 import { ORIENTATION_B, ORIENTATION_B_PROOFS, ORIENTATION_B_TF } from './school/orientationB';
 import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/statisticsC';
+import { GEOMETRY_A, GEOMETRY_A_TF, GEOMETRY_A_PROOFS } from './school/geometryA';
+import { GEOMETRY_B, GEOMETRY_B_TF, GEOMETRY_B_PROOFS } from './school/geometryB';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
 /** Α–Δ in the national exams, 1–4 in the exams inside the school. */
@@ -46,7 +48,9 @@ const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTO
 const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
   'A-2027': { parts: ALGEBRA_A, statements: ALGEBRA_A_TF, singles: ALGEBRA_A_PROOFS }, 'B-2049': { parts: ALGEBRA_B, statements: ALGEBRA_B_TF, singles: ALGEBRA_B_PROOFS },
   'B-2052': { parts: ORIENTATION_B, statements: ORIENTATION_B_TF, singles: ORIENTATION_B_PROOFS },
-  'C-5308': { parts: STATISTICS_C, statements: STATISTICS_C_TF, singles: STATISTICS_C_THEORY } };
+  'C-5308': { parts: STATISTICS_C, statements: STATISTICS_C_TF, singles: STATISTICS_C_THEORY },
+  'A-2028': { parts: GEOMETRY_A, statements: GEOMETRY_A_TF, singles: GEOMETRY_A_PROOFS },
+  'B-2050': { parts: GEOMETRY_B, statements: GEOMETRY_B_TF, singles: GEOMETRY_B_PROOFS } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
@@ -221,11 +225,11 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   }
   if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(shownForms) } : {}) };
   switch (key.k) {
-    case 'number': return whole(sameNumber(text, key.v, key.tol, item.unit));
+    case 'number': return whole(sameNumber(text, key.v, key.tol, unitsAsked(item)));
     case 'formula': { const f = sameFormula(text, key.src); return { ...whole(f.same), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
     case 'set': return whole(sameSet(text, key.v, key.loose));
     case 'numbers': {
-      const got = readNumbers(text);
+      const got = readNumbers(text, unitsAsked(item));
       if (!got) return whole(null);
       if (got.length === key.v.length && got.every((g, i) => g === key.v[i])) return whole(true);
       // Marks up to the first slip, as in a table of values.
