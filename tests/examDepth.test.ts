@@ -1,0 +1,28 @@
+/** Every examined line of these subjects has enough questions, and no statement is there twice. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { coverage } from '../server/exam/coverage';
+import { BIOLOGY_TF } from '../server/exam/biology';
+import { CHEMISTRY_TF } from '../server/exam/chemistry';
+import { ECONOMICS_TF } from '../server/exam/economics';
+import { GREEK_TF } from '../server/exam/greek';
+import { MATHS_TF } from '../server/exam/maths';
+
+const DEEP: Record<string, string> = { 'C-2360': 'Χημεία', 'C-2355': 'Μαθηματικά', 'C-2064': 'Βιολογία', 'C-2086': 'Οικονομία', 'C-2062': 'Αρχαία' };
+
+test('every examined line has at least five questions', () => {
+  const subjects = coverage().subjects.filter((s) => s.exam === 'national' && s.id in DEEP);
+  assert.equal(subjects.length, 5);
+  for (const s of subjects) assert.deepEqual(s.parts.flatMap((p) => p.rows).filter((r) => r.questions < 5).map((r) => `${r.questions} ${r.line}`), [], s.name);
+});
+
+test('no statement is repeated, and each says why', () => {
+  for (const [name, list] of Object.entries({ MATHS_TF, CHEMISTRY_TF, BIOLOGY_TF, ECONOMICS_TF, GREEK_TF })) {
+    const texts = list.map((s) => s.text);
+    assert.deepEqual(texts.filter((x, i) => texts.indexOf(x) !== i), [], name);
+    for (const s of list) {
+      assert.ok(s.why.trim(), `${name}: ${s.text}`);
+      for (const x of [s.text, s.why]) assert.equal((x.match(/\$/g) ?? []).length % 2, 0, `${name}: open formula in ${x}`);
+    }
+  }
+});
