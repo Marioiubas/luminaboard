@@ -6,10 +6,18 @@ const FAR = /^[+]?(?:∞|oo|inf|απειρο)$/i;
 const FARL = /^-(?:∞|oo|inf|απειρο)$/i;
 const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').replace(/ά/g, 'α').trim();
 
+/** A unit without what is typed in different ways: accents, capitals, «m2» for m², «ευρώ» for €. */
+const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase().replace(/ευρω/g, '€');
+function withoutUnit(s: string, unit: string): string {
+  const want = bareUnit(unit);
+  for (let i = s.length - 1; i > 0; i--) if (bareUnit(s.slice(i)) === want) return s.slice(0, i).trim();
+  return s;
+}
+
 /** «3/2», «√3/2», «ln2», «2π», «0,75», «x = 3» or «12 m/s» when the unit is known. Null when it is not one number. */
 export function readNumber(text: string, unit?: string): number | null {
   let s = tidy(text).replace(/^[\p{L}₀-₉_0-9']{1,6}\s*=\s*/u, '').replace(/[.;]$/, '').trim();
-  if (unit && s.toLowerCase().endsWith(unit.toLowerCase())) s = s.slice(0, -unit.length).trim();
+  if (unit) s = withoutUnit(s, unit);
   // 2x10^-5 and 2 χ 10^(-5), the way powers of ten are written by hand.
   s = s.replace(/(\d)\s*[xχ×]\s*(?=10\s*[\^⁻⁰¹²³⁴⁵⁶⁷⁸⁹])/gi, '$1*');
   if (!s) return null;

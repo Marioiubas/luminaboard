@@ -67,14 +67,14 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | Formulas checked only at sample values look proved | True | Fixed: the mark says so |
 | (found while fixing the above) In class papers a right interval with an infinity, like [−1, +∞), got 0 | The stored paper lost the infinity | Fixed, also for papers already stored; sheets handed in before keep the mark they had |
 | No teacher has approved the questions | True, 0 of 10 subjects | Needs a person, phase 42 |
-| In-school exams of Α΄, Β΄ and Γ΄ have no questions | True, 18 subjects | Phase 38, subject by subject: Άλγεβρα Α΄ and Β΄ done |
+| In-school exams of Α΄, Β΄ and Γ΄ have no questions | True, 18 subjects | Phase 38, subject by subject: Άλγεβρα Α΄ and Β΄, Μαθηματικά Προσανατολισμού Β΄ and Ανθρωπιστικών Γ΄ done |
 | Capacity on the live server is not measured | True; only rehearsed with 30 simulated students | Phase 43 |
 | Search in the teacher's files is by keyword; scans are not read | True | Phase 41 |
 
 | Phase | Builds | Needs first |
 |---|---|---|
 | **37 Marking** ✓ | the fixes above, at least five questions in every examined section | |
-| **38 In-school exams** (Άλγεβρα Α΄, Β΄ ✓) | the official form and scope for each class, then questions, a group at a time | the Ministry's current instructions, read before building |
+| **38 In-school exams** (Άλγεβρα Α΄, Β΄, Μαθηματικά Προσ. Β΄, Ανθρ. Γ΄ ✓) | the official form and scope for each class, then questions, a group at a time | the Ministry's current instructions, read before building |
 | **39 From experiment to exercise** | exercises whose answer the simulation works out | 27's engine |
 | **40 Greek conventions, common mistakes** | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
 | **41 Handwriting and scans** | reading photographed work, always confirmed by a person | real samples, with permission |

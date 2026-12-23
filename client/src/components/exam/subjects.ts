@@ -1,13 +1,13 @@
 import { GRADE_NAMES, subjectById, subjectTitle } from '@shared/books';
-import { NATIONAL_EXAMS, examFormOf } from '@shared/curriculum';
+import { NATIONAL_EXAMS, examFormOf, syllabusOf } from '@shared/curriculum';
 import { getLang, t as tr } from '../../i18n';
 
 export const isNational = (id: string): boolean => examFormOf(id)?.exam === 'national';
-/** A subject's name. Two classes have an «Άλγεβρα», so the exams inside the school also say which class. */
+/** A subject's name. Two classes have an «Άλγεβρα» and three subjects are «Μαθηματικά», so the exams inside the school have the name of the decision and the class. */
 export const examSubjectName = (id: string): string => {
   const s = subjectById(id);
   if (!s) return id;
-  return isNational(id) ? subjectTitle(s) : `${subjectTitle(s)}, ${GRADE_NAMES[s.grade][getLang() === 'el' ? 'el' : 'en']}`;
+  return isNational(id) ? subjectTitle(s) : `${syllabusOf(id)[0]?.name ?? subjectTitle(s)}, ${GRADE_NAMES[s.grade][getLang() === 'el' ? 'el' : 'en']}`;
 };
 /** Two books, one national exam: it has one name for both. */
 export const examOf = (id: string): string => NATIONAL_EXAMS.subjects.find((x) => x.subjects.includes(id))?.name ?? id;

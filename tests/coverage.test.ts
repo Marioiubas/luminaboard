@@ -50,7 +50,7 @@ test('every question is counted on one line, and only there', () => {
     if (s.id in EXAM_BANKS) assert.deepEqual([s.covered, s.papers], [s.lines, ['1', '2', '3', '4']], s.name);
     else assert.ok(!s.questions && !s.covered && !s.papers.length, s.name);
   }
-  assert.deepEqual(school.filter((s) => s.questions).map((s) => s.id).sort(), ['A-2027', 'B-2049']);
+  assert.deepEqual(school.filter((s) => s.questions).map((s) => s.id).sort(), ['A-2027', 'B-2049', 'B-2052', 'C-5308']);
 });
 
 test('a paper can be made for every section that has questions', () => {

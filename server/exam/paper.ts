@@ -20,6 +20,8 @@ import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin
 import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
 import { ALGEBRA_A, ALGEBRA_A_PROOFS, ALGEBRA_A_TF } from './school/algebraA';
 import { ALGEBRA_B, ALGEBRA_B_PROOFS, ALGEBRA_B_TF } from './school/algebraB';
+import { ORIENTATION_B, ORIENTATION_B_PROOFS, ORIENTATION_B_TF } from './school/orientationB';
+import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/statisticsC';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
 /** Α–Δ in the national exams, 1–4 in the exams inside the school. */
@@ -42,7 +44,9 @@ const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERC
 const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles: LANGUAGE_SINGLES };
 const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTORY_EXERCISES, singles: HISTORY_SINGLES };
 const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
-  'A-2027': { parts: ALGEBRA_A, statements: ALGEBRA_A_TF, singles: ALGEBRA_A_PROOFS }, 'B-2049': { parts: ALGEBRA_B, statements: ALGEBRA_B_TF, singles: ALGEBRA_B_PROOFS } };
+  'A-2027': { parts: ALGEBRA_A, statements: ALGEBRA_A_TF, singles: ALGEBRA_A_PROOFS }, 'B-2049': { parts: ALGEBRA_B, statements: ALGEBRA_B_TF, singles: ALGEBRA_B_PROOFS },
+  'B-2052': { parts: ORIENTATION_B, statements: ORIENTATION_B_TF, singles: ORIENTATION_B_PROOFS },
+  'C-5308': { parts: STATISTICS_C, statements: STATISTICS_C_TF, singles: STATISTICS_C_THEORY } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
