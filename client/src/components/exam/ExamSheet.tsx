@@ -9,12 +9,12 @@ import { FamilyTree } from '../lab/FamilyTree';
 
 /** Signs the answers of a subject need and a keyboard hides. */
 export const signsOf = (subjectId: string): string[] =>
-  ['C-2086', 'C-2079', 'C-2064'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
+  ['C-2086', 'C-2079', 'C-2064', 'C-2073'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζη';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
 
-const isEmpty = (a: ExamAnswer | undefined) => a === undefined || a === '' || (Array.isArray(a) && a.every((x) => x === null || x === undefined));
+const isEmpty = (a: ExamAnswer | undefined) => a === undefined || (typeof a === 'string' && !a.trim()) || (Array.isArray(a) && a.every((x) => x === null || x === undefined));
 /** Items that can be answered here and have an answer. */
 export function answered(questions: ExamQuestion[], answers: ExamAnswers): { done: number; of: number } {
   const items = questions.flatMap((q) => q.items).filter((i) => i.kind !== 'written');
@@ -138,6 +138,25 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
   }
   if (item.kind === 'written')
     return <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 print:h-40">{tr('Write this one on paper. It is marked by a person, with the criteria you see after handing in.')}</p>;
+  if (item.kind === 'words') {
+    // One line for each field, so a paper keeps a plain string.
+    const said = (typeof value === 'string' ? value : '').split('\n');
+    const names = item.fields!;
+    return (
+      <ol className={names.length > 1 ? 'grid gap-x-6 gap-y-3 sm:grid-cols-2' : ''}>
+        {names.map((name, i) => (
+          <li key={i}>
+            <label className="block text-sm">
+              {name ? <span className="mb-1 block"><b className="mr-1.5 font-medium text-slate-500">{LETTERS[i]}.</b>{name}</span> : <span className="sr-only">{tr('Answer to {id}', { id: item.id })}</span>}
+              <input type="text" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} data-answer={item.id} value={said[i] ?? ''} disabled={locked} maxLength={200}
+                onChange={(e) => onChange(names.map((_, k) => (k === i ? e.target.value.replace(/\n/g, ' ') : said[k] ?? '')).join('\n'))}
+                className={`${TEXT} ${name ? '' : '!max-w-xl'}`} />
+            </label>
+          </li>
+        ))}
+      </ol>
+    );
+  }
   if (item.kind === 'code') {
     const text = typeof value === 'string' ? value : item.task!.starter;
     return (

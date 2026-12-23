@@ -16,6 +16,7 @@ export type ExamItemKind =
   | 'numbers' // several numbers, e.g. what a program writes
   | 'formula'
   | 'set' // intervals
+  | 'words' // one or more fields with letters: forms or a sentence
   | 'code' // a program in ΓΛΩΣΣΑ
   | 'written'; // on paper, marked by a person
 
@@ -37,6 +38,8 @@ export interface ExamItem {
   left?: string[];
   right?: string[];
   unit?: string;
+  /** `words`: what goes in each field; one empty name for a whole sentence. The answer is one string, a line for each field. */
+  fields?: string[];
   /** Written before the field: «y =». */
   label?: string;
   task?: { id: string; sample: { input: string[]; output: string[] }; starter: string };
@@ -106,4 +109,4 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073'];

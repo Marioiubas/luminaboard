@@ -15,6 +15,8 @@
 - The page gets the questions only. `POST /api/exam/mark` makes the paper again, checks that its `rev` is still the one the
   student saw, and marks it. After a new version of the questions an old paper is refused, not marked wrongly.
 
+**Latin** has parts Γ and Δ only (30 marks each): parts Α and Β ask about the taught texts and we have no questions on them. The page says so and offers no whole paper. See [languages.md](languages.md).
+
 ## Marking
 
 - `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`. A formula is

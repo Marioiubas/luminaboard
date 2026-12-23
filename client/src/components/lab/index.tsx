@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Atom, Calculator, Code2, Dna, FlaskConical, Loader2, TrendingUp } from 'lucide-react';
+import { Atom, Calculator, Code2, Dna, FlaskConical, Loader2, ScrollText, TrendingUp } from 'lucide-react';
 import { labById, type LabArea, type LabInfo } from '@shared/lab/catalog';
 import { getLang, t as tr } from '../../i18n';
 import type { LabProps } from './kit';
@@ -20,6 +20,7 @@ const steps = () => import('./steps');
 const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
+const latin = () => import('./latin');
 const solver = () => import('./solver');
 const studio = () => import('./studio');
 const tables = () => import('./tables');
@@ -95,6 +96,10 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   market: one(economics, (m) => m.MarketLab),
   gdp: one(economics, (m) => m.GdpLab),
   labour: one(economics, (m) => m.LabourLab),
+  'latin-words': one(latin, (m) => m.LatinWordsLab),
+  'latin-verbs': one(latin, (m) => m.LatinVerbsLab),
+  'latin-read': one(latin, (m) => m.LatinReadLab),
+  'latin-turns': one(latin, (m) => m.LatinTurnsLab),
 };
 
 export const hasLabScreen = (id: string): boolean => id in SCREENS;
@@ -124,4 +129,5 @@ export const LAB_AREAS: Array<{ id: LabArea; label: string; icon: React.ReactNod
   { id: 'biology', label: tr('Biology'), icon: <Dna className="h-4 w-4" />, text: 'text-rose-700', soft: 'bg-rose-50', dot: 'bg-rose-600' },
   { id: 'informatics', label: tr('Computer Science'), icon: <Code2 className="h-4 w-4" />, text: 'text-sky-700', soft: 'bg-sky-50', dot: 'bg-sky-600' },
   { id: 'economics', label: tr('Economics'), icon: <TrendingUp className="h-4 w-4" />, text: 'text-amber-800', soft: 'bg-amber-50', dot: 'bg-amber-600' },
+  { id: 'classics', label: tr('Ancient languages'), icon: <ScrollText className="h-4 w-4" />, text: 'text-teal-800', soft: 'bg-teal-50', dot: 'bg-teal-700' },
 ];

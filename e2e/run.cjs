@@ -27,6 +27,7 @@ const SCRIPTS = {
   studio: { seconds: 10 },
   'maths-studio': { seconds: 10 },
   glossa: { seconds: 10 },
+  latin: { seconds: 15 },
   exam: { seconds: 25 },
   'class-exam': { seconds: 25 },
   chemistry: { seconds: 12 },

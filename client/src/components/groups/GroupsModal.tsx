@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Presentation, Send, X } from 'lucide-react';
 import { subjectById, subjectTitle } from '@shared/books';
 import type { ClassPaper } from '@shared/exam/marking';
-import type { ExamPlace } from '@shared/exam/places';
+import { placeName, type ExamPlace } from '@shared/exam/places';
 import { workLevelFor, type DraftGroup, type WorkLevel } from '@shared/learning/groups';
 import type { ClientWSMessage, RoomState } from '@shared/types';
 import { t as tr, tn } from '../../i18n';
@@ -153,7 +153,7 @@ export const GroupsModal: React.FC<{ room: RoomState; wish: GroupsWish; send: (m
                       <div className="flex gap-2">
                         <select aria-label={tr('Section for group {n}', { n: i + 1 })} value={g.ref} onChange={(e) => change(i, { ref: e.target.value })} className={`${FIELD} min-w-0 flex-1`}>
                           <option value="">{tr('No exercises')}</option>
-                          {sections.map((s) => <option key={s.ref} value={s.ref}>{s.section} {s.title}</option>)}
+                          {sections.map((s) => <option key={s.ref} value={s.ref}>{placeName(s)}</option>)}
                         </select>
                         <select aria-label={tr('Level for group {n}', { n: i + 1 })} value={g.work} disabled={!g.ref} onChange={(e) => change(i, { work: e.target.value as WorkLevel })} className={`${FIELD} !w-32 disabled:opacity-50`}>
                           <option value="base">{tr('Basics')}</option>
