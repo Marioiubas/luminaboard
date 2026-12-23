@@ -134,6 +134,13 @@ const BLOCK_ENDS = new Set([
   'ΤΕΛΟΣ_ΑΝ', 'ΑΛΛΙΩΣ', 'ΑΛΛΙΩΣ_ΑΝ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΜΕΧΡΙΣ_ΟΤΟΥ', 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ',
   'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ', 'ΠΕΡΙΠΤΩΣΗ', 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ', 'ΤΕΛΟΣ',
 ]);
+/** Words of the language: a program can't give them to something of its own. The functions' names (Ε, ΛΟΓ, …) stay free here. */
+const RESERVED = new Set(
+  [
+    ...Object.keys(TYPES), ...BLOCK_ENDS, 'ΠΡΟΓΡΑΜΜΑ', 'ΣΥΝΑΡΤΗΣΗ', 'ΔΙΑΔΙΚΑΣΙΑ', 'ΣΤΑΘΕΡΕΣ', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΡΧΗ', 'ΔΙΑΒΑΣΕ', 'ΓΡΑΨΕ', 'ΑΝ', 'ΤΟΤΕ', 'ΕΠΙΛΕΞΕ', 'ΟΣΟ', 'ΕΠΑΝΑΛΑΒΕ',
+    'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ', 'ΓΙΑ', 'ΑΠΟ', 'ΜΕΧΡΙ', 'ΜΕ_ΒΗΜΑ', 'ΚΑΛΕΣΕ', 'ΚΑΙ', 'ΟΧΙ', 'DIV', 'MOD', 'ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ',
+  ].filter((w) => w !== 'ΤΕΛΟΣ').map(foldWord)
+);
 
 class Parser {
   i = 0;
@@ -158,6 +165,11 @@ class Parser {
     if (this.cur.t !== 'word') this.fail('Εδώ περίμενα ένα όνομα.');
     return this.toks[this.i++].v;
   }
+  /** The name a program gives to something of its own. */
+  newName(): string {
+    if (this.cur.t === 'word' && RESERVED.has(this.cur.v)) this.fail(`Το «${this.cur.raw}» είναι δεσμευμένη λέξη της ΓΛΩΣΣΑΣ. Διαλέξτε άλλο όνομα.`);
+    return this.name();
+  }
 
   program(): Unit[] {
     const units: Unit[] = [];
@@ -175,10 +187,10 @@ class Parser {
     const loose = this.eat('ΑΛΓΟΡΙΘΜΟΣ');
     const kind = loose || this.eat('ΠΡΟΓΡΑΜΜΑ') ? 'program' : this.eat('ΣΥΝΑΡΤΗΣΗ') ? 'function' : this.eat('ΔΙΑΔΙΚΑΣΙΑ') ? 'procedure' : this.fail('Το πρόγραμμα αρχίζει με «ΠΡΟΓΡΑΜΜΑ όνομα».');
     const label = this.cur.raw;
-    const u: Unit = { name: this.name(), label, kind, params: [], consts: [], vars: loose ? null : new Map(), body: [], line };
+    const u: Unit = { name: this.newName(), label, kind, params: [], consts: [], vars: loose ? null : new Map(), body: [], line };
     if (this.eat('(')) {
       while (!this.eat(')')) {
-        u.params.push(this.name());
+        u.params.push(this.newName());
         if (!this.is(')')) this.need(',');
       }
     }
@@ -190,7 +202,7 @@ class Parser {
     if (this.eat('ΣΤΑΘΕΡΕΣ')) {
       this.eol();
       while (!this.is('ΜΕΤΑΒΛΗΤΕΣ') && !this.is('ΑΡΧΗ')) {
-        const name = this.name();
+        const name = this.newName();
         this.need('=');
         u.consts.push({ name, e: this.expr() });
         this.eol();
@@ -203,7 +215,7 @@ class Parser {
         this.need(':');
         do {
           const at = this.cur.line;
-          const name = this.name();
+          const name = this.newName();
           if (u.vars!.has(name)) throw new GlossaError(`Η μεταβλητή «${name}» έχει δηλωθεί δύο φορές (κεφαλαία, μικρά, ελληνικά και λατινικά που μοιάζουν είναι το ίδιο).`, at);
           u.vars!.set(name, { type, dims: this.eat('[') ? this.list(']') : null, line: at });
         } while (this.eat(','));
@@ -243,11 +255,17 @@ class Parser {
     return out;
   }
 
+  /** «τέλος» is a word only of the free algorithms; elsewhere it is a good name for a variable. */
+  ownEnd(): boolean {
+    const next = this.toks[this.i + 1];
+    return this.cur.v === 'ΤΕΛΟΣ' && next?.t === 'op' && (next.v === '<-' || next.v === '[');
+  }
+
   block(): Stmt[] {
     const out: Stmt[] = [];
     for (;;) {
       while (this.cur.t === 'eol') this.i++;
-      if (this.cur.t === 'end' || (this.cur.t === 'word' && BLOCK_ENDS.has(this.cur.v))) return out;
+      if (this.cur.t === 'end' || (this.cur.t === 'word' && BLOCK_ENDS.has(this.cur.v) && !this.ownEnd())) return out;
       out.push(this.stmt());
     }
   }

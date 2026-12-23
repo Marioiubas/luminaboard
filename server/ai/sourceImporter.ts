@@ -8,6 +8,7 @@ import {
   QuizArtifact,
 } from '../../shared/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { readChoices, readPrompt } from './quizItems';
 import { assertPublicUrlShape, safeFetchText } from '../safeFetch';
 
 function makeId(prefix: string): string {
@@ -378,17 +379,23 @@ Return ONLY valid JSON:
         };
       }
       if (Array.isArray(r.quizQuestions) && r.quizQuestions.length > 0) {
-        quizQuestions = r.quizQuestions
+        const read = r.quizQuestions
           .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
-          .slice(0, 4)
-          .map((q, i) => ({
-            id: String(q.id || `sq-${i + 1}`),
-            type: (q.type === 'tf' ? 'tf' : 'mcq') as 'mcq' | 'tf',
-            prompt: String(q.prompt || `Question ${i + 1}`),
-            options: Array.isArray(q.options) ? q.options.map(String) : ['True', 'False'],
-            correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
-            explanation: String(q.explanation || 'Refer to the imported reading.'),
-          }));
+          .flatMap((q, i) => {
+            const prompt = readPrompt(q);
+            const choices = readChoices(q);
+            return prompt && choices
+              ? [{
+                  id: String(q.id || `sq-${i + 1}`),
+                  type: (q.type === 'tf' ? 'tf' : 'mcq') as 'mcq' | 'tf',
+                  prompt,
+                  ...choices,
+                  explanation: String(q.explanation || 'Refer to the imported reading.'),
+                }]
+              : [];
+          })
+          .slice(0, 4);
+        if (read.length) quizQuestions = read;
       }
     }
   } catch {

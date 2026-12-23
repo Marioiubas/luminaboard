@@ -1,6 +1,7 @@
 /** Πληροφορική Γ΄ (εξετάσεις 2027): written by us. What a program writes is found by running it in our own interpreter. */
 import { runGlossa } from '../../shared/lab/glossa';
 import { GLOSSA_TASKS } from '../../shared/lab/glossaTasks';
+import { INFORMATICS_MORE } from './informaticsMore';
 import { S, choice, match, num, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 const a = (p: string) => `2411/${p}`;
@@ -120,6 +121,7 @@ export const INFORMATICS_TF: Statement[] = [
   S(b('5.2.5'), true, 'Ένα σενάριο ελέγχου περιλαμβάνει και τα αποτελέσματα που περιμένουμε.', 'Χωρίς αυτά δεν θα ξέραμε αν το πρόγραμμα έδωσε σωστή απάντηση.'),
   S(b('5.3'), true, 'Αν οι έγκυρες τιμές είναι από 1 ως 12, στα σενάρια με ακραίες τιμές βάζουμε και το 0 και το 13.', 'Ελέγχουμε και τις πρώτες άκυρες τιμές, στις δύο πλευρές.'),
   S(b('5.1.2'), true, 'Η διαίρεση με το μηδέν οδηγεί σε αντικανονικό τερματισμό του προγράμματος.', 'Είναι λάθος που εμφανίζεται κατά την εκτέλεση.'),
+  ...INFORMATICS_MORE,
 ];
 
 const SHORT: Array<{ at: string; ask: string; criteria: Array<[string, number]> }> = [

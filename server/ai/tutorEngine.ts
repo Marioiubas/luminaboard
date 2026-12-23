@@ -159,6 +159,7 @@ Return ONLY valid JSON:
 }`;
 
   const historyText = (params.history || [])
+    .filter((m) => typeof m?.role === 'string' && typeof m.text === 'string')
     .slice(-4)
     .map((m) => `${m.role.toUpperCase()}: ${m.text}`)
     .join('\n');

@@ -11,6 +11,7 @@ import {
 } from '../../shared/types';
 import { generateDemoArtifact } from './demoEngine';
 import { getEnvAIStatus, runConfiguredJsonAI } from './providerRunner';
+import { readChoices, readPrompt } from './quizItems';
 
 export { getEnvAIStatus };
 
@@ -145,19 +146,17 @@ function normalizeArtifact(
     const rawQuestions = Array.isArray(raw.questions) ? raw.questions : [];
     const questions = rawQuestions
       .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
-      .map((q, idx) => {
-        const options = Array.isArray(q.options)
-          ? q.options.map((o) => String(o)).slice(0, 6)
-          : ['Option A', 'Option B', 'Option C', 'Option D'];
-        const rawIdx = typeof q.correctIndex === 'number' ? q.correctIndex : 0;
-        return {
+      .flatMap((q, idx) => {
+        const prompt = readPrompt(q);
+        const choices = readChoices(q);
+        if (!prompt || !choices) return [];
+        return [{
           id: String(q.id || `q${idx + 1}`),
           type: (q.type === 'tf' ? 'tf' : 'mcq') as 'mcq' | 'tf',
-          prompt: String(q.prompt || `Question ${idx + 1}`),
-          options: options.length >= 2 ? options : ['True', 'False'],
-          correctIndex: Math.max(0, Math.min(options.length - 1, rawIdx)),
+          prompt,
+          ...choices,
           explanation: String(q.explanation || 'Review the board notes for details.'),
-        };
+        }];
       });
 
     if (questions.length === 0) {

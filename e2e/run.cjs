@@ -56,6 +56,7 @@ const SCRIPTS = {
   learning: { seconds: 10 },
   school: { seconds: 11 },
   security: { seconds: 2 },
+  'bad-input': { seconds: 15, own: true },
   identity: { seconds: 20 },
 };
 const LIMIT_MS = 180_000;
@@ -115,6 +116,9 @@ async function one(name, i) {
     code = 1;
   }
   if (server) await server.stop();
+  // The server refuses live messages it can't read; one of the app's own must never be among them.
+  const refused = server && [...new Set(server.log.match(/^\[ws\] refused .*$/gm) || [])];
+  if (refused?.length) log += `\nFAIL the server refused the app's own messages: ${refused.slice(0, 5).join(' | ')}`;
   const passed = (log.match(/^\s*(PASS|✓|✅)/gm) || []).length;
   const bad = /^\s*(FAIL|✗|❌)/m.test(log);
   const ok = code === 0 && !bad;

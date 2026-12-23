@@ -1,3 +1,4 @@
+import { UnreadableMessage, badField } from './messageShape';
 import { classExams } from './exam/store';
 import { giveGroups, moveStudent } from './groups';
 import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
@@ -490,7 +491,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       try {
         readMessage(raw);
       } catch (err) {
-        console.error('[ws] message failed:', err instanceof Error ? err.stack || err.message : err);
+        if (err instanceof UnreadableMessage) console.warn(`[ws] refused ${err.message}`);
+        else console.error('[ws] message failed:', err instanceof Error ? err.stack || err.message : err);
       }
     });
     const readMessage = (raw: { toString(): string }) => {
@@ -549,7 +551,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             handleMessage(msg);
           } catch (err) {
             error = 'failed';
-            console.error('[ws] journaled change failed:', err instanceof Error ? err.stack || err.message : err);
+            if (err instanceof UnreadableMessage) console.warn(`[ws] refused ${err.message}`);
+            else console.error('[ws] journaled change failed:', err instanceof Error ? err.stack || err.message : err);
           }
         }
         roomManager.markOp(meta.roomCode, journal.id, journal.seq);
@@ -557,6 +560,12 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       confirmWhenStored(ws, meta.roomCode, journal, error);
     };
     const handleMessage = (msg: ClientWSMessage) => {
+      const bad = badField(msg);
+      if (bad) {
+        // Whoever joins waits for an answer.
+        if (msg.type === 'room:join') send(ws, { type: 'room:error', message: 'The request could not be read.' });
+        throw new UnreadableMessage(String(msg.type), bad);
+      }
 
       if (msg.type === 'room:join') {
         const joinLang = normalizeLessonLanguage(msg.lang);

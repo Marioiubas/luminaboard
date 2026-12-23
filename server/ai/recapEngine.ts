@@ -14,6 +14,7 @@ import {
 } from '../../shared/types';
 import { luminaDb } from '../db';
 import { runConfiguredJsonAI } from './providerRunner';
+import { readChoices, readPrompt } from './quizItems';
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -166,22 +167,27 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
       if (aiOut.raw.summary) summary = String(aiOut.raw.summary);
       if (aiOut.raw.tutorRecommendation) tutorRecommendation = String(aiOut.raw.tutorRecommendation);
       if (Array.isArray(aiOut.raw.questions) && aiOut.raw.questions.length > 0) {
-        hwQuestions = aiOut.raw.questions
+        const read = aiOut.raw.questions
           .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
+          .flatMap((q) => {
+            const prompt = readPrompt(q);
+            const choices = q.type === 'mcq' && Array.isArray(q.options) ? readChoices(q) : undefined;
+            return prompt && choices !== null ? [{ q, prompt, choices }] : [];
+          })
           .slice(0, 5)
-          .map((q, idx): HomeworkQuestion => ({
+          .map(({ q, prompt, choices }, idx): HomeworkQuestion => ({
             id: String(q.id || `hwq-${idx + 1}`),
-            prompt: String(q.prompt || `Practice Question ${idx + 1}`),
+            prompt,
             topic: String(q.topic || topicsCovered[0]),
-            type: q.type === 'mcq' && Array.isArray(q.options) ? 'mcq' : 'short',
-            options: Array.isArray(q.options) ? q.options.map(String) : undefined,
-            correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+            type: choices ? 'mcq' : 'short',
+            ...choices,
             sampleAnswer: String(q.sampleAnswer || ''),
             ...(q.type !== 'mcq' && typeof q.answer === 'string' && q.answer.trim() ? { answer: q.answer.trim().slice(0, 120) } : {}),
             ...(q.type !== 'mcq' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
             hint: String(q.hint || 'Review your Study Pack notes.'),
           }))
           .map((q): HomeworkQuestion => (q.type === 'short' && !q.sampleAnswer.trim() && !q.answer && !q.rubric ? { ...q, open: true } : q));
+        if (read.length) hwQuestions = read;
       }
     }
   } catch {
