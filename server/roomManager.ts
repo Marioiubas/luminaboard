@@ -1,3 +1,5 @@
+import type { ClassGroups } from '../shared/learning/groups';
+import type { LessonPlan } from '../shared/lesson/plan';
 import crypto from 'node:crypto';
 import { AIRunContext, contextForRoom } from './aiContext';
 import {
@@ -1700,6 +1702,20 @@ class RoomManager {
       recurringTopics,
       avgQuizAccuracyPct: quizCount > 0 ? Math.round(quizPctSum / quizCount) : null,
     };
+  }
+
+  setLessonPlan(code: string, plan: LessonPlan | null): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    room.lessonPlan = plan;
+    this.scheduleSave(code);
+  }
+
+  setGroups(code: string, groups: ClassGroups | null): void {
+    const room = this.getRoom(code);
+    if (!room) return;
+    room.groups = groups;
+    this.scheduleSave(code);
   }
 
   setClassTimer(

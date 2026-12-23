@@ -657,14 +657,29 @@ export const VOICE_TOOLS: VoiceTool[] = [
     ],
   },
   {
+    kind: 'lesson_plan',
+    group: 'class',
+    risk: 'safe',
+    does: 'the plan of the lesson with its parts and minutes, on the teacher\'s screen only. planAct: make (a new plan for this lesson; topic only if said, lessonMinutes = how long it lasts), start (begin it and keep the time; lessonMinutes = minutes until the bell, only if said), next (go on to the next part of the plan, not the next slide), back (the part before), stop. To answer whether there is time for something use the look-up lesson_plan',
+    example: 'φτιάξε σχέδιο μαθήματος για την ορμή, σαράντα λεπτά',
+    params: [
+      { name: 'planAct', required: true, spec: { type: 'enum', values: ['make', 'start', 'next', 'back', 'stop'] } },
+      { name: 'topic', spec: { type: 'string', max: 160 } },
+      { name: 'lessonMinutes', spec: { type: 'number', min: 5, max: 120, integer: true } },
+    ],
+    missing: 'What should I do with the plan?',
+  },
+  {
     kind: 'make_groups',
     group: 'class',
     risk: 'safe',
-    does: 'split the students who are here into random groups and post the groups on the board. count = students per group, or groupCount = number of groups',
+    does: 'split the students who are here into groups. At random the groups go on the board at once. by: difficulty (ανάλογα με τις δυσκολίες, το επίπεδο, τις ανάγκες: those who find the same thing hard together) or mixed (strong and weak together) opens a proposal for the teacher to check and give out, with exercises for each group; topic = what it is about, only if said. count = students per group, or groupCount = number of groups',
     example: 'χώρισε την τάξη σε ομάδες των τριών',
     params: [
       { name: 'count', spec: { type: 'number', min: 2, max: 15, integer: true } },
       { name: 'groupCount', spec: { type: 'number', min: 2, max: 15, integer: true } },
+      { name: 'by', spec: { type: 'enum', values: ['difficulty', 'mixed'] } },
+      { name: 'topic', spec: { type: 'string', max: 120 } },
     ],
   },
   {

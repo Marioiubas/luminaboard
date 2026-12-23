@@ -1,3 +1,6 @@
+import { classExams } from './exam/store';
+import { giveGroups, moveStudent } from './groups';
+import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
@@ -1706,6 +1709,43 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (roomManager.clearClassTimer(roomCode)) {
             broadcastToRoom(roomCode, { type: 'timer:updated', classTimer: null });
           }
+          break;
+        }
+        case 'plan:make':
+        case 'plan:set':
+        case 'plan:act': {
+          const room = roomManager.getRoom(roomCode);
+          if (!isTeacher || !room) return;
+          const plan = msg.type === 'plan:act' ? actOnPlan(room.lessonPlan, msg)
+            : room.lessonPlan?.run ? undefined
+            : msg.type === 'plan:set' ? cleanPlan(msg.plan) ?? undefined
+            : draftPlan(room, { topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined, minutes: typeof msg.minutes === 'number' ? msg.minutes : undefined });
+          if (plan === undefined) return;
+          roomManager.setLessonPlan(roomCode, plan);
+          broadcastToRoom(roomCode, { type: 'plan:updated', plan });
+          break;
+        }
+        case 'groups:give': {
+          const room = roomManager.getRoom(roomCode);
+          if (!isTeacher || !room) return;
+          const given = giveGroups(room, msg.groups, classExams);
+          if (!given) return;
+          roomManager.setGroups(roomCode, given);
+          broadcastToRoom(roomCode, { type: 'groups:updated', groups: given });
+          break;
+        }
+        case 'groups:move': {
+          const room = roomManager.getRoom(roomCode);
+          const groups = isTeacher && room ? moveStudent(room, String(msg.clientId), Number.isInteger(msg.no) ? msg.no : null) : null;
+          if (!groups) return;
+          roomManager.setGroups(roomCode, groups);
+          broadcastToRoom(roomCode, { type: 'groups:updated', groups });
+          break;
+        }
+        case 'groups:end': {
+          if (!isTeacher) return;
+          roomManager.setGroups(roomCode, null);
+          broadcastToRoom(roomCode, { type: 'groups:updated', groups: null });
           break;
         }
         case 'class:announce': {

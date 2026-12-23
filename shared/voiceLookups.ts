@@ -22,6 +22,7 @@ export type VoiceLookupKind =
   | 'constants'
   | 'syllabus'
   | 'my_files'
+  | 'lesson_plan'
   | 'class_mastery';
 
 export interface VoiceLookup {
@@ -57,6 +58,7 @@ export const VOICE_LOOKUPS: VoiceLookupTool[] = [
   { kind: 'constants', inputs: 'query?: string', does: 'values of physics/chemistry constants (g, c, G, k, e, electron mass, N_A, R, h) in SI units, for calculate', example: 'πόσο είναι η σταθερά του Coulomb;' },
   { kind: 'syllabus', inputs: 'query?: the topic or subject', does: 'what is examined (εξεταστέα ύλη) in a Λύκειο subject or whether a topic is, word for word from the Ministry\'s decision', example: 'είναι η στροφορμή μέσα στην ύλη των Πανελλαδικών;' },
   { kind: 'my_files', inputs: 'query: the words to look for', does: 'passages from the teacher\'s own uploaded files (notes, exercises, handouts), each with the file and page. Name the file and page in what you say or write from them; when nothing is found say so, never invent a passage', example: 'τι λένε οι σημειώσεις μου για την αρχή του Pascal;' },
+  { kind: 'lesson_plan', does: 'the plan of this lesson: its parts, the part now, time left in it and until the bell, what is next and what there is no time for', example: 'προλαβαίνουμε το πείραμα;' },
   { kind: 'class_mastery', does: 'what each student has mastered across lessons (quizzes, homework, confusion), the weakest concepts and who struggles, and what to teach next', example: 'ποιοι δυσκολεύονται ακόμη στην ορμή;' },
   { kind: 'lesson_insights', does: 'what the class seems to find hard, likely exam points, unanswered student questions, from the lesson so far', example: 'τι δεν έχουν καταλάβει;' },
 ];

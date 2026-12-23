@@ -136,6 +136,8 @@ const LABS = [...fs.readFileSync(path.join(__dirname, '../shared/lab/catalog.ts'
   check('a student who follows cannot change it', await pupil.locator('[data-lab-frame] input[type=range]').first().isDisabled());
   await home.screenshot({ path: path.join(OUT, 'board-teacher.png') });
   await pupil.screenshot({ path: path.join(OUT, 'board-student.png') });
+  check('on a phone the new experiment is announced', /Κρούσεις/.test(await pupil.locator('[data-new-activity]').innerText()));
+  await pupil.locator('[data-new-activity]').click();
   await pupil.getByTestId('open-class-lab').click();
   await pupil.waitForTimeout(300);
   await pupil.screenshot({ path: path.join(OUT, 'student-full.png') });

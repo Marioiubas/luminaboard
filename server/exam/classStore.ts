@@ -8,7 +8,8 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { finalMark, itemMarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet } from '../../shared/exam/marking';
-import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult } from '../../shared/exam/types';
+import { sectionScores } from '../../shared/exam/scores';
+import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '../../shared/exam/types';
 import { homeworkPseudonyms } from '../retention';
 import { markPaper, type ExamPaperMade } from './paper';
 
@@ -30,10 +31,12 @@ export const CLASS_EXAM_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_exam_sheets_paper ON exam_sheets(paper_id);
 `;
 
-interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
+interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
 interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; result?: ExamResult; markings: Markings }
 
 export const MAX_PAPERS = 60;
+/** Group work of a lesson is counted apart: a few groups, a few times. */
+export const MAX_GROUP_WORK = 200;
 export const MAX_SHEETS = 200;
 /** Writing the last answer and pressing the button is not being late. */
 const GRACE = 90_000;
@@ -86,9 +89,10 @@ export class ClassExams {
     return this.rows<SheetRow>('SELECT data_json FROM exam_sheets WHERE id = ? AND paper_id = ?', id, paperId)[0];
   }
 
-  create(roomCode: string, made: ExamPaperMade, o: { title: string; timed: boolean; markers: 1 | 2 }): ClassPaper | null {
-    if (this.rows('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).length >= MAX_PAPERS) return null;
-    const p: PaperRow = { id: crypto.randomUUID(), roomCode, title: o.title, createdAt: this.now(), made, timed: o.timed, markers: o.markers, open: true, released: false, shareToken: token(), markerTokens: { 2: token(), 3: token() } };
+  create(roomCode: string, made: ExamPaperMade, o: { title: string; timed: boolean; markers: 1 | 2; auto?: boolean }): ClassPaper | null {
+    const have = this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).filter((p) => Boolean(p.auto) === Boolean(o.auto)).length;
+    if (have >= (o.auto ? MAX_GROUP_WORK : MAX_PAPERS)) return null;
+    const p: PaperRow = { id: crypto.randomUUID(), roomCode, title: o.title, createdAt: this.now(), made, timed: o.timed, markers: o.markers, open: true, released: o.auto === true, ...(o.auto ? { auto: true } : {}), shareToken: token(), markerTokens: { 2: token(), 3: token() } };
     this.savePaper(p);
     return this.view(p);
   }
@@ -176,6 +180,8 @@ export class ClassExams {
     const end = this.endOf(p, s);
     const lateBy = end && at > end + GRACE ? Math.ceil((at - end) / 60_000) : 0;
     const next: SheetRow = { ...s, answers, result, handedAt: at, ...(lateBy ? { lateBy } : {}) };
+    // Nothing waits for a person, unless an answer could not be read.
+    if (p.auto && result.marks.every((m) => m.state !== 'hand')) next.markings = { 1: { by: Object.fromEntries(result.marks.map((m) => [m.id, m.got])), done: true, at } };
     this.saveSheet(next);
     return next;
   }
@@ -225,6 +231,14 @@ export class ClassExams {
     const next: Marking = { by, done, at: this.now() };
     this.saveSheet({ ...s, markings: { ...s.markings, [marker]: next } });
     return next;
+  }
+
+  /** Marks per section of every sheet handed in; what still waits for a person is left out. */
+  sectionsOf(roomCode: string): Array<{ subjectId: string; name: string; studentId?: string; at: number; sections: SectionScore[] }> {
+    return this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).flatMap((p) => this.sheets(p.id).filter((s) => s.handedAt && s.result).map((s) => {
+      const final = finalMark(s.markings, p.made.view.marks, p.markers);
+      return { subjectId: p.made.view.subjectId, name: s.name, ...(s.studentId ? { studentId: s.studentId } : {}), at: s.handedAt!, sections: sectionScores(p.made.view.questions, s.result!.marks, final.state === 'done' ? itemMarks(s.markings, final.used) : {}) };
+    }));
   }
 
   /* ---------- Privacy ---------- */

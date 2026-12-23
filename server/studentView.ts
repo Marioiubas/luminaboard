@@ -5,6 +5,7 @@ import type {
   RoomState,
   ServerWSMessage,
 } from '../shared/types';
+import { groupsForStudent } from '../shared/learning/groups';
 
 /**
  * What a student's browser may receive. Until the teacher reveals a quiz, its correct answers,
@@ -25,6 +26,8 @@ export function artifactForStudents(artifact: AIArtifact): AIArtifact {
   return artifact;
 }
 
+const idOf = (room: RoomState | undefined, me: string) => room?.students?.find((s) => s.clientId === me)?.studentId;
+
 export function roomForStudents(room: RoomState, me = ''): RoomState {
   return {
     ...room,
@@ -35,6 +38,8 @@ export function roomForStudents(room: RoomState, me = ''): RoomState {
     confusionPins: (room.confusionPins || []).filter((p) => p.clientId === me),
     students: studentsForStudent(room.students, me),
     waitingStudents: [],
+    groups: groupsForStudent(room.groups, me, idOf(room, me)),
+    lessonPlan: null,
   };
 }
 
@@ -65,7 +70,7 @@ export function studentsForStudent(students: RoomState['students'] | undefined, 
 
 /** Messages whose student copy depends on who gets it (the others are worked out once per class). */
 const PERSONAL = new Set<ServerWSMessage['type']>([
-  'room:state', 'presence:update', 'poll:updated', 'qa:updated', 'heatmap:updated', 'miniboard:prompt_updated', 'miniboard:student_updated',
+  'room:state', 'presence:update', 'poll:updated', 'qa:updated', 'heatmap:updated', 'miniboard:prompt_updated', 'miniboard:student_updated', 'groups:updated', 'plan:updated',
 ]);
 export const isPersonalMessage = (type: ServerWSMessage['type']): boolean => PERSONAL.has(type);
 
@@ -133,6 +138,9 @@ export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undef
       return { ...msg, miniBoards: ownMiniBoard(msg.miniBoards, me) };
     case 'miniboard:student_updated':
       return msg.miniBoard.clientId === me ? msg : null;
+    case 'groups:updated':
+      return { type: msg.type, groups: groupsForStudent(msg.groups, me, idOf(room, me)) };
+    case 'plan:updated':
     case 'room:waiting_updated':
       return null;
     default:

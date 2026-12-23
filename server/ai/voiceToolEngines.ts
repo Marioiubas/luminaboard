@@ -61,6 +61,7 @@ export function pickStudents(step: VoiceAction, room: RoomState, quiz?: VoiceQui
 export function makeGroups(step: VoiceAction, room: RoomState, random: () => number = Math.random): VoiceAction {
   const online = room.students.filter((s) => s.online).map((s) => s.name);
   if (online.length < 2) return { kind: 'none', reply: 'Groups need at least two students.' };
+  if (step.by) return { ...step, ...(step.count && !step.groupCount ? { groupCount: Math.max(1, Math.round(online.length / step.count)) } : {}) };
   const count = step.groupCount
     ? Math.min(step.groupCount, online.length)
     : Math.max(1, Math.floor(online.length / Math.max(2, step.count || 3)));

@@ -94,6 +94,8 @@ import { LessonReplayModal } from './LessonReplayModal';
 import { JoinRoomModal } from './JoinRoomModal';
 
 const ClassExamsModal = React.lazy(() => import('./exam/ClassExamsModal'));
+const LessonPlanModal = React.lazy(() => import('./plan/LessonPlanModal'));
+const GroupsModal = React.lazy(() => import('./groups/GroupsModal'));
 const LibraryModal = React.lazy(() => import('./library/LibraryModal'));
 
 /** Steps after which the open slide changes: the next step must wait until it has. */
@@ -178,11 +180,16 @@ import {
   Unlock,
   Users,
   Sigma,
+  ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
 import { connectArrow, highlightFor, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, voiceColor, voiceShape } from '../utils/voiceBoardOps';
 import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
 import { lookupName } from '../utils/lookupNames';
+import { putGroupsOnBoard } from './groups/board';
+import { PlanStrip } from './plan/PlanStrip';
+import { planByVoice } from './plan/voice';
+import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
 
 interface TeacherViewProps {
@@ -442,6 +449,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [teacherPrefs, setTeacherPrefs] = useState<TeacherPreferences | null>(null);
   const [showMemory, setShowMemory] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
+  const [groupsFor, setGroupsFor] = useState<GroupsWish | null>(null);
   const closeMemory = useCallback(() => setShowMemory(false), []);
   useEffect(() => {
     let cancelled = false;
@@ -1939,6 +1948,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     diagramEditing,
     showRecapModal,
     showExams,
+    showLibrary,
+    showPlan,
+    groupsFor,
     showMiniBoards,
     showTourModal,
     showCommandPalette,
@@ -2806,44 +2818,25 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         send({ type: 'board:element_add', pageId: here, element });
         return done(tn(names.length, 'Picked {n} student', 'Picked {n} students'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), names.join(', '));
       }
+      case 'lesson_plan': {
+        const now = planByVoice(a, roomStateRef.current?.lessonPlan, send, () => setShowPlan(true));
+        return now.did ? done(now.did, now.undo, now.more) : info(now.say || '');
+      }
       case 'make_groups': {
+        // By difficulty: the teacher looks before the class does.
+        if (a.by) {
+          setGroupsFor({ again: true, count: a.groupCount, topic: a.topic, mixed: a.by === 'mixed' });
+          return done(t('The groups are ready to look at'), () => setGroupsFor(null), t('The class sees nothing until you give them.'));
+        }
         const groups = a.groups || [];
         if (!groups.length) return info(a.reply || t('Groups need at least two students.'));
-        const papers = ['amber', 'sky', 'emerald', 'violet', 'rose'] as const;
-        const perRow = Math.min(groups.length, 5);
-        const cardW = 280;
-        const added: TextElement[] = groups.map((g, i) => {
-          const text = `${t('Group {n}', { n: i + 1 })}\n${g.join('\n')}`;
-          const paper = papers[i % papers.length];
-          return {
-            id: `vgrp-${Math.random().toString(36).slice(2, 9)}`,
-            kind: 'text',
-            x: 48 + (i % perRow) * (cardW + 24),
-            y: 140 + Math.floor(i / perRow) * (g.length * 30 + 110),
-            text,
-            color: STICKY_PAPER[paper].ink,
-            fontSize: 22,
-            fontWeight: 'normal',
-            boxColor: paper,
-            createdAt: Date.now(),
-          };
-        });
         const before = new Set(pageIds);
-        // Groups go on a slide of their own, so the lesson slide stays as it was.
-        send({ type: 'board:page_add', title: t('Groups'), background: 'white' });
-        const started = Date.now();
-        const fill = () => {
-          const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
-          if (!fresh) {
-            if (Date.now() - started < 4000) window.setTimeout(bindOperation(fill), 120);
-            else patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') });
-            return;
-          }
-          added.forEach((element) => send({ type: 'board:element_add', pageId: fresh.id, element }));
-          done(tn(groups.length, 'Made {n} group', 'Made {n} groups'), () => removeSlidesAddedSince(before, here), t('On a new slide called “Groups”.'));
-        };
         patchVoiceToast(id, { status: 'thinking', title: t('Making the groups…') });
-        fill();
+        putGroupsOnBoard(groups, send, () => roomStateRef.current?.pages, bindOperation).then((ok) =>
+          ok
+            ? done(tn(groups.length, 'Made {n} group', 'Made {n} groups'), () => removeSlidesAddedSince(before, here), t('On a new slide called “Groups”.'))
+            : patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') })
+        );
         return;
       }
       case 'announce': {
@@ -3502,6 +3495,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <FileText className="w-4 h-4 text-indigo-600" />
                   {tr('My files')}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setShowPlan(true);
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <ListChecks className="w-4 h-4 text-indigo-600" />
+                  {tr('Lesson plan')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    setGroupsFor({});
+                  }}
+                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <Users className="w-4 h-4 text-indigo-600" />
+                  {tr('Groups')}
+                </button>
               </div>
             )}
           </div>
@@ -3762,6 +3777,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send={send}
         />
       )}
+
+      <PlanStrip
+        plan={roomState.lessonPlan}
+        send={send}
+        onOpen={() => setShowPlan(true)}
+        onDo={(part) => {
+          if (part.kind === 'groups') setGroupsFor({ topic: roomState.lessonPlan?.title });
+          else if (part.kind === 'check') runQuickCheck(roomState.lessonPlan?.title || roomState.title);
+          else if (part.lab) openLab(part.lab);
+          else setShowLabs(true);
+        }}
+      />
 
       {/* Main Workspace */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -4635,6 +4662,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         />
       )}
 
+      {showPlan && (
+        <React.Suspense fallback={null}>
+          <LessonPlanModal room={roomState} send={send} onClose={() => setShowPlan(false)} />
+        </React.Suspense>
+      )}
+
+      {groupsFor && (
+        <React.Suspense fallback={null}>
+          <GroupsModal room={roomState} wish={groupsFor} send={send} onClose={() => setGroupsFor(null)} />
+        </React.Suspense>
+      )}
+
       {showLibrary && (
         <React.Suspense fallback={null}>
           <LibraryModal
@@ -4968,6 +5007,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             icon: <AlarmClock className="h-3.5 w-3.5" />,
             onSelect: () => setShowExams(true),
           },
+          { id: 't-plan', label: tr('Lesson plan'), group: t('Class'), icon: <ListChecks className="h-3.5 w-3.5" />, onSelect: () => setShowPlan(true) },
+          { id: 't-groups', label: tr('Groups by what each finds hard'), group: t('Class'), icon: <Users className="h-3.5 w-3.5" />, onSelect: () => setGroupsFor({}) },
           {
             id: 't-qbank',
             label: tr('Open Exit-Ticket & Course Question Bank'),
