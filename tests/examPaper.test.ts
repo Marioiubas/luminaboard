@@ -9,10 +9,30 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056'];
+const SCIENCE = ['A-2032', 'B-2056'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
+
+test('no wrong number passes: the tolerance is a share of the answer, and small', () => {
+  for (const s of EXAM_SUBJECTS) for (let seed = 1; seed <= 60; seed++) {
+    const p = makePaper(s, seed)!, said: ExamAnswers = {};
+    for (const q of p.view.questions) for (const i of q.items) {
+      const { key } = p.keys[i.id];
+      if (key.k !== 'number') continue;
+      assert.ok(key.tol <= 0.05, `${s} ${seed} ${i.ask}: ${key.tol}`);
+      if (Number.isFinite(key.v)) said[i.id] = String(key.v * 1.2 + (key.v < 0 ? -1 : 1));
+    }
+    for (const m of markPaper(p, said).marks) if (m.id in said) assert.equal(m.got, 0, `${s} ${seed} ${m.id}: ${said[m.id]} for ${m.answer}`);
+  }
+});
+
+test('a unit of two parts is read however its dot is typed', () => {
+  for (const x of ['12 kg·m/s', '12 kg m/s', '12kg.m/s', '12 kg*m/s', '12 Kgm/s', '12']) assert.equal(readNumber(x, ['kg·m/s']), 12, x);
+  for (const x of ['12 kg', '12 m/s', '12 N']) assert.equal(readNumber(x, ['kg·m/s']), null, x);
+  assert.equal(readNumber('3.5 m/s', ['m/s']), 3.5);
+});
 
 /** What a student who knows everything writes. */
 function rightAnswers(p: ExamPaperMade): ExamAnswers {
@@ -61,8 +81,9 @@ test('every paper has the official form: four parts of 25, 180 minutes, or 120 i
   assert.deepEqual(items('C-2360', 'Β'), [6, 2, 4, 2, 4, 2, 5]);
   assert.deepEqual(items('C-2064', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2064', 'Β'), [6, 5, 7, 7]);
-  // Five closed questions for 10 marks and one proof for 15: ΥΑ 102474/Δ2/2021.
-  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), [10, 15], s);
+  // Five closed questions for 10 marks and one proof for 15; in the sciences five closed ones of 5, then 12 and 13: ΥΑ 102474/Δ2/2021.
+  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), SCIENCE.includes(s) ? [5, 5, 5, 5, 5] : [10, 15], s);
+  for (const s of SCIENCE) assert.deepEqual(makePaper(s, 3, '2')!.view.questions[0].items.map((i) => i.marks), [4, 8, 4, 9], s);
 });
 
 test('everything asked is in this year’s decision', () => {
