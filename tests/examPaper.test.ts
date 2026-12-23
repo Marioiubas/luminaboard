@@ -9,8 +9,8 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056'];
-const SCIENCE = ['A-2032', 'B-2056'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033'];
+const SCIENCE = ['A-2032', 'B-2056', 'A-2033'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
@@ -46,6 +46,7 @@ function rightAnswers(p: ExamPaperMade): ExamAnswers {
     else if (key.k === 'numbers') out[i.id] = key.v.join(' ');
     else if (key.k === 'formula') out[i.id] = key.src;
     else if (key.k === 'set') out[i.id] = key.v.map((s) => plainTeX(span(s)).replace(', ', '; ')).join(' ∪ ') || '∅';
+    else if (key.k === 'words') out[i.id] = key.want.map((w) => w[0]).join('\n');
     else if (key.k === 'code') out[i.id] = judgeSecrets[i.task!.id].solution;
   }
   return out;
@@ -69,7 +70,7 @@ test('every paper has the official form: four parts of 25, 180 minutes, or 120 i
       const { key } = p.keys[i.id];
       if (key.k === 'written') assert.equal(key.criteria.reduce((a, c) => a + c.marks, 0), i.marks, `${s} ${i.ask}`);
       if (i.options) assert.equal(new Set(i.options).size, i.options.length, `${s} ${seed} ${i.options}`);
-      assert.doesNotMatch(JSON.stringify([i, p.keys[i.id]]), /NaN|undefined|Infinity\$|\$\$|\\frac\{\}|- -|\+ -/, `${s} ${seed} ${i.ask}`);
+      assert.doesNotMatch(JSON.stringify([i, p.keys[i.id]]), /NaN(?!O)|undefined|Infinity\$|\$\$|\\frac\{\}|- -|\+ -/, `${s} ${seed} ${i.ask}`);
     }
   }
   const items = (s: string, part: string) => makePaper(s, 3, part)!.view.questions[0].items.map((i) => i.marks);
@@ -116,7 +117,7 @@ test('an exercise says exactly which sections it asks about', () => {
 test('the paper a student gets does not hold the answers', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 20; seed++) {
     const p = makePaper(s, seed)!;
-    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table', 'family']);
+    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table', 'family', 'fields']);
     for (const i of p.view.questions.flatMap((q) => q.items)) {
       for (const k of Object.keys(i)) assert.ok(allowed.has(k), k);
       if (i.right) assert.ok(Array.isArray(i.right) && i.right.every((x) => typeof x === 'string'));
