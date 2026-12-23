@@ -4,9 +4,11 @@ import { subjectById, subjectTitle } from '@shared/books';
 import { NATIONAL_EXAMS } from '@shared/curriculum';
 import { placeName, type ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
+import type { Remark } from '@shared/exam/essay';
 import type { ExamPaperView, ExamResult } from '@shared/exam/types';
 import { getLang, t as tr } from '../../i18n';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
+import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { ScopeOptions, firstScope, hasWhole, partMarks } from './ScopeOptions';
 import { MAIN, SIDE, api, clock } from './examApi';
@@ -207,6 +209,16 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     setSubject(sitting.paper.subjectId);
     window.history.replaceState({}, '', address(sitting.paper.subjectId));
   };
+  const remarks = sitting?.remarks ?? {};
+  const askRemarks = async (item: string, answer: string): Promise<Remark[] | string> => {
+    const p = sitting!.paper;
+    const r = await api<{ remarks: Remark[] }>('/api/exam/remarks', { subject: p.subjectId, seed: p.seed, scope: p.scope, rev: p.rev, item, answer });
+    if (!r.ok) return r.error;
+    // Another paper may have been opened while Lumina was reading.
+    const s = live.current;
+    if (s && s.startedAt === sitting!.startedAt && r.value.remarks.length) update({ ...s, remarks: { ...s.remarks, [item]: r.value.remarks } });
+    return r.value.remarks;
+  };
   const count = sitting ? answered(sitting.paper.questions, sitting.answers) : null;
   const rest = sitting?.endsAt ? sitting.endsAt - now : null;
   const sections = rows?.find((r) => r.id === sitting?.paper.subjectId)?.sections;
@@ -264,7 +276,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
               <p><span className="block text-xs font-medium text-slate-500">{tr('Marks')}</span><b className="text-3xl tabular-nums" data-total>{num(sum.got)}</b> <span className="text-slate-600">/ {sum.max}</span></p>
               {sitting.paper.scope === 'full' && !sum.open && <p><span className="block text-xs font-medium text-slate-500">{tr('Out of 20')}</span><b className="text-3xl tabular-nums">{num(sum.got / 5)}</b></p>}
-              {sum.open > 0 && <p className="min-w-0 flex-1 basis-64 text-sm text-slate-700" data-open>{tr('{n} marks are still open: they are for answers on paper, or for ones the app couldn’t read. Give them below with the criteria, better with your teacher.', { n: num(sum.open) })}</p>}
+              {sum.open > 0 && <p className="min-w-0 flex-1 basis-64 text-sm text-slate-700" data-open>{tr('{n} marks are still open: they are for answers a person marks, or for ones the app couldn’t read. Give them below with the criteria, better with your teacher.', { n: num(sum.open) })}</p>}
             </div>
             {scores.length > 0 && (
               <div>
@@ -290,7 +302,8 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <ExamSheet
             questions={sitting.paper.questions} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
-            after={done ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} />; } : undefined}
+            remarks={remarks}
+            after={done ? (item) => { const m = byId.get(item.id); const said = sitting.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={remarks[item.id] ?? []} ask={sitting.paper.subjectId === 'C-2074' && !remarks[item.id] ? () => askRemarks(item.id, said) : undefined} askLabel={tr('Remarks from Lumina')} />}<ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} /></>; } : undefined}
           />
         )}
         {sitting && !done && <button type="button" onClick={() => (over ? void handIn() : (setAsking(true), window.scrollTo({ top: 0, behavior: 'smooth' })))} disabled={busy} className={`${MAIN} w-full sm:w-auto print:hidden`}><Send className="h-4 w-4" />{tr('Hand in')}</button>}

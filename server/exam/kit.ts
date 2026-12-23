@@ -1,10 +1,12 @@
 /** What the question makers of all subjects share. */
 import { seeded } from '../../shared/lab/models2';
 import type { Span } from '../../shared/exam/answers';
-import type { ExamItem } from '../../shared/exam/types';
+import type { ExamItem, ExamReading } from '../../shared/exam/types';
 
 export class Rand {
   private next: () => number;
+  /** The paper's number, for parts that go together; 0 outside a paper. */
+  paper = 0;
   constructor(seed: number) {
     this.next = seeded(seed);
     // Neighbouring numbers must not begin alike.
@@ -42,7 +44,7 @@ export interface Made {
   /** The second half of the item before it: Β1α and Β1β. */
   tied?: boolean;
 }
-export interface MadeQuestion { stem?: string; code?: string; reading?: { source: string; text: string }; items: Made[] }
+export interface MadeQuestion { stem?: string; code?: string; reading?: ExamReading; items: Made[] }
 
 /** Makes one question. The marks of its items add up to `marks`. */
 export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion; /** How many questions it is worth in a list, when it has many of one kind. */ count?: number }
@@ -84,8 +86,8 @@ export const set = (b: Base & { v: Span[]; tex?: string; loose?: boolean; how?: 
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'set' },
   key: { k: 'set', v: b.v, loose: b.loose ?? false }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how,
 });
-export const written = (b: Base & { criteria: Array<[string, number]>; how?: string }): Made => ({
-  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'written' },
+export const written = (b: Base & { criteria: Array<[string, number]>; how?: string; typed?: ExamItem['typed'] }): Made => ({
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'written', ...(b.typed ? { typed: b.typed } : {}) },
   key: { k: 'written', criteria: b.criteria.map(([text, marks]) => ({ text, marks })) }, answer: '', how: b.how,
 });
 /** The right option is written first; the order is mixed here. */

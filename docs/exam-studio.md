@@ -19,6 +19,8 @@
 
 **Ancient Greek** has part Γ only (50 marks: translation 20, comprehension 10, forms 10, syntax 10) on ten passages. Parts Α and Β ask about the taught texts and are missing, which the page says.
 
+**Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 marks are for a person: [essays.md](essays.md).
+
 ## Marking
 
 - `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`. A formula is

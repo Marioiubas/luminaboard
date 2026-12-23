@@ -7,6 +7,7 @@ import { t as tr } from '../../i18n';
 import { studentProfile } from '../../utils/studentProfiles';
 import { StudentIdentity } from '../StudentIdentity';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
+import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { MAIN, SIDE, api, clock } from './examApi';
 
@@ -154,7 +155,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
             <button type="submit" disabled={busy || !name.trim()} data-start className={MAIN}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Start')}</button>
           </form>
         )}
-        {sheet && writing && sheet.view.questions.some((x) => x.items.some((i) => i.kind === 'written')) && (
+        {sheet && writing && sheet.view.questions.some((x) => x.items.some((i) => i.kind === 'written' && !i.typed)) && (
           <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950">{tr('Some questions are answered on paper. Write number {n} on it, not your name, and give it to your teacher.', { n: String(sheet.no) })}</p>
         )}
         {sheet?.handedAt && !marked && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950" data-handed>{tr('Handed in. Your marks will be here when your teacher gives them.')}</p>}
@@ -172,7 +173,8 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         {sheet && (
           <ExamSheet questions={sheet.view.questions} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
             onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); dirty.current = true; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
-            after={marked ? (item) => { const m = byId.get(item.id); return m && <ItemResult m={m} given={marked.marks[item.id]} />; } : undefined} />
+            remarks={marked?.remarks}
+            after={marked ? (item) => { const m = byId.get(item.id); const said = answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={marked.remarks?.[item.id] ?? []} />}<ItemResult m={m} given={marked.marks[item.id]} /></>; } : undefined} />
         )}
       </main>
     </div>

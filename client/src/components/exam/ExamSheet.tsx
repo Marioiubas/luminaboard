@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { readNumber, readNumbers, readSet } from '@shared/exam/answers';
-import type { ExamAnswer, ExamAnswers, ExamItem, ExamQuestion } from '@shared/exam/types';
+import type { Remark } from '@shared/exam/essay';
+import type { ExamAnswer, ExamAnswers, ExamItem, ExamQuestion, ExamReading } from '@shared/exam/types';
 import { parseMath } from '@shared/math/equivalence';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
 import { FamilyTree } from '../lab/FamilyTree';
 import { GreekKeys } from '../lab/greekKeys';
+import { EssayBox, EssayText } from './EssayText';
 
 /** Signs the answers of a subject need and a keyboard hides. */
 export const signsOf = (subjectId: string): string[] =>
-  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
+  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζηθικλμ';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
@@ -18,7 +20,7 @@ const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white p
 const isEmpty = (a: ExamAnswer | undefined) => a === undefined || (typeof a === 'string' && !a.trim()) || (Array.isArray(a) && a.every((x) => x === null || x === undefined));
 /** Items that can be answered here and have an answer. */
 export function answered(questions: ExamQuestion[], answers: ExamAnswers): { done: number; of: number } {
-  const items = questions.flatMap((q) => q.items).filter((i) => i.kind !== 'written');
+  const items = questions.flatMap((q) => q.items).filter((i) => i.kind !== 'written' || i.typed);
   return { done: items.filter((i) => !isEmpty(answers[i.id]) && !(i.kind === 'code' && answers[i.id] === i.task?.starter)).length, of: items.length };
 }
 
@@ -81,7 +83,7 @@ const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => 
 
 const listOf = (v: ExamAnswer | undefined, n: number): Array<number | null> => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? v[i] ?? null : null));
 
-export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[] }> = ({ item, value, onChange, locked, signs }) => {
+export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[]; remarks?: Remark[] }> = ({ item, value, onChange, locked, signs, remarks }) => {
   if (item.kind === 'choice')
     return (
       <fieldset className="space-y-1.5" disabled={locked}>
@@ -137,6 +139,10 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
       </div>
     );
   }
+  if (item.kind === 'written' && item.typed) {
+    const text = typeof value === 'string' ? value : '';
+    return locked ? <EssayText id={item.id} text={text} remarks={remarks} /> : <EssayBox item={item} value={text} onChange={onChange} />;
+  }
   if (item.kind === 'written')
     return <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 print:h-40">{tr('Write this one on paper. It is marked by a person, with the criteria you see after handing in.')}</p>;
   if (item.kind === 'words') {
@@ -173,6 +179,23 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
   return <Typed item={item} value={typeof value === 'string' ? value : ''} onChange={onChange} locked={locked} signs={signs} />;
 };
 
+/** A text the questions are about. One that an earlier question already has is folded. */
+const Reading: React.FC<{ reading: ExamReading; before?: string }> = ({ reading: r, before }) => {
+  const text = (
+    <figure className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 print:bg-transparent" data-reading>
+      {r.title && <p className="mb-2 text-base font-bold" lang="el">{r.title}</p>}
+      {r.kind === 'prose' ? (
+        <blockquote lang="el" className="space-y-2.5 text-[15px] leading-7 text-slate-900">
+          {r.text.split('\n\n').map((p, i) => <p key={i} className="flex gap-3"><span className="w-4 flex-shrink-0 text-right text-xs leading-7 text-slate-500">{i + 1}</span><span className="min-w-0 flex-1">{p}</span></p>)}
+        </blockquote>
+      ) : r.kind === 'verse' ? <blockquote lang="el" className="whitespace-pre-line text-[15px] leading-7 text-slate-900">{r.text}</blockquote>
+        : <blockquote lang="grc" className="font-serif text-[17px] leading-8 text-slate-900">{r.text}</blockquote>}
+      <figcaption className="mt-2 text-right text-xs text-slate-600">{r.source}</figcaption>
+    </figure>
+  );
+  return before ? <details className="mt-3 text-sm print:hidden" data-same-text><summary className="cursor-pointer font-medium text-indigo-700">{tr('The text of part {id}: {title}', { id: before, title: r.title ?? '' })}</summary>{text}</details> : text;
+};
+
 /** The questions, with a place under each for its answer (and later for its marks). */
 export const ExamSheet: React.FC<{
   questions: ExamQuestion[];
@@ -182,21 +205,18 @@ export const ExamSheet: React.FC<{
   /** Buttons that write a sign, from `signsOf`. */
   signs: string[];
   after?: (item: ExamItem) => React.ReactNode;
-}> = ({ questions, answers, onAnswer, locked, signs, after }) => (
+  /** Remarks on typed answers, shown on their words. */
+  remarks?: Record<string, Remark[]>;
+}> = ({ questions, answers, onAnswer, locked, signs, after, remarks }) => (
   <div className="space-y-5">
-    {questions.map((q) => (
+    {questions.map((q, n) => (
       <section key={q.id} id={`thema-${q.id}`} data-question={q.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 print:break-inside-auto print:border-0 print:p-0">
         <h2 className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2">
           <span className="text-base font-bold">{/\d/.test(q.id) ? tr('Question {id}', { id: q.id }) : `ΘΕΜΑ ${q.id}`}</span>
           <span className="text-xs font-medium text-slate-500">{marksName(q.marks)}</span>
         </h2>
         {q.stem && <p className="mt-3 text-sm leading-relaxed"><RichText text={q.stem} /></p>}
-        {q.reading && (
-          <figure className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 print:bg-transparent" data-reading>
-            <blockquote lang="grc" className="font-serif text-[17px] leading-8 text-slate-900">{q.reading.text}</blockquote>
-            <figcaption className="mt-2 text-right text-xs text-slate-600">{q.reading.source}</figcaption>
-          </figure>
-        )}
+        {q.reading && <Reading reading={q.reading} before={questions.slice(0, n).find((x) => x.reading?.text === q.reading!.text)?.id} />}
         {q.code && <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-5">{q.code}</pre>}
         <ol className="mt-1 divide-y divide-slate-100">
           {q.items.map((item) => (
@@ -214,7 +234,7 @@ export const ExamSheet: React.FC<{
               <p className="text-sm leading-relaxed">
                 <b className="mr-2">{item.id}.</b><RichText text={item.ask} /> <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>
               </p>
-              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} />
+              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} />
               {after?.(item)}
             </li>
           ))}
