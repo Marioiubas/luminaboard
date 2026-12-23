@@ -9,8 +9,8 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033'];
-const SCIENCE = ['A-2032', 'B-2056', 'A-2033'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040'];
+const SCIENCE = ['A-2032', 'B-2056', 'A-2033', 'B-2040'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
@@ -117,9 +117,10 @@ test('an exercise says exactly which sections it asks about', () => {
 test('the paper a student gets does not hold the answers', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 20; seed++) {
     const p = makePaper(s, seed)!;
-    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table', 'family', 'fields']);
+    const allowed = new Set(['id', 'marks', 'at', 'ask', 'kind', 'options', 'statements', 'left', 'right', 'unit', 'label', 'task', 'intro', 'table', 'family', 'chart', 'fields']), drawn = new Set(['x', 'y', 'lines', 'xTicks', 'yTicks', 'marks']);
     for (const i of p.view.questions.flatMap((q) => q.items)) {
       for (const k of Object.keys(i)) assert.ok(allowed.has(k), k);
+      for (const k of Object.keys(i.chart ?? {})) assert.ok(drawn.has(k), `chart: ${k}`);
       if (i.right) assert.ok(Array.isArray(i.right) && i.right.every((x) => typeof x === 'string'));
     }
   }
@@ -298,4 +299,13 @@ test('a paper that was stored and read again gives the same marks, also for inte
     assert.deepEqual(markPaper(stored, answers), res);
   }
   assert.ok(open > 20);
+});
+
+test('thousands with a dot, the way Greek books write them', () => {
+  for (const [said, want, units] of [['40.000', 40000, []], ['40.000 kJ', 40000, ['kJ']], ['x = 4.096', 4096, []], ['1.870', 1870, []], ['1.000.000', 1e6, []], ['-12.500', -12500, []], ['40.000,5', 40000.5, []]] as Array<[string, number, string[]]>) assert.equal(sameNumber(said, want, 0, units), true, said);
+  assert.equal(readNumber('1.000.000'), 1e6);
+  assert.equal(readNumber('40.000,5'), 40000.5);
+  // A dot is still a decimal point where the answer is small.
+  for (const [said, want] of [['1.870', 1.87], ['4.096', 4.096], ['40.000', 40], ['0.125', 0.125]] as Array<[string, number]>) assert.equal(sameNumber(said, want), true, said);
+  for (const [said, want] of [['40.000', 4000], ['4.000', 40000], ['40.00', 4000], ['0.125', 125], ['1.500', 1501]] as Array<[string, number]>) assert.equal(sameNumber(said, want), false, said);
 });
