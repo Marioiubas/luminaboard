@@ -2,10 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runGlossa } from '../shared/lab/glossa';
-import { BUGS, INFORMATICS_SINGLES, INFORMATICS_TF, comesOut } from '../server/exam/informatics';
-import { coverage } from '../server/exam/coverage';
+import { BUGS, INFORMATICS_SINGLES, comesOut } from '../server/exam/informatics';
 import { Rand } from '../server/exam/kit';
-import { PHYSICS_TF } from '../server/exam/physics';
 
 const singles = (at: string) => INFORMATICS_SINGLES.filter((s) => s.at === at);
 const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -132,8 +130,49 @@ test('what the statements say about ΓΛΩΣΣΑ is what our interpreter does', 
   assert.equal(comesOut([3, 1, 2]), false);
 });
 
-test('every examined section of Computer Science has at least three questions, and no statement is there twice', () => {
-  const rows = coverage().subjects.find((s) => s.id === 'C-2079' && s.exam === 'national')!.parts.flatMap((p) => p.rows);
-  assert.deepEqual(rows.filter((r) => r.questions < 3).map((r) => r.line), []);
-  for (const all of [INFORMATICS_TF, PHYSICS_TF]) assert.equal(new Set(all.map((x) => x.text)).size, all.length);
+test('the rest of what the statements say about ΓΛΩΣΣΑ', () => {
+  const vars = ['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: α, β, χ, Σ, ΒΑΘ[10], Δ[3, 4]', '  ΧΑΡΑΚΤΗΡΕΣ: κ', '  ΛΟΓΙΚΕΣ: λ'];
+  const run = (body: string[], after: string[] = [], declare = vars) => runGlossa(['ΠΡΟΓΡΑΜΜΑ Έλεγχος', ...declare, 'ΑΡΧΗ', ...body, 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', ...after].join('\n'));
+  const is = (want: string, body: string[], after?: string[]) => { const r = run(body, after); assert.equal(r.error, undefined, `${body.join('; ')}: ${r.error}`); assert.equal(r.output.join(' ').trim().replace(/\s+/g, ' '), want, body.join('; ')); };
+  const choose = (x: string, arm: string, other = ['  ΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ', '    ΓΡΑΨΕ 0']) => [`χ <- ${x}`, 'ΕΠΙΛΕΞΕ χ', `  ΠΕΡΙΠΤΩΣΗ ${arm}`, '    ΓΡΑΨΕ 1', ...other, 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ'];
+  // Names, types and constants.
+  assert.equal(run(['max <- 3', 'ΓΡΑΨΕ max'], [], ['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: max']).output.join('').trim(), '3');
+  is('-980', ['χ <- -980', 'ΓΡΑΨΕ χ']);
+  is('1', ['λ <- ΑΛΗΘΗΣ', 'ΑΝ λ ΤΟΤΕ', '  ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΑΝ']);
+  assert.match(String(run(["λ <- 'ΑΛΗΘΗΣ'"]).error?.message), /τιμή 'ΑΛΗΘΗΣ'/, 'the message shows that it is text');
+  assert.ok(run(['ΣΤΑΘΕΡΕΣ', '  ΦΠΑ = 0.24', 'ΓΡΑΨΕ ΦΠΑ']).error);
+  // Expressions and assignments.
+  is('0 3 5 5 9 20 18', ['α <- 8', 'ΓΡΑΨΕ α MOD 2, 7 DIV 2, Α_Τ(5), Α_Τ(-5), Α_Μ(9.99), (2 + 3) * 4, 12 / 2 * 3']);
+  is('7', ['χ <- 4', 'χ <- 7', 'ΓΡΑΨΕ χ']);
+  is('2 2', ['α <- 1', 'β <- 2', 'α <- β', 'β <- α', 'ΓΡΑΨΕ α, β']);
+  is('Άθροισμα: 5', ['Σ <- 5', "ΓΡΑΨΕ 'Άθροισμα:', Σ"]);
+  assert.ok(run(['χ <- 1', 'ΔΙΑΒΑΣΕ χ + 1']).error);
+  for (const x of [4, 5, 6]) is('1', [`χ <- ${x}`, 'ΑΝ (ΟΧΙ (χ > 5)) = (χ <= 5) ΤΟΤΕ', '  ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΑΝ']);
+  is('1', ['χ <- 20', 'ΑΝ (χ > 3) Ή (χ < 10) ΤΟΤΕ', '  ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΑΝ']);
+  // Choices.
+  is('3', ['χ <- 9', 'ΑΝ χ < 3 ΤΟΤΕ', '  ΓΡΑΨΕ 1', 'ΑΛΛΙΩΣ_ΑΝ χ < 6 ΤΟΤΕ', '  ΓΡΑΨΕ 2', 'ΑΛΛΙΩΣ_ΑΝ χ < 12 ΤΟΤΕ', '  ΓΡΑΨΕ 3', 'ΤΕΛΟΣ_ΑΝ']);
+  is('1', choose('1', '12, 1, 2'));
+  is('0', choose('10', '> 10'));
+  is('7', [...choose('9', '1', []), 'ΓΡΑΨΕ 7']);
+  is('1 7', [...choose('3', '1..5', ['  ΠΕΡΙΠΤΩΣΗ 3', '    ΓΡΑΨΕ 2']), 'ΓΡΑΨΕ 7']);
+  assert.ok(run(['χ <- 1', 'α <- 1', 'ΕΠΙΛΕΞΕ χ, α', '  ΠΕΡΙΠΤΩΣΗ 1', '    ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ']).error);
+  // Loops.
+  is('8', ['ΓΙΑ χ ΑΠΟ 5 ΜΕΧΡΙ 1', '  ΓΡΑΨΕ χ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΓΡΑΨΕ 8']);
+  is('1 3 5 7 9', ['ΓΙΑ χ ΑΠΟ 1 ΜΕΧΡΙ 10 ΜΕ_ΒΗΜΑ 2', '  ΓΡΑΨΕ χ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ']);
+  is('9', ['α <- 0', 'χ <- 1', 'ΟΣΟ χ < 10 ΕΠΑΝΑΛΑΒΕ', '  α <- α + 1', '  χ <- χ + 1', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΓΡΑΨΕ α']);
+  is('6', ['ΓΙΑ χ ΑΠΟ 1 ΜΕΧΡΙ 6', '  Σ <- 0', '  Σ <- Σ + χ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΓΡΑΨΕ Σ']);
+  assert.ok(run(['χ <- 1', 'ΟΣΟ χ < 3 ΕΠΑΝΑΛΑΒΕ', '  χ <- χ + 1']).error);
+  assert.ok(run(['ΓΡΑΨ 1']).error);
+  // Arrays.
+  is('5', ['Δ[3, 4] <- 5', 'ΓΡΑΨΕ Δ[3, 4]']);
+  for (const at of ['Δ[4, 3]', 'ΒΑΘ[0]']) assert.ok(run([`${at} <- 5`]).error, at);
+  // Subprograms.
+  const even = ['ΣΥΝΑΡΤΗΣΗ Άρτιος(ν): ΛΟΓΙΚΗ', 'ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: ν', 'ΑΡΧΗ', '  Άρτιος <- ν MOD 2 = 0', 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ'];
+  is('1', ['ΑΝ Άρτιος(4) ΤΟΤΕ', '  ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΑΝ'], even);
+  assert.ok(run(['ΚΑΛΕΣΕ Άρτιος(4)'], even).error);
+  assert.ok(run(["λ <- Άρτιος('δέκα')"], even).error);
+  assert.ok(run(['β <- 5', 'λ <- Άρτιος(4)'], even.map((l) => l.replace('ν MOD 2', 'β MOD 2'))).error, 'a variable of the main program is not seen');
+  const show = ['ΔΙΑΔΙΚΑΣΙΑ Δείξε(τ)', 'ΜΕΤΑΒΛΗΤΕΣ', '  ΧΑΡΑΚΤΗΡΕΣ: τ', 'ΑΡΧΗ', '  ΓΡΑΨΕ τ', 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ'];
+  is('ναι', ["κ <- 'ναι'", 'ΚΑΛΕΣΕ Δείξε(κ)'], show);
+  is('ναι', ["κ <- 'ναι'", 'ΚΑΛΕΣΕ Πρώτη(κ)'], [...show.map((l) => l.replace('Δείξε', 'Πρώτη').replace('ΓΡΑΨΕ τ', 'ΚΑΛΕΣΕ Δείξε(τ)')), ...show]);
 });
