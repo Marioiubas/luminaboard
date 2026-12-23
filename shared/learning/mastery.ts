@@ -7,7 +7,7 @@
  */
 import { CONCEPT_BY_ID, conceptName, nextConcepts, resolveConcept } from './concepts';
 
-export type EvidenceSource = 'quiz' | 'homework' | 'confusion' | 'practice' | 'flashcard' | 'gap';
+export type EvidenceSource = 'quiz' | 'homework' | 'paper' | 'confusion' | 'practice' | 'flashcard' | 'gap';
 
 export interface LearningEvidence {
   /** Who it is about; empty for the whole class (e.g. a confusing slide). */

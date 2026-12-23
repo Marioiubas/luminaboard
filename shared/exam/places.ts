@@ -9,6 +9,7 @@ const clean = (s: string) => s.replace(/^(?:Παρ\.|Κεφάλαιο)\s*/i, '')
 /** Null when the decision does not name the place: it is then not examined, and nothing is asked about it. */
 export function examPlace(subjectId: string, ref: string): ExamPlace | null {
   const [bookId, section] = ref.split('/');
+  if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;
   const starts = new RegExp(`^(?:(?:Παρ\\.|Κεφάλαιο)\\s*)?${section.replace(/\./g, '\\.')}(?:[.:]\\s|\\s)`);
   for (const e of SYLLABUS.entries) {
     if (e.decision !== EXAM_DECISION?.id || !e.subjects.includes(subjectId)) continue;

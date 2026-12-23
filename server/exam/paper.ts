@@ -92,6 +92,10 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
   } else {
     practice(new Rand(seed * 8 + 5), subjectId, bank, scope).forEach((q, i) => made.push({ id: String(i + 1), q }));
   }
+  return assemble(subjectId, form.name, seed, scope, made);
+}
+
+function assemble(subjectId: string, subject: string, seed: number, scope: string, made: Array<{ id: string; q: MadeQuestion }>): ExamPaperMade | null {
   if (!made.length) return null;
 
   const keys: ExamPaperMade['keys'] = {};
@@ -109,7 +113,50 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
   const marks = questions.reduce((s, q) => s + q.marks, 0);
   const minutes = scope === 'full' ? NATIONAL_EXAMS.minutes : Math.max(5, Math.round((marks * NATIONAL_EXAMS.minutes) / 100));
   const rev = createHash('sha256').update(JSON.stringify(questions)).digest('hex').slice(0, 12);
-  return { view: { subjectId, subject: form.name, year: NATIONAL_EXAMS.examYear, seed, scope, minutes, marks, questions, rev }, keys };
+  return { view: { subjectId, subject, year: NATIONAL_EXAMS.examYear, seed, scope, minutes, marks, questions, rev }, keys };
+}
+
+/* ---------- Work for a group ---------- */
+
+/** What the app marks by itself: the parts that wait for a person are taken out. */
+function onlyMarked(q: MadeQuestion): MadeQuestion | null {
+  let intro = '';
+  const items = q.items.flatMap((m, i): Made[] => {
+    if (m.key.k === 'written') { intro = m.item.intro ?? intro; return []; }
+    const alone = m.tied && q.items[i - 1]?.key.k === 'written';
+    const out: Made = { ...m, ...(alone ? { tied: false } : {}), item: { ...m.item, ...(intro && !m.item.intro ? { intro } : {}) } };
+    intro = '';
+    return [out];
+  });
+  return items.length ? { ...q, items } : null;
+}
+
+/** Marks that keep a group busy for a while. */
+const ENOUGH = 8;
+
+/** Short work on one section, marked at once. Null when we have nothing for it that the app can mark. */
+export function makeWork(subjectId: string, seed: number, ref: string, level: 'base' | 'middle' | 'hard'): (ExamPaperMade & { section: string }) | null {
+  const bank = Object.hasOwn(BANKS, subjectId) ? BANKS[subjectId] : undefined;
+  const form = examPaperOf(subjectId), place = examPlace(subjectId, ref);
+  if (!bank || !form || !place || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
+  const r = new Rand(seed * 8 + 6);
+  const make = (from: Single[], n: number): MadeQuestion[] => r.mix(from).flatMap((s) => { const q = makeOpen(r, subjectId, [s]); const left = q && onlyMarked(q); return left ? [left] : []; }).slice(0, n);
+  const from = (ref: string): MadeQuestion[] => {
+    const statements = bank.statements.filter((s) => s.at === ref);
+    const ideas = (n: number): MadeQuestion[] => (statements.length ? [{ items: [truth(r, statements, Math.min(n, statements.length) * 2, Math.min(n, statements.length))] }] : []);
+    const singles = bank.singles.filter((s) => s.at === ref);
+    const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && !/^(?:physics|economics)-B$/.test(m.id) && !m.id.startsWith('informatics')).map((m) => ({ at: ref, make: m.make }));
+    const want = level === 'base' ? [...ideas(5), ...make(singles, 2)] : level === 'middle' ? [...ideas(3), ...make(singles, 1), ...make(exercises, 1)] : make(exercises, 2);
+    // A section may lack one kind: then what there is.
+    return want.length ? want : [...ideas(5), ...make(singles, 3), ...make(exercises, 1)].slice(0, 3);
+  };
+  // A small section is not enough work for a group: its neighbours in the chapter fill it up.
+  const made = from(ref);
+  const all = examSections(subjectId), here = all.findIndex((s) => s.ref === ref);
+  const near = all.map((s, i) => ({ s, far: Math.abs(i - here) })).filter((x) => x.far && x.s.bookId === place.bookId && x.s.chapterTitle === place.chapterTitle).sort((a, b) => a.far - b.far);
+  for (const { s } of near) if (made.reduce((t, q) => t + marksOf(q), 0) < ENOUGH) made.push(...from(s.ref).slice(0, 1));
+  const paper = assemble(subjectId, form.name, seed, ref, made.map((q, i) => ({ id: String(i + 1), q })));
+  return paper && { ...paper, section: place.title };
 }
 
 /* ---------- Marking ---------- */

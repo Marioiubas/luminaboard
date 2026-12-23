@@ -16,6 +16,7 @@ const NAMES: Record<VoiceLookupKind, () => string> = {
   questions: () => tr('the students’ questions'),
   lesson_clock: () => tr('the lesson clock'),
   constants: () => tr('the constants'),
+  lesson_plan: () => tr('the lesson plan'),
   class_mastery: () => tr('what each student has mastered'),
   syllabus: () => tr('what is examined'),
   my_files: () => tr('your files'),

@@ -1,3 +1,4 @@
+import { describePlan } from '../../shared/lesson/plan';
 import type { BoardElement, QuizArtifact, QuizSubmission, RoomState } from '../../shared/types';
 import type { VoiceLookup } from '../../shared/voiceLookups';
 import { closestName, elementBox, short } from './voiceContext';
@@ -317,6 +318,7 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'constants': body = constantsList(l.query); break;
         case 'syllabus': body = syllabusLookup(l.query, input.room.lesson); break;
         case 'my_files': body = !input.files ? 'Files are not available here.' : l.query ? input.files(l.query) || 'Nothing about this in the teacher\'s files.' : 'Say what to look for in the files (query).'; break;
+        case 'lesson_plan': body = describePlan(input.room.lessonPlan, Date.now()); break;
         case 'class_mastery': body = input.learning ? input.learning() : 'Mastery is not available here.'; break;
       }
       } catch (err) {

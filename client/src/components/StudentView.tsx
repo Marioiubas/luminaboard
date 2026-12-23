@@ -26,6 +26,7 @@ import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { GuidedTourModal } from './GuidedTourModal';
 import { StudentMiniBoardModal } from './MiniBoardsModal';
+import { MyGroupCard } from './groups/MyGroupCard';
 import { StudentTutorPanel } from './StudentTutorPanel';
 import { StudyPackModal } from './StudyPackModal';
 import { TimelineScrubber } from './TimelineScrubber';
@@ -116,10 +117,15 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const [lastPrivateTool, setLastPrivateTool] = useState<PrivateTool>('student-pen');
   const [privateColor, setPrivateColor] = useState('#d97706');
   const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // On a phone the panel would cover the board: it opens from the bar at the bottom.
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [sidebarTab, setSidebarTab] = useState<
     'activities' | 'intel' | 'tutor' | 'notebook' | 'pulse'
   >('activities');
+  const [seenActivities, setSeenActivities] = useState<string[]>([]);
+  const activitiesShown = sidebarOpen && sidebarTab === 'activities';
+  const activityIds = [...(roomState?.artifacts ?? []), ...(roomState?.pinnedWidgets ?? [])].map((a) => a.id).join(' ');
+  useEffect(() => { if (activitiesShown) setSeenActivities(activityIds.split(' ')); }, [activitiesShown, activityIds]);
   const [notesUnreadCount, setNotesUnreadCount] = useState(0);
   const [showStudyPack, setShowStudyPack] = useState(false);
   const [showMiniBoard, setShowMiniBoard] = useState(false);
@@ -469,6 +475,11 @@ export const StudentView: React.FC<StudentViewProps> = ({
     ? []
     : roomState.pinnedWidgets.filter((w) => w.pageId === currentPage.id);
 
+  // On a phone the activities are behind a button, so what is new there is announced over the board.
+  const activities = [...roomState.artifacts.map((a) => ({ id: a.id, title: a.title })), ...pageWidgets.filter((w) => labIdOf(w.widgetKind)).map((w) => ({ id: w.id, title: getToolkit(w.widgetKind)?.title ?? '' }))];
+  const newActivities = activitiesShown ? [] : activities.filter((a) => !seenActivities.includes(a.id));
+  const openActivities = () => { setSidebarOpen(true); setSidebarTab('activities'); };
+
   const myUnresolvedPins = roomState.confusionPins.filter(
     (p) => !p.resolved && p.pageId === currentPage.id && p.clientId === clientId
   );
@@ -735,7 +746,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
       )}
 
       {/* Main Workspace */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
         <div className="flex flex-1 min-w-0 flex-col">
           <div className="relative flex-1 min-h-0">
             {/* Synced Class Activity Countdown Timer */}
@@ -745,8 +756,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
               </div>
             )}
 
+            <MyGroupCard groups={roomState.groups} />
+
             {/* Non-Intrusive First-Visit Guidance Pill */}
-            {!studentTipDismissed && !roomState.classTimer && (
+            {!studentTipDismissed && !roomState.classTimer && !roomState.groups && (
               <div className="pointer-events-auto absolute top-3 right-36 z-30 hidden max-w-[calc(100%-20rem)] lg:flex items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-1.5 text-[11px] text-slate-700 shadow-float backdrop-blur-md">
                 <Sparkles className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                 <span>
@@ -1064,7 +1077,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
         {/* Right Companion Sidebar (capped at w-80 for max canvas coverage) */}
         {sidebarOpen && (
-          <aside className="flex w-80 flex-shrink-0 flex-col border-l border-slate-200 bg-slate-50">
+          <aside className="flex w-80 max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full flex-shrink-0 flex-col border-l border-slate-200 bg-slate-50">
             <div className="grid grid-cols-5 gap-1 border-b border-slate-200 bg-white p-1.5">
               {(
                 [
@@ -1377,7 +1390,18 @@ export const StudentView: React.FC<StudentViewProps> = ({
       </div>
 
       {/* Compact Mobile Student Bottom Action Bar */}
-      <nav className="grid grid-cols-5 gap-1 border-t border-slate-200 bg-white px-2 py-1.5 md:hidden">
+      {newActivities.length > 0 && (
+        <button type="button" role="status" data-new-activity onClick={openActivities} className="flex min-h-10 items-center gap-2 bg-indigo-600 px-4 text-left text-sm font-semibold text-white md:hidden">
+          <Sparkles className="h-4 w-4 flex-shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{tr('New: {title}', { title: newActivities[newActivities.length - 1].title })}</span>
+          <span className="flex-shrink-0 underline">{tr('Open')}</span>
+        </button>
+      )}
+      <nav className="grid grid-cols-6 gap-1 border-t border-slate-200 bg-white px-2 py-1.5 md:hidden">
+        <button type="button" onClick={() => (activitiesShown ? setSidebarOpen(false) : openActivities())} aria-pressed={activitiesShown} className={`flex min-w-0 flex-col items-center gap-0.5 rounded-lg py-1.5 text-xs font-semibold ${activitiesShown ? 'bg-indigo-600 text-white' : 'text-indigo-700'}`}>
+          <Sparkles className="h-4 w-4" />
+          <span className="text-[11px]">{tr('Class')}{activities.length > 0 && ` · ${activities.length}`}</span>
+        </button>
         <button
           type="button"
           onClick={() =>

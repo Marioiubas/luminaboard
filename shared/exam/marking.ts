@@ -54,6 +54,8 @@ export interface ClassPaper {
   markers: 1 | 2;
   open: boolean;
   released: boolean;
+  /** Work of a group in the lesson: marked by the app at once. */
+  auto?: boolean;
   shareToken: string;
   markerTokens: { 2: string; 3: string };
   sheets: ClassSheet[];

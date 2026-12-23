@@ -155,7 +155,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
                   <li key={p.id}><button type="button" data-paper={p.id} onClick={() => setOpenId(p.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm hover:border-indigo-300">
                     <b className="min-w-0 flex-1 basis-48 truncate">{p.title}</b>
                     <span className="text-slate-600">{tr('{n} of {of} handed in', { n: p.sheets.filter((s) => s.handedAt).length, of: p.sheets.length })}</span>
-                    <span className="text-xs text-slate-500">{p.released ? tr('Marks given') : p.open ? tr('Open') : tr('Closed')}</span>
+                    <span className="text-xs text-slate-500">{p.auto ? tr('Group work') : p.released ? tr('Marks given') : p.open ? tr('Open') : tr('Closed')}</span>
                   </button></li>
                 ))}
               </ul>

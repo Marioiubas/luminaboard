@@ -1,3 +1,5 @@
+import type { ClassGroups, GroupRequest } from './learning/groups';
+import type { LessonPlan } from './lesson/plan';
 import type { LibraryRef } from './library';
 import type { LessonChapter } from './books/types';
 import type { PagesLiteMessage } from './pageSync';
@@ -884,6 +886,10 @@ export interface RoomState {
   miniBoards: Record<string, StudentMiniBoard>;
   audioParticipants: Array<{ clientId: string; name: string; muted: boolean }>;
   classTimer?: ClassTimerState | null;
+  /** Phase 34: the groups working now. A student's copy holds only their own. */
+  groups?: ClassGroups | null;
+  /** Phase 34: the plan of this lesson. Never sent to students. */
+  lessonPlan?: LessonPlan | null;
   /** Phase 25: when the school's retention rule cleared this lesson's student records. */
   retentionAppliedAt?: number;
 }
@@ -1301,6 +1307,13 @@ export type ClientWSMessage =
   | {
       type: 'timer:clear';
     }
+  | { type: 'groups:give'; groups: GroupRequest[] }
+  | { type: 'groups:move'; clientId: string; no: number | null }
+  | { type: 'groups:end' }
+  /** Lesson plan, teacher only: a first one from what is known, the edited one, what happens in the lesson. */
+  | { type: 'plan:make'; topic?: string; minutes?: number }
+  | { type: 'plan:set'; plan: LessonPlan }
+  | { type: 'plan:act'; act: 'start' | 'next' | 'back' | 'part' | 'end' | 'stop' | 'clear'; endsAt?: number; part?: string }
   | {
       /** Teacher only: a short message shown as a banner on every student's screen. */
       type: 'class:announce';
@@ -1546,7 +1559,9 @@ export type ServerWSMessage =
   | {
       type: 'timer:updated';
       classTimer: ClassTimerState | null;
-    };
+    }
+  | { type: 'plan:updated'; plan: LessonPlan | null }
+  | { type: 'groups:updated'; groups: ClassGroups | null; };
 
 // Student Self-Study Lab Types (StudySpace)
 export type AssessmentMode = 'quick_quiz' | 'gap_drill' | 'practice_test' | 'mock_exam';
@@ -2043,6 +2058,7 @@ export type VoiceActionKind =
   // Phase 13
   | 'pick_student'
   | 'make_groups'
+  | 'lesson_plan'
   | 'make_table'
   | 'solve_steps'
   | 'highlight_element'
@@ -2143,6 +2159,12 @@ export interface VoiceAction {
   /** pick_student, make_groups: filled in by the server from the class list. */
   names?: string[];
   groups?: string[][];
+  /** make_groups: difficulty = students with the same difficulty together; mixed = strong and weak together. Without it, at random. */
+  by?: 'difficulty' | 'mixed';
+  /** lesson_plan: what to do with it. */
+  planAct?: 'make' | 'start' | 'next' | 'back' | 'stop';
+  /** lesson_plan: how long the lesson is (make), or how many minutes are left until the bell (start). */
+  lessonMinutes?: number;
   /** make_table: the function of x, and the x values. */
   expr?: string;
   from?: number;

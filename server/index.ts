@@ -68,7 +68,8 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { ClassExams } from './exam/classStore';
+import { classExams } from './exam/store';
+import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
@@ -203,7 +204,6 @@ function withStudyLesson(req: express.Request, ctx: AIRunContext): AIRunContext 
 setAIContextResolver((req) => withStudyLesson(req, resolveAIContext(req)));
 setAIUserLookup((id) => luminaDb.findUserById(id));
 // Phase 25: school organizations (owner / admin / teacher), joined with an invite code.
-const classExams = new ClassExams(luminaDb.rawHandle());
 const orgStore = new OrgStore(luminaDb.rawHandle(), (id) => luminaDb.findUserById(id));
 setAIOrgLookup((userId) => {
   const m = orgStore.membershipFor(userId);
@@ -859,6 +859,20 @@ app.get('/api/rooms/:code/learning', (req, res) => {
     return;
   }
   res.json({ report: classLearningReport(room.code) });
+});
+
+// Phase 34: groups of the students who are here, from what each finds hard.
+app.get('/api/rooms/:code/groups/draft', (req, res) => {
+  const code = paramStr(req.params.code).trim().toUpperCase();
+  if (!isRoomTeacher(req, code)) {
+    res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+    return;
+  }
+  const count = Number(req.query.count);
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined);
+  const draft = proposeGroups(code, { conceptId: text(req.query.concept), topic: text(req.query.topic), mixed: req.query.mixed === '1', ...(Number.isInteger(count) && count > 0 && count <= 20 ? { count } : {}) });
+  if (!draft) res.status(404).json({ error: 'Classroom not found.' });
+  else res.json(draft);
 });
 
 /** The teacher says two entries are the same student (into = the other one), or takes it back (null). */

@@ -70,7 +70,32 @@ export function splitDelivery(t: string): { rest: string; delivery?: QuizDeliver
 }
 
 /** Instant match for the commands teachers use most. Returns null when the model should decide. */
+/**
+ * The lesson plan («σχέδιο μαθήματος» is not a drawing). undefined: not about the plan;
+ * null: it is, but says more than a rule can read.
+ */
+export function planRule(raw: string): VoiceAction | null | undefined {
+  const said = raw.normalize('NFC').trim().replace(/[.;!?·]+$/, '');
+  // Letter by letter, so that a place in `t` is the same place in what was said.
+  const t = [...said].map((c) => c.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace('ς', 'σ')).join('');
+  const act = (planAct: VoiceAction['planAct']): VoiceAction => ({ kind: 'lesson_plan', planAct });
+  if (/^(?:(?:παμε|περνα|περναμε|προχωρα|συνεχισε) )?(?:στο |το )?επομενο μεροσ(?: του (?:μαθηματοσ|σχεδιου))?$|^(?:(?:go|move) (?:on )?to )?(?:the )?next part(?: of the (?:lesson|plan))?$/.test(t)) return act('next');
+  if (/^(?:(?:παμε|γυρνα|γυρισε|πηγαινε) )?(?:πισω )?(?:στο |το )?προηγουμενο μεροσ(?: του (?:μαθηματοσ|σχεδιου))?$|^(?:go )?(?:back )?(?:to )?(?:the )?previous part(?: of the (?:lesson|plan))?$/.test(t)) return act('back');
+  if (/^(?:ξεκινα|ξεκινησε|αρχισε) (?:το )?σχεδιο(?: του)?(?: μαθηματοσ)?$|^start the (?:lesson )?plan$/.test(t)) return act('start');
+  if (/^(?:σταματα|σταματησε) (?:το )?σχεδιο(?: του)?(?: μαθηματοσ)?$|^stop the (?:lesson )?plan$/.test(t)) return act('stop');
+  const make = /^(?:(?:φτιαξε|κανε|ετοιμασε|γραψε|δωσε) (?:μου |μασ )?(?:ενα )?(?:σχεδιο|πλανο)(?: του)? μαθηματοσ|(?:make|create|prepare|write) (?:me )?a lesson plan)(.*)$/.exec(t);
+  if (!make) return undefined;
+  const rest = make[1];
+  if (!rest.trim()) return act('make');
+  const on = /^ (?:για|πανω σε|σχετικα με|for|on|about) (?:(?:το|τη|την|τον|τισ|τουσ|τα|την|the) )?(?=\S)/.exec(rest);
+  // How long, or a second wish: for the planner.
+  if (!on || /\d|λεπτ|ωρα|minute|hour|,| και μετα | and then /.test(rest)) return null;
+  return { ...act('make'), topic: said.slice(said.length - rest.length + on[0].length).slice(0, 160) };
+}
+
 export function matchVoiceRule(raw: string): VoiceAction | null {
+  const plan = planRule(raw);
+  if (plan !== undefined) return plan;
   if (hasGreek(raw)) return matchGreekVoiceRule(raw);
   const t = normalizeCommand(raw);
   const said = matchEnglish(t, raw);

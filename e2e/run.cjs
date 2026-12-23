@@ -33,6 +33,7 @@ const SCRIPTS = {
   biology: { seconds: 12 },
   tutor: { seconds: 12 },
   library: { seconds: 20 },
+  'plan-groups': { seconds: 25 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

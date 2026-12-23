@@ -122,6 +122,7 @@ export function applyRetention(
     miniBoardPrompt: null,
     audioParticipants: [],
     waitingStudents: [],
+    groups: null,
     retentionAppliedAt: now,
   };
   const renamed = replaceNames(cleared, names, byClient) as RoomState;
