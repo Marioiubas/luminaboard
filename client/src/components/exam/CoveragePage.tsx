@@ -18,7 +18,7 @@ const checkedByUs = (id: string): string => ({
   'C-2086': tr('A second method, written apart, solves the exercises of parts Γ and Δ again.'),
   'C-2360': tr('A second method, written apart, solves the exercises again.'),
   'C-2064': tr('A second method, written apart, solves the exercises again.'),
-  'C-2079': tr('The answers come from running each program.'),
+  'C-2079': tr('The answers about programs come from running them.'),
   'C-2073': tr('The forms come from rules and were compared with an outside Latin tool.'),
   'C-2062': tr('The forms come from rules. For part of the words they were compared with an outside dictionary.'),
   'C-2074': tr('The literary texts were compared with Greek Wikisource. The articles are our own.'),

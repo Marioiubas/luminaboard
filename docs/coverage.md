@@ -23,7 +23,11 @@ A line with a question is not a line fully taught: the number tells how thin it 
 
 ## The rule for new content
 Look here first. A new subject, or more questions where there are already many, comes after the gaps: today Ιστορία (none), the taught texts of
-Αρχαία and Λατινικά, comparing two texts in Γλώσσα, and all exams inside the school.
+Αρχαία and Λατινικά, comparing two texts in Γλώσσα, and all exams inside the school. Μαθηματικά, Φυσική, Χημεία, Βιολογία, Οικονομία and
+Πληροφορική have questions on every examined section; `tests/coverage.test.ts` fails if one is lost.
+
+A question goes on a line only if it asks what that section teaches. An introduction gets questions on what the introduction says.
 
 Tests: `tests/coverage.test.ts` (every line is there, every question is counted, a paper can be made for every section),
+`tests/examTruth.test.ts` (exercises solved again another way), `tests/informaticsBank.test.ts` (programs with an error, stacks, queues, boundary values),
 `e2e/coverage.cjs`.

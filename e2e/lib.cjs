@@ -69,14 +69,22 @@ async function startServer(port, env = {}) {
     if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGTERM');
     return server.exited;
   };
+  // A process that has ended has neither memory nor CPU time. Say how it ended, or the cause is lost.
+  const ended = () => new Error(`The server has ended (code ${proc.exitCode}, signal ${proc.signalCode}). Its last lines:\n${server.log.split('\n').slice(-15).join('\n')}`);
+  const stats = (file) => {
+    try {
+      return fs.readFileSync(`/proc/${proc.pid}/${file}`, 'utf8');
+    } catch {
+      throw ended();
+    }
+  };
   server.memoryMb = () => {
-    const kb = /VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${proc.pid}/status`, 'utf8'));
-    // A process that has ended has no memory. Say how it ended, or the cause is lost.
-    if (!kb) throw new Error(`The server has ended (code ${proc.exitCode}, signal ${proc.signalCode}). Its last lines:\n${server.log.split('\n').slice(-15).join('\n')}`);
+    const kb = /VmRSS:\s+(\d+)/.exec(stats('status'));
+    if (!kb) throw ended();
     return Math.round(Number(kb[1]) / 1024);
   };
   server.cpuSeconds = () => {
-    const f = fs.readFileSync(`/proc/${proc.pid}/stat`, 'utf8').split(') ')[1].split(' ');
+    const f = stats('stat').split(') ')[1].split(' ');
     return (Number(f[11]) + Number(f[12])) / 100;
   };
   onExit(() => proc.kill('SIGKILL'));
