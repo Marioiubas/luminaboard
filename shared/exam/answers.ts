@@ -6,11 +6,11 @@ const FAR = /^[+]?(?:∞|oo|inf|απειρο)$/i;
 const FARL = /^-(?:∞|oo|inf|απειρο)$/i;
 const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').replace(/ά/g, 'α').trim();
 
-/** A unit without what is typed in different ways: accents, capitals, «m2» or «m^2» for m², «ευρώ» for €. */
-const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s^]/g, '').toLowerCase().replace(/ευρω/g, '€');
+/** A unit without what is typed in different ways: accents, capitals, «m2» or «m^2» for m², «kg m/s» or «kg.m/s» for kg·m/s, «ευρώ» for €. */
+const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s^·⋅.*]/g, '').toLowerCase().replace(/ευρω/g, '€');
 function withoutUnit(s: string, units: string[]): string {
   const want = new Set(units.map(bareUnit));
-  for (let i = s.length - 1; i > 0; i--) if (want.has(bareUnit(s.slice(i)))) return s.slice(0, i).trim();
+  for (let i = s.length - 1; i > 0; i--) if (want.has(bareUnit(s.slice(i)))) return s.slice(0, i).replace(/[\s·⋅*]+$/, '');
   return s;
 }
 

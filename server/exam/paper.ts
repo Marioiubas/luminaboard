@@ -24,6 +24,8 @@ import { ORIENTATION_B, ORIENTATION_B_PROOFS, ORIENTATION_B_TF } from './school/
 import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/statisticsC';
 import { GEOMETRY_A, GEOMETRY_A_TF, GEOMETRY_A_PROOFS } from './school/geometryA';
 import { GEOMETRY_B, GEOMETRY_B_TF, GEOMETRY_B_PROOFS } from './school/geometryB';
+import { PHYSICS_A, PHYSICS_A_SINGLES, PHYSICS_A_TF } from './school/physicsA';
+import { PHYSICS_B, PHYSICS_B_SINGLES, PHYSICS_B_TF } from './school/physicsB';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
 /** Α–Δ in the national exams, 1–4 in the exams inside the school. */
@@ -50,7 +52,9 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'B-2052': { parts: ORIENTATION_B, statements: ORIENTATION_B_TF, singles: ORIENTATION_B_PROOFS },
   'C-5308': { parts: STATISTICS_C, statements: STATISTICS_C_TF, singles: STATISTICS_C_THEORY },
   'A-2028': { parts: GEOMETRY_A, statements: GEOMETRY_A_TF, singles: GEOMETRY_A_PROOFS },
-  'B-2050': { parts: GEOMETRY_B, statements: GEOMETRY_B_TF, singles: GEOMETRY_B_PROOFS } };
+  'B-2050': { parts: GEOMETRY_B, statements: GEOMETRY_B_TF, singles: GEOMETRY_B_PROOFS },
+  'A-2032': { parts: PHYSICS_A, statements: PHYSICS_A_TF, singles: PHYSICS_A_SINGLES, exercises: [...PHYSICS_A[3], ...PHYSICS_A[4]] },
+  'B-2056': { parts: PHYSICS_B, statements: PHYSICS_B_TF, singles: PHYSICS_B_SINGLES, exercises: [...PHYSICS_B[3], ...PHYSICS_B[4]] } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
