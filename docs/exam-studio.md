@@ -74,11 +74,11 @@ paper with its answers, so later changes to the questions do not touch it.
 - `tests/examChemTruth.test.ts` and `tests/examBioTruth.test.ts` do the same for chemistry (counting atoms, charge
   balance) and biology (cutting strings, reading all four directions of a gene, trying every genotype of a family).
 - `tests/informaticsBank.test.ts` runs what the statements say about ΓΛΩΣΣΑ in our interpreter, and checks that every
-  examined section of computer science and physics has at least three questions.
+  examined section of computer science has at least three questions.
 - `tests/latin.test.ts` looks up every form in the later Latin sentences, compares it with the case, tense and mood its
   answer names, and checks that every examined line has at least five questions.
-- `tests/examDepth.test.ts`: every examined line of maths, chemistry, biology, economics and Ancient Greek has at least
-  five questions, and no statement is there twice.
+- `tests/examDepth.test.ts`: every examined line of maths, physics, chemistry, biology, economics and Ancient Greek has at
+  least five questions, and no statement is there twice.
 - `tests/examSealed.test.ts`: a sealed paper is marked after the questions change; a changed or foreign one is refused.
 - `tests/examPaper.test.ts`: form, sections, what is hidden, right, wrong and unreadable answers.
 - `e2e/exam.cjs`: a paper from start to marks in the browser.

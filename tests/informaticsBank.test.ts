@@ -132,10 +132,8 @@ test('what the statements say about ΓΛΩΣΣΑ is what our interpreter does', 
   assert.equal(comesOut([3, 1, 2]), false);
 });
 
-test('every examined section of Computer Science and Physics has at least three questions, and no statement is there twice', () => {
-  for (const id of ['C-2079', 'C-2358']) {
-    const rows = coverage().subjects.find((s) => s.id === id && s.exam === 'national')!.parts.flatMap((p) => p.rows);
-    assert.deepEqual(rows.filter((r) => r.questions < 3).map((r) => r.line), []);
-  }
+test('every examined section of Computer Science has at least three questions, and no statement is there twice', () => {
+  const rows = coverage().subjects.find((s) => s.id === 'C-2079' && s.exam === 'national')!.parts.flatMap((p) => p.rows);
+  assert.deepEqual(rows.filter((r) => r.questions < 3).map((r) => r.line), []);
   for (const all of [INFORMATICS_TF, PHYSICS_TF]) assert.equal(new Set(all.map((x) => x.text)).size, all.length);
 });
