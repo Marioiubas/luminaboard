@@ -46,7 +46,7 @@ export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key
 
 const refsOf = (q: MadeQuestion) => q.items.flatMap((m) => m.item.at);
 
-const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? PARTS.slice(1).flatMap((p) => bank.parts[p] ?? []);
+export const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? PARTS.slice(1).flatMap((p) => bank.parts[p] ?? []);
 /** The parts of the official paper we can make. */
 export const examParts = (subjectId: string): string[] => PARTS.filter((p) => BANKS[subjectId]?.parts[p]);
 

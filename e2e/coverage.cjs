@@ -1,0 +1,56 @@
+// The public coverage table, in Greek on a phone: from the home page, a subject's lines, its gaps,
+// and from a line straight into practice.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const OUT = path.join(process.env.E2E_OUT, 'coverage');
+fs.mkdirSync(OUT, { recursive: true });
+const BASE = process.env.E2E_URL;
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 740 }, locale: 'el' });
+    await ctx.addInitScript(() => { try { localStorage.setItem('lumina.lang', 'el'); localStorage.setItem('lumina.walkthrough.seen', '1'); } catch { /* about:blank */ } });
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(8000);
+    p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
+    p.on('console', (m) => m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text()) && errors.push(m.text().slice(0, 200)));
+    await p.goto(`${BASE}/?tab=books`);
+    await p.locator('[data-coverage-link]').click();
+    await p.locator('[data-subject]').first().waitFor();
+    check('all 28 subjects of the two decisions, without an account', (await p.locator('[data-subject]').count()) === 28, String(await p.locator('[data-subject]').count()));
+    const summary = async (id) => (await p.locator(`[data-subject="${id}"] [data-summary]`).innerText()).trim();
+    check('a subject with nothing says so', (await summary('C-2069')) === 'Καμία ερώτηση ακόμη, 19 γραμμές', await summary('C-2069'));
+    check('a covered one says how much', /^25 από τις 25 γραμμές έχουν ερωτήσεις/.test(await summary('C-2360')), await summary('C-2360'));
+    await p.screenshot({ path: path.join(OUT, '1-phone.png'), fullPage: true });
+    const maths = p.locator('[data-subject="C-2355"]');
+    await maths.locator('summary').click();
+    check('no teacher has read the questions, and it says so', /Κανένας εκπαιδευτικός του μαθήματος δεν έχει διαβάσει/.test(await maths.locator('[data-unchecked]').innerText()));
+    check('each line of the decision, in its words', (await maths.locator('[data-row]').count()) === 22 && /χωρίς/.test(await maths.innerText()));
+    await maths.screenshot({ path: path.join(OUT, '2-maths.png') });
+    await p.locator('[data-gaps]').check();
+    const left = await maths.locator('[data-row]').count(), gaps = await maths.locator('[data-gap]').count();
+    check('only the gaps', left < 22 && gaps === 2, `${left} lines, ${gaps} without questions`);
+    await p.locator('[data-gaps]').uncheck();
+    check('the page doesn’t scroll sideways', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await maths.locator('[data-row]', { hasText: 'Παρ. 2.6' }).getByRole('link', { name: 'Εξάσκηση' }).click();
+    await p.locator('[data-start]').click();
+    await p.locator('[data-question]').first().waitFor();
+    check('from a line into practice on it', true);
+    await p.goto(`${BASE}/?view=coverage&id=C-2073`);
+    await p.locator('[data-subject="C-2073"] [data-row]').first().waitFor();
+    check('a link opens one subject', (await p.locator('[data-subject][open]').count()) === 1 && /μόνο Θέμα Γ, Δ/.test(await p.locator('[data-subject="C-2073"]').innerText()));
+    check('no errors in the browser', errors.length === 0, errors.join(' | '));
+  } finally {
+    await browser.close();
+  }
+  console.log(failed ? `${failed} failed` : 'all passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log('FAIL ', e.message.slice(0, 900)); process.exit(1); });

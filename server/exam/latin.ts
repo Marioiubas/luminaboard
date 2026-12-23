@@ -55,7 +55,8 @@ const pronominal = (r: Rand): Field => { const a = adj(r.pick(['solus', 'totus',
 const PERFECT: Array<[string, string]> = [['urbs', 'deleo'], ['hostis', 'vinco'], ['miles', 'voco'], ['epistula', 'mitto'], ['liber', 'scribo'], ['dux', 'capio'], ['pax', 'peto'], ['legatus', 'mitto'], ['castra', 'relinquo'], ['servus', 'libero']];
 const PRESENT: Array<[string, string]> = [['miles', 'pugno'], ['mater', 'amo'], ['puer', 'lego'], ['hostis', 'venio'], ['civis', 'timeo'], ['puella', 'scribo'], ['dux', 'voco'], ['consul', 'dico']];
 const participle = (r: Rand, which: 'participle-perfect' | 'participle-present' | 'participle-future' | 'gerundive'): Field => {
-  const [n, v] = r.pick(which === 'participle-present' || which === 'participle-future' ? PRESENT : PERFECT), w = noun(n), x = verb(v);
+  // timeo has no future participle.
+  const [n, v] = r.pick(which === 'participle-present' ? PRESENT : which === 'participle-future' ? PRESENT.filter((x) => futureParticiple(verb(x[1]))) : PERFECT), w = noun(n), x = verb(v);
   const k = w.only === 'p' ? 1 : r.int(0, 1), c = r.pick([1, 2, 3, 5]);
   const p: Adjective | null = which === 'participle-present' ? presentParticipleOf(x) : null;
   const masc = p ? '' : which === 'participle-perfect' ? perfectParticiple(x)! : which === 'participle-future' ? futureParticiple(x)! : gerundive(x)!;

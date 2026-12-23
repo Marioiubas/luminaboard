@@ -59,6 +59,7 @@ const BooksTab: React.FC<{ onCreatedRoom: (code: string, token: string) => void;
         <span className="min-w-0 flex-1"><b className="block text-sm text-slate-900">{tr('My study')}</b><span className="block text-xs text-slate-700">{tr('Find the first wrong step in a solution, and see what to go back to and why.')}</span></span>
         <ArrowRight className="h-4 w-4 flex-shrink-0 text-indigo-700" />
       </a>
+      <p className="text-sm"><a href="/?view=coverage" data-coverage-link className="font-semibold text-indigo-700 hover:underline">{tr('What we cover and what is missing')}</a></p>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800">{error}</p>}
       <BooksBrowser onOpenLab={onOpenLab} actions={(c) => <span className="flex gap-1.5">{button('teach', c)}{button('study', c)}</span>} />
     </section>

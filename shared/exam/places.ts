@@ -31,14 +31,16 @@ const INTROS: Record<string, [starts: string, title: string]> = {
 const GREEK_GRAMMAR = '283', GREEK_UNITS = '5486', GREEK_BOOK = '2398';
 /** In the order they are shown: the unseen text, the Gymnasium, the units, the introductions. */
 export const GREEK_ORDER: string[] = ['greek/text', ...Object.keys(GYMNASIUM).map((k) => `greek/${k}`), ...Array.from({ length: 21 }, (_, i) => `${GREEK_UNITS}/${i + 1}`), ...Object.keys(INTROS).map((k) => `greek/${k}`)];
-function greekPlace(subjectId: string, ref: string, slug: string): ExamPlace | null {
+function greekPlace(subjectId: string, ref: string, slug: string): Found | null {
   const books = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books);
-  const own = (starts: string) => books.some((b) => b.id.startsWith(starts));
-  if (slug === 'text') return own('none:ΑΔΙΔΑΚΤΟ') ? { ref, bookId: GREEK_GRAMMAR, section: '', title: 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', chapter: null, chapterTitle: 'Αδίδακτο κείμενο' } : null;
-  if (Object.hasOwn(GYMNASIUM, slug)) return own('none:Αρχαία Ελληνική Γλώσσα') ? { ref, bookId: GREEK_GRAMMAR, section: '', title: GYMNASIUM[slug], chapter: null, chapterTitle: 'Ύλη του Γυμνασίου' } : null;
+  const own = (starts: string) => { const p = books.find((b) => b.id.startsWith(starts))?.parts[0]; return p && (p.lines[0] ?? p.heading); };
+  const unseen = own('none:ΑΔΙΔΑΚΤΟ'), taught = own('none:Αρχαία Ελληνική Γλώσσα');
+  if (slug === 'text') return unseen ? { line: unseen, place: { ref, bookId: GREEK_GRAMMAR, section: '', title: 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', chapter: null, chapterTitle: 'Αδίδακτο κείμενο' } } : null;
+  if (Object.hasOwn(GYMNASIUM, slug)) return taught ? { line: taught, place: { ref, bookId: GREEK_GRAMMAR, section: '', title: GYMNASIUM[slug], chapter: null, chapterTitle: 'Ύλη του Γυμνασίου' } } : null;
   if (!Object.hasOwn(INTROS, slug)) return null;
   const [starts, title] = INTROS[slug];
-  return books.some((b) => b.id === GREEK_BOOK && b.parts.some((p) => p.lines.some((l) => l.startsWith(starts)))) ? { ref, bookId: GREEK_BOOK, section: '', title, chapter: null, chapterTitle: 'Εισαγωγές' } : null;
+  const line = books.filter((b) => b.id === GREEK_BOOK).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
+  return line ? { line, place: { ref, bookId: GREEK_BOOK, section: '', title, chapter: null, chapterTitle: 'Εισαγωγές' } } : null;
 }
 /** Modern Greek: the exam is on texts outside the books, so the decision lists what a student must be able to do. Each with words from its line, and the book that teaches it. */
 const LANGUAGE: Record<string, [says: string, title: string, bookId: string, chapter: string]> = {
@@ -57,17 +59,24 @@ export const placeName = (p: Pick<ExamPlace, 'section' | 'title'>): string => (p
 
 /** Null when the decision does not name the place: it is then not examined, and nothing is asked about it. */
 export function examPlace(subjectId: string, ref: string): ExamPlace | null {
+  return find(subjectId, ref)?.place ?? null;
+}
+/** The line of the decision the place rests on, word for word; its heading when it names the chapter only. */
+export const placeLine = (subjectId: string, ref: string): string | null => find(subjectId, ref)?.line ?? null;
+
+type Found = { place: ExamPlace; line: string };
+function find(subjectId: string, ref: string): Found | null {
   const [bookId, section] = ref.split('/');
   if (bookId === 'latin') {
     const line = Object.hasOwn(LATIN_POINTS, section) ? LATIN_POINTS[section] : null;
     const named = line && SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
-    return named ? { ref, bookId: LATIN_BOOK, section: '', title: line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } : null;
+    return named ? { line, place: { ref, bookId: LATIN_BOOK, section: '', title: line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } } : null;
   }
   if (bookId === 'language') {
     if (!Object.hasOwn(LANGUAGE, section ?? '')) return null;
     const [says, title, book, chapterTitle] = LANGUAGE[section];
     const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.notes?.some((l) => l.includes(says)));
-    return named ? { ref, bookId: book, section: '', title, chapter: null, chapterTitle } : null;
+    return named ? { line: says, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;
@@ -77,9 +86,9 @@ export function examPlace(subjectId: string, ref: string): ExamPlace | null {
     for (const p of e.books.find((b) => b.id === bookId)?.parts ?? []) {
       // This book has numbered units, each a chapter of its own.
       const named = bookId === GREEK_UNITS && p.chapter ? /^Ενότητα (\d+) : ([\s\S]*)$/.exec(p.chapter) : null;
-      if (named && named[1] === section) return { ref, bookId, section, title: named[2].trim().replace(/\.$/, ''), chapter: p.chapter ?? null, chapterTitle: 'Οι ενότητες του Λυκείου' };
+      if (named && named[1] === section) return { line: p.chapter!, place: { ref, bookId, section, title: named[2].trim().replace(/\.$/, ''), chapter: p.chapter ?? null, chapterTitle: 'Οι ενότητες του Λυκείου' } };
       const line = section.includes('.') ? p.lines.find((l) => starts.test(l)) : starts.test(p.heading) ? p.heading : undefined;
-      if (line) return { ref, bookId, section, title: clean(line), chapter: p.chapter ?? null, chapterTitle: p.heading };
+      if (line) return { line, place: { ref, bookId, section, title: clean(line), chapter: p.chapter ?? null, chapterTitle: p.heading } };
     }
   }
   return null;
