@@ -1,12 +1,13 @@
 /**
- * Λατινικά Γ΄ (εξετάσεις 2027): parts Γ (grammar) and Δ (syntax). Parts Α and Β ask about the taught
- * texts and are not made here. Forms come from the rules in shared/lang/latin.ts; the sentences and the
+ * Λατινικά Γ΄ (εξετάσεις 2027): parts Γ (grammar) and Δ (syntax). Parts Α and Β, on the texts and the
+ * introduction, are in latinTexts.ts. Forms come from the rules in shared/lang/latin.ts; the sentences and the
  * names of the syntax are ours, on the points of grammar the decision names.
  */
 import { LATIN_POINTS } from '../../shared/exam/places';
 import { GENDERS, PERSONS, PRONOUNS, TENSES, VOICES, activeInfinitive, adverbsOf, comparativeAdjective, conjugate, declineAdjective, declineNoun, declineParticiple, degreesOf, futureParticiple, gerund, gerundive, infinitives, perfectParticiple, presentParticipleOf, superlativeAdjective, supine, type Adjective, type Gender, type Tense, type Verb, type Voice } from '../../shared/lang/latin';
 import { TURNS, makeTurn, type TurnKind } from '../../shared/lang/latinTurns';
 import { ADJECTIVES, NOUNS, VERBS } from '../../shared/lang/latinWords';
+import { LATIN_AB, LATIN_INTRO_TF, LATIN_LESSON_TF, LATIN_TEXT_EXERCISES, LATIN_TEXT_SINGLES } from './latinTexts';
 import { S, choice, truth, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 type Point = keyof typeof LATIN_POINTS;
@@ -74,8 +75,34 @@ const form = (place: Point, x: Verb, mood: 'ind' | 'subj', t: Tense, voice: Voic
 const SUBJ: Array<[Point, Tense, Voice]> = [['subjunctive-present', 'pres', 'act'], ['subjunctive-present-passive', 'pres', 'pass'], ['subjunctive-imperfect', 'impf', 'act'], ['subjunctive-imperfect', 'impf', 'pass'], ['subjunctive-perfect', 'perf', 'act'], ['subjunctive-perfect-passive', 'perf', 'pass'], ['subjunctive-pluperfect', 'plup', 'act'], ['subjunctive-pluperfect-passive', 'plup', 'pass']];
 const subjunctive = (r: Rand, i: number, v?: Verb, p?: number): Field => form(SUBJ[i][0], v ?? verb(r.pick(ACTIVE)), 'subj', SUBJ[i][1], SUBJ[i][2], p ?? r.int(0, 5));
 
+/** The four principal parts, with the word it is made from where two verbs are written alike. */
+type Parts = [name: string, perfect: string, supine: string | null, infinitive: string];
+export const DO_FAMILY: Parts[] = [['do', 'dedi', 'datum', 'dare'], ['trado', 'tradidi', 'traditum', 'tradere'], ['reddo', 'reddidi', 'redditum', 'reddere'], ['credo', 'credidi', 'creditum', 'credere'], ['perdo', 'perdidi', 'perditum', 'perdere'], ['condo', 'condidi', 'conditum', 'condere'], ['addo', 'addidi', 'additum', 'addere'], ['circumdo', 'circumdedi', 'circumdatum', 'circumdare']];
+export const CADO_FAMILY: Parts[] = [['cado', 'cecidi', 'casum', 'cadere'], ['caedo', 'cecidi', 'caesum', 'caedere'], ['occido (από το cado)', 'occidi', 'occasum', 'occidere'], ['occido (από το caedo)', 'occidi', 'occisum', 'occidere'], ['accido', 'accidi', null, 'accidere'], ['concido (από το caedo)', 'concidi', 'concisum', 'concidere']];
+const principal = (place: Point, from: Parts[]) => (r: Rand): Field => { const x = r.pick(from), i = r.pick(x[2] ? [1, 2, 3] : [1, 3]); return { at: at(place), ask: `${x[0]}: ${['', 'παρακείμενος (α΄ ενικό)', 'σουπίνο (αιτιατική)', 'απαρέμφατο ενεργητικού ενεστώτα'][i]}`, want: [x[i]!] }; };
+const DEPONENT_PAIRS: Array<[string, string]> = [['consul', 'hortor'], ['puella', 'miror'], ['miles', 'sequor'], ['puer', 'loquor'], ['mater', 'vereor'], ['dux', 'proficiscor'], ['hostis', 'patior'], ['miles', 'morior']];
+const deponent = (place: Point, future: boolean) => (r: Rand): Field => {
+  const [n, v] = r.pick(DEPONENT_PAIRS), w = noun(n), x = verb(v), k = r.int(0, 1), c = r.pick([1, 2, 3, 5]);
+  const table = future ? declineAdjective(superlativeAdjective(futureParticiple(x)!), w.g) : declineParticiple(presentParticipleOf(x)!, w.g);
+  return { at: at(place), ask: `${w.nom} + μετοχή ${future ? 'μέλλοντα' : 'ενεστώτα'} του ${x.pp[0]}: ${GEN_CASE[c]} ${NUM[k]}`, want: pair(declineNoun(w)[k][c], table[k][c]) };
+};
+const active = (r: Rand): Field => {
+  const x = verb(r.pick([...ACTIVE, 'sequor', 'loquor'])), p = r.int(0, 5), [mood, t] = r.pick([['ind', 'pres'], ['ind', 'impf'], ['subj', 'pres'], ['subj', 'impf']] as const), who = futureParticiple(x)!;
+  return { at: at('periphrastic-active'), ask: `${x.pp[0]}: ${PERSONS[p]}, ${mood === 'ind' ? 'οριστική' : 'υποτακτική'} ${TENSES[t]} της ενεργητικής περιφραστικής συζυγίας (αρσενικό)`, want: conjugate(verb('sum'), mood, t, 'act')[p].flatMap((s) => pair([p < 3 ? who : `${who.slice(0, -2)}i`], [s])) };
+};
+/** What the second year teaches: the five declensions and the active indicative. */
+const secondYear = (r: Rand): Field => {
+  if (r.int(0, 1)) return form('second-year', verb(r.pick([...ACTIVE, 'sum'])), 'ind', r.pick(['pres', 'impf', 'fut', 'perf', 'plup', 'futp'] as const), 'act', r.int(0, 5));
+  const w = r.pick(NOUNS.filter((x) => x.nom !== 'bos')), k = w.only === 'p' ? 1 : w.only === 's' ? 0 : r.int(0, 1), c = r.pick([1, 2, 3, 5]);
+  return { at: at('second-year'), ask: `${w.nom}: ${GEN_CASE[c]} ${NUM[k]}`, want: declineNoun(w)[k][c] };
+};
+
 /** A form of each point of grammar that is about forms. */
 const FORMS: Partial<Record<Point, (r: Rand) => Field>> = {
+  'second-year': secondYear, 'do-compounds': principal('do-compounds', DO_FAMILY), 'cado-caedo': principal('cado-caedo', CADO_FAMILY),
+  'infinitive-pass-present': (r) => { const x = verb(r.pick(THIRD)); return { at: at('infinitive-pass-present'), ask: `${x.pp[0]}: απαρέμφατο παθητικού ενεστώτα`, want: [infinitives(x)['pres.pass']!] }; },
+  'participle-present-deponent': deponent('participle-present-deponent', false), 'participle-future-deponent': deponent('participle-future-deponent', true), 'periphrastic-active': active, superlative: (r) => degree(r, REGULAR, 'superlative', 'superlative'),
+  'imperative-future': (r) => { const x = verb(r.pick(ACTIVE)), p = r.pick([1, 2, 4, 5]); return { at: at('imperative-future'), ask: `${x.pp[0]}: ${PERSONS[p]}, προστακτική ενεργητικού μέλλοντα`, want: conjugate(x, 'imp', 'fut', 'act')[p] }; },
   'pass-present': (r) => form('pass-present', verb(r.pick(THIRD)), 'ind', 'pres', 'pass', r.int(0, 5)),
   deponents: (r) => form('deponents', verb(r.pick(DEPONENT3)), 'ind', r.pick(['pres', 'impf', 'fut', 'perf'] as const), 'act', r.int(0, 5)),
   'pass-future': (r) => form('pass-future', verb(r.pick([...THIRD, 'audio', 'invenio', 'punio'])), 'ind', 'fut', 'pass', r.int(0, 5)),
@@ -118,19 +145,21 @@ const chronic = (voice: Voice): ((r: Rand) => Made) => (r) => {
 };
 const subjAt = (voice: Voice) => SUBJ.filter((s) => s[2] === voice).map((s) => at(s[0]));
 
-const NOMINAL_A: Point[] = ['degrees', 'degrees-er-lis', 'degrees-irregular', 'adverbs', 'adverb-degrees'];
-const NOMINAL_B: Point[] = ['quidam', 'bos', 'pronominal-adjectives', 'participle-perfect', 'participle-present'];
+const NOMINAL_A: Point[] = ['superlative', 'degrees', 'degrees-er-lis', 'degrees-irregular', 'adverbs', 'adverb-degrees'];
+const NOMINAL_B: Point[] = ['quidam', 'bos', 'pronominal-adjectives', 'participle-perfect', 'participle-present', 'participle-present-deponent', 'participle-future-deponent'];
 const VERBAL_A: Point[] = ['pass-present', 'pass-future', 'pass-perfect', 'deponents', 'eo'];
-const VERBAL_B: Point[] = ['imperative-active', 'infinitive-perfect', 'infinitive-future', 'gerund', 'supine'];
-const VERBAL_C: Point[] = ['fio', 'pass-imperfect', 'imperative-passive', 'infinitive-perfect-passive', 'gerundive'];
+const VERBAL_B: Point[] = ['imperative-active', 'infinitive-perfect', 'infinitive-future', 'gerund', 'supine', 'imperative-future', 'infinitive-pass-present'];
+const VERBAL_C: Point[] = ['fio', 'pass-imperfect', 'imperative-passive', 'infinitive-perfect-passive', 'gerundive', 'periphrastic-active', 'do-compounds', 'cado-caedo'];
+/** Five of the points, a field each. */
+const five = (r: Rand, from: Point[]) => fields(r, F(...r.mix(from).slice(0, 5)));
 const partG = (id: string, voice: Voice, verbal: Point[], first: Point[], second: Point[]): Maker => ({
   id, marks: 30, at: [...new Set([...first, ...second, ...verbal].map(at).concat(subjAt(voice)))],
   make: (r) => ({
     items: [
-      { ...forms('Να γράψετε τους τύπους που ζητούνται.', 7, fields(r, F(...first))) },
-      { ...forms('Να γράψετε τους τύπους που ζητούνται. Όπου δίνονται δύο λέξεις, να συμφωνούν μεταξύ τους.', 8, fields(r, F(...second))), tied: true },
+      { ...forms('Να γράψετε τους τύπους που ζητούνται.', 7, five(r, first)) },
+      { ...forms('Να γράψετε τους τύπους που ζητούνται. Όπου δίνονται δύο λέξεις, να συμφωνούν μεταξύ τους.', 8, five(r, second)), tied: true },
       chronic(voice)(r),
-      { ...forms('Να γράψετε τους τύπους που ζητούνται.', 9, fields(r, F(...verbal))), tied: true },
+      { ...forms('Να γράψετε τους τύπους που ζητούνται.', 9, five(r, verbal)), tied: true },
     ],
   }),
 });
@@ -201,6 +230,33 @@ export const CLAUSES: Role[] = [
   C('conditional', 'Si hoc diceres, a patre audireris.', 'Si hoc diceres', 'υπόθεση αντίθετη του πραγματικού στο παρόν', ['υπόθεση ανοιχτή (α΄ είδος)', 'υπόθεση αντίθετη του πραγματικού στο παρελθόν', 'υπόθεση δυνατή ή πιθανή'], 'Υποτακτική παρατατικού στην υπόθεση και στην απόδοση.'),
   C('conditional', 'Si hoc dixisses, a patre auditus esses.', 'Si hoc dixisses', 'υπόθεση αντίθετη του πραγματικού στο παρελθόν', ['υπόθεση ανοιχτή (α΄ είδος)', 'υπόθεση αντίθετη του πραγματικού στο παρόν', 'υπόθεση δυνατή ή πιθανή'], 'Υποτακτική υπερσυντελίκου στην υπόθεση και στην απόδοση.'),
 ];
+/** Points that are asked about one sentence at a time. */
+export const MORE: Role[] = [
+  R('mihi-nomen', 'Est mihi nomen Marco.', 'Marco', 'δοτική, από έλξη προς το mihi', ['έμμεσο αντικείμενο του est', 'δοτική του σκοπού', 'αφαιρετική του μέσου'], 'Το όνομα μπαίνει σε ονομαστική (Marcus) ή έλκεται στη δοτική του mihi.'),
+  R('mihi-nomen', 'Est mihi nomen Marcus.', 'mihi', 'δοτική προσωπική κτητική', ['έμμεσο αντικείμενο', 'δοτική αντικειμενική', 'δοτική του σκοπού'], 'Est mihi nomen: έχω το όνομα, με λένε.'),
+  R('maior-natu', 'Marcus maior natu est quam frater.', 'natu', 'αφαιρετική της αναφοράς', ['αφαιρετική συγκριτική', 'αφαιρετική του χρόνου', 'σουπίνο του σκοπού'], 'Maior natu: μεγαλύτερος ως προς την ηλικία.'),
+  R('maior-natu', 'Minor natu filius Romam venit.', 'Minor natu', 'ο νεότερος (συγκριτικός με αφαιρετική της αναφοράς)', ['ο μικρός στο ανάστημα', 'ο αδύναμος', 'ο κατώτερος στην καταγωγή'], 'Το natu δείχνει ότι η σύγκριση αφορά την ηλικία.'),
+  R('comparative-absolute', 'Senex loquacior est.', 'loquacior', 'συγκριτικός χωρίς β΄ όρο: «κάπως φλύαρος»', ['υπερθετικός: «ο πιο φλύαρος»', 'θετικός βαθμός: «φλύαρος»', 'συγκριτικός με β΄ όρο το senex'], 'Απόλυτη σύγκριση: η ιδιότητα υπάρχει σε βαθμό μεγαλύτερο από τον κανονικό.'),
+  R('subjunctive-use', 'Amemus patriam!', 'Amemus', 'προτρεπτική υποτακτική', ['ευχετική υποτακτική', 'απορηματική υποτακτική', 'δυνητική υποτακτική'], 'Α΄ πληθυντικό σε κύρια πρόταση: ας αγαπάμε.'),
+  R('subjunctive-use', 'Utinam pater veniat!', 'veniat', 'ευχετική υποτακτική', ['προτρεπτική υποτακτική', 'απορηματική υποτακτική', 'παραχωρητική υποτακτική'], 'Το utinam εισάγει ευχή· με ενεστώτα η ευχή μπορεί να πραγματοποιηθεί.'),
+  R('subjunctive-use', 'Quid faciam?', 'faciam', 'απορηματική υποτακτική', ['ευχετική υποτακτική', 'προτρεπτική υποτακτική', 'υποτακτική της απαγόρευσης'], 'Τι να κάνω; Ερώτηση σε κύρια πρόταση.'),
+  R('imperative-use', 'Memento patriae!', 'Memento', 'προστακτική μέλλοντα', ['προστακτική ενεστώτα', 'υποτακτική ενεστώτα', 'αφαιρετική γερουνδίου'], 'Το memini έχει μόνο προστακτική μέλλοντα: memento, mementote.'),
+  R('no-indicative', 'Dux dicit milites, qui fugerint, puniri.', 'qui fugerint', 'αναφορική με υποτακτική, γιατί εξαρτάται από πλάγιο λόγο', ['αναφορική με υποτακτική, γιατί δηλώνει σκοπό', 'κύρια πρόταση', 'πλάγια ερώτηση'], 'Ευθύς λόγος: Milites, qui fugerunt, puniuntur. Στον πλάγιο η οριστική γίνεται υποτακτική.'),
+  R('purpose', 'Legati veniunt ad pacem petendam.', 'ad pacem petendam', 'εμπρόθετο γερουνδιακό που δηλώνει τον σκοπό', ['εμπρόθετος προσδιορισμός της κατεύθυνσης', 'σουπίνο του σκοπού', 'αντικείμενο του veniunt'], 'Ad + αιτιατική γερουνδιακού: για να ζητήσουν ειρήνη.'),
+  R('purpose', 'Dux milites mittit qui urbem defendant.', 'qui urbem defendant', 'αναφορική τελική', ['αναφορική προσδιοριστική', 'πλάγια ερώτηση', 'αιτιολογική'], 'Qui + υποτακτική μετά από ρήμα κίνησης ή αποστολής: για να υπερασπίσουν.'),
+  C('cum-uses', 'Cum aeger sit, puer domi manet.', 'Cum aeger sit', 'αιτιολογική', ['χρονική με τον χρονικό cum', 'εναντιωματική', 'υποθετική'], 'Cum + υποτακτική: επειδή είναι άρρωστος.'),
+  C('cum-uses', 'Cum aeger sit, tamen laborat.', 'Cum aeger sit', 'εναντιωματική', ['αιτιολογική', 'χρονική με τον χρονικό cum', 'τελική'], 'Το tamen της κύριας δείχνει την αντίθεση: αν και είναι άρρωστος.'),
+  C('cum-uses', 'Cum Caesar in Galliam venit, duae factiones erant.', 'Cum Caesar in Galliam venit', 'χρονική με τον χρονικό cum', ['αιτιολογική', 'χρονική με τον ιστορικό cum', 'εναντιωματική'], 'Cum + οριστική: ορίζει μόνο τον χρόνο.'),
+  C('comparative', 'Ut pater dixit, ita filius fecit.', 'Ut pater dixit', 'παραβολική με οριστική', ['τελική', 'συμπερασματική', 'χρονική'], 'Το ita της κύριας και η οριστική: όπως είπε, έτσι έκανε.'),
+  C('ut-uses', 'Pater filium orat ut maneat.', 'ut maneat', 'βουλητική', ['τελική', 'συμπερασματική', 'παραβολική'], 'Συμπληρώνει το orat (παρακαλεί): τι ζητά;'),
+  C('ut-uses', 'Ut hostes vidit, dux milites vocavit.', 'Ut hostes vidit', 'χρονική', ['τελική', 'βουλητική', 'συμπερασματική'], 'Ut + οριστική: μόλις είδε.'),
+  R('direct-question', 'Nonne pater venit?', 'Nonne', 'εισάγει ερώτηση που περιμένει απάντηση «ναι»', ['εισάγει ερώτηση που περιμένει απάντηση «όχι»', 'εισάγει διμελή ερώτηση', 'εισάγει πλάγια ερώτηση'], 'Nonne: «δεν ήρθε ο πατέρας;» — ναι.'),
+  R('direct-question', 'Num pater venit?', 'Num', 'εισάγει ερώτηση που περιμένει απάντηση «όχι»', ['εισάγει ερώτηση που περιμένει απάντηση «ναι»', 'εισάγει διμελή ερώτηση', 'εισάγει μερική ερώτηση'], 'Num: «μήπως ήρθε ο πατέρας;» — όχι.'),
+  R('sequence-review', 'Nescio quid feceris.', 'feceris', 'υποτακτική παρακειμένου: το προτερόχρονο, εξάρτηση από αρκτικό χρόνο', ['υποτακτική παρακειμένου: το σύγχρονο, εξάρτηση από αρκτικό χρόνο', 'υποτακτική παρακειμένου: το προτερόχρονο, εξάρτηση από ιστορικό χρόνο', 'υποτακτική υπερσυντελίκου: το υστερόχρονο'], 'Το nescio είναι ενεστώτας (αρκτικός): δεν ξέρω τι έκανες.'),
+  R('sequence-review', 'Nesciebam quid facturus esses.', 'facturus esses', 'ενεργητική περιφραστική συζυγία: το υστερόχρονο, εξάρτηση από ιστορικό χρόνο', ['ενεργητική περιφραστική συζυγία: το προτερόχρονο, εξάρτηση από ιστορικό χρόνο', 'υποτακτική παρατατικού: το σύγχρονο', 'υποτακτική υπερσυντελίκου: το προτερόχρονο'], 'Το nesciebam είναι παρατατικός (ιστορικός): δεν ήξερα τι θα έκανες.'),
+  R('indirect-speech', 'Consul dicit hostes victos esse.', 'hostes victos esse', 'κύρια πρόταση κρίσης του ευθέος λόγου, τώρα ειδικό απαρέμφατο', ['κύρια πρόταση επιθυμίας του ευθέος λόγου', 'δευτερεύουσα πρόταση του ευθέος λόγου', 'απόλυτη αφαιρετική'], 'Ευθύς λόγος: Hostes victi sunt.'),
+  R('indirect-speech', 'Consul militibus imperavit ut manerent.', 'ut manerent', 'πρόταση επιθυμίας του ευθέος λόγου, τώρα βουλητική', ['πρόταση κρίσης του ευθέος λόγου', 'ευθεία ερώτηση του ευθέος λόγου', 'τελική πρόταση του ευθέος λόγου'], 'Ευθύς λόγος: Manete!'),
+];
 const askRole = (x: Role) => `Τι είναι συντακτικά το «${x.w}» στην πρόταση «${x.s}»;`;
 const roleChoice = (r: Rand, x: Role, marks = 2): Made => choice(r, { at: at(x.at), marks, ask: askRole(x), options: [x.role, ...x.not], how: x.how });
 
@@ -226,7 +282,12 @@ function turn(r: Rand, kind: TurnKind, marks: number): Made {
   const t = makeTurn(r, kind);
   return { item: { at: at(TURN_AT[kind]), marks, ask: `${t.ask} «${t.from}»`, kind: 'words', fields: [''] }, key: { k: 'words', want: [t.want], from: t.from }, answer: t.want.join(' ή '), how: t.steps.join(' ') };
 }
-const turnMaker = (kind: TurnKind): Maker => ({ id: `latin-turn-${kind}`, marks: 4, at: [at(TURN_AT[kind])], make: (r) => ({ items: [turn(r, kind, 4)] }) });
+/** Turns that are practice for a second point as well. */
+const TURN_ALSO: Partial<Record<TurnKind, Point>> = { accInf: 'indirect-speech', question: 'indirect-speech', cum: 'cum-uses', purposeGerundive: 'purpose', purposeCausa: 'purpose', purposeSupine: 'purpose' };
+const turnMaker = (kind: TurnKind): Maker => {
+  const refs = [TURN_AT[kind], ...(TURN_ALSO[kind] ? [TURN_ALSO[kind]] : [])].map(at);
+  return { id: `latin-turn-${kind}`, marks: 4, at: refs, make: (r) => { const t = turn(r, kind, 4); return { items: [{ ...t, item: { ...t.item, at: refs } }] }; } };
+};
 
 /* ---------- Statements ---------- */
 
@@ -290,6 +351,54 @@ export const LATIN_TF: Statement[] = [
   S(at('conditional-comparative'), false, 'Το quasi συντάσσεται με οριστική.', 'Συντάσσεται με υποτακτική: η σύγκριση είναι υποθετική.'),
   S(at('dum'), false, 'Το dum, όταν σημαίνει «ενώ» για πράξη σε εξέλιξη, συντάσσεται με υποτακτική.', 'Συντάσσεται με οριστική ενεστώτα, ακόμα και όταν η πράξη είναι στο παρελθόν.'),
   S(at('pronominal-adjectives'), true, 'Τα αντωνυμικά επίθετα λήγουν σε -ius στη γενική και σε -i στη δοτική του ενικού.', 'totius, toti και στα τρία γένη.'),
+  S(at('second-year'), true, 'Τα ουδέτερα έχουν ίδιες την ονομαστική, την αιτιατική και την κλητική.', 'Στον πληθυντικό οι πτώσεις αυτές λήγουν σε -a.'),
+  S(at('second-year'), false, 'Η αφαιρετική ενικού της α΄ κλίσης γράφεται διαφορετικά από την ονομαστική.', 'Γράφονται ίδια (puella)· διαφέρει η ποσότητα του a.'),
+  S(at('infinitive-pass-present'), true, 'Στη γ΄ συζυγία το απαρέμφατο του παθητικού ενεστώτα λήγει σε -i.', 'mittere, παθητικό mitti.'),
+  S(at('infinitive-pass-present'), false, 'Το απαρέμφατο παθητικού ενεστώτα του duco είναι ducere.', 'Το ducere είναι ενεργητικό· το παθητικό είναι duci.'),
+  S(at('do-compounds'), true, 'Τα σύνθετα του do με μονοσύλλαβη πρόθεση κλίνονται κατά τη γ΄ συζυγία.', 'trado, tradidi, traditum, tradere.'),
+  S(at('do-compounds'), false, 'Το circumdo κλίνεται όπως το trado.', 'Έχει δισύλλαβο πρώτο συνθετικό και μένει στην α΄ συζυγία: circumdedi, circumdare.'),
+  S(at('superlative'), true, 'Τα περισσότερα επίθετα σχηματίζουν τον υπερθετικό σε -issimus, -issima, -issimum.', 'altus: altissimus, fortis: fortissimus.'),
+  S(at('superlative'), false, 'Ο υπερθετικός κλίνεται κατά τη γ΄ κλίση.', 'Κλίνεται όπως τα επίθετα της β΄ κλίσης (bonus, -a, -um). Κατά τη γ΄ κλίνεται ο συγκριτικός.'),
+  S(at('superlative'), true, 'Ο υπερθετικός μπορεί να δηλώνει απλώς πολύ μεγάλο βαθμό, χωρίς σύγκριση.', 'vir clarissimus: πολύ ένδοξος άνδρας.'),
+  S(at('cado-caedo'), true, 'Το cado είναι αμετάβατο και το caedo μεταβατικό.', 'cado: πέφτω, caedo: κόβω, σκοτώνω.'),
+  S(at('cado-caedo'), false, 'Ο παρακείμενος occidi προέρχεται μόνο από το cado.', 'Είναι παρακείμενος και των δύο συνθέτων: ob + cado και ob + caedo. Διαφέρουν στο σουπίνο: occasum, occisum.'),
+  S(at('participle-present-deponent'), true, 'Τα αποθετικά ρήματα σχηματίζουν τη μετοχή ενεστώτα με τις καταλήξεις της ενεργητικής φωνής.', 'hortor: hortans, sequor: sequens.'),
+  S(at('participle-present-deponent'), false, 'Η μετοχή sequens έχει παθητική σημασία.', 'Σημαίνει «αυτός που ακολουθεί».'),
+  S(at('participle-future-deponent'), true, 'Η μετοχή μέλλοντα του sequor είναι secuturus, -a, -um.', 'Και τα αποθετικά έχουν μετοχή μέλλοντα ενεργητικού τύπου.'),
+  S(at('participle-future-deponent'), false, 'Η μετοχή μέλλοντα του morior είναι mortuturus.', 'Είναι moriturus.'),
+  S(at('periphrastic-active'), true, 'Η ενεργητική περιφραστική συζυγία σχηματίζεται με τη μετοχή μέλλοντα και το sum.', 'scripturus sum: σκοπεύω να γράψω, πρόκειται να γράψω.'),
+  S(at('periphrastic-active'), false, 'Η ενεργητική περιφραστική συζυγία δηλώνει ότι κάτι πρέπει να γίνει.', 'Το πρέπει το δηλώνει η παθητική περιφραστική, με γερουνδιακό.'),
+  S(at('mihi-nomen'), true, 'Στην έκφραση est mihi nomen το όνομα μπαίνει σε ονομαστική ή σε δοτική.', 'Est mihi nomen Marcus ή Marco.'),
+  S(at('mihi-nomen'), false, 'Στην έκφραση est mihi nomen το mihi είναι έμμεσο αντικείμενο.', 'Είναι δοτική προσωπική κτητική.'),
+  S(at('subjunctive-use'), true, 'Η υποτακτική σε κύρια πρόταση μπορεί να δηλώνει προτροπή, ευχή ή απορία.', 'Amemus, utinam veniat, quid faciam.'),
+  S(at('subjunctive-use'), false, 'Η υποτακτική χρησιμοποιείται μόνο σε δευτερεύουσες προτάσεις.', 'Υπάρχει και σε κύριες, για παράδειγμα η προτρεπτική.'),
+  S(at('subjunctive-use'), true, 'Στην προτρεπτική υποτακτική η άρνηση είναι ne.', 'Ne timeamus: ας μη φοβόμαστε.'),
+  S(at('imperative-future'), true, 'Η προστακτική του μέλλοντα έχει και γ΄ πρόσωπο.', 'laudato, laudanto.'),
+  S(at('imperative-future'), false, 'Το β΄ πληθυντικό της προστακτικής μέλλοντα του laudo είναι laudate.', 'Αυτό είναι του ενεστώτα· στον μέλλοντα είναι laudatote.'),
+  S(at('imperative-use'), true, 'Η προστακτική μέλλοντα χρησιμοποιείται σε νόμους και σε εντολές με μόνιμη ισχύ.', 'Και με τα memento και scito, που δεν χρησιμοποιούν την προστακτική ενεστώτα.'),
+  S(at('imperative-use'), false, 'Η προστακτική ενεστώτα του dico είναι dice.', 'Είναι dic· έτσι και duc, fac, fer.'),
+  S(at('maior-natu'), true, 'Το maior natu σημαίνει «μεγαλύτερος στην ηλικία».', 'Το natu είναι αφαιρετική της αναφοράς.'),
+  S(at('maior-natu'), false, 'Το natu χρησιμοποιείται σε όλες τις πτώσεις του ενικού και του πληθυντικού.', 'Χρησιμοποιείται μόνο στην αφαιρετική.'),
+  S(at('comparative-absolute'), true, 'Ο συγκριτικός χωρίς β΄ όρο μπορεί να μεταφραστεί με το «κάπως» ή το «αρκετά».', 'loquacior: κάπως φλύαρος.'),
+  S(at('comparative-absolute'), false, 'Ο συγκριτικός χρησιμοποιείται μόνο όταν υπάρχει β΄ όρος σύγκρισης.', 'Χωρίς β΄ όρο έχουμε την απόλυτη σύγκριση.'),
+  S(at('no-indicative'), true, 'Στον πλάγιο λόγο οι δευτερεύουσες προτάσεις εκφέρονται κανονικά με υποτακτική.', 'Η οριστική του ευθέος λόγου γίνεται υποτακτική.'),
+  S(at('no-indicative'), false, 'Στον πλάγιο λόγο οι κύριες προτάσεις κρίσης μένουν σε οριστική.', 'Γίνονται ειδικό απαρέμφατο.'),
+  S(at('purpose'), true, 'Ο σκοπός μπορεί να δηλωθεί με ad και αιτιατική γερουνδίου ή γερουνδιακού.', 'ad pugnandum, ad pacem petendam.'),
+  S(at('purpose'), true, 'Το causa και το gratia παίρνουν γενική γερουνδίου ή γερουνδιακού και δηλώνουν τον σκοπό.', 'pugnandi causa: για να πολεμήσουν.'),
+  S(at('purpose'), false, 'Το απαρέμφατο είναι ο κανονικός τρόπος για να δηλωθεί ο σκοπός μετά από ρήμα κίνησης.', 'Χρησιμοποιούνται σουπίνο, γερουνδιακό, τελική πρόταση ή αναφορική τελική.'),
+  S(at('cum-uses'), true, 'Ο αντιστροφικός cum συντάσσεται με οριστική.', 'Το κύριο νόημα βρίσκεται στη δευτερεύουσα πρόταση: και τότε ξαφνικά…'),
+  S(at('cum-uses'), false, 'Ο εναντιωματικός cum συντάσσεται με οριστική.', 'Συντάσσεται με υποτακτική και στην κύρια υπάρχει συχνά το tamen.'),
+  S(at('comparative'), true, 'Οι παραβολικές που συγκρίνουν δύο πραγματικά γεγονότα εκφέρονται με οριστική.', 'Ut dixit, ita fecit.'),
+  S(at('comparative'), false, 'Το sicut εισάγει τελικές προτάσεις.', 'Εισάγει παραβολικές: «όπως».'),
+  S(at('direct-question'), true, 'Το μόριο -ne προστίθεται στην πρώτη λέξη της ερώτησης.', 'Venitne pater? Δεν προκαταλαμβάνει την απάντηση.'),
+  S(at('direct-question'), false, 'Το num εισάγει ευθεία ερώτηση που περιμένει καταφατική απάντηση.', 'Περιμένει αρνητική. Καταφατική περιμένει το nonne.'),
+  S(at('sequence-review'), true, 'Μετά από μέλλοντα η εξάρτηση είναι όπως μετά από ενεστώτα.', 'Και οι δύο είναι αρκτικοί χρόνοι.'),
+  S(at('sequence-review'), false, 'Οι αρκτικοί χρόνοι είναι ο παρατατικός, ο ιστορικός παρακείμενος και ο υπερσυντέλικος.', 'Αυτοί είναι οι ιστορικοί. Αρκτικοί είναι ο ενεστώτας και οι μέλλοντες.'),
+  S(at('ut-uses'), true, 'Με οριστική το ut εισάγει χρονικές ή παραβολικές προτάσεις.', 'Με υποτακτική εισάγει τελικές, βουλητικές, συμπερασματικές και άλλες.'),
+  S(at('ut-uses'), false, 'Μετά από ρήμα φόβου το ut δηλώνει φόβο μήπως γίνει κάτι.', 'Δηλώνει φόβο μήπως δεν γίνει.'),
+  S(at('indirect-speech'), true, 'Οι κύριες προτάσεις κρίσης γίνονται στον πλάγιο λόγο ειδικό απαρέμφατο.', 'Hostes venerunt: dicit hostes venisse.'),
+  S(at('indirect-speech'), true, 'Η προστακτική του ευθέος λόγου γίνεται υποτακτική στον πλάγιο.', 'Mane! Imperat ut maneat.'),
+  S(at('indirect-speech'), false, 'Οι ευθείες ερωτήσεις μένουν στον πλάγιο λόγο σε οριστική.', 'Γίνονται πλάγιες ερωτήσεις με υποτακτική.'),
 ];
 
 /* ---------- The parts ---------- */
@@ -299,9 +408,12 @@ const partD = (id: string, [one, two]: [TurnKind[], TurnKind[]]): Maker => ({
   id, marks: 30, at: [...new Set([...ROLES.map((x) => at(x.at)), ...LATIN_TF.map((s) => s.at), ...[...one, ...two].map((k) => at(TURN_AT[k]))])],
   make: (r) => ({ items: [roleMatch(r, 10), { ...truth(r, LATIN_TF, 5), tied: true }, turn(r, r.pick(one), 8), { ...turn(r, r.pick(two), 7), tied: true }] }),
 });
-export const LATIN: { Γ: Maker[]; Δ: Maker[] } = {
+export const LATIN: { Α: Maker[]; Β: Maker[]; Γ: Maker[]; Δ: Maker[] } = {
+  ...LATIN_AB,
   Γ: [partG('latin-G1', 'act', VERBAL_A, NOMINAL_A, NOMINAL_B), partG('latin-G2', 'pass', VERBAL_B, NOMINAL_A, NOMINAL_B), partG('latin-G3', 'act', VERBAL_C, NOMINAL_A, NOMINAL_B)],
   Δ: D_PAIRS.map((p, i) => partD(`latin-D${i + 1}`, p)),
 };
-export const LATIN_EXERCISES: Maker[] = [...(Object.keys(FORMS) as Point[]).map(drill), ...TURNS.map((t) => turnMaker(t.id))];
-export const LATIN_SINGLES: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = [...ROLES, ...CLAUSES].map((x) => ({ at: at(x.at), make: (r) => ({ items: [roleChoice(r, x)] }) }));
+export const LATIN_EXERCISES: Maker[] = [...(Object.keys(FORMS) as Point[]).map(drill), ...TURNS.map((t) => turnMaker(t.id)), ...LATIN_TEXT_EXERCISES];
+/** The statements of part Δ are on the language alone. */
+export const LATIN_STATEMENTS: Statement[] = [...LATIN_INTRO_TF, ...LATIN_LESSON_TF, ...LATIN_TF];
+export const LATIN_SINGLES: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = [...LATIN_TEXT_SINGLES, ...[...ROLES, ...CLAUSES, ...MORE].map((x) => ({ at: at(x.at), make: (r: Rand) => ({ items: [roleChoice(r, x)] }) }))];

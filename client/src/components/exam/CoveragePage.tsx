@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, FlaskConical, Repeat } from 'lucide-react';
 import { subjectById } from '@shared/books';
+import { examPaperOf } from '@shared/curriculum/index';
 import { FEW, type Coverage, type CoverageRow, type CoverageSubject } from '@shared/exam/coverage';
 import { t as tr, tn, getLang } from '../../i18n';
 import { labTitle } from '../lab';
@@ -19,8 +20,8 @@ const checkedByUs = (id: string): string => ({
   'C-2360': tr('A second method, written apart, solves the exercises again.'),
   'C-2064': tr('A second method, written apart, solves the exercises again.'),
   'C-2079': tr('The answers about programs come from running them.'),
-  'C-2073': tr('The forms come from rules and were compared with an outside Latin tool.'),
-  'C-2062': tr('The forms come from rules. For part of the words they were compared with an outside dictionary.'),
+  'C-2073': tr('The forms come from rules and were compared with an outside Latin tool. The lessons are not shown here: students open their book.'),
+  'C-2062': tr('The forms come from rules. For part of the words they were compared with an outside dictionary. The taught texts come from a scholarly edition.'),
   'C-2074': tr('The literary texts were compared with Greek Wikisource. The articles are our own.'),
 })[id] ?? '';
 
@@ -52,7 +53,7 @@ const Subject: React.FC<{ s: CoverageSubject; open: boolean; gaps: boolean }> = 
       <div className="space-y-4 border-t border-slate-100 px-4 py-4 sm:px-5">
         {national && (
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-800">
-            <li>{!s.papers.length ? tr('Practice papers: none.') : s.papers.length === 4 ? tr('Practice papers: whole, with parts Α to Δ.') : tr('Practice papers: only part {parts}. The rest asks about the taught texts, and we have no questions on them.', { parts: s.papers.join(', ') })}</li>
+            <li>{!s.papers.length ? tr('Practice papers: none.') : s.papers.length === examPaperOf(s.id)?.parts.length ? tr('Practice papers: whole, with parts Α to {last}.', { last: s.papers.at(-1)! }) : tr('Practice papers: only part {parts}. We have no questions for the others.', { parts: s.papers.join(', ') })}</li>
             {s.questions > 0 && <li>{tn(s.questions, '{n} kind of question', '{n} kinds of question')}{s.byHand > 0 && `, ${tr('{n} of them marked only by a person', { n: String(s.byHand) })}`}.</li>}
             {checkedByUs(s.id) && s.questions > 0 && <li>{checkedByUs(s.id)}</li>}
             {s.questions > 0 && (s.checks.length

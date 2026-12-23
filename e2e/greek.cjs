@@ -89,7 +89,7 @@ const check = (name, ok, detail = '') => {
 
   const exam = async () => {
     const p = await open('/?view=exam&id=C-2062&p=%CE%93&n=5', { width: 390, height: 844 });
-    check('it says which parts are missing', /Γ/.test(await p.locator('[data-missing-parts]').innerText()));
+    check('no part is missing', (await p.locator('[data-missing-parts]').count()) === 0);
     await p.locator('[data-start]').click();
     await p.waitForSelector('[data-question]');
     check('the text with its source is on the paper', (await p.locator('[data-reading] blockquote').innerText()).length > 300 && /\d/.test(await p.locator('[data-reading] figcaption').innerText()));
@@ -106,6 +106,13 @@ const check = (name, ok, detail = '') => {
     const all = await p.locator('body').innerText();
     check('the translation is marked by a person, with our own beside each phrase', (await p.locator('[data-state="hand"]').count()) === 2 && /ενδεικτική/.test(all));
     await p.screenshot({ path: path.join(OUT, 'marks.png'), fullPage: true });
+
+    const whole = await open('/?view=exam&id=C-2062&p=full&n=5', { width: 390, height: 844 });
+    await whole.locator('[data-start]').click();
+    await whole.waitForSelector('[data-question]');
+    check('a whole paper has three parts; the taught text is folded the second time', (await whole.locator('[data-question]').count()) === 3 && (await whole.locator('[data-reading]').count()) === 3 && (await whole.locator('[data-same-text]').count()) === 1);
+    check('the whole paper fits the phone', !(await wide(whole)));
+    await whole.screenshot({ path: path.join(OUT, 'whole-phone.png'), fullPage: true });
   };
 
   const parts = { words, verbs, forms, exam };

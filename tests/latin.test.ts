@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { readForm } from '../shared/lang/latinIndex';
 import { test } from 'node:test';
 import { SYLLABUS } from '../shared/curriculum/index';
-import { LATIN_POINTS, examPlace, placeName } from '../shared/exam/places';
+import { LATIN_ORDER, LATIN_POINTS, examPlace, placeName } from '../shared/exam/places';
 import { sectionScores } from '../shared/exam/scores';
 import type { ExamAnswers } from '../shared/exam/types';
 import { PRONOUNS, activeInfinitive, adverbsOf, comparativeAdjective, conjugate, declineAdjective, declineNoun, declineParticiple, degreesOf, gerund, infinitives, perfectParticiple, plainLatin, presentParticipleOf, supine } from '../shared/lang/latin';
 import { TURNS, makeTurn, sameSentence, turnShare } from '../shared/lang/latinTurns';
 import { ADJECTIVES, NOUNS, VERBS } from '../shared/lang/latinWords';
 import { Rand } from '../server/exam/kit';
-import { CLAUSES, LATIN_TF, ROLES } from '../server/exam/latin';
+import { CADO_FAMILY, CLAUSES, DO_FAMILY, LATIN_STATEMENTS, MORE, ROLES } from '../server/exam/latin';
+import { KIN, LATIN_INTRO_OPEN, LATIN_LESSON_OPEN, LATIN_LESSON_TF, LESSON_NUMBERS, roman } from '../server/exam/latinTexts';
 import { EXAM_BANKS, examParts, examSections, isScope, makePaper, makeWork, markPaper, type ExamPaperMade } from '../server/exam/paper';
 
 const LATIN = 'C-2073';
@@ -105,14 +106,14 @@ test('every point of grammar is a line of the decision', () => {
   assert.equal(examPlace(LATIN, 'latin/toString'), null);
   assert.equal(examPlace('C-2355', 'latin/bos'), null);
   // Each has something to practise.
-  assert.deepEqual(examSections(LATIN).map((s) => s.ref.slice(6)), Object.keys(LATIN_POINTS));
+  assert.deepEqual(examSections(LATIN).map((s) => s.ref), LATIN_ORDER);
 });
 
-test('parts Γ and Δ of 30 marks; no whole paper, because the texts are missing', () => {
-  assert.deepEqual(examParts(LATIN), ['Γ', 'Δ']);
-  assert.equal(makePaper(LATIN, 1), null);
-  assert.equal(makePaper(LATIN, 1, 'Α'), null);
-  assert.ok(!isScope(LATIN, 'full') && !isScope(LATIN, 'Β') && isScope(LATIN, 'Γ') && isScope(LATIN, 'latin/bos'));
+test('the whole paper: Α and Β of 20 marks, Γ and Δ of 30', () => {
+  assert.deepEqual(examParts(LATIN), ['Α', 'Β', 'Γ', 'Δ']);
+  assert.ok(isScope(LATIN, 'full') && isScope(LATIN, 'Β') && isScope(LATIN, 'latin/bos') && isScope(LATIN, 'latin/intro-early') && !isScope(LATIN, 'latin/lessons-1-15'));
+  const whole = makePaper(LATIN, 1)!;
+  assert.deepEqual([whole.view.marks, whole.view.minutes, whole.view.questions.map((q) => q.marks)], [100, 180, [20, 20, 30, 30]]);
   for (const part of ['Γ', 'Δ'] as const) for (let seed = 1; seed <= 150; seed++) {
     const p = makePaper(LATIN, seed, part)!;
     assert.equal(p.view.marks, 30);
@@ -135,6 +136,49 @@ test('parts Γ and Δ of 30 marks; no whole paper, because the texts are missing
   }
 });
 
+test('part Α asks for a lesson the student has the book for, and never shows its text', () => {
+  const asked = new Set<string>();
+  for (let seed = 1; seed <= 200; seed++) {
+    const [q] = makePaper(LATIN, seed, 'Α')!.view.questions;
+    assert.equal(q.items.length, 1);
+    assert.ok(q.items[0].marks === 20 && q.stem && !q.reading, 'no text of the school book');
+    asked.add(/Μαθήματος ([IVXL]+)/.exec(q.items[0].ask)![1]);
+  }
+  assert.ok(asked.size > 30, `${asked.size} of the lessons`);
+  assert.deepEqual([16, 19, 24, 40, 49, 50].map(roman), ['XVI', 'XIX', 'XXIV', 'XL', 'XLIX', 'L']);
+  assert.deepEqual(LESSON_NUMBERS, Array.from({ length: 35 }, (_, i) => i + 16));
+});
+
+test('part Β: the introduction and where words come from', () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    const p = makePaper(LATIN, seed, 'Β')!, [q] = p.view.questions;
+    assert.deepEqual(q.items.map((i) => [i.id, i.marks]), [['Β1', 10], ['Β2', 10]]);
+    const kin = q.items[1];
+    assert.equal(new Set(kin.right).size, 6);
+    const hand = p.keys.Β1.key.k === 'written' ? 10 : 0, res = markPaper(p, rightAnswers(p));
+    assert.deepEqual([res.got, res.hand], [20 - hand, hand]);
+  }
+  // No Greek word may answer for two Latin ones.
+  assert.equal(new Set(KIN.map((k) => k.greek)).size, KIN.length);
+  assert.equal(new Set(KIN.map((k) => k.w)).size, KIN.length);
+  assert.ok(KIN.every((k) => LESSON_NUMBERS.includes(k.lesson)));
+});
+
+test('every lesson has a right and a wrong statement; the marks of open questions add up', () => {
+  for (const n of LESSON_NUMBERS) assert.deepEqual(LATIN_LESSON_TF.filter((s) => s.text.startsWith(`Μάθημα ${roman(n)}:`)).map((s) => s.right), [true, false], roman(n));
+  for (const x of LATIN_INTRO_OPEN) assert.equal(x.criteria.reduce((a, c) => a + c[1], 0), 10, x.ask);
+  for (const x of LATIN_LESSON_OPEN) assert.equal(x.criteria.reduce((a, c) => a + c[1], 0), 8, x.ask);
+});
+
+test('principal parts written by hand agree with the engine', () => {
+  for (const [name, perfect, sup, inf] of [...DO_FAMILY, ...CADO_FAMILY]) {
+    const v = VERBS.find((x) => x.pp[0] === name && x.pp[2] === sup);
+    if (v) assert.deepEqual([v.pp[1], v.pp[3]], [perfect, inf], name);
+  }
+  assert.equal(row(conjugate(verb('laudo'), 'imp', 'fut', 'act')), '- laudato laudato - laudatote laudanto');
+  assert.equal(infinitives(verb('mitto'))['pres.pass'], 'mitti');
+});
+
 test('one wrong form costs its own share, and shows where', () => {
   const p = makePaper(LATIN, 5, 'Γ')!, said = rightAnswers(p), first = p.view.questions[0].items[0];
   const forms = (said[first.id] as string).split('\n');
@@ -148,12 +192,12 @@ test('one wrong form costs its own share, and shows where', () => {
 });
 
 test('names of the syntax: one right, three that do not fit', () => {
-  for (const x of [...ROLES, ...CLAUSES]) {
+  for (const x of [...ROLES, ...CLAUSES, ...MORE]) {
     assert.ok(x.s.includes(x.w), x.s);
     assert.equal(new Set([x.role, ...x.not]).size, 4, x.s);
     assert.ok(examPlace(LATIN, `latin/${x.at}`));
   }
-  for (const s of LATIN_TF) assert.ok(s.why && examPlace(LATIN, s.at), s.text);
+  for (const s of LATIN_STATEMENTS) assert.ok(s.why && examPlace(LATIN, s.at), s.text);
 });
 
 test('work for a group on a point of grammar', () => {

@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { NATIONAL_EXAMS, examPaperOf } from '../../shared/curriculum/index';
 import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
-import { GREEK_ORDER, LANGUAGE_ORDER, LATIN_POINTS, examPlace, type ExamPlace } from '../../shared/exam/places';
+import { GREEK_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
@@ -15,7 +15,7 @@ import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
-import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_TF } from './latin';
+import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin';
 import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
@@ -33,7 +33,7 @@ const economics: Bank = {
 const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, singles: INFORMATICS_SINGLES };
 const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
 const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLOGY_EXERCISES, singles: BIOLOGY_SINGLES };
-const latin: Bank = { parts: LATIN, statements: LATIN_TF, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
+const latin: Bank = { parts: LATIN, statements: LATIN_STATEMENTS, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
 const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
 const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles: LANGUAGE_SINGLES };
 const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language };
@@ -59,8 +59,7 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   bank.statements.forEach((s) => add(s.at));
   bank.singles.forEach((s) => add(s.at));
   exercisesOf(bank).forEach((m) => m.at.forEach((ref) => add(ref, m.count)));
-  const points = Object.keys(LATIN_POINTS);
-  const natural = (a: string, b: string) => a.startsWith('language/') ? LANGUAGE_ORDER.indexOf(a) - LANGUAGE_ORDER.indexOf(b) : GREEK_ORDER.includes(a) ? GREEK_ORDER.indexOf(a) - GREEK_ORDER.indexOf(b) : a.startsWith('latin/') ? points.indexOf(a.slice(6)) - points.indexOf(b.slice(6)) : a.localeCompare(b, 'en', { numeric: true });
+  const natural = (a: string, b: string) => a.startsWith('language/') ? LANGUAGE_ORDER.indexOf(a) - LANGUAGE_ORDER.indexOf(b) : GREEK_ORDER.includes(a) ? GREEK_ORDER.indexOf(a) - GREEK_ORDER.indexOf(b) : a.startsWith('latin/') ? LATIN_ORDER.indexOf(a) - LATIN_ORDER.indexOf(b) : a.localeCompare(b, 'en', { numeric: true });
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }
 
@@ -87,7 +86,7 @@ function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQues
   return out;
 }
 
-export const isScope = (subjectId: string, scope: string): boolean => (scope === 'full' ? examParts(subjectId).length === PARTS.length : examParts(subjectId).includes(scope)) || examSections(subjectId).some((s) => s.ref === scope);
+export const isScope = (subjectId: string, scope: string): boolean => (scope === 'full' ? examParts(subjectId).length === (examPaperOf(subjectId)?.parts.length ?? 0) : examParts(subjectId).includes(scope)) || examSections(subjectId).some((s) => s.ref === scope);
 
 /** Null when we have no questions for it. */
 export function makePaper(subjectId: string, seed: number, scope = 'full'): ExamPaperMade | null {
@@ -97,7 +96,8 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
   const made: Array<{ id: string; q: MadeQuestion }> = [];
   if (scope === 'full' || PARTS.includes(scope as Part)) {
     for (const [i, p] of PARTS.entries()) {
-      if (scope !== 'full' && scope !== p) continue;
+      // Not every paper has four parts: Ancient Greek has no Δ.
+      if (scope !== 'full' ? scope !== p : i >= form.parts.length) continue;
       // Each part has its own numbers, so Θέμα Γ of paper 12 is the same alone and in the whole paper.
       const r = new Rand(seed * 8 + i);
       r.paper = seed;

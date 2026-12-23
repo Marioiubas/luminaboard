@@ -49,7 +49,7 @@ const check = (name, ok, detail = '') => {
     check('from a line into practice on it', true);
     await p.goto(`${BASE}/?view=coverage&id=C-2073`);
     await p.locator('[data-subject="C-2073"] [data-row]').first().waitFor();
-    check('a link opens one subject', (await p.locator('[data-subject][open]').count()) === 1 && /μόνο Θέμα Γ, Δ/.test(await p.locator('[data-subject="C-2073"]').innerText()));
+    check('a link opens one subject', (await p.locator('[data-subject][open]').count()) === 1 && /ολόκληρα, με Θέματα Α έως Δ/.test(await p.locator('[data-subject="C-2073"]').innerText()));
     check('no errors in the browser', errors.length === 0, errors.join(' | '));
   } finally {
     await browser.close();
