@@ -2,16 +2,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { examPaperOf } from '../shared/curriculum/index';
-import { HISTORY_A_ORDER, examPlace, placeLine } from '../shared/exam/places';
+import { HISTORY_A_ORDER, HISTORY_B_ORDER, examPlace, placeLine } from '../shared/exam/places';
 import type { SourceTask } from '../server/exam/historySources';
 import type { Topic } from '../server/exam/historyKit';
 import { examSections, makePaper, makeWork, markPaper } from '../server/exam/paper';
 import { HISTORY_A_TF, TOPICS_A, planOfHistoryA } from '../server/exam/school/historyA';
 import { SOURCES_A } from '../server/exam/school/historyASources';
+import { HISTORY_B_TF, TOPICS_B, planOfHistoryB } from '../server/exam/school/historyB';
+import { SOURCES_B } from '../server/exam/school/historyBSources';
 
 interface Subject { id: string; name: string; prefix: string; lines: number; order: string[]; topics: Topic[]; sources: SourceTask[]; tf: typeof HISTORY_A_TF; planOf: typeof planOfHistoryA; years: [number, number] }
 const ALL: Subject[] = [
   { id: 'A-2024', name: 'Ιστορία Α΄', prefix: 'historyA', lines: 19, order: HISTORY_A_ORDER, topics: TOPICS_A, sources: SOURCES_A, tf: HISTORY_A_TF, planOf: planOfHistoryA, years: [-3200, 1952] },
+  { id: 'B-2044', name: 'Ιστορία Β΄', prefix: 'historyB', lines: 35, order: HISTORY_B_ORDER, topics: TOPICS_B, sources: SOURCES_B, tf: HISTORY_B_TF, planOf: planOfHistoryB, years: [613, 1823] },
 ];
 const refs = (at: string | string[]) => [at].flat();
 const words = (s: string) => s.split(/\s+/).length;
