@@ -68,6 +68,8 @@ paper with its answers, so later changes to the questions do not touch it.
   balance) and biology (cutting strings, reading all four directions of a gene, trying every genotype of a family).
 - `tests/informaticsBank.test.ts` runs what the statements say about ΓΛΩΣΣΑ in our interpreter, and checks that every
   examined section of computer science and physics has at least three questions.
+- `tests/latin.test.ts` looks up every form in the later Latin sentences, compares it with the case, tense and mood its
+  answer names, and checks that every examined line has at least five questions.
 - `tests/examPaper.test.ts`: form, sections, what is hidden, right, wrong and unreadable answers.
 - `e2e/exam.cjs`: a paper from start to marks in the browser.
 

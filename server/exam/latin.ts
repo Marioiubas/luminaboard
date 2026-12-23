@@ -7,6 +7,7 @@ import { LATIN_POINTS } from '../../shared/exam/places';
 import { GENDERS, PERSONS, PRONOUNS, TENSES, VOICES, activeInfinitive, adverbsOf, comparativeAdjective, conjugate, declineAdjective, declineNoun, declineParticiple, degreesOf, futureParticiple, gerund, gerundive, infinitives, perfectParticiple, presentParticipleOf, superlativeAdjective, supine, type Adjective, type Gender, type Tense, type Verb, type Voice } from '../../shared/lang/latin';
 import { TURNS, makeTurn, type TurnKind } from '../../shared/lang/latinTurns';
 import { ADJECTIVES, NOUNS, VERBS } from '../../shared/lang/latinWords';
+import { LATIN_MORE, LATIN_MORE_TF } from './latinMore';
 import { LATIN_AB, LATIN_INTRO_TF, LATIN_LESSON_TF, LATIN_TEXT_EXERCISES, LATIN_TEXT_SINGLES } from './latinTexts';
 import { S, choice, truth, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
@@ -166,7 +167,7 @@ const partG = (id: string, voice: Voice, verbal: Point[], first: Point[], second
 
 /* ---------- Syntax: what a word is ---------- */
 
-interface Role { at: Point; s: string; w: string; role: string; /** Names of the same kind that do not fit. */ not: [string, string, string]; how: string }
+export interface Role { at: Point; s: string; w: string; role: string; /** Names of the same kind that do not fit. */ not: [string, string, string]; how: string }
 const R = (place: Point, s: string, w: string, role: string, not: [string, string, string], how: string): Role => ({ at: place, s, w, role, not, how });
 export const ROLES: Role[] = [
   R('genitive', 'Liber pueri novus est.', 'pueri', 'γενική κτητική', ['γενική διαιρετική', 'γενική αντικειμενική', 'γενική της αξίας'], 'Δείχνει σε ποιον ανήκει το βιβλίο.'),
@@ -256,6 +257,7 @@ export const MORE: Role[] = [
   R('sequence-review', 'Nesciebam quid facturus esses.', 'facturus esses', 'ενεργητική περιφραστική συζυγία: το υστερόχρονο, εξάρτηση από ιστορικό χρόνο', ['ενεργητική περιφραστική συζυγία: το προτερόχρονο, εξάρτηση από ιστορικό χρόνο', 'υποτακτική παρατατικού: το σύγχρονο', 'υποτακτική υπερσυντελίκου: το προτερόχρονο'], 'Το nesciebam είναι παρατατικός (ιστορικός): δεν ήξερα τι θα έκανες.'),
   R('indirect-speech', 'Consul dicit hostes victos esse.', 'hostes victos esse', 'κύρια πρόταση κρίσης του ευθέος λόγου, τώρα ειδικό απαρέμφατο', ['κύρια πρόταση επιθυμίας του ευθέος λόγου', 'δευτερεύουσα πρόταση του ευθέος λόγου', 'απόλυτη αφαιρετική'], 'Ευθύς λόγος: Hostes victi sunt.'),
   R('indirect-speech', 'Consul militibus imperavit ut manerent.', 'ut manerent', 'πρόταση επιθυμίας του ευθέος λόγου, τώρα βουλητική', ['πρόταση κρίσης του ευθέος λόγου', 'ευθεία ερώτηση του ευθέος λόγου', 'τελική πρόταση του ευθέος λόγου'], 'Ευθύς λόγος: Manete!'),
+  ...LATIN_MORE,
 ];
 const askRole = (x: Role) => `Τι είναι συντακτικά το «${x.w}» στην πρόταση «${x.s}»;`;
 const roleChoice = (r: Rand, x: Role, marks = 2): Made => choice(r, { at: at(x.at), marks, ask: askRole(x), options: [x.role, ...x.not], how: x.how });
@@ -399,6 +401,7 @@ export const LATIN_TF: Statement[] = [
   S(at('indirect-speech'), true, 'Οι κύριες προτάσεις κρίσης γίνονται στον πλάγιο λόγο ειδικό απαρέμφατο.', 'Hostes venerunt: dicit hostes venisse.'),
   S(at('indirect-speech'), true, 'Η προστακτική του ευθέος λόγου γίνεται υποτακτική στον πλάγιο.', 'Mane! Imperat ut maneat.'),
   S(at('indirect-speech'), false, 'Οι ευθείες ερωτήσεις μένουν στον πλάγιο λόγο σε οριστική.', 'Γίνονται πλάγιες ερωτήσεις με υποτακτική.'),
+  ...LATIN_MORE_TF,
 ];
 
 /* ---------- The parts ---------- */
