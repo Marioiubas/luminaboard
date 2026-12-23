@@ -39,7 +39,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
       {m.answer && <p className="overflow-x-auto"><span className="font-medium">{tr('Answer')}:</span> <RichText text={m.answer} /></p>}
       {m.why && (
         <ul className="space-y-1 text-[13px]">
-          {m.why.map((w, i) => <li key={i}><b className="font-medium">{LETTERS[i]}.</b> {m.lines && !m.lines[i] && <span className="font-medium">✗ </span>}<RichText text={w} /></li>)}
+          {m.why.map((w, i) => <li key={i}><b className="font-medium">{LETTERS[i]}.</b> {m.accents?.[i] ? <span className="font-medium">½ </span> : m.lines && !m.lines[i] && <span className="font-medium">✗ </span>}<RichText text={w} />{m.accents?.[i] && <span> ({tr('right letters, wrong accent or breathing: half the marks')})</span>}</li>)}
         </ul>
       )}
       {m.how && <p className="overflow-x-auto text-[13px] leading-relaxed"><RichText text={m.how} /></p>}
@@ -74,7 +74,7 @@ export function helpFor(subjectId: string, ref: string): { title: string; url: s
   const section = !place.section ? undefined : chapter?.[2]?.find((s) => new RegExp(`^${place.section.replace(/\./g, '\\.')}[.\\s]`).test(s[0]) || s[0].toLowerCase().includes(place.title.toLowerCase()));
   const subject = subjectById(subjectId);
   const lab = subject ? labsForChapter(subject.grade, subject.area, [place.title])[0] ?? null : null;
-  return { title: /^\d+$/.test(place.section) ? `${tr('Chapter {n}', { n: place.section })} ${place.title}` : placeName(place), url: book ? bookUrl(book, section?.[1] ?? chapter?.[1]) : null, lab };
+  return { title: /^\d+$/.test(place.section) ? `${tr(place.bookId === '5486' ? 'Unit {n}' : 'Chapter {n}', { n: place.section })} ${place.title}` : placeName(place), url: book ? bookUrl(book, section?.[1] ?? chapter?.[1]) : null, lab };
 }
 
 /** Marks for each section, the weakest first, with where to go next. */

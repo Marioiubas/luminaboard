@@ -21,6 +21,7 @@ const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
 const latin = () => import('./latin');
+const greek = () => import('./greek');
 const solver = () => import('./solver');
 const studio = () => import('./studio');
 const tables = () => import('./tables');
@@ -96,6 +97,9 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   market: one(economics, (m) => m.MarketLab),
   gdp: one(economics, (m) => m.GdpLab),
   labour: one(economics, (m) => m.LabourLab),
+  'greek-words': one(greek, (m) => m.GreekWordsLab),
+  'greek-verbs': one(greek, (m) => m.GreekVerbsLab),
+  'greek-read': one(greek, (m) => m.GreekReadLab),
   'latin-words': one(latin, (m) => m.LatinWordsLab),
   'latin-verbs': one(latin, (m) => m.LatinVerbsLab),
   'latin-read': one(latin, (m) => m.LatinReadLab),

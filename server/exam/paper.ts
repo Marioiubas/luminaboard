@@ -2,14 +2,16 @@
 import { createHash } from 'node:crypto';
 import { NATIONAL_EXAMS, examPaperOf } from '../../shared/curriculum/index';
 import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
-import { LATIN_POINTS, examPlace, type ExamPlace } from '../../shared/exam/places';
+import { GREEK_ORDER, LATIN_POINTS, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
 import { CHEMISTRY, CHEMISTRY_BALANCE, CHEMISTRY_CHOICES, CHEMISTRY_EXERCISES, CHEMISTRY_REASONS, CHEMISTRY_TF } from './chemistry';
+import { sameGreek } from '../../shared/lang/greekAccent';
 import { plainLatin } from '../../shared/lang/latin';
 import { sameSentence, turnShare } from '../../shared/lang/latinTurns';
 import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './economics';
+import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
 import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_TF } from './latin';
@@ -31,7 +33,8 @@ const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, sing
 const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
 const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLOGY_EXERCISES, singles: BIOLOGY_SINGLES };
 const latin: Bank = { parts: LATIN, statements: LATIN_TF, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin };
+const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek };
 export const EXAM_BANKS = BANKS;
 
 /** A paper with its answers. Stays on the server. */
@@ -53,7 +56,7 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   bank.singles.forEach((s) => add(s.at));
   exercisesOf(bank).forEach((m) => m.at.forEach((ref) => add(ref, m.count)));
   const points = Object.keys(LATIN_POINTS);
-  const natural = (a: string, b: string) => a.startsWith('latin/') ? points.indexOf(a.slice(6)) - points.indexOf(b.slice(6)) : a.localeCompare(b, 'en', { numeric: true });
+  const natural = (a: string, b: string) => GREEK_ORDER.includes(a) ? GREEK_ORDER.indexOf(a) - GREEK_ORDER.indexOf(b) : a.startsWith('latin/') ? points.indexOf(a.slice(6)) - points.indexOf(b.slice(6)) : a.localeCompare(b, 'en', { numeric: true });
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }
 
@@ -115,7 +118,7 @@ function assemble(subjectId: string, subject: string, seed: number, scope: strin
       keys[own] = { key: m.key, answer: m.answer, ...(m.how ? { how: m.how } : {}) };
       return { id: own, ...m.item };
     });
-    return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), items };
+    return { id, marks: marksOf(q), ...(q.stem ? { stem: q.stem } : {}), ...(q.code ? { code: q.code } : {}), ...(q.reading ? { reading: q.reading } : {}), items };
   });
   const marks = questions.reduce((s, q) => s + q.marks, 0);
   const minutes = scope === 'full' ? NATIONAL_EXAMS.minutes : Math.max(5, Math.round((marks * NATIONAL_EXAMS.minutes) / 100));
@@ -168,7 +171,7 @@ export function makeWork(subjectId: string, seed: number, ref: string, level: 'b
 
 /* ---------- Marking ---------- */
 
-const LETTERS = 'αβγδεζη';
+const LETTERS = 'αβγδεζηθικλμ';
 const share = (max: number, right: number, of: number) => Math.round(((max * right) / of) * 100) / 100;
 const textOf = (a: ExamAnswer | undefined) => (typeof a === 'string' ? a.trim().slice(0, 6000) : typeof a === 'number' ? String(a) : '');
 const listOf = (a: ExamAnswer | undefined, n: number) => Array.from({ length: n }, (_, i) => (Array.isArray(a) && Number.isInteger(a[i]) ? (a[i] as number) : null));
@@ -216,6 +219,12 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
         const share1 = sameSentence(text, key.want[0]) ? 1 : Math.max(...key.want[0].map((w) => turnShare(text, w, key.from!)));
         const n = share(max, share1, 1);
         return { ...base, got: n, state: share1 === 1 ? 'right' : n ? 'part' : 'wrong' };
+      }
+      if (key.greek) {
+        const marks = key.want.map((w, i) => sameGreek(got[i] ?? '', w));
+        const right = marks.map((x) => x === 'right'), accents = marks.map((x) => x === 'letters');
+        const n = marks.reduce<number>((s, x) => s + (x === 'right' ? 1 : x === 'letters' ? 0.5 : 0), 0);
+        return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, ...(accents.some(Boolean) ? { accents } : {}), why: key.want.map(shownForms) };
       }
       const right = key.want.map((w, i) => w.some((x) => plainLatin(x) === plainLatin(got[i] ?? '')));
       const n = right.filter(Boolean).length;

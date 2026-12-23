@@ -40,6 +40,8 @@ export interface ExamItem {
   unit?: string;
   /** `words`: what goes in each field; one empty name for a whole sentence. The answer is one string, a line for each field. */
   fields?: string[];
+  /** `words`: Ancient Greek, with breathings and accents. */
+  greek?: boolean;
   /** Written before the field: «y =». */
   label?: string;
   task?: { id: string; sample: { input: string[]; output: string[] }; starter: string };
@@ -52,6 +54,8 @@ export interface ExamQuestion {
   stem?: string;
   /** A program or a table that goes with it, in fixed-width letters. */
   code?: string;
+  /** A text to read, with where it comes from. */
+  reading?: { source: string; text: string };
   items: ExamItem[];
 }
 
@@ -88,6 +92,8 @@ export interface ItemMark {
   criteria?: Array<{ text: string; marks: number }>;
   /** `truth` and `match`: which lines were right. */
   lines?: boolean[];
+  /** `words` in Ancient Greek: which fields have the letters right and the accents wrong. They get half. */
+  accents?: boolean[];
   /** Why each statement holds or not. */
   why?: string[];
   note?: 'unread' | 'syntax' | 'tests';
@@ -109,4 +115,4 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062'];

@@ -6,11 +6,12 @@ import { parseMath } from '@shared/math/equivalence';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
 import { FamilyTree } from '../lab/FamilyTree';
+import { GreekKeys } from '../lab/greekKeys';
 
 /** Signs the answers of a subject need and a keyboard hides. */
 export const signsOf = (subjectId: string): string[] =>
-  ['C-2086', 'C-2079', 'C-2064', 'C-2073'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
-export const LETTERS = 'αβγδεζη';
+  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062'].includes(subjectId) ? [] : ['C-2360', 'C-2359'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
+export const LETTERS = 'αβγδεζηθικλμ';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
 
@@ -142,7 +143,7 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
     // One line for each field, so a paper keeps a plain string.
     const said = (typeof value === 'string' ? value : '').split('\n');
     const names = item.fields!;
-    return (
+    const list = (
       <ol className={names.length > 1 ? 'grid gap-x-6 gap-y-3 sm:grid-cols-2' : ''}>
         {names.map((name, i) => (
           <li key={i}>
@@ -156,6 +157,7 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
         ))}
       </ol>
     );
+    return item.greek ? <GreekKeys off={locked}>{list}</GreekKeys> : list;
   }
   if (item.kind === 'code') {
     const text = typeof value === 'string' ? value : item.task!.starter;
@@ -189,6 +191,12 @@ export const ExamSheet: React.FC<{
           <span className="text-xs font-medium text-slate-500">{marksName(q.marks)}</span>
         </h2>
         {q.stem && <p className="mt-3 text-sm leading-relaxed"><RichText text={q.stem} /></p>}
+        {q.reading && (
+          <figure className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 print:bg-transparent" data-reading>
+            <blockquote lang="grc" className="font-serif text-[17px] leading-8 text-slate-900">{q.reading.text}</blockquote>
+            <figcaption className="mt-2 text-right text-xs text-slate-600">{q.reading.source}</figcaption>
+          </figure>
+        )}
         {q.code && <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-5">{q.code}</pre>}
         <ol className="mt-1 divide-y divide-slate-100">
           {q.items.map((item) => (
