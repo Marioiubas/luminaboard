@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import type { MarkingDesk as Desk, Marking, SheetToMark } from '@shared/exam/marking';
+import type { Remark } from '@shared/exam/essay';
 import { t as tr } from '../../i18n';
+import { EssayRemarks } from './EssayText';
 import { ExamSheet } from './ExamSheet';
 import { ItemResult, num } from './ExamMarks';
 import { MAIN, api } from './examApi';
@@ -25,11 +27,11 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
   const set = (id: string, mine: Marking) => setDesk((d) => d && { ...d, sheets: d.sheets.map((s) => (s.id === id ? { ...s, mine } : s)) });
   // One at a time and in order: two quick changes must not pass each other on the way.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const save = (s: SheetToMark, by: Record<string, number>, done: boolean): Promise<boolean> => {
-    set(s.id, { ...s.mine, by, done });
+  const save = (s: SheetToMark, by: Record<string, number>, done: boolean, remarks = s.mine.remarks): Promise<boolean> => {
+    set(s.id, { ...s.mine, by, done, remarks });
     setBusy(true);
     const mine = queue.current.then(async () => {
-      const r = await api<{ mine: Marking }>(`/api/exams/${encodeURIComponent(paperId)}/marking/${s.id}${q}`, { by, done }, headers);
+      const r = await api<{ mine: Marking }>(`/api/exams/${encodeURIComponent(paperId)}/marking/${s.id}${q}`, { by, done, ...(remarks ? { remarks } : {}) }, headers);
       if (r.ok) onChange?.();
       else {
         await load();
@@ -68,6 +70,11 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
   const marks = new Map(s.result.marks.map((m) => [m.id, m]));
   const left = s.result.marks.filter((m) => !(m.id in s.mine.by)).length;
   const fixed = desk.released && desk.marker !== 1;
+  const locked = s.mine.done || fixed;
+  const ask = async (item: string): Promise<Remark[] | string> => {
+    const r = await api<{ remarks: Remark[] }>(`/api/exams/${encodeURIComponent(paperId)}/marking/${s.id}/remarks${q}`, { item }, headers);
+    return r.ok ? r.value.remarks : r.error;
+  };
   return (
     <div className="space-y-3" data-marking={s.no}>
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -79,8 +86,8 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
         )}
       </div>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">{error}</p>}
-      <ExamSheet signs={[]} questions={desk.view.questions} answers={s.answers} locked onAnswer={() => undefined}
-        after={(item) => { const m = marks.get(item.id); return m && <ItemResult m={m} all given={s.mine.by[item.id]} onGive={s.mine.done || fixed ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} />; }} />
+      <ExamSheet signs={[]} questions={desk.view.questions} answers={s.answers} locked onAnswer={() => undefined} remarks={s.mine.remarks}
+        after={(item) => { const m = marks.get(item.id); const said = s.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={s.mine.remarks?.[item.id] ?? []} onChange={locked ? undefined : (rs) => void save(s, s.mine.by, false, { ...s.mine.remarks, [item.id]: rs })} ask={locked || desk.view.subjectId !== 'C-2074' ? undefined : () => ask(item.id)} askLabel={tr('Suggestions from Lumina')} />}<ItemResult m={m} all given={s.mine.by[item.id]} onGive={locked ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} /></>; }} />
     </div>
   );
 };

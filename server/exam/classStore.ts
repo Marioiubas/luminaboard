@@ -7,7 +7,8 @@
  */
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { finalMark, itemMarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet } from '../../shared/exam/marking';
+import { cleanRemarks, type Remark } from '../../shared/exam/essay';
+import { finalMark, itemMarks, itemRemarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet } from '../../shared/exam/marking';
 import { sectionScores } from '../../shared/exam/scores';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '../../shared/exam/types';
 import { homeworkPseudonyms } from '../retention';
@@ -138,7 +139,7 @@ export class ClassExams {
     return {
       title: p.title, no: s.no, view: forStudent(p.made.view), startedAt: s.startedAt, endsAt: this.endOf(p, s), answers: s.answers,
       ...(s.handedAt ? { handedAt: s.handedAt } : {}), ...(s.lateBy ? { lateBy: s.lateBy } : {}),
-      ...(p.released && s.result && final.state === 'done' ? { marked: { result: s.result, marks: itemMarks(s.markings, final.used), mark: final.mark! } } : {}),
+      ...(p.released && s.result && final.state === 'done' ? { marked: { result: s.result, marks: itemMarks(s.markings, final.used), mark: final.mark!, remarks: itemRemarks(s.markings, final.used) } } : {}),
     };
   }
 
@@ -213,8 +214,16 @@ export class ClassExams {
     return { title: p.title, view: p.made.view, marker, released: p.released, sheets };
   }
 
+  /** What a student typed for one question, with the question. */
+  typed(p: PaperRow, marker: Marker, sheetId: string, item: string): { made: ExamPaperMade; answer: string } | null {
+    const s = this.sheet(p.id, sheetId);
+    if (!s?.handedAt || (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third')) return null;
+    const answer = Object.hasOwn(s.answers, item) ? s.answers[item] : null;
+    return typeof answer === 'string' ? { made: p.made, answer } : null;
+  }
+
   /** Null when something is wrong with what was sent. */
-  mark(p: PaperRow, marker: Marker, sheetId: string, raw: { by?: unknown; done?: unknown }): Marking | null {
+  mark(p: PaperRow, marker: Marker, sheetId: string, raw: { by?: unknown; done?: unknown; remarks?: unknown }): Marking | null {
     const s = this.sheet(p.id, sheetId);
     if (!s?.handedAt || !raw.by || typeof raw.by !== 'object') return null;
     if (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third') return null;
@@ -228,7 +237,17 @@ export class ClassExams {
     // Finished means a mark for everything.
     const done = raw.done === true && s.result!.marks.every((m) => m.id in by);
     if (raw.done === true && !done) return null;
-    const next: Marking = { by, done, at: this.now() };
+    // Remarks that were not sent stay as they were.
+    let remarks = s.markings[marker]?.remarks;
+    if (raw.remarks && typeof raw.remarks === 'object') {
+      remarks = {};
+      for (const m of s.result!.marks) {
+        const said = s.answers[m.id];
+        const list: Remark[] = typeof said === 'string' && Object.hasOwn(raw.remarks, m.id) ? cleanRemarks((raw.remarks as Record<string, unknown>)[m.id], said) : [];
+        if (list.length) remarks[m.id] = list;
+      }
+    }
+    const next: Marking = { by, done, at: this.now(), ...(remarks && Object.keys(remarks).length ? { remarks } : {}) };
     this.saveSheet({ ...s, markings: { ...s.markings, [marker]: next } });
     return next;
   }

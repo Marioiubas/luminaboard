@@ -1,4 +1,5 @@
 /** The paper being written and past results, kept in this browser only. */
+import type { Remark } from '@shared/exam/essay';
 import type { ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '@shared/exam/types';
 
 export interface Sitting {
@@ -10,6 +11,8 @@ export interface Sitting {
   result?: ExamResult;
   /** Marks a person gave to written answers. */
   hand?: Record<string, number>;
+  /** What Lumina said about typed answers. */
+  remarks?: Record<string, Remark[]>;
   handedAt?: number;
 }
 export interface LogRow { subjectId: string; seed: number; scope: string; at: number; got: number; max: number; sections: SectionScore[] }

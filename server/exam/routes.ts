@@ -1,7 +1,8 @@
 /** Practice papers (open to everyone) and class papers (the teacher's, their students' and the markers'). */
-import type { Express, Request, Response } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
 import type { Marker } from '../../shared/exam/marking';
 import type { ExamAnswers } from '../../shared/exam/types';
+import { essayRemarks } from '../ai/essayEngine';
 import type { ClassExams } from './classStore';
 import { EXAM_BANKS, examParts, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
 
@@ -13,13 +14,33 @@ interface Deps {
   studentIdFor: (key: unknown) => string | undefined;
   /** Makes the student a member of the class, as homework does. */
   seen: (roomCode: string, studentId: string, name: string) => void;
+  /** Counts what is asked of the AI. */
+  aiLimit: (req: Request, res: Response, next: NextFunction) => void;
 }
+/** Where the decision names the criteria the remarks go by. */
+const REMARKS_IN = ['C-2074'];
 const NO_PAPER = 'There is no such paper.';
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
   typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
 
-export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen }: Deps): void {
+export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, aiLimit }: Deps): void {
+  /** Remarks on one typed answer. No name goes with it. */
+  const remarksOn = async (res: Response, p: ExamPaperMade, item: unknown, answer: unknown) => {
+    const q = p.view.questions.find((x) => x.items.some((i) => i.id === item && i.typed));
+    const i = q?.items.find((x) => x.id === item);
+    if (!q || !i || !REMARKS_IN.includes(p.view.subjectId) || typeof answer !== 'string') return void res.status(404).json({ error: NO_PAPER });
+    const key = p.keys[i.id].key;
+    try {
+      const remarks = await essayRemarks({ ask: i.ask, reading: q.reading, criteria: key.k === 'written' ? key.criteria.map((c) => c.text) : [], answer });
+      if (!remarks) return void res.status(503).json({ error: 'Lumina can’t read texts now. Write your own remarks.' });
+      res.json({ remarks });
+    } catch (err) {
+      console.warn('[exam] remarks failed:', err instanceof Error ? err.message : err);
+      res.status(502).json({ error: 'Lumina didn’t answer. Try again in a while.' });
+    }
+  };
+
   /* Practice: nothing is kept. The answers stay here until the paper is handed in. */
   app.get('/api/exam/subjects', (_req, res) => {
     res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, parts: examParts(id), sections: examSections(id) })) });
@@ -35,6 +56,13 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
     if (!p) return void res.status(404).json({ error: NO_PAPER });
     if (body.rev !== p.view.rev) return void res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' });
     res.json(markPaper(p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
+  });
+
+  app.post('/api/exam/remarks', aiLimit, (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
+    if (!p || body.rev !== p.view.rev) return void res.status(404).json({ error: NO_PAPER });
+    void remarksOn(res, p, body.item, body.answer);
   });
 
   /* A class's papers: its teacher. */
@@ -103,6 +131,15 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
     const mine = store.mark(who.p, who.marker, String(req.params.sheet), (req.body || {}) as Record<string, unknown>);
     if (!mine) return void res.status(400).json({ error: 'These marks can’t be saved. Give every answer a mark within its limits.' });
     res.json({ mine });
+  });
+
+  app.post('/api/exams/:id/marking/:sheet/remarks', aiLimit, (req, res) => {
+    const who = asMarker(req, res);
+    if (!who) return;
+    const item = (req.body as { item?: unknown } | undefined)?.item;
+    const t = typeof item === 'string' ? store.typed(who.p, who.marker, String(req.params.sheet), item) : null;
+    if (!t) return void res.status(404).json({ error: NO_PAPER });
+    void remarksOn(res, t.made, item, t.answer);
   });
 
   /* Students: the class's link, then their own sheet's key. */

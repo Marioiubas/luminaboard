@@ -41,7 +41,7 @@ answer by itself.
 | **32 Chemistry and genetics** ✓ | 27, 31's question form | titration and equilibrium tables, crosses and pedigrees | checked answers for the third field |
 | **33 Sources and personal tutor** ✓ ([the tutor](tutor.md), [the files](teacher-files.md)) | 31's mistakes, 26's sections | search in the teacher's own files with page references; a tutor that finds the first wrong step | the evidence behind each suggestion |
 | **34 Lesson plans and groups** ✓ ([how it works](lesson-plans-and-groups.md)) | 31 and 33 per student | a 45-minute plan that keeps time, groups by difficulty, work for each | lessons that adjust to the class |
-| **35 Ancient Greek, Latin, essays** (35a Latin ✓, 35b Ancient Greek ✓ [languages.md](languages.md)) | 31's rubric, 33's references | syntax and forms on the examined texts, essay remarks by criterion; the teacher gives the mark | the first field covered |
+| **35 Ancient Greek, Latin, essays** (35a Latin ✓, 35b Ancient Greek ✓ [languages.md](languages.md), 35c essays ✓ [essays.md](essays.md)) | 31's rubric, 33's references | syntax and forms on the examined texts, essay remarks by criterion; the teacher gives the mark | the first field covered |
 | **36 Coverage gate** | all of it | for every examined section: what we have, who checked it, what is missing | what to build next |
 
 All along: `TeacherView` gets smaller whenever a phase touches it, long work leaves the main thread, and

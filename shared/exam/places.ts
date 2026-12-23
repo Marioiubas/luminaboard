@@ -40,6 +40,16 @@ function greekPlace(subjectId: string, ref: string, slug: string): ExamPlace | n
   const [starts, title] = INTROS[slug];
   return books.some((b) => b.id === GREEK_BOOK && b.parts.some((p) => p.lines.some((l) => l.startsWith(starts)))) ? { ref, bookId: GREEK_BOOK, section: '', title, chapter: null, chapterTitle: 'Εισαγωγές' } : null;
 }
+/** Modern Greek: the exam is on texts outside the books, so the decision lists what a student must be able to do. Each with words from its line, and the book that teaches it. */
+const LANGUAGE: Record<string, [says: string, title: string, bookId: string, chapter: string]> = {
+  summary: ['τη συνοπτική παρουσίαση του περιεχομένου', 'Συνοπτική απόδοση κειμένου', '2380', 'Περίληψη'],
+  understand: ['να ερμηνεύουν και να προσεγγίζουν κριτικά', 'Κατανόηση κειμένου', '2448', 'Κείμενο και γλώσσα'],
+  organise: ['τη σχέση που έχει η γλώσσα και η οργάνωση του κειμένου', 'Οργάνωση και συνοχή κειμένου', '2448', 'Κείμενο και γλώσσα'],
+  means: ['να κατανοούν τη γλωσσική μορφή των κειμένων', 'Γλωσσικές επιλογές και η λειτουργία τους', '2448', 'Κείμενο και γλώσσα'],
+  interpret: ['με ένα ερμηνευτικό σχόλιο', 'Ερμηνευτικό σχόλιο σε λογοτεχνικό κείμενο', '2449', 'Λογοτεχνία'],
+  essay: ['τη διατύπωση και έκφραση δικών τους απόψεων', 'Παραγωγή κριτικού λόγου', '2380', 'Έκθεση'],
+};
+export const LANGUAGE_ORDER: string[] = Object.keys(LANGUAGE).map((k) => `language/${k}`);
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
 const LATIN_BOOK = '2396';
 /** How a place is written: «2.6 Όριο συνάρτησης», or just its name. */
@@ -52,6 +62,12 @@ export function examPlace(subjectId: string, ref: string): ExamPlace | null {
     const line = Object.hasOwn(LATIN_POINTS, section) ? LATIN_POINTS[section] : null;
     const named = line && SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
     return named ? { ref, bookId: LATIN_BOOK, section: '', title: line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } : null;
+  }
+  if (bookId === 'language') {
+    if (!Object.hasOwn(LANGUAGE, section ?? '')) return null;
+    const [says, title, book, chapterTitle] = LANGUAGE[section];
+    const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.notes?.some((l) => l.includes(says)));
+    return named ? { ref, bookId: book, section: '', title, chapter: null, chapterTitle } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;

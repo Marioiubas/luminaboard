@@ -454,6 +454,7 @@ examRoutes(app, {
   sameSecret,
   shareTokenFrom,
   studentIdFor,
+  aiLimit: aiRateLimiter,
   seen: (code, studentId, name) => {
     const room = roomManager.getRoom(code);
     if (room) studentStore.seen(memberScope(room), studentId, name);

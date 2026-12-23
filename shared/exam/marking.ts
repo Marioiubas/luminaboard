@@ -1,9 +1,16 @@
 /** A class paper marked by one or two people, and a third when they are far apart. */
 import { nationalMark } from '../curriculum/index';
+import type { Remark } from './essay';
 import type { ExamAnswers, ExamPaperView, ExamResult } from './types';
 
 /** Marks one person gave, item by item. */
-export interface Marking { by: Record<string, number>; done: boolean; at?: number }
+export interface Marking {
+  by: Record<string, number>;
+  done: boolean;
+  at?: number;
+  /** What they wrote about typed answers, each remark on words of the answer. */
+  remarks?: Record<string, Remark[]>;
+}
 export type Marker = 1 | 2 | 3;
 export type Markings = Partial<Record<Marker, Marking>>;
 
@@ -41,6 +48,13 @@ export function finalMark(markings: Markings, max: number, markers: 1 | 2): Fina
 export function itemMarks(markings: Markings, used: Marker[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const id of new Set(used.flatMap((m) => Object.keys(markings[m]?.by ?? {})))) out[id] = round(used.reduce((a, m) => a + (markings[m]!.by[id] ?? 0), 0) / used.length);
+  return out;
+}
+
+/** The remarks of the markers whose marks count, the first marker's first. */
+export function itemRemarks(markings: Markings, used: Marker[]): Record<string, Remark[]> {
+  const out: Record<string, Remark[]> = {};
+  for (const m of used) for (const [id, rs] of Object.entries(markings[m]?.remarks ?? {})) out[id] = [...(out[id] ?? []), ...rs];
   return out;
 }
 
@@ -85,5 +99,5 @@ export interface MySheet {
   handedAt?: number;
   lateBy?: number;
   /** Only once the teacher gives the marks. */
-  marked?: { result: ExamResult; marks: Record<string, number>; mark: number };
+  marked?: { result: ExamResult; marks: Record<string, number>; mark: number; remarks?: Record<string, Remark[]> };
 }

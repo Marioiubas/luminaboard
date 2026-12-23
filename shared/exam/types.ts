@@ -18,7 +18,7 @@ export type ExamItemKind =
   | 'set' // intervals
   | 'words' // one or more fields with letters: forms or a sentence
   | 'code' // a program in ΓΛΩΣΣΑ
-  | 'written'; // on paper, marked by a person
+  | 'written'; // marked by a person: on paper, or typed here
 
 export interface ExamItem {
   id: string;
@@ -42,10 +42,15 @@ export interface ExamItem {
   fields?: string[];
   /** `words`: Ancient Greek, with breathings and accents. */
   greek?: boolean;
+  /** `written`: it can be typed here. How many words it asks for, when it says. */
+  typed?: { min?: number; max?: number };
   /** Written before the field: «y =». */
   label?: string;
   task?: { id: string; sample: { input: string[]; output: string[] }; starter: string };
 }
+
+/** A text to read, with where it comes from. Without a kind it is Ancient Greek; `prose` has paragraphs the questions name by number. */
+export interface ExamReading { source: string; text: string; title?: string; kind?: 'prose' | 'verse' }
 
 export interface ExamQuestion {
   /** «Α», «Β», … or a number in practice on one section. */
@@ -54,8 +59,7 @@ export interface ExamQuestion {
   stem?: string;
   /** A program or a table that goes with it, in fixed-width letters. */
   code?: string;
-  /** A text to read, with where it comes from. */
-  reading?: { source: string; text: string };
+  reading?: ExamReading;
   items: ExamItem[];
 }
 
@@ -115,4 +119,4 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074'];

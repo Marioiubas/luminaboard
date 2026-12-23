@@ -31,6 +31,7 @@ const SCRIPTS = {
   greek: { seconds: 15 },
   exam: { seconds: 25 },
   'class-exam': { seconds: 25 },
+  essay: { seconds: 20 },
   chemistry: { seconds: 12 },
   biology: { seconds: 12 },
   tutor: { seconds: 12 },
