@@ -1,0 +1,61 @@
+/** The public coverage table: nothing examined is left out of it, and what it says exists can be opened. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SYLLABUS, decisionOf } from '../shared/curriculum/index';
+import { TEACHER_CHECKS } from '../shared/exam/coverage';
+import { placeLine } from '../shared/exam/places';
+import { LANGUAGE_LINES, coverage } from '../server/exam/coverage';
+import { EXAM_BANKS, examSections, makePaper } from '../server/exam/paper';
+import { labById } from '../shared/lab/catalog';
+
+const table = coverage();
+const national = table.subjects.filter((s) => s.exam === 'national');
+
+test('every subject and every line of the decisions is there', () => {
+  assert.equal(table.subjects.length, SYLLABUS.entries.length);
+  assert.equal(national.length, 10);
+  for (const e of SYLLABUS.entries) {
+    const s = table.subjects.find((x) => x.id === e.subjects[0] && x.exam === decisionOf(e).exam && x.name === e.name)!;
+    const rows = s.parts.flatMap((p) => p.rows.map((r) => r.line));
+    for (const b of e.books) for (const p of b.parts) for (const l of p.lines.length ? p.lines : [p.heading]) assert.ok(rows.includes(l) || rows.includes(p.chapter ?? ''), `${e.name}: ${l}`);
+    assert.equal(s.lines, rows.length);
+    assert.ok(s.lines > 0, e.name);
+  }
+  const said = SYLLABUS.entries.find((e) => e.subjects.includes('C-2074') && decisionOf(e).exam === 'national')!.notes!.join(' ');
+  for (const l of LANGUAGE_LINES.flatMap((x) => x[1])) assert.ok(said.includes(l), l);
+});
+
+test('every question is counted on one line, and only there', () => {
+  for (const s of national) {
+    const rows = s.parts.flatMap((p) => p.rows);
+    assert.equal(s.questions, examSections(s.id).reduce((a, x) => a + x.questions, 0), s.name);
+    assert.equal([...new Map(rows.map((r) => [r.line, r.questions])).values()].reduce((a, q) => a + q, 0), s.questions, 'a line named twice counts once');
+    assert.ok(rows.every((r) => r.byHand <= r.questions && (r.questions > 0 || !r.refs.length)), s.name);
+    for (const sec of examSections(s.id)) assert.ok(placeLine(s.id, sec.ref), sec.ref);
+    for (const id of s.parts.flatMap((p) => p.labs)) assert.ok(labById(id));
+  }
+  const of = (id: string) => national.find((s) => s.id === id)!;
+  const row = (id: string, starts: string) => of(id).parts.flatMap((p) => p.rows).find((r) => r.line.startsWith(starts))!;
+  assert.deepEqual(row('C-2355', 'Παρ. 2.6').refs, ['2433/2.6']);
+  assert.ok(row('C-2064', 'Εισαγωγή').questions);
+  // The gaps we know of show as gaps.
+  assert.deepEqual([of('C-2069').covered, of('C-2069').questions, of('C-2069').papers], [0, 0, []]);
+  assert.equal(row('C-2074', 'να συγκρίνουν').questions, 0);
+  assert.equal(row('C-2073', 'Μαθήματα XVI').questions, 0);
+  assert.deepEqual(of('C-2062').papers, ['Γ']);
+  assert.ok(of('C-2074').byHand > of('C-2074').questions / 2 && of('C-2358').byHand < of('C-2358').questions);
+  // In-school exams have no questions of their own yet.
+  assert.ok(table.subjects.filter((s) => s.exam === 'school').every((s) => !s.questions && !s.papers.length));
+});
+
+test('a paper can be made for every section that has questions', () => {
+  for (const id of Object.keys(EXAM_BANKS)) for (const s of examSections(id)) for (let seed = 1; seed <= 25; seed++) assert.doesNotThrow(() => makePaper(id, seed, s.ref), `${id} ${s.ref} ${seed}`);
+});
+
+test('a teacher’s check names sections that exist, and nobody', () => {
+  for (const c of TEACHER_CHECKS) {
+    assert.match(c.on, /^\d{4}-\d\d-\d\d$/);
+    assert.ok(national.some((s) => s.id === c.subjectId));
+    for (const r of c.refs ?? []) assert.ok(examSections(c.subjectId).some((s) => s.ref === r), r);
+  }
+});

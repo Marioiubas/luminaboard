@@ -18,7 +18,7 @@ Criteria:
 ${CRITERIA.map((c) => `- ${c}: ${CRITERIA_EL[c][0]} (${CRITERIA_EL[c][1]})`).join('\n')}
 
 Rules:
-- 4 to ${MOST} remarks, the most useful first. At least one "good" where the answer earns it. For a very short answer fewer.
+- 4 to ${MOST} remarks, the most useful first. "good" only for words that help answer the question: never praise words that you call off-topic or wrong. If nothing earns it, no "good". For a very short answer fewer.
 - "quote": 2 to 20 words copied from the ANSWER exactly as written, mistakes included. Never quote the text the question is about, never correct or join quotes.
 - "note": one or two short sentences in Greek, polite plural, to the student. For "fix" say what is missing or unclear and ask a question or name the step to take. Do not write the improved sentence for them.
 - Real mistakes only: do not call a correct word or form wrong. If you are not sure, leave it out.

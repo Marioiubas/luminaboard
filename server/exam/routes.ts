@@ -4,6 +4,7 @@ import type { Marker } from '../../shared/exam/marking';
 import type { ExamAnswers } from '../../shared/exam/types';
 import { essayRemarks } from '../ai/essayEngine';
 import type { ClassExams } from './classStore';
+import { coverage } from './coverage';
 import { EXAM_BANKS, examParts, examSections, makePaper, markPaper, type ExamPaperMade } from './paper';
 
 interface Deps {
@@ -45,6 +46,8 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
   app.get('/api/exam/subjects', (_req, res) => {
     res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, parts: examParts(id), sections: examSections(id) })) });
   });
+  /* For every line of the decision, what there is and what is missing. */
+  app.get('/api/coverage', (_req, res) => { res.json(coverage()); });
   app.get('/api/exam/paper', (req, res) => {
     const p = made(req.query.subject, req.query.seed, req.query.scope);
     if (!p) return void res.status(404).json({ error: NO_PAPER });
