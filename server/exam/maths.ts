@@ -70,6 +70,16 @@ const CLAIMS: Array<{ at: string; claim: string; right: boolean; why: string }> 
 ];
 
 const TF: Statement[] = [
+  S(at('1.1'), false, T`Για κάθε $\alpha \in \mathbb{R}$ ισχύει $\sqrt{\alpha^2} = \alpha$.`, T`Είναι $\sqrt{\alpha^2} = |\alpha|$. Για $\alpha = -3$ δίνει $3$.`),
+  S(at('1.1'), true, T`Για όλους τους πραγματικούς αριθμούς $\alpha, \beta$ ισχύει $|\alpha + \beta| \le |\alpha| + |\beta|$.`, T`Τριγωνική ανισότητα. Η ισότητα ισχύει όταν $\alpha\beta \ge 0$.`),
+  S(at('1.1'), true, T`Αν $\alpha\beta > 0$, τότε: $\alpha < \beta \Leftrightarrow \frac{1}{\alpha} > \frac{1}{\beta}$.`, T`Διαιρούμε τα μέλη της $\alpha < \beta$ με τον θετικό αριθμό $\alpha\beta$.`),
+  S(at('1.1'), false, T`Αν $\alpha < \beta$, τότε $\alpha^2 < \beta^2$.`, T`Π.χ. $-3 < 1$ αλλά $9 > 1$. Ισχύει για μη αρνητικούς αριθμούς.`),
+  S(at('1.1'), true, T`Η ανίσωση $|x - 2| < 3$ αληθεύει ακριβώς όταν $x \in (-1, 5)$.`, T`Η απόσταση του $x$ από το $2$ είναι μικρότερη από $3$: $2 - 3 < x < 2 + 3$.`),
+  S(at('1.1'), false, T`Η ένωση $(-\infty, 1) \cup (1, +\infty)$ είναι διάστημα.`, T`Λείπει το $1$, ενώ περιέχονται αριθμοί και πριν και μετά από αυτό.`),
+  S(at('2.10'), true, T`Για να μελετήσουμε μια άρτια συνάρτηση με πεδίο ορισμού το $\mathbb{R}$, αρκεί να τη μελετήσουμε στο $[0, +\infty)$.`, T`Η $C_f$ είναι συμμετρική ως προς τον άξονα $y'y$, άρα το υπόλοιπο προκύπτει από τη συμμετρία.`),
+  S(at('2.10'), false, T`Η γραφική παράσταση κάθε περιττής συνάρτησης έχει άξονα συμμετρίας τον $y'y$.`, 'Έχει κέντρο συμμετρίας την αρχή των αξόνων. Άξονα συμμετρίας έχουν οι άρτιες.'),
+  S(at('2.10'), true, T`Αν η $f$ είναι περιοδική με περίοδο $T$, για τη χάραξη της $C_f$ αρκεί η μελέτη της σε ένα διάστημα πλάτους $T$.`, 'Η καμπύλη επαναλαμβάνεται ίδια σε κάθε επόμενο διάστημα του ίδιου πλάτους.'),
+  S(at('2.10'), false, T`Στον πίνακα μεταβολών αρκεί το πρόσημο της $f'$ για να βρούμε πού η $f$ είναι κυρτή και πού κοίλη.`, T`Για την κυρτότητα χρειάζεται η μονοτονία της $f'$, που συνήθως τη βρίσκουμε από το πρόσημο της $f''$.`),
   S(at('1.2'), false, T`Οι συναρτήσεις $f(x) = \frac{x^2 - 1}{x - 1}$ και $g(x) = x + 1$ είναι ίσες.`, T`Έχουν διαφορετικό πεδίο ορισμού: το $1$ δεν ανήκει στο πεδίο ορισμού της $f$.`),
   S(at('1.2'), true, T`Αν ορίζονται οι $f \circ g$ και $g \circ f$, δεν είναι υποχρεωτικά ίσες.`, T`Π.χ. $f(x) = x^2$, $g(x) = x + 1$: $(x+1)^2 \neq x^2 + 1$.`),
   S(at('1.2'), true, T`Η γραφική παράσταση της $-f$ είναι συμμετρική της $C_f$ ως προς τον άξονα $x'x$.`, T`Σε κάθε $x$ αντιστοιχεί το αντίθετο $y$.`),
@@ -188,7 +198,51 @@ const bCubic: Maker = {
   },
 };
 
+/** f(x) = x⁴ − 4ax³ + c with a = ±1: a whole study, down to the sketch. */
+const bStudy: Maker = {
+  id: 'maths-B-study', marks: 25, at: ['2.6', '2.7', '2.8', '2.10'].map(at),
+  make: (r) => {
+    const a = r.pick([1, -1]), c = r.pick([-5, -3, 2, 5, 11, 16, 20, 27]);
+    const low = c - 27, x0 = 3 * a, bend = 2 * a;
+    const k = r.pick([c, low - r.int(1, 6), low + r.int(2, 9), c + r.int(1, 9)]);
+    const [p, q] = a > 0 ? [0, 2] : [-2, 0];
+    return {
+      stem: T`Δίνεται η συνάρτηση $f(x) = x^4${coPlus(-4 * a, 'x^3')}${plus(c)}$, $x \in \mathbb{R}$.`,
+      items: [
+        set({ at: at('2.6'), marks: 5, loose: true, ask: T`Να βρείτε το διάστημα στο οποίο η $f$ είναι γνησίως αύξουσα.`, v: [[x0, Infinity, true, false]], how: T`$f'(x) = 4x^3${coPlus(-12 * a, 'x^2')} = 4x^2(x${plus(-x0)})$: το πρόσημο εξαρτάται μόνο από το $x${plus(-x0)}$, αφού $x^2 \ge 0$.` }),
+        num({ at: at('2.7'), marks: 4, ask: T`Να βρείτε την ελάχιστη τιμή της $f$.`, v: low, how: T`Στο $x = ${x0}$: $f(${x0}) = ${low}$. Στο $x = 0$ η $f'$ μηδενίζεται χωρίς να αλλάζει πρόσημο, άρα δεν έχει ακρότατο.` }),
+        set({ at: at('2.8'), marks: 5, loose: true, ask: T`Να βρείτε το διάστημα στο οποίο η $f$ είναι κοίλη.`, v: [[p, q, true, true]], how: T`$f''(x) = 12x^2${coPlus(-24 * a, 'x')} = 12x(x${plus(-bend)})$, αρνητική ανάμεσα στις ρίζες. Σημεία καμπής: $(0, ${c})$ και $(${bend}, ${c - 16})$.` }),
+        written({ at: at('2.10'), marks: 7, ask: T`Να σχηματίσετε τον πίνακα μεταβολών της $f$ και να χαράξετε τη γραφική της παράσταση.`, criteria: [[T`Πίνακας με τα πρόσημα των $f'$ και $f''$ και τις τιμές στα $${a > 0 ? '0, 2, 3' : '-3, -2, 0'}$`, 3], [T`$\lim_{x\to\pm\infty} f(x) = +\infty$ και καμία ασύμπτωτη`, 1], [T`Χάραξη με ελάχιστο στο $(${x0}, ${low})$ και σημεία καμπής $(0, ${c})$ και $(${bend}, ${c - 16})$, με οριζόντια εφαπτομένη στο $(0, ${c})$`, 3]] }),
+        num({ at: at('2.10'), marks: 4, ask: T`Πόσες διαφορετικές ρίζες έχει η εξίσωση $f(x) = ${k}$; Να χρησιμοποιήσετε τη γραφική παράσταση.`, v: k < low ? 0 : 2, how: T`Η ευθεία $y = ${k}$ βρίσκεται ${k < low ? 'κάτω από το ελάχιστο και δεν τέμνει τη' : 'πάνω από το ελάχιστο και τέμνει σε δύο σημεία τη'} $C_f$.` }),
+      ],
+    };
+  },
+};
+
 /* ---------- Θέμα Γ ---------- */
+
+/** f(x) = A + 3k²q/(x² + 3k²): even, one extremum, bends at ±k, y = A at both ends. */
+const gEven: Maker = {
+  id: 'maths-G-even', marks: 25, at: ['2.6', '2.7', '2.8', '2.9', '2.10'].map(at),
+  make: (r) => {
+    const A = r.pick([-1, 0, 1, 2, 3]), q = r.pick([-3, -2, -1, 1, 2, 3]), k = r.pick([1, 2]);
+    const w = 3 * k * k, B = w * (A + q), up = q > 0, top = A + q;
+    const over = A ? `${co(A, 'x^2')}${plus(B)}` : `${B}`;
+    const D = q * w;
+    return {
+      stem: T`Δίνεται η συνάρτηση $f(x) = \frac{${over}}{x^2 + ${w}}$, $x \in \mathbb{R}$.`,
+      items: [
+        written({ at: at('2.10'), marks: 4, ask: T`Να αποδείξετε ότι η $C_f$ έχει άξονα συμμετρίας τον $y'y$. Πώς απλουστεύει αυτό τη μελέτη της $f$;`, criteria: [[T`Για κάθε $x \in \mathbb{R}$ είναι $-x \in \mathbb{R}$ και $f(-x) = f(x)$, άρα η $f$ είναι άρτια`, 3], [T`Αρκεί η μελέτη στο $[0, +\infty)$`, 1]] }),
+        set({ at: at('2.6'), marks: 5, loose: true, ask: T`Να βρείτε το διάστημα στο οποίο η $f$ είναι γνησίως αύξουσα.`, v: [up ? [-Infinity, 0, false, true] : [0, Infinity, true, false]], how: T`$f'(x) = \frac{${-2 * D}x}{(x^2 + ${w})^2}$, με πρόσημο ${up ? 'αντίθετο από αυτό' : 'ίδιο με αυτό'} του $x$.` }),
+        num({ at: at('2.7'), marks: 3, ask: T`Να βρείτε τη${up ? ' μέγιστη' : 'ν ελάχιστη'} τιμή της $f$.`, v: top, how: T`$f(0) = \frac{${B}}{${w}} = ${top}$.` }),
+        set({ at: at('2.8'), marks: 5, loose: true, ask: T`Να βρείτε ${up ? 'το διάστημα στο οποίο' : 'τα διαστήματα στα οποία'} η $f$ είναι κοίλη.`, v: up ? [[-k, k, true, true]] : [[-Infinity, -k, false, true], [k, Infinity, true, false]], how: T`$f''(x) = \frac{${6 * D}(x^2 - ${k * k})}{(x^2 + ${w})^3}$, που μηδενίζεται στα $${-k}$ και $${k}$.` }),
+        num({ at: at('2.9'), marks: 4, ask: T`Να αποδείξετε ότι η $C_f$ έχει την ίδια οριζόντια ασύμπτωτη στο $+\infty$ και στο $-\infty$. Ποια είναι;`, label: 'y =', v: A, how: A ? T`$\lim_{x\to\pm\infty} f(x) = \lim_{x\to\pm\infty}\frac{${co(A, 'x^2')}}{x^2} = ${A}$.` : T`$\lim_{x\to\pm\infty}(x^2 + ${w}) = +\infty$ και ο αριθμητής είναι σταθερός, άρα το όριο είναι $0$.` }),
+        set({ at: at('2.10'), marks: 4, ask: T`Να χαράξετε τη $C_f$ και, με τη βοήθειά της, να βρείτε για ποιες τιμές του $\kappa$ η εξίσωση $f(x) = \kappa$ έχει ακριβώς δύο διαφορετικές ρίζες.`, v: [[Math.min(A, top), Math.max(A, top), false, false]], how: T`Η ευθεία $y = \kappa$ τέμνει τη $C_f$ σε δύο σημεία μόνο όταν βρίσκεται ανάμεσα στην ασύμπτωτη $y = ${A}$ και στο ακρότατο $${top}$.` }),
+      ],
+    };
+  },
+};
+
 
 /** f(x) = k(ln x + m)/x */
 const gLog: Maker = {
@@ -309,7 +363,7 @@ const dXlnx: Maker = {
   },
 };
 
-export const MATHS: Record<'Α' | 'Β' | 'Γ' | 'Δ', Maker[]> = { Α: [partA], Β: [bRational, bInverse, bCubic], Γ: [gLog, gExp, gRect], Δ: [dEquation, dConvex, dXlnx] };
+export const MATHS: Record<'Α' | 'Β' | 'Γ' | 'Δ', Maker[]> = { Α: [partA], Β: [bRational, bInverse, bCubic, bStudy], Γ: [gLog, gExp, gRect, gEven], Δ: [dEquation, dConvex, dXlnx] };
 export const MATHS_TF = TF;
 /** For practice on one section: the theory questions one by one. */
 export const MATHS_THEORY: Made[] = [...PROOFS.map((p) => written({ at: p.at, marks: 6, ask: p.ask, criteria: p.criteria })), ...STATE.map((p) => written({ at: p.at, marks: 5, ask: p.ask, criteria: p.criteria }))];

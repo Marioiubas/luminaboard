@@ -33,11 +33,14 @@ const check = (name, ok, detail = '') => {
     const maths = p.locator('[data-subject="C-2355"]');
     await maths.locator('summary').click();
     check('no teacher has read the questions, and it says so', /Κανένας εκπαιδευτικός του μαθήματος δεν έχει διαβάσει/.test(await maths.locator('[data-unchecked]').innerText()));
-    check('each line of the decision, in its words', (await maths.locator('[data-row]').count()) === 22 && /χωρίς/.test(await maths.innerText()));
+    check('each line of the decision, in its words', (await maths.locator('[data-row]').count()) === 22 && (await maths.locator('[data-gap]').count()) === 0);
+    const language = p.locator('[data-subject="C-2074"]');
+    await language.locator('summary').click();
+    check('a line with nothing says so', (await language.locator('[data-row]').count()) === 8 && /χωρίς ερωτήσεις/i.test(await language.innerText()));
     await maths.screenshot({ path: path.join(OUT, '2-maths.png') });
     await p.locator('[data-gaps]').check();
-    const left = await maths.locator('[data-row]').count(), gaps = await maths.locator('[data-gap]').count();
-    check('only the gaps', left < 22 && gaps === 2, `${left} lines, ${gaps} without questions`);
+    const left = await language.locator('[data-row]').count(), gaps = await language.locator('[data-gap]').count();
+    check('only the gaps', left < 8 && gaps === 2, `${left} lines, ${gaps} without questions`);
     await p.locator('[data-gaps]').uncheck();
     check('the page doesn’t scroll sideways', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await maths.locator('[data-row]', { hasText: 'Παρ. 2.6' }).getByRole('link', { name: 'Εξάσκηση' }).click();

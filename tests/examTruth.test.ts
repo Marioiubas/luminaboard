@@ -84,10 +84,12 @@ function checkMaths(stem: string, item: ExamItem, key: Key, seed: number): boole
       const from = two ? 1 : changes(f, positive ? 0.02 : -8.9, positive ? 60 : 8.9)[0].x;
       near(v, two ? sum((x) => Math.abs(f(x)), 1, Math.E) : Math.abs(sum((x) => Math.abs(f(x)), Math.min(from, to), Math.max(from, to), 40000)), why); return true;
     }
-    if (/Πόσες ρίζες/.test(ask)) { const c = after(ask, 'f(x) = '); assert.equal(v, changes((x) => f(x) - c, lo, hi, 20000).length, why); return true; }
+    // An odd number of steps keeps the walk off x = 0, where a triple root is lost in rounding.
+    if (/Πόσες (?:διαφορετικές )?ρίζες/.test(ask)) { const c = after(ask, 'f(x) = '); assert.equal(v, changes((x) => f(x) - c, lo, hi, 20001).length, why); return true; }
     if (/lim_\{x\\to 0\^\+\}/.test(ask)) { near(v, f(1e-9), why); return true; }
     if (/lim_\{x\\to\+\\infty\} f\(x\)/.test(ask)) { near(v, f(60), why); return true; }
     if (/lim_\{x\\to\+\\infty\} f\^\{-1\}/.test(ask)) { assert.ok(f(v - 1e-9) > 15 && !Number.isFinite(f(v + 1e-6)), why); return true; }
+    if (/οριζόντια ασύμπτωτη/.test(ask)) { near(v, f(1e6), why); near(v, f(-1e6), why); return true; }
     if (/κατακόρυφη ασύμπτωτη/.test(ask)) { assert.ok(Math.abs(f(v + 1e-7)) > 1e5 && Math.abs(f(v - 1e-7)) > 1e5, why); return true; }
     if (/καμπής/.test(ask)) { near(v, changes((x) => d2(f, x), lo + 0.05, hi, 3000)[0].x, why, 5e-3); return true; }
     if (/τοπικ(?:ού|ό) μεγίστου|τοπικό μέγιστο/.test(ask)) { near(v, f(flat().find((c) => c.to < 0)!.x), why); return true; }
@@ -112,6 +114,8 @@ function checkMaths(stem: string, item: ExamItem, key: Key, seed: number): boole
     const probe = (ok: (x: number) => boolean, a: number, b: number) => { for (let i = 0; i <= 400; i++) { const x = a + ((b - a) * i) / 400 + 1.7e-4; if (edges.some((e) => Math.abs(e - x) < 5e-3)) continue; assert.equal(inside(x), ok(x), `${why} at ${x}`); } };
     if (/αύξουσα/.test(ask)) { probe((x) => slope(x) > 0, lo, hi); return true; }
     if (/φθίνουσα/.test(ask)) { probe((x) => slope(x) < 0, -8.5, 8.5); return true; }
+    if (/κοίλη/.test(ask)) { probe((x) => d2(f, x) < 0, -8.5, 8.5); return true; }
+    if (/δύο διαφορετικές ρίζες/.test(ask)) { const times = crossings(f, -400, 400, 80000); probe((k) => times(k) === 2, -9, 9); assert.ok(key.v.every((s) => !s[2] && !s[3]), why); return true; }
     if (/πεδίο ορισμού/.test(ask)) { probe((x) => Number.isFinite(f(x)), -9, 12); assert.ok(key.v.every((s) => !s[2] && !s[3]), why); return true; }
     if (/f\(x\) > 0/.test(ask)) { probe((x) => f(x) > 0, -9, 12); return true; }
     if (/τρεις διαφορετικές ρίζες/.test(ask)) { const times = crossings(f, -9, 9, 4000); probe((k) => times(k) === 3, -60, 60); return true; }
@@ -155,6 +159,31 @@ function checkPhysics(stem: string, item: ExamItem, key: Key, seen: Record<strin
     if (/απόσταση/.test(ask)) return ok(Math.abs(y), 5e-3);
     if (/Πόσο χρόνο/.test(ask)) return ok(s * 1000, 5e-3);
     return ok((m * Math.hypot(a - u, b)) / 1e-7, 5e-3);
+  }
+  if (t.includes('επιλογέα ταχυτήτων')) {
+    const q = 1.6e-19, m1 = after(t, 'm_1 = ') * 1e-26, m2 = after(t, 'm_2 = ') * 1e-26, E = (/ένταση \$E = 10\^4/.test(t) ? 1 : after(t, 'ένταση $E = ')) * 1e4, B = after(t, 'πεδίο $B = '), B2 = after(t, "B' = ");
+    // The speed at which the two forces are equal, by halving.
+    let lo = 0, hi = 1e7;
+    for (let i = 0; i < 80; i++) { const u = (lo + hi) / 2; if (q * u * B < q * E) lo = u; else hi = u; }
+    const walk = (m: number) => {
+      let x = 0, y = 0, a = lo, z = 0, s = 0;
+      const h = 1e-9, k = (q * B2 * h) / m, c = Math.cos(k), g = Math.sin(k);
+      do { [a, z] = [a * c + z * g, z * c - a * g]; x += a * h; y += z * h; s += h; } while (x > 0);
+      return { far: Math.abs(y), s };
+    };
+    if (/ταχύτητα/.test(ask)) return ok(lo / 1000);
+    if (/ακτίνα/.test(ask)) return ok(walk(m1).far * 50, 5e-3);
+    if (/απέχουν/.test(ask)) return ok((walk(m2).far - walk(m1).far) * 100, 1e-2);
+    return ok(walk(m1).s * 1e6, 5e-3);
+  }
+  if (t.includes('κυκλικό δακτύλιο')) {
+    const L = after(t, 'L = '), w = after(t, '\\omega = '), B = after(t, 'B = '), R = after(t, 'R = ');
+    // Each small piece of the rod is a moving conductor of its own.
+    const E = sum((x) => B * w * x, 0, L);
+    if (/ηλεκτρεγερτική/.test(ask)) return ok(E);
+    if (/εναλλασσόμενη/.test(ask)) return ok((after(ask, '\\upsilon = ') * Math.sin((100 * Math.PI) / 600)) / R);
+    if (/ένταση/.test(ask)) return ok(E / R);
+    return ok(((E * E) / R) * after(ask, 'σε χρόνο'));
   }
   if (t.includes('Μονοχρωματική')) {
     const L = after(t, '\\lambda = '), phi = after(t, '\\varphi = ');

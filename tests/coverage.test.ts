@@ -38,6 +38,8 @@ test('every question is counted on one line, and only there', () => {
   const row = (id: string, starts: string) => of(id).parts.flatMap((p) => p.rows).find((r) => r.line.startsWith(starts))!;
   assert.deepEqual(row('C-2355', 'Παρ. 2.6').refs, ['2433/2.6']);
   assert.ok(row('C-2064', 'Εισαγωγή').questions);
+  // Every examined section of these has questions.
+  for (const id of ['C-2360', 'C-2064', 'C-2086', 'C-2355', 'C-2358', 'C-2079']) assert.equal(of(id).covered, of(id).lines, of(id).name);
   // The gaps we know of show as gaps.
   assert.deepEqual([of('C-2069').covered, of('C-2069').questions, of('C-2069').papers], [0, 0, []]);
   assert.equal(row('C-2074', 'να συγκρίνουν').questions, 0);
