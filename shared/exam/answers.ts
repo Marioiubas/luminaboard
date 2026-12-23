@@ -10,7 +10,7 @@ const tidy = (s: string) => s.normalize('NFC').replace(/[−–—]/g, '-').repl
 const bareUnit = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f\s^·⋅.*]/g, '').toLowerCase().replace(/ευρω/g, '€');
 function withoutUnit(s: string, units: string[]): string {
   const want = new Set(units.map(bareUnit));
-  for (let i = s.length - 1; i > 0; i--) if (want.has(bareUnit(s.slice(i)))) return s.slice(0, i).replace(/[\s·⋅*]+$/, '');
+  for (let i = 1; i < s.length; i++) if (want.has(bareUnit(s.slice(i)))) return s.slice(0, i).replace(/[\s·⋅*]+$/, '');
   return s;
 }
 
@@ -20,10 +20,14 @@ const NAMED: Array<[words: string, written: string[]]> = [
   ['μοίρες', ['°', 'º']], ['ακτίνια', ['rad']], ['χιλιόμετρα', ['km', 'χμ']], ['εκατοστά', ['cm', 'εκ']], ['μέτρα', ['m', 'μ']],
   ['δευτερόλεπτα', ['s', 'sec', 'δευτ']], ['λεπτά', ['min']], ['ώρες', ['h']], ['ευρώ', ['€']],
 ];
+/** The same unit in other words: 0,5 M is 0,5 mol/L. */
+const SAME: Record<string, string[]> = { M: ['Μ', 'mol/L'], L: ['λίτρα', 'lt'], mL: ['cm³'], g: ['γραμμάρια', 'gr', 'γρ'], '°C': ['C', 'βαθμοί Κελσίου'] };
 /** «Πόσες μοίρες είναι …» → «90», «90°» and «90 μοίρες» all say it. Only the unit that is asked: metres do not answer «πόσα εκατοστά». */
 export function unitsAsked(item: { ask: string; unit?: string }): string[] {
   const named = NAMED.filter(([words]) => new RegExp(`(?:^|[^\\p{L}])(?:πόσ(?:α|ες)|σε) ${words}(?!\\p{L})`, 'iu').test(item.ask)).flatMap(([words, written]) => [words, ...written]);
-  return item.unit ? [item.unit, ...named] : named;
+  // «… (% w/v);» → «20 % w/v» too, and not «20 % w/w».
+  const kind = item.unit === '%' ? /% ?[wv]\/[wv]/.exec(item.ask)?.[0] : undefined;
+  return item.unit ? [item.unit, ...(SAME[item.unit] ?? []), ...(kind ? [kind] : []), ...named] : named;
 }
 
 /** «3/2», «√3/2», «ln2», «2π», «0,75», «x = 3» or «12 m/s» when the unit is known. Null when it is not one number. */

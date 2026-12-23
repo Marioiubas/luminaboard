@@ -21,7 +21,7 @@ export const sci = (v: number): string => {
   const e = Math.floor(Math.log10(v) + 1e-9), m = Number((v / 10 ** e).toFixed(3));
   return v >= 0.01 ? nt(v, 4) : `${m === 1 ? '' : T`${nt(m, 3)} \cdot `}10^{${e}}`;
 };
-const eqn = (left: string[], right: string[], k?: number[], arrow = T`\rightarrow`): string => {
+export const eqn = (left: string[], right: string[], k?: number[], arrow = T`\rightarrow`): string => {
   const side = (xs: string[], from: number) => xs.map((x, i) => `${k && k[from + i] > 1 ? k[from + i] : ''}${raw(x)}`).join(' + ');
   return `$${side(left, 0)} ${arrow} ${side(right, left.length)}$`;
 };

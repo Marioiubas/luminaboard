@@ -32,7 +32,7 @@ export type Key =
   | { k: 'set'; v: Span[]; loose: boolean }
   | { k: 'code' }
   /** Accepted spellings for each field. With `from` it is a sentence turned round: the order is free, and the words that had to change count. */
-  | { k: 'words'; want: string[][]; from?: string; greek?: boolean }
+  | { k: 'words'; want: string[][]; from?: string; greek?: boolean; /** Chemical formulas and names. */ chem?: boolean }
   | { k: 'written'; criteria: Criterion[] };
 
 /** An item with its answer. `answer` and `how` are shown after handing in. */

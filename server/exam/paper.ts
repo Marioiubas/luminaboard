@@ -1,12 +1,13 @@
 /** Puts a paper together from a subject, a number and what to cover; marks what was handed in. */
 import { createHash } from 'node:crypto';
 import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
+import { sameChem } from '../../shared/exam/chemWords';
 import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
 import { GREEK_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
-import { CHEMISTRY, CHEMISTRY_BALANCE, CHEMISTRY_CHOICES, CHEMISTRY_EXERCISES, CHEMISTRY_REASONS, CHEMISTRY_TF } from './chemistry';
+import { CHEMISTRY, CHEMISTRY_BALANCE, CHEMISTRY_CHOICES, CHEMISTRY_EXERCISES, CHEMISTRY_REASONS, CHEMISTRY_TF, ch } from './chemistry';
 import { sameGreek } from '../../shared/lang/greekAccent';
 import { plainLatin } from '../../shared/lang/latin';
 import { sameSentence, turnShare } from '../../shared/lang/latinTurns';
@@ -25,6 +26,7 @@ import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/sta
 import { GEOMETRY_A, GEOMETRY_A_TF, GEOMETRY_A_PROOFS } from './school/geometryA';
 import { GEOMETRY_B, GEOMETRY_B_TF, GEOMETRY_B_PROOFS } from './school/geometryB';
 import { PHYSICS_A, PHYSICS_A_SINGLES, PHYSICS_A_TF } from './school/physicsA';
+import { CHEMISTRY_A, CHEMISTRY_A_SINGLES, CHEMISTRY_A_TF } from './school/chemistryA';
 import { PHYSICS_B, PHYSICS_B_SINGLES, PHYSICS_B_TF } from './school/physicsB';
 import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics';
 
@@ -54,7 +56,8 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'A-2028': { parts: GEOMETRY_A, statements: GEOMETRY_A_TF, singles: GEOMETRY_A_PROOFS },
   'B-2050': { parts: GEOMETRY_B, statements: GEOMETRY_B_TF, singles: GEOMETRY_B_PROOFS },
   'A-2032': { parts: PHYSICS_A, statements: PHYSICS_A_TF, singles: PHYSICS_A_SINGLES, exercises: [...PHYSICS_A[3], ...PHYSICS_A[4]] },
-  'B-2056': { parts: PHYSICS_B, statements: PHYSICS_B_TF, singles: PHYSICS_B_SINGLES, exercises: [...PHYSICS_B[3], ...PHYSICS_B[4]] } };
+  'B-2056': { parts: PHYSICS_B, statements: PHYSICS_B_TF, singles: PHYSICS_B_SINGLES, exercises: [...PHYSICS_B[3], ...PHYSICS_B[4]] },
+  'A-2033': { parts: CHEMISTRY_A, statements: CHEMISTRY_A_TF, singles: CHEMISTRY_A_SINGLES, exercises: [...CHEMISTRY_A[3], ...CHEMISTRY_A[4]] } };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
@@ -207,6 +210,7 @@ const listOf = (a: ExamAnswer | undefined, n: number) => Array.from({ length: n 
 
 /** Each accepted form once: «hostium victorum» and «victorum hostium» are the same answer. */
 const shownForms = (want: string[]): string => { const seen = new Set<string>(); return want.filter((w) => { const k = w.split(' ').sort().join(' '); return !seen.has(k) && seen.add(k); }).join(' ή '); };
+const shownChem = (want: string[]): string => want.map((w) => (/^[A-Z(]/.test(w) ? ch(w) : w)).join(' ή ');
 
 function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQuestion['items'][number], said: ExamAnswer | undefined, seed: number): ItemMark {
   const { key } = made;
@@ -227,7 +231,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
     case 'match': return { ...lines(listOf(said, key.right.length), key.right), answer: key.right.map((x, i) => `${i + 1} – ${LETTERS[x]}`).join(' · ') };
     case 'written': return { ...base, got: 0, state: 'hand', criteria: key.criteria };
   }
-  if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(shownForms) } : {}) };
+  if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(key.chem ? shownChem : shownForms) } : {}) };
   switch (key.k) {
     case 'number': return whole(sameNumber(text, key.v, key.tol, unitsAsked(item)));
     case 'formula': { const f = sameFormula(text, key.src); return { ...whole(f.same), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
@@ -255,9 +259,9 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
         const n = marks.reduce<number>((s, x) => s + (x === 'right' ? 1 : x === 'letters' ? 0.5 : 0), 0);
         return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, ...(accents.some(Boolean) ? { accents } : {}), why: key.want.map(shownForms) };
       }
-      const right = key.want.map((w, i) => w.some((x) => plainLatin(x) === plainLatin(got[i] ?? '')));
+      const right = key.want.map((w, i) => (key.chem ? sameChem(got[i] ?? '', w) : w.some((x) => plainLatin(x) === plainLatin(got[i] ?? ''))));
       const n = right.filter(Boolean).length;
-      return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, why: key.want.map(shownForms) };
+      return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, why: key.want.map(key.chem ? shownChem : shownForms) };
     }
     case 'code': {
       if (text === item.task!.starter.trim()) return { ...base, got: 0, state: 'blank' };
