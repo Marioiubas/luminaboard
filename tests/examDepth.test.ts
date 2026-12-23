@@ -19,8 +19,9 @@ import { PHYSICS_A_TF } from '../server/exam/school/physicsA';
 import { PHYSICS_B_TF } from '../server/exam/school/physicsB';
 import { CHEMISTRY_A_TF } from '../server/exam/school/chemistryA';
 import { BIOLOGY_B_TF } from '../server/exam/school/biologyB';
+import { HISTORY_A_TF } from '../server/exam/school/historyA';
 
-const DEEP: Record<string, string> = { 'C-2360': 'Χημεία', 'C-2355': 'Μαθηματικά', 'C-2064': 'Βιολογία', 'C-2086': 'Οικονομία', 'C-2062': 'Αρχαία', 'C-2358': 'Φυσική', 'C-2079': 'Πληροφορική', 'A-2027': 'Άλγεβρα Α΄', 'B-2049': 'Άλγεβρα Β΄', 'B-2052': 'Μαθηματικά Προσανατολισμού Β΄', 'C-5308': 'Μαθηματικά Ανθρωπιστικών Γ΄', 'A-2028': 'Γεωμετρία Α΄', 'B-2050': 'Γεωμετρία Β΄', 'A-2032': 'Φυσική Α΄', 'B-2056': 'Φυσική Προσανατολισμού Β΄', 'A-2033': 'Χημεία Α΄', 'B-2040': 'Βιολογία Β΄' };
+const DEEP: Record<string, string> = { 'C-2360': 'Χημεία', 'C-2355': 'Μαθηματικά', 'C-2064': 'Βιολογία', 'C-2086': 'Οικονομία', 'C-2062': 'Αρχαία', 'C-2358': 'Φυσική', 'C-2079': 'Πληροφορική', 'A-2027': 'Άλγεβρα Α΄', 'B-2049': 'Άλγεβρα Β΄', 'B-2052': 'Μαθηματικά Προσανατολισμού Β΄', 'C-5308': 'Μαθηματικά Ανθρωπιστικών Γ΄', 'A-2028': 'Γεωμετρία Α΄', 'B-2050': 'Γεωμετρία Β΄', 'A-2032': 'Φυσική Α΄', 'B-2056': 'Φυσική Προσανατολισμού Β΄', 'A-2033': 'Χημεία Α΄', 'B-2040': 'Βιολογία Β΄', 'A-2024': 'Ιστορία Α΄' };
 
 test('every examined line has at least five questions', () => {
   const subjects = coverage().subjects.filter((s) => s.id in DEEP);
@@ -29,7 +30,7 @@ test('every examined line has at least five questions', () => {
 });
 
 test('no statement is repeated, and each says why', () => {
-  for (const [name, list] of Object.entries({ MATHS_TF, CHEMISTRY_TF, BIOLOGY_TF, ECONOMICS_TF, GREEK_TF, PHYSICS_TF, INFORMATICS_TF, ALGEBRA_A_TF, ALGEBRA_B_TF, ORIENTATION_B_TF, STATISTICS_C_TF, GEOMETRY_A_TF, GEOMETRY_B_TF, PHYSICS_A_TF, PHYSICS_B_TF, CHEMISTRY_A_TF, BIOLOGY_B_TF })) {
+  for (const [name, list] of Object.entries({ MATHS_TF, CHEMISTRY_TF, BIOLOGY_TF, ECONOMICS_TF, GREEK_TF, PHYSICS_TF, INFORMATICS_TF, ALGEBRA_A_TF, ALGEBRA_B_TF, ORIENTATION_B_TF, STATISTICS_C_TF, GEOMETRY_A_TF, GEOMETRY_B_TF, PHYSICS_A_TF, PHYSICS_B_TF, CHEMISTRY_A_TF, BIOLOGY_B_TF, HISTORY_A_TF })) {
     const texts = list.map((s) => s.text);
     assert.deepEqual(texts.filter((x, i) => texts.indexOf(x) !== i), [], name);
     for (const s of list) {

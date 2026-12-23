@@ -100,6 +100,31 @@ const HISTORY: Record<string, [line: string, title: string, chapter: string]> = 
   pontus: ['Δ. Ο Παρευξείνιος Ελληνισμός το 19ο και 20ό αιώνα.', 'Ο παρευξείνιος ελληνισμός τον 19ο και τον 20ό αιώνα', 'Παρευξείνιος ελληνισμός'],
 };
 export const HISTORY_ORDER: string[] = Object.keys(HISTORY).map((k) => `history/${k}`);
+/** Ιστορία Α΄ Λυκείου, book 2372: the numbers of the decision come again in every chapter, so each line has a name. */
+const HISTORY_A: Record<string, [line: string, title: string, chapter: string]> = {
+  'egypt-society': ['2.2 Οικονομική, κοινωνική και πολιτική οργάνωση', 'Η Αίγυπτος: οικονομία, κοινωνία, πολιτική οργάνωση', 'Οι πολιτισμοί της Εγγύς Ανατολής'],
+  'egypt-culture': ['2.4 Ο πολιτισμός', 'Η Αίγυπτος: ο πολιτισμός', 'Οι πολιτισμοί της Εγγύς Ανατολής'],
+  mycenaean: ['1.2. O Mυκηναϊκός πολιτισμός', 'Ο μυκηναϊκός πολιτισμός', 'Οι αρχαίοι Έλληνες'],
+  homeric: ['2.1. Ομηρική εποχή (1100-750 π.Χ.) [εκτός από την υποενότητα Οι μετακινήσεις (11ος-9ος αι. π.Χ.)], Ο πρώτος ελληνικός αποικισμός, Οικονομική, κοινωνική και πολιτική οργάνωση, Ο πολιτισμός', 'Η ομηρική εποχή (1100–750 π.Χ.)', 'Οι αρχαίοι Έλληνες'],
+  archaic: ['2.2. Αρχαϊκή εποχή (750-480 π.Χ.) [εκτός από τις υποενότητες: Η σημασία του θεσμού της πόλης-κράτους, Η οικονομική και κοινωνική οργάνωση]', 'Η αρχαϊκή εποχή (750–480 π.Χ.)', 'Οι αρχαίοι Έλληνες'],
+  classical: ['2.3. Κλασική εποχή (480-323 π.Χ.). Οι υποενότητες: Η συμμαχία της Δήλου - Αθηναϊκή ηγεμονία, Η εποχή του Περικλή, Ο Πελοποννησιακός πόλεμος (431-404 π.Χ.), Η κρίση της πόλης-κράτους, Η πανελλήνια ιδέα, Ο Φίλιππος Β΄ και η ένωση των Ελλήνων, Το έργο του Μ. Αλεξάνδρου, Ο πολιτισμός (Από: «Τον 5ο και 4ο αι. π.Χ. η ανάπτυξη των γραμμάτων … Το υψηλό επίπεδο έμπνευσης και δημιουργίας είχε τον αντίκτυπό του σε όλες τις μορφές της τέχνης.»)', 'Η κλασική εποχή (480–323 π.Χ.)', 'Οι αρχαίοι Έλληνες'],
+  'hellenistic-world': ['1.2. Τα χαρακτηριστικά του Ελληνιστικού κόσμου', 'Τα χαρακτηριστικά του ελληνιστικού κόσμου', 'Ελληνιστικοί χρόνοι'],
+  'hellenistic-centres': ['2.1 Τα ελληνιστικά πνευματικά κέντρα', 'Τα ελληνιστικά πνευματικά κέντρα', 'Ελληνιστικοί χρόνοι'],
+  'hellenistic-language': ['2.2 Η γλώσσα', 'Η γλώσσα στα ελληνιστικά χρόνια', 'Ελληνιστικοί χρόνοι'],
+  'rome-founding': ['3.3 Η ίδρυση της Ρώμης και η οργάνωσή της', 'Η ίδρυση της Ρώμης και η οργάνωσή της', 'Ο ελληνισμός της Δύσης και η Ρώμη'],
+  republic: ['3.4 Η συγκρότηση της Ρωμαϊκής πολιτείας – Res publica', 'Η ρωμαϊκή πολιτεία (Res publica)', 'Ο ελληνισμός της Δύσης και η Ρώμη'],
+  gracchi: ['2.2 Οι μεταρρυθμιστικές προσπάθειες: μόνο η υποενότητα Τιβέριος και Γάιος Γράκχος', 'Τιβέριος και Γάιος Γράκχος', 'Οι μεγάλες κατακτήσεις'],
+  augustus: ['1.1 Η εποχή του Αυγούστου (27 π.Χ.-14 μ.Χ.): οι υποενότητες Η ισχυροποίηση της κεντρικής εξουσίας, Το πολίτευμα και οι στρατιωτικές μεταρρυθμίσεις', 'Η εποχή του Αυγούστου (27 π.Χ.–14 μ.Χ.)', 'Η ρωμαϊκή αυτοκρατορία'],
+  successors: ['1.2 Οι διάδοχοι του Αυγούστου (14-193 μ.Χ.) (Από: «Το ρωμαϊκό κράτος από το θάνατο του Αυγούστου… και ο Γάιος, ενώ άλλοι αργότερα, τον 4ο αι. μ.Χ.»)', 'Οι διάδοχοι του Αυγούστου (14–193 μ.Χ.)', 'Η ρωμαϊκή αυτοκρατορία'],
+  'third-century': ['2. Η κρίση της αυτοκρατορίας τον 3ο αι. μ.Χ.: μόνο το εισαγωγικό σημείωμα.', 'Η κρίση του 3ου αιώνα μ.Χ.', 'Η ρωμαϊκή αυτοκρατορία'],
+  diocletian: ['1.1 Ο Διοκλητιανός και η αναδιοργάνωση της αυτοκρατορίας', 'Ο Διοκλητιανός και η αναδιοργάνωση της αυτοκρατορίας', 'Η ύστερη αρχαιότητα'],
+  constantine: ['1.2 Μ. Κωνσταντίνος: Εκχριστιανισμός και ισχυροποίηση της ρωμαϊκής Ανατολής', 'Ο Μ. Κωνσταντίνος', 'Η ύστερη αρχαιότητα'],
+  hellenisation: ['1.4 Ο εξελληνισμός του Ανατολικού Ρωμαϊκού κράτους (Από: «Ο Μ. Θεοδόσιος πριν πεθάνει χώρισε για άλλη μια φορά την αυτοκρατορία … στη βυζαντινή του μορφή, στηριγμένο στον Ελληνισμό.»)', 'Ο εξελληνισμός του ανατολικού ρωμαϊκού κράτους', 'Η ύστερη αρχαιότητα'],
+  justinian: ['2.2 Η ελληνοχριστιανική οικουμένη', 'Ο Ιουστινιανός: η ελληνοχριστιανική οικουμένη', 'Η ύστερη αρχαιότητα'],
+};
+export const HISTORY_A_ORDER: string[] = Object.keys(HISTORY_A).map((k) => `historyA/${k}`);
+/** The history books, by the first half of their places. */
+const HISTORIES: Record<string, { book: string; lines: typeof HISTORY }> = { history: { book: HISTORY_BOOK, lines: HISTORY }, historyA: { book: '2372', lines: HISTORY_A } };
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
 const LATIN_BOOK = '2396';
 /** How a place is written: «2.6 Όριο συνάρτησης», or just its name. */
@@ -131,11 +156,12 @@ function find(subjectId: string, ref: string): Found | null {
     const named = entriesOf(subjectId).some((e) => e.notes?.some((l) => l.includes(says)));
     return named ? { line: says, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
-  if (bookId === 'history') {
-    if (!Object.hasOwn(HISTORY, section ?? '')) return null;
-    const [line, title, chapterTitle] = HISTORY[section];
-    const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === HISTORY_BOOK && b.parts.some((p) => p.lines.includes(line))));
-    return named ? { line, place: { ref, bookId: HISTORY_BOOK, section: '', title, chapter: null, chapterTitle } } : null;
+  if (Object.hasOwn(HISTORIES, bookId)) {
+    const { book, lines } = HISTORIES[bookId];
+    if (!Object.hasOwn(lines, section ?? '')) return null;
+    const [line, title, chapterTitle] = lines[section];
+    const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === book && b.parts.some((p) => p.lines.includes(line))));
+    return named ? { line, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;
