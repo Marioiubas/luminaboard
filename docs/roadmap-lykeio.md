@@ -73,7 +73,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 
 | Phase | Builds | Needs first |
 |---|---|---|
-| **37 Marking** ✓ | the fixes above, at least five questions in every examined section, except in Πληροφορική (three) | |
+| **37 Marking** ✓ | the fixes above, at least five questions in every examined section | |
 | **38 In-school exams** | the official form and scope for each class, then questions | the Ministry's current instructions, read before building |
 | **39 From experiment to exercise** | exercises whose answer the simulation works out | 27's engine |
 | **40 Greek conventions, common mistakes** | the notation the school uses; a wrong answer names the likely mistake | 38's questions |

@@ -459,6 +459,8 @@ type Slot = { type: GType | null; value: GValue | undefined; arr?: Arr; fixed?: 
 
 const show = (v: GValue | undefined, type?: GType | null): string =>
   v === undefined ? '' : typeof v === 'boolean' ? (v ? 'ΑΛΗΘΗΣ' : 'ΨΕΥΔΗΣ') : typeof v === 'number' ? (type === 'ΠΡΑΓΜΑΤΙΚΗ' && Number.isInteger(v) ? v.toFixed(1) : String(Math.round(v * 1e10) / 1e10)) : v;
+/** The same in an error message: text goes in quotes, so that 'ΑΛΗΘΗΣ' is not taken for ΑΛΗΘΗΣ. */
+const quoted = (v: GValue): string => (typeof v === 'string' ? `'${v}'` : show(v));
 
 class NeedsInput extends Error {}
 
@@ -512,10 +514,10 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
 
     const fit = (v: GValue, type: GType | null, name: string): GValue => {
       if (!type) return v;
-      if (type === 'ΑΚΕΡΑΙΑ' && (typeof v !== 'number' || !Number.isInteger(v))) fail(`Η «${name}» είναι ΑΚΕΡΑΙΑ και δεν δέχεται την τιμή ${show(v)}.`);
-      if (type === 'ΠΡΑΓΜΑΤΙΚΗ' && typeof v !== 'number') fail(`Η «${name}» είναι ΠΡΑΓΜΑΤΙΚΗ και δεν δέχεται την τιμή «${show(v)}».`);
-      if (type === 'ΧΑΡΑΚΤΗΡΑΣ' && typeof v !== 'string') fail(`Η «${name}» είναι ΧΑΡΑΚΤΗΡΑΣ και δεν δέχεται την τιμή ${show(v)}.`);
-      if (type === 'ΛΟΓΙΚΗ' && typeof v !== 'boolean') fail(`Η «${name}» είναι ΛΟΓΙΚΗ και δεν δέχεται την τιμή ${show(v)}.`);
+      if (type === 'ΑΚΕΡΑΙΑ' && (typeof v !== 'number' || !Number.isInteger(v))) fail(`Η «${name}» είναι ΑΚΕΡΑΙΑ και δεν δέχεται την τιμή ${quoted(v)}.`);
+      if (type === 'ΠΡΑΓΜΑΤΙΚΗ' && typeof v !== 'number') fail(`Η «${name}» είναι ΠΡΑΓΜΑΤΙΚΗ και δεν δέχεται την τιμή ${quoted(v)}.`);
+      if (type === 'ΧΑΡΑΚΤΗΡΑΣ' && typeof v !== 'string') fail(`Η «${name}» είναι ΧΑΡΑΚΤΗΡΑΣ και δεν δέχεται την τιμή ${quoted(v)}.`);
+      if (type === 'ΛΟΓΙΚΗ' && typeof v !== 'boolean') fail(`Η «${name}» είναι ΛΟΓΙΚΗ και δεν δέχεται την τιμή ${quoted(v)}.`);
       return v;
     };
 
@@ -580,7 +582,7 @@ export function runGlossa(source: string, input: string[] = []): GlossaResult {
         if (u.kind === 'program' && res.trace.length < MAX_TRACE) res.trace.push({ line, vars });
       };
       const compare = (op: string, a: GValue, b: GValue): boolean => {
-        if (typeof a !== typeof b) fail(`Δεν συγκρίνονται οι τιμές ${show(a)} και ${show(b)}: έχουν διαφορετικό τύπο.`);
+        if (typeof a !== typeof b) fail(`Δεν συγκρίνονται οι τιμές ${quoted(a)} και ${quoted(b)}: έχουν διαφορετικό τύπο.`);
         if (typeof a === 'boolean' && op !== '=' && op !== '<>') fail('Οι λογικές τιμές συγκρίνονται μόνο με = και <>.');
         const near = typeof a === 'number' && Math.abs(a - (b as number)) < 1e-12;
         switch (op) {

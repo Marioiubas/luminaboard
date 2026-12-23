@@ -6,19 +6,20 @@ import { BIOLOGY_TF } from '../server/exam/biology';
 import { CHEMISTRY_TF } from '../server/exam/chemistry';
 import { ECONOMICS_TF } from '../server/exam/economics';
 import { GREEK_TF } from '../server/exam/greek';
+import { INFORMATICS_TF } from '../server/exam/informatics';
 import { MATHS_TF } from '../server/exam/maths';
 import { PHYSICS_TF } from '../server/exam/physics';
 
-const DEEP: Record<string, string> = { 'C-2360': 'Χημεία', 'C-2355': 'Μαθηματικά', 'C-2064': 'Βιολογία', 'C-2086': 'Οικονομία', 'C-2062': 'Αρχαία', 'C-2358': 'Φυσική' };
+const DEEP: Record<string, string> = { 'C-2360': 'Χημεία', 'C-2355': 'Μαθηματικά', 'C-2064': 'Βιολογία', 'C-2086': 'Οικονομία', 'C-2062': 'Αρχαία', 'C-2358': 'Φυσική', 'C-2079': 'Πληροφορική' };
 
 test('every examined line has at least five questions', () => {
   const subjects = coverage().subjects.filter((s) => s.exam === 'national' && s.id in DEEP);
-  assert.equal(subjects.length, 6);
+  assert.equal(subjects.length, 7);
   for (const s of subjects) assert.deepEqual(s.parts.flatMap((p) => p.rows).filter((r) => r.questions < 5).map((r) => `${r.questions} ${r.line}`), [], s.name);
 });
 
 test('no statement is repeated, and each says why', () => {
-  for (const [name, list] of Object.entries({ MATHS_TF, CHEMISTRY_TF, BIOLOGY_TF, ECONOMICS_TF, GREEK_TF, PHYSICS_TF })) {
+  for (const [name, list] of Object.entries({ MATHS_TF, CHEMISTRY_TF, BIOLOGY_TF, ECONOMICS_TF, GREEK_TF, PHYSICS_TF, INFORMATICS_TF })) {
     const texts = list.map((s) => s.text);
     assert.deepEqual(texts.filter((x, i) => texts.indexOf(x) !== i), [], name);
     for (const s of list) {
