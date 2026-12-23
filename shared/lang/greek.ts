@@ -97,7 +97,7 @@ export function declineNoun(n: Noun): Declined {
       case 'ic': return third(n.nom, n.stem!, n.g, { voc: n.voc ?? n.nom.slice(0, -1), accN: `${n.nom.slice(0, -1)}ν` });
       case 's': {
         const stem = w.slice(0, -2);
-        if (n.g === 'n') return ends(stem, n.nom, 'ος ους ει ος ος|η ων εσι(ν) η η', { 6: 'ῶν' }, [`${stem}εων`]);
+        if (n.g === 'n') return ends(stem, n.nom, 'ος ους ει ος ος|η ων εσι(ν) η η', { 6: 'ῶν' }, OPEN_GENITIVE.has(n.nom) ? [`${stem}εων`] : undefined);
         const d = ends(stem, n.nom, 'ης ους ει η -|εις ων εσι(ν) εις εις', n.nom === 'τριήρης' ? {} : { 6: 'ῶν' });
         if (n.only === 's') d[0][3].push(`${d[0][3][0]}ν`);
         d[0][4] = [n.voc ?? recede(`${stem}ες`)];
@@ -117,6 +117,8 @@ export function declineNoun(n: Noun): Declined {
   return d;
 }
 /** Endings on a stem, the accent kept; `fixed` gives an accented ending for one of the ten places. */
+/** Neuters in -ος that are also written without the contraction: ὀρέων. */
+const OPEN_GENITIVE = new Set(['ὄρος', 'κέρδος', 'ἄνθος', 'χεῖλος']);
 function ends(stem: string, nom: string, list: string, fixed: Record<number, string>, alsoGenitive?: string[], free = false): Declined {
   return list.split('|').map((half, k) => half.split(' ').map((e, c) => {
     if (e === '-') return [];
