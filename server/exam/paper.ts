@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
 import { sameChem } from '../../shared/exam/chemWords';
 import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
-import { GREEK_ORDER, HISTORY_A_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
+import { GREEK_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
@@ -26,6 +26,7 @@ import { STATISTICS_C, STATISTICS_C_TF, STATISTICS_C_THEORY } from './school/sta
 import { GEOMETRY_A, GEOMETRY_A_TF, GEOMETRY_A_PROOFS } from './school/geometryA';
 import { GEOMETRY_B, GEOMETRY_B_TF, GEOMETRY_B_PROOFS } from './school/geometryB';
 import { HISTORY_A, HISTORY_A_EXERCISES, HISTORY_A_SINGLES, HISTORY_A_TF } from './school/historyA';
+import { HISTORY_B, HISTORY_B_EXERCISES, HISTORY_B_SINGLES, HISTORY_B_TF } from './school/historyB';
 import { PHYSICS_A, PHYSICS_A_SINGLES, PHYSICS_A_TF } from './school/physicsA';
 import { BIOLOGY_B, BIOLOGY_B_EXERCISES, BIOLOGY_B_SINGLES, BIOLOGY_B_TF } from './school/biologyB';
 import { CHEMISTRY_A, CHEMISTRY_A_SINGLES, CHEMISTRY_A_TF } from './school/chemistryA';
@@ -61,10 +62,11 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'B-2056': { parts: PHYSICS_B, statements: PHYSICS_B_TF, singles: PHYSICS_B_SINGLES, exercises: [...PHYSICS_B[3], ...PHYSICS_B[4]] },
   'A-2033': { parts: CHEMISTRY_A, statements: CHEMISTRY_A_TF, singles: CHEMISTRY_A_SINGLES, exercises: [...CHEMISTRY_A[3], ...CHEMISTRY_A[4]] },
   'B-2040': { parts: BIOLOGY_B, statements: BIOLOGY_B_TF, singles: BIOLOGY_B_SINGLES, exercises: BIOLOGY_B_EXERCISES },
-  'A-2024': { parts: HISTORY_A, statements: HISTORY_A_TF, singles: HISTORY_A_SINGLES, exercises: HISTORY_A_EXERCISES } };
+  'A-2024': { parts: HISTORY_A, statements: HISTORY_A_TF, singles: HISTORY_A_SINGLES, exercises: HISTORY_A_EXERCISES },
+  'B-2044': { parts: HISTORY_B, statements: HISTORY_B_TF, singles: HISTORY_B_SINGLES, exercises: HISTORY_B_EXERCISES } };
 export const EXAM_BANKS = BANKS;
 
-const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069', 'A-2024'];
+const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069', 'A-2024', 'B-2044'];
 
 /** A paper with its answers. Stays on the server. */
 export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key: Key; answer: string; how?: string }> }
@@ -85,7 +87,7 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   bank.singles.forEach((s) => add(s.at));
   exercisesOf(bank).forEach((m) => m.at.forEach((ref) => add(ref, m.count)));
   // Places with names keep the order they have in the decision; numbered ones sort by number.
-  const order = [LANGUAGE_ORDER, GREEK_ORDER, LATIN_ORDER, HISTORY_ORDER, HISTORY_A_ORDER].find((o) => [...count.keys()].some((ref) => o.includes(ref)));
+  const order = [LANGUAGE_ORDER, GREEK_ORDER, LATIN_ORDER, HISTORY_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER].find((o) => [...count.keys()].some((ref) => o.includes(ref)));
   const natural = (a: string, b: string) => (order?.includes(a) && order.includes(b) ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, 'en', { numeric: true }));
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }

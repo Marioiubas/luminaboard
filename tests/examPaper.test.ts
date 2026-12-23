@@ -9,7 +9,7 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044'];
 const SCIENCE = ['A-2032', 'B-2056', 'A-2033', 'B-2040'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
