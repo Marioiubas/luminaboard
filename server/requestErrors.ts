@@ -32,6 +32,46 @@ export function forwardAsyncErrors(app: Express): void {
   }
 }
 
+/** What was sent can't be worked with, and the message says why: the sender's to fix, so a 400. */
+export class CannotUse extends Error {}
+
+/** Fields that are text at every address that has them. */
+const TEXT = new Set(
+  "title subject topic name description permanentCode courseId roomCode importRoomCode roomTitle studentName question prompt text sampleAnswer explanation extractedText rawText transcriptSnippet url email password geminiKey geminiModel anthropicKey anthropicModel provider language imageBase64 mode type kind id sourceKind capturedText customPrompt difficulty focusTopic problemContext".split(
+    " ",
+  ),
+);
+
+/** Fields that are a list of objects, and a list of anything. */
+const LISTS: Record<string, (v: unknown) => boolean> = {
+  history: (v) => !!v && typeof v === "object",
+  focusGapIds: () => true,
+};
+const readable = (k: string, v: unknown): boolean => {
+  if (v === null || v === undefined) return true;
+  if (TEXT.has(k)) return typeof v === "string";
+  if (Object.hasOwn(LISTS, k)) return Array.isArray(v) && v.every(LISTS[k]);
+  return true;
+};
+
+/** A number or a list where text belongs is the sender's mistake (400), not the server's (500). */
+export function refuseUnreadableFields(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  const body = req.body as unknown;
+  const bad =
+    body &&
+    typeof body === "object" &&
+    Object.entries(body).some(([k, v]) => !readable(k, v));
+  if (bad)
+    return void res
+      .status(400)
+      .json({ error: "The request could not be read." });
+  next();
+}
+
 /** Last in line: a short JSON answer instead of a page with the server's internals. */
 export function answerRequestErrors(
   err: unknown,

@@ -64,7 +64,16 @@ evidence either.
   (`server/access.ts` `questionForStudent`).
 - `PublicHomeworkPage` shows each mark after submission, with the reason in Greek or English.
 
+## Quizzes an AI wrote
+
+`server/ai/quizItems.ts` reads every question with choices that an AI writes (quiz, quick test, homework, Study Lab,
+imported page). A question without a right answer, with one that is not among the choices, or with two choices alike is
+left out. Before, three of the five took the first choice as the right one, or made up "Option A" to "Option D".
+If no question is left, the teacher gets the questions made from the notes, or a message.
+
 ## Tests
+
+`tests/quizItems.test.ts`: missing, impossible, empty and extra choices.
 
 `tests/answers.test.ts`: 142 cases of equivalent, different and undecidable expressions, final answers,
 contradictions and rejected values in Greek and English, and the teacher's own marks.

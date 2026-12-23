@@ -66,6 +66,8 @@ paper with its answers, so later changes to the questions do not touch it.
   physics and economics. Informatics answers come from running the program.
 - `tests/examChemTruth.test.ts` and `tests/examBioTruth.test.ts` do the same for chemistry (counting atoms, charge
   balance) and biology (cutting strings, reading all four directions of a gene, trying every genotype of a family).
+- `tests/informaticsBank.test.ts` runs what the statements say about ΓΛΩΣΣΑ in our interpreter, and checks that every
+  examined section of computer science and physics has at least three questions.
 - `tests/examPaper.test.ts`: form, sections, what is hidden, right, wrong and unreadable answers.
 - `e2e/exam.cjs`: a paper from start to marks in the browser.
 

@@ -1,4 +1,5 @@
 /** Φυσική Προσανατολισμού Γ΄ (εξετάσεις 2027): written by us. Fluids, Doppler and the rotation of solids with torque are not examined and are not here. */
+import { PHYSICS_MORE } from './physicsMore';
 import { S, choice, nt, num, truth, written, type Made, type Maker, type MadeQuestion, type Rand, type Statement } from './kit';
 
 const T = String.raw;
@@ -89,6 +90,7 @@ export const PHYSICS_TF: Statement[] = [
   S(b('5.1'), true, 'Όταν πλησιάζουμε έναν μαγνήτη σε ακίνητο πηνίο με κλειστό κύκλωμα, το πηνίο διαρρέεται από ρεύμα.', 'Η μαγνητική ροή μέσα από το πηνίο μεταβάλλεται: φαινόμενο της επαγωγής.'),
   S(b('5.5'), true, 'Σε αγωγό που στρέφεται με σταθερή γωνιακή ταχύτητα γύρω από το ένα άκρο του, κάθετα σε ομογενές μαγνητικό πεδίο, αναπτύσσεται σταθερή τάση.', T`$E = \frac{1}{2}B\omega L^2$: ο αγωγός σαρώνει ίσα εμβαδά σε ίσους χρόνους.`),
   S(b('5.7'), false, 'Στο εναλλασσόμενο ρεύμα τα ελεύθερα ηλεκτρόνια κινούνται συνεχώς προς την ίδια κατεύθυνση.', 'Ταλαντώνονται γύρω από τις θέσεις τους, όσο αλλάζει η φορά της τάσης.'),
+  ...PHYSICS_MORE,
 ];
 
 const partA: Maker = {

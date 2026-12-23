@@ -47,7 +47,7 @@ import {
   requireAuthIfEnabled,
 } from './auth';
 import { startDevEnvWatcher } from './envWatcher';
-import { answerRequestErrors, forwardAsyncErrors } from './requestErrors';
+import { CannotUse, answerRequestErrors, forwardAsyncErrors, refuseUnreadableFields } from './requestErrors';
 import {
   aiRateLimiter,
   authRateLimiter,
@@ -168,6 +168,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 // Before the body is read, so that a body that can't be read is answered in the reader's language too.
 app.use(translateResponses);
 app.use(express.json({ limit: '15mb' }));
+app.use('/api', refuseUnreadableFields);
 app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
 
@@ -689,12 +690,12 @@ app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
           .slice(0, 30)
           .map((f) => f.trim().slice(0, 400)),
       }));
-    if (pages.length === 0) {
+    const imageBase64 =
+      typeof body.imageBase64 === 'string' && body.imageBase64.startsWith('data:image/') ? body.imageBase64 : undefined;
+    if (!pages.some((p) => p.texts.length || p.formulas.length) && !(pages.length && imageBase64)) {
       res.status(400).json({ error: 'There are no slides to build a handout from.' });
       return;
     }
-    const imageBase64 =
-      typeof body.imageBase64 === 'string' && body.imageBase64.startsWith('data:image/') ? body.imageBase64 : undefined;
     const handout = await generateLessonHandout({
       pages,
       imageBase64,
@@ -714,7 +715,7 @@ app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
     });
     res.json({ handout });
   } catch (err) {
-    res.status(500).json({
+    res.status(err instanceof CannotUse ? 400 : 500).json({
       error: err instanceof Error ? err.message : 'Could not build the handout.',
     });
   }
@@ -954,7 +955,7 @@ app.post('/api/courses', requireAuthIfEnabled, (req, res) => {
     mode: body.mode || existing?.mode || 'classroom',
     description: body.description?.trim() ?? existing?.description ?? '',
     studentRoster: Array.isArray(body.studentRoster)
-      ? body.studentRoster.map((s) => s.trim()).filter(Boolean)
+      ? body.studentRoster.filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean)
       : existing?.studentRoster || [],
     activeRoomCode: existing?.activeRoomCode ?? null,
     ownerUserId: ownerId,
@@ -2092,8 +2093,8 @@ app.post('/api/study-spaces/:id/generate-assessment', requireAuthIfEnabled, aiRa
 
     const assessment = await generateStudyAssessment({
       space,
-      mode: body.mode || 'quick_quiz',
-      difficulty: body.difficulty || 'standard',
+      mode: ['quick_quiz', 'gap_drill', 'practice_test', 'mock_exam'].includes(body.mode ?? '') ? body.mode! : 'quick_quiz',
+      difficulty: ['foundations', 'standard', 'exam_challenge'].includes(body.difficulty ?? '') ? body.difficulty! : 'standard',
       focusGapIds: body.focusGapIds,
       customPrompt: body.customPrompt,
       capturedText: body.capturedText,

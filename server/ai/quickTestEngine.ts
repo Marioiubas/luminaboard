@@ -3,6 +3,7 @@ import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { currentAIContext, runWithAIContext } from '../aiContext';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { runConfiguredJsonAI } from './providerRunner';
+import { readChoices, readPrompt } from './quizItems';
 import { languageName } from '../prompts/language';
 import { QUICK_TEST_PROMPT } from '../prompts/liveLesson';
 
@@ -45,19 +46,15 @@ export function sanitizeQuickTest(raw: unknown, count: number): { title: string;
   for (const item of list) {
     if (!item || typeof item !== 'object') continue;
     const q = item as Record<string, unknown>;
-    const prompt = typeof q.prompt === 'string' ? q.prompt.trim().slice(0, 300) : '';
-    const options = Array.isArray(q.options)
-      ? q.options.map((o) => String(o ?? '').trim().slice(0, 160)).filter(Boolean)
-      : [];
-    const correct = Number(q.correctIndex);
-    if (!prompt || options.length < 2 || new Set(options).size !== options.length) continue;
-    if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) continue;
+    const prompt = readPrompt(q, 300);
+    const choices = readChoices(q, 5);
+    if (!prompt || !choices) continue;
     questions.push({
       id: id('q'),
       prompt,
       type: 'mcq',
-      options: options.slice(0, 5),
-      correctIndex: correct,
+      options: choices.options.map((o) => o.slice(0, 160)),
+      correctIndex: choices.correctIndex,
       explanation: typeof q.explanation === 'string' ? q.explanation.trim().slice(0, 300) : '',
       ...(typeof q.topic === 'string' && q.topic.trim() ? { topic: q.topic.trim().slice(0, 60) } : {}),
     });

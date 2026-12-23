@@ -75,6 +75,19 @@ dropped it.
   so a name cannot pass the check and then resolve to a private address.
 - The body is cut at 2 MB while it streams; 10 second time limit.
 
+## Data with the wrong shape
+
+One element without an id, kept in a slide, used to break the class for everyone: the digest, the exports and the
+learning report failed until somebody deleted it, also after a restart. Only the teacher, a student with the chalk or a
+class that draws together could send one.
+
+- `server/messageShape.ts`: what each live message must have before the server acts on it. It checks only what the code
+  relies on, so an older or newer screen is not refused for a field more or less. A refused change is answered as failed.
+- `server/requestErrors.ts` `refuseUnreadableFields`: a number or a list where text belongs is answered with 400, not 500.
+- `e2e/bad-input.cjs` tries every address and every live message with wrong contents, then checks that the class still
+  works. It finds the addresses and fields in the code, so a new one is not forgotten.
+- `e2e/run.cjs` fails any browser check in which the server refused one of the app's own messages.
+
 ## Not covered yet
 
 - WebSocket messages other than quiz data are sent to students as before (for example classroom

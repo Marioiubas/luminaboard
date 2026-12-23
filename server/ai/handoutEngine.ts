@@ -1,3 +1,4 @@
+import { CannotUse } from '../requestErrors';
 import crypto from 'node:crypto';
 import {
   HandoutKeyTerm,
@@ -163,7 +164,7 @@ export function buildOfflineHandout(req: HandoutRequest): LessonHandout {
     .filter((s) => s.points.length > 0 || s.formulas.length > 0);
 
   if (sections.length === 0) {
-    throw new Error(
+    throw new CannotUse(
       'There is no typed text or formula on these slides yet. Add text or sticky notes, or connect an AI provider in AI Settings so handwriting can be read.'
     );
   }

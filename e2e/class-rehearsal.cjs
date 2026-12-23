@@ -316,7 +316,7 @@ run(async () => {
   }
   check(lessonMemory < 400, `the server used ${lessonMemory} MB of the 512 it has`);
   check(people.every((p) => p.errors.length === 0), `nobody was refused or lost track ${people.flatMap((p) => p.errors).slice(0, 2).join(' | ')}`);
-  const problems = server.log.split('\n').filter((l) => /error|exception|unhandled/i.test(l) && !/reportError|\[env\]/.test(l));
+  const problems = server.log.split('\n').filter((l) => /error|exception|unhandled|\[ws\] refused/i.test(l) && !/reportError|\[env\]/.test(l));
   check(problems.length === 0, `nothing went wrong in the server log ${problems.slice(0, 2).join(' | ')}`);
   console.table(phases);
 });

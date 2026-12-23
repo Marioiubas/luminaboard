@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runGlossa } from '../shared/lab/glossa';
-import { BUGS, INFORMATICS_SINGLES, comesOut } from '../server/exam/informatics';
+import { BUGS, INFORMATICS_SINGLES, INFORMATICS_TF, comesOut } from '../server/exam/informatics';
+import { coverage } from '../server/exam/coverage';
 import { Rand } from '../server/exam/kit';
+import { PHYSICS_TF } from '../server/exam/physics';
 
 const singles = (at: string) => INFORMATICS_SINGLES.filter((s) => s.at === at);
 const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -89,4 +91,51 @@ test('the queue’s pointers and the boundary values', () => {
       assert.deepEqual(key.v, want, item.ask);
     }
   }
+});
+
+test('what the statements say about ΓΛΩΣΣΑ is what our interpreter does', () => {
+  const program = (declare: string[], body: string[], after: string[] = []) => runGlossa(['ΠΡΟΓΡΑΜΜΑ Έλεγχος', ...declare, 'ΑΡΧΗ', ...body, 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', ...after].join('\n'));
+  const vars = ['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: α, β, χ, μ, ΒΑΘ[10]', '  ΠΡΑΓΜΑΤΙΚΕΣ: π', '  ΧΑΡΑΚΤΗΡΕΣ: κ'];
+  const out = (body: string[], after?: string[]) => { const r = program(vars, body, after); assert.equal(r.error, undefined, `${body.join('; ')}: ${r.error}`); return r.output.join(' ').trim(); };
+  const fails = (body: string[], after?: string[]) => assert.ok(program(vars, body, after).error, body.join('; '));
+  // Names, constants, comments.
+  assert.equal(program(['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: Βαθμός_2'], ['Βαθμός_2 <- 3', 'ΓΡΑΨΕ Βαθμός_2 ! σχόλιο']).output.join('').trim(), '3');
+  for (const name of ['2ος_Βαθμός', 'ΤΕΛΟΣ_ΑΝ']) assert.ok(program(['ΜΕΤΑΒΛΗΤΕΣ', `  ΑΚΕΡΑΙΕΣ: ${name}`], ['ΓΡΑΨΕ 1']).error, name);
+  assert.match(JSON.stringify(program(['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: mod'], ['ΓΡΑΨΕ 1']).error), /δεσμευμένη λέξη/);
+  // Good names that look like words of the language.
+  assert.equal(program(['ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: τέλος, αρχικό, Ε, βήμα'], ['τέλος <- 3', 'Ε <- 2', 'βήμα <- 1', 'αρχικό <- 4', 'ΓΡΑΨΕ τέλος, Ε, βήμα, αρχικό']).output.join(' ').trim().replace(/\s+/g, ' '), '3 2 1 4');
+  assert.ok(program(['ΣΤΑΘΕΡΕΣ', '  Ν = 5'], ['Ν <- 6']).error);
+  fails(["χ <- 'δέκα'"]);
+  fails(['χ <- 2 ** 3']);
+  // Expressions.
+  assert.equal(out(['ΓΡΑΨΕ Α_Μ(7.9), Τ_Ρ(9), 10 - 4 + 3, 10 - 4 - 3']).replace(/\s+/g, ' '), '7 3 9 3');
+  assert.equal(out(['χ <- 4', 'χ <- χ + 1', 'ΓΡΑΨΕ χ']), '5');
+  assert.equal(out(['χ <- 4', "ΓΡΑΨΕ 'χ'"]), 'χ');
+  assert.equal(Number(out(['α <- 4', 'β <- 6', 'π <- α + β / 2', 'ΓΡΑΨΕ π']).replace(',', '.')), 7);
+  // What stops a program.
+  assert.equal(out(['χ <- 3', 'ΒΑΘ[2 * χ] <- 8', 'ΓΡΑΨΕ ΒΑΘ[6]']), '8');
+  fails(['ΒΑΘ[11] <- 0']);
+  fails(['χ <- -4', 'ΓΡΑΨΕ Τ_Ρ(χ)']);
+  fails(['χ <- 0', 'ΓΡΑΨΕ 5 DIV χ']);
+  fails(['χ <- χ + 1']);
+  fails(['χ <- 1', 'ΑΝ χ > 0', '  ΓΡΑΨΕ 1', 'ΤΕΛΟΣ_ΑΝ']);
+  fails(['χ <- 1', 'ΑΝ χ > 0 ΤΟΤΕ', '  ΓΡΑΨΕ 1']);
+  // Choices.
+  assert.equal(out(['χ <- 5', 'ΕΠΙΛΕΞΕ χ', '  ΠΕΡΙΠΤΩΣΗ 1..5', '    ΓΡΑΨΕ 1', '  ΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ', '    ΓΡΑΨΕ 0', 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ']), '1');
+  assert.equal(out(["κ <- 'Α'", 'ΕΠΙΛΕΞΕ κ', "  ΠΕΡΙΠΤΩΣΗ 'Α'", '    ΓΡΑΨΕ 1', '  ΠΕΡΙΠΤΩΣΗ ΑΛΛΙΩΣ', '    ΓΡΑΨΕ 0', 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ']), '1');
+  // Subprograms.
+  const twice = ['ΣΥΝΑΡΤΗΣΗ Διπλό(ν): ΑΚΕΡΑΙΑ', 'ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: ν, μ', 'ΑΡΧΗ', '  μ <- 100', '  Διπλό <- 2 * ν', 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ'];
+  assert.equal(out(['μ <- 1', 'χ <- Διπλό(4) + Διπλό(5)', 'ΓΡΑΨΕ μ, χ'], twice).replace(/\s+/g, ' '), '1 18');
+  const both = ['ΔΙΑΔΙΚΑΣΙΑ Πράξεις(ν, δ, τ)', 'ΜΕΤΑΒΛΗΤΕΣ', '  ΑΚΕΡΑΙΕΣ: ν, δ, τ', 'ΑΡΧΗ', '  δ <- 2 * ν', '  τ <- 3 * ν', 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ'];
+  assert.equal(out(['χ <- 5', 'ΚΑΛΕΣΕ Πράξεις(χ, α, β)', 'ΓΡΑΨΕ α, β'], both).replace(/\s+/g, ' '), '10 15');
+  fails(['χ <- 5', 'ΚΑΛΕΣΕ Πράξεις(χ, α)'], both);
+  assert.equal(comesOut([3, 1, 2]), false);
+});
+
+test('every examined section of Computer Science and Physics has at least three questions, and no statement is there twice', () => {
+  for (const id of ['C-2079', 'C-2358']) {
+    const rows = coverage().subjects.find((s) => s.id === id && s.exam === 'national')!.parts.flatMap((p) => p.rows);
+    assert.deepEqual(rows.filter((r) => r.questions < 3).map((r) => r.line), []);
+  }
+  for (const all of [INFORMATICS_TF, PHYSICS_TF]) assert.equal(new Set(all.map((x) => x.text)).size, all.length);
 });

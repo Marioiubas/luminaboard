@@ -1,5 +1,6 @@
 import { gradeWithoutAI, withProof } from './stepProof';
 import crypto from 'node:crypto';
+import { readChoices, readPrompt } from './quizItems';
 import { answerKeywords, normalizeForMatch } from '../../shared/textGrading';
 import { markAnswer, sanitizeRubric } from '../../shared/answerCheck';
 import {
@@ -572,30 +573,23 @@ ${contextText}`;
         title = r.title.trim();
       }
       if (Array.isArray(r.questions) && r.questions.length > 0) {
-        questions = r.questions
+        const read = r.questions
           .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
+          .flatMap((q) => {
+            const prompt = readPrompt(q);
+            const choices = q.type === 'short' ? undefined : readChoices(q);
+            return prompt && choices !== null ? [{ q, prompt, choices }] : [];
+          })
           .slice(0, cfg.count)
-          .map((q, idx) => {
+          .map(({ q, prompt, choices }, idx): StudyExerciseQuestion => {
             const rawType = q.type === 'tf' ? 'tf' : q.type === 'short' ? 'short' : 'mcq';
-            const options =
-              rawType === 'short'
-                ? undefined
-                : Array.isArray(q.options) && q.options.length > 0
-                ? q.options.map(String)
-                : rawType === 'tf'
-                ? ['True', 'False']
-                : ['Option A', 'Option B', 'Option C', 'Option D'];
-            const correctIndex =
-              rawType === 'short'
-                ? undefined
-                : typeof q.correctIndex === 'number'
-                ? q.correctIndex
-                : 0;
+            const options = choices?.options;
+            const correctIndex = choices?.correctIndex;
             return {
               id: makeId(`q${idx + 1}`),
               topic: String(q.topic || space.subject).slice(0, 56),
               type: rawType,
-              prompt: String(q.prompt || `Question ${idx + 1}`),
+              prompt,
               options,
               correctIndex,
               sampleAnswer: String(
@@ -609,6 +603,7 @@ ${contextText}`;
               ...(rawType === 'short' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
             };
           });
+        if (read.length) questions = read;
       }
     }
   } catch {
