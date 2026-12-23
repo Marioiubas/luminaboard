@@ -25,6 +25,8 @@ const checkedByUs = (id: string): string => ({
   'C-2074': tr('The literary texts were compared with Greek Wikisource. The articles are our own.'),
   'A-2027': tr('A second method, written apart, solves the exercises again.'),
   'B-2049': tr('A second method, written apart, solves the exercises again.'),
+  'B-2052': tr('A second method, written apart, solves the exercises again.'),
+  'C-5308': tr('A second method, written apart, solves the exercises again.'),
   'C-2069': tr('The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.'),
 })[id] ?? '';
 

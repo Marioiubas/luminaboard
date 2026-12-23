@@ -40,7 +40,9 @@ teachers of the class set the rest. `examFormOf(id)` gives the form of any subje
 | Subject | Questions |
 |---|---|
 | Άλγεβρα Α΄, Άλγεβρα Β΄ | `server/exam/school/algebraA.ts`, `algebraB.ts`: every line of the decision, at least five each |
-| the other 16 | none yet; the coverage page says so |
+| Μαθηματικά Προσανατολισμού Β΄ | `server/exam/school/orientationB.ts`: every line, at least five each |
+| Μαθηματικά Ανθρωπιστικών Σπουδών Γ΄ | `server/exam/school/statisticsC.ts`: every line, at least five each. Θέμα 1 asks for theory (definitions, or one proof of the book) |
+| the other 14 | none yet; the coverage page says so |
 
 - `theme1.ts` makes Θέμα 1: five true or false (10) and the proof of one proposition of the book (15), never a statement from the section of the proof.
 - The questions are our own. Those of the ministry's bank may not be used commercially without permission: don't copy them.

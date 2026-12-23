@@ -9,7 +9,7 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
@@ -125,6 +125,11 @@ test('what we print as the answer is itself accepted', () => {
     const res = markPaper(p, said);
     for (const i of items) assert.equal(res.marks.find((m) => m.id === i.id)!.state, 'right', `${s} ${seed} ${i.id} ${said[i.id]}`);
   }
+});
+
+test('a unit is read however it is typed, and another unit is not', () => {
+  for (const [said, unit] of [['4 λεπτά', 'λεπτά'], ['4 λεπτα', 'λεπτά'], ['4λεπτά', 'λεπτά'], ['4 ευρω', 'ευρώ'], ['4 €', 'ευρώ'], ['4 ευρώ', '€'], ['4 χιλ. ευρώ', 'χιλ. €'], ['4 m2', 'm²'], ['4 M/S', 'm/s'], ['4', 'm']]) assert.equal(sameNumber(said, 4, 0, unit), true, `${said} for ${unit}`);
+  for (const [said, unit] of [['4 ώρες', 'λεπτά'], ['4 km', 'm'], ['4 m', 'm²']]) assert.equal(sameNumber(said, 4, 0, unit), null, `${said} for ${unit}`);
 });
 
 test('wrong, empty and unreadable answers', () => {
