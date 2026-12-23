@@ -13,7 +13,7 @@ import { LineChart } from './LineChart';
 
 /** Signs the answers of a subject need and a keyboard hides. */
 export const signsOf = (subjectId: string): string[] =>
-  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'B-2040', 'A-2024', 'B-2044'].includes(subjectId) ? [] : ['C-2360', 'C-2359', 'A-2032', 'B-2056', 'A-2033'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
+  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'B-2040', 'A-2024', 'B-2044', 'C-2068'].includes(subjectId) ? [] : ['C-2360', 'C-2359', 'A-2032', 'B-2056', 'A-2033'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζηθικλμ';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';

@@ -29,11 +29,14 @@ test('every question is counted on one line, and only there', () => {
   for (const s of table.subjects.filter((x) => x.id in EXAM_BANKS)) {
     const rows = s.parts.flatMap((p) => p.rows);
     assert.equal(s.questions, examSections(s.id).reduce((a, x) => a + x.questions, 0), s.name);
-    assert.equal([...new Map(rows.map((r) => [r.line, r.questions])).values()].reduce((a, q) => a + q, 0), s.questions, 'a line named twice counts once');
+    assert.equal([...new Map(rows.map((r) => [`${r.line} ${r.refs}`, r.questions])).values()].reduce((a, q) => a + q, 0), s.questions, 'a line named twice counts once');
     assert.ok(rows.every((r) => r.byHand <= r.questions && (r.questions > 0 || !r.refs.length)), s.name);
     for (const sec of examSections(s.id)) assert.ok(placeLine(s.id, sec.ref), sec.ref);
     for (const id of s.parts.flatMap((p) => p.labs)) assert.ok(labById(id));
   }
+  // Two chapters have an «Εισαγωγικό σημείωμα»: each has its own questions, on its own line.
+  const intros = table.subjects.find((s) => s.id === 'C-2068')!.parts.flatMap((p) => p.rows.filter((r) => r.line === 'Εισαγωγικό σημείωμα').map((r) => [p.heading.slice(0, 11), ...r.refs]));
+  assert.deepEqual(intros, [['ΚΕΦΑΛΑΙΟ Γ΄', 'historyC/war-intro'], ['ΚΕΦΑΛΑΙΟ Ε΄', 'historyC/ww2-intro']]);
   const of = (id: string) => national.find((s) => s.id === id)!;
   const row = (id: string, starts: string) => of(id).parts.flatMap((p) => p.rows).find((r) => r.line.startsWith(starts))!;
   assert.deepEqual(row('C-2355', 'Παρ. 2.6').refs, ['2433/2.6']);
@@ -50,7 +53,7 @@ test('every question is counted on one line, and only there', () => {
     if (s.id in EXAM_BANKS) assert.deepEqual([s.covered, s.papers], [s.lines, ['1', '2', '3', '4']], s.name);
     else assert.ok(!s.questions && !s.covered && !s.papers.length, s.name);
   }
-  assert.deepEqual(school.filter((s) => s.questions).map((s) => s.id).sort(), ['A-2024', 'A-2027', 'A-2028', 'A-2032', 'A-2033', 'B-2040', 'B-2044', 'B-2049', 'B-2050', 'B-2052', 'B-2056', 'C-5308']);
+  assert.deepEqual(school.filter((s) => s.questions).map((s) => s.id).sort(), ['A-2024', 'A-2027', 'A-2028', 'A-2032', 'A-2033', 'B-2040', 'B-2044', 'B-2049', 'B-2050', 'B-2052', 'B-2056', 'C-2068', 'C-5308']);
 });
 
 test('a paper can be made for every section that has questions', () => {
