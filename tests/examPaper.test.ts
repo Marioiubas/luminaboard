@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SYLLABUS, examFormOf, examPaperOf } from '../shared/curriculum/index';
-import { readNumber, readNumbers, readSet, sameFormula, sameNumber, sameSet } from '../shared/exam/answers';
+import { readNumber, readNumbers, readSet, sameFormula, sameNumber, sameSet, unitsAsked } from '../shared/exam/answers';
 import { examPlace } from '../shared/exam/places';
 import { EXAM_SUBJECTS, type ExamAnswers } from '../shared/exam/types';
 import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
 const plainTeX = (s: string) => s.replace(/\{,\}/g, ',').replace(/\\infty/g, '∞').replace(/\$/g, '');
@@ -128,8 +128,8 @@ test('what we print as the answer is itself accepted', () => {
 });
 
 test('a unit is read however it is typed, and another unit is not', () => {
-  for (const [said, unit] of [['4 λεπτά', 'λεπτά'], ['4 λεπτα', 'λεπτά'], ['4λεπτά', 'λεπτά'], ['4 ευρω', 'ευρώ'], ['4 €', 'ευρώ'], ['4 ευρώ', '€'], ['4 χιλ. ευρώ', 'χιλ. €'], ['4 m2', 'm²'], ['4 M/S', 'm/s'], ['4', 'm']]) assert.equal(sameNumber(said, 4, 0, unit), true, `${said} for ${unit}`);
-  for (const [said, unit] of [['4 ώρες', 'λεπτά'], ['4 km', 'm'], ['4 m', 'm²']]) assert.equal(sameNumber(said, 4, 0, unit), null, `${said} for ${unit}`);
+  for (const [said, unit] of [['4 λεπτά', 'λεπτά'], ['4 λεπτα', 'λεπτά'], ['4λεπτά', 'λεπτά'], ['4 ευρω', 'ευρώ'], ['4 €', 'ευρώ'], ['4 ευρώ', '€'], ['4 χιλ. ευρώ', 'χιλ. €'], ['4 m2', 'm²'], ['4 M/S', 'm/s'], ['4', 'm']]) assert.equal(sameNumber(said, 4, 0, [unit]), true, `${said} for ${unit}`);
+  for (const [said, unit] of [['4 ώρες', 'λεπτά'], ['4 km', 'm'], ['4 m', 'm²']]) assert.equal(sameNumber(said, 4, 0, [unit]), null, `${said} for ${unit}`);
 });
 
 test('wrong, empty and unreadable answers', () => {
@@ -214,12 +214,25 @@ test('practice on one section keeps to it', () => {
   assert.equal(isScope('C-2355', '2433/3.2'), false);
 });
 
+test('a unit that the question asks for in words may be written after the number, and no other', () => {
+  const reads = (ask: string, said: string, unit?: string) => readNumber(said, unitsAsked({ ask, unit }));
+  for (const said of ['90', '90°', '90 μοίρες', '90 μοιρες', '90 Μοίρες']) assert.equal(reads('Πόσες μοίρες είναι η γωνία;', said), 90, said);
+  for (const said of ['12 cm²', '12 cm^2', '12cm2', '12 τετραγωνικά εκατοστά', '12 εκ²']) assert.equal(reads('Να βρείτε το εμβαδόν, σε τετραγωνικά εκατοστά.', said), 12, said);
+  for (const said of ['4,5 m', '4,5 μ.', '4,5 μέτρα']) assert.equal(reads('Σε πόσα μέτρα απόσταση είναι;', said), 4.5, said);
+  assert.equal(reads('Πόσα μέτρα είναι το μήκος;', '2√3 m'), 2 * Math.sqrt(3));
+  // Another unit is not taken for the one asked: nobody marks it wrong or right by machine.
+  for (const [ask, said] of [['Πόσα εκατοστά είναι;', '4 m'], ['Πόσα χιλιόμετρα είναι;', '4 m'], ['Πόσα μέτρα είναι;', '4 km'], ['Πόσα μέτρα είναι;', '4 cm'], ['Πόσα τετραγωνικά μέτρα είναι;', '4 m'], ['Σε 5 μέτρα απόσταση, πόσα εκατοστά είναι;', '4 m'], ['Να βρείτε το x.', '4 m']]) assert.equal(reads(ask, said), null, `${ask} ${said}`);
+  assert.deepEqual(readNumbers('30°, 45°, 105°', unitsAsked({ ask: 'Να τις βρείτε σε μοίρες.' })), [30, 45, 105]);
+  assert.deepEqual(readNumbers('30 μοίρες 45 μοίρες', unitsAsked({ ask: 'Να τις βρείτε σε μοίρες.' })), [30, 45]);
+  assert.equal(reads('Να βρείτε την ταχύτητα.', '12 m/s', 'm/s'), 12);
+});
+
 test('reading numbers and intervals the way students write them', () => {
   for (const [t, v] of [['3/2', 1.5], ['0,75', 0.75], ['x = -3', -3], ['√3/2', Math.sqrt(3) / 2], ['2π', 2 * Math.PI], ['ln2', Math.LN2], ['e^2', Math.E ** 2], ['e + 0,5', Math.E + 0.5], ['−4', -4], ['1/e', 1 / Math.E]] as const) {
     const got = readNumber(t);
     assert.ok(got !== null && Math.abs(got - v) < 1e-9, `${t} → ${got}`);
   }
-  assert.equal(readNumber('12 m/s', 'm/s'), 12);
+  assert.equal(readNumber('12 m/s', ['m/s']), 12);
   assert.equal(readNumber('περίπου τρία'), null);
   assert.equal(readNumber('x+1'), null);
   assert.equal(sameNumber('0,33', 1 / 3), true);
