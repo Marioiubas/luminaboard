@@ -499,6 +499,27 @@ export const LABS: LabInfo[] = [
     words: /πληθωρισμ|ανεργι|δεικτ\S* τιμων|inflation|unemployment/,
   },
   {
+    id: 'greek-verbs', area: 'classics',
+    title: { el: 'Αρχαία Ελληνικά: ρήματα', en: 'Ancient Greek: verbs' },
+    about: { el: 'Βαρύτονα, συνηρημένα, υγρόληκτα και ρήματα σε -μι: όλοι οι χρόνοι, οι εγκλίσεις και οι φωνές, με τόνους και πνεύματα.', en: 'Barytone, contracted, liquid and -μι verbs: all tenses, moods and voices, with accents and breathings.' },
+    fits: [{ grade: 'A', area: 'ancient-greek', chapter: /τυπολογικο|ρηματ|χρονοι|αοριστ/ }, { grade: 'B', area: 'ancient-greek', chapter: /τυπολογικο|ρηματ|χρονοι|αοριστ/ }, { grade: 'C', area: 'ancient-greek', chapter: /τυπολογικο|ρηματ|χρονοι|αοριστ|μετοχη|απαρεμφατο/ }],
+    words: /(αρχαι|ancient)\S*.{0,30}(ρημα|συζυγ|verb|conjug)|συνηρημεν\S* ρημα|υγροληκτ\S* ρημα|ρηματ\S* σε -?μι(?![α-ω])/,
+  },
+  {
+    id: 'greek-words', area: 'classics',
+    title: { el: 'Αρχαία Ελληνικά: ουσιαστικά, επίθετα, αντωνυμίες', en: 'Ancient Greek: nouns, adjectives, pronouns' },
+    about: { el: 'Οι τρεις κλίσεις, παραθετικά, αντωνυμίες και αριθμητικά, με τόνους και πνεύματα. Για διάβασμα ή για συμπλήρωση με έλεγχο.', en: 'The three declensions, degrees, pronouns and numerals, with accents and breathings. To read, or to fill in and check.' },
+    fits: [{ grade: 'A', area: 'ancient-greek', chapter: /τυπολογικο|ουσιαστικα|επιθετα|αντωνυμι|αριθμητικα|ονοματα/ }, { grade: 'B', area: 'ancient-greek', chapter: /τυπολογικο|ουσιαστικα|επιθετα|αντωνυμι|αριθμητικα|ονοματα/ }, { grade: 'C', area: 'ancient-greek', chapter: /τυπολογικο|ουσιαστικα|επιθετα|αντωνυμι|αριθμητικα|ονοματα/ }],
+    words: /(αρχαι|ancient)\S*.{0,30}(κλισ|ουσιαστικ|επιθετ|αντωνυμ|declen|noun|adjective)|(κλινε|κλισ)\S*.{0,20}αρχαι|αττικοκλιτ|φωνηεντοληκτ/,
+  },
+  {
+    id: 'greek-read', area: 'classics',
+    title: { el: 'Αρχαία Ελληνικά: τι τύπος είναι;', en: 'Ancient Greek: what form is it?' },
+    about: { el: 'Γράφετε έναν τύπο, με ή χωρίς τόνους, και βλέπετε σε ποιες λέξεις, πτώσεις και χρόνους μπορεί να ανήκει.', en: 'Write a form, with or without accents, and see every word, case and tense it can belong to.' },
+    fits: [{ grade: 'A', area: 'ancient-greek', chapter: /τυπολογικο/ }, { grade: 'B', area: 'ancient-greek', chapter: /τυπολογικο/ }, { grade: 'C', area: 'ancient-greek', chapter: /τυπολογικο|αδιδακτο/ }],
+    words: /(αρχαι|ancient)\S*.{0,30}(τυποσ|τυπο|αναγνωρισ|form)|αρχαια ελληνικα|ancient greek/,
+  },
+  {
     id: 'latin-turns', area: 'classics',
     title: { el: 'Λατινικά: συντακτικές μετατροπές', en: 'Latin: turning sentences' },
     about: { el: 'Παθητική σύνταξη, απαρέμφατο, απόλυτη αφαιρετική, cum, γερουνδιακό, υποθετικοί λόγοι. Με έλεγχο και βήματα.', en: 'Passive, infinitive, ablative absolute, cum, gerundive, conditionals. Checked, with steps.' },

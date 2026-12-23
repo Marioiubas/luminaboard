@@ -20,6 +20,26 @@ export const LATIN_POINTS: Record<string, string> = {
   causal: 'Οι αιτιολογικές προτάσεις', final: 'Οι τελικές προτάσεις', consecutive: 'Οι επιρρηματικές συμπερασματικές προτάσεις', temporal: 'Οι χρονικές προτάσεις', conditional: 'Οι υποθετικοί λόγοι', adversative: 'Οι εναντιωματικές προτάσεις', concessive: 'Οι παραχωρητικές προτάσεις', 'conditional-comparative': 'Οι υποθετικές παραβολικές προτάσεις', relative: 'Οι αναφορικές προτάσεις',
   'indirect-question': 'Οι πλάγιες ερωτήσεις', volitive: 'Οι βουλητικές προτάσεις', 'consecutive-noun': 'Οι ουσιαστικές συμπερασματικές προτάσεις', fear: 'Οι ενδοιαστικές προτάσεις και οι ουσιαστικές προτάσεις που εισάγονται με το quominus, το ne και το quin.', 'gerundive-attraction': 'Η γερουνδιακή έλξη και ο προσδιορισμός του σκοπού', 'pronominal-adjectives': 'Τα αντωνυμικά επίθετα.',
 };
+/** Ancient Greek: the decision names units 1–21 of one book and «all the material of the Gymnasium». Our own headings for the second, and each introduction with its line. */
+const GYMNASIUM: Record<string, string> = {
+  'nouns-12': 'Ουσιαστικά α΄ και β΄ κλίσης', 'nouns-3': 'Αφωνόληκτα, ενρινόληκτα και σιγμόληκτα της γ΄ κλίσης', adjectives: 'Επίθετα, παραθετικά και επιρρήματα', pronouns: 'Αντωνυμίες και άρθρο', verbs: 'Βαρύτονα ρήματα και εἰμί', aorist2: 'Αόριστος β΄', contracted: 'Συνηρημένα ρήματα', participles: 'Η μετοχή', infinitives: 'Το απαρέμφατο', syntax: 'Προσδιορισμοί και άλλες λειτουργίες',
+};
+const INTROS: Record<string, [starts: string, title: string]> = {
+  'intro-socrates': ['Κεφ. Δ2', 'Οι φιλοσοφικές ιδέες του Σωκράτη'], 'intro-trial': ['Κεφ. Δ3', 'Η δίκη και ο θάνατος του Σωκράτη'], 'intro-plato': ['Κεφ. Ε1', 'Ο βίος του Πλάτωνα'], 'intro-protagoras': ['Β. Η φιλοσοφική σημασία', 'Πρωταγόρας'], 'intro-republic': ['6. Οι τρεις τάξεις', 'Εισαγωγή στην Πολιτεία'],
+  'intro-cave': ['Η αλληγορία του σπηλαίου', 'Η αλληγορία του σπηλαίου'], 'intro-aristotle': ['Πότε και πού γεννήθηκε', 'Ο βίος του Αριστοτέλη'], 'intro-ethics': ['Εισαγωγή (ολόκληρη)', 'Ἠθικά Νικομάχεια'], 'intro-politics': ['Εισαγωγή (ολόκληρη)', 'Πολιτικά'],
+};
+const GREEK_GRAMMAR = '283', GREEK_UNITS = '5486', GREEK_BOOK = '2398';
+/** In the order they are shown: the unseen text, the Gymnasium, the units, the introductions. */
+export const GREEK_ORDER: string[] = ['greek/text', ...Object.keys(GYMNASIUM).map((k) => `greek/${k}`), ...Array.from({ length: 21 }, (_, i) => `${GREEK_UNITS}/${i + 1}`), ...Object.keys(INTROS).map((k) => `greek/${k}`)];
+function greekPlace(subjectId: string, ref: string, slug: string): ExamPlace | null {
+  const books = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books);
+  const own = (starts: string) => books.some((b) => b.id.startsWith(starts));
+  if (slug === 'text') return own('none:ΑΔΙΔΑΚΤΟ') ? { ref, bookId: GREEK_GRAMMAR, section: '', title: 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', chapter: null, chapterTitle: 'Αδίδακτο κείμενο' } : null;
+  if (Object.hasOwn(GYMNASIUM, slug)) return own('none:Αρχαία Ελληνική Γλώσσα') ? { ref, bookId: GREEK_GRAMMAR, section: '', title: GYMNASIUM[slug], chapter: null, chapterTitle: 'Ύλη του Γυμνασίου' } : null;
+  if (!Object.hasOwn(INTROS, slug)) return null;
+  const [starts, title] = INTROS[slug];
+  return books.some((b) => b.id === GREEK_BOOK && b.parts.some((p) => p.lines.some((l) => l.startsWith(starts)))) ? { ref, bookId: GREEK_BOOK, section: '', title, chapter: null, chapterTitle: 'Εισαγωγές' } : null;
+}
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
 const LATIN_BOOK = '2396';
 /** How a place is written: «2.6 Όριο συνάρτησης», or just its name. */
@@ -33,11 +53,15 @@ export function examPlace(subjectId: string, ref: string): ExamPlace | null {
     const named = line && SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
     return named ? { ref, bookId: LATIN_BOOK, section: '', title: line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } : null;
   }
+  if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;
   const starts = new RegExp(`^(?:(?:Παρ\\.|Κεφάλαιο)\\s*)?${section.replace(/\./g, '\\.')}(?:[.:]\\s|\\s)`);
   for (const e of SYLLABUS.entries) {
     if (e.decision !== EXAM_DECISION?.id || !e.subjects.includes(subjectId)) continue;
     for (const p of e.books.find((b) => b.id === bookId)?.parts ?? []) {
+      // This book has numbered units, each a chapter of its own.
+      const named = bookId === GREEK_UNITS && p.chapter ? /^Ενότητα (\d+) : ([\s\S]*)$/.exec(p.chapter) : null;
+      if (named && named[1] === section) return { ref, bookId, section, title: named[2].trim().replace(/\.$/, ''), chapter: p.chapter ?? null, chapterTitle: 'Οι ενότητες του Λυκείου' };
       const line = section.includes('.') ? p.lines.find((l) => starts.test(l)) : starts.test(p.heading) ? p.heading : undefined;
       if (line) return { ref, bookId, section, title: clean(line), chapter: p.chapter ?? null, chapterTitle: p.heading };
     }

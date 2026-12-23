@@ -45,6 +45,20 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Ανώτατη τιμή', 'A price ceiling', { p_P: 6 }, 'Έλλειμμα ή πλεόνασμα; Πόσες μονάδες;', 'A shortage or a surplus? How many units?'),
     s('Μειώνεται η προσφορά', 'Supply falls', { p_sS: -25 }, 'Προς τα πού κινείται το σημείο ισορροπίας;', 'Which way does the equilibrium point move?'),
   ],
+  'greek-words': [
+    s('Βασιλεύς: από πού βγαίνει το -έως;', 'βασιλεύς: where does -έως come from?', { word: 'n:βασιλεύς', way: 'fill' }, 'Σε ποιες πτώσεις το α της κατάληξης είναι μακρό;', 'In which cases is the α of the ending long?'),
+    s('Πᾶς, πᾶσα, πᾶν', 'πᾶς, πᾶσα, πᾶν', { word: 'a:πᾶς' }, 'Πού τονίζεται η γενική πληθυντικού σε κάθε γένος;', 'Where is the accent of the genitive plural in each gender?'),
+    s('Ανώμαλα παραθετικά', 'Irregular degrees', { word: 'a:ἀγαθός', degree: 'comp' }, 'Ποιοι τύποι του συγκριτικού έχουν και δεύτερη, συνηρημένη μορφή;', 'Which forms of the comparative have a second, contracted shape?'),
+  ],
+  'greek-verbs': [
+    s('Συνηρημένο σε -έω', 'A contracted verb in -έω', { verb: 'ποιέω -ῶ', mood: 'opt' }, 'Ποιες δύο μορφές έχει ο ενικός της ευκτικής;', 'Which two shapes does the singular of the optative have?'),
+    s('Μετοχή παθητικού αορίστου', 'The aorist passive participle', { verb: 'λύω', mood: 'ptc', tense: 'aor', voice: 'pass' }, 'Κατά ποια κλίση πάει το θηλυκό;', 'Which declension does the feminine follow?'),
+    s('Συμπληρώστε το δίδωμι', 'Fill in δίδωμι', { verb: 'δίδωμι', way: 'fill' }, 'Πού βραχύνεται το θέμα του ενεστώτα;', 'Where does the present stem become short?'),
+  ],
+  'greek-read': [
+    s('Μέλλοντας ή υποτακτική;', 'Future or subjunctive?', { form: 'λύσω' }, 'Τι σε μια πρόταση θα έδειχνε ποιο από τα δύο είναι;', 'What in a sentence would show which of the two it is?'),
+    s('Μόνο ο τόνος αλλάζει', 'Only the accent differs', { form: 'βουλευσαι' }, 'Πόσοι διαφορετικοί τύποι έχουν αυτά τα γράμματα;', 'How many different forms have these letters?'),
+  ],
   'latin-words': [
     s('Μια λέξη της γ΄ κλίσης', 'A third-declension noun', { word: 'n:rex', way: 'fill' }, 'Ποιες πτώσεις έχουν τον ίδιο τύπο;', 'Which cases share a form?'),
     s('Παραθετικά με άλλο θέμα', 'Irregular degrees', { word: 'a:bonus', degree: 'comp' }, 'Σε τι διαφέρει η κλίση του συγκριτικού από του θετικού;', 'How does the comparative decline differently from the positive?'),

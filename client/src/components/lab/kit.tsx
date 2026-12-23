@@ -694,7 +694,7 @@ export const TextField: React.FC<{ label: string; value: string; onChange: (s: s
         {rows ? (
           <textarea rows={rows} value={value} maxLength={max} placeholder={placeholder} spellCheck={false} aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} py-2`} />
         ) : (
-          <input value={value} maxLength={max} placeholder={placeholder} spellCheck={false} autoCapitalize="off" aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} h-9`} />
+          <input type="text" value={value} maxLength={max} placeholder={placeholder} spellCheck={false} autoCapitalize="off" aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} h-9`} />
         )}
       </label>
       {!ok && error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}

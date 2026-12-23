@@ -30,7 +30,7 @@ export type Key =
   | { k: 'set'; v: Span[]; loose: boolean }
   | { k: 'code' }
   /** Accepted spellings for each field. With `from` it is a sentence turned round: the order is free, and the words that had to change count. */
-  | { k: 'words'; want: string[][]; from?: string }
+  | { k: 'words'; want: string[][]; from?: string; greek?: boolean }
   | { k: 'written'; criteria: Criterion[] };
 
 /** An item with its answer. `answer` and `how` are shown after handing in. */
@@ -42,7 +42,7 @@ export interface Made {
   /** The second half of the item before it: Β1α and Β1β. */
   tied?: boolean;
 }
-export interface MadeQuestion { stem?: string; code?: string; items: Made[] }
+export interface MadeQuestion { stem?: string; code?: string; reading?: { source: string; text: string }; items: Made[] }
 
 /** Makes one question. The marks of its items add up to `marks`. */
 export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion; /** How many questions it is worth in a list, when it has many of one kind. */ count?: number }
