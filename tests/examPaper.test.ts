@@ -180,7 +180,7 @@ test('the same number gives the same paper; a part alone is the part in the whol
   }
   // Different numbers give different papers, not three of them in turn.
   for (const s of SUBJECTS) assert.ok(new Set(Array.from({ length: 40 }, (_, i) => makePaper(s, i + 1)!.view.rev)).size === 40);
-  assert.equal(makePaper('C-2069', 1), null, 'no questions for this subject');
+  assert.equal(makePaper('B-2049', 1), null, 'no questions for this subject');
   assert.equal(makePaper('C-2355', 0), null);
   assert.equal(makePaper('C-2355', 1.5), null);
   assert.equal(makePaper('C-2355', 1, '2433/3.2'), null);

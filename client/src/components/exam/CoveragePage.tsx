@@ -23,6 +23,7 @@ const checkedByUs = (id: string): string => ({
   'C-2073': tr('The forms come from rules and were compared with an outside Latin tool. The lessons are not shown here: students open their book.'),
   'C-2062': tr('The forms come from rules. For part of the words they were compared with an outside dictionary. The taught texts come from a scholarly edition.'),
   'C-2074': tr('The literary texts were compared with Greek Wikisource. The articles are our own.'),
+  'C-2069': tr('The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.'),
 })[id] ?? '';
 
 const Mark: React.FC<{ row: CoverageRow }> = ({ row }) => !row.questions

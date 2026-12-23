@@ -4766,6 +4766,7 @@ export const el: Record<string, string> = {
   "The forms come from rules and were compared with an outside Latin tool. The lessons are not shown here: students open their book.": "Οι τύποι βγαίνουν από κανόνες και συγκρίθηκαν με ένα εξωτερικό εργαλείο για τα Λατινικά. Τα κείμενα των μαθημάτων δεν εμφανίζονται εδώ: ο μαθητής ανοίγει το βιβλίο του.",
   "The forms come from rules. For part of the words they were compared with an outside dictionary. The taught texts come from a scholarly edition.": "Οι τύποι βγαίνουν από κανόνες. Για ένα μέρος των λέξεων συγκρίθηκαν με εξωτερικό λεξικό. Τα διδαγμένα κείμενα προέρχονται από φιλολογική έκδοση.",
   "The literary texts were compared with Greek Wikisource. The articles are our own.": "Τα λογοτεχνικά κείμενα συγκρίθηκαν με την ελληνική Βικιθήκη. Τα άρθρα τα γράψαμε εμείς.",
+  "The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.": "Οι ιστορικές πηγές και οι αριθμοί των πινάκων συγκρίθηκαν λέξη προς λέξη με το σχολικό βιβλίο. Τις ερωτήσεις τις γράψαμε εμείς.",
   "No questions": "Χωρίς ερωτήσεις",
   "{n} question": "{n} ερώτηση",
   "{n} questions": "{n} ερωτήσεις",

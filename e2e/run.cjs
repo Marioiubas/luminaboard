@@ -29,6 +29,7 @@ const SCRIPTS = {
   glossa: { seconds: 10 },
   latin: { seconds: 15 },
   greek: { seconds: 15 },
+  history: { seconds: 10 },
   exam: { seconds: 25 },
   'class-exam': { seconds: 25 },
   essay: { seconds: 20 },

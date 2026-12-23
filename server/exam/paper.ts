@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { NATIONAL_EXAMS, examPaperOf } from '../../shared/curriculum/index';
 import { readNumbers, sameFormula, sameNumber, sameSet } from '../../shared/exam/answers';
-import { GREEK_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
+import { GREEK_ORDER, HISTORY_ORDER, LANGUAGE_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
@@ -12,6 +12,7 @@ import { plainLatin } from '../../shared/lang/latin';
 import { sameSentence, turnShare } from '../../shared/lang/latinTurns';
 import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './economics';
 import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
+import { HISTORY, HISTORY_EXERCISES, HISTORY_SINGLES, HISTORY_TF } from './history';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
@@ -36,10 +37,11 @@ const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLO
 const latin: Bank = { parts: LATIN, statements: LATIN_STATEMENTS, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
 const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
 const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles: LANGUAGE_SINGLES };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language };
+const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTORY_EXERCISES, singles: HISTORY_SINGLES };
+const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history };
 export const EXAM_BANKS = BANKS;
 
-const WORDS_ONLY = ['C-2073', 'C-2062'];
+const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069'];
 
 /** A paper with its answers. Stays on the server. */
 export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key: Key; answer: string; how?: string }> }
@@ -59,7 +61,9 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   bank.statements.forEach((s) => add(s.at));
   bank.singles.forEach((s) => add(s.at));
   exercisesOf(bank).forEach((m) => m.at.forEach((ref) => add(ref, m.count)));
-  const natural = (a: string, b: string) => a.startsWith('language/') ? LANGUAGE_ORDER.indexOf(a) - LANGUAGE_ORDER.indexOf(b) : GREEK_ORDER.includes(a) ? GREEK_ORDER.indexOf(a) - GREEK_ORDER.indexOf(b) : a.startsWith('latin/') ? LATIN_ORDER.indexOf(a) - LATIN_ORDER.indexOf(b) : a.localeCompare(b, 'en', { numeric: true });
+  // Places with names keep the order they have in the decision; numbered ones sort by number.
+  const order = [LANGUAGE_ORDER, GREEK_ORDER, LATIN_ORDER, HISTORY_ORDER].find((o) => [...count.keys()].some((ref) => o.includes(ref)));
+  const natural = (a: string, b: string) => (order?.includes(a) && order.includes(b) ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, 'en', { numeric: true }));
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }
 

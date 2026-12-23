@@ -73,6 +73,30 @@ const LANGUAGE: Record<string, [says: string, title: string, bookId: string, cha
   essay: ['τη διατύπωση και έκφραση δικών τους απόψεων', 'Παραγωγή κριτικού λόγου', '2380', 'Έκθεση'],
 };
 export const LANGUAGE_ORDER: string[] = Object.keys(LANGUAGE).map((k) => `language/${k}`);
+/** History: the lines of the decision, word for word, with a short name for each. */
+const HISTORY_BOOK = '2399';
+const HISTORY: Record<string, [line: string, title: string, chapter: string]> = {
+  'economy-start': ['A. Η Ελληνική Οικονομία μετά την Επανάσταση', 'Η οικονομία μετά την Επανάσταση', 'Από την αγροτική οικονομία στην αστικοποίηση'],
+  'economy-19': ['Β. Η Ελληνική Οικονομία κατά το 19ο αιώνα (Εκτός από την ενότητα 11. Το εξωελλαδικό ελληνικό κεφάλαιο)', 'Η οικονομία κατά τον 19ο αιώνα', 'Από την αγροτική οικονομία στην αστικοποίηση'],
+  'economy-20': ['Γ. Οι οικονομικές εξελίξεις κατά τον 20ό αιώνα', 'Οι οικονομικές εξελίξεις κατά τον 20ό αιώνα', 'Από την αγροτική οικονομία στην αστικοποίηση'],
+  'parties-1821': ['Α. Εξωτερικός προσανατολισμός και πελατειακές σχέσεις (1821-1843)', 'Εξωτερικός προσανατολισμός και πελατειακές σχέσεις (1821–1843)', 'Τα πολιτικά κόμματα (1821–1936)'],
+  'parties-1844': ['Β. Χειραφέτηση και Αναμόρφωση (1844-1880)', 'Χειραφέτηση και αναμόρφωση (1844–1880)', 'Τα πολιτικά κόμματα (1821–1936)'],
+  'parties-1880': ['Γ. Δικομματισμός και εκσυγχρονισμός (1880-1909)', 'Δικομματισμός και εκσυγχρονισμός (1880–1909)', 'Τα πολιτικά κόμματα (1821–1936)'],
+  'parties-1909': ['Δ. Ανανέωση-Διχασμός (1909-1922)', 'Ανανέωση – Διχασμός (1909–1922)', 'Τα πολιτικά κόμματα (1821–1936)'],
+  'parties-1923': ['Ε. Εκσυγχρονισμός και επεμβάσεις (1923-1936)', 'Εκσυγχρονισμός και επεμβάσεις (1923–1936)', 'Τα πολιτικά κόμματα (1821–1936)'],
+  'refugees-19-intro': ['Πρόσφυγες στην Ελλάδα κατά το 19ο αιώνα (Εισαγωγή)', 'Πρόσφυγες κατά τον 19ο αιώνα: εισαγωγή', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-1821': ['Α. Το προσφυγικό ζήτημα κατά την Ελληνική Επανάσταση (1821-1827)', 'Το προσφυγικό ζήτημα στην Επανάσταση (1821–1827)', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-otto': ['Γ. Η αποκατάσταση των προσφύγων κατά την περίοδο της μοναρχίας του Όθωνα (1833- 1862)', 'Η αποκατάσταση στα χρόνια του Όθωνα (1833–1862)', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-19-uprisings': ['Δ. Πρόσφυγες και αλυτρωτικά κινήματα κατά το 19ο αιώνα', 'Πρόσφυγες και αλυτρωτικά κινήματα κατά τον 19ο αιώνα', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-20-intro': ['Πρόσφυγες στην Ελλάδα κατά τον 20ό αιώνα (Εισαγωγή)', 'Πρόσφυγες κατά τον 20ό αιώνα: εισαγωγή', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-1922': ['Β. Η Μικρασιατική καταστροφή', 'Η Μικρασιατική καταστροφή', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-settling': ['Γ. Η αποκατάσταση των προσφύγων', 'Η αποκατάσταση των προσφύγων μετά το 1922', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-compensation': ['Δ. Η αποζημίωση των ανταλλαξίμων και η Ελληνοτουρκική προσέγγιση', 'Η αποζημίωση των ανταλλαξίμων και η ελληνοτουρκική προσέγγιση', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  'refugees-integration': ['Ε. Η ένταξη των προσφύγων στην Ελλάδα', 'Η ένταξη των προσφύγων στην Ελλάδα', 'Το προσφυγικό ζήτημα (1821–1930)'],
+  crete: ['Ε. Η περίοδος της αυτονομίας και η ένωση της Κρήτης με την Ελλάδα', 'Η αυτονομία και η ένωση της Κρήτης με την Ελλάδα', 'Το Κρητικό ζήτημα'],
+  pontus: ['Δ. Ο Παρευξείνιος Ελληνισμός το 19ο και 20ό αιώνα.', 'Ο παρευξείνιος ελληνισμός τον 19ο και τον 20ό αιώνα', 'Παρευξείνιος ελληνισμός'],
+};
+export const HISTORY_ORDER: string[] = Object.keys(HISTORY).map((k) => `history/${k}`);
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
 const LATIN_BOOK = '2396';
 /** How a place is written: «2.6 Όριο συνάρτησης», or just its name. */
@@ -103,6 +127,12 @@ function find(subjectId: string, ref: string): Found | null {
     const [says, title, book, chapterTitle] = LANGUAGE[section];
     const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.notes?.some((l) => l.includes(says)));
     return named ? { line: says, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
+  }
+  if (bookId === 'history') {
+    if (!Object.hasOwn(HISTORY, section ?? '')) return null;
+    const [line, title, chapterTitle] = HISTORY[section];
+    const named = SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.id === HISTORY_BOOK && b.parts.some((p) => p.lines.includes(line))));
+    return named ? { line, place: { ref, bookId: HISTORY_BOOK, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;

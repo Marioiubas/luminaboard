@@ -51,7 +51,7 @@ const keysOf = (subject, seed, scope) => JSON.parse(execFileSync(process.execPat
   await p.locator('[data-exam-link]').click();
   await p.waitForSelector('[data-start]');
   check('the books tab leads to the exam page', (await p.locator('h1').first().textContent()).includes('Πανελλαδικές'));
-  check('nine subjects can be chosen', (await p.locator('[data-subject]').count()) === 9);
+  check('ten subjects can be chosen', (await p.locator('[data-subject]').count()) === 10);
   await p.screenshot({ path: path.join(OUT, '1-choose.png') });
 
   // A part of economics, all right.
