@@ -72,7 +72,7 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
             <span className="mt-1 block text-xs font-normal text-slate-500">{tr('The same number gives everyone the same paper.')}</span>
           </label>
         </div>
-        {!hasWhole(row) && <p className="text-sm text-slate-600" data-missing-parts>{tr('Only parts {parts}. The others ask about the texts you are taught, and the app has no questions on those.', { parts: row.parts.join(', ') })}</p>}
+        {!hasWhole(row) && <p className="text-sm text-slate-600" data-missing-parts>{tr('Only parts {parts}. The app has no questions for the others.', { parts: row.parts.join(', ') })}</p>}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} data-timed className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
           {minutes ? tr('With a clock: {n} minutes', { n: minutes }) : tr('With a clock')}

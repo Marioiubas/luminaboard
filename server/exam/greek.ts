@@ -1,12 +1,12 @@
 /**
  * Αρχαία Ελληνικά Γ΄ (εξετάσεις 2027): Θέμα Γ, the unseen text, and practice on each unit of grammar and
- * syntax the decision names. Parts Α and Β ask about the taught texts; for those there are only statements
- * on the introductions. Forms come from the rules in shared/lang/greek.ts.
+ * syntax the decision names. Parts Α and Β, on the taught texts, are in greekTaught.ts; the paper has no Δ. Forms come from the rules in shared/lang/greek.ts.
  */
 import { CASES, GENDERS, MOODS, PERSONS, TENSES, VOICES, conjugate, declineAdjective, declineNoun, declineParticiple, degree, infinitive, participles, type Adjective, type Case, type Gender, type Mood, type Noun, type Tense, type Verb, type Voice } from '../../shared/lang/greek';
 import { ADJECTIVES, NOUNS, PRONOUNS, VERBS } from '../../shared/lang/greekWords';
 import { bare, plainGreek, shown } from '../../shared/lang/greekAccent';
 import { PASSAGES, type FormAsk, type GreekRole, type Passage } from './greekTexts';
+import { INTRO_TF, TAUGHT_EXERCISES, TAUGHT_SINGLES, TAUGHT_TF, taughtParts } from './greekTaught';
 import { S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 const unit = (n: number) => `5486/${n}`;
@@ -159,7 +159,6 @@ const partG = (p: Passage): Maker => ({
     items: [translation(p), meaning(p), forms(`Για κάθε λέξη του κειμένου να γράψετε τον τύπο που ζητείται, με τα πνεύματα και τους τόνους του.`, 10, r.mix(p.forms).slice(0, 10).map(askForm)), roles(r, p, 6), { ...truth(r, p.claims.map((x) => S(x.at, x.right, x.text, x.why)), 4, 4, 'Να χαρακτηρίσετε τις προτάσεις για τη σύνταξη του κειμένου ως Σωστές ή Λανθασμένες.'), tied: true }],
   }),
 });
-export const GREEK: { Γ: Maker[] } = { Γ: PASSAGES.map(partG) };
 
 /* ---------- One question on one point of syntax ---------- */
 
@@ -218,16 +217,18 @@ function kindChoice(r: Rand, k: Kind): Made {
 }
 type Single = { at: string; make: (r: Rand) => MadeQuestion };
 export const GREEK_SINGLES: Single[] = [
+  ...TAUGHT_SINGLES,
   ...[...OWN, ...inText].map((x): Single => ({ at: x.at, make: (r) => ({ items: [roleChoice(r, x)] }) })),
   ...KINDS.map((k): Single => ({ at: k.at, make: (r) => ({ items: [kindChoice(r, k)] }) })),
   ...DIRECT.map((d): Single => ({ at: unit(15), make: (r) => ({ items: [choice(r, { at: unit(15), marks: 2, ask: `«${d.s}» ${DIRECT_ASK}`, options: d.options, how: d.how })] }) })),
 ];
-export const GREEK_EXERCISES: Maker[] = [...Object.keys(GREEK_FORMS).map(drill), { id: 'greek-text', marks: 30, at: ['greek/text'], count: PASSAGES.length, make: (r) => { const p = r.pick(PASSAGES); return { ...reading(p), items: [translation(p), meaning(p)] }; } }];
+export const GREEK_EXERCISES: Maker[] = [...TAUGHT_EXERCISES, ...Object.keys(GREEK_FORMS).map(drill), { id: 'greek-text', marks: 30, at: ['greek/text'], count: PASSAGES.length, make: (r) => { const p = r.pick(PASSAGES); return { ...reading(p), items: [translation(p), meaning(p)] }; } }];
 export const GREEK_ROLE_COUNT = inText.length;
 
 /* ---------- Statements ---------- */
 
 export const GREEK_TF: Statement[] = [
+  ...TAUGHT_TF, ...INTRO_TF,
   S('5486/1', true, 'Η γενική κατηγορηματική συνοδεύει συνήθως τα ρήματα εἰμί και γίγνομαι.', 'Δείχνει κτήση, σύνολο, ύλη, ιδιότητα, αξία ή καταγωγή.'),
   S('5486/1', false, 'Το επιρρηματικό κατηγορούμενο συνοδεύει μόνο το ρήμα εἰμί.', 'Συνοδεύει κυρίως ρήματα που δείχνουν κίνηση και μεταφράζεται με επίρρημα.'),
   S('5486/1', true, 'Το προληπτικό κατηγορούμενο δείχνει ιδιότητα που αποκτά το υποκείμενο μετά την ενέργεια του ρήματος.', 'Συνοδεύει ρήματα όπως αὐξάνομαι, τρέφομαι, αἴρομαι.'),
@@ -334,3 +335,7 @@ export const GREEK_TF: Statement[] = [
   S('greek/intro-politics', true, 'Τα Πολιτικά του Αριστοτέλη έχουν οκτώ βιβλία.', 'Εξετάζουν την πόλη, τα πολιτεύματα και την άριστη πολιτεία.'),
   S('greek/intro-politics', false, 'Για τον Αριστοτέλη η πόλη είναι τεχνητό κατασκεύασμα και όχι φυσικό.', 'Θεωρεί ότι η πόλη υπάρχει από τη φύση και ότι ο άνθρωπος είναι από τη φύση του πολιτικό ζώο.'),
 ];
+
+/* ---------- The paper ---------- */
+
+export const GREEK: { Α: Maker[]; Β: Maker[]; Γ: Maker[] } = { ...taughtParts(GREEK_TF.filter((s) => s.at.startsWith('greek/intro-'))), Γ: PASSAGES.map(partG) };

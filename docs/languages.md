@@ -9,11 +9,11 @@ Phases 35a and 35b of [the roadmap](roadmap-lykeio.md). Every form comes from a 
 | Where | What |
 |---|---|
 | Laboratory, "Ancient languages" | nouns, adjectives and pronouns (with degrees and adverbs) · verbs (all tenses and moods, infinitives, participles, gerund, supine) · what a written form can be · turning sentences |
-| Exam studio, Λατινικά Γ΄ | parts Γ (grammar) and Δ (syntax), 30 marks each, and exercises for each point of the decision |
+| Exam studio, Λατινικά Γ΄ | a whole paper: Α (translation, 20), Β (introduction 10, etymology 10), Γ (grammar) and Δ (syntax), 30 marks each; exercises for each point of the decision, the introduction and lessons XVI–L |
 
 Tables can be read or filled in. The laboratory screens are ordinary experiments: they go on the board, the class can follow, links and ready set-ups work, and the pickers can be set by voice.
 
-**What is missing, and said on screen:** parts Α (translation) and Β (comprehension). They ask about the taught texts, and we have not written questions on them.
+**The lessons are not shown.** Their Latin and their translations belong to the school book, so part Α names a lesson and the student opens the book; a person marks the translation. Questions on lessons are in our own words (`server/exam/latinTexts.ts`).
 
 ## Where things are
 
@@ -44,9 +44,9 @@ Tables can be read or filled in. The laboratory screens are ordinary experiments
 | Where | What |
 |---|---|
 | Laboratory, "Ancient languages" | nouns, adjectives, pronouns and numerals (with degrees and adverbs) · verbs (barytone, contracted, liquid, -μι, irregular: all tenses, moods, voices, infinitives, participles) · what a written form can be |
-| Exam studio, Αρχαία Ελληνικά Γ΄ | part Γ (unseen text, 50 marks) on ten passages, and exercises for each heading of the Gymnasium's material, each of the 21 units and each introduction |
+| Exam studio, Αρχαία Ελληνικά Γ΄ | a whole paper: Α (10) and Β (40) on one of the 19 taught texts, Γ (unseen text, 50) on ten passages; exercises for each taught text, each heading of the Gymnasium's material, each of the 21 units and each introduction |
 
-**What is missing, and said on screen:** parts Α and Β, on the taught texts.
+**Taught texts.** The Greek is ancient, so it is shown (`greekTaughtTexts.ts`: Perseus, with the readings of the school edition). The questions are ours: agrees with the text or not, what a word refers to, open questions with what a full answer says, a parallel passage (another taught text), author and work, kindred words, meanings (`greekTaughtA.ts`, `greekTaughtB.ts`, `greekTaught.ts`). The official paper has no part Δ, so a whole paper has three. A test checks that every quoted word is in its text. The translations in the school's file are copyrighted: do not copy them.
 
 Everything is written with accents and breathings. Where a student types, six buttons put them on the letter before the cursor, because phones have no key for most of them.
 

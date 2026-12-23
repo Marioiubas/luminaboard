@@ -15,9 +15,9 @@
 - The page gets the questions only. `POST /api/exam/mark` makes the paper again, checks that its `rev` is still the one the
   student saw, and marks it. After a new version of the questions an old paper is refused, not marked wrongly.
 
-**Latin** has parts Γ and Δ only (30 marks each): parts Α and Β ask about the taught texts and we have no questions on them. The page says so and offers no whole paper. See [languages.md](languages.md).
+**Latin** has a whole paper: Α 20, Β 20, Γ 30, Δ 30. Part Α does not show the lesson: the student opens the book. See [languages.md](languages.md).
 
-**Ancient Greek** has part Γ only (50 marks: translation 20, comprehension 10, forms 10, syntax 10) on ten passages. Parts Α and Β ask about the taught texts and are missing, which the page says.
+**Ancient Greek** has a whole paper of three parts, like the official one: Α 10 and Β 40 on one taught text (folded the second time), Γ 50 on an unseen text (translation 20, comprehension 10, forms 10, syntax 10).
 
 **Νεοελληνική Γλώσσα και Λογοτεχνία** has a whole paper; all but 5 marks are for a person: [essays.md](essays.md).
 

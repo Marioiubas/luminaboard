@@ -11,6 +11,8 @@ import { ADJECTIVES, NOUNS, PRONOUNS, VERBS } from '../shared/lang/greekWords';
 import { GREEK_FORMS, GREEK_SINGLES, GREEK_TF, askForm, sentenceOf } from '../server/exam/greek';
 import { PASSAGES } from '../server/exam/greekTexts';
 import { Rand } from '../server/exam/kit';
+import { PARALLELS, TAUGHT } from '../server/exam/greekTaught';
+import { TAUGHT_TEXTS } from '../server/exam/greekTaughtTexts';
 import { examParts, examSections, isScope, makePaper, markPaper, type ExamPaperMade } from '../server/exam/paper';
 
 const GREEK = 'C-2062';
@@ -146,9 +148,44 @@ test('the texts: marks add up, each asked word is in its text, each form exists'
 const rightAnswers = (p: ExamPaperMade): ExamAnswers =>
   Object.fromEntries(Object.entries(p.keys).map(([id, { key }]) => [id, key.k === 'choice' ? key.right : key.k === 'truth' ? key.right.map(Number) : key.k === 'match' ? key.right : key.k === 'words' ? key.want.map((w) => w[0]).join('\n') : '']));
 
+test('the whole paper: Α 10, Β 40, Γ 50, and no Δ; one taught text for Α and Β', () => {
+  assert.deepEqual(examParts(GREEK), ['Α', 'Β', 'Γ']);
+  assert.ok(isScope(GREEK, 'full') && isScope(GREEK, 'greek/t14') && !isScope(GREEK, 'Δ') && !isScope(GREEK, 'greek/t19'));
+  assert.equal(makePaper(GREEK, 1, 'Δ'), null);
+  const texts = new Set<string>();
+  for (let seed = 1; seed <= 120; seed++) {
+    const p = makePaper(GREEK, seed)!, [a, b, c] = p.view.questions;
+    assert.deepEqual([p.view.marks, p.view.minutes, p.view.questions.map((q) => q.marks)], [100, 180, [10, 40, 50]]);
+    assert.deepEqual([...a.items, ...b.items].map((i) => [i.id, i.marks]), [['Α1α', 6], ['Α1β', 4], ['Β1', 10], ['Β2', 10], ['Β3', 10], ['Β4α', 5], ['Β4β', 5]]);
+    assert.ok(a.reading && b.reading!.text === a.reading.text && c.reading!.text !== a.reading.text);
+    assert.deepEqual(makePaper(GREEK, seed, 'Β')!.view.questions[0], b);
+    texts.add(a.reading.text);
+    for (const i of [...a.items, ...b.items]) if (i.kind === 'match') assert.equal(new Set(i.right).size, i.right!.length, i.id);
+    const res = markPaper(p, rightAnswers(p));
+    assert.equal(res.got + res.hand, 100);
+  }
+  assert.equal(texts.size, TAUGHT.length);
+});
+
+test('the taught texts: every word, phrase and quotation is in the text it is about', () => {
+  const low = (s: string) => s.normalize('NFC').toLocaleLowerCase('el');
+  const quoted = (s: string) => [...s.matchAll(/«([^»]+)»/g)].flatMap((m) => m[1].split('…')).map((x) => low(x.trim())).filter((x) => /[\u1f00-\u1fff]/.test(x));
+  for (const u of TAUGHT) {
+    const text = low(TAUGHT_TEXTS[u.n]), words = text.split(/[^\p{L}\p{M}’]+/u);
+    for (const [w] of [...u.kin, ...u.sense]) assert.ok(words.includes(low(w)), `${u.n} ${w}`);
+    for (const [w, phrase] of u.refs) assert.ok(text.includes(low(phrase)) && low(phrase).includes(low(w)), `${u.n} ${phrase}`);
+    for (const q of [...u.claims.flatMap((c) => quoted(c[2])), ...u.open.flatMap((o) => [o.ask, ...o.points.map((x) => x[0])].flatMap(quoted))]) assert.ok(text.includes(q), `${u.n} ${q}`);
+    for (const o of u.open) assert.equal(o.points.reduce((s, x) => s + x[1], 0), 10, o.ask);
+    for (const list of [u.kin, u.sense]) assert.ok(list.length >= 5 && new Set(list.map((x) => x[1])).size === list.length, `${u.n}`);
+    assert.ok(u.claims.filter((c) => c[0]).length >= 3 && u.claims.filter((c) => !c[0]).length >= 2, `${u.n}`);
+  }
+  for (const p of PARALLELS) {
+    assert.ok(low(TAUGHT_TEXTS[p.with]).includes(low(p.words)) && p.of !== p.with, `${p.of} ${p.with}`);
+    assert.equal(p.points.reduce((s, x) => s + x[1], 0), 10, p.ask);
+  }
+});
+
 test('Θέμα Γ: fifty marks, the text on the paper, the answers not', () => {
-  assert.deepEqual(examParts(GREEK), ['Γ']);
-  assert.equal(makePaper(GREEK, 1), null);
   const texts = new Set<string>();
   for (let seed = 1; seed <= 120; seed++) {
     const p = makePaper(GREEK, seed, 'Γ')!, [q] = p.view.questions;
@@ -184,6 +221,6 @@ test('form drills give answers, statements have two sides, choices have four dif
   }
   assert.equal(new Set(GREEK_TF.map((s) => s.text)).size, GREEK_TF.length);
   for (const at of new Set(GREEK_TF.map((s) => s.at))) assert.ok([true, false].every((x) => GREEK_TF.some((s) => s.at === at && s.right === x)), at);
-  for (const [i, s] of GREEK_SINGLES.entries()) { const [m] = s.make(new Rand(i + 1)).items; assert.equal(new Set(m.item.options).size, 4, m.item.ask); }
+  for (const [i, s] of GREEK_SINGLES.entries()) { const [m] = s.make(new Rand(i + 1)).items; if (m.item.kind === 'choice') assert.equal(new Set(m.item.options).size, 4, m.item.ask); }
   assert.ok(PRONOUNS.length > 10);
 });

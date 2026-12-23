@@ -22,9 +22,8 @@ A line with a question is not a line fully taught: the number tells how thin it 
   Until then the page says that no teacher has read them. Today that is true for every subject.
 
 ## The rule for new content
-Look here first. A new subject, or more questions where there are already many, comes after the gaps: today Ιστορία (none), the taught texts of
-Αρχαία and Λατινικά, comparing two texts in Γλώσσα, and all exams inside the school. Μαθηματικά, Φυσική, Χημεία, Βιολογία, Οικονομία and
-Πληροφορική have questions on every examined section; `tests/coverage.test.ts` fails if one is lost.
+Look here first. A new subject, or more questions where there are already many, comes after the gaps: today Ιστορία (none), comparing two texts in
+Γλώσσα, and all exams inside the school. Μαθηματικά, Φυσική, Χημεία, Βιολογία, Οικονομία, Πληροφορική, Αρχαία and Λατινικά have questions on every examined section; `tests/coverage.test.ts` fails if one is lost.
 
 A question goes on a line only if it asks what that section teaches. An introduction gets questions on what the introduction says.
 

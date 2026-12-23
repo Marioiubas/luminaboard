@@ -8,39 +8,60 @@ const clean = (s: string) => s.replace(/^(?:Παρ\.|Κεφάλαιο)\s*/i, '')
 
 /** Latin has no numbered paragraphs: the decision names each point of grammar. In its order; `latin/bos` is a place. */
 export const LATIN_POINTS: Record<string, string> = {
-  'pass-present': 'Η οριστική του παθητικού ενεστώτα της γ΄ συζυγίας', deponents: 'Τα αποθετικά ρήματα της γ΄ συζυγίας', 'pass-future': 'Η οριστική του παθητικού μέλλοντα της γ΄ και δ΄ συζυγίας', fio: 'Το ρήμα fio', 'pass-imperfect': 'Η οριστική του παθητικού παρατατικού και των αποθετικών ρημάτων',
-  'participle-perfect': 'Η μετοχή του παθητικού παρακειμένου', cause: 'Το εξωτερικό και το εσωτερικό αναγκαστικό αίτιο', 'infinitive-perfect': 'Το απαρέμφατο του ενεργητικού παρακειμένου', quidam: 'Η αόριστη αντωνυμία quidam, quaedam, quiddam (ουσιαστική) και quoddam (επιθετική)', 'acc-infinitive': 'Το ειδικό απαρέμφατο', bos: 'Το ουσιαστικό bos',
-  'pass-perfect': 'Οι συντελεσμένοι χρόνοι της παθητικής φωνής', 'infinitive-perfect-passive': 'Το απαρέμφατο του παθητικού παρακειμένου', quality: 'Η γενική και η αφαιρετική της ιδιότητας', 'ablative-absolute': 'Η απόλυτη αφαιρετική', 'participle-present': 'Η μετοχή του ενεστώτα', 'participle-future': 'Η μετοχή του μέλλοντα', 'participle-use': 'Η χρήση της μετοχής',
-  'infinitive-future': 'Το απαρέμφατο του μέλλοντα', dum: 'Ο σύνδεσμος dum + οριστ. του ενεστώτα',
-  'subjunctive-present': 'Η υποτακτική του ενεργητικού ενεστώτα', 'subjunctive-present-passive': 'Η υποτακτική του παθητικού ενεστώτα', 'subjunctive-imperfect': 'Η υποτακτική του ενεργητικού και παθητικού παρατατικού', sequence: 'Η ακολουθία των χρόνων', 'subjunctive-perfect': 'Η υποτακτική του ενεργητικού παρακειμένου', 'subjunctive-perfect-passive': 'Η υποτακτική του παθητικού παρακειμένου', 'subjunctive-pluperfect': 'Η υποτακτική του ενεργητικού υπερσυντελίκου', 'subjunctive-pluperfect-passive': 'Η υποτακτική του παθητικού υπερσυντελίκου',
-  'cum-historic': 'Ο ιστορικός και ο χρονικός cum', quod: 'Προτάσεις ουσιαστικές με το quod', 'imperative-active': 'Η προστακτική του ενεργητικού ενεστώτα', 'imperative-passive': 'Η προστακτική του παθητικού ενεστώτα και μέλλοντα', prohibition: 'Η απαγόρευση',
-  degrees: 'Τα παραθετικά των επιθέτων', 'degrees-er-lis': 'Ο υπερθετικός των επιθέτων σε -er και-lis', 'degrees-periphrastic': 'Περιφραστικός σχηματισμός των παραθετικών', adverbs: 'Ο σχηματισμός των επιρρημάτων', 'adverb-degrees': 'Τα παραθετικά των επιρρημάτων', 'second-term': 'Ο β΄ όρος της σύγκρισης', 'degrees-irregular': '«Ανώμαλα» παραθετικά',
+  'second-year': 'Η ύλη που έχει διδαχθεί στη Β΄ ΓΕ.Λ.',
+  'pass-present': 'Η οριστική του παθητικού ενεστώτα της γ΄ συζυγίας', 'infinitive-pass-present': 'Το απαρέμφατο του παθητικού ενεστώτα της γ΄ συζυγίας', deponents: 'Τα αποθετικά ρήματα της γ΄ συζυγίας', 'pass-future': 'Η οριστική του παθητικού μέλλοντα της γ΄ και δ΄ συζυγίας', fio: 'Το ρήμα fio', 'pass-imperfect': 'Η οριστική του παθητικού παρατατικού και των αποθετικών ρημάτων',
+  'participle-perfect': 'Η μετοχή του παθητικού παρακειμένου', 'do-compounds': 'Τα σύνθετα του do', cause: 'Το εξωτερικό και το εσωτερικό αναγκαστικό αίτιο', 'infinitive-perfect': 'Το απαρέμφατο του ενεργητικού παρακειμένου', quidam: 'Η αόριστη αντωνυμία quidam, quaedam, quiddam (ουσιαστική) και quoddam (επιθετική)', 'acc-infinitive': 'Το ειδικό απαρέμφατο', bos: 'Το ουσιαστικό bos',
+  'pass-perfect': 'Οι συντελεσμένοι χρόνοι της παθητικής φωνής', 'infinitive-perfect-passive': 'Το απαρέμφατο του παθητικού παρακειμένου', superlative: 'Ο υπερθετικός των επιθέτων', quality: 'Η γενική και η αφαιρετική της ιδιότητας', 'ablative-absolute': 'Η απόλυτη αφαιρετική', 'cado-caedo': 'Τα ρήματα cado και caedo και τα σύνθετά τους', 'participle-present': 'Η μετοχή του ενεστώτα', 'participle-present-deponent': 'Η μετοχή του ενεστώτα των αποθετικών ρημάτων', 'participle-future': 'Η μετοχή του μέλλοντα', 'participle-future-deponent': 'Η μετοχή του μέλλοντα των αποθετικών ρημάτων', 'participle-use': 'Η χρήση της μετοχής', 'periphrastic-active': 'Η ενεργητική περιφραστική συζυγία',
+  'infinitive-future': 'Το απαρέμφατο του μέλλοντα', 'mihi-nomen': 'Η έκφραση est mihi nomen', dum: 'Ο σύνδεσμος dum + οριστ. του ενεστώτα',
+  'subjunctive-present': 'Η υποτακτική του ενεργητικού ενεστώτα', 'subjunctive-present-passive': 'Η υποτακτική του παθητικού ενεστώτα', 'subjunctive-use': 'Η χρήση της υποτακτικής', 'subjunctive-imperfect': 'Η υποτακτική του ενεργητικού και παθητικού παρατατικού', sequence: 'Η ακολουθία των χρόνων', 'subjunctive-perfect': 'Η υποτακτική του ενεργητικού παρακειμένου', 'subjunctive-perfect-passive': 'Η υποτακτική του παθητικού παρακειμένου', 'subjunctive-pluperfect': 'Η υποτακτική του ενεργητικού υπερσυντελίκου', 'subjunctive-pluperfect-passive': 'Η υποτακτική του παθητικού υπερσυντελίκου',
+  'cum-historic': 'Ο ιστορικός και ο χρονικός cum', quod: 'Προτάσεις ουσιαστικές με το quod', 'imperative-active': 'Η προστακτική του ενεργητικού ενεστώτα', 'imperative-future': 'Η προστακτική του ενεργητικού μέλλοντα', 'imperative-passive': 'Η προστακτική του παθητικού ενεστώτα και μέλλοντα', prohibition: 'Η απαγόρευση', 'imperative-use': 'Παρατηρήσεις για τη χρήση της προστακτικής',
+  degrees: 'Τα παραθετικά των επιθέτων', 'degrees-er-lis': 'Ο υπερθετικός των επιθέτων σε -er και-lis', 'degrees-periphrastic': 'Περιφραστικός σχηματισμός των παραθετικών', adverbs: 'Ο σχηματισμός των επιρρημάτων', 'adverb-degrees': 'Τα παραθετικά των επιρρημάτων', 'second-term': 'Ο β΄ όρος της σύγκρισης', 'degrees-irregular': '«Ανώμαλα» παραθετικά', 'maior-natu': 'Οι εκφράσεις maior natu και minor natu', 'comparative-absolute': 'Παρατηρήσεις για τη χρήση του συγκριτικού (απόλυτη σύγκριση)', 'no-indicative': 'Η απουσία της οριστικής στον πλάγιο λόγο',
   place: 'Ο προσδιορισμός του τόπου', time: 'Ο προσδιορισμός του χρόνου', eo: 'Το ρήμα eo, ii(ivi), itum, ire', genitive: 'Οι χρήσεις της γενικής', dative: 'Οι χρήσεις της δοτικής', ablative: 'Οι χρήσεις της αφαιρετικής',
-  gerund: 'Το γερούνδιο', gerundive: 'Το γερουνδιακό', 'periphrastic-passive': 'Η παθητική περιφραστική συζυγία', 'gerundive-agent': 'Το ποιητικό αίτιο του γερουνδιακού', supine: 'Το σουπίνο',
-  causal: 'Οι αιτιολογικές προτάσεις', final: 'Οι τελικές προτάσεις', consecutive: 'Οι επιρρηματικές συμπερασματικές προτάσεις', temporal: 'Οι χρονικές προτάσεις', conditional: 'Οι υποθετικοί λόγοι', adversative: 'Οι εναντιωματικές προτάσεις', concessive: 'Οι παραχωρητικές προτάσεις', 'conditional-comparative': 'Οι υποθετικές παραβολικές προτάσεις', relative: 'Οι αναφορικές προτάσεις',
-  'indirect-question': 'Οι πλάγιες ερωτήσεις', volitive: 'Οι βουλητικές προτάσεις', 'consecutive-noun': 'Οι ουσιαστικές συμπερασματικές προτάσεις', fear: 'Οι ενδοιαστικές προτάσεις και οι ουσιαστικές προτάσεις που εισάγονται με το quominus, το ne και το quin.', 'gerundive-attraction': 'Η γερουνδιακή έλξη και ο προσδιορισμός του σκοπού', 'pronominal-adjectives': 'Τα αντωνυμικά επίθετα.',
+  gerund: 'Το γερούνδιο', gerundive: 'Το γερουνδιακό', 'periphrastic-passive': 'Η παθητική περιφραστική συζυγία', 'gerundive-agent': 'Το ποιητικό αίτιο του γερουνδιακού', supine: 'Το σουπίνο', purpose: 'Ο προσδιορισμός του σκοπού',
+  causal: 'Οι αιτιολογικές προτάσεις', final: 'Οι τελικές προτάσεις', consecutive: 'Οι επιρρηματικές συμπερασματικές προτάσεις', temporal: 'Οι χρονικές προτάσεις', 'cum-uses': 'Χρήσεις του συνδέσμου cum', conditional: 'Οι υποθετικοί λόγοι', adversative: 'Οι εναντιωματικές προτάσεις', concessive: 'Οι παραχωρητικές προτάσεις', comparative: 'Οι παραβολικές προτάσεις', 'conditional-comparative': 'Οι υποθετικές παραβολικές προτάσεις', relative: 'Οι αναφορικές προτάσεις',
+  'direct-question': 'Οι ευθείες ερωτήσεις', 'indirect-question': 'Οι πλάγιες ερωτήσεις', volitive: 'Οι βουλητικές προτάσεις', 'consecutive-noun': 'Οι ουσιαστικές συμπερασματικές προτάσεις', fear: 'Οι ενδοιαστικές προτάσεις και οι ουσιαστικές προτάσεις που εισάγονται με το quominus, το ne και το quin.', 'sequence-review': 'Ακολουθία των χρόνων', 'ut-uses': 'Ανακεφαλαίωση των χρήσεων του συνδέσμου ut', 'indirect-speech': 'Ο πλάγιος λόγος', 'gerundive-attraction': 'Η γερουνδιακή έλξη και ο προσδιορισμός του σκοπού', 'pronominal-adjectives': 'Τα αντωνυμικά επίθετα.',
 };
+/** Two lines of the decision read almost alike: the second is a revision. */
+const LATIN_TITLES: Record<string, string> = { 'second-year': 'Κλίσεις και ενεργητική φωνή (ύλη της Β΄ Λυκείου)', 'sequence-review': 'Ακολουθία των χρόνων: ανακεφαλαίωση' };
+const LATIN_INTRO = 'Εισαγωγή: γλώσσα και λογοτεχνία', LATIN_TEXTS = 'Κείμενα';
+/** The introduction and the lessons, each with the start of its line and the book it is in. */
+const LATIN_READING: Record<string, [starts: string, title: string, bookId: string, chapterTitle: string]> = {
+  'intro-language': ['Η λατινική γλώσσα', 'Η λατινική γλώσσα', '2395', LATIN_INTRO], 'intro-birth': ['Η γένεση της ρωμαϊκής λογοτεχνίας', 'Η γένεση της ρωμαϊκής λογοτεχνίας', '2395', LATIN_INTRO], 'intro-ages': ['Εποχές της ρωμαϊκής λογοτεχνίας', 'Εποχές της ρωμαϊκής λογοτεχνίας', '2395', LATIN_INTRO],
+  'intro-traits': ['Γενικά χαρακτηριστικά της ρωμαϊκής', 'Γενικά χαρακτηριστικά της ρωμαϊκής λογοτεχνίας', '2395', LATIN_INTRO], 'intro-early': ['Προκλασική εποχή', 'Προκλασική εποχή', '2395', LATIN_INTRO], 'intro-classical': ['Κλασική εποχή', 'Κλασική εποχή', '2395', LATIN_INTRO],
+  'lessons-16-20': ['Μαθήματα XVI-XX', 'Μαθήματα XVI–XX', '2395', LATIN_TEXTS], 'lessons-21-50': ['Μαθήματα XXI-L', 'Μαθήματα XXI–L', '2400', LATIN_TEXTS],
+};
+export const LATIN_ORDER: string[] = [...Object.keys(LATIN_READING), ...Object.keys(LATIN_POINTS)].map((k) => `latin/${k}`);
 /** Ancient Greek: the decision names units 1–21 of one book and «all the material of the Gymnasium». Our own headings for the second, and each introduction with its line. */
 const GYMNASIUM: Record<string, string> = {
   'nouns-12': 'Ουσιαστικά α΄ και β΄ κλίσης', 'nouns-3': 'Αφωνόληκτα, ενρινόληκτα και σιγμόληκτα της γ΄ κλίσης', adjectives: 'Επίθετα, παραθετικά και επιρρήματα', pronouns: 'Αντωνυμίες και άρθρο', verbs: 'Βαρύτονα ρήματα και εἰμί', aorist2: 'Αόριστος β΄', contracted: 'Συνηρημένα ρήματα', participles: 'Η μετοχή', infinitives: 'Το απαρέμφατο', syntax: 'Προσδιορισμοί και άλλες λειτουργίες',
 };
 const INTROS: Record<string, [starts: string, title: string]> = {
-  'intro-socrates': ['Κεφ. Δ2', 'Οι φιλοσοφικές ιδέες του Σωκράτη'], 'intro-trial': ['Κεφ. Δ3', 'Η δίκη και ο θάνατος του Σωκράτη'], 'intro-plato': ['Κεφ. Ε1', 'Ο βίος του Πλάτωνα'], 'intro-protagoras': ['Β. Η φιλοσοφική σημασία', 'Πρωταγόρας'], 'intro-republic': ['6. Οι τρεις τάξεις', 'Εισαγωγή στην Πολιτεία'],
-  'intro-cave': ['Η αλληγορία του σπηλαίου', 'Η αλληγορία του σπηλαίου'], 'intro-aristotle': ['Πότε και πού γεννήθηκε', 'Ο βίος του Αριστοτέλη'], 'intro-ethics': ['Εισαγωγή (ολόκληρη)', 'Ἠθικά Νικομάχεια'], 'intro-politics': ['Εισαγωγή (ολόκληρη)', 'Πολιτικά'],
+  'intro-socrates': ['Κεφ. Δ2', 'Οι φιλοσοφικές ιδέες του Σωκράτη'], 'intro-trial': ['Κεφ. Δ3', 'Η δίκη και ο θάνατος του Σωκράτη'], 'intro-plato': ['Κεφ. Ε1', 'Ο βίος του Πλάτωνα'], 'intro-protagoras': ['Β. Η φιλοσοφική σημασία', 'Πρωταγόρας'], 'intro-myth': ['Γ. Ο μύθος του Πρωταγόρα', 'Ο μύθος του Πρωταγόρα και οι πρόδρομοί του'],
+  'intro-youth': ['1. Νεανικές φιλοδοξίες', 'Νεανικές φιλοδοξίες και απογοητεύσεις του Πλάτωνα'], 'intro-writing': ['2. Η συγγραφή της Πολιτείας', 'Η συγγραφή της Πολιτείας'], 'intro-persons': ['3. Η σκηνοθεσία', 'Πολιτεία: σκηνοθεσία και πρόσωπα'], 'intro-republic': ['6. Οι τρεις τάξεις', 'Εισαγωγή στην Πολιτεία'],
+  'intro-guardians': ['8. Η αγωγή των φυλάκων', 'Η αγωγή των φυλάκων'], 'intro-kings': ['12. Οι φιλόσοφοι-βασιλείς', 'Οι φιλόσοφοι-βασιλείς'], 'intro-justice': ['13. Η δικαιοσύνη', 'Η δικαιοσύνη στην Πολιτεία'], 'intro-cave': ['Η αλληγορία του σπηλαίου', 'Η αλληγορία του σπηλαίου'],
+  'intro-aristotle': ['Πότε και πού γεννήθηκε', 'Ο βίος του Αριστοτέλη'], 'intro-academy': ['Ο Αριστοτέλης στην Ακαδημία', 'Ο Αριστοτέλης στην Ακαδημία'], 'intro-macedonia': ['Ο Αριστοτέλης στη Μακεδονία', 'Ο Αριστοτέλης στη Μακεδονία'], 'intro-lyceum': ['Επιστροφή του Αριστοτέλη', 'Ο Αριστοτέλης στο Λύκειο'], 'intro-end': ['Ο Αριστοτέλης εγκαταλείπει', 'Το τέλος της ζωής του Αριστοτέλη'],
+  'intro-ethics': ['Εισαγωγή (ολόκληρη)', 'Ἠθικά Νικομάχεια'], 'intro-politics': ['Εισαγωγή (ολόκληρη)', 'Πολιτικά'],
 };
-const GREEK_GRAMMAR = '283', GREEK_UNITS = '5486', GREEK_BOOK = '2398';
-/** In the order they are shown: the unseen text, the Gymnasium, the units, the introductions. */
-export const GREEK_ORDER: string[] = ['greek/text', ...Object.keys(GYMNASIUM).map((k) => `greek/${k}`), ...Array.from({ length: 21 }, (_, i) => `${GREEK_UNITS}/${i + 1}`), ...Object.keys(INTROS).map((k) => `greek/${k}`)];
+/** The taught texts, by the number the decision gives them. */
+const TAUGHT: Record<string, [starts: string, title: string]> = {
+  t1: ['Α.1 ', 'Γιατί φιλοσοφεί ο άνθρωπος;'], t2: ['Α.2 ', 'Η πρακτική και πολιτική διάσταση της φιλοσοφίας'], t3: ['Α.3 ', 'Φιλοσοφία και ευδαιμονία'], t4: ['Β.4 ', 'Πρωταγόρειος μύθος: τα ζώα'], t5: ['Β.5 ', 'Πρωταγόρειος μύθος: η κλοπή της φωτιάς'], t6: ['Β.6 ', 'Πρωταγόρειος μύθος: το δώρο του Δία'], t7: ['Β.7 ', 'Η συγκρότηση της πόλεως'],
+  t8: ['Γ.8 ', 'Σπήλαιο: οι δεσμώτες'], t9: ['Γ.9 ', 'Σπήλαιο: η παιδεία'], t10: ['Γ.10 ', 'Σπήλαιο: οι φιλόσοφοι'], t11: ['Γ.11 ', 'Ο χαρακτήρας και οι στόχοι της παιδείας'], t12: ['Δ.12 ', 'Η ηθική αρετή'], t13: ['Δ.13 ', 'Ηθική αρετή και ηθική πράξη'], t14: ['Δ.14 ', 'Ηθική αρετή και μεσότητα'], t15: ['Δ.15 ', 'Ορισμός της αρετής'],
+  t16: ['Ε.16 ', 'Η πόλις'], t17: ['Ε.17 ', 'Ο άνθρωπος ζῷον πολιτικόν'], t18: ['Ε.18 ', 'Η αρχή της πλειοψηφίας'], t21: ['ΣΤ.21 ', 'Η νέα οικουμένη'],
+};
+const GREEK_GRAMMAR = '283', GREEK_UNITS = '5486', GREEK_BOOK = '2398', GREEK_FILE = '2450';
+/** In the order they are shown: the taught texts, the unseen text, the Gymnasium, the units, the introductions. */
+export const GREEK_ORDER: string[] = [...Object.keys(TAUGHT).map((k) => `greek/${k}`), 'greek/text', ...Object.keys(GYMNASIUM).map((k) => `greek/${k}`), ...Array.from({ length: 21 }, (_, i) => `${GREEK_UNITS}/${i + 1}`), ...Object.keys(INTROS).map((k) => `greek/${k}`)];
 function greekPlace(subjectId: string, ref: string, slug: string): Found | null {
   const books = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books);
   const own = (starts: string) => { const p = books.find((b) => b.id.startsWith(starts))?.parts[0]; return p && (p.lines[0] ?? p.heading); };
   const unseen = own('none:ΑΔΙΔΑΚΤΟ'), taught = own('none:Αρχαία Ελληνική Γλώσσα');
   if (slug === 'text') return unseen ? { line: unseen, place: { ref, bookId: GREEK_GRAMMAR, section: '', title: 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', chapter: null, chapterTitle: 'Αδίδακτο κείμενο' } } : null;
   if (Object.hasOwn(GYMNASIUM, slug)) return taught ? { line: taught, place: { ref, bookId: GREEK_GRAMMAR, section: '', title: GYMNASIUM[slug], chapter: null, chapterTitle: 'Ύλη του Γυμνασίου' } } : null;
-  if (!Object.hasOwn(INTROS, slug)) return null;
-  const [starts, title] = INTROS[slug];
-  const line = books.filter((b) => b.id === GREEK_BOOK).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
-  return line ? { line, place: { ref, bookId: GREEK_BOOK, section: '', title, chapter: null, chapterTitle: 'Εισαγωγές' } } : null;
+  const text = Object.hasOwn(TAUGHT, slug);
+  if (!text && !Object.hasOwn(INTROS, slug)) return null;
+  const [starts, title] = text ? TAUGHT[slug] : INTROS[slug], bookId = text ? GREEK_FILE : GREEK_BOOK;
+  const line = books.filter((b) => b.id === bookId).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
+  return line ? { line, place: { ref, bookId, section: '', title, chapter: null, chapterTitle: text ? 'Διδαγμένα κείμενα' : 'Εισαγωγές' } } : null;
 }
 /** Modern Greek: the exam is on texts outside the books, so the decision lists what a student must be able to do. Each with words from its line, and the book that teaches it. */
 const LANGUAGE: Record<string, [says: string, title: string, bookId: string, chapter: string]> = {
@@ -68,9 +89,14 @@ type Found = { place: ExamPlace; line: string };
 function find(subjectId: string, ref: string): Found | null {
   const [bookId, section] = ref.split('/');
   if (bookId === 'latin') {
+    if (Object.hasOwn(LATIN_READING, section ?? '')) {
+      const [starts, title, book, chapterTitle] = LATIN_READING[section];
+      const found = SYLLABUS.entries.filter((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId)).flatMap((e) => e.books).filter((b) => b.id === book).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
+      return found ? { line: found, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
+    }
     const line = Object.hasOwn(LATIN_POINTS, section) ? LATIN_POINTS[section] : null;
     const named = line && SYLLABUS.entries.some((e) => e.decision === EXAM_DECISION?.id && e.subjects.includes(subjectId) && e.books.some((b) => b.parts.some((p) => p.lines.includes(line))));
-    return named ? { line, place: { ref, bookId: LATIN_BOOK, section: '', title: line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } } : null;
+    return named ? { line, place: { ref, bookId: LATIN_BOOK, section: '', title: LATIN_TITLES[section] ?? line.replace(/^(?:Η|Ο|Το|Οι|Τα) (?=\p{L})/u, '').replace(/^./u, (c) => c.toUpperCase()).replace(/\.$/, ''), chapter: null, chapterTitle: 'Γραμματική – Συντακτικό' } } : null;
   }
   if (bookId === 'language') {
     if (!Object.hasOwn(LANGUAGE, section ?? '')) return null;

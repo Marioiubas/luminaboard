@@ -99,7 +99,12 @@ const check = (name, ok, detail = '') => {
     await p.locator('[data-confirm-hand-in]').click();
     await p.waitForSelector('[data-result]');
     await p.screenshot({ path: path.join(OUT, 'marks.png'), fullPage: true });
-    check('they are marked, with the forms that count', /prudentissimis/.test(await p.locator('body').innerText()));
+    check('they are marked, with the forms that count', /altissimae/.test(await p.locator('body').innerText()));
+    const whole = await open('/?view=exam&id=C-2073&p=full&n=5');
+    await whole.locator('[data-start]').click();
+    await whole.waitForSelector('[data-question]');
+    check('a whole paper has four parts; for part Α the student opens the book', (await whole.locator('[data-question]').count()) === 4 && /βιβλίο/.test(await whole.locator('[data-question]').first().innerText()));
+    await whole.screenshot({ path: path.join(OUT, 'whole.png'), fullPage: true });
   };
 
   const parts = { words, verbs, forms, turns, exam };
