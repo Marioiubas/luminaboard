@@ -36,13 +36,13 @@ const ESSAY = 'Αγαπητοί συμμαθητές, ο ελεύθερος χρ
     await a.goto(`${BASE}/?view=exam&id=C-2074&n=5`);
     await a.locator('[data-start]').click();
     await a.waitForSelector('[data-question]');
-    check('a whole paper: four parts and two texts', (await a.locator('[data-question]').count()) === 4 && (await a.locator('[data-reading]:visible').count()) === 2 && (await a.locator('[data-same-text]').count()) === 2);
+    check('a whole paper: four parts, a text, a second one beside it and a literary one', (await a.locator('[data-question]').count()) === 4 && (await a.locator('[data-reading]:visible').count()) === 3 && (await a.locator('[data-same-text]').count()) === 2);
     const box = a.locator('textarea[data-answer="Α1"]');
     await box.fill('Τρεις μόνο λέξεις');
     check('the words are counted while typing', (await a.locator('[data-item="Α1"] [data-words]').innerText()) === '3 λέξεις (60-80)');
     await a.locator('textarea[data-answer="Δ1"]').fill(ESSAY);
     await a.locator('[data-same-text] summary').first().click();
-    check('the text can be opened again in the next part', (await a.locator('[data-reading]:visible').count()) === 3);
+    check('the text can be opened again in the next part', (await a.locator('[data-reading]:visible').count()) === 4);
     check('the phone page doesn’t scroll sideways', await fits(a));
     await shot(a, '1-phone-writing');
     await handIn(a);
@@ -60,6 +60,21 @@ const ESSAY = 'Αγαπητοί συμμαθητές, ο ελεύθερος χρ
     await a.locator('[data-continue]').click();
     check('they are still there after a reload', (await a.locator('[data-remarks="Δ1"] [data-remark]').count()) === 3 && (await a.locator('[data-remarks="Δ1"] [data-ask-remarks]').count()) === 0);
     check('the phone result doesn’t scroll sideways', await fits(a));
+
+    /* Two texts to compare. */
+    const b = await person({ viewport: { width: 375, height: 740 } });
+    await b.goto(`${BASE}/?view=exam&id=C-2074&p=${encodeURIComponent('language/compare')}&n=3`);
+    await b.locator('[data-start]').click();
+    const q = b.locator('[data-question]').first();
+    await q.waitFor();
+    const heads = await q.locator('h3').allInnerTexts();
+    check('two texts to compare, one after the other', (await q.locator('[data-reading]').count()) === 2 && heads.join() === 'Κείμενο 1,Κείμενο 2', heads.join());
+    check('the phone page with two texts doesn’t scroll sideways', await fits(b));
+    await shot(b, '1b-phone-compare');
+    await handIn(b);
+    await b.waitForSelector('[data-result]');
+    check('where each idea is, with the words that show it', /Κείμενο 1: «[^»]+»/.test(await q.innerText()) && /Κείμενο 2: «[^»]+»/.test(await q.innerText()));
+    await q.screenshot({ path: path.join(OUT, '1c-phone-compared.png') });
 
     /* A class. */
     const made = await (await fetch(`${BASE}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Γ2 Έκθεση', subject: 'Νεοελληνική Γλώσσα και Λογοτεχνία', background: 'white', language: 'el' }) })).json();

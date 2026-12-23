@@ -44,7 +44,7 @@ export interface Made {
   /** The second half of the item before it: Β1α and Β1β. */
   tied?: boolean;
 }
-export interface MadeQuestion { stem?: string; code?: string; reading?: ExamReading; items: Made[] }
+export interface MadeQuestion { stem?: string; code?: string; reading?: ExamReading; second?: ExamReading; items: Made[] }
 
 /** Makes one question. The marks of its items add up to `marks`. */
 export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion; /** How many questions it is worth in a list, when it has many of one kind. */ count?: number }

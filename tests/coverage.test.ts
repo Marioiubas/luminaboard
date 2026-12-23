@@ -39,9 +39,7 @@ test('every question is counted on one line, and only there', () => {
   assert.deepEqual(row('C-2355', 'Παρ. 2.6').refs, ['2433/2.6']);
   assert.ok(row('C-2064', 'Εισαγωγή').questions);
   // Every examined section of these has questions.
-  for (const id of ['C-2360', 'C-2064', 'C-2086', 'C-2355', 'C-2358', 'C-2079', 'C-2073', 'C-2062', 'C-2069']) assert.equal(of(id).covered, of(id).lines, of(id).name);
-  // The gap we know of shows as a gap.
-  assert.equal(row('C-2074', 'να συγκρίνουν').questions, 0);
+  for (const id of ['C-2360', 'C-2064', 'C-2086', 'C-2355', 'C-2358', 'C-2079', 'C-2073', 'C-2062', 'C-2069', 'C-2074']) assert.equal(of(id).covered, of(id).lines, of(id).name);
   // A whole paper in Ancient Greek has three parts.
   assert.deepEqual([of('C-2062').papers, of('C-2073').papers, of('C-2069').papers], [['Α', 'Β', 'Γ'], ['Α', 'Β', 'Γ', 'Δ'], ['Α', 'Β', 'Γ', 'Δ']]);
   assert.ok(of('C-2074').byHand > of('C-2074').questions / 2 && of('C-2358').byHand < of('C-2358').questions);

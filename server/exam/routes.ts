@@ -33,7 +33,7 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
     if (!q || !i || !REMARKS_IN.includes(p.view.subjectId) || typeof answer !== 'string') return void res.status(404).json({ error: NO_PAPER });
     const key = p.keys[i.id].key;
     try {
-      const remarks = await essayRemarks({ ask: i.ask, reading: q.reading, criteria: key.k === 'written' ? key.criteria.map((c) => c.text) : [], answer });
+      const remarks = await essayRemarks({ ask: i.ask, reading: q.reading, second: q.second, criteria: key.k === 'written' ? key.criteria.map((c) => c.text) : [], answer });
       if (!remarks) return void res.status(503).json({ error: 'Lumina can’t read texts now. Write your own remarks.' });
       res.json({ remarks });
     } catch (err) {
