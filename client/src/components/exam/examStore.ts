@@ -1,4 +1,5 @@
 /** The paper being written and past results, kept in this browser only. */
+import type { PastPaper } from '@shared/exam/advice';
 import type { Remark } from '@shared/exam/essay';
 import type { ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '@shared/exam/types';
 
@@ -54,8 +55,19 @@ export const loadLog = (): LogRow[] => {
 export const saveLog = (row: LogRow): void => {
   write(LOG, [row, ...loadLog().filter((r) => !(r.at === row.at && r.subjectId === row.subjectId))].slice(0, 60));
 };
+/** Marks of class papers, once the teacher has given them: they are not practice, but they say where to go back to. */
+const CLASS = 'lumina-class-marks';
+export const loadPast = (): PastPaper[] => {
+  const rows = read<PastPaper[]>(CLASS);
+  return [...loadLog(), ...(Array.isArray(rows) ? rows.filter((r) => r && typeof r.subjectId === 'string' && Array.isArray(r.sections)) : [])];
+};
+export const saveClassMarks = (row: PastPaper & { id: string }): void => {
+  const rows = read<Array<PastPaper & { id: string }>>(CLASS);
+  write(CLASS, [row, ...(Array.isArray(rows) ? rows.filter((r) => r?.id !== row.id) : [])].slice(0, 40));
+};
 export const clearLog = (): void => {
   try {
     localStorage.removeItem(LOG);
+    localStorage.removeItem(CLASS);
   } catch { /* nothing was kept */ }
 };

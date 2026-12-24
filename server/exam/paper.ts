@@ -17,7 +17,7 @@ import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
 import { HISTORY, HISTORY_EXERCISES, HISTORY_SINGLES, HISTORY_TF } from './history';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import type { Allowed } from './allowed';
-import { named, sourced, Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Single, type Statement } from './kit';
+import { named, sourced, Rand, truth, written, statementId, type Key, type Made, type MadeQuestion, type Maker, type Single, type Statement } from './kit';
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
 import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin';
 import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
@@ -235,6 +235,54 @@ export function makeWork(subjectId: string, seed: number, ref: string, level: 'b
   for (const { s } of near) if (made.reduce((t, q) => t + marksOf(q), 0) < ENOUGH) made.push(...from(s.ref).slice(0, 1));
   const paper = assemble(subjectId, form.name, seed, ref, made.map((q, i) => ({ id: String(i + 1), q })));
   return paper && { ...paper, section: place.title };
+}
+
+/* ---------- One question at a time ---------- */
+
+/** The kinds of questions a section has that the app can mark: ideas, short questions, exercises. */
+const kindsOf = (bank: Bank, ref: string, allowed?: Allowed | null): [Statement[], Single[], Single[]] => [
+  bank.statements.filter((s) => s.at === ref && (!allowed || allowed.statement(s))),
+  bank.singles.filter((s) => s.at === ref),
+  exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m)).map((m) => ({ id: m.id, at: ref, make: m.make })),
+];
+
+const wordsIn = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3));
+/** Two statements that say nearly the same: side by side one gives the other away. */
+export const alike = (a: string, b: string): boolean => { const x = wordsIn(a), y = wordsIn(b); return x.size > 0 && [...x].filter((w) => y.has(w)).length / Math.max(x.size, y.size) >= 0.7; };
+
+/** One question on a section, marked at once. `seen`: ids of what was asked lately; it comes back only when there is nothing else. */
+export function makeStep(subjectId: string, seed: number, ref: string, level: 0 | 1 | 2, seen: string[], allowed?: Allowed | null): (ExamPaperMade & { from: string[] }) | null {
+  const bank = Object.hasOwn(BANKS, subjectId) ? BANKS[subjectId] : undefined, form = examPaperOf(subjectId);
+  if (!bank || !form || !examPlace(subjectId, ref) || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
+  const r = new Rand(seed * 8 + 7), [statements, singles, exercises] = kindsOf(bank, ref, allowed);
+  const fresh = <T>(all: T[], id: (x: T) => string) => { const mixed = r.mix(all), old = (x: T) => seen.lastIndexOf(id(x)); return mixed.sort((a, b) => old(a) - old(b)); };
+  const one = (all: Single[]) => (): { q: MadeQuestion; id?: string } | null => {
+    for (const s of fresh(all, (x) => x.id)) { const q = makeOpen(r, subjectId, [s], allowed), left = q && onlyMarked(q); if (left) return { q: left, id: s.id }; }
+    return null;
+  };
+  const ideas = (): { q: MadeQuestion; id?: string } | null => {
+    if (!statements.length) return null;
+    const n = Math.min(3, statements.length);
+    const all = fresh(statements, statementId), apart = all.filter((s, i) => !all.slice(0, i).some((t) => alike(s.text, t.text)));
+    // From the ones asked longest ago, with room for some right and some wrong.
+    const pool = apart.length >= n ? apart : all;
+    return { q: { items: [truth(r, pool.slice(0, Math.max(n, Math.ceil(pool.length / 2))), n * 2, n)] } };
+  };
+  const kinds = [ideas, one(singles), one(exercises)];
+  for (const k of [[0, 1, 2], [1, 2, 0], [2, 1, 0]][level]) {
+    const got = kinds[k]();
+    const paper = got && assemble(subjectId, form.name, seed, ref, [{ id: '1', q: got.q }]);
+    if (paper) return { ...paper, from: [...new Set([...(got.id ? [got.id] : []), ...got.q.items.flatMap((m) => m.from ?? [])])] };
+  }
+  return null;
+}
+const steps = new Map<string, boolean>();
+/** Whether there is anything here the app can mark by itself. */
+export function hasSteps(subjectId: string, ref: string): boolean {
+  const k = `${subjectId}|${ref}`;
+  let has = steps.get(k);
+  if (has === undefined) steps.set(k, (has = Boolean(BANKS[subjectId]?.statements.some((s) => s.at === ref)) || Boolean(makeStep(subjectId, 1, ref, 1, []))));
+  return has;
 }
 
 /* ---------- Marking ---------- */

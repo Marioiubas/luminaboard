@@ -3,6 +3,7 @@ import { AlarmClock, ArrowLeft, Loader2, Send } from 'lucide-react';
 import type { Saved } from '@shared/saved';
 import type { MySheet } from '@shared/exam/marking';
 import { sectionScores } from '@shared/exam/scores';
+import { saveClassMarks } from './examStore';
 import type { ExamAnswers, ExamEdits } from '@shared/exam/types';
 import { t as tr } from '../../i18n';
 import { studentProfile } from '../../utils/studentProfiles';
@@ -230,6 +231,12 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
   const rest = writing && sheet!.endsAt ? sheet!.endsAt - now : null;
   const marked = sheet?.marked;
   const byId = new Map(marked?.result.marks.map((m) => [m.id, m]));
+  // The student's own page says what to go back to from these too.
+  useEffect(() => {
+    if (!sheet?.marked) return;
+    const scores = sectionScores(sheet.view.questions, sheet.marked.result.marks, sheet.marked.marks);
+    saveClassMarks({ id, subjectId: sheet.view.subjectId, at: sheet.handedAt ?? Date.now(), sections: scores });
+  }, [id, sheet]);
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">

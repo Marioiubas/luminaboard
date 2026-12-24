@@ -62,7 +62,7 @@ function readRouteFromUrl(): RouteState {
     };
   }
 
-  if (viewParam === 'tutor') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'tutor' };
+  if (viewParam === 'tutor') return { role: null, roomCode: room, courseCode: '', studentName: name, view: 'tutor' };
   if (viewParam === 'pilot') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'pilot', shareToken: (params.get('s') || '').trim() || undefined };
   if (viewParam === 'review') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'review', shareToken: (params.get('s') || '').trim() || undefined };
   if (viewParam === 'coverage') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'coverage', viewId: viewId || undefined };
@@ -138,7 +138,7 @@ function Screens() {
 
   if (route.view === 'exam') return <ExamPage onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
 
-  if (route.view === 'tutor') return <TutorPage onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
+  if (route.view === 'tutor') return <TutorPage room={route.roomCode || undefined} onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
 
   if (route.view === 'coverage') return <CoveragePage id={route.viewId} onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
   if (route.view === 'pilot') return <PilotPage link={route.shareToken} onBack={goHome} />;

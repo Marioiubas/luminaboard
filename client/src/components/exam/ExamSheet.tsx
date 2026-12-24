@@ -227,20 +227,22 @@ export const ExamSheet: React.FC<{
   remarks?: Record<string, Remark[]>;
   /** Work on paper can be photographed and becomes text. Practice only: in a class's paper the photo itself is handed in. */
   read?: boolean;
-}> = ({ questions, paper, answers, onAnswer, locked, signs, after, remarks, read }) => (
+  /** One question on its own: without its number and its marks. */
+  alone?: boolean;
+}> = ({ questions, paper, answers, onAnswer, locked, signs, after, remarks, read, alone }) => (
   <div className="space-y-5">
     {questions.map((q, n) => (
       <section key={q.id} id={`thema-${q.id}`} data-question={q.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 print:break-inside-auto print:border-0 print:p-0">
-        <h2 className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2">
+        {!alone && <h2 className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-2">
           <span className="text-base font-bold">{!/\d/.test(q.id) ? `ΘΕΜΑ ${q.id}` : paper ? `ΘΕΜΑ ${q.id}ο` : tr('Question {id}', { id: q.id })}</span>
           <span className="text-xs font-medium text-slate-500">{marksName(q.marks)}</span>
-        </h2>
+        </h2>}
         {q.stem && <p className="mt-3 text-sm leading-relaxed"><RichText text={q.stem} /></p>}
         {q.second && <h3 className="mt-4 text-sm font-semibold text-slate-700" lang="el">Κείμενο 1</h3>}
         {q.reading && <Reading reading={q.reading} before={questions.slice(0, n).find((x) => x.reading?.text === q.reading!.text)?.id} />}
         {q.second && <><h3 className="mt-4 text-sm font-semibold text-slate-700" lang="el">Κείμενο 2</h3><Reading reading={q.second} /></>}
         {q.code && <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[13px] leading-5">{q.code}</pre>}
-        <ol className="mt-1 divide-y divide-slate-100">
+        <ol className={alone && !q.stem && !q.reading && !q.code ? '-my-4 divide-y divide-slate-100' : 'mt-1 divide-y divide-slate-100'}>
           {q.items.map((item) => (
             <li key={item.id} data-item={item.id} className="space-y-2.5 py-4 print:break-inside-avoid">
               {item.intro && <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed print:bg-transparent print:px-0"><RichText text={item.intro} /></p>}
@@ -255,7 +257,7 @@ export const ExamSheet: React.FC<{
                 </div>
               )}
               <p className="text-sm leading-relaxed">
-                <b className="mr-2">{item.id}.</b><RichText text={item.ask} /> <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>
+                {alone ? q.items.length > 1 && <b className="mr-2">{item.id.replace(/^\d+\./, '')}.</b> : <b className="mr-2">{item.id}.</b>}<RichText text={item.ask} /> {!alone && <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>}
               </p>
               <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} read={read} />
               {after?.(item)}
