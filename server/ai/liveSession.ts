@@ -154,7 +154,7 @@ export interface RealtimeHost {
   /** Checks and finishes one step against the board summary last sent (refs, names, solutions). */
   finishStep(step: VoiceAction, signal?: AbortSignal): Promise<VoiceAction[]>;
   /** Runs read-only look-ups. */
-  lookUp(raw: unknown): string;
+  lookUp(raw: unknown): string | Promise<string>;
   /** Counts AI use against the school; throws when the allowance is used up. */
   charge(units: number): void;
   /** The teacher's language, for the first instruction. */
@@ -415,7 +415,7 @@ export class RealtimeSession {
     if (this.state === 'closed' || this.cancelled.has(fc.id)) return;
     const background = record.lane === 'background';
     if (fc.name === 'look_up') {
-      this.respond(fc, { status: 'done', summary: this.host.lookUp({ look: [fc.args || {}] }) || 'Nothing found.' });
+      this.respond(fc, { status: 'done', summary: (await this.host.lookUp({ look: [fc.args || {}] })) || 'Nothing found.' });
       return;
     }
     // An earlier step of this turn did not finish: this one may build on it, so it waits.

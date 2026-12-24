@@ -157,6 +157,7 @@ on the upgrade). The default is now 400, configurable with `WS_MAX_PER_IP`.
 Already in place, checked for this phase:
 
 - Every SQLite write is logged by triggers and uploaded to Postgres every 2 s.
+- Class papers, sheets and marks do not wait for that: they are written straight to Postgres (`docs/exam-studio.md`).
 - On SIGTERM the server flushes pending room saves (`roomManager.flushAllSaves`) and the AI usage
   counters, then uploads all pending changes to Postgres (`cloudSync.flush`, up to 9 s) before
   exiting.

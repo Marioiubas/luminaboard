@@ -1,20 +1,14 @@
 /** Papers given to a class: sheets, two markers and a third, who sees what, privacy. */
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { finalMark, itemMarks } from '../shared/exam/marking';
 import { ClassExams } from '../server/exam/classStore';
 import { makePaper } from '../server/exam/paper';
+import { cloud, local } from './examBackends';
 
 const same = (a: string, b: string) => a === b;
 const MIN = 60_000;
-function setup(scope = 'Γ', markers: 1 | 2 = 2) {
-  let at = 1_000_000_000_000;
-  const store = new ClassExams(new DatabaseSync(':memory:'), () => at);
-  const made = makePaper('C-2086', 31, scope)!;
-  const id = store.create('ROOM1', made, { title: 'Οικονομία', timed: true, markers })!.id;
-  return { store, made, id, paper: () => store.paper(id)!, view: () => store.list('ROOM1')[0], pass: (ms: number) => { at += ms; } };
-}
+let rooms = 0;
 const full = (made: ReturnType<typeof makePaper>, less = 0) => {
   const by: Record<string, number> = {};
   for (const i of made!.view.questions.flatMap((q) => q.items)) { const off = Math.min(less, i.marks); by[i.id] = i.marks - off; less -= off; }
@@ -38,155 +32,169 @@ test('the rule of the two markers', () => {
   assert.deepEqual(itemMarks({ 1: { by: { a: 4, b: 2 }, done: true }, 3: { by: { a: 3, b: 2 }, done: true } }, [1, 3]), { a: 3.5, b: 2 });
 });
 
-test('a student writes, comes back and hands in once', () => {
-  const { store, made, paper, pass } = setup();
-  const r = store.start(paper(), 'Μαρία', 'stu-1');
+const db = await cloud(5561);
+for (const [where, open] of [['file', local], ...(db ? [['Postgres', () => db.server()] as const] : [])] as const) {
+async function setup(scope = 'Γ', markers: 1 | 2 = 2) {
+  const tables = open(), room = `ROOM${++rooms}`;
+  let at = 1_000_000_000_000;
+  const store = new ClassExams(() => tables, () => at);
+  const made = makePaper('C-2086', 31, scope)!;
+  const id = (await store.create(room, made, { title: 'Οικονομία', timed: true, markers }))!.id;
+  return { store, room, made, id, paper: async () => (await store.paper(id))!, view: async () => (await store.list(room))[0], pass: (ms: number) => { at += ms; } };
+}
+
+test(`${where}: a student writes, comes back and hands in once`, async () => {
+  const { store, made, paper, pass } = await setup();
+  const r = await store.start(await paper(), 'Μαρία', 'stu-1');
   assert.ok('sheet' in r);
   const s = r.sheet;
   assert.ok(s.no >= 100 && s.no <= 999);
   // Another device, the same person: the same sheet.
-  const again = store.start(paper(), 'Μαρία', 'stu-1');
+  const again = await store.start(await paper(), 'Μαρία', 'stu-1');
   assert.ok('sheet' in again && again.sheet.id === s.id);
-  const other = store.start(paper(), 'Μαρία', 'stu-2');
+  const other = await store.start(await paper(), 'Μαρία', 'stu-2');
   assert.ok('sheet' in other && other.sheet.id !== s.id);
   const item = made.view.questions[0].items.find((i) => i.kind === 'number')!;
-  assert.equal(store.keep(paper(), s, { [item.id]: '5', nonsense: 'x', __proto__: { a: 1 } }), true);
-  const kept = store.byKey(paper(), s.id, s.key, same)!;
+  assert.equal((await store.keep(await paper(), s.id, { [item.id]: '5', nonsense: 'x', __proto__: { a: 1 } })).kept, true);
+  const kept = (await store.byKey(await paper(), s.id, s.key, same))!;
   assert.deepEqual(kept.answers, { [item.id]: '5' });
-  assert.equal(store.byKey(paper(), s.id, 'wrong', same), undefined);
-  const mine = store.mine(paper(), kept);
+  assert.equal(await store.byKey(await paper(), s.id, 'wrong', same), undefined);
+  const mine = store.mine(await paper(), kept);
   assert.equal(mine.endsAt, mine.startedAt + 45 * MIN);
   // The number of the paper leads to its answers on the practice page.
   assert.equal(mine.view.seed, 0);
   assert.doesNotMatch(JSON.stringify(mine), /"key"|"keys"|"how"|"answer"|"result"/);
   pass(44 * MIN);
-  const handed = store.handIn(paper(), kept, { [item.id]: '7' });
+  const handed = (await store.handIn(await paper(), kept.id, { [item.id]: '7' }))!;
   assert.equal(handed.lateBy, undefined);
-  assert.equal(store.handIn(paper(), handed, { [item.id]: '9' }).answers[item.id], '7');
-  assert.equal(store.keep(paper(), handed, { [item.id]: '9' }), false);
+  assert.equal((await store.handIn(await paper(), handed.id, { [item.id]: '9' }))!.answers[item.id], '7');
+  assert.equal((await store.keep(await paper(), handed.id, { [item.id]: '9' })).kept, false);
 });
 
-test('late is taken and said; what is written after the time does not replace what was there', () => {
-  const { store, made, paper, pass, view } = setup();
-  const r = store.start(paper(), 'Νίκος');
+test(`${where}: late is taken and said; what is written after the time does not replace what was there`, async () => {
+  const { store, made, paper, pass, view } = await setup();
+  const r = await store.start(await paper(), 'Νίκος');
   assert.ok('sheet' in r);
   const item = made.view.questions[0].items.find((i) => i.kind === 'number')!.id;
-  store.keep(paper(), r.sheet, { [item]: '1' });
+  await store.keep(await paper(), r.sheet.id, { [item]: '1' });
   pass(60 * MIN);
-  store.keep(paper(), store.byKey(paper(), r.sheet.id, r.sheet.key, same)!, { [item]: '2' });
-  assert.equal(store.byKey(paper(), r.sheet.id, r.sheet.key, same)!.answers[item], '1');
-  assert.equal(store.collect(paper(), r.sheet.id), true);
-  assert.equal(view().sheets[0].lateBy, 15);
-  assert.equal(store.collect(paper(), r.sheet.id), false);
-  store.update(paper().id, { open: false });
-  assert.deepEqual(store.start(paper(), 'Άννα'), { error: 'closed' });
+  await store.keep(await paper(), r.sheet.id, { [item]: '2' });
+  assert.equal((await store.byKey(await paper(), r.sheet.id, r.sheet.key, same))!.answers[item], '1');
+  await store.collect(await paper(), r.sheet.id);
+  assert.equal((await view()).sheets[0].lateBy, 15);
+  const at = (await view()).sheets[0].handedAt;
+  await store.collect(await paper(), r.sheet.id);
+  assert.equal((await view()).sheets[0].handedAt, at, 'only once');
+  await store.update((await paper()).id, { open: false });
+  assert.deepEqual(await store.start(await paper(), 'Άννα'), { error: 'closed' });
 });
 
-test('the second marker sees neither names nor the first one’s marks; the third only where needed', () => {
-  const { store, made, paper, view } = setup();
-  for (const n of ['Μαρία', 'Νίκος']) { const r = store.start(paper(), n); assert.ok('sheet' in r); store.handIn(paper(), r.sheet, {}); }
-  const [a, b] = view().sheets;
-  assert.ok(store.mark(paper(), 1, a.id, { by: full(made), done: true }));
-  const second = store.desk(paper(), 2);
+test(`${where}: the second marker sees neither names nor the first one’s marks; the third only where needed`, async () => {
+  const { store, made, paper, view } = await setup();
+  for (const n of ['Μαρία', 'Νίκος']) { const r = await store.start(await paper(), n); assert.ok('sheet' in r); await store.handIn(await paper(), r.sheet.id, {}); }
+  const [a, b] = (await view()).sheets;
+  assert.ok(await store.mark(await paper(), 1, a.id, { by: full(made), done: true }));
+  const second = await store.desk(await paper(), 2);
   assert.doesNotMatch(JSON.stringify(second), /Μαρία|Νίκος/);
   assert.equal(second.sheets.find((s) => s.id === a.id)!.mine.done, false);
   assert.deepEqual(second.sheets.map((s) => s.no), [...second.sheets.map((s) => s.no)].sort((x, y) => x - y));
-  assert.equal(store.desk(paper(), 1).sheets.length, 2);
-  assert.equal(store.desk(paper(), 3).sheets.length, 0);
-  assert.equal(store.mark(paper(), 3, a.id, { by: full(made), done: true }), null, 'no third marker yet');
-  store.mark(paper(), 2, a.id, { by: full(made, 10), done: true });
-  assert.equal(view().sheets[0].final.state, 'third');
-  assert.deepEqual(store.desk(paper(), 3).sheets.map((s) => s.id), [a.id]);
-  assert.ok(store.mark(paper(), 3, a.id, { by: full(made, 5), done: true }));
-  assert.equal(view().sheets[0].final.mark, 18);
-  assert.equal(store.desk(paper(), 3).sheets.length, 1, 'the third marker can still see what they marked');
+  assert.equal((await store.desk(await paper(), 1)).sheets.length, 2);
+  assert.equal((await store.desk(await paper(), 3)).sheets.length, 0);
+  assert.equal(await store.mark(await paper(), 3, a.id, { by: full(made), done: true }), null, 'no third marker yet');
+  await store.mark(await paper(), 2, a.id, { by: full(made, 10), done: true });
+  assert.equal((await view()).sheets[0].final.state, 'third');
+  assert.deepEqual((await store.desk(await paper(), 3)).sheets.map((s) => s.id), [a.id]);
+  assert.ok(await store.mark(await paper(), 3, a.id, { by: full(made, 5), done: true }));
+  assert.equal((await view()).sheets[0].final.mark, 18);
+  assert.equal((await store.desk(await paper(), 3)).sheets.length, 1, 'the third marker can still see what they marked');
   // Marks out of bounds, or not for everything.
   const id = Object.keys(full(made))[0];
-  for (const by of [{ [id]: 99 }, { [id]: -1 }, { [id]: '5' }, { [id]: NaN }]) assert.equal(store.mark(paper(), 1, b.id, { by }), null);
-  assert.equal(store.mark(paper(), 1, b.id, { by: {}, done: true }), null);
-  assert.deepEqual(store.mark(paper(), 1, b.id, { by: { [id]: 1.005, other: 4 } })!.by, { [id]: 1 });
+  for (const by of [{ [id]: 99 }, { [id]: -1 }, { [id]: '5' }, { [id]: NaN }]) assert.equal(await store.mark(await paper(), 1, b.id, { by }), null);
+  assert.equal(await store.mark(await paper(), 1, b.id, { by: {}, done: true }), null);
+  assert.deepEqual((await store.mark(await paper(), 1, b.id, { by: { [id]: 1.005, other: 4 } }))!.by, { [id]: 1 });
 });
 
-test('a student sees marks only when they are given and finished', () => {
-  const { store, made, paper, view } = setup('Δ', 1);
-  const r = store.start(paper(), 'Μαρία');
+test(`${where}: a student sees marks only when they are given and finished`, async () => {
+  const { store, made, paper, view } = await setup('Δ', 1);
+  const r = await store.start(await paper(), 'Μαρία');
   assert.ok('sheet' in r);
-  store.handIn(paper(), r.sheet, {});
-  const mine = () => store.mine(paper(), store.byKey(paper(), r.sheet.id, r.sheet.key, same)!);
-  store.mark(paper(), 1, view().sheets[0].id, { by: full(made, 5), done: true });
-  assert.equal(mine().marked, undefined);
-  store.update(paper().id, { released: true });
-  assert.equal(mine().marked!.mark, 16);
-  assert.equal(Object.values(mine().marked!.marks).reduce((a, v) => a + v, 0), 20);
+  await store.handIn(await paper(), r.sheet.id, {});
+  const mine = async () => store.mine(await paper(), (await store.byKey(await paper(), r.sheet.id, r.sheet.key, same))!);
+  await store.mark(await paper(), 1, (await view()).sheets[0].id, { by: full(made, 5), done: true });
+  assert.equal((await mine()).marked, undefined);
+  await store.update((await paper()).id, { released: true });
+  assert.equal((await mine()).marked!.mark, 16);
+  assert.equal(Object.values((await mine()).marked!.marks).reduce((a, v) => a + v, 0), 20);
 });
 
-test('names go with the retention, export has no links, deleting leaves nothing', () => {
-  const { store, paper, view, pass } = setup();
-  for (const n of ['Μαρία', 'Νίκος']) { const r = store.start(paper(), n, `stu-${n}`); assert.ok('sheet' in r); store.handIn(paper(), r.sheet, {}); }
-  const out = JSON.stringify(store.export(['ROOM1']));
+test(`${where}: names go with the retention, export has no links, deleting leaves nothing`, async () => {
+  const { store, room, paper, view, pass } = await setup();
+  for (const n of ['Μαρία', 'Νίκος']) { const r = await store.start(await paper(), n, `stu-${n}`); assert.ok('sheet' in r); await store.handIn(await paper(), r.sheet.id, {}); }
+  const out = JSON.stringify(await store.export([room]));
   assert.match(out, /Μαρία/);
-  assert.ok(!out.includes(paper().shareToken) && !out.includes(paper().markerTokens[2]));
+  assert.ok(!out.includes((await paper()).shareToken) && !out.includes((await paper()).markerTokens[2]));
   pass(100 * 86_400_000);
-  assert.equal(store.pseudonymize('ROOM1', Date.now() + 1e13, 'el', new Map([['Μαρία', 'Μαθητής 4']]), new Map()), 2);
-  assert.deepEqual(view().sheets.map((s) => s.name).sort(), ['Μαθητής 4', 'Μαθητής 5']);
-  assert.equal(store.pseudonymize('ROOM1', Date.now() + 1e13, 'el', new Map(), new Map()), 0);
-  const id = paper().id;
-  store.removeRooms(['ROOM1']);
-  assert.equal(store.paper(id), undefined);
-  assert.deepEqual(store.list('ROOM1'), []);
+  assert.equal(await store.pseudonymize(room, Date.now() + 1e13, 'el', new Map([['Μαρία', 'Μαθητής 4']]), new Map()), 2);
+  assert.deepEqual((await view()).sheets.map((s) => s.name).sort(), ['Μαθητής 4', 'Μαθητής 5']);
+  assert.equal(await store.pseudonymize(room, Date.now() + 1e13, 'el', new Map(), new Map()), 0);
+  const id = (await paper()).id;
+  await store.removeRooms([room]);
+  assert.equal(await store.paper(id), undefined);
+  assert.deepEqual(await store.list(room), []);
 });
 
-test('two devices: for each question the answer written last stays', () => {
-  const { store, made, paper, pass } = setup();
-  const r = store.start(paper(), 'Μαρία', 'stu-1');
+test(`${where}: two devices: for each question the answer written last stays`, async () => {
+  const { store, made, paper, pass } = await setup();
+  const r = await store.start(await paper(), 'Μαρία', 'stu-1');
   assert.ok('sheet' in r);
-  const now = () => store.byKey(paper(), r.sheet.id, r.sheet.key, same)!;
+  const now = async () => (await store.byKey(await paper(), r.sheet.id, r.sheet.key, same))!;
   const [a, b] = made.view.questions[0].items.filter((i) => i.kind === 'number' || i.kind === 'formula').map((i) => i.id);
   assert.ok(a && b);
-  const send = (edits: unknown) => store.keep(paper(), now(), undefined, edits);
-  send({ [a]: { v: '1', ago: 0 } });
+  const send = async (edits: unknown) => await store.keep(await paper(), (await now()).id, undefined, edits);
+  await send({ [a]: { v: '1', ago: 0 } });
   pass(5 * MIN);
   // The other device changes one answer. What the first wrote stays.
-  send({ [b]: { v: '2', ago: 1000 } });
-  assert.deepEqual(now().answers, { [a]: '1', [b]: '2' });
+  await send({ [b]: { v: '2', ago: 1000 } });
+  assert.deepEqual((await now()).answers, { [a]: '1', [b]: '2' });
   pass(MIN);
   // The first was offline: what it wrote six minutes ago for b is older; an answer of now is newer.
-  send({ [b]: { v: 'old', ago: 5 * MIN }, [a]: { v: '3', ago: 0 } });
-  assert.deepEqual(now().answers, { [a]: '3', [b]: '2' });
+  await send({ [b]: { v: 'old', ago: 5 * MIN }, [a]: { v: '3', ago: 0 } });
+  assert.deepEqual((await now()).answers, { [a]: '3', [b]: '2' });
   // Rubbish changes nothing, and nobody writes in the future.
-  for (const e of [{ [a]: null }, { [a]: 'x' }, { [a]: {} }, { nonsense: { v: '9', ago: 0 } }, [], { __proto__: { [a]: { v: '9', ago: 0 } } }]) send(e);
-  assert.deepEqual(now().answers, { [a]: '3', [b]: '2' });
-  send({ [a]: { v: '4', ago: -1e12 } });
+  for (const e of [{ [a]: null }, { [a]: 'x' }, { [a]: {} }, { nonsense: { v: '9', ago: 0 } }, [], { __proto__: { [a]: { v: '9', ago: 0 } } }]) await send(e);
+  assert.deepEqual((await now()).answers, { [a]: '3', [b]: '2' });
+  await send({ [a]: { v: '4', ago: -1e12 } });
   pass(1000);
-  send({ [a]: { v: '5', ago: 0 } });
+  await send({ [a]: { v: '5', ago: 0 } });
   // Clearing an answer is an answer.
-  send({ [b]: { v: '', ago: 0 } });
-  const handed = store.handIn(paper(), now(), undefined, { [b]: { v: 'older', ago: MIN } });
+  await send({ [b]: { v: '', ago: 0 } });
+  const handed = (await store.handIn(await paper(), (await now()).id, undefined, { [b]: { v: 'older', ago: MIN } }))!;
   assert.deepEqual(handed.answers, { [a]: '5', [b]: '' });
-  assert.equal(store.keep(paper(), now(), undefined, { [a]: { v: '6', ago: 0 } }), false);
+  assert.equal((await store.keep(await paper(), (await now()).id, undefined, { [a]: { v: '6', ago: 0 } })).kept, false);
 });
 
-test('after the time an answer is not kept, and says so, until it is handed in late', () => {
-  const { store, made, paper, pass } = setup();
-  const r = store.start(paper(), 'Νίκος');
+test(`${where}: after the time an answer is not kept, and says so, until it is handed in late`, async () => {
+  const { store, made, paper, pass } = await setup();
+  const r = await store.start(await paper(), 'Νίκος');
   assert.ok('sheet' in r);
   const id = made.view.questions[0].items.find((i) => i.kind === 'number')!.id;
   pass(60 * MIN);
-  assert.equal(store.keep(paper(), r.sheet, undefined, { [id]: { v: '7', ago: 0 } }), false);
-  const handed = store.handIn(paper(), store.again(r.sheet), undefined, { [id]: { v: '7', ago: 0 } });
+  assert.equal((await store.keep(await paper(), r.sheet.id, undefined, { [id]: { v: '7', ago: 0 } })).kept, false);
+  const handed = (await store.handIn(await paper(), r.sheet.id, undefined, { [id]: { v: '7', ago: 0 } }))!;
   assert.deepEqual([handed.answers[id], handed.lateBy], ['7', 15]);
 });
 
-test('a marker’s other mark changes the class’s sections too', () => {
-  const { store, paper, view } = (() => { const s = setup('Α', 1); return s; })();
-  const r = store.start(paper(), 'Μαρία');
+test(`${where}: a marker’s other mark changes the class’s sections too`, async () => {
+  const { store, room, paper, view } = await setup('Α', 1);
+  const r = await store.start(await paper(), 'Μαρία');
   assert.ok('sheet' in r);
-  const p = paper().made;
+  const p = (await paper()).made;
   const right = Object.fromEntries(Object.entries(p.keys).flatMap(([id, k]) => (k.key.k === 'truth' ? [[id, k.key.right.map(Number)]] : k.key.k === 'choice' ? [[id, k.key.right]] : [])));
-  store.handIn(paper(), r.sheet, right);
+  await store.handIn(await paper(), r.sheet.id, right);
   const by = Object.fromEntries(p.view.questions.flatMap((q) => q.items).map((i) => [i.id, i.marks]));
   const many = p.view.questions.flatMap((q) => q.items).find((i) => Array.isArray(i.at))!;
-  store.mark(paper(), 1, view().sheets[0].id, { by: { ...by, [many.id]: many.marks - 5 }, done: true });
-  const got = store.sectionsOf('ROOM1')[0].sections.reduce((a, s) => a + s.got, 0);
+  await store.mark(await paper(), 1, (await view()).sheets[0].id, { by: { ...by, [many.id]: many.marks - 5 }, done: true });
+  const got = (await store.sectionsOf(room))[0].sections.reduce((a, s) => a + s.got, 0);
   assert.ok(Math.abs(got - (p.view.marks - 5)) < 0.1, `${got}`);
 });
+}

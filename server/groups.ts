@@ -36,9 +36,9 @@ export function sectionFor(subjectId: string, conceptId: string): string | null 
   return examSections(subjectId).map((s) => ({ s, fit: about(s, conceptId) })).filter((x) => x.fit).sort((a, b) => b.fit - a.fit || b.s.questions - a.s.questions)[0]?.s.ref ?? null;
 }
 
-export function proposeGroups(code: string, o: GroupOptions & { topic?: string } = {}): GroupsDraft | null {
+export async function proposeGroups(code: string, o: GroupOptions & { topic?: string } = {}): Promise<GroupsDraft | null> {
   const room = roomManager.getRoom(code);
-  const report = classLearningReport(code);
+  const report = await classLearningReport(code);
   if (!room || !report) return null;
   const roster = courseRoster(room);
   const conceptId = o.conceptId ?? (o.topic?.trim() ? matchConcept(o.topic)?.id ?? topicConceptId(o.topic) : undefined);
@@ -62,7 +62,7 @@ const LEVELS: WorkLevel[] = ['base', 'middle', 'hard'];
 const line = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** Gives the groups to the class. Null when no group has a student. A group whose exercises cannot be made has no `work`. */
-export function giveGroups(room: RoomState, raw: unknown, store: ClassExams, seed = crypto.randomInt(1, 1_000_000), allowed?: Map<string, Allowed | null>): ClassGroups | null {
+export async function giveGroups(room: RoomState, raw: unknown, store: ClassExams, seed = crypto.randomInt(1, 1_000_000), allowed?: Map<string, Allowed | null>): Promise<ClassGroups | null> {
   const seen = new Set<string>();
   const el = room.language !== 'en';
   const groups: ClassGroups['groups'] = [];
@@ -79,7 +79,7 @@ export function giveGroups(room: RoomState, raw: unknown, store: ClassExams, see
     const out: ClassGroups['groups'][number] = { no, members, ...(note ? { note } : {}), ...(topic ? { topic } : {}), ...(typeof g.level === 'string' && ['struggling', 'developing', 'secure', 'unknown', 'mixed'].includes(g.level) ? { level: g.level } : {}) };
     if (g.work && typeof g.work === 'object') {
       const made = LEVELS.includes(g.work.level) ? makeWork(String(g.work.subjectId), seed, String(g.work.ref), g.work.level, allowed?.get(String(g.work.subjectId))) : null;
-      const paper = made && store.create(room.code, made, { title: `${el ? 'Ομάδα' : 'Group'} ${no}: ${made.section}`, timed: false, markers: 1, auto: true });
+      const paper = made && await store.create(room.code, made, { title: `${el ? 'Ομάδα' : 'Group'} ${no}: ${made.section}`, timed: false, markers: 1, auto: true });
       if (paper) out.work = { paperId: paper.id, shareToken: paper.shareToken, title: made.section, marks: paper.view.marks, minutes: paper.view.minutes };
     }
     groups.push(out);

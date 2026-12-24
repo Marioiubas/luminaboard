@@ -9,11 +9,11 @@ import type { RoomState } from '../shared/types';
 import { filled, lessonById } from './lessons';
 import { classLearningReport } from './learningReport';
 
-export function draftPlan(room: RoomState, o: { topic?: string; minutes?: number } = {}): LessonPlan {
+export async function draftPlan(room: RoomState, o: { topic?: string; minutes?: number } = {}): Promise<LessonPlan> {
   const lang = room.language === 'en' ? 'en' : 'el';
   const topic = o.topic?.trim() || (room.lesson ? lessonTitle(room.lesson) : room.title);
   // What this topic stands on and most students still find hard.
-  const report = classLearningReport(room.code);
+  const report = await classLearningReport(room.code);
   const concept = matchConcept(topic);
   const weak = concept
     ? prerequisiteChain(concept.id).flatMap((id) => { const c = report?.concepts.find((x) => x.conceptId === id); return c ? [{ id, n: c.struggling.length + c.developing.length, known: c.secure.length }] : []; }).filter((x) => x.n > 0 && x.n >= x.known).sort((a, b) => b.n - a.n)[0]

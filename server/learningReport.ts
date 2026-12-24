@@ -15,8 +15,8 @@ import { examPlace } from '../shared/exam/places';
 export const courseRoster = (room: RoomState): Roster => new Roster(studentStore.members(memberScope(room)), roomManager.listCourseRooms(room.code), room.language === 'en' ? 'en' : 'el');
 
 /** Class papers and group work: the marks of each section of the book. */
-export function paperEvidence(code: string): LearningEvidence[] {
-  return classExams.sectionsOf(code).flatMap(({ subjectId, name, studentId, at, sections }) =>
+export async function paperEvidence(code: string): Promise<LearningEvidence[]> {
+  return (await classExams.sectionsOf(code)).flatMap(({ subjectId, name, studentId, at, sections }) =>
     sections.flatMap((s) => {
       const place = examPlace(subjectId, s.at);
       // A one-mark statement says less than a six-mark exercise.
@@ -26,13 +26,14 @@ export function paperEvidence(code: string): LearningEvidence[] {
 }
 
 /** Every lesson of the course (or just this lesson): its quizzes, its homework and its papers. */
-export function classLearningReport(code: string, now = Date.now()): ClassLearningReport | null {
+export async function classLearningReport(code: string, now = Date.now()): Promise<ClassLearningReport | null> {
   const room = roomManager.getRoom(code);
   if (!room) return null;
   const rooms = roomManager.listCourseRooms(code);
   const lang = room.language === 'en' ? 'en' : 'el';
   const roster = courseRoster(room);
   const ids = new Map<string, string>();
+  const papers = new Map(await Promise.all(rooms.map(async (r) => [r.code, await paperEvidence(r.code)] as const)));
   const evidence = rooms.flatMap((r) => {
     const subs: Record<string, QuizSubmission[]> = {};
     for (const art of r.artifacts) {
@@ -41,7 +42,7 @@ export function classLearningReport(code: string, now = Date.now()): ClassLearni
     const homework = luminaDb
       .listHomeworkByRoomsOrCourse([r.code], null)
       .map((assignment) => ({ assignment, submissions: luminaDb.listHomeworkSubmissions(assignment.id) }));
-    return [...roomEvidence({ room: r, quizSubmissions: subs, homework }), ...paperEvidence(r.code)].map((e) => {
+    return [...roomEvidence({ room: r, quizSubmissions: subs, homework }), ...papers.get(r.code)!].map((e) => {
       const who = roster.who(e.studentId, e.student, r);
       if (who && isStudentId(who.key)) ids.set(who.label, who.key);
       return { ...e, student: who?.label ?? '' };

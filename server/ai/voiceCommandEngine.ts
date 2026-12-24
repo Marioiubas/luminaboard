@@ -17,7 +17,7 @@ import { say } from '../../shared/sim/spec';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
-import { runVoiceLookups, type VoiceQuizData } from './voiceLookups';
+import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups';
 import { calculate, convertUnitsStep, giveHint, lessonSummary, makeGroups, makeTable, pickStudents, similarExercise, solveSteps, studyFunction } from './voiceToolEngines';
 import { removeStudentNames } from '../schoolMemory';
 import type { VoiceBoardContext } from './voiceContext';
@@ -283,7 +283,7 @@ export interface VoiceCommandRequest {
   /** pageId → ms open in this lesson. */
   slideTimes?: Map<string, number>;
   /** Phase 24: the class learning picture for the class_mastery look-up. */
-  learning?: () => string;
+  learning?: () => Promise<string>;
   /** The teacher's own files for the my_files look-up. */
   files?: (query: string) => string;
 }
@@ -530,7 +530,7 @@ async function askPlanner(
   if (!looks.length) return { raw, providerUsed: first.providerUsed, looked: [] };
   // Heard without the name and not meant for Lumina: nothing to look up.
   if (req.overheard && readAddressee(raw).for !== 'lumina') return { raw, providerUsed: first.providerUsed, looked: [] };
-  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz, pollChoices: req.pollChoices, slideTimes: req.slideTimes, learning: req.learning, files: req.files });
+  const results = runVoiceLookups(looks, { room: req.room, quiz: req.quiz, pollChoices: req.pollChoices, slideTimes: req.slideTimes, learning: await learningFor(looks, req.learning), files: req.files });
   const second = await ask(`${userPrompt}\n\nLook-up results:\n${results}\n\nNow reply with the plan. No more look-ups.`);
   const looked = looks.map((l) => l.kind);
   if (!second) return { raw: { steps: [{ kind: 'none', reply: 'I looked it up but couldn’t finish. Try again.' }] }, providerUsed: first.providerUsed, looked };

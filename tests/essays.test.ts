@@ -1,11 +1,11 @@
 /** Modern Greek: the texts and their questions, what is counted in an answer, remarks on its words, who sees them. */
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
 import { afterEach, test } from 'node:test';
 import { cleanRemarks, factsOf, pieces, quoteAt, wordsOf } from '../shared/exam/essay';
 import { essayRemarks } from '../server/ai/essayEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import { ClassExams } from '../server/exam/classStore';
+import { local } from './examBackends';
 import { PAIRS } from '../server/exam/languagePairs';
 import { ARTICLES, LITERARY } from '../server/exam/languageTexts';
 import { examSections, makePaper, makeWork, markPaper } from '../server/exam/paper';
@@ -161,28 +161,29 @@ test('Lumina: what is not in the answer or speaks of marks is dropped', async ()
   assert.equal(await essayRemarks({ ask: 'Γράψτε.', criteria: [], answer: ANSWER }), null);
 });
 
-test('class paper: remarks belong to their marker and reach the student with the marks', () => {
-  const store = new ClassExams(new DatabaseSync(':memory:'));
+test('class paper: remarks belong to their marker and reach the student with the marks', async () => {
+  const tables = local();
+  const store = new ClassExams(() => tables);
   const made = makePaper(ID, 9, 'Δ')!;
-  const id = store.create('ROOM1', made, { title: 'Έκθεση', timed: false, markers: 2 })!.id;
-  const paper = () => store.paper(id)!;
-  const r = store.start(paper(), 'Άννα');
+  const id = (await store.create('ROOM1', made, { title: 'Έκθεση', timed: false, markers: 2 }))!.id;
+  const paper = async () => (await store.paper(id))!;
+  const r = await store.start(await paper(), 'Άννα');
   assert.ok('sheet' in r);
   const item = made.view.questions[0].items[0].id;
-  assert.equal(store.typed(paper(), 1, r.sheet.id, item), null, 'not handed in yet');
-  const s = store.handIn(paper(), r.sheet, { [item]: ANSWER });
-  assert.equal(store.typed(paper(), 1, s.id, item)!.answer, ANSWER);
-  assert.equal(store.typed(paper(), 3, s.id, item), null, 'no third marker is needed');
-  assert.equal(store.typed(paper(), 1, s.id, 'toString'), null);
+  assert.equal(await store.typed(await paper(), 1, r.sheet.id, item), null, 'not handed in yet');
+  const s = (await store.handIn(await paper(), r.sheet.id, { [item]: ANSWER }))!;
+  assert.equal((await store.typed(await paper(), 1, s.id, item))!.answer, ANSWER);
+  assert.equal(await store.typed(await paper(), 3, s.id, item), null, 'no third marker is needed');
+  assert.equal(await store.typed(await paper(), 1, s.id, 'toString'), null);
   const note = (n: string) => ({ [item]: [{ criterion: 'clarity', kind: 'fix', quote: 'όλη μέρα', note: n }, { criterion: 'clarity', kind: 'fix', quote: 'όχι εδώ', note: n }], other: [] });
-  const first = store.mark(paper(), 1, s.id, { by: { [item]: 24 }, done: false, remarks: note('Πόσες ώρες;') })!;
+  const first = (await store.mark(await paper(), 1, s.id, { by: { [item]: 24 }, done: false, remarks: note('Πόσες ώρες;') }))!;
   assert.equal(first.remarks![item].length, 1, 'only what is in the answer');
-  assert.ok(store.mark(paper(), 1, s.id, { by: { [item]: 24 }, done: true })!.remarks, 'kept when they are not sent again');
-  assert.equal(store.desk(paper(), 2).sheets[0].mine.remarks, undefined, 'the second does not see the first one’s');
-  assert.equal(store.mine(paper(), store.byKey(paper(), s.id, s.key, (a, b) => a === b)!).marked, undefined);
-  store.mark(paper(), 2, s.id, { by: { [item]: 25 }, done: true, remarks: note('Δείξτε το.') });
-  store.update(id, { released: true });
-  const marked = store.mine(paper(), store.byKey(paper(), s.id, s.key, (a, b) => a === b)!).marked!;
+  assert.ok((await store.mark(await paper(), 1, s.id, { by: { [item]: 24 }, done: true }))!.remarks, 'kept when they are not sent again');
+  assert.equal((await store.desk(await paper(), 2)).sheets[0].mine.remarks, undefined, 'the second does not see the first one’s');
+  assert.equal(store.mine(await paper(), (await store.byKey(await paper(), s.id, s.key, (a, b) => a === b))!).marked, undefined);
+  await store.mark(await paper(), 2, s.id, { by: { [item]: 25 }, done: true, remarks: note('Δείξτε το.') });
+  await store.update(id, { released: true });
+  const marked = store.mine(await paper(), (await store.byKey(await paper(), s.id, s.key, (a, b) => a === b))!).marked!;
   assert.deepEqual(marked.remarks![item].map((x) => x.note), ['Πόσες ώρες;', 'Δείξτε το.']);
-  assert.equal(store.mark(paper(), 1, s.id, { by: { [item]: 24 }, done: true, remarks: {} })!.remarks, undefined, 'and can be taken back');
+  assert.equal((await store.mark(await paper(), 1, s.id, { by: { [item]: 24 }, done: true, remarks: {} }))!.remarks, undefined, 'and can be taken back');
 });
