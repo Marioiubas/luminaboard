@@ -44,6 +44,10 @@ line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then ope
 - Nothing here comes from an AI. `shared/math/exact.ts` keeps expressions as fractions of polynomials in x, e^u, ln u,
   roots, sin and cos with whole-number coefficients; `solve.ts` finds zeros, signs and limits; `integrate.ts` finds an
   antiderivative and proves it by differentiating; `study.ts` writes the steps in Greek or English.
+- An exercise has 4 seconds. What was ready by then stays and the rest says that the time was over; nothing worked out
+  after that is trusted (`fresh` and `late` in `exact.ts`). Before this, a slow device could be told that $x^2\ln x$ has
+  no antiderivative, and a right line of a student's solution could be called wrong. An equation in one unknown that the
+  exact algebra cannot solve is checked by plain numbers: a lost root is a mistake, a gained one a reminder to check.
 - Every statement is also compared with plain numbers of the formula as typed. When no rule reaches an answer, that
   part is marked and says why. Absolute values, cube roots, letters other than x and branches are refused by name.
 - Trigonometric functions are studied on [0, 2π] unless ends are given.

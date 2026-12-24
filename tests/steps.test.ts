@@ -53,6 +53,47 @@ test('right solutions are never called wrong', () => {
   }
 });
 
+test('one unknown beyond the exact algebra: a gained root is a warning, a lost one a mistake', () => {
+  const of = (...lines: string[]) => at(lines.join('\n')).lines.map((l) => l.status).join(' ');
+  assert.equal(of('√|x|=x-2', '|x|=(x-2)^2', 'x=1 ή x=4', 'x=4'), 'start care ok ok');
+  assert.equal(of('√(|x|+4)=x-2', '|x|+4=x^2-4x+4'), 'start care');
+  assert.equal(of('√|x|=x-2', '|x|=(x+2)^2'), 'start wrong');
+  assert.equal(of('√|x|=x-2', '|x|=(x-2)^2', 'x=1'), 'start care wrong');
+  assert.equal(of('x^(1/3)=2', 'x=8'), 'start ok');
+  assert.equal(of('x^(1/3)=2', 'x=6'), 'start wrong');
+  assert.equal(of('|2x-1|=3', '2x-1=3'), 'start wrong');
+  assert.equal(of('|2x-1|=3', '2x-1=3 ή 2x-1=-3', 'x=2 ή x=-1'), 'start ok ok');
+});
+
+test('right solutions are never called wrong on a slow device either', (t) => {
+  const real = Date.now;
+  t.after(() => { Date.now = real; });
+  const others = [['x^2-4+(x-2)=(x-2)(x+3)=x^2+x-6'], ['x^2ln(x)-x^2=0', 'x^2(ln(x)-1)=0', 'ln(x)=1', 'x=e'], ['(x+1)^2=x^2+2x+1']];
+  state = 7;
+  let runs = 0, unsure = 0;
+  for (const lines of [...EXERCISES.map((make) => make().map(fix)), ...others]) {
+    const text = lines.join('\n'), t0 = real();
+    let looks = 0;
+    Date.now = () => { looks++; return t0; };
+    const whole = checkSteps(text);
+    if (whole.first !== null) { Date.now = real; assert.fail(`${text}: ${JSON.stringify(whole)}`); }
+    const all = looks;
+    // One line's working takes too long, at each place in turn; or the whole does.
+    for (let k = 0; k < 24; k++) for (const jump of [4500, 60_000]) {
+      const from = Math.floor((all * k) / 24);
+      looks = 0;
+      Date.now = () => (++looks > from ? t0 + jump : t0);
+      const r = checkSteps(text);
+      Date.now = real;
+      runs++;
+      assert.equal(r.first, null, `${lines.join(' | ')} (${from}/${all}, ${jump}) → line ${r.first}: ${r.lines.find((l) => l.status === 'wrong')?.say}`);
+      assert.notEqual(r.end, 'wrong');
+      if (r.lines.some((l) => l.status === 'unsure')) unsure++;
+    }
+  }
+  assert.ok(runs > 400 && unsure > 20, `${runs} runs, ${unsure} with something unsure`);
+});
+
 test('a planted mistake is found on its own line, as a second solver sees it', () => {
   state = 99;
   let planted = 0, named = 0;

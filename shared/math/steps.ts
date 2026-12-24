@@ -1,8 +1,8 @@
 import { compareMath, normalizeMath, parseMath, variablesIn, type Node } from './equivalence';
-import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
+import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
 import { tex } from './print';
 import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
-import { domainOf, numberPt, pretty } from './study';
+import { domainOf, numberOf, numberPt, pretty } from './study';
 
 /**
  * Reads a solution line by line and finds the first line that does not follow from the one before.
@@ -40,13 +40,32 @@ const N = (v: number): Node => (v < 0 ? { k: 'neg', a: N(-v) } : { k: 'num', n: 
 const B = (op: '+' | '-' | '*' | '/' | '^', a: Node, b: Node): Node => ({ k: 'bin', op, a, b });
 const F = (name: string, a: Node): Node => ({ k: 'fn', name, a });
 const NEG = (a: Node): Node => ({ k: 'neg', a });
-const sameNode = (a: Node, b: Node): boolean => { try { return isZero(sub(fromNode(a), fromNode(b))); } catch { return false; } };
+const sameNode = (a: Node, b: Node): boolean => { try { return isZero(sub(fromNode(a), fromNode(b))); } catch (e) { if (late()) throw e; return false; } };
 const within = <T,>(work: () => T): T | null => {
   try { return work(); } catch (e) {
     if (e instanceof Cannot || e instanceof Beyond || e instanceof RangeError || (e instanceof Error && !(e instanceof TypeError))) return null;
     throw e;
   }
 };
+/**
+ * Two lines about one unknown that the exact algebra cannot solve, by plain numbers: is every solution of
+ * the first still one of the second? null when no solution was found to look at. Finds crossings, not touches.
+ */
+function keepsRoots(a: Claim[], b: Claim[], letter: string): boolean | null {
+  const read = (any: Claim[]) => any.flatMap((c) => c.sides.slice(1).map((s) => { const [l, r] = [c.sides[0], s].map((q) => rename(parseMath(q), letter)); return (x: number) => numberOf(l, x) - numberOf(r, x); }));
+  const next = read(b), step = 1 / 16;
+  let found = 0;
+  for (const h of read(a)) for (let x = -60 - step / 3; x < 60; x += step) {
+    let p = x, q = x + step, u = h(p);
+    if (!(u * h(q) < 0)) continue;
+    for (let i = 0; i < 60; i++) { const m = (p + q) / 2, v = h(m); if (u * v <= 0) q = m; else { p = m; u = v; } }
+    // A jump of 1/x is no solution.
+    if (Math.abs(h(p)) > 1e-6) continue;
+    found++;
+    if (!next.some((f) => Math.min(Math.abs(f(p)), Math.abs(f(q)), Math.abs(f((p + q) / 2))) < 1e-5)) return false;
+  }
+  return found ? true : null;
+}
 /** The one unknown, called x from here on. */
 const rename = (n: Node, from: string): Node =>
   n.k === 'var' ? (n.name === from ? { k: 'var', name: 'x' } : n)
@@ -743,7 +762,8 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
     // More letters, or beyond the exact algebra: compare each line with the first as formulas.
     out.what = 'formula';
     put(first, 'start');
-    let base = first.text;
+    // `origin`: the exercise itself, or the last wrong line. A value may be rejected when it does not solve that.
+    let base = first.text, origin = s0.any;
     for (const r of rows.slice(1)) {
       const x = said(r.text);
       if (x.k !== 'claims' || x.any.some((c) => c.rels.some((q) => q !== '=')) || /[<>]/.test(base)) { put(r, x.k === 'claims' ? 'unsure' : 'note', x.k === 'claims' ? { say: cant } : {}); continue; }
@@ -751,8 +771,13 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
       // General solutions (x = 2κπ + π/6) bring new letters, and one angle may be all an interval leaves.
       const trig = (q: string) => /ημ|συν|εφ|σφ|sin|cos|tan|cot/.test(q);
       if (v === 'different' && (names(x).some((q) => !letters(strip(base).split('=')[0]).includes(q) && !letters(strip(base).split('=')[1] ?? '').includes(q)) || (trig(base) && !trig(r.text)))) v = 'inconclusive';
+      const kept = v === 'different' && all.length === 1 ? within(() => keepsRoots(origin, x.any, all[0])) : false;
       if (v === 'different' && all.length > 1 && all.every((q) => /^[xyzwωφ]$/.test(q))) put(r, 'unsure', { say: L('Τα συστήματα εξισώσεων δεν ελέγχονται ακόμη.', 'Systems of equations are not checked yet.') });
-      else if (v === 'different') { put(r, 'wrong', { say: L('Αυτή η γραμμή δεν προκύπτει από την προηγούμενη.', 'This line does not follow from the one before.') }); base = r.text; }
+      else if (v === 'different' && kept !== false) {
+        if (kept && within(() => keepsRoots(x.any, origin, all[0]))) put(r, fine());
+        else put(r, kept ? 'care' : 'unsure', { say: kept ? L('Αυτή η γραμμή έχει περισσότερες λύσεις από την προηγούμενη: χρειάζονται οι περιορισμοί στο τέλος.', 'This line has more solutions than the one before: the restrictions are needed at the end.') : cant });
+        base = r.text;
+      } else if (v === 'different') { put(r, 'wrong', { say: L('Αυτή η γραμμή δεν προκύπτει από την προηγούμενη.', 'This line does not follow from the one before.') }); base = r.text; origin = x.any; }
       else if (v === 'equal') { put(r, fine()); base = r.text; } else put(r, 'unsure', { say: cant });
     }
     out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'going';
