@@ -17,6 +17,8 @@ export interface ThemeText {
   paras: string[];
   /** What the text says or doesn't, with the place that shows it. */
   claims: Array<[right: boolean, text: string, why: string]>;
+  /** A summary of a part of it, asked instead of the statements in every second paper; two more marks go to the wording. */
+  summary?: { ask: string; points: Point[] };
   /** How the text is built, 10 marks. */
   structure: { ask: string; points: Point[] };
   /** How the language works, 15 marks. */
@@ -42,6 +44,7 @@ export interface SchoolLiterary {
 }
 interface Single { at: string; make: (r: Rand) => MadeQuestion }
 
+const shareFactor = (a: number, b: number): boolean => (b ? shareFactor(b, a % b) : a > 1);
 const OURS = 'Η κατανομή των μονάδων στα κριτήρια είναι της εφαρμογής, όχι επίσημη.';
 
 export function schoolLanguage(prefix: string, themes: ThemeText[], literary: SchoolLiterary[]): { parts: Record<1 | 2 | 3 | 4, Maker[]>; singles: Single[] } {
@@ -50,6 +53,10 @@ export function schoolLanguage(prefix: string, themes: ThemeText[], literary: Sc
   const literature = (l: SchoolLiterary): Pick<MadeQuestion, 'reading'> => ({ reading: { kind: l.kind, title: l.title, source: l.source, text: l.text, note: l.note } });
 
   const understand = (r: Rand, t: ThemeText): Made => truth(r, t.claims.map(([right, says, why]) => ({ at: at(t.id), right, text: says, why })), 10, 5, 'Να χαρακτηρίσετε τις παρακάτω διαπιστώσεις ως Σωστές ή Λανθασμένες, με βάση το κείμενο.');
+  const shorten = (t: ThemeText): Made => {
+    const [, min, max] = /(\d+)-(\d+) λέξεις/.exec(t.summary!.ask)!;
+    return written({ at: at(t.id), marks: 10, ask: t.summary!.ask, typed: { min: Number(min), max: Number(max) }, criteria: [...t.summary!.points, ['δικά του λόγια, ουδέτερο ύφος χωρίς σχόλια, όριο λέξεων', 2]], how: OURS });
+  };
   const organise = (t: ThemeText): Made => written({ at: at(t.id), marks: 10, ask: t.structure.ask, typed: {}, criteria: t.structure.points, how: OURS });
   const means = (t: ThemeText): Made => written({ at: at(t.id), marks: 15, ask: t.form.ask, typed: {}, criteria: t.form.points, how: OURS });
   const essay = (t: ThemeText): Made => written({
@@ -72,17 +79,19 @@ export function schoolLanguage(prefix: string, themes: ThemeText[], literary: Sc
 
   /** 1 and 2 of a paper are about one text, 3 and 4 about another. Neighbouring papers differ in both. */
   const themeOf = (r: Rand) => themes[r.paper ? r.paper % themes.length : r.int(0, themes.length - 1)];
-  const literaryOf = (r: Rand) => literary[r.paper ? (r.paper * 3 + Math.floor(r.paper / themes.length)) % literary.length : r.int(0, literary.length - 1)];
+  // One step more in every round of the themes, where three steps a paper would bring back the same pairs.
+  const turn = shareFactor(3 * themes.length, literary.length) ? 1 : 0;
+  const literaryOf = (r: Rand) => literary[r.paper ? (r.paper * 3 + turn * Math.floor(r.paper / themes.length)) % literary.length : r.int(0, literary.length - 1)];
   const AT = themes.map((t) => at(t.id)), LIT = [...new Set(literary.map((l) => at(l.theme)))];
   return {
     parts: {
-      1: [{ id: `${prefix}-text`, marks: 35, at: AT, make: (r) => { const t = themeOf(r); return { ...text(t), items: [understand(r, t), organise(t), means(t)] }; } }],
+      1: [{ id: `${prefix}-text`, marks: 35, at: AT, make: (r) => { const t = themeOf(r); return { ...text(t), items: [t.summary && r.paper % 2 ? shorten(t) : understand(r, t), organise(t), means(t)] }; } }],
       2: [{ id: `${prefix}-essay`, marks: 30, at: AT, make: (r) => { const t = themeOf(r); return { ...text(t), items: [essay(t)] }; } }],
       3: [{ id: `${prefix}-literary`, marks: 20, at: LIT, make: (r) => { const l = literaryOf(r); return { ...literature(l), items: [language(l)] }; } }],
       4: [{ id: `${prefix}-comment`, marks: 15, at: LIT, make: (r) => { const l = literaryOf(r); return { ...literature(l), items: [comment(l)] }; } }],
     },
     singles: [
-      ...themes.flatMap((t): Single[] => [(r: Rand) => understand(r, t), () => organise(t), () => means(t), () => essay(t)].map((make) => ({ at: at(t.id), make: (r) => ({ ...text(t), items: [make(r)] }) }))),
+      ...themes.flatMap((t): Single[] => [(r: Rand) => understand(r, t), () => organise(t), () => means(t), () => essay(t), ...(t.summary ? [() => shorten(t)] : [])].map((make) => ({ at: at(t.id), make: (r) => ({ ...text(t), items: [make(r)] }) }))),
       ...literary.flatMap((l): Single[] => [language, comment].map((make) => ({ at: at(l.theme), make: () => ({ ...literature(l), items: [make(l)] }) }))),
     ],
   };

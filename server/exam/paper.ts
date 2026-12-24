@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
 import { sameChem } from '../../shared/exam/chemWords';
 import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
-import { GREEK_A_ORDER, GREEK_B_ORDER, GREEK_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER, HISTORY_ORDER, LANGUAGE_B_ORDER, LANGUAGE_ORDER, LATIN_B_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
+import { GREEK_A_ORDER, GREEK_B_ORDER, GREEK_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER, HISTORY_ORDER, LANGUAGE_A_ORDER, LANGUAGE_B_ORDER, LANGUAGE_ORDER, LATIN_B_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
 import { BIOLOGY, BIOLOGY_EXERCISES, BIOLOGY_SINGLES, BIOLOGY_TF } from './biology';
@@ -29,6 +29,7 @@ import { HISTORY_A, HISTORY_A_EXERCISES, HISTORY_A_SINGLES, HISTORY_A_TF } from 
 import { HISTORY_B, HISTORY_B_EXERCISES, HISTORY_B_SINGLES, HISTORY_B_TF } from './school/historyB';
 import { GREEK_A, GREEK_A_EXERCISES, GREEK_A_SINGLES, GREEK_A_TF } from './school/greekA';
 import { GREEK_B, GREEK_B_EXERCISES, GREEK_B_SINGLES, GREEK_B_TF } from './school/greekB';
+import { LANGUAGE_A } from './school/languageA';
 import { LANGUAGE_B } from './school/languageB';
 import { LATIN_B, LATIN_B_EXERCISES, LATIN_B_SINGLES, LATIN_B_TF } from './school/latinB';
 import { HISTORY_C, HISTORY_C_EXERCISES, HISTORY_C_SINGLES, HISTORY_C_TF } from './school/historyC';
@@ -56,6 +57,7 @@ const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLO
 const latin: Bank = { parts: LATIN, statements: LATIN_STATEMENTS, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
 const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
 const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles: LANGUAGE_SINGLES };
+const languageA: Bank = { ...LANGUAGE_A, statements: [], exercises: [] };
 const languageB: Bank = { ...LANGUAGE_B, statements: [], exercises: [] };
 const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTORY_EXERCISES, singles: HISTORY_SINGLES };
 const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
@@ -74,7 +76,7 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'B-5302': { parts: LATIN_B, statements: LATIN_B_TF, singles: LATIN_B_SINGLES, exercises: LATIN_B_EXERCISES },
   'A-2019': { parts: GREEK_A, statements: GREEK_A_TF, singles: GREEK_A_SINGLES, exercises: GREEK_A_EXERCISES },
   'B-2039': { parts: GREEK_B, statements: GREEK_B_TF, singles: GREEK_B_SINGLES, exercises: GREEK_B_EXERCISES },
-  'B-2053': languageB };
+  'A-2029': languageA, 'B-2053': languageB };
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039'];
@@ -99,7 +101,7 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
   exercisesOf(bank).forEach((m) => m.at.forEach((ref) => add(ref, m.count)));
   // Places with names keep the order they have in the decision; numbered ones sort by number. The two years of Latin share the introduction.
   const known = (o: string[]) => [...count.keys()].filter((ref) => o.includes(ref)).length;
-  const order = [LANGUAGE_ORDER, LANGUAGE_B_ORDER, GREEK_ORDER, GREEK_A_ORDER, GREEK_B_ORDER, LATIN_ORDER, LATIN_B_ORDER, HISTORY_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER].sort((a, b) => known(b) - known(a)).find((o) => known(o));
+  const order = [LANGUAGE_ORDER, LANGUAGE_A_ORDER, LANGUAGE_B_ORDER, GREEK_ORDER, GREEK_A_ORDER, GREEK_B_ORDER, LATIN_ORDER, LATIN_B_ORDER, HISTORY_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER].sort((a, b) => known(b) - known(a)).find((o) => known(o));
   const natural = (a: string, b: string) => (order?.includes(a) && order.includes(b) ? order.indexOf(a) - order.indexOf(b) : a.localeCompare(b, 'en', { numeric: true }));
   return [...count].flatMap(([ref, questions]) => { const at = examPlace(subjectId, ref); return at ? [{ ...at, questions }] : []; }).sort((a, b) => natural(a.ref, b.ref));
 }
