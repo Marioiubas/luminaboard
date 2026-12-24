@@ -68,9 +68,10 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { classExams } from './exam/store';
+import { classExams, reviewStore } from './exam/store';
 import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
+import { readByTeachers, reviewRoutes } from './exam/reviewRoutes';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -449,8 +450,11 @@ libraryRoutes(app, {
     return user && user.role !== 'student' ? `user:${user.id}` : null;
   },
 });
+reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom });
 examRoutes(app, {
   store: classExams,
+  read: (subjectId) => readByTeachers(reviewStore, subjectId),
+  begun: () => reviewStore.subjectsRead(),
   isRoomTeacher,
   sameSecret,
   shareTokenFrom,

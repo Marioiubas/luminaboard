@@ -1,7 +1,7 @@
 /** The coverage table, worked out from the questions themselves and the decision: nothing in it is written by hand. */
 import { subjectById } from '../../shared/books';
 import { SYLLABUS, decisionOf, type SyllabusEntry, type SyllabusPart } from '../../shared/curriculum/index';
-import { TEACHER_CHECKS, type Coverage, type CoveragePart, type CoverageRow, type CoverageSubject } from '../../shared/exam/coverage';
+import { type Coverage, type CoveragePart, type CoverageRow, type CoverageSubject } from '../../shared/exam/coverage';
 import { isWithin, placeLine, placeWithin } from '../../shared/exam/places';
 import { labsForChapter } from '../../shared/lab/catalog';
 import { Rand } from './kit';
@@ -77,7 +77,7 @@ function subjectOf(e: SyllabusEntry, id: string): CoverageSubject {
   return {
     id, name: e.name, exam, lines: rows.length, covered: rows.filter((x) => x.questions).length, questions: total((x) => x.questions), byHand: total((x) => x.byHand),
     papers: examParts(id), labs: new Set(parts.flatMap((p) => p.labs)).size,
-    parts: parts.map(({ heading, rows: rs, labs: ls }) => ({ heading, rows: rs, labs: ls })), checks: TEACHER_CHECKS.filter((c) => c.subjectId === id),
+    parts: parts.map(({ heading, rows: rs, labs: ls }) => ({ heading, rows: rs, labs: ls })),
   };
 }
 

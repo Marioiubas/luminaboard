@@ -22,6 +22,27 @@ const LOOK: Record<ItemMark['state'], string> = {
 const stateName = (m: ItemMark): string =>
   m.state === 'right' ? tr('Right answer') : m.state === 'part' ? tr('Partly right') : m.state === 'wrong' ? tr('Wrong answer') : m.state === 'blank' ? tr('No answer') : m.note === 'unread' ? tr('The app couldn’t read it') : tr('Marked by a person');
 
+/** The right answer and how it comes out; criteria where a person marks. `plain`: nobody answered, so no signs of right and wrong. */
+export const AnswerBody: React.FC<{ m: ItemMark; plain?: boolean }> = ({ m, plain }) => (
+  <>
+      {m.answer && <p className="overflow-x-auto"><span className="font-medium">{tr('Answer')}:</span> <RichText text={m.answer} /></p>}
+      {m.why && (
+        <ul className="space-y-1 text-[13px]">
+          {m.why.map((w, i) => <li key={i}><b className="font-medium">{LETTERS[i]}.</b> {plain ? null : m.accents?.[i] ? <span className="font-medium">½ </span> : m.lines && !m.lines[i] && <span className="font-medium">✗ </span>}<RichText text={w} />{m.accents?.[i] && <span> ({tr('right letters, wrong accent or breathing: half the marks')})</span>}</li>)}
+        </ul>
+      )}
+      {m.how && <p className="overflow-x-auto whitespace-pre-line text-[13px] leading-relaxed"><RichText text={m.how} /></p>}
+      {m.criteria && (
+        <div>
+          <p className="font-medium">{tr('What the answer must have')}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px]">
+            {m.criteria.map((c, i) => <li key={i}><RichText text={c.text} /> <b>({c.marks})</b></li>)}
+          </ul>
+        </div>
+      )}
+  </>
+);
+
 /** `all`: a marker may change what the app gave too. */
 /** Under each answer: marks, the right answer and how it comes out; criteria where a person marks. */
 export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks: number | null) => void; all?: boolean }> = ({ m, given, onGive, all }) => {
@@ -37,21 +58,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
       {m.note === 'tests' && m.tests && <p>{tr('The program was right for {n} of {of} sets of values.', { n: m.tests[0], of: m.tests[1] })}</p>}
       {m.note === 'syntax' && <p>{tr('The program doesn’t run: there is a mistake in how a command is written.')}</p>}
       {m.note === 'sampled' && <p>{tr('The app compared it with its own formula at many values of the variable and they agree. It has no algebraic proof that they are the same.')}</p>}
-      {m.answer && <p className="overflow-x-auto"><span className="font-medium">{tr('Answer')}:</span> <RichText text={m.answer} /></p>}
-      {m.why && (
-        <ul className="space-y-1 text-[13px]">
-          {m.why.map((w, i) => <li key={i}><b className="font-medium">{LETTERS[i]}.</b> {m.accents?.[i] ? <span className="font-medium">½ </span> : m.lines && !m.lines[i] && <span className="font-medium">✗ </span>}<RichText text={w} />{m.accents?.[i] && <span> ({tr('right letters, wrong accent or breathing: half the marks')})</span>}</li>)}
-        </ul>
-      )}
-      {m.how && <p className="overflow-x-auto whitespace-pre-line text-[13px] leading-relaxed"><RichText text={m.how} /></p>}
-      {m.criteria && (
-        <div>
-          <p className="font-medium">{tr('What the answer must have')}</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-[13px]">
-            {m.criteria.map((c, i) => <li key={i}><RichText text={c.text} /> <b>({c.marks})</b></li>)}
-          </ul>
-        </div>
-      )}
+      <AnswerBody m={m} />
       {(m.state === 'hand' || all) && onGive && (
         <label className="flex flex-wrap items-center gap-2 print:hidden">
           <span>{tr('Marks for this answer')}</span>

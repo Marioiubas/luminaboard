@@ -1,4 +1,5 @@
 import { GlossaError, parseGlossa, runGlossa, type Expr, type GlossaResult, type Stmt, type Unit } from '../../shared/lab/glossa';
+import type { GlossaKey } from '../../shared/exam/review';
 import { glossaTask, type GlossaMark, type GlossaUse } from '../../shared/lab/glossaTasks';
 
 /**
@@ -195,6 +196,25 @@ export function glossaUses(units: Unit[]): Set<GlossaUse> {
 }
 
 const wordsOf = (solution: string): string[] => [...new Set([...solution.matchAll(/'([^']*)'/g)].map((m) => flat(m[1])))].filter(Boolean).sort((a, b) => b.length - a.length);
+
+/** Lines moved in under what they belong to, as the book prints them. */
+function indented(code: string): string {
+  let deep = 0;
+  return code.split('\n').map((l) => {
+    const word = l.trim();
+    const inner = /^(ΑΛΛΙΩΣ|ΠΕΡΙΠΤΩΣΗ|ΑΡΧΗ$|ΜΕΤΑΒΛΗΤΕΣ|ΣΤΑΘΕΡΕΣ)/.test(word);
+    if (/^(ΤΕΛΟΣ_|ΜΕΧΡΙΣ_ΟΤΟΥ)/.test(word) || inner) deep = Math.max(0, deep - 1);
+    const out = '  '.repeat(deep) + word;
+    if (/^(ΠΡΟΓΡΑΜΜΑ|ΔΙΑΔΙΚΑΣΙΑ|ΣΥΝΑΡΤΗΣΗ|ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ|ΕΠΙΛΕΞΕ|ΟΣΟ|ΓΙΑ)/.test(word) || (/^ΑΝ/.test(word) && /ΤΟΤΕ$/.test(word)) || inner) deep++;
+    return out;
+  }).join('\n');
+}
+/** Our solution and the values we chose, with what it writes: for a teacher who checks the question, never for a student. */
+export function glossaKey(id: string): GlossaKey | null {
+  const task = glossaTask(id), secret = Object.hasOwn(SECRETS, id) ? SECRETS[id] : undefined;
+  if (!task || !secret) return null;
+  return { solution: indented(secret.solution), cases: [{ note: { el: 'το παράδειγμα της εκφώνησης', en: 'the example in the question' }, input: task.sample.input }, ...secret.cases].map((c) => ({ note: c.note, input: c.input, output: runGlossa(secret.solution, c.input).output })) };
+}
 
 /** null when there is no such task. */
 export function judgeGlossa(id: string, code: string, seed = Date.now() % 1e9): GlossaMark | null {

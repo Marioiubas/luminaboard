@@ -17,9 +17,8 @@ A line with a question is not a line fully taught: the number tells how thin it 
 
 ## Who checked
 - What our tests vouch for is said per subject (`checkedByUs` in `CoveragePage.tsx`). Change it when the tests change.
-- **A teacher's check** goes in `TEACHER_CHECKS` (`shared/exam/coverage.ts`): the subject, the sections read, the date, what was
-  read. Add it only after the teacher has read the questions and what they found is corrected. No name: the page is public.
-  Until then the page says that no teacher has read them. Today that is true for every subject.
+- **A teacher's check** is counted from what invited teachers approve (`docs/question-review.md`), never written by hand. No
+  name: the page is public. Until then the page says that no teacher has read them.
 
 ## The rule for new content
 Look here first. A new subject, or more questions where there are already many, comes after the gaps: today all exams inside
