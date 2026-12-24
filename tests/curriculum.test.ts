@@ -112,7 +112,7 @@ test('the papers inside the school: 100 marks, their time, and which parts come 
   assert.equal(examFormOf('A-2032')!.exam, 'school');
   assert.equal(examFormOf('C-2355')!.exam, 'national');
   assert.equal(examFormOf('C-2355')!.minutes, 180);
-  assert.equal(examPaperOf('A-2019'), undefined, 'its form is not in yet');
+  assert.equal(examPaperOf('B-2039'), undefined, 'its form is not in yet');
 });
 
 test('two markers, and a third when they are more than 12 apart', () => {

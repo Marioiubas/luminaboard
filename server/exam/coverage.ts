@@ -2,7 +2,7 @@
 import { subjectById } from '../../shared/books';
 import { SYLLABUS, decisionOf, type SyllabusEntry, type SyllabusPart } from '../../shared/curriculum/index';
 import { TEACHER_CHECKS, type Coverage, type CoveragePart, type CoverageRow, type CoverageSubject } from '../../shared/exam/coverage';
-import { placeLine, placeWithin } from '../../shared/exam/places';
+import { isWithin, placeLine, placeWithin } from '../../shared/exam/places';
 import { labsForChapter } from '../../shared/lab/catalog';
 import { Rand } from './kit';
 import { EXAM_BANKS, examParts, examSections, exercisesOf, makePaper } from './paper';
@@ -56,7 +56,7 @@ function subjectOf(e: SyllabusEntry, id: string): CoverageSubject {
   for (const s of sections) {
     const line = placeLine(id, s.ref), within = placeWithin(id, s.ref);
     // A question on the chapter as a whole goes to its line without a number, or to the first.
-    const at = parts.filter((p) => !within || p.from?.chapter?.startsWith(`${within} :`)).flatMap((p) => p.rows).find((x) => x.line === line)
+    const at = parts.filter((p) => !within || (p.from && isWithin(p.from, within))).flatMap((p) => p.rows).find((x) => x.line === line)
       ?? parts.filter((p) => p.heading === line).map((p) => p.rows.find((x) => !/^\d/.test(x.line)) ?? p.rows[0])[0];
     if (!at) throw new Error(`${id} ${s.ref} has no line in the decision`);
     if (within) apart.add(at);
