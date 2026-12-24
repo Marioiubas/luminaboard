@@ -7,6 +7,7 @@ import type { ClientWSMessage, RoomState } from '@shared/types';
 import { t as tr, tn } from '../../i18n';
 import { MAIN, SIDE } from '../exam/examApi';
 import { useNow } from './PlanStrip';
+import { ReadyLessons } from './ReadyLesson';
 
 const FIELD = 'h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-sm';
 const ICON = 'flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30';
@@ -71,6 +72,7 @@ export const LessonPlanModal: React.FC<{ room: RoomState; send: (m: ClientWSMess
               <button type="submit" className={plan ? SIDE : MAIN}>{plan ? <RotateCcw className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{plan ? tr('Propose again') : tr('Propose a plan')}</button>
             </form>
           )}
+          {!run && <ReadyLessons roomCode={room.code} plan={saved} send={send} />}
           {!plan && <p className="text-sm text-slate-700">{tr('The proposal starts from what this class finds hard and the experiments we have for the topic. You change whatever you like.')}</p>}
 
           {plan && !run && (
@@ -78,7 +80,7 @@ export const LessonPlanModal: React.FC<{ room: RoomState; send: (m: ClientWSMess
               <ol className="space-y-2">
                 {plan.parts.map((p, i) => (
                   <li key={p.id} data-part={p.kind} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2">
-                    <select aria-label={tr('Kind of part {n}', { n: i + 1 })} value={p.kind} onChange={(e) => edit(i, { kind: e.target.value as PartKind, lab: undefined })} className={`${FIELD} w-32`}>
+                    <select aria-label={tr('Kind of part {n}', { n: i + 1 })} value={p.kind} onChange={(e) => edit(i, { kind: e.target.value as PartKind, lab: undefined, ready: undefined })} className={`${FIELD} w-32`}>
                       {PART_KINDS.map((k) => <option key={k} value={k}>{KIND[k]()}</option>)}
                     </select>
                     <input aria-label={tr('Title of part {n}', { n: i + 1 })} value={p.title} maxLength={160} onChange={(e) => edit(i, { title: e.target.value }, false)} onBlur={() => { if (p.title.trim()) save(plan); else setPlan(saved); }} className={`${FIELD} min-w-[10rem] flex-1`} />

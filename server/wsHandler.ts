@@ -4,6 +4,7 @@ import type { Allowed } from './exam/allowed';
 import { EXAM_BANKS } from './exam/paper';
 import { giveGroups, moveStudent } from './groups';
 import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
+import { lessonById, lessonQuiz, openLesson, quizIdOf } from './lessons';
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientWSMessage, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
@@ -356,7 +357,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
   }
 
   function send(ws: WebSocket, msg: ServerWSMessage): void {
-    if (msg.type !== 'action:ack') noteAckEffect(msg.type === 'room:error' ? msg.message || 'refused' : undefined);
+    if (msg.type !== 'action:ack') noteAckEffect(msg.type === 'room:error' || msg.type === 'room:notice' ? msg.message || 'refused' : undefined);
     if (ws.readyState === WebSocket.OPEN) {
       const meta = clientMetaMap.get(ws);
       const out = meta && meta.role !== 'teacher' ? studentSafeMessage(msg, roomManager.getRoom(meta.roomCode), meta.clientId) : msg;
@@ -854,7 +855,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           if (msg.elements !== undefined) {
             const clean = sanitizeSketchElements(msg.elements);
             if (!clean) {
-              send(ws, { type: 'room:error', message: 'The sketch is too big to share. Remove some parts and try again.' });
+              send(ws, { type: 'room:notice', message: 'The sketch is too big to share. Remove some parts and try again.' });
               return;
             }
             elements = clean;
@@ -1749,8 +1750,40 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             : msg.type === 'plan:set' ? cleanPlan(msg.plan) ?? undefined
             : draftPlan(room, { topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined, minutes: typeof msg.minutes === 'number' ? msg.minutes : undefined });
           if (plan === undefined) return;
+          const was = room.lessonPlan?.run?.at;
           roomManager.setLessonPlan(roomCode, plan);
           broadcastToRoom(roomCode, { type: 'plan:updated', plan });
+          // Questions of the part before no longer cover the students' board. They stay among the activities.
+          if (plan?.ready && plan.run?.at !== was && room.activeArtifactId?.startsWith('lesson-') && roomManager.focusArtifact(roomCode, null)) broadcastToRoom(roomCode, { type: 'ai:artifact_focused', activeArtifactId: null });
+          // The board follows the lesson to the slide of the part that begins.
+          const slide = plan?.run && plan.run.at !== was ? plan.parts[plan.run.at]?.page : undefined;
+          const page = slide && slide !== room.currentPageId ? roomManager.switchPage(roomCode, slide) : undefined;
+          if (page) broadcastToRoom(roomCode, { type: 'board:page_sync', page, currentPageId: page.id, pages: room.pages });
+          break;
+        }
+        case 'lesson:open': {
+          const room = roomManager.getRoom(roomCode), lesson = lessonById(msg.id);
+          if (!isTeacher || !room || !lesson || room.lessonPlan?.run) return;
+          const { pages, plan } = openLesson(lesson, crypto.randomUUID(), room.lessonPlan, (p) => room.pages.some((x) => x.id === p));
+          const added = roomManager.addSmartSlides(roomCode, pages);
+          if (added) broadcastToRoom(roomCode, { type: 'board:page_sync', page: added.currentPage, currentPageId: room.currentPageId, pages: room.pages });
+          roomManager.setLessonPlan(roomCode, plan);
+          broadcastToRoom(roomCode, { type: 'plan:updated', plan });
+          break;
+        }
+        case 'lesson:quiz': {
+          const room = roomManager.getRoom(roomCode), plan = room?.lessonPlan;
+          const key = plan?.parts.find((p) => p.id === msg.part)?.ready;
+          if (!isTeacher || !room || !plan?.source || !key) return;
+          void (async () => {
+            const given = room.artifacts.find((a) => a.id === quizIdOf(plan.id, key));
+            const quiz = given ?? lessonQuiz(plan, key, await questionGate.given(plan.source!.subjectId));
+            if (!quiz) return send(ws, { type: 'room:notice', message: 'The questions of this part are being corrected, so they are not given now.' });
+            // Pressed twice, or given again after another quiz: the answers so far stay.
+            quiz.liveOnStudents = true;
+            const updated = roomManager.publishArtifact(roomCode, quiz);
+            if (updated) broadcastToRoom(roomCode, { type: 'ai:artifact_published', artifact: quiz, activeArtifactId: updated.activeArtifactId });
+          })().catch((err: unknown) => { console.warn('[lesson] quiz:', err instanceof Error ? err.message : err); send(ws, { type: 'room:notice', message: 'Could not give the questions. Try again.' }); });
           break;
         }
         case 'groups:give': {

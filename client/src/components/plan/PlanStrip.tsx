@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronRight, ListChecks } from 'lucide-react';
 import { clockText, planClock, type LessonPlan, type PlanPart } from '@shared/lesson/plan';
-import type { ClientWSMessage } from '@shared/types';
+import type { ClientWSMessage, SyncedState } from '@shared/types';
 import { t as tr } from '../../i18n';
+import { PartHelp } from './ReadyLesson';
 
 /** Seconds that pass, for whoever draws a clock. */
 export function useNow(on: boolean): number {
@@ -15,16 +16,17 @@ export function useNow(on: boolean): number {
   }, [on]);
   return now;
 }
-export const doLabel = (p: PlanPart): string | null => (p.kind === 'lab' ? tr('Open the experiment') : p.kind === 'groups' ? tr('Make the groups') : p.kind === 'check' ? tr('Quick test') : null);
+export const doLabel = (p: PlanPart): string | null => (p.quiz ? tr('Give the questions') : p.ready && p.kind === 'close' ? tr('Make the homework') : p.kind === 'lab' ? tr('Open the experiment') : p.kind === 'groups' ? tr('Make the groups') : p.kind === 'check' ? tr('Quick test') : null);
 
 /** Under the header while a planned lesson runs: the part now, its time, the time to the bell. */
-export const PlanStrip: React.FC<{ plan?: LessonPlan | null; send: (m: ClientWSMessage) => void; onOpen: () => void; onDo: (p: PlanPart) => void }> = ({ plan, send, onOpen, onDo }) => {
+export const PlanStrip: React.FC<{ plan?: LessonPlan | null; send: (m: ClientWSMessage) => void; onOpen: () => void; onDo: (p: PlanPart) => void; roomCode: string; onRun: (labId: string, v: SyncedState) => void }> = ({ plan, send, onOpen, onDo, roomCode, onRun }) => {
   const now = useNow(Boolean(plan?.run));
   const c = plan && planClock(plan, now);
   if (!plan || !c) return null;
   const late = c.partLeft < 0;
   const what = c.part && doLabel(c.part);
   return (
+    <>
     <section data-plan-strip={c.part?.id ?? 'done'} aria-label={tr('Lesson plan')} className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 text-sm ${late ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'}`}>
       <button type="button" onClick={onOpen} className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left hover:bg-slate-100">
         <ListChecks className="h-4 w-4 flex-shrink-0 text-indigo-600" />
@@ -40,5 +42,7 @@ export const PlanStrip: React.FC<{ plan?: LessonPlan | null; send: (m: ClientWSM
         </button>
       )}
     </section>
+    {c.part && <PartHelp part={c.part} last={Boolean(c.part.quiz) && plan.parts.filter((p) => p.quiz).at(-1)?.id === c.part.id && plan.parts.filter((p) => p.quiz).length > 1} roomCode={roomCode} onRun={onRun} />}
+    </>
   );
 };

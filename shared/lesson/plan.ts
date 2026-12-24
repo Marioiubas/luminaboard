@@ -2,6 +2,8 @@
  * A lesson plan that keeps time: its parts, how long each should take, and what happens to the rest
  * when one runs over. Plain arithmetic on whole minutes; the parts always add up to the lesson.
  */
+import type { SyncedState } from '../types';
+
 export type PartKind = 'recall' | 'teach' | 'lab' | 'example' | 'groups' | 'check' | 'close';
 export const PART_KINDS: PartKind[] = ['recall', 'teach', 'lab', 'example', 'groups', 'check', 'close'];
 
@@ -15,6 +17,17 @@ export interface PlanPart {
   optional: boolean;
   /** lab: which experiment. */
   lab?: string;
+  /* From here on, only in a lesson that is ready to teach (server/lessons). */
+  /** Which part of it this is. */
+  ready?: string;
+  /** Its slide on the board. */
+  page?: string;
+  /** What to say, ask and expect. */
+  say?: string[];
+  /** Settings of the experiment to try one after the other. */
+  runs?: Array<{ name: string; v: SyncedState }>;
+  /** It has questions for the class. */
+  quiz?: boolean;
 }
 export interface PlanRun {
   /** The part being taught; parts.length when all are done. */
@@ -28,7 +41,7 @@ export interface PlanRun {
   /** Minutes each part from here on gets now. Not here: left out, no time. */
   gives: Record<string, number>;
 }
-export interface LessonPlan { id: string; title: string; minutes: number; parts: PlanPart[]; run?: PlanRun }
+export interface LessonPlan { id: string; title: string; minutes: number; parts: PlanPart[]; run?: PlanRun; /** The ready lesson it comes from, and the section of its exercises. */ ready?: string; source?: { subjectId: string; ref: string } }
 
 export const MIN_LESSON = 10, MAX_LESSON = 120, MAX_PARTS = 12;
 /** Below this a part is not worth starting. */
@@ -111,11 +124,11 @@ export function readPlan(raw: unknown, isLab: (id: string) => boolean): LessonPl
     const title = text(p.title, 160);
     const m = Math.round(Number(p.minutes));
     if (!title || !(m >= 1)) return [];
-    return [{ id: '', kind: p.kind, title, minutes: Math.min(MAX_LESSON, m), optional: p.optional === true, ...(p.kind === 'lab' && typeof p.lab === 'string' && isLab(p.lab) ? { lab: p.lab } : {}) }];
+    return [{ id: '', kind: p.kind, title, minutes: Math.min(MAX_LESSON, m), optional: p.optional === true, ...(p.kind === 'lab' && typeof p.lab === 'string' && isLab(p.lab) ? { lab: p.lab } : {}), ...(text(p.ready, 40) ? { ready: text(p.ready, 40) } : {}), ...(text(p.page, 80) ? { page: text(p.page, 80) } : {}) }];
   });
   if (!parts.length) return null;
   parts.forEach((p, i) => { p.id = `p${i + 1}`; });
-  return { id: text(r.id, 60) || 'plan', title: text(r.title, 160) || parts[0].title, minutes: clampMinutes(Number(r.minutes)), parts };
+  return { id: text(r.id, 60) || 'plan', title: text(r.title, 160) || parts[0].title, minutes: clampMinutes(Number(r.minutes)), ...(text(r.ready, 40) ? { ready: text(r.ready, 40) } : {}), parts };
 }
 
 /* ---------- In the lesson ---------- */

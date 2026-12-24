@@ -73,7 +73,8 @@ import { PHOTO_LIMITS } from '../shared/photos';
 import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
-import { readByTeachers, reviewRoutes } from './exam/reviewRoutes';
+import { approvedIn, readByTeachers, reviewRoutes } from './exam/reviewRoutes';
+import { lessonRoutes } from './lessons/routes';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -456,6 +457,7 @@ libraryRoutes(app, {
 const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
 receiptRoutes(app, receipts);
 reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
+lessonRoutes(app, { isRoomTeacher, approved: (subjectId) => approvedIn(reviewStore, subjectId), begun: () => reviewStore.subjectsRead() });
 examRoutes(app, {
   store: classExams,
   photos,

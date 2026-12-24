@@ -16,6 +16,27 @@ While the lesson runs, a strip under the header shows the part now, its time, th
 
 The plan is stored with the lesson and never sent to students.
 
+## Ready lessons («Έτοιμα μαθήματα»)
+
+In the same window. A lesson that is written from start to finish: slides, predictions, experiment, worked example, exercises for groups, a last check and homework. The first is «Κρούσεις», Φυσική Γ΄, 45 minutes. It needs no AI: everything is in `server/lessons/`.
+
+| Part | What one press does |
+|---|---|
+| Πρόβλεψη | gives three questions. The teacher's screen shows them without the answers; students are told their answer was sent, not how it went |
+| Παρατήρηση | four trials of the collisions experiment, each with its results hidden until the class has said what it expects |
+| Τι διατηρείται, παράδειγμα | the slide is on the board; the numbers come from the experiment's own model |
+| Ομάδες | groups, with exercises from this chapter already chosen |
+| Τι άλλαξε | three questions on the same ideas with other numbers |
+| Σύνοψη | homework from the chapter, with no clock |
+
+- The board goes to the slide of each part, and the questions of the part before leave the students' screens.
+- The teacher's notes (what to say, what to expect) are closed until asked for, because the screen is often on the projector. Students are never sent them. The whole lesson can be read before it is opened.
+- **What changed**: for each idea, how many of the students who answered both times were right before and after. One question for each idea, minutes apart: a sign of what to go over again, not proof of learning.
+- The questions have permanent ids and are in the subject's list for its readers (`question-review.md`). One that a reader calls wrong is not given. The card says whether a teacher has approved them; **none has so far, and no class has been taught with the lesson**.
+- A plan sent by a browser never brings its own notes: these are filled in from `server/lessons/` each time.
+
+To add a lesson: a file like `collisions.ts`, one line in `server/lessons/index.ts`, its title in `shared/lesson/ready.ts`. `tests/readyLesson.test.ts` checks time, sections, ids and that everything drawn is on the board; add a check of its numbers.
+
 ## The groups («Ομάδες»)
 
 | By | Who is together |

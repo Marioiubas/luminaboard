@@ -6,6 +6,7 @@ import { findLab, labById, labsForChapter } from '../shared/lab/catalog';
 import { CONCEPT_BY_ID, matchConcept, prerequisiteChain } from '../shared/learning/concepts';
 import { makePlan, moveEnd, nextPart, readPlan, startPlan, stopPlan, toPart, type LessonPlan } from '../shared/lesson/plan';
 import type { RoomState } from '../shared/types';
+import { filled, lessonById } from './lessons';
 import { classLearningReport } from './learningReport';
 
 export function draftPlan(room: RoomState, o: { topic?: string; minutes?: number } = {}): LessonPlan {
@@ -37,4 +38,9 @@ export function actOnPlan(plan: LessonPlan | null | undefined, m: { act: PlanAct
     : m.act === 'clear' ? null : plan;
   return next === plan ? undefined : next;
 }
-export const cleanPlan = (raw: unknown) => readPlan(raw, (id) => Boolean(labById(id)));
+export function cleanPlan(raw: unknown): LessonPlan | null {
+  const plan = readPlan(raw, (id) => Boolean(labById(id)));
+  if (!plan?.ready) return plan;
+  const { ready, ...rest } = plan, lesson = lessonById(ready);
+  return { ...rest, ...(lesson ? { ready, source: { subjectId: lesson.subjectIds[0], ref: lesson.ref } } : {}), parts: plan.parts.map((p) => filled(p, lesson)) };
+}

@@ -41,5 +41,7 @@ export interface ReviewOverview { subjects: Array<{ id: string; name: string; gr
 export interface ReadByTeacher { ok: number; /** Of these, approved by two different people. */ twice: number; of: number; /** The last one, in ms. */ on: number }
 
 export const PAPER_REF = 'paper:';
+/** Questions of a lesson that is ready to teach. */
+export const LESSON_REF = 'lesson:';
 export const MAX_NOTE = 2000;
 export const MAX_FIELD = 80;

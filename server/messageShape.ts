@@ -108,6 +108,8 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'miniboard:assign': { prompt: text, pageSnapshotUrl: opt(text) },
   'miniboard:update': { thumbnailDataUrl: text, strokes: list(stroke), noteText: opt(text) },
   'miniboard:spotlight': { studentClientId: id },
+  'lesson:open': { id },
+  'lesson:quiz': { part: id },
   'timer:set': { label: text, durationSeconds: num },
   'timer:toggle': { running: bool },
   'class:announce': { text },

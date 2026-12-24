@@ -40,19 +40,20 @@ const FinalCell: React.FC<{ f: FinalMark }> = ({ f }) =>
   f.state === 'done' ? <b className="tabular-nums">{num(f.mark!)} / 20</b> : <span className={`text-xs ${f.state === 'third' ? 'font-semibold text-amber-900' : 'text-slate-500'}`}>{f.state === 'third' ? tr('Needs a third marker') : tr('Being marked')}</span>;
 
 /** Papers for this class: give one, follow who writes, mark, give the marks. */
-export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onClose: () => void }> = ({ roomCode, subject, onClose }) => {
+export interface HomeworkWish { subject: string; ref: string; title: string }
+export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wish?: HomeworkWish | null; onClose: () => void }> = ({ roomCode, subject, wish, onClose }) => {
   const headers = useMemo(() => teacherHeaders(roomCode), [roomCode]);
   const base = `/api/rooms/${encodeURIComponent(roomCode)}/exams`;
   const [papers, setPapers] = useState<ClassPaper[] | null>(null);
   const [rows, setRows] = useState<SubjectRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'new' | 'marking'>('list');
+  const [view, setView] = useState<'list' | 'new' | 'marking'>(wish ? 'new' : 'list');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const [scores, setScores] = useState<ReturnType<typeof sectionScores>>([]);
   const [mistakes, setMistakes] = useState<CommonMistake[]>([]);
-  const [form, setForm] = useState({ subject: '', scope: 'full', title: '', timed: true, two: false, approved: false, twice: false });
+  const [form, setForm] = useState({ subject: wish?.subject ?? '', scope: wish?.ref ?? 'full', title: wish?.title ?? '', timed: !wish, two: false, approved: false, twice: false });
 
   const load = useCallback(async () => {
     const r = await api<{ papers: ClassPaper[] }>(base, undefined, headers);

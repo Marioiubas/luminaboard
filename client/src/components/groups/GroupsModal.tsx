@@ -11,7 +11,7 @@ import { num } from '../exam/ExamMarks';
 import { examSubjectName as nameOf } from '../exam/subjects';
 import { putGroupsOnBoard } from './board';
 
-export interface GroupsWish { /** Propose new ones even when groups are working. */ again?: boolean; count?: number; topic?: string; mixed?: boolean }
+export interface GroupsWish { /** Propose new ones even when groups are working. */ again?: boolean; count?: number; topic?: string; mixed?: boolean; /** Exercises from here when a group has none of its own. */ subject?: string; ref?: string }
 interface Draft { groups: DraftGroup[]; topics: Array<{ id: string; name: string; weak: number }>; subject: string | null; sections: Record<string, string> }
 interface Row extends DraftGroup { note: string; ref: string; work: WorkLevel }
 interface SubjectRow { id: string; sections: Array<ExamPlace & { questions: number }> }
@@ -53,9 +53,9 @@ export const GroupsModal: React.FC<{ room: RoomState; wish: GroupsWish; send: (m
     if (!r.ok) return setError(r.error);
     setError('');
     setDraft(r.value);
-    setSubject((s) => s ?? r.value.subject ?? '');
-    setRows(r.value.groups.map((g) => ({ ...g, note: '', ref: (g.conceptId && r.value.sections[g.conceptId]) || '', work: workLevelFor(g.level) })));
-  }, [base, headers]);
+    setSubject((s) => s ?? wish.subject ?? r.value.subject ?? '');
+    setRows(r.value.groups.map((g) => ({ ...g, note: '', ref: wish.ref ?? ((g.conceptId && r.value.sections[g.conceptId]) || ''), work: workLevelFor(g.level) })));
+  }, [base, headers, wish.subject, wish.ref]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (fresh) void propose(by); }, [fresh, propose]);
   useEffect(() => {
