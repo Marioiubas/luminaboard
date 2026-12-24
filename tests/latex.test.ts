@@ -33,6 +33,15 @@ test('$…$ is math, money is not, and bare LaTeX is detected', () => {
   assert.equal(looksLikeBareLatex('The mitochondria makes ATP'), false);
 });
 
+test('a reply whose formulas have backslashes that JSON refuses is read, not asked for again', () => {
+  const said = (raw: string) => extractJsonObject(raw).reply;
+  assert.equal(said(String.raw`{"reply":"Το $\mathrm{HF}$ και $\sigma\upsilon\nu x$, $\ell = 1\,\text{m}$"}`), String.raw`Το $\mathrm{HF}$ και $\sigma\upsilon\nu x$, $\ell = 1\,\text{m}$`);
+  assert.equal(said(String.raw`{"reply":"$\\lambda\\cdot\mu = \frac{1}{2}$ \"ναι\"\nΤι βρίσκετε;"}`), String.raw`$\lambda\cdot\mu = \frac{1}{2}$ "ναι"` + '\nΤι βρίσκετε;');
+  assert.equal(said(String.raw`{"reply":"\u03b1 και \\\\ και \{1\}"}`), String.raw`α και \\ και \{1\}`);
+  // Broken in two ways at once.
+  assert.deepEqual(extractJsonObject(String.raw`{"steps":[{"text":"$\sigma$}],"say":"ναι"}`), { steps: [{ text: String.raw`$\sigma$` }], say: 'ναι' });
+});
+
 test('LaTeX survives JSON with single backslashes', () => {
   // A model writing "\frac" and "\theta" in JSON produces a form feed and a tab after parsing.
   const parsed = extractJsonObject('{"latex": "\\frac{1}{2} + \\theta + \\nu + \\times", "text": "line one\\nline two"}') as Record<string, string>;
