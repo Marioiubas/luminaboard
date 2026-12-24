@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function probeState(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: 'probe-' + Math.random(), name: 'Probe' })));
     ws.on('message', (d) => {
       const m = JSON.parse(d.toString());

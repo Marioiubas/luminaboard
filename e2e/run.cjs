@@ -5,6 +5,8 @@
  *   npm run e2e -- quiz voice-el    only these
  *   npm run e2e -- --shard 1/3      one part of three (what the pull request checks do)
  *   npm run e2e -- --jobs 2         how many at a time (default: 3)
+ *   npm run e2e -- --servers 3      each check on three servers at once, behind one address (needs
+ *                                   Postgres; not for the checks that start their own servers)
  *
  * Needs Playwright with Chromium: npm install --no-save playwright && npx playwright install chromium
  * Each script gets its own server, port and temporary data folder. No AI key is used: the AI's
@@ -13,13 +15,14 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, OUT, startServer } = require('./lib.cjs');
+const { ROOT, OUT, startServer, startSeveral, postgres } = require('./lib.cjs');
 
 /** seconds: how long it takes here, to share the work evenly. own: starts its own servers. */
 const SCRIPTS = {
   'class-rehearsal': { seconds: 27, own: true },
   'exam-rush': { seconds: 45, own: true },
   handover: { seconds: 31, own: true },
+  'several-servers': { seconds: 32, own: true },
   restart: { seconds: 12, own: true },
   screens: { seconds: 15 },
   lab: { seconds: 10 },
@@ -75,6 +78,8 @@ const option = (name) => {
   return i < 0 ? undefined : args.splice(i, 2)[1];
 };
 const jobs = Number(option('jobs') || 3);
+const servers = Number(option('servers') || 1);
+let pg;
 const [part, parts] = (option('shard') || '1/1').split('/').map(Number);
 const unknown = args.filter((n) => !SCRIPTS[n]);
 if (unknown.length) {
@@ -88,7 +93,7 @@ if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
 
 // Longest first, each to the part with the least work so far.
 const loads = Array.from({ length: parts }, () => ({ total: 0, names: [] }));
-for (const name of (args.length ? args : Object.keys(SCRIPTS)).sort((a, b) => SCRIPTS[b].seconds - SCRIPTS[a].seconds)) {
+for (const name of (args.length ? args : Object.keys(SCRIPTS)).filter((n) => servers === 1 || !SCRIPTS[n].own).sort((a, b) => SCRIPTS[b].seconds - SCRIPTS[a].seconds)) {
   const least = loads.reduce((a, b) => (b.total < a.total ? b : a));
   least.names.push(name);
   least.total += SCRIPTS[name].seconds;
@@ -106,7 +111,7 @@ async function one(name, i) {
     // Parts use different ports, so two can also run on one machine.
     const port = 4200 + part * 30 + i;
     const live = port + 300;
-    if (!SCRIPTS[name].own) server = await startServer(port, { GEMINI_LIVE_URL: `ws://localhost:${live}`, GEMINI_LIVE_KEY: 'test-key', API_RATE_LIMIT_PER_MIN: '2000' });
+    if (!SCRIPTS[name].own) server = await (servers > 1 ? (p, env) => startSeveral(p, servers, pg, env) : startServer)(port, { GEMINI_LIVE_URL: `ws://localhost:${live}`, GEMINI_LIVE_KEY: 'test-key', API_RATE_LIMIT_PER_MIN: '2000' });
     const child = spawn(process.execPath, [path.join(__dirname, `${name}.cjs`)], {
       cwd: ROOT,
       env: { ...process.env, E2E_OUT: out, ...(server ? { E2E_URL: server.url, E2E_LIVE_PORT: String(live) } : {}) },
@@ -115,7 +120,8 @@ async function one(name, i) {
     child.stderr.on('data', (d) => (log += d));
     const limit = setTimeout(() => {
       log += `\nFAIL took longer than ${LIMIT_MS / 1000} s\n`;
-      child.kill('SIGKILL');
+      child.kill('SIGTERM');
+      setTimeout(() => child.kill('SIGKILL'), 5000).unref();
     }, LIMIT_MS);
     code = await new Promise((r) => child.on('exit', (c) => r(c ?? 1)));
     clearTimeout(limit);
@@ -141,6 +147,7 @@ async function one(name, i) {
 (async () => {
   const results = [];
   let next = 0;
+  if (servers > 1 && !(pg = await postgres(5548))) throw new Error('Several servers need Postgres.');
   await Promise.all(
     Array.from({ length: Math.min(jobs, queue.length) }, async () => {
       while (next < queue.length) {
@@ -151,5 +158,6 @@ async function one(name, i) {
   );
   const failed = results.filter((r) => !r.ok);
   console.log(failed.length ? `\n${failed.length} of ${results.length} failed: ${failed.map((r) => r.name).join(', ')}` : `\nAll ${results.length} passed.`);
+  if (pg?.stop) pg.stop();
   process.exit(failed.length ? 1 : 0);
 })();

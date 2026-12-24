@@ -127,6 +127,18 @@ function hasValidProxySecret(headers: IncomingHttpHeaders): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** Several servers: the visitor's address, as the server that passed the request on saw it. */
+const callers = new WeakMap<IncomingMessage, string>();
+export const setCaller = (req: IncomingMessage, ip: string): void => void callers.set(req, ip);
+/** The visitor's address of a request that no part of the app has seen yet. */
+export function knownCaller(req: IncomingMessage): string {
+  if (hasValidProxySecret(req.headers)) {
+    const forwarded = firstForwardedFor(req.headers['x-forwarded-for']);
+    if (forwarded) return forwarded;
+  }
+  return getUpgradeClientIp(req);
+}
+
 /**
  * The visitor's IP for rate limits and AI quotas.
  * - Requests proxied by the Vercel frontend carry a shared secret; Vercel overwrites
@@ -135,6 +147,8 @@ function hasValidProxySecret(headers: IncomingHttpHeaders): boolean {
  *   load balancer), which callers cannot spoof.
  */
 export function getClientIp(req: Request): string {
+  const passed = callers.get(req);
+  if (passed) return passed;
   if (hasValidProxySecret(req.headers)) {
     const forwarded = firstForwardedFor(req.headers['x-forwarded-for']);
     if (forwarded) return forwarded;
@@ -144,6 +158,8 @@ export function getClientIp(req: Request): string {
 
 /** Client IP for raw WebSocket upgrades (browsers connect straight to the backend host). */
 export function getUpgradeClientIp(req: IncomingMessage): string {
+  const passed = callers.get(req);
+  if (passed) return passed;
   if (isTrustProxyEnabled()) {
     // The platform load balancer appends the address it saw as the last entry
     const forwarded = lastForwardedFor(req.headers['x-forwarded-for']);

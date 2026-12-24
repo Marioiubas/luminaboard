@@ -53,7 +53,7 @@ run(async () => {
     p.connect = () =>
       new Promise((resolve) => {
         const began = Date.now();
-        const ws = new WebSocket(`${url.replace('http', 'ws')}/ws`, { headers: { origin: url } });
+        const ws = new WebSocket(`${url.replace('http', 'ws')}/ws?room=${code}`, { headers: { origin: url } });
         p.ws = ws;
         ws.on('open', () =>
           ws.send(JSON.stringify({ type: 'room:join', litePages: true, roomCode: code, role, clientId: p.id, name, lang: 'el', ...(role === 'teacher' ? { teacherToken: token } : { clientKey: `secret-of-${p.id}` }) }))
@@ -264,7 +264,7 @@ run(async () => {
   const asked = students[3].last['qa:updated'].questions;
   check(asked.length === 6 && asked.every((q) => !q.clientId || q.clientId === students[3].id), "questions don't say which phone they came from");
   check(students[3].last['presence:update'].students.every((p) => p.clientId === students[3].id || p.pulse === 'following'), "no classmate's \"I'm lost\" is shown");
-  const thief = new WebSocket(`${url.replace('http', 'ws')}/ws`, { headers: { origin: url } });
+  const thief = new WebSocket(`${url.replace('http', 'ws')}/ws?room=${code}`, { headers: { origin: url } });
   const answer = await new Promise((resolve) => {
     thief.on('open', () => thief.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: others[0].id, name: 'Άλλος', clientKey: 'not-the-secret' })));
     thief.on('message', (raw) => resolve(JSON.parse(raw).type));

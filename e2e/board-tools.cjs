@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => {
 
 function probeState(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => {
       ws.terminate();
       reject(new Error('probe timeout'));
@@ -50,7 +50,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('room', code);
 
   // A connected "student" so the picker has a real online name
-  const student = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+  const student = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
   await new Promise((r) => student.on('open', r));
   student.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: 'stu-ada', name: 'Ada' }));
 

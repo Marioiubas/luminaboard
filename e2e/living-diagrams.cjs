@@ -17,7 +17,7 @@ const check = (name, ok, detail = '') => {
 let TOKEN = null;
 function joinTeacher(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => { ws.terminate(); reject(new Error('join timeout')); }, 6000);
     ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'teacher', teacherToken: TOKEN, clientId: 'probe-' + Math.random().toString(36).slice(2), name: 'Probe' })));
     ws.on('message', (d) => {

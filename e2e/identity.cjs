@@ -30,7 +30,7 @@ const until = async (f, ms = 8000) => {
   const report = async () => (await (await fetch(`${BASE}/api/rooms/${code}/learning`, { headers: auth })).json()).report;
 
   let live = room;
-  const tws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws`);
+  const tws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws?room=${code}`);
   await new Promise((resolve) => {
     tws.on('open', () => tws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'teacher', teacherToken, clientId: 'teacher-probe', name: 'T' })));
     tws.on('message', (d) => {

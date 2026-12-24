@@ -26,9 +26,11 @@ function check(ok, what) {
 
 /** Runs the script, cleans up whatever happens, and exits with 1 if any check failed. */
 function run(main) {
+  // Told to stop (a time limit): its servers and its Postgres must not stay behind.
+  const stopped = new Promise((_, no) => process.once('SIGTERM', () => no(new Error('This check was stopped before its end.'))));
   (async () => {
     try {
-      await main();
+      await Promise.race([main(), stopped]);
     } catch (err) {
       check(false, err && err.stack ? err.stack : String(err));
     }
@@ -117,11 +119,14 @@ function slowDown(proc, share, periodMs = 100) {
   };
 }
 
-/** One address that sends each new connection to the current server, as the hosting does on a deploy. */
+/**
+ * One address that sends each new connection to the current server, as the hosting does on a deploy.
+ * With a list of servers: to each in turn.
+ */
 async function router(port, target) {
-  let to = target;
+  let to = target, turn = 0;
   const server = net.createServer((a) => {
-    const b = net.connect(to, '127.0.0.1');
+    const b = net.connect(Array.isArray(to) ? to[turn++ % to.length] : to, '127.0.0.1');
     a.pipe(b).pipe(a);
     a.on('error', () => b.destroy());
     b.on('error', () => a.destroy());
@@ -161,9 +166,30 @@ async function postgres(port = 5544) {
   return { url: `postgres://postgres@127.0.0.1:${port}/postgres`, start, stop };
 }
 
+/** Several servers behind one address, with a database of their own in the given Postgres. Used like one server. */
+async function startSeveral(port, n, pg, env = {}) {
+  const name = `several_${port}`;
+  const { Client } = require('pg');
+  const c = new Client({ connectionString: pg.url });
+  await c.connect();
+  await c.query(`CREATE DATABASE ${name}`);
+  await c.end();
+  const url = new URL(pg.url);
+  url.pathname = `/${name}`;
+  const ports = Array.from({ length: n }, (_, i) => port + 1000 * (i + 1));
+  const shared = { ...env, DATABASE_URL: url.toString(), SEVERAL_SERVERS: '1', SESSION_SECRET: env.SESSION_SECRET || crypto.randomBytes(24).toString('hex') };
+  const all = await Promise.all(ports.map((p) => startServer(p, { ...shared, SERVER_ADDRESS: `127.0.0.1:${p}` })));
+  for (const s of all) for (let i = 0; !(await (await fetch(`${s.url}/api/health`)).json()).together?.ready; i++) {
+    if (i > 100) throw new Error(`The server on ${s.port} did not join the others:\n${s.log.slice(-1500)}`);
+    await sleep(100);
+  }
+  const { url: address } = await router(port, ports);
+  return { port, url: address, all, get log() { return all.map((s) => s.log).join('\n'); }, stop: () => Promise.all(all.map((s) => s.stop())) };
+}
+
 const percentile = (list, p) => {
   const s = [...list].sort((a, b) => a - b);
   return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]) : NaN;
 };
 
-module.exports = { ROOT, OUT, WebSocket, check, run, onExit, sleep, tmp, startServer, liveSettings, slowDown, router, postgres, percentile };
+module.exports = { ROOT, OUT, WebSocket, check, run, onExit, sleep, tmp, startServer, liveSettings, slowDown, router, postgres, startSeveral, percentile };

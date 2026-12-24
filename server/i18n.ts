@@ -73,6 +73,8 @@ const EL_EXACT: Record<string, string> = {
   'Your AI key is not accepted. Check it in the AI settings.': 'Το κλειδί σας δεν γίνεται δεκτό. Ελέγξτε το στις ρυθμίσεις τεχνητής νοημοσύνης.',
   'Lumina didn’t answer. Try again in a while.': 'Η Lumina δεν απάντησε. Δοκιμάστε ξανά σε λίγο.',
   'The questions of this paper have changed since you started. Start it again.': 'Τα θέματα του διαγωνίσματος άλλαξαν από τότε που αρχίσατε. Ξεκινήστε το από την αρχή.',
+  'The server is changing over. Try again in a moment.': 'Γίνεται αλλαγή διακομιστή. Δοκιμάστε ξανά σε λίγο.',
+  'Reload the page to join the class.': 'Φορτώστε ξανά τη σελίδα για να μπείτε στην τάξη.',
   'The server is still loading saved data. Try again in a minute.': 'Ο διακομιστής φορτώνει ακόμη τα αποθηκευμένα δεδομένα. Δοκιμάστε ξανά σε ένα λεπτό.',
   'The question bank is empty. Add questions first.': 'Η τράπεζα ερωτήσεων είναι άδεια. Προσθέστε πρώτα ερωτήσεις.',
   'These questions have no answer choices. Pick multiple-choice or true/false questions.': 'Αυτές οι ερωτήσεις δεν έχουν επιλογές απάντησης. Επιλέξτε ερωτήσεις πολλαπλής επιλογής ή σωστό/λάθος.',

@@ -182,6 +182,8 @@ interface UsageFile {
 export interface AIUsageStore {
   load(day: string): Record<string, number>;
   save(day: string, used: Record<string, number>): void;
+  /** Several servers: what the others have counted for this school. */
+  others?(day: string, schoolKey: string): number;
 }
 
 const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
@@ -257,10 +259,12 @@ export function flushAIUsage(): void {
   if (loaded) saveNow();
 }
 
+const usedElsewhere = (schoolKey: string): number => store.others?.(usage.day, schoolKey) ?? 0;
+
 export function getAIUsage(schoolKey: string, schoolLabel: string): AIUsageStatus {
   ensureLoaded();
   const limit = dailyUnitsLimit();
-  const used = usage.used[schoolKey] || 0;
+  const used = (usage.used[schoolKey] || 0) + usedElsewhere(schoolKey);
   return { schoolLabel, used, limit, remaining: Math.max(0, limit - used), resetsAt: nextMidnight() };
 }
 
@@ -282,9 +286,10 @@ export function chargeAICall(units: number): void {
   if (!ctx) return;
   ensureLoaded();
   const limit = dailyUnitsLimit();
-  const used = usage.used[ctx.schoolKey] || 0;
+  const elsewhere = usedElsewhere(ctx.schoolKey);
+  const used = (usage.used[ctx.schoolKey] || 0) + elsewhere;
   if (used + units > limit) throw new AIBudgetExceededError(ctx.schoolLabel);
-  usage.used[ctx.schoolKey] = used + units;
+  usage.used[ctx.schoolKey] = used - elsewhere + units;
   if (used + units >= limit * 0.8 && used < limit * 0.8) {
     console.log(`[ai-usage] ${ctx.schoolKey} reached 80% of today's AI allowance (${limit} units)`);
   }

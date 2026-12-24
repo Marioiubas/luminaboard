@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => {
 let PROBE_TOKEN = null;
 function probeState(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => { ws.terminate(); reject(new Error('probe timeout')); }, 6000);
     ws.on('open', () =>
       ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: PROBE_TOKEN ? 'teacher' : 'student', teacherToken: PROBE_TOKEN || undefined, clientId: 'probe-' + Math.random().toString(36).slice(2), name: 'Probe' }))
@@ -107,7 +107,7 @@ async function run(lang) {
   const cancels = [];
   const acks = { sent: 0, answered: 0, applied: 0 };
   let tamper = null; // 'refuse' | 'drop': what happens to the next change Lumina sends
-  await teacher.routeWebSocket(/\/ws$/, (ws) => {
+  await teacher.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     const server = ws.connectToServer();
     server.onMessage((raw) => {
       try { const m = JSON.parse(raw); if (m.type === 'action:ack') { acks.answered++; if (m.applied) acks.applied++; } } catch {}

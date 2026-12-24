@@ -165,7 +165,15 @@ const HEARTBEAT_MS = 30_000;
 
 const filesOf = (code: string) => (query: string) => libraryForAI(library.search(libraryKey(code, roomManager.getOwnerUserId(code)), query));
 
-export function attachWebSocketServer(server: http.Server): WebSocketServer {
+/** Several servers: what the one that has a classroom asks of its connections. */
+export interface ClassSockets {
+  wss: WebSocketServer;
+  inUse: (code: string) => boolean;
+  /** Everybody in this classroom connects again, to the server that has it now. */
+  sendAway: (code: string) => void;
+}
+/** `ours`: whether this server has the classroom. */
+export function attachWebSocketServer(server: http.Server, ours: (code: string) => boolean = () => true): ClassSockets {
   const activeWsByIp = new Map<string, number>();
 
   const wss = new WebSocketServer({
@@ -579,6 +587,11 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         const room = roomManager.getRoom(roomCode);
         if (!room) {
           send(ws, { type: 'room:error', message: cloudSync.restorePending ? STILL_LOADING : `Classroom "${roomCode}" not found.` });
+          return;
+        }
+        if (!ours(roomCode)) {
+          // The address did not say which classroom: a page from before an update.
+          send(ws, { type: 'room:error', message: 'Reload the page to join the class.' });
           return;
         }
 
@@ -1995,5 +2008,26 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
     }
   }
 
-  return wss;
+  return {
+    wss,
+    inUse: (code) => Boolean(roomSockets.get(code)?.size || parkedRealtime.has(code) || [...waitingMeta.values()].some((w) => w.roomCode === code)),
+    sendAway: (code) => {
+      const parked = parkedRealtime.get(code);
+      if (parked) clearTimeout(parked.timer);
+      parked?.session.stop('disconnected');
+      parkedRealtime.delete(code);
+      const waiting = [...waitingMeta].filter(([, w]) => w.roomCode === code).map(([ws]) => ws);
+      for (const ws of [...(roomSockets.get(code) ?? []), ...waiting]) {
+        realtimeSessions.get(ws)?.stop('disconnected');
+        realtimeSessions.delete(ws);
+        // Nothing they still say, nor their leaving, changes the classroom here.
+        ws.removeAllListeners('message');
+        clientMetaMap.delete(ws);
+        cleanupWaitingSocket(ws);
+        ws.close(1012, 'Server restarting');
+      }
+      roomSockets.delete(code);
+      boardRevisions.delete(code);
+    },
+  };
 }

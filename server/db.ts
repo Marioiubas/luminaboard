@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -309,10 +310,11 @@ class LuminaDatabase {
     );
   }
 
-  loadAllRooms(): PersistedRoomRow[] {
+  /** All of them, or one. */
+  loadAllRooms(code?: string): PersistedRoomRow[] {
     const rows = this.db
-      .prepare('SELECT code, teacher_token, owner_user_id, state_json, submissions_json, op_marks_json FROM rooms ORDER BY updated_at DESC')
-      .all() as Array<{
+      .prepare(`SELECT code, teacher_token, owner_user_id, state_json, submissions_json, op_marks_json FROM rooms ${code === undefined ? '' : 'WHERE code = ? '}ORDER BY updated_at DESC`)
+      .all(...(code === undefined ? [] : [code])) as Array<{
       code: string;
       teacher_token: string;
       owner_user_id: string | null;
@@ -1424,22 +1426,33 @@ class LuminaDatabase {
 
   // Daily AI allowance --------------------------------------------------------------------------
 
-  loadAIUsage(day: string): Record<string, number> {
+  // Several servers: each counts in rows of its own (`school\nserver`), so that none overwrites another's count.
+
+  loadAIUsage(day: string, server: string | null = null): Record<string, number> {
     const rows = this.db.prepare('SELECT school_key, used FROM ai_usage WHERE day = ?').all(day) as Array<{
       school_key: string;
       used: number;
     }>;
     const out: Record<string, number> = {};
-    for (const r of rows) out[r.school_key] = Number(r.used) || 0;
+    for (const r of rows) {
+      const [school, by] = r.school_key.split('\n');
+      if (!server || by === server) out[school] = (out[school] || 0) + (Number(r.used) || 0);
+    }
     return out;
   }
+  aiUsageElsewhere(day: string, school: string, server: string): number {
+    const row = this.db
+      .prepare('SELECT SUM(used) AS n FROM ai_usage WHERE day = ? AND (school_key = ? OR (school_key > ? AND school_key < ?)) AND school_key <> ?')
+      .get(day, school, `${school}\n`, `${school}\u000b`, `${school}\n${server}`) as { n: number | null };
+    return Number(row.n) || 0;
+  }
 
-  saveAIUsage(day: string, used: Record<string, number>): void {
+  saveAIUsage(day: string, used: Record<string, number>, server: string | null = null): void {
     const stmt = this.db.prepare(
       `INSERT INTO ai_usage (school_key, day, used) VALUES (?, ?, ?)
        ON CONFLICT(school_key, day) DO UPDATE SET used = excluded.used WHERE ai_usage.used <> excluded.used`
     );
-    for (const [key, n] of Object.entries(used)) stmt.run(key, day, n);
+    for (const [key, n] of Object.entries(used)) stmt.run(server ? `${key}\n${server}` : key, day, n);
     // Older days are no longer needed.
     this.db.prepare('DELETE FROM ai_usage WHERE day < ?').run(day);
   }
@@ -1455,4 +1468,7 @@ export const studentStore = new StudentStore(luminaDb.rawHandle());
 // Durable cloud copy (Supabase / Postgres). Top-level await: modules that import the database
 // (room manager, auth, routes) only run after an empty local copy has been restored.
 export const cloudSync = new CloudSync(luminaDb.rawHandle());
-await cloudSync.start(process.env.DATABASE_URL);
+/** Several servers at once (server/together.ts): this one's id. Null: it is the only one. */
+export const togetherId = process.env.SEVERAL_SERVERS?.trim() === '1' && process.env.DATABASE_URL?.trim() ? crypto.randomBytes(9).toString('base64url') : null;
+if (process.env.SEVERAL_SERVERS?.trim() === '1' && !togetherId) console.warn('[together] SEVERAL_SERVERS needs DATABASE_URL: this server runs alone.');
+await cloudSync.start(process.env.DATABASE_URL, togetherId);

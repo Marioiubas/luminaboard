@@ -104,7 +104,10 @@ import {
 } from './ai/studyLabEngine';
 import { LANGUAGE_LABELS, translateClassroomIntelligence } from './ai/translatorEngine';
 import { askSocraticTutor } from './ai/tutorEngine';
-import { cloudSync, luminaDb, studentStore } from './db';
+import { cloudSync, luminaDb, studentStore, togetherId } from './db';
+import { SEEN_WITHIN_MS } from './cloudSync';
+import { Gateway, type Marked } from './gateway';
+import { HOME, roomKey, Together } from './together';
 import { libraryKey, libraryRoutes } from './library';
 import { library } from './libraryStore';
 import { isStudentId, memberScope, Roster, studentIdFor } from './students';
@@ -174,6 +177,11 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 });
 // Before the body is read, so that a body that can't be read is answered in the reader's language too.
 app.use(translateResponses);
+// Several servers: the one that has what this is about does not answer, or we are only starting.
+app.use('/api', (req, res, next) => {
+  if (!(req as Marked).nobodyHere) return next();
+  res.status(503).setHeader('Retry-After', '2').json({ error: 'The server is changing over. Try again in a moment.' });
+});
 app.use(express.json({ limit: '15mb' }));
 app.use('/api', refuseUnreadableFields);
 app.use('/api', attachAuthUser);
@@ -218,7 +226,11 @@ setAIOrgLookup((userId) => {
   return m ? { id: m.org.id, name: m.org.name, sharedMemory: m.org.settings.sharedMemory } : null;
 });
 // School memory and the daily AI allowance live in the database, which is copied to the cloud.
-setAIUsageStore({ load: (day) => luminaDb.loadAIUsage(day), save: (day, used) => luminaDb.saveAIUsage(day, used) });
+setAIUsageStore({
+  load: (day) => luminaDb.loadAIUsage(day, togetherId),
+  save: (day, used) => luminaDb.saveAIUsage(day, used, togetherId),
+  others: (day, school) => (togetherId ? luminaDb.aiUsageElsewhere(day, school, togetherId) : 0),
+});
 setMemoryStore({
   list: (key) => luminaDb.listSchoolMemory(key),
   insert: (row) => luminaDb.insertSchoolMemory(row),
@@ -246,6 +258,33 @@ function getLanIPv4Addresses(): string[] {
   return addresses;
 }
 
+/** Several servers at once: each classroom has one of them (server/together.ts). Null: this is the only one. */
+const roomOf = (key: string): string | null => (key.startsWith(roomKey('')) ? key.slice(roomKey('').length) : null);
+const askCloud = cloudSync.direct;
+const together =
+  togetherId && askCloud
+    ? new Together(askCloud, {
+        id: togetherId,
+        address: process.env.SERVER_ADDRESS?.trim() || `${getLanIPv4Addresses()[0] ?? '127.0.0.1'}:${PORT}`,
+        arrive: async (key) => {
+          const code = roomOf(key);
+          await (code ? cloudSync.takeRoom(code) : cloudSync.caughtUp());
+        },
+        close: (key) => { if (roomOf(key)) sendAway(roomOf(key)!); },
+        lost: (key) => { if (roomOf(key)) roomManager.letGo(roomOf(key)!); },
+        idle: (key) => !inUse(roomOf(key)!),
+        settle: async (key) => {
+          const code = roomOf(key);
+          if (code && (await roomManager.whenSaved(code, true)) === 'failed') throw new Error(`${code} could not be saved`);
+          if (!(await cloudSync.whenUploaded(8000))) throw new Error(`${key} could not be uploaded`);
+        },
+      })
+    : null;
+if (together) {
+  cloudSync.keeps = (code) => together.holds(roomKey(code));
+  cloudSync.onTaken = (code) => together.taken(roomKey(code));
+}
+
 /**
  * While the saved data is still on its way (the cloud was unreachable at startup), "wrong password"
  * and "classroom not found" would be false: say the server is still loading instead.
@@ -264,8 +303,9 @@ app.use('/api', (_req, res, next) => {
   next();
 });
 cloudSync.onRowsRestored((rows) => {
-  const codes = rows.filter((r) => r.table === 'rooms').map((r) => String(r.pk[0]));
+  const codes = rows.filter((r) => r.table === 'rooms' && !r.gone).map((r) => String(r.pk[0]));
   if (codes.length) roomManager.reloadRooms(codes);
+  for (const r of rows) if (r.table === 'rooms' && r.gone) roomManager.letGo(String(r.pk[0]), true);
 });
 
 app.get('/api/health', (req, res) => {
@@ -293,6 +333,7 @@ app.get('/api/health', (req, res) => {
       lastSyncAt: sync.lastPushAt,
       hasError: Boolean(sync.lastError),
     },
+    ...(together ? { together: { server: together.id, ready: Boolean(gateway?.ready), classrooms: together.keys().filter((k) => k !== HOME).map((k) => k.slice(roomKey('').length)), home: together.holds(HOME) } } : {}),
     version: '1.0.0',
     promptVersions: PROMPT_VERSIONS,
     db: dbStats,
@@ -457,7 +498,7 @@ libraryRoutes(app, {
   },
   aiLimit: aiRateLimiter,
 });
-const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
+const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle(), togetherId ?? undefined);
 receiptRoutes(app, receipts);
 movePapers();
 reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
@@ -1638,6 +1679,7 @@ app.delete('/api/privacy/account', async (req, res) => {
   }
   // First what is not in this server: if it cannot be deleted now, nothing is, and it can be asked again.
   const own = roomManager.roomRecords().filter((r) => r.ownerUserId === user.id).map((r) => r.code);
+  for (const code of own) await bringHere(code);
   await photos().dropOwners(await classExams.paperIds(own));
   await classExams.removeRooms(own);
   orgStore.forget(user.id);
@@ -1646,6 +1688,11 @@ app.delete('/api/privacy/account', async (req, res) => {
   console.log(`[privacy] account deleted with ${rooms.length} classroom(s)`);
   res.json({ deleted: true, classrooms: rooms.length });
 });
+
+/** Several servers: before a classroom is changed from outside it, by this server. */
+async function bringHere(code: string): Promise<void> {
+  if (gateway && !(await gateway.bring(roomKey(code)))) throw new Error(`${code} is still at another server.`);
+}
 
 /** How many days a classroom of this owner keeps student records: the school's rule, else the server default. */
 function retentionDaysFor(ownerUserId: string | null): number {
@@ -1663,6 +1710,9 @@ async function sweepPhotos(gone: string[], now: number): Promise<void> {
 }
 
 async function runRetentionSweep(now = Date.now()): Promise<number> {
+  // Several servers: one of them does this.
+  if (together && (!gateway?.ready || (await together.whereIs(HOME)) !== null)) return 0;
+  await cloudSync.freshRooms();
   const gone: string[] = [];
   const saved = new Map(luminaDb.roomActivity().map((r) => [r.code, r.updatedAt]));
   let cleaned = 0;
@@ -1676,6 +1726,7 @@ async function runRetentionSweep(now = Date.now()): Promise<number> {
       let names = new Map<string, string>();
       let ids = new Map<string, string>();
       if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
+        await bringHere(rec.code);
         ({ names, ids } = roomManager.applyRetention(rec.code, now));
         cleaned += 1;
       }
@@ -2491,8 +2542,39 @@ if (fs.existsSync(path.join(distDir, 'index.html'))) {
   });
 }
 
-const server = http.createServer(app);
-const wss = attachWebSocketServer(server);
+const server = together ? http.createServer() : http.createServer(app);
+const gateway = together
+  ? new Gateway({
+      together,
+      app,
+      knows: (code) => Boolean(roomManager.getRoom(code)),
+      homeworkRoom: (id) => luminaDb.getHomework(id)?.roomCode,
+      fresh: () => cloudSync.fresh(),
+      freshRooms: () => cloudSync.freshRooms(),
+      // While the cloud is away nobody else can see anything: no use in waiting.
+      seen: async () => (cloudSync.getStatus().connected ? cloudSync.whenUploaded(SEEN_WITHIN_MS) : false),
+    })
+  : null;
+gateway?.attach(server);
+const { wss, inUse, sendAway } = attachWebSocketServer(gateway ? (gateway.doorway as http.Server) : server, together ? (code) => together.holds(roomKey(code)) : undefined);
+/** Joins the other servers as soon as the saved data is here. */
+async function joinOthers(): Promise<void> {
+  if (!together || !gateway) return;
+  while (!shuttingDown) {
+    try {
+      if (!cloudSync.restorePending) {
+        await together.prepare();
+        await together.start();
+        gateway.ready = true;
+        console.log(`[together] server ${together.id} joined`);
+        return;
+      }
+    } catch (err) {
+      console.error('[together] not joined yet, trying again:', err instanceof Error ? err.message : err);
+    }
+    await new Promise((go) => { setTimeout(go, 1000); });
+  }
+}
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found.' });
@@ -2502,6 +2584,7 @@ app.use(answerRequestErrors);
 server.listen(PORT, '0.0.0.0', () => {
   if (process.env.NODE_ENV === 'production') checkSiteKey().catch((err) => { if (!(err instanceof AIKeyRejectedError)) console.warn('[ai] key not checked:', err instanceof Error ? err.message : err); });
   console.log(`LuminaBoard API & WebSocket server listening on http://localhost:${PORT}`);
+  void joinOthers();
   // What was approved is checked against the questions once after a start, and not while somebody waits for the page.
   setTimeout(() => {
     void (async () => { for (const id of reviewStore.subjectsRead()) await readByTeachers(reviewStore, id); })().catch((err) => console.error('[review] check failed:', err instanceof Error ? err.message : err));
@@ -2536,6 +2619,7 @@ function handleShutdown(signal: string): void {
     await upload(4000);
     // Whoever still holds a receipt of ours learns from the next server that all is well.
     if (await receipts.end()) await cloudSync.flush(2000).catch(() => {});
+    await together?.stop().catch((err) => console.error('[together] not said goodbye:', err instanceof Error ? err.message : err));
     await cloudSync.stop();
     finish();
   })();

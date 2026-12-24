@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const made = await (await fetch(`${API}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Ταχύτητα', subject: 'Φυσική', language: 'el' }) })).json();
   const code = made.room.code;
-  const student = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+  const student = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
   await new Promise((r) => student.on('open', r));
   student.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: 's1', name: 'Ελένη' }));
   let room, published;
@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(800);
   await p.keyboard.press('Escape');
 
-  const teacher = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+  const teacher = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
   await new Promise((r) => teacher.on('open', r));
   teacher.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'teacher', clientId: 't2', name: 'T', teacherToken: made.teacherToken }));
   await sleep(300);
