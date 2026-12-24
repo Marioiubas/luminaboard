@@ -1,5 +1,5 @@
 /** Practice papers (open to everyone) and class papers (the teacher's, their students' and the markers'). */
-import { AIKeyRejectedError } from '../ai/anthropicClient';
+import { failAI } from '../ai/failure';
 import crypto from 'node:crypto';
 import type { Express, NextFunction, Request, Response } from 'express';
 import type { Marker } from '../../shared/exam/marking';
@@ -61,9 +61,7 @@ export function examRoutes(app: Express, { store, photos, read, begun, isRoomTea
       if (!remarks) return void res.status(503).json({ error: 'Lumina can’t read texts now. Write your own remarks.' });
       res.json({ remarks });
     } catch (err) {
-      console.warn('[exam] remarks failed:', err instanceof Error ? err.message : err);
-      if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: err.message });
-      res.status(502).json({ error: 'Lumina didn’t answer. Try again in a while.' });
+      failAI(res, 'essay remarks', err);
     }
   };
 

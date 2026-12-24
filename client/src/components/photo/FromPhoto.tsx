@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Camera, Loader2 } from 'lucide-react';
 import { linesText } from '@shared/photos';
 import { t as tr, tn } from '../../i18n';
-import { readWork, smallPhoto } from './photo';
+import { readWork, smallPhoto, type OfHomework } from './photo';
 
 export const PHOTO_BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60';
 /** Opens the camera or the photos of a phone, and the files of a computer. */
@@ -22,7 +22,7 @@ export const PhotoInput: React.FC<{ label: string; busy?: string; disabled?: boo
  * Work on paper becomes the text of an answer. What the app reads goes into the student's own field,
  * next to the photo, for them to correct: nothing is handed in that they have not seen.
  */
-export const FromPhoto: React.FC<{ id: string; value: string; onText: (text: string) => void; disabled?: boolean }> = ({ id, value, onText, disabled }) => {
+export const FromPhoto: React.FC<{ id: string; value: string; onText: (text: string) => void; disabled?: boolean; of?: OfHomework }> = ({ id, value, onText, disabled, of }) => {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [shots, setShots] = useState<string[]>([]);
@@ -35,7 +35,7 @@ export const FromPhoto: React.FC<{ id: string; value: string; onText: (text: str
       setBusy(files.length > 1 ? tr('Reading photo {n} of {of}…', { n: i + 1, of: Math.min(4, files.length) }) : tr('Reading the photo…'));
       try {
         const image = await smallPhoto(file);
-        const r = await readWork(image);
+        const r = await readWork(image, of);
         if (!r.ok) { setError(r.status === 0 ? tr('No connection to the server. Try again.') : r.error); break; }
         if (!r.value.lines.length) { setError(tr('No writing was found in this photo. Take it from above, in good light.')); continue; }
         // The next photo goes under this one.

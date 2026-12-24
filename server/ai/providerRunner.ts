@@ -1,7 +1,7 @@
 import { AIProviderMode, AIProviderStatus } from '../../shared/types';
 import { generateWithAnthropic, siteKeyRejected } from './anthropicClient';
 import { generateWithGemini } from './geminiClient';
-import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
+import { AIBudgetExceededError, chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
 import { memoryBlockFor } from '../schoolMemory';
 import { languageInstruction, withCorePrompt } from '../prompts';
 import { combineSignals, currentAbortSignal } from './abortScope';
@@ -73,7 +73,17 @@ export async function runConfiguredJsonAI(params: {
     }
   };
 
+  // Calls with the site's key count against the school's daily allowance; those with somebody's own key do
+  // not. Decided where the key is used: a key of their own that fails must not lead to an uncounted call.
+  let charged = false;
+  const charge = (ownKey: string | undefined) => {
+    if (ownKey?.trim() || charged) return;
+    chargeAICall(unitsForCall(params.fast));
+    charged = true;
+  };
+
   const callGemini = async () => {
+    charge(params.geminiKey);
     const raw = await once((signal) => generateWithGemini({
       apiKey: geminiKey,
       model: geminiModel,
@@ -87,6 +97,7 @@ export async function runConfiguredJsonAI(params: {
   };
 
   const callAnthropic = async () => {
+    charge(params.anthropicKey);
     const raw = await once((signal) => generateWithAnthropic({
       apiKey: anthropicKey,
       model: anthropicModel,
@@ -102,13 +113,6 @@ export async function runConfiguredJsonAI(params: {
 
   if (mode === 'demo') return null;
 
-  // Server-paid calls count against the school's daily allowance; a teacher's own key does not.
-  const willUseGemini = mode === 'gemini' || (mode === 'auto' && Boolean(geminiKey));
-  const usesServerKey = willUseGemini
-    ? Boolean(geminiKey) && !params.geminiKey?.trim()
-    : Boolean(anthropicKey) && !params.anthropicKey?.trim();
-  if (usesServerKey) chargeAICall(unitsForCall(params.fast));
-
   if (mode === 'gemini') {
     if (!geminiKey) throw new Error('Google Gemini is selected, but no Gemini API key is configured.');
     return await callGemini();
@@ -123,6 +127,8 @@ export async function runConfiguredJsonAI(params: {
     try {
       return await callGemini();
     } catch (err) {
+      // Today's allowance is used up on either provider.
+      if (err instanceof AIBudgetExceededError) throw err;
       // A cancelled command stays cancelled: no second try on the other provider.
       if (anthropicKey && !cancel?.aborted) return await callAnthropic();
       throw err;

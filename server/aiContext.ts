@@ -25,6 +25,10 @@ export interface AIRunContext {
   memoryHint?: string;
   /** The lesson's (or the teacher's screen) language: AI text is written in it. */
   language?: LessonLanguage;
+  /** The class a request belongs to, when nobody is signed in and its teacher has an account. */
+  classCode?: string;
+  /** Told once a call is about to be paid with the site's key. May refuse it by throwing. */
+  onCharge?: () => void;
   /** The class and the chapter of the school book the lesson is about. */
   lesson?: LessonChapter | null;
 }
@@ -121,6 +125,7 @@ export function contextForRequest(
   const school = schoolForUser(user?.id) ?? (room ? schoolForUser(room.ownerUserId) : null);
   return {
     schoolKey: school?.schoolKey ?? (room ? `room:${room.code}` : `ip:${fallbackIp}`),
+    ...(!user && room?.ownerUserId && !room.demo ? { classCode: room.code } : {}),
     schoolLabel: school?.schoolLabel ?? 'this device',
     demo: Boolean(room?.demo),
     teacherUserId: user?.id ?? room?.ownerUserId ?? null,
@@ -270,8 +275,9 @@ export function getAIUsage(schoolKey: string, schoolLabel: string): AIUsageStatu
 }
 
 export class AIBudgetExceededError extends AIUnavailableError {
-  constructor(label: string) {
+  constructor(label: string, message?: string) {
     super(
+      message ??
       `${label === 'your account' ? 'Your account has' : label === 'this classroom' || label === 'this device' ? 'This classroom has' : `${label} has`} used today’s AI allowance. It resets at midnight UTC. Board tools keep working; AI features return tomorrow.`
     );
     this.name = 'AIBudgetExceededError';
@@ -290,6 +296,7 @@ export function chargeAICall(units: number): void {
   const elsewhere = usedElsewhere(ctx.schoolKey);
   const used = (usage.used[ctx.schoolKey] || 0) + elsewhere;
   if (used + units > limit) throw new AIBudgetExceededError(ctx.schoolLabel);
+  ctx.onCharge?.();
   usage.used[ctx.schoolKey] = used - elsewhere + units;
   if (used + units >= limit * 0.8 && used < limit * 0.8) {
     console.log(`[ai-usage] ${ctx.schoolKey} reached 80% of today's AI allowance (${limit} units)`);

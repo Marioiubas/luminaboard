@@ -30,5 +30,8 @@ export async function smallPhoto(file: Blob): Promise<string> {
   }
 }
 
+/** Homework that a teacher shared: its class's share of the AI is used, not the school's connection. */
+export interface OfHomework { homework: string; shareToken?: string }
+
 /** What is written in it. The photo is not kept on the server. */
-export const readWork = (image: string) => request<{ lines: ReadLine[] }>('/api/read-work', { image });
+export const readWork = (image: string, of?: OfHomework) => request<{ lines: ReadLine[] }>('/api/read-work', { image, ...of });

@@ -416,7 +416,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
                           placeholder={t('Write your clear explanation or worked steps...')}
                           className="w-full rounded-lg border border-slate-300 bg-slate-50 p-3 text-[13px] text-slate-900 placeholder-slate-500 outline-none transition focus:border-indigo-600 focus:bg-white focus:ring-2 focus:ring-indigo-600/15 disabled:opacity-60"
                         />
-                        <FromPhoto id={q.id} disabled={Boolean(submission)} value={typeof userAns === 'string' ? userAns : ''} onText={(text) => { setConfirmIncomplete(false); setAnswers((prev) => ({ ...prev, [q.id]: text })); }} />
+                        <FromPhoto id={q.id} of={{ homework: homework.id, shareToken }} disabled={Boolean(submission)} value={typeof userAns === 'string' ? userAns : ''} onText={(text) => { setConfirmIncomplete(false); setAnswers((prev) => ({ ...prev, [q.id]: text })); }} />
                         {submission?.marks?.[q.id] && (() => {
                           const m = submission.marks[q.id];
                           const full = m.points >= m.max;

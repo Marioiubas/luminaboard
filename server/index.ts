@@ -189,6 +189,14 @@ app.use('/api', attachAuthUser);
 app.use('/api', generalApiRateLimiter);
 
 /** Whose school an AI request counts against: the signed-in teacher, else the classroom's owner. */
+/** The class a student's request says it is from: the lesson's code, or homework that is shared with them. */
+function classOf(req: express.Request): string | null {
+  const { room, homework } = (req.body || {}) as { room?: unknown; homework?: unknown };
+  if (typeof room === 'string' && room) return room.trim().toUpperCase();
+  const h = typeof homework === 'string' && homework ? luminaDb.getHomework(homework) : undefined;
+  return h?.shareToken && sameSecret(shareTokenFrom(req), h.shareToken) ? h.roomCode : null;
+}
+
 function resolveAIContext(req: express.Request): AIRunContext {
   const body = (req.body || {}) as { roomCode?: unknown };
   const code =
@@ -196,6 +204,12 @@ function resolveAIContext(req: express.Request): AIRunContext {
     (typeof body.roomCode === 'string' && body.roomCode) ||
     '';
   const room = code ? roomManager.getRoom(code.trim().toUpperCase()) : undefined;
+  if (!room) {
+    // A student's tutor in a lesson, or a photo for homework: their class pays. The language stays the student's.
+    const of = classOf(req);
+    const ownerUserId = of && roomManager.getOwnerUserId(of);
+    if (of && ownerUserId) return contextForRequest(req, getClientIp(req), { code: of, ownerUserId, demo: roomManager.getRoom(of)?.demo });
+  }
   return contextForRequest(
     req,
     getClientIp(req),
