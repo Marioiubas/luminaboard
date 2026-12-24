@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Copy, Loader2, Plus, X } from 'lucide-react';
 import type { ClassPaper, FinalMark } from '@shared/exam/marking';
 import { itemMarks } from '@shared/exam/marking';
+import { commonMistakes, type CommonMistake } from '@shared/exam/mistakes';
 import { addScores, sectionScores } from '@shared/exam/scores';
 import { placeName, type ExamPlace } from '@shared/exam/places';
 import type { ExamResult } from '@shared/exam/types';
 import type { MarkingDesk as Desk } from '@shared/exam/marking';
 import { t as tr, tn } from '../../i18n';
+import { RichText } from '../../utils/richMath';
 import { teacherHeaders } from '../../utils/aiSettingsStorage';
 import { SectionTable, num } from './ExamMarks';
 import { MarkingDesk } from './MarkingDesk';
@@ -15,6 +17,8 @@ import { MAIN, SIDE, api } from './examApi';
 import { examGroups, examSubjectName as nameOf, onceEach } from './subjects';
 
 interface SubjectRow { id: string; parts: string[]; sections: Array<ExamPlace & { questions: number }> }
+/** Common mistakes on the page: more than these are not a subject for one lesson. */
+const SHOWN = 8;
 const LINK = 'text-xs font-semibold text-indigo-700 hover:underline';
 const FIELD = 'mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal';
 
@@ -47,6 +51,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const [scores, setScores] = useState<ReturnType<typeof sectionScores>>([]);
+  const [mistakes, setMistakes] = useState<CommonMistake[]>([]);
   const [form, setForm] = useState({ subject: '', scope: 'full', title: '', timed: true, two: false });
 
   const load = useCallback(async () => {
@@ -73,18 +78,20 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
 
   const paper = papers?.find((p) => p.id === openId);
   const finished = paper?.sheets.filter((s) => s.final.state === 'done').length ?? 0;
-  // Marks by section for the whole class, from the sheets whose marks are final.
+  const handed = paper?.sheets.filter((s) => s.handedAt).length ?? 0;
+  // The mistakes several students made, from every sheet handed in. Marks by section, from the sheets whose marks are final.
   useEffect(() => {
-    if (!paper || !finished || view !== 'list') return setScores([]);
+    if (!paper || !handed || view !== 'list') { setScores([]); setMistakes([]); return; }
     let on = true;
     void api<Desk>(`/api/exams/${paper.id}/marking`, undefined, headers).then((r) => {
       if (!on || !r.ok) return;
+      setMistakes(commonMistakes(paper.view.questions, r.value.sheets));
       const results = new Map<string, ExamResult>(r.value.sheets.map((s) => [s.id, s.result]));
       setScores(addScores(paper.sheets.filter((s) => s.final.state === 'done' && results.has(s.id)).map((s) => sectionScores(paper.view.questions, results.get(s.id)!.marks, itemMarks(s.markings, s.final.used)))));
     });
     return () => { on = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paper?.id, finished, view]);
+  }, [paper?.id, handed, finished, view]);
 
   const put = (p: ClassPaper) => setPapers((all) => all && (all.some((x) => x.id === p.id) ? all.map((x) => (x.id === p.id ? p : x)) : [p, ...all]));
   const act = async (url: string, body: unknown, method: string) => {
@@ -173,6 +180,22 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
               </section>
               {scores.length > 0 && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-bold">{tr('The class by section of the book')}</h3><SectionTable subjectId={paper.view.subjectId} scores={scores} /></section>
+              )}
+              {mistakes.length > 0 && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-4" data-common-mistakes>
+                  <h3 className="text-sm font-bold">{tr('Mistakes several students made')}</h3>
+                  <ul className="mt-1 divide-y divide-slate-100">
+                    {mistakes.slice(0, SHOWN).map((m) => (
+                      <li key={`${m.item} ${m.kind} ${m.text}`} className="flex gap-3 py-2.5 text-sm">
+                        <span className="w-14 shrink-0 font-semibold tabular-nums" aria-label={tr('{n} of {of} students', { n: m.n, of: m.of })}>{m.n}/{m.of}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-xs text-slate-600"><b>{m.item}.</b> <RichText text={m.ask} /></p>
+                          <p className="mt-0.5 overflow-x-auto">{m.kind === 'chose' && `${tr('They chose')}: `}{m.kind === 'line' && `${tr('They judged this wrongly')}: `}<RichText text={m.text} /></p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
                 <h3 className="text-sm font-bold">{tr('Students')}</h3>

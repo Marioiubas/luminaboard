@@ -118,6 +118,19 @@ const keysOf = (subject, seed, scope) => JSON.parse(execFileSync(process.execPat
   await p.waitForSelector('[data-question]');
   check('a weak section opens practice on that section', !(await p.url()).includes('p=%CE%91') && /p=\d+/.test(p.url()), p.url());
 
+  // Usual mistakes in physics: each is named, with the right answer under it.
+  p = await open('?view=exam&id=C-2358&n=11&p=%CE%93', { viewport: { width: 375, height: 740 } });
+  await p.locator('[data-start]').click();
+  await p.waitForSelector('[data-question]');
+  const phys = keysOf('C-2358', 11, 'Γ');
+  for (const { id } of phys.items) if (phys.keys[id].slips) await p.locator(`[data-item="${id}"] input`).fill(String(phys.keys[id].slips[0][0]).replace('.', ','));
+  await p.locator('[data-hand-in]').click();
+  await p.locator('[data-confirm-hand-in]').click();
+  await p.waitForSelector('[data-result]');
+  check('a usual mistake is named', (await p.locator('[data-slip]').count()) === phys.items.filter((i) => phys.keys[i.id].slips).length && (await total(p)) === 0, await p.locator('[data-slip]').first().innerText());
+  check('and fits the phone', await fits(p));
+  await p.screenshot({ path: path.join(OUT, '10-mistakes.png'), fullPage: true });
+
   // An exam inside the school: two hours, Θέματα 1 to 4, and who sets each. On a phone.
   p = await open('?view=exam&id=A-2027&n=4&p=3', { viewport: { width: 375, height: 740 } });
   await p.waitForSelector('[data-start]');

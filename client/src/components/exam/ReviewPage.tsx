@@ -75,6 +75,14 @@ const Program: React.FC<{ k: GlossaKey }> = ({ k }) => (
   </div>
 );
 
+/** What the app tells a student who gives one of these answers. */
+const Mistakes: React.FC<{ all: Array<[string, string]> }> = ({ all }) => (
+  <div data-mistakes>
+    <p className="font-medium">{tr('What a student sees after a usual mistake')}</p>
+    <ul className="mt-1 space-y-1 text-[13px]">{all.map(([gives, say], i) => <li key={i} className="overflow-x-auto"><RichText text={gives} />: <RichText text={say} /></li>)}</ul>
+  </div>
+);
+
 const Question: React.FC<{ q: ReviewQuestion; no: number; link: string; mark?: ReviewMark; open: boolean; say: Say }> = ({ q, no, link, mark, open, say }) => {
   const [shown, setShown] = useState<ReviewExample>(q.example);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +97,7 @@ const Question: React.FC<{ q: ReviewQuestion; no: number; link: string; mark?: R
   return (
     <div className="space-y-3" data-review-question={q.id}>
       <ExamSheet questions={[shown.question]} answers={{}} locked signs={[]} onAnswer={() => undefined}
-        after={(item) => { const m = answers.get(item.id); return m && <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm text-slate-900" data-key>{!m.answer && !m.criteria && <b>{tr('Answer')}</b>}<AnswerBody m={m} plain />{shown.programs?.[item.id] && <Program k={shown.programs[item.id]} />}</div>; }} />
+        after={(item) => { const m = answers.get(item.id); return m && <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm text-slate-900" data-key>{!m.answer && !m.criteria && <b>{tr('Answer')}</b>}<AnswerBody m={m} plain />{shown.mistakes?.[item.id] && <Mistakes all={shown.mistakes[item.id]} />}{shown.programs?.[item.id] && <Program k={shown.programs[item.id]} />}</div>; }} />
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 sm:px-5">
         {q.examples > 1 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-800">

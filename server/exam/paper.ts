@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
 import { sameChem } from '../../shared/exam/chemWords';
+import { formulaSlip, notation, numberSlip, numbersSlip, setSlip } from '../../shared/exam/slips';
 import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
 import { GREEK_A_ORDER, GREEK_B_ORDER, GREEK_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER, HISTORY_ORDER, LANGUAGE_A_ORDER, LANGUAGE_B_ORDER, LANGUAGE_ORDER, LATIN_B_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
@@ -241,6 +242,12 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   const { key } = made;
   const base = { id: item.id, max, answer: made.answer, ...(made.how ? { how: made.how } : {}) };
   const whole = (ok: boolean | null): ItemMark => (ok === null ? { ...base, got: 0, state: 'hand', note: 'unread' } : { ...base, got: ok ? max : 0, state: ok ? 'right' : 'wrong' });
+  /** With what probably went wrong, or how a right answer is written at school. */
+  const told = (m: ItemMark, slip: () => string | null, tip?: () => string | null): ItemMark => {
+    const slipped = m.state === 'wrong' || m.state === 'part' ? slip() : null;
+    const better = m.state === 'right' ? tip?.() : null;
+    return { ...m, ...(slipped ? { slip: slipped } : {}), ...(better ? { tip: better } : {}) };
+  };
   const lines = (got: Array<number | null>, want: number[]): ItemMark => {
     const right = want.map((w, i) => got[i] === w);
     const n = right.filter(Boolean).length;
@@ -250,7 +257,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   switch (key.k) {
     case 'choice': {
       const i = typeof said === 'number' ? said : null;
-      return i === null ? { ...base, got: 0, state: 'blank', answer: `${LETTERS[key.right]}. ${made.answer}` } : { ...whole(i === key.right), answer: `${LETTERS[key.right]}. ${made.answer}` };
+      return i === null ? { ...base, got: 0, state: 'blank', answer: `${LETTERS[key.right]}. ${made.answer}` } : { ...told(whole(i === key.right), () => key.slips?.[i] || null), answer: `${LETTERS[key.right]}. ${made.answer}` };
     }
     case 'truth': return { ...lines(listOf(said, key.right.length), key.right.map(Number)), answer: key.right.map((x, i) => `${LETTERS[i]}. ${x ? 'Σωστό' : 'Λάθος'}`).join(' · '), why: key.why };
     case 'match': return { ...lines(listOf(said, key.right.length), key.right), answer: key.right.map((x, i) => `${i + 1} – ${LETTERS[x]}`).join(' · ') };
@@ -258,9 +265,9 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   }
   if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(key.chem ? shownChem : shownForms) } : {}) };
   switch (key.k) {
-    case 'number': return whole(sameNumber(text, key.v, key.tol, unitsAsked(item)));
-    case 'formula': { const f = sameFormula(text, key.src); return { ...whole(f.same), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
-    case 'set': return whole(sameSet(text, key.v, key.loose));
+    case 'number': { const units = unitsAsked(item); return told(whole(sameNumber(text, key.v, key.tol, units, key.slips?.map(([v]) => v))), () => numberSlip(text, key, item.unit, units), () => notation('number', text, units)); }
+    case 'formula': { const f = sameFormula(text, key.src); return { ...told(whole(f.same), () => formulaSlip(text, key)), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
+    case 'set': return told(whole(sameSet(text, key.v, key.loose)), () => setSlip(text, key), () => notation('set', text));
     case 'numbers': {
       const got = readNumbers(text, unitsAsked(item));
       if (!got) return whole(null);
@@ -269,7 +276,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
       const slip = got.findIndex((g, i) => g !== key.v[i]);
       const n = slip < 0 ? Math.min(got.length, key.v.length) : slip;
       const part = Math.min(max - 1, Math.floor((max * n) / key.v.length));
-      return { ...base, got: part, state: part ? 'part' : 'wrong' };
+      return told({ ...base, got: part, state: part ? 'part' : 'wrong' }, () => numbersSlip(got, key.v));
     }
     case 'words': {
       const got = (said as string).split('\n');

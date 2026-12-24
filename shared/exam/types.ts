@@ -120,6 +120,10 @@ export interface ItemMark {
   accents?: boolean[];
   /** Why each statement holds or not. */
   why?: string[];
+  /** What probably went wrong. */
+  slip?: string;
+  /** A right answer that is written differently at school. */
+  tip?: string;
   /** sampled: a formula that agrees with ours at every value tried, without a proof. */
   note?: 'unread' | 'syntax' | 'tests' | 'sampled';
   tests?: [passed: number, total: number];

@@ -66,6 +66,17 @@ teachers of the class set the rest. `examFormOf(id)` gives the form of any subje
 - `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`, also with the χ of a Greek keyboard. A formula is
   compared as mathematics. What cannot be read is never wrong by default: it goes to a person. When two formulas could only
   be compared at sample values and not proved equal, the mark says so.
+- It also reads what a class writes by hand: `½`, `1 1/2`, `ημ30°`, `40%`, `ρίζα 3`, `x ≠ 1`, `ℝ*`, `x > 1 και x < 3`. A right answer
+  written in a way the school does not accept keeps its marks and gets a `tip` («Στο άπειρο η αγκύλη είναι πάντα ανοιχτή»).
+- **A wrong answer names the likely mistake** (`slip`, `shared/exam/slips.ts`). First the mistakes the question itself names:
+  `slips: [[what it leads to, what to say], …]` in `num`, `formula` and `set`, one text for each wrong option in `choice`, the likeliest
+  first. Then what the two answers show by themselves: opposite sign, wrong power of ten, Celsius for kelvin, wrong brackets, a
+  missing piece. When neither fits, nothing is said. A named mistake that gives the right answer with today's numbers is
+  left out, and a number that is exactly a named mistake is never excused as rounding.
+- To write one: compute the value from the same variables with the wrong step in it, and say what went wrong and what to do
+  instead, in one or two sentences, without the right number. `tests/examMistakes.test.ts` types every one of them in and fails when it is marked
+  right, hears another sentence, or can be seen before handing in.
+- `shared/exam/mistakes.ts` finds the mistakes at least two students of a class made alike; the teacher sees them as soon as the sheets are in.
 - A program runs on hidden values (`judgeGlossa`). It gets its share of the marks from half of them right and up.
 - `shared/exam/scores.ts` adds the marks for each section, the weakest first, with links to the official book, an
   experiment, and practice on that section. It uses the mark that counts: a person's when there is one, otherwise the app's.

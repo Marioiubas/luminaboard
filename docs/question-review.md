@@ -14,7 +14,7 @@
   a change of the code.
 
 ## An approval belongs to exact words
-- A question's id is a hash of its text, options, answer and explanation (`server/exam/reviewDesk.ts`). Change any of them and
+- A question's id is a hash of its text, options, answer, explanation and named mistakes (`server/exam/reviewDesk.ts`). Change any of them and
   it is another question: unread for the teacher, not counted in public. The order of options does not matter.
 - A question that changes each time is known by its first examples (24, or four for each question it holds). A change that
   shows in none of them would keep the approval: give a new variant its own question when it matters.
@@ -24,7 +24,7 @@
 ## What is in the list
 Every statement, every question and every exercise, once, under its section. Then what only whole papers have («Θέμα 1»…):
 some questions never come up in practice on a section. For a program the teacher sees our solution and the values the students'
-programs are tried on. `tests/review.test.ts` fails if a question is left out or has no answer to show.
+programs are tried on. For the usual mistakes the app names, they see the answer each leads to and what the student is told. `tests/review.test.ts` fails if a question is left out or has no answer to show.
 
 ## What counts in public
 A question that somebody approved and nobody calls wrong, as it is today (`readByTeachers`). The page gives the number, out of how

@@ -308,6 +308,16 @@ test('a paper that was stored and read again gives the same marks, also for inte
   assert.ok(open > 20);
 });
 
+test('nothing finite is near infinity', () => {
+  const inf = Infinity;
+  for (const [said, want] of [['5', inf], ['0', -inf], ['+∞', -inf], ['-∞', inf], ['+∞', 5]] as const) assert.equal(sameNumber(said, want, 0.02), false, `${said} for ${want}`);
+  assert.equal(sameNumber('+∞', inf), true);
+  for (const [said, want] of [['(1, 5)', [1, inf]], ['(1, 100)', [1, inf]], ['(-7, 3)', [-inf, 3]], ['(-∞, 3)', [-7, 3]], ['(1, +∞)', [-inf, inf]]] as const) for (const loose of [false, true]) assert.equal(sameSet(said, [[want[0], want[1], false, false]], loose), false, said);
+  assert.equal(sameSet('(1, +∞)', [[1, inf, false, false]], false), true);
+  // As it comes back from the database.
+  assert.equal(sameSet('(1, 5)', JSON.parse(JSON.stringify([[1, inf, false, false]])), false), false);
+});
+
 test('thousands with a dot, the way Greek books write them', () => {
   for (const [said, want, units] of [['40.000', 40000, []], ['40.000 kJ', 40000, ['kJ']], ['x = 4.096', 4096, []], ['1.870', 1870, []], ['1.000.000', 1e6, []], ['-12.500', -12500, []], ['40.000,5', 40000.5, []]] as Array<[string, number, string[]]>) assert.equal(sameNumber(said, want, 0, units), true, said);
   assert.equal(readNumber('1.000.000'), 1e6);

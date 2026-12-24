@@ -9,7 +9,7 @@ export interface ReviewMark { verdict: Verdict; /** What is wrong, or a remark. 
 export interface ReviewStatement { id: string; text: string; right: boolean; why: string }
 /** A question, whole. Some change their numbers or words each time: then there are several examples. */
 export interface ReviewQuestion { id: string; examples: number; example: ReviewExample }
-export interface ReviewExample { n: number; question: ExamQuestion; answers: ItemMark[]; /** For a program: what the students' programs are compared with, by item. */ programs?: Record<string, GlossaKey> }
+export interface ReviewExample { n: number; question: ExamQuestion; answers: ItemMark[]; /** The mistakes the app recognises, by item: the answer they lead to and what it says to the student. */ mistakes?: Record<string, Array<[gives: string, say: string]>>; /** For a program: what the students' programs are compared with, by item. */ programs?: Record<string, GlossaKey> }
 export interface GlossaKey { solution: string; cases: Array<{ note: { el: string; en: string }; input: string[]; output: string[] }> }
 
 /** `ref` is a section of the decision, or `paper:Α` for what only whole papers have. */

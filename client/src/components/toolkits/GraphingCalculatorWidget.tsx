@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Minus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { compileExpression, type CompiledExpression } from '../../utils/calcEngine';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 
 interface FunctionRow {
   id: number;
@@ -34,6 +34,9 @@ const MAX_FUNCTIONS = 4;
 const MIN_SCALE = 1e-7;
 const MAX_SCALE = 1e7;
 const WIDE_LAYOUT_PX = 600;
+
+/** An expression with the names the class uses: ημ(x) in Greek. */
+const named = (expr: string) => (getLang() === 'el' ? expr.replace(/sin\(/g, 'ημ(').replace(/cos\(/g, 'συν(').replace(/tan\(/g, 'εφ(') : expr);
 
 const PRESETS: Array<{ label: string; exprs: string[]; range?: [number, number, number, number] }> = [
   { label: t('Sine wave: sin(x)'), exprs: ['sin(x)'] },
@@ -177,7 +180,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
   const baseId = useId();
   const nextIdRef = useRef(2);
   const [rows, setRows] = useState<FunctionRow[]>([
-    { id: 1, expr: 'sin(x)', color: CURVE_COLORS[0], visible: true },
+    { id: 1, expr: named('sin(x)'), color: CURVE_COLORS[0], visible: true },
   ]);
   const [viewState, setViewState] = useState<View | null>(null);
   const [hoverPx, setHoverPx] = useState<number | null>(null);
@@ -395,7 +398,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
     setRows(
       preset.exprs.slice(0, MAX_FUNCTIONS).map((expr, i) => ({
         id: nextIdRef.current++,
-        expr,
+        expr: named(expr),
         color: CURVE_COLORS[i],
         visible: true,
       }))

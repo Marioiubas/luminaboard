@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('node:child_process');
 const OUT = path.join(process.env.E2E_OUT, 'class-exam');
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.E2E_URL;
@@ -11,6 +12,11 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
 };
+
+/** Physics, Θέμα Γ of paper 11: the right answers and one usual mistake for each, from the server's own code. */
+const physics = () => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', '-e',
+  "import('./server/exam/paper.ts').then((m) => console.log(JSON.stringify(Object.fromEntries(Object.entries(m.makePaper('C-2358', 11, 'Γ').keys).filter(([, k]) => k.key.slips).map(([id, k]) => [id, { v: k.key.v, slip: k.key.slips[0][0] }])))))"],
+  { cwd: path.join(__dirname, '..'), encoding: 'utf8' }));
 
 (async () => {
   const browser = await chromium.launch();
@@ -169,6 +175,28 @@ const check = (name, ok, detail = '') => {
   await box.locator('[data-delete-sure]').click();
   await box.locator('[data-new]').waitFor();
   check('a deleted paper is gone for its students too', (await fetch(`${BASE}/api/exams/${id}/about?s=${s}`)).status === 404);
+
+  // Two students make the same mistake and a third does not: the teacher sees it before marking anything.
+  const post = async (url, body, headers = {}) => (await fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+  const { paper } = await post(`/api/rooms/${code}/exams`, { subject: 'C-2358', seed: 11, scope: 'Γ', title: 'Φυσική' }, { 'x-teacher-token': room.teacherToken });
+  const slips = physics();
+  for (const [name, wrong] of [['Άννα', true], ['Πέτρος', true], ['Σοφία', false]]) {
+    const mine = await post(`/api/exams/${paper.id}/start?s=${paper.shareToken}`, { name });
+    const answers = Object.fromEntries(Object.entries(slips).map(([id, k]) => [id, String(wrong ? k.slip : k.v)]));
+    await post(`/api/exams/${paper.id}/mine/${mine.sheetId}?s=${paper.shareToken}`, { answers, handIn: true }, { 'x-sheet-key': mine.sheetKey });
+  }
+  await t.reload();
+  await t.waitForSelector('canvas');
+  await t.waitForTimeout(500);
+  await t.keyboard.press('Control+k');
+  await t.keyboard.type('Διαγωνίσματα τάξης');
+  await t.keyboard.press('Enter');
+  await box.locator(`[data-paper="${paper.id}"]`).click();
+  const alike = box.locator('[data-common-mistakes]');
+  await alike.waitFor({ timeout: 15000 });
+  const said = await alike.innerText();
+  check('the mistakes several students made are listed, with how many', (await alike.locator('li').count()) === Object.keys(slips).length && /2\/3/.test(said) && !/Άννα|Πέτρος/.test(said), said.slice(0, 160).replace(/\n/g, ' '));
+  await shot(t, '6-common-mistakes');
 
   check('no errors in the browser', errors.length === 0, errors.join(' | '));
   await browser.close();
