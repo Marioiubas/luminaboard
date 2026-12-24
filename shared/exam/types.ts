@@ -64,7 +64,7 @@ export interface ExamChart {
 }
 
 /** A text to read, with where it comes from. Without a kind it is Ancient Greek; `prose` has paragraphs the questions name by number. */
-export interface ExamReading { source: string; text: string; title?: string; kind?: 'prose' | 'verse' }
+export interface ExamReading { source: string; text: string; title?: string; kind?: 'prose' | 'verse'; /** Words and facts the reader needs, under the text. */ note?: string }
 
 export interface ExamQuestion {
   /** «Α», «Β», … or a number in practice on one section. */
@@ -140,4 +140,6 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'B-2053'];
+/** Where Lumina may write remarks on a typed text: Νεοελληνική Γλώσσα και Λογοτεχνία, which is marked by criteria. */
+export const REMARKS_IN = ['C-2074', 'B-2053'];

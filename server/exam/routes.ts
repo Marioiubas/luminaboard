@@ -1,7 +1,7 @@
 /** Practice papers (open to everyone) and class papers (the teacher's, their students' and the markers'). */
 import type { Express, NextFunction, Request, Response } from 'express';
 import type { Marker } from '../../shared/exam/marking';
-import type { ExamAnswers } from '../../shared/exam/types';
+import { REMARKS_IN, type ExamAnswers } from '../../shared/exam/types';
 import { essayRemarks } from '../ai/essayEngine';
 import type { ClassExams } from './classStore';
 import { coverage } from './coverage';
@@ -19,8 +19,6 @@ interface Deps {
   /** Counts what is asked of the AI. */
   aiLimit: (req: Request, res: Response, next: NextFunction) => void;
 }
-/** Where the decision names the criteria the remarks go by. */
-const REMARKS_IN = ['C-2074'];
 const NO_PAPER = 'There is no such paper.';
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
