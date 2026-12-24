@@ -66,6 +66,17 @@ teachers of the class set the rest. `examFormOf(id)` gives the form of any subje
 - `shared/exam/answers.ts` reads what students type: `3/2`, `0,75`, `√3/2`, `2π`, `(-∞, 1] ∪ [3, +∞)`, `x > 2`, also with the χ of a Greek keyboard. A formula is
   compared as mathematics. What cannot be read is never wrong by default: it goes to a person. When two formulas could only
   be compared at sample values and not proved equal, the mark says so.
+- It also reads what a class writes by hand: `½`, `1 1/2`, `ημ30°`, `40%`, `ρίζα 3`, `x ≠ 1`, `ℝ*`, `x > 1 και x < 3`. A right answer
+  written in a way the school does not accept keeps its marks and gets a `tip` («Στο άπειρο η αγκύλη είναι πάντα ανοιχτή»).
+- **A wrong answer names the likely mistake** (`slip`, `shared/exam/slips.ts`). First the mistakes the question itself names:
+  `slips: [[what it leads to, what to say], …]` in `num`, `formula` and `set`, one text for each wrong option in `choice`, the likeliest
+  first. Then what the two answers show by themselves: opposite sign, wrong power of ten, Celsius for kelvin, wrong brackets, a
+  missing piece. When neither fits, nothing is said. A named mistake that gives the right answer with today's numbers is
+  left out, and a number that is exactly a named mistake is never excused as rounding.
+- To write one: compute the value from the same variables with the wrong step in it, and say what went wrong and what to do
+  instead, in one or two sentences, without the right number. `tests/examMistakes.test.ts` types every one of them in and fails when it is marked
+  right, hears another sentence, or can be seen before handing in.
+- `shared/exam/mistakes.ts` finds the mistakes at least two students of a class made alike; the teacher sees them as soon as the sheets are in.
 - A program runs on hidden values (`judgeGlossa`). It gets its share of the marks from half of them right and up.
 - `shared/exam/scores.ts` adds the marks for each section, the weakest first, with links to the official book, an
   experiment, and practice on that section. It uses the mark that counts: a person's when there is one, otherwise the app's.
@@ -94,8 +105,26 @@ paper with its answers, so later changes to the questions do not touch it.
 - **Privacy.** Retention replaces names here as in homework. The papers are in the data export, and are deleted with the
   classroom or the account.
 
+## A whole school at once
+
+- **«Saved» and «handed in» mean the cloud copy has it.** The server waits up to 6 seconds for the copy before it says so.
+  If the copy is late, the page keeps the answers and asks again by itself (`kept: false`, `safe: false`).
+- **The page keeps trying.** With no connection, a busy server or a restart, opening, starting and handing in are repeated,
+  with waits that grow and differ from phone to phone. This includes the hand-in when the time ends.
+- **A new server asks before it writes.** For 90 seconds after a start, `cloudSync.latest` fetches a sheet before changing
+  it: the server it replaced may have saved something later.
+- **One school, one address.** Opening, writing and handing in papers and homework have an allowance of their own, 15 times
+  `API_RATE_LIMIT_PER_MIN`. Successful sign-ins do not use up the limit on guessing passwords.
+- **A lost sheet.** If the server no longer has it, the answers stay on the device and go into the new sheet when the same
+  name starts again.
+- Homework waits for the copy too, but does not say so when the copy is late.
+
+`e2e/exam-rush.cjs` rehearses this with 120 students, one address, a deploy and three crashes, on a private server with a
+quarter of a processor (`--students`, `--cpu`). It is a simulation: the live server has not been loaded.
+
 ## Tests
 
+- `tests/heavyUse.test.ts` and `e2e/exam-rush.cjs`: limits per address, confirmations, crashes.
 - `tests/classExams.test.ts` and `e2e/class-exam.cjs`: sheets, lost connections, three markers, who sees what, privacy.
 
 - `tests/examTruth.test.ts` reads each question as a student would and solves it again another way (scans, small steps in

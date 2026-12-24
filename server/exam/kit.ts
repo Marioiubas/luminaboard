@@ -1,6 +1,7 @@
 /** What the question makers of all subjects share. */
 import { seeded } from '../../shared/lab/models2';
-import type { Span } from '../../shared/exam/answers';
+import { sameFormula, type Span } from '../../shared/exam/answers';
+import { usable, type Slip } from '../../shared/exam/slips';
 import type { ExamItem, ExamReading } from '../../shared/exam/types';
 
 export class Rand {
@@ -23,13 +24,13 @@ export class Rand {
 
 export interface Criterion { text: string; marks: number }
 export type Key =
-  | { k: 'choice'; right: number }
+  | { k: 'choice'; right: number; /** What to say for each option, in the order shown. */ slips?: string[] }
   | { k: 'truth'; right: boolean[]; why: string[] }
   | { k: 'match'; right: number[] }
-  | { k: 'number'; v: number; tol: number }
+  | { k: 'number'; v: number; tol: number; slips?: Slip<number>[] }
   | { k: 'numbers'; v: number[] }
-  | { k: 'formula'; src: string }
-  | { k: 'set'; v: Span[]; loose: boolean }
+  | { k: 'formula'; src: string; slips?: Slip<string>[] }
+  | { k: 'set'; v: Span[]; loose: boolean; slips?: Slip<Span[]>[] }
   | { k: 'code' }
   /** Accepted spellings for each field. With `from` it is a sentence turned round: the order is free, and the words that had to change count. */
   | { k: 'words'; want: string[][]; from?: string; greek?: boolean; /** Chemical formulas and names. */ chem?: boolean }
@@ -81,31 +82,38 @@ export const root = (v: number): string => {
 /* ---------- Items ---------- */
 
 type Base = { at: string | string[]; marks: number; ask: string };
-export const num = (b: Base & { v: number; tex?: string; unit?: string; label?: string; tol?: number; how?: string }): Made => ({
+const some = <T>(slips: T[] | undefined) => (slips?.length ? { slips } : {});
+/** Slips unlike the right answer and unlike the ones before: with some numbers two mistakes lead to the same place. */
+const apart = <T>(slips: Slip<T>[] | undefined, right: T, same: (a: T, b: T) => boolean) =>
+  slips?.reduce<Slip<T>[]>((out, s) => (same(s[0], right) || out.some((o) => same(s[0], o[0])) ? out : [...out, s]), []);
+const sameSrc = (a: string, b: string) => sameFormula(a, b).same === true;
+const sameSpans = (a: Span[], b: Span[]) => a.length === b.length && a.every((s, i) => s.every((x, j) => x === b[i][j]));
+/** `slips`: the answers usual mistakes lead to, from the same numbers, and what to say about each. One that gives the right answer this time is left out. */
+export const num = (b: Base & { v: number; tex?: string; unit?: string; label?: string; tol?: number; how?: string; slips?: Slip<number>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'number', ...(b.unit ? { unit: b.unit } : {}), ...(b.label ? { label: b.label } : {}) },
-  key: { k: 'number', v: b.v, tol: b.tol ?? 0 }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how,
+  key: { k: 'number', v: b.v, tol: b.tol ?? 0, ...some(usable(b.slips, b.v, b.tol)) }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how,
 });
 /** Several numbers in a given order. */
 export const list = (b: Base & { v: number[]; how?: string }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'numbers' }, key: { k: 'numbers', v: b.v }, answer: b.v.map((x) => n(x)).join(' '), how: b.how,
 });
-export const formula = (b: Base & { src: string; tex: string; label?: string; how?: string }): Made => ({
+export const formula = (b: Base & { src: string; tex: string; label?: string; how?: string; slips?: Slip<string>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'formula', ...(b.label ? { label: b.label } : {}) },
-  key: { k: 'formula', src: b.src }, answer: `$${b.label ? `${b.label} ` : ''}${b.tex}$`, how: b.how,
+  key: { k: 'formula', src: b.src, ...some(apart(b.slips, b.src, sameSrc)) }, answer: `$${b.label ? `${b.label} ` : ''}${b.tex}$`, how: b.how,
 });
-export const set = (b: Base & { v: Span[]; tex?: string; loose?: boolean; how?: string }): Made => ({
+export const set = (b: Base & { v: Span[]; tex?: string; loose?: boolean; how?: string; slips?: Slip<Span[]>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'set' },
-  key: { k: 'set', v: b.v, loose: b.loose ?? false }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how,
+  key: { k: 'set', v: b.v, loose: b.loose ?? false, ...some(apart(b.slips, b.v, sameSpans)) }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how,
 });
 export const written = (b: Base & { criteria: Array<[string, number]>; how?: string; typed?: ExamItem['typed'] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'written', ...(b.typed ? { typed: b.typed } : {}) },
   key: { k: 'written', criteria: b.criteria.map(([text, marks]) => ({ text, marks })) }, answer: '', how: b.how,
 });
-/** The right option is written first; the order is mixed here. */
-export function choice(r: Rand, b: Base & { options: string[]; how?: string; keep?: boolean }): Made {
+/** The right option is written first; the order is mixed here. `slips`: what to say for each wrong option, in the order written; '' for nothing. */
+export function choice(r: Rand, b: Base & { options: string[]; how?: string; keep?: boolean; slips?: string[] }): Made {
   const order = b.keep ? b.options.map((_, i) => i) : r.mix(b.options.map((_, i) => i));
   const right = order.indexOf(0);
-  return { item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'choice', options: order.map((i) => b.options[i]) }, key: { k: 'choice', right }, answer: b.options[0], how: b.how };
+  return { item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'choice', options: order.map((i) => b.options[i]) }, key: { k: 'choice', right, ...(b.slips ? { slips: order.map((i) => (i ? b.slips![i - 1] ?? '' : '')) } : {}) }, answer: b.options[0], how: b.how };
 }
 export function truth(r: Rand, pool: Statement[], marks: number, count = 5, ask = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν ως Σωστές ή Λανθασμένες.'): Made {
   // Never all right or all wrong, and no section twice while there is another.

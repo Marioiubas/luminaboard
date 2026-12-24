@@ -21,15 +21,19 @@ interface Deps {
   studentIdFor: (key: unknown) => string | undefined;
   /** Makes the student a member of the class, as homework does. */
   seen: (roomCode: string, studentId: string, name: string) => void;
+  /** The copy that outlives this server: what a student is told is safe has reached it. */
+  cloud: { whenUploaded: (limitMs?: number) => Promise<boolean>; latest: (table: string, ...pk: string[]) => Promise<void> };
   /** Counts what is asked of the AI. */
   aiLimit: (req: Request, res: Response, next: NextFunction) => void;
 }
 const NO_PAPER = 'There is no such paper.';
+/** How long an answer waits for the cloud copy. After that the student's page keeps it and asks again. */
+const SAFE_WITHIN = 6000;
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
   typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
 
-export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, aiLimit }: Deps): void {
+export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, cloud, aiLimit }: Deps): void {
   /** Remarks on one typed answer. No name goes with it. */
   const remarksOn = async (res: Response, p: ExamPaperMade, item: unknown, answer: unknown) => {
     const q = p.view.questions.find((x) => x.items.some((i) => i.id === item && i.typed));
@@ -174,7 +178,7 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     const p = shared(req, res);
     if (p) res.json({ title: p.title, subject: p.made.view.subject, minutes: p.timed ? p.made.view.minutes : null, marks: p.made.view.marks, open: p.open });
   });
-  app.post('/api/exams/:id/start', (req, res) => {
+  app.post('/api/exams/:id/start', async (req, res) => {
     const p = shared(req, res);
     if (!p) return;
     const body = (req.body || {}) as Record<string, unknown>;
@@ -184,26 +188,33 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     const r = store.start(p, name, studentId);
     if ('error' in r) return void res.status(409).json({ error: r.error === 'closed' ? 'Your teacher has closed this paper.' : 'This paper already has as many sheets as it can take.' });
     if (studentId) seen(p.roomCode, studentId, name);
+    await cloud.whenUploaded(SAFE_WITHIN);
     res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(p, r.sheet) });
   });
-  const own = (req: Request, res: Response) => {
+  const own = async (req: Request, res: Response) => {
     const p = shared(req, res);
     if (!p) return null;
+    await cloud.latest('exam_sheets', String(req.params.sheet));
     const s = store.byKey(p, String(req.params.sheet), String(req.headers['x-sheet-key'] ?? ''), sameSecret);
     if (s) return { p, s };
     res.status(404).json({ error: NO_PAPER });
     return null;
   };
-  app.get('/api/exams/:id/mine/:sheet', (req, res) => {
-    const o = own(req, res);
+  app.get('/api/exams/:id/mine/:sheet', async (req, res) => {
+    const o = await own(req, res);
     if (o) res.json({ sheet: store.mine(o.p, o.s) });
   });
-  app.post('/api/exams/:id/mine/:sheet', (req, res) => {
-    const o = own(req, res);
+  /* Nothing waits between reading the sheet and writing it, so two requests can't undo each other. */
+  app.post('/api/exams/:id/mine/:sheet', async (req, res) => {
+    const o = await own(req, res);
     if (!o) return;
     const body = (req.body || {}) as Record<string, unknown>;
-    if (body.handIn === true) return void res.json({ sheet: store.mine(o.p, store.handIn(o.p, o.s, body.answers, body.edits)) });
-    const kept = store.keep(o.p, o.s, body.answers, body.edits);
+    if (body.handIn === true) {
+      const s = store.handIn(o.p, o.s, body.answers, body.edits);
+      const safe = await cloud.whenUploaded(SAFE_WITHIN);
+      return void res.json({ safe, sheet: store.mine(o.p, s) });
+    }
+    const kept = store.keep(o.p, o.s, body.answers, body.edits) && (await cloud.whenUploaded(SAFE_WITHIN));
     // What the student wrote on another device comes back with it.
     res.json({ kept, sheet: store.mine(o.p, store.again(o.s)) });
   });

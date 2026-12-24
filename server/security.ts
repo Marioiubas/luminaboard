@@ -252,10 +252,10 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
     next();
     return;
   }
-  // Students writing a paper save every half minute, and a school's classes share one address: they
-  // have an allowance of their own, so that nobody's answers are turned away.
-  const writing = req.method === 'POST' && /^\/exams\/[^/]+\/mine\//.test(req.path);
-  const apiRateLimitPerMin = getRateLimitConfig().apiRateLimitPerMin * (writing ? 4 : 1);
+  // A school's classes share one address. When they open, write and hand in the same paper or homework
+  // within a minute, nobody may be turned away: these few paths have an allowance of their own.
+  const writing = /^\/(?:exams\/[^/]+\/(?:about|start|mine\/[^/]+)|homework\/[^/]+(?:\/submit)?)$/.test(req.path);
+  const apiRateLimitPerMin = getRateLimitConfig().apiRateLimitPerMin * (writing ? 15 : 1);
   const key = `${getClientIdentity(req as RequestWithAuth)}${writing ? ':writing' : ''}`;
   const hit = consumeFixedWindow(minuteGeneralBuckets, key, apiRateLimitPerMin, 60 * 1000);
   res.setHeader('X-RateLimit-Limit', String(apiRateLimitPerMin));
@@ -273,9 +273,18 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
 }
 
 export function authRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  // Guessing is what this stops. A staff room signs in from one address: an attempt that worked is
+  // given back, and only the total has a (higher) limit.
   const ip = getClientIp(req);
-  const limit = 20;
-  const hit = consumeFixedWindow(authWindowBuckets, `auth:${ip}`, limit, 15 * 60 * 1000);
+  const limit = 20, windowMs = 15 * 60 * 1000;
+  const all = consumeFixedWindow(authWindowBuckets, `auth-all:${ip}`, 200, windowMs);
+  const hit = all.allowed ? consumeFixedWindow(authWindowBuckets, `auth:${ip}`, limit, windowMs) : all;
+  if (hit.allowed) {
+    res.on('finish', () => {
+      const bucket = authWindowBuckets.get(`auth:${ip}`);
+      if (res.statusCode < 400 && bucket?.resetAt === hit.resetAt && bucket.count > 0) bucket.count -= 1;
+    });
+  }
   res.setHeader('X-RateLimit-Limit', String(limit));
   res.setHeader('X-RateLimit-Remaining', String(hit.remaining));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(hit.resetAt / 1000)));

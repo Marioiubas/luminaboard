@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('node:child_process');
 const OUT = path.join(process.env.E2E_OUT, 'class-exam');
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.E2E_URL;
@@ -11,6 +12,11 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
 };
+
+/** Physics, Θέμα Γ of paper 11: the right answers and one usual mistake for each, from the server's own code. */
+const physics = () => JSON.parse(execFileSync(process.execPath, ['--import', 'tsx', '-e',
+  "import('./server/exam/paper.ts').then((m) => console.log(JSON.stringify(Object.fromEntries(Object.entries(m.makePaper('C-2358', 11, 'Γ').keys).filter(([, k]) => k.key.slips).map(([id, k]) => [id, { v: k.key.v, slip: k.key.slips[0][0] }])))))"],
+  { cwd: path.join(__dirname, '..'), encoding: 'utf8' }));
 
 (async () => {
   const browser = await chromium.launch();
@@ -86,14 +92,25 @@ const check = (name, ok, detail = '') => {
   await maria.waitForSelector('[data-question]');
   check('and the first device gets what was written on the second', (await field(maria, 1).inputValue()) === '222' && (await field(maria, 0).inputValue()) === '12345', `${await field(maria, 0).inputValue()} / ${await field(maria, 1).inputValue()}`);
   await tablet.close();
+  // The server has lost the sheet: what was written on this phone comes along when the same student starts again.
+  await maria.route('**/api/exams/*/mine/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"gone"}' }));
+  await field(maria, 1).fill('333');
+  await maria.waitForTimeout(700); // the page keeps it on the phone
+  await maria.reload();
+  await maria.locator('[data-start]').waitFor();
+  await maria.unroute('**/api/exams/*/mine/**');
+  await maria.locator('[data-name]').fill('Μαρία');
+  await maria.locator('[data-start]').click();
+  await maria.waitForSelector('[data-question]');
+  check('a lost sheet does not lose the answers', (await field(maria, 1).inputValue()) === '333' && (await field(maria, 0).inputValue()) === '12345', `${await field(maria, 0).inputValue()} / ${await field(maria, 1).inputValue()}`);
   const handIn = async (p) => { await p.locator('[data-hand-in]').click(); await p.locator('[data-confirm-hand-in]').click(); };
   await maria.route('**/api/exams/**', (r) => r.abort());
   await handIn(maria);
-  await maria.waitForSelector('[role=alert]');
+  await maria.waitForSelector('[data-trying]');
   check('without a connection the paper is not lost', (await maria.locator('[data-item] input[type=text]').first().inputValue()) === '12345');
   await maria.unroute('**/api/exams/**');
-  await handIn(maria);
   await maria.waitForSelector('[data-handed]');
+  check('and it goes in by itself when the connection is back', (await maria.locator('[data-trying]').count()) === 0);
   check('no marks before the teacher gives them', (await maria.locator('[data-mark], [data-total]').count()) === 0);
 
   // Νίκος does not hand in; the teacher takes it.
@@ -169,6 +186,28 @@ const check = (name, ok, detail = '') => {
   await box.locator('[data-delete-sure]').click();
   await box.locator('[data-new]').waitFor();
   check('a deleted paper is gone for its students too', (await fetch(`${BASE}/api/exams/${id}/about?s=${s}`)).status === 404);
+
+  // Two students make the same mistake and a third does not: the teacher sees it before marking anything.
+  const post = async (url, body, headers = {}) => (await fetch(BASE + url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+  const { paper } = await post(`/api/rooms/${code}/exams`, { subject: 'C-2358', seed: 11, scope: 'Γ', title: 'Φυσική' }, { 'x-teacher-token': room.teacherToken });
+  const slips = physics();
+  for (const [name, wrong] of [['Άννα', true], ['Πέτρος', true], ['Σοφία', false]]) {
+    const mine = await post(`/api/exams/${paper.id}/start?s=${paper.shareToken}`, { name });
+    const answers = Object.fromEntries(Object.entries(slips).map(([id, k]) => [id, String(wrong ? k.slip : k.v)]));
+    await post(`/api/exams/${paper.id}/mine/${mine.sheetId}?s=${paper.shareToken}`, { answers, handIn: true }, { 'x-sheet-key': mine.sheetKey });
+  }
+  await t.reload();
+  await t.waitForSelector('canvas');
+  await t.waitForTimeout(500);
+  await t.keyboard.press('Control+k');
+  await t.keyboard.type('Διαγωνίσματα τάξης');
+  await t.keyboard.press('Enter');
+  await box.locator(`[data-paper="${paper.id}"]`).click();
+  const alike = box.locator('[data-common-mistakes]');
+  await alike.waitFor({ timeout: 15000 });
+  const said = await alike.innerText();
+  check('the mistakes several students made are listed, with how many', (await alike.locator('li').count()) === Object.keys(slips).length && /2\/3/.test(said) && !/Άννα|Πέτρος/.test(said), said.slice(0, 160).replace(/\n/g, ' '));
+  await shot(t, '6-common-mistakes');
 
   check('no errors in the browser', errors.length === 0, errors.join(' | '));
   await browser.close();

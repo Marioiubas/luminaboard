@@ -118,8 +118,16 @@ const CONSTANTS: Record<string, number> = {
 
 export class CalcError extends Error {}
 
+/** The names the Greek school uses, longest first: τοξημ before ημ. */
+const GREEK: Array<[RegExp, string]> = [
+  [/τοξ\s*ημ/gi, 'asin'], [/τοξ\s*συν/gi, 'acos'], [/τοξ\s*εφ/gi, 'atan'],
+  [/ημ/gi, 'sin'], [/συν/gi, 'cos'], [/εφ/gi, 'tan'], [/[χΧ]/g, 'x'],
+];
+
 function normalize(expr: string): string {
-  return expr
+  const latin = GREEK.reduce((s, [greek, name]) => s.replace(greek, name), expr);
+  // 2,5 is a number in Greece; in min(2,5) the comma keeps two numbers apart.
+  return (/\b(?:min|max)\s*\(/i.test(latin) ? latin : latin.replace(/(\d),(?=\d)/g, '$1.'))
     .replace(/[×·∙⋅]/g, '*')
     .replace(/÷/g, '/')
     .replace(/[−–—]/g, '-')

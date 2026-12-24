@@ -89,6 +89,12 @@ run(async () => {
   await t.getByText(/παράδειγμα 2 από/).first().waitFor();
   check(true, 'a question that changes shows another example');
 
+  await t.goto(link);
+  await t.locator('[data-open-section$="/8.2.3"]').first().click();
+  await t.locator('[data-mistakes]').first().waitFor();
+  check(await narrow(t), 'what a student is told after a mistake is there to be read too');
+  await t.screenshot({ path: path.join(OUT, '5-mistakes.png'), fullPage: true });
+
   await o.reload();
   check(/2 ερωτήσεις εγκρίθηκαν, 1 με παρατήρηση/.test(await o.locator('[data-progress]').innerText()), `the owner sees how far they are (${await o.locator('[data-progress]').innerText()})`);
   check((await o.locator('[data-remark]').count()) === 1 && /«πάντα»/.test(await o.locator('[data-remark]').innerText()), 'and what needs correcting');

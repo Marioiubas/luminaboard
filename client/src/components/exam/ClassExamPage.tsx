@@ -10,13 +10,14 @@ import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { isPaper } from './subjects';
 import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
-import { MAIN, SIDE, api, clock } from './examApi';
+import { MAIN, SIDE, api, clock, passing, waitBefore } from './examApi';
 
 interface About { title: string; subject: string; minutes: number | null; marks: number; open: boolean }
 interface Ticket { sheetId: string; sheetKey: string }
 const KEEP_EVERY = 30_000;
+const noSheet = () => tr('The server no longer has this sheet. Your answers are kept on this device. Tell your teacher, then open this page again and start with the same name.');
 /** `pending`: when each answer the server does not have yet was written here. */
-type Kept = Ticket & { answers?: ExamAnswers; pending?: Record<string, number> };
+type Kept = Ticket & { name?: string; answers?: ExamAnswers; pending?: Record<string, number> };
 const readKept = (key: string): Kept | null => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? 'null') as Kept | null;
@@ -42,17 +43,29 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
   const live = useRef<ExamAnswers>({});
   const pending = useRef<Record<string, number>>({});
   const sending = useRef(false);
+  /** Handing in has not worked yet and is tried again by itself. */
+  const [trying, setTrying] = useState(false);
+  const tries = useRef(0);
+  const nextTry = useRef(0);
+  /** Goes up with every hand-in: an answer to something asked before it says nothing any more. */
+  const turn = useRef(0);
+  /** Who writes here, and the answers of a sheet that the server no longer has. */
+  const writer = useRef('');
+  const left = useRef<Kept | null>(null);
 
   const remember = useCallback((a: ExamAnswers) => {
-    try { localStorage.setItem(store, JSON.stringify({ ...ticket.current, answers: a, pending: pending.current })); } catch { /* the server has them */ }
+    try { localStorage.setItem(store, JSON.stringify({ ...ticket.current, name: writer.current, answers: a, pending: pending.current })); } catch { /* the server has them */ }
   }, [store]);
-  /** The server's answers, with what was written here and has not reached it yet. */
-  const take = useCallback((s: MySheet) => {
-    if (s.handedAt) pending.current = {};
+  /**
+   * The server's answers, with what was written here and has not reached it yet. `safe`: handed in,
+   * and also in the copy that outlives the server. Until then this page keeps what it sent.
+   */
+  const take = useCallback((s: MySheet, safe = false) => {
+    if (safe) pending.current = {};
     const a = { ...s.answers };
     for (const id of Object.keys(pending.current)) if (id in live.current) a[id] = live.current[id];
     live.current = a;
-    setAnswers(a);
+    setAnswers(s.handedAt ? s.answers : a);
     setSheet(s);
     setNow(Date.now());
   }, []);
@@ -62,36 +75,96 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
   /** Written again while it was being sent: it still has to go. */
   const arrived = (sent: Record<string, number>) => { pending.current = Object.fromEntries(Object.entries(pending.current).filter(([k, at]) => sent[k] !== at)); };
 
+  /** `quiet`: it is in already, and only the safe copy is waited for. */
+  const handIn = useCallback(async (quiet = false) => {
+    const of = ticket.current;
+    if (!of || sending.current) return;
+    window.clearTimeout(nextTry.current);
+    sending.current = true;
+    turn.current += 1;
+    if (!quiet) {
+      setBusy(true);
+      setAsking(false);
+      setError(null);
+    }
+    const r = await mine<{ sheet: MySheet; safe?: boolean }>({ handIn: true, edits: edits() });
+    sending.current = false;
+    setBusy(false);
+    if (ticket.current !== of) return; // somebody else writes here now
+    const again = (still: boolean) => { nextTry.current = window.setTimeout(() => void handIn(still), waitBefore(tries.current++)); };
+    if (!r.ok) {
+      setTrying(!quiet && passing(r.status));
+      if (passing(r.status)) return again(quiet);
+      if (!quiet) setError(r.status === 404 ? noSheet() : r.error);
+      return;
+    }
+    setTrying(false);
+    take(r.value.sheet, r.value.safe !== false);
+    remember(live.current);
+    if (r.value.safe === false) again(true);
+    else tries.current = 0;
+    if (!quiet) window.scrollTo(0, 0);
+  }, [mine, take, remember]);
+
   useEffect(() => {
+    let gone = false;
+    /** Until it works, or it is clear that it won't. */
+    const ask = async <T,>(what: () => ReturnType<typeof api<T>>) => {
+      for (let n = 0; ; n++) {
+        const r = await what();
+        if (gone) return null;
+        if (r.ok || !passing(r.status)) { if (n) setError(null); return r; }
+        setError(r.error);
+        await new Promise((go) => { window.setTimeout(go, waitBefore(n)); });
+        if (gone) return null;
+      }
+    };
     void (async () => {
-      const r = await api<About>(`/api/exams/${encodeURIComponent(id)}/about${q}`);
+      const r = await ask(() => api<About>(`/api/exams/${encodeURIComponent(id)}/about${q}`));
+      if (!r) return;
       if (!r.ok) return setError(r.status === 404 ? tr('This link no longer works. Ask your teacher for a new one.') : r.error);
       setAbout(r.value);
       const kept = readKept(store);
       if (!kept?.sheetId || !kept.sheetKey) return;
+      writer.current = kept.name ?? '';
       ticket.current = { sheetId: kept.sheetId, sheetKey: kept.sheetKey };
       live.current = kept.answers ?? {};
       // Kept by an older version of this page, which did not note what had been sent.
       pending.current = kept.pending ?? Object.fromEntries(Object.keys(live.current).map((k) => [k, Date.now()]));
-      const s = await mine<{ sheet: MySheet }>();
-      if (s.ok) take(s.value.sheet);
-      else if (s.status === 404) ticket.current = null;
-      else setError(s.error);
+      const s = await ask(() => mine<{ sheet: MySheet }>());
+      if (!s) return;
+      if (s.ok) {
+        take(s.value.sheet);
+        if (s.value.sheet.handedAt && Object.keys(pending.current).length) void handIn(true);
+      } else if (s.status === 404) {
+        ticket.current = null;
+        left.current = kept;
+      } else setError(s.error);
     })();
-  }, [id, q, store, mine, take]);
+    return () => { gone = true; window.clearTimeout(nextTry.current); };
+  }, [id, q, store, mine, take, handIn]);
 
   const start = async () => {
     const clean = name.trim();
     if (!clean) return setError(tr('Please enter your name before submitting.'));
     setBusy(true);
     setError(null);
-    const r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+    let r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+    // A whole school may press Start in the same minute. Asking twice gives the same sheet.
+    for (let n = 0; n < 5 && !r.ok && passing(r.status); n++) {
+      await new Promise((go) => { window.setTimeout(go, waitBefore(n)); });
+      r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+    }
     setBusy(false);
     if (!r.ok) return setError(r.error);
     try { localStorage.setItem('luminaboard:student-name', clean); } catch { /* asked again next time */ }
     ticket.current = { sheetId: r.value.sheetId, sheetKey: r.value.sheetKey };
-    live.current = {};
-    pending.current = {};
+    // The same student after their sheet was lost: what they had written comes along, unless the server has something newer.
+    const had = left.current?.name === clean ? left.current : null;
+    left.current = null;
+    writer.current = clean;
+    live.current = had?.answers ?? {};
+    pending.current = Object.fromEntries(Object.keys(live.current).map((k) => [k, had?.pending?.[k] ?? 0]));
     take(r.value.sheet);
     remember(live.current);
     window.scrollTo(0, 0);
@@ -99,29 +172,15 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
 
   const writing = Boolean(sheet && !sheet.handedAt);
   const over = Boolean(writing && sheet!.endsAt && now >= sheet!.endsAt);
-  const handIn = useCallback(async () => {
-    if (!ticket.current || sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setAsking(false);
-    setError(null);
-    const r = await mine<{ sheet: MySheet }>({ handIn: true, edits: edits() });
-    sending.current = false;
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
-    take(r.value.sheet);
-    remember(live.current);
-    window.scrollTo(0, 0);
-  }, [mine, take, remember]);
-
   useEffect(() => {
     if (!writing) return;
     const tick = window.setInterval(() => setNow(Date.now()), 500);
     const keep = window.setInterval(() => {
       if (!Object.keys(pending.current).length || sending.current) return;
-      const sent = { ...pending.current };
+      const sent = { ...pending.current }, asked = turn.current;
       void mine<{ kept: boolean; sheet: MySheet }>({ edits: edits() }).then((r) => {
-        if (sending.current) return;
+        if (turn.current !== asked) return;
+        if (!r.ok && r.status === 404) return setError(noSheet());
         if (r.ok) {
           if (r.value.kept) arrived(sent);
           take(r.value.sheet);
@@ -133,7 +192,8 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     // Back from another tab or device: what was written there first.
     const back = () => {
       if (document.visibilityState !== 'visible' || sending.current) return;
-      void mine<{ sheet: MySheet }>().then((r) => { if (r.ok && !sending.current) { take(r.value.sheet); remember(live.current); } });
+      const asked = turn.current;
+      void mine<{ sheet: MySheet }>().then((r) => { if (r.ok && turn.current === asked) { take(r.value.sheet); remember(live.current); } });
     };
     document.addEventListener('visibilitychange', back);
     return () => { window.clearInterval(tick); window.clearInterval(keep); document.removeEventListener('visibilitychange', back); };
@@ -155,7 +215,8 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
           {writing && <button type="button" disabled={busy} data-hand-in onClick={() => (over ? void handIn() : setAsking(true))} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}{tr('Hand in')}</button>}
         </div>
         {error && <p role="alert" className="border-t border-rose-200 bg-rose-50 px-4 py-2 text-center text-xs font-medium text-rose-800">{error}</p>}
-        {writing && saved === 'no' && !error && <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">{tr('No connection. Keep writing: your answers are kept on this device.')}</p>}
+        {trying && !error && <p role="status" data-trying className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">{tr('Your paper has not reached the server yet. Your answers are kept on this device and it is being sent again: leave this page open.')}</p>}
+        {writing && saved === 'no' && !error && !trying && <p role="status" className="border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs text-amber-900">{tr('No connection. Keep writing: your answers are kept on this device.')}</p>}
         {asking && count && (
           <div role="dialog" aria-label={tr('Hand in')} className="border-t border-slate-200 bg-white px-4 py-3">
             <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 text-sm">
@@ -185,7 +246,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         {sheet?.handedAt && !marked && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950" data-handed>{tr('Handed in. Your marks will be here when your teacher gives them.')}</p>}
         {sheet?.handedAt && (
           <button type="button" data-another className="text-sm font-medium text-indigo-700 hover:underline"
-            onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } ticket.current = null; live.current = {}; pending.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
+            onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } window.clearTimeout(nextTry.current); ticket.current = null; left.current = null; live.current = {}; pending.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
         )}
         {sheet && marked && (
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" data-result>

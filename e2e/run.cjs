@@ -18,6 +18,7 @@ const { ROOT, OUT, startServer } = require('./lib.cjs');
 /** seconds: how long it takes here, to share the work evenly. own: starts its own servers. */
 const SCRIPTS = {
   'class-rehearsal': { seconds: 27, own: true },
+  'exam-rush': { seconds: 45, own: true },
   handover: { seconds: 31, own: true },
   restart: { seconds: 12, own: true },
   screens: { seconds: 15 },
@@ -32,7 +33,7 @@ const SCRIPTS = {
   greek: { seconds: 15 },
   history: { seconds: 10 },
   exam: { seconds: 25 },
-  'class-exam': { seconds: 25 },
+  'class-exam': { seconds: 55 },
   essay: { seconds: 20 },
   coverage: { seconds: 8 },
   review: { seconds: 25, own: true },

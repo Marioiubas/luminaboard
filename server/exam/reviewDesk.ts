@@ -9,8 +9,9 @@ import { createHash } from 'node:crypto';
 import { setImmediate as pause } from 'node:timers/promises';
 import { examPlace } from '../../shared/exam/places';
 import { PAPER_REF, type ReviewExample, type ReviewQuestion, type ReviewSection, type ReviewStatement } from '../../shared/exam/review';
+import type { ExamItem } from '../../shared/exam/types';
 import { glossaKey } from '../lab/glossaJudge';
-import { Rand, type Made, type MadeQuestion } from './kit';
+import { Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
 import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion } from './paper';
 
 type Make = (r: Rand) => MadeQuestion;
@@ -29,7 +30,7 @@ const itemText = ({ item, key, answer, how, tied }: Made): unknown => {
   const { options, right, left, statements, ...rest } = item;
   const k = key.k === 'truth' ? { k: key.k, pairs: statements!.map((s, i) => [s, key.right[i], key.why[i]].join('\n')).sort() }
     : key.k === 'match' ? { k: key.k, pairs: left!.map((l, i) => [l, right![key.right[i]]].join('\n')).sort() }
-      : key.k === 'choice' ? { k: key.k, right: options![key.right] } : key;
+      : key.k === 'choice' ? { k: key.k, right: options![key.right], ...(key.slips ? { slips: key.slips.map((say, i) => [options![i], say].join('\n')).sort() } : {}) } : key;
   return [rest, options && [...options].sort(), right && [...right].sort(), k, answer, how, tied, ...(item.task ? [glossaKey(item.task.id)] : [])];
 };
 export const textOf = (q: MadeQuestion): string => JSON.stringify([q.stem, q.code, q.reading, q.second, q.items.map(itemText)]);
@@ -91,6 +92,25 @@ export function reviewDesk(subjectId: string): Promise<Desk> {
   return d;
 }
 
+/** A number as a book prints it, also when it is very large or very small. */
+const printed = (v: number): string => {
+  const a = Math.abs(v);
+  if (!a || (a >= 1e-3 && a < 1e7)) return nt(v, a >= 100 ? 2 : 4);
+  const e = Math.floor(Math.log10(a));
+  return `${nt(v / 10 ** e, 3)} \\cdot 10^{${e}}`;
+};
+/** What the app says to a student who makes a usual mistake: the teacher approves that too. */
+function mistakesOf(item: ExamItem, key: Key): Array<[string, string]> {
+  const unit = item.unit ? ` ${item.unit}` : '';
+  switch (key.k) {
+    case 'number': return (key.slips ?? []).map(([v, say]) => [`$${printed(v)}$${unit}`, say]);
+    case 'formula': return (key.slips ?? []).map(([src, say]) => [src.replace(/\*/g, '·').replace(/\^2(?!\d)/g, '²').replace(/\^3(?!\d)/g, '³'), say]);
+    case 'set': return (key.slips ?? []).map(([v, say]) => [`$${v.map(span).join(' \\cup ') || '\\varnothing'}$`, say]);
+    case 'choice': return (key.slips ?? []).flatMap((say, i): Array<[string, string]> => (say ? [[item.options![i], say]] : []));
+    default: return [];
+  }
+}
+
 /** One example of a question with its answers; `no` is the number it has on the page. */
 export function reviewExample(desk: Desk, id: string, n: number, no: number): ReviewExample | null {
   const e = desk.questions.get(id);
@@ -100,7 +120,8 @@ export function reviewExample(desk: Desk, id: string, n: number, no: number): Re
   if (!p) return null;
   const question = p.view.questions[0];
   const programs = question.items.flatMap((i) => { const key = i.task && glossaKey(i.task.id); return key ? [[i.id, key] as const] : []; });
-  return { n, question, answers: markPaper(p, {}).marks, ...(programs.length ? { programs: Object.fromEntries(programs) } : {}) };
+  const mistakes = question.items.flatMap((i) => { const all = mistakesOf(i, p.keys[i.id].key); return all.length ? [[i.id, all] as const] : []; });
+  return { n, question, answers: markPaper(p, {}).marks, ...(mistakes.length ? { mistakes: Object.fromEntries(mistakes) } : {}), ...(programs.length ? { programs: Object.fromEntries(programs) } : {}) };
 }
 
 export function reviewSection(desk: Desk, ref: string): { statements: ReviewStatement[]; questions: ReviewQuestion[] } | null {
