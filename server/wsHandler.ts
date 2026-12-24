@@ -1,5 +1,7 @@
 import { UnreadableMessage, badField } from './messageShape';
-import { classExams } from './exam/store';
+import { classExams, questionGate } from './exam/store';
+import type { Allowed } from './exam/allowed';
+import { EXAM_BANKS } from './exam/paper';
 import { giveGroups, moveStudent } from './groups';
 import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
 import http from 'node:http';
@@ -1754,10 +1756,16 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         case 'groups:give': {
           const room = roomManager.getRoom(roomCode);
           if (!isTeacher || !room) return;
-          const given = giveGroups(room, msg.groups, classExams);
-          if (!given) return;
-          roomManager.setGroups(roomCode, given);
-          broadcastToRoom(roomCode, { type: 'groups:updated', groups: given });
+          const wanted = Array.isArray(msg.groups) ? (msg.groups as Array<{ work?: { subjectId?: unknown } } | null>).slice(0, 20).map((g) => g?.work?.subjectId) : [];
+          void (async () => {
+            const allowed = new Map<string, Allowed | null>();
+            for (const id of new Set(wanted)) if (typeof id === 'string' && Object.hasOwn(EXAM_BANKS, id)) allowed.set(id, await questionGate.given(id));
+            const now = roomManager.getRoom(roomCode);
+            const given = now && giveGroups(now, msg.groups, classExams, undefined, allowed);
+            if (!given) return;
+            roomManager.setGroups(roomCode, given);
+            broadcastToRoom(roomCode, { type: 'groups:updated', groups: given });
+          })().catch((err) => console.error('[ws] groups failed:', err instanceof Error ? err.message : err));
           break;
         }
         case 'groups:move': {

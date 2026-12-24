@@ -11,6 +11,7 @@ import { EXAM_BANKS, exercisesOf, inPractice } from '../server/exam/paper';
 import { reviewDesk, reviewExample, reviewSection, textOf } from '../server/exam/reviewDesk';
 import { readByTeachers, reviewRoutes } from '../server/exam/reviewRoutes';
 import { ReviewStore } from '../server/exam/reviewStore';
+import { Receipts } from '../server/receipts';
 
 test('every statement, question and exercise of every subject is there to be read, once', async () => {
   for (const [id, bank] of Object.entries(EXAM_BANKS)) {
@@ -95,7 +96,7 @@ test('the owner invites, the link reads one subject, nobody else gets in', async
   app.use(express.json());
   app.use((req, _res, next) => { const u = req.headers['x-user']; (req as unknown as { authUser: unknown }).authUser = u ? { id: u } : null; next(); });
   const store = new ReviewStore(new DatabaseSync(':memory:'));
-  reviewRoutes(app, { store, sameSecret, shareTokenFrom });
+  reviewRoutes(app, { store, sameSecret, shareTokenFrom, receipts: new Receipts({ whenUploaded: async () => true, latest: async () => {}, takingOver: () => false }, new DatabaseSync(':memory:')) });
   const server = app.listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = async <T = Record<string, unknown>>(path: string, o: { user?: string; method?: string; body?: unknown } = {}) => {

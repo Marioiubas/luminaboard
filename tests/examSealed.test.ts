@@ -8,12 +8,13 @@ import express from 'express';
 import type { ExamPaperView, ExamResult } from '../shared/exam/types';
 import { ClassExams } from '../server/exam/classStore';
 import { makePaper } from '../server/exam/paper';
+import { Receipts } from '../server/receipts';
 import { examRoutes } from '../server/exam/routes';
 import { openPaper, sealPaper } from '../server/exam/sealed';
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
-examRoutes(app, { store: new ClassExams(new DatabaseSync(':memory:')), isRoomTeacher: () => false, sameSecret: () => false, shareTokenFrom: () => undefined, studentIdFor: () => undefined, seen: () => {}, cloud: { whenUploaded: async () => true, latest: async () => {} }, aiLimit: (_q, _s, next) => next() });
+examRoutes(app, { store: new ClassExams(new DatabaseSync(':memory:')), isRoomTeacher: () => false, sameSecret: () => false, shareTokenFrom: () => undefined, studentIdFor: () => undefined, seen: () => {}, receipts: new Receipts({ whenUploaded: async () => true, latest: async () => {}, takingOver: () => false }, new DatabaseSync(':memory:')), gate: { given: async () => null, approved: async () => { throw new Error('not here'); } }, aiLimit: (_q, _s, next) => next() });
 const mark = async (base: string, body: unknown) => { const r = await fetch(`${base}/api/exam/mark`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: (await r.json()) as ExamResult }; };
 
 test('a sealed paper opens only here and only whole', () => {

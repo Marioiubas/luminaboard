@@ -255,6 +255,11 @@ export class CloudSync {
     }
   }
 
+  /** The server we replaced may still be running, or its last rows on their way. */
+  takingOver(): boolean {
+    return Boolean(this.pool) && Date.now() <= this.takingOverUntil;
+  }
+
   private newestChange(): number {
     const row = this.db.prepare(`SELECT MAX(id) AS id FROM ${LOG_TABLE}`).get() as { id: number | null } | undefined;
     return Number(row?.id || 0);

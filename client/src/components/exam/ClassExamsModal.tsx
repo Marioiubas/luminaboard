@@ -52,7 +52,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
   const [sure, setSure] = useState<string | null>(null);
   const [scores, setScores] = useState<ReturnType<typeof sectionScores>>([]);
   const [mistakes, setMistakes] = useState<CommonMistake[]>([]);
-  const [form, setForm] = useState({ subject: '', scope: 'full', title: '', timed: true, two: false });
+  const [form, setForm] = useState({ subject: '', scope: 'full', title: '', timed: true, two: false, approved: false });
 
   const load = useCallback(async () => {
     const r = await api<{ papers: ClassPaper[] }>(base, undefined, headers);
@@ -105,7 +105,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
     return r.value;
   };
   const create = async () => {
-    const r = await act(base, { subject: form.subject, scope: form.scope, title: form.title || nameOf(form.subject), timed: form.timed, markers: form.two ? 2 : 1, seed: 1 + Math.floor(Math.random() * 999_998) }, 'POST');
+    const r = await act(base, { subject: form.subject, scope: form.scope, title: form.title || nameOf(form.subject), timed: form.timed, markers: form.two ? 2 : 1, approved: form.approved, seed: 1 + Math.floor(Math.random() * 999_998) }, 'POST');
     if (r?.paper) { setOpenId(r.paper.id); setView('list'); }
   };
   const link = (viewName: string, p: ClassPaper, token: string) => `${window.location.origin}/?view=${viewName}&id=${p.id}&s=${token}`;
@@ -141,6 +141,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; onC
               </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.timed} data-new-timed onChange={(e) => setForm({ ...form, timed: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />{tr('With a clock, from the moment each student starts')}</label>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={form.two} data-new-two onChange={(e) => setForm({ ...form, two: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600" /><span>{tr('Two markers, as in the national exams')}<span className="block text-xs text-slate-600">{tr('A colleague marks with a link, without names. If the two are more than 12 of 100 marks apart, a third marks too and the two highest count.')}</span></span></label>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={form.approved} data-new-approved onChange={(e) => setForm({ ...form, approved: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600" /><span>{tr('Only questions a teacher of the subject has read and approved')} <a href="/?view=coverage" target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">{tr('How many there are')}</a></span></label>
               <button type="button" disabled={busy || !form.subject} data-create onClick={() => void create()} className={MAIN}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Make the paper')}</button>
             </div>
           )}

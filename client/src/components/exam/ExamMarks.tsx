@@ -92,6 +92,7 @@ export const SectionTable: React.FC<{ subjectId: string; scores: SectionScore[];
   const rows = scores.filter((s) => !onlyWeak || s.got / s.max < WEAK);
   if (!rows.length) return null;
   return (
+    <>
     <ul className="divide-y divide-slate-100" data-sections>
       {rows.map((s) => {
         const help = helpFor(subjectId, s.at);
@@ -100,9 +101,9 @@ export const SectionTable: React.FC<{ subjectId: string; scores: SectionScore[];
         return (
           <li key={s.at} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5 text-sm" data-section={s.at}>
             <span className="min-w-0 flex-1 basis-56">{help.title}</span>
-            <span className="flex w-36 items-center gap-2" aria-label={tr('{n} of {of} marks', { n: num(s.got), of: num(s.max) })}>
+            <span className="flex w-36 items-center gap-2" aria-label={`${tr('{n} of {of} marks', { n: num(s.got), of: num(s.max) })}${s.estimated ? `, ${tr('estimated')}` : ''}`} data-estimated={s.estimated || undefined}>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full rounded-full ${part >= WEAK ? 'bg-emerald-500' : part >= 0.4 ? 'bg-amber-500' : 'bg-rose-500'}`} style={{ width: `${Math.max(3, part * 100)}%` }} /></span>
-              <span className="text-xs tabular-nums text-slate-600">{num(s.got)}/{num(s.max)}</span>
+              <span className="text-xs tabular-nums text-slate-600">{s.estimated && '≈ '}{num(s.got)}/{num(s.max)}</span>
             </span>
             <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium print:hidden">
               {help.url && <a href={help.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-indigo-700 hover:underline"><BookOpen className="h-3.5 w-3.5" />{tr('Book')}</a>}
@@ -113,5 +114,7 @@ export const SectionTable: React.FC<{ subjectId: string; scores: SectionScore[];
         );
       })}
     </ul>
+    {rows.some((s) => s.estimated) && <p className="pt-2 text-xs text-slate-600" data-estimate>{tr('≈ Estimated: a teacher gave one mark to a question on several sections, and the app shared it out between them.')}</p>}
+    </>
   );
 };

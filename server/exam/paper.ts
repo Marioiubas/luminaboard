@@ -16,6 +16,7 @@ import { ECONOMICS_CHOICES, ECONOMICS_EXAM, ECONOMICS_TF, ESSAYS } from './econo
 import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
 import { HISTORY, HISTORY_EXERCISES, HISTORY_SINGLES, HISTORY_TF } from './history';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
+import type { Allowed } from './allowed';
 import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
 import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin';
@@ -112,20 +113,22 @@ export function examSections(subjectId: string): Array<ExamPlace & { questions: 
 const marksOf = (q: MadeQuestion) => q.items.reduce((s, m) => s + m.item.marks, 0);
 
 /** Makes a question of which every part is examined; tries again with other choices when one is not. */
-function makeOpen(r: Rand, subjectId: string, from: Array<{ make: (r: Rand) => MadeQuestion }>): MadeQuestion | null {
+function makeOpen(r: Rand, subjectId: string, all: Array<{ make: (r: Rand) => MadeQuestion }>, allowed?: Allowed | null): MadeQuestion | null {
+  const from = allowed ? all.filter((m) => allowed.maker(m.make)) : all;
   for (let i = 0; i < 60 && from.length; i++) {
-    const q = r.pick(from).make(r);
-    if (refsOf(q).every((ref) => examPlace(subjectId, ref))) return q;
+    const { make } = r.pick(from), q = make(r);
+    if (refsOf(q).every((ref) => examPlace(subjectId, ref)) && (!allowed || allowed.question(make, q))) return q;
   }
   return null;
 }
 
-function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQuestion[] {
+function practice(r: Rand, subjectId: string, bank: Bank, ref: string, allowed?: Allowed | null): MadeQuestion[] {
   if (!examPlace(subjectId, ref)) return [];
   const out: MadeQuestion[] = [];
-  const statements = bank.statements.filter((s) => s.at === ref);
+  const statements = bank.statements.filter((s) => s.at === ref && (!allowed || allowed.statement(s)));
   if (statements.length) out.push({ items: [truth(r, statements, Math.min(5, statements.length) * 2, Math.min(5, statements.length))] });
-  const take = (from: Single[], n: number) => r.mix(from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s]); if (q) out.push(q); });
+  // Chosen among those that may be given, so that one held back leaves its place to another.
+  const take = (from: Single[], n: number) => r.mix(allowed ? from.filter((s) => allowed.maker(s.make)) : from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s], allowed); if (q) out.push(q); });
   take(bank.singles.filter((s) => s.at === ref), 2);
   const makers = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m));
   take(makers.map((m) => ({ at: ref, make: m.make })), 2);
@@ -134,8 +137,8 @@ function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQues
 
 export const isScope = (subjectId: string, scope: string): boolean => (scope === 'full' ? examParts(subjectId).length === (examPaperOf(subjectId)?.parts.length ?? 0) : examParts(subjectId).includes(scope)) || examSections(subjectId).some((s) => s.ref === scope);
 
-/** Null when we have no questions for it. */
-export function makePaper(subjectId: string, seed: number, scope = 'full'): ExamPaperMade | null {
+/** Null when we have no questions for it, or none that may be given. */
+export function makePaper(subjectId: string, seed: number, scope = 'full', allowed?: Allowed | null): ExamPaperMade | null {
   const bank = BANKS[subjectId];
   const form = examPaperOf(subjectId);
   if (!bank || !form || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
@@ -146,12 +149,12 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
       // Each part has its own numbers, so Θέμα Γ of paper 12 is the same alone and in the whole paper.
       const r = new Rand(seed * 8 + i);
       r.paper = seed;
-      const q = makeOpen(r, subjectId, bank.parts[p as Part] ?? []);
+      const q = makeOpen(r, subjectId, bank.parts[p as Part] ?? [], allowed);
       if (!q) return null;
       made.push({ id: p, q });
     }
   } else {
-    practice(new Rand(seed * 8 + 5), subjectId, bank, scope).forEach((q, i) => made.push({ id: String(i + 1), q }));
+    practice(new Rand(seed * 8 + 5), subjectId, bank, scope, allowed).forEach((q, i) => made.push({ id: String(i + 1), q }));
   }
   return assemble(subjectId, form.name, seed, scope, made);
 }
@@ -201,14 +204,14 @@ function onlyMarked(q: MadeQuestion): MadeQuestion | null {
 const ENOUGH = 8;
 
 /** Short work on one section, marked at once. Null when we have nothing for it that the app can mark. */
-export function makeWork(subjectId: string, seed: number, ref: string, level: 'base' | 'middle' | 'hard'): (ExamPaperMade & { section: string }) | null {
+export function makeWork(subjectId: string, seed: number, ref: string, level: 'base' | 'middle' | 'hard', allowed?: Allowed | null): (ExamPaperMade & { section: string }) | null {
   const bank = Object.hasOwn(BANKS, subjectId) ? BANKS[subjectId] : undefined;
   const form = examPaperOf(subjectId), place = examPlace(subjectId, ref);
   if (!bank || !form || !place || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
   const r = new Rand(seed * 8 + 6);
-  const make = (from: Single[], n: number): MadeQuestion[] => r.mix(from).flatMap((s) => { const q = makeOpen(r, subjectId, [s]); const left = q && onlyMarked(q); return left ? [left] : []; }).slice(0, n);
+  const make = (from: Single[], n: number): MadeQuestion[] => r.mix(from).flatMap((s) => { const q = makeOpen(r, subjectId, [s], allowed); const left = q && onlyMarked(q); return left ? [left] : []; }).slice(0, n);
   const from = (ref: string): MadeQuestion[] => {
-    const statements = bank.statements.filter((s) => s.at === ref);
+    const statements = bank.statements.filter((s) => s.at === ref && (!allowed || allowed.statement(s)));
     const ideas = (n: number): MadeQuestion[] => (statements.length ? [{ items: [truth(r, statements, Math.min(n, statements.length) * 2, Math.min(n, statements.length))] }] : []);
     const singles = bank.singles.filter((s) => s.at === ref);
     const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m)).map((m) => ({ at: ref, make: m.make }));

@@ -7,6 +7,7 @@ import express from 'express';
 import { ClassExams } from '../server/exam/classStore';
 import { makePaper } from '../server/exam/paper';
 import { examRoutes } from '../server/exam/routes';
+import { Receipts, receiptRoutes } from '../server/receipts';
 import { authRateLimiter, generalApiRateLimiter } from '../server/security';
 
 async function serve(app: express.Express) {
@@ -58,13 +59,19 @@ test('an answer is confirmed only when it is in the copy that outlives the serve
   const app = express();
   app.use(express.json());
   examRoutes(app, {
-    store, read: async () => null, begun: () => [], isRoomTeacher: () => false, sameSecret: (a, b) => Boolean(a) && a === b, shareTokenFrom: (q) => String(q.query.s ?? ''),
+    store, read: async () => null, begun: () => [], isRoomTeacher: (q) => q.headers['x-teacher'] === '1', sameSecret: (a, b) => Boolean(a) && a === b, shareTokenFrom: (q) => String(q.query.s ?? ''),
     studentIdFor: () => 'stu', seen: () => {}, aiLimit: (_q, _s, next) => next(),
-    cloud: { whenUploaded: async () => up, latest: async (table, id) => void asked.push(`${table}/${id}`) },
+    receipts: new Receipts({ whenUploaded: async () => up, latest: async (table, id) => void asked.push(`${table}/${id}`), takingOver: () => false }, new DatabaseSync(':memory:'), 'srv-1'),
+    gate: { given: async () => null, approved: async () => { throw new Error('not here'); } },
   });
   const s = await serve(app);
   const at = (path: string) => `/api/exams/${paper.id}${path}?s=${encodeURIComponent(paper.shareToken)}`;
   const { sheetId, sheetKey, sheet } = (await s.call(at('/start'), { name: 'Άννα' })).body;
+  assert.equal((await s.call(at('/start'), { name: 'Άννα' })).body.safe, true);
+  up = false;
+  const again0 = (await s.call(at('/start'), { name: 'Άννα' })).body;
+  assert.deepEqual([again0.safe, again0.receipt, again0.sheetId], [false, 'srv-1', sheetId], 'a start that is not in the copy yet says so');
+  up = true;
   const item = sheet.view.questions[0].items.find((i: { kind: string }) => i.kind === 'number').id as string;
   const send = async (body: unknown) => (await s.call(at(`/mine/${sheetId}`), body, { 'x-sheet-key': sheetKey })).body;
 
@@ -81,5 +88,45 @@ test('an answer is confirmed only when it is in the copy that outlives the serve
   assert.equal(again.safe, true);
   assert.equal(again.sheet.handedAt, first.sheet.handedAt, 'handing in twice is handing in once');
   assert.equal(again.sheet.answers[item], '6');
+  // The teacher's marks and decisions come with a receipt too.
+  const teacher = { 'x-teacher': '1' }, marks = Object.fromEntries((await s.call(`/api/exams/${paper.id}/marking`, undefined, teacher)).body.sheets[0].result.marks.map((m: { id: string }) => [m.id, 1]));
+  up = false;
+  for (const [path, body] of [[`/api/exams/${paper.id}/marking/${sheetId}`, { by: marks, done: true }], [`/api/exams/${paper.id}/sheets/${sheetId}/collect`, {}], ['/api/rooms/ROOM1/exams', { subject: 'C-2358', seed: 5, scope: 'Γ' }]] as const) {
+    const r = await s.call(path, body, teacher);
+    assert.ok(r.status < 300, path);
+    assert.deepEqual([r.body.safe, r.body.receipt], [false, 'srv-1'], path);
+  }
+  await s.stop();
+});
+
+test('a receipt is good until the copy is there, also at the server that comes next', async () => {
+  let up = false, taking = false;
+  const cloud = { whenUploaded: async () => up, latest: async () => {}, takingOver: () => taking };
+  const shared = new DatabaseSync(':memory:'); // stands for the copy that both servers see
+  const old = new Receipts(cloud, shared, 'old');
+  const { receipt } = await old.saved();
+  assert.equal(receipt, 'old');
+  assert.equal(await old.state(receipt!, 0), 'waiting');
+  up = true;
+  assert.deepEqual(await old.saved(), { safe: true });
+  assert.equal(await old.state(receipt!), 'safe');
+
+  const next = new Receipts(cloud, shared, 'next');
+  taking = true;
+  assert.equal(await next.state(receipt!, 0), 'waiting', 'the old server may still be copying');
+  taking = false;
+  assert.equal(await next.state(receipt!), 'unknown', 'it stopped without a word');
+  up = false;
+  assert.equal(await old.end(), false, 'it says nothing while something is missing');
+  assert.equal(await next.state(receipt!), 'unknown');
+  up = true;
+  assert.equal(await old.end(), true);
+  assert.equal(await next.state(receipt!), 'safe');
+
+  const app = express();
+  receiptRoutes(app, next);
+  const s = await serve(app);
+  assert.deepEqual((await s.call('/api/saved/next')).body, { state: 'safe' });
+  assert.deepEqual((await s.call('/api/saved/other')).body, { state: 'unknown' });
   await s.stop();
 });

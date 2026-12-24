@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import type { Saved } from '@shared/saved';
 import type { HomeworkAssignment, HomeworkSubmission } from '@shared/types';
 import { t } from '../i18n';
 import { teacherHeaders } from '../utils/aiSettingsStorage';
 import { markReason } from '../utils/markReason';
+import { follow } from '../utils/saved';
 import { renderRichMathText } from '../utils/richMath';
 
 interface HomeworkAnswersProps {
@@ -37,8 +39,9 @@ export const HomeworkAnswers: React.FC<HomeworkAnswersProps> = ({ roomCode, home
         headers: teacherHeaders(roomCode, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({ questionId, share }),
       });
-      const data = (await res.json().catch(() => ({}))) as { submission?: HomeworkSubmission };
+      const data = (await res.json().catch(() => ({}))) as { submission?: HomeworkSubmission } & Partial<Saved>;
       if (!res.ok || !data.submission) throw new Error('mark');
+      follow(data);
       // The list may show a number after the name to tell namesakes apart: keep it.
       onMarked({ ...data.submission, studentName: submission.studentName });
     } catch {

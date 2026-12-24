@@ -30,7 +30,7 @@ export const REVIEW_SCHEMA = `
 `;
 
 export interface InviteRow { id: string; subjectId: string; who: string; token: string; open: boolean; createdAt: number }
-export interface MarkRow extends ReviewMark { inviteId: string; subjectId: string; questionId: string; /** Where it was and how it began, for when it is gone. */ ref: string; about: string }
+export interface MarkRow extends ReviewMark { inviteId: string; subjectId: string; questionId: string; /** Where it was and how it began, for when it is gone. */ ref: string; about: string; /** Which example was on the page. */ n?: number; /** An approval: what the question makes and how it is marked, see `printOf`. */ print?: string; /** A remark the owner of the site has read and does not agree with: the question is given again. */ cleared?: number }
 export const MAX_INVITES = 200;
 
 export class ReviewStore {
@@ -69,10 +69,22 @@ export class ReviewStore {
 
   marksOf(inviteId: string): MarkRow[] { return this.rows<MarkRow>('SELECT data_json FROM review_marks WHERE invite_id = ? ORDER BY at DESC', inviteId); }
   marksOn(subjectId: string): MarkRow[] { return this.rows<MarkRow>('SELECT data_json FROM review_marks WHERE subject_id = ? ORDER BY at DESC', subjectId); }
+  /** Remarks on what is wrong, of all subjects; `all`: also those the owner has cleared. */
+  wrong(all = false): MarkRow[] { return this.rows<MarkRow>(`SELECT data_json FROM review_marks WHERE data_json LIKE '%"verdict":"fix"%' ORDER BY id`).filter((m) => m.verdict === 'fix' && (all || !m.cleared)); }
+  /** The owner's word on a remark; the next remark of the same reader starts again. Null when there is no such remark. */
+  clear(inviteId: string, questionId: string, on: boolean): MarkRow | null {
+    const id = `${inviteId}:${questionId}`;
+    const row = this.rows<MarkRow>('SELECT data_json FROM review_marks WHERE id = ?', id)[0];
+    if (row?.verdict !== 'fix') return null;
+    const { cleared: _was, ...rest } = row;
+    const next: MarkRow = on ? { ...rest, cleared: this.now() } : rest;
+    this.db.prepare('UPDATE review_marks SET data_json = ? WHERE id = ?').run(JSON.stringify(next), id);
+    return next;
+  }
   subjectsRead(): string[] { return (this.db.prepare('SELECT DISTINCT subject_id AS s FROM review_marks').all() as Array<{ s: string }>).map((r) => r.s); }
 
   /** Null takes the opinion back. */
-  mark(i: InviteRow, questionId: string, what: { verdict: Verdict; note?: string; ref: string; about: string } | null): ReviewMark | null {
+  mark(i: InviteRow, questionId: string, what: { verdict: Verdict; note?: string; ref: string; about: string; n?: number; print?: string } | null): ReviewMark | null {
     const id = `${i.id}:${questionId}`;
     if (!what) {
       this.db.prepare('DELETE FROM review_marks WHERE id = ?').run(id);

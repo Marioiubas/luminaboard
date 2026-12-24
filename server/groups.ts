@@ -5,6 +5,7 @@ import type { ExamPlace } from '../shared/exam/places';
 import { matchConcept, topicConceptId } from '../shared/learning/concepts';
 import { draftGroups, type ClassGroups, type DraftGroup, type GroupOptions, type GroupRequest, type WorkLevel } from '../shared/learning/groups';
 import type { RoomState } from '../shared/types';
+import type { Allowed } from './exam/allowed';
 import { EXAM_BANKS, examSections, makeWork } from './exam/paper';
 import type { ClassExams } from './exam/classStore';
 import { classLearningReport, courseRoster } from './learningReport';
@@ -61,7 +62,7 @@ const LEVELS: WorkLevel[] = ['base', 'middle', 'hard'];
 const line = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /** Gives the groups to the class. Null when no group has a student. A group whose exercises cannot be made has no `work`. */
-export function giveGroups(room: RoomState, raw: unknown, store: ClassExams, seed = crypto.randomInt(1, 1_000_000)): ClassGroups | null {
+export function giveGroups(room: RoomState, raw: unknown, store: ClassExams, seed = crypto.randomInt(1, 1_000_000), allowed?: Map<string, Allowed | null>): ClassGroups | null {
   const seen = new Set<string>();
   const el = room.language !== 'en';
   const groups: ClassGroups['groups'] = [];
@@ -77,7 +78,7 @@ export function giveGroups(room: RoomState, raw: unknown, store: ClassExams, see
     const note = line(g.note, 400), topic = line(g.topic, 120);
     const out: ClassGroups['groups'][number] = { no, members, ...(note ? { note } : {}), ...(topic ? { topic } : {}), ...(typeof g.level === 'string' && ['struggling', 'developing', 'secure', 'unknown', 'mixed'].includes(g.level) ? { level: g.level } : {}) };
     if (g.work && typeof g.work === 'object') {
-      const made = LEVELS.includes(g.work.level) ? makeWork(String(g.work.subjectId), seed, String(g.work.ref), g.work.level) : null;
+      const made = LEVELS.includes(g.work.level) ? makeWork(String(g.work.subjectId), seed, String(g.work.ref), g.work.level, allowed?.get(String(g.work.subjectId))) : null;
       const paper = made && store.create(room.code, made, { title: `${el ? 'Ομάδα' : 'Group'} ${no}: ${made.section}`, timed: false, markers: 1, auto: true });
       if (paper) out.work = { paperId: paper.id, shareToken: paper.shareToken, title: made.section, marks: paper.view.marks, minutes: paper.view.minutes };
     }

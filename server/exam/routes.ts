@@ -4,6 +4,8 @@ import type { Marker } from '../../shared/exam/marking';
 import type { ReadByTeacher } from '../../shared/exam/review';
 import { REMARKS_IN, type ExamAnswers } from '../../shared/exam/types';
 import { essayRemarks } from '../ai/essayEngine';
+import { SAFE_WITHIN, type Receipts } from '../receipts';
+import type { Allowed, Gate } from './allowed';
 import type { ClassExams } from './classStore';
 import { coverage } from './coverage';
 import { openPaper, sealPaper } from './sealed';
@@ -21,19 +23,25 @@ interface Deps {
   studentIdFor: (key: unknown) => string | undefined;
   /** Makes the student a member of the class, as homework does. */
   seen: (roomCode: string, studentId: string, name: string) => void;
-  /** The copy that outlives this server: what a student is told is safe has reached it. */
-  cloud: { whenUploaded: (limitMs?: number) => Promise<boolean>; latest: (table: string, ...pk: string[]) => Promise<void> };
+  /** What somebody is told is safe has reached the copy that outlives this server. */
+  receipts: Receipts;
+  /** What teachers said of the questions decides which are given. */
+  gate: Gate;
   /** Counts what is asked of the AI. */
   aiLimit: (req: Request, res: Response, next: NextFunction) => void;
 }
 const NO_PAPER = 'There is no such paper.';
-/** How long an answer waits for the cloud copy. After that the student's page keeps it and asks again. */
-const SAFE_WITHIN = 6000;
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
-const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
-  typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
+const HELD = 'A teacher has found a mistake in the questions of this part, so they are not given until it is corrected. Choose another part or section.';
+const FEW = 'There are not enough questions approved by a teacher here yet. Choose something else, or give all the questions.';
+const isBank = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(EXAM_BANKS, v);
+const made = (subject: unknown, seed: unknown, scope: unknown, allowed?: Allowed | null): ExamPaperMade | null =>
+  isBank(subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full', allowed) : null;
 
-export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, cloud, aiLimit }: Deps): void {
+export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, receipts, gate, aiLimit }: Deps): void {
+  /** The paper without what is held back. */
+  const given = async (subject: unknown, seed: unknown, scope: unknown) => made(subject, seed, scope, isBank(subject) ? await gate.given(subject) : null);
+  const none = (res: Response, body: { subject?: unknown; seed?: unknown; scope?: unknown }) => void (made(body.subject, body.seed, body.scope) ? res.status(409).json({ error: HELD }) : res.status(404).json({ error: NO_PAPER }));
   /** Remarks on one typed answer. No name goes with it. */
   const remarksOn = async (res: Response, p: ExamPaperMade, item: unknown, answer: unknown) => {
     const q = p.view.questions.find((x) => x.items.some((i) => i.id === item && i.typed));
@@ -64,28 +72,28 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     }
     res.json({ ...table, subjects });
   });
-  app.get('/api/exam/paper', (req, res) => {
-    const p = made(req.query.subject, req.query.seed, req.query.scope);
-    if (!p) return void res.status(404).json({ error: NO_PAPER });
+  app.get('/api/exam/paper', async (req, res) => {
+    const p = await given(req.query.subject, req.query.seed, req.query.scope);
+    if (!p) return none(res, req.query);
     res.json({ ...p.view, sealed: sealPaper(p) });
   });
   /** The paper somebody started. When its questions have changed since, the one they took with them. */
-  const started = (body: Record<string, unknown>): { p: ExamPaperMade } | { changed: boolean } => {
-    const p = typeof body.scope === 'string' ? made(body.subject, body.seed, body.scope) : null;
+  const started = async (body: Record<string, unknown>): Promise<{ p: ExamPaperMade } | { changed: boolean }> => {
+    const p = typeof body.scope === 'string' ? await given(body.subject, body.seed, body.scope) : null;
     if (p && body.rev === p.view.rev) return { p };
     const own = openPaper(body.sealed);
     return own && own.view.rev === body.rev ? { p: own } : { changed: Boolean(p) };
   };
-  app.post('/api/exam/mark', (req, res) => {
+  app.post('/api/exam/mark', async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
-    const s = started(body);
+    const s = await started(body);
     if (!('p' in s)) return void (s.changed ? res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' }) : res.status(404).json({ error: NO_PAPER }));
     res.json(markPaper(s.p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
   });
 
-  app.post('/api/exam/remarks', aiLimit, (req, res) => {
+  app.post('/api/exam/remarks', aiLimit, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
-    const s = started(body);
+    const s = await started(body);
     if (!('p' in s)) return void res.status(404).json({ error: NO_PAPER });
     void remarksOn(res, s.p, body.item, body.answer);
   });
@@ -97,43 +105,50 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     if (!isRoomTeacher(req, code(req))) return refuse(res);
     res.json({ papers: store.list(code(req)) });
   });
-  app.post('/api/rooms/:code/exams', (req, res) => {
+  app.post('/api/rooms/:code/exams', async (req, res) => {
     if (!isRoomTeacher(req, code(req))) return refuse(res);
     const body = (req.body || {}) as Record<string, unknown>;
-    const p = made(body.subject, body.seed, body.scope);
-    if (!p) return void res.status(404).json({ error: NO_PAPER });
+    const checked = body.approved === true && isBank(body.subject);
+    const p = checked ? made(body.subject, body.seed, body.scope, await gate.approved(body.subject as string)) : await given(body.subject, body.seed, body.scope);
+    if (!p) return checked ? void res.status(409).json({ error: FEW }) : none(res, body);
     const paper = store.create(code(req), p, { title: text(body.title, 120) || p.view.subject, timed: body.timed !== false, markers: body.markers === 2 ? 2 : 1 });
     if (!paper) return void res.status(409).json({ error: 'This classroom has too many papers. Delete one first.' });
-    res.status(201).json({ paper });
+    res.status(201).json({ paper, ...(await receipts.saved()) });
   });
   /** The teacher's paper, or nothing: whether it exists is not told apart. */
-  const mine = (req: Request, res: Response) => {
+  const mine = async (req: Request, res: Response) => {
+    await receipts.latest('exam_papers', String(req.params.id));
+    if (req.params.sheet) await receipts.latest('exam_sheets', String(req.params.sheet));
     const p = store.paper(String(req.params.id));
     if (p && isRoomTeacher(req, p.roomCode)) return p;
     res.status(404).json({ error: NO_PAPER });
     return null;
   };
-  app.patch('/api/exams/:id', (req, res) => {
-    const p = mine(req, res);
-    if (p) res.json({ paper: store.update(p.id, (req.body || {}) as Record<string, unknown>) });
+  app.patch('/api/exams/:id', async (req, res) => {
+    const p = await mine(req, res);
+    if (!p) return;
+    const paper = store.update(p.id, (req.body || {}) as Record<string, unknown>);
+    res.json({ paper, ...(await receipts.saved()) });
   });
-  app.delete('/api/exams/:id', (req, res) => {
-    const p = mine(req, res);
+  app.delete('/api/exams/:id', async (req, res) => {
+    const p = await mine(req, res);
     if (!p) return;
     store.remove(p.id);
-    res.json({ ok: true });
+    res.json({ ok: true, ...(await receipts.saved()) });
   });
-  app.post('/api/exams/:id/sheets/:sheet/collect', (req, res) => {
-    const p = mine(req, res);
+  app.post('/api/exams/:id/sheets/:sheet/collect', async (req, res) => {
+    const p = await mine(req, res);
     if (!p) return;
     store.collect(p, String(req.params.sheet));
-    res.json({ paper: store.view(p) });
+    const paper = store.view(p);
+    res.json({ paper, ...(await receipts.saved()) });
   });
-  app.delete('/api/exams/:id/sheets/:sheet', (req, res) => {
-    const p = mine(req, res);
+  app.delete('/api/exams/:id/sheets/:sheet', async (req, res) => {
+    const p = await mine(req, res);
     if (!p) return;
     store.dropSheet(p, String(req.params.sheet));
-    res.json({ paper: store.view(p) });
+    const paper = store.view(p);
+    res.json({ paper, ...(await receipts.saved()) });
   });
 
   /* Marking: the teacher is the first marker, the others come with their own link. */
@@ -149,13 +164,15 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     const who = asMarker(req, res);
     if (who) res.json(store.desk(who.p, who.marker));
   });
-  app.post('/api/exams/:id/marking/:sheet', (req, res) => {
+  app.post('/api/exams/:id/marking/:sheet', async (req, res) => {
+    await receipts.latest('exam_papers', String(req.params.id));
+    await receipts.latest('exam_sheets', String(req.params.sheet));
     const who = asMarker(req, res);
     if (!who) return;
     if (who.p.released && who.marker !== 1) return void res.status(409).json({ error: 'The marks have been given to the class and no longer change.' });
     const mine = store.mark(who.p, who.marker, String(req.params.sheet), (req.body || {}) as Record<string, unknown>);
     if (!mine) return void res.status(400).json({ error: 'These marks can’t be saved. Give every answer a mark within its limits.' });
-    res.json({ mine });
+    res.json({ mine, ...(await receipts.saved()) });
   });
 
   app.post('/api/exams/:id/marking/:sheet/remarks', aiLimit, (req, res) => {
@@ -188,13 +205,13 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     const r = store.start(p, name, studentId);
     if ('error' in r) return void res.status(409).json({ error: r.error === 'closed' ? 'Your teacher has closed this paper.' : 'This paper already has as many sheets as it can take.' });
     if (studentId) seen(p.roomCode, studentId, name);
-    await cloud.whenUploaded(SAFE_WITHIN);
-    res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(p, r.sheet) });
+    // When the copy is late the student writes all the same, and their page asks until it is there.
+    res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(p, r.sheet), ...(await receipts.saved(SAFE_WITHIN)) });
   });
   const own = async (req: Request, res: Response) => {
     const p = shared(req, res);
     if (!p) return null;
-    await cloud.latest('exam_sheets', String(req.params.sheet));
+    await receipts.latest('exam_sheets', String(req.params.sheet));
     const s = store.byKey(p, String(req.params.sheet), String(req.headers['x-sheet-key'] ?? ''), sameSecret);
     if (s) return { p, s };
     res.status(404).json({ error: NO_PAPER });
@@ -211,10 +228,10 @@ export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sa
     const body = (req.body || {}) as Record<string, unknown>;
     if (body.handIn === true) {
       const s = store.handIn(o.p, o.s, body.answers, body.edits);
-      const safe = await cloud.whenUploaded(SAFE_WITHIN);
+      const { safe } = await receipts.saved(SAFE_WITHIN);
       return void res.json({ safe, sheet: store.mine(o.p, s) });
     }
-    const kept = store.keep(o.p, o.s, body.answers, body.edits) && (await cloud.whenUploaded(SAFE_WITHIN));
+    const kept = store.keep(o.p, o.s, body.answers, body.edits) && (await receipts.saved(SAFE_WITHIN)).safe;
     // What the student wrote on another device comes back with it.
     res.json({ kept, sheet: store.mine(o.p, store.again(o.s)) });
   });

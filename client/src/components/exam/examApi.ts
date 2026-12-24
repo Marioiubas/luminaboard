@@ -1,10 +1,21 @@
+import type { Saved } from '@shared/saved';
 import { t as tr } from '../../i18n';
+import { follow } from '../../utils/saved';
 
 export const BTN = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold disabled:opacity-60';
 export const MAIN = `${BTN} bg-indigo-600 text-white hover:bg-indigo-700`;
 export const SIDE = `${BTN} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
 
-export async function api<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string): Promise<{ ok: true; value: T } | { ok: false; status: number; error: string }> {
+type Answer<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
+/** A write is followed until its safe copy is there. */
+export async function api<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string): Promise<Answer<T>> {
+  const r = await request<T>(url, body, headers, method);
+  if (r.ok) follow(r.value as Partial<Saved>);
+  return r;
+}
+
+/** For a page that follows what it writes itself. */
+export async function request<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string): Promise<Answer<T>> {
   try {
     const res = await fetch(url, { method: method ?? (body === undefined ? 'GET' : 'POST'), credentials: 'include', headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };

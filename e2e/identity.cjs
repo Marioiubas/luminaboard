@@ -133,11 +133,26 @@ const until = async (f, ms = 8000) => {
     await page.locator('#homework-student-name').fill('Μαρία');
     check('homework knows the student too', (await page.locator('[data-testid="student-identity"]').getAttribute('data-known')) === 'yes');
     await page.screenshot({ path: path.join(OUT, 'homework.png') });
+    // The server's safe copy is late, and then the server is another one: the page hands in again by itself.
+    const sent = [];
+    let asked = 0;
+    await page.route('**/api/homework/*/submit', async (route) => {
+      sent.push(route.request().postDataJSON());
+      const res = await route.fetch(), body = await res.json();
+      sent[sent.length - 1].got = body.submission.id;
+      await route.fulfill({ response: res, json: sent.length === 1 ? { ...body, safe: false, receipt: 'other-server' } : body });
+    });
+    await page.route('**/api/saved/other-server', (route) => new Promise((go) => { setTimeout(go, 700); }).then(() => route.fulfill({ json: { state: ++asked < 3 ? 'waiting' : 'unknown' } })));
     await page.locator('form button[type="submit"]').click();
     const unfinished = page.locator('form .bg-amber-50 button').last();
     await unfinished.waitFor();
     check('questions left empty are announced in Greek', /ερωτήσεις δεν έχουν απάντηση|Μία ερώτηση/.test(await page.locator('form .bg-amber-50').last().innerText()));
     await unfinished.click();
+    await page.locator('[data-copying]').waitFor();
+    check('the student is told that the copy is late', /Κράτα τη σελίδα ανοιχτή/.test(await page.locator('[data-copying]').innerText()));
+    await page.locator('[data-copying]').waitFor({ state: 'detached' });
+    const kept = (await (await fetch(`${BASE}/api/homework/${hw.id}/submissions`, { headers: auth })).json()).submissions;
+    check('what was handed in goes again by itself, and is there once', sent.length === 2 && sent[1].again === sent[0].got && sent[1].got === sent[0].got && kept.length === 1, JSON.stringify({ n: sent.length, kept: kept.length }));
     const sub = await until(async () => (await (await fetch(`${BASE}/api/homework/${hw.id}/submissions`, { headers: auth })).json()).submissions[0]);
     check('the answer sheet belongs to the right Μαρία', sub && sub.studentId === strong.id && sub.studentName === strong.student, sub && sub.studentName);
   } else check('the homework can be shared', false, JSON.stringify(share).slice(0, 160));

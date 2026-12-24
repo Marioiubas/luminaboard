@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { t } from '../i18n';
 import { markReason } from '../utils/markReason';
+import { settled } from '../utils/saved';
 import { studentProfile } from '../utils/studentProfiles';
 import { StudentIdentity } from './StudentIdentity';
 
@@ -44,6 +45,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
   const [submission, setSubmission] = useState<HomeworkSubmission | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [confirmIncomplete, setConfirmIncomplete] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,6 +76,29 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   const totalQuestions = homework?.questions.length || 0;
   const progressPct = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
+  /** Handed in, but the copy that outlives the server is late: when the server stops first, the answers go again by themselves. */
+  const makeSure = async (first: string, id: string, send: (again: string) => Promise<Response>) => {
+    setCopying(true);
+    let receipt: string | undefined = first, last = id;
+    while (receipt) {
+      if ((await settled(receipt)) === 'safe') break;
+      for (let n = 0; ; n++) {
+        const res = await send(last).catch(() => null);
+        const data = res?.ok ? await res.json().catch(() => null) : null;
+        if (data?.submission) {
+          last = data.submission.id;
+          setSubmission(data.submission);
+          receipt = data.receipt;
+          break;
+        }
+        // The homework is gone: there is nowhere to send them.
+        if (res && res.status >= 400 && res.status < 500 && res.status !== 429) return void setCopying(false);
+        await new Promise((go) => { window.setTimeout(go, Math.min(20_000, 1500 * 2 ** n) * (0.5 + Math.random())); });
+      }
+    }
+    setCopying(false);
+  };
+
   const submitAnswers = async () => {
     if (!homework || !studentName.trim()) {
       setError(t('Please enter your name before submitting.'));
@@ -84,17 +109,19 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
     setError(null);
     try {
       localStorage.setItem('luminaboard:student-name', studentName.trim());
-      const res = await fetch(`/api/homework/${homework.id}/submit`, {
+      const send = (again?: string) => fetch(`/api/homework/${homework.id}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentName: studentName.trim(), studentKey: studentProfile(studentName).code, answers, shareToken }),
+        body: JSON.stringify({ studentName: studentName.trim(), studentKey: studentProfile(studentName).code, answers, shareToken, ...(again ? { again } : {}) }),
       });
+      const res = await send();
       // A server that is just starting answers with a page, not with data.
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.submission) throw new Error(data.error || t('Failed to submit homework.'));
       setSubmission(data.submission);
       // Handed in: the answer key arrives now, for the student's own review.
       if (Array.isArray(data.answerKey)) setHomework((hw) => (hw ? { ...hw, questions: data.answerKey } : hw));
+      if (data.receipt) void makeSure(data.receipt, data.submission.id, send);
     } catch (err) {
       setError(err instanceof TypeError ? t('No connection. Your answers are still on this page. Try again in a moment.') : err instanceof Error ? err.message : t('Submission error.'));
     } finally {
@@ -230,6 +257,9 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
           </div>
 
           <div className="p-6">
+            {submission && copying && (
+              <p role="status" data-copying className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">{t('Your answers have reached the server, but their safe copy is not ready yet. Keep this page open until this message goes away.')}</p>
+            )}
             {submission && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <div className="flex items-center gap-3">

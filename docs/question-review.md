@@ -30,10 +30,28 @@ programs are tried on. For the usual mistakes the app names, they see the answer
 A question that somebody approved and nobody calls wrong, as it is today (`readByTeachers`). The page gives the number, out of how
 many, and the last date. It never says a name.
 
-A question with a remark is still given to students until it is corrected.
+An approval stands for more than the examples on the page. With it goes a print of 60 further examples, of what the marker says to
+right and wrong answers, and of the titles of the section in this year's decision (`server/exam/print.ts`). When any of these
+is no longer the same, the approval stops counting and the question is unread again. Approvals from before 24 December 2026 have no
+print and still count.
+
+## A question called wrong is not given
+- From the moment a teacher writes a remark, the question is in no practice paper, class paper or group work, in any subject that shares
+  it, until it is corrected (`server/exam/allowed.ts`). It is recognised inside whole papers too. A remark on a whole «Θέμα»
+  holds back the parts of the example the teacher had in front of them.
+- Papers already given or started do not change.
+- The owner may read the remark and disagree: «Είναι σωστή, να δίνεται ξανά». The question is given again, but does not count as approved.
+- Deleting a link deletes its remarks and gives the questions again. Closing it does not.
+- When a part of a subject has nothing left to give, the app says why.
+
+## Only approved questions
+A class paper can be made «μόνο από ερωτήσεις που έχει διαβάσει και εγκρίνει καθηγητής». Every part of it must be approved: a whole
+«Θέμα» with one unread part is not given. Today no subject has enough approvals, so the app will mostly say so.
+
+What the app does not do: a second, independent teacher is not required, and the app cannot check who the teacher is.
 
 ## Stored
 `review_invites` and `review_marks` (`server/exam/reviewStore.ts`), copied to the cloud like the rest. The teacher's name is only
 what the owner typed; the teacher does not see it, and the public page does not have it.
 
-Tests: `tests/review.test.ts`, `e2e/review.cjs`.
+Tests: `tests/review.test.ts`, `tests/allowed.test.ts`, `e2e/review.cjs`.

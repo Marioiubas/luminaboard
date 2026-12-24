@@ -14,13 +14,13 @@ import { glossaKey } from '../lab/glossaJudge';
 import { Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
 import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion } from './paper';
 
-type Make = (r: Rand) => MadeQuestion;
-interface Entry { id: string; ref: string; make: Make; whole: boolean; /** The numbers that give an example unlike the ones before. */ seeds: number[] }
+export type Make = (r: Rand) => MadeQuestion;
+interface Entry { id: string; ref: string; make: Make; /** The same question may be in two lists. */ makes: Make[]; whole: boolean; /** The numbers that give an example unlike the ones before. */ seeds: number[] }
 export interface Desk { subjectId: string; sections: ReviewSection[]; statements: Map<string, ReviewStatement & { ref: string }>; questions: Map<string, Entry> }
 
 const TRIES = 24;
-/** Three alike: it says the same every time. */
-const FIXED = 3;
+/** So many alike: it says the same every time. With fewer, a question with two forms could be read in one only. */
+const FIXED = 12;
 /** Work done at one go before others get their turn, in ms. */
 const TURN = 12;
 
@@ -35,7 +35,7 @@ const itemText = ({ item, key, answer, how, tied }: Made): unknown => {
 };
 export const textOf = (q: MadeQuestion): string => JSON.stringify([q.stem, q.code, q.reading, q.second, q.items.map(itemText)]);
 
-const example = (e: Pick<Entry, 'make' | 'whole'>, n: number): MadeQuestion => {
+export const exampleOf = (e: Pick<Entry, 'make' | 'whole'>, n: number): MadeQuestion => {
   const r = new Rand(n * 8 + 3);
   if (e.whole) r.paper = n;
   return e.make(r);
@@ -58,7 +58,7 @@ async function build(subjectId: string): Promise<Desk> {
     const seen = new Set<string>(), seeds: number[] = [];
     for (let n = 1; n <= Math.max(TRIES, 4 * count); n++) {
       if (n > FIXED && seen.size === 1) break;
-      const q = example({ make, whole }, n);
+      const q = exampleOf({ make, whole }, n);
       // What is not examined this year is not given to anybody.
       if (q.items.flatMap((m) => m.item.at).some((at) => !examPlace(subjectId, at))) continue;
       const text = textOf(q);
@@ -67,8 +67,9 @@ async function build(subjectId: string): Promise<Desk> {
     }
     if (!seeds.length) return;
     const id = idOf('q', [...seen]);
-    if (desk.questions.has(id)) return;
-    desk.questions.set(id, { id, ref, make, whole, seeds });
+    const same = desk.questions.get(id);
+    if (same) return void same.makes.push(make);
+    desk.questions.set(id, { id, ref, make, makes: [make], whole, seeds });
     put(ref, id);
   };
   for (const s of bank.singles) await add(s.at, s.make, false);
@@ -116,7 +117,7 @@ export function reviewExample(desk: Desk, id: string, n: number, no: number): Re
   const e = desk.questions.get(id);
   const seed = e?.seeds[n - 1];
   if (!e || !seed) return null;
-  const p = oneQuestion(desk.subjectId, example(e, seed), seed, no);
+  const p = oneQuestion(desk.subjectId, exampleOf(e, seed), seed, no);
   if (!p) return null;
   const question = p.view.questions[0];
   const programs = question.items.flatMap((i) => { const key = i.task && glossaKey(i.task.id); return key ? [[i.id, key] as const] : []; });
