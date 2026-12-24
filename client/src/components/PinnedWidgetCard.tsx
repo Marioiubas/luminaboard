@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AIArtifact,
+  ExerciseTally,
   BOARD_HEIGHT,
   BOARD_WIDTH,
   PinnedWidget,
@@ -34,6 +35,9 @@ interface PinnedWidgetCardProps {
   onExpand: () => void;
   onSyncStateChange?: (state: SyncedState) => void;
   onSubmitQuiz?: (answers: number[]) => void;
+  /** A student's answer to the exercise of an experiment, and how the class did for the teacher. */
+  onAnswerExercise?: (key: string, answer: { text?: string; state?: SyncedState }) => void;
+  exerciseTally?: ExerciseTally;
   onToggleQuizReveal?: (revealed: boolean) => void;
 }
 
@@ -61,6 +65,8 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   onSyncStateChange,
   onSubmitQuiz,
   onToggleQuizReveal,
+  onAnswerExercise,
+  exerciseTally,
 }) => {
   const dragRef = useRef<{
     kind: 'move' | 'resize';
@@ -145,6 +151,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
         if (role === 'teacher') onSyncStateChange?.(next);
       }}
       following={following}
+      klass={{ send: role === 'student' ? onAnswerExercise : undefined, tally: exerciseTally, students: onlineStudentCount }}
     />
   );
   const titleText = toolkit?.title || artifact?.title || t('Pinned Widget');

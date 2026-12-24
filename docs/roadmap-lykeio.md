@@ -75,7 +75,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 |---|---|---|
 | **37 Marking** ✓ | the fixes above, at least five questions in every examined section | |
 | **38 In-school exams** (Άλγεβρα Α΄, Β΄, Γεωμετρία Α΄, Β΄, Μαθηματικά Προσ. Β΄, Ανθρ. Γ΄, Φυσική Α΄, Προσ. Β΄, Χημεία Α΄, Βιολογία Β΄, Ιστορία Α΄, Β΄, Γενικής Γ΄, Λατινικά Β΄, Αρχαία Α΄, Προσ. Β΄, Νεοελληνική Α΄, Β΄: all 18 ✓) | the official form and scope for each class, then questions, a group at a time | the Ministry's current instructions, read before building |
-| **39 From experiment to exercise** | exercises whose answer the simulation works out | 27's engine |
+| **39 From experiment to exercise** ✓ (`docs/laboratory-and-books.md`, Exercises) | exercises whose answer the simulation works out | 27's engine |
 | **40 Greek conventions, common mistakes** | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
 | **41 Handwriting and scans** | reading photographed work, always confirmed by a person | real samples, with permission |
 | **42 Teachers read it** (screen ✓, `docs/question-review.md`) | every question of a subject by private link; approval belongs to the exact words and is counted in public | a teacher per subject |

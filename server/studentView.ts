@@ -141,6 +141,7 @@ export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undef
     case 'groups:updated':
       return { type: msg.type, groups: groupsForStudent(msg.groups, me, idOf(room, me)) };
     case 'plan:updated':
+    case 'exercise:tally':
     case 'room:waiting_updated':
       return null;
     default:

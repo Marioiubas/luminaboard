@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { REACTIONS, equilibrium, phWork, quotient, type Leftover, type Pair, type Solute } from '@shared/lab/chem';
+import { KS, REACTIONS, equilibrium, phWork, quotient, type Leftover, type Pair, type Solute } from '@shared/lab/chem';
 import { getLang, t as tr } from '../../i18n';
 import { richTextToHtml } from '../../utils/latex';
 import { Bench, C, Choice, LabButton, LabFrame, Pick, Read, Slider, Stage, ft, num, sub, useLab, type LabProps } from './kit';
@@ -67,7 +67,6 @@ const useReadings = () => { const { onUse } = React.useContext(Bench); useEffect
 
 /* ---------- Gas equilibrium ---------- */
 
-const KS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 4, 9, 16, 25, 36, 49, 64, 100];
 
 export const EquilibriumTableLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { r: 'hi', n1: 1, n2: 1, n3: 0, n4: 0, V: 10, k: 14 });

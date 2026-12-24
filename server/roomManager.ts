@@ -35,6 +35,7 @@ import {
 } from '../shared/types';
 import type { LessonChapter } from '../shared/books/types';
 import { labWidget } from '../shared/lab/widget';
+import { exerciseResults } from './exerciseResults';
 import { luminaDb, studentStore, type OpMarks, type ViewerScope } from './db';
 import { memberScope } from './students';
 import { buildTemplatePage } from './templates';
@@ -504,6 +505,7 @@ class RoomManager {
     this.rooms.delete(key);
     this.seats.delete(key);
     studentStore.forget(`room:${key}`);
+    exerciseResults.forget(key);
     return luminaDb.deleteRoom(key);
   }
 

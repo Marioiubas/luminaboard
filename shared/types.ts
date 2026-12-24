@@ -923,6 +923,9 @@ export interface AIGenerateRequest {
   anthropicModel?: string;
 }
 
+/** How the class did on the exercise of one experiment (server/exerciseResults.ts). */
+export interface ExerciseTally { artifactId: string; key: string; tried: number; right: number; slips: Array<{ say: string; n: number }> }
+
 export type ClientWSMessage =
   | RealtimeClientMessage
   | {
@@ -1069,6 +1072,8 @@ export type ClientWSMessage =
       artifactId: string;
       state: SyncedState;
     }
+  /** A student's answer to the exercise of an experiment: what they typed, or how they set it. */
+  | { type: 'exercise:answer'; artifactId: string; key: string; text?: string; state?: SyncedState }
   | {
       type: 'quiz:reveal';
       artifactId: string;
@@ -1542,6 +1547,8 @@ export type ServerWSMessage =
       miniBoardPrompt: RoomState['miniBoardPrompt'];
       miniBoards: Record<string, StudentMiniBoard>;
     }
+  /** To teachers only. */
+  | { type: 'exercise:tally'; tally: ExerciseTally }
   | {
       type: 'miniboard:student_updated';
       miniBoard: StudentMiniBoard;

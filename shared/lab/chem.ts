@@ -83,6 +83,9 @@ export const REACTIONS: Reaction[] = [
   { id: 'co', left: [[1, 'CO'], [1, 'H2O']], right: [[1, 'CO2'], [1, 'H2']] },
 ];
 
+/** The constants its slider goes through: small, large, and squares that give whole answers. */
+export const KS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 4, 9, 16, 25, 36, 49, 64, 100];
+
 export interface EqTable {
   /** Moles, one for each substance, left then right. */
   start: number[]; change: number[]; end: number[];

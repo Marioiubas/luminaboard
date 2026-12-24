@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { fitNumber } from '@shared/lab/voice';
-import type { SyncedState } from '@shared/types';
+import type { ExerciseTally, SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
 import { formatNumber as num } from './numbers';
 import type { LabControl, LabDesk } from './remote';
@@ -16,6 +16,8 @@ export interface LabProps {
   onState?: (next: SyncedState) => void;
   /** A student who follows the teacher's settings. */
   following?: boolean;
+  /** On a live board: where a student's answer to an exercise goes, and how the class did for the teacher. */
+  klass?: { send?: (key: string, answer: { text?: string; state?: SyncedState }) => void; tally?: ExerciseTally; students?: number };
 }
 
 export type Values = Record<string, number | boolean | string>;
@@ -97,6 +99,15 @@ export function useLab<D extends Values>(props: LabProps, start: D): { v: Wide<D
       send.current?.(latest.current as SyncedState);
     }
   }, []);
+  const { desk } = useContext(Bench);
+  useEffect(() => {
+    if (!desk) return;
+    const read = () => latest.current as SyncedState;
+    desk.settings = read;
+    return () => {
+      if (desk.settings === read) desk.settings = undefined;
+    };
+  }, [desk]);
   const teachers = useRef(props.state);
   teachers.current = props.state;
   const was = useRef(following);

@@ -178,7 +178,7 @@ export const LinearSystemLab: React.FC<LabProps> = (props) => {
         <>
           <Read k={tr('Determinant D')}>{num(r.D)}</Read>
           <Read k="Dx ; Dy">{num(r.Dx)} ; {num(r.Dy)}</Read>
-          <Read k={tr('Solution')} tone="green">{r.kind === 'one' ? `x = ${num(r.x, 3)} ; y = ${num(r.y, 3)}` : r.kind === 'none' ? tr('none') : tr('infinitely many')}</Read>
+          <Read k={tr('Solution of the system')} tone="green">{r.kind === 'one' ? `x = ${num(r.x, 3)} ; y = ${num(r.y, 3)}` : r.kind === 'none' ? tr('none') : tr('infinitely many')}</Read>
         </>
       }
       note={r.kind === 'one' ? tr('D ≠ 0: the lines meet at one point, the only solution: x = Dx/D, y = Dy/D.') : r.kind === 'none' ? tr('D = 0 and the lines are parallel: the system is impossible.') : tr('D = 0 and both equations describe the same line: every point on it is a solution.')}

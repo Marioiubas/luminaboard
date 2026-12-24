@@ -23,6 +23,7 @@ const SCRIPTS = {
   screens: { seconds: 15 },
   lab: { seconds: 10 },
   'lab-tools': { seconds: 15 },
+  exercises: { seconds: 20 },
   'lab-voice': { seconds: 10 },
   studio: { seconds: 10 },
   'maths-studio': { seconds: 10 },
