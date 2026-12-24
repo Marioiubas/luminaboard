@@ -11,7 +11,7 @@ import { PAPER_REF, type ReviewExample, type ReviewQuestion, type ReviewSection,
 import type { ExamItem } from '../../shared/exam/types';
 import { glossaKey } from '../lab/glossaJudge';
 import { idOf, statementId, Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
-import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion } from './paper';
+import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion, type ExamPaperMade } from './paper';
 
 export type Make = (r: Rand) => MadeQuestion;
 interface Entry { id: string; ref: string; make: Make; /** The same question may be in two lists. */ makes: Make[]; whole: boolean; /** The numbers that give an example unlike the ones before. */ seeds: number[] }
@@ -110,12 +110,14 @@ function mistakesOf(item: ExamItem, key: Key): Array<[string, string]> {
   }
 }
 
-/** One example of a question with its answers; `no` is the number it has on the page. */
+/** One example of a question as a paper; `no` is the number it has on the page. */
+export function reviewPaper(desk: Desk, id: string, n: number, no: number): ExamPaperMade | null {
+  const e = desk.questions.get(id), seed = e?.seeds[n - 1];
+  return e && seed ? oneQuestion(desk.subjectId, exampleOf(e, seed), seed, no) : null;
+}
+/** The same with its answers. */
 export function reviewExample(desk: Desk, id: string, n: number, no: number): ReviewExample | null {
-  const e = desk.questions.get(id);
-  const seed = e?.seeds[n - 1];
-  if (!e || !seed) return null;
-  const p = oneQuestion(desk.subjectId, exampleOf(e, seed), seed, no);
+  const p = reviewPaper(desk, id, n, no);
   if (!p) return null;
   const question = p.view.questions[0];
   const programs = question.items.flatMap((i) => { const key = i.task && glossaKey(i.task.id); return key ? [[i.id, key] as const] : []; });

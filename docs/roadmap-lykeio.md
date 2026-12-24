@@ -78,7 +78,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **39 From experiment to exercise** ✓ (`docs/laboratory-and-books.md`, Exercises) | exercises whose answer the simulation works out | 27's engine |
 | **40 Greek conventions, common mistakes** ✓ (`docs/exam-studio.md`, Marking) | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
 | **41 Handwriting and scans** ✓ (`docs/handwriting-and-scans.md`) | reading photographed work and scanned pages, always confirmed by a person | how well it reads real students' writing is not measured: real samples, with permission |
-| **42 Teachers read it** (screen ✓, `docs/question-review.md`) | every question of a subject by private link; approval belongs to the exact words and is counted in public | a teacher per subject |
+| **42 Teachers read it** (the app's part ✓, `docs/question-review.md`) | every question of a subject by private link; the teacher answers before seeing our answer; approval belongs to the exact words; two teachers counted apart; papers from questions both approved | **two teachers per subject: nobody has read anything yet** |
 | **43 Heavy use** ✓ (`docs/exam-studio.md`, A whole school at once) | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
 | **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
 

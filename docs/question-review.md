@@ -59,7 +59,21 @@ ids of what it was made from (`Made.from`, `server/exam/kit.ts`), so a question 
 A class paper can be made «μόνο από ερωτήσεις που έχει διαβάσει και εγκρίνει καθηγητής». Every part of it must be approved: a whole
 «Θέμα» with one unread part is not given. Today no subject has enough approvals, so the app will mostly say so.
 
-What the app does not do: a second, independent teacher is not required, and the app cannot check who the teacher is.
+A second box asks for questions **two** teachers have approved, each on their own.
+
+## Two teachers, each on their own
+- Before the first opinion a reader writes their specialty and states that they teach or have taught the subject, that they did not write
+  the questions and that they do not ask another reader. Without this no opinion is taken.
+- **They answer first.** Our answer is hidden until they answer or ask for it. The server compares the two with the same marker students
+  get, and keeps with the opinion whether they were the same (`solved`). One box turns this off for whoever prefers to read.
+- A question counts as approved twice when two different people approve it. Links with the same name, however it is typed, are one person.
+  Nobody sees what another reader said, or that there is one.
+- One who approves and one who calls it wrong: it is not approved, it is not given, and the owner sees how many such questions there are.
+- The two directions of a subject sit the same examination, so an approval in one counts in the other.
+- The owner's page shows for each subject how many are approved, how many twice, and has a message ready to send with each link.
+
+What the app cannot do: check who the reader is, or that two readers did not talk. The owner does that when choosing them. No teacher
+has read the questions yet.
 
 ## Stored
 `review_invites` and `review_marks` (`server/exam/reviewStore.ts`), copied to the cloud like the rest. The teacher's name is only

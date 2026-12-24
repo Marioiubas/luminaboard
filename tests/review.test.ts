@@ -8,8 +8,8 @@ import type { ReviewDesk, ReviewInvite, ReviewOverview, ReviewSectionView } from
 import { sameSecret, shareTokenFrom } from '../server/access';
 import { choice, match, truth, Rand, S, type MadeQuestion } from '../server/exam/kit';
 import { EXAM_BANKS, exercisesOf, inPractice } from '../server/exam/paper';
-import { reviewDesk, reviewExample, reviewSection, textOf } from '../server/exam/reviewDesk';
-import { readByTeachers, reviewRoutes } from '../server/exam/reviewRoutes';
+import { reviewDesk, reviewExample, reviewPaper, reviewSection, textOf } from '../server/exam/reviewDesk';
+import { approvedIn, readByTeachers, reviewRoutes } from '../server/exam/reviewRoutes';
 import { ReviewStore } from '../server/exam/reviewStore';
 import { Receipts } from '../server/receipts';
 
@@ -77,7 +77,7 @@ test('only questions as they are today count, and not one that somebody calls wr
   store.mark(x, 'changed-since', { verdict: 'ok', ...say });
   store.mark(y, a, { verdict: 'ok', ...say });
   const of = (await reviewDesk('C-2086')).statements.size + (await reviewDesk('C-2086')).questions.size;
-  assert.deepEqual(await readByTeachers(store, 'C-2086'), { ok: 2, of, on: at });
+  assert.deepEqual(await readByTeachers(store, 'C-2086'), { ok: 2, twice: 0, of, on: at });
   store.mark(y, b, { verdict: 'fix', note: 'όχι', ...say });
   store.mark(y, c, { verdict: 'fix', note: 'όχι', ...say });
   assert.equal((await readByTeachers(store, 'C-2086'))!.ok, 1);
@@ -122,6 +122,11 @@ test('the owner invites, the link reads one subject, nobody else gets in', async
     assert.ok(!JSON.stringify(desk).includes('Μ. Κ.'));
     const view = (await call<ReviewSectionView>(`/api/review/desk/section?${s}&ref=${encodeURIComponent(desk.sections[0].ref)}`)).body;
     assert.ok(view.statements.length > 0);
+    // Who reads is asked once, before the first opinion.
+    assert.equal((await call(`/api/review/desk/questions/${view.statements[0].id}?${s}`, { body: { verdict: 'ok' } })).status, 409);
+    for (const me of [{ field: ' ', teaches: true, apart: true }, { field: 'ΠΕ03', teaches: true }, { field: 'ΠΕ03', apart: true }]) assert.equal((await call(`/api/review/desk/me?${s}`, { body: me })).status, 400);
+    assert.equal((await call(`/api/review/desk/me?${s}`, { body: { field: 'ΠΕ03', teaches: true, apart: true } })).status, 200);
+    assert.equal((await call<ReviewDesk>(`/api/review/desk?${s}`)).body.me?.field, 'ΠΕ03');
     const q = `/api/review/desk/questions/${view.statements[0].id}?${s}`, q2 = `/api/review/desk/questions/${view.statements[1].id}?${s}`;
     assert.equal((await call(q, { body: { verdict: 'maybe' } })).status, 400);
     assert.equal((await call(q, { body: { verdict: 'fix', note: ' ' } })).status, 400);
@@ -132,9 +137,19 @@ test('the owner invites, the link reads one subject, nobody else gets in', async
     assert.equal((await call(`/api/review/desk/questions/${other}?${s}`, { body: { verdict: 'ok' } })).status, 409);
     const seen = (await call<ReviewOverview>('/api/review', owner)).body;
     assert.equal(seen.subjects.length, 28);
-    assert.deepEqual([seen.invites[0].ok, seen.invites[0].fix], [1, 1]);
+    assert.deepEqual([seen.invites[0].ok, seen.invites[0].fix, seen.invites[0].me?.field], [1, 1, 'ΠΕ03']);
+    assert.deepEqual(seen.counts.map((c) => [c.subjectId, c.ok, c.twice, c.split]), [['A-2027', 1, 0, 0]]);
     assert.deepEqual(seen.notes.map((n) => [n.who, n.note, n.changed, n.ref]), [['Μ. Κ.', 'Λείπει το μηδέν.', false, view.ref]]);
     assert.ok(seen.notes[0].about.startsWith(view.statements[1].text));
+    // Their own answer first: a number that is right, one that is not, and one left out.
+    const all = await reviewDesk('A-2027'), num = [...all.questions.values()].find((e) => { const p = reviewPaper(all, e.id, 1, 3)!; return Object.values(p.keys).every((k) => k.key.k === 'number'); })!;
+    const p = reviewPaper(all, num.id, 1, 3)!, right = Object.fromEntries(Object.entries(p.keys).map(([k, v]) => [k, String((v.key as { v: number }).v)])), wrong = Object.fromEntries(Object.keys(right).map((k) => [k, '987654']));
+    const at = `/api/review/desk/questions/${num.id}`;
+    assert.equal((await call(`${at}/try?${s}`, { body: { n: 1, no: 3, said: {} } })).status, 400);
+    assert.equal((await call<{ solved: string }>(`${at}/try?${s}`, { body: { n: 1, no: 3, said: right } })).body.solved, 'same');
+    assert.equal((await call<{ solved: string }>(`${at}/try?${s}`, { body: { n: 1, no: 3, said: wrong } })).body.solved, 'other');
+    assert.equal((await call<{ mark: { solved?: string } }>(`${at}?${s}`, { body: { verdict: 'ok', n: 1, no: 3, said: wrong } })).body.mark.solved, 'other');
+    assert.deepEqual((({ solved, other }) => [solved, other])((await call<ReviewOverview>('/api/review', owner)).body.invites[0]), [1, 1]);
     // The question was corrected: its old remark is told apart, and shown to the reader where it was.
     store.mark(store.invite(invite.id)!, 'an-older-text', { verdict: 'fix', note: 'παλιά', ref: view.ref, about: 'παλιά ερώτηση' });
     assert.deepEqual((await call<ReviewOverview>('/api/review', owner)).body.notes.filter((n) => n.changed).map((n) => n.note), ['παλιά']);
@@ -149,4 +164,27 @@ test('the owner invites, the link reads one subject, nobody else gets in', async
     if (before === undefined) delete process.env.OWNER_ACCOUNT; else process.env.OWNER_ACCOUNT = before;
     server.close();
   }
+});
+
+test('two teachers are two different people, each of whom said what they teach', async () => {
+  const store = new ReviewStore(new DatabaseSync(':memory:')), say = { ref: 'r', about: 'q' };
+  const [a, b] = (await reviewDesk('C-2358')).sections[0].ids;
+  const on = async (id = 'C-2358') => (await readByTeachers(store, id))!;
+  const one = store.setReader(store.create('C-2358', 'Μαρία Παππά')!, 'ΠΕ04');
+  store.mark(one, a, { verdict: 'ok', ...say });
+  assert.equal((await on()).twice, 0);
+  store.mark(store.setReader(store.create('C-2358', ' μαρια  ΠΑΠΠΑ ')!, 'ΠΕ04'), a, { verdict: 'ok', ...say });
+  assert.equal((await on()).twice, 0, 'the same name twice');
+  const other = store.create('C-2358', 'Νίκος')!;
+  store.mark(other, a, { verdict: 'ok', ...say });
+  assert.equal((await on()).twice, 0, 'has not said what they teach');
+  store.setReader(other, 'ΠΕ04');
+  assert.deepEqual([(await on()).ok, (await on()).twice], [1, 1]);
+  assert.equal((await approvedIn(store, 'C-2358')).get(a)!.people, 2);
+  // The other direction sits the same examination.
+  assert.equal((await on('C-2357')).twice, 1);
+  // They do not agree: neither approved nor given.
+  store.mark(one, b, { verdict: 'ok', ...say });
+  store.mark(other, b, { verdict: 'fix', note: 'όχι', ...say });
+  assert.deepEqual([(await on()).ok, (await on()).twice], [1, 1]);
 });

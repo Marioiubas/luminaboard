@@ -2,7 +2,7 @@ import { cloudSync, luminaDb } from '../db';
 import { CloudPhotos, LocalPhotos, type PhotoStore } from '../photos';
 import { gate } from './allowed';
 import { ClassExams } from './classStore';
-import { approvedIn } from './reviewRoutes';
+import { approvedBy, approvedIn } from './reviewRoutes';
 import { ReviewStore } from './reviewStore';
 
 /** The papers given to classes, in the app's database. */
@@ -17,4 +17,4 @@ export const photos = (): PhotoStore => {
 /** What teachers say of our questions. */
 export const reviewStore = new ReviewStore(luminaDb.rawHandle());
 /** Which of them may be given. */
-export const questionGate = gate(reviewStore, async (subjectId) => new Set((await approvedIn(reviewStore, subjectId)).keys()));
+export const questionGate = gate(reviewStore, async (subjectId, people) => approvedBy(await approvedIn(reviewStore, subjectId), people));

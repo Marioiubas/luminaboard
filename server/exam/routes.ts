@@ -39,6 +39,7 @@ const NO_PAPER = 'There is no such paper.';
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const HELD = 'A teacher has found a mistake in the questions of this part, so they are not given until it is corrected. Choose another part or section.';
 const NO_PHOTO = 'This photo is no longer here. Photos are deleted after 90 days.';
+const FEW_TWICE = 'There are not enough questions here yet that two teachers have approved. Choose something else, or ask for one teacher.';
 const FEW = 'There are not enough questions approved by a teacher here yet. Choose something else, or give all the questions.';
 const isBank = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(EXAM_BANKS, v);
 const made = (subject: unknown, seed: unknown, scope: unknown, allowed?: Allowed | null): ExamPaperMade | null =>
@@ -122,9 +123,9 @@ export function examRoutes(app: Express, { store, photos, read, begun, isRoomTea
   app.post('/api/rooms/:code/exams', async (req, res) => {
     if (!isRoomTeacher(req, code(req))) return refuse(res);
     const body = (req.body || {}) as Record<string, unknown>;
-    const checked = body.approved === true && isBank(body.subject);
-    const p = checked ? made(body.subject, body.seed, body.scope, await gate.approved(body.subject as string)) : await given(body.subject, body.seed, body.scope);
-    if (!p) return checked ? void res.status(409).json({ error: FEW }) : none(res, body);
+    const checked = (body.approved === true || body.approved === 'two') && isBank(body.subject);
+    const p = checked ? made(body.subject, body.seed, body.scope, await gate.approved(body.subject as string, body.approved === 'two' ? 2 : 1)) : await given(body.subject, body.seed, body.scope);
+    if (!p) return checked ? void res.status(409).json({ error: body.approved === 'two' ? FEW_TWICE : FEW }) : none(res, body);
     const paper = store.create(code(req), p, { title: text(body.title, 120) || p.view.subject, timed: body.timed !== false, markers: body.markers === 2 ? 2 : 1 });
     if (!paper) return void res.status(409).json({ error: 'This classroom has too many papers. Delete one first.' });
     res.status(201).json({ paper, ...(await receipts.saved()) });

@@ -49,13 +49,32 @@ run(async () => {
 
   const t = await page(375, 740);
   await t.goto(link);
+  await t.locator('[data-about-you]').waitFor();
+  check((await t.locator('[data-open-section]').count()) === 0 && (await t.locator('[data-begin]').isDisabled()), 'first the teacher says what they teach');
+  check(await narrow(t), 'that fits a phone');
+  await t.screenshot({ path: path.join(OUT, '1b-about-you.png') });
+  await t.locator('[data-field]').fill('ΠΕ86 Πληροφορικής');
+  await t.locator('[data-teaches]').check();
+  await t.locator('[data-apart]').check();
+  await t.locator('[data-begin]').click();
   await t.locator('[data-open-section]').first().waitFor();
   check((await t.locator('[data-read]').innerText()) === '0 / 462', `the teacher sees all the questions, without an account (${await t.locator('[data-read]').innerText()})`);
   check(await narrow(t), 'the list fits a phone');
   await t.screenshot({ path: path.join(OUT, '2-sections.png') });
   await t.locator('[data-open-section="2411/3.6"]').click();
   await t.locator('[data-review-question]').first().waitFor();
-  check((await t.locator('[data-program]').count()) > 0, 'a program has our solution under it');
+  check((await t.locator('[data-program], [data-key], [data-opinion]').count()) === 0, 'our answers are hidden at first');
+  await t.screenshot({ path: path.join(OUT, '2b-hidden.png'), fullPage: true });
+  const right = await t.locator('[data-review-section]').evaluate(async (_el, ref) => { const s = new URLSearchParams(location.search).get('s'); return (await (await fetch(`/api/review/desk/section?s=${s}&ref=${encodeURIComponent(ref)}`)).json()).statements.map((x) => x.right); }, '2411/3.6');
+  await t.locator('[data-statement]').nth(2).locator(`[data-say="${right[2]}"]`).click();
+  await t.locator('[data-statement]').nth(2).locator('[data-agrees="same"]').waitFor();
+  await t.locator('[data-statement]').nth(0).locator(`[data-say="${!right[0]}"]`).click();
+  await t.locator('[data-statement]').nth(0).locator('[data-agrees="other"]').waitFor();
+  check(true, 'the teacher answers, and sees whether we say the same');
+  await t.locator('[data-review-question] [data-show]').first().click();
+  check((await t.locator('[data-review-question] [data-opinion]').count()) === 1, 'or asks for our answer at once');
+  await t.locator('[data-first]').uncheck();
+  check((await t.locator('[data-program]').count()) > 0, 'without that, a program has our solution under it');
   check(await narrow(t), 'the questions fit a phone');
   const first = t.locator('[data-statement]').nth(0), second = t.locator('[data-statement]').nth(1);
   const words = (await second.locator('p').first().innerText()).trim();
@@ -98,6 +117,8 @@ run(async () => {
 
   await o.reload();
   check(/2 ερωτήσεις εγκρίθηκαν, 1 με παρατήρηση/.test(await o.locator('[data-progress]').innerText()), `the owner sees how far they are (${await o.locator('[data-progress]').innerText()})`);
+  check(/ΠΕ86 Πληροφορικής/.test(await o.locator('[data-reader]').innerText()) && /σε 1 πριν|σε 1 από/.test(await o.locator('[data-reader]').innerText()), `and what they teach (${await o.locator('[data-reader]').innerText()})`);
+  check(/2 από τις 462 εγκεκριμένες, 0 από δύο εκπαιδευτικούς/.test(await o.locator('[data-count="C-2079"]').innerText()), 'and how far the subject is');
   check((await o.locator('[data-remark]').count()) === 1 && /«πάντα»/.test(await o.locator('[data-remark]').innerText()), 'and what needs correcting');
   // Until it is corrected nobody is given it; the owner may decide otherwise.
   const wrong = await o.locator('[data-remark] [data-held]').getAttribute('data-held');
