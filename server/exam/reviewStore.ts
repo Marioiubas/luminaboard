@@ -8,7 +8,7 @@
  */
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { ReviewMark, Verdict } from '../../shared/exam/review';
+import type { ReviewMark, ReviewReader, Verdict } from '../../shared/exam/review';
 
 export const REVIEW_SCHEMA = `
   CREATE TABLE IF NOT EXISTS review_invites (
@@ -29,7 +29,7 @@ export const REVIEW_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_review_marks_subject ON review_marks(subject_id);
 `;
 
-export interface InviteRow { id: string; subjectId: string; who: string; token: string; open: boolean; createdAt: number }
+export interface InviteRow { id: string; subjectId: string; who: string; token: string; open: boolean; createdAt: number; me?: ReviewReader }
 export interface MarkRow extends ReviewMark { inviteId: string; subjectId: string; questionId: string; /** Where it was and how it began, for when it is gone. */ ref: string; about: string; /** Which example was on the page. */ n?: number; /** An approval: what the question makes and how it is marked, see `printOf`. */ print?: string; /** A remark the owner of the site has read and does not agree with: the question is given again. */ cleared?: number }
 export const MAX_INVITES = 200;
 
@@ -61,6 +61,7 @@ export class ReviewStore {
   }
   /** A closed link reads and writes nothing new; what was approved with it stays. */
   setOpen(i: InviteRow, open: boolean): InviteRow { return this.save({ ...i, open }); }
+  setReader(i: InviteRow, field: string): InviteRow { return this.save({ ...i, me: { field, at: this.now() } }); }
   /** With everything they said. */
   remove(id: string): void {
     this.db.prepare('DELETE FROM review_marks WHERE invite_id = ?').run(id);
@@ -84,7 +85,7 @@ export class ReviewStore {
   subjectsRead(): string[] { return (this.db.prepare('SELECT DISTINCT subject_id AS s FROM review_marks').all() as Array<{ s: string }>).map((r) => r.s); }
 
   /** Null takes the opinion back. */
-  mark(i: InviteRow, questionId: string, what: { verdict: Verdict; note?: string; ref: string; about: string; n?: number; print?: string } | null): ReviewMark | null {
+  mark(i: InviteRow, questionId: string, what: { verdict: Verdict; note?: string; ref: string; about: string; n?: number; print?: string; solved?: ReviewMark['solved'] } | null): ReviewMark | null {
     const id = `${i.id}:${questionId}`;
     if (!what) {
       this.db.prepare('DELETE FROM review_marks WHERE id = ?').run(id);
@@ -92,6 +93,6 @@ export class ReviewStore {
     }
     const row: MarkRow = { inviteId: i.id, subjectId: i.subjectId, questionId, at: this.now(), ...what };
     this.db.prepare('INSERT INTO review_marks (id, invite_id, subject_id, question_id, at, data_json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, data_json = excluded.data_json').run(id, i.id, i.subjectId, questionId, row.at, JSON.stringify(row));
-    return { verdict: row.verdict, ...(row.note ? { note: row.note } : {}), at: row.at };
+    return { verdict: row.verdict, ...(row.note ? { note: row.note } : {}), at: row.at, ...(row.solved ? { solved: row.solved } : {}) };
   }
 }

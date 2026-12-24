@@ -11,6 +11,8 @@ import { examSubjectName } from './subjects';
 const FIELD = 'mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 sm:h-10 sm:text-sm';
 const linkOf = (i: ReviewInvite) => `${window.location.origin}/?view=review&s=${encodeURIComponent(i.token)}`;
 
+const letter = (i: ReviewInvite) => tr('Hello. We would like your opinion on the questions of LuminaBoard for {subject}. For each one you answer it yourself, see our answer, and say whether it is right or what is wrong. You need no account, and you can stop and go on whenever you like, also from a phone. Your name is not shown anywhere. The link is only for you: {link}', { subject: examSubjectName(i.subjectId), link: linkOf(i) });
+
 const CopyButton: React.FC<{ text: string; label: string; mark: string }> = ({ text, label, mark }) => {
   const [said, setSaid] = useState<'copied' | 'no' | null>(null);
   const copy = async () => {
@@ -122,9 +124,24 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
                   <input value={who} required maxLength={80} data-invite-who onChange={(e) => setWho(e.target.value)} className={FIELD} />
                 </label>
               </div>
+              <p className="text-sm leading-relaxed text-slate-800">{tr('Two different teachers for each subject make a question count as read twice. They should not talk to each other about the questions before both have finished. Two links with the same name count as one person.')}</p>
               <button type="submit" disabled={busy || !subjectId || !who.trim()} data-invite className={`${MAIN} !h-11`}>{tr('Make a link')}</button>
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
             </form>
+            {all.counts.length > 0 && (
+              <section className="space-y-2" data-counts>
+                <h2 className="text-base font-bold">{tr('How far each subject is')}</h2>
+                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+                  {all.counts.map((c) => (
+                    <li key={c.subjectId} className="space-y-1.5 px-4 py-3.5 text-sm" data-count={c.subjectId}>
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-3"><b>{examSubjectName(c.subjectId)}</b><span className="tabular-nums text-slate-700">{tr('{n} of {of} approved, {twice} by two teachers', { n: String(c.ok), of: String(c.of), twice: String(c.twice) })}</span></p>
+                      <span className="flex h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden><span className="bg-emerald-700" style={{ width: `${(100 * c.twice) / Math.max(1, c.of)}%` }} /><span className="bg-emerald-300" style={{ width: `${(100 * (c.ok - c.twice)) / Math.max(1, c.of)}%` }} /></span>
+                      {c.split > 0 && <p className="text-amber-900" data-split>{tn(c.split, 'On {n} question the teachers do not agree: one approves it and another calls it wrong.', 'On {n} questions the teachers do not agree: one approves them and another calls them wrong.')}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {all.invites.length > 0 && (
               <section className="space-y-2">
                 <h2 className="text-base font-bold">{tr('Invitations')}</h2>
@@ -133,9 +150,11 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
                     <li key={i.id} className="space-y-2.5 px-4 py-4 text-sm" data-invitation={i.subjectId}>
                       <p><b>{i.who}</b> · {examSubjectName(i.subjectId)}{!i.open && <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">{tr('Closed')}</span>}</p>
                       <p className="text-slate-700" data-progress>{i.lastAt ? `${tn(i.ok, '{n} question approved', '{n} questions approved')}, ${tn(i.fix, '{n} with a remark', '{n} with remarks')}. ${tr('Last time: {day}.', { day: day(i.lastAt) })}` : tr('Has not begun yet.')}</p>
+                      {i.me && <p className="text-slate-700" data-reader>{tr('Specialty: {field}.', { field: i.me.field })} {i.solved > 0 && tr('Answered {n} before seeing our answer, {other} of them otherwise than we do.', { n: String(i.solved), other: String(i.other) })}</p>}
                       <p className="break-all rounded-lg bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-700" data-link>{linkOf(i)}</p>
                       <div className="flex flex-wrap gap-2">
                         <CopyButton text={linkOf(i)} label={tr('Copy the link')} mark="link" />
+                        <CopyButton text={letter(i)} label={tr('Copy a message with the link')} mark="letter" />
                         <button type="button" disabled={busy} data-toggle onClick={() => void act(`/api/review/invites/${i.id}`, { open: !i.open }, 'PATCH')} className={SIDE}>{i.open ? <><Lock className="h-4 w-4" />{tr('Close the link')}</> : <><LockOpen className="h-4 w-4" />{tr('Open it again')}</>}</button>
                         <button type="button" disabled={busy} data-delete onClick={() => (sure === i.id ? void act(`/api/review/invites/${i.id}`, undefined, 'DELETE') : setSure(i.id))} className={`${SIDE} !text-rose-700`}><Trash2 className="h-4 w-4" />{sure === i.id ? tr('Delete it with all they said?') : tr('Delete')}</button>
                       </div>

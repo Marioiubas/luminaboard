@@ -7,14 +7,14 @@ import { Rand } from '../server/exam/kit';
 import { EXAM_BANKS, exercisesOf, examParts, isScope, makePaper, makeWork, type ExamPaperMade } from '../server/exam/paper';
 import { printOf } from '../server/exam/print';
 import { exampleOf, reviewDesk, type Desk } from '../server/exam/reviewDesk';
-import { approvedIn, readByTeachers } from '../server/exam/reviewRoutes';
+import { approvedBy, approvedIn, readByTeachers } from '../server/exam/reviewRoutes';
 import { ReviewStore } from '../server/exam/reviewStore';
 
 const about = { ref: 'r', about: 'q' };
 const fix = { verdict: 'fix' as const, note: 'λάθος', ...about };
 const open = () => {
   const store = new ReviewStore(new DatabaseSync(':memory:'));
-  return { store, g: gate(store, async (id) => new Set((await approvedIn(store, id)).keys())), of: (id: string) => store.create(id, 'Χ')! };
+  return { store, g: gate(store, async (id, people) => approvedBy(await approvedIn(store, id), people)), of: (id: string) => store.create(id, 'Χ')! };
 };
 const asks = (p: ExamPaperMade | null) => p?.view.questions.flatMap((q) => q.items.map((i) => i.ask)) ?? [];
 /** What a question says that others do not: its words, or its blanks when many share the same words. */
@@ -160,4 +160,14 @@ test('two questions with the same words are held back apart', async () => {
 
 test('the ids stay on the server', () => {
   for (const id of Object.keys(EXAM_BANKS)) for (const s of scopes(id)) assert.ok(!/"from":\[/.test(JSON.stringify(makePaper(id, 3, s))), id);
+});
+
+test('a paper of questions two teachers have approved', async () => {
+  const { store, g, of } = open();
+  const id = 'C-2358', desk = await reviewDesk(id), ref = desk.sections.find((s) => s.ids.filter((q) => desk.statements.has(q)).length > 2)!.ref;
+  const [a, b] = desk.sections.find((s) => s.ref === ref)!.ids.filter((q) => desk.statements.has(q));
+  const x = store.setReader(of(id), 'ΠΕ04'), y = store.setReader(store.create(id, 'Υ')!, 'ΠΕ04');
+  for (const [i, q] of [[x, a], [x, b], [y, a]] as const) store.mark(i, q, { verdict: 'ok', ...about });
+  assert.equal(lines(makePaper(id, 7, ref, await g.approved(id))).length, 2);
+  assert.deepEqual(lines(makePaper(id, 7, ref, await g.approved(id, 2))), [desk.statements.get(a)!.text]);
 });

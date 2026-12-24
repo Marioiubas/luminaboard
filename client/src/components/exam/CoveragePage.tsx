@@ -78,7 +78,7 @@ const Subject: React.FC<{ s: CoverageSubject; open: boolean; gaps: boolean }> = 
             {s.questions > 0 && <li>{tn(s.questions, '{n} kind of question', '{n} kinds of question')}{s.byHand > 0 && `, ${tr('{n} of them marked only by a person', { n: String(s.byHand) })}`}.</li>}
             {checkedByUs(s.id) && s.questions > 0 && <li>{checkedByUs(s.id)}</li>}
             {s.questions > 0 && (s.read
-              ? <li data-checked>{s.read.ok === s.read.of ? tr('A teacher of the subject has read and approved all {of} questions, those of whole papers too. Last one: {day}.', { of: String(s.read.of), day: day(s.read.on) }) : tr('A teacher of the subject has read and approved {n} of the {of} questions, those of whole papers too. Last one: {day}. The others have not been approved by a teacher.', { n: String(s.read.ok), of: String(s.read.of), day: day(s.read.on) })}</li>
+              ? <li data-checked>{s.read.ok === s.read.of ? tr('A teacher of the subject has read and approved all {of} questions, those of whole papers too. Last one: {day}.', { of: String(s.read.of), day: day(s.read.on) }) : tr('A teacher of the subject has read and approved {n} of the {of} questions, those of whole papers too. Last one: {day}. The others have not been approved by a teacher.', { n: String(s.read.ok), of: String(s.read.of), day: day(s.read.on) })} <span data-twice>{s.read.twice ? tn(s.read.twice, '{n} of them has been approved by two teachers, each on their own.', '{n} of them have been approved by two teachers, each on their own.') : tr('No question has been approved by a second teacher yet.')}</span></li>
               : <li data-unchecked><b>{tr('No teacher of the subject has read the questions yet.')}</b></li>)}
           </ul>
         )}

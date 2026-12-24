@@ -105,10 +105,11 @@ const both = (a: Allowed | null, b: Allowed): Allowed => (a ? { statement: (s) =
 export interface Gate {
   /** Everything but what is held back; null when that is everything. */
   given: (subjectId: string) => Promise<Allowed | null>;
-  approved: (subjectId: string) => Promise<Allowed>;
+  /** `people`: how many different teachers must have approved each question. */
+  approved: (subjectId: string, people?: number) => Promise<Allowed>;
 }
 
-export function gate(store: ReviewStore, approvedIds: (subjectId: string) => Promise<Set<string>>): Gate {
+export function gate(store: ReviewStore, approvedIds: (subjectId: string, people: number) => Promise<Set<string>>): Gate {
   const kept = new Map<string, { of: string; rule: Promise<Allowed | null> }>();
   const given = (subjectId: string): Promise<Allowed | null> => {
     // The two directions share questions, so a remark made for one holds in the other.
@@ -123,5 +124,5 @@ export function gate(store: ReviewStore, approvedIds: (subjectId: string) => Pro
     }
     return k!.rule;
   };
-  return { given, approved: async (subjectId) => both(await given(subjectId), await only(await reviewDesk(subjectId), await approvedIds(subjectId))) };
+  return { given, approved: async (subjectId, people = 1) => both(await given(subjectId), await only(await reviewDesk(subjectId), await approvedIds(subjectId, people))) };
 }
