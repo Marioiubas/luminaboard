@@ -133,6 +133,8 @@ export interface SectionScore {
   at: string;
   got: number;
   max: number;
+  /** A person gave one mark to a part with several sections: what each got of it is worked out, not known. */
+  estimated?: boolean;
 }
 
 export interface ExamResult {

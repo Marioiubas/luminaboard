@@ -28,7 +28,7 @@ export interface ReviewSectionView { ref: string; statements: ReviewStatement[];
 
 /** What the site's owner sees. */
 export interface ReviewInvite { id: string; subjectId: string; who: string; token: string; open: boolean; createdAt: number; /** When they last wrote something. */ lastAt?: number; ok: number; fix: number }
-export interface ReviewNote { id: string; subjectId: string; who: string; ref: string; about: string; note: string; verdict: Verdict; at: number; /** The question has changed since, or gone. */ changed: boolean }
+export interface ReviewNote { id: string; inviteId: string; /** Not given to students because of this remark. */ held: boolean; /** When the owner chose to give it again all the same. */ cleared?: number; subjectId: string; who: string; ref: string; about: string; note: string; verdict: Verdict; at: number; /** The question has changed since, or gone. */ changed: boolean }
 export interface ReviewOverview { subjects: Array<{ id: string; name: string; grade: string }>; invites: ReviewInvite[]; notes: ReviewNote[] }
 
 /** For the public page: how many of a subject's questions a teacher has approved. */

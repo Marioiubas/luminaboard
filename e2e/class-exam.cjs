@@ -48,7 +48,27 @@ const physics = () => JSON.parse(execFileSync(process.execPath, ['--import', 'ts
   check('the class’s subject is chosen already', (await box.locator('[data-new-subject]').inputValue()) === 'C-2086');
   await box.locator('[data-new-title]').fill('Διαγώνισμα Δεκεμβρίου');
   await box.locator('[data-new-two]').check();
+  await box.locator('[data-new-approved]').check();
   await box.locator('[data-create]').click();
+  await box.getByRole('alert').first().waitFor();
+  check('a paper of approved questions only says when there are not enough', /εγκεκριμένες/.test(await box.getByRole('alert').first().innerText()));
+  await box.locator('[data-new-approved]').uncheck();
+  // The safe copy is late once, then the server that promised it is gone.
+  let state = 'waiting';
+  await t.route('**/api/rooms/*/exams', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), safe: false, receipt: 'slow' } });
+  });
+  await t.route('**/api/saved/slow', (route) => new Promise((go) => { setTimeout(go, 300); }).then(() => route.fulfill({ json: { state } })));
+  await box.locator('[data-create]').click();
+  await t.locator('[data-saved="late"]').waitFor();
+  check('a late copy is said in plain words', /Κρατήστε τη σελίδα ανοιχτή/.test(await t.locator('[data-saved]').innerText()));
+  await t.screenshot({ path: path.join(OUT, 'late-copy.png') });
+  state = 'safe';
+  await t.locator('[data-saved]').waitFor({ state: 'detached' });
+  check('and the notice goes when it is there', true);
+  await t.unroute('**/api/rooms/*/exams');
   const link = async (id) => (await box.locator(`[data-link="${id}"]`).inputValue()).replace(/^https?:\/\/[^/]+/, BASE);
   const forStudents = await link('students');
   const forSecond = await link('second');

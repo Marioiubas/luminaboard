@@ -217,7 +217,7 @@ const Reader: React.FC<{ link: string }> = ({ link }) => {
           <>
             <div className="space-y-2">
               <h1 className="text-lg font-bold">{tr('Thank you for reading our questions')}</h1>
-              <p className="text-sm leading-relaxed text-slate-800">{tr('For each one say whether it is right, or write what is wrong. Everything is saved at once, so you can stop and go on another day with the same link. When a question is corrected, it comes back to you as unread.')}</p>
+              <p className="text-sm leading-relaxed text-slate-800">{tr('For each one say whether it is right, or write what is wrong. Everything is saved at once, so you can stop and go on another day with the same link. When a question is corrected, it comes back to you as unread.')} {tr('A question you call wrong is not given to students until then.')}</p>
               <p className="text-sm leading-relaxed text-slate-800">{tr('The public page of the site says how many questions a teacher has approved. It does not say your name.')}</p>
               {wrong > 0 && <p className="text-sm text-slate-800" data-wrong>{tn(wrong, 'You have written a remark on {n} question.', 'You have written a remark on {n} questions.')}</p>}
               {read === all.length && <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800" data-all-read><CheckCircle2 className="h-5 w-5" />{tr('You have read them all.')}</p>}

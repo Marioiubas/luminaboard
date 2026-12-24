@@ -72,6 +72,12 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
           <p className="text-xs text-slate-600">{examSubjectName(n.subjectId)} · {sectionName(n.subjectId, n.ref)} · {n.who}, {day(n.at)}</p>
           <p className="break-words text-slate-700"><RichText text={n.about} /></p>
           <p className="whitespace-pre-line break-words rounded-lg bg-amber-50 px-3 py-2 text-amber-950">{n.note}</p>
+          {n.verdict === 'fix' && !n.changed && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-held={n.held}>
+              <span className="min-w-0 flex-1 basis-56 text-slate-800">{n.held ? tr('Students are not given this question until it is corrected.') : tr('You decided that students are given it all the same.')}</span>
+              <button type="button" disabled={busy} data-clear onClick={() => void act(`/api/review/invites/${n.inviteId}/remarks/${encodeURIComponent(n.id)}`, { cleared: n.held }, 'POST')} className={`${SIDE} !h-10`}>{n.held ? tr('It is right, give it again') : tr('Hold it back')}</button>
+            </div>
+          )}
         </li>
       ))}
     </ul>

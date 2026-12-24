@@ -19,13 +19,20 @@ function spread(m: ItemMark, got: number, n: number): number[] {
   return own.map((v) => v + ((each - v) * (got - sum)) / (m.max - sum));
 }
 
+/** Whether `spread` had to guess: some marks were given, not all, and not as the app counted them line by line. */
+const guessed = (m: ItemMark, got: number, at: string[]): boolean => {
+  if (new Set(at).size < 2 || got <= 0 || got >= m.max) return false;
+  return m.lines?.length !== at.length || Math.abs(got - m.got) > 0.005;
+};
+
 /** `hand`: marks a person gave to what the app cannot mark. Items still without a mark are left out. */
 export function sectionScores(questions: ExamQuestion[], marks: ItemMark[], hand: Record<string, number> = {}): SectionScore[] {
   const by = new Map(marks.map((m) => [m.id, m]));
   const out = new Map<string, SectionScore>();
-  const add = (at: string, got: number, max: number) => {
+  const add = (at: string, got: number, max: number, estimated = false) => {
     const s = out.get(at) ?? { at, got: 0, max: 0 };
     s.got += got; s.max += max;
+    if (estimated) s.estimated = true;
     out.set(at, s);
   };
   for (const item of questions.flatMap((q) => q.items)) {
@@ -33,10 +40,13 @@ export function sectionScores(questions: ExamQuestion[], marks: ItemMark[], hand
     if (!m) continue;
     const got = given(m, hand);
     if (got === undefined) continue;
-    if (Array.isArray(item.at)) spread(m, got, item.at.length).forEach((v, i) => add(item.at[i], v, m.max / item.at.length));
+    if (Array.isArray(item.at)) {
+      const { at } = item, unsure = guessed(m, got, at);
+      spread(m, got, at.length).forEach((v, i) => add(at[i], v, m.max / at.length, unsure));
+    }
     else add(item.at, got, m.max);
   }
-  return [...out.values()].map((s) => ({ at: s.at, got: round(s.got), max: round(s.max) })).sort((a, b) => a.got / a.max - b.got / b.max || b.max - a.max);
+  return [...out.values()].map((s) => ({ ...s, got: round(s.got), max: round(s.max) })).sort((a, b) => a.got / a.max - b.got / b.max || b.max - a.max);
 }
 
 /** Several papers together, the weakest first. */
@@ -44,7 +54,7 @@ export function addScores(all: SectionScore[][]): SectionScore[] {
   const out = new Map<string, SectionScore>();
   for (const s of all.flat()) {
     const t = out.get(s.at) ?? { at: s.at, got: 0, max: 0 };
-    out.set(s.at, { at: s.at, got: round(t.got + s.got), max: round(t.max + s.max) });
+    out.set(s.at, { at: s.at, got: round(t.got + s.got), max: round(t.max + s.max), ...(t.estimated || s.estimated ? { estimated: true } : {}) });
   }
   return [...out.values()].sort((a, b) => a.got / a.max - b.got / b.max || b.max - a.max);
 }

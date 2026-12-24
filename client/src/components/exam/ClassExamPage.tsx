@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlarmClock, ArrowLeft, Loader2, Send } from 'lucide-react';
+import type { Saved } from '@shared/saved';
 import type { MySheet } from '@shared/exam/marking';
 import { sectionScores } from '@shared/exam/scores';
 import type { ExamAnswers, ExamEdits } from '@shared/exam/types';
@@ -10,7 +11,8 @@ import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { isPaper } from './subjects';
 import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
-import { MAIN, SIDE, api, clock, passing, waitBefore } from './examApi';
+import { settled } from '../../utils/saved';
+import { MAIN, SIDE, api, clock, passing, request, waitBefore } from './examApi';
 
 interface About { title: string; subject: string; minutes: number | null; marks: number; open: boolean }
 interface Ticket { sheetId: string; sheetKey: string }
@@ -149,11 +151,11 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     if (!clean) return setError(tr('Please enter your name before submitting.'));
     setBusy(true);
     setError(null);
-    let r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+    let r = await request<Ticket & Saved & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
     // A whole school may press Start in the same minute. Asking twice gives the same sheet.
     for (let n = 0; n < 5 && !r.ok && passing(r.status); n++) {
       await new Promise((go) => { window.setTimeout(go, waitBefore(n)); });
-      r = await api<Ticket & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
+      r = await request<Ticket & Saved & { sheet: MySheet }>(`/api/exams/${encodeURIComponent(id)}/start${q}`, { name: clean, studentKey: studentProfile(clean).code });
     }
     setBusy(false);
     if (!r.ok) return setError(r.error);
@@ -168,6 +170,16 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     take(r.value.sheet);
     remember(live.current);
     window.scrollTo(0, 0);
+    // The sheet itself is not in the safe copy yet: the student writes, and learns at once if it was lost.
+    const { receipt } = r.value;
+    if (!receipt) return;
+    const of = ticket.current;
+    setSaved('waiting');
+    const end = await settled(receipt);
+    if (ticket.current !== of) return;
+    if (end === 'safe') return setSaved(Object.keys(pending.current).length ? 'waiting' : 'yes');
+    const s = await mine<{ sheet: MySheet }>();
+    if (!s.ok && s.status === 404 && ticket.current === of) setError(noSheet());
   };
 
   const writing = Boolean(sheet && !sheet.handedAt);

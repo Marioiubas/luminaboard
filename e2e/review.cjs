@@ -58,6 +58,7 @@ run(async () => {
   check((await t.locator('[data-program]').count()) > 0, 'a program has our solution under it');
   check(await narrow(t), 'the questions fit a phone');
   const first = t.locator('[data-statement]').nth(0), second = t.locator('[data-statement]').nth(1);
+  const words = (await second.locator('p').first().innerText()).trim();
   await first.locator('[data-ok]').click();
   await t.locator('[data-statement]').nth(0).locator('[data-opinion="ok"]').waitFor();
   await second.locator('[data-fix]').click();
@@ -98,6 +99,20 @@ run(async () => {
   await o.reload();
   check(/2 ερωτήσεις εγκρίθηκαν, 1 με παρατήρηση/.test(await o.locator('[data-progress]').innerText()), `the owner sees how far they are (${await o.locator('[data-progress]').innerText()})`);
   check((await o.locator('[data-remark]').count()) === 1 && /«πάντα»/.test(await o.locator('[data-remark]').innerText()), 'and what needs correcting');
+  // Until it is corrected nobody is given it; the owner may decide otherwise.
+  const wrong = await o.locator('[data-remark] [data-held]').getAttribute('data-held');
+  const given = async () => {
+    let n = 0;
+    for (let seed = 1; seed <= 25; seed++) n += JSON.stringify(await (await fetch(`${BASE}/api/exam/paper?subject=C-2079&seed=${seed}&scope=${encodeURIComponent('2411/3.6')}`)).json()).includes(JSON.stringify(words).slice(1, -1));
+    return n;
+  };
+  check(wrong === 'true' && (await given()) === 0, 'a question with a remark is not given to students');
+  await o.locator('[data-clear]').click();
+  await o.locator('[data-held="false"]').waitFor();
+  const back = await given();
+  check(back > 0, `the owner finds it right: it is given again (${back} of 25)`);
+  await o.locator('[data-clear]').click();
+  await o.locator('[data-held="true"]').waitFor();
   await o.screenshot({ path: path.join(OUT, '4-owner.png'), fullPage: true });
   await o.goto(`${BASE}/?view=coverage&id=C-2079`);
   const said = await o.locator('[data-subject="C-2079"] [data-checked]').innerText();

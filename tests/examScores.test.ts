@@ -1,7 +1,7 @@
 /** Marks per section come from the marks that count: they add up to the mark of the paper, whoever gave it. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sectionScores, totals } from '../shared/exam/scores';
+import { addScores, sectionScores, totals } from '../shared/exam/scores';
 import type { ExamAnswer, ExamAnswers, ExamQuestion, ItemMark } from '../shared/exam/types';
 import { EXAM_BANKS, examParts, examSections, makePaper, markPaper } from '../server/exam/paper';
 
@@ -20,6 +20,20 @@ test('a changed mark reaches every section of the question', () => {
   assert.deepEqual(by(6), { a: 2, b: 2, c: 1, d: 1 });
   assert.deepEqual(by(0), { a: 0, b: 0, c: 0, d: 0 });
   assert.deepEqual(by(8), { a: 2, b: 2, c: 2, d: 2 });
+});
+
+test('a section says when its marks are an estimate', () => {
+  const q = item(['a', 'b'], 8), counted = mark({ got: 4, lines: [true, false] });
+  const guess = (m: ItemMark[], hand?: number, at: ExamQuestion[] = q) => sectionScores(at, m, hand === undefined ? {} : { Α1: hand }).map((s) => s.estimated);
+  assert.deepEqual(guess(counted), [undefined, undefined], 'counted line by line');
+  assert.deepEqual(guess(counted, 4), [undefined, undefined], 'the teacher agrees with the count');
+  assert.deepEqual(guess(counted, 3), [true, true]);
+  assert.deepEqual(guess(counted, 0), [undefined, undefined], 'nothing is nothing in each');
+  assert.deepEqual(guess(counted, 8), [undefined, undefined], 'and all is all');
+  assert.deepEqual(guess(counted, 3, item(['a', 'a'], 8)), [undefined], 'one section takes the whole mark');
+  assert.deepEqual(guess(mark({ state: 'hand' }), 5), [true, true]);
+  // Over many sheets one estimate is enough for the sum to be one.
+  assert.deepEqual(addScores([sectionScores(q, counted), sectionScores(q, counted, { Α1: 3 })]).map((s) => s.estimated), [true, true]);
 });
 
 test('half marks for wrong accents count in the section too', () => {

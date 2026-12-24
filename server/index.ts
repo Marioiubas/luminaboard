@@ -68,7 +68,8 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { classExams, reviewStore } from './exam/store';
+import { classExams, questionGate, reviewStore } from './exam/store';
+import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
 import { readByTeachers, reviewRoutes } from './exam/reviewRoutes';
@@ -450,7 +451,9 @@ libraryRoutes(app, {
     return user && user.role !== 'student' ? `user:${user.id}` : null;
   },
 });
-reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom });
+const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
+receiptRoutes(app, receipts);
+reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
 examRoutes(app, {
   store: classExams,
   read: (subjectId) => readByTeachers(reviewStore, subjectId),
@@ -459,7 +462,8 @@ examRoutes(app, {
   sameSecret,
   shareTokenFrom,
   studentIdFor,
-  cloud: { whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk) },
+  receipts,
+  gate: questionGate,
   aiLimit: aiRateLimiter,
   seen: (code, studentId, name) => {
     const room = roomManager.getRoom(code);
@@ -1353,6 +1357,7 @@ app.post('/api/homework/:id/submit', async (req, res) => {
     studentName?: string;
     studentKey?: unknown;
     answers?: Record<string, string | number>;
+    again?: unknown;
   };
   const studentName = body.studentName?.trim().slice(0, 80);
   if (!studentName) {
@@ -1369,14 +1374,17 @@ app.post('/api/homework/:id/submit', async (req, res) => {
   const studentId = studentIdFor(body.studentKey);
   const homeworkRoom = roomManager.getRoom(homework.roomCode);
   if (studentId && homeworkRoom) studentStore.seen(memberScope(homeworkRoom), studentId, studentName);
-  const submission = gradeHomeworkSubmission(homework, studentName, answers, studentId);
+  // The page sends what it handed in a second time when it can't tell whether the first was kept.
+  const again = typeof body.again === 'string' && body.again ? luminaDb.listHomeworkSubmissions(homework.id).find((s) => s.id === body.again && s.studentName === studentName) : undefined;
+  const submission = again ?? gradeHomeworkSubmission(homework, studentName, answers, studentId);
   // «Handed in» must hold also if this server dies the next moment.
-  await cloudSync.whenUploaded(6000);
+  const saved = await receipts.saved(SAFE_WITHIN);
   // After handing in, the student may see the answer key for their own review.
-  res.status(201).json({ submission, answerKey: homework.questions });
+  res.status(201).json({ submission, answerKey: homework.questions, ...saved });
 });
 
-app.post('/api/homework/:id/submissions/:submissionId/mark', (req, res) => {
+app.post('/api/homework/:id/submissions/:submissionId/mark', async (req, res) => {
+  await receipts.latest('homework_submissions', paramStr(req.params.submissionId));
   const homework = luminaDb.getHomework(paramStr(req.params.id));
   if (!homework || !isRoomTeacher(req, homework.roomCode)) {
     res.status(403).json({ error: NOT_YOURS });
@@ -1389,7 +1397,7 @@ app.post('/api/homework/:id/submissions/:submissionId/mark', (req, res) => {
     res.status(404).json({ error: 'Homework assignment not found.' });
     return;
   }
-  res.json({ submission: next });
+  res.json({ submission: next, ...(await receipts.saved()) });
 });
 
 app.get('/api/homework/:id/submissions', (req, res) => {
@@ -2464,6 +2472,10 @@ app.use(answerRequestErrors);
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`LuminaBoard API & WebSocket server listening on http://localhost:${PORT}`);
+  // What was approved is checked against the questions once after a start, and not while somebody waits for the page.
+  setTimeout(() => {
+    void (async () => { for (const id of reviewStore.subjectsRead()) await readByTeachers(reviewStore, id); })().catch((err) => console.error('[review] check failed:', err instanceof Error ? err.message : err));
+  }, 20_000).unref();
 });
 
 let shuttingDown = false;
@@ -2492,6 +2504,8 @@ function handleShutdown(signal: string): void {
     await upload(5000);
     disconnectClientsForRestart(wss);
     await upload(4000);
+    // Whoever still holds a receipt of ours learns from the next server that all is well.
+    if (await receipts.end()) await cloudSync.flush(2000).catch(() => {});
     await cloudSync.stop();
     finish();
   })();

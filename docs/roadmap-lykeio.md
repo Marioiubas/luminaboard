@@ -82,6 +82,23 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **43 Heavy use** ✓ (`docs/exam-studio.md`, A whole school at once) | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
 | **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
 
+## The review of 24 December 2026
+
+| Finding | Verdict | What happened |
+|---|---|---|
+| Starting a paper, homework, marks and approvals say «saved» before the cloud copy has them | True | Fixed: every one of them says whether the copy is there, and the page follows it |
+| A question a teacher called wrong is still given | True | Fixed: held back at once, in every paper |
+| No way to give approved questions only | True | Fixed: an option for class papers |
+| An approval covers only the examples the teacher saw | True | Fixed: it is also tied to 60 further examples, the marker and the decision's titles |
+| A changed total is shared between sections by a rule, not by knowledge | True | Those marks are now shown as estimates |
+| SQLite with a cloud copy is not a design for several servers | True | Put off: there is one server. Phase 47 |
+
+| Phase | Builds | Needs first |
+|---|---|---|
+| **45 Whole lessons** | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. First Κρούσεις, Φυσική Γ΄ | 42 for that chapter |
+| **46 A tutor for each student** | help between lessons, from the student's own mistakes and the class's material | 41, 45 and what the pilot shows |
+| **47 Several servers** | class papers, sheets and marks written straight to Postgres in transactions, with a version on each; each classroom owned by one server | before many schools at once, and a paid plan |
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

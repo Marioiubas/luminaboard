@@ -101,7 +101,7 @@ paper with its answers, so later changes to the questions do not touch it.
 - **The rule** (`finalMark` in `shared/exam/marking.ts`) is the national one: the mean of the two, and when they are more
   than 12 of 100 apart a third marks and the two highest count. On one part of a paper the limit is in proportion.
 - **Marks** reach students only when the teacher gives them, and only for finished sheets. The teacher also sees the class's
-  marks by section.
+  marks by section. A mark with «≈» is an estimate: the teacher gave one mark to a question on several sections.
 - **Privacy.** Retention replaces names here as in homework. The papers are in the data export, and are deleted with the
   classroom or the account.
 
@@ -117,7 +117,12 @@ paper with its answers, so later changes to the questions do not touch it.
   `API_RATE_LIMIT_PER_MIN`. Successful sign-ins do not use up the limit on guessing passwords.
 - **A lost sheet.** If the server no longer has it, the answers stay on the device and go into the new sheet when the same
   name starts again.
-- Homework waits for the copy too, but does not say so when the copy is late.
+- **Everything else that is written says whether its copy is there** (`server/receipts.ts`): starting a paper, homework, the teacher's
+  marks and decisions, the approvals of questions. A late answer carries a receipt, and the page asks with it until the copy is made
+  (`GET /api/saved/<receipt>`). The teacher sees nothing when all is well, «Κρατήστε τη σελίδα ανοιχτή» when it is late, and a
+  request to look again when the server stopped before it could tell. A student's homework goes again by itself, and is kept once.
+  A server that stops in order leaves word for the next one, so a deploy alarms nobody.
+- This is about one server and its copy. Several servers at once need another design, see `docs/roadmap-lykeio.md`.
 
 `e2e/exam-rush.cjs` rehearses this with 120 students, one address, a deploy and three crashes, on a private server with a
 quarter of a processor (`--students`, `--cpu`). It is a simulation: the live server has not been loaded.
