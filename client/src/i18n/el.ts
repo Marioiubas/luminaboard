@@ -1027,6 +1027,7 @@ export const el: Record<string, string> = {
   "Model:": "Μοντέλο:",
   "Anthropic Claude": "Anthropic Claude",
   "Optional fallback": "Προαιρετική εναλλακτική",
+  "Key not accepted": "Το κλειδί δεν γίνεται δεκτό",
   "Daily Server AI Quota (": "Ημερήσιο όριο AI διακομιστή (",
   "used)": "χρησιμοποιήθηκαν)",
   "remaining today": "απομένουν σήμερα",

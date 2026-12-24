@@ -47,6 +47,8 @@ const EL_EXACT: Record<string, string> = {
   'Write what is wrong.': 'Γράψτε τι είναι λάθος.',
   'There is no such paper.': 'Δεν υπάρχει τέτοιο διαγώνισμα.',
   'Lumina can’t read texts now. Write your own remarks.': 'Η Lumina δεν μπορεί να διαβάσει κείμενα τώρα. Γράψτε τις δικές σας παρατηρήσεις.',
+  'The AI key of this site is not accepted, so Lumina can’t answer. Tell the person who runs the site.': 'Το κλειδί τεχνητής νοημοσύνης του ιστότοπου δεν γίνεται δεκτό, γι’ αυτό η Lumina δεν μπορεί να απαντήσει. Ενημερώστε όποιον διαχειρίζεται τον ιστότοπο.',
+  'Your AI key is not accepted. Check it in the AI settings.': 'Το κλειδί σας δεν γίνεται δεκτό. Ελέγξτε το στις ρυθμίσεις τεχνητής νοημοσύνης.',
   'Lumina didn’t answer. Try again in a while.': 'Η Lumina δεν απάντησε. Δοκιμάστε ξανά σε λίγο.',
   'The questions of this paper have changed since you started. Start it again.': 'Τα θέματα του διαγωνίσματος άλλαξαν από τότε που αρχίσατε. Ξεκινήστε το από την αρχή.',
   'The server is still loading saved data. Try again in a minute.': 'Ο διακομιστής φορτώνει ακόμη τα αποθηκευμένα δεδομένα. Δοκιμάστε ξανά σε ένα λεπτό.',

@@ -2,11 +2,11 @@
  * Which questions may be given, by what teachers said of them.
  *
  * A question somebody called wrong is held back until its words change, the remark is taken back or
- * the owner of the site clears it. It is also recognised inside a whole Θέμα, which is put together
- * from the same questions: there a part is known by its shape, that is its words without the numbers.
+ * the owner of the site clears it. It is held back inside a whole Θέμα too, which is put together from
+ * the same questions: each part carries the permanent ids of what it was made from (`Made.from`).
  */
 import { setImmediate as pause } from 'node:timers/promises';
-import type { Made, MadeQuestion, Statement } from './kit';
+import { statementId, type MadeQuestion, type Statement } from './kit';
 import { deskHas, exampleOf, reviewDesk, type Desk, type Make } from './reviewDesk';
 import type { MarkRow, ReviewStore } from './reviewStore';
 
@@ -23,52 +23,29 @@ export interface Allowed {
 const MORE = 40;
 const TURN = 12;
 
-const bare = (v: unknown) => JSON.stringify(v ?? null).replace(/[-+]?\s*\d+(?:(?:\{,\}|[.,])\d+)*/g, '#').replace(/\s+/g, ' ');
-const lineShape = (text: string) => bare(['line', text]);
-/** What a part is made of. What is drawn from a list (lines, pairs, terms) counts one by one, as each paper draws others. */
-function piecesOf({ item, key }: Made, common: Set<string>): string[] {
-  if (key.k === 'truth') return (item.statements ?? []).map(lineShape);
-  if (key.k === 'match') return item.left!.map((l, i) => bare(['pair', l, item.right![key.right[i]]]));
-  if (key.k === 'written') {
-    const said = /(?:του όρου|των όρων): (.+)$/.exec(item.ask)?.[1];
-    if (said) return said.split(' · ').map((t) => bare(['term', t.replace(/^[α-ω]\. /, '')]));
-  }
-  // Forms are asked by the thousand: what counts is the point of grammar.
-  if (key.k === 'words' && item.fields!.length > 1 && Array.isArray(item.at) && item.at.length === item.fields!.length) return item.at.map((at) => bare(['form', at]));
-  const words = bare([item.kind, key.k === 'words' ? item.ask.replace(/«[^»]*»/g, '«»') : item.ask, item.intro, item.unit, item.task?.id, key.k === 'written' ? key.criteria.map((c) => c.text) : null]);
-  // The wrong options are often drawn too, so they count only when many questions ask in the same words.
-  return [common.has(words) ? bare([words, item.options ? [...item.options].sort() : item.ask]) : words];
-}
-export const shapesOf = (q: MadeQuestion, common: Set<string>): string[] => q.items.flatMap((m) => piecesOf(m, common));
-const textsOf = (q: MadeQuestion): string[] => q.items.flatMap((m) => (m.key.k === 'truth' ? m.item.statements ?? [] : []));
+/** The questions of ours it was made from, by their permanent ids. */
+export const sourcesOf = (q: MadeQuestion): string[] => q.items.flatMap((m) => m.from ?? []);
 
-/** Which questions of the subject have a part of each shape. Whole Θέματα are left out: they borrow theirs. */
-interface Index { owners: Map<string, Set<string>>; shapes: Map<string, Set<string>>; /** Words that more than a few questions ask in. */ common: Set<string>; /** The statements of the subject, by their words. */ said: Map<string, string> }
+/** Which questions of the subject each source is in. Whole Θέματα are left out: they borrow theirs. */
+interface Index { owners: Map<string, Set<string>>; sources: Map<string, Set<string>> }
 const indexes = new WeakMap<Desk, Promise<Index>>();
 export function indexOf(desk: Desk): Promise<Index> {
   let made = indexes.get(desk);
   if (!made) {
     made = (async () => {
-      const said = new Map([...desk.statements.values()].map((s) => [s.text, s.id]));
-      const all: Array<[string, MadeQuestion[]]> = [];
+      const owners = new Map<string, Set<string>>(), sources = new Map<string, Set<string>>();
       let since = Date.now();
       for (const e of desk.questions.values()) {
         if (e.whole) continue;
-        all.push([e.id, [...new Set([...e.seeds, ...(e.seeds.length === 1 ? [] : Array.from({ length: MORE }, (_, i) => 100 + i))])].map((n) => exampleOf(e, n))]);
-        if (Date.now() - since > TURN) { await pause(); since = Date.now(); }
-      }
-      const sorted = (common: Set<string>) => {
-        const owners = new Map<string, Set<string>>(), shapes = new Map<string, Set<string>>();
-        for (const [id, qs] of all) {
-          const own = new Set(qs.flatMap((q) => shapesOf(q, common)));
-          shapes.set(id, own);
-          for (const s of own) (owners.get(s) ?? owners.set(s, new Set()).get(s)!).add(id);
+        const own = new Set<string>();
+        for (const n of new Set([...e.seeds, ...(e.seeds.length === 1 ? [] : Array.from({ length: MORE }, (_, i) => 100 + i))])) {
+          sourcesOf(exampleOf(e, n)).forEach((s) => own.add(s));
+          if (Date.now() - since > TURN) { await pause(); since = Date.now(); }
         }
-        return { owners, shapes };
-      };
-      const common = new Set([...sorted(new Set()).owners].flatMap(([s, of]) => (of.size > 3 ? [s] : [])));
-      await pause();
-      return { ...sorted(common), common, said };
+        sources.set(e.id, own);
+        for (const s of own) (owners.get(s) ?? owners.set(s, new Set()).get(s)!).add(e.id);
+      }
+      return { owners, sources };
     })();
     indexes.set(desk, made);
   }
@@ -81,48 +58,45 @@ const makesOf = (desk: Desk, ids: Iterable<string>): Set<Make> => new Set([...id
 async function without(desk: Desk, marks: MarkRow[]): Promise<Allowed | null> {
   const live = marks.filter((m) => deskHas(desk, m.questionId));
   if (!live.length) return null;
-  const { owners, shapes, common, said } = await indexOf(desk);
-  const texts = new Set<string>(), held = new Set<string>(), parts = new Set<string>();
-  /** «Να αιτιολογήσετε την επιλογή σας» is in many questions and says nothing of this one. */
+  const { owners, sources } = await indexOf(desk);
+  const held = new Set<string>(), parts = new Set<string>();
+  /** What only this question has. With nothing of its own, all it has: a form of a word is asked in several. */
   const own = (all: string[]) => { const few = all.filter((s) => (owners.get(s)?.size ?? 0) <= 1); (few.length ? few : all).forEach((s) => parts.add(s)); };
   for (const m of live) {
-    const s = desk.statements.get(m.questionId), e = desk.questions.get(m.questionId);
-    if (s) texts.add(s.text);
-    else if (e?.whole) {
+    const e = desk.questions.get(m.questionId);
+    if (!e) parts.add(m.questionId);
+    else if (e.whole) {
       // Any part of the example may be the wrong one. Other examples of the same Θέμα are still given.
-      const q = exampleOf(e, e.seeds[(m.n ?? 1) - 1] ?? e.seeds[0]);
-      const lines = textsOf(q).filter((t) => said.has(t));
-      lines.forEach((t) => texts.add(t));
-      own(shapesOf(q, common).filter((s) => !lines.some((t) => lineShape(t) === s)));
-    } else if (e) {
+      const all = sourcesOf(exampleOf(e, e.seeds[(m.n ?? 1) - 1] ?? e.seeds[0]));
+      all.filter((s) => desk.statements.has(s)).forEach((s) => parts.add(s));
+      own(all.filter((s) => !desk.statements.has(s)));
+    } else {
       held.add(e.id);
-      own([...shapes.get(e.id)!]);
+      own([...sources.get(e.id)!]);
     }
   }
   const makes = makesOf(desk, held);
   return {
-    statement: (s) => !texts.has(s.text),
+    statement: (s) => !parts.has(s.same ?? statementId(s)),
     maker: (make) => !makes.has(make),
-    question: (_make, q) => !textsOf(q).some((t) => texts.has(t)) && !shapesOf(q, common).some((s) => parts.has(s)),
+    question: (_make, q) => !sourcesOf(q).some((s) => parts.has(s)),
   };
 }
 
 /** Only what a teacher has approved. A whole Θέμα counts when each of its parts does. */
 async function only(desk: Desk, ok: Set<string>): Promise<Allowed> {
-  const { owners, common, said } = await indexOf(desk);
+  const { owners } = await indexOf(desk);
   const makes = makesOf(desk, ok);
   const whole = new Set([...desk.questions.values()].filter((e) => e.whole).flatMap((e) => e.makes));
   return {
-    statement: (s) => ok.has(said.get(s.text) ?? ''),
+    statement: (s) => ok.has(statementId(s)),
     maker: (make) => makes.has(make) || whole.has(make),
-    question: (make, q) => !whole.has(make)
-      || q.items.every((m) => piecesOf(m, common).every((s, i) => {
-        const statement = m.key.k === 'truth' ? said.get(m.item.statements![i]) : undefined;
-        if (statement) return ok.has(statement);
-        const of = owners.get(s);
-        // A part that is in no other question is approved with its Θέμα.
-        return of ? [...of].every((id) => ok.has(id)) : makes.has(make);
-      })),
+    question: (make, q) => !whole.has(make) || sourcesOf(q).every((s) => {
+      if (desk.statements.has(s)) return ok.has(s);
+      const of = owners.get(s);
+      // A part that is in no other question is approved with its Θέμα.
+      return of ? [...of].every((id) => ok.has(id)) : makes.has(make);
+    }),
   };
 }
 

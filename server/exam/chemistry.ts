@@ -4,7 +4,7 @@
  * Products of oxidations are always given.
  */
 import { KW, balance, equilibrium, molarMass, phWork, REACTIONS } from '../../shared/lab/chem';
-import { S, choice, match, n, nt, num, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
+import { sourced, type Single, S, choice, match, n, nt, num, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 const T = String.raw;
 const c = (p: string) => `5592/${p}`;
@@ -27,12 +27,13 @@ export const eqn = (left: string[], right: string[], k?: number[], arrow = T`\ri
 };
 
 /** A reaction whose coefficients are asked for, with spaces for them. */
-function coefficients(b: { at: string; marks: number; ask?: string }, left: string[], right: string[]): Made {
+function coefficients(b: { id?: string; at: string; marks: number; ask?: string }, left: string[], right: string[]): Made {
   const k = balance(left, right)!;
   const bare = eqn(left, right);
   return {
     item: { at: b.at, marks: b.marks, kind: 'numbers', ask: `${b.ask ?? 'Να βρείτε τους συντελεστές της χημικής εξίσωσης'}: ${bare} Γράψτε τους ${k.length} αριθμούς με τη σειρά, από αριστερά προς τα δεξιά, μαζί με τις μονάδες.` },
     key: { k: 'numbers', v: k }, answer: k.join(' '), how: `${eqn(left, right, k)}. Η συνολική αύξηση των αριθμών οξείδωσης είναι ίση με τη συνολική μείωση και τα άτομα κάθε στοιχείου είναι ίσα στα δύο μέλη.`,
+    ...(b.id ? { from: [b.id] } : {}),
   };
 }
 
@@ -134,83 +135,83 @@ export const CHEMISTRY_TF: Statement[] = [
 ];
 
 interface Pick { at: string; ask: string; options: string[]; how: string }
-const CHOICES: Array<{ at: string; make: (r: Rand) => Pick }> = [
-  { at: c('1.1'), make: (r) => {
+const CHOICES: Array<{ id: string; at: string; make: (r: Rand) => Pick }> = [
+  { id: 'choice-1', at: c('1.1'), make: (r) => {
     const [f, el, x, wrong] = r.pick([['K2Cr2O7', 'Cr', 6, [3, 7, 12]], ['KMnO4', 'Mn', 7, [2, 4, 5]], ['H3PO4', 'P', 5, [3, 4, 7]], ['HNO3', 'N', 5, [3, 2, 4]], ['Na2S2O3', 'S', 2, [4, 6, 1]]] as const);
     return { at: c('1.1'), ask: T`Ο αριθμός οξείδωσης του ${el} στην ένωση ${ch(f)} είναι:`, options: [x, ...wrong].map((v) => `$+${v}$`), how: 'Το άθροισμα των αριθμών οξείδωσης σε μια ένωση είναι μηδέν· H και μέταλλα της 1ης ομάδας έχουν +1, O έχει −2.' };
   } },
-  { at: c('1.2'), make: (r) => {
+  { id: 'choice-2', at: c('1.2'), make: (r) => {
     const [l, rr, ox, others] = r.pick([[['Cu', 'HNO3'], ['Cu(NO3)2', 'NO', 'H2O'], 'HNO3', ['Cu', 'Cu(NO3)2', 'NO']], [['H2S', 'SO2'], ['S', 'H2O'], 'SO2', ['H2S', 'S', 'H2O']], [['CO', 'KMnO4', 'H2SO4'], ['CO2', 'MnSO4', 'K2SO4', 'H2O'], 'KMnO4', ['CO', 'H2SO4', 'MnSO4']], [['NH3', 'CuO'], ['N2', 'Cu', 'H2O'], 'CuO', ['NH3', 'N2', 'Cu']]] as const);
     return { at: c('1.2'), ask: `Στην αντίδραση ${eqn([...l], [...rr], balance([...l], [...rr])!)} οξειδωτική ουσία είναι:`, options: [ox, ...others].map(ch), how: `Στο ${ch(ox)} ένα στοιχείο ανάγεται: ο αριθμός οξείδωσής του μειώνεται.` };
   } },
-  { at: c('2.1'), make: () => ({ at: c('2.1'), ask: T`Η μεταβολή της ενθαλπίας είναι ίση με την πρότυπη ενθαλπία σχηματισμού του ${ch('CO2')}(g) στην αντίδραση (πρότυπη κατάσταση):`, options: [T`C(γραφίτης) + ${ch('O2')}(g) → ${ch('CO2')}(g)`, T`C(διαμάντι) + ${ch('O2')}(g) → ${ch('CO2')}(g)`, T`${ch('CO')}(g) + $\frac{1}{2}\mathrm{O_2}$(g) → ${ch('CO2')}(g)`, T`2C(γραφίτης) + 2${ch('O2')}(g) → 2${ch('CO2')}(g)`], how: 'Σχηματίζεται 1 mol από τα στοιχεία του στην πιο σταθερή τους μορφή.' }) },
-  { at: c('2.2'), make: (r) => {
+  { id: 'choice-3', at: c('2.1'), make: () => ({ at: c('2.1'), ask: T`Η μεταβολή της ενθαλπίας είναι ίση με την πρότυπη ενθαλπία σχηματισμού του ${ch('CO2')}(g) στην αντίδραση (πρότυπη κατάσταση):`, options: [T`C(γραφίτης) + ${ch('O2')}(g) → ${ch('CO2')}(g)`, T`C(διαμάντι) + ${ch('O2')}(g) → ${ch('CO2')}(g)`, T`${ch('CO')}(g) + $\frac{1}{2}\mathrm{O_2}$(g) → ${ch('CO2')}(g)`, T`2C(γραφίτης) + 2${ch('O2')}(g) → 2${ch('CO2')}(g)`], how: 'Σχηματίζεται 1 mol από τα στοιχεία του στην πιο σταθερή τους μορφή.' }) },
+  { id: 'choice-4', at: c('2.2'), make: (r) => {
     const a = r.pick([-110, -120, -95]), b = r.pick([-283, -260, -300]);
     return { at: c('2.2'), ask: T`Αν Α → Β με $\Delta H_1 = ${a}$ kJ και Γ → Β με $\Delta H_2 = ${b}$ kJ, τότε για την Α → Γ είναι:`, options: [a - b, a + b, b - a, -(a + b)].map((v) => T`$\Delta H = ${v > 0 ? '+' : ''}${v}$ kJ`), how: T`Α → Β και Β → Γ: $\Delta H = \Delta H_1 - \Delta H_2 = ${a - b}$ kJ.` };
   } },
-  { at: c('3.1'), make: (r) => {
+  { id: 'choice-5', at: c('3.1'), make: (r) => {
     const [a, b, g] = r.pick([[2, 1, 4], [1, 3, 2], [4, 5, 6], [2, 3, 1], [3, 1, 2]] as const);
     const k = r.pick([2, 3, 5]);
     const co = (v: number) => (v === 1 ? '' : String(v));
     const rate = (v: number) => `$${nt((v * k) / 100)}$ mol·L⁻¹·s⁻¹`;
     return { at: c('3.1'), ask: `Για την αντίδραση ${co(a)}Α(g) + ${co(b)}Β(g) → ${co(g)}Γ(g) ο ρυθμός κατανάλωσης του Α κάποια στιγμή είναι ${rate(a)}. Την ίδια στιγμή ο ρυθμός παραγωγής του Γ είναι:`, options: [...new Set([rate(g), rate(a), rate(a * g), rate(b === g ? g + a : b), rate(a + b + g)])].slice(0, 4), how: T`$\frac{1}{${a}}\upsilon_A = \frac{1}{${g}}\upsilon_\Gamma$.` };
   } },
-  { at: c('3.2'), make: () => ({ at: c('3.2'), ask: T`Η αρχική ταχύτητα της αντίδρασης ${ch('Zn')}(s) + 2${ch('HCl')}(aq) → ${ch('ZnCl2')}(aq) + ${ch('H2')}(g) αυξάνεται, αν:`, options: ['χρησιμοποιήσουμε την ίδια μάζα Zn σε μορφή σκόνης', 'προσθέσουμε νερό στο διάλυμα του HCl', 'μειώσουμε τη θερμοκρασία', 'χρησιμοποιήσουμε μεγαλύτερο δοχείο με το ίδιο διάλυμα'], how: 'Μεγαλώνει η επιφάνεια επαφής. Η αραίωση και η ψύξη μειώνουν την ταχύτητα.' }) },
-  { at: c('3.3'), make: (r) => {
+  { id: 'choice-6', at: c('3.2'), make: () => ({ at: c('3.2'), ask: T`Η αρχική ταχύτητα της αντίδρασης ${ch('Zn')}(s) + 2${ch('HCl')}(aq) → ${ch('ZnCl2')}(aq) + ${ch('H2')}(g) αυξάνεται, αν:`, options: ['χρησιμοποιήσουμε την ίδια μάζα Zn σε μορφή σκόνης', 'προσθέσουμε νερό στο διάλυμα του HCl', 'μειώσουμε τη θερμοκρασία', 'χρησιμοποιήσουμε μεγαλύτερο δοχείο με το ίδιο διάλυμα'], how: 'Μεγαλώνει η επιφάνεια επαφής. Η αραίωση και η ψύξη μειώνουν την ταχύτητα.' }) },
+  { id: 'choice-7', at: c('3.3'), make: (r) => {
     const [x, y] = r.pick([[1, 1], [2, 1], [1, 2], [2, 0]] as const);
     const k = r.pick([2, 3]);
     const f = k ** (x + y);
     const opts = [...new Set([f, k, k * k, k ** 3, k * 2 + 1, 1])].slice(0, 4);
     return { at: c('3.3'), ask: T`Ο νόμος της ταχύτητας μιας αντίδρασης είναι $\upsilon = k[A]${x > 1 ? `^${x}` : ''}${y ? `[B]${y > 1 ? `^${y}` : ''}` : ''}$. Αν οι συγκεντρώσεις και του Α και του Β γίνουν ${k === 2 ? 'διπλάσιες' : 'τριπλάσιες'}, σε σταθερή θερμοκρασία, η ταχύτητα πολλαπλασιάζεται επί:`, options: opts.map((v) => `$${v}$`), how: T`$${k}^{${x + y}} = ${f}$: η αντίδραση είναι ${x + y === 2 ? 'δεύτερης' : 'τρίτης'} τάξης.` };
   } },
-  { at: c('4.1'), make: (r) => {
+  { id: 'choice-8', at: c('4.1'), make: (r) => {
     const n = r.pick([2, 4]), p = r.pick([60, 75, 80]);
     const made = (2 * n * p) / 100;
     return { at: c('4.1'), ask: T`Σε κενό δοχείο βάζουμε ${n} mol ${ch('H2')} και ${n} mol ${ch('I2')}. Όταν αποκατασταθεί η ισορροπία ${ch('H2')}(g) + ${ch('I2')}(g) $\rightleftharpoons$ 2${ch('HI')}(g), υπάρχουν $${nt(made)}$ mol ${ch('HI')}. Η απόδοση της αντίδρασης είναι:`, options: [p, p / 2, 100 - p === p / 2 ? 90 : 100 - p, p + 15].map((v) => T`$${nt(v)}\%$`), how: T`Θεωρητικά θα παράγονταν ${2 * n} mol, άρα $\frac{${nt(made)}}{${2 * n}} = ${p}\%$.` };
   } },
-  { at: c('4.2'), make: () => ({ at: c('4.2'), ask: T`Η ισορροπία ${ch('N2O4')}(g) $\rightleftharpoons$ 2${ch('NO2')}(g), $\Delta H > 0$, μετατοπίζεται προς τα δεξιά, αν:`, options: ['αυξήσουμε τη θερμοκρασία', 'μειώσουμε τον όγκο του δοχείου', T`προσθέσουμε ${ch('NO2')} με σταθερό όγκο`, 'προσθέσουμε καταλύτη'], how: 'Η αντίδραση προς τα δεξιά είναι ενδόθερμη. Οι δύο επόμενες αλλαγές τη στέλνουν αριστερά, ο καταλύτης πουθενά.' }) },
-  { at: c('4.3'), make: (r) => {
+  { id: 'choice-9', at: c('4.2'), make: () => ({ at: c('4.2'), ask: T`Η ισορροπία ${ch('N2O4')}(g) $\rightleftharpoons$ 2${ch('NO2')}(g), $\Delta H > 0$, μετατοπίζεται προς τα δεξιά, αν:`, options: ['αυξήσουμε τη θερμοκρασία', 'μειώσουμε τον όγκο του δοχείου', T`προσθέσουμε ${ch('NO2')} με σταθερό όγκο`, 'προσθέσουμε καταλύτη'], how: 'Η αντίδραση προς τα δεξιά είναι ενδόθερμη. Οι δύο επόμενες αλλαγές τη στέλνουν αριστερά, ο καταλύτης πουθενά.' }) },
+  { id: 'choice-10', at: c('4.3'), make: (r) => {
     const k = r.pick([4, 9, 16, 25]);
     const q = Math.sqrt(k);
     return { at: c('4.3'), ask: T`Για την 2Α(g) $\rightleftharpoons$ 2Β(g) είναι $K_c = ${k}$. Στην ίδια θερμοκρασία, για την Β(g) $\rightleftharpoons$ Α(g) είναι:`, options: [T`$K_c = \frac{1}{${q}}$`, T`$K_c = \frac{1}{${k}}$`, `$K_c = ${q}$`, `$K_c = ${k * k}$`], how: T`$\frac{[A]}{[B]} = \frac{1}{\sqrt{${k}}} = \frac{1}{${q}}$.` };
   } },
-  { at: c('5.1'), make: (r) => {
+  { id: 'choice-11', at: c('5.1'), make: (r) => {
     const [a, b, wrong] = r.pick([['H2PO4^-', 'HPO4^{2-}', ['H3PO4', 'PO4^{3-}', 'OH^-']], ['HCO3^-', 'CO3^{2-}', ['H2CO3', 'CO2', 'OH^-']], ['NH4^+', 'NH3', ['NH2^-', 'OH^-', 'H3O^+']], ['H2O', 'OH^-', ['H3O^+', 'O^{2-}', 'H2']]] as const);
     return { at: c('5.1'), ask: `Συζυγής βάση του ${ch(a)} είναι:`, options: [b, ...wrong].map(ch), how: 'Η συζυγής βάση έχει ένα πρωτόνιο λιγότερο.' };
   } },
-  { at: c('5.2'), make: () => ({ at: c('5.2'), ask: 'Πλήρης είναι στο νερό ο ιοντισμός του:', options: ['HNO3', 'HF', 'HCN', 'CH3COOH'].map(ch), how: T`Από αυτά μόνο το ${ch('HNO3')} είναι ισχυρό οξύ.` }) },
-  { at: c('5.3'), make: (r) => {
+  { id: 'choice-12', at: c('5.2'), make: () => ({ at: c('5.2'), ask: 'Πλήρης είναι στο νερό ο ιοντισμός του:', options: ['HNO3', 'HF', 'HCN', 'CH3COOH'].map(ch), how: T`Από αυτά μόνο το ${ch('HNO3')} είναι ισχυρό οξύ.` }) },
+  { id: 'choice-13', at: c('5.3'), make: (r) => {
     const p = r.pick([1, 2, 3]);
     return { at: c('5.3'), ask: T`Διάλυμα ${ch('NaOH')} με συγκέντρωση $${nt(10 ** -p)}$ M στους 25 °C ($K_w = 10^{-14}$) έχει pH:`, options: [14 - p, p, 14, 7 + p].map((v) => `$${v}$`), how: T`$[\mathrm{OH^-}] = 10^{-${p}}$ M, pOH = ${p}, pH = ${14 - p}.` };
   } },
-  { at: c('5.4'), make: () => ({ at: c('5.4'), ask: T`Σε διάλυμα ${ch('HF')} ο βαθμός ιοντισμού του οξέος μειώνεται, χωρίς μεταβολή του όγκου και της θερμοκρασίας, αν προσθέσουμε:`, options: ['στερεό NaF', 'στερεό NaCl', 'νερό', 'στερεό NaOH σε μικρή ποσότητα'], how: T`Το $\mathrm{F^-}$ είναι κοινό ιόν και μετατοπίζει τον ιοντισμό αριστερά. Το νερό θα άλλαζε τον όγκο και θα αύξανε τον βαθμό ιοντισμού· το NaOH δεσμεύει $\mathrm{H_3O^+}$.` }) },
-  { at: c('5.5'), make: () => ({ at: c('5.5'), ask: 'Ρυθμιστικό διάλυμα προκύπτει, όταν αναμείξουμε ίσους όγκους διαλυμάτων:', options: [T`${ch('CH3COOH')} 0,2 M και ${ch('NaOH')} 0,1 M`, T`${ch('CH3COOH')} 0,1 M και ${ch('NaOH')} 0,1 M`, T`${ch('CH3COOH')} 0,1 M και ${ch('NaOH')} 0,2 M`, T`${ch('HCl')} 0,2 M και ${ch('NaOH')} 0,1 M`], how: T`Αντιδρά το μισό οξύ: μένουν ${ch('CH3COOH')} και ${ch('CH3COONa')} σε ίσες συγκεντρώσεις.` }) },
-  { at: c('5.6'), make: () => ({ at: c('5.6'), ask: T`Για την ογκομέτρηση ${ch('CH3COOH')} με πρότυπο διάλυμα ${ch('NaOH')} (ισοδύναμο σημείο σε pH περίπου 8,7) ο καταλληλότερος δείκτης έχει περιοχή αλλαγής χρώματος:`, options: ['pH 8,3 – 10', 'pH 3,1 – 4,4', 'pH 4,4 – 6,2', 'pH 1,2 – 2,8'], how: 'Η περιοχή αλλαγής πρέπει να περιέχει το pH του ισοδύναμου σημείου.' }) },
-  { at: c('6.1'), make: (r) => {
+  { id: 'choice-14', at: c('5.4'), make: () => ({ at: c('5.4'), ask: T`Σε διάλυμα ${ch('HF')} ο βαθμός ιοντισμού του οξέος μειώνεται, χωρίς μεταβολή του όγκου και της θερμοκρασίας, αν προσθέσουμε:`, options: ['στερεό NaF', 'στερεό NaCl', 'νερό', 'στερεό NaOH σε μικρή ποσότητα'], how: T`Το $\mathrm{F^-}$ είναι κοινό ιόν και μετατοπίζει τον ιοντισμό αριστερά. Το νερό θα άλλαζε τον όγκο και θα αύξανε τον βαθμό ιοντισμού· το NaOH δεσμεύει $\mathrm{H_3O^+}$.` }) },
+  { id: 'choice-15', at: c('5.5'), make: () => ({ at: c('5.5'), ask: 'Ρυθμιστικό διάλυμα προκύπτει, όταν αναμείξουμε ίσους όγκους διαλυμάτων:', options: [T`${ch('CH3COOH')} 0,2 M και ${ch('NaOH')} 0,1 M`, T`${ch('CH3COOH')} 0,1 M και ${ch('NaOH')} 0,1 M`, T`${ch('CH3COOH')} 0,1 M και ${ch('NaOH')} 0,2 M`, T`${ch('HCl')} 0,2 M και ${ch('NaOH')} 0,1 M`], how: T`Αντιδρά το μισό οξύ: μένουν ${ch('CH3COOH')} και ${ch('CH3COONa')} σε ίσες συγκεντρώσεις.` }) },
+  { id: 'choice-16', at: c('5.6'), make: () => ({ at: c('5.6'), ask: T`Για την ογκομέτρηση ${ch('CH3COOH')} με πρότυπο διάλυμα ${ch('NaOH')} (ισοδύναμο σημείο σε pH περίπου 8,7) ο καταλληλότερος δείκτης έχει περιοχή αλλαγής χρώματος:`, options: ['pH 8,3 – 10', 'pH 3,1 – 4,4', 'pH 4,4 – 6,2', 'pH 1,2 – 2,8'], how: 'Η περιοχή αλλαγής πρέπει να περιέχει το pH του ισοδύναμου σημείου.' }) },
+  { id: 'choice-17', at: c('6.1'), make: (r) => {
     const ok = r.pick([[3, 2, -1], [3, 1, 0], [4, 3, -3], [2, 1, 1]]);
     const q = ([n, l, m]: number[]) => T`$n = ${n}$, $\ell = ${l}$, $m_\ell = ${m}$`;
     return { at: c('6.1'), ask: 'Επιτρεπτή τριάδα κβαντικών αριθμών για ένα τροχιακό είναι:', options: [ok, [2, 2, 0], [3, 1, 2], [1, 0, 1]].map(q), how: T`$0 \leq \ell \leq n - 1$ και $-\ell \leq m_\ell \leq \ell$.` };
   } },
-  { at: c('6.2'), make: (r) => {
+  { id: 'choice-18', at: c('6.2'), make: (r) => {
     const [z, u] = r.pick([[7, 3], [8, 2], [16, 2], [15, 3], [25, 5], [26, 4], [17, 1]]);
     return { at: c('6.2'), ask: T`Ο αριθμός των μονήρων ηλεκτρονίων στη θεμελιώδη κατάσταση ενός ατόμου με $Z = ${z}$ είναι:`, options: [u, ...[0, 1, 2, 3, 4, 5].filter((x) => x !== u).slice(0, 3)].map((x) => `$${x}$`), how: `Ηλεκτρονιακή δομή ${shellsTex(z)} και κανόνας του Hund.` };
   } },
-  { at: c('6.3'), make: (r) => {
+  { id: 'choice-19', at: c('6.3'), make: (r) => {
     const z = r.pick([12, 16, 20, 25, 28, 34, 19]);
     const w = placeOf(z);
     const all = [w, { ...w, group: w.group === 2 ? 1 : 2, block: 's' }, { ...w, period: w.period + 1 }, { ...w, group: w.group === 13 ? 15 : 13, block: 'p' }];
     return { at: c('6.3'), ask: T`Το στοιχείο με $Z = ${z}$ ανήκει:`, options: all.map((p) => `στην ${p.period}η περίοδο και στη ${p.group}η ομάδα (τομέας ${p.block})`), how: `Ηλεκτρονιακή δομή ${shellsTex(z)}.` };
   } },
-  { at: c('6.4'), make: () => ({ at: c('6.4'), ask: T`Από τα στοιχεία ${ch('Na')} ($Z = 11$), ${ch('Mg')} ($Z = 12$), ${ch('Cl')} ($Z = 17$) και ${ch('K')} ($Z = 19$) τη μεγαλύτερη ενέργεια πρώτου ιοντισμού έχει το:`, options: ['Cl', 'Na', 'Mg', 'K'].map(ch), how: 'Η ενέργεια πρώτου ιοντισμού αυξάνεται προς τα δεξιά σε μια περίοδο και προς τα πάνω σε μια ομάδα.' }) },
-  { at: c('7.1'), make: (r) => {
+  { id: 'choice-20', at: c('6.4'), make: () => ({ at: c('6.4'), ask: T`Από τα στοιχεία ${ch('Na')} ($Z = 11$), ${ch('Mg')} ($Z = 12$), ${ch('Cl')} ($Z = 17$) και ${ch('K')} ($Z = 19$) τη μεγαλύτερη ενέργεια πρώτου ιοντισμού έχει το:`, options: ['Cl', 'Na', 'Mg', 'K'].map(ch), how: 'Η ενέργεια πρώτου ιοντισμού αυξάνεται προς τα δεξιά σε μια περίοδο και προς τα πάνω σε μια ομάδα.' }) },
+  { id: 'choice-21', at: c('7.1'), make: (r) => {
     const [f, sigma, pi] = r.pick([['CH2=CH-C≡CH', 7, 3], ['CH3-C≡CH', 6, 2], ['CH2=CH-CH=CH2', 9, 2], ['CH≡CH', 3, 2]] as const);
     const show = `$${f.split(/([-=≡])/).map((x) => (x === '-' ? '{-}' : x === '=' ? '{=}' : x === '≡' ? T`{\equiv}` : raw(x))).join('')}$`;
     return { at: c('7.1'), ask: `Στο μόριο ${show} υπάρχουν:`, options: [[sigma, pi], [sigma - 1, pi + 1], [sigma + 1, pi], [sigma, pi - 1]].map(([a, b]) => `${a} σ και ${b} π δεσμοί`), how: 'Κάθε απλός δεσμός (και οι C–H) είναι σ, ο διπλός έχει έναν σ και έναν π, ο τριπλός έναν σ και δύο π.' };
   } },
-  { at: c('7.3'), make: () => ({ at: c('7.3'), ask: T`Με προσθήκη ${ch('H2O')} στο 1-βουτένιο, σε όξινο περιβάλλον, κύριο προϊόν είναι η:`, options: ['2-βουτανόλη', '1-βουτανόλη', 'βουτανόνη', 'μεθυλο-2-προπανόλη'], how: 'Κανόνας Markovnikov: το H πηγαίνει στον άνθρακα με τα περισσότερα υδρογόνα.' }) },
-  { at: c('7.4'), make: () => ({ at: c('7.4'), ask: 'Για να διακρίνουμε την προπανάλη από την προπανόνη, μπορούμε να χρησιμοποιήσουμε:', options: [T`αμμωνιακό διάλυμα ${ch('AgNO3')} (Tollens)`, 'μεταλλικό Na', T`διάλυμα ${ch('NaHCO3')}`, T`υδατικό διάλυμα ${ch('NaCl')}`], how: 'Μόνο η αλδεΰδη ανάγει το αντιδραστήριο Tollens και δίνει κάτοπτρο αργύρου.' }) },
-  { at: c('8.1'), make: () => ({ at: c('8.1'), ask: 'Δεσμοί υδρογόνου αναπτύσσονται μεταξύ των μορίων της ένωσης:', options: ['CH3OH', 'CH3OCH3', 'H2S', 'CH3F'].map(ch), how: 'Χρειάζεται H ενωμένο απευθείας με F, O ή N.' }) },
-  { at: c('8.2'), make: () => ({ at: c('8.2'), ask: 'Από τα παρακάτω υδατικά διαλύματα 0,1 M, στην ίδια θερμοκρασία, τη μεγαλύτερη ωσμωτική πίεση έχει το διάλυμα:', options: [ch('CaCl2'), ch('NaCl'), 'γλυκόζης', 'ουρίας'], how: 'Δίνει τρία ιόντα από κάθε μονάδα, άρα τα περισσότερα διαλυμένα σωματίδια.' }) },
+  { id: 'choice-22', at: c('7.3'), make: () => ({ at: c('7.3'), ask: T`Με προσθήκη ${ch('H2O')} στο 1-βουτένιο, σε όξινο περιβάλλον, κύριο προϊόν είναι η:`, options: ['2-βουτανόλη', '1-βουτανόλη', 'βουτανόνη', 'μεθυλο-2-προπανόλη'], how: 'Κανόνας Markovnikov: το H πηγαίνει στον άνθρακα με τα περισσότερα υδρογόνα.' }) },
+  { id: 'choice-23', at: c('7.4'), make: () => ({ at: c('7.4'), ask: 'Για να διακρίνουμε την προπανάλη από την προπανόνη, μπορούμε να χρησιμοποιήσουμε:', options: [T`αμμωνιακό διάλυμα ${ch('AgNO3')} (Tollens)`, 'μεταλλικό Na', T`διάλυμα ${ch('NaHCO3')}`, T`υδατικό διάλυμα ${ch('NaCl')}`], how: 'Μόνο η αλδεΰδη ανάγει το αντιδραστήριο Tollens και δίνει κάτοπτρο αργύρου.' }) },
+  { id: 'choice-24', at: c('8.1'), make: () => ({ at: c('8.1'), ask: 'Δεσμοί υδρογόνου αναπτύσσονται μεταξύ των μορίων της ένωσης:', options: ['CH3OH', 'CH3OCH3', 'H2S', 'CH3F'].map(ch), how: 'Χρειάζεται H ενωμένο απευθείας με F, O ή N.' }) },
+  { id: 'choice-25', at: c('8.2'), make: () => ({ at: c('8.2'), ask: 'Από τα παρακάτω υδατικά διαλύματα 0,1 M, στην ίδια θερμοκρασία, τη μεγαλύτερη ωσμωτική πίεση έχει το διάλυμα:', options: [ch('CaCl2'), ch('NaCl'), 'γλυκόζης', 'ουρίας'], how: 'Δίνει τρία ιόντα από κάθε μονάδα, άρα τα περισσότερα διαλυμένα σωματίδια.' }) },
 ];
 
 /** Electrons of the ground state, by the order of filling. Without the exceptions (Cr, Cu), which are not asked. */
@@ -235,8 +236,8 @@ function placeOf(z: number): { period: number; group: number; block: string } {
   return { period, group: s[`${period}s`], block: 's' };
 }
 
-const pickOf = (r: Rand, q: Pick): Made => choice(r, { at: q.at, marks: 5, ask: q.ask, options: q.options, how: q.how });
-export const CHEMISTRY_CHOICES: Array<{ at: string; make: (r: Rand) => Made }> = CHOICES.map((q) => ({ at: q.at, make: (r) => pickOf(r, q.make(r)) }));
+const pickOf = (r: Rand, id: string, q: Pick): Made => choice(r, { id, at: q.at, marks: 5, ask: q.ask, options: q.options, how: q.how });
+export const CHEMISTRY_CHOICES: Array<{ id: string; at: string; make: (r: Rand) => Made }> = CHOICES.map((q) => ({ id: q.id, at: q.at, make: (r) => pickOf(r, q.id, q.make(r)) }));
 const chapter = (at: string) => at.split('/')[1].split('.')[0];
 
 /** Four of different chapters. */
@@ -258,8 +259,8 @@ const partA: Maker = {
 
 interface Why extends Pick { criteria: Array<[string, number]> }
 /** The criteria add up to 4; the last question gives one more for the first of them. */
-const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
-  { at: c('4.2'), make: (r) => {
+const REASONS: Array<{ id: string; at: string; make: (r: Rand) => Why }> = [
+  { id: 'why-1', at: c('4.2'), make: (r) => {
     const [l, rr, k, way] = r.pick([[['N2', 'H2'], ['NH3'], [1, 3, 2], 'προς τα δεξιά'], [['N2O4'], ['NO2'], [1, 2], 'προς τα αριστερά'], [['H2', 'I2'], ['HI'], [1, 1, 2], '']] as const);
     const a = k.slice(0, l.length).reduce((x: number, y) => x + y, 0), b = k.slice(l.length).reduce((x: number, y) => x + y, 0);
     const right = way ? `μετατοπίζεται ${way}` : 'δεν μετατοπίζεται';
@@ -270,7 +271,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [['Η μείωση του όγκου αυξάνει την πίεση', 1], [`Συγκρίνει τα mol των αερίων στα δύο μέλη: ${a} και ${b}`, 2], ['Συμπεραίνει με την αρχή Le Chatelier', 1]],
     };
   } },
-  { at: c('5.3'), make: (r) => {
+  { id: 'why-2', at: c('5.3'), make: (r) => {
     const k = r.pick([2, 3, 10]);
     return {
       at: c('5.3'), ask: T`Διάλυμα ασθενούς μονοπρωτικού οξέος έχει όγκο $V$ και βαθμό ιοντισμού $\alpha$ (πολύ μικρό). Αραιώνουμε με νερό ως τον όγκο $${k * k}V$ σε σταθερή θερμοκρασία. Ο βαθμός ιοντισμού γίνεται:`,
@@ -279,7 +280,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[T`Νόμος αραίωσης του Ostwald: $K_a \approx \alpha^2 c$`, 1], [T`$c' = \frac{c}{${k * k}}$ από την αραίωση`, 1], [T`Η $K_a$ δεν αλλάζει, αφού η θερμοκρασία είναι σταθερή`, 1], [T`$\alpha' = ${k}\alpha$`, 1]],
     };
   } },
-  { at: c('5.1'), make: (r) => {
+  { id: 'why-3', at: c('5.1'), make: (r) => {
     const [a, b] = r.pick([[3, 4], [2, 3], [3, 5]]);
     return {
       at: c('5.1'), ask: T`Διαλύματα των οξέων ΗΑ και ΗΒ έχουν την ίδια συγκέντρωση και θερμοκρασία 25 °C. Το πρώτο έχει pH = ${a} και το δεύτερο pH = ${b}. Για τις συζυγείς τους βάσεις ισχύει:`,
@@ -288,7 +289,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[T`Μικρότερο pH, μεγαλύτερη $[\mathrm{H_3O^+}]$ στην ίδια συγκέντρωση`, 1], ['Άρα το ΗΑ είναι ισχυρότερο οξύ', 1], [T`$K_a \cdot K_b = K_w$ για συζυγές ζεύγος`, 1], ['Συμπεραίνει ποια βάση είναι ισχυρότερη', 1]],
     };
   } },
-  { at: c('3.3'), make: (r) => {
+  { id: 'why-4', at: c('3.3'), make: (r) => {
     const v = r.pick([0, 1]);
     const slow = v ? T`${ch('NO')} + ${ch('Br2')} → ${ch('NOBr2')}` : T`${ch('NO2')} + ${ch('NO2')} → ${ch('NO3')} + ${ch('NO')}`;
     const fast = v ? T`${ch('NOBr2')} + ${ch('NO')} → 2${ch('NOBr')}` : T`${ch('NO3')} + ${ch('CO')} → ${ch('NO2')} + ${ch('CO2')}`;
@@ -300,7 +301,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [['Το αργό στάδιο καθορίζει την ταχύτητα', 2], ['Το στάδιο είναι στοιχειώδης αντίδραση, άρα εκθέτες είναι οι συντελεστές του', 1], ['Γράφει τον νόμο', 1]],
     };
   } },
-  { at: c('6.4'), make: (r) => {
+  { id: 'why-5', at: c('6.4'), make: (r) => {
     // kJ/mol, measured values.
     const [name, e] = r.pick([[1, [496, 4562, 6910, 9543]], [2, [738, 1451, 7733, 10543]], [13, [578, 1817, 2745, 11577]]] as const);
     const jump = name === 13 ? 3 : name;
@@ -311,7 +312,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[`Εντοπίζει το μεγάλο άλμα ανάμεσα στην ${jump}η και την ${jump + 1}η ενέργεια`, 2], ['Το επόμενο ηλεκτρόνιο ανήκει σε εσωτερική στιβάδα (σταθερή δομή)', 1], [`Άρα ${jump === 1 ? 'ένα ηλεκτρόνιο' : `${jump} ηλεκτρόνια`} σθένους και η ομάδα`, 1]],
     };
   } },
-  { at: c('8.2'), make: (r) => {
+  { id: 'why-6', at: c('8.2'), make: (r) => {
     const t = r.pick(['0,1', '0,2', '0,05']);
     return {
       at: c('8.2'), ask: T`Υδατικό διάλυμα γλυκόζης ${t} M (Δ1) και υδατικό διάλυμα ${ch('NaCl')} ${t} M (Δ2), στην ίδια θερμοκρασία, χωρίζονται με ημιπερατή μεμβράνη. Τότε:`,
@@ -320,12 +321,12 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[T`Διάσταση: ${ch('NaCl')} → $\mathrm{Na^+}$ + $\mathrm{Cl^-}$, διπλάσια σωματίδια στο Δ2`, 2], ['Η γλυκόζη είναι μοριακή ένωση', 1], ['Νερό περνά από το υποτονικό προς το υπερτονικό', 1]],
     };
   } },
-  { at: c('8.1'), make: () => ({
+  { id: 'why-7', at: c('8.1'), make: () => ({
     at: c('8.1'), ask: T`Από τις ενώσεις ${ch('CH3CH2OH')}, ${ch('CH3OCH3')} και ${ch('CH3CH2CH3')}, που έχουν παρόμοιες σχετικές μοριακές μάζες (46, 46, 44), το υψηλότερο σημείο βρασμού έχει η:`,
     options: ['CH3CH2OH', 'CH3OCH3', 'CH3CH2CH3'].map(ch), how: 'Μόνο η αιθανόλη σχηματίζει δεσμούς υδρογόνου. Ο αιθέρας έχει δυνάμεις διπόλου – διπόλου, το προπάνιο σχεδόν μόνο δυνάμεις διασποράς.',
     criteria: [['Στην αιθανόλη υπάρχουν δεσμοί υδρογόνου (H ενωμένο με O)', 2], ['Στον αιθέρα δυνάμεις διπόλου – διπόλου, στο προπάνιο δυνάμεις διασποράς', 1], ['Ισχυρότερες δυνάμεις, υψηλότερο σημείο βρασμού', 1]],
   }) },
-  { at: c('6.3'), make: (r) => {
+  { id: 'why-8', at: c('6.3'), make: (r) => {
     const n = r.pick([3, 5, 6, 7, 8]);
     const z = 18 + n + 2, g = n + 2;
     return {
@@ -335,7 +336,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[T`Τα δύο ηλεκτρόνια έφυγαν από το $4s$`, 1], [T`Δομή του ατόμου $[\mathrm{Ar}]\,3d^{${n}}\,4s^2$`, 1], [`$Z = ${z}$`, 1], [T`Ομάδα = ηλεκτρόνια $4s$ και $3d$ = ${g}`, 1]],
     };
   } },
-  { at: c('5.5'), make: (r) => {
+  { id: 'why-9', at: c('5.5'), make: (r) => {
     const pk = r.pick([5, 6]);
     return {
       at: c('5.5'), ask: T`Αναμειγνύουμε ίσους όγκους διαλύματος ασθενούς οξέος ΗΑ 0,2 M ($K_a = 10^{-${pk}}$) και διαλύματος ${ch('NaOH')} 0,1 M, στους 25 °C. Το τελικό διάλυμα έχει:`,
@@ -344,7 +345,7 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
       criteria: [[T`ΗΑ + NaOH → NaA + ${ch('H2O')} και περίσσεια ΗΑ`, 2], ['Ίσες συγκεντρώσεις ΗΑ και NaA, ρυθμιστικό διάλυμα', 1], [T`$\mathrm{pH} = \mathrm{p}K_a = ${pk}$`, 1]],
     };
   } },
-  { at: c('7.4'), make: (r) => {
+  { id: 'why-10', at: c('7.4'), make: (r) => {
     const right = r.pick([0, 1]);
     const [f, name] = right ? ['CH3CH(OH)CH3', '2-προπανόλη'] : ['CH3CH2OH', 'αιθανόλη'];
     return {
@@ -355,11 +356,11 @@ const REASONS: Array<{ at: string; make: (r: Rand) => Why }> = [
     };
   } },
 ];
-const reasoned = (r: Rand, q: Why, more: number): Made[] => [
-  choice(r, { at: q.at, marks: 2, ask: `${q.ask}`, options: q.options, how: q.how }),
-  { ...written({ at: q.at, marks: 4 + more, ask: 'Να αιτιολογήσετε την επιλογή σας.', criteria: q.criteria.map(([t, m], i) => [t, m + (i ? 0 : more)]) }), tied: true },
+const reasoned = (r: Rand, { id, make }: (typeof REASONS)[number], more: number, q = make(r)): Made[] => [
+  choice(r, { id, at: q.at, marks: 2, ask: `${q.ask}`, options: q.options, how: q.how }),
+  { ...written({ id, at: q.at, marks: 4 + more, ask: 'Να αιτιολογήσετε την επιλογή σας.', criteria: q.criteria.map(([t, m], i) => [t, m + (i ? 0 : more)]) }), tied: true },
 ];
-export const CHEMISTRY_REASONS: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = REASONS.map((q) => ({ at: q.at, make: (r) => ({ items: reasoned(r, q.make(r), 0) }) }));
+export const CHEMISTRY_REASONS: Single[] = REASONS.map((q) => ({ id: q.id, at: q.at, make: (r) => ({ items: reasoned(r, q, 0) }) }));
 
 const REDOX: Array<[string[], string[]]> = [
   [['Cu', 'HNO3'], ['Cu(NO3)2', 'NO', 'H2O']],
@@ -370,14 +371,15 @@ const REDOX: Array<[string[], string[]]> = [
   [['SO2', 'KMnO4', 'H2O'], ['MnSO4', 'K2SO4', 'H2SO4']],
   [['HCHO', 'KMnO4', 'H2SO4'], ['CO2', 'MnSO4', 'K2SO4', 'H2O']],
 ];
-export const CHEMISTRY_BALANCE: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = REDOX.map(([l, rr]) => ({ at: c('1.2'), make: () => ({ items: [coefficients({ at: c('1.2'), marks: 6 }, l, rr)] }) }));
+const redox = (l: string[], right: string[]): Made => coefficients({ id: `redox-${l.join('+')}`, at: c('1.2'), marks: 6 }, l, right);
+export const CHEMISTRY_BALANCE: Single[] = REDOX.map(([l, rr]) => ({ id: `redox-${l.join('+')}`, at: c('1.2'), make: () => ({ items: [redox(l, rr)] }) }));
 
 const partB: Maker = {
   id: 'chemistry-B', marks: 25, at: [...new Set([c('1.2'), ...REASONS.map((q) => q.at)])],
   make: (r) => {
     const [l, rr] = r.pick(REDOX);
     const three = four(r, REASONS, 3, ['1']);
-    return { items: [coefficients({ at: c('1.2'), marks: 6 }, l, rr), ...three.flatMap((q, i) => reasoned(r, q.make(r), i === 2 ? 1 : 0))] };
+    return { items: [redox(l, rr), ...three.flatMap((q, i) => reasoned(r, q, i === 2 ? 1 : 0))] };
   },
 };
 
@@ -595,7 +597,7 @@ const SECOND: Block[] = [
 
 const asked = (b: ReturnType<Block['make']>): Made[] => b.items.map((m, i) => (i ? m : { ...m, item: { ...m.item, intro: b.intro, ...(b.table ? { table: b.table } : {}) } }));
 /** One of each kind, so that the last part covers both halves of the material. */
-const D: Maker[] = FIRST.flatMap((a) => SECOND.map((b) => ({ id: `${a.id}+${b.id}`, marks: 25, at: [...new Set([...a.at, ...b.at])], make: (r: Rand) => ({ items: [...asked(a.make(r)), ...asked(b.make(r))] }) })));
+const D: Maker[] = FIRST.flatMap((a) => SECOND.map((b) => ({ id: `${a.id}+${b.id}`, marks: 25, at: [...new Set([...a.at, ...b.at])], make: (r: Rand) => ({ items: [...sourced(a.id, asked(a.make(r))), ...sourced(b.id, asked(b.make(r)))] }) })));
 /** For practice on one section each half stands alone. */
 export const CHEMISTRY_EXERCISES: Maker[] = [gAlcohols, gEster, gButene, gIron, ...FIRST.map((b) => [b, 12] as const), ...SECOND.map((b) => [b, 13] as const)].map((m) => ('id' in m ? m : { id: m[0].id, marks: m[1], at: m[0].at, make: (r: Rand) => ({ items: asked(m[0].make(r)) }) }));
 

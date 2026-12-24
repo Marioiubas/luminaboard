@@ -1,4 +1,5 @@
 /** What the question makers of all subjects share. */
+import { createHash } from 'node:crypto';
 import { seeded } from '../../shared/lab/models2';
 import { sameFormula, type Span } from '../../shared/exam/answers';
 import { usable, type Slip } from '../../shared/exam/slips';
@@ -44,12 +45,20 @@ export interface Made {
   how?: string;
   /** The second half of the item before it: Β1α and Β1β. */
   tied?: boolean;
+  /** The permanent ids of the questions of ours it was made from. Stays on the server. */
+  from?: string[];
 }
 export interface MadeQuestion { stem?: string; code?: string; reading?: ExamReading; second?: ExamReading; items: Made[] }
 
 /** Makes one question. The marks of its items add up to `marks`. */
 export interface Maker { id: string; marks: number; at: string[]; make: (r: Rand) => MadeQuestion; /** How many questions it is worth in a list, when it has many of one kind. */ count?: number }
-export interface Statement { at: string; text: string; right: boolean; why: string }
+export interface Statement { at: string; text: string; right: boolean; why: string; /** The id of the statement of practice it says again in other words. */ same?: string }
+/** Short, and another for any other words. */
+export const idOf = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('base64url').slice(0, 16);
+/** The id of a line in a table of words, pairs or terms: these are known by what they say, as statements are. */
+export const lineId = (kind: string, ...words: string[]): string => `${kind}-${idOf(...words)}`;
+/** A statement is its words: other words are another statement. */
+export const statementId = (s: Statement): string => idOf('s', s.at, s.text, s.right, s.why);
 
 /* ---------- Writing numbers ---------- */
 
@@ -81,7 +90,8 @@ export const root = (v: number): string => {
 
 /* ---------- Items ---------- */
 
-type Base = { at: string | string[]; marks: number; ask: string };
+type Base = { at: string | string[]; marks: number; ask: string; /** The permanent id of the question it is, or of each thing drawn for it. */ id?: string | string[] };
+const source = (b: Base): { from?: string[] } => (b.id ? { from: [b.id].flat() } : {});
 const some = <T>(slips: T[] | undefined) => (slips?.length ? { slips } : {});
 /** Slips unlike the right answer and unlike the ones before: with some numbers two mistakes lead to the same place. */
 const apart = <T>(slips: Slip<T>[] | undefined, right: T, same: (a: T, b: T) => boolean) =>
@@ -91,29 +101,29 @@ const sameSpans = (a: Span[], b: Span[]) => a.length === b.length && a.every((s,
 /** `slips`: the answers usual mistakes lead to, from the same numbers, and what to say about each. One that gives the right answer this time is left out. */
 export const num = (b: Base & { v: number; tex?: string; unit?: string; label?: string; tol?: number; how?: string; slips?: Slip<number>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'number', ...(b.unit ? { unit: b.unit } : {}), ...(b.label ? { label: b.label } : {}) },
-  key: { k: 'number', v: b.v, tol: b.tol ?? 0, ...some(usable(b.slips, b.v, b.tol)) }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how,
+  key: { k: 'number', v: b.v, tol: b.tol ?? 0, ...some(usable(b.slips, b.v, b.tol)) }, answer: `$${b.tex ?? nt(b.v)}$${b.unit ? ` ${b.unit}` : ''}`, how: b.how, ...source(b),
 });
 /** Several numbers in a given order. */
 export const list = (b: Base & { v: number[]; how?: string }): Made => ({
-  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'numbers' }, key: { k: 'numbers', v: b.v }, answer: b.v.map((x) => n(x)).join(' '), how: b.how,
+  item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'numbers' }, key: { k: 'numbers', v: b.v }, answer: b.v.map((x) => n(x)).join(' '), how: b.how, ...source(b),
 });
 export const formula = (b: Base & { src: string; tex: string; label?: string; how?: string; slips?: Slip<string>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'formula', ...(b.label ? { label: b.label } : {}) },
-  key: { k: 'formula', src: b.src, ...some(apart(b.slips, b.src, sameSrc)) }, answer: `$${b.label ? `${b.label} ` : ''}${b.tex}$`, how: b.how,
+  key: { k: 'formula', src: b.src, ...some(apart(b.slips, b.src, sameSrc)) }, answer: `$${b.label ? `${b.label} ` : ''}${b.tex}$`, how: b.how, ...source(b),
 });
 export const set = (b: Base & { v: Span[]; tex?: string; loose?: boolean; how?: string; slips?: Slip<Span[]>[] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'set' },
-  key: { k: 'set', v: b.v, loose: b.loose ?? false, ...some(apart(b.slips, b.v, sameSpans)) }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how,
+  key: { k: 'set', v: b.v, loose: b.loose ?? false, ...some(apart(b.slips, b.v, sameSpans)) }, answer: `$${b.tex ?? (b.v.map(span).join(b.loose ? '\\ \\text{και}\\ ' : ' \\cup ') || '\\varnothing')}$`, how: b.how, ...source(b),
 });
 export const written = (b: Base & { criteria: Array<[string, number]>; how?: string; typed?: ExamItem['typed'] }): Made => ({
   item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'written', ...(b.typed ? { typed: b.typed } : {}) },
-  key: { k: 'written', criteria: b.criteria.map(([text, marks]) => ({ text, marks })) }, answer: '', how: b.how,
+  key: { k: 'written', criteria: b.criteria.map(([text, marks]) => ({ text, marks })) }, answer: '', how: b.how, ...source(b),
 });
 /** The right option is written first; the order is mixed here. `slips`: what to say for each wrong option, in the order written; '' for nothing. */
 export function choice(r: Rand, b: Base & { options: string[]; how?: string; keep?: boolean; slips?: string[] }): Made {
   const order = b.keep ? b.options.map((_, i) => i) : r.mix(b.options.map((_, i) => i));
   const right = order.indexOf(0);
-  return { item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'choice', options: order.map((i) => b.options[i]) }, key: { k: 'choice', right, ...(b.slips ? { slips: order.map((i) => (i ? b.slips![i - 1] ?? '' : '')) } : {}) }, answer: b.options[0], how: b.how };
+  return { item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'choice', options: order.map((i) => b.options[i]) }, key: { k: 'choice', right, ...(b.slips ? { slips: order.map((i) => (i ? b.slips![i - 1] ?? '' : '')) } : {}) }, answer: b.options[0], how: b.how, ...source(b) };
 }
 export function truth(r: Rand, pool: Statement[], marks: number, count = 5, ask = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν ως Σωστές ή Λανθασμένες.'): Made {
   // Never all right or all wrong, and no section twice while there is another.
@@ -126,14 +136,23 @@ export function truth(r: Rand, pool: Statement[], marks: number, count = 5, ask 
   }
   return {
     item: { at: picked.map((s) => s.at), marks, ask, kind: 'truth', statements: picked.map((s) => s.text) },
-    key: { k: 'truth', right: picked.map((s) => s.right), why: picked.map((s) => s.why) }, answer: '',
+    key: { k: 'truth', right: picked.map((s) => s.right), why: picked.map((s) => s.why) }, answer: '', from: picked.map((s) => s.same ?? statementId(s)),
   };
 }
 export function match(r: Rand, b: Base & { pairs: Array<[string, string]>; extra?: string[]; how?: string }): Made {
   const right = r.mix([...b.pairs.map((p) => p[1]), ...(b.extra ?? [])]);
   return {
     item: { at: b.at, marks: b.marks, ask: b.ask, kind: 'match', left: b.pairs.map((p) => p[0]), right },
-    key: { k: 'match', right: b.pairs.map((p) => right.indexOf(p[1])) }, answer: '', how: b.how,
+    key: { k: 'match', right: b.pairs.map((p) => right.indexOf(p[1])) }, answer: '', how: b.how, ...source(b),
   };
 }
+/** Puts the permanent id of a question on what it made, where nothing finer is known. */
+const tagged = (m: Made, id: string): Made => (m.from ? m : { ...m, from: [id] });
+type Making = Made | Made[] | MadeQuestion;
+export const sourced = <T extends Making>(id: string, made: T): T =>
+  (Array.isArray(made) ? made.map((m) => tagged(m, id)) : 'items' in made ? { ...made, items: made.items.map((m) => tagged(m, id)) } : tagged(made, id)) as T;
+/** A question for practice on one section. The id is given once and never to another question: it is how the question is found again inside a whole paper. */
+export interface Single { id: string; at: string; make: (r: Rand) => MadeQuestion }
+/** Questions written as functions: everything they make says which of them made it. */
+export const named = <M extends Making, T extends { id: string; make: (r: Rand) => M }>(all: T[]): T[] => all.map((q) => ({ ...q, make: (r: Rand) => sourced(q.id, q.make(r)) }));
 export const S = (at: string, right: boolean, text: string, why: string): Statement => ({ at, text, right, why });

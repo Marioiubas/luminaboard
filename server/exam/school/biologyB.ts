@@ -3,7 +3,7 @@
  * each is made of two halves, 12 and 13 marks, from different chapters. The numbers of the experiments are invented.
  */
 import type { ExamChart } from '../../../shared/exam/types';
-import { choice, match, nt, num, written, type Made, type Maker, type Rand } from '../kit';
+import { sourced, choice, match, nt, num, written, type Made, type Maker, type Rand } from '../kit';
 import { CHOICES, MATCHES, REASONS } from './biologyBFacts';
 import { at, BIOLOGY_B_TF } from './biologyBTrue';
 import { closedTheme, reasonsTheme, scienceSingles } from './science';
@@ -470,7 +470,7 @@ const chapterOf = (ref: string): string => ref.split('/')[1].slice(0, 1);
 /** The second half is worth one mark more: it goes to the last item. */
 const asked = (r: Rand, half: Half, more: number): Made[] => {
   const { items, ...given } = half.make(r);
-  return items.map((m, i) => {
+  return sourced(half.id, items).map((m, i) => {
     const item = i ? m.item : { ...m.item, ...given };
     if (i < items.length - 1 || !more || m.key.k !== 'written') return { ...m, item };
     const last = m.key.criteria.length - 1;

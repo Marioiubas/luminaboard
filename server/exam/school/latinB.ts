@@ -5,12 +5,11 @@
  */
 import { GENDERS, PERSONS, PRONOUNS, TENSES, VOICES, conjugate, declineAdjective, declineNoun, infinitives, type Gender, type Noun, type Tense, type Voice } from '../../../shared/lang/latin';
 import { ADJECTIVES, NOUNS, VERBS } from '../../../shared/lang/latinWords';
-import { S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from '../kit';
-import { AUTHORS, BOOK_NOTE, INTRO_ASK, LATIN_INTRO_OPEN, LATIN_INTRO_TF, TRANSLATION, ages, authors, several, uniq } from '../latinTexts';
+import { lineId, type Single, S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from '../kit';
+import { authorId, AUTHORS, BOOK_NOTE, INTRO_ASK, LATIN_INTRO_OPEN, LATIN_INTRO_TF, TRANSLATION, ages, authors, several, uniq } from '../latinTexts';
 import { GAPS_B, KIN_B, LESSON_B_OPEN, LESSON_B_TF, LESSONS_B, ROLES_B, lessonB, numeral, type GapB, type KinB, type RoleB } from './latinBLessons';
 import { PHRASES, type Phrase } from './latinPhrases';
 
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
 const LESSONS = Object.keys(LESSONS_B).map(Number);
 const lessonName = (n: number): string => `Μάθημα ${numeral(n)} (${LESSONS_B[n]})`;
 
@@ -21,7 +20,7 @@ const here = (at: string): string => (at === 'latin/intro-early' || at === 'lati
 const INTRO_TF: Statement[] = LATIN_INTRO_TF.map((s) => ({ ...s, at: here(s.at) }));
 const INTRO_OPEN = LATIN_INTRO_OPEN.map((x) => ({ ...x, at: here(x.at) }));
 const WRITERS = AUTHORS.map((x): (typeof AUTHORS)[number] => [here(x[0]), x[1], x[2]]);
-const intro = (x: (typeof INTRO_OPEN)[number]): Made => written({ at: x.at, marks: 10, ask: x.ask, criteria: x.criteria });
+const intro = (x: (typeof INTRO_OPEN)[number]): Made => written({ id: lineId('open', x.ask), at: x.at, marks: 10, ask: x.ask, criteria: x.criteria });
 
 /* ---------- Where words come from ---------- */
 
@@ -32,7 +31,7 @@ function kin(r: Rand, marks: number, from: KinB[]): Made {
   const six: KinB[] = [];
   for (const x of r.mix(from)) if (six.length < 6 && !six.some((y) => clashB(x, y))) six.push(x);
   const [extra, ...five] = six;
-  return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λατινική λέξη με την ελληνική λέξη, αρχαία ή νέα, με την οποία συνδέεται ετυμολογικά. Μία λέξη περισσεύει.', pairs: five.map((x) => [`${x.w} (Μάθημα ${numeral(x.lesson)})`, x.greek]), extra: [extra.greek], how: five.map((x) => x.how).join(' ') }), uniq(five.map((x) => lessonB(x.lesson))));
+  return several(match(r, { id: five.map((x) => `kin-${x.w}-${x.greek}`), at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λατινική λέξη με την ελληνική λέξη, αρχαία ή νέα, με την οποία συνδέεται ετυμολογικά. Μία λέξη περισσεύει.', pairs: five.map((x) => [`${x.w} (Μάθημα ${numeral(x.lesson)})`, x.greek]), extra: [extra.greek], how: five.map((x) => x.how).join(' ') }), uniq(five.map((x) => lessonB(x.lesson))));
 }
 
 /* ---------- Set phrases ---------- */
@@ -47,15 +46,16 @@ function others(r: Rand, p: Phrase, n: number): Phrase[] {
 }
 const gap = (s: string): string => s.replace('___', '……');
 const PHRASE_TF: Statement[] = PHRASES.flatMap((p) => [S(phraseAt(p), true, ...p.right), S(phraseAt(p), false, ...p.wrong)]);
-const inPlace = (r: Rand, p: Phrase, s: string): Made => choice(r, { at: phraseAt(p), marks: 2, ask: `Ποια λατινική φράση ταιριάζει στο κενό; «${gap(s)}»`, options: [p.say, ...others(r, p, 3).map((x) => x.say)], how: `${p.say}: ${p.means}.` });
+const gapId = (p: Phrase, s: string): string => `phrase-${p.id}-gap-${p.gaps.indexOf(s) + 1}`;
+const inPlace = (r: Rand, p: Phrase, s: string): Made => choice(r, { id: gapId(p, s), at: phraseAt(p), marks: 2, ask: `Ποια λατινική φράση ταιριάζει στο κενό; «${gap(s)}»`, options: [p.say, ...others(r, p, 3).map((x) => x.say)], how: `${p.say}: ${p.means}.` });
 const PHRASE_SINGLES: Single[] = PHRASES.flatMap((p): Single[] => [
-  { at: phraseAt(p), make: (r) => ({ items: [choice(r, { at: phraseAt(p), marks: 2, ask: `Τι σημαίνει η φράση «${p.say}»;`, options: [p.means, ...others(r, p, 3).map((x) => x.means)] })] }) },
-  { at: phraseAt(p), make: (r) => ({ items: [choice(r, { at: phraseAt(p), marks: 2, ask: `Ποια λατινική φράση σημαίνει «${p.means}»;`, options: [p.say, ...others(r, p, 3).map((x) => x.say)] })] }) },
-  ...p.gaps.map((s): Single => ({ at: phraseAt(p), make: (r) => ({ items: [inPlace(r, p, s)] }) })),
+  { id: `phrase-${p.id}-means`, at: phraseAt(p), make: (r) => ({ items: [choice(r, { id: `phrase-${p.id}-means`, at: phraseAt(p), marks: 2, ask: `Τι σημαίνει η φράση «${p.say}»;`, options: [p.means, ...others(r, p, 3).map((x) => x.means)] })] }) },
+  { id: `phrase-${p.id}-say`, at: phraseAt(p), make: (r) => ({ items: [choice(r, { id: `phrase-${p.id}-say`, at: phraseAt(p), marks: 2, ask: `Ποια λατινική φράση σημαίνει «${p.means}»;`, options: [p.say, ...others(r, p, 3).map((x) => x.say)] })] }) },
+  ...p.gaps.map((s): Single => ({ id: gapId(p, s), at: phraseAt(p), make: (r) => ({ items: [inPlace(r, p, s)] }) })),
 ]);
 function phrases(r: Rand, marks: number): Made {
-  const first = r.pick(PHRASES), five = r.mix([first, ...others(r, first, 5)]), extra = five.pop()!;
-  return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε πρόταση με τη λατινική φράση που ταιριάζει στο κενό της. Μία φράση περισσεύει.', pairs: five.map((p) => [gap(r.pick(p.gaps)), p.say]), extra: [extra.say], how: five.map((p) => `${p.say}: ${p.means}.`).join(' ') }), five.map(phraseAt));
+  const first = r.pick(PHRASES), five = r.mix([first, ...others(r, first, 5)]), extra = five.pop()!, said = five.map((p) => r.pick(p.gaps));
+  return several(match(r, { id: five.map((p, i) => gapId(p, said[i])), at: '', marks, ask: 'Να αντιστοιχίσετε κάθε πρόταση με τη λατινική φράση που ταιριάζει στο κενό της. Μία φράση περισσεύει.', pairs: five.map((p, i) => [gap(said[i]), p.say]), extra: [extra.say], how: five.map((p) => `${p.say}: ${p.means}.`).join(' ') }), five.map(phraseAt));
 }
 
 /* ---------- Forms ---------- */
@@ -127,7 +127,7 @@ function forms(r: Rand, marks: number, from: Array<[number, Make[]]>, ask: strin
     const f = r.pick(order[i % order.length][1])(r);
     if (!fields.some((x) => x.ask === f.ask)) fields.push(f);
   }
-  return { item: { at: fields.map((f) => f.at), marks, ask, kind: 'words', fields: fields.map((f) => f.ask) }, key: { k: 'words', want: fields.map((f) => f.want) }, answer: '' };
+  return { item: { at: fields.map((f) => f.at), marks, ask, kind: 'words', fields: fields.map((f) => f.ask) }, key: { k: 'words', want: fields.map((f) => f.want) }, answer: '', from: uniq(fields.map((f) => `forms-${f.at}`)) };
 }
 const each = (x: Record<number, Make[]>): Array<[number, Make[]]> => Object.entries(x).map(([n, m]) => [Number(n), m]);
 
@@ -135,21 +135,22 @@ const each = (x: Record<number, Make[]>): Array<[number, Make[]]> => Object.entr
 
 const ROLE_ASK = 'Τι είναι συντακτικά αυτό που βρίσκεται σε αγκύλες;';
 const mark = (x: RoleB): string => x.s.replace(new RegExp(x.w.split(' ').join(' (?:\\S+ )??'), 'i'), (m) => `[${m}]`);
-const role = (r: Rand, x: RoleB): Made => choice(r, { at: lessonB(x.lesson), marks: 2, ask: `${ROLE_ASK} «${mark(x)}»`, options: [x.role, ...x.not], how: x.how });
+const roleId = (x: RoleB): string => lineId('role', x.s, x.w);
+const role = (r: Rand, x: RoleB): Made => choice(r, { id: roleId(x), at: lessonB(x.lesson), marks: 2, ask: `${ROLE_ASK} «${mark(x)}»`, options: [x.role, ...x.not], how: x.how });
 function roles(r: Rand, marks: number): Made {
   const six: RoleB[] = [];
   for (const x of r.mix(ROLES_B)) if (six.length < 6 && !six.some((y) => y.group === x.group || y.role === x.role)) six.push(x);
   const [extra, ...five] = six;
-  return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε αυτό που βρίσκεται σε αγκύλες με τη συντακτική του λειτουργία. Μία λειτουργία περισσεύει.', pairs: five.map((x) => [mark(x), x.role]), extra: [extra.role], how: five.map((x) => `«${x.w}» – ${x.how}`).join(' ') }), uniq(five.map((x) => lessonB(x.lesson))));
+  return several(match(r, { id: five.map(roleId), at: '', marks, ask: 'Να αντιστοιχίσετε αυτό που βρίσκεται σε αγκύλες με τη συντακτική του λειτουργία. Μία λειτουργία περισσεύει.', pairs: five.map((x) => [mark(x), x.role]), extra: [extra.role], how: five.map((x) => `«${x.w}» – ${x.how}`).join(' ') }), uniq(five.map((x) => lessonB(x.lesson))));
 }
 const complete = (marks: number, xs: GapB[]): Made => ({
   item: { at: xs.map((x) => lessonB(x.lesson)), marks, ask: 'Να συμπληρώσετε κάθε κενό με τον σωστό τύπο της λέξης που δίνεται στην παρένθεση.', kind: 'words', fields: xs.map((x) => `${gap(x.s)} (${x.hint})`) },
-  key: { k: 'words', want: xs.map((x) => x.want) }, answer: '', how: xs.map((x) => `${x.want[0]} (${x.why}).`).join(' '),
+  key: { k: 'words', want: xs.map((x) => x.want) }, answer: '', how: xs.map((x) => `${x.want[0]} (${x.why}).`).join(' '), from: xs.map((x) => lineId('gap', x.s, x.hint)),
 });
 
 /* ---------- The paper ---------- */
 
-const translate = (n: number): Made => written({ at: lessonB(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${numeral(n)} (${LESSONS_B[n]}).`, ...TRANSLATION });
+const translate = (n: number): Made => written({ id: `translate-${n}`, at: lessonB(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${numeral(n)} (${LESSONS_B[n]}).`, ...TRANSLATION });
 const NAMES_ASK = 'Να γράψετε τον τύπο που ζητείται για κάθε όνομα ή αντωνυμία.', DOINGS_ASK = 'Να γράψετε τον τύπο που ζητείται για κάθε ρήμα.';
 const INTRO_AT = uniq(INTRO_TF.map((s) => s.at)), LESSONS_AT = LESSONS.map(lessonB), PHRASES_AT = PHRASES.map(phraseAt);
 const second = (id: string, on: string[], first: (r: Rand) => Made): Maker => ({ id: `latinB-2-${id}`, marks: 30, at: [...on, ...LESSONS_AT, ...PHRASES_AT], make: (r) => ({ items: [first(r), kin(r, 10, KIN_B), phrases(r, 10)] }) });
@@ -161,11 +162,11 @@ export const LATIN_B: { 1: Maker[]; 2: Maker[]; 3: Maker[]; 4: Maker[] } = {
 };
 export const LATIN_B_TF: Statement[] = [...INTRO_TF, ...LESSON_B_TF, ...PHRASE_TF];
 export const LATIN_B_SINGLES: Single[] = [
-  ...INTRO_OPEN.map((x): Single => ({ at: x.at, make: () => ({ items: [intro(x)] }) })),
-  ...WRITERS.map((x): Single => ({ at: x[0], make: (r) => ({ items: [choice(r, { at: x[0], marks: 2, ask: `Σε ποιον ανήκει: «${x[2]}»;`, options: [x[1], ...r.mix(WRITERS.filter((y) => y !== x)).slice(0, 3).map((y) => y[1])], how: `${x[1]}: ${x[2]}.` })] }) })),
-  { at: 'latin/intro-ages', make: (r) => ({ items: [ages(r, 5)] }) },
-  ...LESSON_B_OPEN.map((x): Single => ({ at: lessonB(x.lesson), make: () => ({ items: [written({ at: lessonB(x.lesson), marks: 8, ask: `${lessonName(x.lesson)}: ${x.ask}`, criteria: x.criteria })] }) })),
-  ...ROLES_B.map((x): Single => ({ at: lessonB(x.lesson), make: (r) => ({ items: [role(r, x)] }) })),
+  ...INTRO_OPEN.map((x): Single => ({ id: lineId('open', x.ask), at: x.at, make: () => ({ items: [intro(x)] }) })),
+  ...WRITERS.map((x): Single => ({ id: authorId(x), at: x[0], make: (r) => ({ items: [choice(r, { id: authorId(x), at: x[0], marks: 2, ask: `Σε ποιον ανήκει: «${x[2]}»;`, options: [x[1], ...r.mix(WRITERS.filter((y) => y !== x)).slice(0, 3).map((y) => y[1])], how: `${x[1]}: ${x[2]}.` })] }) })),
+  { id: 'ages', at: 'latin/intro-ages', make: (r) => ({ items: [ages(r, 5)] }) },
+  ...LESSON_B_OPEN.map((x): Single => ({ id: lineId('lesson', x.ask), at: lessonB(x.lesson), make: () => ({ items: [written({ id: lineId('lesson', x.ask), at: lessonB(x.lesson), marks: 8, ask: `${lessonName(x.lesson)}: ${x.ask}`, criteria: x.criteria })] }) })),
+  ...ROLES_B.map((x): Single => ({ id: roleId(x), at: lessonB(x.lesson), make: (r) => ({ items: [role(r, x)] }) })),
   ...PHRASE_SINGLES,
 ];
 export const LATIN_B_EXERCISES: Maker[] = LESSONS.flatMap((n): Maker[] => {

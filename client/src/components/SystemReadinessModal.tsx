@@ -166,7 +166,11 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                   <div className="rounded-lg border border-slate-200 bg-white p-3">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
                       <span>{t('Anthropic Claude')}</span>
-                      {status.ai.anthropicConfiguredInEnv ? (
+                      {status.ai.anthropicKeyRejected ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                          {t('Key not accepted')}
+                        </span>
+                      ) : status.ai.anthropicConfiguredInEnv ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                           <CheckCircle2 className="h-3 w-3" />{' '}{t('.env active')}
                         </span>

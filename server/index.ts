@@ -63,7 +63,7 @@ import {
   securityHeadersMiddleware,
 } from './security';
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
-import { testAnthropicConnection } from './ai/anthropicClient';
+import { AIKeyRejectedError, checkSiteKey, testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
@@ -2487,6 +2487,7 @@ app.use('/api', (_req, res) => {
 app.use(answerRequestErrors);
 
 server.listen(PORT, '0.0.0.0', () => {
+  if (process.env.NODE_ENV === 'production') checkSiteKey().catch((err) => { if (!(err instanceof AIKeyRejectedError)) console.warn('[ai] key not checked:', err instanceof Error ? err.message : err); });
   console.log(`LuminaBoard API & WebSocket server listening on http://localhost:${PORT}`);
   // What was approved is checked against the questions once after a start, and not while somebody waits for the page.
   setTimeout(() => {
