@@ -24,5 +24,11 @@ globalThis.fetch = async (url, init) => {
     raw = { remarks: [remark(0, 'good', 'Ξεκινάτε με σαφή θέση.'), remark(5, 'fix', 'Ποιο παράδειγμα θα το έδειχνε;'), remark(10, 'fix', 'Τι εννοείτε εδώ;'), remark(0, 'fix', 'Δεν το έγραψε.', 'λόγια που δεν υπάρχουν'), remark(3, 'fix', 'Εδώ χάνετε μονάδες.')] };
     console.log(`fake AI: essay${/Άννα|Μαρία/.test(JSON.stringify(JSON.parse(init.body))) ? ' WITH A NAME' : ''}`);
   }
+  // A photographed solution with a mistake in its last line, and a scanned page.
+  if (/Copy out this page of handwritten work/.test(asked)) {
+    raw = { lines: [{ text: 'x^2-5x+6=0' }, { text: 'Δ=25-24=1' }, { text: 'x=(5±1)/2' }, { text: 'x=3 ή x=1', unsure: true }] };
+    console.log(`fake AI: work${JSON.parse(init.body).messages[0].content.some((c) => c.type === 'image') ? ' with its photo' : ' WITHOUT A PHOTO'}`);
+  }
+  if (/Copy out this page of a document/.test(asked)) raw = { lines: [{ text: 'Φωτοσύνθεση' }, { text: 'Στους χλωροπλάστες των φυτικών κυττάρων το φως δίνει την ενέργεια για να φτιαχτεί γλυκόζη από διοξείδιο του άνθρακα και νερό.', unsure: true }] };
   return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(raw) }], stop_reason: 'end_turn' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };

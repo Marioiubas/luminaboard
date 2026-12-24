@@ -96,6 +96,8 @@ paper with its answers, so later changes to the questions do not touch it.
 - **Two devices.** A page sends only the answers written since its last save, each with how long ago. The server keeps the
   newest for each question, so an old tab cannot put back old answers. For the same question on both, the newest wins and
   the other text is not kept. After the time and the grace period no more answers are saved.
+- **Written on paper.** The page is photographed under its question and shown to whoever marks
+  ([handwriting and scans](handwriting-and-scans.md)).
 - **Markers.** The teacher is the first. The app fills in what it worked out; any mark can be changed. With two markers, a
   colleague gets a link that shows numbers, not names, and none of the first marker's marks.
 - **The rule** (`finalMark` in `shared/exam/marking.ts`) is the national one: the mean of the two, and when they are more

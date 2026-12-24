@@ -114,3 +114,33 @@ test('the tutor names only passages it was given, and none during a quiz', async
     setJsonAIForTests(null);
   }
 });
+
+test('a scan is kept, read page by page, and nothing unchecked reaches the students', () => {
+  const l = store();
+  assert.equal(l.add('user:1', { title: 's', name: 's.pdf', kind: 'text', total: 2, pages: [], scan: true }), 'silent', 'a text with nothing in it is no scan');
+  const f = l.add('user:1', { title: 'Σάρωση', name: 's.pdf', kind: 'pdf', total: 3, pages: [{ page: 1, text: PHYSICS[0] }], scan: true });
+  assert.ok(typeof f === 'object');
+  l.change('user:1', f.id, { students: true });
+  assert.deepEqual(l.silentPages('user:1', f.id), [2, 3]);
+  assert.deepEqual(l.silentPages('user:2', f.id), [], 'not somebody else’s');
+  assert.equal(l.setPage('user:2', f.id, 2, 'x', 'read'), null);
+  assert.equal(l.setPage('user:1', f.id, 1, 'άλλο', 'checked'), null, 'a page with its own text stays as it is');
+  assert.equal(l.setPage('user:1', f.id, 4, 'x', 'read'), null);
+  const read = l.setPage('user:1', f.id, 2, PHYSICS[1], 'read');
+  assert.ok(read && read !== 'full');
+  assert.deepEqual([read.silent, read.scan], [1, { 2: 'read' }]);
+  const mine = l.search('user:1', 'διατήρηση ορμής μονωμένο σύστημα');
+  assert.equal(mine[0].page, 2);
+  assert.equal(mine[0].unchecked, true);
+  assert.match(libraryForAI(mine), /δεν έχει ελεγχθεί/);
+  assert.ok(!l.search('user:1', 'διατήρηση ορμής μονωμένο σύστημα', { students: true }).some((h) => h.page === 2));
+  const ok = l.setPage('user:1', f.id, 2, PHYSICS[1], 'checked');
+  assert.ok(ok && ok !== 'full' && ok.silent === 1);
+  assert.equal(l.search('user:1', 'διατήρηση ορμής μονωμένο σύστημα', { students: true })[0].page, 2);
+  // Read again, it does not write over what the teacher has compared.
+  l.setPage('user:1', f.id, 2, 'λάθος', 'read');
+  assert.equal(l.page('user:1', f.id, 2), PHYSICS[1]);
+  // An empty page is not asked about again.
+  l.setPage('user:1', f.id, 3, '', 'checked');
+  assert.deepEqual([l.silentPages('user:1', f.id), l.list('user:1')[0].silent], [[], 0]);
+});

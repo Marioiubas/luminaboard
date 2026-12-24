@@ -10,6 +10,15 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'Lumina can’t read photos now. Type the text yourself.': 'Η Lumina δεν μπορεί να διαβάσει φωτογραφίες τώρα. Γράψτε το κείμενο μόνοι σας.',
+  'This photo is too large.': 'Η φωτογραφία είναι πολύ μεγάλη.',
+  'This photo could not be opened.': 'Η φωτογραφία δεν άνοιξε.',
+  'No more photos fit here. Delete one first.': 'Δεν χωρούν άλλες φωτογραφίες εδώ. Διαγράψτε πρώτα μία.',
+  'Photos are no longer taken for this paper. Give your pages to your teacher.': 'Δεν δέχεται πια φωτογραφίες αυτό το διαγώνισμα. Δώστε τις σελίδες σας στον καθηγητή σας.',
+  'There is no room for more photos now. Give your pages to your teacher.': 'Δεν υπάρχει χώρος για άλλες φωτογραφίες τώρα. Δώστε τις σελίδες σας στον καθηγητή σας.',
+  'This photo can no longer be changed.': 'Αυτή η φωτογραφία δεν αλλάζει πια.',
+  'This page has text already.': 'Αυτή η σελίδα έχει ήδη κείμενο.',
+  'This photo is no longer here. Photos are deleted after 90 days.': 'Αυτή η φωτογραφία δεν υπάρχει πια. Οι φωτογραφίες διαγράφονται μετά από 90 ημέρες.',
   'This classroom has too many papers. Delete one first.': 'Η τάξη έχει πάρα πολλά διαγωνίσματα. Διαγράψτε πρώτα ένα.',
   'The marks have been given to the class and no longer change.': 'Οι βαθμοί ανακοινώθηκαν στην τάξη και δεν αλλάζουν πια.',
   'These marks can’t be saved. Give every answer a mark within its limits.': 'Αυτοί οι βαθμοί δεν αποθηκεύονται. Δώστε σε κάθε απάντηση βαθμό μέσα στα όριά της.',

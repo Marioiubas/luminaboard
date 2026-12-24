@@ -22,6 +22,9 @@ import pg from 'pg';
 const REMOTE_SCHEMA = 'lumina';
 const REMOTE_TABLE = `${REMOTE_SCHEMA}.sync_rows`;
 const LOG_TABLE = '_sync_log';
+/** Photographs, when there is no cloud database. Never copied: with one they are written straight to it. */
+export const LOCAL_PHOTOS = '_photos';
+export const REMOTE_PHOTOS = `${REMOTE_SCHEMA}.photos`;
 const PUSH_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_MS) || 2000;
 const PUSH_BATCH = 400;
 const STARTUP_BUDGET_MS = 20_000;
@@ -260,6 +263,15 @@ export class CloudSync {
     return Boolean(this.pool) && Date.now() <= this.takingOverUntil;
   }
 
+  /** For what is too large to be copied here: asked of the cloud database itself. */
+  get direct(): (<T>(sql: string, params: unknown[]) => Promise<T[]>) | null {
+    if (!this.status.enabled) return null;
+    return async <T>(sql: string, params: unknown[]) => {
+      if (!this.pool) throw new Error('The cloud database is not connected.');
+      return (await this.pool.query(sql, params)).rows as T[];
+    };
+  }
+
   private newestChange(): number {
     const row = this.db.prepare(`SELECT MAX(id) AS id FROM ${LOG_TABLE}`).get() as { id: number | null } | undefined;
     return Number(row?.id || 0);
@@ -290,7 +302,7 @@ export class CloudSync {
   private discoverTables(): void {
     const tables = this.db
       .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '${LOG_TABLE}'`
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('${LOG_TABLE}', '${LOCAL_PHOTOS}')`
       )
       .all() as Array<{ name: string }>;
     this.tables.clear();

@@ -8,9 +8,10 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { cleanRemarks, type Remark } from '../../shared/exam/essay';
-import { finalMark, itemMarks, itemRemarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet } from '../../shared/exam/marking';
+import { finalMark, itemMarks, itemRemarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet, type SheetPhotos } from '../../shared/exam/marking';
 import { sectionScores } from '../../shared/exam/scores';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '../../shared/exam/types';
+import { PHOTO_LIMITS, type ReadLine, type SheetPhoto } from '../../shared/photos';
 import { homeworkPseudonyms } from '../retention';
 import { markPaper, type ExamPaperMade } from './paper';
 
@@ -33,7 +34,7 @@ export const CLASS_EXAM_SCHEMA = `
 `;
 
 interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
-interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings }
+interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings; /** The pictures themselves are in the photo store. */ photos?: SheetPhotos }
 
 export const MAX_PAPERS = 60;
 /** Group work of a lesson is counted apart: a few groups, a few times. */
@@ -138,6 +139,8 @@ export class ClassExams {
     const final = finalMark(s.markings, p.made.view.marks, p.markers);
     return {
       title: p.title, no: s.no, view: forStudent(p.made.view), startedAt: s.startedAt, endsAt: this.endOf(p, s), answers: s.answers,
+      ...(s.photos ? { photos: Object.fromEntries(Object.entries(s.photos).map(([id, all]) => [id, all.map(({ lines: _lines, ...x }) => x)])) } : {}),
+      ...(s.handedAt && this.photosOpen(p, s) ? { photosUntil: s.handedAt + PHOTO_LIMITS.minutesAfter * 60_000 } : {}),
       ...(s.handedAt ? { handedAt: s.handedAt } : {}), ...(s.lateBy ? { lateBy: s.lateBy } : {}),
       ...(p.released && s.result && final.state === 'done' ? { marked: { result: s.result, marks: itemMarks(s.markings, final.used), mark: final.mark!, remarks: itemRemarks(s.markings, final.used) } } : {}),
     };
@@ -236,8 +239,66 @@ export class ClassExams {
       .filter((s) => s.handedAt && (marker !== 3 || s.markings[3] || finalMark(s.markings, p.made.view.marks, p.markers).state === 'third'))
       // By number: the order in which they started would say something about who they are.
       .sort((a, b) => a.no - b.no)
-      .map((s) => ({ id: s.id, no: s.no, ...(marker === 1 ? { name: s.name } : {}), answers: s.answers, result: s.result!, mine: this.marking(s, marker) }));
+      .map((s) => ({ id: s.id, no: s.no, ...(marker === 1 ? { name: s.name } : {}), answers: s.answers, result: s.result!, mine: this.marking(s, marker), ...(s.photos ? { photos: s.photos } : {}) }));
     return { title: p.title, view: p.made.view, marker, released: p.released, sheets };
+  }
+
+  /* ---------- Photographs of what was written on paper ---------- */
+
+  private photosOpen(p: PaperRow, s: SheetRow): boolean {
+    if (p.released || Object.values(s.markings).some((m) => m?.done)) return false;
+    return !s.handedAt || this.now() <= s.handedAt + PHOTO_LIMITS.minutesAfter * 60_000;
+  }
+  /** Why a photograph cannot be added, or null. */
+  photoRefused(p: PaperRow, s: SheetRow, item: string): 'none' | 'closed' | 'full' | null {
+    if (!p.made.view.questions.some((q) => q.items.some((i) => i.id === item && i.kind === 'written'))) return 'none';
+    if (!this.photosOpen(p, s)) return 'closed';
+    const all = Object.values(s.photos ?? {}).reduce((n, x) => n + x.length, 0);
+    return (s.photos?.[item]?.length ?? 0) >= PHOTO_LIMITS.item || all >= PHOTO_LIMITS.sheet ? 'full' : null;
+  }
+  /** The picture is stored already. False when the sheet changed meanwhile and it is not taken. */
+  addPhoto(p: PaperRow, sheetId: string, item: string, id: string): boolean {
+    const s = this.sheet(p.id, sheetId);
+    if (!s || this.photoRefused(p, s, item)) return false;
+    const at = this.now();
+    const photo: SheetPhoto = { id, at, ...(s.handedAt ? { after: Math.max(1, Math.ceil((at - s.handedAt) / 60_000)) } : {}) };
+    this.saveSheet({ ...s, photos: { ...s.photos, [item]: [...(s.photos?.[item] ?? []), photo] } });
+    return true;
+  }
+  hasPhoto(s: SheetRow, id: string): boolean {
+    return Object.values(s.photos ?? {}).some((all) => all.some((x) => x.id === id));
+  }
+  mayDropPhoto(p: PaperRow, s: SheetRow, id: string): boolean {
+    return this.photosOpen(p, s) && this.hasPhoto(s, id);
+  }
+  dropPhoto(p: PaperRow, sheetId: string, id: string): void {
+    const s = this.sheet(p.id, sheetId);
+    if (s?.photos) this.saveSheet({ ...s, photos: Object.fromEntries(Object.entries(s.photos).map(([k, all]) => [k, all.filter((x) => x.id !== id)] as const).filter(([, all]) => all.length)) });
+  }
+  /** What the app read in it, kept so that nobody asks twice. */
+  photoRead(p: PaperRow, sheetId: string, id: string, lines: ReadLine[]): void {
+    const s = this.sheet(p.id, sheetId);
+    if (s?.photos) this.saveSheet({ ...s, photos: Object.fromEntries(Object.entries(s.photos).map(([k, all]) => [k, all.map((x) => (x.id === id ? { ...x, lines } : x))])) });
+  }
+  /** A photograph a marker may see. */
+  photoFor(p: PaperRow, marker: Marker, sheetId: string, id: string): SheetPhoto | null {
+    const s = this.sheet(p.id, sheetId);
+    if (!s?.handedAt || (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third')) return null;
+    return Object.values(s.photos ?? {}).flat().find((x) => x.id === id) ?? null;
+  }
+  photosOf(p: PaperRow, sheetId: string): string[] {
+    return Object.values(this.sheet(p.id, sheetId)?.photos ?? {}).flat().map((x) => x.id);
+  }
+  paperIds(codes: string[]): string[] {
+    return codes.flatMap((code) => this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', code).map((p) => p.id));
+  }
+  /** Handwriting is personal too: it goes when the names go. Returns what has to leave the photo store. */
+  forgetPhotos(roomCode: string, before: number): string[] {
+    return this.paperIds([roomCode]).flatMap((id) => this.sheets(id)).filter((s) => s.photos && (s.handedAt ?? s.startedAt) < before).flatMap((s) => {
+      const { photos, ...rest } = s;
+      this.saveSheet(rest);
+      return Object.values(photos!).flat().map((x) => x.id);
+    });
   }
 
   /** What a student typed for one question, with the question. */
@@ -307,7 +368,7 @@ export class ClassExams {
   export(codes: string[]): unknown[] {
     return codes.flatMap((code) => this.list(code)).map(({ shareToken: _s, markerTokens: _m, sheets, ...p }) => ({
       ...p,
-      sheets: sheets.map((x) => { const s = this.sheet(p.id, x.id); return { ...x, answers: s?.answers }; }),
+      sheets: sheets.map((x) => { const s = this.sheet(p.id, x.id); return { ...x, answers: s?.answers, ...(s?.photos ? { photos: s.photos } : {}) }; }),
     }));
   }
 }

@@ -7,6 +7,7 @@ import { parseMath } from '@shared/math/equivalence';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
 import { FamilyTree } from '../lab/FamilyTree';
+import { FromPhoto } from '../photo/FromPhoto';
 import { GreekKeys } from '../lab/greekKeys';
 import { EssayBox, EssayText } from './EssayText';
 import { LineChart } from './LineChart';
@@ -15,6 +16,7 @@ import { LineChart } from './LineChart';
 export const signsOf = (subjectId: string): string[] =>
   ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'A-2029', 'B-2053'].includes(subjectId) ? [] : ['C-2360', 'C-2359', 'A-2032', 'B-2056', 'A-2033'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζηθικλμ';
+const StepDesk = React.lazy(() => import('../lab/stepLines'));
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
 
@@ -84,7 +86,7 @@ const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => 
 
 const listOf = (v: ExamAnswer | undefined, n: number): Array<number | null> => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? v[i] ?? null : null));
 
-export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[]; remarks?: Remark[] }> = ({ item, value, onChange, locked, signs, remarks }) => {
+export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[]; remarks?: Remark[]; read?: boolean }> = ({ item, value, onChange, locked, signs, remarks, read }) => {
   if (item.kind === 'choice')
     return (
       <fieldset className="space-y-1.5" disabled={locked}>
@@ -142,7 +144,19 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
   }
   if (item.kind === 'written' && item.typed) {
     const text = typeof value === 'string' ? value : '';
-    return locked ? <EssayText id={item.id} text={text} remarks={remarks} /> : <EssayBox item={item} value={text} onChange={onChange} />;
+    return locked ? <EssayText id={item.id} text={text} remarks={remarks} /> : <><EssayBox item={item} value={text} onChange={onChange} />{read && <FromPhoto id={item.id} value={text} onText={onChange} />}</>;
+  }
+  if (item.kind === 'written' && read) {
+    const text = typeof value === 'string' ? value : '';
+    if (locked) return text.trim() ? <div data-own={item.id}><React.Suspense fallback={null}><StepDesk text={text} label={tr('Your solution to {id}, as text', { id: item.id })} /></React.Suspense></div> : <p className="text-xs text-slate-600">{tr('Nothing was photographed here. Mark what you wrote on paper.')}</p>;
+    return (
+      <div className="space-y-2">
+        <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 print:h-40">{tr('Write this one on paper. It is marked by a person, with the criteria you see after handing in.')}</p>
+        {text && <textarea aria-label={tr('Your solution to {id}, as text', { id: item.id })} data-answer={item.id} value={text} maxLength={6000} spellCheck={false} rows={Math.min(20, text.split('\n').length + 1)} onChange={(e) => onChange(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-[13px] leading-6 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 print:hidden" />}
+        <FromPhoto id={item.id} value={text} onText={onChange} />
+      </div>
+    );
   }
   if (item.kind === 'written')
     return <p className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-600 print:h-40">{tr('Write this one on paper. It is marked by a person, with the criteria you see after handing in.')}</p>;
@@ -211,7 +225,9 @@ export const ExamSheet: React.FC<{
   after?: (item: ExamItem) => React.ReactNode;
   /** Remarks on typed answers, shown on their words. */
   remarks?: Record<string, Remark[]>;
-}> = ({ questions, paper, answers, onAnswer, locked, signs, after, remarks }) => (
+  /** Work on paper can be photographed and becomes text. Practice only: in a class's paper the photo itself is handed in. */
+  read?: boolean;
+}> = ({ questions, paper, answers, onAnswer, locked, signs, after, remarks, read }) => (
   <div className="space-y-5">
     {questions.map((q, n) => (
       <section key={q.id} id={`thema-${q.id}`} data-question={q.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 print:break-inside-auto print:border-0 print:p-0">
@@ -241,7 +257,7 @@ export const ExamSheet: React.FC<{
               <p className="text-sm leading-relaxed">
                 <b className="mr-2">{item.id}.</b><RichText text={item.ask} /> <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>
               </p>
-              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} />
+              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} read={read} />
               {after?.(item)}
             </li>
           ))}

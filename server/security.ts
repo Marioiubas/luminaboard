@@ -254,7 +254,7 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
   }
   // A school's classes share one address. When they open, write and hand in the same paper or homework
   // within a minute, nobody may be turned away: these few paths have an allowance of their own.
-  const writing = /^\/(?:exams\/[^/]+\/(?:about|start|mine\/[^/]+)|homework\/[^/]+(?:\/submit)?|saved\/[^/]+)$/.test(req.path);
+  const writing = /^\/(?:exams\/[^/]+\/(?:about|start|mine\/[^/]+(?:\/photos\/[^/]+)?)|homework\/[^/]+(?:\/submit)?|saved\/[^/]+)$/.test(req.path);
   const apiRateLimitPerMin = getRateLimitConfig().apiRateLimitPerMin * (writing ? 15 : 1);
   const key = `${getClientIdentity(req as RequestWithAuth)}${writing ? ':writing' : ''}`;
   const hit = consumeFixedWindow(minuteGeneralBuckets, key, apiRateLimitPerMin, 60 * 1000);

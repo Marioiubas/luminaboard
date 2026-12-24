@@ -1,11 +1,11 @@
 # The teacher's own files
 
-«Τα αρχεία μου»: in the Τάξη menu of a lesson, and in the account menu on the home page. A teacher adds notes, exercises and handouts (PDF, text, Markdown). They can then be searched by page, and Lumina and the students' tutor answer from them and say the page.
+«Τα αρχεία μου»: in the Τάξη menu of a lesson, and in the account menu on the home page. A teacher adds notes, exercises and handouts (PDF, text, Markdown, photos). They can then be searched by page, and Lumina and the students' tutor answer from them and say the page.
 
 ## What happens to a file
 
 - The browser reads the text of each page. **Only the text goes to the server; the original stays in the teacher's browser** (IndexedDB `lumina-library`). On another device the search still works; showing the page as a picture does not, and the screen says so.
-- A page with no text (a scan, a picture) is counted and said to be not searchable. A file with no readable text at all is refused with the reason. We do not read scans.
+- A page with no text (a scan, a photo) is counted and offered to be read. The app copies it out, the teacher compares the copy with the page and corrects it. Until then the text is found only by the teacher, marked as unchecked. The students' tutor does not use it ([handwriting and scans](handwriting-and-scans.md)). A text file with nothing in it is refused.
 - With an account the files belong to the teacher and follow them to every classroom. Without one they belong to the classroom and are deleted with it.
 - Limits: 40 files, 600 pages in each, 3 million characters in all.
 

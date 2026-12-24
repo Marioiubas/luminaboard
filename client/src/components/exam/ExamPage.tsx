@@ -305,7 +305,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           <ExamSheet
             questions={sitting.paper.questions} paper={isPaper(sitting.paper.scope)} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
-            remarks={remarks}
+            remarks={remarks} read
             after={done ? (item) => { const m = byId.get(item.id); const said = sitting.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={remarks[item.id] ?? []} ask={REMARKS_IN.includes(sitting.paper.subjectId) && !remarks[item.id] ? () => askRemarks(item.id, said) : undefined} askLabel={tr('Remarks from Lumina')} />}<ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} /></>; } : undefined}
           />
         )}

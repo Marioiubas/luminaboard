@@ -8,8 +8,10 @@
  * The owner is the teacher's account (`user:…`), or the classroom (`room:…`) without an account.
  */
 import crypto from 'node:crypto';
+import { pictureIn, readingOf } from './photoRoutes';
 import type { DatabaseSync } from 'node:sqlite';
-import type { Express, Request, Response } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
+import { linesText } from '../shared/photos';
 import { keysOf, LIBRARY_LIMITS, readableText, tidyPage, type LibraryFile, type LibraryHit, type LibraryView } from '../shared/library';
 
 export const LIBRARY_SCHEMA = `
@@ -55,7 +57,7 @@ export class Library {
   }
 
   /** The new file, or why it was not kept. */
-  add(owner: string, input: { title: string; name: string; kind: 'pdf' | 'text'; total: number; pages: Array<{ page: number; text: string }> }): LibraryFile | 'full' | 'big' | 'silent' {
+  add(owner: string, input: { title: string; name: string; kind: LibraryFile['kind']; total: number; pages: Array<{ page: number; text: string }>; /** Kept although nothing can be read in it yet. */ scan?: boolean }): LibraryFile | 'full' | 'big' | 'silent' {
     if (this.rows(owner).length >= LIBRARY_LIMITS.files) return 'full';
     if (input.total > LIBRARY_LIMITS.pages) return 'big';
     const pages = new Map<number, string>();
@@ -64,7 +66,7 @@ export class Library {
       const text = tidyPage(p.text);
       if (readableText(text)) pages.set(p.page, text);
     }
-    if (!pages.size) return 'silent';
+    if (!pages.size && (!input.scan || input.kind === 'text')) return 'silent';
     const chars = [...pages.values()].reduce((n, t) => n + t.length, 0);
     if (this.used(owner) + chars > LIBRARY_LIMITS.chars) return 'full';
     const id = crypto.randomUUID();
@@ -90,6 +92,42 @@ export class Library {
     this.db.prepare('UPDATE library_files SET data_json = ? WHERE id = ?').run(JSON.stringify({ ...row, ...(to.title ? { title: to.title } : {}), ...(to.students === undefined ? {} : { students: to.students }) }), id);
     this.indexes.delete(owner);
     return this.list(owner).find((f) => f.id === id) ?? null;
+  }
+
+  /** Pages with no text: in a PDF or a photograph they can be read by the app. */
+  silentPages(owner: string, id: string): number[] {
+    const f = this.rows(owner).find((x) => x.id === id);
+    if (!f || f.kind === 'text') return [];
+    const have = new Set((this.db.prepare('SELECT page FROM library_pages WHERE file_id = ?').all(id) as Array<{ page: number }>).map((r) => r.page));
+    return Array.from({ length: f.pages }, (_, i) => i + 1).filter((n) => !have.has(n) && !f.scan?.[n]);
+  }
+  /**
+   * The text of a page that is a picture: what the app read, or what the teacher made of it. A page
+   * that came with text of its own is not touched. `null`: there is no such page.
+   */
+  setPage(owner: string, id: string, page: number, said: string, state: 'read' | 'checked'): LibraryFile | 'full' | null {
+    const old = this.rows(owner).find((f) => f.id === id);
+    if (!old || old.kind === 'text' || !Number.isInteger(page) || page < 1 || page > old.pages) return null;
+    const had = this.page(owner, id, page);
+    if (had !== null && !old.scan?.[page]) return null;
+    // What the teacher has compared is not written over by another reading.
+    if (state === 'read' && old.scan?.[page] === 'checked') return this.list(owner).find((f) => f.id === id)!;
+    const text = tidyPage(said), more = text.length - (had?.length ?? 0);
+    if (this.used(owner) + more > LIBRARY_LIMITS.chars) return 'full';
+    const { id: _id, createdAt: _at, ...row } = old;
+    const next: Row = { ...row, chars: old.chars + more, silent: old.silent - (had === null && !old.scan?.[page] ? 1 : 0), scan: { ...old.scan, [page]: state } };
+    this.db.exec('BEGIN');
+    try {
+      if (text) this.db.prepare('INSERT INTO library_pages (file_id, page, text) VALUES (?, ?, ?) ON CONFLICT(file_id, page) DO UPDATE SET text = excluded.text').run(id, page, text);
+      else this.db.prepare('DELETE FROM library_pages WHERE file_id = ? AND page = ?').run(id, page);
+      this.db.prepare('UPDATE library_files SET data_json = ? WHERE id = ?').run(JSON.stringify(next), id);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+    this.indexes.delete(owner);
+    return this.list(owner).find((f) => f.id === id)!;
   }
 
   remove(owner: string, ids: string[]): number {
@@ -153,7 +191,8 @@ export class Library {
     // Words found nowhere count for less: a long question holds words no book would use.
     const all = asked.reduce((n, k) => n + weight.get(k)! * (seen.has(k) ? 1 : 0.35), 0);
     const hits = pages
-      .filter((p) => !students || p.file.students)
+      // Students are not told what nobody has checked.
+      .filter((p) => !students || (p.file.students && p.file.scan?.[p.page] !== 'read'))
       .map((p) => {
         let score = 0, held = 0;
         for (const k of asked) {
@@ -167,7 +206,7 @@ export class Library {
       .filter((h) => h.held > 0 && h.held >= all * (asked.length > 4 ? 0.34 : 0.5))
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
-    return hits.map(({ p }) => ({ fileId: p.file.id, title: p.file.title, kind: p.file.kind, page: p.page, text: snippet(p.text, new Set(asked), weight) }));
+    return hits.map(({ p }) => ({ fileId: p.file.id, title: p.file.title, kind: p.file.kind, page: p.page, text: snippet(p.text, new Set(asked), weight), ...(p.file.scan?.[p.page] === 'read' ? { unchecked: true as const } : {}) }));
   }
 }
 
@@ -199,7 +238,7 @@ export function libraryForAI(hits: LibraryHit[], limit = 1500): string {
   for (const [i, h] of hits.entries()) {
     // A cut passage says little; a whole short one (a formula) may say it all.
     if (left < 60) break;
-    const line = `[${i + 1}] «${h.title}», ${h.kind === 'pdf' ? `σελ. ${h.page}` : `μέρος ${h.page}`}: ${h.text.replace(/\s+/g, ' ')}`.slice(0, left);
+    const line = `[${i + 1}] «${h.title}», ${h.kind !== 'text' ? `σελ. ${h.page}` : `μέρος ${h.page}`}${h.unchecked ? ' (διαβάστηκε από σάρωση, δεν έχει ελεγχθεί)' : ''}: ${h.text.replace(/\s+/g, ' ')}`.slice(0, left);
     out.push(line);
     left -= line.length;
   }
@@ -210,10 +249,12 @@ interface Deps {
   library: Library;
   /** Whose files a request may see: its teacher's account, or the classroom it teaches. */
   ownerOf: (req: Request) => string | null;
+  /** Counts what is asked of the AI. */
+  aiLimit: (req: Request, res: Response, next: NextFunction) => void;
 }
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
-export function libraryRoutes(app: Express, { library, ownerOf }: Deps): void {
+export function libraryRoutes(app: Express, { library, ownerOf, aiLimit }: Deps): void {
   const owner = (req: Request, res: Response) => {
     const key = ownerOf(req);
     if (!key) res.status(401).json({ error: 'Sign in, or open this from your classroom, to see your files.' });
@@ -235,8 +276,9 @@ export function libraryRoutes(app: Express, { library, ownerOf }: Deps): void {
     const b = (req.body || {}) as Record<string, unknown>;
     const pages = Array.isArray(b.pages) ? b.pages.slice(0, LIBRARY_LIMITS.pages).flatMap((p: unknown) => (p && typeof p === 'object' && typeof (p as { text?: unknown }).text === 'string' ? [{ page: Number((p as { page?: unknown }).page), text: ((p as { text: string }).text).slice(0, LIBRARY_LIMITS.pageChars * 2) }] : [])) : [];
     const name = text(b.name, 160), total = Math.round(Number(b.total));
-    if (!name || !pages.length || !(total > 0)) return void res.status(400).json({ error: REFUSED.silent });
-    const file = library.add(key, { title: text(b.title, 90) || name, name, kind: b.kind === 'text' ? 'text' : 'pdf', total, pages });
+    const scan = b.scan === true;
+    if (!name || (!pages.length && !scan) || !(total > 0)) return void res.status(400).json({ error: REFUSED.silent });
+    const file = library.add(key, { title: text(b.title, 90) || name, name, kind: b.kind === 'text' || b.kind === 'image' ? b.kind : 'pdf', total, pages, scan });
     if (typeof file === 'string') return void res.status(file === 'silent' ? 422 : 413).json({ error: REFUSED[file] });
     res.status(201).json({ file, library: view(key) });
   });
@@ -256,6 +298,30 @@ export function libraryRoutes(app: Express, { library, ownerOf }: Deps): void {
   app.post('/api/library/search', (req, res) => {
     const key = owner(req, res);
     if (key) res.json({ hits: library.search(key, text((req.body || {}).q, 600), { limit: 8 }) });
+  });
+  /* Pages that are pictures. The picture is read and not kept. */
+  app.get('/api/library/:id/silent', (req, res) => {
+    const key = owner(req, res);
+    if (key) res.json({ pages: library.silentPages(key, String(req.params.id)) });
+  });
+  app.post('/api/library/:id/pages/:page/read', (req, res, next) => { if (owner(req, res)) next(); }, aiLimit, async (req, res) => {
+    const key = ownerOf(req)!, id = String(req.params.id), page = Number(req.params.page);
+    if (!library.silentPages(key, id).includes(page)) return void res.status(409).json({ error: 'This page has text already.' });
+    const jpeg = pictureIn(req, res);
+    const lines = jpeg && (await readingOf(res, jpeg, 'page'));
+    if (!lines) return;
+    // A page with nothing on it is not asked about again.
+    const file = library.setPage(key, id, page, linesText(lines), lines.length ? 'read' : 'checked');
+    if (!file || file === 'full') return void res.status(file ? 413 : 404).json({ error: file ? REFUSED.full : 'There is no such file.' });
+    res.json({ library: view(key) });
+  });
+  app.put('/api/library/:id/pages/:page', (req, res) => {
+    const key = owner(req, res);
+    if (!key) return;
+    const said = (req.body as { text?: unknown } | undefined)?.text;
+    const file = typeof said === 'string' ? library.setPage(key, String(req.params.id), Number(req.params.page), said, 'checked') : null;
+    if (!file || file === 'full') return void res.status(file ? 413 : 404).json({ error: file ? REFUSED.full : 'There is no such file.' });
+    res.json({ library: view(key) });
   });
   app.get('/api/library/:id/pages/:page', (req, res) => {
     const key = owner(req, res);
