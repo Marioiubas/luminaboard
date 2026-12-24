@@ -45,3 +45,6 @@ export const tex = (x: number, y: number, latex: string, fontSize = 30, color = 
   ({ id: id(), kind: 'math', x, y, latex, color, fontSize, createdAt: Date.now() });
 export const shape = (shapeType: 'line' | 'arrow' | 'rect' | 'ellipse', x1: number, y1: number, x2: number, y2: number, color = INK, fillColor?: string, width = 3): BoardElement =>
   ({ id: id(), kind: 'shape', shapeType, x1, y1, x2, y2, color, width, ...(fillColor ? { fillColor } : {}), createdAt: Date.now() });
+/** The graph of a function, drawn as one line of the pen. X and Y turn its numbers into places on the board. */
+export const curve = (f: (x: number) => number, from: number, to: number, X: (x: number) => number, Y: (y: number) => number, color: string): BoardElement =>
+  ({ id: id(), kind: 'stroke', tool: 'pen', points: Array.from({ length: 49 }, (_, i) => { const x = from + ((to - from) * i) / 48; return { x: X(x), y: Y(f(x)) }; }), color, width: 5, opacity: 1, createdAt: Date.now() });

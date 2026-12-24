@@ -1,4 +1,4 @@
-export const LESSON_TITLES: Record<string, string> = { collisions: 'Κρούσεις' };
+export const LESSON_TITLES: Record<string, string> = { collisions: 'Κρούσεις', derivative: 'Η έννοια της παραγώγου', equilibrium: 'Θέση χημικής ισορροπίας' };
 
 /** What the teacher's screen knows of a lesson that is ready to teach. */
 export interface ReadyLessonInfo {

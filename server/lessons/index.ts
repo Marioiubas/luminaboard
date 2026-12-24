@@ -5,9 +5,11 @@ import type { BoardPage, QuizArtifact, QuizQuestion, QuizSubmission } from '../.
 import type { Allowed } from '../exam/allowed';
 import { choice, idOf, Rand, type MadeQuestion } from '../exam/kit';
 import { COLLISIONS } from './collisions';
+import { DERIVATIVE } from './derivative';
+import { EQUILIBRIUM } from './equilibrium';
 import type { Lesson, LessonPart, LessonQuestion } from './types';
 
-export const LESSONS: Lesson[] = [COLLISIONS];
+export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM];
 export const lessonById = (id: unknown): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const lessonsOf = (subjectId: string): Lesson[] => LESSONS.filter((l) => l.subjectIds.includes(subjectId));
 /** A lesson's question as every other question of ours, so that a teacher can read it and hold it back. */

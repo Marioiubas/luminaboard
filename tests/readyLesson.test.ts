@@ -14,6 +14,9 @@ import { examSections, makePaper } from '../server/exam/paper';
 import { reviewDesk, reviewPaper } from '../server/exam/reviewDesk';
 import { actOnPlan, cleanPlan } from '../server/lessonPlan';
 import { crash, EXAMPLE, RUNS } from '../server/lessons/collisions';
+import { CORNER, SLOPES } from '../server/lessons/derivative';
+import { EXAMPLE as FLASK, mixture, STATES } from '../server/lessons/equilibrium';
+import { nitrogenQ, slope } from '../shared/lab/models';
 import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
 import { roomForStudents, studentSafeMessage } from '../server/studentView';
 
@@ -38,7 +41,7 @@ test('each lesson fits its time, its sections exist and its experiment is ours',
 });
 
 test('everything drawn is on the board, and each element has its own id', () => {
-  const xy = (e: BoardElement): number[][] => (e.kind === 'shape' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.kind === 'text' || e.kind === 'math' ? [[e.x, e.y]] : []);
+  const xy = (e: BoardElement): number[][] => (e.kind === 'shape' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.kind === 'text' || e.kind === 'math' ? [[e.x, e.y]] : e.kind === 'stroke' ? e.points.map((p) => [p.x, p.y]) : []);
   for (const [, { pages }] of every) {
     const ids = pages.flatMap((p) => p.elements.map((e) => e.id));
     assert.equal(new Set(ids).size, ids.length);
@@ -63,6 +66,41 @@ test('collisions: the answers are what the experiment gives', () => {
   assert.match(right['lesson-collisions-4'], /^0 και 6 m\/s$/);
   assert.match(right['lesson-collisions-5'], /^8 m\/s$/);
   assert.match(right['lesson-collisions-6'], /2 m\/s και χάνονται 3 J/);
+});
+
+const rightOf = (id: string) => Object.fromEntries(questionsOf(lessonById(id)!).map((q) => [q.id, q.options[0]]));
+
+test('derivative: the slopes the class sees, and the answers', () => {
+  SLOPES.forEach((s) => near(Math.round(s.m * 1e9) / 1e9, 2 + s.h));
+  assert.deepEqual(CORNER.map((s) => s.m), [1, -1]);
+  assert.ok(Number.isNaN(slope(Math.abs, 0)));
+  assert.ok(Math.abs(slope((x) => x * x, 3) - 6) < 1e-6 && Math.abs(slope((x) => x * x, -1) + 2) < 1e-6);
+  const right = rightOf('derivative'), f = (x: number) => x * x + 1;
+  assert.equal(right['lesson-derivative-1'], String((9 - 1) / (3 - 1)));
+  assert.equal(right['lesson-derivative-4'], String((f(2) - f(0)) / 2));
+  assert.match(right['lesson-derivative-5'], /^6,/);
+});
+
+test('equilibrium: each change goes where the lesson says, and never all the way back', () => {
+  const [start, half, hot, more] = STATES.map((s) => mixture(s.v));
+  // Half the volume: fewer moles of NO₂, yet more of it in each litre.
+  assert.ok(half.no2 < start.no2 && half.no2 / 5 > start.no2 / 10);
+  assert.ok(hot.no2 > start.no2 && hot.k > start.k);
+  // A mole was added: more than before, less than right after.
+  assert.ok(more.no2 > start.no2 && more.no2 < start.no2 + 1);
+  assert.ok(half.k === start.k && more.k === start.k);
+  near(nitrogenQ(FLASK.n2o4, FLASK.no2, FLASK.V), 0.1); near(nitrogenQ(FLASK.n2o4, FLASK.no2, FLASK.after), 0.2);
+});
+
+test('every idea is asked twice, and the right answers are not always in the same place', () => {
+  for (const [l, { plan }] of every) {
+    const [first, last] = l.parts.filter((p) => p.quiz).map((p) => p.quiz!.questions);
+    assert.deepEqual(first.map((q) => q.pair), last.map((q) => q.pair));
+    for (const q of questionsOf(l)) assert.equal(new Set(q.options).size, 4, q.id);
+    const quizzes = [1, 2, 3, 4].flatMap((i) => { const p = openLesson(l, `class-${i}`).plan; return l.parts.flatMap((x) => lessonQuiz(p, x.key, null)?.questions ?? []); });
+    assert.ok(new Set(quizzes.map((q) => q.correctIndex)).size === 4, l.id);
+    assert.ok(plan.parts.length);
+  }
 });
 
 test('the notes and settings of a part come from the server, whatever a browser sends', () => {

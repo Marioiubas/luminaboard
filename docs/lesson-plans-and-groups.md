@@ -35,6 +35,16 @@ In the same window. A lesson that is written from start to finish: slides, predi
 - The questions have permanent ids and are in the subject's list for its readers (`question-review.md`). One that a reader calls wrong is not given. The card says whether a teacher has approved them; **none has so far, and no class has been taught with the lesson**.
 - A plan sent by a browser never brings its own notes: these are filled in from `server/lessons/` each time.
 
+Written so far (nobody has taught with them yet):
+
+| Lesson | Section | Experiment | The three ideas asked before and after |
+|---|---|---|---|
+| Κρούσεις | Φυσική Γ΄ 5.2–5.3 | collision | see `collisions.ts` |
+| Η έννοια της παραγώγου | Μαθηματικά Γ΄ 2.1 | secant and tangent | slope of a secant; the limit is not «0/0»; continuous but with no derivative |
+| Θέση χημικής ισορροπίας | Χημεία Γ΄ 4.2 | N₂O₄ ⇌ 2NO₂ | volume; temperature; the shift never undoes the whole change |
+
+The list in a classroom starts with the lessons of its own subject. The worked example of the chemistry lesson uses Kc (4.3) and is optional, for classes that have been taught it.
+
 To add a lesson: a file like `collisions.ts`, one line in `server/lessons/index.ts`, its title in `shared/lesson/ready.ts`. `tests/readyLesson.test.ts` checks time, sections, ids and that everything drawn is on the board; add a check of its numbers.
 
 ## The groups («Ομάδες»)
