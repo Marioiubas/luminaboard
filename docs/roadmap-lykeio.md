@@ -80,7 +80,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **41 Handwriting and scans** ✓ (`docs/handwriting-and-scans.md`) | reading photographed work and scanned pages, always confirmed by a person | how well it reads real students' writing is not measured: real samples, with permission |
 | **42 Teachers read it** (the app's part ✓, `docs/question-review.md`) | every question of a subject by private link; the teacher answers before seeing our answer; approval belongs to the exact words; two teachers counted apart; papers from questions both approved | **two teachers per subject: nobody has read anything yet** |
 | **43 Heavy use** ✓ (`docs/exam-studio.md`, A whole school at once) | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
-| **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
+| **44 Pilot** (the app's part ✓, [how it works](pilot.md)) | a few φροντιστήρια, with measures agreed in advance. The schools, the consent of parents and the lawyer's reading need people | 42 and 43 |
 
 ## The review of 24 December 2026
 

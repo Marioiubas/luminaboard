@@ -216,7 +216,7 @@ export const CircuitBuilderLab: React.FC<LabProps> = (props) => {
                   <Slider label={tr('Internal resistance r')} value={now.r ?? 0} min={0} max={5} step={0.1} unit="Ω" onChange={(r) => patch({ r })} />
                 </>
               )}
-              {now.kind === 'switch' && <Check label={tr('Closed')} value={!now.open} onChange={(on) => patch({ open: !on })} />}
+              {now.kind === 'switch' && <Check label={tr('Switch closed')} value={!now.open} onChange={(on) => patch({ open: !on })} />}
               <div className="flex gap-1.5">
                 {now.kind === 'battery' && <LabButton className="flex-1" onClick={() => patch({ a: now.b, b: now.a })}><RotateCw className="h-3.5 w-3.5" />{tr('Turn round')}</LabButton>}
                 <LabButton className="flex-1" onClick={() => { save(parts.filter((p) => p !== now)); setPicked(null); }}><Trash2 className="h-3.5 w-3.5" />{tr('Remove')}</LabButton>

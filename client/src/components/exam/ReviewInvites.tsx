@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Copy, Lock, LockOpen, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Lock, LockOpen, Trash2 } from 'lucide-react';
 import type { ReviewInvite, ReviewNote, ReviewOverview } from '@shared/exam/review';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
-import { AuthModal } from '../AuthModal';
 import { MAIN, SIDE, api } from './examApi';
+import { CopyButton, useOwned } from './ownerPage';
 import { sectionName } from './ReviewPage';
 import { examSubjectName } from './subjects';
 
@@ -13,47 +13,17 @@ const linkOf = (i: ReviewInvite) => `${window.location.origin}/?view=review&s=${
 
 const letter = (i: ReviewInvite) => tr('Hello. We would like your opinion on the questions of LuminaBoard for {subject}. For each one you answer it yourself, see our answer, and say whether it is right or what is wrong. You need no account, and you can stop and go on whenever you like, also from a phone. Your name is not shown anywhere. The link is only for you: {link}', { subject: examSubjectName(i.subjectId), link: linkOf(i) });
 
-const CopyButton: React.FC<{ text: string; label: string; mark: string }> = ({ text, label, mark }) => {
-  const [said, setSaid] = useState<'copied' | 'no' | null>(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setSaid('copied');
-    } catch {
-      setSaid('no');
-    }
-    window.setTimeout(() => setSaid(null), 4000);
-  };
-  return <button type="button" data-copy={mark} onClick={() => void copy()} className={`${SIDE} !h-10`}><Copy className="h-4 w-4" /><span role="status">{said === 'copied' ? tr('Copied') : said === 'no' ? tr('It can’t be copied here. Select it by hand.') : label}</span></button>;
-};
-
 /** Remarks as plain text, to be sent to whoever corrects the questions. */
 const asText = (notes: ReviewNote[]): string => notes.map((n) => `${examSubjectName(n.subjectId)} · ${sectionName(n.subjectId, n.ref)} · ${n.id}\n${n.about}\n→ ${n.note}`).join('\n\n');
 
 /** The owner of the site invites teachers and sees what they said. */
 export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => string }> = ({ onBack, day }) => {
-  const [all, setAll] = useState<ReviewOverview | null>(null);
-  const [stop, setStop] = useState<{ status: number; error: string } | null>(null);
-  const [account, setAccount] = useState<string | null>(null);
-  const [signIn, setSignIn] = useState(false);
+  const { all, load, stopped } = useOwned<ReviewOverview>('/api/review');
   const [subjectId, setSubjectId] = useState('');
   const [who, setWho] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setStop(null);
-    try {
-      const res = await fetch('/api/review', { credentials: 'include' });
-      const data = (await res.json().catch(() => ({}))) as ReviewOverview & { error?: string; account?: string };
-      if (res.ok) return setAll(data);
-      setAccount(data.account ?? null);
-      setStop({ status: res.status, error: data.error || tr('Something went wrong. Try again.') });
-    } catch {
-      setStop({ status: 0, error: tr('No connection. Try again.') });
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
   const act = async (url: string, body: unknown, method: string) => {
     setBusy(true);
     const r = await api<{ invite?: ReviewInvite }>(url, body, {}, method);
@@ -93,21 +63,7 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
         </div>
       </header>
       <main className="mx-auto max-w-3xl space-y-6 px-3 py-5 sm:px-4">
-        {!all && !stop && <p className="text-sm text-slate-600">{tr('Loading…')}</p>}
-        {stop && (
-          <div className="space-y-3 text-sm" data-stop={stop.status}>
-            <p role="alert">{stop.error}</p>
-            {stop.status === 401 && <button type="button" onClick={() => setSignIn(true)} className={MAIN}>{tr('Sign In')}</button>}
-            {stop.status === 0 && <button type="button" onClick={() => void load()} className={SIDE}>{tr('Try again')}</button>}
-            {account && (
-              <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" data-setup>
-                <p>{tr('No account is the owner yet. If the site is yours, add this variable to the server (on Render: Environment) and open this page again:')}</p>
-                <p className="flex flex-wrap items-center gap-2"><code className="break-all rounded bg-slate-100 px-2 py-1 font-mono text-[13px]">OWNER_ACCOUNT={account}</code></p>
-                <CopyButton text={account} label={tr('Copy the value')} mark="account" />
-              </div>
-            )}
-          </div>
-        )}
+        {stopped}
         {all && (
           <>
             <form onSubmit={(e) => void invite(e)} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -148,7 +104,7 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
                 <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
                   {all.invites.map((i) => (
                     <li key={i.id} className="space-y-2.5 px-4 py-4 text-sm" data-invitation={i.subjectId}>
-                      <p><b>{i.who}</b> · {examSubjectName(i.subjectId)}{!i.open && <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">{tr('Closed')}</span>}</p>
+                      <p><b>{i.who}</b> · {examSubjectName(i.subjectId)}{!i.open && <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">{tr('The link is closed')}</span>}</p>
                       <p className="text-slate-700" data-progress>{i.lastAt ? `${tn(i.ok, '{n} question approved', '{n} questions approved')}, ${tn(i.fix, '{n} with a remark', '{n} with remarks')}. ${tr('Last time: {day}.', { day: day(i.lastAt) })}` : tr('Has not begun yet.')}</p>
                       {i.me && <p className="text-slate-700" data-reader>{tr('Specialty: {field}.', { field: i.me.field })} {i.solved > 0 && tr('Answered {n} before seeing our answer, {other} of them otherwise than we do.', { n: String(i.solved), other: String(i.other) })}</p>}
                       <p className="break-all rounded-lg bg-slate-50 px-2.5 py-2 font-mono text-xs text-slate-700" data-link>{linkOf(i)}</p>
@@ -174,7 +130,6 @@ export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => 
           </>
         )}
       </main>
-      <AuthModal isOpen={signIn} onClose={() => setSignIn(false)} onSuccess={() => { setSignIn(false); void load(); }} />
     </div>
   );
 };

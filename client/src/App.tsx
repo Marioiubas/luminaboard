@@ -15,6 +15,7 @@ const PublicRecapPage = lazyScreen(() => import('./components/PublicRecapPage').
 const StudentStudyLabView = lazyScreen(() => import('./components/StudentStudyLabView').then((m) => ({ default: m.StudentStudyLabView })));
 const StudentView = lazyScreen(() => import('./components/StudentView').then((m) => ({ default: m.StudentView })));
 const ExamPage = lazyScreen(() => import('./components/exam/ExamPage').then((m) => ({ default: m.ExamPage })));
+const PilotPage = lazyScreen(() => import('./components/pilot/PilotPage').then((m) => ({ default: m.PilotPage })));
 const ReviewPage = lazyScreen(() => import('./components/exam/ReviewPage').then((m) => ({ default: m.ReviewPage })));
 const CoveragePage = lazyScreen(() => import('./components/exam/CoveragePage').then((m) => ({ default: m.CoveragePage })));
 const TutorPage = lazyScreen(() => import('./components/tutor/TutorPage').then((m) => ({ default: m.TutorPage })));
@@ -30,7 +31,7 @@ interface RouteState {
   courseCode: string;
   studentName: string;
   teacherToken?: string;
-  view?: 'recap' | 'homework' | 'study' | 'lab' | 'exam' | 'tutor' | 'coverage' | 'review' | 'class-exam' | 'marking' | 'verify-email';
+  view?: 'recap' | 'homework' | 'study' | 'lab' | 'exam' | 'tutor' | 'coverage' | 'review' | 'pilot' | 'class-exam' | 'marking' | 'verify-email';
   viewId?: string;
   /** The share token in a recap or homework link (`&s=`). */
   shareToken?: string;
@@ -62,6 +63,7 @@ function readRouteFromUrl(): RouteState {
   }
 
   if (viewParam === 'tutor') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'tutor' };
+  if (viewParam === 'pilot') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'pilot', shareToken: (params.get('s') || '').trim() || undefined };
   if (viewParam === 'review') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'review', shareToken: (params.get('s') || '').trim() || undefined };
   if (viewParam === 'coverage') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'coverage', viewId: viewId || undefined };
   if (viewParam === 'exam') return { role: null, roomCode: '', courseCode: '', studentName: name, view: 'exam', viewId: viewId || undefined };
@@ -139,6 +141,7 @@ function Screens() {
   if (route.view === 'tutor') return <TutorPage onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
 
   if (route.view === 'coverage') return <CoveragePage id={route.viewId} onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '' }, '/?tab=books')} />;
+  if (route.view === 'pilot') return <PilotPage link={route.shareToken} onBack={goHome} />;
   if (route.view === 'review') return <ReviewPage link={route.shareToken} onBack={() => navigate({ role: null, roomCode: '', courseCode: '', studentName: '', view: 'coverage' }, '/?view=coverage')} />;
   if (route.view === 'class-exam') return <ClassExamPage id={route.viewId || ''} shareToken={route.shareToken || ''} onBack={goHome} />;
   if (route.view === 'marking') return <MarkingPage id={route.viewId || ''} link={route.shareToken || ''} />;

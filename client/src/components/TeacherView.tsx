@@ -97,6 +97,7 @@ import { JoinRoomModal } from './JoinRoomModal';
 
 const ClassExamsModal = React.lazy(() => import('./exam/ClassExamsModal'));
 const LessonPlanModal = React.lazy(() => import('./plan/LessonPlanModal'));
+const PilotReport = React.lazy(() => import('./pilot/PilotReport'));
 const GroupsModal = React.lazy(() => import('./groups/GroupsModal'));
 const LibraryModal = React.lazy(() => import('./library/LibraryModal'));
 
@@ -182,6 +183,7 @@ import {
   Unlock,
   Users,
   Sigma,
+  ClipboardCheck,
   ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
@@ -191,6 +193,7 @@ import { lookupName } from '../utils/lookupNames';
 import { putGroupsOnBoard } from './groups/board';
 import { PlanStrip } from './plan/PlanStrip';
 import { planByVoice } from './plan/voice';
+import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
 
@@ -455,6 +458,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showMemory, setShowMemory] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  const [pilot] = useState(pilotLink);
+  const [reporting, setReporting] = useState(false);
   const [groupsFor, setGroupsFor] = useState<GroupsWish | null>(null);
   const closeMemory = useCallback(() => setShowMemory(false), []);
   useEffect(() => {
@@ -3547,6 +3552,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <ListChecks className="w-4 h-4 text-indigo-600" />
                   {tr('Lesson plan')}
                 </button>
+                {pilot && (
+                  <button
+                    type="button"
+                    data-report-lesson
+                    onClick={() => {
+                      setOpenHeaderMenu(null);
+                      setReporting(true);
+                    }}
+                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  >
+                    <ClipboardCheck className="w-4 h-4 text-indigo-600" />
+                    {tr('Report this lesson')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -4716,6 +4735,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       {showPlan && (
         <React.Suspense fallback={null}>
           <LessonPlanModal room={roomState} send={send} onClose={() => setShowPlan(false)} />
+        </React.Suspense>
+      )}
+
+      {reporting && pilot && (
+        <React.Suspense fallback={null}>
+          <PilotReport roomCode={roomCode} pilot={pilot} onClose={() => setReporting(false)} />
         </React.Suspense>
       )}
 

@@ -25,6 +25,16 @@ const line = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s
 const owners = (): string[] => (process.env.OWNER_ACCOUNT ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 export const isSiteOwner = (userId: string | undefined | null): boolean => Boolean(userId && owners().includes(userId));
 
+/** False when it has answered already. */
+export const asOwner = (req: Request, res: Response, refusal = 'Only the owner of the site can invite teachers.'): boolean => {
+  const user = (req as RequestWithAuth).authUser;
+  if (isSiteOwner(user?.id)) return true;
+  // The first time nobody is the owner yet: the page says what to write on the server, and only somebody who can write there gets further.
+  if (!user) res.status(401).json({ error: 'Sign in first.' });
+  else res.status(403).json({ error: refusal, ...(owners().length ? {} : { account: user.id }) });
+  return false;
+};
+
 const subjects = () => coverage().subjects;
 const told = (m: MarkRow): ReviewMark => ({ verdict: m.verdict, ...(m.note ? { note: m.note } : {}), at: m.at, ...(m.solved ? { solved: m.solved } : {}) });
 
@@ -84,14 +94,6 @@ function compared(desk: Desk, id: string, n: number, no: number, said: unknown):
 
 export function reviewRoutes(app: Express, { store, sameSecret, shareTokenFrom, receipts }: Deps): void {
   /* The owner: who is invited, and what they said. */
-  const asOwner = (req: Request, res: Response): boolean => {
-    const user = (req as RequestWithAuth).authUser;
-    if (isSiteOwner(user?.id)) return true;
-    // The first time nobody is the owner yet: the page says what to write on the server, and only somebody who can write there gets further.
-    if (!user) res.status(401).json({ error: 'Sign in first.' });
-    else res.status(403).json({ error: 'Only the owner of the site can invite teachers.', ...(owners().length ? {} : { account: user.id }) });
-    return false;
-  };
   const shown = async (i: InviteRow): Promise<ReviewInvite> => {
     const marks = store.marksOf(i.id), desk = await reviewDesk(i.subjectId);
     const live = await standing(desk, marks);

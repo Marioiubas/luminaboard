@@ -55,6 +55,15 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* On paper the height of the screen only adds an empty last page. */
+  @media print {
+    html,
+    body,
+    #root {
+      height: auto;
+    }
+  }
+
   input[type='checkbox'],
   input[type='radio'] {
     accent-color: var(--accent-primary);

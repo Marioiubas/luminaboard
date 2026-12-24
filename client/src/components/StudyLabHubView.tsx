@@ -162,7 +162,7 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
               </span>
               <div>
                 <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.totalMasteredGaps}{' '}{t('Closed')}
+                  {masteryStats.totalMasteredGaps}{' '}{t('Covered')}
                 </div>
                 <div className="text-[11px] font-medium text-emerald-800">{t('Gaps mastered')}</div>
               </div>
