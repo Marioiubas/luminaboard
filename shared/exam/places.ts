@@ -327,6 +327,21 @@ const GREEK_B: typeof GREEK_A = {
   rules: ['Τα γραμματικά και συντακτικά φαινόμενα που περιλαμβάνονται στην εξεταστέα ύλη του μαθήματος της Αρχαίας Ελληνικής Γλώσσας και Γραμματείας της Α΄ τάξης Ημερήσιου και Εσπερινού Γενικού Λυκείου.', 'Αδίδακτο κείμενο: γραμματική και συντακτικό', '2374', 'Αδίδακτο κείμενο'],
 };
 export const GREEK_B_ORDER: string[] = Object.keys(GREEK_B).map((k) => `greekB/${k}`);
+/** Νεοελληνική Α΄: nine themes for the language and two units for literature, again without a book. */
+const LANGUAGE_A: typeof GREEK_A = {
+  language: ['Γλώσσα, γλωσσική ποικιλία, οπτική γωνία, δημιουργικότητα της γλώσσας', 'Γλώσσα, γλωσσική ποικιλία, οπτική γωνία, δημιουργικότητα της γλώσσας', '2370', 'Γλώσσα και γλωσσικές ποικιλίες'],
+  languages: ['Γλωσσομάθεια', 'Γλωσσομάθεια', '2370', 'Γλώσσα και γλωσσικές ποικιλίες'],
+  literacy: ['Αναλφαβητισμός', 'Αναλφαβητισμός', '2371', 'Θεματικοί Κύκλοι'],
+  dialogue: ['Διάλογος', 'Διάλογος', '2370', 'Ο λόγος'],
+  teens: ['Εφηβεία', 'Εφηβεία', '2371', 'Θεματικοί Κύκλοι'],
+  love: ['Αγάπη και έρωτας', 'Αγάπη και έρωτας', '2371', 'Θεματικοί Κύκλοι'],
+  dress: ['Ενδυμασία και μόδα', 'Ενδυμασία και μόδα', '2371', 'Θεματικοί Κύκλοι'],
+  ages: ['Γηρατειά και νεότητα', 'Γηρατειά και νεότητα', '2371', 'Θεματικοί Κύκλοι'],
+  laughter: ['Το κωμικό και η σημασία του γέλιου.', 'Το κωμικό και η σημασία του γέλιου', '2371', 'Θεματικοί Κύκλοι'],
+  genders: ['«Τα φύλα στη λογοτεχνία»', 'Τα φύλα στη λογοτεχνία', '2373', 'ΓΕΝΙΚΗ ΕΙΣΑΓΩΓΗ'],
+  poetry: ['«Παράδοση και μοντερνισμός στη νεοελληνική ποίηση»', 'Παράδοση και μοντερνισμός στη νεοελληνική ποίηση', '2373', 'Ν. ΑΘΗΝΑΪΚΗ ΣΧΟΛΗ: Ποίηση. Ο Δημοτικισμός'],
+};
+export const LANGUAGE_A_ORDER: string[] = Object.keys(LANGUAGE_A).map((k) => `languageA/${k}`);
 /** Νεοελληνική Β΄: the decision names eight themes and no book; the school book has them in two of its chapters. */
 const LANGUAGE_B: typeof GREEK_A = {
   information: ['Πληροφόρηση', 'Πληροφόρηση', '2376', 'Η είδηση'],
@@ -339,7 +354,7 @@ const LANGUAGE_B: typeof GREEK_A = {
   racism: ['Φυλετικός και κοινωνικός ρατσισμός', 'Φυλετικός και κοινωνικός ρατσισμός', '2376', 'Βιογραφικά είδη'],
 };
 export const LANGUAGE_B_ORDER: string[] = Object.keys(LANGUAGE_B).map((k) => `languageB/${k}`);
-const NAMED: Record<string, typeof GREEK_A> = { greekA: GREEK_A, greekB: GREEK_B, languageB: LANGUAGE_B };
+const NAMED: Record<string, typeof GREEK_A> = { greekA: GREEK_A, greekB: GREEK_B, languageA: LANGUAGE_A, languageB: LANGUAGE_B };
 /** Whether a part of the decision is the one a place names: a chapter by its number, or words of its heading. */
 export const isWithin = (p: { chapter?: string; heading: string }, within: string): boolean => !!p.chapter?.startsWith(`${within} :`) || p.heading.includes(`${within}:`);
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */

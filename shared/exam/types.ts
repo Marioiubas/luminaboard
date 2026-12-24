@@ -140,6 +140,6 @@ export interface ExamResult {
 }
 
 /** Subjects with questions the app can work out (server/exam). One exam can be listed under two books. */
-export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'B-2053'];
+export const EXAM_SUBJECTS = ['C-2355', 'C-2356', 'C-2358', 'C-2357', 'C-2086', 'C-2079', 'C-2360', 'C-2359', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'A-2029', 'B-2053'];
 /** Where Lumina may write remarks on a typed text: Νεοελληνική Γλώσσα και Λογοτεχνία, which is marked by criteria. */
-export const REMARKS_IN = ['C-2074', 'B-2053'];
+export const REMARKS_IN = ['C-2074', 'A-2029', 'B-2053'];

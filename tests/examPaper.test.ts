@@ -9,11 +9,11 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'B-2053'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'A-2029', 'B-2053'];
 /** The school subjects whose parts are not four of 25. */
-const OWN_MARKS: Record<string, number[]> = { 'B-5302': [20, 30, 30, 20], 'A-2019': [30, 30, 30, 10], 'B-2039': [50, 50], 'B-2053': [35, 30, 20, 15] };
+const OWN_MARKS: Record<string, number[]> = { 'B-5302': [20, 30, 30, 20], 'A-2019': [30, 30, 30, 10], 'B-2039': [50, 50], 'A-2029': [35, 30, 20, 15], 'B-2053': [35, 30, 20, 15] };
 /** Three hours inside the school too. */
-const LONG = ['B-2053'];
+const LONG = ['A-2029', 'B-2053'];
 const SCIENCE = ['A-2032', 'B-2056', 'A-2033', 'B-2040'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
@@ -89,7 +89,7 @@ test('every paper has the official form: four parts of 25, or as its form says, 
   assert.deepEqual(items('C-2064', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2064', 'Β'), [6, 5, 7, 7]);
   // Five closed questions for 10 marks and one proof for 15; in the sciences five closed ones of 5, then 12 and 13: ΥΑ 102474/Δ2/2021.
-  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), SCIENCE.includes(s) ? [5, 5, 5, 5, 5] : s === 'B-2039' ? [5, 5, 10, 10, 10, 5, 5] : s === 'B-2053' ? [10, 10, 15] : OWN_MARKS[s] ? [OWN_MARKS[s][0]] : [10, 15], s);
+  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), SCIENCE.includes(s) ? [5, 5, 5, 5, 5] : s === 'B-2039' ? [5, 5, 10, 10, 10, 5, 5] : LONG.includes(s) ? [10, 10, 15] : OWN_MARKS[s] ? [OWN_MARKS[s][0]] : [10, 15], s);
   for (const s of SCIENCE) assert.deepEqual(makePaper(s, 3, '2')!.view.questions[0].items.map((i) => i.marks), [4, 8, 4, 9], s);
 });
 
@@ -220,7 +220,7 @@ test('the same number gives the same paper; a part alone is the part in the whol
   }
   // Different numbers give different papers, not three of them in turn.
   for (const s of SUBJECTS) assert.ok(new Set(Array.from({ length: 40 }, (_, i) => makePaper(s, i + 1)!.view.rev)).size === 40);
-  assert.equal(makePaper('A-2029', 1), null, 'no questions for this subject');
+  assert.equal(makePaper('A-2026', 1), null, 'the exam is listed under its first book, A-2029');
   assert.equal(makePaper('B-2049', 1, 'Β'), null, 'its parts are 1 to 4');
   assert.equal(makePaper('C-2355', 1, '2'), null);
   assert.equal(makePaper('C-2355', 0), null);

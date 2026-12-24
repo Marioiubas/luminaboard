@@ -114,7 +114,9 @@ test('the papers inside the school: 100 marks, their time, and which parts come 
   assert.equal(examFormOf('A-2032')!.exam, 'school');
   assert.equal(examFormOf('C-2355')!.exam, 'national');
   assert.equal(examFormOf('C-2355')!.minutes, 180);
-  assert.equal(examPaperOf('A-2029'), undefined, 'its form is not in yet');
+  assert.equal(examPaperOf('X-1'), undefined);
+  // Every subject examined inside the school has its form.
+  for (const e of SYLLABUS.entries.filter((x) => decisionOf(x).exam === 'school')) for (const id of e.subjects) assert.ok(examPaperOf(id), `${e.name} ${id}`);
 });
 
 test('two markers, and a third when they are more than 12 apart', () => {
