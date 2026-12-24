@@ -94,7 +94,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
               <h3 className="text-base font-extrabold text-slate-900 leading-tight">{artifact.title}</h3>
               <div className="flex items-center gap-2 mt-0.5 text-[11px] font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold">
-                  <Sparkles className="w-3 h-3" /> {artifact.providerUsed}
+                  <Sparkles className="w-3 h-3" /> {artifact.providerUsed === 'lesson' ? t('Ready lesson') : artifact.providerUsed}
                 </span>
                 {role === 'student' && isLiveActive && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">

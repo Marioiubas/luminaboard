@@ -1,0 +1,16 @@
+export const LESSON_TITLES: Record<string, string> = { collisions: 'Κρούσεις' };
+
+/** What the teacher's screen knows of a lesson that is ready to teach. */
+export interface ReadyLessonInfo {
+  id: string;
+  title: string;
+  subjectId: string;
+  minutes: number;
+  goals: string[];
+  needs: string[];
+  parts: Array<{ title: string; minutes: number; optional: boolean; say: string[] }>;
+  /** A teacher of the subject has approved its questions; two of them, each on their own. */
+  read?: 0 | 1 | 2;
+}
+/** For each idea asked before and after the teaching: of the students who answered both, how many were right. */
+export interface LessonChange { ideas: Array<{ name: string; students: number; before: number; after: number }> }

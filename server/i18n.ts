@@ -251,6 +251,9 @@ const EL_EXACT: Record<string, string> = {
   'Write at least a few words.': 'Γράψτε τουλάχιστον λίγες λέξεις.',
   'That note could not be saved.': 'Η σημείωση δεν αποθηκεύτηκε.',
   'That note is already gone.': 'Η σημείωση έχει ήδη διαγραφεί.',
+  'The questions of this part are being corrected, so they are not given now.': 'Οι ερωτήσεις αυτού του μέρους διορθώνονται, γι’ αυτό δεν δίνονται τώρα.',
+  'Could not give the questions. Try again.': 'Δεν δόθηκαν οι ερωτήσεις. Δοκιμάστε ξανά.',
+  'Only the teacher of this classroom can do this.': 'Αυτό μπορεί να το κάνει μόνο ο εκπαιδευτικός της τάξης.',
   'Only the teacher who owns this classroom can save it to school memory.':
     'Μόνο ο καθηγητής της τάξης μπορεί να την αποθηκεύσει στη μνήμη του σχολείου.',
   'Demo lessons aren’t saved to school memory.': 'Τα δοκιμαστικά μαθήματα δεν αποθηκεύονται στη μνήμη του σχολείου.',

@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { circuit, collide, idealGas, incline, oscillator, projectile, refraction, waves } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
-import { Ans, Arrow, Bars, C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, useClock, useFrames, useLab, type LabProps, ft } from './kit';
+import { Ans, Arrow, Bars, C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, useClock, useAnswer, useFrames, useLab, type LabProps, ft } from './kit';
 
 const W = 640;
 
@@ -360,6 +360,7 @@ export const GasLab: React.FC<LabProps> = (props) => {
 export const CollisionLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { m1: 2, m2: 1, u1: 4, u2: -1, e: 1, playing: false, t: 0 });
   const r = collide(v.m1, v.u1, v.m2, v.u2, v.e);
+  const answer = useAnswer();
   const meet = v.u1 > v.u2;
   const clock = useClock(v, set, { max: 4 });
   const H = 360;
@@ -378,7 +379,7 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
     <g>
       <rect x={x - s / 2} y={track - s} width={s} height={s} rx={6} fill={soft} stroke={color} strokeWidth={2.5} />
       <text x={x} y={track - s / 2} {...ft(13)} fontWeight={700} fill={color} textAnchor="middle" dominantBaseline="central">{num(m, 1)} kg</text>
-      <Arrow x={x} y={track - s - 14} dx={vel * 16} dy={0} color={color} label={`${num(vel, 1)}`} shift={[0, -13]} />
+      <Arrow x={x} y={track - s - 14} dx={vel * 16} dy={0} color={color} label={hit ? answer(num(vel, 1)) : num(vel, 1)} shift={[0, -13]} />
     </g>
   );
   const pMax = Math.max(1, ...[v.m1 * v.u1, v.m2 * v.u2, v.m1 * r.v1, v.m2 * r.v2, r.momentum].map(Math.abs)) * 1.25;

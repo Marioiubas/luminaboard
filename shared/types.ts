@@ -282,6 +282,8 @@ export interface QuizArtifact {
   sourceSummary: string;
   questions: QuizQuestion[];
   revealed: boolean;
+  /** Asked before the teaching: a student's score is not shown until the answers are. */
+  guess?: boolean;
 }
 
 export interface DashboardKpi {
@@ -1320,6 +1322,10 @@ export type ClientWSMessage =
   /** Lesson plan, teacher only: a first one from what is known, the edited one, what happens in the lesson. */
   | { type: 'plan:make'; topic?: string; minutes?: number }
   | { type: 'plan:set'; plan: LessonPlan }
+  /** Put a lesson that is ready to teach on the board, with its plan. */
+  | { type: 'lesson:open'; id: string }
+  /** Give the class the questions of a part of it. */
+  | { type: 'lesson:quiz'; part: string }
   | { type: 'plan:act'; act: 'start' | 'next' | 'back' | 'part' | 'end' | 'stop' | 'clear'; endsAt?: number; part?: string }
   | {
       /** Teacher only: a short message shown as a banner on every student's screen. */
@@ -1369,10 +1375,13 @@ export type ServerWSMessage =
       upTo: number;
       refused?: Array<{ seq: number; error: OpRefusal }>;
     }
+  /** There is no class to show: it takes the place of the whole screen. */
   | {
       type: 'room:error';
       message: string;
     }
+  /** One thing was not done; the lesson goes on. */
+  | { type: 'room:notice'; message: string }
   | {
       type: 'presence:update';
       teacherConnected: boolean;

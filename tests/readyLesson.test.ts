@@ -1,0 +1,137 @@
+/** Phase 45: a lesson ready to teach. Its numbers, its questions, what reaches students, what changed. */
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import type { BoardElement, QuizArtifact, QuizSubmission, RoomState } from '../shared/types';
+import { BOARD_HEIGHT, BOARD_WIDTH } from '../shared/types';
+import { labById } from '../shared/lab/catalog';
+import { sanitizeSyncState } from '../shared/lab/widget';
+import { LESSON_TITLES } from '../shared/lesson/ready';
+import { plannedMinutes } from '../shared/lesson/plan';
+import { gate } from '../server/exam/allowed';
+import { ReviewStore } from '../server/exam/reviewStore';
+import { examSections, makePaper } from '../server/exam/paper';
+import { reviewDesk, reviewPaper } from '../server/exam/reviewDesk';
+import { actOnPlan, cleanPlan } from '../server/lessonPlan';
+import { crash, EXAMPLE, RUNS } from '../server/lessons/collisions';
+import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
+import { roomForStudents, studentSafeMessage } from '../server/studentView';
+
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+const every = LESSONS.map((l) => [l, openLesson(l, 'plan-one')] as const);
+
+test('each lesson fits its time, its sections exist and its experiment is ours', () => {
+  for (const [l, { pages, plan }] of every) {
+    assert.equal(plannedMinutes(plan), l.minutes);
+    assert.ok(LESSON_TITLES[l.id], `${l.id} has a title for its readers`);
+    for (const s of l.subjectIds) for (const ref of [l.ref, ...questionsOf(l).map((q) => q.at)]) assert.ok(examSections(s).some((x) => x.ref === ref), `${ref} is in ${s}`);
+    for (const p of l.parts) {
+      assert.ok(p.say.length, `${p.key} tells the teacher what to do`);
+      if (p.lab) assert.ok(labById(p.lab));
+      for (const r of p.runs ?? []) assert.deepEqual(sanitizeSyncState(r.v), r.v);
+    }
+    assert.equal(new Set(l.parts.map((p) => p.key)).size, l.parts.length);
+    assert.equal(pages.length, l.parts.filter((p) => p.page).length);
+  }
+  const ids = LESSONS.flatMap(questionsOf).map((q) => q.id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('everything drawn is on the board, and each element has its own id', () => {
+  const xy = (e: BoardElement): number[][] => (e.kind === 'shape' ? [[e.x1, e.y1], [e.x2, e.y2]] : e.kind === 'text' || e.kind === 'math' ? [[e.x, e.y]] : []);
+  for (const [, { pages }] of every) {
+    const ids = pages.flatMap((p) => p.elements.map((e) => e.id));
+    assert.equal(new Set(ids).size, ids.length);
+    for (const p of pages) for (const e of p.elements) for (const [x, y] of xy(e)) assert.ok(x >= 0 && x < BOARD_WIDTH && y >= 0 && y < BOARD_HEIGHT - 20, `${p.title}: ${x}, ${y}`);
+  }
+});
+
+test('collisions: the answers are what the experiment gives', () => {
+  const [a, b, c, d] = RUNS.map((r) => crash(r.v));
+  near(a.v1, 0); near(a.v2, 4);
+  near(b.v1, 1); near(b.v2, 3);
+  near(c.v1, -2); near(c.v2, 2);
+  near(d.v1, 2); near(d.v2, 2); near(d.before, 8); near(d.after, 4);
+  for (const r of [a, b, c]) near(r.lost, 0);
+  const x = crash(EXAMPLE);
+  near(x.v1, 2); near(x.before, 36); near(x.after, 12); near(x.lost, 24);
+  // The questions after the lesson.
+  const like = crash({ m1: 1, m2: 1, u1: 6, u2: 0, e: 1 }), big = crash({ m1: 4, m2: 1, u1: 5, u2: 0, e: 1 }), stick = crash({ m1: 2, m2: 1, u1: 3, u2: 0, e: 0 });
+  near(like.v1, 0); near(like.v2, 6); near(big.v2, 8); near(stick.v1, 2); near(stick.before, 9); near(stick.after, 6);
+  const right = Object.fromEntries(questionsOf(lessonById('collisions')!).map((q) => [q.id, q.options[0]]));
+  assert.match(right['lesson-collisions-2'], /^3 m\/s$/);
+  assert.match(right['lesson-collisions-4'], /^0 και 6 m\/s$/);
+  assert.match(right['lesson-collisions-5'], /^8 m\/s$/);
+  assert.match(right['lesson-collisions-6'], /2 m\/s και χάνονται 3 J/);
+});
+
+test('the notes and settings of a part come from the server, whatever a browser sends', () => {
+  const { plan } = openLesson(LESSONS[0], 'plan-two');
+  const back = cleanPlan({ ...plan, source: { subjectId: 'X', ref: 'y' }, parts: plan.parts.map((p) => ({ ...p, say: ['<b>άλλο</b>'], runs: [], quiz: false })) })!;
+  assert.deepEqual(back.parts, plan.parts);
+  assert.deepEqual(back.source, plan.source);
+  // A lesson or part that does not exist adds nothing.
+  const odd = cleanPlan({ ...plan, ready: 'nothing' })!;
+  assert.ok(!odd.ready && !odd.source && odd.parts.every((p) => !p.say && !p.ready && !p.quiz));
+  const part = cleanPlan({ ...plan, parts: [{ ...plan.parts[0], ready: 'nothing' }] })!;
+  assert.ok(!part.parts[0].say && !part.parts[0].ready);
+  // It runs like any other plan and keeps what each part has.
+  const on = actOnPlan(plan, { type: 'plan:act', act: 'start' })!;
+  assert.deepEqual(on.parts, plan.parts);
+});
+
+test('opening it again uses the slides that are still there', () => {
+  const l = LESSONS[0], first = openLesson(l, 'plan-a'), gone = first.pages[0].id;
+  const again = openLesson(l, 'plan-b', first.plan, (id) => id !== gone);
+  assert.equal(again.pages.length, 1);
+  assert.deepEqual(again.plan.parts.slice(1).map((p) => p.page), first.plan.parts.slice(1).map((p) => p.page));
+  assert.notEqual(quizIdOf(again.plan.id, 'predict'), quizIdOf(first.plan.id, 'predict'));
+});
+
+test('students get the questions without answers, and never the plan', () => {
+  const { plan } = openLesson(LESSONS[0], 'plan-three');
+  const quiz = lessonQuiz(plan, 'predict', null)!;
+  assert.equal(quiz.questions.length, 3);
+  for (const q of quiz.questions) assert.equal(q.options[q.correctIndex], questionsOf(LESSONS[0]).find((x) => x.id === q.id)!.options[0]);
+  assert.deepEqual(lessonQuiz(plan, 'predict', null)!.questions, quiz.questions);
+  assert.ok(new Set(LESSONS[0].parts.flatMap((p) => lessonQuiz(plan, p.key, null)?.questions.map((q) => q.correctIndex) ?? [])).size > 1, 'the right answer is not always in the same place');
+  const room = { code: 'X', artifacts: [quiz], lessonPlan: plan, students: [], pages: [] } as unknown as RoomState;
+  const seen = JSON.stringify([roomForStudents(room, 'me'), studentSafeMessage({ type: 'ai:artifact_published', artifact: quiz, activeArtifactId: quiz.id }, room, 'me'), studentSafeMessage({ type: 'plan:updated', plan }, room, 'me')]);
+  for (const q of quiz.questions) assert.ok(!seen.includes(q.explanation));
+  assert.ok(!seen.includes(plan.parts[0].say![0]));
+  assert.equal(lessonQuiz(plan, 'explain', null), null);
+});
+
+test('a teacher can read its questions and hold one back', async () => {
+  const l = LESSONS[0], desk = await reviewDesk('C-2358');
+  const ids = desk.sections.find((s) => s.ref === `lesson:${l.id}`)!.ids;
+  assert.equal(ids.length, questionsOf(l).length);
+  const { plan } = openLesson(l, 'plan-four');
+  const paper = reviewPaper(desk, ids[0], 1, 1);
+  assert.ok(JSON.stringify(paper).includes(questionsOf(l)[0].ask.slice(0, 30)));
+  const store = new ReviewStore(new DatabaseSync(':memory:')), me = store.create('C-2358', 'Χ')!, g = gate(store, async () => new Set());
+  const wrong = (id: string) => store.mark(me, id, { verdict: 'fix', note: 'λάθος', ref: `lesson:${l.id}`, about: 'x', n: 1 });
+  wrong(ids[0]);
+  const rule = await g.given('C-2358');
+  assert.deepEqual(lessonQuiz(plan, 'predict', rule)!.questions.map((q) => q.id), ['lesson-collisions-2', 'lesson-collisions-3']);
+  ids.forEach(wrong);
+  const none = await g.given('C-2358');
+  assert.equal(lessonQuiz(plan, 'predict', none), null);
+  // Papers do not take from it.
+  for (let seed = 1; seed < 15; seed++) assert.ok(!JSON.stringify(makePaper('C-2358', seed)).includes('lesson-collisions'));
+});
+
+test('what changed counts those who answered both times, once each', () => {
+  const l = LESSONS[0], { plan } = openLesson(l, 'plan-five');
+  const before = lessonQuiz(plan, 'predict', null)!, after = lessonQuiz(plan, 'after', null)!;
+  const say = (quiz: QuizArtifact, who: string, right: boolean[]): QuizSubmission => ({ clientId: `c-${who}-${quiz.id}`, studentId: who, studentName: who, answers: quiz.questions.map((q, i) => (right[i] === undefined ? -1 : right[i] ? q.correctIndex : (q.correctIndex + 1) % 4)), score: 0, total: 3, submittedAt: 1 });
+  const subs: Record<string, QuizSubmission[]> = {
+    [before.id]: [say(before, 'α', [false, false, true]), say(before, 'β', [true, false]), say(before, 'γ', [true, true, true])],
+    [after.id]: [say(after, 'α', [true, false, true]), say(after, 'β', [true, true, true]), say(after, 'δ', [true, true, true])],
+  };
+  const get = (list: QuizArtifact[]) => lessonChange(plan, (id) => list.find((q) => q.id === id), (id) => subs[id] ?? [])!;
+  assert.deepEqual(get([before, after]).ideas.map((i) => [i.students, i.before, i.after]), [[2, 1, 2], [2, 0, 1], [1, 1, 1]]);
+  assert.deepEqual(get([before]).ideas, []);
+  assert.equal(lessonChange(null, () => undefined, () => []), null);
+  assert.ok(!JSON.stringify(lessonInfo(l)).includes('correct'));
+});

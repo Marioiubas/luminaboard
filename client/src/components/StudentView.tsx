@@ -311,7 +311,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
       return;
     }
     if (activeId === lastPushedRef.current) return;
+    const before = lastPushedRef.current;
     lastPushedRef.current = activeId;
+    // The ready lesson went on to its next part: its questions leave the board free. They stay among the activities.
+    if (!activeId && before?.startsWith('lesson-')) setOpenedArtifactId((open) => (open === before ? null : open));
     if (livePushedArtifact?.kind === 'quiz' && !myQuizSubmissions[livePushedArtifact.id]) {
       setOpenedArtifactId(livePushedArtifact.id);
     }

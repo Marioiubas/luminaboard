@@ -68,6 +68,7 @@ import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
 import { labIdOf, labWidget } from '@shared/lab/widget';
 import { STUDY_START, studySettings } from '@shared/math/ask';
+import type { HomeworkWish } from './exam/ClassExamsModal';
 import { actOnLab, describeOpenLab, labHasSetting, labOnSlide, labReady, labWidgetId, setOnLab, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
 import { openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
@@ -212,6 +213,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     offlineChanges,
     refusedChanges,
     error,
+    notice: serverNotice,
     liveStrokes,
     laser,
     quizResults,
@@ -291,6 +293,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const sketchRestoredRef = useRef(false);
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showExams, setShowExams] = useState(false);
+  const [homework, setHomework] = useState<HomeworkWish | null>(null);
   const [showMiniBoards, setShowMiniBoards] = useState(false);
   const [openHeaderMenu, setOpenHeaderMenu] = useState<'class' | 'controls' | 'slides' | null>(null);
   const [showAudioBar, setShowAudioBar] = useState(false);
@@ -484,6 +487,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
   /** Quiz whose answer key is hidden on the teacher's (projected) screen. */
   const [hiddenKeyArtifactId, setHiddenKeyArtifactId] = useState<string | null>(null);
+  /** The questions of a ready lesson were asked for: they open here when they arrive, without the answers. */
+  const lessonQuizWanted = useRef(false);
+  useEffect(() => {
+    const id = roomState?.activeArtifactId;
+    if (!lessonQuizWanted.current || !id?.startsWith('lesson-')) return;
+    lessonQuizWanted.current = false;
+    setOpenedArtifactId(id);
+    setHiddenKeyArtifactId(id);
+  }, [roomState?.activeArtifactId, roomState?.artifacts]);
   /**
    * Who is waiting for a card's real outcome (a step of a several-step command). Resolved the
    * moment the card leaves "thinking" for good, never by guessing from timers.
@@ -1443,6 +1455,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setVoiceToasts((prev) => [...recentToasts(prev), { id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
     window.setTimeout(() => runVoiceActionRef.current?.({ id, heard, action: { kind: 'make_quiz', topic }, source: 'ai', latencyMs: 0, providerUsed: null }), 0);
   };
+
+  useEffect(() => { if (serverNotice) showLocalToast(serverNotice.text); }, [serverNotice]);
 
   /** A short notice in the Lumina toast stack, for actions started from a button. */
   const showLocalToast = (title: string) => {
@@ -3809,8 +3823,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         plan={roomState.lessonPlan}
         send={send}
         onOpen={() => setShowPlan(true)}
+        roomCode={roomState.code}
+        onRun={(labId, v) => {
+          const lab = labOnSlide(), widget = roomState.pinnedWidgets.find((w) => w.id === (lab && labWidgetId(lab)));
+          if (lab && labIdOf(widget?.widgetKind) === labId && widget?.pageId === currentPage?.id) lab.restore({ ...v });
+          else openLab(labId, v);
+        }}
         onDo={(part) => {
-          if (part.kind === 'groups') setGroupsFor({ topic: roomState.lessonPlan?.title });
+          const from = roomState.lessonPlan?.source;
+          if (part.quiz) { lessonQuizWanted.current = true; send({ type: 'lesson:quiz', part: part.id }); }
+          else if (part.ready && part.kind === 'close' && from) { setHomework({ subject: from.subjectId, ref: from.ref, title: tr('Homework: {title}', { title: roomState.lessonPlan!.title }) }); setShowExams(true); }
+          else if (part.kind === 'groups') setGroupsFor({ topic: roomState.lessonPlan?.title, ...(part.ready && from ? { subject: from.subjectId, ref: from.ref } : {}) });
           else if (part.kind === 'check') runQuickCheck(roomState.lessonPlan?.title || roomState.title);
           else if (part.lab) openLab(part.lab);
           else setShowLabs(true);
@@ -4815,7 +4838,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
       {showExams && (
         <React.Suspense fallback={null}>
-          <ClassExamsModal roomCode={roomState.code} subject={roomState.lesson?.subject ?? roomState.subject} onClose={() => setShowExams(false)} />
+          <ClassExamsModal roomCode={roomState.code} subject={roomState.lesson?.subject ?? roomState.subject} wish={homework} onClose={() => { setShowExams(false); setHomework(null); }} />
         </React.Suspense>
       )}
 

@@ -120,6 +120,7 @@ export function useClassroomSocket({
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
   const [liveStrokes, setLiveStrokes] = useState<Record<string, StrokeElement>>({});
   const [laser, setLaser] = useState<LiveLaserState | null>(null);
   const [quizResults, setQuizResults] = useState<Record<string, QuizAggregatedResults>>({});
@@ -347,6 +348,10 @@ export function useClassroomSocket({
 
           case 'room:error':
             setError(msg.message);
+            break;
+
+          case 'room:notice':
+            setNotice({ text: msg.message });
             break;
 
           case 'presence:update':
@@ -833,6 +838,7 @@ export function useClassroomSocket({
     offlineChanges,
     refusedChanges,
     error,
+    notice,
     liveStrokes,
     laser,
     quizResults,

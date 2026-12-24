@@ -631,17 +631,20 @@ export const Plot: React.FC<{
 export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max: number; items: Array<{ label: string; value: number; color: string; text?: string }> }> = ({ at, size: [w, h], max, items }) => {
   const k = useContext(TextScale);
   const step = w / items.length;
-  const signed = items.some((i) => i.value < 0);
+  // Hidden results: empty bars, all alike. Their heights and direction would tell the answer.
+  const { hidden } = useContext(Bench);
+  const signed = !hidden && items.some((i) => i.value < 0);
   const zero = signed ? h / 2 : h;
   const scale = (signed ? h / 2 : h) / Math.max(1e-9, max);
   return (
     <g transform={`translate(${at[0]} ${at[1]})`}>
       <line x1={0} x2={w} y1={zero} y2={zero} stroke="#94a3b8" />
-      {items.map((it, i) => {
+      {items.map((real, i) => {
+        const it = hidden ? { ...real, value: max / 2 } : real;
         const len = Math.min(signed ? h / 2 : h, Math.abs(it.value) * scale);
         return (
           <g key={i} transform={`translate(${i * step + step / 2} 0)`}>
-            <rect x={-Math.min(22, step * 0.32)} width={Math.min(44, step * 0.64)} y={it.value >= 0 ? zero - len : zero} height={len} rx={3} fill={it.color} />
+            <rect x={-Math.min(22, step * 0.32)} width={Math.min(44, step * 0.64)} y={it.value >= 0 ? zero - len : zero} height={len} rx={3} {...(hidden ? { fill: '#f1f5f9', stroke: '#94a3b8', strokeDasharray: '4 3' } : { fill: it.color })} />
             <text y={it.value >= 0 ? zero - len - 6 : zero + len + 13} {...ft(11)} fontWeight={700} fill={C.ink} textAnchor="middle"><Ans>{it.text ?? num(it.value, 1)}</Ans></text>
             <text y={h + 16 * (1 + (k - 1) * 0.5)} {...ft(11.5)} fill={C.ink} textAnchor="middle">
               {it.label.split(', ').map((part, n) => <tspan key={n} x={0} dy={n ? 13 * k : 0}>{part}</tspan>)}

@@ -32,7 +32,8 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
 
   const submitted = Boolean(mySubmission);
   const allAnswered = selected.every((val) => val >= 0);
-  const showAnswers = role === 'teacher' ? !hideAnswerKey || artifact.revealed : artifact.revealed || submitted;
+  // A student's copy has no answers until they are revealed: before that nothing can be called right or wrong.
+  const showAnswers = role === 'teacher' ? !hideAnswerKey || artifact.revealed : artifact.revealed;
 
   return (
     <div className="space-y-5">
@@ -58,7 +59,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
           {role === 'student' && mySubmission && (
             <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              {t('Your Score:')}{' '}{mySubmission.score} / {mySubmission.total}
+              {artifact.guess && !artifact.revealed ? t('Your predictions were sent') : <>{t('Your Score:')}{' '}{mySubmission.score} / {mySubmission.total}</>}
             </div>
           )}
         </div>
@@ -133,7 +134,7 @@ export const QuizArtifactView: React.FC<QuizArtifactViewProps> = ({
                         <div
                           style={{ width: `${pct}%` }}
                           className={`absolute inset-y-0 left-0 transition-all duration-500 ${
-                            isCorrect ? 'bg-emerald-200/50' : 'bg-indigo-200/40'
+                            isCorrect && showAnswers ? 'bg-emerald-200/50' : 'bg-indigo-200/40'
                           }`}
                         />
                       )}

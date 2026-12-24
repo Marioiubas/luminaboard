@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Loader2, PenLine } from 'lucide-react';
-import { MAX_FIELD, MAX_NOTE, PAPER_REF, type GlossaKey, type ReviewDesk, type ReviewExample, type ReviewMark, type ReviewQuestion, type ReviewReader, type ReviewSectionView, type ReviewStatement, type Verdict } from '@shared/exam/review';
+import { LESSON_TITLES } from '@shared/lesson/ready';
+import { LESSON_REF, MAX_FIELD, MAX_NOTE, PAPER_REF, type GlossaKey, type ReviewDesk, type ReviewExample, type ReviewMark, type ReviewQuestion, type ReviewReader, type ReviewSectionView, type ReviewStatement, type Verdict } from '@shared/exam/review';
 import type { ExamAnswers, ItemMark } from '@shared/exam/types';
 import { getLang, t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
@@ -11,6 +12,7 @@ import { MAIN, SIDE, api } from './examApi';
 import { examSubjectName } from './subjects';
 
 export const sectionName = (subjectId: string, ref: string): string =>
+  ref.startsWith(LESSON_REF) ? tr('In the ready lesson: {title}', { title: LESSON_TITLES[ref.slice(LESSON_REF.length)] ?? ref }) :
   ref.startsWith(PAPER_REF) ? tr('Only in whole papers: Θέμα {part}', { part: ref.slice(PAPER_REF.length) }) : helpFor(subjectId, ref)?.title ?? ref;
 const day = (at: number) => new Date(at).toLocaleDateString(getLang() === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'long' });
 const failed = (r: { status: number; error: string }) => (r.status ? r.error : tr('No connection. Try again.'));

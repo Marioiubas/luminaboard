@@ -7,9 +7,10 @@
  */
 import { setImmediate as pause } from 'node:timers/promises';
 import { examPlace } from '../../shared/exam/places';
-import { PAPER_REF, type ReviewExample, type ReviewQuestion, type ReviewSection, type ReviewStatement } from '../../shared/exam/review';
+import { LESSON_REF, PAPER_REF, type ReviewExample, type ReviewQuestion, type ReviewSection, type ReviewStatement } from '../../shared/exam/review';
 import type { ExamItem } from '../../shared/exam/types';
 import { glossaKey } from '../lab/glossaJudge';
+import { lessonsOf, makeOf, questionsOf } from '../lessons';
 import { idOf, statementId, Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
 import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion, type ExamPaperMade } from './paper';
 
@@ -75,6 +76,8 @@ async function build(subjectId: string): Promise<Desk> {
   for (const m of exercises) await add(m.at.find((ref) => sections.has(ref)) ?? m.at[0], m.make, false, m.count);
   // Whole papers have questions that practice on a section does not.
   for (const [part, makers] of Object.entries(bank.parts)) for (const m of makers) if (!exercises.includes(m)) await add(PAPER_REF + part, m.make, true, m.count);
+  // Lessons ready to teach have questions of their own.
+  for (const l of lessonsOf(subjectId)) for (const q of questionsOf(l)) await add(LESSON_REF + l.id, makeOf(q), false);
   desk.sections = [...sections].map(([ref, ids]) => ({ ref, ids })).filter((s) => s.ids.length);
   return desk;
 }
