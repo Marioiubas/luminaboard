@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SYLLABUS, decisionOf } from '../shared/curriculum/index';
-import { TEACHER_CHECKS } from '../shared/exam/coverage';
 import { placeLine } from '../shared/exam/places';
 import { LANGUAGE_LINES, coverage } from '../server/exam/coverage';
 import { EXAM_BANKS, examSections, makePaper } from '../server/exam/paper';
@@ -58,12 +57,4 @@ test('every question is counted on one line, and only there', () => {
 
 test('a paper can be made for every section that has questions', () => {
   for (const id of Object.keys(EXAM_BANKS)) for (const s of examSections(id)) for (let seed = 1; seed <= 25; seed++) assert.doesNotThrow(() => makePaper(id, seed, s.ref), `${id} ${s.ref} ${seed}`);
-});
-
-test('a teacher’s check names sections that exist, and nobody', () => {
-  for (const c of TEACHER_CHECKS) {
-    assert.match(c.on, /^\d{4}-\d\d-\d\d$/);
-    assert.ok(national.some((s) => s.id === c.subjectId));
-    for (const r of c.refs ?? []) assert.ok(examSections(c.subjectId).some((s) => s.ref === r), r);
-  }
 });

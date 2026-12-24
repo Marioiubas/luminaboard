@@ -10,7 +10,7 @@ import { api, SIDE } from './examApi';
 
 const CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium';
 const grade = (id: string) => ({ A: tr('Class Α'), B: tr('Class Β'), C: tr('Class Γ') })[subjectById(id)?.grade ?? 'C'];
-const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(getLang() === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (at: number) => new Date(at).toLocaleDateString(getLang() === 'el' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** What our own checks can vouch for, per subject. True or false statements and criteria are never among them. */
 const checkedByUs = (id: string): string => ({
@@ -77,8 +77,8 @@ const Subject: React.FC<{ s: CoverageSubject; open: boolean; gaps: boolean }> = 
             <li>{!s.papers.length ? tr('Practice papers: none.') : s.papers.length === examPaperOf(s.id)?.parts.length ? tr('Practice papers: whole, with parts {first} to {last}.', { first: s.papers[0], last: s.papers.at(-1)! }) : tr('Practice papers: only part {parts}. We have no questions for the others.', { parts: s.papers.join(', ') })}</li>
             {s.questions > 0 && <li>{tn(s.questions, '{n} kind of question', '{n} kinds of question')}{s.byHand > 0 && `, ${tr('{n} of them marked only by a person', { n: String(s.byHand) })}`}.</li>}
             {checkedByUs(s.id) && s.questions > 0 && <li>{checkedByUs(s.id)}</li>}
-            {s.questions > 0 && (s.checks.length
-              ? s.checks.map((c, i) => <li key={i} data-checked>{tr('Read by a teacher of the subject on {day}: {what}', { day: day(c.on), what: c.what })}</li>)
+            {s.questions > 0 && (s.read
+              ? <li data-checked>{s.read.ok === s.read.of ? tr('A teacher of the subject has read and approved all {of} questions, those of whole papers too. Last one: {day}.', { of: String(s.read.of), day: day(s.read.on) }) : tr('A teacher of the subject has read and approved {n} of the {of} questions, those of whole papers too. Last one: {day}. The others have not been approved by a teacher.', { n: String(s.read.ok), of: String(s.read.of), day: day(s.read.on) })}</li>
               : <li data-unchecked><b>{tr('No teacher of the subject has read the questions yet.')}</b></li>)}
           </ul>
         )}
@@ -146,6 +146,7 @@ export const CoveragePage: React.FC<{ id?: string; onBack: () => void }> = ({ id
               <p className="text-sm text-slate-800">{tr('Each says whether it has questions. For the others there are the books, some experiments and the live lesson.')}</p>
               {school.map((s) => <Subject key={`${s.id}${s.name}`} s={s} gaps={gaps} open={s.id === id} />)}
             </section>
+            <p className="text-sm"><a href="/?view=review" data-invite-link className="font-semibold text-indigo-700 hover:underline">{tr('For the owner of the site: invite teachers to read the questions')}</a></p>
           </>
         )}
       </main>

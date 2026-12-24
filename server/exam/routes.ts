@@ -1,6 +1,7 @@
 /** Practice papers (open to everyone) and class papers (the teacher's, their students' and the markers'). */
 import type { Express, NextFunction, Request, Response } from 'express';
 import type { Marker } from '../../shared/exam/marking';
+import type { ReadByTeacher } from '../../shared/exam/review';
 import { REMARKS_IN, type ExamAnswers } from '../../shared/exam/types';
 import { essayRemarks } from '../ai/essayEngine';
 import type { ClassExams } from './classStore';
@@ -10,6 +11,10 @@ import { EXAM_BANKS, examParts, examSections, makePaper, markPaper, type ExamPap
 
 interface Deps {
   store: ClassExams;
+  /** How many questions of a subject a teacher has approved. */
+  read: (subjectId: string) => Promise<ReadByTeacher | null>;
+  /** Subjects somebody has begun to read. */
+  begun: () => string[];
   isRoomTeacher: (req: Request, code: string | undefined | null) => boolean;
   sameSecret: (a: string | undefined | null, b: string | undefined | null) => boolean;
   shareTokenFrom: (req: Request) => string | undefined;
@@ -24,7 +29,7 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s
 const made = (subject: unknown, seed: unknown, scope: unknown): ExamPaperMade | null =>
   typeof subject === 'string' && Object.hasOwn(EXAM_BANKS, subject) ? makePaper(subject, Number(seed), typeof scope === 'string' ? scope : 'full') : null;
 
-export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, aiLimit }: Deps): void {
+export function examRoutes(app: Express, { store, read, begun, isRoomTeacher, sameSecret, shareTokenFrom, studentIdFor, seen, aiLimit }: Deps): void {
   /** Remarks on one typed answer. No name goes with it. */
   const remarksOn = async (res: Response, p: ExamPaperMade, item: unknown, answer: unknown) => {
     const q = p.view.questions.find((x) => x.items.some((i) => i.id === item && i.typed));
@@ -46,7 +51,15 @@ export function examRoutes(app: Express, { store, isRoomTeacher, sameSecret, sha
     res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, parts: examParts(id), sections: examSections(id) })) });
   });
   /* For every line of the decision, what there is and what is missing. */
-  app.get('/api/coverage', (_req, res) => { res.json(coverage()); });
+  app.get('/api/coverage', async (_req, res) => {
+    const table = coverage(), some = new Set(begun());
+    const subjects = [];
+    for (const s of table.subjects) {
+      const by = some.has(s.id) ? await read(s.id) : null;
+      subjects.push(by ? { ...s, read: by } : s);
+    }
+    res.json({ ...table, subjects });
+  });
   app.get('/api/exam/paper', (req, res) => {
     const p = made(req.query.subject, req.query.seed, req.query.scope);
     if (!p) return void res.status(404).json({ error: NO_PAPER });

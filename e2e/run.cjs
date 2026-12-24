@@ -34,6 +34,7 @@ const SCRIPTS = {
   'class-exam': { seconds: 25 },
   essay: { seconds: 20 },
   coverage: { seconds: 8 },
+  review: { seconds: 25, own: true },
   chemistry: { seconds: 12 },
   biology: { seconds: 12 },
   tutor: { seconds: 12 },

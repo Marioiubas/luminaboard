@@ -78,7 +78,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **39 From experiment to exercise** | exercises whose answer the simulation works out | 27's engine |
 | **40 Greek conventions, common mistakes** | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
 | **41 Handwriting and scans** | reading photographed work, always confirmed by a person | real samples, with permission |
-| **42 Teachers read it** | a list per subject, approval recorded with date | a teacher per subject |
+| **42 Teachers read it** (screen ✓, `docs/question-review.md`) | every question of a subject by private link; approval belongs to the exact words and is counted in public | a teacher per subject |
 | **43 Heavy use** | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
 | **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
 

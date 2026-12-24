@@ -86,6 +86,8 @@ export interface ExamPaperMade { view: ExamPaperView; keys: Record<string, { key
 
 const refsOf = (q: MadeQuestion) => q.items.flatMap((m) => m.item.at);
 
+/** Exercises that stand alone. The others only put together questions practice has anyway. */
+export const inPractice = (m: Maker): boolean => !/^(?:physics|economics)-B$/.test(m.id) && !m.id.startsWith('informatics');
 export const exercisesOf = (bank: Bank): Maker[] => bank.exercises ?? LATER.flatMap((p) => bank.parts[p] ?? []);
 /** The parts of the official paper we can make. */
 export const examParts = (subjectId: string): string[] => (examPaperOf(subjectId)?.parts ?? []).map((p) => p.id).filter((p) => BANKS[subjectId]?.parts[p as Part]);
@@ -124,7 +126,7 @@ function practice(r: Rand, subjectId: string, bank: Bank, ref: string): MadeQues
   if (statements.length) out.push({ items: [truth(r, statements, Math.min(5, statements.length) * 2, Math.min(5, statements.length))] });
   const take = (from: Single[], n: number) => r.mix(from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s]); if (q) out.push(q); });
   take(bank.singles.filter((s) => s.at === ref), 2);
-  const makers = exercisesOf(bank).filter((m) => m.at.includes(ref) && !/^(?:physics|economics)-B$/.test(m.id) && !m.id.startsWith('informatics'));
+  const makers = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m));
   take(makers.map((m) => ({ at: ref, make: m.make })), 2);
   return out;
 }
@@ -152,6 +154,9 @@ export function makePaper(subjectId: string, seed: number, scope = 'full'): Exam
   }
   return assemble(subjectId, form.name, seed, scope, made);
 }
+
+/** One question as a paper of its own, for a teacher who reads our questions. */
+export const oneQuestion = (subjectId: string, q: MadeQuestion, seed: number, no: number): ExamPaperMade | null => assemble(subjectId, '', seed, 'review', [{ id: String(no), q }]);
 
 function assemble(subjectId: string, subject: string, seed: number, scope: string, made: Array<{ id: string; q: MadeQuestion }>): ExamPaperMade | null {
   if (!made.length) return null;
@@ -205,7 +210,7 @@ export function makeWork(subjectId: string, seed: number, ref: string, level: 'b
     const statements = bank.statements.filter((s) => s.at === ref);
     const ideas = (n: number): MadeQuestion[] => (statements.length ? [{ items: [truth(r, statements, Math.min(n, statements.length) * 2, Math.min(n, statements.length))] }] : []);
     const singles = bank.singles.filter((s) => s.at === ref);
-    const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && !/^(?:physics|economics)-B$/.test(m.id) && !m.id.startsWith('informatics')).map((m) => ({ at: ref, make: m.make }));
+    const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m)).map((m) => ({ at: ref, make: m.make }));
     const want = level === 'base' ? [...ideas(5), ...make(singles, 2)] : level === 'middle' ? [...ideas(3), ...make(singles, 1), ...make(exercises, 1)] : make(exercises, 2);
     // A section may lack one kind: then what there is.
     return want.length ? want : [...ideas(5), ...make(singles, 3), ...make(exercises, 1)].slice(0, 3);
