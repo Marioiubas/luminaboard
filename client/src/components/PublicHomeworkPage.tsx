@@ -89,13 +89,14 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studentName: studentName.trim(), studentKey: studentProfile(studentName).code, answers, shareToken }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t('Failed to submit homework.'));
+      // A server that is just starting answers with a page, not with data.
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.submission) throw new Error(data.error || t('Failed to submit homework.'));
       setSubmission(data.submission);
       // Handed in: the answer key arrives now, for the student's own review.
       if (Array.isArray(data.answerKey)) setHomework((hw) => (hw ? { ...hw, questions: data.answerKey } : hw));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Submission error.'));
+      setError(err instanceof TypeError ? t('No connection. Your answers are still on this page. Try again in a moment.') : err instanceof Error ? err.message : t('Submission error.'));
     } finally {
       setSubmitting(false);
     }

@@ -75,20 +75,24 @@ export function getSigningSecret(): string {
   return EPHEMERAL_DEV_SECRET;
 }
 
-function hashPassword(password: string): string {
+/** Off the main thread: a room full of teachers signing in must not hold up a class. */
+const derive = (password: string, salt: string): Promise<Buffer> =>
+  new Promise((resolve, reject) => crypto.scrypt(password, salt, 64, (err, key) => (err ? reject(err) : resolve(key))));
+
+async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  const derived = (await derive(password, salt)).toString('hex');
   return `${salt}:${derived}`;
 }
 
-function verifyPassword(password: string, storedHash: string): boolean {
+async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
   const parts = storedHash.split(':');
   if (parts.length !== 2) return false;
   const [salt, keyHex] = parts;
   if (!salt || !keyHex) return false;
   try {
     const keyBuf = Buffer.from(keyHex, 'hex');
-    const derived = crypto.scryptSync(password, salt, 64);
+    const derived = await derive(password, salt);
     if (keyBuf.length !== derived.length) return false;
     return crypto.timingSafeEqual(keyBuf, derived);
   } catch {
@@ -243,12 +247,18 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
       return;
     }
 
+    const passwordHash = await hashPassword(password);
+    // Pressed twice: the first one made the account meanwhile.
+    if (luminaDb.findUserByEmail(email)) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
     const user = luminaDb.createUser({
       id: `usr-${crypto.randomUUID().slice(0, 12)}`,
       email,
       name,
       role,
-      passwordHash: hashPassword(password),
+      passwordHash,
     });
 
     const rawToken = crypto.randomBytes(32).toString('hex');
@@ -262,7 +272,7 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
     res.status(201).json({ user, requireAuth: isRequireAuthEnabled(), verification });
   });
 
-  app.post('/api/auth/login', authLimiter, (req, res) => {
+  app.post('/api/auth/login', authLimiter, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const email = textField(body.email).trim().toLowerCase();
     const password = textField(body.password);
@@ -273,7 +283,7 @@ export function registerAuthRoutes(app: Express, authLimiter: RequestHandler): v
     }
 
     const existing = luminaDb.findUserByEmail(email);
-    if (!existing || !verifyPassword(password, existing.passwordHash)) {
+    if (!existing || !(await verifyPassword(password, existing.passwordHash))) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }

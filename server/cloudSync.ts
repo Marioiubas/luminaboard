@@ -116,6 +116,8 @@ export class CloudSync {
   private lastErrorLoggedAt = 0;
   /** Who waits for their change to be in the cloud: the last log entry each one needs uploaded. */
   private uploadWaiters: Array<{ target: number; resolve: (uploaded: boolean) => void }> = [];
+  /** Until then the server we replaced may still have saved something we lack. */
+  private takingOverUntil = 0;
 
   constructor(
     private readonly db: DatabaseSync,
@@ -213,14 +215,44 @@ export class CloudSync {
 
   /**
    * Resolves once everything written so far is in the cloud copy too (at once when there is none).
-   * It waits for the regular upload rather than forcing one. False: the server is stopping.
+   * It waits for the regular upload rather than forcing one. False: the server is stopping, or
+   * `limitMs` passed (the cloud is slow or away).
    */
-  whenUploaded(): Promise<boolean> {
+  whenUploaded(limitMs?: number): Promise<boolean> {
     if (!this.status.enabled) return Promise.resolve(true);
     if (this.stopped) return Promise.resolve(false);
     const target = this.newestChange();
     if (!target) return Promise.resolve(true);
-    return new Promise((resolve) => this.uploadWaiters.push({ target, resolve }));
+    return new Promise((resolve) => {
+      const waiter = { target, resolve };
+      this.uploadWaiters.push(waiter);
+      if (limitMs === undefined) return;
+      const late = setTimeout(() => {
+        this.uploadWaiters = this.uploadWaiters.filter((w) => w !== waiter);
+        resolve(false);
+      }, limitMs);
+      waiter.resolve = (uploaded) => {
+        clearTimeout(late);
+        resolve(uploaded);
+      };
+    });
+  }
+
+  /**
+   * Call before changing one saved row. Just after a deploy the server we replaced may have saved it
+   * later than our restore, and writing over it would undo what that server confirmed. After that it
+   * costs nothing.
+   */
+  async latest(table: string, ...pk: SqlValue[]): Promise<void> {
+    if (!this.pool || this.status.restorePending || Date.now() > this.takingOverUntil) return;
+    const key = JSON.stringify(pk);
+    if (this.ownRows.has(rowKey(table, key)) || this.changedHere(table, key)) return;
+    try {
+      const { rows } = await this.pool.query<RemoteRow>(`SELECT tbl, pk, data FROM ${REMOTE_TABLE} WHERE tbl = $1 AND pk = $2`, [table, key]);
+      this.take(rows);
+    } catch (err) {
+      this.recordError('latest', err); // the regular catch-up comes a second later
+    }
   }
 
   private newestChange(): number {
@@ -424,6 +456,7 @@ export class CloudSync {
   }
 
   private scheduleCatchUp(until: number): void {
+    this.takingOverUntil = until;
     if (this.stopped || Date.now() > until) return;
     this.followUp = setTimeout(() => {
       void this.catchUp()
@@ -476,18 +509,27 @@ export class CloudSync {
       const last: { tbl: string; pk: string } = result.rows[result.rows.length - 1];
       lastKey = { tbl: last.tbl, pk: last.pk };
     }
+    if (since && newest && newest > this.seenUntil!) this.seenUntil = newest;
+    return this.take(fetched);
+  }
+
+  /** Changed on this server and not uploaded yet. */
+  private changedHere(tbl: string, pk: string): boolean {
+    return Boolean(this.db.prepare(`SELECT 1 FROM ${LOG_TABLE} WHERE tbl = ? AND pk = ? LIMIT 1`).get(tbl, pk));
+  }
+
+  /** Writes cloud rows here, except those this server has changed itself. Returns how many. */
+  private take(fetched: RemoteRow[]): number {
     // The look-back returns rows we already have: only different ones count.
     const fresh = fetched.filter((r) => !this.ownRows.has(rowKey(r.tbl, r.pk)) && this.differsFromLocal(r));
-    if (since && newest && newest > this.seenUntil!) this.seenUntil = newest;
     if (!fresh.length) return 0;
 
-    const changedHere = this.db.prepare(`SELECT 1 FROM ${LOG_TABLE} WHERE tbl = ? AND pk = ? LIMIT 1`);
     const restored: RestoredRow[] = [];
     this.db.exec('BEGIN');
     try {
       const before = Number((this.db.prepare(`SELECT COALESCE(MAX(id), 0) AS id FROM ${LOG_TABLE}`).get() as { id: number }).id);
       for (const r of fresh) {
-        if (changedHere.get(r.tbl, r.pk)) continue; // changed here meanwhile: ours is newer
+        if (this.changedHere(r.tbl, r.pk)) continue; // changed here meanwhile: ours is newer
         if (this.writeLocalRow(r)) restored.push({ table: r.tbl, pk: JSON.parse(r.pk) as SqlValue[] });
       }
       // These rows came from the cloud: don't upload them again.

@@ -459,6 +459,7 @@ examRoutes(app, {
   sameSecret,
   shareTokenFrom,
   studentIdFor,
+  cloud: { whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk) },
   aiLimit: aiRateLimiter,
   seen: (code, studentId, name) => {
     const room = roomManager.getRoom(code);
@@ -1342,7 +1343,7 @@ app.get('/api/homework/:id', (req, res) => {
   res.json({ homework: homeworkForStudent(homework), recapId: recap?.id || null });
 });
 
-app.post('/api/homework/:id/submit', (req, res) => {
+app.post('/api/homework/:id/submit', async (req, res) => {
   const homework = luminaDb.getHomework(paramStr(req.params.id));
   if (!homework || !homework.shareToken || !sameSecret(shareTokenFrom(req), homework.shareToken)) {
     res.status(404).json({ error: 'Homework assignment not found.' });
@@ -1369,6 +1370,8 @@ app.post('/api/homework/:id/submit', (req, res) => {
   const homeworkRoom = roomManager.getRoom(homework.roomCode);
   if (studentId && homeworkRoom) studentStore.seen(memberScope(homeworkRoom), studentId, studentName);
   const submission = gradeHomeworkSubmission(homework, studentName, answers, studentId);
+  // «Handed in» must hold also if this server dies the next moment.
+  await cloudSync.whenUploaded(6000);
   // After handing in, the student may see the answer key for their own review.
   res.status(201).json({ submission, answerKey: homework.questions });
 });

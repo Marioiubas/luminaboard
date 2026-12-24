@@ -68,7 +68,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | (found while fixing the above) In class papers a right interval with an infinity, like [−1, +∞), got 0 | The stored paper lost the infinity | Fixed, also for papers already stored; sheets handed in before keep the mark they had |
 | No teacher has approved the questions | True, 0 of 10 subjects | Needs a person, phase 42 |
 | In-school exams of Α΄, Β΄ and Γ΄ have no questions | True, 18 subjects | Phase 38, subject by subject: Άλγεβρα Α΄ and Β΄, Γεωμετρία Α΄ and Β΄, Μαθηματικά Προσανατολισμού Β΄ and Ανθρωπιστικών Γ΄, Φυσική Α΄ and Προσανατολισμού Β΄, Χημεία Α΄, Βιολογία Β΄, Ιστορία Α΄, Β΄ and Γενικής Γ΄, Λατινικά Β΄, Αρχαία Α΄ and Προσ. Β΄, Νεοελληνική Α΄ and Β΄: all 18 done |
-| Capacity on the live server is not measured | True; only rehearsed with 30 simulated students | Phase 43 |
+| Capacity on the live server is not measured | True; rehearsed on a private copy with 120 students in an exam and 110 in a lesson. The live server itself has not been loaded | Phase 43, then the pilot |
 | Search in the teacher's files is by keyword; scans are not read | True | Phase 41 |
 
 | Phase | Builds | Needs first |
@@ -79,7 +79,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **40 Greek conventions, common mistakes** ✓ (`docs/exam-studio.md`, Marking) | the notation the school uses; a wrong answer names the likely mistake | 38's questions |
 | **41 Handwriting and scans** | reading photographed work, always confirmed by a person | real samples, with permission |
 | **42 Teachers read it** (screen ✓, `docs/question-review.md`) | every question of a subject by private link; approval belongs to the exact words and is counted in public | a teacher per subject |
-| **43 Heavy use** | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
+| **43 Heavy use** ✓ (`docs/exam-studio.md`, A whole school at once) | reconnections, everyone handing in at once, restarts during an exam, with a pretend AI first | a test copy of the server |
 | **44 Pilot** | a few φροντιστήρια, with measures agreed in advance | 42 and 43 |
 
 ## Needs a person

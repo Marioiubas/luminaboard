@@ -105,8 +105,26 @@ paper with its answers, so later changes to the questions do not touch it.
 - **Privacy.** Retention replaces names here as in homework. The papers are in the data export, and are deleted with the
   classroom or the account.
 
+## A whole school at once
+
+- **«Saved» and «handed in» mean the cloud copy has it.** The server waits up to 6 seconds for the copy before it says so.
+  If the copy is late, the page keeps the answers and asks again by itself (`kept: false`, `safe: false`).
+- **The page keeps trying.** With no connection, a busy server or a restart, opening, starting and handing in are repeated,
+  with waits that grow and differ from phone to phone. This includes the hand-in when the time ends.
+- **A new server asks before it writes.** For 90 seconds after a start, `cloudSync.latest` fetches a sheet before changing
+  it: the server it replaced may have saved something later.
+- **One school, one address.** Opening, writing and handing in papers and homework have an allowance of their own, 15 times
+  `API_RATE_LIMIT_PER_MIN`. Successful sign-ins do not use up the limit on guessing passwords.
+- **A lost sheet.** If the server no longer has it, the answers stay on the device and go into the new sheet when the same
+  name starts again.
+- Homework waits for the copy too, but does not say so when the copy is late.
+
+`e2e/exam-rush.cjs` rehearses this with 120 students, one address, a deploy and three crashes, on a private server with a
+quarter of a processor (`--students`, `--cpu`). It is a simulation: the live server has not been loaded.
+
 ## Tests
 
+- `tests/heavyUse.test.ts` and `e2e/exam-rush.cjs`: limits per address, confirmations, crashes.
 - `tests/classExams.test.ts` and `e2e/class-exam.cjs`: sheets, lost connections, three markers, who sees what, privacy.
 
 - `tests/examTruth.test.ts` reads each question as a student would and solves it again another way (scans, small steps in

@@ -92,14 +92,25 @@ const physics = () => JSON.parse(execFileSync(process.execPath, ['--import', 'ts
   await maria.waitForSelector('[data-question]');
   check('and the first device gets what was written on the second', (await field(maria, 1).inputValue()) === '222' && (await field(maria, 0).inputValue()) === '12345', `${await field(maria, 0).inputValue()} / ${await field(maria, 1).inputValue()}`);
   await tablet.close();
+  // The server has lost the sheet: what was written on this phone comes along when the same student starts again.
+  await maria.route('**/api/exams/*/mine/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"gone"}' }));
+  await field(maria, 1).fill('333');
+  await maria.waitForTimeout(700); // the page keeps it on the phone
+  await maria.reload();
+  await maria.locator('[data-start]').waitFor();
+  await maria.unroute('**/api/exams/*/mine/**');
+  await maria.locator('[data-name]').fill('Μαρία');
+  await maria.locator('[data-start]').click();
+  await maria.waitForSelector('[data-question]');
+  check('a lost sheet does not lose the answers', (await field(maria, 1).inputValue()) === '333' && (await field(maria, 0).inputValue()) === '12345', `${await field(maria, 0).inputValue()} / ${await field(maria, 1).inputValue()}`);
   const handIn = async (p) => { await p.locator('[data-hand-in]').click(); await p.locator('[data-confirm-hand-in]').click(); };
   await maria.route('**/api/exams/**', (r) => r.abort());
   await handIn(maria);
-  await maria.waitForSelector('[role=alert]');
+  await maria.waitForSelector('[data-trying]');
   check('without a connection the paper is not lost', (await maria.locator('[data-item] input[type=text]').first().inputValue()) === '12345');
   await maria.unroute('**/api/exams/**');
-  await handIn(maria);
   await maria.waitForSelector('[data-handed]');
+  check('and it goes in by itself when the connection is back', (await maria.locator('[data-trying]').count()) === 0);
   check('no marks before the teacher gives them', (await maria.locator('[data-mark], [data-total]').count()) === 0);
 
   // Νίκος does not hand in; the teacher takes it.

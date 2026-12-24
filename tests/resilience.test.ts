@@ -24,6 +24,7 @@ class FakeCloud {
     if (/SELECT COUNT/.test(sql)) return { rows: [{ cnt: String(this.rows.size) }] };
     if (/^\s*SELECT tbl, pk, data/.test(sql)) {
       let out = [...this.rows.values()];
+      if (/WHERE tbl = \$1 AND pk = \$2/.test(sql)) return { rows: out.filter((r) => r.tbl === params[0] && r.pk === params[1]) };
       const rest = [...params] as string[];
       if (/updated_at >=/.test(sql)) {
         const since = Date.parse(rest.shift()!) - 30_000;
@@ -120,6 +121,50 @@ test('an account made again while loading gives way to the real one', async () =
   await s.flush();
   assert.deepEqual((db.prepare('SELECT id FROM users').all() as Array<{ id: string }>).map((r) => r.id), ['u-real']);
   assert.deepEqual([...cloud.rows.values()].map((r) => r.pk), ['["u-real"]']);
+  await s.stop();
+});
+
+test('a row about to be changed is first taken as the old server left it', async () => {
+  const cloud = new FakeCloud();
+  await seeded(cloud, { A: 'before', B: 'before' });
+  const oldDb = localDb();
+  const oldServer = sync(oldDb, cloud);
+  await oldServer.start('postgres://x');
+  const db = localDb();
+  const s = sync(db, cloud);
+  await s.start('postgres://x');
+  put(oldDb, 'A', 'saved during the deploy');
+  put(oldDb, 'B', 'saved during the deploy');
+  put(oldDb, 'N', 'made during the deploy');
+  await oldServer.flush();
+
+  await s.latest('rooms', 'A');
+  await s.latest('rooms', 'N');
+  assert.equal(title(db, 'A'), 'saved during the deploy');
+  assert.equal(title(db, 'N'), 'made during the deploy');
+  assert.equal(s.getStatus().pendingChanges, 0, 'nothing goes back up');
+  put(db, 'B', 'changed here');
+  await s.latest('rooms', 'B');
+  assert.equal(title(db, 'B'), 'changed here');
+  cloud.down = true;
+  await s.latest('rooms', 'A'); // no cloud: the student's answer is taken all the same
+  await oldServer.stop();
+  await s.stop();
+});
+
+test('waiting for the cloud copy ends, with a no, when it takes too long', async () => {
+  const cloud = new FakeCloud();
+  const db = localDb();
+  const s = sync(db, cloud);
+  await s.start('postgres://x');
+  cloud.down = true;
+  put(db, 'A', 'handed in');
+  assert.equal(await s.whenUploaded(20), false);
+  cloud.down = false;
+  const waiting = s.whenUploaded(5000);
+  await s.flush();
+  assert.equal(await waiting, true);
+  assert.equal(await s.whenUploaded(20), true, 'nothing is owed any more');
   await s.stop();
 });
 
