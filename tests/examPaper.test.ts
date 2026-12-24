@@ -9,7 +9,7 @@ import { EXAM_BANKS, examSections, isScope, makePaper, markPaper, type ExamPaper
 import { Rand, span } from '../server/exam/kit';
 import { judgeSecrets } from '../server/lab/glossaJudge';
 
-const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068'];
+const SCHOOL = ['A-2027', 'B-2049', 'B-2052', 'C-5308', 'A-2028', 'B-2050', 'A-2032', 'B-2056', 'A-2033', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302'];
 const SCIENCE = ['A-2032', 'B-2056', 'A-2033', 'B-2040'];
 const SUBJECTS = ['C-2355', 'C-2358', 'C-2086', 'C-2079', 'C-2360', 'C-2064', ...SCHOOL];
 const partsOf = (s: string) => examPaperOf(s)!.parts.map((x) => x.id);
@@ -52,7 +52,7 @@ function rightAnswers(p: ExamPaperMade): ExamAnswers {
   return out;
 }
 
-test('every paper has the official form: four parts of 25, 180 minutes, or 120 inside the school', () => {
+test('every paper has the official form: four parts of 25, or as its form says, 180 minutes, or 120 inside the school', () => {
   for (const s of SUBJECTS) for (let seed = 1; seed <= 150; seed++) {
     const p = makePaper(s, seed)!;
     assert.ok(p, `${s} ${seed}`);
@@ -60,9 +60,11 @@ test('every paper has the official form: four parts of 25, 180 minutes, or 120 i
     assert.equal(p.view.minutes, examFormOf(s)!.minutes);
     assert.equal(p.view.marks, 100);
     assert.deepEqual(p.view.questions.map((q) => q.id), SCHOOL.includes(s) ? ['1', '2', '3', '4'] : ['Α', 'Β', 'Γ', 'Δ']);
-    for (const q of p.view.questions) {
-      assert.equal(q.marks, 25, `${s} ${seed} ${q.id}`);
-      assert.equal(q.items.reduce((a, i) => a + i.marks, 0), 25, `${s} ${seed} ${q.id}`);
+    for (const [n, q] of p.view.questions.entries()) {
+      const marks = s === 'B-5302' ? [20, 30, 30, 20][n] : 25;
+      assert.equal(examPaperOf(s)!.parts[n].marks, marks, `${s} ${q.id}`);
+      assert.equal(q.marks, marks, `${s} ${seed} ${q.id}`);
+      assert.equal(q.items.reduce((a, i) => a + i.marks, 0), marks, `${s} ${seed} ${q.id}`);
     }
     const ids = p.view.questions.flatMap((q) => q.items.map((i) => i.id));
     assert.equal(new Set(ids).size, ids.length, `${s} ${seed} ${ids}`);
@@ -83,7 +85,7 @@ test('every paper has the official form: four parts of 25, 180 minutes, or 120 i
   assert.deepEqual(items('C-2064', 'Α'), [5, 5, 5, 5, 5]);
   assert.deepEqual(items('C-2064', 'Β'), [6, 5, 7, 7]);
   // Five closed questions for 10 marks and one proof for 15; in the sciences five closed ones of 5, then 12 and 13: ΥΑ 102474/Δ2/2021.
-  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), SCIENCE.includes(s) ? [5, 5, 5, 5, 5] : [10, 15], s);
+  for (const s of SCHOOL) assert.deepEqual(items(s, '1'), SCIENCE.includes(s) ? [5, 5, 5, 5, 5] : s === 'B-5302' ? [20] : [10, 15], s);
   for (const s of SCIENCE) assert.deepEqual(makePaper(s, 3, '2')!.view.questions[0].items.map((i) => i.marks), [4, 8, 4, 9], s);
 });
 
@@ -209,7 +211,7 @@ test('the same number gives the same paper; a part alone is the part in the whol
     assert.deepEqual(makePaper(s, 77), makePaper(s, 77));
     assert.notEqual(makePaper(s, 77)!.view.rev, makePaper(s, 78)!.view.rev);
     assert.deepEqual(makePaper(s, 77, partsOf(s)[2])!.view.questions[0], makePaper(s, 77)!.view.questions[2]);
-    assert.equal(makePaper(s, 77, partsOf(s)[2])!.view.minutes, SCHOOL.includes(s) ? 30 : 45);
+    assert.equal(makePaper(s, 77, partsOf(s)[2])!.view.minutes, s === 'B-5302' ? 36 : SCHOOL.includes(s) ? 30 : 45);
   }
   // Different numbers give different papers, not three of them in turn.
   for (const s of SUBJECTS) assert.ok(new Set(Array.from({ length: 40 }, (_, i) => makePaper(s, i + 1)!.view.rev)).size === 40);

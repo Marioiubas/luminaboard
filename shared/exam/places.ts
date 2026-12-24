@@ -32,6 +32,69 @@ const LATIN_READING: Record<string, [starts: string, title: string, bookId: stri
   'lessons-16-20': ['Μαθήματα XVI-XX', 'Μαθήματα XVI–XX', '2395', LATIN_TEXTS], 'lessons-21-50': ['Μαθήματα XXI-L', 'Μαθήματα XXI–L', '2400', LATIN_TEXTS],
 };
 export const LATIN_ORDER: string[] = [...Object.keys(LATIN_READING), ...Object.keys(LATIN_POINTS)].map((k) => `latin/${k}`);
+
+/** Λατινικά Β΄: the two ages stand in one line of its decision, and so do its fifteen lessons. */
+const LATIN_LESSONS = ['Ο εξόριστος ποιητής', 'Διδώ και Αινείας', 'Η περιπέτεια της Ανδρομέδας', 'Τα ήθη των αρχαίων Ρωμαίων', 'Ένας «λάτρης» του Βιργιλίου', 'Οι νόμοι', 'Ετοιμασίες για ξεχειμώνιασμα', 'Όταν βγεις στο κυνήγι…', 'Η εγκαθίδρυση της δημοκρατίας στη Ρώμη', 'Η προφητεία του Δία', 'Η Ρώμη και η Καρχηδόνα', 'Ο ύπατος Αιμίλιος Παύλος και το σκυλάκι της κόρης του', 'Πώς η γνώση νίκησε τη δεισιδαιμονία', 'Ένα φοβερό όνειρο', 'Τα ήθη των Γερμανών'];
+const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+/** The Latin phrases used in Modern Greek: how the line begins, and how the phrase is written. */
+export const LATIN_PHRASES: Record<string, [starts: string, title: string]> = {
+  'ante-christum': ['A.C. (ante Christum)', 'A.C. (ante Christum)'],
+  'anno-domini': ['A.D. Anno Domini', 'A.D. (Anno Domini)'],
+  'ad-hominem': ['ad hominem', 'ad hominem'],
+  'ad-populum': ['ad populum', 'ad populum'],
+  'altera-pars': ['altera pars', 'altera pars'],
+  'alter-ego': ['alter ego', 'alter ego'],
+  'ante-meridiem': ['A.M. (Ante Meridiem)', 'A.M. (Ante Meridiem)'],
+  'a-posteriori': ['a posteriori', 'a posteriori'],
+  'a-priori': ['a priori', 'a priori'],
+  'circa': ['ca., cir., circ. (circa)', 'ca. (circa)'],
+  'carpe-diem': ['carpe diem', 'carpe diem'],
+  'casus-belli': ['casus belli', 'casus belli'],
+  'curriculum-vitae': ['Curriculum Vitae', 'Curriculum Vitae (CV)'],
+  'de-facto': ['de facto', 'de facto'],
+  'de-jure': ['de jure', 'de jure'],
+  'erga-omnes': ['erga omnes', 'erga omnes'],
+  'et-alii': ['et alii, et al.', 'et alii (et al.)'],
+  'et-cetera': ['et cetera, etc.', 'et cetera (etc.)'],
+  'ex-cathedra': ['ex cathedra', 'ex cathedra'],
+  'exempli-gratia': ['exempli gratia, e.g.', 'exempli gratia (e.g.)'],
+  'ex-officio': ['ex officio', 'ex officio'],
+  'in-medias-res': ['in medias res', 'in medias res'],
+  'in-memoriam': ['in memoriam', 'in memoriam'],
+  'lapsus-linguae': ['lapsus linguae', 'lapsus linguae'],
+  'lapsus-calami': ['lapsus calami', 'lapsus calami'],
+  'mea-culpa': ['mea culpa', 'mea culpa'],
+  'memorandum': ['memorandum', 'memorandum'],
+  'modus-operandi': ['modus operandi', 'modus operandi (M.O.)'],
+  'modus-vivendi': ['modus vivendi', 'modus vivendi'],
+  'moratorium': ['moratorium', 'moratorium'],
+  'mutatis-mutandis': ['mutatis mutandis', 'mutatis mutandis'],
+  'passim': ['passim', 'passim'],
+  'persona-grata': ['persona grata', 'persona grata'],
+  'persona-non-grata': ['persona non grata', 'persona non grata'],
+  'placebo': ['placebo', 'placebo'],
+  'post-meridiem': ['P.M. (Post Meridiem)', 'P.M. (Post Meridiem)'],
+  'primus-inter-pares': ['primus inter pares', 'primus inter pares'],
+  'prima-facie': ['prima facie', 'prima facie'],
+  'scripta-manent': ['scripta manent', 'scripta manent'],
+  'sic': ['(sic)', '(sic)'],
+  'sine-qua-non': ['sine qua non', 'sine qua non'],
+  'si-opus-sit': ['s.o.s. (si opus sit)', 's.o.s. (si opus sit)'],
+  'status-quo': ['status quo', 'status quo'],
+  'sui-generis': ['sui generis', 'sui generis'],
+  'tabula-rasa': ['tabula rasa', 'tabula rasa'],
+  'terra-incognita': ['terra incognita', 'terra incognita'],
+  'urbi-et-orbi': ['urbi et orbi', 'urbi et orbi'],
+  'verbatim': ['verbatim', 'verbatim'],
+  'versus': ['vs. (versus)', 'vs. (versus)'],
+};
+const LATIN_READING_B: typeof LATIN_READING = {
+  'intro-evolution': ['Η εξέλιξη της ρωμαϊκής λογοτεχνίας:', 'Προκλασική και κλασική εποχή', '2395', LATIN_INTRO],
+  ...Object.fromEntries(LATIN_LESSONS.map((title, i) => [`lesson-${i + 1}`, ['Ενότητες I-XV', `Μάθημα ${NUMERALS[i]}: ${title}`, '2395', LATIN_TEXTS]])),
+  ...Object.fromEntries(Object.entries(LATIN_PHRASES).map(([id, [starts, title]]) => [`phrase-${id}`, [starts, title, '2395', 'Λατινικές φράσεις στα Νέα Ελληνικά']])),
+};
+const LATIN_READ = { ...LATIN_READING, ...LATIN_READING_B };
+export const LATIN_B_ORDER: string[] = ['intro-language', 'intro-birth', 'intro-ages', 'intro-traits', ...Object.keys(LATIN_READING_B)].map((k) => `latin/${k}`);
 /** Ancient Greek: the decision names units 1–21 of one book and «all the material of the Gymnasium». Our own headings for the second, and each introduction with its line. */
 const GYMNASIUM: Record<string, string> = {
   'nouns-12': 'Ουσιαστικά α΄ και β΄ κλίσης', 'nouns-3': 'Αφωνόληκτα, ενρινόληκτα και σιγμόληκτα της γ΄ κλίσης', adjectives: 'Επίθετα, παραθετικά και επιρρήματα', pronouns: 'Αντωνυμίες και άρθρο', verbs: 'Βαρύτονα ρήματα και εἰμί', aorist2: 'Αόριστος β΄', contracted: 'Συνηρημένα ρήματα', participles: 'Η μετοχή', infinitives: 'Το απαρέμφατο', syntax: 'Προσδιορισμοί και άλλες λειτουργίες',
@@ -221,8 +284,8 @@ type Found = { place: ExamPlace; line: string; within?: string };
 function find(subjectId: string, ref: string): Found | null {
   const [bookId, section] = ref.split('/');
   if (bookId === 'latin') {
-    if (Object.hasOwn(LATIN_READING, section ?? '')) {
-      const [starts, title, book, chapterTitle] = LATIN_READING[section];
+    if (Object.hasOwn(LATIN_READ, section ?? '')) {
+      const [starts, title, book, chapterTitle] = LATIN_READ[section];
       const found = entriesOf(subjectId).flatMap((e) => e.books).filter((b) => b.id === book).flatMap((b) => b.parts.flatMap((p) => p.lines)).find((l) => l.startsWith(starts));
       return found ? { line: found, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
     }

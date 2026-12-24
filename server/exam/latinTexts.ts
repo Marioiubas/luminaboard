@@ -51,19 +51,19 @@ export const LATIN_INTRO_TF: Statement[] = [
 ];
 
 /** Authors and what they wrote. */
-const AUTHORS: Array<[at: string, author: string, work: string]> = [
+export const AUTHORS: Array<[at: string, author: string, work: string]> = [
   [EARLY, 'Έννιος', 'Annales: ιστορικό έπος'], [EARLY, 'Κάτωνας', 'De agricultura: οδηγίες για τη γεωργία'], [EARLY, 'Πλαύτος', 'κωμωδίες με πρότυπο τη Νέα Κωμωδία'], [BIRTH, 'Λίβιος Ανδρόνικος', 'απόδοση της Οδύσσειας στα Λατινικά'],
   [CLASSICAL, 'Λουκρήτιος', 'De rerum natura: φιλοσοφικό έπος'], [CLASSICAL, 'Βεργίλιος', 'Αινειάδα: εθνικό έπος'], [CLASSICAL, 'Οράτιος', 'Carmina: λυρικά ποιήματα με πρότυπο τους Αιολείς'], [CLASSICAL, 'Οβίδιος', 'Μεταμορφώσεις: περίπου 250 μύθοι'],
   [CLASSICAL, 'Βιτρούβιος', 'De architectura: για την αρχιτεκτονική'], [CLASSICAL, 'Τίτος Λίβιος', 'ιστορία της Ρώμης από την ίδρυσή της'], [CLASSICAL, 'Καίσαρας', 'απομνημονεύματα από τους πολέμους του'], [CLASSICAL, 'Κάτουλλος', 'σύντομα ποιήματα, πολλά για τη Λεσβία'], [CLASSICAL, 'Κικέρωνας', 'ρητορικοί λόγοι και φιλοσοφικοί διάλογοι'],
 ];
-const several = (m: Made, at: string[]): Made => ({ ...m, item: { ...m.item, at } });
-const uniq = <T,>(xs: T[]): T[] => [...new Set(xs)];
-function authors(r: Rand, marks: number, only?: string): Made {
-  const own = r.mix(AUTHORS.filter((x) => x[0] === only)), all = [...own, ...r.mix(AUTHORS.filter((x) => x[0] !== only))], picked = r.mix(all.slice(0, 5)), extra = all[5];
+export const several = (m: Made, at: string[]): Made => ({ ...m, item: { ...m.item, at } });
+export const uniq = <T,>(xs: T[]): T[] => [...new Set(xs)];
+export function authors(r: Rand, marks: number, only?: string, pool = AUTHORS): Made {
+  const own = r.mix(pool.filter((x) => x[0] === only)), all = [...own, ...r.mix(pool.filter((x) => x[0] !== only))], picked = r.mix(all.slice(0, 5)), extra = all[5];
   return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε συγγραφέα με το έργο του. Ένα έργο περισσεύει.', pairs: picked.map((x) => [x[1], x[2]]), extra: [extra[2]] }), uniq(picked.map((x) => x[0])));
 }
 const AGE_PAIRS: Array<[string, string]> = [['Προκλασική εποχή', 'από τις απαρχές ως το 100 π.Χ. περίπου'], ['Ρεπουμπλικανική περίοδος', '100 π.Χ. περίπου – 31 π.Χ.'], ['Αυγούστεια περίοδος', '31 π.Χ. – 14 μ.Χ.'], ['Μετακλασική εποχή', '14 μ.Χ. – μέσα του 3ου αιώνα μ.Χ.'], ['Ύστερη Αρχαιότητα', 'μέσα του 3ου – 6ος αιώνας μ.Χ.']];
-const ages = (r: Rand, marks: number): Made => match(r, { at: AGES, marks, ask: 'Να αντιστοιχίσετε κάθε εποχή της ρωμαϊκής λογοτεχνίας με τα χρονικά της όρια.', pairs: AGE_PAIRS });
+export const ages = (r: Rand, marks: number): Made => match(r, { at: AGES, marks, ask: 'Να αντιστοιχίσετε κάθε εποχή της ρωμαϊκής λογοτεχνίας με τα χρονικά της όρια.', pairs: AGE_PAIRS });
 
 /** Ten marks each, marked by a person. */
 export const LATIN_INTRO_OPEN: Array<{ at: string; ask: string; criteria: Array<[string, number]> }> = [
@@ -199,15 +199,18 @@ function words(r: Rand, marks: number, from: Kin[] = KIN): Made {
 
 /* ---------- The parts ---------- */
 
-const BOOK_NOTE = 'Το κείμενο και η μετάφρασή του ανήκουν στο σχολικό βιβλίο και δεν τα δείχνουμε εδώ. Ανοίξτε το βιβλίο μόνο στο λατινικό κείμενο, χωρίς το λεξιλόγιο.';
-const translate = (n: number): Made => written({
-  at: lessonAt(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${roman(n)} (${LESSONS[n]}).`,
+export const BOOK_NOTE = 'Το κείμενο και η μετάφρασή του ανήκουν στο σχολικό βιβλίο και δεν τα δείχνουμε εδώ. Ανοίξτε το βιβλίο μόνο στο λατινικό κείμενο, χωρίς το λεξιλόγιο.';
+/** How a translation is marked. */
+export const TRANSLATION: { criteria: Array<[string, number]>; how: string } = {
   criteria: [['Το νόημα: έχουν αποδοθεί όλες οι περίοδοι, χωρίς κενά', 8], ['Τα ρήματα: πρόσωπο, χρόνος, φωνή και έγκλιση', 5], ['Οι δευτερεύουσες προτάσεις, οι μετοχές και τα απαρέμφατα', 4], ['Οι λέξεις: η σημασία που έχουν στο κείμενο', 3]],
   how: 'Συγκρίνετε με τη μετάφραση που κάνατε στην τάξη. Μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.',
+};
+const translate = (n: number): Made => written({
+  at: lessonAt(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${roman(n)} (${LESSONS[n]}).`, ...TRANSLATION,
 });
 const open = (x: (typeof LATIN_INTRO_OPEN)[number]): Made => written({ at: x.at, marks: 10, ask: x.ask, criteria: x.criteria });
 const INTRO_REFS = [LANGUAGE, BIRTH, AGES, TRAITS, EARLY, CLASSICAL], LESSON_REFS = [EARLIER, LATER];
-const INTRO_ASK = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν, από την Εισαγωγή του σχολικού βιβλίου, ως Σωστές ή Λανθασμένες.';
+export const INTRO_ASK = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν, από την Εισαγωγή του σχολικού βιβλίου, ως Σωστές ή Λανθασμένες.';
 const partB = (id: string, first: (r: Rand) => Made): Maker => ({ id: `latin-B-${id}`, marks: 20, at: [...INTRO_REFS, ...LESSON_REFS], make: (r) => ({ items: [first(r), words(r, 10)] }) });
 export const LATIN_AB: { Α: Maker[]; Β: Maker[] } = {
   Α: LESSON_NUMBERS.map((n) => ({ id: `latin-A-${n}`, marks: 20, at: [lessonAt(n)], make: () => ({ stem: BOOK_NOTE, items: [translate(n)] }) })),
