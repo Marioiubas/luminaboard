@@ -90,6 +90,26 @@ description is what Lumina writes when a teacher says «φτιάξε μια πρ
 - To add one of these: a description, an entry in the catalogue, set-ups, and one line in `economics.tsx`.
 - Checks: `tests/sim.test.ts`, `tests/simulation.test.ts` and `node e2e/run.cjs studio` (the AI is played by the script).
 
+### Exercises
+
+«Άσκηση» above an experiment gives an exercise with numbers of its own. 106 kinds over 53 experiments
+(`shared/lab/exerciseBank.ts`), and any simulation Lumina builds gets some from its own formulas.
+
+- The answer is never written down anywhere: the experiment's own functions (`models.ts`, `chem.ts` …) work it
+  out from the settings. An exercise is a kind and a number (`motion-stop:3`), so a link or a second screen
+  gives exactly the same one. Changing a kind's `make` changes what old links show.
+- Two sorts. In one a number is asked and the results are hidden; the graphs stay, and reading one is fair. In the
+  other the experiment has to be set so that something happens, and every setting that does it counts.
+- Marking (`shared/lab/exercises.ts`) takes any way of writing the number and any unit of the same quantity,
+  within 2 % unless the kind says otherwise. A usual mistake, a wrong sign or a lost power of ten is named.
+- In a lesson the class gets the exercise as it is on the board. A student who follows types an answer, or works on
+  their own copy of the experiment when it has to be set. The server marks each answer again
+  (`server/exerciseResults.ts`) and the teacher sees how many answered, how many were right and the usual
+  mistakes: no names, no grade, nothing kept after the lesson.
+- To add one: a `find` or a `goal` in the bank, and its experiment (for a goal, its name too) in `exerciseLabs.ts`.
+- Nobody but us has checked the wording yet. The texts are our own, not from the books.
+- Checks: `tests/exercises.test.ts`, `tests/exerciseResults.test.ts` and `node e2e/run.cjs exercises`.
+
 ### By voice
 
 While an experiment is open on the slide, Lumina works it: «βάλε τη γωνία στις 30 μοίρες», «στη Σελήνη»,

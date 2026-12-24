@@ -70,6 +70,7 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'ai:delete_artifact': { artifactId: id },
   'ai:sync_mode': { mode: oneOf('follow_teacher', 'student_sandbox') },
   'ai:sync_state': { artifactId: id, state: obj({}) },
+  'exercise:answer': { artifactId: id, key: id, text: opt(text), state: opt(obj({})) },
   'quiz:reveal': { artifactId: id, revealed: bool },
   // A question left without an answer has none.
   'quiz:submit': { artifactId: id, answers: list(opt(num)) },

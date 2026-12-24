@@ -47,7 +47,8 @@ export function sanitizeSyncState(raw: unknown): SyncedState | null {
   return out;
 }
 
-/** Settings the tool bar keeps next to the experiment's own: `_ask`, `_hide`, `_rate`, `_rows`. */
+/** Settings the tool bar keeps next to the experiment's own: `_ask`, `_hide`, `_rate`, `_rows`,
+ * and the exercise that is on (`_ex`) with whether its solution is shown (`_how`). */
 export const splitLabState = (state: SyncedState | undefined): { own: SyncedState; bench: SyncedState } => {
   const own: SyncedState = {}, bench: SyncedState = {};
   for (const [k, v] of Object.entries(state ?? {})) (k.startsWith('_') ? bench : own)[k] = v;
@@ -59,7 +60,7 @@ const MAX_LINK = 6000;
 /** An experiment's settings as part of its address. Null when they are too long for one. */
 export function writeLabLink(state: SyncedState): string | null {
   const { own, bench } = splitLabState(state);
-  const keep = { ...own, ...(bench._ask ? { _ask: bench._ask } : {}), ...(bench._hide ? { _hide: true } : {}) };
+  const keep = { ...own, ...(bench._ask ? { _ask: bench._ask } : {}), ...(bench._hide ? { _hide: true } : {}), ...(bench._ex ? { _ex: bench._ex } : {}) };
   if ('playing' in keep) keep.playing = false;
   const bytes = new TextEncoder().encode(JSON.stringify(keep));
   let raw = '';
@@ -75,6 +76,7 @@ export function readLabLink(text: string | null | undefined): SyncedState | unde
     const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
     const state = sanitizeSyncState(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))));
     if (state && typeof state._ask === 'string') state._ask = state._ask.slice(0, 300);
+    if (state && !(typeof state._ex === 'string' && /^[\w-]{1,48}:\d{1,6}$/.test(state._ex))) delete state._ex;
     return state ?? undefined;
   } catch {
     return undefined;

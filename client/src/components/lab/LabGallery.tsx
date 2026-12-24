@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { PencilLine, Search } from 'lucide-react';
 import { LABS, type LabArea, type LabInfo } from '@shared/lab/catalog';
+import { LABS_WITH_EXERCISES } from '@shared/lab/exerciseLabs';
 import type { LykeioGrade } from '@shared/books/types';
 import { t as tr } from '../../i18n';
 import { LAB_AREAS, labAbout, labTitle } from '.';
@@ -22,15 +23,17 @@ export const LabGallery: React.FC<{ onPick: (id: string) => void; suggested?: La
   const [area, setArea] = useState<LabArea | 'all'>('all');
   const [grade, setGrade] = useState<LykeioGrade | 'all'>('all');
   const [query, setQuery] = useState('');
+  const [solving, setSolving] = useState(false);
   const shown = useMemo(() => {
     const words = plain(query).split(/\s+/).filter(Boolean);
     return LABS.filter(
       (l) =>
         (area === 'all' || l.area === area) &&
+        (!solving || LABS_WITH_EXERCISES.has(l.id)) &&
         (grade === 'all' || l.fits.some((f) => f.grade === grade)) &&
         words.every((w) => plain(`${l.title.el} ${l.title.en} ${l.about.el} ${l.about.en}`).includes(w))
     );
-  }, [area, grade, query]);
+  }, [area, grade, query, solving]);
   const card = (l: LabInfo) => {
     const a = LAB_AREAS.find((x) => x.id === l.area)!;
     const years = [...new Set(l.fits.map((f) => f.grade))].sort();
@@ -46,7 +49,7 @@ export const LabGallery: React.FC<{ onPick: (id: string) => void; suggested?: La
         <span className="min-w-0">
           <span className="block text-sm font-semibold leading-snug text-slate-900">{labTitle(l)}</span>
           <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">{labAbout(l)}</span>
-          <span className="mt-1.5 block text-[11px] font-medium text-slate-500">{a.label} · {years.map((y) => GRADES.find((g) => g.id === y)!.label).join(', ')}</span>
+          <span className="mt-1.5 block text-[11px] font-medium text-slate-500">{a.label} · {years.map((y) => GRADES.find((g) => g.id === y)!.label).join(', ')}{LABS_WITH_EXERCISES.has(l.id) && ` · ${tr('with exercises')}`}</span>
         </span>
       </button>
     );
@@ -66,13 +69,14 @@ export const LabGallery: React.FC<{ onPick: (id: string) => void; suggested?: La
             <button key={g.id} type="button" aria-pressed={grade === g.id} onClick={() => setGrade(grade === g.id ? 'all' : g.id)} className={chip(grade === g.id)}>{g.label}</button>
           ))}
         </div>
+        <button type="button" aria-pressed={solving} onClick={() => setSolving(!solving)} className={chip(solving)}><PencilLine className="h-3.5 w-3.5" />{tr('With exercises')}</button>
         <label className="relative min-w-[180px] flex-1 sm:max-w-[260px]">
           <span className="sr-only">{tr('Search experiments')}</span>
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('Search experiments')} className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         </label>
       </div>
-      {suggested.length > 0 && !query && area === 'all' && grade === 'all' && (
+      {suggested.length > 0 && !query && !solving && area === 'all' && grade === 'all' && (
         <section>
           <h3 className="mb-2 text-xs font-semibold text-indigo-700">{tr('For this chapter')}</h3>
           <div className={grid}>{suggested.map(card)}</div>

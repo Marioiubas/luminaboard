@@ -214,6 +214,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     liveStrokes,
     laser,
     quizResults,
+    exerciseTallies,
     remoteCursors,
     lastRtcSignal,
     voiceResult,
@@ -3925,6 +3926,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               }
               onUnpinWidget={(widgetId) => send({ type: 'widget:unpin', widgetId })}
               onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
+              exerciseTallies={exerciseTallies}
               onSyncStateChange={(artifactId, state) =>
                 send({ type: 'ai:sync_state', artifactId, state })
               }

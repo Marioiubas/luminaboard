@@ -30,6 +30,7 @@ import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
 import { sanitizeLessonChapter } from '../shared/books';
 import { sanitizeSyncState } from '../shared/lab/widget';
+import { exerciseResults } from './exerciseResults';
 import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
 import { RealtimeSession, readToolResult } from './ai/liveSession';
@@ -429,6 +430,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       opMarks: Object.fromEntries(journals.map((id) => [id, roomManager.opMark(meta.roomCode, id)])),
     });
     markKnown(known, room.pages);
+    if (meta.role === 'teacher') for (const tally of exerciseResults.all(meta.roomCode)) send(ws, { type: 'exercise:tally', tally });
   }
   const liveNotes = createLiveNotesController(broadcastToRoom);
 
@@ -959,6 +961,21 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             },
             ws
           );
+          break;
+        }
+        case 'exercise:answer': {
+          if (isTeacher) return;
+          const sent = msg.state ? sanitizeSyncState(msg.state) : undefined;
+          if (sent === null) return;
+          const tally = exerciseResults.answer(
+            roomCode,
+            room.pinnedWidgets.find((w) => w.artifactId === msg.artifactId),
+            room.artifactSyncStates[msg.artifactId],
+            clientId,
+            room.language === 'en' ? 'en' : 'el',
+            { key: msg.key, text: msg.text?.slice(0, 80), state: sent }
+          );
+          if (tally) broadcastToRoom(roomCode, { type: 'exercise:tally', tally });
           break;
         }
         case 'quiz:reveal': {

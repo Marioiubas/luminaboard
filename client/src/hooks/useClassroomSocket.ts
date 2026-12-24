@@ -5,6 +5,7 @@ import {
   BoardElement,
   ClientWSMessage,
   CursorPresence,
+  ExerciseTally,
   Point,
   QuizAggregatedResults,
   QuizSubmission,
@@ -122,6 +123,7 @@ export function useClassroomSocket({
   const [liveStrokes, setLiveStrokes] = useState<Record<string, StrokeElement>>({});
   const [laser, setLaser] = useState<LiveLaserState | null>(null);
   const [quizResults, setQuizResults] = useState<Record<string, QuizAggregatedResults>>({});
+  const [exerciseTallies, setExerciseTallies] = useState<Record<string, ExerciseTally>>({});
   const [myQuizSubmissions, setMyQuizSubmissions] = useState<Record<string, QuizSubmission>>({});
   const [waitingStatus, setWaitingStatus] = useState<'none' | 'waiting' | 'admitted' | 'denied'>('none');
   const [remoteCursors, setRemoteCursors] = useState<Record<string, CursorPresence>>({});
@@ -681,6 +683,10 @@ export function useClassroomSocket({
             );
             break;
 
+          case 'exercise:tally':
+            setExerciseTallies((prev) => ({ ...prev, [msg.tally.artifactId]: msg.tally }));
+            break;
+
           case 'miniboard:student_updated':
             setRoomState((prev) =>
               prev
@@ -831,6 +837,7 @@ export function useClassroomSocket({
     laser,
     quizResults,
     myQuizSubmissions,
+    exerciseTallies,
     waitingStatus,
     remoteCursors,
     lastRtcSignal,

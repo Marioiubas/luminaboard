@@ -25,6 +25,7 @@ import {
   PrivateStickyNote,
   QuizAggregatedResults,
   QuizSubmission,
+  ExerciseTally,
   ShapeElement,
   StickyColor,
   StrokeElement,
@@ -162,6 +163,8 @@ interface WhiteboardCanvasProps {
   onUnpinWidget?: (widgetId: string) => void;
   onExpandArtifact?: (artifactId: string) => void;
   onSyncStateChange?: (artifactId: string, state: SyncedState) => void;
+  onAnswerExercise?: (artifactId: string, key: string, answer: { text?: string; state?: SyncedState }) => void;
+  exerciseTallies?: Record<string, ExerciseTally>;
   onSubmitQuiz?: (artifactId: string, answers: number[]) => void;
   onToggleQuizReveal?: (artifactId: string, revealed: boolean) => void;
   // Confusion Heatmap
@@ -265,6 +268,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onUnpinWidget,
       onExpandArtifact,
       onSyncStateChange,
+      onAnswerExercise,
+      exerciseTallies,
       onSubmitQuiz,
       onToggleQuizReveal,
       confusionPins = [],
@@ -1345,6 +1350,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 onUnpin={() => onUnpinWidget?.(widget.id)}
                 onExpand={() => art && onExpandArtifact?.(art.id)}
                 onSyncStateChange={(st) => onSyncStateChange?.(widget.artifactId, st)}
+                onAnswerExercise={(key, answer) => onAnswerExercise?.(widget.artifactId, key, answer)}
+                exerciseTally={exerciseTallies?.[widget.artifactId]}
                 onSubmitQuiz={(ans) => art && onSubmitQuiz?.(art.id, ans)}
                 onToggleQuizReveal={(rev) => art && onToggleQuizReveal?.(art.id, rev)}
               />

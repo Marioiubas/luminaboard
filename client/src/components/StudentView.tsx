@@ -842,6 +842,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                   : undefined
               }
               onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
+              onAnswerExercise={(artifactId, key, answer) => send({ type: 'exercise:answer', artifactId, key, ...answer })}
               onSyncStateChange={(artifactId, state) =>
                 send({ type: 'ai:sync_state', artifactId, state })
               }

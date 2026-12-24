@@ -26,6 +26,8 @@ export interface LabDesk {
   readings: Map<string, { current: { name: string; text: string } }>;
   /** Buttons of the experiment itself ("Next generation"). */
   buttons: Map<string, { current: { name: string; off: boolean; press: () => void } }>;
+  /** The settings at this moment: `onState` tells them a little later (see useLab). */
+  settings?: () => SyncedState;
 }
 export const newDesk = (): LabDesk => ({ controls: new Map(), play: { current: null }, readings: new Map(), buttons: new Map() });
 
@@ -121,7 +123,7 @@ function undoTo(h: LabHandle): () => void {
 function undoBench(h: LabHandle): () => void {
   const { bench } = splitLabState(h.snapshot());
   const widget = labWidgetId(h);
-  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, ...bench });
+  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, _ex: '', _how: false, ...bench });
 }
 
 /** The control a step is about: by its name, or by one of its choices. */
