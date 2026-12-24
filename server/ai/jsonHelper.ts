@@ -8,7 +8,8 @@ export function stripDataUrlPrefix(dataUrl: string): { mimeType: string; base64:
 
 /** The AI answered, but not with readable JSON (about 1 reply in 100). Asking again nearly always works. */
 export class GarbledReplyError extends Error {
-  constructor(detail: string) {
+  /** `text`: what came instead, when it was plain words with no JSON at all. Never for the log. */
+  constructor(detail: string, readonly text = '') {
     super(`Model response did not contain valid JSON. ${detail}`.trim());
     this.name = 'GarbledReplyError';
   }
@@ -43,7 +44,7 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
         throw new GarbledReplyError(`${err instanceof Error ? err.message.replace(/"[^"]*"\.*/g, '…') : ''} Shape: ${jsonShape(sliced)}`);
       }
     }
-    throw new GarbledReplyError('');
+    throw new GarbledReplyError(`${start < 0 ? 'Plain words' : 'Never closed'}, ${candidate.length} characters.`, start < 0 ? candidate : '');
   }
 }
 

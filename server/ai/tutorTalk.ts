@@ -12,6 +12,7 @@ import { leaks, quotesSolution } from '../exam/leaks';
 import type { Key } from '../exam/kit';
 import type { ExamPaperMade } from '../exam/paper';
 import { libraryForAI } from '../library';
+import { GarbledReplyError } from './jsonHelper';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export const TALK_PROMPT = `You are the personal tutor of one student of the Greek Λύκειο (15 to 18 years old). They are working on ONE question and ask you something about it.
@@ -67,6 +68,9 @@ const solution = (k: Key, answer: string): string =>
 /** Another model only for the tutor, for whoever runs the site: a mistake here is read by a student alone. */
 const model = () => process.env.TUTOR_ANTHROPIC_MODEL?.trim() || undefined;
 
+/** A reply that is not JSON costs one try, not the conversation. */
+const orGarbled = <T>(asked: Promise<T>): Promise<T | GarbledReplyError> => asked.catch((err: unknown) => { if (err instanceof GarbledReplyError) return err; throw err; });
+
 /** Whether a reply settles a statement, rightly or wrongly, or points to an option. */
 async function heard(reply: string, paper: ExamPaperMade): Promise<'open' | 'told' | 'unread'> {
   const list: string[] = [], ids: string[] = [];
@@ -76,7 +80,8 @@ async function heard(reply: string, paper: ExamPaperMade): Promise<'open' | 'tol
     if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
   }
   if (!ids.length) return 'open';
-  const ai = await runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() });
+  const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() }));
+  if (ai instanceof GarbledReplyError) return 'unread';
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
   if (said.some((x) => !x)) return 'unread';
   return said.every((x) => x === 'open') ? 'open' : 'told';
@@ -120,22 +125,24 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     o.said.length && `CONVERSATION SO FAR:\n${o.said.slice(-6).map((s) => `${s.who === 'me' ? 'STUDENT' : 'TUTOR'}: ${s.text}`).join('\n')}`,
     `THE STUDENT NOW SAYS: ${o.ask}`, note,
   ].filter(Boolean).join('\n\n');
-  let note = '', spare: string | null = null, unread = false;
+  let note = '', spare: string | null = null, told = false;
   const began = Date.now();
   // Another try only while the student has not waited long.
   for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
-    const ai = await runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() });
+    const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
     if (!ai) return null;
-    const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 1800) : '';
+    // Plain Greek words instead of JSON are the reply itself, and are read like any other.
+    const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
+    const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
     if (!reply) continue;
     const what = done ? 'open' : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? 'told' : await heard(reply, paper);
-    unread = what === 'unread';
-    if (what !== 'open') { note = NOT_SHOWN; continue; }
+    told ||= what === 'told';
+    if (what !== 'open') { note = what === 'told' ? NOT_SHOWN : ''; continue; }
     const wrong = slips(reply, user());
     if (!wrong.length || spare) return { reply };
     spare = reply;
     note = `YOUR LAST REPLY WAS: ${reply}\n\nSay the same again, with this put right: ${wrong.join(' ')}`;
   }
-  if (!spare && unread) throw new Error('the reply was not read');
+  if (!spare && !told) throw new GarbledReplyError('No reply of the tutor could be read.');
   return { reply: spare };
 }
