@@ -186,3 +186,38 @@ test('the conversation: our solution goes with it, a reply that tells the answer
   assert.equal((await talk(q.token)).status, 503);
   assert.equal((await talk(q.token, { ask: '  ' })).status, 400);
 });
+
+test('Σωστό or Λάθος: a second reader, who is not told the answer, stops a reply that settles a statement', async () => {
+  let q = await ask(), paper = inside(q.token).paper;
+  for (const id of ['C-2079', 'C-2062', 'C-2069']) for (const s of examSections(id)) {
+    if (paper.view.questions[0].items[0].kind === 'truth') break;
+    const r = await post<TutorQuestion>('question', { subject: id, ref: s.ref, seed: 3, level: 0 });
+    if (r.status === 200) { q = r.body; paper = inside(q.token).paper; }
+  }
+  const item = paper.view.questions[0].items[0];
+  assert.equal(item.kind, 'truth');
+  const calls: Array<{ systemPrompt: string; userPrompt: string }> = [];
+  let answers: unknown[] = [];
+  setJsonAIForTests(async (a) => { calls.push(a); return { raw: answers.shift(), provider: 'anthropic', model: 'test' } as never; });
+  const talk = (extra = {}) => post<{ reply: string }>('talk', { token: q.token, answers: { [item.id]: [1, 0] }, said: [], ask: 'Τι να κοιτάξω;', ...extra });
+
+  answers = [{ reply: 'Ο ορισμός λέει ακριβώς αυτό.' }, { told: ['α'] }, { reply: PLAIN[0] }, { told: [] }];
+  assert.equal((await talk()).body.reply, PLAIN[0]);
+  assert.match(calls[0].userPrompt, /THE STUDENT WROTE: α: Σωστό, β: Λάθος/);
+  assert.match(calls[0].userPrompt, /OUR SOLUTION: α\. (Σωστό|Λάθος)/);
+  assert.ok(calls[1].userPrompt.includes(item.statements![0]) && calls[1].userPrompt.includes('Ο ορισμός λέει'));
+  assert.doesNotMatch(calls[1].userPrompt, /SOLUTION|α\. (Σωστό|Λάθος)/);
+
+  answers = [{ reply: PLAIN[0] }, { told: ['α'] }, { reply: PLAIN[1] }, { told: ['β'] }];
+  assert.equal((await talk()).status, 409);
+  // Not read: not shown.
+  answers = [{ reply: PLAIN[0] }, { what: 1 }];
+  assert.equal((await talk()).status, 502);
+
+  assert.deepEqual(['Η πρόταση α περιγράφει σωστά τον ορισμό.', 'Είναι πράγματι τμήμα με δικό του όνομα.', 'Τι λέει ο ορισμός για την πρόταση α;'].map((t) => leaks(t, paper)), [true, true, false]);
+  // After the end everything may be said, and nobody else reads it.
+  const over = (await post<TutorAnswer>('answer', { token: q.token, answers: {}, show: true })).body;
+  answers = [{ reply: 'Η πρόταση α είναι σωστή.' }];
+  assert.equal((await talk({ token: over.token })).status, 200);
+  setJsonAIForTests(null);
+});

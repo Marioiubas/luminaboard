@@ -31,7 +31,9 @@ Work on paper gets into the app by photograph. **The app copies what it sees; a 
 
 ## How well it reads
 
-Not known yet for real students' handwriting. Measure it with pages people have allowed us to use:
+On four pages we made ourselves with a handwriting typeface (chemistry, history, maths, physics; 24 December 2026, the live server): 16 of 18 lines came out whole, and the reader itself marked the other two as unsure. In one of them it had corrected a spelling mistake. A page took 2 to 5 seconds. Such pages are much easier than a real one.
+
+**Not known yet for real students' handwriting.** Measure it with pages people have allowed us to use:
 
 `node e2e/measure-reading.cjs <folder> --site <address>`
 

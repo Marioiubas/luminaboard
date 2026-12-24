@@ -57,7 +57,7 @@ function gives(text: string, item: ExamItem, p: ExamPaperMade, answers: ExamAnsw
       // Naming the right one alone tells it; comparing it with another does not.
       return (named[key.right] && named.filter(Boolean).length === 1 && !has(letters(plain(before)), options[key.right])) || new RegExp(`(?:σωστ|απάντηση|επιλογή|διαλέξτε|επιλέξτε)[^.;\\n]{0,24}(?<!\\p{L})${letter}(?!\\p{L})`, 'iu').test(t);
     }
-    case 'truth': return /(?:είναι|:|=|πρόταση)\s*«?(?:σωστ|λάθος|λανθασμ)/iu.test(t);
+    case 'truth': return /(?:είναι|:|=|πρόταση)\s*«?(?:σωστ|λάθος|λανθασμ)/iu.test(t) || /πρόταση\s+[α-θ](?!\p{L})[^.;\n]{0,40}(?<!\p{L})(?:σωστά|ορθά)/iu.test(t) || /(?<!\p{L})πράγματι(?!\p{L})/iu.test(t);
     case 'match': return /(?<!\d)\d\s*(?:-|→|με το|αντιστοιχεί)\s*[α-θ](?!\p{L})/iu.test(t);
     case 'words': return key.want.some((all) => all.some((w) => { const x = letters(plain(w)), l = plainLatin(w); return (x.length > (key.chem ? 1 : 2) && has(flat, x) && !has(letters(before), x)) || (l.length > 2 && has(plainLatin(t), l) && !has(plainLatin(before), l)); }));
     case 'code': return (t.match(/<-|←|ΔΙΑΒΑΣΕ|ΓΡΑΨΕ|ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ|ΤΕΛΟΣ_|ΜΕΧΡΙΣ_ΟΤΟΥ/g) ?? []).length > 2;
