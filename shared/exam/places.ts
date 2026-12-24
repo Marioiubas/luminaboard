@@ -162,8 +162,46 @@ const HISTORY_B: Record<string, [line: string, title: string, chapter: string]> 
   'revolution-work': ['4ζ. Ο χαρακτήρας και το έργο της Επανάστασης', 'Ο χαρακτήρας και το έργο της Επανάστασης', 'Από τον Διαφωτισμό ως τον Ναπολέοντα'],
 };
 export const HISTORY_B_ORDER: string[] = Object.keys(HISTORY_B).map((k) => `historyB/${k}`);
+/** The decision’s line, our title and chapter; and the chapter of the decision, when another chapter has the same line. */
+type HistoryLines = Record<string, [line: string, title: string, chapter: string, within?: string]>;
+/** Ιστορία Γενικής Παιδείας Γ΄, book 5301: the lines the decision names, in its order. Two chapters have a line of the same name: these say which. */
+const HISTORY_C: HistoryLines = {
+  'revolution-1821': ['3. Η Ελληνική Επανάσταση του 1821 - Ένα μήνυμα ελευθερίας για την Ευρώπη. Οι υποενότητες: Ο χαρακτήρας της Ελληνικής Επανάστασης. Οργάνωση και έκρηξη της επανάστασης. Η πολιτική συγκρότηση των Ελλήνων. Η έκβαση της Επανάστασης.', 'Η Ελληνική Επανάσταση', 'Ο 19ος αιώνας (1815–1871)'],
+  'greek-state': ['4. Το ελληνικό κράτος και η εξέλιξη του (1830-1881).', 'Το ελληνικό κράτος και η εξέλιξή του', 'Ο 19ος αιώνας (1815–1871)'],
+  'eastern-question': ['5. Το Ανατολικό Ζήτημα και ο Κριμαϊκός Πόλεμος. Η υποενότητα: Το «Ανατολικό Ζήτημα» ως ιστορικός όρος.', 'Το Ανατολικό Ζήτημα', 'Ο 19ος αιώνας (1815–1871)'],
+  industrial: ['6. Η Βιομηχανική Επανάσταση. Η υποενότητα: Η Βιομηχανική Επανάσταση στην Αγγλία.', 'Η Βιομηχανική Επανάσταση στην Αγγλία', 'Ο 19ος αιώνας (1815–1871)'],
+  colonialism: ['1. Η ακμή της ευρωπαϊκής αποικιοκρατίας.', 'Η ευρωπαϊκή αποικιοκρατία', 'Από τον 19ο στον 20ό αιώνα'],
+  modernisation: ['3. Προσπάθειες για τον εκσυγχρονισμό της Ελλάδας. Οι υποενότητες: Η κατάσταση στο ελληνικό κράτος κατά την πρώτη πεντηκονταετία του βίου του. Ο Χαρίλαος Τρικούπης και η εκσυγχρονιστική πολιτική του. Το Κίνημα στο Γουδή και ο Ελευθέριος Βενιζέλος.', 'Ο εκσυγχρονισμός της Ελλάδας', 'Από τον 19ο στον 20ό αιώνα'],
+  'national-movements': ['4. Εθνικά κινήματα στη Νοτιοανατολική Ευρώπη. Οι τρεις πρώτες παράγραφοι της υποενότητας: Ο γεωγραφικός χώρος και τα ιστοριογραφικά στερεότυπα: Οι εθνικές ιστοριογραφίες των λαών… τους «άλλους» και τους αντιπάλους.', 'Εθνικά κινήματα και στερεότυπα στα Βαλκάνια', 'Από τον 19ο στον 20ό αιώνα'],
+  'balkan-wars': ['5. Οι Βαλκανικοί Πόλεμοι (1912-1913). Οι υποενότητες: Ο Α΄ Βαλκανικός πόλεμος. Ο Β΄ Βαλκανικός πόλεμος και η Συνθήκη του Βουκουρεστίου.', 'Οι Βαλκανικοί Πόλεμοι', 'Από τον 19ο στον 20ό αιώνα'],
+  'war-intro': ['Εισαγωγικό σημείωμα', 'Εισαγωγή στον Α΄ Παγκόσμιο Πόλεμο', 'Ο Α΄ Παγκόσμιος Πόλεμος', 'ΚΕΦΑΛΑΙΟ Γ\''],
+  'war-worldwide': ['2. Η διεξαγωγή και η έκβαση του πολέμου (1914-1918). Οι υποενότητες: Ο πόλεμος γίνεται παγκόσμιος. Το μακεδονικό μέτωπο και το τέλος του πολέμου. Οι συνέπειες του πολέμου.', 'Η διεξαγωγή και η έκβαση του Α΄ Παγκοσμίου Πολέμου', 'Ο Α΄ Παγκόσμιος Πόλεμος'],
+  'greece-wwi': ['3. Η Ελλάδα στον Α΄ Παγκόσμιο Πόλεμο.', 'Η Ελλάδα στον Α΄ Παγκόσμιο Πόλεμο', 'Ο Α΄ Παγκόσμιος Πόλεμος'],
+  'paris-peace': ['4. Το Συνέδριο Ειρήνης των Παρισίων (1919-1920).', 'Το Συνέδριο Ειρήνης των Παρισίων', 'Ο Α΄ Παγκόσμιος Πόλεμος'],
+  'asia-minor': ['5. Ο Μικρασιατικός Πόλεμος (1919-1922).', 'Ο Μικρασιατικός Πόλεμος', 'Ο Α΄ Παγκόσμιος Πόλεμος'],
+  'russian-revolution': ['6. Η Ρωσική Επανάσταση Οι υποενότητες: Η Οκτωβριανή Επανάσταση και η εγκαθίδρυση του κομμουνιστικού καθεστώτος. Η ίδρυση και η οργάνωση της ΕΣΣΔ.', 'Η Ρωσική Επανάσταση', 'Ο Α΄ Παγκόσμιος Πόλεμος'],
+  'challenges-1920s': ['1. Η δεκαετία 1920-1930. Η υποενότητα: Οι προκλήσεις κατά της κοινοβουλευτικής δημοκρατίας και του φιλελευθερισμού.', 'Οι προκλήσεις κατά της δημοκρατίας', 'Ο Μεσοπόλεμος'],
+  'greece-1920s': ['2. Εσωτερικές εξελίξεις στην Ελλάδα (1923-1930). Η υποενότητα: Προς την πολιτική σταθεροποίηση.', 'Η Ελλάδα προς την πολιτική σταθεροποίηση', 'Ο Μεσοπόλεμος'],
+  'great-depression': ['3. Η διεθνής οικονομική κρίση και οι συνέπειές της. Η υποενότητα: Η εκδήλωση και οι συνέπειες της κρίσης (1929-1932).', 'Η διεθνής οικονομική κρίση', 'Ο Μεσοπόλεμος'],
+  'greece-1930s': ['4. Η Ελλάδα στην κρίσιμη δεκαετία 1930-1940. Η υποενότητα: Η πολιτική αστάθεια και η εγκαθίδρυση της δικτατορίας.', 'Αστάθεια και δικτατορία στην Ελλάδα', 'Ο Μεσοπόλεμος'],
+  'new-deal': ['5. Ο υπόλοιπος κόσμος. Η υποενότητα: Η οικονομική ανάκαμψη των ΗΠΑ και η ενίσχυση της διεθνούς θέσης τους.', 'Η οικονομική ανάκαμψη των ΗΠΑ', 'Ο Μεσοπόλεμος'],
+  'ww2-intro': ['Εισαγωγικό σημείωμα', 'Εισαγωγή στον Β΄ Παγκόσμιο Πόλεμο', 'Ο Β΄ Παγκόσμιος Πόλεμος', 'ΚΕΦΑΛΑΙΟ E\''],
+  'poland-1939': ['1. Προς νέα ένοπλη αναμέτρηση. Η υποενότητα: Η εισβολή στην Πολωνία και η έναρξη του πολέμου.', 'Η εισβολή στην Πολωνία', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  'greece-ww2': ['3. Η συμμετοχή της Ελλάδας στον Β΄ Παγκόσμιο Πόλεμο και η Εθνική Αντίσταση.', 'Η Ελλάδα στον Β΄ Παγκόσμιο Πόλεμο', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  'surrender-1945': ['4. Η συμμαχική αντεπίθεση και η ολοκληρωτική ήττα της ναζιστικής Γερμανίας - Η συνθηκολόγηση της Ιαπωνίας. Η υποενότητα: Η παράδοση της Γερμανίας και της Ιαπωνίας.', 'Η παράδοση της Γερμανίας και της Ιαπωνίας', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  holocaust: ['5. Τα εγκλήματα πολέμου κατά της ανθρωπότητας - Το Ολοκαύτωμα.', 'Τα εγκλήματα πολέμου και το Ολοκαύτωμα', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  'victors-rivalry': ['6. Ο ανταγωνισμός στο στρατόπεδο των νικητών.', 'Ο ανταγωνισμός των νικητών', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  'paris-1947': ['7. Οι συνθήκες ειρήνης και η ενσωμάτωση της Δωδεκανήσου στην Ελλάδα. Η υποενότητα: Η Συνθήκη των Παρισίων και η τύχη των ελληνικών εθνικών διεκδικήσεων.', 'Η Συνθήκη των Παρισίων και τα Δωδεκάνησα', 'Ο Β΄ Παγκόσμιος Πόλεμος'],
+  'united-nations': ['1. Η μεταπολεμική οργάνωση της διεθνούς κοινωνίας – Η σύσταση και η λειτουργία του ΟΗΕ. Η υποενότητα: Ο Οργανισμός Ηνωμένων Εθνών (ΟΗΕ).', 'Ο ΟΗΕ', 'Ο μεταπολεμικός κόσμος'],
+  'cold-war': ['2. Η έναρξη του Ψυχρού Πολέμου, οι επιπτώσεις του στην Ελλάδα και ο Εμφύλιος Πόλεμος. Οι υποενότητες: Από το Σχέδιο Μάρσαλ στην ίδρυση του ΝΑΤΟ. Ο ελληνικός Εμφύλιος Πόλεμος.', 'Ο Ψυχρός Πόλεμος και ο ελληνικός Εμφύλιος', 'Ο μεταπολεμικός κόσμος'],
+  'european-union': ['5. Η πορεία προς την ευρωπαϊκή ενοποίηση: πραγματικότητες και προοπτικές. Οι υποενότητες: Η σύσταση των Ευρωπαϊκών Κοινοτήτων. Η Ευρωπαϊκή Ένωση.', 'Η ευρωπαϊκή ενοποίηση', 'Ο μεταπολεμικός κόσμος'],
+  'greece-to-1974': ['6. Η Ελλάδα έως το 1974.', 'Η Ελλάδα από το 1950 ως τη δικτατορία', 'Ο μεταπολεμικός κόσμος'],
+  metapolitefsi: ['7. Η Ελλάδα της Μεταπολίτευσης και η ένταξη στην Ενωμένη Ευρώπη.', 'Η Μεταπολίτευση και η ένταξη στην Ευρώπη', 'Ο μεταπολεμικός κόσμος'],
+  cyprus: ['8. Το Κυπριακό πρόβλημα.', 'Το Κυπριακό', 'Ο μεταπολεμικός κόσμος'],
+};
+export const HISTORY_C_ORDER: string[] = Object.keys(HISTORY_C).map((k) => `historyC/${k}`);
 /** The history books, by the first half of their places. */
-const HISTORIES: Record<string, { book: string; lines: typeof HISTORY }> = { history: { book: HISTORY_BOOK, lines: HISTORY }, historyA: { book: '2372', lines: HISTORY_A }, historyB: { book: '2377', lines: HISTORY_B } };
+const HISTORIES: Record<string, { book: string; lines: HistoryLines }> = { history: { book: HISTORY_BOOK, lines: HISTORY }, historyA: { book: '2372', lines: HISTORY_A }, historyB: { book: '2377', lines: HISTORY_B }, historyC: { book: '5301', lines: HISTORY_C } };
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
 const LATIN_BOOK = '2396';
 /** How a place is written: «2.6 Όριο συνάρτησης», or just its name. */
@@ -176,7 +214,10 @@ export function examPlace(subjectId: string, ref: string): ExamPlace | null {
 /** The line of the decision the place rests on, word for word; its heading when it names the chapter only. */
 export const placeLine = (subjectId: string, ref: string): string | null => find(subjectId, ref)?.line ?? null;
 
-type Found = { place: ExamPlace; line: string };
+/** The chapter of the decision the line stands in, when the same words stand in another chapter too. */
+export const placeWithin = (subjectId: string, ref: string): string | null => find(subjectId, ref)?.within ?? null;
+
+type Found = { place: ExamPlace; line: string; within?: string };
 function find(subjectId: string, ref: string): Found | null {
   const [bookId, section] = ref.split('/');
   if (bookId === 'latin') {
@@ -198,9 +239,9 @@ function find(subjectId: string, ref: string): Found | null {
   if (Object.hasOwn(HISTORIES, bookId)) {
     const { book, lines } = HISTORIES[bookId];
     if (!Object.hasOwn(lines, section ?? '')) return null;
-    const [line, title, chapterTitle] = lines[section];
-    const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === book && b.parts.some((p) => p.lines.includes(line))));
-    return named ? { line, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
+    const [line, title, chapterTitle, within] = lines[section];
+    const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === book && b.parts.some((p) => (!within || p.chapter?.startsWith(`${within} :`)) && p.lines.includes(line))));
+    return named ? { line, within, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
   if (!section || !/^[\p{L}\d.]+$/u.test(section)) return null;

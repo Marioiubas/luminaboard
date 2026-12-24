@@ -35,6 +35,7 @@ const checkedByUs = (id: string): string => ({
   'B-2040': tr('What comes from a graph, a table or a calculation is worked out again by a second method. The rest was compared with the school book.'),
   'A-2024': tr('The ancient texts are genuine, in our own modern Greek. The facts were compared with the school book. The questions are our own.'),
   'B-2044': tr('The historical texts are genuine, in our own modern Greek, some through an English translation. The facts were compared with the school book. The questions are our own.'),
+  'C-2068': tr('The historical texts are genuine, in our own modern Greek, some through an English translation. The facts were compared with the school book. The questions are our own.'),
   'C-2069': tr('The historical texts and the numbers in the tables were compared with the school book, word for word. The questions are our own.'),
 })[id] ?? '';
 
