@@ -169,7 +169,7 @@ export function sentenceOf(p: Passage, w: string): string | null {
   // «τοῖς δὲ βουλομένοις»: a small word may stand between.
   return all.find((s) => ` ${words(s).join(' ')} `.includes(` ${key} `)) ?? all.find((s) => words(s).includes(key.split(' ').pop()!)) ?? null;
 }
-const inText: GreekRole[] = PASSAGES.flatMap((p) => p.roles.flatMap((x) => { const s = sentenceOf(p, x.w); return s ? [{ ...x, s: `${s} (${p.source})` }] : []; }));
+const inText: GreekRole[] = PASSAGES.flatMap((p) => p.roles.flatMap((x) => { const s = x.s ?? sentenceOf(p, x.w); return s ? [{ ...x, s: `${s} (${p.source})` }] : []; }));
 
 const X = (at: string, s: string, w: string, role: string, not: [string, string, string], how: string): GreekRole => ({ at, s, w, role, not, how });
 const OWN: GreekRole[] = [

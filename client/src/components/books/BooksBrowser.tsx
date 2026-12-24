@@ -66,7 +66,7 @@ const SchoolPaperLine: React.FC<{ subjectId: string }> = ({ subjectId }) => {
     <details className="text-sm text-slate-700" data-school-paper>
       <summary className="cursor-pointer">{tr('{n} minutes', { n: paper.minutes })} · {paper.parts.map((p) => `${p.id}ο: ${p.marks}`).join(' · ')}</summary>
       <ul className="mt-1.5 space-y-1 text-xs">
-        {paper.parts.map((p) => <li key={p.id}><b>{tr('Part {id}', { id: p.id })}</b> ({tr('{n} marks', { n: p.marks })}): {p.kind}. {p.items}. {paper.bank.includes(p.id) ? tr('From the ministry’s question bank.') : tr('Set by the teachers of the class.')}</li>)}
+        {paper.parts.map((p) => <li key={p.id}><b>{tr('Part {id}', { id: p.id })}</b> ({tr('{n} marks', { n: p.marks })}): {p.kind}. {p.items}. {paper.bank.includes(p.id) ? tr('From the ministry’s question bank.') : paper.bank.some((b) => b.startsWith(p.id)) ? tr('Partly from the ministry’s question bank: {items}.', { items: paper.bank.filter((b) => b.startsWith(p.id)).join(', ') }) : tr('Set by the teachers of the class.')}</li>)}
         {paper.notes && <li>{paper.notes}</li>}
         <li className="flex flex-wrap gap-x-3">
           {EXAM_SUBJECTS.includes(subjectId) && <a href={`/?view=exam&id=${subjectId}`} className="font-semibold text-indigo-700 hover:underline">{tr('Write a practice paper')}</a>}

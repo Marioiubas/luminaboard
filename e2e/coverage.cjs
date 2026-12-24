@@ -41,7 +41,7 @@ const check = (name, ok, detail = '') => {
     const all = await p.locator('[data-row]').count();
     const algebra = p.locator('[data-subject="A-2027"]');
     await algebra.locator('summary').click();
-    check('a school subject with questions shows them, one without says so', /^16 από τις 16 γραμμές έχουν ερωτήσεις/.test(await summary('A-2027')) && /με Θέματα 1 έως 4/.test(await algebra.innerText()) && !/έχουν ερωτήσεις/.test(await summary('B-2039')), await summary('A-2027'));
+    check('a school subject with questions shows them, one without says so', /^16 από τις 16 γραμμές έχουν ερωτήσεις/.test(await summary('A-2027')) && /με Θέματα 1 έως 4/.test(await algebra.innerText()) && !/έχουν ερωτήσεις/.test(await summary('B-2053')), await summary('A-2027'));
     await algebra.screenshot({ path: path.join(OUT, '3-school.png') });
     await p.locator('[data-gaps]').check();
     // Nothing is empty in the national exams; what is left are the lines with few questions.
