@@ -1,3 +1,4 @@
+import { AIKeyRejectedError } from './ai/errors';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -154,7 +155,7 @@ export class AIUnavailableError extends Error {
 export function demoOr<T>(feature: string, makeSample: () => T, cause?: unknown): T {
   if (cause instanceof AIBudgetExceededError) throw cause;
   if (demoContentAllowed()) return makeSample();
-  if (cause instanceof AIUnavailableError) throw cause;
+  if (cause instanceof AIUnavailableError || cause instanceof AIKeyRejectedError) throw cause;
   if (cause instanceof Error && cause.message) console.warn(`[ai] ${feature} failed:`, cause.message);
   throw new AIUnavailableError(`Lumina's AI isn't available right now, so it couldn't ${feature}. Try again in a moment.`);
 }

@@ -51,7 +51,7 @@ export function assertPublicUrlShape(rawUrl: string | URL, isBlocked: (ip: strin
   try {
     parsed = new URL(String(rawUrl).trim());
   } catch {
-    throw new Error('Invalid URL format. Include https:// or http://.');
+    throw new Error('This is not a web address. It must begin with https:// or http://.');
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error('Only http:// and https:// URLs are allowed.');

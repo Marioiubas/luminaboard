@@ -1,3 +1,4 @@
+import { aiFailure } from './ai/failure';
 import { BoardPage, LiveNotesDoc, ServerWSMessage } from '../shared/types';
 import { applyNoteOps, generateNoteOps, NoteOp, sanitizeLiveNotesDoc } from './ai/liveNotesEngine';
 import { renderLiveNotesPages } from './liveNotesLayout';
@@ -175,7 +176,8 @@ export function createLiveNotesController(broadcast: Broadcast) {
       if (changed) publishPages(code, doc);
     } catch (err) {
       // Keep the speech for the next round unless it keeps failing; never drop notes already written.
-      const message = err instanceof Error ? err.message : 'Note-taking failed';
+      console.warn('[live-notes] failed:', err instanceof Error ? err.message : err);
+      const message = aiFailure(err).error;
       const latest = roomManager.getLiveNotes(code);
       roomManager.updateLiveNotes(code, {
         lastError: translate(roomManager.getRoom(code)?.language, message).slice(0, 200),

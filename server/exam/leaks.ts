@@ -65,3 +65,15 @@ function gives(text: string, item: ExamItem, p: ExamPaperMade, answers: ExamAnsw
   }
 }
 export const leaks = (text: string, p: ExamPaperMade, answers: ExamAnswers = {}): boolean => p.view.questions.some((q) => q.items.some((i) => gives(text, i, p, answers)));
+
+/** Five words in a row of our explanation, which the student has not seen: it was read out to them. */
+export function quotesSolution(text: string, p: ExamPaperMade): boolean {
+  const said = letters(plain(text));
+  return p.view.questions.some((q) => q.items.some((i) => {
+    const k = p.keys[i.id], before = letters([known(i, p, {}), ...(i.statements ?? []), ...(i.options ?? [])].join('\n'));
+    return [k.how ?? '', ...(k.key.k === 'truth' ? k.key.why : [])].some((why) => {
+      const w = letters(plain(why)).split(' ');
+      return w.some((_, n) => { const run = w.slice(n, n + 5); return run.length === 5 && run.filter((x) => x.length > 3).length > 2 && has(said, run.join(' ')) && !has(before, run.join(' ')); });
+    });
+  }));
+}
