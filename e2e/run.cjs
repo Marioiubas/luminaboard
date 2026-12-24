@@ -44,6 +44,7 @@ const SCRIPTS = {
   photos: { seconds: 30 },
   'plan-groups': { seconds: 25 },
   'ready-lesson': { seconds: 25 },
+  'ready-subjects': { seconds: 25 },
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },

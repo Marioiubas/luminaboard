@@ -102,7 +102,7 @@ export const DerivativeLab: React.FC<LabProps> = (props) => {
         <>
           <FunctionInput value={v.f} ok={Boolean(f)} examples={['x^2', 'x^3 - 3x', `${FN.sin}(x)`, 'e^x', 'ln(x)', '1/x', 'abs(x)']} onChange={(s) => set({ f: s })} />
           <Slider label="x₀" value={v.x0} min={-4} max={4} step={0.05} onChange={(x0) => set({ x0 })} />
-          <Slider label="h" value={v.h} min={0.01} max={2} step={0.01} onChange={(h) => set({ h })} />
+          <Slider label="h" value={v.h} min={-2} max={2} step={0.01} onChange={(h) => set({ h })} />
           <Check label={tr('Show the secant')} value={v.secant} onChange={(secant) => set({ secant })} />
           <Check label={tr('Draw the graph of f ′')} value={v.prime} onChange={(prime) => set({ prime })} />
         </>
@@ -110,7 +110,7 @@ export const DerivativeLab: React.FC<LabProps> = (props) => {
       readouts={
         <>
           <Read k="f(x₀)">{num(y0, 3)}</Read>
-          <Read k={tr('Slope of the secant')} tone="amber">{num(sec, 3)}</Read>
+          <Read k={tr('Slope of the secant')} tone="amber">{Number.isFinite(sec) ? num(sec, 3) : tr('not defined')}</Read>
           <Read k="f ′(x₀)" tone="rose">{Number.isFinite(m) ? num(m, 3) : tr('does not exist')}</Read>
         </>
       }
