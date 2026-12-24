@@ -19,8 +19,8 @@ export interface VoiceLookupInput {
   pollChoices?: Map<string, string>;
   /** Milliseconds each slide has been open (pageId → ms). */
   slideTimes?: Map<string, number>;
-  /** Phase 24: the class learning picture, as text (built only when asked for). */
-  learning?: () => string;
+  /** Phase 24: the class learning picture, as text. See `learningFor`. */
+  learning?: string;
   /** The teacher's own files: passages with file and page. */
   files?: (query: string) => string;
 }
@@ -296,6 +296,15 @@ function constantsList(query = ''): string {
   return (hits.length ? hits : CONSTANTS).map((c) => c.line).join('\n');
 }
 
+/** The class learning picture is read from the database, so only when somebody asks for it. */
+export async function learningFor(looks: VoiceLookup[], learning?: () => Promise<string>): Promise<string | undefined> {
+  if (!learning || !looks.some((l) => l.kind === 'class_mastery')) return undefined;
+  return learning().catch((err: unknown) => {
+    console.warn('[voice] learning report failed:', err instanceof Error ? err.message : err);
+    return 'This look-up failed; say you could not check it.';
+  });
+}
+
 export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): string {
   return looks
     .map((l) => {
@@ -319,7 +328,7 @@ export function runVoiceLookups(looks: VoiceLookup[], input: VoiceLookupInput): 
         case 'syllabus': body = syllabusLookup(l.query, input.room.lesson); break;
         case 'my_files': body = !input.files ? 'Files are not available here.' : l.query ? input.files(l.query) || 'Nothing about this in the teacher\'s files.' : 'Say what to look for in the files (query).'; break;
         case 'lesson_plan': body = describePlan(input.room.lessonPlan, Date.now()); break;
-        case 'class_mastery': body = input.learning ? input.learning() : 'Mastery is not available here.'; break;
+        case 'class_mastery': body = input.learning ?? 'Mastery is not available here.'; break;
       }
       } catch (err) {
         console.warn('[voice] look-up failed', l.kind, err);

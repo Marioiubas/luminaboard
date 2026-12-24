@@ -6,6 +6,7 @@ import { PHOTO_LIMITS, distance, readingScore } from '../shared/photos';
 import { cleanLines, MOST_LINES, readPhoto } from '../server/ai/workReader';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import { ClassExams } from '../server/exam/classStore';
+import { local } from './examBackends';
 import { makePaper } from '../server/exam/paper';
 import { cleanJpeg, jpegFrom } from '../server/jpeg';
 import { LocalPhotos } from '../server/photos';
@@ -53,52 +54,53 @@ test('the store keeps to its room, and forgets by owner and by age', async () =>
 });
 
 const MIN = 60_000;
-function paper() {
+async function paper() {
   let at = 1_000_000_000_000;
-  const store = new ClassExams(new DatabaseSync(':memory:'), () => at);
-  const id = store.create('ROOM1', makePaper('C-2086', 31, 'full')!, { title: 'Οικονομία', timed: true, markers: 2 })!.id;
-  const p = () => store.paper(id)!;
-  const items = p() && makePaper('C-2086', 31, 'full')!.view.questions.flatMap((q) => q.items);
-  const r = store.start(p(), 'Μαρία', 'stu-1');
+  const tables = local();
+  const store = new ClassExams(() => tables, () => at);
+  const id = (await store.create('ROOM1', makePaper('C-2086', 31, 'full')!, { title: 'Οικονομία', timed: true, markers: 2 }))!.id;
+  const p = async () => (await store.paper(id))!;
+  const items = (await p()) && makePaper('C-2086', 31, 'full')!.view.questions.flatMap((q) => q.items);
+  const r = await store.start(await p(), 'Μαρία', 'stu-1');
   assert.ok('sheet' in r);
-  return { store, p, items, sheet: () => store.again(r.sheet), pass: (ms: number) => { at += ms; } };
+  return { store, p, items, sheet: async () => (await store.byKey(await p(), r.sheet.id, r.sheet.key, (a, b) => a === b))!, pass: (ms: number) => { at += ms; } };
 }
 
-test('photos go with written questions only, a few for each, until ten minutes after the end', () => {
-  const { store, p, items, sheet, pass } = paper();
+test('photos go with written questions only, a few for each, until ten minutes after the end', async () => {
+  const { store, p, items, sheet, pass } = await paper();
   const written = items.find((i) => i.kind === 'written')!, other = items.find((i) => i.kind !== 'written')!;
-  assert.equal(store.photoRefused(p(), sheet(), other.id), 'none');
-  assert.equal(store.photoRefused(p(), sheet(), '__proto__'), 'none');
-  for (let i = 0; i < PHOTO_LIMITS.item; i++) assert.equal(store.addPhoto(p(), sheet().id, written.id, `ph${i}`), true);
-  assert.equal(store.photoRefused(p(), sheet(), written.id), 'full');
-  store.dropPhoto(p(), sheet().id, 'ph0');
-  assert.equal(store.photoRefused(p(), sheet(), written.id), null);
-  assert.equal(store.mine(p(), sheet()).photosUntil, undefined, 'not handed in yet');
-  store.handIn(p(), sheet(), {});
-  const until = store.mine(p(), sheet()).photosUntil!;
-  assert.equal(until, sheet().handedAt! + PHOTO_LIMITS.minutesAfter * MIN);
+  assert.equal(store.photoRefused(await p(), await sheet(), other.id), 'none');
+  assert.equal(store.photoRefused(await p(), await sheet(), '__proto__'), 'none');
+  for (let i = 0; i < PHOTO_LIMITS.item; i++) assert.equal((await store.addPhoto(await p(), (await sheet()).id, written.id, `ph${i}`)).refused, null);
+  assert.equal(store.photoRefused(await p(), await sheet(), written.id), 'full');
+  await store.dropPhoto(await p(), (await sheet()).id, 'ph0');
+  assert.equal(store.photoRefused(await p(), await sheet(), written.id), null);
+  assert.equal(store.mine(await p(), await sheet()).photosUntil, undefined, 'not handed in yet');
+  await store.handIn(await p(), (await sheet()).id, {});
+  const until = store.mine(await p(), await sheet()).photosUntil!;
+  assert.equal(until, (await sheet()).handedAt! + PHOTO_LIMITS.minutesAfter * MIN);
   pass(3 * MIN);
-  assert.equal(store.addPhoto(p(), sheet().id, written.id, 'late'), true);
-  assert.equal(store.mine(p(), sheet()).photos![written.id].at(-1)!.after, 3, 'the marker is told');
+  assert.equal((await store.addPhoto(await p(), (await sheet()).id, written.id, 'late')).refused, null);
+  assert.equal(store.mine(await p(), await sheet()).photos![written.id].at(-1)!.after, 3, 'the marker is told');
   pass(8 * MIN);
-  assert.equal(store.photoRefused(p(), sheet(), written.id), 'closed');
-  assert.equal(store.addPhoto(p(), sheet().id, written.id, 'too-late'), false);
-  assert.equal(store.mayDropPhoto(p(), sheet(), 'late'), false, 'what is being marked no longer changes');
+  assert.equal(store.photoRefused(await p(), await sheet(), written.id), 'closed');
+  assert.equal((await store.addPhoto(await p(), (await sheet()).id, written.id, 'too-late')).refused, 'closed');
+  assert.equal(store.mayDropPhoto(await p(), await sheet(), 'late'), false, 'what is being marked no longer changes');
 });
 
-test('the reading is for the marker, and only of this paper', () => {
-  const { store, p, items, sheet } = paper();
+test('the reading is for the marker, and only of this paper', async () => {
+  const { store, p, items, sheet } = await paper();
   const written = items.find((i) => i.kind === 'written')!;
-  store.addPhoto(p(), sheet().id, written.id, 'one');
-  assert.equal(store.photoFor(p(), 1, sheet().id, 'one'), null, 'not handed in');
-  store.handIn(p(), sheet(), {});
-  assert.equal(store.photoFor(p(), 1, sheet().id, 'one')?.id, 'one');
-  assert.equal(store.photoFor(p(), 1, sheet().id, 'two'), null);
-  store.photoRead(p(), sheet().id, 'one', [{ text: 'E = 3', unsure: true }]);
-  assert.deepEqual(store.desk(p(), 1).sheets[0].photos![written.id][0].lines, [{ text: 'E = 3', unsure: true }]);
-  assert.ok(!JSON.stringify(store.mine(p(), sheet())).includes('E = 3'), 'the student is not shown it');
-  assert.deepEqual(store.forgetPhotos('ROOM1', sheet().handedAt! + 1), ['one']);
-  assert.equal(sheet().photos, undefined);
+  await store.addPhoto(await p(), (await sheet()).id, written.id, 'one');
+  assert.equal(await store.photoFor(await p(), 1, (await sheet()).id, 'one'), null, 'not handed in');
+  await store.handIn(await p(), (await sheet()).id, {});
+  assert.equal((await store.photoFor(await p(), 1, (await sheet()).id, 'one'))?.id, 'one');
+  assert.equal(await store.photoFor(await p(), 1, (await sheet()).id, 'two'), null);
+  await store.photoRead(await p(), (await sheet()).id, 'one', [{ text: 'E = 3', unsure: true }]);
+  assert.deepEqual((await store.desk(await p(), 1)).sheets[0].photos![written.id][0].lines, [{ text: 'E = 3', unsure: true }]);
+  assert.ok(!JSON.stringify(store.mine(await p(), await sheet())).includes('E = 3'), 'the student is not shown it');
+  assert.deepEqual(await store.forgetPhotos('ROOM1', (await sheet()).handedAt! + 1), ['one']);
+  assert.equal((await sheet()).photos, undefined);
 });
 
 test('what the reader gives back is tidied, and it is told nothing about the question', async () => {

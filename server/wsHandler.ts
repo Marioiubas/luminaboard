@@ -40,7 +40,7 @@ import { RealtimeSession, readToolResult } from './ai/liveSession';
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
 import { finishVoiceSteps } from './ai/voiceCommandEngine';
-import { runVoiceLookups } from './ai/voiceLookups';
+import { learningFor, runVoiceLookups } from './ai/voiceLookups';
 import { classLearningReport, describeClassLearning } from './learningReport';
 import { readVoiceLookups } from '../shared/voiceLookups';
 import { chargeAICall } from './aiContext';
@@ -258,7 +258,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
       quiz: latestQuiz(roomCode, current),
       pollChoices: roomManager.getPollChoices(roomCode),
       slideTimes: roomManager.getSlideTimes(roomCode),
-      learning: () => describeClassLearning(classLearningReport(roomCode)),
+      learning: async () => describeClassLearning(await classLearningReport(roomCode)),
       files: filesOf(roomCode),
       // A reading still being made of what was just written is waited for briefly.
       handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
@@ -326,8 +326,8 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
           const room = roomManager.getRoom(roomCode);
           const looks = readVoiceLookups(raw);
           if (!room || !looks.length) return 'Nothing to look up.';
-          return runWithAIContext(aiCtx(), () =>
-            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), learning: () => describeClassLearning(classLearningReport(roomCode)), files: filesOf(roomCode) })
+          return runWithAIContext(aiCtx(), async () =>
+            runVoiceLookups(looks, { room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), learning: await learningFor(looks, async () => describeClassLearning(await classLearningReport(roomCode))), files: filesOf(roomCode) })
           );
         },
         charge: (units) => runWithAIContext(aiCtx(), () => chargeAICall(units)),
@@ -1745,10 +1745,17 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
         case 'plan:act': {
           const room = roomManager.getRoom(roomCode);
           if (!isTeacher || !room) return;
-          const plan = msg.type === 'plan:act' ? actOnPlan(room.lessonPlan, msg)
-            : room.lessonPlan?.run ? undefined
-            : msg.type === 'plan:set' ? cleanPlan(msg.plan) ?? undefined
-            : draftPlan(room, { topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined, minutes: typeof msg.minutes === 'number' ? msg.minutes : undefined });
+          if (msg.type === 'plan:make') {
+            if (room.lessonPlan?.run) return;
+            void draftPlan(room, { topic: typeof msg.topic === 'string' ? msg.topic.slice(0, 160) : undefined, minutes: typeof msg.minutes === 'number' ? msg.minutes : undefined }).then((plan) => {
+              // It may have begun meanwhile.
+              if (roomManager.getRoom(roomCode)?.lessonPlan?.run) return;
+              roomManager.setLessonPlan(roomCode, plan);
+              broadcastToRoom(roomCode, { type: 'plan:updated', plan });
+            }).catch((err: unknown) => { console.warn('[lesson] plan:', err instanceof Error ? err.message : err); send(ws, { type: 'room:notice', message: 'Could not make the plan. Try again.' }); });
+            break;
+          }
+          const plan = msg.type === 'plan:act' ? actOnPlan(room.lessonPlan, msg) : room.lessonPlan?.run ? undefined : cleanPlan(msg.plan) ?? undefined;
           if (plan === undefined) return;
           const was = room.lessonPlan?.run?.at;
           roomManager.setLessonPlan(roomCode, plan);
@@ -1794,7 +1801,7 @@ export function attachWebSocketServer(server: http.Server): WebSocketServer {
             const allowed = new Map<string, Allowed | null>();
             for (const id of new Set(wanted)) if (typeof id === 'string' && Object.hasOwn(EXAM_BANKS, id)) allowed.set(id, await questionGate.given(id));
             const now = roomManager.getRoom(roomCode);
-            const given = now && giveGroups(now, msg.groups, classExams, undefined, allowed);
+            const given = now && await giveGroups(now, msg.groups, classExams, undefined, allowed);
             if (!given) return;
             roomManager.setGroups(roomCode, given);
             broadcastToRoom(roomCode, { type: 'groups:updated', groups: given });

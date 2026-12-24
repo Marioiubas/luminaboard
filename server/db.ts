@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { CloudSync } from './cloudSync';
 import { homeworkPseudonyms } from './retention';
-import { CLASS_EXAM_SCHEMA } from './exam/classStore';
+import { CLASS_EXAM_SCHEMA } from './exam/classTables';
 import { REVIEW_SCHEMA } from './exam/reviewStore';
 import { PILOT_SCHEMA } from './pilot/store';
 import { RECEIPTS_SCHEMA } from './receipts';

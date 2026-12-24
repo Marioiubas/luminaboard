@@ -193,6 +193,7 @@ const EL_EXACT: Record<string, string> = {
   'There are no slides to build a handout from.': 'Δεν υπάρχουν διαφάνειες για να φτιαχτεί φυλλάδιο.',
   'This is too large to send.': 'Είναι πολύ μεγάλο για να σταλεί.',
   'The request could not be read.': 'Το αίτημα δεν ήταν δυνατό να διαβαστεί.',
+  'The saved data can’t be reached right now. Please try again in a moment.': 'Τα αποθηκευμένα δεδομένα δεν είναι διαθέσιμα αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.',
   'Something went wrong on the server. Please try again.': 'Κάτι πήγε στραβά στον διακομιστή. Δοκιμάστε ξανά.',
   'Not found.': 'Δεν βρέθηκε.',
   'AI unavailable': 'Το AI δεν είναι διαθέσιμο',
@@ -269,6 +270,7 @@ const EL_EXACT: Record<string, string> = {
   'That note could not be saved.': 'Η σημείωση δεν αποθηκεύτηκε.',
   'That note is already gone.': 'Η σημείωση έχει ήδη διαγραφεί.',
   'The questions of this part are being corrected, so they are not given now.': 'Οι ερωτήσεις αυτού του μέρους διορθώνονται, γι’ αυτό δεν δίνονται τώρα.',
+  'Could not make the plan. Try again.': 'Δεν έγινε το πλάνο. Δοκιμάστε ξανά.',
   'Could not give the questions. Try again.': 'Δεν δόθηκαν οι ερωτήσεις. Δοκιμάστε ξανά.',
   'Only the teacher of this classroom can do this.': 'Αυτό μπορεί να το κάνει μόνο ο εκπαιδευτικός της τάξης.',
   'Only the teacher who owns this classroom can save it to school memory.':

@@ -68,7 +68,7 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { classExams, photos, questionGate, reviewStore } from './exam/store';
+import { classExams, photos, questionGate, reviewStore, movePapers } from './exam/store';
 import { PHOTO_LIMITS } from '../shared/photos';
 import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
@@ -459,6 +459,7 @@ libraryRoutes(app, {
 });
 const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
 receiptRoutes(app, receipts);
+movePapers();
 reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
 pilotRoutes(app, { store: new PilotStore(luminaDb.rawHandle()), receipts, isRoomTeacher });
 lessonRoutes(app, { isRoomTeacher, approved: (subjectId) => approvedIn(reviewStore, subjectId), begun: () => reviewStore.subjectsRead() });
@@ -471,7 +472,6 @@ examRoutes(app, {
   sameSecret,
   shareTokenFrom,
   studentIdFor,
-  receipts,
   gate: questionGate,
   aiLimit: aiRateLimiter,
   seen: (code, studentId, name) => {
@@ -839,9 +839,9 @@ app.delete('/api/rooms/:code', requireAuthIfEnabled, async (req, res) => {
     res.status(403).json({ error: 'Not authorized to delete this classroom.' });
     return;
   }
-  await photos().dropOwners(classExams.paperIds([code.trim().toUpperCase()]));
+  await photos().dropOwners(await classExams.paperIds([code.trim().toUpperCase()]));
+  await classExams.removeRooms([code.trim().toUpperCase()]);
   roomManager.deleteRoom(code);
-  classExams.removeRooms([code.trim().toUpperCase()]);
   library.removeOwners([libraryKey(code, null)]);
   res.json({ ok: true });
 });
@@ -877,7 +877,7 @@ app.get('/api/rooms/:code/digest', (req, res) => {
 });
 
 // Phase 24: what each student has mastered across this course's lessons, and what to teach next.
-app.get('/api/rooms/:code/learning', (req, res) => {
+app.get('/api/rooms/:code/learning', async (req, res) => {
   const room = roomManager.getRoom(paramStr(req.params.code));
   if (!room) {
     res.status(404).json({ error: 'Classroom not found.' });
@@ -887,11 +887,11 @@ app.get('/api/rooms/:code/learning', (req, res) => {
     res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
     return;
   }
-  res.json({ report: classLearningReport(room.code) });
+  res.json({ report: await classLearningReport(room.code) });
 });
 
 // Phase 34: groups of the students who are here, from what each finds hard.
-app.get('/api/rooms/:code/groups/draft', (req, res) => {
+app.get('/api/rooms/:code/groups/draft', async (req, res) => {
   const code = paramStr(req.params.code).trim().toUpperCase();
   if (!isRoomTeacher(req, code)) {
     res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
@@ -899,13 +899,13 @@ app.get('/api/rooms/:code/groups/draft', (req, res) => {
   }
   const count = Number(req.query.count);
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined);
-  const draft = proposeGroups(code, { conceptId: text(req.query.concept), topic: text(req.query.topic), mixed: req.query.mixed === '1', ...(Number.isInteger(count) && count > 0 && count <= 20 ? { count } : {}) });
+  const draft = await proposeGroups(code, { conceptId: text(req.query.concept), topic: text(req.query.topic), mixed: req.query.mixed === '1', ...(Number.isInteger(count) && count > 0 && count <= 20 ? { count } : {}) });
   if (!draft) res.status(404).json({ error: 'Classroom not found.' });
   else res.json(draft);
 });
 
 /** The teacher says two entries are the same student (into = the other one), or takes it back (null). */
-app.post('/api/rooms/:code/students/same', (req, res) => {
+app.post('/api/rooms/:code/students/same', async (req, res) => {
   const room = roomManager.getRoom(paramStr(req.params.code));
   if (!room || !isRoomTeacher(req, room.code)) {
     res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
@@ -917,7 +917,7 @@ app.post('/api/rooms/:code/students/same', (req, res) => {
     res.status(400).json({ error: 'Student not found.' });
     return;
   }
-  res.json({ report: classLearningReport(room.code) });
+  res.json({ report: await classLearningReport(room.code) });
 });
 
 // Courses & Permanent Tutoring Links
@@ -1607,7 +1607,7 @@ app.get('/api/orgs/:id/overview', (req, res) => {
 // Phase 25: privacy — download my data, delete my account, retention
 // ---------------------------------------------------------------------------------------------
 
-app.get('/api/privacy/export', (req, res) => {
+app.get('/api/privacy/export', async (req, res) => {
   const user = (req as RequestWithAuth).authUser;
   if (!user) {
     res.status(401).json({ error: 'Sign in first.' });
@@ -1615,7 +1615,7 @@ app.get('/api/privacy/export', (req, res) => {
   }
   roomManager.flushAllSaves();
   const owned = luminaDb.exportUserData(user.id);
-  const data = { ...owned, classExams: classExams.export((owned.rooms as Array<{ code: string }>).map((r) => r.code)), files: library.export([`user:${user.id}`, ...(owned.rooms as Array<{ code: string }>).map((r) => libraryKey(r.code, null))]), school: orgStore.view(user.id) };
+  const data = { ...owned, classExams: await classExams.export((owned.rooms as Array<{ code: string }>).map((r) => r.code)), files: library.export([`user:${user.id}`, ...(owned.rooms as Array<{ code: string }>).map((r) => libraryKey(r.code, null))]), school: orgStore.view(user.id) };
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="luminaboard-my-data.json"');
   res.send(JSON.stringify(data, null, 2));
@@ -1637,10 +1637,11 @@ app.delete('/api/privacy/account', async (req, res) => {
     return;
   }
   // First what is not in this server: if it cannot be deleted now, nothing is, and it can be asked again.
-  await photos().dropOwners(classExams.paperIds(roomManager.roomRecords().filter((r) => r.ownerUserId === user.id).map((r) => r.code)));
+  const own = roomManager.roomRecords().filter((r) => r.ownerUserId === user.id).map((r) => r.code);
+  await photos().dropOwners(await classExams.paperIds(own));
+  await classExams.removeRooms(own);
   orgStore.forget(user.id);
   const rooms = roomManager.deleteOwner(user.id);
-  classExams.removeRooms(rooms);
   library.removeOwners([`user:${user.id}`, ...rooms.map((r) => libraryKey(r, null))]);
   console.log(`[privacy] account deleted with ${rooms.length} classroom(s)`);
   res.json({ deleted: true, classrooms: rooms.length });
@@ -1661,43 +1662,41 @@ async function sweepPhotos(gone: string[], now: number): Promise<void> {
   if (old + gone.length) console.log(`[privacy] deleted ${old + gone.length} photo(s) of written work`);
 }
 
-function runRetentionSweep(now = Date.now()): number {
+async function runRetentionSweep(now = Date.now()): Promise<number> {
   const gone: string[] = [];
   const saved = new Map(luminaDb.roomActivity().map((r) => [r.code, r.updatedAt]));
   let cleaned = 0;
   for (const rec of roomManager.roomRecords()) {
     const days = retentionDaysFor(rec.ownerUserId);
     if (!days) continue;
-    let names = new Map<string, string>();
-    let ids = new Map<string, string>();
-    if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
-      ({ names, ids } = roomManager.applyRetention(rec.code, now));
-      cleaned += 1;
+    const before = now - days * 86_400_000;
+    try {
+      // First what is in the cloud database: when it does not answer, nothing of this classroom changes yet.
+      gone.push(...(await classExams.forgetPhotos(rec.code, before)));
+      let names = new Map<string, string>();
+      let ids = new Map<string, string>();
+      if (retentionDue(rec.state, now, days, saved.get(rec.code))) {
+        ({ names, ids } = roomManager.applyRetention(rec.code, now));
+        cleaned += 1;
+      }
+      // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
+      luminaDb.pseudonymizeHomework(rec.code, before, rec.state.language, names, ids);
+      await classExams.pseudonymize(rec.code, before, rec.state.language, names, ids);
+      if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, before);
+    } catch (err) {
+      console.error('[privacy] a classroom was not cleared, trying again later:', err instanceof Error ? err.message : err);
     }
-    // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
-    luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
-    gone.push(...classExams.forgetPhotos(rec.code, now - days * 86_400_000));
-    classExams.pseudonymize(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
-    if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, now - days * 86_400_000);
   }
   void sweepPhotos(gone, now).catch((err) => console.error('[privacy] photos were not deleted, trying again later:', err instanceof Error ? err.message : err));
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
   return cleaned;
 }
 const retentionTimer = setInterval(() => {
-  try {
-    runRetentionSweep();
-  } catch (err) {
-    console.error('[privacy] retention sweep failed', err);
-  }
+  runRetentionSweep().catch((err) => console.error('[privacy] retention sweep failed', err));
 }, 6 * 60 * 60 * 1000);
 retentionTimer.unref();
 setTimeout(() => {
-  try {
-    runRetentionSweep();
-  } catch (err) {
-    console.error('[privacy] retention sweep failed', err);
-  }
+  runRetentionSweep().catch((err) => console.error('[privacy] retention sweep failed', err));
 }, 60_000).unref();
 
 // ---------------------------------------------------------------------------------------------

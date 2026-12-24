@@ -81,8 +81,8 @@ export function answerRequestErrors(
 ): void {
   if (res.headersSent) return next(err);
   const asked = Number((err as { status?: unknown } | null)?.status);
-  const status = asked >= 400 && asked < 500 ? asked : 500;
-  if (status === 500) {
+  const status = (asked >= 400 && asked < 500) || asked === 503 ? asked : 500;
+  if (status >= 500) {
     console.error(
       `[server] ${req.method} ${req.path} failed:`,
       err instanceof Error ? err.stack || err.message : err,
@@ -95,6 +95,8 @@ export function answerRequestErrors(
         ? "This is too large to send."
         : status === 500
           ? "Something went wrong on the server. Please try again."
-          : "The request could not be read.";
+          : status === 503
+            ? "The saved data can’t be reached right now. Please try again in a moment."
+            : "The request could not be read.";
   res.status(status).json({ error });
 }

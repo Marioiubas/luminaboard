@@ -109,22 +109,28 @@ paper with its answers, so later changes to the questions do not touch it.
 
 ## A whole school at once
 
-- **«Saved» and «handed in» mean the cloud copy has it.** The server waits up to 6 seconds for the copy before it says so.
-  If the copy is late, the page keeps the answers and asks again by itself (`kept: false`, `safe: false`).
+- **Class papers, sheets and marks live in Postgres**, in tables of their own (`lumina.exam_papers`, `lumina.exam_sheets`), not in
+  the server's file with a copy made later (`server/exam/classTables.ts`). «Saved» and «handed in» mean that they are written there.
+  Without a cloud database they are in the server's own file, as before. Papers found in that file move to Postgres at the first
+  start with one.
+- **Nothing is locked.** Each row has a version. A change is worked out from the row as it is and written only if the version is still
+  the same, otherwise worked out again. So two devices, two markers or two servers cannot write over each other.
+- **When the database is away** the server tries for 4 seconds and then answers 503. The page keeps the answers and sends them again.
 - **The page keeps trying.** With no connection, a busy server or a restart, opening, starting and handing in are repeated,
   with waits that grow and differ from phone to phone. This includes the hand-in when the time ends.
-- **A new server asks before it writes.** For 90 seconds after a start, `cloudSync.latest` fetches a sheet before changing
-  it: the server it replaced may have saved something later.
 - **One school, one address.** Opening, writing and handing in papers and homework have an allowance of their own, 15 times
   `API_RATE_LIMIT_PER_MIN`. Successful sign-ins do not use up the limit on guessing passwords.
 - **A lost sheet.** If the server no longer has it, the answers stay on the device and go into the new sheet when the same
   name starts again.
-- **Everything else that is written says whether its copy is there** (`server/receipts.ts`): starting a paper, homework, the teacher's
-  marks and decisions, the approvals of questions. A late answer carries a receipt, and the page asks with it until the copy is made
-  (`GET /api/saved/<receipt>`). The teacher sees nothing when all is well, «Κρατήστε τη σελίδα ανοιχτή» when it is late, and a
-  request to look again when the server stopped before it could tell. A student's homework goes again by itself, and is kept once.
-  A server that stops in order leaves word for the next one, so a deploy alarms nobody.
-- This is about one server and its copy. Several servers at once need another design, see `docs/roadmap-lykeio.md`.
+- **Homework and the approvals of questions are still copied**, and say whether their copy is there (`server/receipts.ts`). A late
+  answer carries a receipt, and the page asks with it until the copy is made (`GET /api/saved/<receipt>`). The teacher sees nothing when
+  all is well, «Κρατήστε τη σελίδα ανοιχτή» when it is late, and a request to look again when the server stopped before it could tell.
+  A student's homework goes again by itself, and is kept once. A server that stops in order leaves word for the next one, so a deploy
+  alarms nobody.
+- Several servers can give and mark the same paper at the same time. The classroom itself (board, live lesson) still belongs to one
+  server, see `docs/roadmap-lykeio.md`.
+- **Going back to a version from before this** (December 2026): that version does not look in the new tables, so it shows no class
+  papers. They are not lost, and are there again with the newer version.
 
 `e2e/exam-rush.cjs` rehearses this with 120 students, one address, a deploy and three crashes, on a private server with a
 quarter of a processor (`--students`, `--cpu`). It is a simulation: the live server has not been loaded.

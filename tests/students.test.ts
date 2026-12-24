@@ -20,7 +20,7 @@ const lesson = (courseId: string | null, quizId: string, title = 'Μάθημα')
   return room;
 };
 const id = () => studentIdFor(newStudentCode())!;
-const report = (code: string) => Object.fromEntries(classLearningReport(code)!.students.map((s) => [s.student, s]));
+const report = async (code: string) => Object.fromEntries((await classLearningReport(code))!.students.map((s) => [s.student, s]));
 
 test('student codes: easy to copy, strict to read, never stored', () => {
   const code = newStudentCode();
@@ -34,7 +34,7 @@ test('student codes: easy to copy, strict to read, never stored', () => {
   assert.equal(foldName(' Γιώργος  ΠΑΠΑΣ'), foldName('γιωργοσ παπας'));
 });
 
-test('two students with one name are two, one student on two devices is one', () => {
+test('two students with one name are two, one student on two devices is one', async () => {
   const a = lesson('course-1', 'q1');
   const b = lesson('course-1', 'q2');
   const [maria1, maria2] = [id(), id()];
@@ -48,7 +48,7 @@ test('two students with one name are two, one student on two devices is one', ()
   roomManager.upsertStudent(b.code, 'c9', 'μαρια', maria1);
   roomManager.submitQuiz(b.code, 'q2', 'c9', 'μαρια', right);
 
-  const r = classLearningReport(b.code)!;
+  const r = (await classLearningReport(b.code))!;
   assert.equal(r.students.length, 2);
   const first = r.students.find((s) => s.id === maria1)!;
   const second = r.students.find((s) => s.id === maria2)!;
@@ -63,22 +63,22 @@ test('two students with one name are two, one student on two devices is one', ()
   assert.equal(studentStore.members('course:other').length, 0);
 });
 
-test('records with only a name go to the one member who has it, and to nobody when several do', () => {
+test('records with only a name go to the one member who has it, and to nobody when several do', async () => {
   const a = lesson('course-2', 'q3');
   const anna = id();
   roomManager.upsertStudent(a.code, 'old', 'Άννα');
   roomManager.submitQuiz(a.code, 'q3', 'old', 'Άννα', right);
   roomManager.upsertStudent(a.code, 'new', 'Αννα', anna);
-  assert.deepEqual(Object.values(report(a.code)).map((s) => s.id), [anna], 'last month’s answers follow her');
+  assert.deepEqual(Object.values(await report(a.code)).map((s) => s.id), [anna], 'last month’s answers follow her');
 
   roomManager.upsertStudent(a.code, 'new2', 'Άννα', id());
-  const left = Object.values(report(a.code));
+  const left = Object.values(await report(a.code));
   assert.equal(left.length, 1);
   assert.equal(left[0].id, undefined);
   assert.match(left[0].student, /άγνωστο ποιος/);
 });
 
-test('the teacher can say two entries are one student, and take it back', () => {
+test('the teacher can say two entries are one student, and take it back', async () => {
   const a = lesson(null, 'q4');
   const [x, y, z] = [id(), id(), id()];
   const scope = memberScope(roomManager.getRoom(a.code)!);
@@ -87,16 +87,16 @@ test('the teacher can say two entries are one student, and take it back', () => 
     roomManager.submitQuiz(a.code, 'q4', cid, name, [...ans]);
   }
   assert.equal(studentStore.setSame(scope, y, x), true);
-  const r = report(a.code);
+  const r = await report(a.code);
   assert.deepEqual(Object.keys(r).sort(), ['Ελένη', 'Νίκος']);
   assert.deepEqual(r['Νίκος'].includes, [{ id: y, name: 'Νικόλας' }]);
   assert.equal(studentStore.setSame(scope, x, y), false, 'not in a circle');
   assert.equal(studentStore.setSame(scope, x, id()), false, 'only with a member');
   assert.equal(studentStore.setSame(scope, x, z), true);
-  assert.deepEqual(Object.keys(report(a.code)), ['Ελένη'], 'the ones joined before follow');
+  assert.deepEqual(Object.keys(await report(a.code)), ['Ελένη'], 'the ones joined before follow');
   studentStore.setSame(scope, x, null);
   studentStore.setSame(scope, y, null);
-  assert.equal(Object.keys(report(a.code)).length, 3);
+  assert.equal(Object.keys(await report(a.code)).length, 3);
 });
 
 test('the gradebook gives each namesake their own homework', () => {
@@ -116,7 +116,7 @@ test('the gradebook gives each namesake their own homework', () => {
   assert.match(lines[2], /Ζωή.*1\/1/);
 });
 
-test('retention: namesakes stay two people, ids and membership go, cleaned lessons do not mix', () => {
+test('retention: namesakes stay two people, ids and membership go, cleaned lessons do not mix', async () => {
   const a = lesson('course-3', 'q5', 'Δευτέρα');
   const b = lesson('course-3', 'q6', 'Τρίτη');
   const [p1, p2] = [id(), id()];
@@ -140,5 +140,5 @@ test('retention: namesakes stay two people, ids and membership go, cleaned lesso
   assert.deepEqual([sheet.studentName, sheet.studentId], ['Μαθητής 2', undefined]);
   studentStore.forget('course:course-3', Date.now() + 1);
   assert.equal(studentStore.members('course:course-3').length, 0);
-  assert.deepEqual(Object.keys(report(a.code)).sort(), ['Μαθητής 1 · Δευτέρα', 'Μαθητής 1 · Τρίτη', 'Μαθητής 2 · Δευτέρα']);
+  assert.deepEqual(Object.keys(await report(a.code)).sort(), ['Μαθητής 1 · Δευτέρα', 'Μαθητής 1 · Τρίτη', 'Μαθητής 2 · Δευτέρα']);
 });

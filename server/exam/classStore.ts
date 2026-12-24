@@ -1,40 +1,20 @@
 /**
  * Papers given to a class. The paper is kept whole, with its answers, so that later changes to the
  * questions do not change a paper somebody has already written.
- *
- *   exam_papers(id, room_code, created_at, data_json)
- *   exam_sheets(id, paper_id, student_name, started_at, data_json)
+ * Where they are kept, and how two changes at the same moment are both kept: classTables.ts.
  */
 import crypto from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
 import { cleanRemarks, type Remark } from '../../shared/exam/essay';
 import { finalMark, itemMarks, itemRemarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet, type SheetPhotos } from '../../shared/exam/marking';
 import { sectionScores } from '../../shared/exam/scores';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '../../shared/exam/types';
 import { PHOTO_LIMITS, type ReadLine, type SheetPhoto } from '../../shared/photos';
 import { homeworkPseudonyms } from '../retention';
+import type { ExamTables } from './classTables';
 import { markPaper, type ExamPaperMade } from './paper';
 
-export const CLASS_EXAM_SCHEMA = `
-  CREATE TABLE IF NOT EXISTS exam_papers (
-    id TEXT PRIMARY KEY,
-    room_code TEXT NOT NULL,
-    created_at INTEGER NOT NULL,
-    data_json TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_exam_papers_room ON exam_papers(room_code);
-  CREATE TABLE IF NOT EXISTS exam_sheets (
-    id TEXT PRIMARY KEY,
-    paper_id TEXT NOT NULL,
-    student_name TEXT NOT NULL,
-    started_at INTEGER NOT NULL,
-    data_json TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_exam_sheets_paper ON exam_sheets(paper_id);
-`;
-
-interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
-interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings; /** The pictures themselves are in the photo store. */ photos?: SheetPhotos }
+export interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
+export interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings; /** The pictures themselves are in the photo store. */ photos?: SheetPhotos }
 
 export const MAX_PAPERS = 60;
 /** Group work of a lesson is counted apart: a few groups, a few times. */
@@ -61,74 +41,55 @@ export function cleanAnswers(made: ExamPaperMade, raw: unknown): ExamAnswers {
 }
 
 export class ClassExams {
-  constructor(private readonly db: DatabaseSync, private readonly now: () => number = Date.now) {
-    db.exec(CLASS_EXAM_SCHEMA);
+  /** `tables` is asked for late: whether there is a cloud database is known once the server has started. */
+  constructor(private readonly tables: () => ExamTables, private readonly now: () => number = Date.now) {}
+
+  paper(id: string): Promise<PaperRow | undefined> {
+    return this.tables().paper(id);
+  }
+  private sheet(paperId: string, id: string): Promise<SheetRow | undefined> {
+    return this.tables().sheet(paperId, id);
   }
 
-  private readonly rows = <T,>(sql: string, ...args: Array<string | number>): T[] =>
-    (this.db.prepare(sql).all(...args) as Array<{ data_json: string }>).flatMap((r) => {
-      try {
-        return [JSON.parse(r.data_json) as T];
-      } catch {
-        return [];
-      }
-    });
-
-  private savePaper(p: PaperRow): void {
-    this.db.prepare('INSERT INTO exam_papers (id, room_code, created_at, data_json) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json').run(p.id, p.roomCode, p.createdAt, JSON.stringify(p));
-  }
-  private saveSheet(s: SheetRow): void {
-    this.db.prepare('INSERT INTO exam_sheets (id, paper_id, student_name, started_at, data_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET student_name = excluded.student_name, data_json = excluded.data_json').run(s.id, s.paperId, s.name, s.startedAt, JSON.stringify(s));
-  }
-
-  paper(id: string): PaperRow | undefined {
-    return this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE id = ?', id)[0];
-  }
-  private sheets(paperId: string): SheetRow[] {
-    return this.rows<SheetRow>('SELECT data_json FROM exam_sheets WHERE paper_id = ? ORDER BY started_at', paperId);
-  }
-  private sheet(paperId: string, id: string): SheetRow | undefined {
-    return this.rows<SheetRow>('SELECT data_json FROM exam_sheets WHERE id = ? AND paper_id = ?', id, paperId)[0];
-  }
-
-  create(roomCode: string, made: ExamPaperMade, o: { title: string; timed: boolean; markers: 1 | 2; auto?: boolean }): ClassPaper | null {
-    const have = this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).filter((p) => Boolean(p.auto) === Boolean(o.auto)).length;
-    if (have >= (o.auto ? MAX_GROUP_WORK : MAX_PAPERS)) return null;
+  async create(roomCode: string, made: ExamPaperMade, o: { title: string; timed: boolean; markers: 1 | 2; auto?: boolean }): Promise<ClassPaper | null> {
     const p: PaperRow = { id: crypto.randomUUID(), roomCode, title: o.title, createdAt: this.now(), made, timed: o.timed, markers: o.markers, open: true, released: o.auto === true, ...(o.auto ? { auto: true } : {}), shareToken: token(), markerTokens: { 2: token(), 3: token() } };
-    this.savePaper(p);
-    return this.view(p);
+    return (await this.tables().addPaper(p, o.auto ? MAX_GROUP_WORK : MAX_PAPERS)) ? this.shown(p, []) : null;
   }
 
-  list(roomCode: string): ClassPaper[] {
-    return this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ? ORDER BY created_at DESC', roomCode).map((p) => this.view(p));
+  async list(roomCode: string): Promise<ClassPaper[]> {
+    const papers = await this.tables().papers([roomCode]);
+    const sheets = await this.tables().sheets(papers.map((p) => p.id));
+    return papers.map((p) => this.shown(p, sheets.filter((s) => s.paperId === p.id)));
+  }
+  async view(p: PaperRow): Promise<ClassPaper> {
+    return this.shown(p, await this.tables().sheets([p.id]));
   }
 
-  view(p: PaperRow): ClassPaper {
+  private shown(p: PaperRow, all: SheetRow[]): ClassPaper {
     const { made, roomCode: _room, ...rest } = p;
-    const sheets = this.sheets(p.id).map((s): ClassSheet => ({
+    const sheets = all.map((s): ClassSheet => ({
       id: s.id, no: s.no, name: s.name, startedAt: s.startedAt, markings: s.markings, final: finalMark(s.markings, made.view.marks, p.markers),
       ...(s.handedAt ? { handedAt: s.handedAt } : {}), ...(s.lateBy ? { lateBy: s.lateBy } : {}),
     }));
     return { ...rest, view: made.view, sheets };
   }
 
-  update(id: string, change: { open?: unknown; released?: unknown; markers?: unknown; newLinks?: unknown }): ClassPaper | null {
-    const p = this.paper(id);
-    if (!p) return null;
-    if (typeof change.open === 'boolean') p.open = change.open;
-    if (typeof change.released === 'boolean') p.released = change.released;
-    if (change.markers === 1 || change.markers === 2) p.markers = change.markers;
-    if (change.newLinks === true) p.markerTokens = { 2: token(), 3: token() };
-    this.savePaper(p);
-    return this.view(p);
+  async update(id: string, change: { open?: unknown; released?: unknown; markers?: unknown; newLinks?: unknown }): Promise<ClassPaper | null> {
+    const p = await this.tables().changePaper(id, (was) => ({
+      ...was,
+      ...(typeof change.open === 'boolean' ? { open: change.open } : {}),
+      ...(typeof change.released === 'boolean' ? { released: change.released } : {}),
+      ...(change.markers === 1 || change.markers === 2 ? { markers: change.markers } : {}),
+      ...(change.newLinks === true ? { markerTokens: { 2: token(), 3: token() } } : {}),
+    }));
+    return p ? this.view(p) : null;
   }
 
-  remove(id: string): void {
-    this.db.prepare('DELETE FROM exam_sheets WHERE paper_id = ?').run(id);
-    this.db.prepare('DELETE FROM exam_papers WHERE id = ?').run(id);
+  remove(id: string): Promise<void> {
+    return this.tables().dropPapers([id]);
   }
-  removeRooms(codes: string[]): void {
-    for (const code of codes) for (const p of this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', code)) this.remove(p.id);
+  async removeRooms(codes: string[]): Promise<void> {
+    await this.tables().dropPapers(await this.paperIds(codes));
   }
 
   /* ---------- Students ---------- */
@@ -146,24 +107,29 @@ export class ClassExams {
     };
   }
 
-  byKey(p: PaperRow, sheetId: string, sheetKey: string, same: (a: string, b: string) => boolean): SheetRow | undefined {
-    const s = this.sheet(p.id, sheetId);
+  async byKey(p: PaperRow, sheetId: string, sheetKey: string, same: (a: string, b: string) => boolean): Promise<SheetRow | undefined> {
+    const s = await this.sheet(p.id, sheetId);
     return s && same(s.key, sheetKey) ? s : undefined;
   }
 
   /** A student who comes back, also on another device, goes on with the sheet they had. */
-  start(p: PaperRow, name: string, studentId?: string): { sheet: SheetRow } | { error: 'closed' | 'full' } {
-    const all = this.sheets(p.id);
-    const had = studentId && all.find((s) => s.studentId === studentId);
-    if (had) return { sheet: had };
-    if (!p.open) return { error: 'closed' };
-    if (all.length >= MAX_SHEETS) return { error: 'full' };
-    const taken = new Set(all.map((s) => s.no));
-    let no = 0;
-    do no = crypto.randomInt(100, 1000); while (taken.has(no));
-    const sheet: SheetRow = { id: crypto.randomUUID(), paperId: p.id, key: token(), no, name, startedAt: this.now(), answers: {}, markings: {}, ...(studentId ? { studentId } : {}) };
-    this.saveSheet(sheet);
-    return { sheet };
+  async start(p: PaperRow, name: string, studentId?: string): Promise<{ sheet: SheetRow } | { error: 'closed' | 'full' }> {
+    // Again when somebody else took the number, or the same student started on another device, at this moment.
+    for (let n = 0; n < 20; n++) {
+      const all = await this.tables().seats([p.id]);
+      const mine = studentId && all.find((s) => s.studentId === studentId);
+      const had = mine && (await this.sheet(p.id, mine.id));
+      if (had) return { sheet: had };
+      if (!p.open) return { error: 'closed' };
+      if (all.length >= MAX_SHEETS) return { error: 'full' };
+      const taken = new Set(all.map((s) => s.no));
+      let no = 0;
+      do no = crypto.randomInt(100, 1000); while (taken.has(no));
+      const sheet: SheetRow = { id: crypto.randomUUID(), paperId: p.id, key: token(), no, name, startedAt: this.now(), answers: {}, markings: {}, ...(studentId ? { studentId } : {}) };
+      if (await this.tables().addSheet(sheet)) return { sheet };
+      if (!(await this.paper(p.id))) return { error: 'closed' };
+    }
+    throw new Error('No sheet could be given.');
   }
 
   /**
@@ -187,24 +153,22 @@ export class ClassExams {
     return { answers, times };
   }
 
-  /** The sheet as it is stored now. */
-  again(s: SheetRow): SheetRow {
-    return this.sheet(s.paperId, s.id) ?? s;
+  /** Answers kept while writing. Not kept: the sheet is in, or the time has passed. `sheet` is what is stored now. */
+  async keep(p: PaperRow, sheetId: string, raw: unknown, edits?: unknown): Promise<{ kept: boolean; sheet?: SheetRow }> {
+    let kept = false;
+    const sheet = await this.tables().changeSheet(p.id, sheetId, (s) => {
+      const end = this.endOf(p, s);
+      // What is written after the time does not replace what was there: it comes with handing in, marked late.
+      kept = !s.handedAt && !(end && this.now() > end + GRACE);
+      return kept ? { ...s, ...this.merged(p, s, raw, edits) } : s;
+    });
+    return { kept: kept && Boolean(sheet), ...(sheet ? { sheet } : {}) };
   }
 
-  /** Answers kept while writing; false when they are not: the sheet is in, or the time has passed. */
-  keep(p: PaperRow, s: SheetRow, raw: unknown, edits?: unknown): boolean {
-    if (s.handedAt) return false;
-    const end = this.endOf(p, s);
-    // What is written after the time does not replace what was there: it comes with handing in, marked late.
-    if (end && this.now() > end + GRACE) return false;
-    this.saveSheet({ ...s, ...this.merged(p, s, raw, edits) });
-    return true;
+  handIn(p: PaperRow, sheetId: string, raw: unknown, edits?: unknown): Promise<SheetRow | undefined> {
+    return this.tables().changeSheet(p.id, sheetId, (s) => (s.handedAt ? s : this.handedIn(p, s, this.merged(p, s, raw, edits))));
   }
-
-  handIn(p: PaperRow, s: SheetRow, raw: unknown, edits?: unknown): SheetRow {
-    if (s.handedAt) return s;
-    const { answers, times } = this.merged(p, s, raw, edits);
+  private handedIn(p: PaperRow, s: SheetRow, { answers, times }: Pick<SheetRow, 'answers' | 'times'>): SheetRow {
     const result = markPaper(p.made, answers);
     const at = this.now();
     const end = this.endOf(p, s);
@@ -212,19 +176,15 @@ export class ClassExams {
     const next: SheetRow = { ...s, answers, ...(times ? { times } : {}), result, handedAt: at, ...(lateBy ? { lateBy } : {}) };
     // Nothing waits for a person, unless an answer could not be read.
     if (p.auto && result.marks.every((m) => m.state !== 'hand')) next.markings = { 1: { by: Object.fromEntries(result.marks.map((m) => [m.id, m.got])), done: true, at } };
-    this.saveSheet(next);
     return next;
   }
 
   /** A sheet somebody started and never handed in: taken as it stands. */
-  collect(p: PaperRow, sheetId: string): boolean {
-    const s = this.sheet(p.id, sheetId);
-    if (!s || s.handedAt) return false;
-    this.handIn(p, s, s.answers);
-    return true;
+  async collect(p: PaperRow, sheetId: string): Promise<void> {
+    await this.tables().changeSheet(p.id, sheetId, (s) => (s.handedAt ? s : this.handedIn(p, s, { answers: cleanAnswers(p.made, s.answers), times: s.times })));
   }
-  dropSheet(p: PaperRow, sheetId: string): boolean {
-    return Number(this.db.prepare('DELETE FROM exam_sheets WHERE id = ? AND paper_id = ?').run(sheetId, p.id).changes) > 0;
+  dropSheet(p: PaperRow, sheetId: string): Promise<boolean> {
+    return this.tables().dropSheet(p.id, sheetId);
   }
 
   /* ---------- Markers ---------- */
@@ -234,8 +194,8 @@ export class ClassExams {
     return s.markings[marker] ?? { by: Object.fromEntries(s.result!.marks.filter((m) => m.state !== 'hand').map((m) => [m.id, m.got])), done: false };
   }
 
-  desk(p: PaperRow, marker: Marker): MarkingDesk {
-    const sheets = this.sheets(p.id)
+  async desk(p: PaperRow, marker: Marker): Promise<MarkingDesk> {
+    const sheets = (await this.tables().sheets([p.id]))
       .filter((s) => s.handedAt && (marker !== 3 || s.markings[3] || finalMark(s.markings, p.made.view.marks, p.markers).state === 'third'))
       // By number: the order in which they started would say something about who they are.
       .sort((a, b) => a.no - b.no)
@@ -256,14 +216,18 @@ export class ClassExams {
     const all = Object.values(s.photos ?? {}).reduce((n, x) => n + x.length, 0);
     return (s.photos?.[item]?.length ?? 0) >= PHOTO_LIMITS.item || all >= PHOTO_LIMITS.sheet ? 'full' : null;
   }
-  /** The picture is stored already. False when the sheet changed meanwhile and it is not taken. */
-  addPhoto(p: PaperRow, sheetId: string, item: string, id: string): boolean {
-    const s = this.sheet(p.id, sheetId);
-    if (!s || this.photoRefused(p, s, item)) return false;
-    const at = this.now();
-    const photo: SheetPhoto = { id, at, ...(s.handedAt ? { after: Math.max(1, Math.ceil((at - s.handedAt) / 60_000)) } : {}) };
-    this.saveSheet({ ...s, photos: { ...s.photos, [item]: [...(s.photos?.[item] ?? []), photo] } });
-    return true;
+  /** The picture is stored already. Refused when the sheet changed meanwhile; without `sheet` it is gone. */
+  async addPhoto(p: PaperRow, sheetId: string, item: string, id: string): Promise<{ refused: 'none' | 'closed' | 'full' | null; sheet?: SheetRow }> {
+    let refused: 'none' | 'closed' | 'full' | null = 'closed';
+    const sheet = await this.tables().changeSheet(p.id, sheetId, (s) => {
+      if (this.hasPhoto(s, id)) { refused = null; return s; }
+      refused = this.photoRefused(p, s, item);
+      if (refused) return s;
+      const at = this.now();
+      const photo: SheetPhoto = { id, at, ...(s.handedAt ? { after: Math.max(1, Math.ceil((at - s.handedAt) / 60_000)) } : {}) };
+      return { ...s, photos: { ...s.photos, [item]: [...(s.photos?.[item] ?? []), photo] } };
+    });
+    return { refused, ...(sheet ? { sheet } : {}) };
   }
   hasPhoto(s: SheetRow, id: string): boolean {
     return Object.values(s.photos ?? {}).some((all) => all.some((x) => x.id === id));
@@ -271,48 +235,59 @@ export class ClassExams {
   mayDropPhoto(p: PaperRow, s: SheetRow, id: string): boolean {
     return this.photosOpen(p, s) && this.hasPhoto(s, id);
   }
-  dropPhoto(p: PaperRow, sheetId: string, id: string): void {
-    const s = this.sheet(p.id, sheetId);
-    if (s?.photos) this.saveSheet({ ...s, photos: Object.fromEntries(Object.entries(s.photos).map(([k, all]) => [k, all.filter((x) => x.id !== id)] as const).filter(([, all]) => all.length)) });
+  dropPhoto(p: PaperRow, sheetId: string, id: string): Promise<SheetRow | undefined> {
+    return this.tables().changeSheet(p.id, sheetId, (s) => (this.hasPhoto(s, id) ? { ...s, photos: Object.fromEntries(Object.entries(s.photos!).map(([k, all]) => [k, all.filter((x) => x.id !== id)] as const).filter(([, all]) => all.length)) } : s));
   }
   /** What the app read in it, kept so that nobody asks twice. */
-  photoRead(p: PaperRow, sheetId: string, id: string, lines: ReadLine[]): void {
-    const s = this.sheet(p.id, sheetId);
-    if (s?.photos) this.saveSheet({ ...s, photos: Object.fromEntries(Object.entries(s.photos).map(([k, all]) => [k, all.map((x) => (x.id === id ? { ...x, lines } : x))])) });
+  async photoRead(p: PaperRow, sheetId: string, id: string, lines: ReadLine[]): Promise<void> {
+    await this.tables().changeSheet(p.id, sheetId, (s) => (this.hasPhoto(s, id) ? { ...s, photos: Object.fromEntries(Object.entries(s.photos!).map(([k, all]) => [k, all.map((x) => (x.id === id ? { ...x, lines } : x))])) } : s));
   }
   /** A photograph a marker may see. */
-  photoFor(p: PaperRow, marker: Marker, sheetId: string, id: string): SheetPhoto | null {
-    const s = this.sheet(p.id, sheetId);
+  async photoFor(p: PaperRow, marker: Marker, sheetId: string, id: string): Promise<SheetPhoto | null> {
+    const s = await this.sheet(p.id, sheetId);
     if (!s?.handedAt || (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third')) return null;
     return Object.values(s.photos ?? {}).flat().find((x) => x.id === id) ?? null;
   }
-  photosOf(p: PaperRow, sheetId: string): string[] {
-    return Object.values(this.sheet(p.id, sheetId)?.photos ?? {}).flat().map((x) => x.id);
+  async photosOf(p: PaperRow, sheetId: string): Promise<string[]> {
+    return Object.values((await this.sheet(p.id, sheetId))?.photos ?? {}).flat().map((x) => x.id);
   }
-  paperIds(codes: string[]): string[] {
-    return codes.flatMap((code) => this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', code).map((p) => p.id));
+  async paperIds(codes: string[]): Promise<string[]> {
+    return codes.length ? (await this.tables().papers(codes)).map((p) => p.id) : [];
   }
   /** Handwriting is personal too: it goes when the names go. Returns what has to leave the photo store. */
-  forgetPhotos(roomCode: string, before: number): string[] {
-    return this.paperIds([roomCode]).flatMap((id) => this.sheets(id)).filter((s) => s.photos && (s.handedAt ?? s.startedAt) < before).flatMap((s) => {
-      const { photos, ...rest } = s;
-      this.saveSheet(rest);
-      return Object.values(photos!).flat().map((x) => x.id);
-    });
+  async forgetPhotos(roomCode: string, before: number): Promise<string[]> {
+    const gone: string[] = [];
+    for (const x of (await this.tables().seats(await this.paperIds([roomCode]))).filter((s) => s.photos && s.at < before)) {
+      let ids: string[] = [];
+      await this.tables().changeSheet(x.paperId, x.id, (s) => {
+        const { photos, ...rest } = s;
+        ids = Object.values(photos ?? {}).flat().map((y) => y.id);
+        return photos ? rest : s;
+      });
+      gone.push(...ids);
+    }
+    return gone;
   }
 
   /** What a student typed for one question, with the question. */
-  typed(p: PaperRow, marker: Marker, sheetId: string, item: string): { made: ExamPaperMade; answer: string } | null {
-    const s = this.sheet(p.id, sheetId);
+  async typed(p: PaperRow, marker: Marker, sheetId: string, item: string): Promise<{ made: ExamPaperMade; answer: string } | null> {
+    const s = await this.sheet(p.id, sheetId);
     if (!s?.handedAt || (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third')) return null;
     const answer = Object.hasOwn(s.answers, item) ? s.answers[item] : null;
     return typeof answer === 'string' ? { made: p.made, answer } : null;
   }
 
   /** Null when something is wrong with what was sent. */
-  mark(p: PaperRow, marker: Marker, sheetId: string, raw: { by?: unknown; done?: unknown; remarks?: unknown }): Marking | null {
-    const s = this.sheet(p.id, sheetId);
-    if (!s?.handedAt || !raw.by || typeof raw.by !== 'object') return null;
+  async mark(p: PaperRow, marker: Marker, sheetId: string, raw: { by?: unknown; done?: unknown; remarks?: unknown }): Promise<Marking | null> {
+    let mine: Marking | null = null;
+    const s = await this.tables().changeSheet(p.id, sheetId, (was) => {
+      mine = this.marked(p, marker, was, raw);
+      return mine ? { ...was, markings: { ...was.markings, [marker]: mine } } : was;
+    });
+    return s ? mine : null;
+  }
+  private marked(p: PaperRow, marker: Marker, s: SheetRow, raw: { by?: unknown; done?: unknown; remarks?: unknown }): Marking | null {
+    if (!s.handedAt || !raw.by || typeof raw.by !== 'object') return null;
     if (marker === 3 && !s.markings[3] && finalMark(s.markings, p.made.view.marks, p.markers).state !== 'third') return null;
     const by: Record<string, number> = {};
     for (const m of s.result!.marks) {
@@ -334,14 +309,14 @@ export class ClassExams {
         if (list.length) remarks[m.id] = list;
       }
     }
-    const next: Marking = { by, done, at: this.now(), ...(remarks && Object.keys(remarks).length ? { remarks } : {}) };
-    this.saveSheet({ ...s, markings: { ...s.markings, [marker]: next } });
-    return next;
+    return { by, done, at: this.now(), ...(remarks && Object.keys(remarks).length ? { remarks } : {}) };
   }
 
   /** Marks per section of every sheet handed in; what still waits for a person is left out. */
-  sectionsOf(roomCode: string): Array<{ subjectId: string; name: string; studentId?: string; at: number; sections: SectionScore[] }> {
-    return this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).flatMap((p) => this.sheets(p.id).filter((s) => s.handedAt && s.result).map((s) => {
+  async sectionsOf(roomCode: string): Promise<Array<{ subjectId: string; name: string; studentId?: string; at: number; sections: SectionScore[] }>> {
+    const papers = await this.tables().papers([roomCode]);
+    const all = await this.tables().sheets(papers.map((p) => p.id));
+    return papers.flatMap((p) => all.filter((s) => s.paperId === p.id && s.handedAt && s.result).map((s) => {
       const final = finalMark(s.markings, p.made.view.marks, p.markers);
       return { subjectId: p.made.view.subjectId, name: s.name, ...(s.studentId ? { studentId: s.studentId } : {}), at: s.handedAt!, sections: sectionScores(p.made.view.questions, s.result!.marks, final.state === 'done' ? itemMarks(s.markings, final.used) : {}) };
     }));
@@ -350,25 +325,27 @@ export class ClassExams {
   /* ---------- Privacy ---------- */
 
   /** As with homework: names and ids go, numbers and marks stay. */
-  pseudonymize(roomCode: string, before: number, language: string | undefined, known: Map<string, string>, ids: Map<string, string>): number {
-    const all = this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', roomCode).flatMap((p) => this.sheets(p.id));
+  async pseudonymize(roomCode: string, before: number, language: string | undefined, known: Map<string, string>, ids: Map<string, string>): Promise<number> {
+    const all = await this.tables().seats(await this.paperIds([roomCode]));
     const nameFor = homeworkPseudonyms(known, all.map((s) => s.name), language);
     let n = 0;
-    for (const s of all) {
-      if ((s.handedAt ?? s.startedAt) >= before && !known.has(s.name)) continue;
-      const { studentId, ...rest } = s;
-      const name = nameFor(s.name, studentId, studentId ? ids.get(studentId) : undefined);
-      if (name === s.name && !studentId) continue;
-      this.saveSheet({ ...rest, name });
+    for (const x of all) {
+      if (x.at >= before && !known.has(x.name)) continue;
+      const name = nameFor(x.name, x.studentId, x.studentId ? ids.get(x.studentId) : undefined);
+      if (name === x.name && !x.studentId) continue;
+      await this.tables().changeSheet(x.paperId, x.id, ({ studentId: _id, ...rest }) => ({ ...rest, name }));
       n += 1;
     }
     return n;
   }
 
-  export(codes: string[]): unknown[] {
-    return codes.flatMap((code) => this.list(code)).map(({ shareToken: _s, markerTokens: _m, sheets, ...p }) => ({
-      ...p,
-      sheets: sheets.map((x) => { const s = this.sheet(p.id, x.id); return { ...x, answers: s?.answers, ...(s?.photos ? { photos: s.photos } : {}) }; }),
-    }));
+  async export(codes: string[]): Promise<unknown[]> {
+    const papers = codes.length ? await this.tables().papers(codes) : [];
+    const all = await this.tables().sheets(papers.map((p) => p.id));
+    return papers.map((p) => {
+      const mine = all.filter((s) => s.paperId === p.id);
+      const { shareToken: _s, markerTokens: _m, sheets, ...rest } = this.shown(p, mine);
+      return { ...rest, sheets: sheets.map((x, i) => ({ ...x, answers: mine[i].answers, ...(mine[i].photos ? { photos: mine[i].photos } : {}) })) };
+    });
   }
 }
