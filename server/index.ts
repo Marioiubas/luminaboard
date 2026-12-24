@@ -47,7 +47,7 @@ import {
   requireAuthIfEnabled,
 } from './auth';
 import { startDevEnvWatcher } from './envWatcher';
-import { CannotUse, answerRequestErrors, forwardAsyncErrors, refuseUnreadableFields } from './requestErrors';
+import { answerRequestErrors, forwardAsyncErrors, refuseUnreadableFields } from './requestErrors';
 import {
   aiRateLimiter,
   authRateLimiter,
@@ -63,6 +63,7 @@ import {
   securityHeadersMiddleware,
 } from './security';
 import { generateAIArtifact, getEnvAIStatus } from './ai/aiService';
+import { failAI } from './ai/failure';
 import { AIKeyRejectedError, checkSiteKey, testAnthropicConnection } from './ai/anthropicClient';
 import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
@@ -411,7 +412,7 @@ app.post('/api/ai/test', requireAuthIfEnabled, aiRateLimiter, async (req, res) =
   if (provider === 'gemini') {
     const key = apiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || '';
     if (!key) {
-      res.status(400).json({ ok: false, message: 'No Gemini API key provided or set in .env.' });
+      res.status(400).json({ ok: false, message: 'There is no Gemini key to try.' });
       return;
     }
     const result = await testGeminiConnection(key, model?.trim() || envStatus.defaultGeminiModel);
@@ -422,7 +423,7 @@ app.post('/api/ai/test', requireAuthIfEnabled, aiRateLimiter, async (req, res) =
   if (provider === 'anthropic') {
     const key = apiKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim() || '';
     if (!key) {
-      res.status(400).json({ ok: false, message: 'No Anthropic API key provided or set in .env.' });
+      res.status(400).json({ ok: false, message: 'There is no Anthropic key to try.' });
       return;
     }
     const result = await testAnthropicConnection(key, model?.trim() || envStatus.defaultAnthropicModel);
@@ -443,9 +444,7 @@ app.post('/api/ai/generate', aiRateLimiter, async (req, res) => {
     const artifact = await generateAIArtifact(body);
     res.json({ artifact });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to generate AI artifact.',
-    });
+    failAI(res, 'artifact', err, 'Lumina couldn’t make it. Try again.');
   }
 });
 
@@ -462,7 +461,7 @@ app.post('/api/ai/diagram', aiRateLimiter, async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t draw the diagram.' });
+    failAI(res, 'diagram', err, 'Couldn’t draw the diagram.');
   }
 });
 
@@ -475,7 +474,7 @@ app.post('/api/ai/simulation', aiRateLimiter, async (req, res) => {
     const { spec, reply } = await writeSimulation({ request, previous: body.previous });
     res.json({ spec, reply });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t build the simulation.' });
+    failAI(res, 'simulation', err, 'Couldn’t build the simulation.');
   }
 });
 
@@ -546,7 +545,7 @@ app.post('/api/ai/formula', aiRateLimiter, async (req, res) => {
     const result = await writeFormula({ request, subject: typeof body.subject === 'string' ? body.subject.slice(0, 80) : undefined });
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Couldn’t write the formula.' });
+    failAI(res, 'formula', err, 'Couldn’t write the formula.');
   }
 });
 
@@ -566,9 +565,7 @@ app.post('/api/ai/beautify', aiRateLimiter, async (req, res) => {
     const result = await beautifyBoardSelection(body);
     res.json(result);
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to beautify handwriting.',
-    });
+    failAI(res, 'handwriting', err, 'The handwriting couldn’t be tidied. Try again.');
   }
 });
 
@@ -604,9 +601,7 @@ app.post('/api/ai/listen-analyze', aiRateLimiter, async (req, res) => {
     roomManager.updateIntelligence(code, intelligence);
     res.json({ intelligence });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to analyze classroom intelligence.',
-    });
+    failAI(res, 'class picture', err, 'Lumina couldn’t look at how the class is doing. Try again.');
   }
 });
 
@@ -646,9 +641,7 @@ app.post('/api/ai/tutor', aiRateLimiter, async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'AI Tutor failed to respond.',
-    });
+    failAI(res, 'class tutor', err, 'Lumina didn’t answer. Try again in a while.');
   }
 });
 
@@ -694,9 +687,7 @@ app.post('/api/ai/copilot', aiRateLimiter, async (req, res) => {
     });
     res.json({ response });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Teaching Copilot failed to respond.',
-    });
+    failAI(res, 'copilot', err, 'Lumina didn’t answer. Try again in a while.');
   }
 });
 
@@ -734,9 +725,7 @@ app.post('/api/ai/cluster', aiRateLimiter, async (req, res) => {
     });
     res.json({ response });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Could not group the sticky notes.',
-    });
+    failAI(res, 'sticky notes', err, 'The notes couldn’t be grouped. Try again.');
   }
 });
 
@@ -782,9 +771,7 @@ app.post('/api/ai/handout', aiRateLimiter, async (req, res) => {
     });
     res.json({ handout });
   } catch (err) {
-    res.status(err instanceof CannotUse ? 400 : 500).json({
-      error: err instanceof Error ? err.message : 'Could not build the handout.',
-    });
+    failAI(res, 'handout', err, 'The handout couldn’t be made. Try again.');
   }
 });
 
@@ -1076,7 +1063,7 @@ app.post('/api/sources/fetch-url', aiRateLimiter, async (req, res) => {
     res.json({ sourceText });
   } catch (err) {
     res.status(400).json({
-      error: err instanceof Error ? err.message : 'Failed to fetch URL content.',
+      error: err instanceof Error ? err.message : 'The page could not be opened.',
     });
   }
 });
@@ -1123,9 +1110,7 @@ app.post('/api/ai/source-to-board', aiRateLimiter, async (req, res) => {
     });
     res.json(result);
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to convert source to smart board slides.',
-    });
+    failAI(res, 'import', err, 'The slides couldn’t be made from this. Try again.');
   }
 });
 
@@ -1321,9 +1306,7 @@ app.post('/api/rooms/:code/recap', aiRateLimiter, async (req, res) => {
         .catch((err) => console.warn('[memory] remember after recap failed:', err instanceof Error ? err.message : err));
     }
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to generate recap and homework.',
-    });
+    failAI(res, 'recap', err, 'The recap and the homework couldn’t be made. Try again.');
   }
 });
 
@@ -1815,9 +1798,7 @@ app.post('/api/ai/translate', aiRateLimiter, async (req, res) => {
       label: LANGUAGE_LABELS[language] || language,
     });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Translation failed.',
-    });
+    failAI(res, 'translation', err, 'The translation couldn’t be made. Try again.');
   }
 });
 
@@ -2205,9 +2186,7 @@ app.post('/api/study-spaces/:id/generate-assessment', requireAuthIfEnabled, aiRa
     luminaDb.saveStudySpace(space, auth.ownerUserId);
     res.json({ studySpace: space, assessment });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to generate study assessment.',
-    });
+    failAI(res, 'study assessment', err, 'The questions couldn’t be made. Try again.');
   }
 });
 
@@ -2300,9 +2279,7 @@ app.post('/api/study-spaces/:id/explain', requireAuthIfEnabled, aiRateLimiter, a
       ...result,
     });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Study Coach failed to explain concept.',
-    });
+    failAI(res, 'study coach', err, 'Lumina didn’t answer. Try again in a while.');
   }
 });
 
@@ -2340,9 +2317,7 @@ app.post('/api/study-spaces/:id/generate-visual', requireAuthIfEnabled, aiRateLi
     luminaDb.saveStudySpace(space, auth.ownerUserId);
     res.json({ studySpace: space, artifact });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to generate study visualization.',
-    });
+    failAI(res, 'study visual', err, 'The picture couldn’t be made. Try again.');
   }
 });
 
@@ -2386,9 +2361,7 @@ app.post('/api/study-spaces/:id/generate-flashcards', requireAuthIfEnabled, aiRa
     luminaDb.recordStudyActivity();
     res.json({ studySpace: space, newCards, providerUsed });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to generate flashcards.',
-    });
+    failAI(res, 'flashcards', err, 'The cards couldn’t be made. Try again.');
   }
 });
 
@@ -2423,9 +2396,7 @@ app.post('/api/study-spaces/:id/grade-steps', requireAuthIfEnabled, aiRateLimite
     luminaDb.recordStudyActivity();
     res.json({ result });
   } catch (err) {
-    res.status(500).json({
-      error: err instanceof Error ? err.message : 'Failed to analyze derivation steps.',
-    });
+    failAI(res, 'derivation', err, 'The steps couldn’t be checked. Try again.');
   }
 });
 

@@ -8,7 +8,8 @@ import { finished, nextLevel, returnsOn, today, type StudyRow, type TutorAnswer,
 import type { ExamAnswers } from '../shared/exam/types';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
-import { leaks } from '../server/exam/leaks';
+import { leaks, quotesSolution } from '../server/exam/leaks';
+import { slips } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { sealPaper, unseal } from '../server/exam/sealed';
 import { hintOf, tutorRoutes } from '../server/exam/tutorRoutes';
@@ -201,18 +202,32 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   setJsonAIForTests(async (a) => { calls.push(a); return { raw: answers.shift(), provider: 'anthropic', model: 'test' } as never; });
   const talk = (extra = {}) => post<{ reply: string }>('talk', { token: q.token, answers: { [item.id]: [1, 0] }, said: [], ask: 'Τι να κοιτάξω;', ...extra });
 
-  answers = [{ reply: 'Ο ορισμός λέει ακριβώς αυτό.' }, { told: ['α'] }, { reply: PLAIN[0] }, { told: [] }];
+  const all = (says: string) => Object.fromEntries(item.statements!.map((_, n) => [`S${n + 1}`, { words: '', says: n ? 'open' : says }]));
+  answers = [{ reply: 'Ο ορισμός λέει ακριβώς αυτό.' }, all('right'), { reply: PLAIN[0] }, all('open')];
   assert.equal((await talk()).body.reply, PLAIN[0]);
   assert.match(calls[0].userPrompt, /THE STUDENT WROTE: α: Σωστό, β: Λάθος/);
-  assert.match(calls[0].userPrompt, /OUR SOLUTION: α\. (Σωστό|Λάθος)/);
-  assert.ok(calls[1].userPrompt.includes(item.statements![0]) && calls[1].userPrompt.includes('Ο ορισμός λέει'));
+  assert.match(calls[0].userPrompt, /OUR SOLUTION [^:]*: α\. (Σωστό|Λάθος)/);
+  assert.ok(calls[1].userPrompt.includes(`S1: ${item.statements![0]}`) && calls[1].userPrompt.includes('Ο ορισμός λέει'));
   assert.doesNotMatch(calls[1].userPrompt, /SOLUTION|α\. (Σωστό|Λάθος)/);
+  assert.match(calls[2].userPrompt, /WAS NOT SHOWN/);
 
-  answers = [{ reply: PLAIN[0] }, { told: ['α'] }, { reply: PLAIN[1] }, { told: ['β'] }];
+  // Telling the answer and misleading the student are both stopped, three times at the most.
+  answers = [{ reply: PLAIN[0] }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right')];
   assert.equal((await talk()).status, 409);
-  // Not read: not shown.
-  answers = [{ reply: PLAIN[0] }, { what: 1 }];
+  assert.equal(answers.length, 0);
+  // Not read, or not about every statement: not shown.
+  answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);
+  // Our own explanation read out is stopped before the second reader.
+  const key = paper.keys[item.id].key, why = (key as { why: string[] }).why.find((w) => w.split(' ').length > 6);
+  if (why) assert.equal(quotesSolution(`Σκεφτείτε το εξής: ${why}`, paper), true);
+  assert.equal(quotesSolution(PLAIN.join(' '), paper), false);
+
+  // A slip in the language is asked for again once; the reply is not lost if it comes again.
+  answers = [{ reply: 'Κάνε πρώτα το σχήμα.' }, all('open'), { reply: PLAIN[0] }, all('open')];
+  assert.equal((await talk()).body.reply, PLAIN[0]);
+  answers = [{ reply: 'Κάνε πρώτα το σχήμα.' }, all('open'), { reply: PLAIN[0] }, all('right'), { reply: PLAIN[1] }, all('right')];
+  assert.equal((await talk()).body.reply, 'Κάνε πρώτα το σχήμα.');
 
   assert.deepEqual(['Η πρόταση α περιγράφει σωστά τον ορισμό.', 'Είναι πράγματι τμήμα με δικό του όνομα.', 'Τι λέει ο ορισμός για την πρόταση α;'].map((t) => leaks(t, paper)), [true, true, false]);
   // After the end everything may be said, and nobody else reads it.
@@ -220,4 +235,11 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   answers = [{ reply: 'Η πρόταση α είναι σωστή.' }];
   assert.equal((await talk({ token: over.token })).status, 200);
   setJsonAIForTests(null);
+});
+
+test('slips of the tutor: the singular, a text that is not there, words from our side', () => {
+  const n = (reply: string, seen = 'QUESTION: Τι ισχύει;') => slips(reply, seen).length;
+  for (const bad of ['Ποιο είναι, αν προσθέσεις το σταθερό κόστος;', 'Όταν το βρεις, συνεχίζουμε.', 'Κάνε αυτό το βήμα.', 'Τι αποτέλεσμα παίρνεις;', 'Διαβάστε ξανά το απόσπασμα.', 'Η β δεν είναι στο Item 1.']) assert.equal(n(bad), 1, bad);
+  for (const good of ['Σκεφτείτε τις δυνάμεις και βρείτε τις λύσεις.', 'Αν προσθέσετε τα δύο, τι βρίσκετε;', 'Θα ελέγξουμε μαζί τις πράξεις.', 'Να οι δυνάμεις που ασκούνται.', PLAIN.join(' ')]) assert.equal(n(good), 0, good);
+  assert.equal(n('Διαβάστε ξανά το κείμενο.', 'TEXT:\nΟ συγγραφέας…'), 0);
 });

@@ -160,7 +160,7 @@ function normalizeArtifact(
       });
 
     if (questions.length === 0) {
-      throw new Error('AI response did not include any quiz questions.');
+      throw new Error('Lumina’s answer had no questions in it. Try again.');
     }
 
     return {
@@ -267,7 +267,7 @@ function normalizeArtifact(
   if (action === 'animation') {
     const htmlCode = String(raw.htmlCode || '');
     if (!htmlCode.includes('<') || htmlCode.length < 100) {
-      throw new Error('AI response did not contain a valid HTML5 interactive animation.');
+      throw new Error('Lumina’s answer had no animation that works. Try again.');
     }
     return {
       id: makeId('anim'),

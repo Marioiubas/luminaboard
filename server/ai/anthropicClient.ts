@@ -1,5 +1,8 @@
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
 import { combineSignals } from './abortScope';
+import { AIKeyRejectedError, AIProviderError, refused } from './errors';
+
+export { AIKeyRejectedError };
 
 /**
  * Request settings that cut response time on models that support them. Haiku 5.5 may run with
@@ -17,8 +20,6 @@ export function fastRequestOptions(model: string): Record<string, unknown> {
   return {};
 }
 
-/** The provider refused the key itself: trying again does not help, somebody has to put in a new one. */
-export class AIKeyRejectedError extends Error {}
 /** Whether the key of the site was refused the last time it was used. */
 let siteKeyRefused = false;
 export const siteKeyRejected = (): boolean => siteKeyRefused;
@@ -28,7 +29,7 @@ function answered(apiKey: string, status: number): void {
     if (status === 401 && !siteKeyRefused) console.error('[ai] The Anthropic key of this server is not accepted (401). Put a new one in ANTHROPIC_API_KEY.');
     siteKeyRefused = status === 401;
   }
-  if (status === 401) throw new AIKeyRejectedError(ofSite ? 'The AI key of this site is not accepted, so Lumina can’t answer. Tell the person who runs the site.' : 'Your AI key is not accepted. Check it in the AI settings.');
+  if (status === 401) throw refused(status, '', ofSite);
 }
 /** Asks for the list of models, which costs nothing, to learn at the start whether the key works. */
 export async function checkSiteKey(): Promise<void> {
@@ -137,7 +138,7 @@ export async function generateWithAnthropic(params: {
   }
 
   if (!response.ok) {
-    throw new Error(data.error?.message || `Anthropic API returned HTTP ${response.status}`);
+    throw refused(response.status, data.error?.message || `Anthropic API returned HTTP ${response.status}`, apiKey === process.env.ANTHROPIC_API_KEY?.trim());
   }
 
   const text = data.content
@@ -146,14 +147,14 @@ export async function generateWithAnthropic(params: {
     .join('\n') || '';
 
   if (!text) {
-    throw new Error('Anthropic API returned an empty response.');
+    throw new AIProviderError('Anthropic API returned an empty response.');
   }
 
   try {
     return extractJsonObject(text);
   } catch (err) {
     // Cut off at the length limit: the same request would be cut off again.
-    if (data.stop_reason === 'max_tokens') throw new Error('The AI answer was too long and was cut off.');
+    if (data.stop_reason === 'max_tokens') throw new Error('Lumina’s answer was too long and was cut off. Ask for something shorter.');
     throw err;
   }
 }

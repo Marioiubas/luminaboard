@@ -61,7 +61,7 @@ export async function fetchSourceFromUrl(rawUrl: string): Promise<FetchedSourceT
   const contentType = res.contentType;
   if (contentType.includes('application/pdf')) {
     throw new Error(
-      'Direct binary PDF URLs cannot be parsed over URL fetch yet — download the PDF and drop it directly into the PDF Importer tab!'
+      'A PDF can’t be read from its address. Download it and put the file in the PDF tab.'
     );
   }
 
@@ -112,7 +112,7 @@ export async function fetchSourceFromUrl(rawUrl: string): Promise<FetchedSourceT
 
   const rawText = lines.join('\n').slice(0, 9000);
   if (!rawText) {
-    throw new Error('Could not extract readable text from that web page.');
+    throw new Error('No text could be read on that page.');
   }
 
   return {

@@ -31,6 +31,8 @@ import type { VoiceQuizData } from './ai/voiceLookups';
 import { generateQuickTest } from './ai/quickTestEngine';
 import { getUpgradeClientIp, isOriginAllowed } from './security';
 import { AIUnavailableError, runWithAIContext } from './aiContext';
+import { AIKeyRejectedError } from './ai/errors';
+import { aiFailure } from './ai/failure';
 import { sanitizeLessonChapter } from '../shared/books';
 import { sanitizeSyncState } from '../shared/lab/widget';
 import { exerciseResults } from './exerciseResults';
@@ -1268,7 +1270,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
                 action: {
                   kind: 'none',
                   reply:
-                    err instanceof AIUnavailableError
+                    err instanceof AIUnavailableError || err instanceof AIKeyRejectedError
                       ? err.message
                       : err instanceof GarbledReplyError
                         ? 'I got mixed up on that one. Please say it again.'
@@ -1448,7 +1450,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
             })
             .catch((err: unknown) => {
               console.warn('[quick-test] failed:', err instanceof Error ? err.message : err);
-              fail(err instanceof Error ? err.message : 'Could not make the quick test.');
+              fail(aiFailure(err, 'Could not make the quick test.').error);
             })
             .finally(() => clearTimeout(deadline));
           break;

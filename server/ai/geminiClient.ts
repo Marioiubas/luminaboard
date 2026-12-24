@@ -1,3 +1,4 @@
+import { AIProviderError, refused } from './errors';
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
 
 export async function generateWithGemini(params: {
@@ -79,7 +80,7 @@ export async function generateWithGemini(params: {
   };
 
   if (!response.ok) {
-    throw new Error(data.error?.message || `Gemini API returned HTTP ${response.status}`);
+    throw refused(response.status, data.error?.message || `Gemini API returned HTTP ${response.status}`, apiKey === process.env.GEMINI_API_KEY?.trim());
   }
 
   const text =
@@ -88,7 +89,7 @@ export async function generateWithGemini(params: {
       .map((p) => p.text || '')
       .join('') || '';
   if (!text) {
-    throw new Error('Gemini API returned an empty response.');
+    throw new AIProviderError('Gemini API returned an empty response.');
   }
 
   return extractJsonObject(text);
