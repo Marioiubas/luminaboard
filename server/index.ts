@@ -68,7 +68,8 @@ import { writeFormula } from './ai/formulaEngine';
 import { drawDiagram, layoutSpec } from './ai/diagramEngine';
 import { writeSimulation } from './ai/simulationEngine';
 import { judgeGlossa } from './lab/glossaJudge';
-import { classExams, questionGate, reviewStore } from './exam/store';
+import { classExams, photos, questionGate, reviewStore } from './exam/store';
+import { PHOTO_LIMITS } from '../shared/photos';
 import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
@@ -450,12 +451,14 @@ libraryRoutes(app, {
     const user = (req as RequestWithAuth).authUser;
     return user && user.role !== 'student' ? `user:${user.id}` : null;
   },
+  aiLimit: aiRateLimiter,
 });
 const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
 receiptRoutes(app, receipts);
 reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
 examRoutes(app, {
   store: classExams,
+  photos,
   read: (subjectId) => readByTeachers(reviewStore, subjectId),
   begun: () => reviewStore.subjectsRead(),
   isRoomTeacher,
@@ -811,7 +814,7 @@ app.post('/api/rooms/:code/duplicate', requireAuthIfEnabled, (req, res) => {
   res.status(201).json(dup);
 });
 
-app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
+app.delete('/api/rooms/:code', requireAuthIfEnabled, async (req, res) => {
   const code = paramStr(req.params.code);
   const existing = roomManager.getRoom(code);
   if (!existing) {
@@ -822,6 +825,7 @@ app.delete('/api/rooms/:code', requireAuthIfEnabled, (req, res) => {
     res.status(403).json({ error: 'Not authorized to delete this classroom.' });
     return;
   }
+  await photos().dropOwners(classExams.paperIds([code.trim().toUpperCase()]));
   roomManager.deleteRoom(code);
   classExams.removeRooms([code.trim().toUpperCase()]);
   library.removeOwners([libraryKey(code, null)]);
@@ -1603,7 +1607,7 @@ app.get('/api/privacy/export', (req, res) => {
   res.send(JSON.stringify(data, null, 2));
 });
 
-app.delete('/api/privacy/account', (req, res) => {
+app.delete('/api/privacy/account', async (req, res) => {
   const user = (req as RequestWithAuth).authUser;
   if (!user) {
     res.status(401).json({ error: 'Sign in first.' });
@@ -1618,6 +1622,8 @@ app.delete('/api/privacy/account', (req, res) => {
     res.status(409).json({ error: 'You are the only owner of your school. Make another teacher owner first.' });
     return;
   }
+  // First what is not in this server: if it cannot be deleted now, nothing is, and it can be asked again.
+  await photos().dropOwners(classExams.paperIds(roomManager.roomRecords().filter((r) => r.ownerUserId === user.id).map((r) => r.code)));
   orgStore.forget(user.id);
   const rooms = roomManager.deleteOwner(user.id);
   classExams.removeRooms(rooms);
@@ -1634,7 +1640,15 @@ function retentionDaysFor(ownerUserId: string | null): number {
   return m && m.org.settings.retentionDays > 0 ? m.org.settings.retentionDays : fallback;
 }
 
+/** Photographs are kept for a while and not longer, also where nobody has set a rule. */
+async function sweepPhotos(gone: string[], now: number): Promise<void> {
+  await photos().drop(gone);
+  const old = await photos().sweep(now - PHOTO_LIMITS.days * 86_400_000);
+  if (old + gone.length) console.log(`[privacy] deleted ${old + gone.length} photo(s) of written work`);
+}
+
 function runRetentionSweep(now = Date.now()): number {
+  const gone: string[] = [];
   const saved = new Map(luminaDb.roomActivity().map((r) => [r.code, r.updatedAt]));
   let cleaned = 0;
   for (const rec of roomManager.roomRecords()) {
@@ -1648,9 +1662,11 @@ function runRetentionSweep(now = Date.now()): number {
     }
     // Homework can be handed in long after the lesson, so each answer sheet has its own clock.
     luminaDb.pseudonymizeHomework(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
+    gone.push(...classExams.forgetPhotos(rec.code, now - days * 86_400_000));
     classExams.pseudonymize(rec.code, now - days * 86_400_000, rec.state.language, names, ids);
     if (rec.state.courseId) studentStore.forget(`course:${rec.state.courseId}`, now - days * 86_400_000);
   }
+  void sweepPhotos(gone, now).catch((err) => console.error('[privacy] photos were not deleted, trying again later:', err instanceof Error ? err.message : err));
   if (cleaned) console.log(`[privacy] retention cleared student records in ${cleaned} classroom(s)`);
   return cleaned;
 }

@@ -9,6 +9,7 @@ import { studentProfile } from '../../utils/studentProfiles';
 import { StudentIdentity } from '../StudentIdentity';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { isPaper } from './subjects';
+import { StudentPhotos } from '../photo/SheetPhotos';
 import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { settled } from '../../utils/saved';
@@ -28,6 +29,7 @@ const readKept = (key: string): Kept | null => {
   }
 };
 
+const NONE: never[] = [];
 /** A paper the teacher gave, for the student who writes it. The server keeps the answers while they write. */
 export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: () => void }> = ({ id, shareToken, onBack }) => {
   const store = `lumina-class-exam:${id}`;
@@ -212,6 +214,18 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
   }, [writing, mine, take, remember]);
   useEffect(() => { if (over) void handIn(); }, [over, handIn]);
 
+  // Pages written on paper are photographed when the pens are down: a few minutes more.
+  const [shut, setShut] = useState(false);
+  const until = sheet?.photosUntil;
+  useEffect(() => {
+    if (!until) return;
+    setShut(false);
+    const end = window.setTimeout(() => setShut(true), Math.max(0, until - Date.now()));
+    return () => window.clearTimeout(end);
+  }, [until]);
+  const taking = Boolean(sheet && (!sheet.handedAt || (until && !shut)));
+  const own = sheet && ticket.current ? { url: `/api/exams/${encodeURIComponent(id)}/mine/${ticket.current.sheetId}`, headers: { 'x-sheet-key': ticket.current.sheetKey } } : null;
+  const onPaper = Boolean(sheet?.view.questions.some((x) => x.items.some((i) => i.kind === 'written')));
   const count = sheet ? answered(sheet.view.questions, answers) : null;
   const rest = writing && sheet!.endsAt ? sheet!.endsAt - now : null;
   const marked = sheet?.marked;
@@ -253,9 +267,10 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
           </form>
         )}
         {sheet && writing && sheet.view.questions.some((x) => x.items.some((i) => i.kind === 'written' && !i.typed)) && (
-          <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950">{tr('Some questions are answered on paper. Write number {n} on it, not your name, and give it to your teacher.', { n: String(sheet.no) })}</p>
+          <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950">{tr('Some questions are answered on paper. Write number {n} on it, not your name. Photograph your page under its question, or give it to your teacher.', { n: String(sheet.no) })}</p>
         )}
         {sheet?.handedAt && !marked && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950" data-handed>{tr('Handed in. Your marks will be here when your teacher gives them.')}</p>}
+        {sheet?.handedAt && !marked && onPaper && taking && <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950" data-photos-until>{tr('You can still photograph the pages you wrote on paper, under their questions, until {time}.', { time: new Date(until!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</p>}
         {sheet?.handedAt && (
           <button type="button" data-another className="text-sm font-medium text-indigo-700 hover:underline"
             onClick={() => { try { localStorage.removeItem(store); } catch { /* nothing was kept */ } window.clearTimeout(nextTry.current); ticket.current = null; left.current = null; live.current = {}; pending.current = {}; setAnswers({}); setSheet(null); setName(''); }}>{tr('Someone else will write on this device')}</button>
@@ -271,7 +286,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
           <ExamSheet questions={sheet.view.questions} paper={isPaper(sheet.view.scope)} answers={answers} locked={!writing || over} signs={signsOf(sheet.view.subjectId)}
             onAnswer={(item, v) => { live.current = { ...live.current, [item]: v }; setAnswers(live.current); pending.current = { ...pending.current, [item]: Date.now() }; setSaved((s) => (s === 'no' ? s : 'waiting')); remember(live.current); }}
             remarks={marked?.remarks}
-            after={marked ? (item) => { const m = byId.get(item.id); const said = answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={marked.remarks?.[item.id] ?? []} />}<ItemResult m={m} given={marked.marks[item.id]} /></>; } : undefined} />
+            after={(item) => { const pages = own && item.kind === 'written' && <StudentPhotos key={own.url} item={item.id} photos={sheet.photos?.[item.id] ?? NONE} url={own.url} q={q} headers={own.headers} open={taking} onSheet={take} />; if (!marked) return pages; const m = byId.get(item.id); const said = answers[item.id]; return m && <>{pages}{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={marked.remarks?.[item.id] ?? []} />}<ItemResult m={m} given={marked.marks[item.id]} /></>; }} />
         )}
       </main>
     </div>

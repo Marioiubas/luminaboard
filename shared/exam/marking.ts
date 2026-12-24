@@ -1,5 +1,6 @@
 /** A class paper marked by one or two people, and a third when they are far apart. */
 import { nationalMark } from '../curriculum/index';
+import type { SheetPhoto } from '../photos';
 import type { Remark } from './essay';
 import type { ExamAnswers, ExamPaperView, ExamResult } from './types';
 
@@ -85,8 +86,9 @@ export interface ClassSheet {
   final: FinalMark;
   markings: Markings;
 }
+export type SheetPhotos = Record<string, SheetPhoto[]>;
 /** What any marker gets for one sheet. The second and third never get a name or anyone else's marks. */
-export interface SheetToMark { id: string; no: number; name?: string; answers: ExamAnswers; result: ExamResult; mine: Marking }
+export interface SheetToMark { id: string; no: number; name?: string; answers: ExamAnswers; result: ExamResult; mine: Marking; /** Photographs of what was written on paper, by question. */ photos?: SheetPhotos }
 export interface MarkingDesk { title: string; view: ExamPaperView; marker: Marker; released: boolean; sheets: SheetToMark[] }
 /** A student's own sheet. */
 export interface MySheet {
@@ -96,6 +98,9 @@ export interface MySheet {
   startedAt: number;
   endsAt: number | null;
   answers: ExamAnswers;
+  photos?: SheetPhotos;
+  /** Photographs of what was written on paper are taken until then; only after handing in. */
+  photosUntil?: number;
   handedAt?: number;
   lateBy?: number;
   /** Only once the teacher gives the marks. */

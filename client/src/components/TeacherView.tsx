@@ -31,6 +31,7 @@ import {
   TeacherPreferences,
   TimelineSnapshot,
   VoiceCommandResult,
+  BOARD_HEIGHT,
   BOARD_WIDTH,
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
@@ -2071,6 +2072,31 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setOpenHeaderMenu(null);
   };
 
+  /** Text on the board as text: on this slide where there is room, otherwise on one of its own. */
+  const putText = (text: string) => {
+    if (!currentPage) return;
+    const wrap = (most: number) => text.split('\n').flatMap((p) => p.split(/\s+/).reduce<string[]>((out, w) => {
+      const last = out[out.length - 1];
+      return last !== undefined && last.length + w.length < most ? [...out.slice(0, -1), `${last} ${w}`] : [...out, w];
+    }, []));
+    let lines = wrap(64), fontSize = 24;
+    if (lines.length > 14) { lines = wrap(110); fontSize = Math.max(9, Math.min(18, Math.floor(820 / (lines.length * 1.3)))); }
+    const w = Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24, h = lines.length * fontSize * 1.3 + 24;
+    const put = (pageId: string, at: { x: number; y: number }) =>
+      send({ type: 'board:element_add', pageId, element: { id: `txt-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', ...at, text: lines.join('\n'), color: activeColor, fontSize, fontWeight: 'normal', createdAt: Date.now() } });
+    // A slide that is a picture is full, although one may write on it.
+    const spot = currentPage.elements.some((el) => el.kind === 'image' && el.width * el.height > BOARD_WIDTH * BOARD_HEIGHT * 0.45) ? null : findOpenSpot(currentPage.elements, w, h);
+    if (spot) return put(currentPage.id, spot);
+    const before = new Set((roomStateRef.current?.pages ?? []).map((p) => p.id));
+    const started = Date.now();
+    send({ type: 'board:page_add', background: currentPage.background });
+    const fill = () => {
+      const fresh = roomStateRef.current?.pages.find((p) => !before.has(p.id));
+      if (fresh) put(fresh.id, { x: 60, y: 40 });
+      else if (Date.now() - started < 10_000) window.setTimeout(fill, 120);
+    };
+    fill();
+  };
   const addNewSlide = () => {
     createSnapshot(currentPage.title, true);
     send({ type: 'board:page_add', background: currentPage.background });
@@ -4685,6 +4711,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               if (currentPage) createSnapshot(t('{title} • Before import', { title: currentPage.title }), true);
               send({ type: 'board:import_pages', pages });
             }}
+            onPutText={putText}
           />
         </React.Suspense>
       )}

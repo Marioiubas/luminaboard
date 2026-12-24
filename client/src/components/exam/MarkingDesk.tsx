@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import type { MarkingDesk as Desk, Marking, SheetToMark } from '@shared/exam/marking';
 import type { Remark } from '@shared/exam/essay';
-import { t as tr } from '../../i18n';
+import { t as tr, tn } from '../../i18n';
+import { MarkerPhotos } from '../photo/SheetPhotos';
 import { EssayRemarks } from './EssayText';
 import { ExamSheet } from './ExamSheet';
 import { isPaper } from './subjects';
@@ -60,6 +61,7 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
             <li key={x.id}>
               <button type="button" data-sheet={x.no} onClick={() => setOpen(x.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50">
                 <span className="min-w-0 flex-1 truncate font-medium">{nameOf(x)}</span>
+                {x.photos && <span className="text-xs text-slate-600" data-photo-count>{tn(Object.values(x.photos).reduce((k, all) => k + all.length, 0), '1 photo', '{n} photos')}</span>}
                 <span className="tabular-nums text-slate-700">{num(totalOf(x.mine))} / {desk.view.marks}</span>
                 {x.mine.done ? <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800"><Check className="h-3.5 w-3.5" />{tr('Finished')}</span> : <span className="text-xs text-slate-500">{tr('Not finished')}</span>}
               </button>
@@ -89,7 +91,7 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
       </div>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">{error}</p>}
       <ExamSheet signs={[]} questions={desk.view.questions} paper={isPaper(desk.view.scope)} answers={s.answers} locked onAnswer={() => undefined} remarks={s.mine.remarks}
-        after={(item) => { const m = marks.get(item.id); const said = s.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={s.mine.remarks?.[item.id] ?? []} onChange={locked ? undefined : (rs) => void save(s, s.mine.by, false, { ...s.mine.remarks, [item.id]: rs })} ask={locked || !REMARKS_IN.includes(desk.view.subjectId) ? undefined : () => ask(item.id)} askLabel={tr('Suggestions from Lumina')} />}<ItemResult m={m} all given={s.mine.by[item.id]} onGive={locked ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} /></>; }} />
+        after={(item) => { const m = marks.get(item.id); const said = s.answers[item.id]; const taken = s.photos?.[item.id]; return m && <>{taken && <MarkerPhotos key={s.id} photos={taken} url={`/api/exams/${encodeURIComponent(paperId)}/marking/${s.id}`} q={q} headers={headers} />}{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={s.mine.remarks?.[item.id] ?? []} onChange={locked ? undefined : (rs) => void save(s, s.mine.by, false, { ...s.mine.remarks, [item.id]: rs })} ask={locked || !REMARKS_IN.includes(desk.view.subjectId) ? undefined : () => ask(item.id)} askLabel={tr('Suggestions from Lumina')} />}<ItemResult m={m} all given={s.mine.by[item.id]} onGive={locked ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} /></>; }} />
     </div>
   );
 };

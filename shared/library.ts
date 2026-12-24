@@ -5,15 +5,18 @@ export interface LibraryFile {
   title: string;
   /** The file's name, to find the original again. */
   name: string;
-  kind: 'pdf' | 'text';
+  /** `image`: photographs or scans, a page each. */
+  kind: 'pdf' | 'text' | 'image';
   pages: number;
   /** Pages with no text that can be searched (scans, broken fonts). */
   silent: number;
+  /** Pages that are pictures and were read by the app: `read` waits for the teacher to compare it with the page. */
+  scan?: Record<number, 'read' | 'checked'>;
   /** The students' tutor may quote it. */
   students: boolean;
   createdAt: number;
 }
-export interface LibraryHit { fileId: string; title: string; kind: LibraryFile['kind']; page: number; text: string }
+export interface LibraryHit { fileId: string; title: string; kind: LibraryFile['kind']; page: number; text: string; /** Read by the app from a scan, and nobody has compared it yet. */ unchecked?: true }
 export interface LibraryView { files: LibraryFile[]; limits: typeof LIBRARY_LIMITS; used: number; account: boolean }
 export interface LibraryRef { title: string; page: number | null }
 

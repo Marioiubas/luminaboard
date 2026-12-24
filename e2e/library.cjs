@@ -63,9 +63,9 @@ const check = (name, ok, detail = '') => {
     await openFiles();
     await t.locator('[data-library] input[type=file]').setInputFiles([pdf, txt, scan]);
     await t.locator('[data-file="Ιστορία"]').waitFor();
-    await t.locator('[data-library] [role=alert]').waitFor();
+    await t.locator('[data-file="Σάρωση"]').waitFor();
     check('the pages with no text are said', (await t.locator('[data-file="Σημειώσεις Φυσικής"]').innerText()).includes('3 σελίδες · 1 δεν έχει κείμενο'), await t.locator('[data-file="Σημειώσεις Φυσικής"]').innerText());
-    check('a scan is refused with the reason', /Σάρωση\.pdf: .*Μάλλον είναι σάρωση/.test(await t.locator('[data-library] [role=alert]').innerText()), await t.locator('[data-library] [role=alert]').innerText());
+    check('a scan is taken, and offered to be read', /Ανάγνωση της σελίδας που είναι εικόνα/.test(await t.locator('[data-file="Σάρωση"]').innerText()), await t.locator('[data-file="Σάρωση"]').innerText());
     const find = async (q) => {
       await t.getByRole('textbox', { name: 'Αναζήτηση στα αρχεία μου' }).fill(q);
       await t.keyboard.press('Enter');
@@ -91,6 +91,36 @@ const check = (name, ok, detail = '') => {
     await t.locator('[data-library]').waitFor({ state: 'detached' });
     check('the page goes on the board', await until(() => t.getByText(/^Σημειώσεις Φυσι.* σελ\. 2$/).count()));
     await t.screenshot({ path: path.join(OUT, 'board.png') });
+
+    // A page that is a picture: read by the app, compared by the teacher.
+    await openFiles();
+    const scanned = t.locator('[data-file="Σάρωση"]');
+    await scanned.getByRole('checkbox').check();
+    await scanned.locator('[data-read-scans]').click();
+    await scanned.locator('[data-check-scans]').waitFor();
+    const asked = async () => (await (await t.request.post(`${BASE}/api/ai/tutor`, { data: { roomCode: room.code, language: 'el', question: 'Πού γίνεται η φωτοσύνθεση στους χλωροπλάστες;' } })).json()).sources;
+    check('what was read is found, and said to be unchecked', /διαβάστηκε από σάρωση, δεν έχει ελεγχθεί/.test(await find('φωτοσύνθεση χλωροπλάστες')));
+    check('students are not told it before the teacher has looked', !(await asked()));
+    await scanned.locator('[data-check-scans]').click();
+    await t.locator('[data-scan-text] textarea').waitFor();
+    check('page and text are side by side', /χλωροπλάστες/.test(await t.locator('[data-scan-text] textarea').inputValue()) && (await t.locator('[data-sheet] img').count()) === 1);
+    await t.screenshot({ path: path.join(OUT, 'scan.png') });
+    await t.locator('[data-scan-text] textarea').fill('Στους χλωροπλάστες γίνεται η φωτοσύνθεση: από διοξείδιο του άνθρακα και νερό φτιάχνεται γλυκόζη με την ενέργεια του φωτός.');
+    await t.locator('[data-checked]').click();
+    await t.locator('[data-library] [data-file="Σάρωση"]').waitFor();
+    check('once checked it is like any other page', !(await scanned.locator('[data-check-scans]').count()) && !/δεν έχει ελεγχθεί/.test(await find('φωτοσύνθεση χλωροπλάστες')));
+    check('and the students’ tutor may use it', JSON.stringify(await asked()) === JSON.stringify([{ title: 'Σάρωση', page: 1 }]), JSON.stringify(await asked()));
+    await t.locator('[data-hit="1"]').getByRole('button', { name: 'Δείτε τη σελίδα' }).click();
+    await t.locator('[data-put-text]').click();
+    const board = async () => new Promise((ok) => {
+      const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws`);
+      ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'student', clientId: `probe-${Math.random()}`, name: 'Probe' })));
+      ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'room:state') { ws.close(); ok((m.state ?? m.room).pages); } });
+      setTimeout(() => { ws.close(); ok([]); }, 3000);
+    });
+    const written = await until(async () => (await board()).find((p) => p.elements.some((el) => el.kind === 'text' && /φτιάχνεται γλυκόζη/.test(el.text.replace(/\n/g, ' ')))));
+    check('its text goes on the board as text, on a slide of its own when this one is a picture', Boolean(written) && !written.elements.some((el) => el.kind === 'image'), JSON.stringify(written ?? null).slice(0, 200));
+    await t.screenshot({ path: path.join(OUT, 'scan-board.png') });
 
     // Who may look.
     const anon = await fetch(`${BASE}/api/library?room=${room.code}`);
