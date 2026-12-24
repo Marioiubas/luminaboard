@@ -164,3 +164,45 @@ Already in place, checked for this phase:
 - A fresh container (Render free plan, no disk) rebuilds from Postgres before serving.
 - The new `orgs` and `org_members` tables are created in the database constructor, before cloud sync
   installs its triggers, so they are synced from the first boot.
+
+## 7. Several servers
+
+Off unless it is turned on. With one server nothing changes.
+
+**How it works**
+
+- Each classroom belongs to one server at a time (`server/together.ts`, table `lumina.owners`). It says so again every
+  few seconds. When it stops saying it for 10 s, another server takes the classroom.
+- Any server can receive any request. If the classroom is another server's, the request or the live connection is
+  passed on to it once, signed (`server/gateway.ts`). Accounts, courses and settings are changed by one of them, "home".
+- Before a server answers for a classroom that it has just taken, it reads what the last one saved. Every server
+  follows what the others save (`server/cloudSync.ts`).
+- A server that was cut off and comes back cannot save over the new one: its upload is refused in the same transaction,
+  and nobody is told that it was saved.
+
+**Turning it on**
+
+1. A plan that allows several instances. On Render the free plan runs only one, and cannot receive requests from other
+   services ([scaling](https://render.com/docs/scaling), [private network](https://render.com/docs/private-network)).
+2. The same `DATABASE_URL` and the same `SESSION_SECRET` for all.
+3. `SEVERAL_SERVERS=1`.
+4. Room for the connections: each server opens up to 6 to Postgres.
+5. An empty data folder at each start (no disk). A server with saved data of its own refuses to join.
+6. `SERVER_ADDRESS` (`host:port`) only if the others cannot reach the server at its own network address.
+
+Go from one server to several at a quiet hour: a server without `SEVERAL_SERVERS` does not know about the others.
+`/api/health` shows, under `together`, whether a server has joined and how many classrooms it has.
+
+**What was tried** (`node e2e/several-servers.cjs`, three servers on one machine): a class whose teacher and students
+come through different servers; an ordered replacement (the class was back in under a second); a server that dies and one that freezes (the
+class was back in about 10 s, with everything that had been confirmed); an account deleted together with its classes.
+`npm run e2e -- --servers 3` runs the other browser checks on three servers.
+
+**Not tried:** the real hosting with several servers, and a real network between them.
+
+**Limits**
+
+- The limits on requests per minute are counted by each server on its own, so with three servers they are up to three times as wide.
+- Course and progress pages read other servers' classrooms as last saved, a few seconds old.
+- What a classroom keeps only in memory starts again when another server takes it, as after a restart.
+- If two servers count the same topic in the same half second, one count can be lost. It is only a statistic.

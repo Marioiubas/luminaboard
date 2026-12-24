@@ -453,15 +453,32 @@ class RoomManager {
    * change waiting to be saved here is newer than what arrived, so it stays as it is.
    */
   reloadRooms(codes: string[]): string[] {
-    const wanted = new Set(codes.filter((c) => !this.saveTimers.has(c)));
-    if (!wanted.size) return [];
     const loaded: string[] = [];
-    for (const row of luminaDb.loadAllRooms()) {
-      if (!wanted.has(row.code)) continue;
-      this.rooms.set(row.code, roomFromRow(row));
-      loaded.push(row.code);
+    for (const code of new Set(codes)) {
+      if (this.saveTimers.has(code)) continue;
+      for (const row of luminaDb.loadAllRooms(code)) {
+        this.rooms.set(row.code, roomFromRow(row));
+        loaded.push(row.code);
+      }
     }
     return loaded;
+  }
+
+  /**
+   * Several servers: the classroom is not ours any more (`gone`: another server deleted it). Nothing of
+   * it is saved from here, and in memory it is as it was last saved.
+   */
+  letGo(code: string, gone = false): void {
+    clearTimeout(this.saveTimers.get(code));
+    this.saveTimers.delete(code);
+    this.unsavedSince.delete(code);
+    this.saveFailures.delete(code);
+    this.settleSave(code, 'gone');
+    this.seats.delete(code);
+    this.pollChoices.delete(code);
+    this.slideClock.delete(code);
+    this.rooms.delete(code);
+    if (!gone) this.reloadRooms([code]);
   }
 
   /** Phase 25: rooms with their owner and last save, for retention and the school overview. */

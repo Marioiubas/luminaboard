@@ -12,6 +12,9 @@
  *    the restore is retried in the background until it works, and nothing is uploaded before it.
  *  - During a deploy the old server may still be saving while the new one restores, so for the
  *    first minutes the new one also takes rows that were saved after its restore.
+ *  - Several servers at once (`together`, see server/together.ts): each follows what the others
+ *    save for as long as it runs, deletions too, and what somebody is told is saved has been
+ *    uploaded. A classroom is saved only by the server that has it.
  *
  * Without DATABASE_URL nothing changes: the app runs on local SQLite only.
  */
@@ -32,6 +35,17 @@ const RESTORE_RETRY_MS = 5_000;
 /** How long, and how often, a restored server looks for rows the server it replaced saved late. */
 const CATCH_UP_MS = 90_000;
 const CATCH_UP_INTERVAL_MS = 1_000;
+const REMOTE_GONE = `${REMOTE_SCHEMA}.sync_gone`;
+export const REMOTE_OWNERS = `${REMOTE_SCHEMA}.owners`;
+/** Several servers: how often the others are asked, and how often for classrooms that they have. */
+const FOLLOW_EVERY_MS = 500;
+const FOLLOW_ROOMS_EVERY_MS = 10_000;
+/** A row's time is when its upload began, so look back far enough for one that was still running. */
+const LOOK_BACK_S = 30;
+/** How long an answer waits for its change to be uploaded when other servers must see it. */
+export const SEEN_WITHIN_MS = 4_000;
+const FRESH_WITHIN_MS = 2_500;
+const ROOMS = 'rooms';
 
 type SqlValue = string | number | bigint | null | Uint8Array;
 type SqlRow = Record<string, SqlValue>;
@@ -85,6 +99,8 @@ export interface RestoredRow {
   table: string;
   /** Primary key values, in key order. */
   pk: SqlValue[];
+  /** Another server deleted it. */
+  gone?: boolean;
 }
 
 export interface CloudSyncOptions {
@@ -92,6 +108,7 @@ export interface CloudSyncOptions {
   createPool?: (connectionString: string) => pg.Pool;
   startupBudgetMs?: number;
   restoreRetryMs?: number;
+  followMs?: number;
 }
 
 export class CloudSync {
@@ -121,6 +138,21 @@ export class CloudSync {
   private uploadWaiters: Array<{ target: number; resolve: (uploaded: boolean) => void }> = [];
   /** Until then the server we replaced may still have saved something we lack. */
   private takingOverUntil = 0;
+  /** Several servers: this one's id. */
+  private together: string | null = null;
+  /** The time of the rows lately seen or uploaded, so that they are not read again. */
+  private known = new Map<string, string>();
+  /** Classrooms that another server has changed. They are read when somebody needs them, or now and then. */
+  private behind = new Map<string, { tbl: string; pk: string; at: string }>();
+  private followedRoomsAt = 0;
+  /** Several servers: is this classroom ours? Then what we have is newer than any copy. */
+  keeps: (code: string) => boolean = () => false;
+  /** Several servers: a classroom of ours was not saved, because another server has it. */
+  onTaken: (code: string) => void = () => {};
+  private pulling: Promise<void> | null = null;
+  private nextPull: Promise<void> | null = null;
+  /** The cloud did not answer a moment ago: requests do not wait for it one after the other. */
+  private awayUntil = 0;
 
   constructor(
     private readonly db: DatabaseSync,
@@ -148,20 +180,26 @@ export class CloudSync {
     return { ...this.status };
   }
 
-  /** Installs change tracking, restores from Postgres when the local copy is empty, starts syncing. */
-  async start(connectionString: string | undefined): Promise<void> {
+  /**
+   * Installs change tracking, restores from Postgres when the local copy is empty, starts syncing.
+   * `together`: this server's id, when several run at once.
+   */
+  async start(connectionString: string | undefined, together: string | null = null): Promise<void> {
     if (!connectionString?.trim()) {
       return;
     }
     this.status.enabled = true;
     this.discoverTables();
     this.installTriggers();
+    this.together = together;
+    // Two copies that each believe to be the right one cannot follow each other.
+    if (together && this.localRowCount()) throw new Error('A server that runs together with others must start without saved data of its own: everything is in the cloud database. Empty its data folder.');
 
     this.pool = this.options.createPool
       ? this.options.createPool(connectionString.trim())
       : new pg.Pool({
           connectionString: connectionString.trim(),
-          max: 3,
+          max: together ? 6 : 3,
           idleTimeoutMillis: 30_000,
           connectionTimeoutMillis: 6_000,
           // Supabase requires TLS; its pooler certificate chain isn't in Node's default store
@@ -197,11 +235,13 @@ export class CloudSync {
           : '[cloud-sync] Could not reach the cloud database at startup. Local changes are queued and will upload once it is reachable.'
       );
       this.scheduleReconcile(startedEmpty);
+    } else if (together) {
+      this.scheduleFollow();
     } else if (startedEmpty) {
       this.scheduleCatchUp(Date.now() + CATCH_UP_MS);
     }
 
-    this.timer = setInterval(() => void this.pushOnce(), PUSH_INTERVAL_MS);
+    this.timer = setInterval(() => void this.pushOnce(), together ? Math.min(PUSH_INTERVAL_MS, 500) : PUSH_INTERVAL_MS);
     this.timer.unref();
   }
 
@@ -226,9 +266,12 @@ export class CloudSync {
     if (this.stopped) return Promise.resolve(false);
     const target = this.newestChange();
     if (!target) return Promise.resolve(true);
+    // The next request may be another server's: nobody is told before it can see this.
+    if (this.together && limitMs !== undefined) limitMs = Math.max(limitMs, SEEN_WITHIN_MS);
     return new Promise((resolve) => {
       const waiter = { target, resolve };
       this.uploadWaiters.push(waiter);
+      if (this.together) void this.pushFor(waiter);
       if (limitMs === undefined) return;
       const late = setTimeout(() => {
         this.uploadWaiters = this.uploadWaiters.filter((w) => w !== waiter);
@@ -247,6 +290,7 @@ export class CloudSync {
    * costs nothing.
    */
   async latest(table: string, ...pk: SqlValue[]): Promise<void> {
+    if (this.together) return this.fresh();
     if (!this.pool || this.status.restorePending || Date.now() > this.takingOverUntil) return;
     const key = JSON.stringify(pk);
     if (this.ownRows.has(rowKey(table, key)) || this.changedHere(table, key)) return;
@@ -358,6 +402,14 @@ export class CloudSync {
       // Defense in depth: the schema isn't exposed by Supabase's Data API, and RLS with no
       // policies blocks the anon/authenticated roles even if it ever were.
       await client.query(`ALTER TABLE ${REMOTE_TABLE} ENABLE ROW LEVEL SECURITY`);
+      if (this.together) {
+        await client.query(`CREATE TABLE IF NOT EXISTS ${REMOTE_OWNERS} (key text PRIMARY KEY, server text NOT NULL, until timestamptz NOT NULL)`);
+        await client.query(`CREATE INDEX IF NOT EXISTS sync_rows_updated ON ${REMOTE_TABLE} (updated_at)`);
+        await client.query(`CREATE TABLE IF NOT EXISTS ${REMOTE_GONE} (tbl text NOT NULL, pk text NOT NULL, at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (tbl, pk))`);
+        await client.query(`CREATE INDEX IF NOT EXISTS sync_gone_at ON ${REMOTE_GONE} (at)`);
+        await client.query(`ALTER TABLE ${REMOTE_GONE} ENABLE ROW LEVEL SECURITY`);
+        await client.query(`DELETE FROM ${REMOTE_GONE} WHERE at < now() - interval '7 days'`);
+      }
     } finally {
       client.release();
     }
@@ -462,7 +514,8 @@ export class CloudSync {
           }
           this.status.connected = true;
           this.status.lastError = null;
-          if (startedEmpty) this.scheduleCatchUp(Date.now() + CATCH_UP_MS);
+          if (this.together) this.scheduleFollow();
+          else if (startedEmpty) this.scheduleCatchUp(Date.now() + CATCH_UP_MS);
         } catch (err) {
           this.recordError('startup', err);
           this.scheduleReconcile(startedEmpty);
@@ -470,6 +523,166 @@ export class CloudSync {
       })();
     }, this.options.restoreRetryMs ?? RESTORE_RETRY_MS);
     this.followUp.unref();
+  }
+
+  /* ---------- Several servers ---------- */
+
+  private scheduleFollow(): void {
+    if (this.stopped) return;
+    this.followUp = setTimeout(() => void this.fresh().finally(() => this.scheduleFollow()), this.options.followMs ?? FOLLOW_EVERY_MS);
+    this.followUp.unref();
+  }
+
+  /**
+   * Several servers: after this, everything that the others had uploaded before it was called is here.
+   * Whoever asks while one is running shares the next. When the cloud is away we go on with what we have.
+   */
+  async fresh(): Promise<void> {
+    if (!this.together || this.status.restorePending || Date.now() < this.awayUntil) return;
+    const pulled = this.pull().catch((err) => {
+      this.awayUntil = Date.now() + 1500;
+      this.recordError('follow', err);
+    });
+    let late: NodeJS.Timeout | undefined;
+    await Promise.race([pulled, new Promise((go) => { late = setTimeout(go, FRESH_WITHIN_MS); })]);
+    clearTimeout(late);
+  }
+
+  private pull(): Promise<void> {
+    this.nextPull ??= (this.pulling ?? Promise.resolve()).catch(() => {}).then(() => {
+      this.nextPull = null;
+      this.pulling = this.follow().finally(() => {
+        this.pulling = null;
+      });
+      return this.pulling;
+    });
+    return this.nextPull;
+  }
+
+  /** Several servers: the classroom as the server that had it left it. Throws when that cannot be known. */
+  async takeRoom(code: string): Promise<void> {
+    if (!this.together) return;
+    await this.pull();
+    const pk = JSON.stringify([code]);
+    if (this.behind.has(rowKey(ROOMS, pk))) await this.read([{ tbl: ROOMS, pk }]);
+  }
+  /** Like `fresh`, for who must not go on without it. */
+  async caughtUp(): Promise<void> {
+    if (this.together) await this.pull();
+  }
+
+  /** Several servers: also the classrooms that other servers have changed since we last read them. */
+  async freshRooms(): Promise<void> {
+    if (!this.together) return;
+    await this.fresh();
+    if (this.behind.size) await this.read([...this.behind.values()]).catch((err) => this.recordError('follow', err));
+  }
+
+  private async follow(): Promise<void> {
+    if (!this.pool || !this.seenUntil || this.stopped) return;
+    const { rows } = await this.pool.query<{ tbl: string; pk: string; at: string; gone: boolean }>(
+      `SELECT tbl, pk, updated_at::text AS at, false AS gone FROM ${REMOTE_TABLE} WHERE updated_at >= $1::timestamptz - interval '${LOOK_BACK_S} seconds'
+       UNION ALL SELECT tbl, pk, at::text AS at, true AS gone FROM ${REMOTE_GONE} WHERE at >= $1::timestamptz - interval '${LOOK_BACK_S} seconds'`,
+      [this.seenUntil]
+    );
+    const inWindow = new Set<string>();
+    const wanted: Array<{ tbl: string; pk: string; at: string }> = [];
+    const gone: Array<{ tbl: string; pk: string }> = [];
+    let newest = this.seenUntil;
+    for (const r of rows) {
+      const key = rowKey(r.tbl, r.pk);
+      inWindow.add(key);
+      if (r.at > newest) newest = r.at;
+      if (this.known.get(key) === r.at) continue;
+      this.known.set(key, r.at);
+      if (r.tbl === ROOMS && this.keeps((JSON.parse(r.pk) as string[])[0])) continue;
+      if (r.gone) {
+        this.behind.delete(key);
+        gone.push(r);
+      } else if (r.tbl === ROOMS && this.has(r.tbl, r.pk)) this.behind.set(key, r);
+      else wanted.push(r);
+    }
+    for (const key of this.known.keys()) if (!inWindow.has(key)) this.known.delete(key);
+    try {
+      if (wanted.length) await this.read(wanted);
+    } catch (err) {
+      for (const w of wanted) this.known.delete(rowKey(w.tbl, w.pk)); // read again next time
+      throw err;
+    }
+    this.seenUntil = newest;
+    this.forget(gone);
+    if (Date.now() - this.followedRoomsAt > FOLLOW_ROOMS_EVERY_MS) {
+      this.followedRoomsAt = Date.now();
+      if (this.behind.size) await this.read([...this.behind.values()]);
+    }
+    this.status.connected = true;
+  }
+
+  private async read(rows: Array<{ tbl: string; pk: string }>): Promise<void> {
+    for (let i = 0; i < rows.length; i += 100) {
+      const part = rows.slice(i, i + 100);
+      const had = part.map((r) => this.behind.get(rowKey(r.tbl, r.pk)));
+      const knew = new Map(part.map((r) => [rowKey(r.tbl, r.pk), this.known.get(rowKey(r.tbl, r.pk))]));
+      const got = await this.pool!.query<RemoteRow>(
+        `SELECT r.tbl, r.pk, r.data FROM ${REMOTE_TABLE} r JOIN unnest($1::text[], $2::text[]) AS w(tbl, pk) ON r.tbl = w.tbl AND r.pk = w.pk`,
+        [part.map((r) => r.tbl), part.map((r) => r.pk)]
+      );
+      // Uploaded from here while we read: what we read is older than ours.
+      this.take(got.rows.filter((r) => this.known.get(rowKey(r.tbl, r.pk)) === knew.get(rowKey(r.tbl, r.pk))));
+      // Changed once more while we read it: it stays behind.
+      part.forEach((r, j) => {
+        const key = rowKey(r.tbl, r.pk);
+        if (this.behind.get(key) === had[j]) this.behind.delete(key);
+      });
+    }
+  }
+
+  private has(tbl: string, pk: string): boolean {
+    const table = this.tables.get(tbl);
+    return Boolean(table && this.readRow(table, pk));
+  }
+
+  /** Deleted by another server. */
+  private forget(rows: Array<{ tbl: string; pk: string }>): void {
+    const gone: RestoredRow[] = [];
+    for (const r of rows) {
+      const table = this.tables.get(r.tbl);
+      if (!table || this.changedHere(r.tbl, r.pk) || !this.has(r.tbl, r.pk)) continue;
+      const pk = JSON.parse(r.pk) as SqlValue[];
+      const before = this.newestChange();
+      this.db.prepare(`DELETE FROM ${quoteIdent(table.name)} WHERE ${table.pkColumns.map((c) => `${quoteIdent(c)} IS ?`).join(' AND ')}`).run(...pk);
+      this.db.prepare(`DELETE FROM ${LOG_TABLE} WHERE id > ?`).run(before);
+      gone.push({ table: r.tbl, pk, gone: true });
+    }
+    this.tell(gone);
+  }
+
+  private tell(rows: RestoredRow[]): void {
+    if (!rows.length) return;
+    for (const fn of this.restoredListeners) {
+      try {
+        fn(rows);
+      } catch (err) {
+        console.error('[cloud-sync] A restore listener failed:', err);
+      }
+    }
+  }
+
+  /** Uploads until this waiter has its answer, or an upload fails (the regular one goes on trying). */
+  private async pushFor(waiter: { target: number }): Promise<void> {
+    for (let i = 0; i < 10 && this.uploadWaiters.some((w) => w.target <= waiter.target); i++) {
+      await this.pushOnce();
+      if (this.status.lastError?.startsWith('push') || this.status.lastError?.startsWith('connect')) return;
+    }
+  }
+
+  /** Classrooms among these that another server has now. The answer holds until this transaction ends. */
+  private async takenByOthers(client: pg.PoolClient, rows: Array<{ tbl: string; pk: string }>): Promise<Set<string>> {
+    const rooms = new Map(rows.filter((r) => r.tbl === ROOMS).map((r) => [`room:${(JSON.parse(r.pk) as string[])[0]}`, rowKey(r.tbl, r.pk)]));
+    if (!rooms.size) return new Set();
+    // Ours are locked too: whoever wants to take one over waits for this and then reads it.
+    const { rows: owners } = await client.query<{ key: string; server: string; live: boolean }>(`SELECT key, server, until > now() AS live FROM ${REMOTE_OWNERS} WHERE key = ANY($1::text[]) ORDER BY key FOR SHARE`, [[...rooms.keys()]]);
+    return new Set(owners.filter((o) => o.live && o.server !== this.together).map((o) => rooms.get(o.key)!));
   }
 
   private scheduleCatchUp(until: number): void {
@@ -505,8 +718,7 @@ export class CloudSync {
       const where: string[] = [];
       if (since) {
         params.push(since);
-        // A row's time is when its upload began, so look back far enough for one that was still running.
-        where.push(`updated_at >= $${params.length}::timestamptz - interval '30 seconds'`);
+        where.push(`updated_at >= $${params.length}::timestamptz - interval '${LOOK_BACK_S} seconds'`);
       }
       if (lastKey) {
         params.push(lastKey.tbl, lastKey.pk);
@@ -538,7 +750,7 @@ export class CloudSync {
   /** Writes cloud rows here, except those this server has changed itself. Returns how many. */
   private take(fetched: RemoteRow[]): number {
     // The look-back returns rows we already have: only different ones count.
-    const fresh = fetched.filter((r) => !this.ownRows.has(rowKey(r.tbl, r.pk)) && this.differsFromLocal(r));
+    const fresh = fetched.filter((r) => (this.together || !this.ownRows.has(rowKey(r.tbl, r.pk))) && this.differsFromLocal(r));
     if (!fresh.length) return 0;
 
     const restored: RestoredRow[] = [];
@@ -556,15 +768,7 @@ export class CloudSync {
       this.db.exec('ROLLBACK');
       throw err;
     }
-    if (restored.length) {
-      for (const fn of this.restoredListeners) {
-        try {
-          fn(restored);
-        } catch (err) {
-          console.error('[cloud-sync] A restore listener failed:', err);
-        }
-      }
-    }
+    this.tell(restored);
     return restored.length;
   }
 
@@ -619,8 +823,8 @@ export class CloudSync {
     // Coalesce repeated edits of the same row; read the row's latest state now
     const unique = new Map<string, { tbl: string; pk: string }>();
     for (const e of entries) unique.set(rowKey(e.tbl, e.pk), { tbl: e.tbl, pk: e.pk });
-    const upserts: Array<{ tbl: string; pk: string; data: Buffer }> = [];
-    const deletes: Array<{ tbl: string; pk: string }> = [];
+    let upserts: Array<{ tbl: string; pk: string; data: Buffer }> = [];
+    let deletes: Array<{ tbl: string; pk: string }> = [];
     for (const { tbl, pk } of unique.values()) {
       const table = this.tables.get(tbl);
       if (!table) continue;
@@ -636,6 +840,18 @@ export class CloudSync {
     if (!client) return;
     try {
       await client.query('BEGIN');
+      let refused = new Set<string>();
+      let at = '';
+      if (this.together) {
+        refused = await this.takenByOthers(client, [...unique.values()]);
+        upserts = upserts.filter((u) => !refused.has(rowKey(u.tbl, u.pk)));
+        deletes = deletes.filter((d) => !refused.has(rowKey(d.tbl, d.pk)));
+        at = (await client.query<{ now: string }>('SELECT now()::text AS now')).rows[0].now;
+        const back = [upserts.map((u) => u.tbl), upserts.map((u) => u.pk)];
+        if (upserts.length) await client.query(`DELETE FROM ${REMOTE_GONE} g USING unnest($1::text[], $2::text[]) AS w(tbl, pk) WHERE g.tbl = w.tbl AND g.pk = w.pk`, back);
+        const out = [deletes.map((d) => d.tbl), deletes.map((d) => d.pk)];
+        if (deletes.length) await client.query(`INSERT INTO ${REMOTE_GONE} (tbl, pk, at) SELECT w.tbl, w.pk, now() FROM unnest($1::text[], $2::text[]) AS w(tbl, pk) ON CONFLICT (tbl, pk) DO UPDATE SET at = now()`, out);
+      }
       for (let i = 0; i < upserts.length; i += 100) {
         const chunk = upserts.slice(i, i + 100);
         const values: unknown[] = [];
@@ -653,7 +869,18 @@ export class CloudSync {
         await client.query(`DELETE FROM ${REMOTE_TABLE} WHERE tbl = $1 AND pk = $2`, [d.tbl, d.pk]);
       }
       await client.query('COMMIT');
-      for (const key of unique.keys()) this.ownRows.add(key);
+      if (this.together) {
+        for (const r of [...upserts, ...deletes]) {
+          this.known.set(rowKey(r.tbl, r.pk), at);
+          this.behind.delete(rowKey(r.tbl, r.pk));
+        }
+        for (const key of refused) {
+          const [tbl, pk] = key.split('\u0000');
+          console.warn(`[cloud-sync] ${pk} belongs to another server now: what was changed here is not saved.`);
+          this.behind.set(key, { tbl, pk, at: '' });
+          this.onTaken((JSON.parse(pk) as string[])[0]); // before anybody is told that it is saved
+        }
+      } else for (const key of unique.keys()) this.ownRows.add(key);
       this.db.prepare(`DELETE FROM ${LOG_TABLE} WHERE id <= ?`).run(maxId);
       this.settleUploads(maxId);
       this.status.connected = true;

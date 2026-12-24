@@ -16,7 +16,7 @@ const check = (name, ok, detail = '') => {
 };
 function join(code, role, extra) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => { ws.terminate(); reject(new Error('join timeout ' + role)); }, 8000);
     ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role, ...extra })));
     ws.on('message', (d) => {

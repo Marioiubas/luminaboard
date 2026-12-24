@@ -18,7 +18,7 @@ const check = (name, ok, detail = '') => {
 
 function probeState(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => { ws.terminate(); reject(new Error('probe timeout')); }, 6000);
     ws.on('open', () =>
       ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: 'probe-' + Math.random().toString(36).slice(2), name: 'Probe' }))
@@ -71,7 +71,7 @@ const FAKE_SPEECH = () => {
   const { room, teacherToken } = await res.json();
   const code = room.code;
   const teacherState = () => new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const tm = setTimeout(() => { ws.terminate(); reject(new Error('probe timeout')); }, 6000);
     ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'teacher', teacherToken, clientId: 'tprobe-' + Math.random().toString(36).slice(2), name: 'Probe' })));
     ws.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.type === 'room:state') { clearTimeout(tm); ws.close(); resolve(m.room); } });
@@ -193,7 +193,7 @@ const FAKE_SPEECH = () => {
 
   // Students can't change the sketch
   await new Promise((resolve) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     ws.on('open', () => {
       ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: 'evil-1', name: 'Evil' }));
       setTimeout(() => { ws.send(JSON.stringify({ type: 'sketch:update', open: false, live: false, elements: [] })); setTimeout(() => { ws.close(); resolve(); }, 400); }, 400);

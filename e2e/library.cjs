@@ -113,7 +113,7 @@ const check = (name, ok, detail = '') => {
     await t.locator('[data-hit="1"]').getByRole('button', { name: 'Δείτε τη σελίδα' }).click();
     await t.locator('[data-put-text]').click();
     const board = async () => new Promise((ok) => {
-      const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws`);
+      const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws?room=${room.code}`);
       ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'student', clientId: `probe-${Math.random()}`, name: 'Probe' })));
       ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'room:state') { ws.close(); ok((m.state ?? m.room).pages); } });
       setTimeout(() => { ws.close(); ok([]); }, 3000);

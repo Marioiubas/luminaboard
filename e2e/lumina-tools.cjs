@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => {
 let PROBE_TOKEN = null;
 function probeState(code) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const t = setTimeout(() => { ws.terminate(); reject(new Error('probe timeout')); }, 6000);
     ws.on('open', () =>
       ws.send(JSON.stringify({ type: 'room:join', roomCode: code, role: PROBE_TOKEN ? 'teacher' : 'student', teacherToken: PROBE_TOKEN || undefined, clientId: 'probe-' + Math.random().toString(36).slice(2), name: 'Probe' }))
@@ -108,14 +108,14 @@ async function run(lang) {
   const announcements = [];
   const socks = [];
   for (const [i, n] of names.slice(0, 2).entries()) {
-    const s = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const s = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     await new Promise((r) => s.on('open', r));
     s.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.type === 'class:announcement') announcements.push({ who: n, text: m.text }); });
     s.send(JSON.stringify({ type: 'room:join', roomCode: code, role: 'student', clientId: `stu-${i}`, name: n }));
     socks.push(s);
   }
   // Board content, added as the teacher.
-  const tws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+  const tws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
   await new Promise((r) => tws.on('open', r));
   let pageId = null;
   tws.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.type === 'room:state') pageId = m.room.currentPageId; });
@@ -143,7 +143,7 @@ async function run(lang) {
   await tctx.addInitScript(FAKE_SPEECH);
   const teacher = await tctx.newPage();
   const sentTexts = [];
-  await teacher.routeWebSocket(/\/ws$/, (ws) => {
+  await teacher.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((raw) => {
       let m; try { m = JSON.parse(raw); } catch { return server.send(raw); }

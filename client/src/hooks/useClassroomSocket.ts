@@ -77,15 +77,17 @@ const REFUSED_NOTE_MS = 15_000;
  * WebSocket endpoint. When the static site is hosted separately from the API (e.g. Vercel
  * frontend + Render backend), `VITE_BACKEND_URL` is set at build time and live sync connects
  * straight to the backend; otherwise it stays same-origin (local dev, single-host deploys).
+ * The classroom is in the address, so that with several servers the connection reaches the one that has it.
  */
-function resolveSocketUrl(): string {
+function resolveSocketUrl(roomCode: string): string {
+  const query = `?room=${encodeURIComponent(roomCode)}`;
   const backend = (import.meta.env.VITE_BACKEND_URL as string | undefined)?.trim();
   if (backend) {
     try {
       const url = new URL(backend);
       url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';
       url.pathname = `${url.pathname.replace(/\/+$/, '')}/ws`;
-      url.search = '';
+      url.search = query;
       url.hash = '';
       return url.toString();
     } catch {
@@ -93,7 +95,7 @@ function resolveSocketUrl(): string {
     }
   }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws`;
+  return `${protocol}//${window.location.host}/ws${query}`;
 }
 
 export interface LiveLaserState {
@@ -277,7 +279,7 @@ export function useClassroomSocket({
     function connect() {
       if (unmountedRef.current) return;
       resting = false;
-      const ws = new WebSocket(resolveSocketUrl());
+      const ws = new WebSocket(resolveSocketUrl(roomCode));
       wsRef.current = ws;
       /** The first full classroom on this connection has come: what was kept goes out then. */
       let inClass = false;

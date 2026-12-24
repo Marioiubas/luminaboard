@@ -1804,6 +1804,8 @@ export interface SystemReadinessStatus {
     lastSyncAt: number | null;
     hasError: boolean;
   };
+  /** When several servers run at once: which one answered, and what it has (see server/together.ts). */
+  together?: { server: string; ready: boolean; classrooms: string[]; home: boolean };
   /** Versions of Lumina's prompts this server runs (see server/prompts/CHANGELOG.md). */
   promptVersions?: Record<string, string>;
   version: string;

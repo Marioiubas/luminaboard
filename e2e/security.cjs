@@ -26,7 +26,7 @@ async function call(method, path, { body, token, headers } = {}) {
 
 function joinAs(code, role, extra = {}) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws`);
+    const ws = new WebSocket(`${API.replace(/^http/, 'ws')}/ws?room=${code}`);
     const msgs = [];
     const t = setTimeout(() => reject(new Error('join timeout')), 6000);
     ws.on('open', () =>

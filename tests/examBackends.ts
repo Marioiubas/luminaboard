@@ -9,7 +9,7 @@ import type { Direct } from '../server/photos';
 export const local = (): ExamTables => new LocalTables(new DatabaseSync(':memory:'));
 
 const { postgres } = createRequire(import.meta.url)('../e2e/lib.cjs') as { postgres: (port: number) => Promise<{ url: string; stop?: () => void; start?: () => void } | null> };
-export interface Cloud { ask: Direct; stop: () => void; start: () => void; server: (old?: LocalTables, patience?: number) => CloudTables }
+export interface Cloud { ask: Direct; url: string; stop: () => void; start: () => void; server: (old?: LocalTables, patience?: number) => CloudTables }
 /** Null: no Postgres here. Every `server()` has its own memory, as another machine would. */
 export async function cloud(port: number): Promise<Cloud | null> {
   const db = await postgres(port).catch(() => null);
@@ -25,5 +25,5 @@ export async function cloud(port: number): Promise<Cloud | null> {
   const stop = () => { if (on) db.stop!(); on = false; };
   after(async () => { await pool.end().catch(() => {}); stop(); });
   const ask: Direct = async <T>(sql: string, params: unknown[]) => (await pool.query(sql, params)).rows as T[];
-  return { ask, stop, start: () => { db.start!(); on = true; }, server: (old, patience) => new CloudTables(ask, patience, old) };
+  return { ask, url: db.url, stop, start: () => { db.start!(); on = true; }, server: (old, patience) => new CloudTables(ask, patience, old) };
 }
