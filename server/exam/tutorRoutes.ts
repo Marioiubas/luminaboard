@@ -1,0 +1,89 @@
+/** Guided practice: one question at a time, two tries, and help that does not give the answer away. Nothing is kept here: the question goes with the student, sealed. */
+import type { Express, NextFunction, Request, Response } from 'express';
+import type { LibraryHit } from '../../shared/library';
+import { MAX_ASK, type Hint, type Level, type Said, type TutorAnswer, type TutorQuestion } from '../../shared/exam/tutor';
+import type { ExamAnswers, ItemMark } from '../../shared/exam/types';
+import { AIKeyRejectedError } from '../ai/anthropicClient';
+import { tutorTalk } from '../ai/tutorTalk';
+import type { Gate } from './allowed';
+import { leaks } from './leaks';
+import { EXAM_BANKS, examSections, hasSteps, makeStep, markPaper, type ExamPaperMade } from './paper';
+import { seal, unseal } from './sealed';
+
+interface Step { paper: ExamPaperMade; seen: string[]; tries: number; done: boolean; /** Of the last try. */ last: ExamAnswers }
+const TRIES = 2;
+/** Ids of what was asked lately. */
+const SEEN = 24;
+const LOST = 'This question can’t be opened any more. Ask for another one.';
+const open = (v: unknown): Step | null => unseal<Step>('tutor question v1', v);
+const close = (s: Step): string => seal('tutor question v1', s);
+const answersIn = (v: unknown): ExamAnswers => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as ExamAnswers;
+
+/** A mark without what is right. */
+export function hintOf(m: ItemMark, p: ExamPaperMade, answers: ExamAnswers): Hint {
+  const kind = p.keys[m.id].key.k;
+  const lines = m.lines && m.state !== 'blank' ? m.lines : undefined;
+  return {
+    id: m.id, state: m.state, ...(m.note ? { note: m.note } : {}), ...(m.tests ? { tests: m.tests } : {}),
+    ...(m.slip && !leaks(m.slip, p, answers) ? { slip: m.slip } : {}),
+    // Σωστό or Λάθος: to say which is wrong is to say the answer.
+    ...(lines ? (kind === 'truth' ? { some: [lines.filter(Boolean).length, lines.length] as [number, number] } : { lines }) : {}),
+    ...(m.accents ? { accents: m.accents } : {}),
+  };
+}
+
+export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: Gate; aiLimit: (req: Request, res: Response, next: NextFunction) => void; /** From the files a teacher opened to the class. */ passages: (roomCode: string, about: string) => LibraryHit[] }): void {
+  /** `guided`: there are questions here that the app marks by itself. */
+  app.get('/api/tutor/subjects', (_req, res) => {
+    res.json({ subjects: Object.keys(EXAM_BANKS).map((id) => ({ id, sections: examSections(id).map((s) => ({ ref: s.ref, questions: s.questions, guided: hasSteps(id, s.ref) })) })) });
+  });
+
+  app.post('/api/tutor/question', async (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const subject = typeof b.subject === 'string' && Object.hasOwn(EXAM_BANKS, b.subject) ? b.subject : null;
+    const level = ([0, 1, 2] as unknown[]).includes(b.level) ? (b.level as Level) : 0;
+    const seen = open(b.after)?.seen ?? [];
+    const made = subject && typeof b.ref === 'string' ? makeStep(subject, Number(b.seed), b.ref, level, seen, await gate.given(subject)) : null;
+    if (!made) return void res.status(404).json({ error: 'There is no question here that the app can mark. Practise this section with a paper.' });
+    const { from, ...paper } = made;
+    const token = close({ paper, seen: [...seen.filter((x) => !from.includes(x)), ...from].slice(-SEEN), tries: 0, done: false, last: {} });
+    res.json({ paper: paper.view, token } satisfies TutorQuestion);
+  });
+
+  app.post('/api/tutor/answer', (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>, s = open(b.token);
+    if (!s || s.done) return void res.status(410).json({ error: LOST });
+    const answers = answersIn(b.answers), giveUp = b.show === true;
+    const { marks } = markPaper(s.paper, answers);
+    if (!giveUp && marks.every((m) => m.state === 'blank')) return void res.status(400).json({ error: 'Write an answer first.' });
+    const right = marks.every((m) => m.state === 'right');
+    // What the app can't read is not a mistake.
+    const unread = !giveUp && marks.some((m) => m.note === 'unread');
+    const tries = s.tries + (unread || giveUp ? 0 : 1);
+    if (!unread && (right || giveUp || tries >= TRIES)) return void res.json({ done: true, token: close({ ...s, tries, done: true, last: answers }), marks, right: right && !giveUp && tries === 1 } satisfies TutorAnswer);
+    res.json({ done: false, token: close({ ...s, tries, last: answers }), hints: marks.map((m) => hintOf(m, s.paper, answers)), ...(unread ? { unread: true as const } : {}) } satisfies TutorAnswer);
+  });
+
+  app.post('/api/tutor/talk', aiLimit, async (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>, s = open(b.token);
+    if (!s) return void res.status(410).json({ error: LOST });
+    const ask = typeof b.ask === 'string' ? b.ask.trim().slice(0, MAX_ASK) : '';
+    if (!ask) return void res.status(400).json({ error: 'Write your question first.' });
+    const said = (Array.isArray(b.said) ? b.said : []).filter((x): x is Said => (x?.who === 'me' || x?.who === 'tutor') && typeof x.text === 'string').slice(-6).map((x) => ({ who: x.who, text: x.text.slice(0, 1800) }));
+    const tried = s.tries > 0 || s.done;
+    const q = s.paper.view.questions[0];
+    try {
+      const r = await tutorTalk({
+        paper: s.paper, answers: { ...answersIn(b.answers), ...(s.done ? s.last : {}) }, marks: tried ? markPaper(s.paper, s.last).marks : null, done: s.done, said, ask,
+        passages: typeof b.room === 'string' && b.room ? passages(b.room.trim().toUpperCase(), `${q.items[0].ask} ${ask}`) : [],
+      });
+      if (!r) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
+      if (!r.reply) return void res.status(409).json({ error: 'Lumina’s reply gave the answer away, so you don’t see it. Ask about one step, or try once more on your own.' });
+      res.json({ reply: r.reply });
+    } catch (err) {
+      console.warn('[tutor] talk failed:', err instanceof Error ? err.message : err);
+      if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
+      res.status(502).json({ error: 'Lumina didn’t answer. Try again in a while.' });
+    }
+  });
+}

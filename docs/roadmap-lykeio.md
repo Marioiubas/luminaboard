@@ -96,7 +96,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | Phase | Builds | Needs first |
 |---|---|---|
 | **45 Whole lessons** (three written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
-| **46 A tutor for each student** | help between lessons, from the student's own mistakes and the class's material | 41, 45 and what the pilot shows |
+| **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** | class papers, sheets and marks written straight to Postgres in transactions, with a version on each; each classroom owned by one server | before many schools at once, and a paid plan |
 
 ## Needs a person

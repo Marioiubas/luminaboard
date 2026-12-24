@@ -183,6 +183,8 @@ const physics = () => JSON.parse(execFileSync(process.execPath, ['--import', 'ts
   await maria.reload();
   await maria.waitForSelector('[data-result]');
   check('the student sees the mark and each answer', (await maria.locator('[data-total]').innerText()) === '20' && (await maria.locator('[data-mark]').count()) > 3);
+  const own = await maria.evaluate(() => JSON.parse(localStorage.getItem('lumina-class-marks') ?? '[]'));
+  check('the marks of each section reach the student’s own page, once', own.length === 1 && own[0].sections.length > 0 && own[0].sections.every((x) => x.max > 0), JSON.stringify(own).slice(0, 200));
   check('the phone result doesn’t scroll sideways', await fits(maria));
   await shot(maria, '5-phone-marks');
   await nikos.reload();

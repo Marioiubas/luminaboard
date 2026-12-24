@@ -72,6 +72,7 @@ import { classExams, photos, questionGate, reviewStore } from './exam/store';
 import { PHOTO_LIMITS } from '../shared/photos';
 import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
+import { tutorRoutes } from './exam/tutorRoutes';
 import { examRoutes } from './exam/routes';
 import { approvedIn, readByTeachers, reviewRoutes } from './exam/reviewRoutes';
 import { lessonRoutes } from './lessons/routes';
@@ -476,6 +477,14 @@ examRoutes(app, {
   seen: (code, studentId, name) => {
     const room = roomManager.getRoom(code);
     if (room) studentStore.seen(memberScope(room), studentId, name);
+  },
+});
+tutorRoutes(app, {
+  gate: questionGate,
+  aiLimit: aiRateLimiter,
+  passages: (code, about) => {
+    const room = roomManager.getRoom(code);
+    return room ? library.search(libraryKey(room.code, roomManager.getOwnerUserId(room.code)), about, { students: true, limit: 2 }) : [];
   },
 });
 

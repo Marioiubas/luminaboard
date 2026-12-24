@@ -10,6 +10,12 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  "This question can’t be opened any more. Ask for another one.": "Αυτή η ερώτηση δεν ανοίγει πια. Ζητήστε άλλη.",
+  "There is no question here that the app can mark. Practise this section with a paper.": "Εδώ δεν υπάρχει ερώτηση που να διορθώνει η εφαρμογή. Εξασκηθείτε σε αυτή την ενότητα με ένα θέμα.",
+  "Write an answer first.": "Γράψτε πρώτα μια απάντηση.",
+  "Write your question first.": "Γράψτε πρώτα την ερώτησή σας.",
+  "Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.": "Η Lumina δεν μπορεί να απαντήσει τώρα. Οι ασκήσεις, οι υποδείξεις και οι λύσεις λειτουργούν και χωρίς αυτή.",
+  "Lumina’s reply gave the answer away, so you don’t see it. Ask about one step, or try once more on your own.": "Η απάντηση της Lumina μαρτυρούσε τη λύση, γι’ αυτό δεν τη βλέπετε. Ρωτήστε για ένα βήμα ή δοκιμάστε άλλη μία φορά μόνοι σας.",
   'Lumina can’t read photos now. Type the text yourself.': 'Η Lumina δεν μπορεί να διαβάσει φωτογραφίες τώρα. Γράψτε το κείμενο μόνοι σας.',
   'This photo is too large.': 'Η φωτογραφία είναι πολύ μεγάλη.',
   'This photo could not be opened.': 'Η φωτογραφία δεν άνοιξε.',

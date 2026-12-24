@@ -183,6 +183,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
           <Crop className="h-3.5 w-3.5" />
           <span>{lassoActive ? t('Drag a box on the board...') : t('Lasso Part of Board')}</span>
         </button>
+        <a href={`/?view=tutor&room=${encodeURIComponent(roomCode)}`} target="_blank" rel="noopener noreferrer" data-own-study className="block text-xs font-medium text-indigo-700 hover:underline">{t('Practise on your own, one question at a time')}</a>
       </div>
 
       {/* Scrollable Chat Thread */}

@@ -41,6 +41,7 @@ const SCRIPTS = {
   chemistry: { seconds: 12 },
   biology: { seconds: 12 },
   tutor: { seconds: 12 },
+  study: { seconds: 12 },
   library: { seconds: 24 },
   photos: { seconds: 30 },
   'plan-groups': { seconds: 25 },

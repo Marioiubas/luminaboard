@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => {
   await p.goto(`${BASE}/?tab=books`);
   await p.locator('[data-tutor-link]').click();
   await p.getByRole('heading', { name: 'Έλεγχος της λύσης μου' }).waitFor();
-  check('a new student is told what to do first', (await p.locator('[data-advice]').innerText()).includes('Γράψτε πρώτα ένα θέμα εξάσκησης'));
+  check('a new student is told what to do first', (await p.locator('[data-advice]').innerText()).includes('Διαλέξτε μια ενότητα για να αρχίσετε'));
   const box = p.locator('[data-solution] textarea');
   const go = async (text) => {
     await box.fill(text);
@@ -78,7 +78,7 @@ const check = (name, ok, detail = '') => {
   const said = await first.innerText();
   check('advice gives its evidence, paper by paper', said.includes('5 από 20 μονάδες') && said.includes('2/10 στις') && said.includes('3/10 στις'), said.replace(/\s+/g, ' '));
   check('a section mended since is not brought up', (await q.locator(`[data-ref="${b.ref}"]`).count()) === 0);
-  await first.getByRole('link', { name: 'Εξάσκηση' }).click();
+  await first.getByRole('link', { name: 'Γράψτε ένα θέμα πάνω σε αυτή' }).click();
   await q.locator('[data-scope]').waitFor();
   check('it leads to practice on that section', (await q.locator('[data-scope]').inputValue()) === a.ref, await q.locator('[data-scope]').inputValue());
   await q.goBack();

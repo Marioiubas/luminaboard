@@ -45,7 +45,7 @@ export const AnswerBody: React.FC<{ m: ItemMark; plain?: boolean }> = ({ m, plai
 
 /** `all`: a marker may change what the app gave too. */
 /** Under each answer: marks, the right answer and how it comes out; criteria where a person marks. */
-export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks: number | null) => void; all?: boolean }> = ({ m, given, onGive, all }) => {
+export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks: number | null) => void; all?: boolean; /** Practice of one question: right or not is enough. */ noMarks?: boolean }> = ({ m, given, onGive, all, noMarks }) => {
   const shown = given ?? (m.state === 'hand' ? undefined : m.got);
   // Marks for some of the lines of a question need not be whole.
   const choices = [...new Set([...Array.from({ length: m.max + 1 }, (_, i) => i), ...(m.state === 'hand' ? [] : [m.got]), ...(given === undefined ? [] : [given])])].sort((a, b) => a - b);
@@ -53,7 +53,7 @@ export const ItemResult: React.FC<{ m: ItemMark; given?: number; onGive?: (marks
     <div className={`space-y-2 rounded-lg border px-3 py-2.5 text-sm ${LOOK[m.state]}`} data-mark={m.id} data-state={m.state}>
       <p className="flex items-baseline justify-between gap-3">
         <b>{stateName(m)}</b>
-        <span className="font-semibold">{shown === undefined ? `– / ${m.max}` : `${num(shown)} / ${m.max}`}</span>
+        {!noMarks && <span className="font-semibold">{shown === undefined ? `– / ${m.max}` : `${num(shown)} / ${m.max}`}</span>}
       </p>
       {m.note === 'tests' && m.tests && <p>{tr('The program was right for {n} of {of} sets of values.', { n: m.tests[0], of: m.tests[1] })}</p>}
       {m.note === 'syntax' && <p>{tr('The program doesn’t run: there is a mistake in how a command is written.')}</p>}

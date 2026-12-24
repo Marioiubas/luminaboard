@@ -1,6 +1,39 @@
 # The personal tutor
 
-`/?view=tutor`, «Η μελέτη μου», opened from the books page. No account, no AI.
+`/?view=tutor`, «Η μελέτη μου», opened from the books page, or from the tutor inside a lesson. No account. Everything but the conversation works without AI.
+
+## What to study today
+
+`shared/exam/tutor.ts`, `today()`. In this order, each section once:
+
+1. **What comes back.** A section that went well returns after 1, 3, 7 and 21 days. A mistake starts the days over.
+2. **What was begun** in the last two weeks and not finished.
+3. **Where papers lost most marks**, from practice papers and from class papers the teacher has marked (see below).
+
+A paper that went badly after the practice brings the section back at once. The student can also choose any section.
+
+## Guided practice
+
+One question at a time (`client/src/components/tutor/Study.tsx`, `server/exam/tutorRoutes.ts`):
+
+- It begins with Σωστό or Λάθος, then a short question, then an exercise, as answers come out right.
+- The questions are those of the exam studio, only the ones the app can mark. A question a teacher reported is not asked, and one comes back only when the section has no other.
+- **First wrong try:** whether, where, and the likely mistake. Never what is right. For Σωστό or Λάθος only how many are right, because naming the wrong one is the answer.
+- **Second wrong try, or on request:** the whole solution.
+- What the app could not read does not count as a try.
+- Two in a row at the first try, after three questions or more, end the section for the day.
+
+Nine sections have only questions that a person must mark (summaries, essays, unseen text). They have no guided practice, and the page does not offer it.
+
+## The conversation
+
+The student can ask about the question in front of them. `server/ai/tutorTalk.ts` gives the AI our solution, what the student wrote and what was wrong with it, and from a lesson also pages of the files the teacher opened to the class.
+
+**Until the student has finished, the server reads each reply before it is shown** (`server/exam/leaks.ts`): the number, in any form, the formula, the set, the right option, the words, the program. A reply that gives the answer away is asked for again once, and then not shown; the student is told. `tests/tutor.test.ts` tells the answer to a question of every section at every level, and all are caught.
+
+What this does not catch: an answer hinted at in other words. The prompt forbids that, but nothing proves it.
+
+**Not tried yet with real replies**, because the AI key of the live server is refused.
 
 ## The first wrong step
 
@@ -18,7 +51,7 @@ The same checker is:
 - an experiment, `/?view=lab&id=solution-check`, with ready mistakes for the class to discuss
 - the judge of handwritten steps in the study area (`server/ai/stepProof.ts`). The AI reads the handwriting; whether a line holds is proved. Without AI, lines that were not checked are said to be unchecked. Before this, the app said "Your algebra looks solid" without looking.
 
-## What to go back to
+## Which sections cost marks
 
 `shared/exam/advice.ts` looks at the student's last papers.
 
@@ -32,7 +65,9 @@ The same slip in two different exercises or more is listed with the exercises.
 
 ## Privacy
 
-Papers and slips stay in the student's browser (`lumina-exam-log`, `lumina-slips`). A solution typed on this page is checked in the browser and is not sent anywhere.
+Papers, practice and slips stay in the student's browser (`lumina-exam-log`, `lumina-class-marks`, `lumina-study`, `lumina-slips`). A solution typed under «Έλεγχος της λύσης μου» is checked in the browser and is not sent anywhere.
+
+In guided practice the answers go to the server to be marked, and nothing of them is kept: the question travels with the student, encrypted, with the tries so far. If the student writes to Lumina, the question, their answers and what they wrote go to the AI provider, without a name.
 
 
 The tutor inside a lesson can also answer from [the teacher's own files](teacher-files.md), with the page.
