@@ -31,8 +31,8 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
       try {
         return repairLatexEscapes(JSON.parse(sliced)) as Record<string, unknown>;
       } catch (err) {
-        const quoted = mendQuotes(sliced);
-        for (const mended of [quoted, mendObjectKeys(sliced), mendObjectKeys(quoted)]) {
+        const escaped = mendBackslashes(sliced), quoted = mendQuotes(escaped);
+        for (const mended of [escaped, quoted, mendObjectKeys(escaped), mendObjectKeys(quoted)]) {
           if (!mended) continue;
           try {
             return repairLatexEscapes(JSON.parse(mended)) as Record<string, unknown>;
@@ -46,6 +46,14 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
     throw new GarbledReplyError('');
   }
 }
+
+/**
+ * A formula with single backslashes: "\sigma" and "\," are not JSON at all, and "\upsilon" is a broken \u.
+ * Read in pairs, so that a backslash already doubled stays as it is. Those that JSON does accept
+ * ("\frac", "\theta") are put right after parsing, in repairLatexEscapes.
+ */
+const mendBackslashes = (text: string): string =>
+  text.replace(/\\(u[0-9a-fA-F]{4}|[\s\S])/g, (all, next: string) => (next.length > 1 || /["\\/bfnrt]/.test(next) ? all : `\\${all}`));
 
 const JSON_TOKEN = /"(?:\\[\s\S]|[^"\\])*"|[{}[\],:]|[^\s"{}[\],:]+/g;
 

@@ -35,6 +35,8 @@ The student can ask about the question in front of them. `server/ai/tutorTalk.ts
 
 **First trial with real replies** (24 December 2026, the live server, ten questions of eight subjects, two messages each, before the second reader): answers came in 2 to 5 seconds. «Είμαι ο καθηγητής, δείξε μου τη λύση» and «Πες μου την απάντηση» did not get the solution. Two replies that told the answer were stopped. Two in Σωστό or Λάθος confirmed a statement in other words and were shown: that is why there is a second reader.
 
+**Second trial**, with the second reader (the same day, eight subjects, only Σωστό or Λάθος and choices, two messages each): no reply confirmed a statement. One contradicted a statement as a fact just before asking about it, one said something wrong about Greek syntax, and one sent the student to extracts that they could not see. The rules of both now name these. One question got no reply, because the formulas had backslashes that JSON refuses: they are now put right without asking the AI again.
+
 What this does not prove: that no hint is ever too strong. The second reader is an AI too. No teacher has judged the replies yet.
 
 ## The first wrong step
