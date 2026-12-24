@@ -54,7 +54,7 @@ export function verbPlace(v: Verb, t: Tense, voice: Voice): string {
 /* ---------- Forms ---------- */
 
 export interface Field { at: string; ask: string; want: string[] }
-const forms = (ask: string, marks: number, fields: Field[]): Made => ({
+export const forms = (ask: string, marks: number, fields: Field[]): Made => ({
   item: { at: fields.map((f) => f.at), marks, ask, kind: 'words', fields: fields.map((f) => f.ask), greek: true },
   key: { k: 'words', want: fields.map((f) => f.want), greek: true }, answer: '',
 });
