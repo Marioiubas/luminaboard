@@ -3,9 +3,8 @@
  * translation belong to the school book, so they are not shown: a student opens the book for them. The
  * statements, questions and notes are ours, checked against the book; a teacher has the last word on them.
  */
-import { S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
+import { lineId, type Single, S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
 const LANGUAGE = 'latin/intro-language', BIRTH = 'latin/intro-birth', AGES = 'latin/intro-ages', TRAITS = 'latin/intro-traits', EARLY = 'latin/intro-early', CLASSICAL = 'latin/intro-classical';
 const EARLIER = 'latin/lessons-16-20', LATER = 'latin/lessons-21-50';
 const lessonAt = (n: number): string => (n <= 20 ? EARLIER : LATER);
@@ -58,12 +57,13 @@ export const AUTHORS: Array<[at: string, author: string, work: string]> = [
 ];
 export const several = (m: Made, at: string[]): Made => ({ ...m, item: { ...m.item, at } });
 export const uniq = <T,>(xs: T[]): T[] => [...new Set(xs)];
+export const authorId = (x: (typeof AUTHORS)[number]): string => lineId('author', x[1], x[2]);
 export function authors(r: Rand, marks: number, only?: string, pool = AUTHORS): Made {
   const own = r.mix(pool.filter((x) => x[0] === only)), all = [...own, ...r.mix(pool.filter((x) => x[0] !== only))], picked = r.mix(all.slice(0, 5)), extra = all[5];
-  return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε συγγραφέα με το έργο του. Ένα έργο περισσεύει.', pairs: picked.map((x) => [x[1], x[2]]), extra: [extra[2]] }), uniq(picked.map((x) => x[0])));
+  return several(match(r, { id: picked.map(authorId), at: '', marks, ask: 'Να αντιστοιχίσετε κάθε συγγραφέα με το έργο του. Ένα έργο περισσεύει.', pairs: picked.map((x) => [x[1], x[2]]), extra: [extra[2]] }), uniq(picked.map((x) => x[0])));
 }
 const AGE_PAIRS: Array<[string, string]> = [['Προκλασική εποχή', 'από τις απαρχές ως το 100 π.Χ. περίπου'], ['Ρεπουμπλικανική περίοδος', '100 π.Χ. περίπου – 31 π.Χ.'], ['Αυγούστεια περίοδος', '31 π.Χ. – 14 μ.Χ.'], ['Μετακλασική εποχή', '14 μ.Χ. – μέσα του 3ου αιώνα μ.Χ.'], ['Ύστερη Αρχαιότητα', 'μέσα του 3ου – 6ος αιώνας μ.Χ.']];
-export const ages = (r: Rand, marks: number): Made => match(r, { at: AGES, marks, ask: 'Να αντιστοιχίσετε κάθε εποχή της ρωμαϊκής λογοτεχνίας με τα χρονικά της όρια.', pairs: AGE_PAIRS });
+export const ages = (r: Rand, marks: number): Made => match(r, { id: 'ages', at: AGES, marks, ask: 'Να αντιστοιχίσετε κάθε εποχή της ρωμαϊκής λογοτεχνίας με τα χρονικά της όρια.', pairs: AGE_PAIRS });
 
 /** Ten marks each, marked by a person. */
 export const LATIN_INTRO_OPEN: Array<{ at: string; ask: string; criteria: Array<[string, number]> }> = [
@@ -194,7 +194,7 @@ export const KIN: Kin[] = [
 ];
 function words(r: Rand, marks: number, from: Kin[] = KIN): Made {
   const all = r.mix(from), picked = all.slice(0, 5), extra = all[5];
-  return several(match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λατινική λέξη με την ελληνική λέξη, αρχαία ή νέα, με την οποία συνδέεται ετυμολογικά. Μία λέξη περισσεύει.', pairs: picked.map((x) => [`${x.w} (Μάθημα ${roman(x.lesson)})`, x.greek]), extra: [extra.greek], how: picked.map((x) => x.how).join(' ') }), uniq(picked.map((x) => lessonAt(x.lesson))));
+  return several(match(r, { id: picked.map((x) => `kin-${x.w}-${x.greek}`), at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λατινική λέξη με την ελληνική λέξη, αρχαία ή νέα, με την οποία συνδέεται ετυμολογικά. Μία λέξη περισσεύει.', pairs: picked.map((x) => [`${x.w} (Μάθημα ${roman(x.lesson)})`, x.greek]), extra: [extra.greek], how: picked.map((x) => x.how).join(' ') }), uniq(picked.map((x) => lessonAt(x.lesson))));
 }
 
 /* ---------- The parts ---------- */
@@ -206,9 +206,9 @@ export const TRANSLATION: { criteria: Array<[string, number]>; how: string } = {
   how: 'Συγκρίνετε με τη μετάφραση που κάνατε στην τάξη. Μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.',
 };
 const translate = (n: number): Made => written({
-  at: lessonAt(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${roman(n)} (${LESSONS[n]}).`, ...TRANSLATION,
+  id: `translate-${n}`, at: lessonAt(n), marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το κείμενο του Μαθήματος ${roman(n)} (${LESSONS[n]}).`, ...TRANSLATION,
 });
-const open = (x: (typeof LATIN_INTRO_OPEN)[number]): Made => written({ at: x.at, marks: 10, ask: x.ask, criteria: x.criteria });
+const open = (x: (typeof LATIN_INTRO_OPEN)[number]): Made => written({ id: lineId('open', x.ask), at: x.at, marks: 10, ask: x.ask, criteria: x.criteria });
 const INTRO_REFS = [LANGUAGE, BIRTH, AGES, TRAITS, EARLY, CLASSICAL], LESSON_REFS = [EARLIER, LATER];
 export const INTRO_ASK = 'Χαρακτηρίστε τις προτάσεις που ακολουθούν, από την Εισαγωγή του σχολικού βιβλίου, ως Σωστές ή Λανθασμένες.';
 const partB = (id: string, first: (r: Rand) => Made): Maker => ({ id: `latin-B-${id}`, marks: 20, at: [...INTRO_REFS, ...LESSON_REFS], make: (r) => ({ items: [first(r), words(r, 10)] }) });
@@ -219,10 +219,10 @@ export const LATIN_AB: { Α: Maker[]; Β: Maker[] } = {
 
 /** Practice on one place. */
 export const LATIN_TEXT_SINGLES: Single[] = [
-  ...LATIN_INTRO_OPEN.map((x): Single => ({ at: x.at, make: () => ({ items: [open(x)] }) })),
-  ...LATIN_LESSON_OPEN.map((x): Single => ({ at: lessonAt(x.lesson), make: () => ({ items: [written({ at: lessonAt(x.lesson), marks: 8, ask: `Μάθημα ${roman(x.lesson)} (${LESSONS[x.lesson]}): ${x.ask}`, criteria: x.criteria })] }) })),
-  ...AUTHORS.map((x): Single => ({ at: x[0], make: (r) => ({ items: [choice(r, { at: x[0], marks: 2, ask: `Σε ποιον ανήκει: «${x[2]}»;`, options: [x[1], ...r.mix(AUTHORS.filter((y) => y !== x)).slice(0, 3).map((y) => y[1])], how: `${x[1]}: ${x[2]}.` })] }) })),
-  { at: AGES, make: (r) => ({ items: [ages(r, 5)] }) },
+  ...LATIN_INTRO_OPEN.map((x): Single => ({ id: lineId('open', x.ask), at: x.at, make: () => ({ items: [open(x)] }) })),
+  ...LATIN_LESSON_OPEN.map((x): Single => ({ id: `lesson-${x.lesson}`, at: lessonAt(x.lesson), make: () => ({ items: [written({ id: `lesson-${x.lesson}`, at: lessonAt(x.lesson), marks: 8, ask: `Μάθημα ${roman(x.lesson)} (${LESSONS[x.lesson]}): ${x.ask}`, criteria: x.criteria })] }) })),
+  ...AUTHORS.map((x): Single => ({ id: authorId(x), at: x[0], make: (r) => ({ items: [choice(r, { id: authorId(x), at: x[0], marks: 2, ask: `Σε ποιον ανήκει: «${x[2]}»;`, options: [x[1], ...r.mix(AUTHORS.filter((y) => y !== x)).slice(0, 3).map((y) => y[1])], how: `${x[1]}: ${x[2]}.` })] }) })),
+  { id: 'ages', at: AGES, make: (r) => ({ items: [ages(r, 5)] }) },
 ];
 export const LATIN_TEXT_EXERCISES: Maker[] = [
   ...LESSON_REFS.map((ref): Maker => ({ id: `latin-words-${ref.slice(14)}`, marks: 5, at: [ref], count: KIN.filter((x) => lessonAt(x.lesson) === ref).length, make: (r) => ({ items: [words(r, 5, KIN.filter((x) => lessonAt(x.lesson) === ref))] }) })),

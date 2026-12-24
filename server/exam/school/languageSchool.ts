@@ -4,7 +4,7 @@
  * 350-400 words that starts from it (30), 3: the language of the literary text (20), 4: a comment on it (15). How the
  * marks are shared inside a question is our own choice, and the marking says so.
  */
-import { truth, written, type Made, type MadeQuestion, type Maker, type Rand } from '../kit';
+import { type Single, truth, written, type Made, type MadeQuestion, type Maker, type Rand } from '../kit';
 import type { Point } from '../languageTexts';
 
 export interface ThemeText {
@@ -42,7 +42,6 @@ export interface SchoolLiterary {
   about: string;
   signs: string;
 }
-interface Single { at: string; make: (r: Rand) => MadeQuestion }
 
 const shareFactor = (a: number, b: number): boolean => (b ? shareFactor(b, a % b) : a > 1);
 const OURS = 'Η κατανομή των μονάδων στα κριτήρια είναι της εφαρμογής, όχι επίσημη.';
@@ -55,12 +54,12 @@ export function schoolLanguage(prefix: string, themes: ThemeText[], literary: Sc
   const understand = (r: Rand, t: ThemeText): Made => truth(r, t.claims.map(([right, says, why]) => ({ at: at(t.id), right, text: says, why })), 10, 5, 'Να χαρακτηρίσετε τις παρακάτω διαπιστώσεις ως Σωστές ή Λανθασμένες, με βάση το κείμενο.');
   const shorten = (t: ThemeText): Made => {
     const [, min, max] = /(\d+)-(\d+) λέξεις/.exec(t.summary!.ask)!;
-    return written({ at: at(t.id), marks: 10, ask: t.summary!.ask, typed: { min: Number(min), max: Number(max) }, criteria: [...t.summary!.points, ['δικά του λόγια, ουδέτερο ύφος χωρίς σχόλια, όριο λέξεων', 2]], how: OURS });
+    return written({ id: `summary-${t.id}`, at: at(t.id), marks: 10, ask: t.summary!.ask, typed: { min: Number(min), max: Number(max) }, criteria: [...t.summary!.points, ['δικά του λόγια, ουδέτερο ύφος χωρίς σχόλια, όριο λέξεων', 2]], how: OURS });
   };
-  const organise = (t: ThemeText): Made => written({ at: at(t.id), marks: 10, ask: t.structure.ask, typed: {}, criteria: t.structure.points, how: OURS });
-  const means = (t: ThemeText): Made => written({ at: at(t.id), marks: 15, ask: t.form.ask, typed: {}, criteria: t.form.points, how: OURS });
+  const organise = (t: ThemeText): Made => written({ id: `structure-${t.id}`, at: at(t.id), marks: 10, ask: t.structure.ask, typed: {}, criteria: t.structure.points, how: OURS });
+  const means = (t: ThemeText): Made => written({ id: `form-${t.id}`, at: at(t.id), marks: 15, ask: t.form.ask, typed: {}, criteria: t.form.points, how: OURS });
   const essay = (t: ThemeText): Made => written({
-    at: at(t.id), marks: 30, ask: t.essay.ask, typed: { min: 350, max: 400 },
+    id: `essay-${t.id}`, at: at(t.id), marks: 30, ask: t.essay.ask, typed: { min: 350, max: 400 },
     criteria: [
       [`πρώτο ζητούμενο, με επιχειρήματα και παραδείγματα, π.χ. ${t.essay.first}`, 8],
       [`δεύτερο ζητούμενο, με επιχειρήματα και παραδείγματα, π.χ. ${t.essay.second}`, 8],
@@ -70,9 +69,9 @@ export function schoolLanguage(prefix: string, themes: ThemeText[], literary: Sc
     ],
     how: `Τα παραδείγματα είναι ενδεικτικά: κάθε σχετική και αιτιολογημένη ιδέα μετρά. ${OURS}`,
   });
-  const language = (l: SchoolLiterary): Made => written({ at: at(l.theme), marks: 20, ask: l.language.ask, typed: {}, criteria: l.language.points, how: OURS });
+  const language = (l: SchoolLiterary): Made => written({ id: `language-${l.id}`, at: at(l.theme), marks: 20, ask: l.language.ask, typed: {}, criteria: l.language.points, how: OURS });
   const comment = (l: SchoolLiterary): Made => written({
-    at: at(l.theme), marks: 15, ask: l.ask, typed: { min: 100, max: 200 },
+    id: `comment-${l.id}`, at: at(l.theme), marks: 15, ask: l.ask, typed: { min: 100, max: 200 },
     criteria: [[`διατυπώνει με σαφήνεια το θέμα και το αναπτύσσει, π.χ. ${l.about}`, 5], [`στηρίζεται σε τουλάχιστον τρεις δείκτες δεμένους με την ερμηνεία, π.χ. ${l.signs}`, 6], ['διατυπώνει προσωπική θέση και την αιτιολογεί', 4]],
     how: `Κάθε ερμηνεία που στηρίζεται στο κείμενο είναι δεκτή. ${OURS}`,
   });
@@ -91,8 +90,8 @@ export function schoolLanguage(prefix: string, themes: ThemeText[], literary: Sc
       4: [{ id: `${prefix}-comment`, marks: 15, at: LIT, make: (r) => { const l = literaryOf(r); return { ...literature(l), items: [comment(l)] }; } }],
     },
     singles: [
-      ...themes.flatMap((t): Single[] => [(r: Rand) => understand(r, t), () => organise(t), () => means(t), () => essay(t), ...(t.summary ? [() => shorten(t)] : [])].map((make) => ({ at: at(t.id), make: (r) => ({ ...text(t), items: [make(r)] }) }))),
-      ...literary.flatMap((l): Single[] => [language, comment].map((make) => ({ at: at(l.theme), make: () => ({ ...literature(l), items: [make(l)] }) }))),
+      ...themes.flatMap((t): Single[] => [{ kind: 'claims', make: (r: Rand) => understand(r, t) }, { kind: 'structure', make: () => organise(t) }, { kind: 'form', make: () => means(t) }, { kind: 'essay', make: () => essay(t) }, ...(t.summary ? [{ kind: 'summary', make: () => shorten(t) }] : [])].map(({ kind, make }) => ({ id: `${kind}-${t.id}`, at: at(t.id), make: (r) => ({ ...text(t), items: [make(r)] }) }))),
+      ...literary.flatMap((l): Single[] => ([['language', language], ['comment', comment]] as const).map(([kind, make]) => ({ id: `${kind}-${l.id}`, at: at(l.theme), make: () => ({ ...literature(l), items: [make(l)] }) }))),
     ],
   };
 }

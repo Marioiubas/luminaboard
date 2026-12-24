@@ -17,6 +17,28 @@ export function fastRequestOptions(model: string): Record<string, unknown> {
   return {};
 }
 
+/** The provider refused the key itself: trying again does not help, somebody has to put in a new one. */
+export class AIKeyRejectedError extends Error {}
+/** Whether the key of the site was refused the last time it was used. */
+let siteKeyRefused = false;
+export const siteKeyRejected = (): boolean => siteKeyRefused;
+function answered(apiKey: string, status: number): void {
+  const ofSite = apiKey === process.env.ANTHROPIC_API_KEY?.trim();
+  if (ofSite) {
+    if (status === 401 && !siteKeyRefused) console.error('[ai] The Anthropic key of this server is not accepted (401). Put a new one in ANTHROPIC_API_KEY.');
+    siteKeyRefused = status === 401;
+  }
+  if (status === 401) throw new AIKeyRejectedError(ofSite ? 'The AI key of this site is not accepted, so Lumina can’t answer. Tell the person who runs the site.' : 'Your AI key is not accepted. Check it in the AI settings.');
+}
+/** Asks for the list of models, which costs nothing, to learn at the start whether the key works. */
+export async function checkSiteKey(): Promise<void> {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return;
+  const res = await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { Authorization: `Bearer ${apiKey}`, 'anthropic-version': '2026-10-21' }, signal: AbortSignal.timeout(10_000) });
+  await res.body?.cancel();
+  answered(apiKey, res.status);
+}
+
 /** Running totals of prompt-cache use, shown on /api/health so caching can be checked in production. */
 export const anthropicCacheStats = { calls: 0, cachedCalls: 0, cacheReadTokens: 0, cacheWriteTokens: 0, uncachedTokens: 0 };
 
@@ -98,6 +120,7 @@ export async function generateWithAnthropic(params: {
     }),
   });
 
+  answered(apiKey, response.status);
   const data = (await response.json()) as {
     error?: { message?: string };
     content?: Array<{ type: string; text?: string }>;

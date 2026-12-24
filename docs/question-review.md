@@ -37,12 +37,23 @@ print and still count.
 
 ## A question called wrong is not given
 - From the moment a teacher writes a remark, the question is in no practice paper, class paper or group work, in any subject that shares
-  it, until it is corrected (`server/exam/allowed.ts`). It is recognised inside whole papers too. A remark on a whole «Θέμα»
+  it, until it is corrected (`server/exam/allowed.ts`). It is held back inside whole papers too (next section). A remark on a whole «Θέμα»
   holds back the parts of the example the teacher had in front of them.
 - Papers already given or started do not change.
 - The owner may read the remark and disagree: «Είναι σωστή, να δίνεται ξανά». The question is given again, but does not count as approved.
 - Deleting a link deletes its remarks and gives the questions again. Closing it does not.
 - When a part of a subject has nothing left to give, the app says why.
+
+## Every part knows which question it came from
+Whole papers and combined exercises are put together from the same questions as practice. Each part they make carries the permanent
+ids of what it was made from (`Made.from`, `server/exam/kit.ts`), so a question called wrong is found by its id and never by how it looks.
+- **Written questions have an id written by hand** (`proof-3`, `choice-14`). Do not give one to another question and do not renumber:
+  a new question takes a new id, and one that is taken out leaves a gap.
+- **Lines of tables are known by what they say** (dates, terms, pairs of words, statements): their id is made from their own words.
+  Other words are another line, the same rule as for approvals.
+- A form of a word that several questions ask for has one id in all of them. When one of those questions is called wrong, only what no other question has is held back (all of it, when it has nothing of its own).
+- The ids stay on the server. `tests/allowed.test.ts` fails when an id is given twice in a subject, a part has none, or the
+  same question has another id in a whole paper.
 
 ## Only approved questions
 A class paper can be made «μόνο από ερωτήσεις που έχει διαβάσει και εγκρίνει καθηγητής». Every part of it must be approved: a whole

@@ -17,7 +17,7 @@ import { GREEK, GREEK_EXERCISES, GREEK_SINGLES, GREEK_TF } from './greek';
 import { HISTORY, HISTORY_EXERCISES, HISTORY_SINGLES, HISTORY_TF } from './history';
 import { INFORMATICS, INFORMATICS_SINGLES, INFORMATICS_TF } from './informatics';
 import type { Allowed } from './allowed';
-import { Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
+import { named, sourced, Rand, truth, written, type Key, type Made, type MadeQuestion, type Maker, type Single, type Statement } from './kit';
 import { LANGUAGE, LANGUAGE_SINGLES } from './language';
 import { LATIN, LATIN_EXERCISES, LATIN_SINGLES, LATIN_STATEMENTS } from './latin';
 import { MATHS, MATHS_TF, MATHS_THEORY } from './maths';
@@ -43,18 +43,17 @@ import { PHYSICS, PHYSICS_CHOICES, PHYSICS_REASONS, PHYSICS_TF } from './physics
 
 /** Α–Δ in the national exams, 1–4 in the exams inside the school. */
 type Part = 'Α' | 'Β' | 'Γ' | 'Δ' | '1' | '2' | '3' | '4';
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
 interface Bank { /** Without a part there is no whole paper. */ parts: Partial<Record<Part, Maker[]>>; statements: Statement[]; singles: Single[]; /** For practice, when they are not the makers of the parts after the first. */ exercises?: Maker[] }
 
 const LATER: Part[] = ['Β', 'Γ', 'Δ', '2', '3', '4'];
-const maths: Bank = { parts: MATHS, statements: MATHS_TF, singles: MATHS_THEORY.map((m) => ({ at: m.item.at as string, make: () => ({ items: [m] }) })) };
-const physics: Bank = { parts: PHYSICS, statements: PHYSICS_TF, singles: [...PHYSICS_REASONS, ...PHYSICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
+const maths: Bank = { parts: MATHS, statements: MATHS_TF, singles: MATHS_THEORY.map((m) => ({ id: m.from![0], at: m.item.at as string, make: () => ({ items: [m] }) })) };
+const physics: Bank = { parts: PHYSICS, statements: PHYSICS_TF, singles: [...PHYSICS_REASONS, ...PHYSICS_CHOICES.map((c) => ({ id: c.id, at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
 const economics: Bank = {
   parts: ECONOMICS_EXAM, statements: ECONOMICS_TF,
-  singles: [...ECONOMICS_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) })), ...ESSAYS.map((e) => ({ at: e.at, make: () => ({ items: [written({ at: e.at, marks: 25, ask: e.ask, criteria: e.criteria })] }) }))],
+  singles: [...ECONOMICS_CHOICES.map((c) => ({ id: c.id, at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) })), ...ESSAYS.map((e) => ({ id: e.id, at: e.at, make: () => ({ items: [written({ ...e, marks: 25 })] }) }))],
 };
 const informatics: Bank = { parts: INFORMATICS, statements: INFORMATICS_TF, singles: INFORMATICS_SINGLES };
-const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
+const chemistry: Bank = { parts: CHEMISTRY, statements: CHEMISTRY_TF, exercises: CHEMISTRY_EXERCISES, singles: [...CHEMISTRY_REASONS, ...CHEMISTRY_BALANCE, ...CHEMISTRY_CHOICES.map((c) => ({ id: c.id, at: c.at, make: (r: Rand) => ({ items: [c.make(r)] }) }))] };
 const biology: Bank = { parts: BIOLOGY, statements: BIOLOGY_TF, exercises: BIOLOGY_EXERCISES, singles: BIOLOGY_SINGLES };
 const latin: Bank = { parts: LATIN, statements: LATIN_STATEMENTS, exercises: LATIN_EXERCISES, singles: LATIN_SINGLES };
 const greek: Bank = { parts: GREEK, statements: GREEK_TF, exercises: GREEK_EXERCISES, singles: GREEK_SINGLES };
@@ -62,7 +61,7 @@ const language: Bank = { parts: LANGUAGE, statements: [], exercises: [], singles
 const languageA: Bank = { ...LANGUAGE_A, statements: [], exercises: [] };
 const languageB: Bank = { ...LANGUAGE_B, statements: [], exercises: [] };
 const history: Bank = { parts: HISTORY, statements: HISTORY_TF, exercises: HISTORY_EXERCISES, singles: HISTORY_SINGLES };
-const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
+const ALL: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358': physics, 'C-2357': physics, 'C-2086': economics, 'C-2079': informatics, 'C-2360': chemistry, 'C-2359': chemistry, 'C-2064': biology, 'C-2073': latin, 'C-2062': greek, 'C-2074': language, 'C-2069': history,
   'A-2027': { parts: ALGEBRA_A, statements: ALGEBRA_A_TF, singles: ALGEBRA_A_PROOFS }, 'B-2049': { parts: ALGEBRA_B, statements: ALGEBRA_B_TF, singles: ALGEBRA_B_PROOFS },
   'B-2052': { parts: ORIENTATION_B, statements: ORIENTATION_B_TF, singles: ORIENTATION_B_PROOFS },
   'C-5308': { parts: STATISTICS_C, statements: STATISTICS_C_TF, singles: STATISTICS_C_THEORY },
@@ -79,6 +78,14 @@ const BANKS: Record<string, Bank> = { 'C-2355': maths, 'C-2356': maths, 'C-2358'
   'A-2019': { parts: GREEK_A, statements: GREEK_A_TF, singles: GREEK_A_SINGLES, exercises: GREEK_A_EXERCISES },
   'B-2039': { parts: GREEK_B, statements: GREEK_B_TF, singles: GREEK_B_SINGLES, exercises: GREEK_B_EXERCISES },
   'A-2029': languageA, 'B-2053': languageB };
+/** What has no finer source says at least which single or maker it is from. One object stays one object: a maker may be in two lists, a bank in two subjects. */
+const once = <A extends object>(of: (a: A) => A) => { const seen = new Map<A, A>(); return (a: A): A => seen.get(a) ?? (seen.set(a, of(a)), seen.get(a)!); };
+const knownMaker = once((m: Maker): Maker => ({ ...m, make: (r) => sourced(m.id, m.make(r)) }));
+const withSources = once((b: Bank): Bank => ({
+  parts: Object.fromEntries(Object.entries(b.parts).map(([p, all]) => [p, all.map(knownMaker)])), statements: b.statements,
+  singles: named(b.singles), ...(b.exercises ? { exercises: b.exercises.map(knownMaker) } : {}),
+}));
+const BANKS: Record<string, Bank> = Object.fromEntries(Object.entries(ALL).map(([id, b]) => [id, withSources(b)]));
 export const EXAM_BANKS = BANKS;
 
 const WORDS_ONLY = ['C-2073', 'C-2062', 'C-2069', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039'];
@@ -131,7 +138,7 @@ function practice(r: Rand, subjectId: string, bank: Bank, ref: string, allowed?:
   const take = (from: Single[], n: number) => r.mix(allowed ? from.filter((s) => allowed.maker(s.make)) : from).slice(0, n).forEach((s) => { const q = makeOpen(r, subjectId, [s], allowed); if (q) out.push(q); });
   take(bank.singles.filter((s) => s.at === ref), 2);
   const makers = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m));
-  take(makers.map((m) => ({ at: ref, make: m.make })), 2);
+  take(makers.map((m) => ({ id: m.id, at: ref, make: m.make })), 2);
   return out;
 }
 
@@ -214,7 +221,7 @@ export function makeWork(subjectId: string, seed: number, ref: string, level: 'b
     const statements = bank.statements.filter((s) => s.at === ref && (!allowed || allowed.statement(s)));
     const ideas = (n: number): MadeQuestion[] => (statements.length ? [{ items: [truth(r, statements, Math.min(n, statements.length) * 2, Math.min(n, statements.length))] }] : []);
     const singles = bank.singles.filter((s) => s.at === ref);
-    const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m)).map((m) => ({ at: ref, make: m.make }));
+    const exercises = exercisesOf(bank).filter((m) => m.at.includes(ref) && inPractice(m)).map((m) => ({ id: m.id, at: ref, make: m.make }));
     const want = level === 'base' ? [...ideas(5), ...make(singles, 2)] : level === 'middle' ? [...ideas(3), ...make(singles, 1), ...make(exercises, 1)] : make(exercises, 2);
     // A section may lack one kind: then what there is.
     return want.length ? want : [...ideas(5), ...make(singles, 3), ...make(exercises, 1)].slice(0, 3);

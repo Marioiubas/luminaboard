@@ -15,7 +15,7 @@ export type FormAsk =
   | { w: string; verb: string; inf: Tense; v: Voice }
   | { w: string; verb: string; ptc: Tense; v: Voice; g: Gender; n: 0 | 1; c: Case };
 /** What a word is in its sentence, three names that do not fit, and why. */
-export interface GreekRole { at: string; w: string; s?: string; role: string; not: [string, string, string]; how: string }
+export interface GreekRole { /** Of a word of a passage; the others are known by their sentence. */ id?: string; at: string; w: string; s?: string; role: string; not: [string, string, string]; how: string }
 export interface GreekClaim { at: string; text: string; right: boolean; why: string }
 export interface Passage {
   id: string; source: string; intro: string; text: string;

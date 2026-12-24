@@ -1,7 +1,7 @@
 /** Θέμα 1 of the in-school papers in mathematics: five closed questions (10) and the proof of one proposition of the book (15). */
-import { truth, written, type Maker, type MadeQuestion, type Rand, type Statement } from '../kit';
+import { truth, written, type Maker, type Single, type Statement } from '../kit';
 
-export interface Proof { at: string; ask: string; criteria: Array<[string, number]> }
+export interface Proof { id: string; at: string; ask: string; criteria: Array<[string, number]> }
 
 export const firstTheme = (id: string, proofs: Proof[], statements: Statement[]): Maker => ({
   id, marks: 25, at: [...new Set([...proofs, ...statements].map((x) => x.at))],
@@ -12,4 +12,4 @@ export const firstTheme = (id: string, proofs: Proof[], statements: Statement[])
   },
 });
 /** For practice on one section. */
-export const proofSingles = (proofs: Proof[]): Array<{ at: string; make: (r: Rand) => MadeQuestion }> => proofs.map((p) => ({ at: p.at, make: () => ({ items: [written({ ...p, marks: 15 })] }) }));
+export const proofSingles = (proofs: Proof[]): Single[] => proofs.map((p) => ({ id: p.id, at: p.at, make: () => ({ items: [written({ ...p, marks: 15 })] }) }));

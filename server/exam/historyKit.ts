@@ -3,7 +3,7 @@
  * questions of knowledge and questions on a source. The app marks the closed ones; for the rest it lists what an answer
  * must hold. How the marks are shared is our choice, and the marking says so.
  */
-import { Rand, S, match, truth, written, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
+import { lineId, type Single, Rand, S, match, truth, written, type Made, type MadeQuestion, type Maker, type Statement } from './kit';
 import type { SourceTask } from './historySources';
 
 /** What we ask about one line of the decision. */
@@ -46,21 +46,22 @@ export function historyBank(prefix: string, topics: Topic[], sources: SourceTask
 
   const terms = (picked: Array<At<Topic['terms'][number]>>): Made => {
     const made = written({
+      id: picked.map((p) => lineId('term', p.slug, p.it[0])),
       at: at(picked[0].slug), marks: 5 * picked.length,
       ask: picked.length > 1 ? `Να αποδώσετε το περιεχόμενο των όρων: ${picked.map((p, i) => `${'αβγ'[i]}. ${p.it[0]}`).join(' · ')}` : `Να αποδώσετε το περιεχόμενο του όρου: ${picked[0].it[0]}`,
       criteria: picked.flatMap((p, i) => split(5, p.it[1]).map(([text, m]): [string, number] => [picked.length > 1 ? `${'αβγ'[i]}. ${text}` : text, m])), how: OURS,
     });
     return { ...made, item: { ...made.item, at: picked.map((p) => at(p.slug)) } };
   };
-  const open = (o: At<Topic['open'][number]>, marks: number): Made => written({ at: at(o.slug), marks, ask: o.it[0], criteria: split(marks, o.it[1]), how: OURS });
-  const pairs = (r: Rand, p: At<NonNullable<Topic['pairs']>[number]>, marks: number): Made => match(r, { at: at(p.slug), marks, ask: p.it[0], pairs: r.mix(p.it[1]), extra: [p.it[2]] });
+  const open = (o: At<Topic['open'][number]>, marks: number): Made => written({ id: lineId('open', o.slug, o.it[0]), at: at(o.slug), marks, ask: o.it[0], criteria: split(marks, o.it[1]), how: OURS });
+  const pairs = (r: Rand, p: At<NonNullable<Topic['pairs']>[number]>, marks: number): Made => match(r, { id: lineId('pairs', p.slug, p.it[0]), at: at(p.slug), marks, ask: p.it[0], pairs: r.mix(p.it[1]), extra: [p.it[2]] });
   /** Events and their years; no year twice, so each event has one place. */
   function dates(r: Rand, from: typeof DATES, marks: number, count: number): Made {
     const years = new Set<number>();
     const picked = r.mix(from).filter((d) => !years.has(d.it[1]) && years.add(d.it[1]));
     const own = picked.slice(0, Math.min(count, picked.length));
     const spare = picked[own.length]?.it[1] ?? Math.max(...own.map((d) => d.it[1])) + 3;
-    const made = match(r, { at: at(own[0].slug), marks, ask: 'Να αντιστοιχίσετε κάθε γεγονός με τη χρονολογία του. Μία χρονολογία περισσεύει.', pairs: own.map((d) => [d.it[0], yearText(d.it[1])]), extra: [yearText(spare)] });
+    const made = match(r, { id: own.map((d) => lineId('date', d.slug, d.it[0])), at: at(own[0].slug), marks, ask: 'Να αντιστοιχίσετε κάθε γεγονός με τη χρονολογία του. Μία χρονολογία περισσεύει.', pairs: own.map((d) => [d.it[0], yearText(d.it[1])]), extra: [yearText(spare)] });
     return { ...made, item: { ...made.item, at: own.map((d) => at(d.slug)) } };
   }
   /** The closed question of a paper: true or false, dates or pairs. */
@@ -75,6 +76,7 @@ export function historyBank(prefix: string, topics: Topic[], sources: SourceTask
     const half = (i: 0 | 1): Made => {
       const [ask, own, known] = s.asks[i], marks = i ? 12 : 13;
       const made = written({
+        id: `source-${s.id}-${i + 1}`,
         at: at(s.at[0]), marks, ask: `${lead}${ask}.`, how: OURS,
         criteria: split(marks, [...own.map((p) => `από την πηγή: ${p}`), ...known.map((p) => `από τις γνώσεις: ${p}`)]),
       });
@@ -92,10 +94,10 @@ export function historyBank(prefix: string, topics: Topic[], sources: SourceTask
 
   /* ---------- Practice on one line ---------- */
 
-  const singles: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = [
-    ...TERMS.map((t) => ({ at: at(t.slug), make: () => ({ items: [terms([t])] }) })),
-    ...PAIRS.map((p) => ({ at: at(p.slug), make: (r: Rand) => ({ items: [pairs(r, p, p.it[1].length * 2)] }) })),
-    ...topics.filter((t) => t.dates.length >= 3).map((t) => ({ at: at(t.slug), make: (r: Rand) => { const own = DATES.filter((d) => d.slug === t.slug), n = Math.min(5, own.length); return { items: [dates(r, own, n * 2, n)] }; } })),
+  const singles: Single[] = [
+    ...TERMS.map((t) => ({ id: lineId('term', t.slug, t.it[0]), at: at(t.slug), make: () => ({ items: [terms([t])] }) })),
+    ...PAIRS.map((p) => ({ id: lineId('pairs', p.slug, p.it[0]), at: at(p.slug), make: (r: Rand) => ({ items: [pairs(r, p, p.it[1].length * 2)] }) })),
+    ...topics.filter((t) => t.dates.length >= 3).map((t) => ({ id: `dates-${t.slug}`, at: at(t.slug), make: (r: Rand) => { const own = DATES.filter((d) => d.slug === t.slug), n = Math.min(5, own.length); return { items: [dates(r, own, n * 2, n)] }; } })),
   ];
   const exercises: Maker[] = [
     ...OPEN.map((o, i): Maker => ({ id: `${prefix}-open-${i}`, marks: 15, at: [at(o.slug)], make: () => ({ items: [open(o, 15)] }) })),

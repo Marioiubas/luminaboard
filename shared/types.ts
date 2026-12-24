@@ -897,6 +897,8 @@ export interface RoomState {
 export interface AIProviderStatus {
   geminiConfiguredInEnv: boolean;
   anthropicConfiguredInEnv: boolean;
+  /** The key is there, but the provider refused it. */
+  anthropicKeyRejected?: boolean;
   defaultGeminiModel: string;
   defaultAnthropicModel: string;
 }

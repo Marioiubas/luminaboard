@@ -1,5 +1,5 @@
 /** Ancient Greek, parts Α and Β: the taught texts, with a passage beside them, and the introductions. */
-import { S, choice, match, truth, written, type MadeQuestion, type Made, type Maker, type Rand, type Statement } from './kit';
+import { statementId, lineId, type Single, S, choice, match, truth, written, type MadeQuestion, type Made, type Maker, type Rand, type Statement } from './kit';
 import { TAUGHT_FIRST, type Taught } from './greekTaughtA';
 import { TAUGHT_SECOND } from './greekTaughtB';
 import { TAUGHT_TEXTS } from './greekTaughtTexts';
@@ -87,25 +87,26 @@ export const INTRO_TF: Statement[] = [
 ];
 
 /** Statements on each text, for practice. */
-export const TAUGHT_TF: Statement[] = TAUGHT.flatMap((u) => u.claims.map(([right, says, why]) => S(at(u), right, `${u.author}, ${u.work} ${u.place}: ${says}`, why)));
+const claimed = (u: Taught, [right, says, why]: Taught['claims'][number]): Statement => S(at(u), right, `${u.author}, ${u.work} ${u.place}: ${says}`, why);
+export const TAUGHT_TF: Statement[] = TAUGHT.flatMap((u) => u.claims.map((x) => claimed(u, x)));
 
 /* ---------- Items ---------- */
 
 const agrees = (r: Rand, u: Taught, marks: number, count: number): Made =>
-  truth(r, u.claims.map(([right, says, why]) => S(at(u), right, says, why)), marks, count, 'Να χαρακτηρίσετε κάθε πρόταση ως Σωστή ή Λανθασμένη, σύμφωνα με το κείμενο.');
+  truth(r, u.claims.map((x) => ({ ...S(at(u), ...x), same: statementId(claimed(u, x)) })), marks, count, 'Να χαρακτηρίσετε κάθε πρόταση ως Σωστή ή Λανθασμένη, σύμφωνα με το κείμενο.');
 const refers = (r: Rand, u: Taught, marks: number, count: number): Made =>
-  match(r, { at: at(u), marks, ask: 'Σε τι αναφέρονται οι λέξεις; Να τις αντιστοιχίσετε· κάποιες επιλογές περισσεύουν.', pairs: r.mix(u.refs).slice(0, count).map(([w, phrase, means]) => [`${w} («${phrase}»)`, means]), extra: u.refsNo });
-const open = (u: Taught, i: number): Made => written({ at: at(u), marks: 10, ask: u.open[i].ask, criteria: u.open[i].points });
+  match(r, { id: `refers-${u.n}`, at: at(u), marks, ask: 'Σε τι αναφέρονται οι λέξεις; Να τις αντιστοιχίσετε· κάποιες επιλογές περισσεύουν.', pairs: r.mix(u.refs).slice(0, count).map(([w, phrase, means]) => [`${w} («${phrase}»)`, means]), extra: u.refsNo });
+const open = (u: Taught, i: number): Made => written({ id: `open-${u.n}-${i + 1}`, at: at(u), marks: 10, ask: u.open[i].ask, criteria: u.open[i].points });
 const kin = (r: Rand, u: Taught): Made =>
-  match(r, { at: at(u), marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με τη λέξη της νέας ελληνικής που έχει την ίδια ρίζα. Μία λέξη περισσεύει.', pairs: r.mix(u.kin).slice(0, 5), extra: [u.kinNo] });
+  match(r, { id: `kin-${u.n}`, at: at(u), marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με τη λέξη της νέας ελληνικής που έχει την ίδια ρίζα. Μία λέξη περισσεύει.', pairs: r.mix(u.kin).slice(0, 5), extra: [u.kinNo] });
 const sense = (r: Rand, u: Taught): Made =>
-  match(r, { at: at(u), marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη με τη σημασία που έχει στο κείμενο. Μία σημασία περισσεύει.', pairs: r.mix(u.sense).slice(0, 5), extra: [u.senseNo] });
+  match(r, { id: `sense-${u.n}`, at: at(u), marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη με τη σημασία που έχει στο κείμενο. Μία σημασία περισσεύει.', pairs: r.mix(u.sense).slice(0, 5), extra: [u.senseNo] });
 /** The passage beside the taught one, when there is one; otherwise the second question on the text. */
 function beside(r: Rand, u: Taught): Made {
   const all = PARALLELS.filter((p) => p.of === u.n);
   if (!all.length) return open(u, 1);
   const p = r.pick(all), w = one(p.with);
-  const made = written({ at: at(u), marks: 10, ask: `Παράλληλο κείμενο (${from(w)}): «${p.words}» ${p.ask}`, criteria: p.points });
+  const made = written({ id: lineId(`beside-${u.n}`, p.ask), at: at(u), marks: 10, ask: `Παράλληλο κείμενο (${from(w)}): «${p.words}» ${p.ask}`, criteria: p.points });
   return { ...made, item: { ...made.item, at: [at(u), at(w)] } };
 }
 const opening = (u: Taught) => `«${TAUGHT_TEXTS[u.n].split(' ').slice(0, 7).join(' ').replace(/[,.;·]$/, '')}…»`;
@@ -114,7 +115,7 @@ function works(r: Rand, marks: number, must?: Taught): Made {
   const seen = new Set<string>();
   const picked = [...(must ? [must] : []), ...r.mix(TAUGHT)].filter((u) => !seen.has(u.work) && seen.add(u.work)).slice(0, 6);
   const [spare, ...five] = [...picked].reverse();
-  const made = match(r, { at: at(five[0]), marks, ask: 'Να αντιστοιχίσετε την αρχή κάθε κειμένου με τον συγγραφέα και το έργο του. Ένα έργο περισσεύει.', pairs: r.mix(five).map((u) => [opening(u), `${u.author}, ${u.work}`]), extra: [`${spare.author}, ${spare.work}`] });
+  const made = match(r, { id: five.map((u) => `work-${u.n}`), at: at(five[0]), marks, ask: 'Να αντιστοιχίσετε την αρχή κάθε κειμένου με τον συγγραφέα και το έργο του. Ένα έργο περισσεύει.', pairs: r.mix(five).map((u) => [opening(u), `${u.author}, ${u.work}`]), extra: [`${spare.author}, ${spare.work}`] });
   return { ...made, item: { ...made.item, at: five.map(at) } };
 }
 
@@ -129,7 +130,7 @@ const GENRE: Record<string, [string, string, string, string]> = {
   'Περὶ Ἀλεξάνδρου τύχης καὶ ἀρετῆς': ['δοκίμιο με μορφή επιδεικτικού λόγου, από τα Ηθικά', 'πλατωνικός διάλογος', 'επιστολή του Αλεξάνδρου', 'δικανικός λόγος'],
 };
 const genre = (r: Rand, u: Taught): Made =>
-  choice(r, { at: at(u), marks: 2, ask: `Σε ποιο είδος ανήκει το έργο «${u.work}» (${u.author});`, options: GENRE[u.work] });
+  choice(r, { id: `genre-${u.n}`, at: at(u), marks: 2, ask: `Σε ποιο είδος ανήκει το έργο «${u.work}» (${u.author});`, options: GENRE[u.work] });
 
 /** The same text in Α and Β of one paper. */
 const taughtOf = (r: Rand): Taught => (r.paper ? TAUGHT[r.paper % TAUGHT.length] : r.pick(TAUGHT));
@@ -156,11 +157,10 @@ export const taughtParts = (intros: Statement[]): { Α: Maker[]; Β: Maker[] } =
 
 /* ---------- Practice on one text ---------- */
 
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
-const alone = (u: Taught, make: (r: Rand) => Made[]): Single => ({ at: at(u), make: (r) => ({ ...text(u), items: make(r) }) });
+const alone = (kind: string, u: Taught, make: (r: Rand) => Made[]): Single => ({ id: `${kind}-${u.n}`, at: at(u), make: (r) => ({ ...text(u), items: make(r) }) });
 export const TAUGHT_SINGLES: Single[] = TAUGHT.flatMap((u) => [
-  alone(u, (r) => [refers(r, u, 6, 3)]), alone(u, (r) => [kin(r, u)]), alone(u, (r) => [sense(r, u)]),
-  { at: at(u), make: (r: Rand) => ({ items: [genre(r, u)] }) },
+  alone('refers', u, (r) => [refers(r, u, 6, 3)]), alone('kin', u, (r) => [kin(r, u)]), alone('sense', u, (r) => [sense(r, u)]),
+  { id: `genre-${u.n}`, at: at(u), make: (r: Rand) => ({ items: [genre(r, u)] }) },
 ]);
 export const TAUGHT_EXERCISES: Maker[] = TAUGHT.flatMap((u) => [
   ...u.open.map((_, i): Maker => ({ id: `greek-t${u.n}-${i + 1}`, marks: 10, at: [at(u)], make: () => ({ ...text(u), items: [open(u, i)] }) })),

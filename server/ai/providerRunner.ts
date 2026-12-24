@@ -1,5 +1,5 @@
 import { AIProviderMode, AIProviderStatus } from '../../shared/types';
-import { generateWithAnthropic } from './anthropicClient';
+import { generateWithAnthropic, siteKeyRejected } from './anthropicClient';
 import { generateWithGemini } from './geminiClient';
 import { chargeAICall, currentAIContext, unitsForCall } from '../aiContext';
 import { memoryBlockFor } from '../schoolMemory';
@@ -12,6 +12,7 @@ export function getEnvAIStatus(): AIProviderStatus {
   return {
     geminiConfiguredInEnv: Boolean(process.env.GEMINI_API_KEY?.trim()),
     anthropicConfiguredInEnv: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
+    ...(siteKeyRejected() ? { anthropicKeyRejected: true } : {}),
     defaultGeminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash',
     defaultAnthropicModel: process.env.ANTHROPIC_MODEL?.trim() || 'claude-haiku-5-5',
   };

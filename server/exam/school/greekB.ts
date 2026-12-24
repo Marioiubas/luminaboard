@@ -6,13 +6,12 @@
  */
 import { askForm, forms, sentenceOf, type Field } from '../greek';
 import { PASSAGES, type GreekRole, type Passage } from '../greekTexts';
-import { S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from '../kit';
+import { lineId, type Single, S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from '../kit';
 import { FORMS_A, RULES_A_TF, askA, formLine } from './greekA';
 import type { FormA, OpenA } from './greekATexts';
 import { INTRO_B_OPEN, INTRO_B_TF } from './greekBClaims';
 import { PASSAGES_B, type PassageB } from './greekBTexts';
 
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
 const SPEECH = 'greekB/speech', UNSEEN = 'greekB/unseen', RULES = 'greekB/rules';
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];
 /** The same excerpt and the same unseen passage in every part of a paper. */
@@ -22,12 +21,13 @@ const one = <T>(r: Rand, from: T[]): T => (r.paper ? from[r.paper % from.length]
 
 const taught = (p: PassageB): Pick<MadeQuestion, 'stem' | 'reading'> => ({ stem: 'Διδαγμένο κείμενο από το πρωτότυπο.', reading: { title: p.title, source: `Λυσίας, Ὑπὲρ Μαντιθέου ${p.place}`, text: p.text } });
 const second = (p: PassageB): Pick<MadeQuestion, 'second'> => ({ second: { title: `Παράλληλο κείμενο: ${p.beside.title}`, source: p.beside.source, text: p.beside.text } });
-const open = (at: string, marks: number, x: OpenA): Made => written({ at, marks, ask: x.ask, criteria: x.points });
+const openId = (x: OpenA): string => lineId('open', x.ask), roleId = (x: GreekRole): string => lineId('role', x.s ?? '', x.w);
+const open = (at: string, marks: number, x: OpenA): Made => written({ id: openId(x), at, marks, ask: x.ask, criteria: x.points });
 const facts = (p: PassageB): Statement[] => p.facts.map(([right, text, why]) => S(SPEECH, right, text, why));
 const said = (r: Rand, p: PassageB): Made[] => [truth(r, facts(p), 5, 5, 'Με βάση το κείμενο, να χαρακτηρίσετε τις προτάσεις ως Σωστές ή Λανθασμένες.'), { ...open(SPEECH, 5, p.find), tied: true }];
 const words = (r: Rand, p: PassageB): Made[] => [
-  match(r, { at: SPEECH, marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με την ομόρριζή της της νέας ελληνικής. Μία λέξη περισσεύει.', pairs: r.mix(p.kin).slice(0, 5), extra: [p.kinNo] }),
-  { ...match(r, { at: SPEECH, marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη ή φράση με τη σημασία που έχει στο κείμενο. Μία σημασία περισσεύει.', pairs: r.mix(p.sense).slice(0, 5), extra: [p.senseNo] }), tied: true },
+  match(r, { id: `kin-${p.id}`, at: SPEECH, marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με την ομόρριζή της της νέας ελληνικής. Μία λέξη περισσεύει.', pairs: r.mix(p.kin).slice(0, 5), extra: [p.kinNo] }),
+  { ...match(r, { id: `sense-${p.id}`, at: SPEECH, marks: 5, ask: 'Να αντιστοιχίσετε κάθε λέξη ή φράση με τη σημασία που έχει στο κείμενο. Μία σημασία περισσεύει.', pairs: r.mix(p.sense).slice(0, 5), extra: [p.senseNo] }), tied: true },
 ];
 /** On the genre, the author or the speech: closed or open, as the form allows. */
 const about = (r: Rand): Made => {
@@ -69,16 +69,16 @@ export const UNSEEN_B: UnseenB[] = Object.entries(FIT).map(([id, f]) => {
 const unseen = (p: UnseenB): Pick<MadeQuestion, 'stem' | 'reading'> => ({ stem: `Αδίδακτο κείμενο. ${p.intro}`, reading: { source: p.source, text: p.text } });
 /** From the first words of what is translated to its last. */
 export const extentB = (p: UnseenB): [string, string] => [p.translation[0][0].split(' … ')[0], p.translation.at(-1)![0].split(' … ').at(-1)!];
-const translate = (p: UnseenB): Made => written({ at: UNSEEN, marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το απόσπασμα: «${extentB(p).join(' … ')}».`, criteria: p.translation.map(([g, ours, m]) => [`«${g}»: ${ours}`, m]), how: 'Η μετάφραση είναι δική μας και ενδεικτική: μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.' });
-const meaning = (p: UnseenB): Made => written({ at: UNSEEN, marks: 10, ask: p.meaning.map((m, i) => `${'αβ'[i]}) ${m.ask}`).join(' '), criteria: p.meaning.flatMap((m, i) => m.points.map(([t, n]): [string, number] => [`${'αβ'[i]}) ${t}`, n])) });
+const translate = (p: UnseenB): Made => written({ id: `translate-${p.id}`, at: UNSEEN, marks: 20, ask: `Να μεταφράσετε στη νέα ελληνική το απόσπασμα: «${extentB(p).join(' … ')}».`, criteria: p.translation.map(([g, ours, m]) => [`«${g}»: ${ours}`, m]), how: 'Η μετάφραση είναι δική μας και ενδεικτική: μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.' });
+const meaning = (p: UnseenB): Made => written({ id: `meaning-${p.id}`, at: UNSEEN, marks: 10, ask: p.meaning.map((m, i) => `${'αβ'[i]}) ${m.ask}`).join(' '), criteria: p.meaning.flatMap((m, i) => m.points.map(([t, n]): [string, number] => [`${'αβ'[i]}) ${t}`, n])) });
 const field = (f: Field): Field => ({ ...f, at: RULES });
 /** Five forms of five words, from as many lines of the grammar as there are. */
 function formsOf(r: Rand, p: UnseenB): Made {
   const mixed = r.mix(p.forms), first = mixed.filter((f, i) => mixed.findIndex((x) => x.w === f.w) === i), lines = first.map(formLine);
   const order = uniq([...first.filter((f, i) => lines.indexOf(formLine(f)) === i), ...first]);
-  return forms('Για κάθε λέξη του κειμένου να γράψετε τον τύπο που ζητείται, με τα πνεύματα και τους τόνους του.', 10, order.slice(0, 5).map((f) => field(askA(f))));
+  return forms('Για κάθε λέξη του κειμένου να γράψετε τον τύπο που ζητείται, με τα πνεύματα και τους τόνους του.', 10, order.slice(0, 5).map((f) => ({ ...field(askA(f)), id: `form-${p.id}-${f.w}` })));
 }
-const role = (r: Rand, x: GreekRole): Made => choice(r, { at: RULES, marks: 2, ask: `«${x.s}» Τι είναι συντακτικά το «${x.w.replace(/ \(.*\)$/, '')}»;`, options: [x.role, ...x.not], how: x.how });
+const role = (r: Rand, x: GreekRole): Made => choice(r, { id: roleId(x), at: RULES, marks: 2, ask: `«${x.s}» Τι είναι συντακτικά το «${x.w.replace(/ \(.*\)$/, '')}»;`, options: [x.role, ...x.not], how: x.how });
 
 /* ---------- The two parts of a paper ---------- */
 
@@ -92,9 +92,9 @@ export const GREEK_B: { 1: Maker[]; 2: Maker[] } = {
 
 export const GREEK_B_TF: Statement[] = [...INTRO_B_TF, ...PASSAGES_B.flatMap(facts), ...RULES_A_TF.map((x) => ({ ...x, at: RULES }))];
 export const GREEK_B_SINGLES: Single[] = [
-  ...INTRO_B_OPEN.map((x): Single => ({ at: x.at, make: () => ({ items: [open(x.at, 10, x)] }) })),
-  ...PASSAGES_B.flatMap((p) => [...p.open.map((x): Single => ({ at: SPEECH, make: () => ({ ...taught(p), items: [open(SPEECH, 10, x)] }) })), { at: SPEECH, make: () => ({ ...taught(p), ...second(p), items: [open(SPEECH, 10, p.beside)] }) }]),
-  ...UNSEEN_B.flatMap((p) => p.roles.map((x): Single => ({ at: RULES, make: (r) => ({ items: [role(r, x)] }) }))),
+  ...INTRO_B_OPEN.map((x): Single => ({ id: openId(x), at: x.at, make: () => ({ items: [open(x.at, 10, x)] }) })),
+  ...PASSAGES_B.flatMap((p) => [...p.open.map((x): Single => ({ id: openId(x), at: SPEECH, make: () => ({ ...taught(p), items: [open(SPEECH, 10, x)] }) })), { id: openId(p.beside), at: SPEECH, make: () => ({ ...taught(p), ...second(p), items: [open(SPEECH, 10, p.beside)] }) }]),
+  ...UNSEEN_B.flatMap((p) => p.roles.map((x): Single => ({ id: roleId(x), at: RULES, make: (r) => ({ items: [role(r, x)] }) }))),
 ];
 const TYPES = 'Να γράψετε τους τύπους που ζητούνται, με τα πνεύματα και τους τόνους τους.';
 function some(r: Rand, make: (r: Rand) => Field | null, count: number): Field[] {

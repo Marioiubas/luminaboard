@@ -9,7 +9,7 @@ import { TURNS, makeTurn, type TurnKind } from '../../shared/lang/latinTurns';
 import { ADJECTIVES, NOUNS, VERBS } from '../../shared/lang/latinWords';
 import { LATIN_MORE, LATIN_MORE_TF } from './latinMore';
 import { LATIN_AB, LATIN_INTRO_TF, LATIN_LESSON_TF, LATIN_TEXT_EXERCISES, LATIN_TEXT_SINGLES } from './latinTexts';
-import { S, choice, truth, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
+import { lineId, type Single, S, choice, truth, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 type Point = keyof typeof LATIN_POINTS;
 const at = (p: Point): string => `latin/${p}`;
@@ -25,7 +25,7 @@ interface Field { at: string; ask: string; want: string[] }
 /** One item with a field for each form. */
 const forms = (ask: string, marks: number, fields: Field[]): Made => ({
   item: { at: fields.map((f) => f.at), marks, ask, kind: 'words', fields: fields.map((f) => f.ask) },
-  key: { k: 'words', want: fields.map((f) => f.want) }, answer: '',
+  key: { k: 'words', want: fields.map((f) => f.want) }, answer: '', from: [...new Set(fields.map((f) => `forms-${f.at}`))],
 });
 
 const some = <T,>(r: Rand, xs: readonly T[], n: number): T[] => r.mix(xs).slice(0, n);
@@ -260,7 +260,8 @@ export const MORE: Role[] = [
   ...LATIN_MORE,
 ];
 const askRole = (x: Role) => `Τι είναι συντακτικά το «${x.w}» στην πρόταση «${x.s}»;`;
-const roleChoice = (r: Rand, x: Role, marks = 2): Made => choice(r, { at: at(x.at), marks, ask: askRole(x), options: [x.role, ...x.not], how: x.how });
+export const roleId = (x: Role): string => lineId('role', x.s, x.w);
+const roleChoice = (r: Rand, x: Role, marks = 2): Made => choice(r, { id: roleId(x), at: at(x.at), marks, ask: askRole(x), options: [x.role, ...x.not], how: x.how });
 
 /** Five words to five names, with two names left over. No name may fit two of the words. */
 function roleMatch(r: Rand, marks: number): Made {
@@ -270,7 +271,7 @@ function roleMatch(r: Rand, marks: number): Made {
   const right = r.mix([...picked.map((x) => x.role), ...extra]);
   return {
     item: { at: picked.map((x) => at(x.at)), marks, ask: 'Να αντιστοιχίσετε κάθε λέξη ή φράση σε εισαγωγικά με τον συντακτικό της χαρακτηρισμό. Δύο χαρακτηρισμοί περισσεύουν.', kind: 'match', left: picked.map((x) => `«${x.w}»: ${x.s}`), right },
-    key: { k: 'match', right: picked.map((x) => right.indexOf(x.role)) }, answer: '', how: picked.map((x, i) => `${i + 1}. ${x.how}`).join(' '),
+    key: { k: 'match', right: picked.map((x) => right.indexOf(x.role)) }, answer: '', how: picked.map((x, i) => `${i + 1}. ${x.how}`).join(' '), from: picked.map(roleId),
   };
 }
 
@@ -282,7 +283,7 @@ const TURN_AT: Record<TurnKind, Point> = {
 };
 function turn(r: Rand, kind: TurnKind, marks: number): Made {
   const t = makeTurn(r, kind);
-  return { item: { at: at(TURN_AT[kind]), marks, ask: `${t.ask} «${t.from}»`, kind: 'words', fields: [''] }, key: { k: 'words', want: [t.want], from: t.from }, answer: t.want.join(' ή '), how: t.steps.join(' ') };
+  return { item: { at: at(TURN_AT[kind]), marks, ask: `${t.ask} «${t.from}»`, kind: 'words', fields: [''] }, key: { k: 'words', want: [t.want], from: t.from }, answer: t.want.join(' ή '), how: t.steps.join(' '), from: [`turn-${kind}`] };
 }
 /** Turns that are practice for a second point as well. */
 const TURN_ALSO: Partial<Record<TurnKind, Point>> = { accInf: 'indirect-speech', question: 'indirect-speech', cum: 'cum-uses', purposeGerundive: 'purpose', purposeCausa: 'purpose', purposeSupine: 'purpose' };
@@ -419,4 +420,4 @@ export const LATIN: { Α: Maker[]; Β: Maker[]; Γ: Maker[]; Δ: Maker[] } = {
 export const LATIN_EXERCISES: Maker[] = [...(Object.keys(FORMS) as Point[]).map(drill), ...TURNS.map((t) => turnMaker(t.id)), ...LATIN_TEXT_EXERCISES];
 /** The statements of part Δ are on the language alone. */
 export const LATIN_STATEMENTS: Statement[] = [...LATIN_INTRO_TF, ...LATIN_LESSON_TF, ...LATIN_TF];
-export const LATIN_SINGLES: Array<{ at: string; make: (r: Rand) => MadeQuestion }> = [...LATIN_TEXT_SINGLES, ...[...ROLES, ...CLAUSES, ...MORE].map((x) => ({ at: at(x.at), make: (r: Rand) => ({ items: [roleChoice(r, x)] }) }))];
+export const LATIN_SINGLES: Single[] = [...LATIN_TEXT_SINGLES, ...[...ROLES, ...CLAUSES, ...MORE].map((x) => ({ id: roleId(x), at: at(x.at), make: (r: Rand) => ({ items: [roleChoice(r, x)] }) }))];

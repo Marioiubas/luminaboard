@@ -7,7 +7,7 @@ import { ADJECTIVES, NOUNS, PRONOUNS, VERBS } from '../../shared/lang/greekWords
 import { bare, plainGreek, shown } from '../../shared/lang/greekAccent';
 import { PASSAGES, type FormAsk, type GreekRole, type Passage } from './greekTexts';
 import { INTRO_TF, TAUGHT_EXERCISES, TAUGHT_SINGLES, TAUGHT_TF, taughtParts } from './greekTaught';
-import { S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
+import { lineId, type Single, S, choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from './kit';
 
 const unit = (n: number) => `5486/${n}`;
 const lower = (s: string) => s.toLocaleLowerCase('el');
@@ -53,10 +53,10 @@ export function verbPlace(v: Verb, t: Tense, voice: Voice): string {
 
 /* ---------- Forms ---------- */
 
-export interface Field { at: string; ask: string; want: string[] }
+export interface Field { /** Of a form asked in one text only; the others are known by their point of grammar. */ id?: string; at: string; ask: string; want: string[] }
 export const forms = (ask: string, marks: number, fields: Field[]): Made => ({
   item: { at: fields.map((f) => f.at), marks, ask, kind: 'words', fields: fields.map((f) => f.ask), greek: true },
-  key: { k: 'words', want: fields.map((f) => f.want), greek: true }, answer: '',
+  key: { k: 'words', want: fields.map((f) => f.want), greek: true }, answer: '', from: [...new Set(fields.map((f) => f.id ?? `forms-${f.at}`))],
 });
 const VOICE = (v: Verb, t: Tense, voice: Voice): string => (v.dep || v.actOnly || (v.futMid && t === 'fut' && voice === 'act') ? '' : ` ${voice === 'act' ? 'ενεργητικής φωνής' : v.noMid ? VOICES.pass : t === 'pres' || t === 'impf' || t === 'perf' || t === 'plup' ? 'μέσης φωνής' : VOICES[voice]}`);
 /** Compounds of the texts that are asked about as the simple verb. */
@@ -142,21 +142,22 @@ const drill = (at: string): Maker => ({ id: `greek-forms-${at}`, marks: 5, at: [
 /* ---------- The unseen text ---------- */
 
 const reading = (p: Passage) => ({ stem: p.intro, reading: { source: p.source, text: p.text } });
-const translation = (p: Passage): Made => written({ at: 'greek/text', marks: 20, ask: 'Να μεταφράσετε το κείμενο στη νέα ελληνική.', criteria: p.translation.map(([g, ours, m]) => [`«${g}» — ${ours}`, m]), how: 'Η μετάφραση είναι δική μας και ενδεικτική: μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.' });
-const meaning = (p: Passage): Made => written({ at: 'greek/text', marks: 10, ask: p.meaning.map((m, i) => `${'αβ'[i]}) ${m.ask}`).join(' '), criteria: p.meaning.flatMap((m, i) => m.points.map(([t, n]): [string, number] => [`${'αβ'[i]}) ${t}`, n])) });
+const translation = (p: Passage): Made => written({ id: `translate-${p.id}`, at: 'greek/text', marks: 20, ask: 'Να μεταφράσετε το κείμενο στη νέα ελληνική.', criteria: p.translation.map(([g, ours, m]) => [`«${g}» — ${ours}`, m]), how: 'Η μετάφραση είναι δική μας και ενδεικτική: μετρά κάθε απόδοση που σέβεται το νόημα και τη σύνταξη.' });
+const meaning = (p: Passage): Made => written({ id: `meaning-${p.id}`, at: 'greek/text', marks: 10, ask: p.meaning.map((m, i) => `${'αβ'[i]}) ${m.ask}`).join(' '), criteria: p.meaning.flatMap((m, i) => m.points.map(([t, n]): [string, number] => [`${'αβ'[i]}) ${t}`, n])) });
+const ofPassage = (p: Passage, x: GreekRole): string => lineId(`role-${p.id}`, x.w, x.role);
 /** Six words of the text and what each is; no two alike. */
 function roles(r: Rand, p: Passage, marks: number): Made {
   const picked: GreekRole[] = [];
   for (const x of r.mix(p.roles)) if (picked.length < 6 && !picked.some((y) => y.role === x.role)) picked.push(x);
   const extra = r.mix(p.roles.filter((x) => !picked.includes(x)).flatMap((x) => x.not)).filter((n, i, a) => a.indexOf(n) === i && !picked.some((x) => x.role === n || x.not.includes(n))).slice(0, 1);
-  const m = match(r, { at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με τη συντακτική της λειτουργία. Αν υπάρχει λειτουργία που περισσεύει, την αφήνετε.', pairs: picked.map((x) => [`«${x.w}»`, x.role]), extra, how: picked.map((x) => `${x.w}: ${x.how}`).join(' ') });
+  const m = match(r, { id: picked.map((x) => ofPassage(p, x)), at: '', marks, ask: 'Να αντιστοιχίσετε κάθε λέξη του κειμένου με τη συντακτική της λειτουργία. Αν υπάρχει λειτουργία που περισσεύει, την αφήνετε.', pairs: picked.map((x) => [`«${x.w}»`, x.role]), extra, how: picked.map((x) => `${x.w}: ${x.how}`).join(' ') });
   return { ...m, item: { ...m.item, at: picked.map((x) => x.at) } };
 }
 const partG = (p: Passage): Maker => ({
   id: `greek-G-${p.id}`, marks: 50, at: [...new Set(['greek/text', ...p.forms.map((f) => askForm(f).at), ...p.roles.map((x) => x.at), ...p.claims.map((x) => x.at)])],
   make: (r) => ({
     ...reading(p),
-    items: [translation(p), meaning(p), forms(`Για κάθε λέξη του κειμένου να γράψετε τον τύπο που ζητείται, με τα πνεύματα και τους τόνους του.`, 10, r.mix(p.forms).slice(0, 10).map(askForm)), roles(r, p, 6), { ...truth(r, p.claims.map((x) => S(x.at, x.right, x.text, x.why)), 4, 4, 'Να χαρακτηρίσετε τις προτάσεις για τη σύνταξη του κειμένου ως Σωστές ή Λανθασμένες.'), tied: true }],
+    items: [translation(p), meaning(p), forms(`Για κάθε λέξη του κειμένου να γράψετε τον τύπο που ζητείται, με τα πνεύματα και τους τόνους του.`, 10, r.mix(p.forms).slice(0, 10).map((f) => ({ ...askForm(f), id: `form-${p.id}-${f.w}` }))), roles(r, p, 6), { ...truth(r, p.claims.map((x) => S(x.at, x.right, x.text, x.why)), 4, 4, 'Να χαρακτηρίσετε τις προτάσεις για τη σύνταξη του κειμένου ως Σωστές ή Λανθασμένες.'), tied: true }],
   }),
 });
 
@@ -169,7 +170,7 @@ export function sentenceOf(p: Passage, w: string): string | null {
   // «τοῖς δὲ βουλομένοις»: a small word may stand between.
   return all.find((s) => ` ${words(s).join(' ')} `.includes(` ${key} `)) ?? all.find((s) => words(s).includes(key.split(' ').pop()!)) ?? null;
 }
-const inText: GreekRole[] = PASSAGES.flatMap((p) => p.roles.flatMap((x) => { const s = x.s ?? sentenceOf(p, x.w); return s ? [{ ...x, s: `${s} (${p.source})` }] : []; }));
+const inText: GreekRole[] = PASSAGES.flatMap((p) => p.roles.flatMap((x) => { const s = x.s ?? sentenceOf(p, x.w); return s ? [{ ...x, id: ofPassage(p, x), s: `${s} (${p.source})` }] : []; }));
 
 const X = (at: string, s: string, w: string, role: string, not: [string, string, string], how: string): GreekRole => ({ at, s, w, role, not, how });
 const OWN: GreekRole[] = [
@@ -186,7 +187,8 @@ const OWN: GreekRole[] = [
   X(unit(2), 'Ὁ ἰατρὸς τὸν νεανίαν ἀδελφὸν νομίζει.', 'ἀδελφόν', 'κατηγορούμενο του αντικειμένου', ['άμεσο αντικείμενο', 'έμμεσο αντικείμενο', 'παράθεση'], 'Θεωρεί τον νέο τι; αδελφό.'),
   X(unit(2), 'Οἱ σύμμαχοι τῶν πολεμίων ἐκράτησαν.', 'τῶν πολεμίων', 'άμεσο αντικείμενο σε γενική (το ρήμα είναι μονόπτωτο)', ['γενική κτητική στο σύμμαχοι', 'έμμεσο αντικείμενο', 'γενική της αιτίας'], 'κρατῶ τινος: νικώ κάποιον.'),
 ];
-const roleChoice = (r: Rand, x: GreekRole): Made => choice(r, { at: x.at, marks: 2, ask: `«${x.s}» Τι είναι συντακτικά το «${x.w}»;`, options: [x.role, ...x.not], how: x.how });
+const roleIdOf = (x: GreekRole): string => x.id ?? lineId('role', x.s!, x.w);
+const roleChoice = (r: Rand, x: GreekRole): Made => choice(r, { id: roleIdOf(x), at: x.at, marks: 2, ask: `«${x.s}» Τι είναι συντακτικά το «${x.w}»;`, options: [x.role, ...x.not], how: x.how });
 
 /** Kinds of clause and of condition, asked about one sentence each. */
 interface Kind { at: string; s: string; ask: string; right: string; how: string }
@@ -213,14 +215,13 @@ const DIRECT: Array<{ s: string; options: [string, string, string, string]; how:
 ];
 function kindChoice(r: Rand, k: Kind): Made {
   const all = k.ask === CLAUSE_ASK ? CLAUSES : CONDITIONS;
-  return choice(r, { at: k.at, marks: 2, ask: `«${k.s.replace(/ \([^)]*\)$/, '')}»${/\(([^)]*)\)$/.exec(k.s) ? ` (${/\(([^)]*)\)$/.exec(k.s)![1]})` : ''} ${k.ask}`, options: [k.right, ...r.mix(all.filter((x) => x !== k.right)).slice(0, 3)], how: k.how });
+  return choice(r, { id: lineId('kind', k.s), at: k.at, marks: 2, ask: `«${k.s.replace(/ \([^)]*\)$/, '')}»${/\(([^)]*)\)$/.exec(k.s) ? ` (${/\(([^)]*)\)$/.exec(k.s)![1]})` : ''} ${k.ask}`, options: [k.right, ...r.mix(all.filter((x) => x !== k.right)).slice(0, 3)], how: k.how });
 }
-type Single = { at: string; make: (r: Rand) => MadeQuestion };
 export const GREEK_SINGLES: Single[] = [
   ...TAUGHT_SINGLES,
-  ...[...OWN, ...inText].map((x): Single => ({ at: x.at, make: (r) => ({ items: [roleChoice(r, x)] }) })),
-  ...KINDS.map((k): Single => ({ at: k.at, make: (r) => ({ items: [kindChoice(r, k)] }) })),
-  ...DIRECT.map((d): Single => ({ at: unit(15), make: (r) => ({ items: [choice(r, { at: unit(15), marks: 2, ask: `«${d.s}» ${DIRECT_ASK}`, options: d.options, how: d.how })] }) })),
+  ...[...OWN, ...inText].map((x): Single => ({ id: roleIdOf(x), at: x.at, make: (r) => ({ items: [roleChoice(r, x)] }) })),
+  ...KINDS.map((k): Single => ({ id: lineId('kind', k.s), at: k.at, make: (r) => ({ items: [kindChoice(r, k)] }) })),
+  ...DIRECT.map((d): Single => ({ id: lineId('direct', d.s), at: unit(15), make: (r) => ({ items: [choice(r, { id: lineId('direct', d.s), at: unit(15), marks: 2, ask: `«${d.s}» ${DIRECT_ASK}`, options: d.options, how: d.how })] }) })),
 ];
 export const GREEK_EXERCISES: Maker[] = [...TAUGHT_EXERCISES, ...Object.keys(GREEK_FORMS).map(drill), { id: 'greek-text', marks: 30, at: ['greek/text'], count: PASSAGES.length, make: (r) => { const p = r.pick(PASSAGES); return { ...reading(p), items: [translation(p), meaning(p)] }; } }];
 export const GREEK_ROLE_COUNT = inText.length;

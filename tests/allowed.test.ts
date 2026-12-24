@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { gate } from '../server/exam/allowed';
-import { EXAM_BANKS, examParts, isScope, makePaper, makeWork, type ExamPaperMade } from '../server/exam/paper';
+import { Rand } from '../server/exam/kit';
+import { EXAM_BANKS, exercisesOf, examParts, isScope, makePaper, makeWork, type ExamPaperMade } from '../server/exam/paper';
 import { printOf } from '../server/exam/print';
 import { exampleOf, reviewDesk, type Desk } from '../server/exam/reviewDesk';
 import { approvedIn, readByTeachers } from '../server/exam/reviewRoutes';
@@ -16,6 +17,9 @@ const open = () => {
   return { store, g: gate(store, async (id) => new Set((await approvedIn(store, id)).keys())), of: (id: string) => store.create(id, 'Χ')! };
 };
 const asks = (p: ExamPaperMade | null) => p?.view.questions.flatMap((q) => q.items.map((i) => i.ask)) ?? [];
+/** What a question says that others do not: its words, or its blanks when many share the same words. */
+const saysOf = (i: { ask: string; fields?: string[] }) => (i.fields && i.fields.length > 1 || / /.test(i.fields?.[0] ?? '') ? i.fields!.map((f) => `${i.ask} ${f}`) : [i.ask]);
+const says = (p: ExamPaperMade | null) => p?.view.questions.flatMap((q) => q.items.flatMap(saysOf)) ?? [];
 const lines = (p: ExamPaperMade | null) => p?.view.questions.flatMap((q) => q.items.flatMap((i) => i.statements ?? [])) ?? [];
 const scopes = (id: string) => (isScope(id, 'full') ? ['full'] : examParts(id));
 
@@ -41,22 +45,22 @@ test('a statement called wrong is in no paper, practice or group work, and comes
 });
 
 /** Words long enough to belong to one question. */
-const own = (desk: Desk, id: string): string[] => { const e = desk.questions.get(id)!; return [...new Set(e.seeds.slice(0, 6).flatMap((n) => exampleOf(e, n).items.flatMap((m) => (m.item.kind === 'match' || m.item.kind === 'truth' ? [] : [m.item.ask]))))].filter((a) => a.length > 60); };
+const own = (desk: Desk, id: string): string[] => { const e = desk.questions.get(id)!; return [...new Set(e.seeds.slice(0, 6).flatMap((n) => exampleOf(e, n).items.flatMap((m) => (m.item.kind === 'match' || m.item.kind === 'truth' ? [] : saysOf(m.item)))))].filter((a) => a.length > 60); };
 
 for (const half of [0, 1]) test(`a question called wrong is found inside a whole paper too (${half + 1} of 2)`, async () => {
   let checked = 0;
   for (const id of Object.keys(EXAM_BANKS).filter((_, i) => i % 2 === half)) {
     const { store, g, of } = open();
     const desk = await reviewDesk(id);
-    const at = scopes(id), before = Array.from({ length: 8 }, (_, i) => at.flatMap((s) => asks(makePaper(id, i + 1, s)))).flat();
+    const at = scopes(id), before = Array.from({ length: 8 }, (_, i) => at.flatMap((s) => says(makePaper(id, i + 1, s)))).flat();
     // Those that would be in these papers.
     const some = [...desk.questions.values()].filter((e) => !e.whole && own(desk, e.id).some((a) => before.includes(a))).slice(0, 5);
     if (!some.length) continue;
     const me = of(id);
     for (const e of some) store.mark(me, e.id, fix);
     const rule = await g.given(id), gone = new Set(some.flatMap((e) => own(desk, e.id)));
-    for (let seed = 1; seed <= 8; seed++) for (const s of at) for (const a of asks(makePaper(id, seed, s, rule))) assert.ok(!gone.has(a), `${id} ${seed}: ${a.slice(0, 80)}`);
-    for (const e of some) if (!e.ref.startsWith('paper:')) for (let seed = 1; seed <= 8; seed++) for (const a of asks(makePaper(id, seed, e.ref, rule))) assert.ok(!gone.has(a), `${id} ${e.ref}: ${a.slice(0, 80)}`);
+    for (let seed = 1; seed <= 8; seed++) for (const s of at) for (const a of says(makePaper(id, seed, s, rule))) assert.ok(!gone.has(a), `${id} ${seed}: ${a.slice(0, 80)}`);
+    for (const e of some) if (!e.ref.startsWith('paper:')) for (let seed = 1; seed <= 8; seed++) for (const a of says(makePaper(id, seed, e.ref, rule))) assert.ok(!gone.has(a), `${id} ${e.ref}: ${a.slice(0, 80)}`);
     checked += some.length;
   }
   assert.ok(checked > 30, String(checked));
@@ -112,4 +116,48 @@ test('an approval stands for more than the examples on the page', async () => {
   const later: Desk = { ...desk, questions: new Map([[e.id, { ...e, make: (r) => { const q = e.make(r); return ++calls === 40 ? { ...q, items: q.items.map((m) => ({ ...m, answer: 'άλλο' })) } : q; } }]]) };
   let calls = 0;
   assert.notEqual(await printOf(later, e.id), print);
+});
+
+test('every part of a question says which of our questions it is from, by an id of its own', async () => {
+  let parts = 0;
+  for (const id of new Set(Object.keys(EXAM_BANKS))) {
+    const bank = EXAM_BANKS[id], alone = [...bank.singles, ...exercisesOf(bank)];
+    assert.equal(new Set(alone.map((s) => s.id)).size, alone.length, `${id}: an id is given twice`);
+    for (const m of [...alone, ...Object.values(bank.parts).flat()]) for (const n of [1, 2]) {
+      const r = new Rand(n * 8 + 3);
+      r.paper = n;
+      for (const x of m.make(r).items) { parts++; assert.ok(x.from?.length && x.from.every((f) => typeof f === 'string' && f && !/undefined|object/.test(f)), `${id} ${m.id}: ${x.item.ask.slice(0, 80)}`); }
+    }
+  }
+  assert.ok(parts > 5000, String(parts));
+});
+
+test('the same question has the same id alone and inside a whole paper', async () => {
+  for (const id of ['C-2355', 'C-2358', 'C-2086', 'C-2360', 'C-2064', 'A-2032', 'B-2056']) {
+    const bank = EXAM_BANKS[id], known = new Map<string, Set<string>>();
+    const add = (x: { item: { ask: string }; from?: string[] }) => { if (x.item.ask.length > 60) { const s = known.get(x.item.ask) ?? new Set(); x.from!.forEach((f) => s.add(f)); known.set(x.item.ask, s); } };
+    for (const m of [...bank.singles, ...exercisesOf(bank)]) for (let n = 1; n <= 12; n++) m.make(new Rand(n * 8 + 3)).items.forEach(add);
+    let met = 0;
+    for (const m of Object.values(bank.parts).flat()) for (let n = 1; n <= 12; n++) {
+      const r = new Rand(n * 8 + 3);
+      r.paper = n;
+      for (const x of m.make(r).items) { const same = known.get(x.item.ask); if (same && x.key.k !== 'truth' && x.key.k !== 'match') { met++; assert.ok(x.from!.some((f) => same.has(f)), `${id}: ${x.item.ask.slice(0, 80)}`); } }
+    }
+    assert.ok(met > 5, `${id}: ${met}`);
+  }
+});
+
+test('two questions with the same words are held back apart', async () => {
+  const { store, g, of } = open();
+  const id = 'B-5302', desk = await reviewDesk(id), same = new Map<string, string[]>();
+  for (const e of desk.questions.values()) if (!e.whole) { const a = exampleOf(e, e.seeds[0]).items[0].item; if (a.kind === 'words') same.set(a.ask, [...(same.get(a.ask) ?? []), e.id]); }
+  const [one, two] = [...same.values()].find((all) => all.length > 5)!;
+  store.mark(of(id), one, fix);
+  const rule = (await g.given(id))!, made = (q: string) => exampleOf(desk.questions.get(q)!, desk.questions.get(q)!.seeds[0]);
+  assert.equal(rule.question(desk.questions.get(one)!.make, made(one)), false);
+  assert.equal(rule.question(desk.questions.get(two)!.make, made(two)), true);
+});
+
+test('the ids stay on the server', () => {
+  for (const id of Object.keys(EXAM_BANKS)) for (const s of scopes(id)) assert.ok(!/"from":\[/.test(JSON.stringify(makePaper(id, 3, s))), id);
 });

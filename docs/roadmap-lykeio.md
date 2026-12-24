@@ -87,7 +87,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | Finding | Verdict | What happened |
 |---|---|---|
 | Starting a paper, homework, marks and approvals say «saved» before the cloud copy has them | True | Fixed: every one of them says whether the copy is there, and the page follows it |
-| A question a teacher called wrong is still given | True | Fixed: held back at once, in every paper |
+| A question a teacher called wrong is still given | True | Fixed: held back at once, in every paper. It is found by a permanent id on every part, no longer by how the question looks |
 | No way to give approved questions only | True | Fixed: an option for class papers |
 | An approval covers only the examples the teacher saw | True | Fixed: it is also tied to 60 further examples, the marker and the decision's titles |
 | A changed total is shared between sections by a rule, not by knowledge | True | Those marks are now shown as estimates |

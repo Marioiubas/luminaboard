@@ -1,9 +1,9 @@
 /** Θέματα 1 and 2 of the in-school papers in the sciences: five closed questions of 5 marks, and two questions of 12 and 13 marks where the choice has to be justified. */
-import { choice, match, truth, written, type Made, type MadeQuestion, type Maker, type Rand, type Statement } from '../kit';
+import { choice, match, truth, written, type Made, type Maker, type Rand, type Single, type Statement } from '../kit';
 
 /** The right option is written first. */
-export interface Closed { at: string; ask: string; options: string[]; how: string }
-export interface Pairs { at: string[]; ask: string; pairs: Array<[string, string]>; extra?: string[]; how?: string }
+export interface Closed { id: string; at: string; ask: string; options: string[]; how: string }
+export interface Pairs { id: string; at: string[]; ask: string; pairs: Array<[string, string]>; extra?: string[]; how?: string }
 /** The marks of the criteria add up to 8. */
 export interface Why { ask: string; options: string[]; how: string; criteria: Array<[string, number]> }
 export interface Reason { id: string; at: string; make: (r: Rand) => Why }
@@ -21,10 +21,10 @@ export const closedTheme = (id: string, choices: Closed[], matches: Pairs[], sta
 });
 
 const reasoned = (r: Rand, q: Reason, more: number): Made[] => {
-  const w = q.make(r);
+  const w = q.make(r), id = `why-${q.id}`;
   return [
-    choice(r, { at: q.at, marks: 4, ask: w.ask, options: w.options, how: w.how }),
-    { ...written({ at: q.at, marks: 8 + more, ask: 'Να αιτιολογήσετε την επιλογή σας.', criteria: w.criteria.map(([t, m], i) => [t, i === 0 ? m + more : m]), how: w.how }), tied: true },
+    choice(r, { id, at: q.at, marks: 4, ask: w.ask, options: w.options, how: w.how }),
+    { ...written({ id, at: q.at, marks: 8 + more, ask: 'Να αιτιολογήσετε την επιλογή σας.', criteria: w.criteria.map(([t, m], i) => [t, i === 0 ? m + more : m]), how: w.how }), tied: true },
   ];
 };
 /** Two questions from different chapters. `chapter`: the part of the reference that names it. */
@@ -38,8 +38,8 @@ export const reasonsTheme = (id: string, reasons: Reason[], chapter: (at: string
 });
 
 /** For practice on one section. */
-export const scienceSingles = (choices: Closed[], matches: Pairs[], reasons: Reason[]): Array<{ at: string; make: (r: Rand) => MadeQuestion }> => [
-  ...choices.map((q) => ({ at: q.at, make: (r: Rand) => ({ items: [closed(r, q)] }) })),
-  ...matches.map((q) => ({ at: q.at[0], make: (r: Rand) => ({ items: [pairs(r, q)] }) })),
-  ...reasons.map((q) => ({ at: q.at, make: (r: Rand) => ({ items: reasoned(r, q, 0) }) })),
+export const scienceSingles = (choices: Closed[], matches: Pairs[], reasons: Reason[]): Single[] => [
+  ...choices.map((q) => ({ id: q.id, at: q.at, make: (r: Rand) => ({ items: [closed(r, q)] }) })),
+  ...matches.map((q) => ({ id: q.id, at: q.at[0], make: (r: Rand) => ({ items: [pairs(r, q)] }) })),
+  ...reasons.map((q) => ({ id: `why-${q.id}`, at: q.at, make: (r: Rand) => ({ items: reasoned(r, q, 0) }) })),
 ];

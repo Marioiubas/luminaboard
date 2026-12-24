@@ -5,13 +5,12 @@
  * (`idOf`). Changing any of them gives it another id, so an approval never passes to words the
  * teacher has not seen. One that has new numbers each time is known by its first examples.
  */
-import { createHash } from 'node:crypto';
 import { setImmediate as pause } from 'node:timers/promises';
 import { examPlace } from '../../shared/exam/places';
 import { PAPER_REF, type ReviewExample, type ReviewQuestion, type ReviewSection, type ReviewStatement } from '../../shared/exam/review';
 import type { ExamItem } from '../../shared/exam/types';
 import { glossaKey } from '../lab/glossaJudge';
-import { Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
+import { idOf, statementId, Rand, nt, span, type Key, type Made, type MadeQuestion } from './kit';
 import { EXAM_BANKS, examSections, exercisesOf, inPractice, markPaper, oneQuestion } from './paper';
 
 export type Make = (r: Rand) => MadeQuestion;
@@ -24,7 +23,6 @@ const FIXED = 12;
 /** Work done at one go before others get their turn, in ms. */
 const TURN = 12;
 
-const idOf = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('base64url').slice(0, 16);
 /** The same whatever order its options are in. */
 const itemText = ({ item, key, answer, how, tied }: Made): unknown => {
   const { options, right, left, statements, ...rest } = item;
@@ -48,7 +46,7 @@ async function build(subjectId: string): Promise<Desk> {
   const put = (ref: string, id: string) => { const s = sections.get(ref); if (s) s.push(id); else sections.set(ref, [id]); };
   const desk: Desk = { subjectId, sections: [], statements: new Map(), questions: new Map() };
   for (const s of bank.statements) {
-    const id = idOf('s', s.at, s.text, s.right, s.why);
+    const id = statementId(s);
     if (!examPlace(subjectId, s.at) || desk.statements.has(id)) continue;
     desk.statements.set(id, { id, ref: s.at, text: s.text, right: s.right, why: s.why });
     put(s.at, id);
