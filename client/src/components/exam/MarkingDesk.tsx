@@ -8,6 +8,7 @@ import { ExamSheet } from './ExamSheet';
 import { isPaper } from './subjects';
 import { ItemResult, num } from './ExamMarks';
 import { MAIN, api } from './examApi';
+import { REMARKS_IN } from '@shared/exam/types';
 
 const totalOf = (m: Marking) => Math.round(Object.values(m.by).reduce((a, v) => a + v, 0) * 100) / 100;
 
@@ -88,7 +89,7 @@ export const MarkingDesk: React.FC<{ paperId: string; link?: string; headers?: R
       </div>
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-900">{error}</p>}
       <ExamSheet signs={[]} questions={desk.view.questions} paper={isPaper(desk.view.scope)} answers={s.answers} locked onAnswer={() => undefined} remarks={s.mine.remarks}
-        after={(item) => { const m = marks.get(item.id); const said = s.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={s.mine.remarks?.[item.id] ?? []} onChange={locked ? undefined : (rs) => void save(s, s.mine.by, false, { ...s.mine.remarks, [item.id]: rs })} ask={locked || desk.view.subjectId !== 'C-2074' ? undefined : () => ask(item.id)} askLabel={tr('Suggestions from Lumina')} />}<ItemResult m={m} all given={s.mine.by[item.id]} onGive={locked ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} /></>; }} />
+        after={(item) => { const m = marks.get(item.id); const said = s.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={s.mine.remarks?.[item.id] ?? []} onChange={locked ? undefined : (rs) => void save(s, s.mine.by, false, { ...s.mine.remarks, [item.id]: rs })} ask={locked || !REMARKS_IN.includes(desk.view.subjectId) ? undefined : () => ask(item.id)} askLabel={tr('Suggestions from Lumina')} />}<ItemResult m={m} all given={s.mine.by[item.id]} onGive={locked ? undefined : (v) => { const by = { ...s.mine.by }; if (v === null) delete by[item.id]; else by[item.id] = v; void save(s, by, false); }} /></>; }} />
     </div>
   );
 };

@@ -4,7 +4,7 @@ import { NATIONAL_EXAMS, SCHOOL_EXAMS, examFormOf, schoolPaperOf } from '@shared
 import { placeName, type ExamPlace } from '@shared/exam/places';
 import { addScores, sectionScores, totals } from '@shared/exam/scores';
 import type { Remark } from '@shared/exam/essay';
-import type { ExamPaperView, ExamResult } from '@shared/exam/types';
+import { REMARKS_IN, type ExamPaperView, type ExamResult } from '@shared/exam/types';
 import { getLang, t as tr } from '../../i18n';
 import { ExamSheet, answered, signsOf } from './ExamSheet';
 import { EssayRemarks } from './EssayText';
@@ -306,7 +306,7 @@ export const ExamPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             questions={sitting.paper.questions} paper={isPaper(sitting.paper.scope)} answers={sitting.answers} locked={Boolean(done) || over} signs={signsOf(sitting.paper.subjectId)}
             onAnswer={(id, v) => { const s = live.current!; if (!s.result) update({ ...s, answers: { ...s.answers, [id]: v } }); }}
             remarks={remarks}
-            after={done ? (item) => { const m = byId.get(item.id); const said = sitting.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={remarks[item.id] ?? []} ask={sitting.paper.subjectId === 'C-2074' && !remarks[item.id] ? () => askRemarks(item.id, said) : undefined} askLabel={tr('Remarks from Lumina')} />}<ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} /></>; } : undefined}
+            after={done ? (item) => { const m = byId.get(item.id); const said = sitting.answers[item.id]; return m && <>{item.typed && typeof said === 'string' && <EssayRemarks id={item.id} text={said} remarks={remarks[item.id] ?? []} ask={REMARKS_IN.includes(sitting.paper.subjectId) && !remarks[item.id] ? () => askRemarks(item.id, said) : undefined} askLabel={tr('Remarks from Lumina')} />}<ItemResult m={m} given={hand[item.id]} onGive={(v) => { const s = live.current!; const next = { ...s.hand }; if (v === null) delete next[item.id]; else next[item.id] = v; update({ ...s, hand: next }); }} /></>; } : undefined}
           />
         )}
         {sitting && !done && <button type="button" onClick={() => (over ? void handIn() : (setAsking(true), window.scrollTo({ top: 0, behavior: 'smooth' })))} disabled={busy} className={`${MAIN} w-full sm:w-auto print:hidden`}><Send className="h-4 w-4" />{tr('Hand in')}</button>}

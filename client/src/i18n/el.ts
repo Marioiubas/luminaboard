@@ -4293,6 +4293,7 @@ export const el: Record<string, string> = {
   'Go back to': 'Να ξαναδείτε',
   'Kept only in this browser.': 'Μένουν μόνο σε αυτόν τον περιηγητή.',
   'Exam inside the school, {n} minutes. The ministry’s question bank gives parts {bank}; the teachers of the class set the rest.': 'Ενδοσχολική εξέταση, {n} λεπτά. Τα Θέματα {bank} κληρώνονται από την Τράπεζα Θεμάτων· τα υπόλοιπα τα βάζουν οι διδάσκοντες.',
+  'The literary texts were compared with Greek Wikisource and, for Cavafy, with a second edition on the web. The other texts are our own, and the people in them are made up. The questions and the marking points are our own.': 'Τα λογοτεχνικά κείμενα συγκρίθηκαν με την ελληνική Βικιθήκη και, του Καβάφη, με μια δεύτερη έκδοση στο διαδίκτυο. Τα άλλα κείμενα είναι δικά μας και τα πρόσωπά τους φανταστικά. Οι ερωτήσεις και τα σημεία της βαθμολόγησης είναι δικά μας.',
   'From the ministry’s question bank.': 'Από την Τράπεζα Θεμάτων.',
   'Partly from the ministry’s question bank: {items}.': 'Εν μέρει από την Τράπεζα Θεμάτων: {items}.',
   'Set by the teachers of the class.': 'Το βάζουν οι διδάσκοντες.',

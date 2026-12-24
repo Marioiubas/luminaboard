@@ -327,6 +327,19 @@ const GREEK_B: typeof GREEK_A = {
   rules: ['Τα γραμματικά και συντακτικά φαινόμενα που περιλαμβάνονται στην εξεταστέα ύλη του μαθήματος της Αρχαίας Ελληνικής Γλώσσας και Γραμματείας της Α΄ τάξης Ημερήσιου και Εσπερινού Γενικού Λυκείου.', 'Αδίδακτο κείμενο: γραμματική και συντακτικό', '2374', 'Αδίδακτο κείμενο'],
 };
 export const GREEK_B_ORDER: string[] = Object.keys(GREEK_B).map((k) => `greekB/${k}`);
+/** Νεοελληνική Β΄: the decision names eight themes and no book; the school book has them in two of its chapters. */
+const LANGUAGE_B: typeof GREEK_A = {
+  information: ['Πληροφόρηση', 'Πληροφόρηση', '2376', 'Η είδηση'],
+  journalism: ['Δημοσιογραφία', 'Δημοσιογραφία', '2376', 'Η είδηση'],
+  press: ['Τύπος', 'Τύπος', '2376', 'Η είδηση'],
+  media: ['ΜΜΕ', 'ΜΜΕ', '2376', 'Η είδηση'],
+  work: ['Εργασία', 'Εργασία', '2376', 'Βιογραφικά είδη'],
+  career: ['Επιλογή επαγγέλματος', 'Επιλογή επαγγέλματος', '2376', 'Βιογραφικά είδη'],
+  stereotypes: ['Στερεοτυπικές αντιλήψεις', 'Στερεοτυπικές αντιλήψεις', '2376', 'Βιογραφικά είδη'],
+  racism: ['Φυλετικός και κοινωνικός ρατσισμός', 'Φυλετικός και κοινωνικός ρατσισμός', '2376', 'Βιογραφικά είδη'],
+};
+export const LANGUAGE_B_ORDER: string[] = Object.keys(LANGUAGE_B).map((k) => `languageB/${k}`);
+const NAMED: Record<string, typeof GREEK_A> = { greekA: GREEK_A, greekB: GREEK_B, languageB: LANGUAGE_B };
 /** Whether a part of the decision is the one a place names: a chapter by its number, or words of its heading. */
 export const isWithin = (p: { chapter?: string; heading: string }, within: string): boolean => !!p.chapter?.startsWith(`${within} :`) || p.heading.includes(`${within}:`);
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
@@ -370,8 +383,8 @@ function find(subjectId: string, ref: string): Found | null {
     const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === book && b.parts.some((p) => (!within || isWithin(p, within)) && p.lines.includes(line))));
     return named ? { line, within, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
-  if (bookId === 'greekA' || bookId === 'greekB') {
-    const lines = bookId === 'greekA' ? GREEK_A : GREEK_B;
+  if (Object.hasOwn(NAMED, bookId)) {
+    const lines = NAMED[bookId];
     if (!Object.hasOwn(lines, section ?? '')) return null;
     const [line, title, book, chapterTitle, within] = lines[section];
     const named = entriesOf(subjectId).some((e) => e.books.some((b) => (b.id === book || b.id.startsWith('none:')) && b.parts.some((p) => (!within || isWithin(p, within)) && (p.lines.includes(line) || (p.whole && p.heading === line)))));

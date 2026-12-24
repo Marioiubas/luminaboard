@@ -36,6 +36,7 @@ const checkedByUs = (id: string): string => ({
   'A-2024': tr('The ancient texts are genuine, in our own modern Greek. The facts were compared with the school book. The questions are our own.'),
   'B-2044': tr('The historical texts are genuine, in our own modern Greek, some through an English translation. The facts were compared with the school book. The questions are our own.'),
   'C-2068': tr('The historical texts are genuine, in our own modern Greek, some through an English translation. The facts were compared with the school book. The questions are our own.'),
+  'B-2053': tr('The literary texts were compared with Greek Wikisource and, for Cavafy, with a second edition on the web. The other texts are our own, and the people in them are made up. The questions and the marking points are our own.'),
   'B-2039': tr('The speech is read from the original, as the school book prints it. The parallel texts are put in modern Greek by us, and the unseen passages are short pieces of Attic prose. The forms come from rules. The questions are our own, and were compared with the school book.'),
   'A-2019': tr('The passages are read from the original, as the school book prints them. The forms come from rules. The translations, the renderings and the questions are our own, and were compared with the school book.'),
   'B-5302': tr('The forms come from rules. The lessons are not shown here: students open their book. What we say about them was compared with the school book. The questions are our own.'),

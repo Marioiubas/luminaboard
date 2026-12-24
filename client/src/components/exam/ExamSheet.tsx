@@ -13,7 +13,7 @@ import { LineChart } from './LineChart';
 
 /** Signs the answers of a subject need and a keyboard hides. */
 export const signsOf = (subjectId: string): string[] =>
-  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039'].includes(subjectId) ? [] : ['C-2360', 'C-2359', 'A-2032', 'B-2056', 'A-2033'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
+  ['C-2086', 'C-2079', 'C-2064', 'C-2073', 'C-2062', 'C-2074', 'C-2069', 'B-2040', 'A-2024', 'B-2044', 'C-2068', 'B-5302', 'A-2019', 'B-2039', 'B-2053'].includes(subjectId) ? [] : ['C-2360', 'C-2359', 'A-2032', 'B-2056', 'A-2033'].includes(subjectId) ? ['·10^', '-'] : ['√', 'π', '^', 'e'];
 export const LETTERS = 'αβγδεζηθικλμ';
 const marksName = (n: number) => tn(n, '1 mark', '{n} marks');
 const TEXT = 'h-10 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-50';
@@ -187,10 +187,11 @@ const Reading: React.FC<{ reading: ExamReading; before?: string }> = ({ reading:
       {r.title && <p className="mb-2 text-base font-bold" lang="el">{r.title}</p>}
       {r.kind === 'prose' ? (
         <blockquote lang="el" className="space-y-2.5 text-[15px] leading-7 text-slate-900">
-          {r.text.split('\n\n').map((p, i) => <p key={i} className="flex gap-3"><span className="w-4 flex-shrink-0 text-right text-xs leading-7 text-slate-500">{i + 1}</span><span className="min-w-0 flex-1">{p}</span></p>)}
+          {r.text.split('\n\n').map((p, i) => <p key={i} className="flex gap-3"><span className="w-4 flex-shrink-0 text-right text-xs leading-7 text-slate-500">{i + 1}</span><span className="min-w-0 flex-1 whitespace-pre-line">{p}</span></p>)}
         </blockquote>
       ) : r.kind === 'verse' ? <blockquote lang="el" className="whitespace-pre-line text-[15px] leading-7 text-slate-900">{r.text}</blockquote>
         : <blockquote lang="grc" className="font-serif text-[17px] leading-8 text-slate-900">{r.text}</blockquote>}
+      {r.note && <p lang="el" className="mt-3 border-t border-slate-200 pt-2 text-sm leading-6 text-slate-700" data-note>{r.note}</p>}
       <figcaption className="mt-2 text-right text-xs text-slate-600">{r.source}</figcaption>
     </figure>
   );

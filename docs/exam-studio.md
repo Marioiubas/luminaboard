@@ -34,8 +34,8 @@ The decision only sets two groups of 50; the split follows the papers of 2025 an
 ## Exams inside the school
 
 `shared/curriculum/schoolExams.json` holds the form of each paper of Α΄, Β΄ and Γ΄ Λυκείου that is not national: ΥΑ 102474/Δ2/2021 as
-changed by 104182/Δ2/2022, two hours, four Θέματα of 25. Two of them (`bank`) are drawn from the ministry's question bank; the
-teachers of the class set the rest. `examFormOf(id)` gives the form of any subject, national or not. Αρχαία, Λατινικά and Νεοελληνική are not in the file yet.
+changed by 104182/Δ2/2022, two hours, four Θέματα of 25; the language papers have forms of their own, and Νεοελληνική lasts three hours. Two of them (`bank`) are drawn from the ministry's question bank; the
+teachers of the class set the rest. `examFormOf(id)` gives the form of any subject, national or not. Νεοελληνική Α΄ is not in the file yet.
 
 | Subject | Questions |
 |---|---|
@@ -52,7 +52,8 @@ teachers of the class set the rest. `examFormOf(id)` gives the form of any subje
 | Λατινικά Β΄ | `server/exam/school/latinB.ts` (lessons I–XV in `latinBLessons.ts`, the 49 set phrases in `latinPhrases.ts`), on the rules of the Γ΄ subject: all 55 lines. The decision names the fifteen lessons in one line; each lesson has its own section here. The numbering of the paper, 1 to 4, is ours: the decision lists the questions without numbers. The texts of the lessons are not shown. `tests/latinB.test.ts` |
 | Αρχαία Α΄ | `server/exam/school/greekA.ts` (eleven excerpts of the eight passages read in the original, in `greekATexts.ts`; the six read in translation, and the two historians, in `greekAClaims.ts`): all 42 lines. The four parts of a paper are on one passage. The passages read in translation are shown only as a few lines in our own words. `tests/greekA.test.ts` |
 | Αρχαία Προσανατολισμού Β΄ | `server/exam/school/greekB.ts` (For Mantitheus in eight excerpts, each with a parallel text, in `greekBTexts.ts`; the introduction in `greekBClaims.ts`): all 12 lines. A paper has two parts of 50, as in the decision. The unseen passages are nine of those of Γ΄, with more text where they were short, and only the grammar and syntax of Α΄. `tests/greekB.test.ts` |
-| the other 2 | none yet; the coverage page says so |
+| Νεοελληνική Β΄ | `server/exam/school/languageB.ts`, on the form that Α΄ and Β΄ share (`languageSchool.ts`): all eight themes. Each theme has a text of our own (`languageBTexts.ts`) and a literary text by a writer who died more than seventy years ago (`languageBLiterary.ts`). Parts 1 and 2 of a paper are on one text, 3 and 4 on another, so there are 64 papers. All but 10 marks are for a person; Lumina may write remarks, as in Γ΄. `tests/languageB.test.ts` |
+| Νεοελληνική Α΄ | none yet; the coverage page says so |
 
 - `theme1.ts` makes Θέμα 1: five true or false (10) and the proof of one proposition of the book (15), never a statement from the section of the proof.
 - The questions are our own. Those of the ministry's bank may not be used commercially without permission: don't copy them.
