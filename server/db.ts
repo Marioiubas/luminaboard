@@ -6,6 +6,7 @@ import { CloudSync } from './cloudSync';
 import { homeworkPseudonyms } from './retention';
 import { CLASS_EXAM_SCHEMA } from './exam/classStore';
 import { REVIEW_SCHEMA } from './exam/reviewStore';
+import { PILOT_SCHEMA } from './pilot/store';
 import { RECEIPTS_SCHEMA } from './receipts';
 import { LIBRARY_SCHEMA } from './library';
 import { ORG_SCHEMA } from './orgs';
@@ -217,6 +218,7 @@ class LuminaDatabase {
     this.db.exec(MEMBERS_SCHEMA);
     this.db.exec(CLASS_EXAM_SCHEMA);
     this.db.exec(REVIEW_SCHEMA);
+    this.db.exec(PILOT_SCHEMA);
     this.db.exec(RECEIPTS_SCHEMA);
     this.db.exec(LIBRARY_SCHEMA);
 

@@ -147,6 +147,7 @@ export const CoveragePage: React.FC<{ id?: string; onBack: () => void }> = ({ id
               {school.map((s) => <Subject key={`${s.id}${s.name}`} s={s} gaps={gaps} open={s.id === id} />)}
             </section>
             <p className="text-sm"><a href="/?view=review" data-invite-link className="font-semibold text-indigo-700 hover:underline">{tr('For the owner of the site: invite teachers to read the questions')}</a></p>
+            <p className="text-sm"><a href="/?view=pilot" data-pilot-link className="font-semibold text-indigo-700 hover:underline">{tr('For the owner of the site: trial in schools')}</a></p>
           </>
         )}
       </main>

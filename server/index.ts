@@ -75,6 +75,8 @@ import { proposeGroups } from './groups';
 import { examRoutes } from './exam/routes';
 import { approvedIn, readByTeachers, reviewRoutes } from './exam/reviewRoutes';
 import { lessonRoutes } from './lessons/routes';
+import { pilotRoutes } from './pilot/routes';
+import { PilotStore } from './pilot/store';
 import { beautifyBoardSelection } from './ai/beautifierEngine';
 import { clusterStickyNotes } from './ai/clusterEngine';
 import { COPILOT_MODES, runTeachingCopilot } from './ai/copilotEngine';
@@ -457,6 +459,7 @@ libraryRoutes(app, {
 const receipts = new Receipts({ whenUploaded: (ms) => cloudSync.whenUploaded(ms), latest: (table, ...pk) => cloudSync.latest(table, ...pk), takingOver: () => cloudSync.takingOver() }, luminaDb.rawHandle());
 receiptRoutes(app, receipts);
 reviewRoutes(app, { store: reviewStore, sameSecret, shareTokenFrom, receipts });
+pilotRoutes(app, { store: new PilotStore(luminaDb.rawHandle()), receipts, isRoomTeacher });
 lessonRoutes(app, { isRoomTeacher, approved: (subjectId) => approvedIn(reviewStore, subjectId), begun: () => reviewStore.subjectsRead() });
 examRoutes(app, {
   store: classExams,
