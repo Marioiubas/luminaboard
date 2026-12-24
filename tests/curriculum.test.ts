@@ -103,16 +103,18 @@ test('the papers inside the school: 100 marks, their time, and which parts come 
   assert.equal(new Set(ids).size, ids.length);
   for (const p of SCHOOL_EXAMS.subjects) {
     assert.equal(p.parts.reduce((n, x) => n + x.marks, 0), 100, p.name);
-    assert.deepEqual(p.parts.map((x) => x.id), ['1', '2', '3', '4'], p.name);
+    // Αρχαία Προσανατολισμού Β΄ has two parts of 50, and the bank gives questions of both.
+    const two = p.subjects.includes('B-2039');
+    assert.deepEqual(p.parts.map((x) => x.id), two ? ['1', '2'] : ['1', '2', '3', '4'], p.name);
     assert.equal(p.minutes, 120, p.name);
-    assert.ok(p.bank.length === 2 && p.bank.every((b) => p.parts.some((x) => x.id === b)), p.name);
+    assert.ok(two ? p.bank.every((b) => p.parts.some((x) => x.items.includes(`${b} `))) : p.bank.length === 2 && p.bank.every((b) => p.parts.some((x) => x.id === b)), p.name);
     for (const id of p.subjects) assert.ok(SYLLABUS.entries.some((e) => decisionOf(e).exam === 'school' && e.subjects.includes(id)), `${p.name} ${id}`);
   }
   for (const s of [SCHOOL_EXAMS.form, SCHOOL_EXAMS.amended, SCHOOL_EXAMS.duration, SCHOOL_EXAMS.guidance]) assert.match(s.url, /^https:/);
   assert.equal(examFormOf('A-2032')!.exam, 'school');
   assert.equal(examFormOf('C-2355')!.exam, 'national');
   assert.equal(examFormOf('C-2355')!.minutes, 180);
-  assert.equal(examPaperOf('B-2039'), undefined, 'its form is not in yet');
+  assert.equal(examPaperOf('B-2053'), undefined, 'its form is not in yet');
 });
 
 test('two markers, and a third when they are more than 12 apart', () => {

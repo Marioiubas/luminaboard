@@ -97,7 +97,7 @@ export interface NationalExams {
 /** A paper of the exams inside the school. The teachers of the class set it on the day; there is no common date. */
 export interface SchoolPaper extends ExamPaper {
   minutes: number;
-  /** Parts drawn from the ministry's question bank (Τράπεζα Θεμάτων). The teachers set the rest. */
+  /** Parts drawn from the ministry's question bank (Τράπεζα Θεμάτων), or questions of a part, as «1iv». The teachers set the rest. */
   bank: string[];
 }
 export interface SchoolExams {

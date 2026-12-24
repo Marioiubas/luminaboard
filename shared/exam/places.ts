@@ -311,6 +311,22 @@ const GREEK_A: Record<string, [line: string, title: string, bookId: string, chap
   's-conditions': ['Υποθετικοί λόγοι (εντοπισμός υπόθεσης - απόδοσης).', 'Υποθετικοί λόγοι', '2374', 'Συντακτικό'],
 };
 export const GREEK_A_ORDER: string[] = Object.keys(GREEK_A).map((k) => `greekA/${k}`);
+/** Αρχαία Προσανατολισμού Β΄, book 2397, and the unseen text. The introduction to the speech is named by its heading only. */
+const GREEK_B: typeof GREEK_A = {
+  natural: ['Α΄. Η φυσική ρητορεία', 'Η φυσική ρητορεία', '2397', 'Η Ρητορική στην Αρχαία Ελλάδα'],
+  birth: ['Β΄. Η γέννηση της συστηματικής ρητορείας', 'Η γέννηση της συστηματικής ρητορείας', '2397', 'Η Ρητορική στην Αρχαία Ελλάδα'],
+  sophists: ['Γ΄. Ρητορεία και σοφιστική', 'Ρητορεία και σοφιστική', '2397', 'Η Ρητορική στην Αρχαία Ελλάδα'],
+  kinds: ['Ε΄. Τα είδη του αττικού ρητορικού λόγου', 'Τα είδη του ρητορικού λόγου', '2397', 'Η Ρητορική στην Αρχαία Ελλάδα'],
+  parts: ['ΣΤ΄. Τα μέρη του ρητορικού λόγου', 'Τα μέρη του ρητορικού λόγου', '2397', 'Η Ρητορική στην Αρχαία Ελλάδα'],
+  life: ['Ο Βίος του Λυσία', 'Ο βίος του Λυσία', '2397', 'Λυσίας'],
+  work: ['Tο έργο του Λυσία', 'Το έργο του Λυσία', '2397', 'Λυσίας'],
+  worth: ['Η αξία του έργου', 'Η αξία του έργου του Λυσία', '2397', 'Λυσίας'],
+  intro: ['α) Εισαγωγή · 3. Λυσίου Υπέρ Μαντιθέου. Εισαγωγή.', 'Εισαγωγή στον λόγο Υπέρ Μαντιθέου', '2397', 'Λυσίας'],
+  speech: ['Ολόκληρος ο λόγος', 'Λυσίου Υπέρ Μαντιθέου, §§ 1–13 και 18–21', '2397', 'Λυσίας'],
+  unseen: ['Αδίδακτο πεζό κείμενο αρχαίων Ελλήνων συγγραφέων της αττικής διαλέκτου.', 'Αδίδακτο κείμενο: μετάφραση και κατανόηση', '2374', 'Αδίδακτο κείμενο'],
+  rules: ['Τα γραμματικά και συντακτικά φαινόμενα που περιλαμβάνονται στην εξεταστέα ύλη του μαθήματος της Αρχαίας Ελληνικής Γλώσσας και Γραμματείας της Α΄ τάξης Ημερήσιου και Εσπερινού Γενικού Λυκείου.', 'Αδίδακτο κείμενο: γραμματική και συντακτικό', '2374', 'Αδίδακτο κείμενο'],
+};
+export const GREEK_B_ORDER: string[] = Object.keys(GREEK_B).map((k) => `greekB/${k}`);
 /** Whether a part of the decision is the one a place names: a chapter by its number, or words of its heading. */
 export const isWithin = (p: { chapter?: string; heading: string }, within: string): boolean => !!p.chapter?.startsWith(`${within} :`) || p.heading.includes(`${within}:`);
 /** The official Latin grammar, for a link: the decision names a grammar without a book. */
@@ -354,10 +370,11 @@ function find(subjectId: string, ref: string): Found | null {
     const named = entriesOf(subjectId).some((e) => e.books.some((b) => b.id === book && b.parts.some((p) => (!within || isWithin(p, within)) && p.lines.includes(line))));
     return named ? { line, within, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
-  if (bookId === 'greekA') {
-    if (!Object.hasOwn(GREEK_A, section ?? '')) return null;
-    const [line, title, book, chapterTitle, within] = GREEK_A[section];
-    const named = entriesOf(subjectId).some((e) => e.books.some((b) => (b.id === book || b.id.startsWith('none:')) && b.parts.some((p) => (!within || isWithin(p, within)) && p.lines.includes(line))));
+  if (bookId === 'greekA' || bookId === 'greekB') {
+    const lines = bookId === 'greekA' ? GREEK_A : GREEK_B;
+    if (!Object.hasOwn(lines, section ?? '')) return null;
+    const [line, title, book, chapterTitle, within] = lines[section];
+    const named = entriesOf(subjectId).some((e) => e.books.some((b) => (b.id === book || b.id.startsWith('none:')) && b.parts.some((p) => (!within || isWithin(p, within)) && (p.lines.includes(line) || (p.whole && p.heading === line)))));
     return named ? { line, within, place: { ref, bookId: book, section: '', title, chapter: null, chapterTitle } } : null;
   }
   if (bookId === 'greek') return greekPlace(subjectId, ref, section ?? '');
