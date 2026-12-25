@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check as Tick, CircleAlert, CircleHelp, CircleX, CornerDownRight, Dot } from 'lucide-react';
 import type { StepCheck, StepLine } from '@shared/math/steps';
+import { outcome } from '@shared/math/evidence';
 import { getLang, t as tr } from '../../i18n';
 import { richTextToHtml } from '../../utils/latex';
 
@@ -36,29 +37,40 @@ const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; nam
   note: { icon: <Dot className="h-5 w-5 text-slate-300" />, row: '', name: () => tr('Note') },
 };
 
-export const verdictOf = (c: StepCheck): string =>
-  c.first !== null ? tr('First mistake: line {n}.', { n: c.first })
-    : c.lines.length < 2 ? tr('Write the solution under the exercise, one step on each line.')
-      : c.lines.some((l) => l.status === 'unsure') ? tr('No mistake found, but some lines could not be checked.')
-        : c.end === 'done' ? tr('Every step follows from the one before.')
-          : tr('Right so far. It is not finished yet.');
+export const verdictOf = (c: StepCheck): string => {
+  const o = outcome(c);
+  switch (o.is) {
+    case 'wrong': return tr('First mistake: line {n}.', { n: o.line! });
+    case 'care': return tr('Look at line {n} again: it may be wrong.', { n: o.line! });
+    case 'short': return tr('Write the solution under the exercise, one step on each line.');
+    case 'open': return tr('No mistake found, but some lines could not be checked.');
+    case 'done': return tr('Every step follows from the one before.');
+    default: return tr('Right so far. It is not finished yet.');
+  }
+};
+
+/** On new work about one right solution in ten has a line called a mistake (docs/tutor.md), so it is said. */
+export const CheckedByApp: React.FC = () => <p data-doubt className="text-xs text-slate-600">{tr('Look at that line yourself too: this check can be mistaken.')}</p>;
 
 /** Each line with what the check found. `hint` 1 says what went wrong, 2 also what should hold. */
 export const StepLines: React.FC<{ check: StepCheck; hint: number }> = ({ check, hint }) => (
-  <ol className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white" data-hint={hint}>
-    {check.lines.map((l, i) => (
-      <li key={i} data-line={l.line} data-status={l.status} className={`flex gap-2 px-2.5 py-2 ${LOOK[l.status].row}`}>
-        <span className="w-5 flex-shrink-0 pt-0.5 text-right text-xs tabular-nums text-slate-500">{l.line}</span>
-        <span className="flex h-6 w-5 flex-shrink-0 items-center justify-center" title={LOOK[l.status].name()}>{LOOK[l.status].icon}<span className="sr-only">{LOOK[l.status].name()}</span></span>
-        <div className="min-w-0 flex-1 space-y-1 text-slate-900">
-          <p className={`break-words font-mono text-sm ${l.status === 'note' ? 'text-slate-500' : ''}`}>{l.text}</p>
-          {l.say && <Say text={l.say} className="text-[13px] leading-snug text-slate-700" />}
-          {l.status === 'wrong' && l.slip && hint >= 1 && <Say text={l.slip} className="text-[13px] leading-snug text-slate-900" />}
-          {l.status === 'wrong' && l.right && hint >= 2 && <Say text={l.right} className="text-[13px] leading-snug text-slate-900" />}
-        </div>
-      </li>
-    ))}
-  </ol>
+  <>
+    <ol className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white" data-hint={hint}>
+      {check.lines.map((l, i) => (
+        <li key={i} data-line={l.line} data-status={l.status} className={`flex gap-2 px-2.5 py-2 ${LOOK[l.status].row}`}>
+          <span className="w-5 flex-shrink-0 pt-0.5 text-right text-xs tabular-nums text-slate-500">{l.line}</span>
+          <span className="flex h-6 w-5 flex-shrink-0 items-center justify-center" title={LOOK[l.status].name()}>{LOOK[l.status].icon}<span className="sr-only">{LOOK[l.status].name()}</span></span>
+          <div className="min-w-0 flex-1 space-y-1 text-slate-900">
+            <p className={`break-words font-mono text-sm ${l.status === 'note' ? 'text-slate-500' : ''}`}>{l.text}</p>
+            {l.say && <Say text={l.say} className="text-[13px] leading-snug text-slate-700" />}
+            {l.status === 'wrong' && l.slip && hint >= 1 && <Say text={l.slip} className="text-[13px] leading-snug text-slate-900" />}
+            {l.status === 'wrong' && l.right && hint >= 2 && <Say text={l.right} className="text-[13px] leading-snug text-slate-900" />}
+          </div>
+        </li>
+      ))}
+    </ol>
+    {check.first !== null && <CheckedByApp />}
+  </>
 );
 
 /**

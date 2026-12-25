@@ -55,7 +55,11 @@ const check = (name, ok, detail = '') => {
   await go('7-(x+2)=1\n7-x+2=1\nx=8');
   check('checking again adds nothing', (await p.locator('[data-habits]').innerText()).includes('2 ασκήσεις'));
   r = await go('2ημx=1\nx=2κπ+π/6 ή x=2κπ+5π/6');
+  check('a general solution is called right', r.lines.join() === 'start,ok' && r.verdict === 'Κάθε βήμα προκύπτει από το προηγούμενο.', JSON.stringify(r));
+  r = await go('Διανύσματα με |α|=1, |β|=2\n|α-2β|²=α²-4αβ+4β²');
   check('what cannot be proved is not called wrong', r.lines.join() === 'start,unsure' && /δεν μπόρεσαν να ελεγχθούν/.test(r.verdict), JSON.stringify(r));
+  r = await go('f(x)=|x|/x\nlim_{x→0} f(x) = 1');
+  check('a line that nobody judged is not praised', /δεν μπόρεσαν να ελεγχθούν/.test(r.verdict), JSON.stringify(r));
   await box.fill('');
   await p.getByRole('button', { name: 'Γράψτε √' }).click();
   await p.keyboard.type('x+1');
@@ -89,6 +93,7 @@ const check = (name, ok, detail = '') => {
   await p.goto(`${BASE}/?view=lab&id=solution-check`);
   await p.locator('[data-verdict]').waitFor();
   check('the experiment opens on a solution with a mistake', (await p.locator('[data-verdict]').innerText()) === 'Πρώτο λάθος: γραμμή 2.');
+  check('it says that the check can be mistaken', /μπορεί να κάνει λάθος/.test(await p.locator('[data-doubt]').innerText()));
   await p.screenshot({ path: path.join(OUT, 'lab.png'), fullPage: true });
 
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, log);

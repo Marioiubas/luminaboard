@@ -1347,6 +1347,7 @@ export const el: Record<string, string> = {
   "Clean White": "Λευκό",
   "Auto-generate Quiz": "Αυτόματο κουίζ",
   // ArchiveSessionsSection.tsx
+  "Could not load your class lessons.": "Δεν ήταν δυνατή η φόρτωση των μαθημάτων της τάξης σας.",
   "Could not load archived sessions.": "Δεν ήταν δυνατή η φόρτωση του αρχείου.",
   "Could not load saved sessions right now. Please try refreshing.": "Δεν ήταν δυνατή η φόρτωση των αποθηκευμένων μαθημάτων. Δοκιμάστε να ανανεώσετε τη σελίδα.",
   "Could not clone session {code}.": "Δεν ήταν δυνατή η αντιγραφή του μαθήματος {code}.",
@@ -4536,6 +4537,8 @@ export const el: Record<string, string> = {
   "line {n}": "γραμμή {n}",
   "Equations, inequalities, simplifying, derivatives, indefinite integrals and solving a formula for a letter. Each line is compared with the one before by exact algebra, not by AI. What cannot be proved is left as “not checked”.": "Εξισώσεις, ανισώσεις, απλοποιήσεις, παράγωγοι, αόριστα ολοκληρώματα και λύση τύπου ως προς ένα γράμμα. Κάθε γραμμή συγκρίνεται με την προηγούμενη με ακριβή άλγεβρα, όχι με τεχνητή νοημοσύνη. Ό,τι δεν αποδεικνύεται μένει «δεν ελέγχθηκε».",
   "Check my solution": "Έλεγχος της λύσης μου",
+  "Look at line {n} again: it may be wrong.": "Δείτε ξανά τη γραμμή {n}: μπορεί να είναι λάθος.",
+  "Look at that line yourself too: this check can be mistaken.": "Δείτε κι εσείς αυτή τη γραμμή: ο έλεγχος μπορεί να κάνει λάθος.",
   "Type your solution as you wrote it. You see the first line that is wrong; the reason and the right step only when you ask.": "Γράψτε τη λύση σας όπως την κάνατε. Βλέπετε την πρώτη λάθος γραμμή· τον λόγο και το σωστό βήμα μόνο όταν το ζητήσετε.",
   "You got {n} of {of} marks here": "Εδώ πήρατε {n} από {of} μονάδες",
   "{n}/{of} on {day}": "{n}/{of} στις {day}",

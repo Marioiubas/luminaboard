@@ -75,8 +75,10 @@ What this does not prove: that no hint is ever too strong. The second reader is 
 
 - It covers equations, inequalities, simplifying, derivatives, indefinite integrals and solving a formula for a letter.
 - Each line gets one of: right, careful, mistake, follows from the line before (after a mistake), not checked, note.
-- **What cannot be proved is "not checked", never "wrong".** Today that is: general solutions in trigonometry, systems in x and y, absolute values, equations with parameters.
+- **What cannot be proved is "not checked", never "wrong".** Today that is: vectors written as |α − 2β|², induction, limits from one side, most equations with parameters, and arguments in words.
+- "Not the same as the line above" is a mistake only when the line claims to continue from it (`shared/math/evidence.ts`). A tangent, a second case or a new quantity is a new beginning, and is not checked.
 - A slip is named only when making exactly that slip gives exactly the student's line.
+- "Every step follows from the one before" is said only when every line was judged and none is asked about (`outcome`). Before this, 23 of the 225 solutions with a planted mistake got that sentence, with the doubt further down.
 - The help comes in three steps, each on request: which line, what went wrong, what should hold.
 
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
@@ -94,7 +96,7 @@ A solution with formulas is not a chain: a line may come from any line above it,
 - **Not certain**: a new formula, or numbers put in with sums done in the head.
 - A difference of a thousand is forgiven only when a unit explains it.
 
-It does not check that a new formula suits the exercise, nor the unit itself (kg·m·s for kg·m/s).
+The unit at the end of a line is compared with what the formula gives (`shared/math/unitCheck.ts`): kg·m·s for a momentum is asked about. It does not check that a new formula suits the exercise.
 
 `tests/fixtures/solutions.txt` holds 270 right solutions and `tests/fixtures/mistakes.txt` 100 with one mistake each. All were written with AI and no teacher has read them. Two batches were written by a helper that had not seen the checker, and were measured before anything was adjusted to them:
 
@@ -104,6 +106,19 @@ It does not check that a new formula suits the exercise, nor the unit itself (kg
 | Second, 50 right and 40 wrong | 1 | 25 | 6 |
 
 After the fixes no right solution of the two batches has a false "wrong", and 90 of the 100 mistakes are found or asked about on their line. Real students' solutions have not been measured.
+
+### Whole maths solutions
+
+`shared/math/whole.ts` reads functions, limits, integrals, systems and tangents, and `shared/math/known.ts` roots, one angle and two events. `tests/fixtures/maths-solutions.txt` holds 210 right solutions and `maths-mistakes.txt` 125 with one mistake each, all written with AI. They came in four batches, each measured before anything was adjusted to it:
+
+| Batch | Right solutions with a false "wrong" | Mistakes found on their line | Asked about |
+|---|---|---|---|
+| First | 9 of 60 | 21 of 40 | 0 |
+| Second | 7 of 60 | 31 of 40 | 1 |
+| Third | 9 of 50 | 20 of 25 | 2 |
+| Fourth | 4 of 40 | 13 of 20 | 0 |
+
+After the fixes none of the 210 has a false "wrong" and none of the 125 mistakes is called right. **The first measures are the ones to expect on new work: about one right solution in ten still gets a false "wrong" somewhere.** That is why every screen that names a mistake also says that the check can be mistaken, and no mark comes from it. Real students' solutions have not been measured.
 
 ## Which sections cost marks
 

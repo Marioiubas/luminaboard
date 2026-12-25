@@ -2,6 +2,7 @@ import { compareMath, normalizeMath, parseMath, variablesIn, type Node } from '.
 import { bare, fill, inSI, near, numbersIn, plainNumber, putIn, rounded } from './numbers';
 import type { StepCheck, StepLine, StepStatus } from './steps';
 import { numberOf } from './study';
+import { unitDoubt } from './unitCheck';
 
 /**
  * Reads the solution of a physics or chemistry exercise: several formulas side by side, not one that is
@@ -68,10 +69,11 @@ class Names {
       while (rest) {
         const fn = FN.exec(rest);
         if (fn) { out += ` ${fn[0]}`; rest = rest.slice(fn[0].length); if (rest || index) out += ' '; continue; }
-        const inner = /(?<=.)(?:ημ|συν|εφ|Σ|(?<!Σ)Δ)/u.exec(rest)?.index ?? -1;
+        // ΑΔ is a side of a figure, not Α and a change.
+        const inner = /^[Α-Ω]Δ$/u.test(rest) ? -1 : /(?<=.)(?:ημ|συν|εφ|Σ|(?<!Σ)Δ)/u.exec(rest)?.index ?? -1;
         const piece = inner > 0 ? rest.slice(0, inner) : rest, last = piece.length === rest.length;
         const key = last ? piece + index : piece;
-        if (/^[ΔΣ]\p{L}/u.test(piece) || INDEX.test(piece) || CHEM.test(piece) || BODY.test(piece) || /^[A-Za-z][α-ωά-ώ]{4,}$/u.test(piece) || (piece.length > 1 && this.alone.has(piece + (last ? index : '')))) out += this.alias(key);
+        if (/^[ΔΣ]\p{L}/u.test(piece) || /^[Α-Ω]Δ$/u.test(piece) || INDEX.test(piece) || CHEM.test(piece) || BODY.test(piece) || /^[A-Za-z][α-ωά-ώ]{4,}$/u.test(piece) || (piece.length > 1 && this.alone.has(piece + (last ? index : '')))) out += this.alias(key);
         else {
           const ls = [...piece];
           out += ls.map((c, i) => (i === ls.length - 1 && last && index ? this.alias(c + index) : c === 'x' ? this.alias('x') : c)).join('');
@@ -246,6 +248,7 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     sums: L('Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ τους.', 'The sums inside this line do not agree with each other.'),
     unequal: L('Αυτή η γραμμή δεν είναι ίση με την προηγούμενη.', 'This line is not equal to the one before.'),
     carried: (name: string, was: string) => L(`Πιο πάνω βρήκατε $${name}=${was}$. Εδώ μπήκε άλλος αριθμός: δείτε ποιος είναι ο σωστός.`, `Above you found $${name}=${was}$. Another number was put in here: see which one is right.`),
+    unit: (name: string, unit: string, right?: string) => L(`Η μονάδα ${unit} δεν ταιριάζει στο $${name}$${right ? `, που μετριέται σε ${right}` : ''}. Δείτε τη μονάδα και τον τύπο.`, `The unit ${unit} does not suit $${name}$${right ? `, which is measured in ${right}` : ''}. Look at the unit and the formula.`),
     follows: L('Αυτός ο τύπος δεν προκύπτει από τον αρχικό.', 'This formula does not follow from the first one.'),
     turned: L('Άλλαξε το πρόσημο ενός όρου. Σωστό, αν τώρα γράφετε μέτρα και το μέγεθος έχει αντίθετη φορά: γράψτε το.', 'The sign of a term changed. Right, if you now write sizes and the quantity points the other way: say so.'),
     moved: L('Όταν ένας όρος αλλάζει μέλος, αλλάζει πρόσημο.', 'A term that goes to the other side changes its sign.'),
@@ -593,7 +596,7 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
 
   /* ----- Line by line ----- */
   const RANK: StepStatus[] = ['ok', 'follows', 'note', 'start', 'care', 'unsure', 'wrong'];
-  let head = '', begun = false;
+  let head = '', leader = '', begun = false;
   /** Lines with cubic metres: a litre there is a cubic decimetre. */
   const near3 = new Set(rows.filter((r) => /m(?:\s*\^\s*\{?3|³)/.test(r.text)).map((r) => r.line));
   rows.forEach((r, row) => {
@@ -654,7 +657,11 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
       for (const s of sides.slice(2)) past.push(...versions(sides[0], s));
       said.push(v);
     }
-    put(r, said.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a), said[0] ?? { status: 'note' }));
+    const verdict = said.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a), said[0] ?? { status: 'note' });
+    const odd = verdict.status === 'wrong' ? null : safe(() => unitDoubt(r.text, leader, new Set(past.flatMap((e) => [...e.names].flatMap((v) => [...show(v)].slice(0, 1))))));
+    put(r, odd ? { status: 'care', say: SAY.unit(odd.name, odd.unit, odd.right) } : verdict);
+    const named = /^([^=≈]*\p{L}[^=≈]*)[=≈]/u.exec(r.text)?.[1];
+    if (named) leader = named;
   });
   const lastLine = past[past.length - 1];
   out.end = out.first !== null ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : lines.length > 1 && lastLine?.value ? 'done' : 'going';
