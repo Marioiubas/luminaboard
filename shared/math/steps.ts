@@ -599,6 +599,11 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
   const aside = (x: { any: Claim[]; dropped: Claim[] }): { status: StepStatus; say?: string } | null => within(() => fresh(() => {
     const g = going!, cs = x.any;
     if (cs.some((c) => c.rels.some((q) => q !== '='))) return { status: 'note' };
+    // x + 1 = x + 3 leaves 1 = 3, and 2x + 4 = 2(x + 2) leaves 4 = 4: that is how these equations end.
+    if (!names(x as Said).length && cs.length === 1 && cs[0].sides.length === 2 && g.prev.eqs.length) {
+      const [p, q] = cs[0].sides.map((s) => numberOf(parseMath(s), 0)), same = Math.abs(p - q) <= 1e-9;
+      if (same ? equalSets(g.prev.sols, LINE) : !g.prev.sols.length) return { status: fine() };
+    }
     if (!names(x as Said).length) return cs.every((c) => c.sides.every((s, i) => !i || Math.abs(numberOf(parseMath(s), 0) - numberOf(parseMath(c.sides[i - 1]), 0)) <= Math.max(1e-9, places(s)))) ? { status: 'note' } : { status: 'wrong', say: L('Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ τους.', 'The sums inside this line do not agree with each other.') };
     const by = new Map(cs.map((c) => [c.sides[0].trim(), c.sides[c.sides.length - 1]]));
     const mine = [['α', 'a'], ['β', 'b'], ['γ', 'c']].map(([p, q]) => by.get(p) ?? by.get(q));

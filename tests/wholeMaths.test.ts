@@ -129,3 +129,13 @@ test('«every step follows» is said only when every line was judged', () => {
   assert.deepEqual(said('5-(2x-3)=4', '5-2x-3=4'), { is: 'wrong', line: 2 });
   for (const f of ['maths-mistakes', 'mistakes']) for (const { head, lines } of read(f)) assert.notEqual(outcome(checkSteps(lines.join('\n'))).is, 'done', head);
 });
+
+test('an impossible equation ends in 1 = 3, an identity in 4 = 4', () => {
+  assert.equal(of('x+1=x+3', '1=3', 'αδύνατη'), 'start ok ok');
+  assert.equal(of('2x+4=2(x+2)', '4=4', 'ταυτότητα'), 'start ok ok');
+  assert.equal(of('x^2=-4', '0=4'), 'start ok');
+  assert.equal(of('2x=6', '3=4'), 'start wrong');
+  assert.equal(of('2x=6', '3=3'), 'start note');
+  // The ready example of the laboratory: one mistake, not two.
+  assert.equal(of('(x+3)^2 = x^2+15', 'x^2+9 = x^2+15', '9 = 15', 'αδύνατη'), 'start wrong follows follows');
+});
