@@ -140,6 +140,9 @@ export function formatNumber(n: number, opts?: Intl.NumberFormatOptions): string
   }
 }
 
+/** A number already written out, with the reader's decimal mark: 2.5 stays or becomes 2,5. */
+export const decimal = (text: string): string => (current === 'el' ? text.replace('.', ',') : text);
+
 export function formatDate(ms: number, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }): string {
   try {
     return new Intl.DateTimeFormat(locale(), opts).format(ms);

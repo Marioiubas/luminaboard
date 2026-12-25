@@ -13,10 +13,11 @@ import {
   MessageSquareQuote,
   Scale,
 } from 'lucide-react';
-import { CodeSandboxWidget, PeriodicTableWidget, ProtractorWidget } from '../SubjectToolWidgets';
+import { CodeSandboxWidget, ProtractorWidget } from '../SubjectToolWidgets';
 import { ArgumentBuilderWidget } from './ArgumentBuilderWidget';
 import { GraphingCalculatorWidget } from './GraphingCalculatorWidget';
 import { MolarMassWidget } from './MolarMassWidget';
+import { PeriodicTableWidget } from './PeriodicTableWidget';
 import { ProbabilityLabWidget } from './ProbabilityLabWidget';
 import { PunnettSquareWidget } from './PunnettSquareWidget';
 import { ScientificCalculatorWidget } from './ScientificCalculatorWidget';
@@ -100,13 +101,13 @@ export const TOOLKITS: ToolkitDefinition[] = [
   {
     kind: 'periodic_table',
     title: tr('Periodic Table'),
-    description: tr('Search elements, masses and configurations.'),
+    description: tr('All 118 elements: masses, families, electrons.'),
     category: 'Science',
     accentText: 'text-emerald-700',
     accentDot: 'bg-emerald-700',
     accentSoft: 'bg-emerald-50',
     icon: <FlaskConical className="h-4 w-4" />,
-    defaultSize: { width: 620, height: 480 },
+    defaultSize: { width: 760, height: 720 },
     Component: PeriodicTableWidget,
   },
   {

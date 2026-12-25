@@ -20,36 +20,39 @@ interface Selection {
 
 const SECTION_ORDER: SectionKey[] = ['claim', 'evidence', 'reasoning', 'counterclaim', 'rebuttal'];
 
+/** A beginning to write on from. */
+const starter = (text: string) => `${text} `;
+
 const SECTION_META: Record<SectionKey, { title: string; short: string; placeholder: string; starters: string[] }> = {
   claim: {
     title: tr('Claim'),
     short: tr('Claim'),
     placeholder: tr('State your position in one clear sentence.'),
-    starters: ['I believe that ', 'It is clear that ', 'The evidence shows that '],
+    starters: [starter(tr('I believe that')), starter(tr('It is clear that')), starter(tr('The evidence shows that'))],
   },
   evidence: {
     title: tr('Evidence'),
     short: tr('Evidence'),
     placeholder: tr('A fact, quotation, statistic or example that supports the claim.'),
-    starters: ['According to ', 'The text states that ', 'The data shows that ', 'In the study, '],
+    starters: [starter(tr('According to')), starter(tr('The text states that')), starter(tr('The data shows that')), starter(tr('In the study,'))],
   },
   reasoning: {
     title: tr('Reasoning'),
     short: tr('Reasoning'),
     placeholder: tr('Explain how the evidence proves the claim.'),
-    starters: ['This shows that ', 'This matters because ', 'This supports the claim because ', 'As a result, '],
+    starters: [starter(tr('This shows that')), starter(tr('This matters because')), starter(tr('This supports the claim because')), starter(tr('As a result,'))],
   },
   counterclaim: {
     title: tr('Counterclaim'),
     short: tr('Counter'),
     placeholder: tr('What might someone who disagrees say?'),
-    starters: ['Some may argue that ', 'Critics claim that ', 'On the other hand, '],
+    starters: [starter(tr('Some may argue that')), starter(tr('Critics claim that')), starter(tr('On the other hand,'))],
   },
   rebuttal: {
     title: tr('Rebuttal'),
     short: tr('Rebuttal'),
     placeholder: tr('Respond to the counterclaim and show why your claim still holds.'),
-    starters: ['However, ', 'While this may be true, ', 'This overlooks the fact that '],
+    starters: [starter(tr('However,')), starter(tr('While this may be true,')), starter(tr('This overlooks the fact that'))],
   },
 };
 
@@ -59,7 +62,7 @@ const STRENGTH_STYLES: Record<Strength, string> = {
   strong: 'border-emerald-200 bg-emerald-50 text-emerald-700',
 };
 
-const EVIDENCE_TRANSITIONS = [tr('For example,'), tr('In addition,'), 'Furthermore,', 'Moreover,'];
+const EVIDENCE_TRANSITIONS = [tr('For example,'), tr('In addition,'), tr('Furthermore,'), tr('Moreover,')];
 
 const SKIP_PREFIX: Record<'evidence' | 'reasoning' | 'counterclaim' | 'rebuttal', string[]> = {
   evidence: ['for example', 'for instance', 'in addition', 'furthermore', 'moreover', 'additionally', 'also', 'another', 'similarly'],
@@ -76,6 +79,13 @@ const SKIP_PREFIX: Record<'evidence' | 'reasoning' | 'counterclaim' | 'rebuttal'
     'even so', 'on the contrary', 'still', 'in fact', 'this ignores',
   ],
 };
+/** The same for a paragraph in Greek. */
+const SKIP_GREEK: typeof SKIP_PREFIX = {
+  evidence: ['για παράδειγμα', 'επιπλέον', 'επίσης', 'ακόμη', 'ακόμα', 'παράλληλα', 'σύμφωνα', 'ομοίως', 'παρόμοια', 'ένα άλλο', 'μια άλλη', 'εξάλλου', 'άλλωστε'],
+  reasoning: ['αυτό', 'επομένως', 'άρα', 'συνεπώς', 'ως αποτέλεσμα', 'έτσι', 'γι’ αυτό', "γι' αυτό", 'κατά συνέπεια', 'επειδή', 'διότι', 'γιατί'],
+  counterclaim: ['κάποιοι', 'κάποιος', 'ορισμένοι', 'μερικοί', 'πολλοί', 'οι επικριτές', 'άλλοι', 'από την άλλη', 'θα μπορούσε', 'βέβαια'],
+  rebuttal: ['ωστόσο', 'όμως', 'αλλά', 'παρόλο', 'παρότι', 'παρά', 'αν και', 'μολονότι', 'εντούτοις', 'αντίθετα', 'αυτό παραβλέπει', 'στην πραγματικότητα'],
+};
 
 /** Common first words that can safely be lower-cased after a transition (avoids lower-casing names). */
 const LOWERABLE = new Set(
@@ -84,17 +94,19 @@ const LOWERABLE = new Set(
     'there when while because our we they he she people students schools if as after before during since scientists ' +
     'experts more less all every each one no not without with by for from to my your their his her both such other ' +
     'another recent new evidence results when where why how what doctors teachers children adults kids most nearly ' +
-    'almost over under about around only even just studies surveys statistics sources reports'
+    'almost over under about around only even just studies surveys statistics sources reports ' +
+    'ο η το οι τα τον την του της των τους τις στο στη στην στον στα στους στις ένας ένα μια μία αυτό αυτή αυτός αυτά αυτές αυτοί ' +
+    'όταν επειδή αν σε με για από κατά κάθε όλα όλοι όλες πολλά πολλοί πολλές οι μαθητές έρευνες μελέτες δεν ότι'
   ).split(/\s+/)
 );
 
-function startsWithAny(text: string, list: string[]): boolean {
+function startsWithAny(text: string, section: keyof typeof SKIP_PREFIX): boolean {
   const t = text.trim().toLowerCase();
-  return list.some((p) => t === p || t.startsWith(p + ' ') || t.startsWith(p + ','));
+  return [...SKIP_PREFIX[section], ...SKIP_GREEK[section]].some((p) => t === p || t.startsWith(p + ' ') || t.startsWith(p + ','));
 }
 
 function lowerFirstIfCommon(text: string): string {
-  const m = /^([A-Za-z']+)/.exec(text);
+  const m = /^([\p{L}']+)/u.exec(text);
   if (!m) return text;
   const word = m[1];
   if (word.length > 1 && word === word.toUpperCase()) return text; // acronym
@@ -105,7 +117,7 @@ function capitaliseFirst(text: string): string {
   return text ? text[0].toUpperCase() + text.slice(1) : text;
 }
 
-const ENDS_WITH_PUNCT = /[.!?]["'”’)\]]*$/;
+const ENDS_WITH_PUNCT = /[.!?;…]["'”’»)\]]*$/;
 
 function asSentence(text: string): string {
   const t = text.replace(/\s+/g, ' ').trim();
@@ -114,17 +126,17 @@ function asSentence(text: string): string {
   return ENDS_WITH_PUNCT.test(cap) ? cap : `${cap}.`;
 }
 
-function withTransition(transition: string, text: string, skip: string[]): string {
+function withTransition(transition: string, text: string, section: keyof typeof SKIP_PREFIX): string {
   const t = text.replace(/\s+/g, ' ').trim();
   if (!t) return '';
-  if (startsWithAny(t, skip)) return asSentence(t);
+  if (startsWithAny(t, section)) return asSentence(t);
   return asSentence(`${transition} ${lowerFirstIfCommon(t)}`);
 }
 
 function withCitation(sentence: string, source: string): string {
   const src = source.replace(/\s+/g, ' ').trim();
   if (!src || !sentence) return sentence;
-  const m = /^(.*?)([.!?])$/.exec(sentence);
+  const m = /^(.*?)([.!?;])$/.exec(sentence);
   if (m) return `${m[1]} (${src})${m[2]}`;
   return `${sentence} (${src}).`;
 }
@@ -290,14 +302,14 @@ export const ArgumentBuilderWidget: React.FC = () => {
     evidence
       .filter((e) => e.text.trim())
       .forEach((e, i) => {
-        const transition = EVIDENCE_TRANSITIONS[i] ?? 'Also,';
-        parts.push(withCitation(withTransition(transition, e.text, SKIP_PREFIX.evidence), e.source));
+        const transition = EVIDENCE_TRANSITIONS[i] ?? tr('Also,');
+        parts.push(withCitation(withTransition(transition, e.text, 'evidence'), e.source));
       });
-    if (texts.reasoning.trim()) parts.push(withTransition(tr('This shows that'), texts.reasoning, SKIP_PREFIX.reasoning));
+    if (texts.reasoning.trim()) parts.push(withTransition(tr('This shows that'), texts.reasoning, 'reasoning'));
     if (texts.counterclaim.trim()) {
-      parts.push(withTransition(tr('Some may argue that'), texts.counterclaim, SKIP_PREFIX.counterclaim));
+      parts.push(withTransition(tr('Some may argue that'), texts.counterclaim, 'counterclaim'));
     }
-    if (texts.rebuttal.trim()) parts.push(withTransition('However,', texts.rebuttal, SKIP_PREFIX.rebuttal));
+    if (texts.rebuttal.trim()) parts.push(withTransition(tr('However,'), texts.rebuttal, 'rebuttal'));
     return parts.join(' ');
   }, [texts, evidence]);
 
@@ -363,7 +375,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
     const label = (
       <>
         {SECTION_META[section].title}
-        {done[section] && <CircleCheck aria-label="complete" className="h-3.5 w-3.5 text-emerald-700" />}
+        {done[section] && <CircleCheck aria-label={tr('complete')} className="h-3.5 w-3.5 text-emerald-700" />}
       </>
     );
     const cls = 'flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500';
@@ -434,7 +446,7 @@ export const ArgumentBuilderWidget: React.FC = () => {
               key={k}
               type="button"
               onClick={() => focusSection(k)}
-              aria-label={tr('{title}: {v}. Go to section.', { title: SECTION_META[k].title, v: done[k] ? 'complete' : 'not started' })}
+              aria-label={tr('{title}: {v}. Go to section.', { title: SECTION_META[k].title, v: done[k] ? tr('complete') : tr('not started') })}
               className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold transition-colors ${
                 done[k]
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'

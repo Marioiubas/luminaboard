@@ -37,13 +37,32 @@ export function filled(p: PlanPart, l: Lesson | undefined): PlanPart {
   return from ? { ...rest, ready, say: from.say, ...(from.runs ? { runs: from.runs } : {}), ...(from.quiz ? { quiz: true } : {}) } : rest;
 }
 
-/** The pages for the board and the plan that goes with them. Pages still there from the last time are used again. */
-export function openLesson(l: Lesson, id: string, before?: LessonPlan | null, onBoard: (page: string) => boolean = () => false): { pages: BoardPage[]; plan: LessonPlan } {
-  const pages: BoardPage[] = [];
+type Slide = Pick<BoardPage, 'id' | 'title'>;
+/**
+ * This lesson's slides on a board, by part. The id says lesson and part. Older ids say only when and which part, and lessons
+ * share titles such as «Σύνοψη»: a set of those is ours when one of its titles is found in no other lesson.
+ */
+function slidesOf(l: Lesson, board: ReadonlyArray<Slide>): Map<string, string> {
+  const out = new Map<string, string>();
+  const older = (x: Slide, of: Lesson) => /^page-.{8}-/.test(x.id) && of.parts.some((p) => p.key === x.id.slice(14) && p.page?.title === x.title);
+  const sets = new Set(board.filter((x) => older(x, l) && !LESSONS.some((o) => o !== l && older(x, o))).map((x) => x.id.slice(0, 14)));
+  for (const x of board) {
+    const key = x.id.slice(14);
+    if (!/^page-.{8}-/.test(x.id)) continue;
+    if (key.startsWith(`${l.id}-`)) out.set(key.slice(l.id.length + 1), x.id);
+    else if (sets.has(x.id.slice(0, 14)) && older(x, l) && !out.has(key)) out.set(key, x.id);
+  }
+  return out;
+}
+
+/** The pages for the board and the plan that goes with them. Pages still there from the last time are used again, even when that plan is gone. */
+export function openLesson(l: Lesson, id: string, before?: LessonPlan | null, board: ReadonlyArray<Slide> = []): { pages: BoardPage[]; plan: LessonPlan } {
+  const pages: BoardPage[] = [], there = slidesOf(l, board);
   const parts = l.parts.map((p, i): PlanPart => {
-    const old = before?.ready === l.id ? before.parts.find((x) => x.ready === p.key)?.page : undefined;
-    if (p.page && old && onBoard(old)) return filled({ id: `p${i + 1}`, kind: p.kind, title: p.title, minutes: p.minutes, optional: p.optional, ...(p.lab ? { lab: p.lab } : {}), ready: p.key, page: old }, l);
-    const page = p.page && { id: `page-${id.slice(0, 8)}-${p.key}`, title: p.page.title, background: 'white' as const, elements: p.page.draw(), createdAt: Date.now() };
+    const planned = before?.ready === l.id ? before.parts.find((x) => x.ready === p.key)?.page : undefined;
+    const old = board.some((x) => x.id === planned) ? planned : there.get(p.key);
+    if (p.page && old) return filled({ id: `p${i + 1}`, kind: p.kind, title: p.title, minutes: p.minutes, optional: p.optional, ...(p.lab ? { lab: p.lab } : {}), ready: p.key, page: old }, l);
+    const page = p.page && { id: `page-${id.slice(0, 8)}-${l.id}-${p.key}`, title: p.page.title, background: 'white' as const, elements: p.page.draw(), createdAt: Date.now() };
     if (page) pages.push(page);
     return filled({ id: `p${i + 1}`, kind: p.kind, title: p.title, minutes: p.minutes, optional: p.optional, ...(p.lab ? { lab: p.lab } : {}), ready: p.key, ...(page ? { page: page.id } : {}) }, l);
   });

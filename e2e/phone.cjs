@@ -42,7 +42,7 @@ run(async () => {
   const open = async (where) => {
     const c = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: 'el-GR' });
     await c.addInitScript(([code, token]) => {
-      localStorage.setItem('luminaboard:lang', 'el');
+      localStorage.setItem('lumina.lang', 'el');
       sessionStorage.setItem(`luminaboard:teacher-token:${code}`, token);
     }, [room.code, teacherToken]);
     const p = await c.newPage();

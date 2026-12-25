@@ -70,6 +70,7 @@ const SCRIPTS = {
   security: { seconds: 2 },
   'class-privacy': { seconds: 6, own: true },
   phone: { seconds: 45, own: true },
+  toolkits: { seconds: 30, own: true },
   'bad-input': { seconds: 15, own: true },
   identity: { seconds: 20 },
 };

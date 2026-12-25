@@ -140,3 +140,7 @@ and the class sees it as if the teacher had moved the slider.
 - The AI is told the class, subject and chapter (`server/ai/lessonPrompt.ts`), must not quote the
   book, and says what is examined only from the official decision (see `curriculum.md`).
 - Run the script again each September; a changed chapter address only affects links.
+
+## The board's small tools
+
+The calculators, unit converter, molar mass, Punnett square, periodic table, timeline and argument builder are in `client/src/components/toolkits/`. They take what a Greek class types: `2,5`, `ημ(30)`, `Η2Ο` or `Αα` in Greek letters, `480 π.Χ.`; numbers are shown with `decimal()` from `client/src/i18n`. The periodic table has all 118 elements; places, families and electrons are worked out in `client/src/utils/periodicTable.ts`. `e2e/toolkits.cjs` uses the tools in Greek (all but the JavaScript runner) and fails when an English word is left on one.

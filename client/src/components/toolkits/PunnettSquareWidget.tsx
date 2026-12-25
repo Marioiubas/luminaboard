@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useState } from 'react';
 import { CircleAlert, Dna } from 'lucide-react';
-import { t as tr, tn } from '../../i18n';
+import { t as tr, tn, decimal } from '../../i18n';
 
 type Mode = 'mono' | 'di';
 
@@ -41,12 +41,16 @@ type GenePair = [string, string];
 
 type ParseResult = { ok: true; genes: GenePair[] } | { ok: false; error: string };
 
+/** Αα typed on a Greek keyboard: the letters that look Latin become Latin, so that they never mix with a real A. */
+const GREEK = 'ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ', LATIN = 'ABEZHIKMNOPTYXabezhikmnoptyx';
+const latin = (s: string) => s.replace(/[Α-Ωα-ω]/g, (c) => LATIN[GREEK.indexOf(c)] ?? c);
+
 const isUpper = (ch: string) => ch !== ch.toLowerCase();
 
 function parseGenotype(raw: string, mode: Mode, who: string): ParseResult {
-  const s = raw.replace(/\s+/g, '');
+  const s = latin(raw.replace(/\s+/g, ''));
   const expected = mode === 'mono' ? 2 : 4;
-  if (!s) return { ok: false, error: `${who}: enter a genotype, e.g. ${mode === 'mono' ? 'Aa' : 'AaBb'}.` };
+  if (!s) return { ok: false, error: tr('{who}: enter a genotype, e.g. {example}.', { who, example: mode === 'mono' ? 'Aa' : 'AaBb' }) };
   if (!/^[A-Za-z]+$/.test(s)) return { ok: false, error: tr('{who}: use letters only (e.g. {example}).', { who, example: mode === 'mono' ? 'Aa' : 'AaBb' }) };
   if (s.length !== expected) {
     return {
@@ -94,7 +98,7 @@ function gcd(a: number, b: number): number {
 
 function formatPct(count: number, total: number): string {
   const v = (count / total) * 100;
-  return `${Number.isInteger(v) ? v : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`;
+  return `${Number.isInteger(v) ? v : decimal(v.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))}%`;
 }
 
 function reducedFraction(count: number, total: number): string {
@@ -133,8 +137,8 @@ export const PunnettSquareWidget: React.FC = () => {
 
   const activePreset = PRESETS.findIndex((p) => p.mode === mode && p.p1 === p1.trim() && p.p2 === p2.trim());
 
-  const parsed1 = useMemo(() => parseGenotype(p1, mode, 'Parent 1'), [p1, mode]);
-  const parsed2 = useMemo(() => parseGenotype(p2, mode, 'Parent 2'), [p2, mode]);
+  const parsed1 = useMemo(() => parseGenotype(p1, mode, tr('Parent 1')), [p1, mode]);
+  const parsed2 = useMemo(() => parseGenotype(p2, mode, tr('Parent 2')), [p2, mode]);
 
   const cross = useMemo(() => {
     if (!parsed1.ok || !parsed2.ok) return null;

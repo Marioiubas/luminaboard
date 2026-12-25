@@ -6,7 +6,7 @@ import {
   toNumberParts,
   type AngleMode,
 } from '../../utils/calcEngine';
-import { t } from '../../i18n';
+import { t, decimal } from '../../i18n';
 
 type KeyKind = 'digit' | 'op' | 'fn' | 'action' | 'danger' | 'equals';
 
@@ -65,7 +65,7 @@ const NumberView: React.FC<{ value: number; className?: string }> = ({ value, cl
   const { mantissa, exponent } = toNumberParts(value, 12);
   return (
     <span className={className}>
-      {mantissa}
+      {decimal(mantissa)}
       {exponent !== null && (
         <>
           <span className="mx-0.5 text-slate-500">×</span>10
@@ -78,7 +78,7 @@ const NumberView: React.FC<{ value: number; className?: string }> = ({ value, cl
 
 const plainNumber = (value: number) => {
   const { mantissa, exponent } = toNumberParts(value, 12);
-  return exponent === null ? mantissa : t('{mantissa} times 10 to the power {exponent}', { mantissa, exponent });
+  return exponent === null ? decimal(mantissa) : t('{mantissa} times 10 to the power {exponent}', { mantissa: decimal(mantissa), exponent });
 };
 
 export const ScientificCalculatorWidget: React.FC = () => {
@@ -237,7 +237,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
     { label: <>{t('tan')}<sup>−1</sup></>, aria: t('Inverse tangent'), kind: 'fn', onPress: () => insert('atan(', 'value') },
 
     { label: 'ln', aria: t('Natural logarithm'), kind: 'fn', onPress: () => insert('ln(', 'value') },
-    { label: 'log', aria: 'Logarithm base 10', kind: 'fn', onPress: () => insert('log(', 'value') },
+    { label: 'log', aria: t('Logarithm base 10'), kind: 'fn', onPress: () => insert('log(', 'value') },
     { label: '√', aria: t('Square root'), kind: 'fn', onPress: () => insert('√(', 'value') },
     { label: <>x<sup>y</sup></>, aria: t('Power'), kind: 'fn', onPress: () => insert('^', 'operator') },
     { label: '(', aria: t('Open bracket'), kind: 'fn', onPress: () => insert('(', 'value') },
@@ -246,10 +246,10 @@ export const ScientificCalculatorWidget: React.FC = () => {
     { label: '7', aria: '7', kind: 'digit', onPress: () => insert('7', 'value') },
     { label: '8', aria: '8', kind: 'digit', onPress: () => insert('8', 'value') },
     { label: '9', aria: '9', kind: 'digit', onPress: () => insert('9', 'value') },
-    { label: 'π', aria: 'Pi', kind: 'fn', onPress: () => insert('π', 'value') },
+    { label: 'π', aria: t('Pi'), kind: 'fn', onPress: () => insert('π', 'value') },
     {
       label: <Delete className="mx-auto h-4 w-4" aria-hidden="true" />,
-      aria: 'Delete',
+      aria: t('Delete'),
       kind: 'action',
       onPress: deleteBack,
     },
@@ -258,7 +258,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
     { label: '4', aria: '4', kind: 'digit', onPress: () => insert('4', 'value') },
     { label: '5', aria: '5', kind: 'digit', onPress: () => insert('5', 'value') },
     { label: '6', aria: '6', kind: 'digit', onPress: () => insert('6', 'value') },
-    { label: 'e', aria: "Euler's number e", kind: 'fn', onPress: () => insert('e', 'value') },
+    { label: 'e', aria: t("Euler's number e"), kind: 'fn', onPress: () => insert('e', 'value') },
     { label: '×', aria: t('Multiply'), kind: 'op', onPress: () => insert('×', 'operator') },
     { label: '÷', aria: t('Divide'), kind: 'op', onPress: () => insert('÷', 'operator') },
 

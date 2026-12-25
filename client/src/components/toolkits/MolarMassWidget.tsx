@@ -8,7 +8,7 @@ import {
   normaliseFormulaInput,
   parseFormula,
 } from '../../utils/chemistryData';
-import { t } from '../../i18n';
+import { t, decimal } from '../../i18n';
 
 const PRESETS = ['H2O', 'NaCl', 'CO2', 'C6H12O6', 'Ca(OH)2', 'H2SO4', 'CuSO4·5H2O'];
 
@@ -20,9 +20,9 @@ const SUPERSCRIPT_MAP: Record<string, string> = {
   '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+',
 };
 
-/** Parses "12.5", "6.022e23", "6.022 x 10^23", "6.022×10²³". Returns null when invalid. */
+/** Parses "12.5", "12,5", "6.022e23", "6.022 x 10^23", "6.022×10²³". Returns null when invalid. */
 function parseSciNumber(raw: string): number | null {
-  let s = raw.trim().replace(/[−–]/g, '-');
+  let s = raw.trim().replace(/[−–]/g, '-').replace(',', '.');
   if (!s) return null;
   s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, (m) => '^' + Array.from(m, (c) => SUPERSCRIPT_MAP[c] ?? '').join(''));
   s = s.replace(/\s+/g, '').replace(/\^\^/g, '^');
@@ -44,9 +44,9 @@ function toInputString(n: number): string {
   const abs = Math.abs(n);
   if (abs >= 1e6 || abs < 1e-4) {
     const [m, e] = n.toExponential(4).split('e');
-    return `${trimZeros(m)}e${Number(e)}`;
+    return `${decimal(trimZeros(m))}e${Number(e)}`;
   }
-  return String(Number(n.toPrecision(6)));
+  return decimal(String(Number(n.toPrecision(6))));
 }
 
 /** Pretty number with 4 significant figures and ×10ⁿ notation for very large / small values. */
@@ -58,15 +58,15 @@ const SciNumber: React.FC<{ value: number }> = ({ value }) => {
     const [m, e] = value.toExponential(3).split('e');
     return (
       <span>
-        {m} × 10<sup className="text-[0.7em]">{Number(e)}</sup>
+        {decimal(m)} × 10<sup className="text-[0.7em]">{Number(e)}</sup>
       </span>
     );
   }
-  return <span>{value.toPrecision(4)}</span>;
+  return <span>{decimal(value.toPrecision(4))}</span>;
 };
 
 function formatCount(c: number): string {
-  return Number.isInteger(c) ? String(c) : trimZeros(c.toFixed(2));
+  return Number.isInteger(c) ? String(c) : decimal(trimZeros(c.toFixed(2)));
 }
 
 /** Renders a formula with subscripts (H2O -> H₂O) and a centred hydrate dot. */
@@ -139,9 +139,9 @@ export const MolarMassWidget: React.FC = () => {
     'h-8 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs tabular-nums text-slate-900 placeholder:text-slate-500 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 disabled:cursor-not-allowed disabled:bg-slate-100';
 
   const convFields: Array<{ field: ConvField; label: string; unit: string; hint: string }> = [
-    { field: 'mass', label: t('Mass'), unit: 'g', hint: 'e.g. 10' },
-    { field: 'moles', label: t('Amount'), unit: 'mol', hint: 'e.g. 0.5' },
-    { field: 'particles', label: t('Particles'), unit: '', hint: 'e.g. 6.022e23' },
+    { field: 'mass', label: t('Mass'), unit: 'g', hint: t('e.g. {v}', { v: '10' }) },
+    { field: 'moles', label: t('Amount'), unit: 'mol', hint: t('e.g. {v}', { v: decimal('0.5') }) },
+    { field: 'particles', label: t('Particles'), unit: '', hint: t('e.g. {v}', { v: decimal('6.022e23') }) },
   ];
 
   return (
@@ -198,7 +198,7 @@ export const MolarMassWidget: React.FC = () => {
               </div>
             </div>
             <div className="font-mono text-lg font-bold tabular-nums text-indigo-600">
-              {outcome.data.molarMass.toFixed(3)}
+              {decimal(outcome.data.molarMass.toFixed(3))}
               <span className="ml-1 text-xs font-semibold text-slate-600">{t('g/mol')}</span>
             </div>
           </>
@@ -269,10 +269,10 @@ export const MolarMassWidget: React.FC = () => {
                           {formatCount(count)}
                         </td>
                         <td className="px-1 py-1.5 text-right font-mono tabular-nums text-slate-900">
-                          {contribution.toFixed(3)}
+                          {decimal(contribution.toFixed(3))}
                         </td>
                         <td className="px-2.5 py-1.5 text-right">
-                          <div className="font-mono tabular-nums font-semibold text-slate-900">{pct.toFixed(2)}%</div>
+                          <div className="font-mono tabular-nums font-semibold text-slate-900">{decimal(pct.toFixed(2))}%</div>
                           <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
                             <div className="ml-auto h-1 rounded-full bg-indigo-600" style={{ width: `${Math.min(100, pct)}%` }} />
                           </div>
@@ -287,7 +287,7 @@ export const MolarMassWidget: React.FC = () => {
                       {t('Total')}
                     </th>
                     <td className="px-1 py-1.5 text-right font-mono font-semibold tabular-nums text-indigo-600">
-                      {outcome.data.molarMass.toFixed(3)}
+                      {decimal(outcome.data.molarMass.toFixed(3))}
                     </td>
                     <td className="px-2.5 py-1.5 text-right font-mono tabular-nums text-slate-600">100%</td>
                   </tr>
@@ -336,7 +336,7 @@ export const MolarMassWidget: React.FC = () => {
               {conversion && conversion.valid && molarMass !== null && (
                 <div className="mt-2 space-y-0.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-mono text-[11px] leading-relaxed tabular-nums text-slate-600">
                   <div>
-                    n = m ÷ M = <SciNumber value={conversion.mass} /> g ÷ {molarMass.toFixed(3)}{' '}{t('g/mol =')}{' '}
+                    n = m ÷ M = <SciNumber value={conversion.mass} /> g ÷ {decimal(molarMass.toFixed(3))}{' '}{t('g/mol =')}{' '}
                     <span className="font-semibold text-slate-900">
                       <SciNumber value={conversion.moles} />{' '}{t('mol')}
                     </span>
