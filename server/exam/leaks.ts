@@ -79,3 +79,23 @@ export function quotesSolution(text: string, p: ExamPaperMade): boolean {
     });
   }));
 }
+
+/** The beginnings of the longer words, so that a word is found in any case or number. */
+const stems = (s: string): string[] => letters(plain(s)).split(' ').filter((w) => w.length > 4 && !/\d/.test(w)).map((w) => w.slice(0, Math.max(5, w.length - 3)));
+const alike = (a: string, b: string): boolean => a.startsWith(b) || b.startsWith(a);
+
+/**
+ * The right option named by a word that only it has, even inside a question («…ή μια πραγματεία;»). Setting it
+ * beside another is a fair comparison, but not beside the one that the student brought up: that leaves one.
+ */
+export function namesOption(text: string, p: ExamPaperMade, answers: ExamAnswers, ask: string): boolean {
+  const said = letters(plain(text)).split(' ');
+  return p.view.questions.some((q) => q.items.some((i) => {
+    const { key } = p.keys[i.id];
+    if (key.k !== 'choice' || !i.options) return false;
+    const all = i.options.map(stems), seen = stems(`${known(i, p, answers)}\n${ask}`);
+    const named = all.map((own, n) => own.some((w) => !seen.some((x) => alike(x, w)) && !all.some((other, m) => m !== n && other.some((x) => alike(x, w))) && said.some((x) => x.startsWith(w))));
+    const brought = (n: number) => answers[i.id] === n || new RegExp(`(?<!\\p{L})${'αβγδεζηθ'[n]}(?!\\p{L})`, 'iu').test(ask);
+    return named[key.right] && !named.some((x, n) => x && n !== key.right && !brought(n));
+  }));
+}

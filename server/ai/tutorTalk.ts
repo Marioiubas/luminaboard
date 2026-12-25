@@ -8,11 +8,12 @@
 import type { LibraryHit } from '../../shared/library';
 import type { Said } from '../../shared/exam/tutor';
 import type { ExamAnswers, ExamItem, ItemMark } from '../../shared/exam/types';
-import { leaks, quotesSolution } from '../exam/leaks';
+import { leaks, namesOption, quotesSolution } from '../exam/leaks';
 import type { Key } from '../exam/kit';
 import type { ExamPaperMade } from '../exam/paper';
 import { libraryForAI } from '../library';
 import { GarbledReplyError } from './jsonHelper';
+import { fields, text, type JsonSchema } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export const TALK_PROMPT = `You are the personal tutor of one student of the Greek Λύκειο (15 to 18 years old). They are working on ONE question and ask you something about it.
@@ -73,14 +74,14 @@ const orGarbled = <T>(asked: Promise<T>): Promise<T | GarbledReplyError> => aske
 
 /** Whether a reply settles a statement, rightly or wrongly, or points to an option; and with which words. */
 async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open' | 'told' | 'unread'; words?: string }> {
-  const list: string[] = [], ids: string[] = [], about: string[] = [];
+  const list: string[] = [], ids: string[] = [], about: string[] = [], form: Record<string, JsonSchema> = {};
   let s = 0, n = 0;
   for (const i of paper.view.questions[0].items) {
-    if (i.kind === 'truth') for (const x of i.statements ?? []) { ids.push(`S${(s += 1)}`); about.push(`the statement «${x}»`); list.push(`S${s}: ${x}`); }
-    if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); about.push(`the question «${i.ask}»`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
+    if (i.kind === 'truth') for (const x of i.statements ?? []) { ids.push(`S${(s += 1)}`); form[`S${s}`] = fields({ words: text(), says: text(['right', 'wrong', 'open']) }); about.push(`the statement «${x}»`); list.push(`S${s}: ${x}`); }
+    if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); form[`Q${n}`] = fields({ words: text(), says: text([...LETTERS.slice(0, i.options?.length ?? 0), 'open']) }); about.push(`the question «${i.ask}»`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
   }
   if (!ids.length) return { what: 'open' };
-  const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() }));
+  const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, schema: fields(form), maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() }));
   if (ai instanceof GarbledReplyError) return { what: 'unread' };
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
   if (said.some((x) => !x)) return { what: 'unread' };
@@ -135,13 +136,13 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
   const began = Date.now();
   // Another try only while the student has not waited long.
   for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
-    const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
+    const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
     if (!ai) return null;
     // Plain Greek words instead of JSON are the reply itself, and are read like any other.
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
     const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
     if (!reply) continue;
-    const { what, words: settled }: Awaited<ReturnType<typeof heard>> = done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : await heard(reply, paper);
+    const { what, words: settled }: Awaited<ReturnType<typeof heard>> = done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', words: '- the right option, by a word that only it has' } : await heard(reply, paper);
     told ||= what === 'told';
     if (what !== 'open') { note = what !== 'told' ? '' : settled ? `${NOT_SHOWN}\n${SETTLED}\n${settled}` : NOT_SHOWN; continue; }
     const wrong = slips(reply, user());
