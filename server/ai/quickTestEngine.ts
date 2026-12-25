@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { currentAIContext, runWithAIContext } from '../aiContext';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
+import { fields, list, text, whole } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { readChoices, readPrompt } from './quizItems';
 import { languageName } from '../prompts/language';
@@ -180,6 +181,7 @@ async function writeQuickTest(req: QuickTestRequest & { writeIn?: 'el' | 'en' })
   const ai = await runConfiguredJsonAI({
     systemPrompt: QUICK_TEST_SYSTEM_PROMPT,
     userPrompt,
+    schema: fields({ title: text(), questions: list(fields({ prompt: text(), topic: text(), options: list(text()), correctIndex: whole, explanation: text() })) }),
     maxTokens: 400 + count * 220,
     fast: true,
     timeoutMs: 25000,

@@ -1,3 +1,4 @@
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { HANDWRITING_PROMPT } from '../prompts/liveLesson';
 
@@ -47,6 +48,7 @@ export function readHandwriting(roomCode: string, pageId: string, key: string, i
     systemPrompt: HANDWRITING_PROMPT,
     userPrompt: 'Read the handwriting on this slide.',
     imageBase64: image,
+    schema: fields({ items: list(fields({ where: text([...PLACES]), text: text() })) }),
     fast: true,
     maxTokens: 900,
     timeoutMs: 12000,

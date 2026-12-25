@@ -98,7 +98,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   }
   const out = layoutSpec(ai.raw, lang);
   if (!out) {
-    const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 160) : '';
+    const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';
     return done({ spec: null, layout: null, reply: reply || 'I couldn’t tell what to draw.', source: 'ai', providerUsed: ai.providerUsed });
   }
   return done({ ...out, source: 'ai', providerUsed: ai.providerUsed });
