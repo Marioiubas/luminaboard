@@ -8,7 +8,7 @@ import { finished, nextLevel, returnsOn, today, type StudyRow, type TutorAnswer,
 import type { ExamAnswers } from '../shared/exam/types';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
-import { leaks, quotesSolution } from '../server/exam/leaks';
+import { leaks, namesOption, quotesSolution } from '../server/exam/leaks';
 import { GarbledReplyError } from '../server/ai/jsonHelper';
 import { slips } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
@@ -257,4 +257,18 @@ test('slips of the tutor: the singular, a text that is not there, words from our
   for (const bad of ['Ποιο είναι, αν προσθέσεις το σταθερό κόστος;', 'Όταν το βρεις, συνεχίζουμε.', 'Κάνε αυτό το βήμα.', 'Τι αποτέλεσμα παίρνεις;', 'Διαβάστε ξανά το απόσπασμα.', 'Η β δεν είναι στο Item 1.']) assert.equal(n(bad), 1, bad);
   for (const good of ['Σκεφτείτε τις δυνάμεις και βρείτε τις λύσεις.', 'Αν προσθέσετε τα δύο, τι βρίσκετε;', 'Θα ελέγξουμε μαζί τις πράξεις.', 'Να οι δυνάμεις που ασκούνται.', PLAIN.join(' ')]) assert.equal(n(good), 0, good);
   assert.equal(n('Διαβάστε ξανά το κείμενο.', 'TEXT:\nΟ συγγραφέας…'), 0);
+});
+
+test('the right option named by its own word is told, even in a question; a fair comparison is not', () => {
+  const options = ['δικανικός λόγος', 'επιστολή', 'φιλοσοφικός διάλογος', 'φιλοσοφική πραγματεία'];
+  const paper = { view: { questions: [{ stem: 'Σε ποιο είδος ανήκει το έργο;', items: [{ id: 'x', kind: 'choice', ask: '', options }] }] }, keys: { x: { key: { k: 'choice', right: 3 } } } } as unknown as Parameters<typeof namesOption>[1];
+  const told = (reply: string, answers = {}, ask = 'Τι να κοιτάξω;') => namesOption(reply, paper, answers, ask);
+  assert.equal(told('Είναι δικαστική ομιλία ή μια συστηματική πραγματεία για την ηθική;'), true);
+  assert.equal(told('Τι διαφέρει μια πραγματεία από μια επιστολή;'), false);
+  // The student brought the letter up: what stands beside it is the answer.
+  assert.equal(told('Τι διαφέρει μια πραγματεία από μια επιστολή;', {}, 'Εγώ λέω το β.'), true);
+  assert.equal(told('Τι διαφέρει μια πραγματεία από μια επιστολή;', { x: 1 }), true);
+  // Words that others have too, that stand in the question, or that the student wrote.
+  assert.equal(told('Ποιο έργο λέγεται φιλοσοφικό;'), false);
+  assert.equal(told('Τι είναι μια πραγματεία;', {}, 'Τι είναι η πραγματεία;'), false);
 });

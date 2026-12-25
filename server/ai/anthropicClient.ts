@@ -1,5 +1,6 @@
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
 import { combineSignals } from './abortScope';
+import type { JsonSchema } from './jsonSchema';
 import { AIKeyRejectedError, AIProviderError, askProvider, refused } from './errors';
 
 export { AIKeyRejectedError };
@@ -19,6 +20,9 @@ export function fastRequestOptions(model: string): Record<string, unknown> {
   }
   return {};
 }
+
+/** Models whose replies the API can hold to a JSON schema (4.5 and later). */
+const holdsTo = (model: string): boolean => /(?:opus|sonnet|haiku)-(?:4-[5-9]|[5-9])|fable|mythos/i.test(model);
 
 /** Whether the key of the site was refused the last time it was used. */
 let siteKeyRefused = false;
@@ -73,6 +77,8 @@ export async function generateWithAnthropic(params: {
   timeoutMs?: number;
   /** Ends the request (cancelled command); combined with timeoutMs when both are given. */
   signal?: AbortSignal;
+  /** The API lets nothing else through: a reply that does not fit is not possible, only one that is cut. */
+  schema?: JsonSchema;
 }): Promise<Record<string, unknown>> {
   const { apiKey, model, systemPrompt, userPrompt, imageBase64, maxTokens = 8192, fast, timeoutMs } = params;
   const effectiveMaxTokens =
@@ -98,6 +104,7 @@ export async function generateWithAnthropic(params: {
     });
   }
   content.push({ type: 'text', text: userPrompt });
+  const extra = fast ? fastRequestOptions(model) : {}, schema = params.schema && holdsTo(model) ? params.schema : undefined;
 
   const response = await askProvider<{
     error?: { message?: string };
@@ -115,7 +122,8 @@ export async function generateWithAnthropic(params: {
     body: JSON.stringify({
       model,
       max_tokens: effectiveMaxTokens,
-      ...(fast ? fastRequestOptions(model) : {}),
+      ...extra,
+      ...(schema ? { output_config: { ...(extra.output_config as object | undefined), format: { type: 'json_schema', schema } } } : {}),
       system: cachedSystem(systemPrompt, fast),
       messages: [
         {
@@ -137,6 +145,11 @@ export async function generateWithAnthropic(params: {
     anthropicCacheStats.uncachedTokens += data.usage.input_tokens || 0;
   }
 
+  // Refused for the sake of the schema: the prompt asks for JSON too, so it is asked for as before.
+  if (schema && response.status === 400 && /output_config|schema|format/i.test(data.error?.message ?? '')) {
+    console.error(`[ai] The schema was refused, asking without it. ${data.error?.message}`);
+    return generateWithAnthropic({ ...params, schema: undefined });
+  }
   if (!response.ok) {
     throw refused(response.status, data.error?.message || `Anthropic API returned HTTP ${response.status}`, apiKey === process.env.ANTHROPIC_API_KEY?.trim());
   }

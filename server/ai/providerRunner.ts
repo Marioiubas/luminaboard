@@ -7,6 +7,7 @@ import { languageInstruction, withCorePrompt } from '../prompts';
 import { combineSignals, currentAbortSignal } from './abortScope';
 import { passing } from './errors';
 import { GarbledReplyError } from './jsonHelper';
+import type { JsonSchema } from './jsonSchema';
 import { lessonInstruction } from './lessonPrompt';
 
 export function getEnvAIStatus(): AIProviderStatus {
@@ -43,6 +44,8 @@ export async function runConfiguredJsonAI(params: {
   signal?: AbortSignal;
   /** Add the school's memory to the system prompt (default true). */
   memory?: boolean;
+  /** Holds the reply to this form where the provider can (Claude); the prompt must still ask for it. */
+  schema?: JsonSchema;
 }): Promise<{ raw: Record<string, unknown>; providerUsed: string } | null> {
   // The caller's signal (or the command's, from the abort scope) and this call's own timeout.
   const cancel = params.signal ?? currentAbortSignal();
@@ -112,6 +115,7 @@ export async function runConfiguredJsonAI(params: {
       maxTokens,
       fast: params.fast,
       signal,
+      schema: params.schema,
     }));
     return { raw, providerUsed: `Anthropic Claude (${anthropicModel})` };
   };

@@ -1,6 +1,7 @@
 /** The way to the AI provider breaks now and then: one more try, inside the same time, and never a server error. */
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fields, text } from '../server/ai/jsonSchema';
 import { aiFailure, NO_ANSWER } from '../server/ai/failure';
 import { runConfiguredJsonAI } from '../server/ai/providerRunner';
 
@@ -27,6 +28,26 @@ for (const provider of ['anthropic', 'gemini'] as const) test(`${provider}: a lo
   }
   assert.match(log, /ECONNRESET/);
   assert.match(log, /UND_ERR_SOCKET/);
+});
+
+test('a schema is sent to a model that can be held to it, beside the settings for speed, and is dropped when it is refused', async () => {
+  const sent: Array<Record<string, any>> = [], schema = fields({ reply: text(), says: text(['ναι', 'όχι']) });
+  const answer = (r: () => Response) => () => r();
+  const spy = globalThis.fetch;
+  globalThis.fetch = ((to: string, init: RequestInit) => { sent.push(JSON.parse(String(init.body))); return spy(to, init); }) as typeof fetch;
+  left = [answer(good)];
+  await ask('anthropic', { schema, fast: true, anthropicModel: 'claude-haiku-5-5' });
+  assert.deepEqual(sent[0].output_config, { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', properties: { reply: { type: 'string' }, says: { type: 'string', enum: ['ναι', 'όχι'] } }, required: ['reply', 'says'], additionalProperties: false } } });
+  left = [answer(good), answer(good)];
+  await ask('anthropic', { schema, anthropicModel: 'claude-3-5-haiku-20241022' });
+  await ask('anthropic', { anthropicModel: 'claude-haiku-5-5' });
+  assert.ok(!sent[1].output_config && !sent[2].output_config);
+
+  const error = console.error; console.error = () => {};
+  left = [page(400, '{"error":{"message":"output_config.format.schema: too complex"}}'), good];
+  assert.deepEqual((await ask('anthropic', { schema, anthropicModel: 'claude-haiku-5-5' }))?.raw, { reply: 'ναι' });
+  console.error = error;
+  assert.ok(sent[3].output_config.format && !sent[4].output_config);
 });
 
 test('twice is enough, and a person reads that Lumina did not answer', async () => {
