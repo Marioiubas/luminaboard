@@ -207,7 +207,9 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   answers = [{ reply: 'Ο ορισμός λέει ακριβώς αυτό.' }, all('right'), { reply: PLAIN[0] }, all('open')];
   assert.equal((await talk()).body.reply, PLAIN[0]);
   assert.match(calls[0].userPrompt, /THE STUDENT WROTE: α: Σωστό, β: Λάθος/);
-  assert.match(calls[0].userPrompt, /OUR SOLUTION [^:]*: α\. (Σωστό|Λάθος)/);
+  // Each verdict with its own reason, once.
+  const own = paper.keys[item.id].key as { right: boolean[]; why: string[] };
+  own.right.forEach((x, n) => assert.equal(calls[0].userPrompt.split(`${'αβγδεζηθ'[n]}. ${x ? 'Σωστό' : 'Λάθος'}, because: ${own.why[n]}`).length, 2));
   assert.ok(calls[1].userPrompt.includes(`S1: ${item.statements![0]}`) && calls[1].userPrompt.includes('Ο ορισμός λέει'));
   assert.doesNotMatch(calls[1].userPrompt, /SOLUTION|α\. (Σωστό|Λάθος)/);
   assert.match(calls[2].userPrompt, /WAS NOT SHOWN/);

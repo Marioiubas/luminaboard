@@ -51,6 +51,10 @@ Smaller slips, the singular, a text that is not in front of the student, English
 
 Read by eye, one of the 29 named the right option inside its question («δικαστική ομιλία ή μια συστηματική πραγματεία;»), which the second reader does not look at, since a question tells nothing. The server now looks for a word that only the right option has. In the 50 replies about choices of all the trials that finds 3, and all three did give the answer away.
 
+**Seventh trial** (the same day, the same sixteen questions, with the schema): 28 of 32 got a reply in 2 to 8 seconds, 4 were stopped, none failed. No reply came in a form that could not be read, and one lost connection to the AI was asked again without the student noticing. Stopped replies were 5, 2 and 4 in the last three trials: they stay at about one in ten, and hearing where the last try gave the answer away has not clearly changed that.
+
+Read by eye: in one History question the tutor leaned to the wrong side in nearly every trial. The statement was right, and our reason for it reads like another cause; the AI got the verdicts and the reasons in two separate lists, and set the one against the other. Each verdict now stands with its own reason, and the rules name this slip.
+
 What this does not prove: that no hint is ever too strong. The second reader is an AI too. No teacher has judged the replies yet. The tutor uses the small fast model of the site; `TUTOR_ANTHROPIC_MODEL` gives it another, which costs more.
 
 ## The first wrong step

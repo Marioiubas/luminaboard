@@ -28,7 +28,8 @@ Rules:
 - While STATUS is "still trying": never say the answer, a value that leads to it in one step, which option or statement is right, or whether their guess is right. Do not say that you know the answer and hide it. Help with the idea, the law, the definition or the first step.
 - For statements to be called Σωστό or Λάθος, while "still trying": never confirm a statement, never repeat it as a fact, never say its opposite as a fact, not even just before a question. Ask about it, or point to what decides it.
   Bad: "Ο προγραμματισμός είναι το στάδιο όπου ο αλγόριθμος γράφεται σε γλώσσα…" (it repeats the statement). Good: "Για την α, θυμηθείτε: τι έχουμε στα χέρια μας όταν τελειώσει αυτό το στάδιο;"
-- Do not lean: your question must not suggest that a statement is wrong when OUR SOLUTION says it is right, or the reverse.
+- Do not lean: your question must not suggest that a statement is wrong when OUR SOLUTION says it is right, or the reverse. What follows "because" explains the verdict: for a right statement it is part of the same thing, never another cause or a correction to set against it.
+  Bad, when «Έφυγαν επειδή ηττήθηκαν» is right because they were in danger: "Έφυγαν επειδή ηττήθηκαν ή επειδή κινδύνευαν;" Good: "Τι θα περίμενε όσους έμεναν, μετά την ήττα;"
 - Call statements and options by their Greek letter, as the student sees them. Never write "item", "statement" or "solution".
 - When STATUS is "finished": explain freely, step by step, and use their own mistake.
 - Only this question and the theory it needs. Anything else: say kindly that you are here for this question.
@@ -60,9 +61,9 @@ const chosen = (i: ExamItem, a: unknown): string | undefined => {
   return undefined;
 };
 
-/** In the letters the student sees. */
+/** In the letters the student sees. Each verdict with its own reason: apart, a reason read like another answer. */
 const solution = (k: Key, answer: string): string =>
-  k.k === 'truth' ? k.right.map((x, n) => `${LETTERS[n]}. ${x ? 'Σωστό' : 'Λάθος'}`).join(' · ')
+  k.k === 'truth' ? k.right.map((x, n) => `${LETTERS[n]}. ${x ? 'Σωστό' : 'Λάθος'}${k.why[n] ? `, because: ${k.why[n]}` : ''}`).join('\n')
   : k.k === 'choice' ? `${LETTERS[k.right]}. ${answer}`
   : answer || JSON.stringify(k);
 
@@ -121,7 +122,7 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
       i.table && `Table: ${i.table.map((row) => row.join(' ; ')).join(' / ')}`,
       `THE STUDENT WROTE: ${written(i.id).slice(0, 1500)}`,
       m && `THAT WAS: ${STATE[m.state]}${m.slip ? `. Likely mistake: ${m.slip}` : ''}`,
-      `OUR SOLUTION (only you see it; to quote it is to tell it): ${[solution(k.key, k.answer), k.how, k.key.k === 'truth' ? k.key.why.join(' | ') : ''].filter(Boolean).join('\n').slice(0, 2500)}`,
+      `OUR SOLUTION (only you see it; to quote it is to tell it): ${[solution(k.key, k.answer), k.how].filter(Boolean).join('\n').slice(0, 2500)}`,
     ].filter(Boolean).join('\n');
   });
   const user = (note = '') => [
