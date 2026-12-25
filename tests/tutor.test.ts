@@ -250,6 +250,11 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   // Not read, or not about every statement: not shown.
   answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);
+  // The end of the JSON form inside the reply is not for the student; a formula keeps its own.
+  answers = [{ reply: `${PLAIN[0]}”}` }, all('open')];
+  assert.equal((await talk()).body.reply, PLAIN[0]);
+  answers = [{ reply: `${PLAIN[0]} $\\sqrt{x}$` }, all('open')];
+  assert.equal((await talk()).body.reply, `${PLAIN[0]} $\\sqrt{x}$`);
   // Not JSON at all: one try lost, or the reply itself when it is Greek. It is read like any other.
   const plainWords = (text: string) => () => { throw new GarbledReplyError('', text); };
   answers = [plainWords('I cannot'), { reply: PLAIN[0] }, plainWords(''), { reply: PLAIN[1] }, all('open')];
@@ -287,7 +292,7 @@ test('what is left of a stopped reply: only questions that stand alone and state
   // The other form of the Greek question mark, and a question after a colon.
   assert.equal(left('Θυμηθείτε: ποιο είναι το πεδίο ορισμού της $\\sqrt{x}$\u037e'), 'ποιο είναι το πεδίο ορισμού της $\\sqrt{x}$;');
   for (const none of [
-    'Η πρόταση α ισχύει.', 'Τι νομίζετε;', 'Και τι έγινε στη συνέχεια με τη Βουλή;', 'Τι σημαίνει αυτό για το μήκος κύματος;', 'Τι βρίσκετε όταν διαιρέσετε τα δύο;',
+    'Η πρόταση α ισχύει.', 'Τι νομίζετε;', 'Θυμηθείτε: ο αριθμός των πρωτονίων του ή η μάζα του;', 'Και τι έγινε στη συνέχεια με τη Βουλή;', 'Τι σημαίνει αυτό για το μήκος κύματος;', 'Τι βρίσκετε όταν διαιρέσετε τα δύο;',
     'Αφού πεθαίνουν με οξυγόνο, θα ζητούσαν υψηλή συγκέντρωση;', 'Πόσο μικρό γίνεται το $\\lambda$ μιας μπάλας;', 'Το στερεό δεν μπορεί να περιστρέφεται ακόμη;', 'Μήπως η πρόταση α μιλά για κάτι άλλο;',
   ]) assert.equal(left(none), null, none);
 });

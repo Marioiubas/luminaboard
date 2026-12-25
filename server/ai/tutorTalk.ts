@@ -137,12 +137,14 @@ export function slips(reply: string, seen: string): string[] {
 /** A question that also states something, or leans, or needs the sentence before it. */
 const LOADED = /(?<!\p{L})(?:αφού|εφόσον|επειδή|καθώς|άρα|συνεπώς|επομένως|λοιπόν|μήπως|σωστά;|έτσι δεν|δεν είναι;|πόσο\s+(?:μικρ|μεγάλ|λίγ|πολύ|χαμηλ|υψηλ)\p{L}*)(?!\p{L})|(?<!\p{L})δεν(?!\p{L})/iu;
 const LEANS_BACK = /^(?:και|τότε|εκεί|έτσι|αυτ\p{L}*|με βάση|τι (?:νομίζετε|βρίσκετε|παίρνετε|λέτε|συμπεραίνετε|βλέπετε)(?:\s+(?:τότε|τώρα|τελικά|εδώ))?;|ποια είναι η απάντησή σας)(?!\p{L})|^[^;]*(?<!\p{L})(?:αυτ(?:ό|ά|ή|ήν|ής|ές|ού|ών|ούς|όν|οί)|τότε|εκεί|τα δύο(?=;))(?!\p{L})[^;]*;$/iu;
+/** Without a word that asks, it is often the end of another sentence: «ο αριθμός των πρωτονίων του ή η μάζα του;» */
+const ASKS = /(?<!\p{L})(?:τι|ποι\p{L}*|πώς|πως|πόσ\p{L}*|πού|πότε|γιατί)(?!\p{L})/iu;
 /** The Greek question mark has two forms. */
 const sentences = (reply: string): string[] => reply.replace(/\u037e/g, ';').split(/(?<=[.!;:·])\s+/).map((x) => x.trim());
 /** What the tutor asked, without what it stated. Null when nothing in it stands alone. */
 export function onlyAsked(reply: string): string | null {
   const parts = sentences(reply);
-  const asked = parts.filter((x) => x.endsWith(';') && x.split(/\s+/).length > 4 && x.split('$').length % 2 === 1 && !LOADED.test(x) && !LEANS_BACK.test(x)).slice(0, 2);
+  const asked = parts.filter((x) => x.endsWith(';') && x.split(/\s+/).length > 4 && x.split('$').length % 2 === 1 && ASKS.test(x) && !LOADED.test(x) && !LEANS_BACK.test(x)).slice(0, 2);
   return asked.length ? `Σκεφτείτε το εξής: ${asked.join(' ')}` : null;
 }
 
@@ -191,7 +193,8 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     if (!ai) return null;
     // Plain Greek words instead of JSON are the reply itself, and are read like any other.
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
-    const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
+    // The end of the JSON form, written once more inside the reply.
+    const reply = typeof words === 'string' ? words.trim().replace(/\s*["”“]\s*\}$/, '').slice(0, 1800) : '';
     if (!reply) continue;
     const { what, words: settled, by: check } = await judge(reply);
     if (what === 'told') told.push(reply);
