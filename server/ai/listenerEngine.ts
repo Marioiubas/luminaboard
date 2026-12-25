@@ -15,7 +15,7 @@ import {
   TopicConfusionStat,
 } from '../../shared/types';
 import { fields, list, text, whole, yesNo } from './jsonSchema';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 function makeId(prefix: string): string {
@@ -385,7 +385,7 @@ Return ONLY valid JSON matching this schema:
       blindSpots: Array.isArray(raw.blindSpots)
         ? raw.blindSpots.map((b: Record<string, unknown>, i) => ({
             id: String(b.id || `bs-${i}`),
-            title: String(b.title || 'Attention Needed'),
+            title: String(b.title || b.relatedTopic || ownWords('Something to look at')),
             detail: String(b.detail || ''),
             severity: b.severity === 'high' ? 'high' : 'medium',
             relatedTopic: String(b.relatedTopic || room.subject),

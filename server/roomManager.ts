@@ -737,7 +737,7 @@ class RoomManager {
     if (!room) return undefined;
     const page: BoardPage = {
       id: makeId('page'),
-      title: title?.trim() || `Slide ${room.pages.length + 1}`,
+      title: title?.trim() || `${room.language === 'el' ? 'Διαφάνεια' : 'Slide'} ${room.pages.length + 1}`,
       background,
       elements: [],
       createdAt: Date.now(),

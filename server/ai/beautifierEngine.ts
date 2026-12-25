@@ -1,5 +1,5 @@
 import { AIProviderMode } from '../../shared/types';
-import { AIUnavailableError, demoOr } from '../aiContext';
+import { AIUnavailableError, demoOr, ownWords } from '../aiContext';
 import { fields, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
@@ -112,7 +112,7 @@ Return ONLY valid JSON:
 
     return {
       latex: rawLatex,
-      label: String(aiOut.raw.label || 'Beautified Math'),
+      label: String(aiOut.raw.label || ownWords('Formula')),
       providerUsed: aiOut.providerUsed,
     };
   } catch (err) {

@@ -91,17 +91,18 @@ export function examRoutes(app: Express, { store, photos, read, begun, isRoomTea
     const own = openPaper(body.sealed);
     return own && own.view.rev === body.rev ? { p: own } : { changed: Boolean(p) };
   };
+  const gone = (res: Response, changed: boolean) => (changed ? res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' }) : res.status(404).json({ error: NO_PAPER }));
   app.post('/api/exam/mark', async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const s = await started(body);
-    if (!('p' in s)) return void (s.changed ? res.status(409).json({ error: 'The questions of this paper have changed since you started. Start it again.' }) : res.status(404).json({ error: NO_PAPER }));
+    if (!('p' in s)) return void gone(res, s.changed);
     res.json(markPaper(s.p, (body.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {}) as ExamAnswers));
   });
 
   app.post('/api/exam/remarks', aiLimit, async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const s = await started(body);
-    if (!('p' in s)) return void res.status(404).json({ error: NO_PAPER });
+    if (!('p' in s)) return void gone(res, s.changed);
     void remarksOn(res, s.p, body.item, body.answer);
   });
 

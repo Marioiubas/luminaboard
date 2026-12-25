@@ -22,7 +22,8 @@ import { ImportedSlidePayload } from '../utils/pdfImporter';
 import { AISettingsModal } from './AISettingsModal';
 import { ArchiveSessionsSection } from './ArchiveSessionsSection';
 import { AuthModal } from './AuthModal';
-import { EmailVerifyNotice, schoolDomainOf } from './EmailVerifyNotice';
+import { schoolDomainOf } from '@shared/schoolDomain';
+import { EmailVerifyNotice } from './EmailVerifyNotice';
 import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImportModal';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
 import { CoursesManagerView } from './CoursesManagerView';
@@ -787,7 +788,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const handleLogout = async () => {
     setShowAccountMenu(false);
-    await logoutAccount();
+    try {
+      await logoutAccount();
+    } catch (err) {
+      setCreateError((err as Error).message);
+      return;
+    }
     setAuthUser(null);
     setAuthVersion((v) => v + 1);
   };

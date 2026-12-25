@@ -1,3 +1,4 @@
+import { NothingUsable } from './errors';
 import crypto from 'node:crypto';
 import {
   AIProviderMode,
@@ -8,9 +9,10 @@ import {
   QuizArtifact,
 } from '../../shared/types';
 import { choiceForm, fields, list, text } from './jsonSchema';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
-import { readChoices, readPrompt } from './quizItems';
+import { ownIds, readChoices, readPrompt } from './quizItems';
+import { VOICE_BACKGROUNDS } from '../../shared/voiceTools';
 import { assertPublicUrlShape, safeFetchText } from '../safeFetch';
 
 function makeId(prefix: string): string {
@@ -131,12 +133,40 @@ interface SlidePlan {
   discussionPrompt: string;
 }
 
-function demoSourcePlan(title: string, rawText: string, subject: string): {
+interface SourcePlan {
   summary: string;
   keyConcepts: string[];
   formulas: string[];
   slides: SlidePlan[];
-} {
+}
+
+function demoQuestions(cleanTitle: string, plan: SourcePlan): QuizArtifact['questions'] {
+  return [
+    {
+      id: 'sq1',
+      type: 'mcq',
+      prompt: `What is the central takeaway of "${cleanTitle}"?`,
+      options: [
+        plan.summary.slice(0, 90) || 'Core principle summarized on slide 1',
+        'Unrelated historical footnote',
+        'Purely experimental equipment list',
+        'None of the concepts on the board',
+      ],
+      correctIndex: 0,
+      explanation: `From ${cleanTitle}: ${plan.summary}`,
+    },
+    {
+      id: 'sq2',
+      type: 'tf',
+      prompt: `True or False: "${plan.keyConcepts[0] || cleanTitle}" is identified as a core concept in this reading.`,
+      options: ['True', 'False'],
+      correctIndex: 0,
+      explanation: `Key concepts extracted include: ${plan.keyConcepts.join(', ')}.`,
+    },
+  ];
+}
+
+function demoSourcePlan(title: string, rawText: string, subject: string): SourcePlan {
   const sentences = rawText
     .replace(/\n+/g, ' ')
     .split(/(?<=[.!?])\s+/)
@@ -211,7 +241,7 @@ function slidePlanToBoardPage(plan: SlidePlan, background: BoardBackground = 'co
       kind: 'text',
       x: 70,
       y: 165,
-      text: 'Key Ideas &\nSource Focus',
+      text: ownWords('Key ideas'),
       color: '#be123c',
       fontSize: 21,
       fontWeight: 'bold',
@@ -236,24 +266,26 @@ function slidePlanToBoardPage(plan: SlidePlan, background: BoardBackground = 'co
       x: 410,
       y: 575,
       latex: plan.latexFormula.replace(/^\$+|\$+$/g, ''),
-      label: 'Extracted Key Expression',
+      label: ownWords('Formula'),
       color: '#312e81',
       fontSize: 24,
       createdAt: now,
     });
   }
 
-  elements.push({
-    id: makeId('txt'),
-    kind: 'text',
-    x: 410,
-    y: 748,
-    text: `Discussion Prompt: ${plan.discussionPrompt}`,
-    color: '#4338ca',
-    fontSize: 19,
-    fontWeight: 'bold',
-    createdAt: now,
-  });
+  if (plan.discussionPrompt.trim()) {
+    elements.push({
+      id: makeId('txt'),
+      kind: 'text',
+      x: 410,
+      y: 748,
+      text: `${ownWords('To discuss:')} ${plan.discussionPrompt}`,
+      color: '#4338ca',
+      fontSize: 19,
+      fontWeight: 'bold',
+      createdAt: now,
+    });
+  }
 
   return {
     id: makeId('page'),
@@ -328,31 +360,15 @@ Return ONLY valid JSON:
     params.authors ? `Authors: ${params.authors}\n` : ''
   }\nExtracted Text:\n"""\n${rawSnippet}\n"""`;
 
-  let plan = demoSourcePlan(cleanTitle, rawSnippet, subject);
-  let providerUsed = 'Smart Source Analyzer';
-  let quizQuestions: QuizArtifact['questions'] = [
-    {
-      id: 'sq1',
-      type: 'mcq',
-      prompt: `What is the central takeaway of "${cleanTitle}"?`,
-      options: [
-        plan.summary.slice(0, 90) || 'Core principle summarized on slide 1',
-        'Unrelated historical footnote',
-        'Purely experimental equipment list',
-        'None of the concepts on the board',
-      ],
-      correctIndex: 0,
-      explanation: `From ${cleanTitle}: ${plan.summary}`,
-    },
-    {
-      id: 'sq2',
-      type: 'tf',
-      prompt: `True or False: "${plan.keyConcepts[0] || cleanTitle}" is identified as a core concept in this reading.`,
-      options: ['True', 'False'],
-      correctIndex: 0,
-      explanation: `Key concepts extracted include: ${plan.keyConcepts.join(', ')}.`,
-    },
-  ];
+  let plan: SourcePlan = { summary: '', keyConcepts: [], formulas: [], slides: [] };
+  let providerUsed = '';
+  let quizQuestions: QuizArtifact['questions'] = [];
+  /** A ready-made reading: development and demo classrooms only. */
+  const sample = () => {
+    plan = demoSourcePlan(cleanTitle, rawSnippet, subject);
+    providerUsed = 'Smart Source Analyzer';
+    quizQuestions = demoQuestions(cleanTitle, plan);
+  };
 
   try {
     const aiOut = await runConfiguredJsonAI({
@@ -367,31 +383,20 @@ Return ONLY valid JSON:
       schema: FORM,
     });
 
-    if (!aiOut) demoOr('make slides from this', () => null);
-    if (aiOut) {
+    if (!aiOut) demoOr('make slides from this', sample);
+    else {
       const r = aiOut.raw;
+      const strings = (v: unknown, max: number) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, max) : []);
       providerUsed = aiOut.providerUsed;
-      const aiSlides = Array.isArray(r.slides)
-        ? r.slides
-            .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
-            .slice(0, 4)
-            .map((s, idx) => ({
-              title: String(s.title || `${cleanTitle} (${idx + 1})`),
-              bullets: Array.isArray(s.bullets) ? s.bullets.map(String).slice(0, 5) : [],
-              latexFormula: s.latexFormula ? String(s.latexFormula) : undefined,
-              discussionPrompt: String(s.discussionPrompt || 'Discuss with a neighbor.'),
-            }))
-        : [];
-      if (aiSlides.length > 0) {
-        plan = {
-          summary: String(r.summary || plan.summary),
-          keyConcepts: Array.isArray(r.keyConcepts) ? r.keyConcepts.map(String).slice(0, 6) : plan.keyConcepts,
-          formulas: Array.isArray(r.formulas) ? r.formulas.map(String).slice(0, 4) : plan.formulas,
-          slides: aiSlides,
-        };
-      }
-      if (Array.isArray(r.quizQuestions) && r.quizQuestions.length > 0) {
-        const read = r.quizQuestions
+      const slides = (Array.isArray(r.slides) ? r.slides : [])
+        .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+        .map((s) => ({ title: String(s.title || '').trim(), bullets: strings(s.bullets, 5), latexFormula: s.latexFormula ? String(s.latexFormula) : undefined, discussionPrompt: String(s.discussionPrompt || '') }))
+        .filter((s) => s.bullets.length || s.latexFormula)
+        .slice(0, 4)
+        .map((s, i) => ({ ...s, title: s.title || (i ? `${cleanTitle} (${i + 1})` : cleanTitle) }));
+      plan = { summary: String(r.summary || ''), keyConcepts: strings(r.keyConcepts, 6), formulas: strings(r.formulas, 4), slides };
+      quizQuestions = ownIds(
+        (Array.isArray(r.quizQuestions) ? r.quizQuestions : [])
           .filter((q): q is Record<string, unknown> => Boolean(q && typeof q === 'object'))
           .flatMap((q, i) => {
             const prompt = readPrompt(q);
@@ -402,45 +407,44 @@ Return ONLY valid JSON:
                   type: (q.type === 'tf' ? 'tf' : 'mcq') as 'mcq' | 'tf',
                   prompt,
                   ...choices,
-                  explanation: String(q.explanation || 'Refer to the imported reading.'),
+                  explanation: String(q.explanation || ownWords('Look at the text again.')),
                 }]
               : [];
           })
-          .slice(0, 4);
-        if (read.length) quizQuestions = read;
-      }
+          .slice(0, 4)
+      );
     }
   } catch (err) {
-    // Ready-made slides and questions: development and demo classrooms only.
-    demoOr('make slides from this', () => null, err);
+    demoOr('make slides from this', sample, err);
   }
+  if (!plan.slides.length) throw new NothingUsable('Lumina’s answer had no slides in it. Try again.');
 
   const source: ImportedSource = {
     id: makeId('src'),
     kind: params.kind,
     title: cleanTitle,
     url: params.url,
-    authors: params.authors,
+    authors: typeof params.authors === 'string' ? params.authors.slice(0, 300) : undefined,
     summary: plan.summary,
     keyConcepts: plan.keyConcepts,
     formulas: plan.formulas,
     rawTextSnippet: rawSnippet.slice(0, 2200),
-    pageCount: params.pageCount,
+    pageCount: Number.isInteger(params.pageCount) ? params.pageCount : undefined,
     addedAt: now,
   };
 
-  const pages = plan.slides.map((sl) => slidePlanToBoardPage(sl, params.background || 'cornell'));
+  const pages = plan.slides.map((sl) => slidePlanToBoardPage(sl, (VOICE_BACKGROUNDS as readonly unknown[]).includes(params.background) ? params.background : 'cornell'));
 
   const quizArtifact: QuizArtifact | undefined =
-    params.includeQuiz !== false
+    params.includeQuiz !== false && quizQuestions.length > 0
       ? {
           id: makeId('quiz'),
           kind: 'quiz',
-          title: `Reading Check: ${cleanTitle.slice(0, 42)}`,
+          title: `${ownWords('Questions:')} ${cleanTitle.slice(0, 42)}`,
           createdAt: now,
           providerUsed,
           liveOnStudents: false,
-          sourceSummary: `Generated from imported ${params.kind}: ${cleanTitle}`,
+          sourceSummary: cleanTitle,
           questions: quizQuestions,
           revealed: false,
         }

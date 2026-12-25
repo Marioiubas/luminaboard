@@ -1,7 +1,7 @@
 /** One place that decides what a person reads when the AI fails. The details go to the log. */
 import type { Response } from 'express';
 import { AIBudgetExceededError, AIUnavailableError } from '../aiContext';
-import { AIKeyRejectedError, AIProviderError } from './errors';
+import { AIKeyRejectedError, AIProviderError, NothingUsable } from './errors';
 import { CannotUse } from '../requestErrors';
 import { GarbledReplyError } from './jsonHelper';
 
@@ -15,6 +15,7 @@ export function aiFailure(err: unknown, fallback = NO_ANSWER): { status: number;
   if (err instanceof AIBudgetExceededError) return { status: 429, error: err.message };
   if (err instanceof AIUnavailableError || err instanceof AIKeyRejectedError) return { status: 503, error: err.message };
   if (err instanceof AIProviderError) return err.status === 429 || err.status === 529 ? { status: 503, error: 'Lumina has too much work right now. Try again in a minute.' } : { status: 502, error: NO_ANSWER };
+  if (err instanceof NothingUsable) return { status: 502, error: err.message };
   if (err instanceof GarbledReplyError) return { status: 502, error: NO_ANSWER };
   if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) return { status: 504, error: 'That took too long, so I stopped. Nothing was changed. Try again.' };
   // Our own words, such as "Teach for a bit, then ask for a quick test."

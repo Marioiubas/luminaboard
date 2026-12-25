@@ -73,3 +73,8 @@ export function teacherHeaders(roomCode: string, extra?: Record<string, string>)
 export function setTeacherToken(roomCode: string, token: string): void {
   sessionStorage.setItem(`luminaboard:teacher-token:${roomCode.toUpperCase()}`, token);
 }
+
+/** The keys to the classes this tab has taught, dropped when the teacher signs out. */
+export function forgetTeacherTokens(): void {
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith('luminaboard:teacher-token:')) sessionStorage.removeItem(key);
+}

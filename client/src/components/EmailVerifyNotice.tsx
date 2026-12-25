@@ -1,21 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Loader2, MailCheck, X } from 'lucide-react';
+import { schoolDomainOf } from '@shared/schoolDomain';
 import { sendVerificationLink } from '../utils/authApi';
 import { t as tr } from '../i18n';
-
-/** The school a teacher's address belongs to, mirroring the server (personal mail providers have none). */
-const PERSONAL_DOMAINS = new Set(
-  (
-    'gmail.com googlemail.com outlook.com hotmail.com live.com msn.com yahoo.com yahoo.co.uk ymail.com icloud.com me.com mac.com ' +
-    'aol.com proton.me protonmail.com pm.me gmx.com gmx.de gmx.net web.de mail.com zoho.com yandex.com yandex.ru qq.com 163.com ' +
-    'hey.com fastmail.com tutanota.com example.com'
-  ).split(' ')
-);
-
-export function schoolDomainOf(email: string): string | null {
-  const domain = email.split('@')[1]?.toLowerCase().trim();
-  return domain && !PERSONAL_DOMAINS.has(domain) ? domain : null;
-}
 
 interface Props {
   email: string;
