@@ -11,6 +11,10 @@ const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 /** Words that carry the same thing on: «άρα», «δηλαδή», «ισοδύναμα», and what is done to both sides. */
 const SAME = /^(?:αρα|επομενωσ|συνεπωσ|οποτε|δηλ|δηλαδη|ητοι|ισοδυναμα|τελικα|λοιπον|αλλιωσ|διοτι|επειδη|γιατι|αφου|ετσι|εχω|εχουμε|ειναι|προκυπτει|βρισκω|βρισκουμε|παιρνω|παιρνουμε|γινεται|γραφεται|γραφω|λυνω|λυνουμε|λυση|λυσεισ|λυσω|λυθει|λυσε|εξισωση|ανισωση|ριζα|ριζεσ|πρεπει|περιορισμοσ|περιορισμοι|περιορισμο|αδυνατη|αοριστη|ταυτοτητα|ισχυει|παντα|εχει|εχουν|καμια|κανενα|δεν|πραγματικη|πραγματικεσ|μοναδικη|διπλη|ισουται|ισο|ιση|κρατω|βαση|βασεισ|ιδιεσ|ιδια|συγκρινω|συγκρινουμε|εκθετεσ|εκθετη|γνησιωσ|αυξουσα|φθινουσα|συναρτηση|λογαριθμουσ|λογαριθμιζω|ορισμο|πρωτη|δευτερη|προσ|συστημα|αντικατασταση|αντικαθιστω|δεκτο|δεκτη|δεκτεσ|απορριπτεται|δεκτο|μονο|και|των|την|τον|τησ|του|τισ|τουσ|στα|στο|στη|στην|στον|στουσ|στισ|ειτε|που|απο|για|καθε|μελη|μελοσ|μελουσ|οροι|ορουσ|ορο|πραξεισ|γνωστουσ|αγνωστουσ|δυο|τωρα|μετα|πρωτα|παλι|ημ|συν|εφ|σφ|κοινο|παραγοντα|παρονομαστη|παρονομαστεσ|αριθμητη|συζυγη|παρασταση|τετραγωνο|τετραγωνα|τετραγωνων|επιμεριστικη|ταυτοτητα|ιδιοτητα|κανω|κανουμε|βγαζω|φερνω|μεταφερω|μεταφορα|ομωνυμα|αναγωγη|ομοιων|χωριζω|διαιρω|διαιρουμε|πολλαπλασιαζω|πολλαπλασιαζουμε|προσθετω|αφαιρω|υψωνω|υψωνουμε|παραγοντοποιω|παραγοντοποιηση|συμπληρωνω|απλοποιω|απλοποιουμε|απαλειφω|διωχνω|αλλαζω|αλλαζει|φορα|αρνητικο|προσημο|the|and|then|therefore|hence|thus|that|this|for|both|sides|side|gives|which|multiply|divide|add|subtract|expand|factor|simplify|square|solve|must|only|common|terms|term|with)$/;
 const MATHS = /\\[a-z]+|(?<!\p{L})(?:sin|cos|tan|cot|log|ln|lim|sqrt|frac|dx|pi|ημ|συν|εφ|σφ|λογ)(?!\p{L}{2})/giu;
+const VALUE = /(?<!\p{L})[fghPQ]\s*['’′]*\s*\(/u;
+/** A case of its own: «Αν x < −1: …». */
+const CASE = /^\s*(?:για|αν|οταν|for|if|when)(?!\p{L}).*[<>≤≥=∈].*[:,]/u;
+const left = (t: string) => t.split(/[=≈]/)[0].replace(/\s/g, '');
 /** Words in the line that may begin something else. */
 const opens = (t: string): boolean => {
   if (/^\s*=/.test(t)) return false;
@@ -22,15 +26,20 @@ const opens = (t: string): boolean => {
 export function sober(check: StepCheck, lang: 'el' | 'en', only = false): StepCheck {
   if (check.first === null) return check;
   let taken = false, wrong = false;
+  const defined = check.lines.some((l) => /(?<!\p{L})[fghPQ]\s*\(\s*x\s*\)\s*=/u.test(l.text));
   const vectors = check.lines.some((l) => /διαν[υύ]σμ|vector|\\vec|\\overrightarrow/iu.test(l.text));
   const lines: StepLine[] = [];
   for (const l of check.lines) {
     if (l.status !== 'wrong') { lines.push(l.status === 'follows' && !wrong ? { ...l, status: 'ok' } : l); continue; }
-    // |α − 2β|² of vectors is not a product of letters.
-    if (vectors && MISMATCH.test(l.say ?? '') && /\|/.test(l.text)) { taken = true; lines.push({ line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.' : 'I cannot check this line with certainty.' }); continue; }
+    // |α − 2β|² of vectors is not a product of letters, nor is f(3 + h). P(−2) = −36 gives an equation of its own.
+    const p = lines[lines.length - 1];
+    if (only && MISMATCH.test(l.say ?? '') && (vectors && /\|/.test(l.text) || defined && VALUE.test(l.text) || p?.status === 'note' && VALUE.test(p.text) || /ίδιες λύσεις|same solutions/.test(l.say ?? '') && /^(?:ημ|συν|εφ|σφ|\\?(?:sin|cos|tan|cot|ln|log)).*x/.test(left(l.text)) && lines.some((z) => left(z.text) === left(l.text) && z.text !== l.text))) { taken = true; lines.push({ line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.' : 'I cannot check this line with certainty.' }); continue; }
+    const own = /^(?:Αυτή η γραμμή δεν είναι ίση|This line is not equal)/.test(l.say ?? '') && /[=≈]/.test(l.text) && !/^\s*=/.test(l.text) && left(l.text) !== left([...lines].reverse().find((q) => q.status !== 'note')?.text ?? '');
+    // «Αν x < −1: …», «ημx = 1/2» after «ημx = 1»: one case, or another equation.
+    if (!only && !/^\s*=/.test(l.text) && (own || CASE.test(plain(l.text)) && /^(?:Χάθηκε λύση|A solution was lost)/.test(l.say ?? ''))) { taken = true; lines.push({ line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Μία περίπτωση, ή κάτι νέο: δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.' : 'One case, or something new: I cannot check this line with certainty.' }); continue; }
     if (!only && !l.slip && MISMATCH.test(l.say ?? '') && !/^\s*=/.test(l.text)) {
       let i = lines.length - 1, between = false;
-      for (; i >= 0 && lines[i].status === 'note'; i--) between ||= opens(lines[i].text.replace(/^\s*για(?!\p{L})/iu, ''));
+      for (; i >= 0 && lines[i].status === 'note'; i--) between ||= VALUE.test(lines[i].text) || opens(lines[i].text.replace(/^\s*για(?!\p{L})/iu, ''));
       if (between || opens(l.text) || i < 0 || lines[i].status === 'unsure') {
         taken = true;
         lines.push({ line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Δεν προκύπτει από την προηγούμενη γραμμή. Αν ξεκινάτε κάτι νέο εδώ, ελέγξτε το εσείς· αλλιώς δείτε την ξανά.' : 'It does not follow from the line before. If something new starts here, check it yourself; otherwise look at it again.' });

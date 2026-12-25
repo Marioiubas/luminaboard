@@ -89,6 +89,7 @@ const check = (name, ok, detail = '') => {
   await p.goto(`${BASE}/?view=lab&id=solution-check`);
   await p.locator('[data-verdict]').waitFor();
   check('the experiment opens on a solution with a mistake', (await p.locator('[data-verdict]').innerText()) === 'Πρώτο λάθος: γραμμή 2.');
+  check('it says that the check can be mistaken', /μπορεί να κάνει λάθος/.test(await p.locator('[data-doubt]').innerText()));
   await p.screenshot({ path: path.join(OUT, 'lab.png'), fullPage: true });
 
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, log);

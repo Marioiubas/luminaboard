@@ -101,11 +101,13 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       if (plainNumber(l) && plainNumber(r)) { const d = numberOf(l, 0) - numberOf(r, 0), same = near(numberOf(l, 0), numberOf(r, 0)) || Math.abs(d) <= (rel === '=' ? places(c.sides[i + 1]) : 0), ok = same ? rel.includes('=') : rel !== '=' && (rel[0] === '<' ? d < 0 : d > 0); return { rel, f, zeros: [], ends: [], runs: false, always: ok }; }
       const slack = rel === '=' && l.k === 'var' && plainNumber(r) ? places(c.sides[i + 1]) : 0;
       const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [], runs: false } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [], runs: false } : scan(f, wavy);
+      // Far out 3^x and 2^x are both nearly 0: that is no solution.
+      if (!wavy) { const gone = (z: number) => Math.abs(z) > SPAN && Math.abs(numberOf(l, z)) < 1e-6 && Math.abs(numberOf(r, z)) < 1e-6 && !(plainNumber(l) || plainNumber(r)); got.zeros = got.zeros.filter((z) => !gone(z)); }
       return { rel, f, ...got, always: null };
     });
     const at = (x: number) => each.every(({ rel, f, zeros, ends, runs, always }) => {
       if (always !== null) return always;
-      if (zeros.some((z) => near(z, x)) || (runs && Math.abs(f(x)) < 1e-10)) return rel.includes('=');
+      if (zeros.some((z) => near(z, x)) || (runs && f(x) === 0)) return rel.includes('=');
       if (rel === '=') return false;
       if (ends.some((z) => near(z, x)) && !Number.isFinite(f(x))) return false;
       const v = f(x);

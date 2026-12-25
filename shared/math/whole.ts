@@ -387,7 +387,11 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
       for (let k = bits.length; k > 0; k--) {
         const s = bits.slice(0, k).join('').replace(/[\s,.;:]+$/, '');
         const n = s ? attempt(() => parseMath(s.split('=')[0])) : null;
-        if (n && !tools.prose(s) && [...variablesIn(n)].every((v) => v === 'x')) { src.set(m[1], [n]); return true; }
+        if (n && !tools.prose(s) && [...variablesIn(n)].every((v) => v === 'x')) {
+          // x³ + αx² + βx − 6 is not x³ and something else.
+          if (/^\s*[-+*/·^]/.test(bits.slice(k).join(''))) return false;
+          src.set(m[1], [n]); return true;
+        }
       }
       return false;
     };
@@ -580,7 +584,9 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         if (fx && fx[3] === 'x' && src.has(fx[1])) {
           const k = fx[2].length, mine = nth(fx[1], k), list = body.slice(1).map((q) => expand(q));
           const last = list[list.length - 1];
-          if (typeof last === 'string' && mine && free(last) && variablesIn(mine).size) { flush(); turn = { start: `${write(mine)} = ${last}`, letter: 'x', part: [] }; vs.push(begun ? fine(L(`Από εδώ λύνουμε για το $${fx[1]}${"'".repeat(k)}(x)$ που βρήκατε.`, `From here we solve with the $${fx[1]}${"'".repeat(k)}(x)$ you found.`)) : { status: 'note' }); continue; }
+          // f'(x) = 2x·(1/x) = 2 states the derivative first.
+          const states = list.slice(0, -1).some((q) => typeof q !== 'string' || !mine || compareMath(write(mine), q).verdict === 'different');
+          if (typeof last === 'string' && mine && free(last) && variablesIn(mine).size && !states) { flush(); turn = { start: `${write(mine)} = ${last}`, letter: 'x', part: [] }; vs.push(begun ? fine(L(`Από εδώ λύνουμε για το $${fx[1]}${"'".repeat(k)}(x)$ που βρήκατε.`, `From here we solve with the $${fx[1]}${"'".repeat(k)}(x)$ you found.`)) : { status: 'note' }); continue; }
           if (!mine || list.some((q) => typeof q !== 'string')) { vs.push(cant); continue; }
           // f(x) = g(x): where the two meet.
           if (src.size > 1 && body.length === 2 && /^[fghFPQ]\s*\(\s*x\s*\)$/u.test(body[1])) { flush(); turn = { start: `${write(mine)} = ${last}`, letter: 'x', part: [] }; vs.push({ status: 'note' }); continue; }
@@ -609,7 +615,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
           const all = vals0 as number[];
           // s² = 3,6 and then s = √3,6.
           const square = name === null ? undefined : vals.get(`${name.replace(/(?:²|\^\s*\{?2\}?)$/, '')}²`);
-          const before = name ? vals.get(name.replace(/\^\s*\{?2\}?$/, '²')) ?? (square !== undefined && square >= 0 && !/²$|\^/.test(name) ? Math.sqrt(square) : null) : starts ? chain : null;
+          // ημx = 1, and then ημx = 1/2: two cases, not one value.
+          const before = name && /x/.test(name) ? null : name ? vals.get(name.replace(/\^\s*\{?2\}?$/, '²')) ?? (square !== undefined && square >= 0 && !/²$|\^/.test(name) ? Math.sqrt(square) : null) : starts ? chain : null;
           let v: V = fine();
           for (let j = 1; j < all.length; j++) if (!agree(all[j - 1], all[j], texts[j])) { v = SUMS(); break; }
           if (before !== null && before !== undefined && !agree(before, all[0], texts[0])) v = wrong('Αυτή η γραμμή δεν είναι ίση με την προηγούμενη.', 'This line is not equal to the one before.');
@@ -657,6 +664,12 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         }
         if (ls.length === 1 && !name) {
           if (mixed) { vs.push({ status: 'note' }); continue; }
+          if (strs.length < 2) {
+            // = 9 + 6h + h² − 9 − 3h goes on from the end of the line above.
+            const up = starts && rows[rows.indexOf(r) - 1] ? expand(read(rows[rows.indexOf(r) - 1]).split('=').pop()!.trim()) : null, c = typeof up === 'string' && !tools.prose(up) && attempt(() => [...variablesIn(parseMath(up))].join() === ls[0]) ? compareMath(up, strs[0]).verdict : 'inconclusive';
+            vs.push(c === 'equal' ? fine() : c === 'different' ? wrong('Αυτή η γραμμή δεν είναι ίση με την προηγούμενη.', 'This line is not equal to the one before.') : starts ? cant : { status: 'note' });
+            continue;
+          }
           const x = ls[0];
           if (turn && (turn as { letter: string }).letter === x) { (turn as { part: Row[] }).part.push(r); taken = true; break; }
           // f'(ξ) = 12/2 = 6: an equation about ξ.

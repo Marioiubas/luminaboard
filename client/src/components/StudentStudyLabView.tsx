@@ -80,6 +80,7 @@ import {
 import { t as tr, tn, tx } from '../i18n';
 import { StudyPlanPanel } from './StudyPlanPanel';
 import { notOk, said } from '../utils/said';
+import { CheckedByApp } from './lab/stepLines';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -1535,6 +1536,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         </div>
                       ))}
                     </div>
+
+                    {stepGradeResult.firstDivergenceStep !== null && <CheckedByApp />}
 
                     <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                       <button

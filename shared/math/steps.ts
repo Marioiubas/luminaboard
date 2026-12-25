@@ -1,4 +1,5 @@
 import { sober } from './evidence';
+import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
 import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
 import { checkLedger, isLedger, isQuantity, REACTION } from './ledger';
@@ -443,16 +444,30 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
     slip: (f, given) => within(() => fresh(() => { const mine = fromNode(parseMath(given)); for (const s of wrongDerivatives(parseMath(f)).slice(0, 80)) if (within(() => isZero(sub(fromNode(s.n), mine)))) return lang === 'el' ? s.el : s.en; return null; }, 2500)),
   };
   const known = rows.length > 1 && deep === 0 ? within(() => checkKnown(all, tools)) : null;
-  if (known) return known;
-  if (ledger && (typed.some((t) => REACTION.test(t.trim())) || !inX && !rows.some((r) => school(even(r.text))))) return sober(checkRows(plain_(), lang), lang, true);
+  if (known) return divided(known, lang);
+  if (ledger && (typed.some((t) => REACTION.test(t.trim())) || !inX && !rows.some((r) => school(even(r.text))))) return divided(sober(checkRows(plain_(), lang), lang, true), lang);
   const one = sober(checkRows(all.map((r) => ({ line: r.line, text: r.note ? 'σημείωση' : r.read ?? r.text, shown: r.text })), lang, !ledger), lang);
   if (rows.length < 2 || deep > 2 || Date.now() > until) return one;
   deep++;
   const whole = ((read: () => StepCheck | null) => { try { return read(); } catch { return null; } finally { deep--; } })(() => checkWhole(all, tools));
   const best = better(one, whole && sober(whole, lang));
-  if (!ledger) return best;
-  const other = sober(checkRows(plain_(), lang), lang, true);
-  return inX ? better(best, other) : better(other, best);
+  if (!ledger) return divided(best, lang);
+  const other = divided(sober(checkRows(plain_(), lang), lang, true), lang);
+  return divided(inX ? better(best, other) : better(other, best), lang);
+}
+/** 2ημx·συνx = ημx is not 2συνx = 1: a factor with x can be 0. Read as a formula, that is easy to miss. */
+function divided(c: StepCheck, lang: Lang): StepCheck {
+  if (c.what !== 'formula' || deep > 0 || !c.lines.some((l) => /x/.test(l.text))) return c;
+  const where = (t: string) => { const q = said(t); return q.k === 'claims' && q.any.every((z) => z.rels.every((r) => r === '=')) && q.any.some((z) => z.sides.some((s) => /x/.test(s))) ? within(() => whereOf(q.any, 'x')) : null; };
+  let last: ReturnType<typeof where> = null;
+  const lines = c.lines.map((l) => {
+    const now = where(l.text), was = last;
+    last = now;
+    // «x = 5 δεκτή»: an answer is chosen, nothing is divided.
+    if (l.status !== 'ok' || /^\s*x\s*=/.test(strip(l.text)) || !now || !was || differ(was, now).lost === null || differ(was, now).extra !== null) return l;
+    return { ...l, status: 'care' as const, say: lang === 'el' ? 'Εδώ χάνονται λύσεις της προηγούμενης γραμμής. Αν διαιρέσατε με κάτι που έχει x, μπορεί να είναι και 0: βγάλτε κοινό παράγοντα, ή γράψτε γιατί δεν είναι 0.' : 'Solutions of the line before are lost here. If you divided by something with x in it, it can be 0: factor it out, or say why it is not 0.' };
+  });
+  return { ...c, lines };
 }
 /** The reading that judges more of the lines. Where one says wrong and the other can show that the line is right, that is no proof. */
 function better(a: StepCheck, b: StepCheck | null): StepCheck {
