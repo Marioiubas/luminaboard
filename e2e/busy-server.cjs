@@ -61,6 +61,17 @@ const BUSY = 'Ο διακομιστής δεν μπορεί να απαντήσ�
   await mine.waitFor({ state: 'detached' });
   check(!(await p.getByTestId('hub-error').count()), 'study boards: deleted at the next try');
 
+  // Bringing a lesson into a study board: a list that did not come is not an empty list.
+  const other = await (await fetch(`${BASE}/api/study-spaces`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Δεύτερος πίνακας', subject: 'Φυσική' }) })).json();
+  await p.goto(`${BASE}/?view=study&id=${other.studySpace.id}`);
+  await p.route('**/api/rooms', trouble);
+  how = 'busy';
+  await p.getByRole('button', { name: 'Εισαγωγή σημειώσεων' }).first().click();
+  await says(BUSY, 'bringing a lesson: a list that did not come is said');
+  how = 'open';
+  await p.getByRole('button', { name: 'Δοκιμάστε ξανά', exact: true }).last().click();
+  check(await p.getByText(BUSY).first().waitFor({ state: 'detached' }).then(() => true, () => false), 'bringing a lesson: the list is there after another try');
+
   check(!errors.length, `no errors in the browser ${errors.join(' | ')}`);
   await browser.close();
   process.exit(failed ? 1 : 0);

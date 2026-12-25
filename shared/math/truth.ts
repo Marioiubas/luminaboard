@@ -35,8 +35,10 @@ export const write = (n: Node): string => {
 };
 
 /** Zeros of h, also those it only touches, and those at the end of its domain; `ends`: where it stops being defined or jumps. */
-function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends: number[] } {
+function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends: number[]; runs: boolean } {
   const at: number[] = [], zeros: number[] = [], ends: number[] = [];
+  // Zero along a whole stretch (an identity, |x| = x): only the ends of the stretch are kept.
+  let runs = false;
   for (let i = 0, n = Math.ceil((2 * SPAN + 2) * 40); i <= n; i++) at.push(-SPAN - 1 + i / 40 + 0.00317);
   if (!wavy) for (let k = 0; k <= 240; k++) { const v = (SPAN + 1.1) * 10 ** (k / 40); at.push(v); at.unshift(-v); }
   const add = (l: number[], v: number) => { const r = Math.round(v * 5040) / 5040, w = near(r, v, 1e-9) ? r : v; if (!l.some((q) => near(q, w, 1e-7))) l.push(w); };
@@ -55,6 +57,8 @@ function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends:
       continue;
     }
     if (!Number.isFinite(u)) continue;
+    if (u === 0 && v === 0) { runs = true; if (i > 0 && Number.isFinite(hs[i - 1]) && hs[i - 1] !== 0) { let [a, b] = [at[i - 1], p]; for (let j = 0; j < 50; j++) { const m = (a + b) / 2; if (h(m) === 0) b = m; else a = m; } add(zeros, b); } continue; }
+    if (u === 0 && runs && i > 0 && hs[i - 1] === 0) { let [a, b] = [p, q]; for (let j = 0; j < 50; j++) { const m = (a + b) / 2; if (h(m) === 0) a = m; else b = m; } add(zeros, a); continue; }
     if (u === 0) add(zeros, p);
     if (u * v < 0) {
       let a = u;
@@ -66,7 +70,7 @@ function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends:
       if (Math.abs(h((a + b) / 2)) < 1e-12 * Math.max(1, Math.abs(u) * 1e3)) add(zeros, (a + b) / 2);
     }
   }
-  return { zeros, ends };
+  return { zeros, ends, runs };
 }
 
 const places = (s: string) => { const m = /^\s*[-−]?\d+[.,](\d+)\s*$/.exec(s); return m ? 0.51 * 10 ** -m[1].length : 0; };
@@ -92,13 +96,16 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
     if (ns.some((n) => [...variablesIn(n)].some((v) => v !== letter))) return null;
     const each = c.rels.map((rel, i) => {
       const l = put(ns[i], letter, { k: 'var', name: 'x' }), r = put(ns[i + 1], letter, { k: 'var', name: 'x' });
-      const f = (x: number) => numberOf(l, x) - numberOf(r, x);
+      const f = (x: number) => { const [p, q] = [numberOf(l, x), numberOf(r, x)], d = p - q; return Number.isFinite(d) && Math.abs(d) <= 1e-13 * (Math.abs(p) + Math.abs(q)) ? 0 : d; };
+      // Sums at the end of the line: x = (7 + 5)/6 = 2.
+      if (plainNumber(l) && plainNumber(r)) { const d = numberOf(l, 0) - numberOf(r, 0), same = near(numberOf(l, 0), numberOf(r, 0)) || Math.abs(d) <= (rel === '=' ? places(c.sides[i + 1]) : 0), ok = same ? rel.includes('=') : rel !== '=' && (rel[0] === '<' ? d < 0 : d > 0); return { rel, f, zeros: [], ends: [], runs: false, always: ok }; }
       const slack = rel === '=' && l.k === 'var' && plainNumber(r) ? places(c.sides[i + 1]) : 0;
-      const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [] } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [] } : scan(f, wavy);
-      return { rel, f, ...got };
+      const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [], runs: false } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [], runs: false } : scan(f, wavy);
+      return { rel, f, ...got, always: null };
     });
-    const at = (x: number) => each.every(({ rel, f, zeros, ends }) => {
-      if (zeros.some((z) => near(z, x))) return rel.includes('=');
+    const at = (x: number) => each.every(({ rel, f, zeros, ends, runs, always }) => {
+      if (always !== null) return always;
+      if (zeros.some((z) => near(z, x)) || (runs && Math.abs(f(x)) < 1e-10)) return rel.includes('=');
       if (rel === '=') return false;
       if (ends.some((z) => near(z, x)) && !Number.isFinite(f(x))) return false;
       const v = f(x);

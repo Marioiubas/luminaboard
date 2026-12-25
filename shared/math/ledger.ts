@@ -69,10 +69,11 @@ class Names {
       while (rest) {
         const fn = FN.exec(rest);
         if (fn) { out += ` ${fn[0]}`; rest = rest.slice(fn[0].length); if (rest || index) out += ' '; continue; }
-        const inner = /(?<=.)(?:ημ|συν|εφ|Σ|(?<!Σ)Δ)/u.exec(rest)?.index ?? -1;
+        // ΑΔ is a side of a figure, not Α and a change.
+        const inner = /^[Α-Ω]Δ$/u.test(rest) ? -1 : /(?<=.)(?:ημ|συν|εφ|Σ|(?<!Σ)Δ)/u.exec(rest)?.index ?? -1;
         const piece = inner > 0 ? rest.slice(0, inner) : rest, last = piece.length === rest.length;
         const key = last ? piece + index : piece;
-        if (/^[ΔΣ]\p{L}/u.test(piece) || INDEX.test(piece) || CHEM.test(piece) || BODY.test(piece) || /^[A-Za-z][α-ωά-ώ]{4,}$/u.test(piece) || (piece.length > 1 && this.alone.has(piece + (last ? index : '')))) out += this.alias(key);
+        if (/^[ΔΣ]\p{L}/u.test(piece) || /^[Α-Ω]Δ$/u.test(piece) || INDEX.test(piece) || CHEM.test(piece) || BODY.test(piece) || /^[A-Za-z][α-ωά-ώ]{4,}$/u.test(piece) || (piece.length > 1 && this.alone.has(piece + (last ? index : '')))) out += this.alias(key);
         else {
           const ls = [...piece];
           out += ls.map((c, i) => (i === ls.length - 1 && last && index ? this.alias(c + index) : c === 'x' ? this.alias('x') : c)).join('');

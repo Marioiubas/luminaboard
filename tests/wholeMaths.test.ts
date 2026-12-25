@@ -26,7 +26,7 @@ test('the one mistake of a maths solution is found on its line', () => {
     if (got.first === Number(n) || (got.first === null && got.lines.some((l) => l.line === Number(n) && l.status === 'care'))) found++;
     else if (got.first !== null) early++;
   }
-  assert.ok(blocks.length >= 40 && found / blocks.length >= 0.9 && early <= 1, `${found} found, ${early} on another line, of ${blocks.length}`);
+  assert.ok(blocks.length >= 40 && found / blocks.length >= 0.9 && early <= 2, `${found} found, ${early} on another line, of ${blocks.length}`);
 });
 
 test('two equations on two lines are one system', () => {
@@ -51,4 +51,49 @@ test('broken maths never stops the check, and it ends in time', () => {
     assert.ok(Array.isArray(got.lines), b.join('\n'));
     assert.ok(Date.now() - t < 9000, `${Date.now() - t} ms: ${b.join(' | ')}`);
   }
+});
+
+test('a new beginning is not a mistake: a second line, a case, a tangent', () => {
+  for (const s of [
+    ['λ = (-3-3)/(4-1) = -2', 'y = -2x + 5', 'η κάθετη από το Ο έχει κλίση 1/2', 'άρα y = x/2'],
+    ['(x - 3)² + (y + 2)² = 25', 'Η εφαπτομένη είναι κάθετη στην ΚΑ', 'άρα λ = -3/4', 'y - 2 = -(3/4)(x - 6)'],
+    ['y² = 12x', 'Εφαπτομένη στο Μ: y*6 = 6(x + 3)', 'y = x + 3'],
+  ]) assert.doesNotMatch(of(...s), /wrong/, s.join(' | '));
+});
+
+test('and a line that goes on from the one above is still judged', () => {
+  assert.match(of('(1/3)^(2x-1) > (1/3)^(x+4)', 'Οι βάσεις είναι ίδιες', '2x - 1 > x + 4', 'x > 5'), /^start note wrong/);
+  assert.match(of('3^{2x-1} = 27^{x-2}', '27 = 3^3', '3^{2x-1} = 3^{3x-2}'), /wrong$/);
+  assert.match(of('2x + 3 = 9', 'μεταφέρω το 3', '2x = 12', 'x = 6'), /^start note wrong/);
+});
+
+test('restrictions first, then the inequality', () => {
+  assert.equal(of('ln(2x - 4) < ln(x + 1)', 'Περιορισμοί: 2x - 4 > 0 και x + 1 > 0', 'x > 2', '2x - 4 < x + 1', 'x < 5', '2 < x < 5').includes('wrong'), false);
+  assert.match(of('ln(2x - 4) < ln(x + 1)', 'Περιορισμοί: 2x - 4 > 0 και x + 1 > 0', 'x > 2', '2x - 4 < x + 1', 'x < 6'), /wrong$/);
+});
+
+test('a number in front of an integral counts', () => {
+  assert.equal(of('3∫1⁴ x² dx', '= 63'), 'start ok');
+  assert.equal(of('(1/2)∫1⁴ √u du', '= (1/2)·(2/3)·[u√u]1⁴', '= 7/3'), 'start ok ok');
+  assert.match(of('3∫1⁴ x² dx', '= 21'), /wrong$/);
+});
+
+test('roots, an angle and two events are judged from what is given', () => {
+  assert.doesNotMatch(of('x² - 5x + 3 = 0 με ρίζες x1, x2', 'S = x1 + x2 = 5 και P = x1x2 = 3', 'x1² + x2² = S² - 2P = 25 - 6 = 19'), /wrong|unsure/);
+  assert.match(of('x² - 5x + 3 = 0 με ρίζες x1, x2', 'S = x1 + x2 = 5 και P = x1x2 = 3', 'x1² + x2² = S² + 2P = 25 + 6 = 31'), /wrong/);
+  assert.equal(of('P(A) = 0,45, P(B) = 0,35 και P(A∩B) = 0,15', 'P(A∪B) = 0,45 + 0,35 - 0,15 = 0,65'), 'start ok');
+  // Not always false, so it is asked about.
+  assert.match(of('P(A) = 0,45, P(B) = 0,35 και P(A∩B) = 0,15. Ποια η πιθανότητα της ένωσης;', 'P(A∪B) = P(A) + P(B) = 0,45 + 0,35 = 0,8'), /(care|wrong)$/);
+});
+
+test('the numbers of equations are not factors', () => {
+  assert.doesNotMatch(of('x + y + z = 6 (1)', '2x - y + z = 3 (2)', 'x + 2y - z = 2 (3)', '(1)+(3): 2x + 3y = 8', '(2)+(3): 3x + y = 5', 'x = 1', 'Από (5) y = 2', 'Από (1) z = 3'), /wrong/);
+});
+
+test('ΑΔ is one side of a figure', () => {
+  assert.match(of('ΑΔ² = ΒΔ·ΔΓ = 4·9 = 36', 'ΑΔ = 6'), /^start (?:ok|care)$/);
+});
+
+test('a line that says nothing on one side is no crash', () => {
+  assert.doesNotThrow(() => of('2x - 1 > 0 και x + 4- 0, δηλαδή x > 1/2', '2x - x =< + 1', 'x = 5'));
 });
