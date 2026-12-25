@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus, RotateCcw } from 'lucide-react';
-import { t as tr, tn } from '../../i18n';
+import { t as tr, tn, decimal, locale } from '../../i18n';
 
 type Mode = 'coin' | 'd6' | 'two-dice' | 'spinner';
 
@@ -52,20 +52,20 @@ const MODES: Array<{ id: Mode; label: string }> = [
 ];
 
 const SECTORS = [
-  { name: 'Indigo', color: '#4f46e5' },
-  { name: 'Rose', color: '#e11d48' },
-  { name: 'Emerald', color: '#047857' },
-  { name: 'Amber', color: '#d97706' },
-  { name: 'Sky', color: '#0284c7' },
-  { name: 'Violet', color: '#7c3aed' },
+  { name: tr('Indigo'), color: '#4f46e5' },
+  { name: tr('Rose'), color: '#e11d48' },
+  { name: tr('Emerald'), color: '#047857' },
+  { name: tr('Amber'), color: '#d97706' },
+  { name: tr('Sky'), color: '#0284c7' },
+  { name: tr('Violet'), color: '#7c3aed' },
 ];
 
 const RUN_SIZES = [1, 10, 100, 1000];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const randInt = (n: number) => Math.floor(Math.random() * n);
-const fmtInt = (n: number) => n.toLocaleString('en-US');
-const fmtPct = (p: number) => `${(p * 100).toFixed(1)}%`;
+const fmtInt = (n: number) => n.toLocaleString(locale());
+const fmtPct = (p: number) => `${decimal((p * 100).toFixed(1))}%`;
 
 function buildOutcomes(mode: Mode, weights: number[]): Outcome[] {
   switch (mode) {
@@ -85,7 +85,7 @@ function buildOutcomes(mode: Mode, weights: number[]): Outcome[] {
       const total = weights.reduce((a, b) => a + b, 0);
       return weights.map((w, i) => ({
         short: SECTORS[i].name,
-        label: `${SECTORS[i].name} sector`,
+        label: tr('{colour} sector', { colour: SECTORS[i].name }),
         color: SECTORS[i].color,
         prob: total > 0 ? w / total : 0,
       }));
@@ -302,7 +302,7 @@ const FrequencyChart: React.FC<{
           <g fontFamily={TICK_FONT} fontSize={10} fill={MUTED_INK}>
             {yTicks.map((t) => (
               <text key={t} x={m.left - 5} y={toY(t) + 3.5} textAnchor="end">
-                {(t * 100).toFixed(pctDecimals)}%
+                {decimal((t * 100).toFixed(pctDecimals))}%
               </text>
             ))}
           </g>
@@ -423,7 +423,7 @@ const ConvergenceChart: React.FC<{
           <g fontFamily={TICK_FONT} fontSize={9} fill={MUTED_INK}>
             {[0, yMax / 2, yMax].map((t) => (
               <text key={t} x={m.left - 5} y={toY(t) + 3} textAnchor="end">
-                {(t * 100).toFixed(yMax * 50 < 10 ? 1 : 0)}%
+                {decimal((t * 100).toFixed(yMax * 50 < 10 ? 1 : 0))}%
               </text>
             ))}
             {n > 0 && (
@@ -837,9 +837,9 @@ export const ProbabilityLabWidget: React.FC = () => {
             ))}
           </select>
           <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-700">
-            {observedTracked === null ? '—' : observedTracked.toFixed(3)}
+            {observedTracked === null ? '—' : decimal(observedTracked.toFixed(3))}
             <span className="text-slate-500"> vs </span>
-            {tracked ? tracked.prob.toFixed(3) : '—'}
+            {tracked ? decimal(tracked.prob.toFixed(3)) : '—'}
           </span>
         </div>
       </div>

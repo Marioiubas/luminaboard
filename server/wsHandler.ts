@@ -1786,7 +1786,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         case 'lesson:open': {
           const room = roomManager.getRoom(roomCode), lesson = lessonById(msg.id);
           if (!isTeacher || !room || !lesson || room.lessonPlan?.run) return;
-          const { pages, plan } = openLesson(lesson, crypto.randomUUID(), room.lessonPlan, (p) => room.pages.some((x) => x.id === p));
+          const { pages, plan } = openLesson(lesson, crypto.randomUUID(), room.lessonPlan, room.pages);
           const added = roomManager.addSmartSlides(roomCode, pages);
           if (added) broadcastToRoom(roomCode, { type: 'board:page_sync', page: added.currentPage, currentPageId: room.currentPageId, pages: room.pages });
           roomManager.setLessonPlan(roomCode, plan);

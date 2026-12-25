@@ -120,10 +120,23 @@ test('the notes and settings of a part come from the server, whatever a browser 
 
 test('opening it again uses the slides that are still there', () => {
   const l = LESSONS[0], first = openLesson(l, 'plan-a'), gone = first.pages[0].id;
-  const again = openLesson(l, 'plan-b', first.plan, (id) => id !== gone);
+  const board = first.pages.filter((p) => p.id !== gone), again = openLesson(l, 'plan-b', first.plan, board);
   assert.equal(again.pages.length, 1);
   assert.deepEqual(again.plan.parts.slice(1).map((p) => p.page), first.plan.parts.slice(1).map((p) => p.page));
   assert.notEqual(quizIdOf(again.plan.id, 'predict'), quizIdOf(first.plan.id, 'predict'));
+});
+
+test('the slides are found again when their plan was deleted, those from before the change of names too', () => {
+  for (const l of LESSONS) {
+    const { pages } = openLesson(l, 'aaaaaaaa-1');
+    const again = openLesson(l, 'bbbbbbbb-2', null, pages);
+    assert.equal(again.pages.length, 0, l.id);
+    assert.deepEqual(again.plan.parts.flatMap((p) => p.page ?? []), pages.map((p) => p.id));
+    const older = pages.map((p) => ({ ...p, id: p.id.replace(`-${l.id}-`, '-') }));
+    assert.equal(openLesson(l, 'cccccccc-3', null, older).pages.length, 0, `${l.id}, older names`);
+    // Another lesson has parts of the same name: its slides are its own.
+    for (const other of LESSONS) if (other !== l) for (const board of [pages, older]) assert.equal(openLesson(other, 'dddddddd-4', null, board).pages.length, openLesson(other, 'e').pages.length);
+  }
 });
 
 test('students get the questions without answers, and never the plan', () => {

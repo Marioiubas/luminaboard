@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowUpDown } from 'lucide-react';
 import { evaluateExpression, toNumberParts } from '../../utils/calcEngine';
-import { t as tr } from '../../i18n';
+import { t as tr, decimal, getLang } from '../../i18n';
 
 interface UnitDef {
   id: string;
@@ -53,7 +53,7 @@ const CATEGORIES: Category[] = [
       lin('mi', tr('Mile'), 'mi', 1609.344),
       lin('nmi', tr('Nautical mile'), 'nmi', 1852),
       lin('au', tr('Astronomical unit'), 'au', 149597870700),
-      lin('ly', 'Light-year', 'ly', 9460730472580800),
+      lin('ly', tr('Light-year'), 'ly', 9460730472580800),
       lin('pc', tr('Parsec'), 'pc', 3.0856775814913673e16),
     ],
   },
@@ -86,7 +86,7 @@ const CATEGORIES: Category[] = [
       lin('ns', tr('Nanosecond'), 'ns', 1e-9),
       lin('min', tr('Minute'), 'min', 60),
       lin('h', tr('Hour'), 'h', 3600),
-      lin('d', 'Day', 'd', 86400),
+      lin('d', tr('Day'), 'd', 86400),
       lin('wk', tr('Week'), 'wk', 604800),
       lin('yr', tr('Year (Julian, 365.25 d)'), 'yr', 31557600),
     ],
@@ -117,14 +117,14 @@ const CATEGORIES: Category[] = [
       lin('MJ', tr('Megajoule'), 'MJ', 1e6),
       lin('cal', tr('Calorie (thermochemical)'), 'cal', 4.184),
       lin('kcal', tr('Kilocalorie'), 'kcal', 4184),
-      lin('Wh', 'Watt-hour', 'Wh', 3600),
-      lin('kWh', 'Kilowatt-hour', 'kWh', 3.6e6),
+      lin('Wh', tr('Watt-hour'), 'Wh', 3600),
+      lin('kWh', tr('Kilowatt-hour'), 'kWh', 3.6e6),
       lin('eV', tr('Electronvolt'), 'eV', EV),
       lin('keV', tr('Kiloelectronvolt'), 'keV', EV * 1e3),
       lin('MeV', tr('Megaelectronvolt'), 'MeV', EV * 1e6),
-      lin('erg', 'Erg', 'erg', 1e-7),
+      lin('erg', tr('Erg'), 'erg', 1e-7),
       lin('BTU', tr('British thermal unit (IT)'), 'BTU', 1055.05585262),
-      lin('ftlbf', 'Foot-pound force', 'ft·lbf', 1.3558179483314004),
+      lin('ftlbf', tr('Foot-pound force'), 'ft·lbf', 1.3558179483314004),
     ],
   },
   {
@@ -137,7 +137,7 @@ const CATEGORIES: Category[] = [
       lin('hPa', tr('Hectopascal'), 'hPa', 100),
       lin('kPa', tr('Kilopascal'), 'kPa', 1e3),
       lin('MPa', tr('Megapascal'), 'MPa', 1e6),
-      lin('bar', 'Bar', 'bar', 1e5),
+      lin('bar', tr('Bar'), 'bar', 1e5),
       lin('mbar', tr('Millibar'), 'mbar', 100),
       lin('atm', tr('Standard atmosphere'), 'atm', 101325),
       lin('mmHg', tr('Millimetre of mercury'), 'mmHg', 133.322),
@@ -151,16 +151,16 @@ const CATEGORIES: Category[] = [
     defaultFrom: 'C',
     defaultTo: 'F',
     units: [
-      { id: 'C', name: 'Celsius', symbol: '°C', toBase: (v) => v + 273.15, fromBase: (k) => k - 273.15 },
+      { id: 'C', name: tr('Celsius'), symbol: '°C', toBase: (v) => v + 273.15, fromBase: (k) => k - 273.15 },
       {
         id: 'F',
-        name: 'Fahrenheit',
+        name: tr('Fahrenheit'),
         symbol: '°F',
         toBase: (v) => ((v - 32) * 5) / 9 + 273.15,
         fromBase: (k) => ((k - 273.15) * 9) / 5 + 32,
       },
-      { id: 'K', name: 'Kelvin', symbol: 'K', toBase: (v) => v, fromBase: (k) => k },
-      { id: 'R', name: 'Rankine', symbol: '°R', toBase: (v) => (v * 5) / 9, fromBase: (k) => (k * 9) / 5 },
+      { id: 'K', name: tr('Kelvin'), symbol: 'K', toBase: (v) => v, fromBase: (k) => k },
+      { id: 'R', name: tr('Rankine'), symbol: '°R', toBase: (v) => (v * 5) / 9, fromBase: (k) => (k * 9) / 5 },
     ],
   },
   {
@@ -174,7 +174,7 @@ const CATEGORIES: Category[] = [
       lin('umol', tr('Micromole'), 'µmol', 1e-6),
       lin('nmol', tr('Nanomole'), 'nmol', 1e-9),
       lin('kmol', tr('Kilomole'), 'kmol', 1e3),
-      lin('entities', tr('Particles (atoms / molecules)'), 'particles', 1 / AVOGADRO),
+      lin('entities', tr('Particles (atoms / molecules)'), tr('particles'), 1 / AVOGADRO),
     ],
   },
   {
@@ -183,7 +183,7 @@ const CATEGORIES: Category[] = [
     defaultFrom: 'GB',
     defaultTo: 'GiB',
     units: [
-      lin('bit', 'Bit', 'bit', 1),
+      lin('bit', tr('Bit'), 'bit', 1),
       lin('B', tr('Byte'), 'B', 8),
       lin('kB', tr('Kilobyte'), 'kB', 8e3),
       lin('MB', tr('Megabyte'), 'MB', 8e6),
@@ -226,9 +226,10 @@ function groupDigits(plain: string): string {
   const neg = plain.startsWith('-');
   const body = neg ? plain.slice(1) : plain;
   const [int, frac] = body.split('.');
-  if (int.length < 5) return plain;
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${neg ? '−' : ''}${grouped}${frac !== undefined ? `.${frac}` : ''}`;
+  if (int.length < 5) return decimal(plain);
+  // In Greek 10,000 is ten: a thin space keeps the thousands apart there.
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, getLang() === 'el' ? '\u202f' : ',');
+  return `${neg ? '−' : ''}${grouped}${frac !== undefined ? decimal(`.${frac}`) : ''}`;
 }
 
 /** 6 significant figures, trailing zeros trimmed, scientific notation outside [1e-4, 1e9). */
@@ -237,7 +238,7 @@ const SigNumber: React.FC<{ value: number }> = ({ value }) => {
   if (exponent === null) return <>{groupDigits(mantissa).replace(/^-/, '−')}</>;
   return (
     <>
-      {mantissa.replace(/^-/, '−')}
+      {decimal(mantissa).replace(/^-/, '−')}
       <span className="mx-0.5">×</span>10<sup className="text-[0.7em]">{String(exponent).replace('-', '−')}</sup>
     </>
   );
@@ -245,15 +246,15 @@ const SigNumber: React.FC<{ value: number }> = ({ value }) => {
 
 function sigText(value: number): string {
   const { mantissa, exponent } = toNumberParts(value, 6, 1e-4, 1e9);
-  return exponent === null ? mantissa : `${mantissa} × 10^${exponent}`;
+  return exponent === null ? decimal(mantissa) : `${decimal(mantissa)} × 10^${exponent}`;
 }
 
 function parseValue(text: string): { value: number | null; error: string | null } {
   const t = text.trim();
-  if (!t) return { value: null, error: 'Enter a value' };
+  if (!t) return { value: null, error: tr('Enter a value') };
   if (PLAIN_NUMBER.test(t)) return { value: Number(t), error: null };
   const res = evaluateExpression(t);
-  return res.ok ? { value: res.value, error: null } : { value: null, error: 'Enter a number, e.g. 2.5 or 3*10^8' };
+  return res.ok ? { value: res.value, error: null } : { value: null, error: tr('Enter a number, e.g. 2.5 or 3*10^8') };
 }
 
 export const UnitConverterWidget: React.FC = () => {

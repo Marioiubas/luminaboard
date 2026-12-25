@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarRange, CircleAlert, Plus, Trash2 } from 'lucide-react';
-import { t as tr, tn } from '../../i18n';
+import { t as tr, tn, locale } from '../../i18n';
 
 type ColorKey = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 'slate';
 
@@ -15,69 +15,70 @@ interface TimelineEvent {
 const COLOR_ORDER: ColorKey[] = ['indigo', 'emerald', 'amber', 'rose', 'sky', 'slate'];
 
 const COLORS: Record<ColorKey, { name: string; dot: string; text: string; ring: string; line: string }> = {
-  indigo: { name: 'Indigo', dot: 'bg-indigo-600', text: 'text-indigo-700', ring: 'ring-indigo-600', line: 'bg-indigo-300' },
-  emerald: { name: 'Emerald', dot: 'bg-emerald-700', text: 'text-emerald-700', ring: 'ring-emerald-700', line: 'bg-emerald-300' },
-  amber: { name: 'Amber', dot: 'bg-amber-600', text: 'text-amber-700', ring: 'ring-amber-600', line: 'bg-amber-300' },
-  rose: { name: 'Rose', dot: 'bg-rose-600', text: 'text-rose-700', ring: 'ring-rose-600', line: 'bg-rose-300' },
-  sky: { name: 'Sky', dot: 'bg-sky-600', text: 'text-sky-700', ring: 'ring-sky-600', line: 'bg-sky-300' },
-  slate: { name: 'Slate', dot: 'bg-slate-600', text: 'text-slate-700', ring: 'ring-slate-600', line: 'bg-slate-300' },
+  indigo: { name: tr('Indigo'), dot: 'bg-indigo-600', text: 'text-indigo-700', ring: 'ring-indigo-600', line: 'bg-indigo-300' },
+  emerald: { name: tr('Emerald'), dot: 'bg-emerald-700', text: 'text-emerald-700', ring: 'ring-emerald-700', line: 'bg-emerald-300' },
+  amber: { name: tr('Amber'), dot: 'bg-amber-600', text: 'text-amber-700', ring: 'ring-amber-600', line: 'bg-amber-300' },
+  rose: { name: tr('Rose'), dot: 'bg-rose-600', text: 'text-rose-700', ring: 'ring-rose-600', line: 'bg-rose-300' },
+  sky: { name: tr('Sky'), dot: 'bg-sky-600', text: 'text-sky-700', ring: 'ring-sky-600', line: 'bg-sky-300' },
+  slate: { name: tr('Slate'), dot: 'bg-slate-600', text: 'text-slate-700', ring: 'ring-slate-600', line: 'bg-slate-300' },
 };
 
 type PresetEvent = [number, string, string, ColorKey];
 
 const PRESETS: Array<{ name: string; events: PresetEvent[] }> = [
   {
-    name: 'Scientific Revolution',
+    name: tr('Scientific Revolution'),
     events: [
-      [1543, 'Copernicus: De revolutionibus', 'Sun-centred model of the planets', 'indigo'],
-      [1609, 'Kepler: Astronomia nova', tr('Planets move in elliptical orbits'), 'emerald'],
-      [1610, 'Galileo: Sidereus Nuncius', tr('Telescope reveals four moons of Jupiter'), 'amber'],
-      [1628, 'Harvey: circulation of the blood', tr('Published in De Motu Cordis'), 'rose'],
-      [1687, 'Newton: Principia', tr('Laws of motion and universal gravitation'), 'sky'],
+      [1543, tr('Copernicus: De revolutionibus'), tr('Sun-centred model of the planets'), 'indigo'],
+      [1609, tr('Kepler: Astronomia nova'), tr('Planets move in elliptical orbits'), 'emerald'],
+      [1610, tr('Galileo: Sidereus Nuncius'), tr('Telescope reveals four moons of Jupiter'), 'amber'],
+      [1628, tr('Harvey: circulation of the blood'), tr('Published in De Motu Cordis'), 'rose'],
+      [1687, tr('Newton: Principia'), tr('Laws of motion and universal gravitation'), 'sky'],
     ],
   },
   {
-    name: 'Space Race',
+    name: tr('Space Race'),
     events: [
-      [1957, 'Sputnik 1 launched', 'First artificial satellite (USSR), 4 October', 'rose'],
-      [1961, 'Gagarin: first human in space', 'Vostok 1, 12 April', 'rose'],
-      [1962, tr('John Glenn orbits Earth'), 'First American in orbit, Friendship 7', 'indigo'],
-      [1963, 'Tereshkova: first woman in space', 'Vostok 6, June', 'rose'],
-      [1969, 'Apollo 11 Moon landing', 'Armstrong and Aldrin walk on the Moon, 20 July', 'indigo'],
-      [1975, 'Apollo–Soyuz', 'First joint US–Soviet crewed mission', 'emerald'],
+      [1957, tr('Sputnik 1 launched'), tr('First artificial satellite (USSR), 4 October'), 'rose'],
+      [1961, tr('Gagarin: first human in space'), tr('Vostok 1, 12 April'), 'rose'],
+      [1962, tr('John Glenn orbits Earth'), tr('First American in orbit, Friendship 7'), 'indigo'],
+      [1963, tr('Tereshkova: first woman in space'), tr('Vostok 6, June'), 'rose'],
+      [1969, tr('Apollo 11 Moon landing'), tr('Armstrong and Aldrin walk on the Moon, 20 July'), 'indigo'],
+      [1975, tr('Apollo–Soyuz'), tr('First joint US–Soviet crewed mission'), 'emerald'],
     ],
   },
   {
-    name: 'Ancient World',
+    name: tr('Ancient World'),
     events: [
-      [-776, tr('First recorded Olympic Games'), 'Olympia, Greece (traditional date)', 'amber'],
+      [-776, tr('First recorded Olympic Games'), tr('Olympia, Greece (traditional date)'), 'amber'],
       [-753, tr('Founding of Rome'), tr('Traditional (legendary) date'), 'rose'],
-      [-509, tr('Roman Republic founded'), 'Traditional date: last king expelled', 'rose'],
+      [-509, tr('Roman Republic founded'), tr('Traditional date: last king expelled'), 'rose'],
       [-323, tr('Death of Alexander the Great'), tr('Died in Babylon'), 'amber'],
-      [-44, tr('Julius Caesar assassinated'), 'Ides of March (15 March)', 'indigo'],
+      [-44, tr('Julius Caesar assassinated'), tr('Ides of March (15 March)'), 'indigo'],
       [-27, tr('Augustus becomes emperor'), tr('Octavian receives the title Augustus'), 'indigo'],
       [476, tr('Fall of the Western Roman Empire'), tr('Odoacer deposes Romulus Augustulus'), 'slate'],
     ],
   },
-  { name: 'Blank timeline', events: [] },
+  { name: tr('Blank timeline'), events: [] },
 ];
 
 function formatYear(year: number, showCE: boolean): string {
   const abs = Math.abs(year);
-  const n = abs >= 10000 ? abs.toLocaleString('en-US') : String(abs);
-  if (year < 0) return `${n} BCE`;
-  return showCE ? `${n} CE` : n;
+  const n = abs >= 10000 ? abs.toLocaleString(locale()) : String(abs);
+  if (year < 0) return tr('{n} BCE', { n });
+  return showCE ? tr('{n} CE', { n }) : n;
 }
 
-/** Accepts "1969", "-300", "300 BCE", "300 BC", "BC 300", "300 B.C.E.", "AD 476", "476 CE". */
+/** Accepts "1969", "-300", "300 BCE", "300 BC", "BC 300", "300 B.C.E.", "AD 476", "476 CE", «300 π.Χ.», «476 μ.Χ.». */
 function parseYear(raw: string): { ok: true; year: number } | { ok: false; error: string } {
   const t = raw
     .trim()
     .replace(/[−–]/g, '-')
+    .replace(/([πμ])\.?\s?[ΧχXx]\.?/gi, (_, c: string) => (c.toLowerCase() === 'π' ? 'BCE' : 'CE'))
     .replace(/([A-Za-z])\./g, '$1')
-    .replace(/,/g, '')
+    .replace(/[,.](?=\d{3})/g, '')
     .replace(/\s+/g, ' ');
-  if (!t) return { ok: false, error: 'Enter a year, e.g. 1969 or 300 BCE.' };
+  if (!t) return { ok: false, error: tr('Enter a year, e.g. 1969 or 300 BCE.') };
   const m = /^(?:(BCE|BC|AD|CE)\s?)?(-)?\s?(\d{1,7})\s?(BCE|BC|CE|AD)?$/i.exec(t);
   if (!m) return { ok: false, error: tr('“{value}” is not a whole year. Try 1969, -300 or 300 BCE.', { value: raw.trim() }) };
   const n = Number(m[3]);
@@ -591,7 +592,7 @@ export const TimelineWidget: React.FC = () => {
                         revertYear(ev.id);
                       }
                     }}
-                    aria-label={tr('Year for {v}', { v: ev.label || 'event' })}
+                    aria-label={tr('Year for {v}', { v: ev.label || tr('event') })}
                     aria-invalid={!!err}
                     aria-describedby={err ? errId : undefined}
                     className={`${inputBase} ${err ? inputBad : inputOk} w-[5.75rem] flex-shrink-0 font-mono font-semibold tabular-nums ${tone.text}`}
@@ -610,7 +611,7 @@ export const TimelineWidget: React.FC = () => {
                       e.stopPropagation();
                       removeEvent(ev.id);
                     }}
-                    aria-label={tr('Remove {v} ({v2})', { v: ev.label || 'event', v2: formatYear(ev.year, showCE) })}
+                    aria-label={tr('Remove {v} ({v2})', { v: ev.label || tr('event'), v2: formatYear(ev.year, showCE) })}
                     className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -619,7 +620,7 @@ export const TimelineWidget: React.FC = () => {
                 <input
                   value={ev.note}
                   onChange={(e) => updateEvent(ev.id, { note: e.target.value })}
-                  aria-label={tr('Note for {v} (optional)', { v: ev.label || 'event' })}
+                  aria-label={tr('Note for {v} (optional)', { v: ev.label || tr('event') })}
                   placeholder={tr('Short note (optional)')}
                   maxLength={120}
                   className={`${inputBase} ${inputOk} mt-1 h-7 w-full text-[11px] text-slate-600`}

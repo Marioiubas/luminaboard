@@ -73,7 +73,7 @@ const ROWS: Row[] = [
   [47, 'Ag', t('Silver'), 107.87],
   [48, 'Cd', t('Cadmium'), 112.41],
   [49, 'In', t('Indium'), 114.82],
-  [50, 'Sn', 'Tin', 118.71],
+  [50, 'Sn', t('Tin'), 118.71],
   [51, 'Sb', t('Antimony'), 121.76],
   [52, 'Te', t('Tellurium'), 127.6],
   [53, 'I', t('Iodine'), 126.9],
@@ -189,12 +189,16 @@ const CLOSERS = new Set([')', ']', '}']);
 const HYDRATE_DOTS = new Set(['·', '•', '⋅', '∙', '*', '.']);
 const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
 
-/** Converts Unicode subscript digits to ASCII and strips whitespace. */
+/** Greek capitals that look like Latin ones: Η2Ο typed on a Greek keyboard is still water. */
+const GREEK_LOOKS = 'ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ', LATIN_LOOKS = 'ABEZHIKMNOPTYX';
+
+/** Converts Unicode subscript digits and Greek look-alikes to ASCII and strips whitespace. */
 export function normaliseFormulaInput(raw: string): string {
   let out = '';
   for (const ch of raw) {
-    const sub = SUBSCRIPT_DIGITS.indexOf(ch);
+    const sub = SUBSCRIPT_DIGITS.indexOf(ch), greek = GREEK_LOOKS.indexOf(ch);
     if (sub >= 0) out += String(sub);
+    else if (greek >= 0) out += LATIN_LOOKS[greek];
     else if (!/\s/.test(ch)) out += ch;
   }
   return out;

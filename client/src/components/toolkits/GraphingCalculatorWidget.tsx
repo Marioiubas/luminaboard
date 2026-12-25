@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Minus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { compileExpression, type CompiledExpression } from '../../utils/calcEngine';
-import { getLang, t } from '../../i18n';
+import { getLang, t, decimal } from '../../i18n';
 
 interface FunctionRow {
   id: number;
@@ -127,18 +127,18 @@ function formatTick(v: number, step: number): string {
   if (v === 0) return '0';
   if (step >= 1e5 || step < 1e-4) {
     const [m, e] = v.toExponential(2).split('e');
-    return `${trimZeros(m)}e${Number(e)}`.replace(/-/g, '−');
+    return decimal(`${trimZeros(m)}e${Number(e)}`).replace(/-/g, '−');
   }
   const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  return String(Number(v.toFixed(decimals))).replace(/-/g, '−');
+  return decimal(String(Number(v.toFixed(decimals)))).replace(/-/g, '−');
 }
 
 function formatReadout(v: number, unitsPerPx: number): string {
   const abs = Math.abs(v);
-  if (abs !== 0 && (abs >= 1e6 || abs < 1e-4)) return v.toExponential(3);
+  if (abs !== 0 && (abs >= 1e6 || abs < 1e-4)) return decimal(v.toExponential(3));
   const decimals = clamp(Math.ceil(-Math.log10(unitsPerPx)) + 1, 0, 8);
   const s = v.toFixed(decimals);
-  return Number(s) === 0 ? '0' : String(Number(s));
+  return Number(s) === 0 ? '0' : decimal(String(Number(s)));
 }
 
 /** Sample one curve per pixel column, breaking the path at gaps and asymptotes. */
@@ -444,7 +444,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <span
                   className="inline-flex h-8 w-10 flex-shrink-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 font-mono text-[11px] font-semibold text-slate-700"
-                  title={`${label} colour`}
+                  title={t('Colour of {label}', { label })}
                 >
                   <span
                     aria-hidden="true"
