@@ -134,7 +134,7 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
   });
   if (!ai) return { kind: 'none', reply: 'Solving step by step needs an AI key.' };
   const raw = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 1500) : '';
-  if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 160)) || 'I couldn’t tell which problem you meant.' };
+  if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 400)) || 'I couldn’t tell which problem you meant.' };
   const latex = currentAIContext()?.language === 'el' ? toGreekNotation(raw) : raw;
   const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 60) : undefined;
   return { kind: 'write_formula', text: problem, latex, label, color: step.color, position: step.position };
@@ -211,7 +211,7 @@ async function boardMath(prompt: string, step: VoiceAction, subject: string | un
   });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   const raw = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 1200) : '';
-  if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 160)) || 'I couldn’t tell which problem you meant.' };
+  if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 400)) || 'I couldn’t tell which problem you meant.' };
   const latex = greek() ? toGreekNotation(raw) : raw;
   const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 40) : undefined;
   const answer = typeof ai.raw.answer === 'string' ? ai.raw.answer.trim().slice(0, 200) : '';
@@ -291,7 +291,7 @@ export async function lessonSummary(step: VoiceAction, room: RoomState): Promise
   const points = Array.isArray(ai.raw.points)
     ? ai.raw.points.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 6).map((x) => x.trim().slice(0, 160))
     : [];
-  if (!points.length) return [{ kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 160)) || 'There is too little to sum up yet.' }];
+  if (!points.length) return [{ kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 400)) || 'There is too little to sum up yet.' }];
   const title = (typeof ai.raw.title === 'string' && ai.raw.title.trim()) || (greek(room) ? 'Σύνοψη' : 'Summary');
   return [
     { kind: 'new_slide', title: title.slice(0, 80) },

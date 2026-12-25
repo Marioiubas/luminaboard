@@ -124,14 +124,14 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "topic": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-22.1';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-25.1';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),
 - math read aloud by speech recognition ("v equals v zero plus a t", «υ ίσον υ μηδέν συν α επί t»),
 - or a formula typed loosely ("x^2+2x+1=0").
 
-Reply with JSON only: {"latex":"...","label":"..."}
+Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - "latex": the formula as bare KaTeX LaTeX, with no $ signs. Several lines (e.g. a system of equations or worked steps) use \\begin{aligned} … \\end{aligned} with & before = and \\\\ between lines.
 - "label": a short name for it in the class's language ("Βεληνεκές", "Kinetic energy"), or "" if the teacher only dictated math.
 - Use the standard textbook form, with the symbols the class uses (see the language rules). In a Greek class this applies inside the LaTeX too: υ (not v) for speed, α (not a) for acceleration, \\ημ \\συν \\εφ \\σφ (not \\sin \\cos \\tan \\cot). Use \\vec{} for vectors, \\Delta for change, \\text{} for units and words: 9{,}8\\,\\text{m/s}^2.

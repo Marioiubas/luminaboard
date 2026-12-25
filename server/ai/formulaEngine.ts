@@ -1,3 +1,4 @@
+import { fields, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FORMULA_PROMPT } from '../prompts/liveLesson';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
@@ -43,6 +44,7 @@ export async function writeFormula(req: { request: string; subject?: string }): 
     memory: false,
     systemPrompt: FORMULA_PROMPT,
     userPrompt: `${req.subject ? `Lesson subject: ${req.subject}\n` : ''}Teacher's request: ${request}`,
+    schema: fields({ latex: text(), label: text(), reply: text() }),
     maxTokens: 400,
     fast: true,
     timeoutMs: 10000,
@@ -61,7 +63,7 @@ export async function writeFormula(req: { request: string; subject?: string }): 
   const rawLatex = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 600) : '';
   const latex = currentAIContext()?.language === 'el' ? toGreekNotation(rawLatex) : rawLatex;
   const label = typeof ai.raw.label === 'string' ? ai.raw.label.trim().slice(0, 60) : '';
-  const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 160) : '';
+  const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';
   return {
     latex,
     label: label || undefined,

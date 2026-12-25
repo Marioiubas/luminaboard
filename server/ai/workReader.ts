@@ -4,6 +4,7 @@
  * wrote something else. What it gives back is always checked by a person before it counts.
  */
 import type { ReadLine } from '../../shared/photos';
+import { fields, list, text, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 const RULES = `Copy what is there, with its mistakes. Never correct spelling, accents, signs, numbers or reasoning, never finish a line and never add one, even when it is plainly wrong: a person relies on seeing exactly what was written.
@@ -41,6 +42,7 @@ export async function readPhoto(jpeg: Buffer, as: 'work' | 'page'): Promise<Read
     systemPrompt: as === 'work' ? WORK_PROMPT : PAGE_PROMPT,
     userPrompt: as === 'work' ? 'Copy out this page of handwritten work.' : 'Copy out this page of a document.',
     imageBase64: `data:image/jpeg;base64,${jpeg.toString('base64')}`,
+    schema: fields({ lines: list(fields({ text: text(), unsure: yesNo })) }),
     maxTokens: 5000,
     timeoutMs: 60_000,
   });
