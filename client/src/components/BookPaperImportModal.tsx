@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { t, tx } from '../i18n';
+import { said } from '../utils/said';
 
 export interface SmartSourceImportResult {
   source: ImportedSource;
@@ -143,7 +144,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
       const initialPages = Array.from({ length: initialCount }, (_, i) => i + 1);
       applySelectedPages(initialPages);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Could not read PDF file.'));
+      setError(said(err, t('Could not read PDF file.')));
     } finally {
       setBusy(null);
     }
@@ -182,7 +183,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         onImportImageSlides(bgSlides);
         onClose();
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('PDF rendering failed.'));
+        setError(said(err, t('PDF rendering failed.')));
       } finally {
         setBusy(null);
       }
@@ -228,7 +229,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Failed to build smart slides from PDF.'));
+      setError(said(err, t('Failed to build smart slides from PDF.')));
     } finally {
       setBusy(null);
     }
@@ -253,7 +254,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
       setFetchedAuthors(data.sourceText.authors || '');
       setFetchedText(data.sourceText.rawText || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('URL fetch failed.'));
+      setError(said(err, t('URL fetch failed.')));
     } finally {
       setBusy(null);
     }
@@ -293,7 +294,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
       onImportSmartSlides(data as SmartSourceImportResult);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Smart slide generation failed.'));
+      setError(said(err, t('Smart slide generation failed.')));
     } finally {
       setBusy(null);
     }

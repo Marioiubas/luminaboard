@@ -9,6 +9,7 @@ import type { DiagramLayout, DiagramSpec } from '@shared/types';
 import { diagramToSketch } from '@shared/diagram/toExcalidraw';
 import { t } from '../../i18n';
 import type { SketchCanvasHandle } from './SketchCanvas';
+import { said } from '../../utils/said';
 
 const SketchCanvas = lazy(() => import('./SketchCanvas'));
 
@@ -86,7 +87,7 @@ export const SketchPanel = forwardRef<SketchPanelHandle, Props>(function SketchP
         setAskError(data.reply || t('Couldn’t draw the diagram.'));
       }
     } catch (err) {
-      setAskError(err instanceof Error ? err.message : t('Couldn’t draw the diagram.'));
+      setAskError(said(err, t('Couldn’t draw the diagram.')));
     } finally {
       setAsking(false);
     }

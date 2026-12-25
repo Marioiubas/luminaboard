@@ -79,6 +79,7 @@ import {
 } from 'lucide-react';
 import { t as tr, tn, tx } from '../i18n';
 import { StudyPlanPanel } from './StudyPlanPanel';
+import { notOk, said } from '../utils/said';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -188,14 +189,14 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
     setLoadError(null);
     fetch(`/api/study-spaces/${encodeURIComponent(studySpaceId)}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error(tr('Study Whiteboard not found.'));
+        if (!res.ok) throw new Error(notOk(res.status, tr('Study Whiteboard not found.')));
         return res.json();
       })
       .then((data) => {
         setSpace(data.studySpace);
       })
       .catch((err) => {
-        setLoadError(err instanceof Error ? err.message : tr('Unable to load Study Lab.'));
+        setLoadError(said(err, tr('Unable to load Study Lab.')));
       })
       .finally(() => setLoading(false));
   }, [studySpaceId]);
@@ -322,7 +323,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         tr('Added {v} active-recall flashcard(s) via {providerUsed}!', { v: data.newCards?.length || 0, providerUsed: data.providerUsed })
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Flashcard generation failed.'));
+      showToast(said(err, tr('Flashcard generation failed.')));
     } finally {
       setGeneratingFlashcards(false);
     }
@@ -356,7 +357,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setLassoState(null);
       showToast(tr('Step-by-step derivation audit complete!'));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Step analysis failed.'));
+      showToast(said(err, tr('Step analysis failed.')));
     } finally {
       setGradingSteps(false);
     }
@@ -629,7 +630,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setPendingCapture(null);
       setCoachInput('');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Explain request failed.'));
+      showToast(said(err, tr('Explain request failed.')));
     } finally {
       setCoachLoading(false);
     }
@@ -677,7 +678,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         setActiveTab('practice');
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Failed to generate assessment.'));
+      showToast(said(err, tr('Failed to generate assessment.')));
     } finally {
       setGeneratingAssessment(false);
     }
@@ -701,7 +702,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           : tr('All exercises from your linked lessons & course are already in your Practice Bank.')
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Could not pull exercises.'));
+      showToast(said(err, tr('Could not pull exercises.')));
     } finally {
       setPullingExercises(false);
     }
@@ -735,7 +736,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setLassoState(null);
       setOpenedArtifact(data.artifact);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Visualization generation failed.'));
+      showToast(said(err, tr('Visualization generation failed.')));
     } finally {
       setGeneratingVisual(null);
     }
@@ -791,7 +792,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       setLassoState(null);
       setActiveTool('pen');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : tr('Beautify failed.'));
+      showToast(said(err, tr('Beautify failed.')));
     } finally {
       setLassoBusy(null);
     }

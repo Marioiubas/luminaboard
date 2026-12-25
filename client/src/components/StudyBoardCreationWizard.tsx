@@ -13,6 +13,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { said } from '../utils/said';
 
 interface StudyBoardCreationWizardProps {
   rooms: RoomSummary[];
@@ -161,7 +162,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
       if (!res.ok) throw new Error(data.error || t('Failed to create Study Whiteboard.'));
       onCreated(data.studySpace.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Unable to create Study Lab.'));
+      setError(said(err, t('Unable to create Study Lab.')));
       setCreating(false);
     }
   };

@@ -6,18 +6,24 @@ import {
   UserRole,
 } from '@shared/types';
 import { t as tr } from '../i18n';
+import { notOk, passing } from './said';
 
 async function parseError(res: Response, fallback: string): Promise<string> {
   try {
     const data = (await res.json()) as { error?: string; message?: string };
-    return data.error || data.message || fallback;
-  } catch {
-    return fallback;
-  }
+    if (data.error || data.message) return (data.error || data.message)!;
+  } catch { /* not from our server: a page of the host */ }
+  return notOk(res.status, fallback);
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
-  const res = await fetch('/api/auth/me', { credentials: 'include' });
+  let res = await fetch('/api/auth/me', { credentials: 'include' });
+  // A server that is just starting has not said that nobody is signed in.
+  for (const wait of [2000, 5000, 10_000]) {
+    if (!passing(res.status)) break;
+    await new Promise((go) => { setTimeout(go, wait); });
+    res = await fetch('/api/auth/me', { credentials: 'include' });
+  }
   if (!res.ok) {
     return { user: null, requireAuth: false };
   }

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { t, tx } from '../i18n';
 import { HomeworkAnswers } from './HomeworkAnswers';
+import { said } from '../utils/said';
 
 interface RecapHomeworkModalProps {
   isOpen: boolean;
@@ -96,7 +97,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
       setHomework(data.homework);
       setSubmissions([]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Recap generation failed.'));
+      setError(said(err, t('Recap generation failed.')));
     } finally {
       setLoading(false);
     }
@@ -133,7 +134,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
       if (!res.ok) throw new Error(data.error || t('Could not change sharing.'));
       setRecap(data.recap as SessionRecap);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Could not change sharing.'));
+      setError(said(err, t('Could not change sharing.')));
     } finally {
       setSharingBusy(false);
     }
@@ -159,7 +160,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Download failed.'));
+      setError(said(err, t('Download failed.')));
     }
   };
 

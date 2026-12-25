@@ -18,6 +18,7 @@ import { settled } from '../utils/saved';
 import { studentProfile } from '../utils/studentProfiles';
 import { FromPhoto } from './photo/FromPhoto';
 import { StudentIdentity } from './StudentIdentity';
+import { notOk, said } from '../utils/said';
 
 interface PublicHomeworkPageProps {
   homeworkId: string;
@@ -53,7 +54,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
   useEffect(() => {
     fetch(`/api/homework/${encodeURIComponent(homeworkId)}${shareToken ? `?s=${encodeURIComponent(shareToken)}` : ''}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error(t('Homework assignment not found.'));
+        if (!res.ok) throw new Error(notOk(res.status, t('Homework assignment not found.')));
         return res.json();
       })
       .then((data) => {
@@ -62,7 +63,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
         // The recap shared with the same link, when there is one.
         if (typeof data.recapId === 'string' && data.recapId) setLinkedRecapId(data.recapId);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : t('Unable to load homework.')));
+      .catch((err) => setError(said(err, t('Unable to load homework.'))));
   }, [homeworkId, shareToken]);
 
   const answeredCount = useMemo(() => {
@@ -124,7 +125,7 @@ export const PublicHomeworkPage: React.FC<PublicHomeworkPageProps> = ({
       if (Array.isArray(data.answerKey)) setHomework((hw) => (hw ? { ...hw, questions: data.answerKey } : hw));
       if (data.receipt) void makeSure(data.receipt, data.submission.id, send);
     } catch (err) {
-      setError(err instanceof TypeError ? t('No connection. Your answers are still on this page. Try again in a moment.') : err instanceof Error ? err.message : t('Submission error.'));
+      setError(err instanceof TypeError ? t('No connection. Your answers are still on this page. Try again in a moment.') : said(err, t('Submission error.')));
     } finally {
       setSubmitting(false);
     }

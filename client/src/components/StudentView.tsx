@@ -66,6 +66,7 @@ import {
 import { getLang, hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentSketchView } from './sketch/StudentSketchView';
+import { notOk, said } from '../utils/said';
 
 interface StudentViewProps {
   roomCode: string;
@@ -362,12 +363,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
           },
         }),
       });
-      if (!res.ok) return;
+      if (!res.ok) return void alert(notOk(res.status, tr('Unable to create Study Lab.')));
       const data = await res.json();
       if (data.studySpace?.id) {
         setShowStudyPack(false);
         onOpenStudySpace?.(data.studySpace.id);
       }
+    } catch (err) {
+      alert(said(err, tr('Unable to create Study Lab.')));
     } finally {
       setCreatingStudySpace(false);
     }

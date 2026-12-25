@@ -42,7 +42,7 @@ async function call<T>(url: string, init: RequestInit = {}, fallback = t('Lumina
 /** Checks sign-in first, so signed-out teachers don't trigger a failed request. */
 export async function fetchMemory(): Promise<SchoolMemoryResponse> {
   const me = await call<{ user: { role?: string } | null }>('/api/auth/me').catch(() => ({ user: null }));
-  if (!me.user) throw new MemorySignInRequired('Sign in to see what Lumina remembers. Memory is kept per school account.');
+  if (!me.user) throw new MemorySignInRequired(t('Sign in to see what Lumina remembers. Memory is kept per school account.'));
   if (me.user.role === 'student') throw new Error(t('Only teachers can see school memory.'));
   return call<SchoolMemoryResponse>('/api/memory');
 }

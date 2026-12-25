@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { said } from '../utils/said';
 
 interface StudyLessonImportModalProps {
   isOpen: boolean;
@@ -112,7 +113,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Lesson import failed.'));
+      setError(said(err, t('Lesson import failed.')));
     } finally {
       setBusy(null);
     }
@@ -141,7 +142,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Pull exercises failed.'));
+      setError(said(err, t('Pull exercises failed.')));
     } finally {
       setBusy(null);
     }
@@ -166,7 +167,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       setPasteFormulas('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Could not save notes.'));
+      setError(said(err, t('Could not save notes.')));
     } finally {
       setBusy(null);
     }

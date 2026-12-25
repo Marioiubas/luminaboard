@@ -196,6 +196,7 @@ import { planByVoice } from './plan/voice';
 import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
+import { said } from '../utils/said';
 
 interface TeacherViewProps {
   roomCode: string;
@@ -1345,14 +1346,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       });
       const data = (await res.json()) as { artifact?: AIArtifact; error?: string };
       if (!res.ok || !data.artifact) {
-        throw new Error(data.error || 'AI generation failed');
+        throw new Error(data.error || t('Could not generate this. Try again.'));
       }
       send({ type: 'ai:publish_artifact', artifact: data.artifact });
       setLassoState(null);
       setOpenedArtifactId(data.artifact.id);
       return data.artifact;
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'AI generation failed');
+      setAiError(said(err, t('Could not generate this. Try again.')));
       return null;
     } finally {
       setAiLoading(null);
@@ -1403,7 +1404,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       setLassoState(null);
       setActiveTool('pen');
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : t('Beautifier failed'));
+      setAiError(said(err, t('Beautifier failed')));
     } finally {
       setAiLoading(null);
     }
@@ -1697,7 +1698,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         send({ type: 'board:import_pages', pages: pdfPages });
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : tr('Failed to import file.'));
+      alert(said(err, tr('Failed to import file.')));
     } finally {
       setImportingFiles(false);
     }

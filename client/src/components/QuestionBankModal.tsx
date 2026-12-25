@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { splitOptions } from '@shared/optionList';
 import { t } from '../i18n';
+import { notOk, said } from '../utils/said';
 
 function sourceLabel(kind: QuestionBankItem['sourceKind']): string {
   if (kind === 'poll') return t('From a poll');
@@ -72,7 +73,9 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
       if (res.ok) {
         const d = await res.json();
         setItems(d.items || []);
-      }
+      } else setProblem(notOk(res.status, t('Something went wrong. Try again.')));
+    } catch (err) {
+      setProblem(said(err, t('Something went wrong. Try again.')));
     } finally {
       setLoading(false);
     }
@@ -178,9 +181,11 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    const res = await fetch(`/api/question-bank/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
+    const failed = t('This was not deleted. Try again.');
+    setProblem(null);
+    const res = await fetch(`/api/question-bank/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch((err: unknown) => { setProblem(said(err, failed)); return null; });
+    if (!res) return;
+    if (!res.ok) setProblem(notOk(res.status, failed));
     if (res.ok) {
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -388,7 +393,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
               <Loader2 className="mr-2 h-4 w-4 animate-spin text-indigo-600" />
               {t('Loading question bank...')}
             </div>
-          ) : items.length === 0 ? (
+          ) : items.length === 0 && problem ? null : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
               {t('No banked questions yet. Save a live poll, confusion hotspot, missed Study Lab question, or add one above!')}
             </div>

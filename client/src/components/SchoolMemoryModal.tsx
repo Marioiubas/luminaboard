@@ -27,6 +27,7 @@ import {
 } from '../utils/memoryApi';
 import { t as tr, tn } from '../i18n';
 import { EmailVerifyNotice } from './EmailVerifyNotice';
+import { said } from '../utils/said';
 
 interface SchoolMemoryModalProps {
   isOpen: boolean;
@@ -107,7 +108,7 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
 
   const fail = (err: unknown) => {
     if (err instanceof MemorySignInRequired) setSignInNeeded(err.message);
-    else setError(err instanceof Error ? err.message : tr('Something went wrong.'));
+    else setError(said(err, tr('Something went wrong.')));
   };
 
   useEffect(() => {

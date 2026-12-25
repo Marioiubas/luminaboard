@@ -26,7 +26,7 @@ export async function request<T>(url: string, body?: unknown, headers: Record<st
 }
 
 /** Nothing is wrong with what was sent: the server is away, starting, or has too much to do. */
-export const passing = (status: number): boolean => status === 0 || status === 429 || status >= 500;
+export { passing } from '../../utils/said';
 /** Longer each time, and never the same for everybody: a class that comes back in one instant would be turned away again. */
 export const waitBefore = (attempt: number): number => Math.min(20_000, 1500 * 2 ** attempt) * (0.5 + Math.random());
 

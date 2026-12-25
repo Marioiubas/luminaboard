@@ -27,6 +27,7 @@ import {
   slugify,
 } from '../utils/handoutBuilder';
 import { t as tr, tn } from '../i18n';
+import { said } from '../utils/said';
 
 interface HandoutModalProps {
   pages: BoardPage[];
@@ -143,7 +144,7 @@ export const HandoutModal: React.FC<HandoutModalProps> = ({
       setStage('ready');
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : tr('Could not build the handout.'));
+      setError(said(err, tr('Could not build the handout.')));
       setStage('setup');
     } finally {
       abortRef.current = null;

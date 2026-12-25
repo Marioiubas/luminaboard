@@ -3,6 +3,7 @@ import { Camera, Loader2 } from 'lucide-react';
 import { linesText } from '@shared/photos';
 import { t as tr, tn } from '../../i18n';
 import { readWork, smallPhoto, type OfHomework } from './photo';
+import { said } from '../../utils/said';
 
 export const PHOTO_BUTTON = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60';
 /** Opens the camera or the photos of a phone, and the files of a computer. */
@@ -44,7 +45,7 @@ export const FromPhoto: React.FC<{ id: string; value: string; onText: (text: str
         setShots((s) => [...s, image]);
         setUnsure((u) => [...u, ...r.value.lines.filter((l) => l.unsure).map((l) => l.text)]);
       } catch (e) {
-        setError(e instanceof Error ? e.message : tr('This photo could not be opened. Take it again, or save it as JPEG.'));
+        setError(said(e, tr('This photo could not be opened. Take it again, or save it as JPEG.')));
       }
     }
     setBusy('');

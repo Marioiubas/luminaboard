@@ -35,6 +35,7 @@ import { LumenField } from './fx/LumenField';
 import { ThinkingOrb } from './fx/ThinkingOrb';
 import { responseToPlainText } from '../utils/boardComposer';
 import { t as tr, tx } from '../i18n';
+import { said } from '../utils/said';
 
 export interface CopilotPendingRequest {
   nonce: number;
@@ -328,7 +329,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         if ((err as { name?: string })?.name === 'AbortError') return;
         setThread((prev) =>
           prev.map((t) =>
-            t.id === entryId ? { ...t, error: err instanceof Error ? err.message : tr('Copilot could not answer.') } : t
+            t.id === entryId ? { ...t, error: said(err, tr('Copilot could not answer.')) } : t
           )
         );
       } finally {

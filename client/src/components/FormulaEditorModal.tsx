@@ -4,6 +4,7 @@ import { getLang, t } from '../i18n';
 import { latexError, latexToHtml } from '../utils/latex';
 import { plainToLatex } from '@shared/mathText';
 import { COMMON_FORMULAS } from '@shared/commonFormulas';
+import { said } from '../utils/said';
 
 export interface FormulaDraft {
   latex: string;
@@ -167,7 +168,7 @@ export const FormulaEditorModal: React.FC<Props> = ({ initial, subject, roomCode
         setAiNote(data.reply || t('Couldn’t write the formula.'));
       }
     } catch (e) {
-      setAiNote(e instanceof Error ? e.message : t('Couldn’t write the formula.'));
+      setAiNote(said(e, t('Couldn’t write the formula.')));
     } finally {
       setBusy(false);
     }
