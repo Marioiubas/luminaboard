@@ -96,8 +96,6 @@ secret only makes older copies unusable. Class papers do not use this: their ans
 
 ## Not covered yet
 
-- WebSocket messages other than quiz data are sent to students as before (for example classroom
-  intelligence, which students see in their own view).
 - Share tokens are bearer links: anyone a student forwards the link to can open it until the
   teacher stops sharing.
 
