@@ -529,6 +529,12 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         const v = attempt(() => { const n = parseMath(lean[3]); return plainNumber(n) ? numberOf(n, 0) : null; }), right = /^(?:κ|perp)/i.test(lean[1]);
         if (v !== null) { put_(r, near(right ? v * slope! : v, right ? -1 : slope!) ? fine() : right ? wrong('Οι κλίσεις δύο κάθετων ευθειών έχουν γινόμενο $-1$.', 'The slopes of two perpendicular lines multiply to $-1$.') : wrong('Οι παράλληλες ευθείες έχουν ίση κλίση.', 'Parallel lines have equal slopes.')); vals.set(lean[2] ? `λ${lean[2]}` : 'λ', v); begun = true; done = true; continue; }
       }
+      // x + y = 5, and then x = 2, y = 3: one pair of its solutions, not another equation.
+      const pair = line === null ? null : /^\s*(?:για\s+)?x\s*=\s*([-\d.,/]+?)\s*(?:,|;|και|and|:)\s*y\s*=\s*([-\d.,/]+)\s*$/iu.exec(read(r));
+      if (pair) {
+        const v = attempt(() => { const [l, m, x, y] = [...line!, pair[1], pair[2]].map((q) => parseMath(q)); return near(at(l, { x: numberOf(x, 0), y: numberOf(y, 0) }), at(m, { x: numberOf(x, 0), y: numberOf(y, 0) })); });
+        if (v !== null) { put_(r, v ? fine() : wrong('Αυτές οι τιμές δεν επαληθεύουν την εξίσωση.', 'These values do not satisfy the equation.')); done = true; continue; }
+      }
       if (r.note && !(turn as unknown)) { put_(r, { status: 'note' }); continue; }
       // De L'Hospital is for 0/0 and ∞/∞.
       const was = quotient as { f: Node; to: number; n: Node | null; side: 1 | -1 | 0 } | null;

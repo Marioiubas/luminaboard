@@ -53,3 +53,19 @@ export function sober(check: StepCheck, lang: 'el' | 'en', only = false): StepCh
   const first = lines.find((l) => l.status === 'wrong')?.line ?? null;
   return { ...check, lines, first, end: first === null && check.end === 'wrong' ? 'unknown' : check.end };
 }
+
+/** What a line that was only noted may be without anything having been left unjudged: a choice, a condition, what is given. */
+const SETS = /^\s*(?:θετω|εστω|πρεπει|διν|να\s|διαιρω|πολλαπλασιαζω|αν(?!\p{L})|let|put|set|need|given|find|divide|multiply)/u;
+/**
+ * The one sentence about a whole solution. «Every step follows» is said only when each line was judged and none is
+ * asked about: a line that was only noted may be the one with the mistake.
+ */
+export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'open' | 'done' | 'going'; line?: number } {
+  if (c.first !== null) return { is: 'wrong', line: c.first };
+  if (c.lines.length < 2) return { is: 'short' };
+  const care = c.lines.find((l) => l.status === 'care');
+  if (care) return { is: 'care', line: care.line };
+  const start = c.lines.findIndex((l) => l.status === 'start');
+  if (c.end === 'unknown' || c.lines.some((l, i) => l.status === 'unsure' || (l.status === 'note' && i > start && /[=≈]/.test(l.text) && !SETS.test(plain(l.text))))) return { is: 'open' };
+  return { is: c.end === 'done' ? 'done' : 'going' };
+}

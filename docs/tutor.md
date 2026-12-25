@@ -78,6 +78,7 @@ What this does not prove: that no hint is ever too strong. The second reader is 
 - **What cannot be proved is "not checked", never "wrong".** Today that is: vectors written as |α − 2β|², induction, limits from one side, most equations with parameters, and arguments in words.
 - "Not the same as the line above" is a mistake only when the line claims to continue from it (`shared/math/evidence.ts`). A tangent, a second case or a new quantity is a new beginning, and is not checked.
 - A slip is named only when making exactly that slip gives exactly the student's line.
+- "Every step follows from the one before" is said only when every line was judged and none is asked about (`outcome`). Before this, 23 of the 225 solutions with a planted mistake got that sentence, with the doubt further down.
 - The help comes in three steps, each on request: which line, what went wrong, what should hold.
 
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.

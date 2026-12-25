@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check as Tick, CircleAlert, CircleHelp, CircleX, CornerDownRight, Dot } from 'lucide-react';
 import type { StepCheck, StepLine } from '@shared/math/steps';
+import { outcome } from '@shared/math/evidence';
 import { getLang, t as tr } from '../../i18n';
 import { richTextToHtml } from '../../utils/latex';
 
@@ -36,12 +37,17 @@ const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; nam
   note: { icon: <Dot className="h-5 w-5 text-slate-300" />, row: '', name: () => tr('Note') },
 };
 
-export const verdictOf = (c: StepCheck): string =>
-  c.first !== null ? tr('First mistake: line {n}.', { n: c.first })
-    : c.lines.length < 2 ? tr('Write the solution under the exercise, one step on each line.')
-      : c.lines.some((l) => l.status === 'unsure') ? tr('No mistake found, but some lines could not be checked.')
-        : c.end === 'done' ? tr('Every step follows from the one before.')
-          : tr('Right so far. It is not finished yet.');
+export const verdictOf = (c: StepCheck): string => {
+  const o = outcome(c);
+  switch (o.is) {
+    case 'wrong': return tr('First mistake: line {n}.', { n: o.line! });
+    case 'care': return tr('Look at line {n} again: it may be wrong.', { n: o.line! });
+    case 'short': return tr('Write the solution under the exercise, one step on each line.');
+    case 'open': return tr('No mistake found, but some lines could not be checked.');
+    case 'done': return tr('Every step follows from the one before.');
+    default: return tr('Right so far. It is not finished yet.');
+  }
+};
 
 /** On new work about one right solution in ten has a line called a mistake (docs/tutor.md), so it is said. */
 export const CheckedByApp: React.FC = () => <p data-doubt className="text-xs text-slate-600">{tr('Look at that line yourself too: this check can be mistaken.')}</p>;

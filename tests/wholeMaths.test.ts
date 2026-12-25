@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkSteps } from '../shared/math/steps';
+import { outcome } from '../shared/math/evidence';
 
 const read = (name: string) => readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), 'utf8').split(/^# /m).slice(1).map((b) => { const [head, ...lines] = b.trim().split('\n'); return { head, lines }; });
 const RIGHT = read('maths-solutions');
@@ -113,4 +114,18 @@ test('a mistake is not called right', () => {
   assert.match(of('Να λυθεί στο [0,2π) η εξίσωση ημ2x = ημx', '2ημx·συνx = ημx', '2συνx = 1'), /(care|wrong)$/);
   assert.match(of('f(x) = x²·lnx, x > 0', "f'(x) = (x²)'·(lnx)' = 2x·(1/x) = 2"), /wrong$/);
   assert.doesNotMatch(of('f(x) = x² - 3x', 'f(3) = 9 - 9 = 0', 'f(3+h) - f(3) = (3+h)² - 3(3+h)', '= 9 + 6h + h² - 9 + 3h'), /ok$/);
+});
+
+test('a pair that satisfies x + y = 5 is one of its solutions', () => {
+  assert.equal(of('x+y=5', 'x=2 και y=3'), 'start ok');
+  assert.equal(of('2x+y=7', 'x=0, y=7', 'x=1, y=5'), 'start ok ok');
+  assert.equal(of('x+y=5', 'x=2 και y=4'), 'start wrong');
+});
+
+test('«every step follows» is said only when every line was judged', () => {
+  const said = (...s: string[]) => outcome(checkSteps(s.join('\n')));
+  assert.deepEqual(said('x^2-5x+6=0', 'Δ=25-24=1', 'x=(5±1)/2', 'x=3 ή x=2'), { is: 'done' });
+  assert.deepEqual(said('f(x)=|x|/x', 'lim_{x→0} f(x) = 1'), { is: 'open' });
+  assert.deepEqual(said('5-(2x-3)=4', '5-2x-3=4'), { is: 'wrong', line: 2 });
+  for (const f of ['maths-mistakes', 'mistakes']) for (const { head, lines } of read(f)) assert.notEqual(outcome(checkSteps(lines.join('\n'))).is, 'done', head);
 });
