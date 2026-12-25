@@ -131,7 +131,9 @@ test('a pair that satisfies x + y = 5 is one of its solutions', () => {
 test('«every step follows» is said only when every line was judged', () => {
   const said = (...s: string[]) => outcome(checkSteps(s.join('\n')));
   assert.deepEqual(said('x^2-5x+6=0', 'Δ=25-24=1', 'x=(5±1)/2', 'x=3 ή x=2'), { is: 'done' });
-  assert.deepEqual(said('f(x)=|x|/x', 'lim_{x→0} f(x) = 1'), { is: 'open' });
+  // From the left it is −1.
+  assert.deepEqual(said('f(x)=|x|/x', 'lim_{x→0} f(x) = 1'), { is: 'wrong', line: 2 });
+  assert.deepEqual(said('Τιμές 1, 2, 3 με συχνότητες 4, 1, 5. Να βρεθεί η μέση τιμή', 'ν=4+1+5=10', 'x̄=(1+2+3)/3', 'x̄=6/3=2'), { is: 'open' });
   assert.deepEqual(said('5-(2x-3)=4', '5-2x-3=4'), { is: 'wrong', line: 2 });
   for (const f of ['maths-mistakes', 'mistakes']) for (const { head, lines } of read(f)) assert.notEqual(outcome(checkSteps(lines.join('\n'))).is, 'done', head);
 });

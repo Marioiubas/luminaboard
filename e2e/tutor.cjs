@@ -59,6 +59,8 @@ const check = (name, ok, detail = '') => {
   r = await go('Διανύσματα με |α|=1, |β|=2\n|α-2β|²=α²-4αβ+4β²');
   check('what cannot be proved is not called wrong', r.lines.join() === 'start,unsure' && /δεν μπόρεσαν να ελεγχθούν/.test(r.verdict), JSON.stringify(r));
   r = await go('f(x)=|x|/x\nlim_{x→0} f(x) = 1');
+  check('a limit that differs on the two sides is a mistake', r.lines.join() === 'start,wrong' && r.verdict === 'Πρώτο λάθος: γραμμή 2.', JSON.stringify(r));
+  r = await go('Έστω x > 0 και f(t) = ln(1 + t) στο [0, x]\n0 < ξ < x ⇒ 1 < 1 + ξ < 1 + x\nΟπότε 1 < 1/(1 + ξ) < 1/(1 + x)');
   check('a line that nobody judged is not praised', /δεν μπόρεσαν να ελεγχθούν/.test(r.verdict), JSON.stringify(r));
   await box.fill('');
   await p.getByRole('button', { name: 'Γράψτε √' }).click();

@@ -69,6 +69,35 @@ function reason(above: string, text: string, read: Read): [string, string] | nul
   return null;
 }
 
+/** Does n take both signs? */
+const bothSigns = (n: Node): boolean => { let up = false, down = false; for (let x = -30.03; x < 30; x += 0.05) { const v = numberOf(n, x); if (v > 1e-9) up = true; if (v < -1e-9) down = true; } return up && down; };
+const UNKNOWN_SIGN: [string, string] = ['Πολλαπλασιάσατε (ή διαιρέσατε) την ανίσωση με παράσταση που έχει x. Δεν ξέρουμε το πρόσημό της, άρα ούτε αν αλλάζει η φορά: φέρτε τα όλα σε ένα μέλος και κάντε πίνακα προσήμων.', 'You multiplied (or divided) the inequality by an expression with x in it. Its sign is not known, so neither is the direction: bring everything to one side and make a table of signs.'];
+const SQUARED: [string, string] = ['Υψώσατε την ανίσωση στο τετράγωνο. Αυτό επιτρέπεται μόνο όταν και τα δύο μέλη είναι μη αρνητικά: πάρτε χωριστά την περίπτωση που ένα μέλος είναι αρνητικό.', 'You squared the inequality. That is allowed only when both sides are not negative: take the case of a negative side on its own.'];
+/** (x + 1)/(x − 2) > 3 and then x + 1 > 3(x − 2): multiplied by something of either sign; √(x + 3) > x − 3 squared. */
+function inequality(above: string, text: string, read: Read): [string, string] | null {
+  const [was, now] = [read(above), read(text)];
+  if (was?.length !== 1 || now?.length !== 1 || [was[0], now[0]].some((c) => c.sides.length !== 2 || c.rels[0] === '=')) return null;
+  const [l, r] = was[0].sides.map(one), [p, q] = now[0].sides.map(one), rel = was[0].rels[0];
+  if (!l || !r || !p || !q) return null;
+  const names = new Set([l, r, p, q].flatMap((n) => [...variablesIn(n)]));
+  if (names.size !== 1 || now[0].rels[0] !== rel) return null;
+  const eq = (a: Node, b: Node) => [0.37, 1.21, 2.3, 3.7, 5.9, -0.83, -2.6, 11.3].map((x) => [numberOf(a, x), numberOf(b, x)]).filter((v) => v.every(Number.isFinite)), x = [...names][0];
+  const as = (n: Node): Node => (n.k === 'var' && n.name === x ? { k: 'var', name: 'x' } : n.k === 'bin' ? { ...n, a: as(n.a), b: as(n.b) } : n.k === 'neg' || n.k === 'fn' ? { ...n, a: as(n.a) } : n);
+  const [L, R, P, Q] = [l, r, p, q].map(as), diff = (a: Node, b: Node): Node => ({ k: 'bin', op: '-', a, b });
+  const by = (a: Node, b: Node, m: Node) => { const v = eq({ k: 'bin', op: '*', a: diff(a, b), b: m }, diff(P, Q)); return v.length > 3 && v.every(([s, t]) => Math.abs(s - t) <= 1e-8 * Math.max(1, Math.abs(s))); };
+  const under = [L, R].flatMap((n) => (n.k === 'bin' && n.op === '/' && variablesIn(n.b).size ? [n.b] : []));
+  const over = (n: Node): Node => ({ k: 'bin', op: '/', a: N(1n), b: n });
+  const factors = (n: Node): Node[] => (n.k === 'bin' && n.op === '*' ? [...factors(n.a), ...factors(n.b)] : n.k === 'bin' && n.op === '^' ? [n.a] : variablesIn(n).size ? [n] : []);
+  if (under.length === 2 && under.every(bothSigns) && by(L, R, { k: 'bin', op: '*', a: under[0], b: under[1] })) return UNKNOWN_SIGN;
+  if (under.some((m) => bothSigns(m) && by(L, R, m))) return UNKNOWN_SIGN;
+  if ([...factors(L), ...factors(R)].some((m) => bothSigns(m) && by(L, R, over(m)))) return UNKNOWN_SIGN;
+  if ([L, R].some((n) => n.k === 'fn' && (n.name === 'sqrt' || n.name === 'abs')) && [L, R].some(bothSigns) || [L, R].every(bothSigns)) {
+    const sq = (n: Node): Node => ({ k: 'bin', op: '^', a: n, b: N(2n) }), v = eq(diff(sq(L), sq(R)), diff(P, Q));
+    if (v.length > 3 && v.every(([s, t]) => Math.abs(s - t) <= 1e-8 * Math.max(1, Math.abs(s)))) return SQUARED;
+  }
+  return null;
+}
+
 /** (x+1)/(x+2) = 1/2 and then x + 1 = 1: the numerators were made equal although the denominators differ. */
 function byChance(above: string, text: string, read: Read): boolean {
   const [was, now] = [read(above), read(text)];
@@ -103,10 +132,16 @@ export function explained(c: StepCheck, lang: 'el' | 'en', read: Read): StepChec
   const left = at >= 0 && alone ? attempt(() => written(c, at, read)) : null;
   if (left) return { ...c, first: null, end: 'done', lines: c.lines.map((l, i): StepLine => (i !== at ? l : { line: l.line, text: l.text, status: 'care', say: pick([`Ισχύει μαζί με τον περιορισμό που γράψατε: βάλτε και το $${left}$ στην απάντηση.`, `This holds together with the restriction you wrote: put $${left}$ in the answer too.`]) })) };
   let above: string | null = null;
-  const lines = c.lines.map((l): StepLine => {
+  // «Για x > 2: …»: the sign was settled in words.
+  const settled = (i: number) => c.lines.slice(0, i + 1).some((l) => /(?<!\p{L})(?:για|αν|όταν|εφόσον|αφού|περίπτωση|for|if|when|since|case)(?!\p{L})/iu.test(l.text) || (l.status === 'note' && /[<>≤≥]/.test(l.text)));
+  const lines = c.lines.map((l, i): StepLine => {
     const before = above;
     if (l.status !== 'note') above = l.text;
     if (!before) return l;
+    if ((l.status === 'wrong' || l.status === 'care') && !settled(i)) {
+      const why = attempt(() => inequality(before, l.text, read));
+      if (why) return { line: l.line, text: l.text, status: 'wrong', say: lang === 'el' ? 'Αυτή η γραμμή δεν προκύπτει από την προηγούμενη: δεν έχουν τις ίδιες λύσεις.' : 'This line does not follow from the one before: they do not have the same solutions.', slip: pick(why) };
+    }
     // «Two solutions of x² = a» was also said of ln x² = 2, where it is not the reason.
     if (l.status === 'wrong' && (!l.slip || TWO.test(l.slip))) {
       const why = attempt(() => reason(before, l.text, read));
@@ -116,5 +151,8 @@ export function explained(c: StepCheck, lang: 'el' | 'en', read: Read): StepChec
       return { ...l, status: 'care', say: pick(['Βγαίνει σωστό, αλλά κατά τύχη: οι αριθμητές είναι ίσοι μόνο όταν είναι ίσοι και οι παρονομαστές. Κάντε χιαστί.', 'It comes out right, but by chance: the numerators are equal only when the denominators are too. Multiply crosswise.']) };
     return l;
   });
-  return { ...c, lines };
+  const first = lines.findIndex((l) => l.status === 'wrong');
+  if (first < 0 || lines[first].line === c.first) return { ...c, lines };
+  // A mistake that shows further down began here.
+  return { ...c, first: lines[first].line, end: 'wrong', lines: lines.map((l, i): StepLine => (i > first && ['ok', 'care', 'wrong'].includes(l.status) ? { line: l.line, text: l.text, status: 'follows' } : l)) };
 }

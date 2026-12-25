@@ -154,7 +154,8 @@ test('extra solutions are allowed on the way and must go at the end', () => {
   assert.equal(at(`${head}x=1 απορρίπτεται ή x=6 δεκτή`).end, 'done');
   assert.equal(at(`${head}x=1 ή x=6\nx=1 απορρίπτεται`).end, 'done');
   const kept = at(`${head}x=1 ή x=6`);
-  assert.equal(kept.first, 2);
+  // Squaring is allowed; the mistake is on the line that keeps the value.
+  assert.equal(kept.first, 4);
   assert.match(kept.lines[3].say!, /απορριφθεί/);
   assert.equal(at(`${head}x=1 ή x=6\nx=6 απορρίπτεται`).end, 'wrong');
 });
