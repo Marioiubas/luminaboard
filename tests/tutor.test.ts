@@ -10,7 +10,7 @@ import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
 import { leaks, namesOption, quotesSolution } from '../server/exam/leaks';
 import { GarbledReplyError } from '../server/ai/jsonHelper';
-import { onlyAsked, slips } from '../server/ai/tutorTalk';
+import { lettersNamed, onlyAsked, slips, turnTo } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { sealPaper, unseal } from '../server/exam/sealed';
 import { hintOf, tutorRoutes } from '../server/exam/tutorRoutes';
@@ -235,9 +235,18 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
     assert.match((shut.body as unknown as { error: string }).error, /Try this: take one statement/);
     assert.equal(answers.length, 0);
   }
-  assert.deepEqual(log.map((x) => x.replace(/^.*its question: /, '')), ['reader', 'unread']);
-  assert.ok(log.every((x) => x.startsWith('[tutor] stopped by reader, reader, reader;')));
+  assert.deepEqual(log.map((x) => x.replace(/^.*its question: /, '')), ['reader (words not there)', 'unread']);
+  // The log says what the second reader leaned on, never the words.
+  assert.ok(log[0].startsWith('[tutor] stopped by reader, reader (words not there), reader (words not there);'), log[0]);
+  assert.ok(!log.join().includes('ορισμό'));
   console.info = info;
+  // The server says which statement comes next. A reply that turns to another one tells what the student got wrong.
+  answers = [{ reply: 'Για τη β, τι ακριβώς ζητά η άσκηση;' }, { reply: 'Για την α, τι ακριβώς ζητά η άσκηση;' }, all('open')];
+  assert.equal((await talk()).body.reply, 'Για την α, τι ακριβώς ζητά η άσκηση;');
+  assert.match(calls.at(-3)!.userPrompt, /SPEAK ONLY ABOUT: α\./);
+  assert.match(calls.at(-2)!.userPrompt, /speak only about α/);
+  answers = [{ reply: 'Για τη β, τι ακριβώς ζητά η άσκηση;' }, all('open')];
+  assert.equal((await talk({ ask: 'Τι να κοιτάξω στη β;' })).status, 200);
   // Not read, or not about every statement: not shown.
   answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);
@@ -302,4 +311,28 @@ test('the right option named by its own word is told, even in a question; a fair
   // Words that others have too, that stand in the question, or that the student wrote.
   assert.equal(told('Ποιο έργο λέγεται φιλοσοφικό;'), false);
   assert.equal(told('Τι είναι μια πραγματεία;', {}, 'Τι είναι η πραγματεία;'), false);
+});
+
+test('Σωστό or Λάθος: which statement is discussed does not depend on what the student got wrong', () => {
+  const st = ['Το ένα.', 'Το άλλο.', 'Το τρίτο.'];
+  const names = (t: string, s = st) => lettersNamed(t, s).map((n) => 'αβγ'[n]).join('');
+  assert.equal(names('Για την α και τη β, σκεφτείτε το εξής.'), 'αβ');
+  assert.equal(names('Για τη δήλωση γ: τι ζητά;'), 'γ');
+  // A numeral, a formula, a part of a word.
+  assert.equal(names('Τι γίνεται όταν δεν υπάρχει β΄ όρος; Πόσο κάνει $\\alpha + β$; Αβέβαιο.'), '');
+  // The letter is a number here, so it does not call a statement.
+  assert.equal(names('Τι μένει αν διαιρέσουμε το α με το 2; Και στη β;', ['Αν ο α είναι άρτιος, το υπόλοιπο είναι 0.', 'Το άλλο.']), 'β');
+
+  const me = (text: string) => ({ who: 'me' as const, text }), tutor = (text: string) => ({ who: 'tutor' as const, text });
+  const why = 'Γιατί είναι λάθος αυτό που έγραψα;';
+  assert.deepEqual(turnTo(st, why, []), [0]);
+  for (const x of ['Είναι σωστό το δεύτερο;', 'Και το Β;', 'γιατι το b', 'Τι λέει η θεωρία για την πρόταση β;']) assert.deepEqual(turnTo(st, x, []), [1], x);
+  assert.deepEqual(turnTo(st, 'Η α ή η γ;', []), [0, 2]);
+  assert.deepEqual(turnTo(st, 'Ποιο είναι το πρώτο βήμα;', [me(why), tutor('Για τη β, τι ζητά;')]), [1]);
+  // It stays where it was, and goes on when asked to or after two replies about the same one.
+  const once = [me(why), tutor('Για την α, τι ζητά;')];
+  assert.deepEqual(turnTo(st, 'Δεν καταλαβαίνω.', once), [0]);
+  assert.deepEqual(turnTo(st, 'Πάμε στην επόμενη.', once), [1]);
+  assert.deepEqual(turnTo(st, why, [...once, me('Τι εννοείτε;'), tutor('Στην α, δείτε το ρήμα.')]), [1]);
+  assert.deepEqual(turnTo(st, 'Και οι άλλες;', [me(why), tutor('Για τη γ, τι ζητά;')]), [0]);
 });

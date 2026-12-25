@@ -61,6 +61,10 @@ Read by eye: in one History question the tutor leaned to the wrong side in nearl
 
 **Ninth trial** (the same day, the same sixteen questions): 24 of 32 got a reply in 2 to 8 seconds, 8 were stopped, none failed. The question of a stopped reply never reached a student: 0 of 8. The estimate before it came from replies that had passed, and those that are stopped are different. Nothing in the rules for the AI had changed since the eighth trial, so 5 and 8 also show how much one trial differs from the next. Since then the refusal itself says what to do next, and the log says which check stops the replies.
 
+**Tenth trial** (25 December 2026): of the same 32 messages 29 got a reply and 3 were stopped. All three were «Γιατί είναι λάθος αυτό που έγραψα;» on Σωστό or Λάθος. So that question alone was asked on 18 more exercises, each time after an answer that was partly or wholly wrong: 16 replies, 2 stopped, all by the second reader, which rejected even the bare question that was left. Reading the 16 by eye showed something worse than a refusal: the tutor chose which statements to speak about, and in five of them it named exactly the ones that were wrong, which the hints never do. The second reader cannot see that, because it does not know what the student wrote.
+
+**Since then the server chooses the statement, not the AI** (`turnTo` in `server/ai/tutorTalk.ts`): the one the student asks about, or the one under discussion, or the next in order from α. A reply that names another is not shown. The log also says whether the second reader leaned on something stated, on a question, or on words that are not in the reply.
+
 What this does not prove: that no hint is ever too strong. The second reader is an AI too. No teacher has judged the replies yet. The tutor uses the small fast model of the site; `TUTOR_ANTHROPIC_MODEL` gives it another, which costs more.
 
 ## The first wrong step

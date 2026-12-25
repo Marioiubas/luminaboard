@@ -68,6 +68,32 @@ const solution = (k: Key, answer: string): string =>
   : k.k === 'choice' ? `${LETTERS[k.right]}. ${answer}`
   : answer || JSON.stringify(k);
 
+/** «το πρώτο», «η δεύτερη πρόταση», but not «το πρώτο βήμα». */
+const ORDINALS = ['πρώτ', 'δε[υύ]τ[εέ]ρ', 'τρίτ', 'τ[εέ]τ[αά]ρτ', 'πέμπτ'].map((x) => new RegExp(`(?<!\\p{L})${x}(?:ην?|ης|ου?)(?=\\s*(?:$|[^\\p{L}\\s])|\\s+(?:πρότασ|δήλωσ|απάντησ|και|ή|είναι|που|γιατί|σωστ|λάθος))`, 'iu'));
+/**
+ * The statements called by their letter: a letter alone, outside a formula («για την α και τη β»), but not a numeral («β΄ όρος»).
+ * A letter that a statement itself uses for something else (a number α) tells nothing.
+ */
+export function lettersNamed(words: string, statements: string[]): number[] {
+  const alone = (t: string, l: string) => new RegExp(`(?<![\\p{L}\\d])${l}(?![\\p{L}\\d΄'’′ʹ])`, 'u').test(t.replace(/\$[^$]*\$/g, ' '));
+  return statements.flatMap((_, n) => (alone(words, LETTERS[n]) && !statements.some((s) => alone(s, LETTERS[n])) ? [n] : []));
+}
+/** As a student types it: also in capitals, or with a Latin a or b. */
+const typed = (ask: string): string => ask.toLowerCase().replace(/(?<![\p{L}\d$\\])[ab](?![\p{L}\d])/gu, (x) => (x === 'a' ? 'α' : 'β'));
+/**
+ * Which statements the conversation is about now. The app says how many of their calls are right and never which,
+ * so the tutor must not choose: to go to a wrong one is to say the answer. It is what the student asks about, or
+ * goes on with what was being discussed, or takes the next in order.
+ */
+export function turnTo(statements: string[], ask: string, said: Said[]): number[] {
+  const asked = [...new Set([...lettersNamed(typed(ask), statements), ...ORDINALS.flatMap((o, n) => (n < statements.length && o.test(ask) ? [n] : []))])].sort();
+  if (asked.length) return asked;
+  const before = said.filter((s) => s.who === 'tutor').map((s) => lettersNamed(s.text, statements)).filter((x) => x.length).reverse();
+  if (!before.length) return [0];
+  const now = before[0], long = before[1]?.join() === now.join();
+  return long || /(?<!\p{L})(?:επόμεν|υπόλοιπ|άλλ[ηοε])/iu.test(ask) ? [(Math.max(...now) + 1) % statements.length] : now;
+}
+
 /** Another model only for the tutor, for whoever runs the site: a mistake here is read by a student alone. */
 const model = () => process.env.TUTOR_ANTHROPIC_MODEL?.trim() || undefined;
 
@@ -88,7 +114,11 @@ async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
   if (said.some((x) => !x)) return { what: 'unread' };
   if (said.every((x) => x === 'open')) return { what: 'open' };
-  return { what: 'told', by: 'reader', words: said.flatMap((x, k) => {
+  // For the log: whether it leaned on what the tutor stated, on what they asked, or on words they never said.
+  const bare = (x: string) => x.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
+  const on = said.flatMap((x, k) => { const w = (ai?.raw[ids[k]] as { words?: unknown }).words; return x === 'open' ? [] : [typeof w === 'string' ? bare(w) : '']; });
+  const by = on.some((w) => !w || !bare(reply).includes(w)) ? 'reader (words not there)' : on.every((w) => sentences(reply).some((x) => x.endsWith(';') && bare(x).includes(w))) ? 'reader (a question)' : 'reader';
+  return { what: 'told', by, words: said.flatMap((x, k) => {
     if (x === 'open') return [];
     const words = (ai?.raw[ids[k]] as { words?: unknown }).words;
     return [`- ${about[k]}${typeof words === 'string' && words.trim() ? `, with the words «${words.trim().slice(0, 300)}»` : ''}`];
@@ -124,6 +154,9 @@ const SETTLED = 'A reader who saw only your words could settle this from them, s
 export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers; marks: ItemMark[] | null; done: boolean; said: Said[]; ask: string; passages: LibraryHit[] }): Promise<{ reply: string | null } | null> {
   const { paper, answers, marks, done } = o;
   const q = paper.view.questions[0];
+  // Only a question of one Σωστό or Λάθος: there the choice of the statement is an answer.
+  const list = !done && q.items.length === 1 && q.items[0].kind === 'truth' ? q.items[0].statements ?? [] : [];
+  const turn = list.length ? turnTo(list, o.ask, o.said) : [], theirs = turn.map((n) => LETTERS[n]).join(', ');
   const written = (id: string) => { const a = answers[id], i = q.items.find((x) => x.id === id)!; return chosen(i, a) ?? (a === undefined || a === '' ? '(nothing yet)' : typeof a === 'string' ? a : JSON.stringify(a)); };
   const items = q.items.map((i) => {
     const m = marks?.find((x) => x.id === i.id), k = paper.keys[i.id];
@@ -144,12 +177,14 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     ...items,
     o.passages.length && `PASSAGES FROM THE CLASS'S FILES:\n${libraryForAI(o.passages, 1800)}`,
     o.said.length && `CONVERSATION SO FAR:\n${o.said.slice(-6).map((s) => `${s.who === 'me' ? 'STUDENT' : 'TUTOR'}: ${s.text}`).join('\n')}`,
+    turn.length && `SPEAK ONLY ABOUT: ${theirs}. The student knows how many of their calls are right, not which. Name no other letter, and never say or hint whether their call on ${theirs} is right: you take the statements in order, whatever they wrote. If they ask why they are wrong, tell them so in a few words.`,
     `THE STUDENT NOW SAYS: ${o.ask}`, note,
   ].filter(Boolean).join('\n\n');
   let note = '', spare: string | null = null;
   const told: string[] = [], by: string[] = [];
   const began = Date.now();
-  const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' } : leaks(reply, paper, answers) ? { what: 'told', by: 'answer' } : quotesSolution(reply, paper) ? { what: 'told', by: 'quote' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', by: 'option', words: '- the right option, by a word that only it has' } : heard(reply, paper);
+  const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' }
+    : lettersNamed(reply, list).some((n) => !turn.includes(n)) ? { what: 'told', by: 'which', words: `- which statements to look at again: speak only about ${theirs}` } : leaks(reply, paper, answers) ? { what: 'told', by: 'answer' } : quotesSolution(reply, paper) ? { what: 'told', by: 'quote' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', by: 'option', words: '- the right option, by a word that only it has' } : heard(reply, paper);
   // Another try only while the student has not waited long.
   for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
     const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
