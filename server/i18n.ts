@@ -11,6 +11,8 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
   // Said when the AI or a web page fails
+  'This class has used today’s help from Lumina. It comes back tomorrow. Everything else works without it.': 'Η τάξη χρησιμοποίησε όλη τη σημερινή βοήθεια της Lumina. Επιστρέφει αύριο. Όλα τα άλλα λειτουργούν και χωρίς αυτήν.',
+  'Today’s help from Lumina is used up for this connection. It comes back tomorrow. Exercises, hints and solutions work without it.': 'Η σημερινή βοήθεια της Lumina τελείωσε για αυτή τη σύνδεση. Επιστρέφει αύριο. Οι ασκήσεις, οι υποδείξεις και οι λύσεις λειτουργούν και χωρίς αυτήν.',
   'Lumina’s answer had no questions in it. Try again.': 'Η απάντηση της Lumina δεν είχε ερωτήσεις. Δοκιμάστε ξανά.',
   'Lumina’s answer had no animation that works. Try again.': 'Η απάντηση της Lumina δεν είχε κινούμενο σχέδιο που να λειτουργεί. Δοκιμάστε ξανά.',
   'Lumina’s answer was too long and was cut off. Ask for something shorter.': 'Η απάντηση της Lumina ήταν πολύ μεγάλη και κόπηκε. Ζητήστε κάτι πιο σύντομο.',

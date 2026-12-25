@@ -1,4 +1,4 @@
-import { Beyond, ONE, PI, X, ZERO, add, at as putIn, atomOf, diff, div, divideExactly, fresh, fromNode, hasX, isZero, mul, neg, num, pAtoms, poly, sub, valueOf, type El } from './exact';
+import { Beyond, ONE, PI, X, ZERO, add, at as putIn, atomOf, diff, div, divideExactly, fresh, fromNode, hasX, isZero, late, mul, neg, num, pAtoms, poly, sub, valueOf, type El } from './exact';
 import { parseMath, variablesIn, type Node } from './equivalence';
 import { antiderivative } from './integrate';
 import { near, polyTex, tex } from './print';
@@ -134,6 +134,7 @@ function read(src: string, name: string, w: Work, from?: string, to?: string): F
   if (from !== undefined && to !== undefined) { start = [{ a: shut(numberPt(from)), b: shut(numberPt(to)) }]; if (!(start[0].b.v > start[0].a.v)) throw new Cannot('interval'); bounded = true; }
   else if (wavy(f)) { start = [{ a: shut(ptOf(ZERO)), b: shut(ptOf(mul(num(2), PI()))) }]; bounded = true; w.say('Οι τριγωνομετρικές συναρτήσεις μελετώνται εδώ στο $[0,\\ 2\\pi]$· το διάστημα αλλάζει.', 'Trigonometric functions are studied here on $[0,\\ 2\\pi]$; the interval can be changed.'); }
   const D = domainOf(node, start, w);
+  if (late()) throw new Beyond('time');
   const raw = (x: number) => numberOf(node, x);
   // The algebra must be the function that was typed, everywhere it exists.
   for (const p of D) for (const x of samples(p)) {
@@ -213,6 +214,7 @@ const WHY: Record<string, [string, string]> = {
   read: ['Δεν μπόρεσα να διαβάσω τον τύπο. Γράψτε τον π.χ. x^2 ln(x) ή (x+1)/(x-2).', 'I couldn’t read the formula. Write it like x^2 ln(x) or (x+1)/(x-2).'],
   number: ['Δεν μπόρεσα να διαβάσω τον αριθμό.', 'I couldn’t read the number.'],
   interval: ['Το διάστημα δεν είναι σωστό: το πρώτο άκρο πρέπει να είναι μικρότερο.', 'The interval is not right: the first end must be the smaller one.'],
+  time: ['Οι πράξεις πήραν πολλή ώρα σε αυτή τη συσκευή, οπότε σταμάτησα εδώ.', 'The working took too long on this device, so I stopped here.'],
   'empty domain': ['Η συνάρτηση δεν ορίζεται για κανένα x.', 'The function is not defined for any x.'],
   'absolute value': ['Οι απόλυτες τιμές δεν υποστηρίζονται ακόμη εδώ: χωρίστε σε περιπτώσεις.', 'Absolute values are not supported here yet: split into cases.'],
   'cube roots': ['Οι ρίζες τρίτης τάξης και πάνω δεν υποστηρίζονται ακόμη εδώ.', 'Cube roots and higher are not supported here yet.'],
@@ -227,7 +229,7 @@ export function reason(e: unknown, lang: Lang): string {
   const i = lang === 'el' ? 0 : 1;
   const letter = /^letter (.+)/.exec(e.message);
   if (letter) return lang === 'el' ? `Ο τύπος έχει και το γράμμα ${letter[1]}: δώστε του μια τιμή. Οι παράμετροι δεν υποστηρίζονται ακόμη.` : `The formula also has the letter ${letter[1]}: give it a value. Parameters are not supported yet.`;
-  return (WHY[e.message] ?? CANT)[i];
+  return (WHY[e.message] ?? (late() ? WHY.time : CANT))[i];
 }
 
 /* ---------- Study ---------- */
@@ -239,6 +241,8 @@ class Sheet {
     const w = new Work(this.lang), title = this.lang === 'el' ? el : en;
     try {
       const { lines, out } = work(w);
+      // Something in it may have been cut short ("no antiderivative" for one it had no time to find).
+      if (late()) throw new Beyond('time');
       this.blocks.push({ id, title, ok: true, lines: [...w.notes, ...lines] });
       return out;
     } catch (e) {
@@ -281,12 +285,14 @@ function study(ask: Ask, lang: Lang): Answer {
     return { lines, out: r };
   });
 
-  const d1 = diff(f);
+  // Worked out inside a section, so that when the time is over only that section goes.
+  let first_: El | undefined;
+  const derivative = () => (first_ ??= diff(f));
   const D1 = g.try(() => smooth(f, D, g));
   const mono = s.add('monotony', 'Μονοτονία και ακρότατα', 'Monotony and extrema', (w) => {
     if (!hasX(f)) return { lines: [w.pick('Σταθερή συνάρτηση.', 'A constant function.')], out: null };
     if (!D1) throw new Cannot('smooth');
-    const lines: string[] = [];
+    const lines: string[] = [], d1 = derivative();
     const first = `$f'(x) = ${pretty(d1)}$`;
     const r = signs(d1, D1, w);
     if (r.zeros.length && !w.notes[0]?.startsWith(`$${tex(d1)} = 0`)) w.notes.push(`$f'(x) = 0 \\Leftrightarrow ${list(r.zeros, w)}$`);
@@ -344,9 +350,9 @@ function study(ask: Ask, lang: Lang): Answer {
     return { lines, out: R };
   });
 
-  const d2 = diff(d1);
   const bend = s.add('convexity', 'Κυρτότητα και σημεία καμπής', 'Convexity and inflection points', (w) => {
     if (!D1) throw new Cannot('smooth');
+    const d2 = diff(derivative());
     if (isZero(d2)) return { lines: [w.pick('$f\'\'(x)=0$: η γραφική παράσταση είναι ευθεία.', '$f\'\'(x)=0$: the graph is a straight line.')], out: null };
     const r = signs(d2, D1, w);
     if (r.zeros.length && !w.notes[0]?.startsWith(`$${tex(d2)} = 0`)) w.notes.push(`$f''(x) = 0 \\Leftrightarrow ${list(r.zeros, w)}$`);
@@ -723,7 +729,14 @@ function parseMathSafe(src: string): Node {
 /** The answer, with its steps. Never throws: `trouble` says in words why there is none. */
 export function solveMaths(ask: Ask, lang: Lang): Answer {
   try {
-    return fresh(() => ({ study, signs: signTable, tangent, area, limit: limitOf }[ask.what](ask, lang)));
+    return fresh(() => {
+      const a = { study, signs: signTable, tangent, area, limit: limitOf }[ask.what](ask, lang);
+      if (!late()) return a;
+      // The sections that were ready in time stay. What was put together from them afterwards does not.
+      const blocks = a.blocks.filter((b) => b.id !== 'result');
+      if (blocks.every((b) => b.ok)) blocks.push({ id: 'time', title: lang === 'el' ? 'Συνέχεια' : 'The rest', ok: false, lines: [reason(new Beyond('time'), lang)] });
+      return { ...a, ok: false, blocks, result: undefined, table: undefined };
+    }, 4000, true);
   } catch (e) {
     return { ok: false, f: '', blocks: [], dots: [], guides: [], curves: [], window: { x: [-5, 5], y: [-5, 5] }, trouble: reason(e, lang) };
   }

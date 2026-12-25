@@ -120,6 +120,11 @@ paper with its answers, so later changes to the questions do not touch it.
   with waits that grow and differ from phone to phone. This includes the hand-in when the time ends.
 - **One school, one address.** Opening, writing and handing in papers and homework have an allowance of their own, 15 times
   `API_RATE_LIMIT_PER_MIN`. Successful sign-ins do not use up the limit on guessing passwords.
+- **Help from the AI is counted by class.** A student without an account who asks from a lesson, or photographs an answer for
+  shared homework, counts for the class: four times `AI_RATE_LIMIT_PER_MIN` and `AI_DAILY_QUOTA_PER_IP`, inside the daily allowance
+  of the teacher's school. The teacher must have an account. Anybody else is counted by address, so students who practise on their
+  own at school still share one allowance. A request is counted when the site's key is really used, also after a key of somebody's
+  own has failed (`server/security.ts`, `tests/aiAllowance.test.ts`).
 - **A lost sheet.** If the server no longer has it, the answers stay on the device and go into the new sheet when the same
   name starts again.
 - **Homework and the approvals of questions are still copied**, and say whether their copy is there (`server/receipts.ts`). A late

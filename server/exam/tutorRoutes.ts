@@ -4,6 +4,7 @@ import type { LibraryHit } from '../../shared/library';
 import { MAX_ASK, type Hint, type Level, type Said, type TutorAnswer, type TutorQuestion } from '../../shared/exam/tutor';
 import type { ExamAnswers, ItemMark } from '../../shared/exam/types';
 import { AIKeyRejectedError } from '../ai/anthropicClient';
+import { failAI } from '../ai/failure';
 import { tutorTalk } from '../ai/tutorTalk';
 import type { Gate } from './allowed';
 import { leaks } from './leaks';
@@ -81,9 +82,8 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
       if (!r.reply) return void res.status(409).json({ error: 'Lumina’s reply gave the answer away, so you don’t see it. Ask about one step, or try once more on your own.' });
       res.json({ reply: r.reply });
     } catch (err) {
-      console.warn('[tutor] talk failed:', err instanceof Error ? err.message : err);
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
-      res.status(502).json({ error: 'Lumina didn’t answer. Try again in a while.' });
+      failAI(res, 'tutor', err);
     }
   });
 }

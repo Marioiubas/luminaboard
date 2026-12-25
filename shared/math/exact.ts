@@ -36,12 +36,22 @@ export interface Atom { id: string; kind: AtomKind; u?: El; /** Has the variable
 let atoms = new Map<string, Atom>();
 /** An exercise that would keep the page waiting is given up. */
 let until = Infinity;
-export function fresh<T>(work: () => T, ms = 4000): T {
+/**
+ * What comes out after the time is over is not trusted: some step inside may have been cut short and
+ * taken for "no" (no such root, not equal). `partly`: the caller looks at late() itself and keeps what was ready.
+ */
+export function fresh<T>(work: () => T, ms = 4000, partly = false): T {
   const had = [atoms, until] as const;
   atoms = new Map();
   until = Date.now() + ms;
-  try { return work(); } finally { [atoms, until] = had; }
+  try {
+    const out = work();
+    if (!partly && late()) throw new Beyond('time');
+    return out;
+  } finally { [atoms, until] = had; }
 }
+/** The time for this exercise is over: nothing more can be worked out. */
+export const late = () => Date.now() > until;
 export const atomOf = (id: string): Atom => atoms.get(id)!;
 const ORDER: Record<AtomKind, number> = { pi: 0, sqrt: 1, ln: 2, x: 3, sin: 4, cos: 5, exp: 6 };
 function atom(kind: AtomKind, u?: El): string {
@@ -212,7 +222,7 @@ function relate(p: Poly): El {
 
 /** Brings num/den to its one form. */
 function tidy(n: Poly, d: Poly): El {
-  if (Date.now() > until) throw new Beyond('time');
+  if (late()) throw new Beyond('time');
   if (!d.size) throw new Beyond('division by zero');
   if (!n.size) return ZERO;
   // Fractional and negative powers of e: scale the powers, clear, divide, scale back.

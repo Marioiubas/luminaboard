@@ -145,6 +145,33 @@ test('what it cannot do is said, not guessed', () => {
   assert.ok(block(hard, 'domain')!.ok);
 });
 
+test('on a slow device what was found stays, and the rest says that the time was over', (t) => {
+  const real = Date.now;
+  t.after(() => { Date.now = real; });
+  // The clock jumps past the limit after so many looks at it.
+  const slow = (looks: number) => { let n = 0; const t0 = real(); Date.now = () => (n++ > looks ? t0 + 60_000 : t0); };
+  let kept = 0;
+  for (const looks of [0, 5, 20, 60, 150, 400, 1000]) {
+    slow(looks);
+    const a = solveMaths({ what: 'study', f: 'x^2 e^x - 3x' }, 'el');
+    if (a.trouble) { assert.match(a.trouble, /πολλή ώρα/); assert.equal(kept, 0, 'once the domain is there, it stays'); continue; }
+    kept++;
+    assert.ok(block(a, 'domain')!.ok);
+    for (const b of a.blocks) if (!b.ok) assert.match(b.lines.join(' '), /πολλή ώρα|βεβαιότητα/);
+  }
+  assert.ok(kept > 2, `only ${kept} kept`);
+  // Never "there is no antiderivative" because there was no time to look for it.
+  let whole = 0;
+  for (let looks = 0; looks < 260; looks += 3) {
+    slow(looks);
+    const a = solveMaths({ what: 'area', f: 'x^2 ln x', from: '3', to: '4' }, 'el');
+    assert.doesNotMatch(said(a), /Δεν βρήκα αρχική/, `after ${looks}`);
+    if (a.result) { whole++; assert.match(a.result, /128/); }
+    else assert.match(a.trouble ?? said(a), /πολλή ώρα/);
+  }
+  assert.ok(whole > 0 && whole < 87, String(whole));
+});
+
 test('odd input never throws and never hangs', () => {
   const odd = ['', 'x', '5', '0', 'x-x', 'x/x', '1/0', 'x^50', '(x+1)^20', 'ln(ln x)', 'e^(e^x)', 'ημ(1/x)', 'sqrt(sqrt(x))', 'x^x', '(x^5+x^3-7x+1)/(x^4-3x+1)', 'ln x ημx', 'ημ(x^2)', 'e^(-1/x^2)', '1/(1+e^(1/x))', 'x^7-x^5+3x^2-1', 'f(x)=x^2', 'y=2x+1', 'sqrt(ln x)', 'εφx', '∞', 'x²−4', '3'.repeat(200)];
   for (const f of odd) for (const what of ['study', 'signs', 'area', 'limit', 'tangent'] as const) {

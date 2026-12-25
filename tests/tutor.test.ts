@@ -9,6 +9,7 @@ import type { ExamAnswers } from '../shared/exam/types';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
 import { leaks, quotesSolution } from '../server/exam/leaks';
+import { GarbledReplyError } from '../server/ai/jsonHelper';
 import { slips } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { sealPaper, unseal } from '../server/exam/sealed';
@@ -199,7 +200,7 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   assert.equal(item.kind, 'truth');
   const calls: Array<{ systemPrompt: string; userPrompt: string }> = [];
   let answers: unknown[] = [];
-  setJsonAIForTests(async (a) => { calls.push(a); return { raw: answers.shift(), provider: 'anthropic', model: 'test' } as never; });
+  setJsonAIForTests(async (a) => { calls.push(a); const next = answers.shift(); return { raw: typeof next === 'function' ? next() : next, provider: 'anthropic', model: 'test' } as never; });
   const talk = (extra = {}) => post<{ reply: string }>('talk', { token: q.token, answers: { [item.id]: [1, 0] }, said: [], ask: 'Τι να κοιτάξω;', ...extra });
 
   const all = (says: string) => Object.fromEntries(item.statements!.map((_, n) => [`S${n + 1}`, { words: '', says: n ? 'open' : says }]));
@@ -218,10 +219,22 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   // Not read, or not about every statement: not shown.
   answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);
+  // Not JSON at all: one try lost, or the reply itself when it is Greek. It is read like any other.
+  const plainWords = (text: string) => () => { throw new GarbledReplyError('', text); };
+  answers = [plainWords('I cannot'), { reply: PLAIN[0] }, plainWords(''), { reply: PLAIN[1] }, all('open')];
+  assert.equal((await talk()).body.reply, PLAIN[1]);
+  answers = [plainWords(PLAIN[0]), all('open')];
+  assert.equal((await talk()).body.reply, PLAIN[0]);
+  answers = [plainWords(PLAIN[0]), all('right'), plainWords(''), plainWords('')];
+  assert.equal((await talk()).status, 409);
+  answers = [plainWords(''), plainWords(''), plainWords('')];
+  assert.equal((await talk()).status, 502);
   // Our own explanation read out is stopped before the second reader.
   const key = paper.keys[item.id].key, why = (key as { why: string[] }).why.find((w) => w.split(' ').length > 6);
   if (why) assert.equal(quotesSolution(`Σκεφτείτε το εξής: ${why}`, paper), true);
+  if (why) assert.equal(quotesSolution(`Δείτε τη φράση «${why.split(' ').slice(0, 4).join(' ')}».`, paper), true);
   assert.equal(quotesSolution(PLAIN.join(' '), paper), false);
+  assert.equal(quotesSolution(`Τι σημαίνει «${item.statements![0]}»;`, paper), false);
 
   // A slip in the language is asked for again once; the reply is not lost if it comes again.
   answers = [{ reply: 'Κάνε πρώτα το σχήμα.' }, all('open'), { reply: PLAIN[0] }, all('open')];

@@ -1,5 +1,5 @@
 import cors from 'cors';
-import { AIRunContext, runWithAIContext } from './aiContext';
+import { AIBudgetExceededError, AIRunContext, runWithAIContext } from './aiContext';
 import type { NextFunction, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
@@ -323,12 +323,36 @@ export function setAIContextResolver(fn: (req: Request) => AIRunContext): void {
   aiContextResolver = fn;
 }
 
-export function aiRateLimiter(req: Request, res: Response, next: NextFunction): void {
-  const { aiRateLimitPerMin, aiDailyQuotaPerIp } = getRateLimitConfig();
-  const key = getClientIdentity(req as RequestWithAuth);
+/** A class shares one address with its whole school: its students are counted by class, with an allowance of their own. */
+const CLASS_SHARE = 4;
 
-  const minHit = consumeFixedWindow(minuteAiBuckets, key, aiRateLimitPerMin, 60 * 1000);
-  res.setHeader('X-RateLimit-Limit', String(aiRateLimitPerMin));
+/** Who the AI requests of this visitor are counted for, and how many are allowed. */
+function aiAllowance(req: RequestWithAuth, ctx: AIRunContext | null) {
+  const { aiRateLimitPerMin, aiDailyQuotaPerIp } = getRateLimitConfig();
+  const ofClass = !req.authUser?.id && ctx?.classCode;
+  const times = ofClass ? CLASS_SHARE : 1;
+  return {
+    key: ofClass ? `class:${ofClass}` : getClientIdentity(req),
+    perMin: aiRateLimitPerMin * times,
+    perDay: aiDailyQuotaPerIp * times,
+    usedUp: ofClass
+      ? 'This class has used today’s help from Lumina. It comes back tomorrow. Everything else works without it.'
+      : req.authUser?.id
+        ? `Daily server AI quota reached (${aiDailyQuotaPerIp}/day). Add your own API key in AI Settings to continue without limits.`
+        : 'Today’s help from Lumina is used up for this connection. It comes back tomorrow. Exercises, hints and solutions work without it.',
+  };
+}
+const usedToday = (key: string): number => {
+  const b = dailyAiBuckets.get(key);
+  return b?.dayKey === currentUtcDayKey() ? b.count : 0;
+};
+
+export function aiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const ctx = aiContextResolver?.(req) ?? null;
+  const { key, perMin, perDay, usedUp } = aiAllowance(req as RequestWithAuth, ctx);
+
+  const minHit = consumeFixedWindow(minuteAiBuckets, key, perMin, 60 * 1000);
+  res.setHeader('X-RateLimit-Limit', String(perMin));
   res.setHeader('X-RateLimit-Remaining', String(minHit.remaining));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(minHit.resetAt / 1000)));
 
@@ -336,36 +360,31 @@ export function aiRateLimiter(req: Request, res: Response, next: NextFunction): 
     const retryAfterSec = Math.max(1, Math.ceil((minHit.resetAt - Date.now()) / 1000));
     res.setHeader('Retry-After', String(retryAfterSec));
     res.status(429).json({
-      error: `AI rate limit reached (${aiRateLimitPerMin} requests/min). Please wait ${retryAfterSec}s.`,
+      error: `AI rate limit reached (${perMin} requests/min). Please wait ${retryAfterSec}s.`,
     });
     return;
   }
 
-  const body = (req.body || {}) as { geminiKey?: string; anthropicKey?: string };
-  const hasCallerOwnKey = Boolean(body.geminiKey?.trim() || body.anthropicKey?.trim());
+  const body = (req.body || {}) as { geminiKey?: unknown; anthropicKey?: unknown };
+  const own = (k: unknown) => typeof k === 'string' && Boolean(k.trim());
   const envStatus = getEnvAIStatus();
   const serverHasPaidKeys = envStatus.geminiConfiguredInEnv || envStatus.anthropicConfiguredInEnv;
-
-  if (!hasCallerOwnKey && serverHasPaidKeys) {
-    const today = currentUtcDayKey();
-    const existing = dailyAiBuckets.get(key);
-    if (!existing || existing.dayKey !== today) {
-      dailyAiBuckets.set(key, { dayKey: today, count: 1 });
-    } else if (existing.count >= aiDailyQuotaPerIp) {
-      const resetsAt = nextUtcMidnightTs();
-      const retryAfterSec = Math.max(1, Math.ceil((resetsAt - Date.now()) / 1000));
-      res.setHeader('Retry-After', String(retryAfterSec));
-      res.status(429).json({
-        error: `Daily server AI quota reached (${aiDailyQuotaPerIp}/day). Add your own API key in AI Settings to continue without limits.`,
-      });
-      return;
-    } else {
-      existing.count += 1;
-    }
+  if (serverHasPaidKeys && !own(body.geminiKey) && !own(body.anthropicKey) && usedToday(key) >= perDay) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((nextUtcMidnightTs() - Date.now()) / 1000))));
+    res.status(429).json({ error: usedUp });
+    return;
   }
 
-  if (aiContextResolver) runWithAIContext(aiContextResolver(req), next);
-  else next();
+  if (!ctx) return next();
+  // Counted once a request, when the site's key is really used: whatever the request says about a key of its own.
+  let counted = false;
+  const onCharge = () => {
+    if (counted) return;
+    if (usedToday(key) >= perDay) throw new AIBudgetExceededError(ctx.schoolLabel, usedUp);
+    dailyAiBuckets.set(key, { dayKey: currentUtcDayKey(), count: usedToday(key) + 1 });
+    counted = true;
+  };
+  runWithAIContext({ ...ctx, onCharge }, next);
 }
 
 export function getClientAiQuotaStatus(req: RequestWithAuth): {
