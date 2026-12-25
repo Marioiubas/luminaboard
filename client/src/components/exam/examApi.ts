@@ -8,16 +8,16 @@ export const SIDE = `${BTN} border border-slate-300 bg-white text-slate-800 hove
 
 type Answer<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
 /** A write is followed until its safe copy is there. */
-export async function api<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string): Promise<Answer<T>> {
-  const r = await request<T>(url, body, headers, method);
+export async function api<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string, signal?: AbortSignal): Promise<Answer<T>> {
+  const r = await request<T>(url, body, headers, method, signal);
   if (r.ok) follow(r.value as Partial<Saved>);
   return r;
 }
 
 /** For a page that follows what it writes itself. */
-export async function request<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string): Promise<Answer<T>> {
+export async function request<T>(url: string, body?: unknown, headers: Record<string, string> = {}, method?: string, signal?: AbortSignal): Promise<Answer<T>> {
   try {
-    const res = await fetch(url, { method: method ?? (body === undefined ? 'GET' : 'POST'), credentials: 'include', headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const res = await fetch(url, { method: method ?? (body === undefined ? 'GET' : 'POST'), credentials: 'include', signal, headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     return res.ok ? { ok: true, value: data } : { ok: false, status: res.status, error: data.error || tr('Something went wrong. Try again.') };
   } catch {

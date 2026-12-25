@@ -18,6 +18,9 @@ globalThis.fetch = async (url, init) => {
     raw = { simulation: mended ? good : { ...good, state: good.state.map((s) => (s.id === 'v' ? { ...s, rate: 'g - b*v' } : s)) } };
     console.log(`fake AI: ${mended ? 'mended' : 'wrong units'}`);
   }
+  // A solution read by an AI that finds everything right.
+  const work = /ΟΛΑ-ΣΩΣΤΑ\n([\s\S]*?)\n\nLesson Reference Notes/.exec(asked);
+  if (work) raw = { summary: 'Όλα σωστά!', firstDivergenceStep: 0, overallStatus: 'correct', nextHint: 'Μπράβο.', detectedGapTopic: '', steps: work[1].split('\n').filter(Boolean).map((t, i) => ({ stepNumber: i + 1, studentWork: t, status: 'correct', feedback: '', hint: '' })) };
   if (/STUDENT'S ANSWER/.test(asked)) {
     const said = asked.split('=====\n')[1].split(/\s+/);
     const remark = (from, kind, note, quote) => ({ criterion: 'quantity', kind, quote: quote ?? said.slice(from, from + 4).join(' '), note });

@@ -1,3 +1,4 @@
+import type { Hit, SharedCounts } from './sharedCounts';
 import cors from 'cors';
 import { AIBudgetExceededError, AIRunContext, runWithAIContext } from './aiContext';
 import type { NextFunction, Request, Response } from 'express';
@@ -263,7 +264,21 @@ function consumeFixedWindow(
   };
 }
 
-export function generalApiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+let shared: SharedCounts | null = null;
+/** With several servers the general limit and the AI's are counted for all of them together. Signing in needs none of this: one server has all accounts. */
+export function shareCounts(counts: SharedCounts | null): void {
+  shared = counts;
+}
+/** This server's own count first: whoever is over it needs no question to the database. */
+async function consumeEverywhere(buckets: Map<string, CounterBucket>, what: string, key: string, limit: number, windowMs: number): Promise<Hit> {
+  const here = consumeFixedWindow(buckets, key, limit, windowMs);
+  return here.allowed && shared ? (await shared.take(`${what}:${key}`, limit, windowMs)) ?? here : here;
+}
+
+/** Express does not wait for a promise: what goes wrong in one is handed on. */
+const waited = (work: (req: Request, res: Response, next: NextFunction) => Promise<void>) => (req: Request, res: Response, next: NextFunction): void => void work(req, res, next).catch(next);
+
+export const generalApiRateLimiter = waited(async (req, res, next) => {
   if (req.path === '/health') {
     next();
     return;
@@ -274,7 +289,7 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
   const writing = /^\/(?:exams\/[^/]+\/(?:about|start|mine\/[^/]+(?:\/photos\/[^/]+)?)|homework\/[^/]+(?:\/submit)?|saved\/[^/]+|tutor\/question)$/.test(req.path);
   const apiRateLimitPerMin = getRateLimitConfig().apiRateLimitPerMin * (writing ? 15 : 1);
   const key = `${getClientIdentity(req as RequestWithAuth)}${writing ? ':writing' : ''}`;
-  const hit = consumeFixedWindow(minuteGeneralBuckets, key, apiRateLimitPerMin, 60 * 1000);
+  const hit = await consumeEverywhere(minuteGeneralBuckets, 'api', key, apiRateLimitPerMin, 60 * 1000);
   res.setHeader('X-RateLimit-Limit', String(apiRateLimitPerMin));
   res.setHeader('X-RateLimit-Remaining', String(hit.remaining));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(hit.resetAt / 1000)));
@@ -287,7 +302,7 @@ export function generalApiRateLimiter(req: Request, res: Response, next: NextFun
     return;
   }
   next();
-}
+});
 
 export function authRateLimiter(req: Request, res: Response, next: NextFunction): void {
   // Guessing is what this stops. A staff room signs in from one address: an attempt that worked is
@@ -347,11 +362,11 @@ const usedToday = (key: string): number => {
   return b?.dayKey === currentUtcDayKey() ? b.count : 0;
 };
 
-export function aiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+export const aiRateLimiter = waited(async (req, res, next) => {
   const ctx = aiContextResolver?.(req) ?? null;
   const { key, perMin, perDay, usedUp } = aiAllowance(req as RequestWithAuth, ctx);
 
-  const minHit = consumeFixedWindow(minuteAiBuckets, key, perMin, 60 * 1000);
+  const minHit = await consumeEverywhere(minuteAiBuckets, 'ai', key, perMin, 60 * 1000);
   res.setHeader('X-RateLimit-Limit', String(perMin));
   res.setHeader('X-RateLimit-Remaining', String(minHit.remaining));
   res.setHeader('X-RateLimit-Reset', String(Math.ceil(minHit.resetAt / 1000)));
@@ -368,8 +383,11 @@ export function aiRateLimiter(req: Request, res: Response, next: NextFunction): 
   const body = (req.body || {}) as { geminiKey?: unknown; anthropicKey?: unknown };
   const own = (k: unknown) => typeof k === 'string' && Boolean(k.trim());
   const envStatus = getEnvAIStatus();
+  const day = `ai-day:${currentUtcDayKey()}:${key}`;
+  const everywhere = shared ? await shared.seen(day) : null;
+  const used = () => Math.max(usedToday(key), everywhere ?? 0);
   const serverHasPaidKeys = envStatus.geminiConfiguredInEnv || envStatus.anthropicConfiguredInEnv;
-  if (serverHasPaidKeys && !own(body.geminiKey) && !own(body.anthropicKey) && usedToday(key) >= perDay) {
+  if (serverHasPaidKeys && !own(body.geminiKey) && !own(body.anthropicKey) && used() >= perDay) {
     res.setHeader('Retry-After', String(Math.max(1, Math.ceil((nextUtcMidnightTs() - Date.now()) / 1000))));
     res.status(429).json({ error: usedUp });
     return;
@@ -380,12 +398,13 @@ export function aiRateLimiter(req: Request, res: Response, next: NextFunction): 
   let counted = false;
   const onCharge = () => {
     if (counted) return;
-    if (usedToday(key) >= perDay) throw new AIBudgetExceededError(ctx.schoolLabel, usedUp);
+    if (used() >= perDay) throw new AIBudgetExceededError(ctx.schoolLabel, usedUp);
     dailyAiBuckets.set(key, { dayKey: currentUtcDayKey(), count: usedToday(key) + 1 });
     counted = true;
+    void shared?.take(day, perDay, Math.max(1000, nextUtcMidnightTs() - Date.now()));
   };
   runWithAIContext({ ...ctx, onCharge }, next);
-}
+});
 
 export function getClientAiQuotaStatus(req: RequestWithAuth): {
   limit: number;

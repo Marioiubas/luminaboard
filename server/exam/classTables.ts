@@ -145,7 +145,7 @@ export class LocalTables implements ExamTables {
 
 /* ---------- In the cloud database ---------- */
 
-const PAPERS = 'lumina.exam_papers', SHEETS = 'lumina.exam_sheets';
+const PAPERS = 'lumina.exam_papers', SHEETS = 'lumina.exam_sheets', ADD_PAPER = 'lumina.add_exam_paper';
 /** What did not come from the statement but from the way to the database. The same statement may be sent again. */
 const broken = (err: unknown): boolean => {
   const e = err as { code?: unknown; message?: unknown } | null;
@@ -192,6 +192,17 @@ export class CloudTables implements ExamTables {
       await this.ask(`CREATE TABLE IF NOT EXISTS ${SHEETS} (id text PRIMARY KEY, paper_id text NOT NULL REFERENCES ${PAPERS}(id) ON DELETE CASCADE, no integer, student_id text, name text NOT NULL, started_at bigint NOT NULL, at bigint NOT NULL, photos boolean NOT NULL, version integer NOT NULL, data text NOT NULL, UNIQUE (paper_id, no), UNIQUE (paper_id, student_id))`, []);
       await this.ask(`CREATE INDEX IF NOT EXISTS exam_papers_room ON ${PAPERS} (room_code)`, []);
       for (const t of [PAPERS, SHEETS]) await this.ask(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY`, []);
+      // Counting and adding, one at a time for each classroom. In one statement the count would be of the moment
+      // before the lock was given: inside the function each statement sees what others have just added.
+      await this.ask(`CREATE OR REPLACE FUNCTION ${ADD_PAPER}(p_id text, p_room text, p_at bigint, p_auto boolean, p_data text, p_made text, p_max integer) RETURNS boolean LANGUAGE plpgsql SET search_path = '' AS $f$
+        BEGIN
+          PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('exam_papers:' || p_room, 0));
+          IF EXISTS (SELECT 1 FROM ${PAPERS} WHERE id = p_id) THEN RETURN true; END IF;
+          IF (SELECT count(*) FROM ${PAPERS} WHERE room_code = p_room AND auto = p_auto) >= p_max THEN RETURN false; END IF;
+          INSERT INTO ${PAPERS} (id, room_code, created_at, auto, version, data, made) VALUES (p_id, p_room, p_at, p_auto, 0, p_data, p_made) ON CONFLICT DO NOTHING;
+          RETURN true;
+        END $f$`, []);
+      await this.ask(`REVOKE ALL ON FUNCTION ${ADD_PAPER}(text, text, bigint, boolean, text, text, integer) FROM PUBLIC`, []);
     })().catch((err: unknown) => {
       this.ready = null; // asked again next time
       throw err;
@@ -255,9 +266,8 @@ export class CloudTables implements ExamTables {
 
   private readonly paperValues = ({ made, ...p }: PaperRow) => [p.id, p.roomCode, p.createdAt, p.auto === true, JSON.stringify(p), JSON.stringify(made)];
   async addPaper(p: PaperRow, max: number): Promise<boolean> {
-    await this.query(`INSERT INTO ${PAPERS} (id, room_code, created_at, auto, version, data, made) SELECT $1, $2, $3::bigint, $4::boolean, 0, $5, $6 WHERE (SELECT count(*) FROM ${PAPERS} WHERE room_code = $2 AND auto = $4::boolean) < $7::int ON CONFLICT DO NOTHING`, [...this.paperValues(p), max]);
-    // Asked, and not taken from the answer: a statement whose answer was lost has been sent twice.
-    return (await this.query(`SELECT 1 FROM ${PAPERS} WHERE id = $1`, [p.id])).length > 0;
+    // An answer that was lost on the way is asked for again: a paper that is there already counts as added.
+    return (await this.query<{ added: boolean }>(`SELECT ${ADD_PAPER}($1, $2, $3::bigint, $4::boolean, $5, $6, $7::int) AS added`, [...this.paperValues(p), max]))[0].added;
   }
   private readonly sheetValues = (s: SheetRow) => { const x = seatOf(s); return [s.id, s.paperId, s.no, s.studentId ?? null, s.name, s.startedAt, x.at, x.photos, JSON.stringify(s)]; };
   async addSheet(s: SheetRow): Promise<boolean> {

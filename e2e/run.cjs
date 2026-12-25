@@ -73,6 +73,7 @@ const SCRIPTS = {
   toolkits: { seconds: 30, own: true },
   'bad-input': { seconds: 15, own: true },
   accounts: { seconds: 15, own: true },
+  'step-grades': { seconds: 15, own: true },
   identity: { seconds: 20 },
 };
 const LIMIT_MS = 180_000;

@@ -79,15 +79,18 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
     const said = (Array.isArray(b.said) ? b.said : []).filter((x): x is Said => (x?.who === 'me' || x?.who === 'tutor') && typeof x.text === 'string').slice(-6).map((x) => ({ who: x.who, text: x.text.slice(0, 1800) }));
     const tried = s.tries > 0 || s.done;
     const q = s.paper.view.questions[0];
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
     try {
       const r = await tutorTalk({
         paper: s.paper, answers: { ...answersIn(b.answers), ...(s.done ? s.last : {}) }, marks: tried ? markPaper(s.paper, s.last).marks : null, done: s.done, said, ask,
         passages: typeof b.room === 'string' && b.room ? passages(b.room.trim().toUpperCase(), `${q.items[0].ask} ${ask}`) : [],
-      });
+      }, gone.signal);
       if (!r) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
       if (!r.reply) return void res.status(409).json({ error: STOPPED[q.items[0].kind] ?? STOPPED.other });
       res.json({ reply: r.reply });
     } catch (err) {
+      if (gone.signal.aborted) return;
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
       failAI(res, 'tutor', err);
     }
