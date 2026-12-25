@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface CourseAnalytics {
   sessionsCount: number;
@@ -184,7 +185,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
   };
 
   const modeBadge = (m: SessionMode) => {
-    if (m === 'tutoring') return '1-on-1 Tutoring';
+    if (m === 'tutoring') return t('1-on-1 Tutoring');
     if (m === 'online') return t('Online Cohort');
     return t('Classroom');
   };
@@ -245,7 +246,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   ? [{ id: 'live' as CourseFilter, label: t('Live Now ({liveCount})', { liveCount }) }]
                   : []),
                 { id: 'classroom' as CourseFilter, label: t('Classroom') },
-                { id: 'tutoring' as CourseFilter, label: '1-on-1' },
+                { id: 'tutoring' as CourseFilter, label: t('1-on-1') },
                 { id: 'online' as CourseFilter, label: t('Online') },
               ].map((pill) => {
                 const active = modeFilter === pill.id;
@@ -535,14 +536,12 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
 
       {/* Clean Light Studio Create Course Modal */}
       {showCreateModal && (
-        <div
+        <Dialog
+          onClose={() => setShowCreateModal(false)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm"
-          onClick={() => setShowCreateModal(false)}
+          closeOnBackdrop
         >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="create-course-title"
             className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-modal space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -571,7 +570,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {t('Course or Student Name *')}
                   </label>
-                  <input
+                  <input aria-label={t('Course or Student Name *')}
                     required
                     autoFocus
                     value={name}
@@ -584,7 +583,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     {t('Subject')}
                   </label>
-                  <input
+                  <input aria-label={t('Subject')}
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder={t('e.g. Calculus & Mechanics')}
@@ -623,7 +622,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {t('Roster Names (optional)')}
                 </label>
-                <input
+                <input aria-label={t('Roster Names (optional)')}
                   value={rosterInput}
                   onChange={(e) => setRosterInput(e.target.value)}
                   placeholder={t('Alex, Elena, Jordan (comma-separated)')}
@@ -635,7 +634,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {t('Goals / Curriculum Notes (optional)')}
                 </label>
-                <input
+                <input aria-label={t('Goals / Curriculum Notes (optional)')}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder={t('Exam prep schedule, recurring goals, textbook chapters...')}
@@ -667,7 +666,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {bankCourse && (

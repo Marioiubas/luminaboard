@@ -26,7 +26,6 @@ import {
   StudyMasteryStats,
   StudySpace,
   StudySpaceSummary,
-  TopicAnalyticsRecord,
   UserRole,
 } from '../shared/types';
 
@@ -413,80 +412,11 @@ class LuminaDatabase {
   }
 
   deleteRoom(code: string): boolean {
-    const info = this.db.prepare('DELETE FROM rooms WHERE code = ?').run(code.trim().toUpperCase());
+    const key = code.trim().toUpperCase();
+    // The course's permanent link must not lead to a class that is gone.
+    this.db.prepare('UPDATE courses SET active_room_code = NULL WHERE active_room_code = ?').run(key);
+    const info = this.db.prepare('DELETE FROM rooms WHERE code = ?').run(key);
     return info.changes > 0;
-  }
-
-  recordTopicConfusion(topic: string, confusionDelta: number, resolvedDelta: number, misconception: string): void {
-    const cleanTopic = topic.trim();
-    if (!cleanTopic) return;
-    const now = Date.now();
-    const existing = this.db
-      .prepare('SELECT confusion_total, resolved_total, sessions_seen, last_misconception FROM topic_analytics WHERE topic = ?')
-      .get(cleanTopic) as
-      | {
-          confusion_total: number;
-          resolved_total: number;
-          sessions_seen: number;
-          last_misconception: string;
-        }
-      | undefined;
-
-    if (existing) {
-      this.db
-        .prepare(
-          `UPDATE topic_analytics
-           SET confusion_total = ?, resolved_total = ?, last_misconception = ?, updated_at = ?
-           WHERE topic = ?`
-        )
-        .run(
-          Math.max(0, existing.confusion_total + confusionDelta),
-          Math.max(0, existing.resolved_total + resolvedDelta),
-          misconception || existing.last_misconception,
-          now,
-          cleanTopic
-        );
-    } else {
-      this.db
-        .prepare(
-          `INSERT INTO topic_analytics (topic, confusion_total, resolved_total, sessions_seen, last_misconception, updated_at)
-           VALUES (?, ?, ?, 1, ?, ?)`
-        )
-        .run(
-          cleanTopic,
-          Math.max(0, confusionDelta),
-          Math.max(0, resolvedDelta),
-          misconception || '',
-          now
-        );
-    }
-  }
-
-  getTopConfusingTopics(limit = 8): TopicAnalyticsRecord[] {
-    const rows = this.db
-      .prepare(
-        `SELECT topic, confusion_total, resolved_total, sessions_seen, last_misconception, updated_at
-         FROM topic_analytics
-         ORDER BY confusion_total DESC, updated_at DESC
-         LIMIT ?`
-      )
-      .all(limit) as Array<{
-      topic: string;
-      confusion_total: number;
-      resolved_total: number;
-      sessions_seen: number;
-      last_misconception: string;
-      updated_at: number;
-    }>;
-
-    return rows.map((r) => ({
-      topic: r.topic,
-      confusionTotal: r.confusion_total,
-      resolvedTotal: r.resolved_total,
-      sessionsSeen: r.sessions_seen,
-      lastMisconception: r.last_misconception,
-      updatedAt: r.updated_at,
-    }));
   }
 
   saveCourse(course: CourseProfile, ownerUserId?: string | null): void {

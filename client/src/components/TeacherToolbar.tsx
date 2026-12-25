@@ -180,7 +180,7 @@ const ToggleRow: React.FC<{
     </span>
     <span
       className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        on ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+        on ? 'border border-emerald-200 bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
       }`}
     >
       {on ? tr('ON') : tr('OFF')}
@@ -327,7 +327,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         ))}
 
         {/* Shapes Flyout Trigger */}
-        <div className="relative">
+        <div className="md:relative">
           <button
             type="button"
             onClick={() => togglePopover('shapes')}
@@ -347,7 +347,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           </button>
 
           {openPopover === 'shapes' && (
-            <div className="absolute bottom-full left-0 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-2.5 shadow-float z-40 space-y-2 whitespace-normal">
+            <div className="absolute bottom-full left-0 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:max-w-full max-md:translate-x-0 max-md:max-h-[60dvh] max-md:overflow-y-auto w-72 rounded-xl border border-slate-200 bg-white p-2.5 shadow-float z-40 space-y-2 whitespace-normal">
               <div className={`${sectionLabel} flex items-center gap-1.5 px-0.5`}>
                 <Shapes className="h-3.5 w-3.5" />{' '}{tr('Shapes & diagrams')}
               </div>
@@ -400,7 +400,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {/* Sticky note tool with paper colour picker */}
-        <div className="relative">
+        <div className="md:relative">
           <button
             type="button"
             onClick={() => {
@@ -423,7 +423,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             />
           </button>
           {openPopover === 'sticky' && (
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-40">
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:w-fit max-md:max-w-full max-md:translate-x-0 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-40">
               <div className={`${sectionLabel} mb-1.5 px-0.5`}>{tr('Note colour')}</div>
               <div className="flex items-center gap-1.5">
                 {STICKY_COLORS.map((c) => (
@@ -485,7 +485,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
       {/* Group 2: Contextual Ink Color & Stroke Style Popover */}
-      <div className="relative">
+      <div className="md:relative">
         <button
           type="button"
           onClick={() => togglePopover('ink')}
@@ -514,7 +514,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'ink' && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-72 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-3 whitespace-normal">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:max-w-full max-md:translate-x-0 max-md:max-h-[60dvh] max-md:overflow-y-auto w-72 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-3 whitespace-normal">
             <div className="space-y-1.5">
               <div className={sectionLabel}>{tr('Ink Colour')}</div>
               <div className="flex flex-wrap items-center gap-1">
@@ -631,7 +631,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <div className="mx-0.5 h-5 w-px bg-slate-200" />
 
       {/* Group 4: Toolkit Gallery / Media & Board Paper Popovers */}
-      <div className="relative">
+      <div className="md:relative">
         <button
           type="button"
           onClick={() => togglePopover('insert')}
@@ -648,7 +648,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'insert' && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-[min(460px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-modal z-40 space-y-2.5 whitespace-normal">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:max-w-full max-md:translate-x-0 max-md:max-h-[60dvh] max-md:overflow-y-auto w-[min(460px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-modal z-40 space-y-2.5 whitespace-normal">
             {onOpenLab && (
               <button
                 type="button"
@@ -787,7 +787,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       </div>
 
       {/* Board Paper Popover */}
-      <div className="relative">
+      <div className="md:relative">
         <button
           type="button"
           onClick={() => togglePopover('paper')}
@@ -805,7 +805,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'paper' && (
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-float z-40 space-y-2.5 whitespace-normal">
+          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:max-w-full max-md:translate-x-0 max-md:max-h-[60dvh] max-md:overflow-y-auto w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-float z-40 space-y-2.5 whitespace-normal">
             <div className={sectionLabel}>{tr('Board Paper')}</div>
             <div className="grid grid-cols-2 gap-1.5">
               {BACKGROUNDS.map((bg) => (
@@ -898,7 +898,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         <Undo2 className="w-4 h-4" />
       </button>
 
-      <div className="relative">
+      <div className="md:relative">
         <button
           type="button"
           onClick={() => togglePopover('clear')}
@@ -915,7 +915,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
         </button>
 
         {openPopover === 'clear' && (
-          <div className="absolute bottom-full right-0 mb-2.5 w-60 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-2.5 whitespace-normal">
+          <div className="absolute bottom-full right-0 mb-2.5 max-md:inset-x-0 max-md:mx-auto max-md:max-w-full max-md:translate-x-0 max-md:max-h-[60dvh] max-md:overflow-y-auto w-60 rounded-xl border border-slate-200 bg-white p-3.5 shadow-float z-40 space-y-2.5 whitespace-normal">
             <div className="text-xs font-semibold text-slate-900">{tr('Clear this slide?')}</div>
             <p className="text-xs text-slate-600 leading-relaxed">
               {tr('Removes all ink and shapes on the current slide. A backup snapshot is saved first.')}

@@ -15,6 +15,7 @@ import { MarkingDesk } from './MarkingDesk';
 import { ScopeOptions, firstScope } from './ScopeOptions';
 import { MAIN, SIDE, api } from './examApi';
 import { examGroups, examSubjectName as nameOf, onceEach } from './subjects';
+import { Dialog } from '../Dialog';
 
 interface SubjectRow { id: string; parts: string[]; sections: Array<ExamPlace & { questions: number }> }
 /** Common mistakes on the page: more than these are not a subject for one lesson. */
@@ -115,7 +116,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
   const unfinished = paper?.sheets.filter((s) => s.handedAt && s.final.state !== 'done').length ?? 0;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-stretch justify-center bg-slate-900/50 sm:p-4" role="dialog" aria-modal="true" aria-label={tr('Class papers')} data-class-exams>
+    <Dialog onClose={onClose} className="fixed inset-0 z-[80] flex items-stretch justify-center bg-slate-900/50 sm:p-4" label={tr('Class papers')} data-class-exams>
       <div className="flex w-full max-w-4xl flex-col overflow-hidden bg-slate-50 text-slate-900 sm:rounded-2xl">
         <header className="flex min-h-[56px] items-center gap-3 border-b border-slate-200 bg-white px-4">
           {back && <button type="button" onClick={back} aria-label={tr('Back')} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>}
@@ -227,7 +228,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 export default ClassExamsModal;

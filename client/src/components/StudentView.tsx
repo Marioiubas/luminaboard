@@ -63,6 +63,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { studentCodeHere } from '../utils/studentProfiles';
 import { getLang, hasChosenLang, setLang, t as tr, tn, tx } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudentSketchView } from './sketch/StudentSketchView';
@@ -361,6 +362,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           subject: roomState.subject,
           studentName: studentName.trim() || 'Student',
           importRoomCode: roomState.code,
+          studentKey: studentCodeHere(studentName),
           courseId: roomState.courseId || undefined,
           extraNote: {
             title: tr('My Live Notes ({code})', { code: roomState.code }),
@@ -552,7 +554,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           </button>
 
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-sm font-semibold text-slate-900 max-w-[140px] sm:max-w-[200px] lg:max-w-[240px]">
+            <h1 className="truncate text-sm font-semibold text-slate-900 max-sm:sr-only sm:max-w-[200px] lg:max-w-[240px]">
               {roomState.title}
             </h1>
             <span className="hidden sm:block"><LessonChip lesson={roomState.lesson} /></span>
@@ -570,7 +572,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     : 'bg-amber-600'
                 }`}
               />
-              <span>{roomState.teacherConnected ? tr('Live') : tr('Offline')}</span>
+              <span className="max-sm:sr-only">{roomState.teacherConnected ? tr('Live') : tr('Offline')}</span>
             </span>
             <OfflineChanges waiting={offlineChanges} refused={refusedChanges} />
             <span
@@ -656,7 +658,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           {roomState.examLockActive && (
             <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-xs font-semibold text-rose-700">
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">{tr('Exam Lock')}</span>
+              <span className="max-lg:sr-only">{tr('Exam Lock')}</span>
             </span>
           )}
 
@@ -671,7 +673,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             title={tr('Open My Mini-Board Scratchpad')}
           >
             <LayoutGrid className="h-3.5 w-3.5 text-amber-700" />
-            <span className="hidden lg:inline">{tr('Mini-Board')}</span>
+            <span className="max-lg:sr-only">{tr('Mini-Board')}</span>
           </button>
 
           <button
@@ -682,7 +684,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{tr('Study Pack')}</span>
+            <span className="max-sm:sr-only">{tr('Study Pack')}</span>
           </button>
 
           <div className="h-5 w-px bg-slate-200 mx-0.5" />

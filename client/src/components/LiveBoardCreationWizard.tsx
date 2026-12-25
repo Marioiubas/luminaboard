@@ -515,7 +515,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">{tr('Lesson Title')}</label>
-              <input
+              <input aria-label={tr('Lesson Title')}
                 required
                 autoFocus
                 value={title}

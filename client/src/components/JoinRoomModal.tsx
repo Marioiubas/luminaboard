@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, ExternalLink, QrCode, Wifi, X } from 'lucide-react';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface JoinRoomModalProps {
   roomCode: string;
@@ -51,7 +52,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2">
@@ -61,7 +62,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
               <p className="text-xs text-slate-500">{roomTitle}</p>
             </div>
           </div>
-          <button
+          <button aria-label={t('Close')}
             type="button"
             onClick={onClose}
             className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-800"
@@ -128,6 +129,6 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
           </a>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

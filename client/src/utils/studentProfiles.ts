@@ -64,6 +64,12 @@ export function findStudentProfile(name: string): StudentProfile | undefined {
   return same.find((p) => p.id === mine) ?? same.sort((a, b) => b.usedAt - a.usedAt)[0];
 }
 
+/** The code of whoever is studying here, if they have ever joined a class on this device. */
+export function studentCodeHere(name: string): string | undefined {
+  const mine = getTab();
+  return (findStudentProfile(name) ?? load().find((p) => p.id === mine))?.code;
+}
+
 function add(name: string, code: string): StudentProfile {
   const p: StudentProfile = { id: `p-${newStudentCode().toLowerCase()}`, name: name.trim(), code, usedAt: Date.now() };
   save([p, ...load()]);

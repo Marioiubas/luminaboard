@@ -3,6 +3,7 @@ import { Building2, Copy, Download, Loader2, RefreshCw, ShieldCheck, Trash2, Use
 import type { OrgOverview, OrgRole, OrgView } from '@shared/orgPermissions';
 import { RETENTION_CHOICES, can } from '@shared/orgPermissions';
 import { t as tr, tn } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface Props {
   isOpen: boolean;
@@ -95,7 +96,7 @@ export function SchoolPrivacyModal({ isOpen, onClose, user, onAccountDeleted }: 
   const owner = org?.role === 'owner';
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={tr('School & privacy')} data-testid="school-privacy">
+    <Dialog onClose={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4" label={tr('School & privacy')} data-testid="school-privacy">
       <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <div className="flex items-center gap-2">
@@ -132,14 +133,14 @@ export function SchoolPrivacyModal({ isOpen, onClose, user, onAccountDeleted }: 
                 <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void run(() => api('/api/orgs', { method: 'POST', body: JSON.stringify({ name: newName }) }), tr('School created. Share the invite code with your colleagues.')); }}>
                   <label className="block text-xs font-semibold text-slate-800">{tr('Create your school')}</label>
                   <div className="flex gap-2">
-                    <input data-testid="org-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr('e.g. 1st Lyceum of Athens')} className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm" />
+                    <input aria-label={tr('Create your school')} data-testid="org-name" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr('e.g. 1st Lyceum of Athens')} className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-sm" />
                     <button type="submit" disabled={busy || newName.trim().length < 2} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50" data-testid="org-create">{tr('Create')}</button>
                   </div>
                 </form>
                 <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void run(() => api('/api/orgs/join', { method: 'POST', body: JSON.stringify({ inviteCode }) }), tr('You joined the school.')); }}>
                   <label className="block text-xs font-semibold text-slate-800">{tr('Or join with an invite code')}</label>
                   <div className="flex gap-2">
-                    <input data-testid="org-invite-input" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="ABCD-EFGH-JK" className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 font-mono text-sm uppercase" />
+                    <input aria-label={tr('Or join with an invite code')} data-testid="org-invite-input" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="ABCD-EFGH-JK" className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 font-mono text-sm uppercase" />
                     <button type="submit" disabled={busy || !inviteCode.trim()} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50" data-testid="org-join">{tr('Join')}</button>
                   </div>
                 </form>
@@ -305,6 +306,6 @@ export function SchoolPrivacyModal({ isOpen, onClose, user, onAccountDeleted }: 
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

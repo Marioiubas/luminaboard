@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { t, tx } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface StudyFlashcardTrainerModalProps {
   isOpen: boolean;
@@ -179,14 +180,12 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
   };
 
   return (
-    <div
+    <Dialog
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      closeOnBackdrop
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="flashcard-trainer-title"
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-modal"
       >
@@ -340,7 +339,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
           {flaggedBanner && (
             <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
               <span>{flaggedBanner}</span>
-              <button type="button" onClick={() => setFlaggedBanner(null)}>
+              <button aria-label={t('Close')} type="button" onClick={() => setFlaggedBanner(null)}>
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -535,6 +534,6 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
           ) : null}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

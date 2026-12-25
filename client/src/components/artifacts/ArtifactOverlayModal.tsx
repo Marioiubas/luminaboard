@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../../i18n';
+import { Dialog } from '../Dialog';
 
 interface ArtifactOverlayModalProps {
   artifact: AIArtifact;
@@ -82,7 +83,7 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
   const supportsSync = artifact.kind === 'dashboard' || artifact.kind === 'animation';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-6">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-3 sm:p-6">
       <div className="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-3">
@@ -238,6 +239,6 @@ export const ArtifactOverlayModal: React.FC<ArtifactOverlayModalProps> = ({
           {artifact.kind === 'notes' && <NotesArtifactView artifact={artifact} />}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

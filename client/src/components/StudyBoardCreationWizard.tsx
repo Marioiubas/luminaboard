@@ -12,6 +12,7 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import { studentCodeHere } from '../utils/studentProfiles';
 import { t } from '../i18n';
 import { said } from '../utils/said';
 
@@ -155,6 +156,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
           studentName: cleanName,
           background,
           importRoomCode: importRoomCode || undefined,
+          studentKey: studentCodeHere(studentName),
           courseId: !skipOptionalProfile && courseId ? courseId : undefined,
         }),
       });
@@ -354,7 +356,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
               <label className="mb-1 block text-xs font-semibold text-slate-700">
                 {t('Study Board Title')}
               </label>
-              <input
+              <input aria-label={t('Study Board Title')}
                 autoFocus
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -535,6 +537,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                   <span>{t('Your Name')}</span>
                 </label>
                 <input
+                  aria-label={t('Your Name')}
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                   placeholder={t('Student')}
@@ -548,6 +551,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                   <span>{t('Course Profile (Optional)')}</span>
                 </label>
                 <select
+                  aria-label={t('Course Profile (Optional)')}
                   value={courseId}
                   onChange={(e) => setCourseId(e.target.value)}
                   className="h-9 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"

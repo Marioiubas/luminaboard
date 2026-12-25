@@ -37,7 +37,7 @@ import { CommandPaletteModal } from './CommandPaletteModal';
 import { GuidedTourModal } from './GuidedTourModal';
 import { StudyAssessmentRunnerModal } from './StudyAssessmentRunnerModal';
 import { StudyFlashcardTrainerModal } from './StudyFlashcardTrainerModal';
-import { StudyLessonImportModal } from './StudyLessonImportModal';
+import { StudyLessonImportModal, waitingTests } from './StudyLessonImportModal';
 import { TeacherToolbar } from './TeacherToolbar';
 import { labWidget } from '@shared/lab/widget';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
@@ -77,6 +77,7 @@ import {
   X,
   CalendarDays,
 } from 'lucide-react';
+import { studentCodeHere } from '../utils/studentProfiles';
 import { t as tr, tn, tx } from '../i18n';
 import { StudyPlanPanel } from './StudyPlanPanel';
 import { notOk, said } from '../utils/said';
@@ -139,7 +140,8 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   const [importingFiles, setImportingFiles] = useState(false);
 
   // Sidebar & Action states
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // On a phone the panel covers the board, so it starts closed.
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [activeTab, setActiveTab] = useState<LabTab>('coach');
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
 
@@ -692,15 +694,15 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       const res = await fetch(`/api/study-spaces/${space.id}/pull-exercises`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courseId: space.linkedCourseId || undefined }),
+        body: JSON.stringify({ courseId: space.linkedCourseId || undefined, studentKey: studentCodeHere(space.studentName) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || tr('Failed to pull course exercises.'));
       setSpace(data.studySpace);
       showToast(
-        data.addedCount > 0
+        (data.addedCount > 0
           ? tn(data.addedCount, 'Pulled {n} old quiz/homework exercise set from linked lessons & course!', 'Pulled {n} old quiz/homework exercise sets from linked lessons & course!')
-          : tr('All exercises from your linked lessons & course are already in your Practice Bank.')
+          : tr('All exercises from your linked lessons & course are already in your Practice Bank.')) + (data.waiting ? ` ${waitingTests(data.waiting)}` : '')
       );
     } catch (err) {
       showToast(said(err, tr('Could not pull exercises.')));
@@ -992,7 +994,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white flex-shrink-0">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 text-white flex-shrink-0 max-sm:hidden">
             <GraduationCap className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex items-center gap-2">
@@ -1002,7 +1004,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 mutateSpaceLocally((prev) => ({ ...prev, title: e.target.value }))
               }
               aria-label={tr('Study whiteboard title')}
-              className="w-40 sm:w-52 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="w-full min-w-0 sm:w-52 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none"
             />
             <LessonChip lesson={space.lesson} onOpenLab={openLab} />
             <button
@@ -1051,7 +1053,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             ))
           ) : (
             <>
-              <button
+              <button aria-label={tr('Previous slide')}
                 type="button"
                 disabled={currentIdx === 0}
                 onClick={() =>
@@ -1074,7 +1076,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
               </button>
-              <button
+              <button aria-label={tr('Next slide')}
                 type="button"
                 disabled={currentIdx >= space.pages.length - 1}
                 onClick={() =>
@@ -1142,7 +1144,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
           >
             <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{tr('Import Notes')}</span>
+            <span className="max-sm:sr-only">{tr('Import Notes')}</span>
           </button>
 
           <button
@@ -1154,7 +1156,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             <FileCheck2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{tr('Quiz & Exams')}</span>
+            <span className="max-sm:sr-only">{tr('Quiz & Exams')}</span>
           </button>
 
           <button
@@ -1239,13 +1241,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       </header>
 
       {/* Main Split Workspace */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="relative flex-1 flex min-h-0 overflow-hidden">
         <div className="relative flex-1 flex flex-col min-w-0">
           {bannerMessage && (
             <div className="absolute top-3 left-3 z-40 flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 shadow-float">
               <CheckCircle2 className="h-4 w-4 text-emerald-700" />
               <span>{bannerMessage}</span>
-              <button
+              <button aria-label={tr('Close')}
                 type="button"
                 onClick={() => setBannerMessage(null)}
                 className="text-slate-400 hover:text-slate-700"
@@ -1351,7 +1353,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
 
         {/* Right Self-Study AI Coach Sidebar (320-352px) */}
         {sidebarOpen && (
-          <aside className="w-80 xl:w-[352px] flex-shrink-0 border-l border-slate-200 bg-white flex flex-col">
+          <aside className="w-80 xl:w-[352px] max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full flex-shrink-0 border-l border-slate-200 bg-white flex flex-col">
             {/* Exam Readiness & Next Recommended Step Guide */}
             <div className="border-b border-slate-200 bg-gradient-to-r from-emerald-50/80 via-white to-indigo-50/60 px-3.5 py-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-[11px]">
@@ -1679,7 +1681,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                   {pendingCapture && (
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] text-indigo-800">
                       <span className="truncate font-medium">{tr('Board region attached')}</span>
-                      <button
+                      <button aria-label={tr('Close')}
                         type="button"
                         onClick={() => setPendingCapture(null)}
                         className="text-indigo-600 hover:text-indigo-900"
@@ -2274,7 +2276,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5" />{' '}{tr('Study Lasso Actions')}
             </span>
-            <button
+            <button aria-label={tr('Close')}
               type="button"
               onClick={() => setLassoState(null)}
               className="text-slate-400 hover:text-slate-700"
@@ -2394,6 +2396,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         isOpen={showImportModal}
         studySpaceId={space.id}
         linkedCourseId={space.linkedCourseId}
+        studentName={space.studentName}
         onClose={() => setShowImportModal(false)}
         onUpdatedStudySpace={({ studySpace, bannerMessage: msg }) => {
           setSpace(studySpace);

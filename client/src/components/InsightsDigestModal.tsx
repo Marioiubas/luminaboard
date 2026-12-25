@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface InsightsDigestModalProps {
   roomCode: string;
@@ -59,7 +60,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6">
       <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-3">
@@ -84,7 +85,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                 {t('Export Digest (.md)')}
               </button>
             )}
-            <button
+            <button aria-label={t('Close')}
               type="button"
               onClick={onClose}
               className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-800"
@@ -94,7 +95,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-5">
+        <div tabIndex={0} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-5 outline-none">
           {loading || !digest ? (
             <div className="flex items-center justify-center py-16 gap-2 text-sm font-bold text-slate-600">
               <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
@@ -226,6 +227,6 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

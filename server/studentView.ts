@@ -3,6 +3,7 @@ import type {
   QuizAggregatedResults,
   QuizArtifact,
   RoomState,
+  ClassroomIntelligence,
   ServerWSMessage,
 } from '../shared/types';
 import { groupsForStudent } from '../shared/learning/groups';
@@ -40,7 +41,13 @@ export function roomForStudents(room: RoomState, me = ''): RoomState {
     waitingStudents: [],
     groups: groupsForStudent(room.groups, me, idOf(room, me)),
     lessonPlan: null,
+    ...(room.intelligence ? { intelligence: intelligenceForStudents(room.intelligence) } : {}),
   };
+}
+
+/** The class picture without the teacher's part: who finds what hard, in the students' own words, and what to ask next. */
+export function intelligenceForStudents(intelligence: ClassroomIntelligence): ClassroomIntelligence {
+  return { ...intelligence, blindSpots: [], topicConfusion: [], spottedQuestions: [] };
 }
 
 /**
@@ -126,6 +133,8 @@ export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undef
       // The student's copy has no answers: revealing hands them over, hiding takes them back.
       return { ...msg, questions: msg.revealed ? art.questions : quizWithoutAnswers(art).questions };
     }
+    case 'listener:intelligence_updated':
+      return { ...msg, intelligence: intelligenceForStudents(msg.intelligence) };
     case 'presence:update':
       return { ...msg, students: studentsForStudent(msg.students, me) };
     case 'poll:updated':

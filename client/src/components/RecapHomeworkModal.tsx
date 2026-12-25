@@ -22,6 +22,7 @@ import {
 import { t, tx } from '../i18n';
 import { HomeworkAnswers } from './HomeworkAnswers';
 import { said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface RecapHomeworkModalProps {
   isOpen: boolean;
@@ -165,7 +166,7 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -436,6 +437,6 @@ export const RecapHomeworkModal: React.FC<RecapHomeworkModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -11,13 +11,16 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { studentCodeHere } from '../utils/studentProfiles';
+import { t, tn } from '../i18n';
 import { notOk, said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface StudyLessonImportModalProps {
   isOpen: boolean;
   studySpaceId: string;
   linkedCourseId: string | null;
+  studentName: string;
   onClose: () => void;
   onUpdatedStudySpace: (data: {
     studySpace: any;
@@ -27,10 +30,15 @@ interface StudyLessonImportModalProps {
   onOpenBookPdfModal: () => void;
 }
 
+/** Tests whose answers the class has not seen yet stay behind; the student is told, or would think that they are lost. */
+export const waitingTests = (n: number): string =>
+  tn(n, '{n} test stays out until your teacher shows its answers.', '{n} tests stay out until your teacher shows their answers.');
+
 export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
   isOpen,
   studySpaceId,
   linkedCourseId,
+  studentName,
   onClose,
   onUpdatedStudySpace,
   onAddPastedNotes,
@@ -76,15 +84,6 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
     return () => { gone = true; };
   }, [isOpen, round]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
   const filteredRooms = rooms.filter((r) => {
@@ -109,14 +108,14 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       const res = await fetch(`/api/study-spaces/${studySpaceId}/import-lesson`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomCode: clean, includeSlides, includeExercises }),
+        body: JSON.stringify({ roomCode: clean, includeSlides, includeExercises, studentKey: studentCodeHere(studentName) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Could not import lesson.'));
       const s = data.importedSummary || {};
       onUpdatedStudySpace({
         studySpace: data.studySpace,
-        bannerMessage: t('Imported “{title}”: {slides} slides, {gaps} gaps, {decks} exercise decks.', { title: clean, slides: s.addedSlides || 0, gaps: s.addedGaps || 0, decks: s.addedExercises || 0 }),
+        bannerMessage: t('Imported “{title}”: {slides} slides, {gaps} gaps, {decks} exercise decks.', { title: clean, slides: s.addedSlides || 0, gaps: s.addedGaps || 0, decks: s.addedExercises || 0 }) + (s.waiting ? ` ${waitingTests(s.waiting)}` : ''),
       });
       onClose();
     } catch (err) {
@@ -136,6 +135,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
         body: JSON.stringify({
           courseId: courseFilter || linkedCourseId || undefined,
           roomCode: manualCode.trim() || undefined,
+          studentKey: studentCodeHere(studentName),
         }),
       });
       const data = await res.json();
@@ -143,9 +143,10 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
       onUpdatedStudySpace({
         studySpace: data.studySpace,
         bannerMessage:
-          data.addedCount > 0
+          (data.addedCount > 0
             ? t('Pulled {n} existing quiz/homework sets into your Practice Bank!', { n: data.addedCount })
-            : t('All matching course & lesson exercises are already in your Practice Bank.'),
+            : t('All matching course & lesson exercises are already in your Practice Bank.')) +
+          (data.waiting ? ` ${waitingTests(data.waiting)}` : ''),
       });
       onClose();
     } catch (err) {
@@ -181,11 +182,10 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
   };
 
   return (
-    <div
+    <Dialog
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      closeOnBackdrop
     >
       <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3.5">
@@ -390,7 +390,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {t('Lesson or Chapter Title')}
                 </label>
-                <input
+                <input aria-label={t('Lesson or Chapter Title')}
                   required
                   value={pasteTitle}
                   onChange={(e) => setPasteTitle(e.target.value)}
@@ -402,7 +402,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {t('Key Notes, Definitions & Concepts')}
                 </label>
-                <textarea
+                <textarea aria-label={t('Key Notes, Definitions & Concepts')}
                   required
                   rows={5}
                   value={pasteText}
@@ -415,7 +415,7 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   {t('Key Formulas (one per line, optional)')}
                 </label>
-                <textarea
+                <textarea aria-label={t('Key Formulas (one per line, optional)')}
                   rows={2}
                   value={pasteFormulas}
                   onChange={(e) => setPasteFormulas(e.target.value)}
@@ -435,6 +435,6 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
