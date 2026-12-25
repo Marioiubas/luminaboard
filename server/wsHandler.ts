@@ -245,6 +245,9 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     const page = current.pages.find((p) => p.id === current.currentPageId);
     return runWithAIContext(roomManager.getAIContext(roomCode), () => withAbortSignal(signal, async () => interpretVoiceCommand({
       text,
+      alsoHeard: Array.isArray(ctx.alsoHeard)
+        ? ctx.alsoHeard.filter((r): r is string => typeof r === 'string').slice(0, 2).map((r) => r.slice(0, MAX_VOICE_COMMAND_CHARS))
+        : undefined,
       room: current,
       openArtifactTitle: typeof ctx.openArtifactTitle === 'string' ? ctx.openArtifactTitle.slice(0, 120) : undefined,
       pendingConfirmation: typeof ctx.pendingConfirmation === 'string' ? ctx.pendingConfirmation.slice(0, 120) : undefined,
@@ -310,6 +313,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
       {
         send: (m) => send(target, m),
         buffered: () => target.bufferedAmount,
+        students: () => (roomManager.getRoom(roomCode)?.students || []).map((st) => st.name),
         boardSummary: async () => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return null;

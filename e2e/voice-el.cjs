@@ -62,6 +62,14 @@ const FAKE_SPEECH = () => {
     r.onresult({ resultIndex: r.finals.length - 1, results: res });
     return true;
   };
+  /** One sentence with everything the recogniser thought it could be, likeliest first. */
+  window.__guesses = (texts) => {
+    const r = live(); if (!r) return false;
+    r.finals.push(texts[0]);
+    const res = r.finals.map((t, i) => Object.assign((i === r.finals.length - 1 ? texts : [t]).map((g) => ({ transcript: g })), { isFinal: true }));
+    r.onresult({ resultIndex: r.finals.length - 1, results: res });
+    return true;
+  };
   window.__end = () => { const r = live(); if (!r) return false; r.running = false; r.onend && r.onend(); return true; };
   window.__deny = () => { const r = live(); if (!r) return false; r.onerror && r.onerror({ error: 'not-allowed' }); r.running = false; r.onend && r.onend(); return true; };
 };
@@ -203,6 +211,21 @@ const FAKE_SPEECH = () => {
   await say('Λούμινα, άκυρο');
   await wait(600);
   check('"άκυρο" cancels it', (await dialog.count()) === 0 && /Ακυρώθηκε/.test(await toasts.innerText()));
+
+  // The name and the command as recognisers write them.
+  const pagesNow = async () => (await probeState(code)).pages.length;
+  const had = await pagesNow();
+  await say('Λόμι να φτιάξει καινούργια διαφάνεια.');
+  await waitToast(/Προστέθηκε/);
+  await wait(500);
+  check('"Λόμι να φτιάξει καινούργια διαφάνεια" is heard as the command it was', (await pagesNow()) === had + 1, await lastToastText());
+  await teacher.evaluate(() => window.__guesses(['Λούμινα, πρώτης τα φάνεια', 'Λούμινα, πρώτη διαφάνεια']));
+  await wait(1500);
+  st = await probeState(code);
+  check('The second guess is used when the first makes no sense', st.currentPageId === st.pages[0].id, await lastToastText());
+  await say('Τιμή να πάρει το χι στον πίνακα');
+  await wait(600);
+  check('Lesson talk that only sounds like her name goes to the notes', (await probeState(code)).transcript.some((x) => /Τιμή να πάρει/.test(x.text)));
 
   // A student with no saved language follows the room language.
   const sctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
