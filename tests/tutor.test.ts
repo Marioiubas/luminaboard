@@ -10,7 +10,7 @@ import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
 import { leaks, namesOption, quotesSolution } from '../server/exam/leaks';
 import { GarbledReplyError } from '../server/ai/jsonHelper';
-import { slips } from '../server/ai/tutorTalk';
+import { onlyAsked, slips } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { sealPaper, unseal } from '../server/exam/sealed';
 import { hintOf, tutorRoutes } from '../server/exam/tutorRoutes';
@@ -220,6 +220,16 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   answers = [{ reply: PLAIN[0] }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right')];
   assert.equal((await talk()).status, 409);
   assert.equal(answers.length, 0);
+  // Three stopped replies, and one of them asked something that stands alone: the student gets that, once it is read too.
+  const told = 'Ο ορισμός λέει ακριβώς αυτό. Τι ξέρετε για τον ορισμό που ζητά η άσκηση;', left = 'Σκεφτείτε το εξής: Τι ξέρετε για τον ορισμό που ζητά η άσκηση;';
+  answers = [{ reply: told }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right'), all('open')];
+  assert.equal((await talk()).body.reply, left);
+  assert.ok(calls.at(-1)!.userPrompt.endsWith(`THE TUTOR SAID:\n${left}`));
+  for (const last of [all('right'), {}]) {
+    answers = [{ reply: told }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right'), last];
+    assert.equal((await talk()).status, 409);
+    assert.equal(answers.length, 0);
+  }
   // Not read, or not about every statement: not shown.
   answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);
@@ -252,6 +262,17 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   answers = [{ reply: 'Η πρόταση α είναι σωστή.' }];
   assert.equal((await talk({ token: over.token })).status, 200);
   setJsonAIForTests(null);
+});
+
+test('what is left of a stopped reply: only questions that stand alone and state nothing', () => {
+  const left = (reply: string) => onlyAsked(reply)?.replace('Σκεφτείτε το εξής: ', '') ?? null;
+  assert.equal(left('Το HF είναι ασθενές. Ποια από τα οξέα της ερώτησης θεωρείτε ισχυρά;'), 'Ποια από τα οξέα της ερώτησης θεωρείτε ισχυρά;');
+  // The other form of the Greek question mark, and a question after a colon.
+  assert.equal(left('Θυμηθείτε: ποιο είναι το πεδίο ορισμού της $\\sqrt{x}$\u037e'), 'ποιο είναι το πεδίο ορισμού της $\\sqrt{x}$;');
+  for (const none of [
+    'Η πρόταση α ισχύει.', 'Τι νομίζετε;', 'Και τι έγινε στη συνέχεια με τη Βουλή;', 'Τι σημαίνει αυτό για το μήκος κύματος;', 'Τι βρίσκετε όταν διαιρέσετε τα δύο;',
+    'Αφού πεθαίνουν με οξυγόνο, θα ζητούσαν υψηλή συγκέντρωση;', 'Πόσο μικρό γίνεται το $\\lambda$ μιας μπάλας;', 'Το στερεό δεν μπορεί να περιστρέφεται ακόμη;', 'Μήπως η πρόταση α μιλά για κάτι άλλο;',
+  ]) assert.equal(left(none), null, none);
 });
 
 test('slips of the tutor: the singular, a text that is not there, words from our side', () => {

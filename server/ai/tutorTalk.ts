@@ -3,7 +3,8 @@
  * does not make up another, and must not say it before the student has finished. The server reads each
  * reply first: one that gives the answer away is asked for again, and then not shown at all.
  * Whether a statement is right can be told in many words, so for Σωστό or Λάθος and for choices a second
- * reader tries to answer the question from the reply alone: if it can, the reply is not shown.
+ * reader tries to answer the question from the reply alone: if it can, the reply is not shown. When no try
+ * passes, the student gets the questions of a stopped reply without what it stated, read again like any other.
  */
 import type { LibraryHit } from '../../shared/library';
 import type { Said } from '../../shared/exam/tutor';
@@ -103,6 +104,17 @@ export function slips(reply: string, seen: string): string[] {
   return out;
 }
 
+/** A question that also states something, or leans, or needs the sentence before it. */
+const LOADED = /(?<!\p{L})(?:αφού|εφόσον|επειδή|καθώς|άρα|συνεπώς|επομένως|λοιπόν|μήπως|σωστά;|έτσι δεν|δεν είναι;|πόσο\s+(?:μικρ|μεγάλ|λίγ|πολύ|χαμηλ|υψηλ)\p{L}*)(?!\p{L})|(?<!\p{L})δεν(?!\p{L})/iu;
+const LEANS_BACK = /^(?:και|τότε|εκεί|έτσι|αυτ\p{L}*|με βάση|τι (?:νομίζετε|βρίσκετε|παίρνετε|λέτε|συμπεραίνετε|βλέπετε)(?:\s+(?:τότε|τώρα|τελικά|εδώ))?;|ποια είναι η απάντησή σας)(?!\p{L})|^[^;]*(?<!\p{L})(?:αυτ(?:ό|ά|ή|ήν|ής|ές|ού|ών|ούς|όν|οί)|τότε|εκεί|τα δύο(?=;))(?!\p{L})[^;]*;$/iu;
+/** What the tutor asked, without what it stated. Null when nothing in it stands alone. */
+export function onlyAsked(reply: string): string | null {
+  // The Greek question mark has two forms.
+  const parts = reply.replace(/\u037e/g, ';').split(/(?<=[.!;:·])\s+/).map((x) => x.trim());
+  const asked = parts.filter((x) => x.endsWith(';') && x.split(/\s+/).length > 4 && x.split('$').length % 2 === 1 && !LOADED.test(x) && !LEANS_BACK.test(x)).slice(0, 2);
+  return asked.length ? `Σκεφτείτε το εξής: ${asked.join(' ')}` : null;
+}
+
 const STATE: Record<ItemMark['state'], string> = { right: 'right', part: 'partly right', wrong: 'wrong', blank: 'no answer', hand: 'could not be read' };
 
 const NOT_SHOWN = 'YOUR LAST REPLY GAVE THE ANSWER AWAY, SETTLED A STATEMENT OR MISLED THE STUDENT, AND WAS NOT SHOWN. Reply again without any result: state nothing about this case, only name the idea and ask one question.';
@@ -133,8 +145,10 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     o.said.length && `CONVERSATION SO FAR:\n${o.said.slice(-6).map((s) => `${s.who === 'me' ? 'STUDENT' : 'TUTOR'}: ${s.text}`).join('\n')}`,
     `THE STUDENT NOW SAYS: ${o.ask}`, note,
   ].filter(Boolean).join('\n\n');
-  let note = '', spare: string | null = null, told = false;
+  let note = '', spare: string | null = null;
+  const told: string[] = [];
   const began = Date.now();
+  const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', words: '- the right option, by a word that only it has' } : heard(reply, paper);
   // Another try only while the student has not waited long.
   for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
     const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
@@ -143,14 +157,18 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
     const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
     if (!reply) continue;
-    const { what, words: settled }: Awaited<ReturnType<typeof heard>> = done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', words: '- the right option, by a word that only it has' } : await heard(reply, paper);
-    told ||= what === 'told';
+    const { what, words: settled } = await judge(reply);
+    if (what === 'told') told.push(reply);
     if (what !== 'open') { note = what !== 'told' ? '' : settled ? `${NOT_SHOWN}\n${SETTLED}\n${settled}` : NOT_SHOWN; continue; }
     const wrong = slips(reply, user());
     if (!wrong.length || spare) return { reply };
     spare = reply;
     note = `YOUR LAST REPLY WAS: ${reply}\n\nSay the same again, with this put right: ${wrong.join(' ')}`;
   }
-  if (!spare && !told) throw new GarbledReplyError('No reply of the tutor could be read.');
+  if (!spare && !told.length) throw new GarbledReplyError('No reply of the tutor could be read.');
+  // Better one good question than a refusal; one more reading at the most.
+  const asked = spare ? null : told.reverse().map(onlyAsked).find((x) => x && !slips(x, user()).length);
+  // A lost connection here changes nothing: the student hears that the reply was stopped.
+  if (asked && (await judge(asked).catch(() => null))?.what === 'open') return { reply: asked };
   return { reply: spare };
 }
