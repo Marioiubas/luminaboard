@@ -9,6 +9,7 @@ import { tex } from './print';
 import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
 import { domainOf, numberOf, numberPt, pretty } from './study';
 import { explained } from './why';
+import { parameters } from './params';
 import { conditions } from './conditions';
 import { checkKnown } from './known';
 import { alone } from './alone';
@@ -436,13 +437,24 @@ function wrongDerivatives(f: Node): Slip[] {
 /** How deep a solution is inside another: a part that is given back to the reader. */
 let deep = 0;
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  // f΄(x) with the Greek accent key in place of the prime.
+  text = text.replace(/(?<=(?<!\p{L})[fghφFG][ \t]?['’′΄´ʹ]?)[΄´ʹ](?=\s*[΄´ʹ'’′(>=<≥≤])/gu, "'");
   const { text: usual, back, name } = typed(text.trim());
-  const read = explained(checkTyped(usual, lang), lang, (s) => { const x = said(tidy(s)); return x.k === 'claims' && x.any.length ? x.any : null; });
-  const c = deep ? read : within(() => conditions(read, usual, lang, (n) => within(() => fresh(() => plainText(diff(fromNode(n))))))) ?? read;
+  const read = explained(factorAlone(checkTyped(usual, lang), usual.split('\n'), lang), lang, (s) => { const x = said(tidy(s)); return x.k === 'claims' && x.any.length ? x.any : null; });
+  const plain_ = deep ? read : within(() => conditions(read, usual, lang, (n) => within(() => fresh(() => plainText(diff(fromNode(n))))))) ?? read;
+  const c = deep ? plain_ : within(() => parameters(plain_, usual, lang, read)) ?? plain_;
   return usual === text.trim() ? c : { ...c, lines: c.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
 }
 /** What is said about the unknown, by the name it has in the solution. */
 const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));
+/** «Άλλος παράγοντας: x² + x + 1»: a part of the line above, not the line above again. */
+const FACTOR = /^\s*(?:\p{L}+\s+){0,3}(?:παράγοντ\p{L}*|πηλίκο|factors?|quotient)(?:\s+είναι(?:\s+[οτ][οα]?)?|\s+is)?\s*[:=]?\s*(?=[^=]*$)/iu;
+function factorAlone(c: StepCheck, typed: string[], lang: Lang): StepCheck {
+  if (!c.lines.some((l) => l.status === 'wrong' && !l.slip && /δεν είναι ίση με την προηγούμενη|is not equal to the one before/.test(l.say ?? '') && FACTOR.test(typed[l.line - 1] ?? ''))) return c;
+  const lines = c.lines.map((l): StepLine => (l.status === 'wrong' && FACTOR.test(typed[l.line - 1] ?? '') || l.status === 'follows' ? { line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.' : 'I cannot check this line with certainty.' } : l));
+  const first = lines.find((l) => l.status === 'wrong')?.line ?? null;
+  return { ...c, lines, first, end: first === null ? 'unknown' : c.end };
+}
 function checkTyped(text: string, lang: Lang): StepCheck {
   const typed = text.trim().split('\n').slice(0, MAX_LINES), until = Date.now() + 4000;
   const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));

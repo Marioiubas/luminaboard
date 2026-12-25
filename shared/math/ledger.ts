@@ -272,12 +272,15 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
   const named = (t: string) => t.replace(/^((?:[\p{L}]+\s+)*?)(\p{L}{4,})\s*(?=[=≈])/u, (m, before: string, w: string) => (!tools.prose(w) || /^(?:οπότε|δηλαδή|επομένως|συνεπώς|λοιπόν|ισχύει|έχουμε|τελικά|άρα|hence|therefore|thus|then|finally)$/iu.test(w) ? m : `${before}${names.alias(w)} `));
   /** v = 4 ή v = −4: the values of one letter. */
   const either: boolean[] = [];
+  /** x = 1, x = 2, x = −3: a list of values. */
+  const listed: boolean[] = [];
   const claims = rows.map((r) => {
     let t = tools.strip(named(r.text.replace(/(?<![\p{L}\d])(\p{L})_?\{?1\s*,\s*2\}?(?=\s*=)/gu, '$1').replace(REACTION, '').replace(/^\s*[,;.]\s*/, '')).replace(/\s+\(\s*\d\s*\)\s*$/, '')).replace(/\((?=[^()]*[≈=])[^()]*\)\s*$/, '');
     const after = t.lastIndexOf(':');
     if (after >= 0 && /=/.test(t.slice(after))) t = t.slice(after + 1).trim();
     const parts = t.split(/\s*;\s*|,\s+(?=\S)|\s+(?:και|and|&|ή|or|∨|άρα|οπότε|so|hence)\s+/u).filter(Boolean);
     either.push(/\s(?:ή|or|∨)\s/u.test(t));
+    listed.push(parts.length > 1 && !/\s(?:άρα|οπότε|so|hence)\s/u.test(t) && parts.every((p) => /^\s*(?:\p{L}{2,}\s+)*\p{L}\s*=\s*[-−]?\s*[\d.,/√()]+\s*$/u.test(p)) && new Set(parts.map((p) => /(\p{L})\s*=/u.exec(p)?.[1])).size === 1);
     return (parts.every((p) => /=|≈/.test(p)) ? parts : [t]).map((p) => shape(p));
   });
   const free = (s: string) => { const n = safe(() => parseMath(s)); return Boolean(n && plainNumber(n)); };
@@ -488,10 +491,17 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
   const solved = (e: Found, now: Rel, sides: [Side, Side], value: boolean, about: boolean): Verdict | null => {
     const name = [...now.names][0];
     const shown = names.shown.get(name) ?? name;
+    // λ = 4 ή λ = −4: two values in one line, not one that changed.
+    if (e.value && value && e.row === (now as Found).row && either[e.row] && !e.pm) return { status: 'note' };
     if (e.value && value) {
       const [a, b] = [free(e.l) ? e.side[0] : e.side[1], free(now.l) ? sides[0] : sides[1]];
       const minus = e.pm ? { ...a, s: `-(${a.s})`, si: `-(${a.si})` } : a, first = sameNumber(a, b, about);
       const k = first === 'no' ? sameNumber(minus, b, about) : first;
+      // x = 2 ή x = −3 above, and here x = 1, x = 2, x = −3: all of them together.
+      const at_ = (now as Found).row, worth = (t: string) => safe(() => numberOf(parseMath(t), 0));
+      if (k === 'no' && e.row !== at_ && listed[at_] && claims[at_].some((q) => { const [u, v] = [worth(q.split('=')[1] ?? ''), worth(free(e.r) ? e.r : e.l)]; return u !== null && v !== null && Math.abs(u - v) < 1e-9; })) return { status: 'note' };
+      // a = (−1,1), b = (2,2) και a = (−2,1), b = (1,2): two answers side by side.
+      if (k === 'no' && e.row === (now as Found).row && (listed[e.row] || claims[e.row].length > 3)) return { status: 'note' };
       return k === 'no' ? { status: 'wrong', say: SAY.unequal } : k === 'unsure' ? { status: 'unsure', say: SAY.units } : k === 'whole' ? { status: 'care', say: SAY.whole } : fine(k === 'rounded' ? SAY.rounded : undefined);
     }
     const roots = safe(() => rootsOf(e));

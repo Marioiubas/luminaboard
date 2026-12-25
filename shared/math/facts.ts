@@ -33,13 +33,13 @@ export const show = (v: number): string => {
 
 const DEF = /(?<![\p{L}'’′])([fghφ])\s*\(\s*x\s*\)\s*=\s*(.+)$/u;
 /** The longest beginning that is a formula in x. */
-export function formula(s: string): Node | null {
+export function formula(s: string, more: string[] = []): Node | null {
   const bits = s.split(/(\s+|(?=[;,]\s)|(?==))/);
   for (let k = bits.length; k > 0; k--) {
     const t = bits.slice(0, k).join('').replace(/[\s,.;:]+$/, '');
     if (!t || /=/.test(t)) continue;
     const n = attempt(() => parseMath(t));
-    if (n && [...variablesIn(n)].every((v) => v === 'x')) return /^\s*[-+*/·^]/.test(bits.slice(k).join('')) ? null : n;
+    if (n && [...variablesIn(n)].every((v) => v === 'x' || more.includes(v))) return /^\s*[-+*/·^]/.test(bits.slice(k).join('')) ? null : n;
   }
   return null;
 }
@@ -60,7 +60,7 @@ export function test(s: string): { on: (x: number) => boolean; ends: number[] } 
   return { on: (x) => parts.every((p) => p(x)), ends };
 }
 /** f(x) = { x² + 1, x < 1 ; 2x, x ≥ 1 }, however its pieces are set apart. */
-export function pieces(s: string): Fn | null {
+export function pieces(s: string, more: string[] = []): Fn | null {
   const cond = new RegExp(String.raw`(?:\s*[,:]\s*|\s+)(?:(?:αν|για|οταν|όταν|με|if|for|when)\s+)?((?:${NUM}\s*(?:<=|<|≤)\s*)?x\s*${REL_}\s*${NUM})(?=\s*(?:$|[;,.}|\n]|και\s|ενώ\s|ή\s|and\s|-?\s*[\d√(x]))`, 'gu');
   const body = s.replace(/^\s*\{|\}\s*$/g, '').replace(/\n/g, ' ; ').replace(/([;,]|και|ενώ|and)\s*[fghφ]\s*\(\s*x\s*\)\s*=/gu, '$1 ');
   const found: Fn['pieces'] = [], joins = new Set<number>();
@@ -68,7 +68,7 @@ export function pieces(s: string): Fn | null {
   for (const m of body.matchAll(cond)) {
     const text = body.slice(from, m.index).replace(/^\s*(?:[;,{|]|και\s|ενώ\s|ή\s|and\s)+\s*/u, '').trim(), c = test(m[1]);
     const n = attempt(() => parseMath(text));
-    if (!c || !n || [...variablesIn(n)].some((v) => v !== 'x')) return null;
+    if (!c || !n || [...variablesIn(n)].some((v) => v !== 'x' && !more.includes(v))) return null;
     found.push({ node: n, on: c.on });
     for (const e of c.ends) if (Number.isFinite(e)) joins.add(e);
     from = m.index + m[0].length;
@@ -187,18 +187,19 @@ export const spansIn = (t: string): Seen[] => [...t.matchAll(SPAN_)].flatMap((m)
   return a !== null && b !== null && a < b ? [{ s: { a, b, ina: m[1] === '[' && Number.isFinite(a), inb: m[4] === ']' && Number.isFinite(b) }, at: m.index, end: m.index + m[0].length }] : [];
 });
 /** Every function a line gives a formula for: «f(x) = x², g(x) = x». */
-const attempt_ = (s: string): Node | null => { const n = formula(s); if (n || !/=/.test(s) || !/^[^=]*(?<!\p{L})[fghφFGHE]\s*\(\s*x\s*\)/u.test(s)) return n; return attempt_(s.slice(s.indexOf('=') + 1)); };
-export function functionsIn(t: string, next: string[]): Array<[string, Fn]> {
-  const at = [...t.matchAll(/(?<![\p{L}'’′])([fghφFGHE])\s*\(\s*x\s*\)\s*=(?!=)/gu)].filter((m) => !/[-+*/·]\s*$/.test(t.slice(0, m.index))), out: Array<[string, Fn]> = [];
+const attempt_ = (s: string, more: string[]): Node | null => { const n = formula(s, more); if (n || !/=/.test(s) || !/^[^=]*(?<!\p{L})[fghφFGHE]\s*\(\s*x\s*\)/u.test(s)) return n; return attempt_(s.slice(s.indexOf('=') + 1), more); };
+/** `more`: the letters that stand for a fixed number, in an exercise with a parameter. */
+export function functionsIn(t: string, next: string[], more: string[] = []): Array<[string, Fn]> {
+  const at = [...t.matchAll(more.length ? /(?<![\p{L}'’′])([fghφFGHPQ])\s*\(\s*x\s*\)\s*=(?!=)/gu : /(?<![\p{L}'’′])([fghφFGHE])\s*\(\s*x\s*\)\s*=(?!=)/gu)].filter((m) => !/[-+*/·]\s*$/.test(t.slice(0, m.index))), out: Array<[string, Fn]> = [];
   const first = at[0];
   if (!first) return out;
   const tail = t.slice(first.index + first[0].length);
-  const many = at.every((m) => m[1] === first[1]) ? attempt(() => pieces([tail, ...(/^\s*\{?\s*$|[{,;]\s*$/.test(tail) || /^\s*\{/.test(tail) ? next : [])].join('\n'))) : null;
+  const many = at.every((m) => m[1] === first[1]) ? attempt(() => pieces([tail, ...(/^\s*\{?\s*$|[{,;]\s*$/.test(tail) || /^\s*\{/.test(tail) ? next : [])].join('\n'), more)) : null;
   if (many) return [[first[1], many]];
   at.forEach((m, k) => {
     if (out.some(([n]) => n === m[1])) return;
     // h(x) = f(x) − g(x) = e^x + x − 3: the side that can be read.
-    const n = attempt_(t.slice(m.index + m[0].length, at[k + 1]?.index ?? t.length).replace(/(?:\s*(?:,|;|και|and|with|με))+\s*(?:C_?[fg]\s*)?$/u, ''));
+    const n = attempt_(t.slice(m.index + m[0].length, at[k + 1]?.index ?? t.length).replace(/(?:\s*(?:,|;|και|and|with|με))+\s*(?:C_?[fg]\s*)?$/u, ''), more);
     if (n) out.push([m[1], plainFn(n)]);
   });
   return out;
