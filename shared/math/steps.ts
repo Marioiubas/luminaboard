@@ -1,3 +1,4 @@
+import { typed } from './typed';
 import { sober } from './evidence';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
@@ -8,7 +9,8 @@ import { tex } from './print';
 import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
 import { domainOf, numberOf, numberPt, pretty } from './study';
 import { checkKnown } from './known';
-import { checkWhole, clean, even, type Row, type Tools } from './whole';
+import { alone } from './alone';
+import { always, checkWhole, clean, even, type Row, type Tools } from './whole';
 
 /**
  * Reads a solution line by line and finds the first line that does not follow from the one before.
@@ -91,11 +93,13 @@ type Said =
   | { k: 'note' };
 
 const WORDS = /^(?:και\s+)?(?:άρα|αρα|οπότε|οποτε|δηλαδή|δηλαδη|επομένως|επομενως|τότε|τοτε|έτσι|ετσι|έχουμε|εχουμε|είναι|ειναι|ισχύει|ισχυει|λύση|λυση|λύσεις|so|then|hence|thus|therefore|we have|solution)\s*:?\s+/iu;
-const tidy = (s: string) => s.replace(/\{,\}/g, ',')
+const tidy = (s: string) => s.replace(/\{,\}/g, ',').replace(/([<>])\s+=/g, '$1=')
   .replace(/\$/g, '').replace(/\\(?:Leftrightarrow|iff|Rightarrow|implies)(?![A-Za-z])/g, '⇔')
   .replace(/\\(?:le|leq|leqslant)(?![A-Za-z])|≤|=<|⩽/g, '<=').replace(/\\(?:ge|geq|geqslant)(?![A-Za-z])|≥|⩾/g, '>=').replace(/\\(?:ne|neq)(?![A-Za-z])|!=/g, '≠')
   .replace(/\\lt(?![A-Za-z])/g, '<').replace(/\\gt(?![A-Za-z])/g, '>').replace(/\\approx(?![A-Za-z])/g, '≈').replace(/\\in(?![A-Za-z])/g, '∈').replace(/\\cup(?![A-Za-z])/g, '∪').replace(/\\infty/g, '∞')
-  .replace(/<=>|⟺|⇔|⟹|⇒|=>(?=\s)|→/g, '⇔')
+  // f(x) → +∞ when x → 1+: arrows of a limit.
+  .replace(/→(?=\s*(?:[-+−]?\s*∞|\d+[-+⁺⁻]?\s*(?:$|[:,)]|(?:και|άρα|οπότε|and|so)\s)))/gu, (m, at: number, all: string) => (/=[^→⇔⇒]*$/.test(all.slice(0, at)) ? m : '↦'))
+  .replace(/<=>|⟺|⇔|⟹|⇒|=>(?=\s|[a-zα-ω]\s*=)|→/g, '⇔').replace(/↦/g, '→')
   // α + β = 5 (1): the number of the equation, not a factor.
   .replace(/(?<=[=<>≈][^=<>≈]*\S)\s+\(\d\)(?=\s*(?:$|[,;.]|(?:και|and|άρα|οπότε)\s))/gu, '')
   .replace(/₀/g, '0').replace(/₁/g, '1').replace(/₂/g, '2').replace(/₃/g, '3').replace(/₄/g, '4')
@@ -140,7 +144,7 @@ function said(raw: string): Said {
   // The value of a polynomial, not a product; f1% = 20.
   if (/(?<!\p{L})[fφνNF]_?\{?\d\}?\s*\\?%/u.test(s)) return { k: 'note' };
   if (/(?<!\p{L})[PQ]\s*\(\s*-?\d+(?:[.,/]\d+)?\s*\)/u.test(s)) return { k: 'note' };
-  s = s.replace(/(\p{L})_?([1-4])(?=\s*(?:=|≈|,\s*\p{L}_?[1-4]\s*=))/gu, (m, l: string) => (/^x$/i.test(l) ? l : m)).replace(/x_?1\s*,\s*x_?2(?=\s*=)/gi, 'x').replace(/x1,2|x_\{?1,2\}?/gi, 'x');
+  s = s.replace(/(\p{L})_?([1-4])(?=\s*(?:=|≈|,\s*\p{L}_?[1-4]\s*=))/gu, (m, l: string) => (/^[xtyω]$/i.test(l) ? l : m)).replace(/([xtyω])_?1\s*,\s*\1_?2(?=\s*=)/giu, '$1').replace(/(?<!\p{L})([xtyω])_?\{?1,2\}?/giu, '$1');
   const both = s.split(/\s+(?:ή|η|or|∨)\s+|\s*∨\s*|[,;]\s*(?=\p{L}[^=<>]{0,12}(?:<=|>=|=|<|>|≈))/iu).flatMap((p) => {
     const parts = p.split(/\s+(?:και|and|&)\s+/iu);
     // «x = 2 και x = 3» lists two solutions; «x > 1 και x < 3» is one condition, which stays whole.
@@ -425,9 +429,18 @@ function wrongDerivatives(f: Node): Slip[] {
 /** How deep a solution is inside another: a part that is given back to the reader. */
 let deep = 0;
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  const { text: usual, back, name } = typed(text.trim());
+  const c = checkTyped(usual, lang);
+  return usual === text.trim() ? c : { ...c, lines: c.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
+}
+/** What is said about the unknown, by the name it has in the solution. */
+const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));
+function checkTyped(text: string, lang: Lang): StepCheck {
   const typed = text.trim().split('\n').slice(0, MAX_LINES), until = Date.now() + 4000;
-  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t).replace(/⇔/g, '→')] : tidy(t).split('⇔')).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
-  const ledger = typed.some((t) => REACTION.test(t.trim())) || isLedger(rows, { prose, strip });
+  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : tidy(t).split('⇔')).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  // α1 + 3ω = 11 and α1 + 8ω = 31: a system.
+  const terms_ = (t: string) => { const x = said(t); return x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && /^[αa]1 [ωλ]$|^[ωλ] [αa]1$/.test([...new Set(x.any[0].sides.flatMap((s) => within(() => [...variablesIn(parseMath(s))]) ?? ['?']))].sort().join(' ')); };
+  const ledger = rows.filter((r) => terms_(r.text)).length < 2 && (typed.some((t) => REACTION.test(t.trim())) || isLedger(rows, { prose, strip }));
   // «α = 2, β = −7, γ = 3» under an equation in x is still an equation in x.
   const maths = (t: string) => { const x = said(t); return x.k === 'claims' && x.any.some((c) => { const v = c.sides.flatMap((s) => within(() => [...variablesIn(parseMath(s))]) ?? ['?']); return v.length > 0 && v.every((q) => /^[xy]$/.test(q)) && c.sides.some((s) => !/^\s*x\s*$|^[\d\s.,/-]+$/.test(s)); }); };
   // A line or a circle, two equations with the same two letters, or a quantity that is an expression in x.
@@ -437,23 +450,73 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   // f1% = 20: a share of the whole, and no equation.
   const plain_ = () => rows.map((r) => (/^\s*(?:f|φ|ν|N|F)_?\{?\d\}?\s*\\?%/u.test(r.text) ? { ...r, text: 'σημείωση', shown: r.text } : { ...r }));
   const said_ = (s: string) => { const x = said(s); return x.k === 'claims' ? { any: x.any, dropped: x.dropped } : x.k === 'none' ? 'none' as const : null; };
-  const all = rows.flatMap((r) => clean(r, prose));
+  const all = headed(rows.flatMap((r) => clean(r, prose)));
   const tools: Tools = {
     lang, until, strip, prose, said: said_, again: (t) => checkSteps(t, lang),
     derive: (n) => within(() => fresh(() => plainText(diff(fromNode(n))))),
     slip: (f, given) => within(() => fresh(() => { const mine = fromNode(parseMath(given)); for (const s of wrongDerivatives(parseMath(f)).slice(0, 80)) if (within(() => isZero(sub(fromNode(s.n), mine)))) return lang === 'el' ? s.el : s.en; return null; }, 2500)),
   };
   const known = rows.length > 1 && deep === 0 ? within(() => checkKnown(all, tools)) : null;
-  if (known) return divided(known, lang);
-  if (ledger && (typed.some((t) => REACTION.test(t.trim())) || !inX && !rows.some((r) => school(even(r.text))))) return divided(sober(checkRows(plain_(), lang), lang, true), lang);
+  if (known) return alone(under(divided(known, lang), all, lang), lang);
+  if (ledger && (typed.some((t) => REACTION.test(t.trim())) || !inX && !rows.some((r) => school(even(r.text))))) return alone(under(divided(sober(checkRows(plain_(), lang), lang, true), lang), all, lang), lang);
   const one = sober(checkRows(all.map((r) => ({ line: r.line, text: r.note ? 'σημείωση' : r.read ?? r.text, shown: r.text })), lang, !ledger), lang);
   if (rows.length < 2 || deep > 2 || Date.now() > until) return one;
   deep++;
   const whole = ((read: () => StepCheck | null) => { try { return read(); } catch { return null; } finally { deep--; } })(() => checkWhole(all, tools));
   const best = better(one, whole && sober(whole, lang));
-  if (!ledger) return divided(best, lang);
+  if (!ledger) return alone(under(divided(best, lang), all, lang), lang);
   const other = divided(sober(checkRows(plain_(), lang), lang, true), lang);
-  return divided(inX ? better(best, other) : better(other, best), lang);
+  return alone(under(divided(inX ? better(best, other) : better(other, best), lang), all, lang), lang);
+}
+/** «Πρέπει x > 0 και x − 3 > 0, άρα x > 3» at the top, with no exercise above it: conditions, and not what is to be solved. */
+const SOLVED = /^\s*(?:(?:άρα|δηλαδή|οπότε|so|hence)\s+)?(?:(?:-?[\d.,/]+\s*(?:<=?|≤)\s*)?x\s*(?:[<>≤≥]|<=|>=|≠)\s*-?\s*[\d.,/√()]*[\d)](?:\s*,?\s*(?:και|and|&|άρα|δηλαδή|οπότε|so|hence)\s*|\s*,\s*)?)+\s*$/iu;
+const HEAD = /^\s*(?:πρ[έε]πει|περιορισμ[οό][ίύςι]?\p{L}*|we need|must)(?!\p{L})/iu;
+/**
+ * A solution that begins with its conditions, without the exercise: the value it rejects may be one that the condition
+ * rules out. The condition itself is then all there is to judge by.
+ */
+function under(c: StepCheck, rows: Row[], lang: Lang): StepCheck {
+  if (c.first === null || !rows.length || !(HEAD.test(rows[0].text) || SOLVED.test(rows[0].text) || SETS_IN.test(rows[0].text))) return c;
+  const top = rows.filter((r, i) => rows.slice(0, i + 1).every((q) => q.note || HEAD.test(q.text) || SOLVED.test(q.text) || q.line === rows[0].line)).map((r) => r.text).join(' ; ');
+  const conditions = [...top.replace(HEAD, '').matchAll(/([^\s;:,<>≤≥=][^;:,<>≤≥=]*?)\s*(<=|>=|[<>≤≥])\s*(-?\s*[\d.,/√()]*\d\)?)/gu)].map((m) => `${m[1].replace(/^.*\p{L}{2,}\s+/u, '')} ${m[2]} ${m[3]}`);
+  let taken = false, before: StepLine | null = null;
+  const seen = (t: string) => said(rows.find((r) => r.text === t)?.read ?? t);
+  const lines = c.lines.map((l) => {
+    const last = before;
+    const q = seen(l.text);
+    if (q.k === 'claims' && l.status !== 'note') before = l;
+    // «Με τον περιορισμό: 2 < x ≤ 4»: the line before, with the condition.
+    if (l.status === 'wrong' && last && q.k === 'claims' && /^(?:Αυτή η γραμμή δεν προκύπτει|This line does not follow)/.test(l.say ?? '')) {
+      const was = seen(last.text), all = conditions.map((t) => seen(t)).flatMap((z) => (z.k === 'claims' ? [within(() => whereOf(z.any, 'x'))] : [])).filter((z): z is NonNullable<typeof z> => Boolean(z));
+      const [a, b] = was.k === 'claims' ? [within(() => whereOf(was.any, 'x')), within(() => whereOf(q.any, 'x'))] : [null, null];
+      if (a && b && all.length) { const d = differ({ at: (z) => a.at(z) && all.every((h) => h.at(z)), edges: [...a.edges, ...all.flatMap((h) => h.edges)], wavy: a.wavy }, b); if (d.lost === null && d.extra === null) { taken = true; return { line: l.line, text: l.text, status: 'ok' as const }; } }
+    }
+    if (l.status !== 'wrong' || !/^(?:Χάθηκε λύση|Απορρίφθηκε|A solution was lost|A value was rejected)/.test(l.say ?? '') || !last || q.k !== 'claims') return l;
+    const was = seen(last.text), letter = /[xytω]/.exec(last.text)?.[0] ?? 'x';
+    if (was.k !== 'claims') return l;
+    const [a, b, no] = [was.any, q.any, q.dropped].map((z) => (z.length ? within(() => whereOf(z, letter)) : null));
+    const holds = conditions.map((t) => said(t)).flatMap((z) => (z.k === 'claims' ? [within(() => whereOf(z.any, letter))] : [])).filter((z): z is NonNullable<typeof z> => Boolean(z));
+    if (!a || a.edges.length > 12) return l;
+    const gone = a.edges.filter((e) => a.at(e) && (b ? !b.at(e) : no ? no.at(e) : false));
+    if (/^Χάθηκε|^A sol/.test(l.say ?? '') && gone.length && c.lines.slice(0, c.lines.indexOf(l)).some((z) => z.status !== 'wrong' && /απορρ[ίι]πτ|reject/iu.test(z.text) && gone.every((e) => z.text.replace(/\s/g, '').includes(`${e}`)))) { taken = true; return { line: l.line, text: l.text, status: 'ok' as const }; }
+    if (!gone.length || !holds.length || !gone.every((e) => holds.some((h) => !h.at(e)))) return l;
+    taken = true;
+    return { line: l.line, text: l.text, status: 'ok' as const };
+  });
+  if (!taken) return c;
+  const first = lines.find((l) => l.status === 'wrong')?.line ?? null;
+  return { ...c, first, end: first !== null ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'done', lines: first === null ? lines.map((l) => (l.status === 'follows' ? { ...l, status: 'ok' as const } : l)) : lines };
+}
+const SETS_IN = /^\s*(?:θ[έε]τω|[έε]στω|let|put|set)(?!\p{L})/iu;
+function headed(rows: Row[]): Row[] {
+  let i = 0;
+  // ημ²x = 1 − συν²x at the top is a formula that always holds.
+  const same = (r: Row) => { const q = said(r.read ?? r.text); return q.k === 'claims' && q.any.length === 1 && q.any[0].rels.every((z) => z === '=') && q.any[0].sides.length === 2 && q.any[0].sides.every((z) => /x/.test(z) && !/∫|int|lim|['’′]|\p{L}\s*\(\s*x\s*\)/u.test(z)) && within(() => always(q.any[0], 'x')) === true; };
+  if (rows.length > 2 && !rows[0].note && same(rows[0]) && rows.slice(1).some((r) => !r.note && /x.*=|=.*x/.test(r.read ?? r.text) && !same(r))) rows = rows.map((r, k) => (k ? r : { ...r, note: true }));
+  while (i < rows.length && (rows[i].note || (!/[=<>≤≥≠∫]|lim/.test(rows[i].text) && prose(rows[i].text)) || HEAD.test(rows[i].text) || SOLVED.test(rows[i].read ?? rows[i].text) || (i > 0 && rows[i].line === rows[0].line && HEAD.test(rows[0].text)))) i++;
+  const next = rows[i];
+  if (!i || !next || rows.slice(0, i).every((r) => r.note || !/[=<>≤≥≠]/.test(r.text)) || !/x/.test(strip(next.read ?? next.text))) return rows;
+  return rows.map((r, k) => (k < i ? { ...r, note: true } : r));
 }
 /** 2ημx·συνx = ημx is not 2συνx = 1: a factor with x can be 0. Read as a formula, that is easy to miss. */
 function divided(c: StepCheck, lang: Lang): StepCheck {
@@ -473,9 +536,15 @@ function divided(c: StepCheck, lang: Lang): StepCheck {
 function better(a: StepCheck, b: StepCheck | null): StepCheck {
   if (!b) return a;
   const worst = (c: StepCheck) => { const m = new Map<number, number>(); for (const l of c.lines) m.set(l.line, Math.max(m.get(l.line) ?? 0, l.status === 'wrong' ? 3 : l.status === 'unsure' ? 2 : /ok|follows/.test(l.status) ? 1 : 0)); return m; };
+  // One line may hold two steps: «συνx = συν(π/3) ⇔ x = …». Right about the first says nothing about the second.
+  const lone = (c: StepCheck, o: StepCheck) => c.lines.every((l) => l.status !== 'wrong' || !o.lines.some((z) => z.line === l.line && z.text === l.text && z.status === 'note'));
   const [p, q] = [worst(a), worst(b)];
-  const score = (mine: Map<number, number>, other: Map<number, number>) => [...mine].reduce((n, [line, v]) => n + (v === 1 ? 1 : v === 2 ? -1 : v === 3 ? (other.get(line) === 1 ? -1 : 1) : 0), 0);
-  return score(q, p) > score(p, q) ? b : a;
+  const score = (mine: Map<number, number>, other: Map<number, number>, by: boolean) => [...mine].reduce((n, [line, v]) => n + (v === 1 ? 1 : v === 2 ? -1 : v === 3 ? (other.get(line) === 1 && by ? -1 : 1) : 0), 0);
+  const [best, rest] = score(q, p, lone(b, a)) > score(p, q, lone(a, b)) ? [b, a] : [a, b];
+  // 7 + 42 = 51 is wrong whoever reads it.
+  if (best.first !== null) return best;
+  const sum = rest.lines.find((l) => l.status === 'wrong' && /^(?:Οι πράξεις μέσα|The sums inside)/.test(l.say ?? '') && best.lines.some((z) => z.line === l.line && z.text === l.text && z.status === 'note'));
+  return sum && sum.line === rest.first ? { ...best, first: sum.line, end: 'wrong', lines: best.lines.map((z) => (z.line === sum.line && z.text === sum.text ? sum : z)) } : best;
 }
 
 function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, lang: Lang, ledger = true): StepCheck {
@@ -669,6 +738,7 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
     }
     // The restrictions were worked out first: together with this line they give the answer.
     if (g.came && !isPoints(C) && holds(C, O) && !holds(C, A) && equalSets(meet(A, C), O, sl)) { put(r, fine()); g.prev = cur; return; }
+    if (x.k === 'claims' && x.any.length === 1 && cur.eqs.length && cur.eqs.every((e) => e.rel === '=') && equalSets(C, LINE)) return put(r, 'note');
     if (holds(C, A) && holds(C, O)) {
       const extra = isPoints(C) && isPoints(A) ? minus(C, A) : [];
       put(r, 'care', { say: extra.length
@@ -682,9 +752,10 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
     if (holds(A, C) && C.length && A.length > 1 && x.k === 'claims' && x.any.length === 1) {
       let all = C;
       const seen: Part[][] = [C];
-      let whole = 0;
+      let whole = 0, gone: Part[] = [];
       for (const next of rest.slice(0, 7)) {
-        const l = readLine(said(next.text), g.letter);
+        const q = said(next.text), l = readLine(q.k === 'claims' && !q.any.length ? { ...q, any: q.dropped } : q, g.letter);
+        if (l && q.k === 'claims' && !q.any.length) { if (meet(O, l.sols).length) break; gone = union([...gone, ...l.sols]); }
         // A line with every solution on it is the whole, not a case: the one before it did lose something.
         if (!l || !holds(A, l.sols) || equalSets(l.sols, A)) break;
         all = union([...all, ...l.sols]);
@@ -693,7 +764,7 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
       }
       if (whole) {
         put(r, fine(), { say: L('Μία περίπτωση τη φορά.', 'One case at a time.') });
-        cases = { left: seen.length - 1, all, shown: cur.shown };
+        cases = { left: seen.length - 1, all: minus(all, gone), shown: cur.shown };
         g.parts = seen;
         return;
       }
@@ -820,7 +891,9 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
       const at = lines[g.came.at];
       const bad = extra.length && isPoints(extra) ? setTex(extra) : '';
       if (!wrongBefore()) out.first = at.line;
-      lines[lines.length - 1] = { ...lines[lines.length - 1], status: 'wrong', say: bad ? L(`Η τιμή ${bad} δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${at.line}.`, `The value ${bad} does not satisfy the original and must be rejected. It came in at line ${at.line}.`) : L(`Λείπουν οι περιορισμοί: η απάντηση έχει τιμές που δεν επιτρέπει η αρχική. Μπήκαν στη γραμμή ${at.line}.`, `The restrictions are missing: the answer has values the original does not allow. They came in at line ${at.line}.`) };
+      // Said on the last line that gives values, not on a remark under it.
+      const end = Math.max(g.came.at, lines.map((l) => said(l.text).k === 'claims').lastIndexOf(true));
+      lines[end] = { ...lines[end], status: 'wrong', say: bad ? L(`Η τιμή ${bad} δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${at.line}.`, `The value ${bad} does not satisfy the original and must be rejected. It came in at line ${at.line}.`) : L(`Λείπουν οι περιορισμοί: η απάντηση έχει τιμές που δεν επιτρέπει η αρχική. Μπήκαν στη γραμμή ${at.line}.`, `The restrictions are missing: the answer has values the original does not allow. They came in at line ${at.line}.`) };
     }
     out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') && lines[lines.length - 1].status === 'unsure' ? 'unknown' : g.prev.shown && lines.length > 1 ? 'done' : 'going';
   };
@@ -969,14 +1042,20 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
     out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'going';
     return out;
   }
-  if (s0.k === 'expr' && within(() => parseMath(s0.sides[0]))) {
+  if (s0.k === 'expr' && within(() => parseMath(s0.sides[0])) && !(prose(first.text) && !/[-+*/^=·√(\\²³]/.test(s0.sides[0]))) {
     out.what = 'expression';
     put(first, 'start');
     let base = s0.sides[0];
+    const called_ = new Set<string>();
     for (const r of rows.slice(1)) {
       const x = said(r.text);
       const sides = x.k === 'expr' ? x.sides : x.k === 'claims' && x.any.length === 1 && x.any[0].rels.every((q) => q === '=') ? x.any[0].sides : null;
       if (!sides) { put(r, 'note'); continue; }
+      // β = lim (f(x) − x) = …: a quantity with a name of its own, not the line above.
+      if (x.k === 'claims' && /^(?:\p{L}{1,2}[²2]?|\p{L}_?\{?\p{L}\}?)$/u.test(sides[0]) && !called_.has(sides[0]) && !letters(base).includes(sides[0].replace(/[²2]$/, '')) && sides.length > 1) {
+        called_.add(sides[0]);
+        if (compareMath(base, sides[1]).verdict === 'different') { put({ line: r.line, text: `${sides[0]} = ${sides[1]}` }, 'note'); base = sides[1]; sides.splice(0, 2); } else sides.shift();
+      }
       for (const side of sides) { compare({ line: r.line, text: sides.length > 1 ? `= ${side}` : r.text }, base, side, null); if (kept) base = kept; }
     }
     out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : lines.length > 1 ? 'done' : 'going';

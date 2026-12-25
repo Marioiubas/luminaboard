@@ -109,7 +109,7 @@ After the fixes no right solution of the two batches has a false "wrong", and 90
 
 ### Whole maths solutions
 
-`shared/math/whole.ts` reads functions, limits, integrals, systems and tangents, and `shared/math/known.ts` roots, one angle and two events. `tests/fixtures/maths-solutions.txt` holds 210 right solutions and `maths-mistakes.txt` 125 with one mistake each, all written with AI. They came in four batches, each measured before anything was adjusted to it:
+`shared/math/whole.ts` reads functions, limits, integrals, systems and tangents, and `shared/math/known.ts` roots, one angle and two events. `tests/fixtures/maths-solutions.txt` holds 350 right solutions and `maths-mistakes.txt` 195 with one mistake each, all written with AI. They came in six batches, each measured before anything was adjusted to it. `shared/math/typed.ts` first rewrites hurried typing (χ for x, no accents, numbered lines, an exercise in t or ω) and gives each line its own letters back; `shared/math/alone.ts` judges what a line says by itself, such as `16 − 12 − 24 + 1 = −21`.
 
 | Batch | Right solutions with a false "wrong" | Mistakes found on their line | Asked about |
 |---|---|---|---|
@@ -117,8 +117,10 @@ After the fixes no right solution of the two batches has a false "wrong", and 90
 | Second | 7 of 60 | 31 of 40 | 1 |
 | Third | 9 of 50 | 20 of 25 | 2 |
 | Fourth | 4 of 40 | 13 of 20 | 0 |
+| Fifth | 8 of 60 | 21 of 30 | 0 |
+| Sixth | 6 of 80 | 23 of 40 | 1 |
 
-After the fixes none of the 210 has a false "wrong" and none of the 125 mistakes is called right. **The first measures are the ones to expect on new work: about one right solution in ten still gets a false "wrong" somewhere.** That is why every screen that names a mistake also says that the check can be mistaken, and no mark comes from it. Real students' solutions have not been measured.
+After the fixes none of the 350 has a false "wrong" and none of the 195 mistakes is called right. The same solutions were also typed in other ways (no spaces, χ or X for x, numbered lines, other arrows): 3 false alarms in about 2,900. **The first measures are the ones to expect on new work: about one right solution in thirteen gets a false "wrong" somewhere, and four mistakes in ten are not found.** The most often missed are mistakes of method, such as a condition or a case that was left out. That is why every screen that names a mistake also says that the check can be mistaken, and no mark comes from it. Real students' solutions have not been measured.
 
 ## Which sections cost marks
 

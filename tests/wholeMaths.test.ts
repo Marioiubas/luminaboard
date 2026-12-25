@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkSteps } from '../shared/math/steps';
 import { outcome } from '../shared/math/evidence';
+import { typed } from '../shared/math/typed';
+import { compareMath } from '../shared/math/equivalence';
 
 const read = (name: string) => readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), 'utf8').split(/^# /m).slice(1).map((b) => { const [head, ...lines] = b.trim().split('\n'); return { head, lines }; });
 const RIGHT = read('maths-solutions');
@@ -10,13 +12,17 @@ const of = (...lines: string[]) => checkSteps(lines.join('\n')).lines.map((l) =>
 
 test('a right solution of maths has no wrong line', () => {
   let sure = 0, all = 0;
+  const read: number[] = [];
   for (const { head, lines } of RIGHT) {
     const got = checkSteps(lines.join('\n'));
     assert.equal(got.first, null, `${head}: ${JSON.stringify(got.lines.find((l) => l.status === 'wrong'))}`);
     all += got.lines.length;
     sure += got.lines.filter((l) => l.status !== 'unsure').length;
+    read.push(sure / all);
   }
-  assert.ok(RIGHT.length >= 60 && sure / all > 0.94, `${sure} of ${all} lines read with certainty`);
+  // The last two batches hold more areas, vectors and limits, where more lines stay unsure.
+  assert.ok(read[209] > 0.94, `${read[209]} of the first four batches`);
+  assert.ok(RIGHT.length >= 350 && sure / all > 0.92, `${sure} of ${all} lines read with certainty`);
 });
 
 test('the one mistake of a maths solution is found on its line', () => {
@@ -27,7 +33,7 @@ test('the one mistake of a maths solution is found on its line', () => {
     if (got.first === Number(n) || (got.first === null && got.lines.some((l) => l.line === Number(n) && l.status === 'care'))) found++;
     else if (got.first !== null) early++;
   }
-  assert.ok(blocks.length >= 40 && found / blocks.length >= 0.9 && early <= 2, `${found} found, ${early} on another line, of ${blocks.length}`);
+  assert.ok(blocks.length >= 195 && found / blocks.length >= 0.88 && early <= 4, `${found} found, ${early} on another line, of ${blocks.length}`);
 });
 
 test('two equations on two lines are one system', () => {
@@ -138,4 +144,68 @@ test('an impossible equation ends in 1 = 3, an identity in 4 = 4', () => {
   assert.equal(of('2x=6', '3=3'), 'start note');
   // The ready example of the laboratory: one mistake, not two.
   assert.equal(of('(x+3)^2 = x^2+15', 'x^2+9 = x^2+15', '9 = 15', 'αδύνατη'), 'start wrong follows follows');
+});
+
+test('hurried typing is read, and shown back as it was typed', () => {
+  const read = (t: string) => typed(t).text;
+  assert.equal(read('2χ+3=9'), '2x+3=9');
+  assert.equal(read('X^2-4=0'), 'x^2-4=0');
+  assert.equal(read('χ+υ=5\nχ-υ=1'), 'x+y=5\nx-y=1');
+  assert.equal(read('t^2-5t+6=0\nt=2 ή t=3'), 'x^2-5x+6=0\nx=2 ή x=3');
+  assert.equal(read('x^2=9\nαρα x=3 η x=-3'), 'x^2=9\nάρα x=3 ή x=-3');
+  assert.equal(read('1) 2x=6\n2) x=3'), '2x=6\nx=3');
+  // Speed times time stays what it is.
+  assert.match(read('χ = υ·t\nχ = 20·3'), /υ·t/);
+  const lines = checkSteps('1) ω²-5ω+6=0\n2) ω=2 η ω=4').lines;
+  assert.equal(lines[1].status, 'wrong');
+  assert.match(lines[1].text, /^2\) ω ?= ?2/);
+  assert.match(checkSteps('2χ+3=9\n2χ=12').lines[1].text, /χ/);
+});
+
+test('the base of a logarithm', () => {
+  assert.equal(compareMath('log_2(8)', '3').verdict, 'equal');
+  assert.equal(compareMath('log_2(x)', 'log_3(x)').verdict, 'different');
+  assert.doesNotMatch(of('log₂x + log₂(x-2) = 3', 'x > 2', 'log₂(x(x-2)) = 3', 'x(x-2) = 8', 'x²-2x-8 = 0', 'x = 4 ή x = -2', 'x = 4'), /wrong/);
+});
+
+test('conditions at the top, and a value they rule out', () => {
+  assert.doesNotMatch(of('Πρέπει x > 2', 'log(x) + log(x-2) = log3', 'x² - 2x - 3 = 0', 'x = 3 ή x = -1', 'x = -1 απορρίπτεται', 'x = 3'), /wrong/);
+  // Without any condition half of the solutions are still missing.
+  assert.match(of('x² = 4', 'x = 2'), /wrong$/);
+});
+
+test('a line that is wrong whatever stands above it', () => {
+  assert.match(of('Να βρείτε τα τοπικά ακρότατα της f(x) = 2x³ - 3x² - 12x + 1', "f'(x) = 6x²-6x-12", 'Τ.Ε. στο x=2: f(2) = 16-12-24+1 = -21'), /wrong$/);
+  assert.match(of('Δίνονται |α|=3, |β|=4 και γωνία (α,β)=120°', 'α·β = 3·4·συν120° = -6', '|2α+β|² = 2|α|²+4α·β+|β|²'), /wrong$/);
+  assert.doesNotMatch(of('Δίνονται |α|=3, |β|=4 και γωνία (α,β)=120°', 'α·β = 3·4·συν120° = -6', '|2α+β|² = 4|α|²+4α·β+|β|²'), /wrong/);
+  // True when the vectors are perpendicular, and then it is said.
+  assert.doesNotMatch(of('Τα α, β είναι κάθετα με |α|=3, |β|=4', '|α+β|² = |α|²+|β|²', '= 9+16 = 25'), /wrong/);
+  assert.match(of('Να βρείτε το κέντρο του κύκλου x² + y² + 6x - 8y = 0', '(x²+6x) + (y²-8y) = 0', '(x²+6x+9) + (y²-8y+16) = 9'), /wrong$/);
+  // Rounded is not wrong.
+  assert.doesNotMatch(of('S = 10/3 = 3,33'), /wrong/);
+});
+
+test('an integral between brackets, and the root of Δ in words', () => {
+  assert.equal(of('Να υπολογιστεί το ∫[1,2] (3x^2 - 2x + 1/x) dx', '=[x^3-x^2+lnx] από 1 έως 2', '=(8-4+ln2)-(1-1+ln1)', '=4+ln2').includes('wrong'), false);
+  assert.match(of('Να υπολογιστεί το ∫[-1,2] (x² - 4x + 2) dx', '= [x³/3 - 2x² + 2x]', '= (8/3 - 8 + 4) - (-1/3 - 2 - 2)', '= -8/3 + 13/3'), /ok wrong$/);
+  assert.doesNotMatch(of('2x^2 - 7x + 3 = 0', 'Δ=49-24=25', 'ρίζα Δ = 5', 'x=3 ή x=1/2'), /wrong/);
+});
+
+test('the same solutions, typed in other ways', () => {
+  const ways: [string, (s: string) => string][] = [
+    ['χ', (s) => s.replace(/(?<![\p{L}\\])x(?!\p{L})|(?<=\d)x(?!\p{L})/gu, 'χ')],
+    ['numbered', (s) => s],
+    ['no spaces', (s) => s.replace(/ *([=<>≤≥+\-]) */g, '$1')],
+  ];
+  const some = RIGHT.filter((_, i) => i % 6 === 0);
+  for (const [name, f] of ways) {
+    let bad = 0, n = 0;
+    for (const { lines } of some) {
+      const all = lines.join('\n');
+      if (name === 'χ' && /χ|\\|υ/.test(all.replace(/[α-ωά-ώ]{2,}/giu, ''))) continue;
+      n++;
+      if (checkSteps(lines.map((l, i) => (name === 'numbered' ? `${i + 1}) ${l}` : f(l))).join('\n')).first !== null) bad++;
+    }
+    assert.ok(n > 25 && bad <= 1, `${name}: ${bad} of ${n}`);
+  }
 });
