@@ -65,6 +65,8 @@ Read by eye: in one History question the tutor leaned to the wrong side in nearl
 
 **Since then the server chooses the statement, not the AI** (`turnTo` in `server/ai/tutorTalk.ts`): the one the student asks about, or the one under discussion, or the next in order from α. A reply that names another is not shown. The log also says whether the second reader leaned on something stated, on a question, or on words that are not in the reply.
 
+**The same 18 exercises again**, with that rule live: all 18 got a reply in 2 to 8 seconds and none was stopped. No reply named a statement other than the first, and in four the student got only the question of a stopped reply. One of those four did not make sense alone («ο αριθμός των πρωτονίων του ή η μάζα του;») and one other reply ended in stray signs; both are put right since. Of 118 questions kept from the replies of all these trials, 106 have a word that asks and are still kept. One run of 18 is too few to say how often a reply will be stopped from now on.
+
 What this does not prove: that no hint is ever too strong. The second reader is an AI too. No teacher has judged the replies yet. The tutor uses the small fast model of the site; `TUTOR_ANTHROPIC_MODEL` gives it another, which costs more.
 
 ## The first wrong step
