@@ -89,6 +89,9 @@ Exercises with a parameter are read by `shared/math/params.ts`: forgotten cases,
 A function and its derivative typed with no exercise above them are read by `shared/math/derived.ts`: it works out the derivative, with every letter but the variable as a fixed number, and follows what is done with it. An unknown function is tried
 with two very different ones, and a mistake is named only when both agree. On 150 pages it had not seen it caught 39 of 60 mistakes on their line and called 1 of 90 right pages wrong (before: 9 and 3).
 
+Linked rates of change (the ladder, a cone that fills, the shadow) are read by `shared/math/rates.ts`: every quantity and its rate is an unknown, and a line is wrong only when it fails at every point that satisfies the relations and their
+derivatives. On three sets it had not seen (310 solutions) it caught 85 of 121 mistakes on their line and called 7 of 189 right solutions wrong (before: 20 and 9).
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

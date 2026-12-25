@@ -176,7 +176,23 @@ Measured on two sets of pages written and checked by others, each before it was 
 | 10 (150 pages) | 9 → 39 of 60 | 3 → 1 of 90 | 525 → 127 of 722 |
 
 What each set showed was then fixed, so on these two sets the numbers are now better (121 of 130 caught, no right page called wrong); set 10 is the honest guide for new pages: about two mistakes in three. Both are tests
-(`tests/fixtures/bare-derivatives.json`). Still not judged: rates with a relation such as $x^2(t)+y^2(t)=25$, a relation given for an unknown function ($f'(x)=2f(x)$), integrals with letters.
+(`tests/fixtures/bare-derivatives.json`). Still not judged: a relation given for an unknown function ($f'(x)=2f(x)$), integrals with letters.
+
+**49, fifth part (built).** Linked rates of change, as in the ladder: $x^2(t)+y^2(t)=25$, $x'(t_0)=2$, find $y'(t_0)$. `shared/math/rates.ts` treats every quantity and its rate as an unknown, works out the derivative of each relation on the
+page itself, and finds random points that satisfy everything known so far. A line is right when it holds at all of them and «wrong» only when it holds at none. It reads x(t), plain x and x', and dx/dt. It names a forgotten $x'(t)$ and a value put
+in before differentiating. Two things are asked about, not called wrong: a positive rate for something the exercise says is decreasing, and the volume or surface of the one solid the exercise names. A prime that means «after» (collisions,
+gases, the complement of an event) is left alone.
+
+Measured on three sets written and checked by others, each once before it was opened (old checker → new). After each set what it showed was fixed, so each row is a later version:
+
+| Set | Mistakes caught on their line | Right solutions called wrong | Lines not checked |
+|---|---|---|---|
+| 11 (140 solutions) | 7 → 45 of 65 | 3 → 0 of 75 | 567 → 85 |
+| 12 (80) | 8 → 23 of 32 | 2 → 3 of 48 | 347 → 70 |
+| 13 (90, as varied as possible) | 5 → 17 of 24 | 4 → 4 of 66 | 375 → 104 |
+
+So on new exercises expect about seven mistakes in ten to be caught on their line and about one right solution in twenty to be called wrong, as before. On these three sets the numbers are now 106 of 121 and none of 189, because they were used for
+the fixes. All are tests (`tests/fixtures/linked-rates.json`, with 82 of our own). Not judged: rates told only in words for two quantities at once, values at a numbered moment (E'(3)), some tangents to a moving point, motion written with t itself.
 
 **Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
 played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).
@@ -196,7 +212,8 @@ her, or she did something (`server/ai/speechGate.ts`). On the recorded replies t
 
 The second row got worse at first: commands she used to miss now arrived, and a formula heard wrong («χείσων ύψεων μηδέν…») was copied on the board as it stood. Now anything that sounds like a formula goes to the AI,
 which knows the usual mishearings and asks when it can't tell (`soundsLikeFormula` in `shared/heardGreek.ts`). The four left are formulas too, which the formula writer reads next. The last column is measured on the sentences it was
-fixed with, so expect less on new ones. A question asked without her name that needs no tool («πόσοι ψήφισαν ναι;») is not answered aloud. Still needed: real teachers, in a real classroom (48).
+fixed with, so expect less on new ones. On the live site after the change (22 new sentences): all 8 commands with her name were
+answered, and she stayed silent after all 10 sentences of the lesson and 3 of 4 that only mentioned her. The fourth was heard without its article («ότι LUMINA κάνει λάθη») and is now covered. A question asked without her name that needs no tool («πόσοι ψήφισαν ναι;») is not answered aloud. Still needed: real teachers, in a real classroom (48).
 
 ## Needs a person
 

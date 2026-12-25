@@ -94,6 +94,8 @@ test('her name later in a sentence, and commands before it with the wrong ending
   assert.equal(splitWakePhrase('Στείλες τη Μαρία ένα μήνυμα να ξαναδεί το πρόσημο, Λούμινα.')?.command, 'Στείλες τη Μαρία ένα μήνυμα να ξαναδεί το πρόσημο');
   assert.equal(splitWakePhrase('Πάμε μια διαφάνεια παρακάτω, Λούμινα.')?.command, 'Πάμε μια διαφάνεια παρακάτω');
   assert.equal(splitWakePhrase('Το όνομα Λούμινα βγαίνει από τα λατινικά.'), null);
+  // As the live voice wrote it, with the article lost.
+  assert.equal(splitWakePhrase('Να ξέρετε ότι LUMINA κάνει και αυτή λάθη.'), null);
   assert.equal(splitWakePhrase('Το ρεύμα περνάει, λοιπόν, και ανάβει.'), null);
 });
 

@@ -677,7 +677,8 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     }
     const verdict = said.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a), said[0] ?? { status: 'note' });
     const odd = verdict.status === 'wrong' ? null : safe(() => unitDoubt(r.text, leader, new Set(past.flatMap((e) => [...e.names].flatMap((v) => [...show(v)].slice(0, 1))))));
-    put(r, odd ? { status: 'care', say: SAY.unit(odd.name, odd.unit, odd.right) } : verdict);
+    // x' = 3 cm/min: a rate has a unit of its own.
+    put(r, odd && !(/'$/.test(odd.name) && /\/\s*(?:s|sec|min|h)$/.test(odd.unit)) ? { status: 'care', say: SAY.unit(odd.name, odd.unit, odd.right) } : verdict);
     const named = /^([^=≈]*\p{L}[^=≈]*)[=≈]/u.exec(r.text)?.[1];
     if (named) leader = named;
   });
