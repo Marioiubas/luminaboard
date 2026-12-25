@@ -120,6 +120,13 @@ It read the version before pull requests 119 to 121, and ran none of the measure
 | **50 More whole lessons** | from three to twenty and on | two teachers for each, before a class sees it |
 | **51 Several servers for real** | the trial of 47 on the real hosting | a paid plan |
 
+**49, first part (built).** The step checker was tried on the review's own examples. Most were caught already: a root lost by dividing by the unknown,
+a root brought in by squaring, a logarithm's restriction. Fixed: $(x^2-1)/(x-1)=2$ then $x=1$ was called right, because the forbidden value cancels out of
+sight; now every denominator is looked at before anything cancels, also in inequalities, and an answer that needs an «$x\ne2$» written higher up is asked
+about, not called wrong. The checker also names what was forgotten ($\sqrt{a^2}=|a|$, both cases of $|x|=a$, both sides of $x^2>a$, $\ln a^2=2\ln|a|$), only when
+that one slip gives exactly the line written (`shared/math/why.ts`), and asks about numerators made equal by chance. Not built: whether a theorem's
+conditions were checked, and missing cases outside equations.
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

@@ -73,6 +73,16 @@ function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends:
   return { zeros, ends, runs };
 }
 
+/** What may not be 0 in n: its denominators, and the cosine of a tangent. (x² − 1)/(x − 1) has a value near 1 and none at 1, so no sampling sees it. */
+function below(n: Node, out: Node[] = []): Node[] {
+  if (n.k === 'neg' || n.k === 'fn') below(n.a, out);
+  if (n.k === 'bin') { below(n.a, out); below(n.b, out); }
+  const no = n.k === 'bin' && n.op === '/' ? n.b : n.k === 'bin' && n.op === '^' && plainNumber(n.b) && numberOf(n.b, 0) < 0 ? n.a
+    : n.k === 'fn' && n.name === 'tan' ? { ...n, name: 'cos' } : n.k === 'fn' && n.name === 'cot' ? { ...n, name: 'sin' } : null;
+  if (no && variablesIn(no).size) out.push(no);
+  return out;
+}
+
 const places = (s: string) => { const m = /^\s*[-−]?\d+[.,](\d+)\s*$/.exec(s); return m ? 0.51 * 10 ** -m[1].length : 0; };
 /** x = 2κπ ± π/3: the letter that counts the turns. */
 const TURN = /^(?:κ|k|ν|n|λ|ρ|μ|m)$/;
@@ -98,15 +108,18 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       const l = put(ns[i], letter, { k: 'var', name: 'x' }), r = put(ns[i + 1], letter, { k: 'var', name: 'x' });
       const f = (x: number) => { const [p, q] = [numberOf(l, x), numberOf(r, x)], d = p - q; return Number.isFinite(d) && Math.abs(d) <= 1e-13 * (Math.abs(p) + Math.abs(q)) ? 0 : d; };
       // Sums at the end of the line: x = (7 + 5)/6 = 2.
-      if (plainNumber(l) && plainNumber(r)) { const d = numberOf(l, 0) - numberOf(r, 0), same = near(numberOf(l, 0), numberOf(r, 0)) || Math.abs(d) <= (rel === '=' ? places(c.sides[i + 1]) : 0), ok = same ? rel.includes('=') : rel !== '=' && (rel[0] === '<' ? d < 0 : d > 0); return { rel, f, zeros: [], ends: [], runs: false, always: ok }; }
+      if (plainNumber(l) && plainNumber(r)) { const d = numberOf(l, 0) - numberOf(r, 0), same = near(numberOf(l, 0), numberOf(r, 0)) || Math.abs(d) <= (rel === '=' ? places(c.sides[i + 1]) : 0), ok = same ? rel.includes('=') : rel !== '=' && (rel[0] === '<' ? d < 0 : d > 0); return { rel, f, zeros: [], ends: [], holes: [], runs: false, always: ok }; }
       const slack = rel === '=' && l.k === 'var' && plainNumber(r) ? places(c.sides[i + 1]) : 0;
       const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [], runs: false } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [], runs: false } : scan(f, wavy);
       // Far out 3^x and 2^x are both nearly 0: that is no solution.
       if (!wavy) { const gone = (z: number) => Math.abs(z) > SPAN && Math.abs(numberOf(l, z)) < 1e-6 && Math.abs(numberOf(r, z)) < 1e-6 && !(plainNumber(l) || plainNumber(r)); got.zeros = got.zeros.filter((z) => !gone(z)); }
-      return { rel, f, ...got, always: null };
+      const holes = [...below(l), ...below(r)].flatMap((n) => scan((x) => { const v = numberOf(n, x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
+      got.zeros = got.zeros.filter((z) => !holes.some((h) => near(h, z)));
+      return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null };
     });
-    const at = (x: number) => each.every(({ rel, f, zeros, ends, runs, always }) => {
+    const at = (x: number) => each.every(({ rel, f, zeros, ends, holes, runs, always }) => {
       if (always !== null) return always;
+      if (holes.some((z) => near(z, x))) return false;
       if (zeros.some((z) => near(z, x)) || (runs && f(x) === 0)) return rel.includes('=');
       if (rel === '=') return false;
       if (ends.some((z) => near(z, x)) && !Number.isFinite(f(x))) return false;
