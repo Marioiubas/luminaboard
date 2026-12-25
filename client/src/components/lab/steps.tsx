@@ -56,7 +56,7 @@ export const StepsLab: React.FC<LabProps & { onCheck?: (c: StepCheck, text: stri
           {check && hidden && <p className="text-sm text-slate-600">{tr('The results are hidden.')}</p>}
           {check && !hidden && (
             <>
-              <p className={`text-sm font-semibold ${check.first !== null ? 'text-rose-800' : outcome(check).is === 'done' ? 'text-emerald-800' : 'text-slate-800'}`} data-verdict>{verdictOf(check)}</p>
+              <p className={`text-sm font-semibold ${check.first !== null ? 'text-rose-800' : /^(?:done|one)$/.test(outcome(check).is) ? 'text-emerald-800' : 'text-slate-800'}`} data-verdict>{verdictOf(check)}</p>
               {stale && <p className="text-xs text-slate-600">{tr('You changed the solution after this check. Press “Check” again.')}</p>}
               <StepLines check={check} hint={v.hint} />
               {bad && (

@@ -1,5 +1,6 @@
 import { typed } from './typed';
 import { sober } from './evidence';
+import { derived } from './derived';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
 import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
@@ -442,7 +443,8 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   const { text: usual, back, name } = typed(text.trim());
   const read = explained(factorAlone(checkTyped(usual, lang), usual.split('\n'), lang), lang, (s) => { const x = said(tidy(s)); return x.k === 'claims' && x.any.length ? x.any : null; });
   const plain_ = deep ? read : within(() => conditions(read, usual, lang, (n) => within(() => fresh(() => plainText(diff(fromNode(n))))))) ?? read;
-  const c = deep ? plain_ : within(() => parameters(plain_, usual, lang, read)) ?? plain_;
+  const asked = deep ? plain_ : within(() => parameters(plain_, usual, lang, read)) ?? plain_;
+  const c = deep ? asked : within(() => derived(asked, usual, lang, wrongDerivatives)) ?? asked;
   return usual === text.trim() ? c : { ...c, lines: c.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
 }
 /** What is said about the unknown, by the name it has in the solution. */
