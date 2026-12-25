@@ -100,3 +100,12 @@ secret only makes older copies unusable. Class papers do not use this: their ans
   intelligence, which students see in their own view).
 - Share tokens are bearer links: anyone a student forwards the link to can open it until the
   teacher stops sharing.
+
+## What leaves a class
+
+- **A course's link** (`GET /api/courses/:code`) is public. It answers with `CourseLink`: name, subject, mode, code, the live class, and whether the course belongs to whoever asks. Names of students, notes and figures stay with the teacher.
+- **Taking a lesson into a study space** goes through `server/lessonCopy.ts`. The teacher takes everything. A student takes what the class was shown: a test after its answers were revealed, homework after they handed it in, their own notes. A closed class gives nothing to someone who was not let in.
+- **The picture of the class** (blind spots, confusion, suggested questions) is for the teacher. Students' browsers get it with those lists empty (`intelligenceForStudents`).
+- **Topics that were hard** are counted from the confusion marks of the viewer's own classes. Nothing is pooled across accounts. The old table `topic_analytics` is no longer read or written.
+
+`e2e/class-privacy.cjs` checks these with sign-in required.

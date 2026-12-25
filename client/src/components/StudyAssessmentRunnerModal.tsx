@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { t } from '../i18n';
 import { said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface StudyAssessmentRunnerModalProps {
   isOpen: boolean;
@@ -78,15 +79,6 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
     return () => clearInterval(timer);
   }, [isOpen, remainingSec !== null, Boolean(result)]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
   if (!isOpen || !assessment) return null;
 
   const isMockExam = assessment.mode === 'mock_exam';
@@ -140,11 +132,10 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
       : t('Quick Quiz');
 
   return (
-    <div
+    <Dialog
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-3 sm:p-5 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      closeOnBackdrop
     >
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         {/* Header Bar */}
@@ -478,6 +469,6 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

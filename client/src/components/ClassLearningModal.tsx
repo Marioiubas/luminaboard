@@ -3,6 +3,7 @@ import { Brain, GraduationCap, Loader2, Sparkles, Users, X, Zap } from 'lucide-r
 import type { ClassLearningReport, MasteryLevel, TeachingMoveKind } from '@shared/learning/mastery';
 import { teacherHeaders } from '../utils/aiSettingsStorage';
 import { t, tn } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface ClassLearningModalProps {
   roomCode: string;
@@ -85,7 +86,7 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
   const picked = report?.students.find((s) => s.student === student) ?? null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={t('Class learning')}>
+    <Dialog onClose={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4" label={t('Class learning')}>
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" data-testid="class-learning">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
@@ -239,6 +240,6 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

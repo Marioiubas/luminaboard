@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { t, tx } from '../i18n';
 import { said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 export interface SmartSourceImportResult {
   source: ImportedSource;
@@ -327,7 +328,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -355,7 +356,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
         </div>
 
         {/* Source Type Tabs */}
-        <div className="flex gap-1 border-b border-slate-200 bg-slate-50 px-5 pt-2">
+        <div className="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-slate-200 bg-slate-50 px-5 pt-2">
           {[
             { id: 'pdf' as const, label: t('PDF / Textbook'), icon: FileText },
             { id: 'url' as const, label: t('Web / arXiv Link'), icon: Globe },
@@ -535,7 +536,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                   {t('Book Chapter, Encyclopedia Article, or arXiv Paper URL')}
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label={t('Book Chapter, Encyclopedia Article, or arXiv Paper URL')}
                     value={urlInput}
                     onChange={(e) => setUrlInput(e.target.value)}
                     placeholder="https://arxiv.org/abs/1706.03762 or https://openstax.org/..."
@@ -592,7 +593,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   {t('Book Chapter or Reading Title')}
                 </label>
-                <input
+                <input aria-label={t('Book Chapter or Reading Title')}
                   value={excerptTitle}
                   onChange={(e) => setExcerptTitle(e.target.value)}
                   placeholder={t('e.g. Chapter 4: Newton\'s Second Law & Friction')}
@@ -603,7 +604,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   {t('Paste Textbook Paragraphs, Problem Set, or Paper Abstract')}
                 </label>
-                <textarea
+                <textarea aria-label={t('Paste Textbook Paragraphs, Problem Set, or Paper Abstract')}
                   value={excerptText}
                   onChange={(e) => setExcerptText(e.target.value)}
                   rows={6}
@@ -652,7 +653,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       {t('Course Subject')}
                     </label>
-                    <input
+                    <input aria-label={t('Course Subject')}
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-indigo-600"
@@ -666,6 +667,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     {isVisualPdfOnly ? t('Visual Backdrop Paper') : t('Slide Paper Style')}
                   </label>
                   <select
+                    aria-label={isVisualPdfOnly ? t('Visual Backdrop Paper') : t('Slide Paper Style')}
                     value={background}
                     onChange={(e) => setBackground(e.target.value as BoardBackground)}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-indigo-600"
@@ -720,6 +722,6 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

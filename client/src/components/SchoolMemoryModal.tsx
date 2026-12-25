@@ -28,6 +28,7 @@ import {
 import { t as tr, tn } from '../i18n';
 import { EmailVerifyNotice } from './EmailVerifyNotice';
 import { said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface SchoolMemoryModalProps {
   isOpen: boolean;
@@ -195,11 +196,8 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
   const prefs = data?.prefs;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-sm" onClick={onClose}>
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-sm" closeOnBackdrop>
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="school-memory-title"
         className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-modal"
         onClick={(e) => e.stopPropagation()}
       >
@@ -492,6 +490,6 @@ export const SchoolMemoryModal: React.FC<SchoolMemoryModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

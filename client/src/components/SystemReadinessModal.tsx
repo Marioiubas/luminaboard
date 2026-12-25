@@ -15,6 +15,7 @@ import {
 import { fetchSystemReadiness } from '../utils/authApi';
 import { t, tx } from '../i18n';
 import { said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface SystemReadinessModalProps {
   isOpen: boolean;
@@ -63,14 +64,12 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
       : 0;
 
   return (
-    <div
+    <Dialog
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      closeOnBackdrop
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ship-readiness-title"
         className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-modal overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -323,6 +322,6 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

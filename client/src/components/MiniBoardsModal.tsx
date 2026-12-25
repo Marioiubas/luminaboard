@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface TeacherMiniBoardsModalProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
   const miniBoards = Object.values(room.miniBoards).sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
       <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div className="flex items-center gap-3">
@@ -204,7 +205,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 
@@ -388,7 +389,7 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
+    <Dialog onClose={onClose} label={t('My Mini-Board Scratchpad')} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm">
       <div className="flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-modal">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
@@ -554,6 +555,6 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

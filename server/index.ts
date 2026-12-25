@@ -18,7 +18,9 @@ import {
   BoardPage,
   ClusterRequest,
   CopilotRequest,
+  CourseLink,
   CourseProfile,
+  HomeworkAssignment,
   DifficultyLevel,
   ExplainStyle,
   HandoutPageInput,
@@ -153,6 +155,8 @@ import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer, disconnectClientsForRestart, STILL_LOADING } from './wsHandler';
 import { classLearningReport, studySpacePlan } from './learningReport';
+import { closedTo, homeworkToCopy, lessonToCopy } from './lessonCopy';
+import { intelligenceForStudents } from './studentView';
 import { homeworkForStudent, isRoomTeacher, mayManageRoom, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -603,6 +607,10 @@ app.post('/api/ai/listen-analyze', aiRateLimiter, async (req, res) => {
       res.status(404).json({ error: 'Classroom not found.' });
       return;
     }
+    if (!isRoomTeacher(req, code)) {
+      res.status(403).json({ error: 'Only the teacher of this classroom can see this.' });
+      return;
+    }
     const intelligence = await analyzeClassroomAudioAndState({
       room,
       quizResults: roomManager.getAllQuizResults(code),
@@ -795,10 +803,8 @@ app.get('/api/templates', (req, res) => {
 });
 
 app.get('/api/rooms', requireAuthIfEnabled, (req, res) => {
-  res.json({
-    rooms: roomManager.listRoomSummaries(getViewerScope(req)),
-    topConfusingTopics: roomManager.getTopConfusingTopics(8),
-  });
+  const rooms = roomManager.listRoomSummaries(getViewerScope(req));
+  res.json({ rooms, topConfusingTopics: roomManager.getTopConfusingTopics(rooms.map((r) => r.code), 8) });
 });
 
 app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
@@ -832,12 +838,18 @@ app.post('/api/rooms', requireAuthIfEnabled, (req, res) => {
     background?: BoardBackground;
   };
   const authReq = req as RequestWithAuth;
+  // A lesson of a course knows its students' names and takes over its permanent link: only for whoever has the course.
+  const course = typeof courseId === 'string' && courseId ? luminaDb.getCourseById(courseId) : undefined;
+  if (course && !canMutateOwnedResource(course.ownerUserId ?? null, authReq.authUser || null)) {
+    res.status(403).json({ error: 'This course belongs to another teacher.' });
+    return;
+  }
   const { room, teacherToken } = roomManager.createRoom({
     title: typeof title === 'string' ? title.slice(0, 200) : undefined,
     subject: typeof subject === 'string' ? subject.slice(0, 120) : undefined,
     templateId,
-    sessionMode,
-    courseId,
+    sessionMode: SESSION_MODES.includes(sessionMode as SessionMode) ? sessionMode : undefined,
+    courseId: course?.id ?? null,
     locked,
     coDrawEnabled,
     background,
@@ -963,6 +975,10 @@ app.post('/api/rooms/:code/students/same', async (req, res) => {
 });
 
 // Courses & Permanent Tutoring Links
+const SESSION_MODES: SessionMode[] = ['classroom', 'tutoring', 'online'];
+/** A course as its teacher typed it, no longer than a screen can show. */
+const MAX_ROSTER = 300;
+
 function generateCourseCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -991,7 +1007,7 @@ app.post('/api/courses', requireAuthIfEnabled, (req, res) => {
     studentRoster?: string[];
   };
 
-  const name = body.name?.trim();
+  const name = body.name?.trim().slice(0, 160);
   if (!name) {
     res.status(400).json({ error: 'Course name is required.' });
     return;
@@ -1009,7 +1025,13 @@ app.post('/api/courses', requireAuthIfEnabled, (req, res) => {
     existing?.permanentCode ||
     generateCourseCode()
   ).slice(0, 12);
-  if (!existing) {
+  if (existing) {
+    const holder = luminaDb.getCourseByCode(permanentCode);
+    if (holder && holder.id !== existing.id) {
+      res.status(409).json({ error: 'Another course already has this code. Choose a different one.' });
+      return;
+    }
+  } else {
     while (luminaDb.getCourseByCode(permanentCode)) {
       permanentCode = generateCourseCode();
     }
@@ -1020,11 +1042,11 @@ app.post('/api/courses', requireAuthIfEnabled, (req, res) => {
     id: existing?.id || `crs-${crypto.randomUUID().slice(0, 8)}`,
     permanentCode,
     name,
-    subject: body.subject?.trim() || existing?.subject || 'General',
-    mode: body.mode || existing?.mode || 'classroom',
-    description: body.description?.trim() ?? existing?.description ?? '',
+    subject: body.subject?.trim().slice(0, 120) || existing?.subject || 'General',
+    mode: SESSION_MODES.includes(body.mode as SessionMode) ? body.mode! : existing?.mode || 'classroom',
+    description: body.description?.trim().slice(0, 2000) ?? existing?.description ?? '',
     studentRoster: Array.isArray(body.studentRoster)
-      ? body.studentRoster.filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean)
+      ? body.studentRoster.filter((s) => typeof s === 'string').map((s) => s.trim().slice(0, 80)).filter(Boolean).slice(0, MAX_ROSTER)
       : existing?.studentRoster || [],
     activeRoomCode: existing?.activeRoomCode ?? null,
     ownerUserId: ownerId,
@@ -1043,10 +1065,10 @@ app.get('/api/courses/:codeOrId', (req, res) => {
     res.status(404).json({ error: 'Course not found.' });
     return;
   }
-  res.json({
-    course,
-    analytics: roomManager.getCourseAnalytics(course.id),
-  });
+  // Students open this from the course's link: no names of classmates, no teacher's notes, no figures.
+  const { id, name, subject, mode, permanentCode, activeRoomCode } = course;
+  const mine = canMutateOwnedResource(course.ownerUserId ?? null, (req as RequestWithAuth).authUser || null);
+  res.json({ course: { id, name, subject, mode, permanentCode, activeRoomCode, mine } satisfies CourseLink });
 });
 
 app.delete('/api/courses/:id', requireAuthIfEnabled, (req, res) => {
@@ -1799,7 +1821,7 @@ app.post('/api/ai/translate', aiRateLimiter, async (req, res) => {
     const original = room.language ?? 'en';
     const language: SupportedLanguage = body.language && Object.hasOwn(LANGUAGE_LABELS, body.language) ? body.language : original;
     const intelligence = await translateClassroomIntelligence({
-      intelligence: room.intelligence,
+      intelligence: isRoomTeacher(req, code) ? room.intelligence : intelligenceForStudents(room.intelligence),
       language,
       original,
       provider: body.provider,
@@ -1819,17 +1841,19 @@ app.post('/api/ai/translate', aiRateLimiter, async (req, res) => {
 });
 
 // Student Self-Study Lab (StudySpace) Endpoints
+const CLOSED_CLASS = 'This class is closed. Join it first, and once your teacher lets you in you can take the lesson with you.';
+
 function mergeLessonIntoStudySpace(
   space: StudySpace,
   room: RoomState,
+  homeworks: HomeworkAssignment[],
   opts: { includeSlides?: boolean; includeExercises?: boolean } = {}
 ): {
   addedSlides: number;
   addedGaps: number;
   addedExercises: number;
 } {
-  const existingHomeworks = luminaDb.listHomeworkByRoomsOrCourse([room.code], room.courseId);
-  const bundle = extractLessonBundleForStudy(room, existingHomeworks);
+  const bundle = extractLessonBundleForStudy(room, homeworks);
 
   if (!space.linkedRoomCodes.includes(room.code)) {
     space.linkedRoomCodes.push(room.code);
@@ -1839,6 +1863,10 @@ function mergeLessonIntoStudySpace(
   }
 
   let addedSlides = 0;
+  // Taken a second time, a lesson brings only the slides that are new or have changed since.
+  const drawn = (p: BoardPage) => JSON.stringify([p.title, p.elements.map((e) => ({ ...e, id: '' }))]);
+  const have = new Set(space.pages.map(drawn));
+  bundle.clonedPages = bundle.clonedPages.filter((p) => !have.has(drawn(p)));
   if (opts.includeSlides !== false && bundle.clonedPages.length > 0) {
     // Drop untouched starter blank page if this is the first lesson slide import
     const isSingleUntouchedBlank =
@@ -1921,6 +1949,8 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
     studentName?: string;
     background?: BoardBackground;
     importRoomCode?: string;
+    /** The student's own code: what they handed in, they may take with them. */
+    studentKey?: unknown;
     courseId?: string | null;
     lesson?: unknown;
     extraNote?: {
@@ -1940,7 +1970,12 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
   };
 
   const importCode = body.importRoomCode?.trim().toUpperCase();
-  const sourceRoom = importCode ? roomManager.getRoom(importCode) : undefined;
+  const source = importCode ? roomManager.getRoom(importCode) : undefined;
+  if (source && closedTo(req, source, body.studentKey)) {
+    res.status(403).json({ error: CLOSED_CLASS });
+    return;
+  }
+  const sourceRoom = source && lessonToCopy(req, source, body.studentKey).room;
 
   const space: StudySpace = {
     lesson: sanitizeLessonChapter(body.lesson) ?? sourceRoom?.lesson ?? null,
@@ -1966,7 +2001,8 @@ app.post('/api/study-spaces', requireAuthIfEnabled, (req, res) => {
   };
 
   if (sourceRoom) {
-    mergeLessonIntoStudySpace(space, sourceRoom, { includeSlides: true, includeExercises: true });
+    const homeworks = homeworkToCopy(req, luminaDb.listHomeworkByRoomsOrCourse([sourceRoom.code], sourceRoom.courseId), body.studentKey);
+    mergeLessonIntoStudySpace(space, sourceRoom, homeworks, { includeSlides: true, includeExercises: true });
   }
 
   if (body.extraNote) {
@@ -2072,6 +2108,7 @@ app.post('/api/study-spaces/:id/import-lesson', requireAuthIfEnabled, (req, res)
     roomCode?: string;
     includeSlides?: boolean;
     includeExercises?: boolean;
+    studentKey?: unknown;
   };
   const code = body.roomCode?.trim().toUpperCase();
   if (!code) {
@@ -2084,12 +2121,18 @@ app.post('/api/study-spaces/:id/import-lesson', requireAuthIfEnabled, (req, res)
     return;
   }
 
-  const importedSummary = mergeLessonIntoStudySpace(space, room, {
+  if (closedTo(req, room, body.studentKey)) {
+    res.status(403).json({ error: CLOSED_CLASS });
+    return;
+  }
+  const copy = lessonToCopy(req, room, body.studentKey);
+  const homeworks = homeworkToCopy(req, luminaDb.listHomeworkByRoomsOrCourse([room.code], room.courseId), body.studentKey);
+  const importedSummary = mergeLessonIntoStudySpace(space, copy.room, homeworks, {
     includeSlides: body.includeSlides,
     includeExercises: body.includeExercises,
   });
   luminaDb.saveStudySpace(space, auth.ownerUserId);
-  res.json({ studySpace: space, importedSummary });
+  res.json({ studySpace: space, importedSummary: { ...importedSummary, waiting: body.includeExercises === false ? 0 : copy.waiting } });
 });
 
 app.post('/api/study-spaces/:id/pull-exercises', requireAuthIfEnabled, (req, res) => {
@@ -2097,7 +2140,7 @@ app.post('/api/study-spaces/:id/pull-exercises', requireAuthIfEnabled, (req, res
   if (!auth) return;
   const space = auth.space;
   const scope = getViewerScope(req);
-  const body = (req.body || {}) as { roomCode?: string; courseId?: string };
+  const body = (req.body || {}) as { roomCode?: string; courseId?: string; studentKey?: unknown };
   const targetCourseId = body.courseId?.trim() || space.linkedCourseId;
   const targetCodes = new Set(space.linkedRoomCodes);
   if (body.roomCode?.trim()) {
@@ -2114,14 +2157,15 @@ app.post('/api/study-spaces/:id/pull-exercises', requireAuthIfEnabled, (req, res
   }
 
   const matchingRooms: RoomState[] = [];
+  let waiting = 0;
   for (const code of targetCodes) {
     const rm = roomManager.getRoom(code);
-    if (rm) matchingRooms.push(rm);
+    if (!rm || closedTo(req, rm, body.studentKey)) continue;
+    const copy = lessonToCopy(req, rm, body.studentKey);
+    matchingRooms.push(copy.room);
+    waiting += copy.waiting;
   }
-  const homeworks = luminaDb.listHomeworkByRoomsOrCourse(
-    Array.from(targetCodes),
-    targetCourseId
-  );
+  const homeworks = homeworkToCopy(req, luminaDb.listHomeworkByRoomsOrCourse(Array.from(targetCodes), targetCourseId), body.studentKey);
 
   const existingLabels = new Set(space.assessments.map((a) => a.sourceLabel));
   const pulled = pullCourseAndLessonExercises(matchingRooms, homeworks, existingLabels);
@@ -2161,7 +2205,7 @@ app.post('/api/study-spaces/:id/pull-exercises', requireAuthIfEnabled, (req, res
     space.assessments.unshift(...pulled);
     luminaDb.saveStudySpace(space, auth.ownerUserId);
   }
-  res.json({ studySpace: space, addedCount: pulled.length });
+  res.json({ studySpace: space, addedCount: pulled.length, waiting });
 });
 
 app.post('/api/study-spaces/:id/generate-assessment', requireAuthIfEnabled, aiRateLimiter, async (req, res) => {

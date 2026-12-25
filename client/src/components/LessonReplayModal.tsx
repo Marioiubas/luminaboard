@@ -3,6 +3,7 @@ import { Film, Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import type { TimelineSnapshot, TranscriptSegment } from '@shared/types';
 import { buildReplay, frameAt, replayClock } from '@shared/learning/replay';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface LessonReplayModalProps {
   title: string;
@@ -67,7 +68,7 @@ export const LessonReplayModal: React.FC<LessonReplayModalProps> = ({ title, sna
   };
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-label={t('Lesson replay')}>
+    <Dialog onClose={onClose} className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/60 p-4" label={t('Lesson replay')}>
       <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" data-testid="lesson-replay">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
           <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-slate-900">
@@ -166,6 +167,6 @@ export const LessonReplayModal: React.FC<LessonReplayModalProps> = ({ title, sna
           </>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -205,4 +205,3 @@ class was back in about 10 s, with everything that had been confirmed); an accou
 - The limits on requests per minute are counted by each server on its own, so with three servers they are up to three times as wide.
 - Course and progress pages read other servers' classrooms as last saved, a few seconds old.
 - What a classroom keeps only in memory starts again when another server takes it, as after a restart.
-- If two servers count the same topic in the same half second, one count can be lost. It is only a statistic.

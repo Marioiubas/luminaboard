@@ -3,6 +3,7 @@ import { AIProviderMode, AIProviderStatus, AISettings } from '@shared/types';
 import { CheckCircle2, Cpu, KeyRound, Loader2, ShieldCheck, X, XCircle } from 'lucide-react';
 import { useDemoAllowed } from '../utils/serverFlags';
 import { t } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface AISettingsModalProps {
   settings: AISettings;
@@ -78,7 +79,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-4">
       <div className="w-full max-w-2xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2.5">
@@ -92,7 +93,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
               </p>
             </div>
           </div>
-          <button
+          <button aria-label={t('Close')}
             type="button"
             onClick={onClose}
             className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-800"
@@ -120,7 +121,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                   }`}
                 >
                   <div className="text-xs font-bold text-slate-900">{p.name}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{p.desc}</div>
+                  <div className="text-[11px] text-slate-600 mt-0.5">{p.desc}</div>
                 </button>
               ))}
             </div>
@@ -144,7 +145,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   {t('API Key (stored locally in your browser)')}
                 </label>
-                <input
+                <input aria-label={t('API Key (stored locally in your browser)')}
                   type="password"
                   value={draft.geminiKey}
                   onChange={(e) => setDraft({ ...draft, geminiKey: e.target.value })}
@@ -154,7 +155,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('Model')}</label>
-                <input
+                <input aria-label={t('Model')}
                   type="text"
                   value={draft.geminiModel}
                   onChange={(e) => setDraft({ ...draft, geminiModel: e.target.value })}
@@ -222,7 +223,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   {t('API Key (stored locally in your browser)')}
                 </label>
-                <input
+                <input aria-label={t('API Key (stored locally in your browser)')}
                   type="password"
                   value={draft.anthropicKey}
                   onChange={(e) => setDraft({ ...draft, anthropicKey: e.target.value })}
@@ -232,7 +233,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('Model')}</label>
-                <input
+                <input aria-label={t('Model')}
                   type="text"
                   value={draft.anthropicModel}
                   onChange={(e) => setDraft({ ...draft, anthropicModel: e.target.value })}
@@ -322,6 +323,6 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

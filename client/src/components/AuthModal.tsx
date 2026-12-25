@@ -199,7 +199,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={t('e.g. Dr. Elena Vance')}
+                    aria-label={t('Full Name')}
+                  placeholder={t('e.g. Dr. Elena Vance')}
                     className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
                   />
                 </div>
@@ -217,7 +218,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 autoFocus
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@school.edu"
+                aria-label={t('Email')}
+                  placeholder="you@school.edu"
                 className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
               />
             </div>
@@ -235,7 +237,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 minLength={mode === 'register' ? 8 : 1}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                aria-label={t('Password')}
+                  placeholder="••••••••"
                 className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/15"
               />
             </div>

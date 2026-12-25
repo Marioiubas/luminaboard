@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { t as tr, tx } from '../i18n';
 import { notOk, said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 interface PublicRecapPageProps {
   recapId: string;
@@ -299,9 +300,11 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
 
       {/* Snapshot Zoom Lightbox */}
       {zoomIndex !== null && recap.snapshotThumbnails[zoomIndex] && (
-        <div
+        <Dialog
+          onClose={() => setZoomIndex(null)}
+          label={tr('Board snapshot')}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm print:hidden"
-          onClick={() => setZoomIndex(null)}
+          closeOnBackdrop
         >
           <div
             className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-modal"
@@ -354,7 +357,7 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
               />
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

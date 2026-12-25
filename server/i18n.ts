@@ -234,6 +234,10 @@ const EL_EXACT: Record<string, string> = {
   'Course name is required.': 'Γράψτε το όνομα του τμήματος.',
   'Not authorized to modify this course.': 'Δεν έχετε δικαίωμα να αλλάξετε αυτό το τμήμα.',
   'Course not found.': 'Το τμήμα δεν βρέθηκε.',
+  'This course belongs to another teacher.': 'Αυτό το τμήμα ανήκει σε άλλον εκπαιδευτικό.',
+  'Another course already has this code. Choose a different one.': 'Ένα άλλο τμήμα έχει ήδη αυτόν τον κωδικό. Διαλέξτε διαφορετικό.',
+  'This class is closed. Join it first, and once your teacher lets you in you can take the lesson with you.':
+    'Αυτή η τάξη είναι κλειστή. Μπες πρώτα στην τάξη και, όταν σε δεχτεί ο εκπαιδευτικός, θα μπορείς να πάρεις το μάθημα μαζί σου.',
   'Not authorized to delete this course.': 'Δεν έχετε δικαίωμα να διαγράψετε αυτό το τμήμα.',
   'URL is required.': 'Χρειάζεται διεύθυνση (URL).',
   'Source title and extracted text are required.': 'Χρειάζονται τίτλος και κείμενο της πηγής.',

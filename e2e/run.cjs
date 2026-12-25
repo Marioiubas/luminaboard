@@ -68,6 +68,8 @@ const SCRIPTS = {
   learning: { seconds: 10 },
   school: { seconds: 11 },
   security: { seconds: 2 },
+  'class-privacy': { seconds: 6, own: true },
+  phone: { seconds: 45, own: true },
   'bad-input': { seconds: 15, own: true },
   identity: { seconds: 20 },
 };

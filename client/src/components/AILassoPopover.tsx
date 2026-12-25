@@ -101,7 +101,7 @@ export const AILassoPopover: React.FC<AILassoPopoverProps> = ({
             <p className="text-[10px] font-medium text-indigo-600">{activeProviderLabel}</p>
           </div>
         </div>
-        <button
+        <button aria-label={t('Close')}
           type="button"
           onClick={onClose}
           className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"

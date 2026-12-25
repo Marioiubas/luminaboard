@@ -530,8 +530,27 @@ class RoomManager {
     return luminaDb.listRoomSummaries(scope);
   }
 
-  getTopConfusingTopics(limit = 8): TopicAnalyticsRecord[] {
-    return luminaDb.getTopConfusingTopics(limit);
+  /** What the students of these classes marked as hard, across their lessons. */
+  getTopConfusingTopics(codes: string[], limit = 8): TopicAnalyticsRecord[] {
+    const topics = new Map<string, TopicAnalyticsRecord>();
+    for (const code of codes) {
+      const seen = new Set<string>();
+      for (const pin of this.getRoom(code)?.confusionPins ?? []) {
+        const topic = (pin.topic || '').trim();
+        if (!topic) continue;
+        const t = topics.get(topic) ?? { topic, confusionTotal: 0, resolvedTotal: 0, sessionsSeen: 0, lastMisconception: '', updatedAt: 0 };
+        t.confusionTotal += 1;
+        if (pin.resolved) t.resolvedTotal += 1;
+        if (!seen.has(topic)) t.sessionsSeen += 1;
+        seen.add(topic);
+        if (pin.createdAt >= t.updatedAt) {
+          t.updatedAt = pin.createdAt;
+          t.lastMisconception = pin.note || t.lastMisconception;
+        }
+        topics.set(topic, t);
+      }
+    }
+    return [...topics.values()].sort((a, b) => b.confusionTotal - a.confusionTotal || b.updatedAt - a.updatedAt).slice(0, limit);
   }
 
   getInternalRoom(code: string): InternalRoom | undefined {
@@ -1066,7 +1085,6 @@ class RoomManager {
       resolved: false,
     };
     room.confusionPins.push(pin);
-    luminaDb.recordTopicConfusion(resolvedTopic, 1, 0, note?.trim() || '');
     this.scheduleSave(code);
     return room.confusionPins;
   }
@@ -1095,7 +1113,6 @@ class RoomManager {
       if (byId || byDist || resolveAllOnPage) {
         resolvedCount += 1;
         if (pin.note) resolvedNotes.push(pin.note);
-        luminaDb.recordTopicConfusion(pin.topic || room.subject, 0, 1, '');
         return { ...pin, resolved: true, resolvedAt: now };
       }
       return pin;
@@ -1183,9 +1200,6 @@ class RoomManager {
       ...next,
       studentClarifications: mergedClarifications.slice(0, 12),
     };
-    for (const tc of next.topicConfusion) {
-      luminaDb.recordTopicConfusion(tc.topic, 0, 0, tc.topMisconception);
-    }
     this.scheduleSave(code);
     return room.intelligence;
   }

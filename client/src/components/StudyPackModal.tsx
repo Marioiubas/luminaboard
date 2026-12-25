@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { t as tr, tn, tx } from '../i18n';
+import { Dialog } from './Dialog';
 
 interface StudyPackModalProps {
   room: RoomState;
@@ -70,7 +71,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
   const exportData = { room, personalNotes, personalFreeformText };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6">
+    <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6">
       <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50">
@@ -116,7 +117,7 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
               <Printer className="w-4 h-4" />
               {tr('Print / Save PDF')}
             </button>
-            <button
+            <button aria-label={tr('Close')}
               type="button"
               onClick={onClose}
               className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-800"
@@ -422,6 +423,6 @@ export const StudyPackModal: React.FC<StudyPackModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

@@ -36,6 +36,9 @@ export type BoardTool =
 
 export type SessionMode = 'classroom' | 'tutoring' | 'online';
 
+/** What anyone with a course's permanent link may know of it: enough to join its class. */
+export type CourseLink = Pick<CourseProfile, 'id' | 'name' | 'subject' | 'mode' | 'permanentCode' | 'activeRoomCode'> & { mine: boolean };
+
 export type GradeLevel = 'middle' | 'high_ap' | 'university' | 'all';
 
 export type SupportedLanguage = 'en' | 'el' | 'es' | 'fr' | 'de' | 'ar' | 'zh' | 'hi';

@@ -15,6 +15,7 @@ import {
 import { splitOptions } from '@shared/optionList';
 import { t } from '../i18n';
 import { notOk, said } from '../utils/said';
+import { Dialog } from './Dialog';
 
 function sourceLabel(kind: QuestionBankItem['sourceKind']): string {
   if (kind === 'poll') return t('From a poll');
@@ -227,14 +228,12 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
   };
 
   return (
-    <div
+    <Dialog
+      onClose={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      closeOnBackdrop
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="question-bank-title"
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-modal"
       >
@@ -283,7 +282,7 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           {banner && (
             <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
               <span>{banner}</span>
-              <button type="button" onClick={() => setBanner(null)}>
+              <button aria-label={t('Close')} type="button" onClick={() => setBanner(null)}>
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -464,6 +463,6 @@ export const QuestionBankModal: React.FC<QuestionBankModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

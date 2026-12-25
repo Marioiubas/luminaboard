@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { t, tx } from '../i18n';
+import { teacherHeaders } from '../utils/aiSettingsStorage';
 import { notOk, said } from '../utils/said';
 
 interface AIListenerPanelProps {
@@ -155,7 +156,7 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
     try {
       const res = await fetch('/api/ai/listen-analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: teacherHeaders(roomCode, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           roomCode,
           provider: aiSettings?.provider,
