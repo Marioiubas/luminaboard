@@ -54,7 +54,7 @@ test('an answer of the database that is lost on the way changes nothing', { skip
   let lose = 0;
   const flaky: Direct = async (sql, params) => {
     const rows = await db!.ask(sql, params);
-    if (/^(?:INSERT|UPDATE)/.test(sql) && lose-- > 0) throw Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' });
+    if (/^(?:INSERT|UPDATE|SELECT lumina\.add)/.test(sql) && lose-- > 0) throw Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' });
     return rows as never;
   };
   const store = exams(new CloudTables(flaky));
@@ -110,6 +110,16 @@ test('a classroom has a limit, for papers and for group work apart', { skip }, a
   assert.equal(await t.addPaper({ ...row, id: 'l3', auto: true }, 1), true);
   assert.equal(await t.addPaper({ ...row, id: 'l4', auto: true }, 1), false);
   assert.equal((await t.papers(['LIMIT'])).length, 2);
+});
+
+test('the limit holds when two servers add at the same moment', { skip }, async () => {
+  const [a, b] = [db!.server(), db!.server()];
+  const row = await give(exams(a), 'RUSH');
+  await b.papers(['RUSH']);
+  const added = await Promise.all(Array.from({ length: 24 }, (_, i) => (i % 2 ? a : b).addPaper({ ...row, id: `rush-${i}` }, 5)));
+  assert.equal(added.filter(Boolean).length, 4);
+  assert.equal((await a.papers(['RUSH'])).length, 5);
+  assert.equal(await a.addPaper(row, 5), true, 'the same paper sent once more is there');
 });
 
 test('papers of this server’s own file move whole, once, and leave nothing behind', { skip }, async () => {

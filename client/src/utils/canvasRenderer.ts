@@ -904,5 +904,7 @@ export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect
           )
       )
     : texts;
-  return matching.map((t) => t.text).join('\n');
+  // As it is read, from the top, and not in the order in which it was written.
+  const row = (t: { y: number }) => Math.round(t.y / 24);
+  return [...matching].sort((a, b) => row(a) - row(b) || a.x - b.x).map((t) => t.text).join('\n');
 }

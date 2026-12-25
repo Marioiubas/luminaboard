@@ -87,13 +87,15 @@ export const Study: React.FC<{ subjectId: string; sectionRef: string; /** It wen
     keepStudy({ subjectId, ref: sectionRef, at: Date.now(), right: r.value.right, ...(end ? { end: true as const } : {}) });
     if (end) setOver(true);
   };
+  const leaving = useRef<AbortController | null>(null);
+  useEffect(() => { const c = (leaving.current = new AbortController()); return () => c.abort(); }, []);
   const talk = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = ask.trim(), asked = token.current;
     if (!text) return;
     setBusy('talk');
     setTalkError(null);
-    const r = await api<{ reply: string }>('/api/tutor/talk', { token: asked, answers, said, ask: text, ...(room ? { room } : {}) });
+    const r = await api<{ reply: string }>('/api/tutor/talk', { token: asked, answers, said, ask: text, ...(room ? { room } : {}) }, {}, 'POST', leaving.current?.signal);
     setBusy(null);
     if (!r.ok) return setTalkError(r.error);
     setAsk('');

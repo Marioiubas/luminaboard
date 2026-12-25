@@ -81,7 +81,7 @@ import { studentCodeHere } from '../utils/studentProfiles';
 import { t as tr, tn, tx } from '../i18n';
 import { StudyPlanPanel } from './StudyPlanPanel';
 import { notOk, said } from '../utils/said';
-import { CheckedByApp } from './lab/stepLines';
+import { StepGrades } from './lab/StepGrades';
 
 interface StudentStudyLabViewProps {
   studySpaceId: string;
@@ -1432,7 +1432,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                     <span>{tr('Explanation Style')}</span>
                     <button
                       type="button"
-                      disabled={gradingSteps}
+                      data-grade-steps disabled={gradingSteps}
                       onClick={() => void handleGradeSteps()}
                       className="inline-flex h-6 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 text-[10px] font-bold normal-case tracking-normal text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
                       title={tr('Analyze derivation steps currently drawn or typed on this slide')}
@@ -1471,76 +1471,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                 </div>
 
                 {stepGradeResult && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2 max-h-56 overflow-y-auto custom-scrollbar">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                          <span>{tr('Step-by-Step Audit')}</span>
-                          <span
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase ${
-                              stepGradeResult.overallStatus === 'correct'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : stepGradeResult.overallStatus === 'needs_fix'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {stepGradeResult.firstDivergenceStep
-                              ? tr('Check Step {firstDivergenceStep}', { firstDivergenceStep: stepGradeResult.firstDivergenceStep })
-                              : stepGradeResult.overallStatus === 'needs_fix' ? tr('Needs a fix') : tr('Not finished')}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-slate-700 leading-snug">
-                          {renderRichMathText(stepGradeResult.summary)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setStepGradeResult(null)}
-                        aria-label={tr('Close step audit')}
-                        className="text-slate-400 hover:text-slate-700"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {stepGradeResult.steps.map((st) => (
-                        <div
-                          key={st.stepNumber}
-                          className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                            st.status === 'correct'
-                              ? 'border-emerald-200 bg-white'
-                              : st.status === 'warning'
-                              ? 'border-amber-200 bg-amber-50/70'
-                              : 'border-rose-200 bg-rose-50/70'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1 font-semibold text-slate-900">
-                            <span className="truncate">
-                              {tr('Step')}{' '}{st.stepNumber}: {st.studentWork}
-                            </span>
-                            <span
-                              className={`shrink-0 text-[10px] uppercase ${
-                                st.status === 'correct'
-                                  ? 'text-emerald-700'
-                                  : st.status === 'warning'
-                                  ? 'text-amber-800'
-                                  : 'text-rose-700'
-                              }`}
-                            >
-                              {st.status === 'correct' ? tr('OK') : st.status === 'warning' ? tr('Careful') : tr('Mistake')}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 text-slate-600 leading-snug">
-                            {renderRichMathText(st.feedback)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {stepGradeResult.firstDivergenceStep !== null && <CheckedByApp />}
-
+                  <StepGrades result={stepGradeResult} onClose={() => setStepGradeResult(null)}>
                     <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
                       <button
                         type="button"
@@ -1593,7 +1524,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
                         {renderRichMathText(stepGradeResult.nextHint)}
                       </div>
                     )}
-                  </div>
+                  </StepGrades>
                 )}
 
                 {/* Chat Transcript */}

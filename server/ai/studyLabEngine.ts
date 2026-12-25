@@ -1,4 +1,4 @@
-import { gradeWithoutAI, withProof } from './stepProof';
+import { gradeSteps, gradeWithoutAI } from './stepProof';
 import crypto from 'node:crypto';
 import { readChoices, readPrompt } from './quizItems';
 import { answerKeywords, normalizeForMatch } from '../../shared/textGrading';
@@ -17,7 +17,6 @@ import {
   NotesArtifact,
   QuizArtifact,
   RoomState,
-  StepGradeItem,
   StepGradeResult,
   StudyAssessment,
   StudyAssessmentAttempt,
@@ -1212,10 +1211,8 @@ export async function gradeHandwrittenSteps(params: {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const studentWorkText = [params.extractedText?.trim(), ...slideTextLines]
-    .filter(Boolean)
-    .join('\n')
-    .trim();
+  // What the page sent is the text of the board, or of the part that was chosen. Both together would show each step twice.
+  const studentWorkText = params.extractedText?.trim() || slideTextLines.join('\n');
 
   const systemPrompt = `You are LuminaBoard's Step-by-Step Handwritten Solution Auditor for a student studying ${space.subject}.
 Examine the student's whiteboard work (handwritten snapshot and/or extracted text) against their imported lesson notes.
@@ -1228,7 +1225,7 @@ Return ONLY valid JSON:
   "steps": [
     {
       "stepNumber": 1,
-      "studentWork": "concise transcript of step",
+      "studentWork": "the step exactly as the student wrote it, mistakes included: never put anything right here",
       "status": "correct" | "warning" | "error",
       "feedback": "specific feedback referencing lesson formulas/notes",
       "hint": "gentle fix hint, or empty"
@@ -1259,44 +1256,18 @@ ${contextText}`;
     });
 
     if (aiOut && Array.isArray(aiOut.raw.steps)) {
-      const steps: StepGradeItem[] = (aiOut.raw.steps as Array<Record<string, unknown>>)
-        .map((st, idx): StepGradeItem => ({
-          stepNumber: Number(st.stepNumber || idx + 1),
-          studentWork: String(st.studentWork || `${ownWords('Step')} ${idx + 1}`).trim(),
-          status:
-            st.status === 'error'
-              ? 'error'
-              : st.status === 'warning'
-              ? 'warning'
-              : 'correct',
-          feedback: String(st.feedback || ''),
-          hint: st.hint ? String(st.hint) : undefined,
-        }))
-        .slice(0, 10);
-
-      if (steps.length > 0) {
-        const div =
-          typeof aiOut.raw.firstDivergenceStep === 'number' && aiOut.raw.firstDivergenceStep > 0
-            ? aiOut.raw.firstDivergenceStep
-            : steps.find((s) => s.status === 'error')?.stepNumber ?? null;
-        return withProof({
-          summary: String(
-            aiOut.raw.summary || ownWords('Lumina read your steps. Look at each one below.')
-          ),
-          firstDivergenceStep: div,
-          overallStatus:
-            aiOut.raw.overallStatus === 'correct' || aiOut.raw.overallStatus === 'incomplete'
-              ? aiOut.raw.overallStatus
-              : div !== null
-              ? 'needs_fix'
-              : 'correct',
-          steps,
-          nextHint: String(
-            aiOut.raw.nextHint || ownWords('Check the signs and the units in each step.')
-          ),
-          detectedGapTopic: aiOut.raw.detectedGapTopic
-            ? String(aiOut.raw.detectedGapTopic)
-            : undefined,
+      const all = (aiOut.raw.steps as Array<Record<string, unknown>>).filter((s) => typeof s?.studentWork === 'string' && s.studentWork.trim());
+      if (all.length) {
+        return gradeSteps({
+          steps: all.slice(0, 20).map((s) => ({
+            text: String(s.studentWork).trim(),
+            says: s.status === 'correct' || s.status === 'warning' || s.status === 'error' ? s.status : null,
+            feedback: typeof s.feedback === 'string' ? s.feedback : '',
+            hint: typeof s.hint === 'string' && s.hint.trim() ? s.hint : undefined,
+          })),
+          finished: aiOut.raw.overallStatus !== 'incomplete' && all.length <= 20,
+          nextHint: typeof aiOut.raw.nextHint === 'string' ? aiOut.raw.nextHint : undefined,
+          gap: typeof aiOut.raw.detectedGapTopic === 'string' && aiOut.raw.detectedGapTopic.trim() ? aiOut.raw.detectedGapTopic : undefined,
           providerUsed: aiOut.providerUsed,
         }, language);
       }

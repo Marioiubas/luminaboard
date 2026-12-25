@@ -13,6 +13,7 @@ import { leaks, namesOption, quotesSolution } from '../exam/leaks';
 import type { Key } from '../exam/kit';
 import type { ExamPaperMade } from '../exam/paper';
 import { libraryForAI } from '../library';
+import { combineSignals, withAbortSignal } from './abortScope';
 import { GarbledReplyError } from './jsonHelper';
 import { fields, text, type JsonSchema } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -101,7 +102,7 @@ const model = () => process.env.TUTOR_ANTHROPIC_MODEL?.trim() || undefined;
 const orGarbled = <T>(asked: Promise<T>): Promise<T | GarbledReplyError> => asked.catch((err: unknown) => { if (err instanceof GarbledReplyError) return err; throw err; });
 
 /** Whether a reply settles a statement, rightly or wrongly, or points to an option; and with which words. */
-async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open' | 'told' | 'unread'; words?: string; by?: string }> {
+async function heard(reply: string, paper: ExamPaperMade, left: () => number): Promise<{ what: 'open' | 'told' | 'unread'; words?: string; by?: string }> {
   const list: string[] = [], ids: string[] = [], about: string[] = [], form: Record<string, JsonSchema> = {};
   let s = 0, n = 0;
   for (const i of paper.view.questions[0].items) {
@@ -109,7 +110,7 @@ async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open
     if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); form[`Q${n}`] = fields({ words: text(), says: text([...LETTERS.slice(0, i.options?.length ?? 0), 'open']) }); about.push(`the question «${i.ask}»`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
   }
   if (!ids.length) return { what: 'open' };
-  const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, schema: fields(form), maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() }));
+  const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, schema: fields(form), maxTokens: 1000, fast: true, timeoutMs: Math.min(12_000, left()), anthropicModel: model() }));
   if (ai instanceof GarbledReplyError) return { what: 'unread' };
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
   if (said.some((x) => !x)) return { what: 'unread' };
@@ -153,7 +154,36 @@ const STATE: Record<ItemMark['state'], string> = { right: 'right', part: 'partly
 const NOT_SHOWN = 'YOUR LAST REPLY GAVE THE ANSWER AWAY, SETTLED A STATEMENT OR MISLED THE STUDENT, AND WAS NOT SHOWN. Reply again without any result: state nothing about this case, only name the idea and ask one question.';
 const SETTLED = 'A reader who saw only your words could settle this from them, so leave them out, and their opposite too:';
 
-export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers; marks: ItemMark[] | null; done: boolean; said: Said[]; ask: string; passages: LibraryHit[] }): Promise<{ reply: string | null } | null> {
+interface Talk { paper: ExamPaperMade; answers: ExamAnswers; marks: ItemMark[] | null; done: boolean; said: Said[]; ask: string; passages: LibraryHit[] }
+type Reply = { reply: string | null } | null;
+/** The longest a student waits, whatever happens on the way: every try, every reading and every second connection fit in it. */
+export const TALK_MS = 25_000;
+
+/** `gone`: the student has left the page, so nobody waits for the rest. */
+export async function tutorTalk(o: Talk, gone?: AbortSignal, ms = TALK_MS): Promise<Reply> {
+  const end = new AbortController(), until = Date.now() + ms;
+  const timer = setTimeout(() => end.abort(new DOMException('The tutor took too long.', 'TimeoutError')), ms);
+  const stop = combineSignals(gone, end.signal)!;
+  const now: { spare: string | null; told: boolean } = { spare: null, told: false };
+  try {
+    stop.throwIfAborted();
+    // The calls listen to the signal. If one does not, the student still gets an answer in time.
+    return await withAbortSignal(stop, () => Promise.race([
+      talk(o, now, () => Math.max(1, until - Date.now()), ms),
+      new Promise<never>((_, no) => stop.addEventListener('abort', () => no(stop.reason), { once: true })),
+    ]));
+  } catch (err) {
+    if (gone?.aborted) throw gone.reason;
+    if (!end.signal.aborted) throw err;
+    // What was read and found good is kept; what gave the answer away is not shown, late or not.
+    if (now.spare || now.told) return { reply: now.spare };
+    throw end.signal.reason;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function talk(o: Talk, now: { spare: string | null; told: boolean }, left: () => number, ms: number): Promise<Reply> {
   const { paper, answers, marks, done } = o;
   const q = paper.view.questions[0];
   // Only a question of one Σωστό or Λάθος: there the choice of the statement is an answer.
@@ -184,12 +214,11 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
   ].filter(Boolean).join('\n\n');
   let note = '', spare: string | null = null;
   const told: string[] = [], by: string[] = [];
-  const began = Date.now();
   const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' }
-    : lettersNamed(reply, list).some((n) => !turn.includes(n)) ? { what: 'told', by: 'which', words: `- which statements to look at again: speak only about ${theirs}` } : leaks(reply, paper, answers) ? { what: 'told', by: 'answer' } : quotesSolution(reply, paper) ? { what: 'told', by: 'quote' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', by: 'option', words: '- the right option, by a word that only it has' } : heard(reply, paper);
+    : lettersNamed(reply, list).some((n) => !turn.includes(n)) ? { what: 'told', by: 'which', words: `- which statements to look at again: speak only about ${theirs}` } : leaks(reply, paper, answers) ? { what: 'told', by: 'answer' } : quotesSolution(reply, paper) ? { what: 'told', by: 'quote' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', by: 'option', words: '- the right option, by a word that only it has' } : heard(reply, paper, left);
   // Another try only while the student has not waited long.
-  for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
-    const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
+  for (let i = 0; i < 3 && left() > ms * 0.4; i += 1) {
+    const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: left(), anthropicModel: model() }));
     if (!ai) return null;
     // Plain Greek words instead of JSON are the reply itself, and are read like any other.
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
@@ -197,21 +226,21 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     const reply = typeof words === 'string' ? words.trim().replace(/\s*["”“]\s*\}$/, '').slice(0, 1800) : '';
     if (!reply) continue;
     const { what, words: settled, by: check } = await judge(reply);
-    if (what === 'told') told.push(reply);
+    if (what === 'told') { told.push(reply); now.told = true; }
     if (what !== 'open') by.push(check ?? what);
     if (what !== 'open') { note = what !== 'told' ? '' : settled ? `${NOT_SHOWN}\n${SETTLED}\n${settled}` : NOT_SHOWN; continue; }
     const wrong = slips(reply, user());
     if (!wrong.length || spare) return { reply };
-    spare = reply;
+    spare = now.spare = reply;
     note = `YOUR LAST REPLY WAS: ${reply}\n\nSay the same again, with this put right: ${wrong.join(' ')}`;
   }
   if (!spare && !told.length) throw new GarbledReplyError('No reply of the tutor could be read.');
   // Better one good question than a refusal; one more reading at the most.
   const asked = spare ? null : told.reverse().map(onlyAsked).find((x) => x && !slips(x, user()).length);
   // A lost connection here changes nothing: the student hears that the reply was stopped.
-  const left = asked ? await judge(asked).catch(() => null) : null;
-  if (asked && left?.what === 'open') return { reply: asked };
+  const after = asked ? await judge(asked).catch(() => null) : null;
+  if (asked && after?.what === 'open') return { reply: asked };
   // Which check stopped it, for whoever runs the site. Never what was said: nothing about a student is kept.
-  if (!spare) console.info(`[tutor] stopped by ${by.join(', ')}; its question: ${asked ? left?.by ?? left?.what ?? 'no connection' : told.some((x) => sentences(x).some((y) => y.endsWith(';'))) ? 'does not stand alone' : 'none'}`);
+  if (!spare) console.info(`[tutor] stopped by ${by.join(', ')}; its question: ${asked ? after?.by ?? after?.what ?? 'no connection' : told.some((x) => sentences(x).some((y) => y.endsWith(';'))) ? 'does not stand alone' : 'none'}`);
   return { reply: spare };
 }

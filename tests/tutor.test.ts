@@ -10,7 +10,7 @@ import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { Allowed } from '../server/exam/allowed';
 import { leaks, namesOption, quotesSolution } from '../server/exam/leaks';
 import { GarbledReplyError } from '../server/ai/jsonHelper';
-import { lettersNamed, onlyAsked, slips, turnTo } from '../server/ai/tutorTalk';
+import { lettersNamed, onlyAsked, slips, turnTo, tutorTalk } from '../server/ai/tutorTalk';
 import { EXAM_BANKS, alike, examSections, hasSteps, makePaper, makeStep, markPaper, type ExamPaperMade } from '../server/exam/paper';
 import { sealPaper, unseal } from '../server/exam/sealed';
 import { hintOf, tutorRoutes } from '../server/exam/tutorRoutes';
@@ -187,6 +187,31 @@ test('the conversation: our solution goes with it, a reply that tells the answer
   replies = [null];
   assert.equal((await talk(q.token)).status, 503);
   assert.equal((await talk(q.token, { ask: '  ' })).status, 400);
+});
+
+test('a student never waits longer than the limit, and nobody goes on working after it', async () => {
+  const q = await ask(), paper = inside(q.token).paper, answer = markPaper(paper, {}).marks[0].answer!;
+  const o = { paper, answers: {}, marks: null, done: false, said: [], ask: 'Πώς αρχίζω;', passages: [] };
+  const signals: Array<AbortSignal | undefined> = [];
+  const never = () => new Promise<never>(() => {});
+  const timed = async (first: string[], ms = 120, gone?: AbortSignal) => {
+    const replies = [...first];
+    setJsonAIForTests((a) => { signals.push(a.signal); const reply = replies.shift(); return reply === undefined ? never() : ({ raw: { reply }, providerUsed: 'test' }); });
+    const at = Date.now();
+    const r = await tutorTalk(o, gone, ms).then((v) => ({ v }), (e: Error) => ({ e: e.name }));
+    assert.ok(Date.now() - at < ms + 400, `${Date.now() - at} ms`);
+    return r;
+  };
+  assert.deepEqual(await timed([]), { e: 'TimeoutError' });
+  assert.ok(signals.at(-1)!.aborted, 'the call itself was stopped');
+  assert.deepEqual(await timed([`Η απάντηση είναι ${answer}`]), { v: { reply: null } }, 'what gave the answer away stays hidden');
+  const slip = PLAIN[0].replace(/^/, 'Κάνε ένα σχήμα. ');
+  assert.deepEqual(await timed([slip]), { v: { reply: slip } }, 'a good reply with a slip is better than none');
+  const page = new AbortController();
+  setTimeout(() => page.abort(), 30);
+  const left = Date.now();
+  assert.deepEqual(await timed([], 5000, page.signal), { e: 'AbortError' });
+  assert.ok(Date.now() - left < 1000 && signals.at(-1)!.aborted);
 });
 
 test('Σωστό or Λάθος: a second reader, who is not told the answer, stops a reply that settles a statement', async () => {

@@ -55,6 +55,7 @@ import {
   authRateLimiter,
   createCorsMiddleware,
   generalApiRateLimiter,
+  shareCounts,
   getClientAiQuotaStatus,
   getClientIp,
   setAIContextResolver,
@@ -110,6 +111,7 @@ import { askSocraticTutor } from './ai/tutorEngine';
 import { cloudSync, luminaDb, studentStore, togetherId } from './db';
 import { SEEN_WITHIN_MS } from './cloudSync';
 import { Gateway, type Marked } from './gateway';
+import { SharedCounts } from './sharedCounts';
 import { HOME, roomKey, Together } from './together';
 import { libraryKey, libraryRoutes } from './library';
 import { library } from './libraryStore';
@@ -299,7 +301,8 @@ const together =
         },
       })
     : null;
-if (together) {
+if (together && askCloud) {
+  shareCounts(new SharedCounts(askCloud, () => together.secret));
   cloudSync.keeps = (code) => together.holds(roomKey(code));
   cloudSync.onTaken = (code) => together.taken(roomKey(code));
 }

@@ -29,7 +29,7 @@ export function useStepCheck(text: string): { check: StepCheck | null; busy: boo
 
 const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; name: () => string }> = {
   start: { icon: <Dot className="h-5 w-5 text-slate-500" />, row: '', name: () => tr('The exercise') },
-  ok: { icon: <Tick className="h-4 w-4 text-emerald-700" />, row: '', name: () => tr('Right') },
+  ok: { icon: <Tick className="h-4 w-4 text-emerald-700" />, row: '', name: () => tr('Proven') },
   follows: { icon: <CornerDownRight className="h-4 w-4 text-slate-500" />, row: '', name: () => tr('Follows from the line before') },
   care: { icon: <CircleAlert className="h-4 w-4 text-amber-700" />, row: 'bg-amber-50', name: () => tr('Careful') },
   wrong: { icon: <CircleX className="h-4 w-4 text-rose-700" />, row: 'bg-rose-50', name: () => tr('Mistake') },

@@ -99,6 +99,27 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 | **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** (software ✓, `docs/exam-studio.md`, A whole school at once, and [several servers](institutional-readiness.md)) | class papers, sheets and marks written straight to Postgres, with a version on each; each classroom owned by one server, and taken over by another when that one stops. Off until it is turned on | a paid plan with several servers, and a trial on the real hosting |
 
+## The review of 25 December 2026
+
+It read the version before pull requests 119 to 121, and ran none of the measurements itself.
+
+| Finding | Verdict | What happened |
+|---|---|---|
+| «Check my steps» of the study space can call a step right on the word of the AI alone | True, the most serious one | Fixed (`server/ai/stepProof.ts`): «Proven» and «Mistake» only for what exact algebra shows, «Probably right» for what the AI thinks, «Look again» for a doubt nobody proved, «Not checked» for the rest. The whole is never surer than its least sure step |
+| The tutor's 15 seconds are no real limit | True: they only kept a new try from starting, and one reply could take over a minute | Fixed: everything together ends after 25 seconds, and stops when the student leaves |
+| Two teachers' screens adding papers at once can pass a classroom's limit | True: 24 at once from two servers left 9 where 5 are allowed | Fixed: counted and added one at a time, inside the database |
+| Each server counts requests on its own | True for the general limit and the AI's, only with several servers (off today). Signing in was already counted in one place | Fixed ([how](institutional-readiness.md)) |
+| How well real students' handwriting is read is not measured | True | Needs their pages, with permission |
+| Search in the teacher's files goes by words | True | Not yet |
+| A student's progress stays in the browser | True, on purpose: nothing about a student is kept on the server | Only as a choice of the student, if at all |
+
+| Phase | Builds | Needs first |
+|---|---|---|
+| **48 Measuring Lumina from outside** | a fixed set of tasks nobody tunes on: solutions, handwriting, voice, the tutor, requests with several parts, traps. Wrong alarms, missed mistakes and answers given away are counted apart | real solutions, pages and recordings: written by us, they would measure ourselves |
+| **49 Reasoning about a solution** | what a line forgets, not only whether it follows: a lost restriction, a lost root, a forgotten absolute value, a theorem without its conditions, a missing case | the step checker, and 48's solutions to measure it |
+| **50 More whole lessons** | from three to twenty and on | two teachers for each, before a class sees it |
+| **51 Several servers for real** | the trial of 47 on the real hosting | a paid plan |
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

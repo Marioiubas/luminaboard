@@ -1729,18 +1729,30 @@ export interface StudyMasteryStats {
   weakTopics: Array<{ topic: string; count: number; studySpaceId: string }>;
 }
 
+/**
+ * What is known about a step of a student's solution. `proven` and `wrong`: exact algebra shows it. `likely`: the AI
+ * finds nothing wrong, which proves nothing. `unknown`: nobody can say. `given`: the exercise itself. `follows`: right
+ * from the line before, which already has the mistake.
+ */
+export type StepVerdict = 'given' | 'proven' | 'likely' | 'unknown' | 'wrong' | 'follows';
 export interface StepGradeItem {
   stepNumber: number;
   studentWork: string;
-  status: 'correct' | 'warning' | 'error';
+  verdict: StepVerdict;
+  /** Something looks wrong here, without a proof: worth another look. Only with `unknown`. */
+  doubt?: true;
   feedback: string;
   hint?: string;
 }
 
 export interface StepGradeResult {
   summary: string;
-  firstDivergenceStep: number | null;
-  overallStatus: 'correct' | 'needs_fix' | 'incomplete';
+  /** Never more than the least sure of its steps. */
+  verdict: 'proven' | 'likely' | 'unknown' | 'wrong';
+  /** The answer has been reached. */
+  finished: boolean;
+  firstWrongStep: number | null;
+  firstDoubtStep: number | null;
   steps: StepGradeItem[];
   nextHint: string;
   detectedGapTopic?: string;

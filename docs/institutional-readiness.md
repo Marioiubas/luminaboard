@@ -202,6 +202,8 @@ class was back in about 10 s, with everything that had been confirmed); an accou
 
 **Limits**
 
-- The limits on requests per minute are counted by each server on its own, so with three servers they are up to three times as wide.
+- Requests per minute, and each person's AI requests a day, are counted once for all servers (`server/sharedCounts.ts`, one statement in
+  Postgres). Whoever they belong to is kept only as a keyed hash. When the database does not answer within 0.4 s, each server counts on
+  its own for five seconds: the limit is wider then, never gone. Attempts to sign in all come to one server anyway.
 - Course and progress pages read other servers' classrooms as last saved, a few seconds old.
 - What a classroom keeps only in memory starts again when another server takes it, as after a restart.
