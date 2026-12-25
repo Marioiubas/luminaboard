@@ -225,11 +225,19 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   answers = [{ reply: told }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right'), all('open')];
   assert.equal((await talk()).body.reply, left);
   assert.ok(calls.at(-1)!.userPrompt.endsWith(`THE TUTOR SAID:\n${left}`));
+  const log: string[] = [], info = console.info;
+  console.info = (x: string) => { log.push(x); };
   for (const last of [all('right'), {}]) {
     answers = [{ reply: told }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right'), last];
-    assert.equal((await talk()).status, 409);
+    const shut = await talk();
+    assert.equal(shut.status, 409);
+    // What to do next is always there, and in Greek too.
+    assert.match((shut.body as unknown as { error: string }).error, /Try this: take one statement/);
     assert.equal(answers.length, 0);
   }
+  assert.deepEqual(log.map((x) => x.replace(/^.*its question: /, '')), ['reader', 'unread']);
+  assert.ok(log.every((x) => x.startsWith('[tutor] stopped by reader, reader, reader;')));
+  console.info = info;
   // Not read, or not about every statement: not shown.
   answers = [{ reply: PLAIN[0] }, { what: 1 }, { reply: PLAIN[0] }, { S1: { says: 'open' } }, { reply: PLAIN[0] }, {}];
   assert.equal((await talk()).status, 502);

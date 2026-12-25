@@ -16,6 +16,12 @@ const TRIES = 2;
 /** Ids of what was asked lately. */
 const SEEN = 24;
 const LOST = 'This question can’t be opened any more. Ask for another one.';
+/** Ours, so there is always something to do next. It says nothing about the question itself. */
+const STOPPED: Record<string, string> = {
+  truth: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: take one statement and find the word that decides whether it holds. What does your book say about it?',
+  choice: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: say in your own words what the question asks. Which option can you rule out first, and why?',
+  other: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: write down what is given and what is asked. Which rule or definition connects them?',
+};
 const open = (v: unknown): Step | null => unseal<Step>('tutor question v1', v);
 const close = (s: Step): string => seal('tutor question v1', s);
 const answersIn = (v: unknown): ExamAnswers => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as ExamAnswers;
@@ -79,7 +85,7 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
         passages: typeof b.room === 'string' && b.room ? passages(b.room.trim().toUpperCase(), `${q.items[0].ask} ${ask}`) : [],
       });
       if (!r) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
-      if (!r.reply) return void res.status(409).json({ error: 'Lumina’s reply gave the answer away, so you don’t see it. Ask about one step, or try once more on your own.' });
+      if (!r.reply) return void res.status(409).json({ error: STOPPED[q.items[0].kind] ?? STOPPED.other });
       res.json({ reply: r.reply });
     } catch (err) {
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });

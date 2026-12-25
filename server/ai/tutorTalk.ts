@@ -75,7 +75,7 @@ const model = () => process.env.TUTOR_ANTHROPIC_MODEL?.trim() || undefined;
 const orGarbled = <T>(asked: Promise<T>): Promise<T | GarbledReplyError> => asked.catch((err: unknown) => { if (err instanceof GarbledReplyError) return err; throw err; });
 
 /** Whether a reply settles a statement, rightly or wrongly, or points to an option; and with which words. */
-async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open' | 'told' | 'unread'; words?: string }> {
+async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open' | 'told' | 'unread'; words?: string; by?: string }> {
   const list: string[] = [], ids: string[] = [], about: string[] = [], form: Record<string, JsonSchema> = {};
   let s = 0, n = 0;
   for (const i of paper.view.questions[0].items) {
@@ -88,7 +88,7 @@ async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
   if (said.some((x) => !x)) return { what: 'unread' };
   if (said.every((x) => x === 'open')) return { what: 'open' };
-  return { what: 'told', words: said.flatMap((x, k) => {
+  return { what: 'told', by: 'reader', words: said.flatMap((x, k) => {
     if (x === 'open') return [];
     const words = (ai?.raw[ids[k]] as { words?: unknown }).words;
     return [`- ${about[k]}${typeof words === 'string' && words.trim() ? `, with the words «${words.trim().slice(0, 300)}»` : ''}`];
@@ -107,10 +107,11 @@ export function slips(reply: string, seen: string): string[] {
 /** A question that also states something, or leans, or needs the sentence before it. */
 const LOADED = /(?<!\p{L})(?:αφού|εφόσον|επειδή|καθώς|άρα|συνεπώς|επομένως|λοιπόν|μήπως|σωστά;|έτσι δεν|δεν είναι;|πόσο\s+(?:μικρ|μεγάλ|λίγ|πολύ|χαμηλ|υψηλ)\p{L}*)(?!\p{L})|(?<!\p{L})δεν(?!\p{L})/iu;
 const LEANS_BACK = /^(?:και|τότε|εκεί|έτσι|αυτ\p{L}*|με βάση|τι (?:νομίζετε|βρίσκετε|παίρνετε|λέτε|συμπεραίνετε|βλέπετε)(?:\s+(?:τότε|τώρα|τελικά|εδώ))?;|ποια είναι η απάντησή σας)(?!\p{L})|^[^;]*(?<!\p{L})(?:αυτ(?:ό|ά|ή|ήν|ής|ές|ού|ών|ούς|όν|οί)|τότε|εκεί|τα δύο(?=;))(?!\p{L})[^;]*;$/iu;
+/** The Greek question mark has two forms. */
+const sentences = (reply: string): string[] => reply.replace(/\u037e/g, ';').split(/(?<=[.!;:·])\s+/).map((x) => x.trim());
 /** What the tutor asked, without what it stated. Null when nothing in it stands alone. */
 export function onlyAsked(reply: string): string | null {
-  // The Greek question mark has two forms.
-  const parts = reply.replace(/\u037e/g, ';').split(/(?<=[.!;:·])\s+/).map((x) => x.trim());
+  const parts = sentences(reply);
   const asked = parts.filter((x) => x.endsWith(';') && x.split(/\s+/).length > 4 && x.split('$').length % 2 === 1 && !LOADED.test(x) && !LEANS_BACK.test(x)).slice(0, 2);
   return asked.length ? `Σκεφτείτε το εξής: ${asked.join(' ')}` : null;
 }
@@ -146,9 +147,9 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     `THE STUDENT NOW SAYS: ${o.ask}`, note,
   ].filter(Boolean).join('\n\n');
   let note = '', spare: string | null = null;
-  const told: string[] = [];
+  const told: string[] = [], by: string[] = [];
   const began = Date.now();
-  const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', words: '- the right option, by a word that only it has' } : heard(reply, paper);
+  const judge = async (reply: string): ReturnType<typeof heard> => done ? { what: 'open' } : leaks(reply, paper, answers) ? { what: 'told', by: 'answer' } : quotesSolution(reply, paper) ? { what: 'told', by: 'quote' } : namesOption(reply, paper, answers, o.ask) ? { what: 'told', by: 'option', words: '- the right option, by a word that only it has' } : heard(reply, paper);
   // Another try only while the student has not waited long.
   for (let i = 0; i < 3 && Date.now() - began < 15_000; i += 1) {
     const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: TALK_PROMPT, userPrompt: user(note), schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: 25_000, anthropicModel: model() }));
@@ -157,8 +158,9 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
     const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
     if (!reply) continue;
-    const { what, words: settled } = await judge(reply);
+    const { what, words: settled, by: check } = await judge(reply);
     if (what === 'told') told.push(reply);
+    if (what !== 'open') by.push(check ?? what);
     if (what !== 'open') { note = what !== 'told' ? '' : settled ? `${NOT_SHOWN}\n${SETTLED}\n${settled}` : NOT_SHOWN; continue; }
     const wrong = slips(reply, user());
     if (!wrong.length || spare) return { reply };
@@ -169,6 +171,9 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
   // Better one good question than a refusal; one more reading at the most.
   const asked = spare ? null : told.reverse().map(onlyAsked).find((x) => x && !slips(x, user()).length);
   // A lost connection here changes nothing: the student hears that the reply was stopped.
-  if (asked && (await judge(asked).catch(() => null))?.what === 'open') return { reply: asked };
+  const left = asked ? await judge(asked).catch(() => null) : null;
+  if (asked && left?.what === 'open') return { reply: asked };
+  // Which check stopped it, for whoever runs the site. Never what was said: nothing about a student is kept.
+  if (!spare) console.info(`[tutor] stopped by ${by.join(', ')}; its question: ${asked ? left?.by ?? left?.what ?? 'no connection' : told.some((x) => sentences(x).some((y) => y.endsWith(';'))) ? 'does not stand alone' : 'none'}`);
   return { reply: spare };
 }
