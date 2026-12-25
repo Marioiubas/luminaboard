@@ -86,6 +86,20 @@ test('an equation with no answer does not hand its place to the line under it', 
   assert.equal(of('Να λυθούν οι |x − 3| ≤ 2 και |x + 1| > 4 και να βρεθούν οι κοινές λύσεις', '|x − 3| ≤ 2 ⇔ 1 ≤ x ≤ 5', '|x + 1| > 4 ⇔ x < −5 ή x > 3', 'Κοινές λύσεις: 3 < x ≤ 5').first, null);
 });
 
+test('a difference of two functions, values worked out, and a value that is taken', () => {
+  const h = ['Δίνονται οι f(x)=e^x και g(x)=3-x. Νδο οι C_f, C_g έχουν κοινό σημείο', 'Θεωρώ την h(x)=f(x)-g(x)=e^x+x-3, x∈ℝ', 'h συνεχής στο [0,1] ως άθροισμα συνεχών', 'h(0)=1+0-3=-2<0, h(1)=e+1-3=e-2>0 οπότε h(0)·h(1)<0', 'Θ. Bolzano ⇒ υπάρχει x0∈(0,1): h(x0)=0'];
+  assert.equal(of(...h).first, null);
+  assert.ok(!of(...h).lines.some((l) => l.status === 'care'));
+  const between = (v: string) => of('f(x) = x² − 4x + 5, x ∈ [0, 3]', 'Η f είναι συνεχής στο [0, 3]', 'f(0) = 5 και f(3) = 2', `Από το Θ.Ε.Τ. δεν υπάρχει x₀ ∈ [0, 3] με f(x₀) = ${v}`).first;
+  assert.deepEqual([between('1,5'), between('0,5')], [4, null]);
+});
+
+test('small digits on an integral, and one integral with two values', () => {
+  assert.equal(of('Εμβαδόν της f(x) = x² − 1 από x = 0 έως x = 2', 'E = ∫₀² f(x) dx = ∫₀² (x² − 1) dx', '= [x³/3 − x]₀² = 2/3').first, 2);
+  const parts = (sign: string, end: string) => of('I = ∫₀^(π/2) x·ημx dx', `I = [−x·συνx]₀^(π/2) ${sign} ∫₀^(π/2) συνx dx`, `I = 0 ${sign} 1 = ${end}`).first;
+  assert.deepEqual([parts('−', '−1'), parts('+', '1')], [2, null]);
+});
+
 interface Item { id: string; text: string; kind: 'right' | 'wrong' | 'unstated'; line: number | null }
 const ALL: Item[] = JSON.parse(readFileSync(new URL('./fixtures/theorem-solutions.json', import.meta.url), 'utf8'));
 for (const part of [0, 1, 2, 3]) test(`no right solution of the ${ALL.length} is called wrong, most mistakes are found (${part + 1}/4)`, () => {

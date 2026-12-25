@@ -23,13 +23,15 @@ interface Verdict { tail?: true; status: 'ok' | 'care' | 'wrong' | 'unsure' | 't
 const NOT = /(?<!\p{L})(?:δεν|μην?|ουτε|not|cannot)(?!\p{L})/u;
 const MAYBE = /πιθαν|υποψηφ|κρισιμ|(?<!\p{L})(?:αν|εαν|αρκει|θα|πρεπει|ζητ\p{L}*|να|if|should|may|possible)(?!\p{L})|\?|;\s*$/u;
 const ASKED = /(?<!\p{L})να (?:εφαρμο|εξετα|βρε|αποδει|δειχ|δειξ|υπολογ|λυθ|λυσ|μελετ|αιτιολογ)|(?<!\p{L})(?:εξεταστε|αποδειξτε|δειξτε|βρειτε|show that|prove that|find|examine|study)(?!\p{L})/u;
-const CONT = /συνεχ|παραγωγισ|(?:ισχυουν|πληρ\p{L}+|ικανοποι\p{L}+)(?: \p{L}+)? (?:οι |τισ )?(?:προυποθεσ|προϋποθεσ|υποθεσ|συνθηκ)|ωσ πολυων|conditions (?:of|hold)|continu|differentiab/u, DIFF = /παραγωγισ|(?:ισχυουν|πληρ\p{L}+|ικανοποι\p{L}+)(?: \p{L}+)? (?:οι |τισ )?(?:προυποθεσ|προϋποθεσ|υποθεσ|συνθηκ)|ωσ πολυων|conditions (?:of|hold)|differentiab|['’′]\s*\(\s*x\s*\)\s*=/u;
+const CONT = /συνεχ|(?<!\p{L})συν\.? (?:στο|σε)(?!\p{L})|παραγωγισ|(?:ισχυουν|πληρ\p{L}+|ικανοποι\p{L}+)(?: \p{L}+)? (?:οι |τισ )?(?:προυποθεσ|προϋποθεσ|υποθεσ|συνθηκ)|ωσ πολυων|conditions (?:of|hold)|continu|differentiab/u, DIFF = /παραγωγισ|(?:ισχυουν|πληρ\p{L}+|ικανοποι\p{L}+)(?: \p{L}+)? (?:οι |τισ )?(?:προυποθεσ|προϋποθεσ|υποθεσ|συνθηκ)|ωσ πολυων|conditions (?:of|hold)|differentiab|['’′]\s*\(\s*x\s*\)\s*=/u;
 
 /** «Περίπτωση 1:», «α)», «ii)», «•»: which case it is, and no part of the maths. */
 const LABEL = /^\s*(?:(?:\d\s*η\s+)?(?:περ[ίι]πτωση|περ\.|case)\s*[\p{L}\d]{0,3}\s*[:.)]?\s*|[•·▪►◦]\s*|[-–—]\s+(?=(?:για|αν|όταν|στο|if|for|when)\s)|(?:[α-ωa-hj-w]|i{1,3}|iv|\d)\s*\)\s*)(?=\S)/iu;
 
+/** ₀ and ² as digits. */
+const plainDigits = (s: string) => s.replace(/[₋⁻]/g, '-').replace(/[₀-₉⁰¹²³⁴-⁹]/g, (c) => c.normalize('NFKC'));
 export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: Node) => string | null): StepCheck {
-  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400)).map((t) => t.replace(/−/g, '-').replace(/\$/g, '').replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο|απειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/(?<=[,;]\s*)∞/g, '+∞'));
+  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400)).map((t) => t.replace(/−/g, '-').replace(/\$/g, '').replace(/([∫\]])\s*(₋?[₀-₉]+)\s*(?:\^\s*\(([^()]*)\)|\^\s*(√?[\p{L}\d]+)|([⁻]?[⁰¹²³⁴-⁹]+))/gu, (_m, o: string, a: string, b1?: string, b2?: string, b3?: string) => `${o}_{${plainDigits(a)}}^{${b1 ?? b2 ?? plainDigits(b3!)}} `).replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο|απειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/(?<=[,;]\s*)∞/g, '+∞'));
   const labelled = new Set<number>();
   raw.forEach((t, i) => { const m = LABEL.exec(t); if (m) { labelled.add(i); raw[i] = t.slice(m[0].length); } });
   const fns = new Map<string, Fn>();
@@ -105,11 +107,23 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       }
     }
     /* The converse: where a theorem does not apply, it says nothing. */
-    if ((/bolzano|μπολζανο|rolle/.test(before) || /δεν (?:υπαρχει|εχει) ριζ|καμια ριζα|no roots?(?!\p{L})/u.test(w) && !ASKED.test(w)) && /(?:δεν (?:υπαρχει|εχει)|καμια ριζα|καμια λυση|no (?:root|solution|such))/.test(w) && fns.size) {
+    if ((/bolzano|μπολζανο|rolle|(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων/u.test(before) || /δεν (?:υπαρχει|εχει) ριζ|καμια ριζα|no roots?(?!\p{L})/u.test(w) && !ASKED.test(w)) && /(?:δεν (?:υπαρχει|εχει)|καμια ριζα|καμια λυση|no (?:root|solution|such))/.test(w) && fns.size) {
+      // «δεν υπάρχει x₀ με f(x₀) = 1,5»: that value, not 0.
+      const aim = new RegExp(String.raw`[fghφ]\s*\(\s*[^()=]+\)\s*=\s*(${NUM})(?![\p{L}\d(])`, 'u').exec(t), level = aim ? numOf(aim[1]) ?? NaN : 0;
       const s = spans.length ? spans[spans.length - 1].s : zone, base = f ?? [...fns.values()][0], rolle = /['’′]\s*\(/.test(t) || (/rolle/.test(before) && !/bolzano/.test(before)), g = rolle ? nth(base, 1) : base;
-      const zeros = g && s && Number.isFinite(s.a) && Number.isFinite(s.b) && gap(g, s) === null ? scan((x) => (x >= s.a && x <= s.b ? g.at(x) : NaN), false).zeros.filter((x) => x > s.a + 1e-9 && x < s.b - 1e-9) : [];
+      const zeros = g && s && Number.isFinite(s.a) && Number.isFinite(s.b) && gap(g, s) === null ? scan((x) => (x >= s.a && x <= s.b ? g.at(x) - level : NaN), false).zeros.filter((x) => x > s.a + 1e-9 && x < s.b - 1e-9) : [];
       if (zeros.length) set(line, { status: 'wrong', say: [`Όταν δεν ισχύουν οι προϋποθέσεις, το θεώρημα δεν λέει τίποτα: δεν λέει ότι δεν υπάρχει. Εδώ υπάρχει, κοντά στο $${show(Math.round(zeros[0] * 100) / 100)}$.`, `Where its conditions do not hold a theorem says nothing: it does not say that there is none. Here there is one, near $${show(Math.round(zeros[0] * 100) / 100)}$.`] });
     }
+
+    /* «h(0) = 1 + 0 − 3 = −2 < 0, h(1) = e − 2 > 0»: values, worked out. */
+    const told = t.replace(/[.;]\s*$/, '').split(/,\s+|\s+(?:και|and)\s+|(?:⇒|=>|(?<!\p{L})(?:άρα|οπότε|so)(?!\p{L}))/u).map((q) => q.trim()).filter(Boolean).map((q) => {
+      const m = new RegExp(String.raw`^([fghφ])\s*\(\s*(${NUM})\s*\)\s*=\s*([^<>≤≥]+?)\s*(?:([<>])\s*0)?$`, 'u').exec(q), g = m ? fns.get(m[1]) : null, at = m ? numOf(m[2]) : null;
+      if (!m || !g || at === null) return /^[fghφ]\s*\([^()]*\)\s*[·*]?\s*[fghφ]\s*\([^()]*\)\s*<\s*0$/u.test(q) ? 'product' : null;
+      const v = g.at(at), sides = m[3].split('=').map((z) => numOf(z.trim()) ?? attempt(() => { const n = parseMath(z); return variablesIn(n).size ? NaN : numberOf(n, 0); }));
+      return Number.isFinite(v) && sides.every((z) => z !== null && near(z, v, 1e-7)) && (!m[4] || (m[4] === '<' ? v < 0 : v > 0)) ? v : null;
+    });
+    const nums = told.filter((q): q is number => typeof q === 'number');
+    if (nums.length && !told.includes(null) && (!told.includes('product') || nums.length === 2 && nums[0] * nums[1] < 0)) set(line, { status: 'true' });
 
     /* Fermat: only inside an interval, and only where there is a derivative */
     if (/fermat|φερμα/.test(w) && f) {
@@ -553,6 +567,7 @@ const ENDS_ = new RegExp(String.raw`\[([^[\]]*x[^[\]]*)\]\s*(?:_\s*\{?\s*(${NUM}
 /** Every side of the line is worth the same, and the same as the line before where it goes on from there. */
 function sums(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdict) => void): void {
   let was: number | null = null, seen = false;
+  const worth = new Map<string, number>();
   raw.forEach((t, i) => {
     seen ||= /∫/.test(t);
     if (!seen) return;
@@ -561,6 +576,12 @@ function sums(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdic
     const same = vs.length > 0 && vs.every((v) => v !== null && near(v, vs[0]!, 1e-5));
     if (same && (on ? was !== null && near(was, vs[0]!, 1e-5) : vs.length > 1 && /∫|\[/.test(t))) set(i + 1, { status: 'true' });
     was = vs.length ? vs[vs.length - 1] : null;
+    // I = ∫… further up, and here I = something else.
+    const name = /(?:^|[\s,:])([IΙJ])\s*$/u.exec(sides[0])?.[1].replace('Ι', 'I'), v = vs.find((q) => q !== null);
+    if (!name || v === undefined || v === null || sides.length < 2) return;
+    const old = worth.get(name);
+    if (old === undefined) worth.set(name, v);
+    else if (!near(old, v, 2e-2) && Math.abs(old - v) > 2e-2) set(i + 1, { status: 'wrong', say: ['Δεν είναι ίσο με το ολοκλήρωμα που γράψατε πιο πάνω: ελέγξτε τα πρόσημα.', 'It is not equal to the integral you wrote above: check the signs.'] });
   });
 }
 function integrals(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdict) => void): void {

@@ -187,8 +187,9 @@ export const spansIn = (t: string): Seen[] => [...t.matchAll(SPAN_)].flatMap((m)
   return a !== null && b !== null && a < b ? [{ s: { a, b, ina: m[1] === '[' && Number.isFinite(a), inb: m[4] === ']' && Number.isFinite(b) }, at: m.index, end: m.index + m[0].length }] : [];
 });
 /** Every function a line gives a formula for: «f(x) = x², g(x) = x». */
+const attempt_ = (s: string): Node | null => { const n = formula(s); if (n || !/=/.test(s) || !/^[^=]*(?<!\p{L})[fghφFGHE]\s*\(\s*x\s*\)/u.test(s)) return n; return attempt_(s.slice(s.indexOf('=') + 1)); };
 export function functionsIn(t: string, next: string[]): Array<[string, Fn]> {
-  const at = [...t.matchAll(/(?<![\p{L}'’′])([fghφFGHE])\s*\(\s*x\s*\)\s*=(?!=)/gu)], out: Array<[string, Fn]> = [];
+  const at = [...t.matchAll(/(?<![\p{L}'’′])([fghφFGHE])\s*\(\s*x\s*\)\s*=(?!=)/gu)].filter((m) => !/[-+*/·]\s*$/.test(t.slice(0, m.index))), out: Array<[string, Fn]> = [];
   const first = at[0];
   if (!first) return out;
   const tail = t.slice(first.index + first[0].length);
@@ -196,7 +197,8 @@ export function functionsIn(t: string, next: string[]): Array<[string, Fn]> {
   if (many) return [[first[1], many]];
   at.forEach((m, k) => {
     if (out.some(([n]) => n === m[1])) return;
-    const n = formula(t.slice(m.index + m[0].length, at[k + 1]?.index ?? t.length).replace(/(?:\s*(?:,|;|και|and|with|με))+\s*(?:C_?[fg]\s*)?$/u, ''));
+    // h(x) = f(x) − g(x) = e^x + x − 3: the side that can be read.
+    const n = attempt_(t.slice(m.index + m[0].length, at[k + 1]?.index ?? t.length).replace(/(?:\s*(?:,|;|και|and|with|με))+\s*(?:C_?[fg]\s*)?$/u, ''));
     if (n) out.push([m[1], plainFn(n)]);
   });
   return out;

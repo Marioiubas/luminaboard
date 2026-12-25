@@ -124,8 +124,23 @@ It read the version before pull requests 119 to 121, and ran none of the measure
 a root brought in by squaring, a logarithm's restriction. Fixed: $(x^2-1)/(x-1)=2$ then $x=1$ was called right, because the forbidden value cancels out of
 sight; now every denominator is looked at before anything cancels, also in inequalities, and an answer that needs an «$x\ne2$» written higher up is asked
 about, not called wrong. The checker also names what was forgotten ($\sqrt{a^2}=|a|$, both cases of $|x|=a$, both sides of $x^2>a$, $\ln a^2=2\ln|a|$), only when
-that one slip gives exactly the line written (`shared/math/why.ts`), and asks about numerators made equal by chance. Not built: whether a theorem's
-conditions were checked, and missing cases outside equations.
+that one slip gives exactly the line written (`shared/math/why.ts`), and asks about numerators made equal by chance.
+
+**49, second part (built).** `shared/math/conditions.ts` reads what a solution claims beyond its algebra. For Bolzano, Θ.Ε.Τ., Rolle, Θ.Μ.Τ., Fermat and De L'Hospital: a condition that is
+false is a mistake, one that was never written is a question. It also looks at false converses, one-sided limits, integrals across a point where the function is not defined, areas where the sign changes, and the
+answer that separate cases end in. What it cannot read it leaves unjudged. «First mistake» is now the same line that is marked wrong. An older fault went with it: after a printed «−» a function with a
+parameter was read only halfway, so the right derivative of $x^2-αx+1$ was called wrong.
+
+Measured on three sets the code had not seen, each before anything was fixed for it (old checker → new):
+
+| Set | Mistakes caught on their line | Right solutions called wrong |
+|---|---|---|
+| 1 | 5 → 27 of 40 | 8 → 8 of 60 |
+| 2 | 13 → 27 of 40 | 11 → 9 of 80 |
+| 3 | 5 → 10 of 20 | 4 → 1 of 60 |
+
+What they showed was fixed, and all of them are now tests (`tests/fixtures/theorem-solutions.json`, 661 solutions), so they can no longer measure anything. They were written by an AI: real students' solutions are
+still needed (48). Not built: conditions on a parameter (λ ≠ 2 forgotten), signs that depend on a parameter, vector proofs, induction.
 
 ## Needs a person
 

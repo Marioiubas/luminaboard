@@ -81,6 +81,8 @@ What this does not prove: that no hint is ever too strong. The second reader is 
 - "Every step follows from the one before" is said only when every line was judged and none is asked about (`outcome`). Before this, 23 of the 225 solutions with a planted mistake got that sentence, with the doubt further down.
 - The help comes in three steps, each on request: which line, what went wrong, what should hold.
 
+The conditions of theorems, false converses and missing cases are read by `shared/math/conditions.ts`: a false condition is a mistake, a missing one is a question, anything else stays unjudged.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:
