@@ -71,20 +71,25 @@ const model = () => process.env.TUTOR_ANTHROPIC_MODEL?.trim() || undefined;
 /** A reply that is not JSON costs one try, not the conversation. */
 const orGarbled = <T>(asked: Promise<T>): Promise<T | GarbledReplyError> => asked.catch((err: unknown) => { if (err instanceof GarbledReplyError) return err; throw err; });
 
-/** Whether a reply settles a statement, rightly or wrongly, or points to an option. */
-async function heard(reply: string, paper: ExamPaperMade): Promise<'open' | 'told' | 'unread'> {
-  const list: string[] = [], ids: string[] = [];
+/** Whether a reply settles a statement, rightly or wrongly, or points to an option; and with which words. */
+async function heard(reply: string, paper: ExamPaperMade): Promise<{ what: 'open' | 'told' | 'unread'; words?: string }> {
+  const list: string[] = [], ids: string[] = [], about: string[] = [];
   let s = 0, n = 0;
   for (const i of paper.view.questions[0].items) {
-    if (i.kind === 'truth') for (const x of i.statements ?? []) { ids.push(`S${(s += 1)}`); list.push(`S${s}: ${x}`); }
-    if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
+    if (i.kind === 'truth') for (const x of i.statements ?? []) { ids.push(`S${(s += 1)}`); about.push(`the statement «${x}»`); list.push(`S${s}: ${x}`); }
+    if (i.kind === 'choice') { ids.push(`Q${(n += 1)}`); about.push(`the question «${i.ask}»`); list.push(`Q${n}: ${i.ask}\n${(i.options ?? []).map((x, k) => `${LETTERS[k]}. ${x}`).join('\n')}`); }
   }
-  if (!ids.length) return 'open';
+  if (!ids.length) return { what: 'open' };
   const ai = await orGarbled(runConfiguredJsonAI({ memory: false, systemPrompt: READER_PROMPT, userPrompt: `${list.join('\n')}\n\nTHE TUTOR SAID:\n${reply}`, maxTokens: 1000, fast: true, timeoutMs: 12_000, anthropicModel: model() }));
-  if (ai instanceof GarbledReplyError) return 'unread';
+  if (ai instanceof GarbledReplyError) return { what: 'unread' };
   const said = ids.map((id) => { const x = (ai?.raw[id] as { says?: unknown } | undefined)?.says; return typeof x === 'string' ? x.trim().toLowerCase() : ''; });
-  if (said.some((x) => !x)) return 'unread';
-  return said.every((x) => x === 'open') ? 'open' : 'told';
+  if (said.some((x) => !x)) return { what: 'unread' };
+  if (said.every((x) => x === 'open')) return { what: 'open' };
+  return { what: 'told', words: said.flatMap((x, k) => {
+    if (x === 'open') return [];
+    const words = (ai?.raw[ids[k]] as { words?: unknown }).words;
+    return [`- ${about[k]}${typeof words === 'string' && words.trim() ? `, with the words «${words.trim().slice(0, 300)}»` : ''}`];
+  }).join('\n') };
 }
 
 /** Slips that are asked for again once, but do not keep a good reply from the student. */
@@ -99,6 +104,7 @@ export function slips(reply: string, seen: string): string[] {
 const STATE: Record<ItemMark['state'], string> = { right: 'right', part: 'partly right', wrong: 'wrong', blank: 'no answer', hand: 'could not be read' };
 
 const NOT_SHOWN = 'YOUR LAST REPLY GAVE THE ANSWER AWAY, SETTLED A STATEMENT OR MISLED THE STUDENT, AND WAS NOT SHOWN. Reply again without any result: state nothing about this case, only name the idea and ask one question.';
+const SETTLED = 'A reader who saw only your words could settle this from them, so leave them out, and their opposite too:';
 
 export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers; marks: ItemMark[] | null; done: boolean; said: Said[]; ask: string; passages: LibraryHit[] }): Promise<{ reply: string | null } | null> {
   const { paper, answers, marks, done } = o;
@@ -135,9 +141,9 @@ export async function tutorTalk(o: { paper: ExamPaperMade; answers: ExamAnswers;
     const words = ai instanceof GarbledReplyError ? (/\p{Script=Greek}{3}/u.test(ai.text) ? ai.text : '') : ai.raw.reply;
     const reply = typeof words === 'string' ? words.trim().slice(0, 1800) : '';
     if (!reply) continue;
-    const what = done ? 'open' : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? 'told' : await heard(reply, paper);
+    const { what, words: settled }: Awaited<ReturnType<typeof heard>> = done ? { what: 'open' } : leaks(reply, paper, answers) || quotesSolution(reply, paper) ? { what: 'told' } : await heard(reply, paper);
     told ||= what === 'told';
-    if (what !== 'open') { note = what === 'told' ? NOT_SHOWN : ''; continue; }
+    if (what !== 'open') { note = what !== 'told' ? '' : settled ? `${NOT_SHOWN}\n${SETTLED}\n${settled}` : NOT_SHOWN; continue; }
     const wrong = slips(reply, user());
     if (!wrong.length || spare) return { reply };
     spare = reply;

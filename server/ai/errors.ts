@@ -11,6 +11,32 @@ export class AIProviderError extends Error {
   }
 }
 
+/** Whether the same request may well be answered a moment later: a lost connection, or trouble on their side. */
+export const passing = (err: unknown): boolean => err instanceof AIProviderError && (err.status === LOST || (err.status >= 500 && err.status !== 501));
+
+/** No whole answer came: the connection failed, was cut, or something else than the provider replied. */
+const LOST = 599;
+const why = (err: unknown): string => {
+  const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+  return cause?.code || cause?.message || (err instanceof Error ? err.message : String(err));
+};
+
+/** Asks a provider for JSON. What goes wrong on the way is an AIProviderError too; a cancelled request stays cancelled. */
+export async function askProvider<T>(url: string, init: RequestInit): Promise<{ status: number; ok: boolean; data: T }> {
+  let status = LOST;
+  try {
+    const res = await fetch(url, init);
+    const text = await res.text();
+    if (!res.ok) status = res.status;
+    let data: unknown;
+    try { data = JSON.parse(text); } catch { if (res.ok) throw new AIProviderError('cut, or not JSON'); }
+    return { status: res.status, ok: res.ok, data: (data && typeof data === 'object' ? data : {}) as T };
+  } catch (err) {
+    if (init.signal?.aborted) throw err;
+    throw new AIProviderError(`No answer from ${new URL(url).host}: ${why(err)}`, status);
+  }
+}
+
 /** A refused request, as the right one of the two. */
 export function refused(status: number, message: string, ofSite: boolean): Error {
   if (status === 401 || /api.key not valid|invalid.*api.key/i.test(message)) {

@@ -1,4 +1,4 @@
-import { AIProviderError, refused } from './errors';
+import { AIProviderError, askProvider, refused } from './errors';
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
 
 export async function generateWithGemini(params: {
@@ -51,7 +51,12 @@ export async function generateWithGemini(params: {
     generationConfig.thinkingConfig = { thinkingLevel };
   }
 
-  const response = await fetch(endpoint, {
+  const response = await askProvider<{
+    error?: { message?: string };
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    }>;
+  }>(endpoint, {
     method: 'POST',
     signal: params.signal,
     headers: {
@@ -72,12 +77,7 @@ export async function generateWithGemini(params: {
     }),
   });
 
-  const data = (await response.json()) as {
-    error?: { message?: string };
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-    }>;
-  };
+  const { data } = response;
 
   if (!response.ok) {
     throw refused(response.status, data.error?.message || `Gemini API returned HTTP ${response.status}`, apiKey === process.env.GEMINI_API_KEY?.trim());
