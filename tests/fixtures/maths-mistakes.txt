@@ -1,0 +1,285 @@
+# meion-parenthesi | 2 | algebra
+7x - (2x - 5) = 20
+7x - 2x - 5 = 20
+5x = 25
+x = 5
+
+# tetragono-athroismatos | 2 | algebra
+(x + 5)^2 = x^2 + 5x
+x^2 + 25 = x^2 + 5x
+25 = 5x
+x = 5
+
+# metafora-orou | 4 | algebra
+2(3x + 4) - 1 = 2x - 9
+6x + 8 - 1 = 2x - 9
+6x + 7 = 2x - 9
+6x + 2x = -9 - 7
+8x = -16
+άρα x = -2
+
+# epimeristiki | 2 | algebra
+Να λυθεί η εξίσωση $4(x - 3) = 2x + 10$
+$4x - 3 = 2x + 10$
+$4x - 2x = 10 + 3$
+$2x = 13$
+$x = \frac{13}{2}$
+
+# klasma-me-meion | 3 | algebra
+(x - 1)/4 - (x + 3)/2 = 1
+Πολλαπλασιάζω με 4: x - 1 - 2(x + 3) = 4
+x - 1 - 2x + 6 = 4
+-x + 5 = 4
+-x = -1 ⇔ x = 1
+
+# prosimo-tou-b | 4 | algebra
+Να λυθεί η εξίσωση 3x² + 5x - 2 = 0
+α = 3, β = 5, γ = -2
+Δ = 5² - 4·3·(-2) = 25 + 24 = 49
+x1,2 = (5 ± 7)/6
+x1 = 12/6 = 2 και x2 = -2/6 = -1/3
+Άρα x = 2 ή x = -1/3
+
+# diafora-tetragonon-lathos | 2 | algebra
+$9x^2 - 16 = 0$
+$(9x - 16)(9x + 16) = 0$
+$9x - 16 = 0$ ή $9x + 16 = 0$
+$x = \frac{16}{9}$ ή $x = -\frac{16}{9}$
+
+# ginomeno-dynameon | 3 | algebra
+Να λυθεί η εξίσωση 2^x · 64 = 4096
+2^x · 2^6 = 2^12
+2^(6x) = 2^12
+6x = 12
+x = 2
+
+# athroisma-logarithmon | 3 | algebra
+Να λυθεί η logx + log(x + 15) = 2
+Πρέπει x > 0
+log(x + x + 15) = log100
+2x + 15 = 100
+2x = 85
+x = 42,5 > 0, δεκτή
+
+# riza-athroismatos | 2 | algebra
+√(x² + 9) = 5
+x + 3 = 5
+x = 5 - 3
+x = 2
+
+# antikatastasi-prosimo | 2 | algebra
+Να λυθεί το σύστημα x - y = 4 και 2x + 5y = 29
+Από την πρώτη: x = 4 - y
+2(4 - y) + 5y = 29
+8 - 2y + 5y = 29
+3y = 21 ⇒ y = 7
+x = 4 - 7 = -3
+
+# afairesi-kata-meli | 2 | algebra
+\begin{cases} 4x - y = 5 \\ 2x - y = 1 \end{cases}
+Αφαιρώ κατά μέλη: 2x - 2y = 4
+x - y = 2 \Rightarrow y = x - 2
+2x - (x - 2) = 1
+x + 2 = 1 \Rightarrow x = -1
+y = -1 - 2 = -3
+
+# efaptomeni-arnitiko-x0 | 5 | algebra
+Να βρεθεί η εφαπτομένη της f(x) = x³ - 2x στο x0 = -1
+f(-1) = -1 + 2 = 1
+f'(x) = 3x² - 2
+f'(-1) = 3 - 2 = 1
+y - 1 = 1·(x - 1)
+y = x
+
+# kentro-kyklou | 4 | algebra
+Κύκλος x² + y² + 8x - 2y + 8 = 0. Περνά από το Α(4, 2);
+x² + 8x + 16 + y² - 2y + 1 = -8 + 16 + 1
+(x + 4)² + (y - 1)² = 9
+Άρα κέντρο Κ(4, -1) και ακτίνα ρ = 3
+(ΚΑ) = √((4 - 4)² + (2 + 1)²) = √9 = 3
+(ΚΑ) = ρ, οπότε ο κύκλος περνά από το Α
+
+# oloklirwma-tetragonou | 2 | algebra
+I = \int_1^2 (x + 1)^2 dx
+I = \int_1^2 (x^2 + 1) dx
+I = \left[ \frac{x^3}{3} + x \right]_1^2
+I = \frac{8}{3} + 2 - \frac{1}{3} - 1
+I = \frac{7}{3} + 1 = \frac{10}{3}
+
+# orio-lathos-paragontes | 2 | algebra
+\lim_{x \to 3} \frac{x^2 - 9}{x^2 - 5x + 6}
+= \lim_{x \to 3} \frac{(x - 3)(x + 3)}{(x - 3)(x + 2)}
+= \lim_{x \to 3} \frac{x + 3}{x + 2}
+= \frac{3 + 3}{3 + 2} = \frac{6}{5}
+
+# apolyti-metafora | 3 | algebra
+|3x + 1| = 7
+3x + 1 = 7 ή 3x + 1 = -7
+3x = 7 - 1 ή 3x = -7 + 1
+3x = 6 ή 3x = -6
+x = 2 ή x = -2
+
+# symplirosi-tetragonou | 3 | algebra
+Να λυθεί με συμπλήρωση τετραγώνου η x² + 6x - 16 = 0
+x² + 6x = 16
+(x + 3)² = 16
+x + 3 = 4 ή x + 3 = -4
+x = 1 ή x = -7
+
+# praxi-diakrinousas | 4 | sums
+x(2x - 9) = -7
+2x² - 9x = -7
+2x² - 9x + 7 = 0
+Δ = (-9)² - 4·2·7 = 81 - 56 = 35
+Δ > 0, άρα δύο άνισες ρίζες
+x1,2 = (9 ± √35)/4
+
+# dekadikoi | 3 | sums
+Να λυθεί η εξίσωση 0,4x + 1,5 = 5,1 - 0,2x
+0,4x + 0,2x = 5,1 - 1,5
+0,6x = 4,2
+x = 4,2/0,6
+x = 7
+
+# oros-proodou | 2 | sums
+Αριθμητική πρόοδος με α1 = 4, ω = 6. Να βρεθεί το άθροισμα των 12 πρώτων όρων
+α12 = 4 + 11·6 = 72
+S12 = (12/2)·(4 + 72)
+S12 = 6·76 = 456
+
+# ypoteinousa | 3 | sums
+Ορθογώνιο τρίγωνο με κάθετες πλευρές ΑΒ = 8 και ΑΓ = 15
+ΒΓ² = ΑΒ² + ΑΓ²
+ΒΓ² = 64 + 225 = 299
+ΒΓ = √299 ≈ 17,3
+
+# timi-oloklirwmatos | 3 | sums
+$J = \int_0^3 (x^2 + 2x) dx$
+$J = \left[ \frac{x^3}{3} + x^2 \right]_0^3$
+$J = 9 + 6$
+$J = 15$
+
+# prosthesi-systimatos | 5 | sums
+3x + 2y = 20 και 5x - 2y = 28
+Με πρόσθεση κατά μέλη: 8x = 48
+x = 6
+3·6 + 2y = 20 ⇒ 18 + 2y = 20
+2y = 4
+y = 2
+Λύση: (x, y) = (6, 2)
+
+# esoteriko-ginomeno | 4 | sums
+Δίνονται $\vec{a} = (4, -3)$ και $\vec{b} = (-2, 5)$. Να βρεθεί το $\cos\theta$ της γωνίας τους
+$|\vec{a}| = \sqrt{16 + 9} = 5$
+$|\vec{b}| = \sqrt{4 + 25} = \sqrt{29}$
+$\vec{a} \cdot \vec{b} = 4 \cdot (-2) + (-3) \cdot 5 = -8 - 15 = -7$
+$\cos\theta = \frac{-7}{5\sqrt{29}}$
+
+# mesi-timi-athroisma | 2 | sums
+Παρατηρήσεις: 8, 10, 11, 15, 16. Να βρεθεί η τυπική απόκλιση
+x̄ = (8 + 10 + 11 + 15 + 16)/5 = 65/5 = 13
+s² = [(8-13)² + (10-13)² + (11-13)² + (15-13)² + (16-13)²]/5
+s² = (25 + 9 + 4 + 4 + 9)/5 = 51/5 = 10,2
+s = √10,2 ≈ 3,2
+
+# timi-akrotatou | 5 | sums
+Να βρεθούν τα ακρότατα της f(x) = x³ - 12x + 1
+f'(x) = 3x² - 12
+f'(x) = 0 ⇔ x² = 4 ⇔ x = 2 ή x = -2
+f(-2) = -8 + 24 + 1 = 17, τοπικό μέγιστο
+f(2) = 8 - 24 + 1 = -17
+Άρα το τοπικό ελάχιστο είναι -17
+
+# apostasi-praxi | 3 | sums
+Απόσταση του A(1, 5) από την ευθεία 5x - 12y + 3 = 0
+d = \frac{|5 \cdot 1 - 12 \cdot 5 + 3|}{\sqrt{5^2 + 12^2}}
+d = \frac{|5 - 60 + 3|}{\sqrt{169}} = \frac{42}{13}
+d \approx 3,23
+
+# diairesi-me-x | 4 | concept
+3x(x + 2) = 18x
+3x² + 6x = 18x
+3x² = 12x
+Διαιρώ με x: 3x = 12
+x = 12/3
+x = 4
+
+# diairesi-me-arnitiko | 5 | concept
+Να λυθεί η ανίσωση $2(1 - 2x) + x + 3 < 17$
+$2 - 4x + x + 3 < 17$
+$5 - 3x < 17$
+$-3x < 17 - 5 \Leftrightarrow -3x < 12$
+$x < \frac{12}{-3}$
+$x < -4$
+$x \in (-\infty, -4)$
+
+# xameni-arnitiki-riza | 3 | concept
+x² - 4x + 4 = 49
+(x - 2)² = 49
+x - 2 = √49 = 7
+x = 7 + 2
+x = 9
+
+# paragogos-ginomenou-lathos | 2 | concept
+Να βρεθεί το f'(e) αν $f(x) = x^3 \ln x$
+$f'(x) = (x^3)' \cdot (\ln x)' = 3x^2 \cdot \frac{1}{x}$
+$f'(x) = 3x$
+$f'(e) = 3e$
+
+# synthetis-paragogos | 2 | concept
+Εφαπτομένη της $f(x) = \sin(3x)$ στο $x_0 = 0$
+$f'(x) = \cos(3x)$
+$f(0) = \sin 0 = 0$
+$f'(0) = \cos 0 = 1$
+$y - 0 = 1 \cdot (x - 0)$
+$y = x$
+
+# panta-thetiko-trionymo | 3 | concept
+Να λυθεί η ανίσωση x² - 2x + 5 > 0
+Δ = 4 - 20 = -16 < 0
+Άρα η ανίσωση είναι αδύνατη, δεν έχει καμία λύση
+
+# riza-pou-midenizei-paronomasti | 5 | concept
+x²/(x - 3) = 9/(x - 3)
+Πρέπει x - 3 ≠ 0
+x² = 9
+x = 3 ή x = -3
+Δεκτές και οι δύο ρίζες
+Άρα οι λύσεις της εξίσωσης είναι x = 3 και x = -3
+
+# tetragono-megalytero | 4 | concept
+Να λυθεί η ανίσωση 2x² - 20 > 30
+2x² > 50
+x² > 25
+x > √25
+x > 5
+x ∈ (5, +∞)
+
+# xameni-oikogeneia-lyseon | 4 | concept
+Να λυθεί η 2ημx = √3 στο [0, 2π)
+ημx = √3/2
+ημx = ημ(π/3)
+x = 2κπ + π/3, κ ∈ Ζ
+Για κ = 0: x = π/3
+Άρα στο [0, 2π) μοναδική λύση x = π/3
+
+# ekthetiki-vasi-mikroteri | 3 | concept
+\left(\frac{1}{3}\right)^x \le \frac{1}{9}
+\left(\frac{1}{3}\right)^x \le \left(\frac{1}{3}\right)^2
+x \le 2
+x \in (-\infty, 2]
+
+# emvadon-allagi-prosimou | 2 | concept
+Εμβαδόν ανάμεσα στη f(x) = x^3, τον άξονα x'x και τις ευθείες x = -1, x = 2
+E = \int_{-1}^{2} x^3 dx
+E = \left[ \frac{x^4}{4} \right]_{-1}^{2}
+E = \frac{16}{4} - \frac{1}{4} = \frac{15}{4}
+
+# klisi-kathetis | 3 | concept
+Να βρεθεί η ευθεία που περνά από το Α(3, 1) και είναι κάθετη στην ε: y = 3x - 2
+λε = 3
+Αφού είναι κάθετες, λ = -3
+y - 1 = -3(x - 3)
+y - 1 = -3x + 9
+y = -3x + 10
+

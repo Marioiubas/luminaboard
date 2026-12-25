@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { t } from '../i18n';
-import { said } from '../utils/said';
+import { notOk, said } from '../utils/said';
 
 interface StudyLessonImportModalProps {
   isOpen: boolean;
@@ -51,23 +51,30 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The list of lessons did not come: an empty list would say that there are none. */
+  const [missing, setMissing] = useState(false);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     if (!isOpen) return;
+    let gone = false;
     setError(null);
-    Promise.all([fetch('/api/rooms'), fetch('/api/courses')])
-      .then(async ([rRes, cRes]) => {
-        if (rRes.ok) {
-          const rd = await rRes.json();
-          setRooms(rd.rooms || []);
-        }
-        if (cRes.ok) {
-          const cd = await cRes.json();
-          setCourses(cd.courses || []);
-        }
-      })
-      .catch(() => {});
-  }, [isOpen]);
+    setMissing(false);
+    const list = async (path: string) => {
+      const res = await fetch(path);
+      if (!res.ok) throw new Error(notOk(res.status, t('Could not load your class lessons.')));
+      return res.json();
+    };
+    void Promise.allSettled([list('/api/rooms'), list('/api/courses')]).then(([r, c]) => {
+      if (gone) return;
+      if (r.status === 'fulfilled') setRooms(r.value.rooms || []);
+      if (c.status === 'fulfilled') setCourses(c.value.courses || []);
+      const bad = r.status === 'rejected' ? r : c.status === 'rejected' ? c : null;
+      if (bad) setError(said(bad.reason, t('Could not load your class lessons.')));
+      setMissing(r.status === 'rejected');
+    });
+    return () => { gone = true; };
+  }, [isOpen, round]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -332,7 +339,11 @@ export const StudyLessonImportModal: React.FC<StudyLessonImportModalProps> = ({
               <div className="max-h-60 space-y-2 overflow-y-auto custom-scrollbar pr-1">
                 {filteredRooms.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                    {t('No matching class lessons found. Paste personal notes or enter a room code above!')}
+                    {missing ? (
+                      <button type="button" onClick={() => setRound((n) => n + 1)} className="h-8 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-slate-700 hover:bg-slate-50">
+                        {t('Try again')}
+                      </button>
+                    ) : t('No matching class lessons found. Paste personal notes or enter a room code above!')}
                   </div>
                 ) : (
                   filteredRooms.map((rm) => (

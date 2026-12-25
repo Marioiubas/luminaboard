@@ -1347,6 +1347,7 @@ export const el: Record<string, string> = {
   "Clean White": "Λευκό",
   "Auto-generate Quiz": "Αυτόματο κουίζ",
   // ArchiveSessionsSection.tsx
+  "Could not load your class lessons.": "Δεν ήταν δυνατή η φόρτωση των μαθημάτων της τάξης σας.",
   "Could not load archived sessions.": "Δεν ήταν δυνατή η φόρτωση του αρχείου.",
   "Could not load saved sessions right now. Please try refreshing.": "Δεν ήταν δυνατή η φόρτωση των αποθηκευμένων μαθημάτων. Δοκιμάστε να ανανεώσετε τη σελίδα.",
   "Could not clone session {code}.": "Δεν ήταν δυνατή η αντιγραφή του μαθήματος {code}.",
