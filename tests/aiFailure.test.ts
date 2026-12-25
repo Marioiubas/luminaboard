@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 import { aiFailure, NO_ANSWER } from '../server/ai/failure';
-import { AIKeyRejectedError, AIProviderError, refused } from '../server/ai/errors';
+import { AIKeyRejectedError, AIProviderError, NothingUsable, refused } from '../server/ai/errors';
 import { GarbledReplyError } from '../server/ai/jsonHelper';
 import { AIBudgetExceededError, AIUnavailableError, demoOr } from '../server/aiContext';
 import { CannotUse } from '../server/requestErrors';
@@ -28,6 +28,7 @@ test('what was written for people is shown, with the right status', () => {
   assert.deepEqual(aiFailure(new AIUnavailableError('Not now.')), { status: 503, error: 'Not now.' });
   assert.equal(aiFailure(new AIBudgetExceededError('your account')).status, 429);
   assert.equal(aiFailure(new Error('Nothing has been taught yet.')).error, 'Nothing has been taught yet.');
+  assert.deepEqual(aiFailure(new NothingUsable('No slides.')), { status: 502, error: 'No slides.' });
 });
 
 test('a refused key or an account without credit says who has to act, and is not called a passing trouble', () => {
@@ -64,7 +65,7 @@ test('every message of the server has its Greek', () => {
     };
     const visit = (n: ts.Node): void => {
       if (ts.isPropertyAssignment(n) && /^(error|note|message|reply|lastError|reason)$/.test(n.name.getText())) look(n.initializer);
-      if (ts.isNewExpression(n) && /(^CannotUse|Error)$/.test(n.expression.getText()) && n.expression.getText() !== 'AIProviderError') n.arguments?.forEach(look);
+      if (ts.isNewExpression(n) && /(^CannotUse|^NothingUsable|Error)$/.test(n.expression.getText()) && n.expression.getText() !== 'AIProviderError') n.arguments?.forEach(look);
       if (ts.isCallExpression(n) && n.expression.getText() === 'fail') n.arguments.forEach(look);
       if (ts.isCallExpression(n) && n.expression.getText() === 'failAI') look(n.arguments[3]);
       ts.forEachChild(n, visit);

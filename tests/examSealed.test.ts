@@ -14,7 +14,7 @@ import { openPaper, sealPaper } from '../server/exam/sealed';
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 examRoutes(app, { store: new ClassExams(local), isRoomTeacher: () => false, sameSecret: () => false, shareTokenFrom: () => undefined, studentIdFor: () => undefined, seen: () => {}, gate: { given: async () => null, approved: async () => { throw new Error('not here'); } }, aiLimit: (_q, _s, next) => next() });
-const mark = async (base: string, body: unknown) => { const r = await fetch(`${base}/api/exam/mark`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: (await r.json()) as ExamResult }; };
+const mark = async (base: string, body: unknown, what = 'mark') => { const r = await fetch(`${base}/api/exam/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: (await r.json()) as ExamResult }; };
 
 test('a sealed paper opens only here and only whole', () => {
   const p = makePaper('C-2355', 5, 'Β')!;
@@ -42,6 +42,9 @@ test('a paper started before the questions changed is marked with its own answer
   const key = old.keys[item.id].key;
   const theirs = { ...now, rev: old.view.rev, answers: { [item.id]: key.k === 'number' ? String(key.v) : '' } };
   assert.equal((await mark(base, theirs)).status, 409);
+  // Remarks on an essay say the same, not that there is no such paper.
+  assert.equal((await mark(base, theirs, 'remarks')).status, 409);
+  assert.equal((await mark(base, { ...theirs, subject: 'x' }, 'remarks')).status, 404);
   for (const scope of ['Β', '2433/9.9']) {
     const r = await mark(base, { ...theirs, scope, sealed: sealPaper(old) });
     assert.equal(r.status, 200);

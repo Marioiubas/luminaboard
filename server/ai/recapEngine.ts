@@ -14,9 +14,9 @@ import {
 } from '../../shared/types';
 import { luminaDb } from '../db';
 import { RUBRIC_FORM, fields, list, text, whole } from './jsonSchema';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
-import { readChoices, readPrompt } from './quizItems';
+import { ownIds, readChoices, readPrompt } from './quizItems';
 
 function makeId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -94,7 +94,7 @@ export async function generateSessionRecapAndHomework(params: {
   );
 
   const topicsCovered = Array.from(
-    new Set(room.pages.map((p) => p.title).filter((t) => !/^Slide \d+$/i.test(t)))
+    new Set(room.pages.map((p) => p.title).filter((t) => !/^(Slide|Διαφάνεια) \d+$/i.test(t)))
   );
   if (topicsCovered.length === 0) topicsCovered.push(room.subject);
 
@@ -125,19 +125,10 @@ export async function generateSessionRecapAndHomework(params: {
   }
   const quizAccuracyPct = totalResp > 0 ? Math.round(weightedPct / totalResp) : null;
 
-  let summary = `Completed "${room.title}" covering ${topicsCovered.join(', ')}. ${
-    room.confusionPins.length > 0
-      ? `${room.confusionPins.filter((p) => p.resolved).length} of ${room.confusionPins.length} flagged confusion areas were walked through and clarified.`
-      : 'Students followed live board notes and interactive exercises.'
-  }`;
-  let tutorRecommendation =
-    room.confusionPins.length > 0
-      ? `Spend 10 minutes practicing the targeted homework problems focused on ${
-          room.confusionPins[0].topic || room.subject
-        }.`
-      : `Review the flashcards and complete the ${topicsCovered[0]} check-in practice before next session.`;
-
-  let hwQuestions = demoHomeworkFromRoom(room, topicsCovered);
+  // Only when the AI's reply leaves these out: it is the homework and the notes that count.
+  let summary = `${ownWords('What we did:')} ${topicsCovered.join(', ')}.`;
+  let tutorRecommendation = ownWords('Do the homework, and write down what is still hard for you.');
+  let hwQuestions: HomeworkQuestion[] = [];
 
   try {
     const aiOut = await runConfiguredJsonAI({
@@ -172,7 +163,6 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
       schema: FORM,
     });
 
-    if (!aiOut) demoOr('write the recap', () => null);
     if (aiOut) {
       if (aiOut.raw.summary) summary = String(aiOut.raw.summary);
       if (aiOut.raw.tutorRecommendation) tutorRecommendation = String(aiOut.raw.tutorRecommendation);
@@ -194,15 +184,16 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
             sampleAnswer: String(q.sampleAnswer || ''),
             ...(q.type !== 'mcq' && typeof q.answer === 'string' && q.answer.trim() ? { answer: q.answer.trim().slice(0, 120) } : {}),
             ...(q.type !== 'mcq' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
-            hint: String(q.hint || 'Review your Study Pack notes.'),
+            hint: String(q.hint || ownWords('Look at your notes from the lesson again.')),
           }))
           .map((q): HomeworkQuestion => (q.type === 'short' && !q.sampleAnswer.trim() && !q.answer && !q.rubric ? { ...q, open: true } : q));
-        if (read.length) hwQuestions = read;
+        hwQuestions = ownIds(read);
       }
     }
+    // Ready-made homework: development and demo classrooms only.
+    if (!hwQuestions.length) hwQuestions = demoOr('write the recap', () => demoHomeworkFromRoom(room, topicsCovered));
   } catch (err) {
-    // Ready-made words and homework: development and demo classrooms only.
-    demoOr('write the recap', () => null, err);
+    hwQuestions = demoOr('write the recap', () => demoHomeworkFromRoom(room, topicsCovered), err);
   }
 
   const homeworkId = makeId('hw');
@@ -210,7 +201,7 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
     id: homeworkId,
     roomCode: room.code,
     courseId: room.courseId,
-    title: `${room.title} — Targeted Practice`,
+    title: `${room.title} — ${ownWords('Homework')}`,
     subject: room.subject,
     createdAt: now,
     focusTopics: topicsCovered,

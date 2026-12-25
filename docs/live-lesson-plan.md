@@ -130,7 +130,7 @@ Built as:
   - Teachers get a confirmation link when they register. The link lasts 24 hours, works once, and a new one can be sent after a minute. Opening it confirms the address it was sent to.
   - School memory and the school's AI allowance are shared only once the address is confirmed. Until then a teacher at a school domain keeps their own memory, and the memory panel says so and offers to resend the link.
   - The home page shows a "Confirm your email" banner until then, and `/verify-email` confirms the link.
-- Email is sent through Resend's API when `RESEND_API_KEY` and `EMAIL_FROM` are set (`PUBLIC_APP_URL` optionally fixes the link's address). A development server prints the link instead. A production server without them says that email isn't set up.
+- Email is sent through Resend's API when `RESEND_API_KEY` and `EMAIL_FROM` are set (`PUBLIC_APP_URL` fixes the link's address; without it, production uses only an address from its settings, never one from the request). A development server prints the link instead. A production server without them says that email isn't set up.
 - Existing accounts start unconfirmed. Their earlier shared school notes are kept and come back once they confirm.
 - Tests: `tests/accounts.test.ts` (sharing only for a confirmed school address, the email), an API test (link, resend wait, once-only, a colleague who hasn't confirmed can't read the school's notes), and a Greek E2E test (walkthrough, cheat-sheet, Try it, last command, replay, banner, memory panel, confirm page, bad link).
 

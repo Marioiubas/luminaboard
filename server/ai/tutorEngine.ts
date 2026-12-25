@@ -1,7 +1,7 @@
 import { AIProviderMode, QuizArtifact, RoomState, SupportedLanguage, TutorMessage } from '../../shared/types';
 import type { LibraryHit, LibraryRef } from '../../shared/library';
 import { libraryForAI } from '../library';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import { fields, list, text, whole } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LANGUAGE_LABELS, inLanguage } from './translatorEngine';
@@ -199,12 +199,13 @@ Return ONLY valid JSON:
       );
     }
 
+    if (!String(aiOut.raw.reply || '').trim()) throw new Error('an empty answer');
     const used = new Set((Array.isArray(aiOut.raw.used) ? aiOut.raw.used : []).map(Number));
     const sources = passages.filter((_, i) => used.has(i + 1)).map((h): LibraryRef => ({ title: h.title, page: h.kind === 'pdf' ? h.page : null }));
     return {
       ...(sources.length ? { sources } : {}),
-      reply: String(aiOut.raw.reply || "Let's look closely at the board variables step by step."),
-      guidingQuestion: String(aiOut.raw.guidingQuestion || 'What pattern do you notice first?'),
+      reply: String(aiOut.raw.reply),
+      guidingQuestion: String(aiOut.raw.guidingQuestion || ownWords('What do you notice first?')),
       providerUsed: aiOut.providerUsed,
       guardrailTriggered,
     };

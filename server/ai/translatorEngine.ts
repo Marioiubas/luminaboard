@@ -117,9 +117,9 @@ Return ONLY valid JSON:
 }`;
 
   const userPrompt = JSON.stringify({
-    examSignals: intelligence.examSignals.slice(0, 6).map(({ id, quote, concept }) => ({ id, quote, concept })),
-    backgroundNotes: intelligence.backgroundNotes.slice(0, 3).map(({ id, topic, summary, bullets }) => ({ id, topic, summary, bullets })),
-    studentClarifications: intelligence.studentClarifications.slice(0, 5).map(({ id, topic, beforeConfusion, nowClear }) => ({ id, topic, beforeConfusion, nowClear })),
+    examSignals: intelligence.examSignals.slice(0, 12).map(({ id, quote, concept }) => ({ id, quote, concept })),
+    backgroundNotes: intelligence.backgroundNotes.slice(0, 12).map(({ id, topic, summary, bullets }) => ({ id, topic, summary, bullets })),
+    studentClarifications: intelligence.studentClarifications.slice(0, 12).map(({ id, topic, beforeConfusion, nowClear }) => ({ id, topic, beforeConfusion, nowClear })),
   });
 
   try {
@@ -131,7 +131,7 @@ Return ONLY valid JSON:
       anthropicModel: params.anthropicModel,
       systemPrompt,
       userPrompt,
-      maxTokens: 2200,
+      maxTokens: 5000,
       schema: FORM,
     }));
     const ownKey = Boolean(params.geminiKey?.trim() || params.anthropicKey?.trim() || params.provider === 'demo');

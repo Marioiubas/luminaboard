@@ -1,5 +1,6 @@
+import { NothingUsable } from './errors';
 import crypto from 'node:crypto';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import {
   CopilotBlock,
   CopilotBlockType,
@@ -153,7 +154,7 @@ function normalizeResponse(
           .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
           .slice(0, 8)
           .map((s, idx) => ({
-            title: String(s.title || `Slide ${idx + 1}`).slice(0, 80),
+            title: String(s.title || `${ownWords('Slide')} ${idx + 1}`).slice(0, 80),
             bullets: (Array.isArray(s.bullets) ? s.bullets : [])
               .map((b) => String(b).trim().slice(0, 160))
               .filter(Boolean)
@@ -163,7 +164,7 @@ function normalizeResponse(
       : undefined;
 
   if (blocks.length === 0 && !(slides && slides.length > 0)) {
-    throw new Error('The AI response did not include any usable content. Try rephrasing the request.');
+    throw new NothingUsable('The AI response did not include any usable content. Try rephrasing the request.');
   }
 
   const followUps = (Array.isArray(raw.followUps) ? raw.followUps : [])
@@ -174,7 +175,7 @@ function normalizeResponse(
   return {
     id: makeId(),
     mode,
-    title: String(raw.title || 'Copilot').slice(0, 80),
+    title: String(raw.title || ownWords('Lumina’s answer')).slice(0, 80),
     blocks:
       blocks.length > 0
         ? blocks
@@ -775,7 +776,7 @@ function genericDemo(req: CopilotRequest): CopilotResponse {
       },
     ],
     slides,
-    followUps: FOLLOW_UPS[req.mode],
+    followUps: FOLLOW_UPS[req.mode].map(ownWords),
     providerUsed: 'Demo Copilot',
     createdAt: Date.now(),
   };
@@ -793,7 +794,7 @@ function demoCopilot(req: CopilotRequest): CopilotResponse {
     title,
     blocks,
     slides: req.mode === 'outline' ? pack.slides : undefined,
-    followUps: FOLLOW_UPS[req.mode],
+    followUps: FOLLOW_UPS[req.mode].map(ownWords),
     providerUsed: 'Demo Copilot',
     createdAt: Date.now(),
   };
@@ -819,7 +820,7 @@ export async function runTeachingCopilot(req: CopilotRequest): Promise<CopilotRe
 
   const response = normalizeResponse(aiOut.raw, req.mode, aiOut.providerUsed);
   if (response.followUps.length === 0) {
-    response.followUps = FOLLOW_UPS[req.mode];
+    response.followUps = FOLLOW_UPS[req.mode].map(ownWords);
   }
   return response;
 }

@@ -207,6 +207,7 @@ export const el: Record<string, string> = {
   "System & Ship Status": "Κατάσταση συστήματος",
   "School memory": "Μνήμη σχολείου",
   "AI Engine Settings": "Ρυθμίσεις AI",
+  "You are still signed in: the server didn’t answer. Try again.": "Είστε ακόμη συνδεδεμένοι: ο διακομιστής δεν απάντησε. Δοκιμάστε ξανά.",
   "Sign Out": "Αποσύνδεση",
   "Sign In": "Σύνδεση",
   "Dismiss": "Κλείσιμο",

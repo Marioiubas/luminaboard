@@ -1129,7 +1129,7 @@ app.post('/api/ai/source-to-board', aiRateLimiter, async (req, res) => {
     }
 
     const result = await buildSmartLessonFromSource({
-      kind: body.kind || 'excerpt',
+      kind: body.kind === 'pdf' || body.kind === 'url' ? body.kind : 'excerpt',
       title: body.title.trim(),
       rawText: body.rawText,
       url: body.url,

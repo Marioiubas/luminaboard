@@ -47,3 +47,6 @@ export function refused(status: number, message: string, ofSite: boolean): Error
   }
   return new AIProviderError(message, status);
 }
+
+/** The AI answered, but with nothing that can be shown. The message is for people. */
+export class NothingUsable extends Error {}

@@ -1,3 +1,4 @@
+import { NothingUsable } from './errors';
 import crypto from 'node:crypto';
 import { QuizArtifact, QuizQuestion } from '../../shared/types';
 import { currentAIContext, runWithAIContext } from '../aiContext';
@@ -208,7 +209,7 @@ async function writeQuickTest(req: QuickTestRequest & { writeIn?: 'el' | 'en' })
       throw new Error('Quick tests need an AI key, or more lesson notes to build questions from.');
     }
   }
-  if (questions.length === 0) throw new Error('The AI did not return usable questions. Try again.');
+  if (questions.length === 0) throw new NothingUsable('The AI did not return usable questions. Try again.');
 
   return {
     id: id('quiz'),

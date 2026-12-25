@@ -100,7 +100,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
       .map((g, i) => ({ ...g, sourceIndex: i, noteIds: g.noteIds.filter((id) => notesById.has(id)) }))
       .filter((g) => g.noteIds.length > 0);
     if (fresh.length === 0) return live;
-    const other = live.find((g) => g.label.toLowerCase() === 'other ideas');
+    const other = live.find((g) => ['other ideas', 'άλλες ιδέες'].includes(g.label.toLowerCase()));
     if (other) {
       other.noteIds = [...other.noteIds, ...fresh];
       return live;

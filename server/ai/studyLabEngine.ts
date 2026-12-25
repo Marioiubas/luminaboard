@@ -31,7 +31,8 @@ import {
 } from '../../shared/types';
 import { generateAIArtifact } from './aiService';
 import { RUBRIC_FORM, fields, list, text, whole } from './jsonSchema';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
+import { translate } from '../i18n';
 import { runConfiguredJsonAI } from './providerRunner';
 
 function makeId(prefix: string): string {
@@ -253,7 +254,7 @@ export function extractLessonBundleForStudy(
     rawGaps.push({
       id: makeId('gap'),
       topic: cleanTopic.slice(0, 64),
-      description: description.trim() || `Review this spot flagged during ${room.title}.`,
+      description: description.trim() || translate(room.language, 'You marked this as hard in class.'),
       source: 'lesson_confusion',
       status: 'open',
       attempts: 0,
@@ -263,7 +264,7 @@ export function extractLessonBundleForStudy(
 
   for (const pin of room.confusionPins) {
     if (!pin.resolved || pin.note) {
-      pushGap(pin.topic || room.subject, pin.note || 'Flagged as a confusing concept during the live lesson.');
+      pushGap(pin.topic || room.subject, pin.note || translate(room.language, 'You marked this as hard in class.'));
     }
   }
   for (const bs of room.intelligence.blindSpots) {
@@ -612,7 +613,7 @@ ${contextText}`;
               sampleAnswer: String(
                 q.sampleAnswer || (options && correctIndex !== undefined ? options[correctIndex] : '')
               ),
-              explanation: String(q.explanation || 'Review the imported lesson notes on this concept.'),
+              explanation: String(q.explanation || ownWords('Look at your notes from the lesson again.')),
               hint: q.hint ? String(q.hint) : undefined,
               points: typeof q.points === 'number' && q.points > 0 ? q.points : cfg.pointsPerQ,
               difficulty,
@@ -868,12 +869,12 @@ ${contextText}`;
       schema: fields({ reply: text(), citedNotes: list(text()), suggestedAction: text(['quiz', 'visual', 'gap']) }),
     });
 
-    if (aiOut) {
+    if (aiOut && String(aiOut.raw.reply || '').trim()) {
       const r = aiOut.raw;
       const suggested =
         r.suggestedAction === 'visual' || r.suggestedAction === 'gap' ? r.suggestedAction : 'quiz';
       return {
-        reply: String(r.reply || 'Let’s break this down step by step using your lesson notes.'),
+        reply: String(r.reply),
         citedNotes: Array.isArray(r.citedNotes) ? r.citedNotes.map(String).slice(0, 4) : [],
         suggestedAction: suggested,
         providerUsed: aiOut.providerUsed,
@@ -1261,14 +1262,14 @@ ${contextText}`;
       const steps: StepGradeItem[] = (aiOut.raw.steps as Array<Record<string, unknown>>)
         .map((st, idx): StepGradeItem => ({
           stepNumber: Number(st.stepNumber || idx + 1),
-          studentWork: String(st.studentWork || `Step ${idx + 1}`).trim(),
+          studentWork: String(st.studentWork || `${ownWords('Step')} ${idx + 1}`).trim(),
           status:
             st.status === 'error'
               ? 'error'
               : st.status === 'warning'
               ? 'warning'
               : 'correct',
-          feedback: String(st.feedback || 'Step reviewed.'),
+          feedback: String(st.feedback || ''),
           hint: st.hint ? String(st.hint) : undefined,
         }))
         .slice(0, 10);
@@ -1280,7 +1281,7 @@ ${contextText}`;
             : steps.find((s) => s.status === 'error')?.stepNumber ?? null;
         return withProof({
           summary: String(
-            aiOut.raw.summary || 'Reviewed your derivation steps against your lesson notes.'
+            aiOut.raw.summary || ownWords('Lumina read your steps. Look at each one below.')
           ),
           firstDivergenceStep: div,
           overallStatus:
@@ -1291,7 +1292,7 @@ ${contextText}`;
               : 'correct',
           steps,
           nextHint: String(
-            aiOut.raw.nextHint || 'Verify signs, units, and boundary conditions on each term.'
+            aiOut.raw.nextHint || ownWords('Check the signs and the units in each step.')
           ),
           detectedGapTopic: aiOut.raw.detectedGapTopic
             ? String(aiOut.raw.detectedGapTopic)

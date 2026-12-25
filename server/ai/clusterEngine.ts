@@ -1,10 +1,13 @@
+import { NothingUsable } from './errors';
 import crypto from 'node:crypto';
 import { ClusterGroup, ClusterNote, ClusterRequest, ClusterResponse } from '../../shared/types';
 import { fields, list, text } from './jsonSchema';
+import { ownWords } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 const MAX_GROUPS = 8;
-const OTHER_LABEL = 'Other ideas';
+/** The group for what fits nowhere, in the language of the class. */
+const otherLabel = () => ownWords('Other ideas');
 
 const FORM = fields({ groups: list(fields({ label: text(), summary: text(), noteIds: list(text()) })), insight: text() });
 
@@ -27,7 +30,7 @@ Rules:
 - ${count}
 - Group by meaning, not by shared words. Put near-duplicates together.
 - Labels are short, specific and student-friendly (e.g. "Plastic in oceans", not "Theme 1").
-- A note that fits nowhere goes in a group labelled "${OTHER_LABEL}".
+- A note that fits nowhere goes in a group labelled "${otherLabel()}".
 - Order groups from largest to smallest.`;
 }
 
@@ -50,36 +53,37 @@ function normalizeGroups(rawGroups: unknown, notes: ClusterNote[]): ClusterGroup
   for (const g of Array.isArray(rawGroups) ? rawGroups : []) {
     if (!g || typeof g !== 'object') continue;
     const rec = g as Record<string, unknown>;
-    const ids = (Array.isArray(rec.noteIds) ? rec.noteIds : [])
-      .map((id) => String(id).trim())
+    const ids = [...new Set((Array.isArray(rec.noteIds) ? rec.noteIds : []).map((id) => String(id).trim()))]
       .filter((id) => known.has(id) && !used.has(id));
     if (ids.length === 0) continue;
     ids.forEach((id) => used.add(id));
     groups.push({
-      label: String(rec.label || 'Theme').trim().slice(0, 48) || 'Theme',
+      label: String(rec.label || '').trim().slice(0, 48) || ownWords('Theme'),
       summary: String(rec.summary || '').trim().slice(0, 180),
       noteIds: ids,
     });
   }
+  // Nothing placed is no answer, not one big group of odd notes.
+  if (!groups.length) return [];
   const missing = notes.filter((n) => !used.has(n.id)).map((n) => n.id);
   if (missing.length > 0) {
-    const other = groups.find((g) => g.label.toLowerCase() === OTHER_LABEL.toLowerCase());
+    const other = groups.find((g) => g.label.toLowerCase() === otherLabel().toLowerCase());
     if (other) other.noteIds.push(...missing);
-    else groups.push({ label: OTHER_LABEL, summary: 'Notes that did not fit a clear theme.', noteIds: missing });
+    else groups.push({ label: otherLabel(), summary: ownWords('Notes that did not fit a clear theme.'), noteIds: missing });
   }
   return capGroups(groups);
 }
 
 function capGroups(groups: ClusterGroup[]): ClusterGroup[] {
   const sorted = [...groups].sort((a, b) => {
-    const aOther = a.label === OTHER_LABEL ? 1 : 0;
-    const bOther = b.label === OTHER_LABEL ? 1 : 0;
+    const aOther = a.label === otherLabel() ? 1 : 0;
+    const bOther = b.label === otherLabel() ? 1 : 0;
     return aOther - bOther || b.noteIds.length - a.noteIds.length;
   });
   if (sorted.length <= MAX_GROUPS) return sorted;
-  const keep = sorted.filter((g) => g.label !== OTHER_LABEL).slice(0, MAX_GROUPS - 1);
+  const keep = sorted.filter((g) => g.label !== otherLabel()).slice(0, MAX_GROUPS - 1);
   const overflow = sorted.filter((g) => !keep.includes(g)).flatMap((g) => g.noteIds);
-  return [...keep, { label: OTHER_LABEL, summary: 'Smaller themes and one-off ideas.', noteIds: overflow }];
+  return [...keep, { label: otherLabel(), summary: ownWords('Smaller themes and one-off ideas.'), noteIds: overflow }];
 }
 
 // ---------------------------------------------------------------------------
@@ -270,28 +274,30 @@ export function clusterNotesOffline(notes: ClusterNote[], groupCount?: number): 
     };
     const words = picks.map(surfaceFor);
     return {
-      label: words.length ? titleCase(words).slice(0, 48) : 'Theme',
+      label: words.length ? titleCase(words).slice(0, 48) : ownWords('Theme'),
       summary: words.length
-        ? `${members.length} note${members.length === 1 ? '' : 's'} about ${words.map((w) => `“${w}”`).join(' and ')}.`
-        : `${members.length} related notes.`,
+        ? ownWords(`Words in common: ${words.join(', ')}.`)
+        : '',
       noteIds: members.map((i) => feats[i].id),
     };
   });
 
   const leftovers = [...otherIdx.map((i) => feats[i].id), ...empty];
   if (leftovers.length > 0) {
-    groups.push({ label: OTHER_LABEL, summary: 'Notes that did not share a theme with others.', noteIds: leftovers });
+    groups.push({ label: otherLabel(), summary: ownWords('Notes that did not share a theme with others.'), noteIds: leftovers });
   }
 
   const capped = capGroups(groups);
-  const themed = capped.filter((g) => g.label !== OTHER_LABEL);
+  const themed = capped.filter((g) => g.label !== otherLabel());
   const largest = themed[0];
-  const otherCount = capped.find((g) => g.label === OTHER_LABEL)?.noteIds.length || 0;
+  const otherCount = capped.find((g) => g.label === otherLabel())?.noteIds.length || 0;
   const insight = largest
-    ? `Biggest theme: ${largest.label} (${largest.noteIds.length} of ${notes.length} notes).${
-        otherCount ? ` ${otherCount} note${otherCount === 1 ? '' : 's'} did not match a theme.` : ''
-      } Offline grouping matches shared words; add an AI key for grouping by meaning.`
-    : 'These notes have few words in common. Add an AI key in AI Settings to group them by meaning.';
+    ? [
+        ownWords(`Biggest theme: ${largest.label} (${largest.noteIds.length} of ${notes.length} notes).`),
+        otherCount ? ownWords(`Notes without a theme: ${otherCount}.`) : '',
+        ownWords('These groups come from the words the notes share, not from their meaning.'),
+      ].filter(Boolean).join(' ')
+    : ownWords('These notes have few words in common.');
   return { groups: capped, insight };
 }
 
@@ -314,14 +320,14 @@ export async function clusterStickyNotes(req: ClusterRequest): Promise<ClusterRe
       id: makeId(),
       groups: offline.groups,
       insight: offline.insight,
-      providerUsed: 'Offline grouping',
+      providerUsed: ownWords('Grouped without AI'),
       createdAt: Date.now(),
     };
   }
 
   const groups = normalizeGroups(aiOut.raw.groups, req.notes);
   if (groups.length === 0) {
-    throw new Error('The AI could not group these notes. Try again or add more detail to the notes.');
+    throw new NothingUsable('The AI could not group these notes. Try again or add more detail to the notes.');
   }
   return {
     id: makeId(),

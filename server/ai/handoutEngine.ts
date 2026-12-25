@@ -1,3 +1,4 @@
+import { NothingUsable } from './errors';
 import { CannotUse } from '../requestErrors';
 import crypto from 'node:crypto';
 import {
@@ -8,6 +9,7 @@ import {
   LessonHandout,
 } from '../../shared/types';
 import { fields, list, text } from './jsonSchema';
+import { ownWords } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 const FORM = fields({
@@ -83,7 +85,7 @@ function normalizeHandout(raw: Record<string, unknown>, req: HandoutRequest, pro
     .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
     .slice(0, 8)
     .map((s, i) => ({
-      heading: clean(s.heading, 90) || `Part ${i + 1}`,
+      heading: clean(s.heading, 90) || `${ownWords('Part')} ${i + 1}`,
       points: (Array.isArray(s.points) ? s.points : []).map((p) => clean(p, 320)).filter(Boolean).slice(0, 7),
       formulas: (Array.isArray(s.formulas) ? s.formulas : [])
         .map((f) => stripMathDelimiters(String(f ?? '')).slice(0, 300))
@@ -93,7 +95,7 @@ function normalizeHandout(raw: Record<string, unknown>, req: HandoutRequest, pro
     .filter((s) => s.points.length > 0 || s.formulas.length > 0);
 
   if (sections.length === 0) {
-    throw new Error('The AI did not return any handout content. Try again, or add more to the board first.');
+    throw new NothingUsable('The AI did not return any handout content. Try again, or add more to the board first.');
   }
 
   const keyTerms: HandoutKeyTerm[] = (Array.isArray(raw.keyTerms) ? raw.keyTerms : [])
@@ -113,7 +115,7 @@ function normalizeHandout(raw: Record<string, unknown>, req: HandoutRequest, pro
 
   return {
     id: makeId(),
-    title: clean(raw.title, 90) || req.roomTitle || 'Lesson handout',
+    title: clean(raw.title, 90) || req.roomTitle || ownWords('Lesson handout'),
     overview: clean(raw.overview, 600),
     sections,
     keyTerms,

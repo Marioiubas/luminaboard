@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schoolDomainForEmail, schoolForUser, setAIUserLookup } from '../server/aiContext';
+import { schoolForUser, setAIUserLookup } from '../server/aiContext';
+import { schoolDomainOf } from '../shared/schoolDomain';
 import { verificationEmail } from '../server/mailer';
 
 test('school memory is shared only for a confirmed school address', () => {
@@ -14,8 +15,10 @@ test('school memory is shared only for a confirmed school address', () => {
   // Typing a school's domain is not enough to read its memory.
   assert.deepEqual(schoolForUser('b'), { schoolKey: 'user:b', schoolLabel: 'your account', pendingSchool: 'lykeio.sch.gr' });
   assert.deepEqual(schoolForUser('c'), { schoolKey: 'user:c', schoolLabel: 'your account' });
-  assert.equal(schoolDomainForEmail('x@Outlook.com'), null);
-  assert.equal(schoolDomainForEmail('x@LYKEIO.sch.gr'), 'lykeio.sch.gr');
+  // Addresses that people of many schools have. Every teacher in Greece can have one at sch.gr.
+  for (const d of ['Outlook.com', 'sch.gr', 'gmail.com', 'yahoo.gr', 'yahoo.co.uk', 'hotmail.com', 'live.com.cy', 'otenet.gr', 'windowslive.com']) assert.equal(schoolDomainOf(`x@${d}`), null, d);
+  for (const d of ['lykeio.sch.gr', '1lyk-athin.att.sch.gr', 'frontistirio-live.gr', 'yahoo-school.gr']) assert.equal(schoolDomainOf(`x@${d.toUpperCase()}`), d);
+  assert.equal(schoolDomainOf('nobody'), null);
 });
 
 test('confirmation email: Greek, names the school, escapes the link', () => {

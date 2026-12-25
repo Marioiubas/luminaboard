@@ -1,5 +1,6 @@
+import { NothingUsable } from './errors';
 import crypto from 'node:crypto';
-import { demoOr } from '../aiContext';
+import { demoOr, ownWords } from '../aiContext';
 import {
   AIAction,
   AIArtifact,
@@ -12,7 +13,7 @@ import {
 import { generateDemoArtifact } from './demoEngine';
 import { choiceForm, fields, list, text, type JsonSchema } from './jsonSchema';
 import { getEnvAIStatus, runConfiguredJsonAI } from './providerRunner';
-import { readChoices, readPrompt } from './quizItems';
+import { readChoices, readPrompt, ownIds } from './quizItems';
 
 export { getEnvAIStatus };
 
@@ -156,22 +157,22 @@ function normalizeArtifact(
           type: (q.type === 'tf' ? 'tf' : 'mcq') as 'mcq' | 'tf',
           prompt,
           ...choices,
-          explanation: String(q.explanation || 'Review the board notes for details.'),
+          explanation: String(q.explanation || ownWords('Look at the notes on the board again.')),
         }];
       });
 
     if (questions.length === 0) {
-      throw new Error('Lumina’s answer had no questions in it. Try again.');
+      throw new NothingUsable('Lumina’s answer had no questions in it. Try again.');
     }
 
     return {
       id: makeId('quiz'),
       kind: 'quiz',
       ...base,
-      title: String(raw.title || 'Live Classroom Quiz'),
-      sourceSummary: String(raw.sourceSummary || 'Generated from selected whiteboard content.'),
+      title: String(raw.title || ownWords('Class quiz')),
+      sourceSummary: String(raw.sourceSummary || ownWords('From what is on the board.')),
       revealed: false,
-      questions,
+      questions: ownIds(questions),
     } satisfies QuizArtifact;
   }
 
@@ -179,10 +180,12 @@ function normalizeArtifact(
     const kpis = Array.isArray(raw.kpis)
       ? raw.kpis
           .filter((k): k is Record<string, unknown> => Boolean(k && typeof k === 'object'))
+          // A number that doesn't say what it is, or a name without its number, tells nothing.
+          .filter((k) => k.label && (k.value || k.value === 0))
           .slice(0, 4)
           .map((k) => ({
-            label: String(k.label || 'Metric'),
-            value: String(k.value || '—'),
+            label: String(k.label),
+            value: String(k.value),
             delta: k.delta ? String(k.delta) : undefined,
             tone: (['indigo', 'emerald', 'amber', 'rose'].includes(String(k.tone))
               ? String(k.tone)
@@ -196,7 +199,7 @@ function normalizeArtifact(
           .slice(0, 3)
           .map((c, idx) => ({
             id: String(c.id || `chart-${idx + 1}`),
-            title: String(c.title || 'Visualization'),
+            title: String(c.title || ownWords('Chart')),
             chartType: (['line', 'bar', 'area', 'scatter', 'pie'].includes(String(c.chartType))
               ? String(c.chartType)
               : 'bar') as 'line' | 'bar' | 'area' | 'scatter' | 'pie',
@@ -206,39 +209,39 @@ function normalizeArtifact(
                   .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
                   .map((s) => ({
                     key: String(s.key || 'value'),
-                    label: String(s.label || 'Value'),
+                    label: String(s.label || ownWords('Value')),
                     color: String(s.color || '#4f46e5'),
                   }))
-              : [{ key: 'value', label: 'Value', color: '#4f46e5' }],
+              : [{ key: 'value', label: ownWords('Value'), color: '#4f46e5' }],
             data: Array.isArray(c.data)
               ? (c.data.filter((d) => d && typeof d === 'object') as Array<Record<string, string | number>>)
               : [],
           }))
+          .filter((c) => c.data.length > 0)
       : [];
 
     let formulaPlot: DashboardArtifact['formulaPlot'] = undefined;
     if (raw.formulaPlot && typeof raw.formulaPlot === 'object') {
       const fp = raw.formulaPlot as Record<string, unknown>;
-      if (Array.isArray(fp.equations) && fp.equations.length > 0) {
+      const equations = (Array.isArray(fp.equations) ? fp.equations : []).filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object' && (e as Record<string, unknown>).expr));
+      if (equations.length > 0) {
         formulaPlot = {
-          title: String(fp.title || 'Interactive Function Explorer'),
+          title: String(fp.title || ownWords('Graph')),
           xMin: typeof fp.xMin === 'number' ? fp.xMin : 0,
           xMax: typeof fp.xMax === 'number' && fp.xMax > (typeof fp.xMin === 'number' ? fp.xMin : 0) ? fp.xMax : 10,
           xLabel: String(fp.xLabel || 'x'),
           yLabel: String(fp.yLabel || 'y'),
-          equations: fp.equations
-            .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object'))
-            .map((e) => ({
-              label: String(e.label || 'y(x)'),
-              expr: String(e.expr || 'x'),
-              color: String(e.color || '#4f46e5'),
-            })),
+          equations: equations.map((e) => ({
+            label: String(e.label || 'y(x)'),
+            expr: String(e.expr),
+            color: String(e.color || '#4f46e5'),
+          })),
           sliders: Array.isArray(fp.sliders)
             ? fp.sliders
                 .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
                 .map((s) => ({
                   name: String(s.name || 'a'),
-                  label: String(s.label || s.name || 'Param'),
+                  label: String(s.label || s.name || 'a'),
                   min: typeof s.min === 'number' ? s.min : 0,
                   max: typeof s.max === 'number' ? s.max : 10,
                   step: typeof s.step === 'number' && s.step > 0 ? s.step : 0.1,
@@ -252,12 +255,13 @@ function normalizeArtifact(
 
     const insights = Array.isArray(raw.insights) ? raw.insights.map((i) => String(i)) : [];
 
+    if (!kpis.length && !charts.length && !formulaPlot && !insights.length) throw new NothingUsable('The AI response did not include any usable content. Try rephrasing the request.');
     return {
       id: makeId('dash'),
       kind: 'dashboard',
       ...base,
-      title: String(raw.title || 'Interactive Visual Dashboard'),
-      subtitle: String(raw.subtitle || 'AI-generated classroom visualization'),
+      title: String(raw.title || ownWords('Data and charts')),
+      subtitle: String(raw.subtitle || ''),
       kpis,
       charts,
       formulaPlot,
@@ -268,20 +272,20 @@ function normalizeArtifact(
   if (action === 'animation') {
     const htmlCode = String(raw.htmlCode || '');
     if (!htmlCode.includes('<') || htmlCode.length < 100) {
-      throw new Error('Lumina’s answer had no animation that works. Try again.');
+      throw new NothingUsable('Lumina’s answer had no animation that works. Try again.');
     }
     return {
       id: makeId('anim'),
       kind: 'animation',
       ...base,
-      title: String(raw.title || 'Interactive Concept Simulation'),
-      description: String(raw.description || 'Interactive HTML5 classroom simulation.'),
+      title: String(raw.title || ownWords('Animation')),
+      description: String(raw.description || ''),
       learningGoals: Array.isArray(raw.learningGoals)
         ? raw.learningGoals.map((g) => String(g)).slice(0, 4)
-        : ['Explore parameters interactively'],
+        : [],
       interactionHints: Array.isArray(raw.interactionHints)
         ? raw.interactionHints.map((h) => String(h)).slice(0, 3)
-        : ['Use the controls below to experiment'],
+        : [],
       htmlCode,
     } satisfies AnimationArtifact;
   }
@@ -289,23 +293,27 @@ function normalizeArtifact(
   const flashcards = Array.isArray(raw.flashcards)
     ? raw.flashcards
         .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+        .filter((f) => f.front && f.back)
         .map((f, idx) => ({
           id: String(f.id || `fc-${idx + 1}`),
-          front: String(f.front || `Concept ${idx + 1}`),
-          back: String(f.back || ''),
-          tag: String(f.tag || 'Review'),
+          front: String(f.front),
+          back: String(f.back),
+          tag: String(f.tag || ownWords('Revision')),
         }))
     : [];
+  const keyPoints = Array.isArray(raw.keyPoints) ? raw.keyPoints.map((k) => String(k)).filter((k) => k.trim()) : [];
+  const formulas = Array.isArray(raw.formulas) ? raw.formulas.map((f) => String(f)).filter((f) => f.trim()) : [];
+  if (!raw.summary && !keyPoints.length && !formulas.length && !flashcards.length) throw new NothingUsable('The AI response did not include any usable content. Try rephrasing the request.');
 
   return {
     id: makeId('notes'),
     kind: 'notes',
     ...base,
-    title: String(raw.title || 'Clean Study Notes'),
-    summary: String(raw.summary || 'Summary of the selected whiteboard content.'),
-    keyPoints: Array.isArray(raw.keyPoints) ? raw.keyPoints.map((k) => String(k)) : [],
-    formulas: Array.isArray(raw.formulas) ? raw.formulas.map((f) => String(f)) : [],
-    flashcards,
+    title: String(raw.title || ownWords('Notes')),
+    summary: String(raw.summary || ''),
+    keyPoints,
+    formulas,
+    flashcards: ownIds(flashcards),
   } satisfies NotesArtifact;
 }
 

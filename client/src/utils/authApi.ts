@@ -1,3 +1,4 @@
+import { forgetTeacherTokens } from './aiSettingsStorage';
 import {
   AuthStatusResponse,
   AuthUser,
@@ -96,11 +97,12 @@ export async function confirmEmailToken(token: string): Promise<{ user: AuthUser
   return (await res.json()) as { user: AuthUser | null; schoolDomain: string | null };
 }
 
+/** Rejects when the server didn't end the session: on a shared computer nobody may think they are signed out while they are not. */
 export async function logoutAccount(): Promise<void> {
-  await fetch('/api/auth/logout', {
-    method: 'POST',
-    credentials: 'include',
-  });
+  const failed = tr('You are still signed in: the server didn’t answer. Try again.');
+  const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => null);
+  if (!res?.ok) throw new Error(failed);
+  forgetTeacherTokens();
 }
 
 export async function fetchSystemReadiness(): Promise<SystemReadinessStatus> {

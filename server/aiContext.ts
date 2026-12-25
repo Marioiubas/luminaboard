@@ -5,6 +5,8 @@ import path from 'node:path';
 import type { Request } from 'express';
 import { normalizeLessonLanguage, type AIUsageStatus, type LessonLanguage } from '../shared/types';
 import type { LessonChapter } from '../shared/books/types';
+import { schoolDomainOf } from '../shared/schoolDomain';
+import { translate } from './i18n';
 import type { RequestWithAuth } from './security';
 
 /**
@@ -43,22 +45,11 @@ export function currentAIContext(): AIRunContext | undefined {
   return als.getStore();
 }
 
-/** Personal email providers: everyone there is their own "school". */
-const PUBLIC_EMAIL_DOMAINS = new Set(
-  (
-    'gmail.com googlemail.com outlook.com hotmail.com live.com msn.com yahoo.com yahoo.co.uk ymail.com icloud.com me.com mac.com ' +
-    'aol.com proton.me protonmail.com pm.me gmx.com gmx.de gmx.net web.de mail.com zoho.com yandex.com yandex.ru qq.com 163.com ' +
-    'hey.com fastmail.com tutanota.com example.com'
-  ).split(' ')
-);
+/** Our own words where the AI left something out, in the language of the class it writes for. */
+export const ownWords = (text: string): string => translate(currentAIContext()?.language, text);
 
 type UserLookup = (id: string) => { id: string; email: string; emailVerified?: boolean } | undefined;
 
-/** The school an address belongs to (its domain), or null for personal mail providers. */
-export function schoolDomainForEmail(email: string): string | null {
-  const domain = email.split('@')[1]?.toLowerCase().trim();
-  return domain && !PUBLIC_EMAIL_DOMAINS.has(domain) ? domain : null;
-}
 let findUser: UserLookup = () => undefined;
 
 /** The server passes its account lookup in at start-up (keeps the AI engines free of the database). */
@@ -89,7 +80,7 @@ export function schoolForUser(
   if (org?.sharedMemory) return { schoolKey: `school:org-${org.id}`, schoolLabel: org.name };
   const user = findUser(userId);
   if (!user) return { schoolKey: `user:${userId}`, schoolLabel: 'your account' };
-  const domain = schoolDomainForEmail(user.email);
+  const domain = schoolDomainOf(user.email);
   if (domain && user.emailVerified) return { schoolKey: `school:${domain}`, schoolLabel: domain };
   return domain
     ? { schoolKey: `user:${user.id}`, schoolLabel: 'your account', pendingSchool: domain }

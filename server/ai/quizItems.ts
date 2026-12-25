@@ -20,3 +20,13 @@ export function readChoices(q: Record<string, unknown>, max = 6): { options: str
 
 /** The question's text, or '' when there is none to ask. */
 export const readPrompt = (q: Record<string, unknown>, max = 2000): string => (typeof q.prompt === 'string' ? q.prompt.trim().slice(0, max) : '');
+
+/** Answers are kept by id, so two questions the AI gave the same id would share one answer. */
+export function ownIds<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.map((item, i) => {
+    const id = seen.has(item.id) ? `${item.id}-${i + 1}` : item.id;
+    seen.add(id);
+    return id === item.id ? item : { ...item, id };
+  });
+}

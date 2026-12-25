@@ -764,13 +764,13 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || tr('Beautifier failed.'));
+      if (!res.ok || !data.latex) throw new Error(data.error || tr('Beautifier failed.'));
       const mathEl: MathElement = {
         id: `math-${Math.random().toString(36).slice(2, 9)}`,
         kind: 'math',
         x: Math.round(lassoState.rect.x),
         y: Math.round(lassoState.rect.y),
-        latex: data.latex || 'E = mc^2',
+        latex: data.latex,
         label: data.label || tr('Formatted Equation'),
         color: '#312e81',
         fontSize: 28,

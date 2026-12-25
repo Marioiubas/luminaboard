@@ -215,7 +215,7 @@ export function clearMemory(schoolKey: string, kind?: SchoolMemoryKind): number 
 
 export function normalizePrefs(raw: unknown, base: TeacherPreferences = DEFAULT_TEACHER_PREFERENCES): TeacherPreferences {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const n = Number(r.quizLength);
+  const n = typeof r.quizLength === 'number' || (typeof r.quizLength === 'string' && r.quizLength.trim()) ? Number(r.quizLength) : NaN;
   return {
     quizLength: Number.isFinite(n) ? Math.max(3, Math.min(10, Math.round(n))) : base.quizLength,
     quizDelivery: r.quizDelivery === 'devices' || r.quizDelivery === 'screen' ? r.quizDelivery : base.quizDelivery,
