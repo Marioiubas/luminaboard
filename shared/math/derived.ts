@@ -34,7 +34,7 @@ interface Seg { join: 'line' | 'iff' | 'or' | 'word' | 'comma'; words: string[];
 /** What is true of a function: its formulas so far, and what the solution gave for each derivative. */
 interface Fn { v: string; defs: Array<{ n: Node; conds: Seg[] }>; given: Map<number, Array<{ n: Node; bad: boolean }>> }
 
-const clean = (t: string) => t
+export const clean = (t: string) => t
   .replace(/[΄´ʹ’′‘`]/gu, "'").replace(/″|"/g, "''").replace(/‴/g, "'''").replace(/[−–]/g, '-').replace(/\$/g, '')
   .replace(/\\(?:left|right)/g, '').replace(/\\cdot|\\times|⋅/g, '·').replace(/\\?ℝ|\\mathbb\{?R\}?/g, 'R')
   .replace(/\\(?:Left)?rightarrow|\\(?:iff|Leftrightarrow)|⟺|<=>|<->|↔/g, '⇔').replace(/\\Rightarrow|=>|⟹|→|->|∴/g, '⇒')

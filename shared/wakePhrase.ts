@@ -30,7 +30,7 @@ interface Wake {
   end: number;
 }
 /** An article (or «το όνομα», or «τη» heard as «τι») right before her name: the sentence is about her. */
-const ABOUT_HER_RE = /(?:^|[\s,.!?;:«"(])(?:η|τη|την|της|τι|στη|στην|μια|όνομα|λέξη|the|name)\s*[«"]?$/iu;
+const ABOUT_HER_RE = /(?:^|[\s,.!?;:«"(])(?:η|τη|την|της|τι|στη|στην|μια|ότι|πως|όνομα|λέξη|the|name)\s*[«"]?$/iu;
 const HEY_RE = new RegExp(String.raw`^[\s,.«"]*${HEY}`, 'iu');
 
 function findWake(text: string): Wake | null {
