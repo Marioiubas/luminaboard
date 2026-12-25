@@ -26,10 +26,11 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
   const put = (r: Row, v: V) => { if (Date.now() > tools.until) throw new Error('late'); lines.push({ line: r.line, text: r.text, ...v }); if (v.status === 'wrong') out.first ??= r.line; };
   const RANK: StepStatus[] = ['note', 'start', 'ok', 'follows', 'care', 'unsure', 'wrong'];
   const worst = (vs: V[]): V => (vs.length ? vs.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a)) : { status: 'note' });
-  const read = (r: Row) => (r.read ?? r.text).replace(/(\p{L})_\{?(\d)\}?/gu, '$1$2');
+  const text_ = (r: Row) => (r.read ?? r.text).replace(/(\p{L})_\{?(\d)\}?/gu, '$1$2');
   const end = () => { out.end = out.first !== null ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'done'; return out; };
   const numbers = (sides: string[]): boolean | null => { const v = sides.map((s) => attempt(() => { const n = parseMath(s); return plainNumber(n) ? numberOf(n, 0) : null; })); return v.some((x) => x === null) ? null : v.every((x, i) => !i || near(x!, v[i - 1]!) || Math.abs(x! - v[i - 1]!) <= slack(sides[i])); };
 
+  const read = text_;
   return chances() ?? fixed();
 
   /* ----- An angle, or two roots ----- */
@@ -95,6 +96,11 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
 
   /* ----- Two events ----- */
   function chances(): StepCheck | null {
+    // Two events, whatever they are called: Μ and Π for A and B.
+    const LOOK: Record<string, string> = { Α: 'A', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', Κ: 'K', Μ: 'M', Ν: 'N', Ο: 'O', Ρ: 'P', Τ: 'T', Υ: 'Y', Χ: 'X' }, same = (c: string) => LOOK[c] ?? c;
+    const called = [...new Set(rows.flatMap((r) => [...text_(r).matchAll(/(?<!\p{L})[PΡ]\s*\(\s*([^()]{1,20})\)/gu)].flatMap((m) => (/\p{L}{2,}/u.test(m[1]) ? [] : m[1].match(/\p{Lu}/gu) ?? []).map(same))))];
+    const other = called.length === 2 && !called.includes('A') && !called.includes('B') ? called : null;
+    const read = (r: Row) => (other ? text_(r).replace(/(?<!\p{L})([PΡ]\s*\()([^=<>≈]*?\))(?=\s*(?:[-+=·*/<>≈]|$))/gu, (_m, p: string, s: string) => p + s.replace(/\p{Lu}/gu, (c) => (same(c) === other[0] ? 'A' : same(c) === other[1] ? 'B' : c))) : text_(r));
     const EVENT = /(?<!\p{L})[PΡ]\s*\(\s*(?=[(]?\s*[ABΑΒ])/u;
     if (rows.filter((r) => EVENT.test(read(r))).length < 2) return null;
     // The four pieces: only A, only B, both, none.
@@ -118,7 +124,7 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
       // «…= 0,15. Ποια η πιθανότητα …;»: the question is not part of the number.
       const t = read(r).replace(LABEL, '').replace(/(\d)\s*[.;]\s+(?=\p{L}{2,}).*$/u, '$1').replace(/(\d+(?:[.,]\d+)?)\s*\\?%/g, '($1/100)');
       if (r.note || !/[=≈]/.test(t) || /[<>≠]/.test(t)) { put(r, { status: 'note' }); continue; }
-      put(r, worst(apart(t.replace(/^(?:[\p{L}΄'’]{3,}\s+|(?:η|το|τα)\s+)+/u, '')).map((p): V => {
+      put(r, worst(apart(t.replace(/^(?:[\p{L}΄'’]{3,}\s+|(?:η|το|τα|αν|Αν|if|If)\s+)+/u, '').replace(/(?<=\d)\s*,?\s+(?:να|find)\s.*$/iu, '')).map((p): V => {
         if (!/[=≈]/.test(p)) return { status: 'note' };
         const sides = p.split(/[=≈]/).map((s) => s.trim());
         if (sides.some((s) => !s)) return cant;

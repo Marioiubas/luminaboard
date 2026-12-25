@@ -74,7 +74,7 @@ export function normalizeMath(src: string): string {
     .trim();
 }
 
-type Tok = { k: 'num'; v: string } | { k: 'var'; v: string } | { k: 'const'; v: 'pi' | 'e' } | { k: 'fn'; v: string } | { k: 'op'; v: string };
+type Tok = { k: 'num'; v: string } | { k: 'var'; v: string } | { k: 'const'; v: 'pi' | 'e' } | { k: 'fn'; v: string; base?: string } | { k: 'op'; v: string };
 
 function tokenize(s: string): Tok[] {
   const out: Tok[] = [];
@@ -95,8 +95,10 @@ function tokenize(s: string): Tok[] {
       const lower = rest.toLowerCase();
       const fn = FUNCTION_NAMES.find((n) => lower.startsWith(n));
       if (fn) {
-        out.push({ k: 'fn', v: FUNCTIONS[fn] });
-        i += fn.length;
+        // log_2(x): the base is written low.
+        const low = fn === 'log' ? /^_(\d+)/.exec(rest.slice(3)) : null;
+        out.push({ k: 'fn', v: FUNCTIONS[fn], ...(low && Number(low[1]) > 1 ? { base: low[1] } : {}) });
+        i += fn.length + (low ? low[0].length : 0);
         continue;
       }
       if (lower.startsWith('pi') || rest[0] === 'π') {
@@ -205,7 +207,7 @@ export function parseMath(src: string): Node {
       arg = power();
       if (t.v !== 'sqrt') while (toks[p] && (toks[p].k === 'num' || toks[p].k === 'var' || toks[p].k === 'const')) arg = bin('*', arg, power());
     }
-    const call: Node = { k: 'fn', name: t.v, a: arg };
+    const call: Node = t.base && t.base !== '10' ? bin('/', { k: 'fn', name: 'ln', a: arg }, { k: 'fn', name: 'ln', a: numberNode(t.base) }) : { k: 'fn', name: t.v, a: arg };
     return exponent ? bin('^', call, exponent) : call;
   }
   const out = sum();

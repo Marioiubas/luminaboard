@@ -1,5 +1,5 @@
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
-import { bare, plainNumber } from './numbers';
+import { bare, fill, plainNumber } from './numbers';
 import type { StepCheck, StepLine, StepStatus } from './steps';
 import { numberOf } from './study';
 import { areaOf, at, attempt, differ, inside, limitOf, put, SPAN, solveAll, turnOf, whereOf, write, type Claim, type Point, type Where } from './truth';
@@ -34,6 +34,12 @@ const NONE = /(?<!\p{L})(?:αδ[υύ]νατ\p{L}+|δεν\s+[εέ]χει\s+(?:κ�
 export const even = (s: string) => s.replace(/\\text\s*\{\s*(ή|η|και|or|and|άρα|οπότε)\s*\}/gu, ' $1 ').replace(/\\Delta(?![A-Za-z])/g, 'Δ').replace(/\\pm(?![A-Za-z])/g, '±').replace(/\\(?:quad|qquad)(?![A-Za-z])/g, ' ').replace(/\\(?:displaystyle|limits)(?![A-Za-z])/g, '')
   .replace(/x_?\{?\s*1\s*,\s*2\s*\}?/g, 'x1,2').replace(/(?<![\p{L}\d])([tyωuzφ])_?\{?\s*1\s*,\s*2\s*\}?(?=\s*=)/gu, '$1').replace(/(?<![\p{L}\d])([xtyω])_?\{?([12])\}?(?=\s*=)/gu, '$1$2');
 
+/** ημ²x = 1 − συν²x holds whatever x is. */
+export const always = (c: Claim, x: string): boolean => c.sides.length === 2 && c.rels[0] === '=' && c.sides.some((s) => s.includes(x)) && attempt(() => {
+  const [l, r] = c.sides.map((s) => parseMath(s)), vs = [0.37, 1.21, 2.3, 3.7, 5.9, -0.83, -2.6].map((v) => [at(l, { [x]: v }), at(r, { [x]: v })]).filter((p) => p.every(Number.isFinite));
+  return vs.length > 2 && vs.every(([p, q]) => Math.abs(p - q) <= 1e-9 * (1 + Math.abs(p)));
+}) === true;
+
 /** The parts of a line, each with what is to be read of it. */
 export function clean(r: Row, prose: Tools['prose']): Row[] {
   const text = even(r.text);
@@ -45,6 +51,10 @@ export function clean(r: Row, prose: Tools['prose']): Row[] {
     if (list && [list[1], list[2]].every((q) => attempt(() => plainNumber(parseMath(q))) === true)) return { ...row, read: `x = ${list[1]} ή x = ${list[2]}` };
     if (!REL.test(t)) return NONE.test(t) ? { ...row, read: 'αδύνατη' } : row;
     let s = t.replace(new RegExp(`^(?:(?:${LINK})[\\s:]+)+`, 'iu'), '');
+    // «Να λυθεί η … = 0 και να βρείτε …»: the equation ends where the next thing is asked.
+    s = s.replace(/^(.*[=<>].*?)\s*(?:,|\s(?:και|and))\s+(?:στη\s+συνέχεια\s+)?(?:να\s+(?:βρ|υπολ|δειχ|δείξ|αποδ|λ[υύ]|εξετ)|(?:then\s+)?(?:find|show|prove)(?!\p{L}))(?![^,]*=[^,]*$).*$/iu, '$1');
+    // «1η: …», «i) …»: one case.
+    s = s.replace(/^(?:\d\s*η\s*(?:περίπτωση\s*)?|\(?(?:i{1,3}|iv|v)|\(?[αβγδ])\s*[:)]\s*(?=[^=<>]*[=<>])/iu, (m, _at: number, all_: string) => (/^\(?.\s*\)\s*[=<>*/^·²³]/u.test(all_) ? m : ''));
     // «Από (5) y = 2», «(1) + (3): 2x + 3y = 8»: which equations, not factors.
     s = s.replace(/^(?:(?:από|στη[ν]?|λόγω|η|from|by|in)\s+(?:(?:τη[ν]?|τις|τον|σχέση|εξίσωση)\s+)*)\(\d\)(?:\s*(?:και|,|and)\s*\(\d\))*\s*:?\s*(?=\S)/iu, '').replace(/^\(\d\)(?:\s*[-+·,]\s*\d?\s*\(\d\))+\s*:\s*/, '');
     // Για x = 3: 2·3 + 3y = 12, and «Πολλαπλασιάζω με 6: …».
@@ -53,9 +63,13 @@ export function clean(r: Row, prose: Tools['prose']): Row[] {
       const at = /^(?:για|for)\s+x\s*=\s*([^=<>,;]+)$/iu.exec(label[1].trim()), named = /^(\p{Lu})\s*(=.*)$/u.exec(label[2]);
       s = at && named ? `${named[1]}(${at[1].trim()}) ${named[2]}` : label[2];
     }
+    // «Διαιρώ με x και μένει 3x = 12».
+    s = s.replace(/^\s*(?:διαιρ|πολλαπλασιάζ|προσθέτ|αφαιρ)(?:ώ|ω|ούμε|ουμε)\s+(?:με|και|το|τα|δύο|μέλη|με\s+το)?\s*[^=<>:]{0,18}?\s*(?:και|οπότε|άρα)\s+(?:μ[έε]νει|[έε]χω|[έε]χουμε|παίρνω|παίρνουμε|γίνεται)\s+(?=.*[=<>])/iu, '');
     // «x = −3 απορρίπτεται αφού −3 < −1»: the reason is no step.
-    s = s.replace(/^(.*[=<>].*?)\s+(?:αφού|γιατί|διότι|επειδή|because|since)\s.*$/iu, '$1');
+    s = s.replace(/^(.*[=<>].*?)\s+(?:αφού|γιατί|διότι|επειδή|because|since)(?!\p{L}).*$/iu, '$1').replace(/^(.*[=<>].*?)\s*,?\s+(?:με\s+|όπου\s+)?[κkνnλ]\s+(?:ακ[έε]ραιο\p{L}*|integer)\s*$/iu, '$1');
     if (/^\s*(?:f|φ|ν|N|F)_?\{?\d\}?\s*%/u.test(s)) return { ...row, note: true };
+    // A remark at the end, in brackets; the price in euros.
+    s = s.replace(/\s*\((?!\s*(?:απορ|δεκτ|reject|accept))(?=[^()]*\p{L}{5,})[^()=<>]*\)\s*$/iu, '').replace(/(\d)\s*(?:€|ευρώ|euros?)\s*[.;]?\s*$/iu, '$1');
     s = s.replace(/\s*(?:τ\.\s?μ\.?|κ\.\s?μ\.?|τετρ\.?\s*μον\.?|sq\.?\s*units)\s*$/u, '');
     // The sign of what was found: Δ = 49 > 0, x = 42,5 > 0, δεκτή.
     s = s.replace(/,\s*(?:δεκτ[ήέό]\p{L}*|accepted)\s*\.?$/iu, '');
@@ -138,13 +152,15 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
 
   /* ----- Two equations, two unknowns ----- */
   function system(): StepCheck | null {
+    // (x + y)² = x² + 2xy + y² holds for every pair: it gives nothing.
+    const sameAlways = (g: string[]) => { const ns = g.map((q) => attempt(() => parseMath(q))), vs = [...letters(...g)]; return ns.every(Boolean) && [1.37, -0.83, 2.61].every((s, k) => { const by = new Map(vs.map((v, i) => [v, { k: 'num', n: BigInt(Math.round((s + (i + 1) * (0.71 + k)) * 1000)), d: 1000n } as Node])); const [a, b] = ns.map((n) => numberOf(fill(n!, by), 0)); return near(a, b); }); };
     const cases = (s: string) => s.replace(/\\begin\s*\{(?:cases|array|aligned)\}(?:\{[^}]*\})?|\\end\s*\{(?:cases|array|aligned)\}|\\left\s*\\\{|\\right\s*\.|[{}]\s*$|^\s*\{/g, ' ').replace(/\\\\/g, ' ; ').replace(/&/g, ' ');
     const eqsOf = (s: string) => apart(tools.strip(/\\begin|\\\\/.test(s) ? cases(s) : s.replace(/^\s*\{\s*(?=[^}]*$)/, ''))).map((t) => t.split('=').map((x) => x.trim())).filter((t) => t.length === 2 && t.every(Boolean));
     const given: string[][] = [];
     let i = 0;
     const fixed = rows.filter((r) => r.given);
     if (fixed.length) { given.push(...fixed.flatMap((r) => eqsOf(read(r)))); i = 0; }
-    else while (i < rows.length && given.length < Math.max(2, Math.min(3, given.length ? letters(...given[0]).size : 2))) { const e = eqsOf(read(rows[i])).filter((g) => letters(...g).size > 1 && !letters(...g).has('?')); if (e.length) given.push(...e); else if (given.length) return null; i++; if (i > 4) break; }
+    else while (i < rows.length && given.length < Math.max(2, Math.min(3, given.length ? letters(...given[0]).size : 2))) { const e = eqsOf(read(rows[i])).filter((g) => letters(...g).size > 1 && !letters(...g).has('?') && !tools.prose(g.join(' ; ')) && !sameAlways(g)); if (e.length) given.push(...e); else if (given.length) return null; i++; if (i > 4) break; }
     if (given.length < 2 || given.length > 3) return null;
     const names = [...letters(...given.flat())].sort();
     if (!fixed.length && rows.slice(0, i).some((r) => /(?<!\p{L})[fghFPQ]\s*\(\s*x\s*\)/u.test(read(r)))) return null;
@@ -179,6 +195,9 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
       }
       if (r.given) { put_(r, { status: r === fixed[0] ? 'start' : 'note' }); continue; }
       if (r.note || foreign.includes(r) || !REL.test(t)) { put_(r, { status: 'note' }); continue; }
+      // = 5·82 = 410: the sum of the line above goes on.
+      const on = /^\s*=/.test(t) ? t.split('=').slice(1).map((q) => q.trim()) : [];
+      if (on.length && on.every(free)) { put_(r, on.every((q, k) => !k || near(numberOf(parseMath(q), 0), numberOf(parseMath(on[k - 1]), 0)) || digits(q) > 0) ? { status: 'note' } : SUMS()); continue; }
       if (pair) {
         const ps = [...pair[1].replace(new RegExp(`\\(\\s*${names.join('\\s*[,;]\\s*')}\\s*\\)\\s*=`, 'gu'), ' ').replace(names.length === 2 ? /\(\s*(-?\d+),(-?\d+)\s*\)/g : /(?!)/g, '($1 ; $2)').matchAll(/\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)].map((m) => m[1].split(/\s*;\s*|,\s+|(?<!\d),|,(?!\d)/).map((x) => attempt(() => numberOf(parseMath(x), 0)))).filter((p) => p.length === names.length && p.every((x) => x !== null));
         const all = worlds[0];
@@ -219,8 +238,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     if (i < 1 || i > 4) return null;
     const first = rows.slice(0, i).find((r) => !r.note && REL.test(read(r)));
     const start = first && tools.said(read(first));
-    if (!start || start === 'none' || start.any.length !== 1) return null;
-    const m = setOf(rows[i])![1].split(/\s*:\s*|\s*[,;]\s+/), [l, r] = m[0].replace(/\s*[<>]=?.*$/, '').split('=').map((s) => s.trim());
+    if (!start || start === 'none' || start.any.length !== 1 || (!/∫|int|lim/.test(read(first)) && always(start.any[0], 'x'))) return null;
+    const m = setOf(rows[i])![1].split(/\s*:\s*|\s*[,;]\s+/), [l, r] = m[0].replace(/\s+(?:με|όπου|και|with|where|and)\s.*$/iu, '').replace(/\s*[<>]=?.*$/, '').split('=').map((s) => s.trim());
     if (!l || !r) return null;
     const one = (s: string) => /^\p{L}$/u.test(s) && s !== 'x';
     const [u, by] = one(r) ? [r, l] : one(l) ? [l, r] : ['', ''];
@@ -235,6 +254,9 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     const c0 = tools.again(rows.slice(0, i).map(read).join('\n'));
     rows.slice(0, i).forEach((q, k) => { const l0 = c0.lines.filter((z) => z.line === k + 1); put_(q, l0.length ? worst(l0) : { status: 'note' }); });
     put_(rows[i], { status: 'note' });
+    // «−1 ≤ ω ≤ 1» under «θέτω ω = συνx»: what the new letter can be, and no equation.
+    const bound = (q: Row) => { const t = tools.strip(read(q)).replace(/\s/g, ''); return /[<>≤≥]/.test(t) && !/=(?<![<>]=)/.test(t) && !/[-+*/^²³]\p{L}|\p{L}[-+*/^²³]/u.test(t); };
+    if (after.length > 1 && n > 1 && bound(after[0])) { put_(after[0], { status: 'note' }); after.shift(); n--; }
     // Is the new equation the old one?
     const eq = tools.said(read(after[0]));
     const old = whereOf(start.any, x[0]);
@@ -338,6 +360,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
       if (came && differ(origin, w).lost === null && same(both, origin) && was !== origin) return ok();
       if (within && (same(inside(origin, within), inside(w, (v) => Math.abs(v) < SPAN)) || same(inside(prev, within), w))) return ok();
       const [d, o] = [differ(prev, w), differ(origin, w)];
+      // ημ²x = 1 − συν²x: a formula that is always true is no step.
+      if (out.what === 'equation' && mine.length === 1 && d.extra !== null && always(mine[0], x)) return put_(r, { status: 'note' });
       if (!halves.some((p) => same(p, w)) && d.extra === null && o.lost === null) return ok();
       if (halves.some((p) => same(p, w))) return ok(L('Μία συνθήκη τη φορά: στο τέλος ισχύουν και οι δύο.', 'One condition at a time: in the end both must hold.'));
       if (parts.some((p) => same(p, w) || (within && same(inside(p, within), inside(w, within))))) return put_(r, fine());
@@ -349,13 +373,15 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
       }
       if (d.extra === null && mine.length) {
         // One case at a time, until all of them are there.
-        const seen = [w];
+        const seen = [w], gone: Where[] = [];
         for (const [j, q] of rest.slice(k + 1, k + 9).entries()) {
-          const e = claimsOf(q), v = e.c && e.c !== 'none' && e.c.any.length ? whereOf(e.c.any, x) : null;
+          const e = claimsOf(q), out_ = e.c && e.c !== 'none' && !e.c.any.length ? e.c.dropped : [], v = e.c && e.c !== 'none' && (e.c.any.length || out_.length) ? whereOf(out_.length ? out_ : e.c.any, x) : null;
+          // The value of this case is rejected at once, and rightly.
+          if (v && out_.length) { if (!empty({ at: (z) => origin.at(z) && v.at(z), edges: v.edges, wavy: false })) break; gone.push(v); }
           if (!v || differ(prev, v).extra !== null || same(prev, v)) break;
           seen.push(v);
           const all: Where = { at: (z) => seen.some((p) => p.at(z)), edges: seen.flatMap((p) => p.edges), wavy: prev.wavy };
-          if (same(prev, all) || (within && same(inside(prev, within), inside(all, within)))) { skip = j + 1; prev = all; parts = seen; return put_(r, fine(L('Μία περίπτωση τη φορά.', 'One case at a time.'))); }
+          if (same(prev, all) || (within && same(inside(prev, within), inside(all, within)))) { skip = j + 1; prev = gone.length ? { ...all, at: (z) => all.at(z) && !gone.some((p) => p.at(z)) } : all; if (came && differ(origin, prev).extra === null) came = null; parts = seen; return put_(r, fine(L('Μία περίπτωση τη φορά.', 'One case at a time.'))); }
         }
         put_(r, wrong('Χάθηκε λύση: η προηγούμενη γραμμή έχει και άλλη λύση που δεν φαίνεται εδώ.', 'A solution was lost: the line before has another solution that is missing here.'));
       } else put_(r, wrong('Αυτή η γραμμή δεν προκύπτει από την προηγούμενη: δεν έχουν τις ίδιες λύσεις.', 'This line does not follow from the one before: they do not have the same solutions.'));
@@ -364,7 +390,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     const lost = came as { line: number; at: number } | null;
     if (lost && last && differ(origin, prev).extra !== null && out.first === null) {
       out.first = lost.line;
-      Object.assign(lines[lines.length - 1], wrong(`Κάποια από αυτές τις τιμές δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${lost.line}.`, `One of these values does not satisfy the original and must be rejected. It came in at line ${lost.line}.`));
+      const shows = lines.map((l) => { const q = tools.said(l.text); return Boolean(q && (q === 'none' || q.any.length)); }).lastIndexOf(true);
+      Object.assign(lines[Math.max(lost.at, shows)], wrong(`Κάποια από αυτές τις τιμές δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${lost.line}.`, `One of these values does not satisfy the original and must be rejected. It came in at line ${lost.line}.`));
     }
     return finish(last);
   }
@@ -506,7 +533,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     const flush = () => { const q = turn; turn = null; if (q?.part.length) hand(q.start, q.part); };
     const NAME = /^(?:\\?(?:lambda|rho|omega|theta|Gamma)|\\(?:bar|overline)\s*\{\s*\p{L}\s*\}|(?![xy](?:$|[²^]))\p{L}[\u0304\u0305]?)(?:_?\{?[\p{L}\d]{0,4}\}?)?(?:²|\^\s*\{?2\}?)?$|^\(\s*\p{Lu}{2}\s*\)$/u;
     const POINT = /(?<![\p{L}\d'])\p{Lu}'?\s*\(\s*([^(),;]+?)\s*(?:;|,\s*)\s*([^(),;]+?)\s*\)/gu;
-    const points = [...(rows[0] ? read(rows[0]) : '').matchAll(POINT)].map((m) => [m[1], m[2]].map((q) => attempt(() => numberOf(parseMath(q), 0)))).filter((p) => p.every((q) => q !== null)) as number[][];
+    const points = [...(rows[0] ? read(rows[0]) : '').matchAll(POINT)].map((m) => [m[1], m[2]].map((q) => attempt(() => numberOf(parseMath(q), 0)))).filter((p) => p.every((q) => q !== null && Number.isFinite(q))) as number[][];
     const through = /περν|διέρχ|σημεί|through|passes/iu.test(rows[0] ? read(rows[0]) : '');
 
     /** «f'(x) > 0 για x < −1 ή x > 2 και f'(x) < 0 για −1 < x < 2»: each sign where it is said to hold. */
@@ -523,7 +550,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     });
 
     for (const r of rows.slice(i)) {
-      let t = read(r).replace(/^\s*(?:[^=<>:]*\p{L}{3,}[^=<>:]*):\s*(?=.*[=<>])/u, '');
+      let t = read(r).replace(/^\s*(?:[^=<>:]*\p{L}{3,}[^=<>:]*):\s*(?=.*[=<>])/u, '').replace(/^\s*(?:(?:για|αν|όταν|for|if|when)\s+)?[xyt]\s*=\s*[^=,:;]+?\s*:\s*(?=.*=)/iu, '');
       const lean = slope === null ? null : /(?<!\p{L})(κάθετ|παράλληλ|perpendicular|parallel).*?(?<!\p{L})(?:λ|\\lambda|m)_?\{?([\p{L}\d])?\}?\s*=\s*([^=,;]+)$/iu.exec(r.text.replace(/\$/g, '').replace(/[.;]\s*$/, ''));
       if (lean && !/[ε1]/.test(lean[2] ?? '')) {
         const v = attempt(() => { const n = parseMath(lean[3]); return plainNumber(n) ? numberOf(n, 0) : null; }), right = /^(?:κ|perp)/i.test(lean[1]);
@@ -536,6 +563,9 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         if (v !== null) { put_(r, v ? fine() : wrong('Αυτές οι τιμές δεν επαληθεύουν την εξίσωση.', 'These values do not satisfy the equation.')); done = true; continue; }
       }
       if (r.note && !(turn as unknown)) { put_(r, { status: 'note' }); continue; }
+      // «για y = 0, 3x + 2 = 0», «x = 1: y = −2»: what is set here says nothing about the values found before.
+      const set = /^\s*(?:(?:για|αν|όταν|for|if|when)\s+[xyt]\s*=\s*[^=,:;]+?\s*(?:,|:|είναι|τότε|έχουμε)|[xyt]\s*=\s*[^=,:;]+?\s*:)\s*(?=.*=)/iu.exec(r.text);
+      if (set) { for (const q of ['x', 'y', 't']) vals.delete(q); chain = null; }
       // De L'Hospital is for 0/0 and ∞/∞.
       const was = quotient as { f: Node; to: number; n: Node | null; side: 1 | -1 | 0 } | null;
       if (was && was.f.k === 'bin' && was.f.op === '/' && /h[oô]s?pital|λοπιτ[άα]λ|(?<!\p{L})D\.?L\.?H/iu.test(r.text)) {
@@ -636,7 +666,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
           // An area where f changes sign.
           const zone = area as { f: Node; a: number; b: number } | null;
           area = null;
-          if (zone && v.status !== 'wrong' && /εμβαδ|area/iu.test(whole) && (p.match(/∫|\\int/g) ?? []).length === 1) {
+          if (zone && v.status !== 'wrong' && /εμβαδ|area/iu.test(whole) && p.split('=').every((q) => (q.match(/∫|\\int/g) ?? []).length < 2)) {
             const size = areaOf({ k: 'fn', name: 'abs', a: zone.f }, zone.a, zone.b);
             if (size !== null && Math.abs(Math.abs(areaOf(zone.f, zone.a, zone.b) ?? 0) - Math.abs(size)) > 1e-3) v = { status: 'care', say: L('Η συνάρτηση αλλάζει πρόσημο σε αυτό το διάστημα: το εμβαδόν θέλει το $|f(x)|$, δηλαδή χωριστό ολοκλήρωμα για κάθε κομμάτι.', 'The function changes sign on this interval: an area needs $|f(x)|$, that is, a separate integral for each piece.') };
           }
@@ -706,7 +736,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
   function setIn(t: string, x: string): Where | null {
     const m = new RegExp(`^${x}\\s*∈\\s*(.+)$`, 'u').exec(t);
     if (!m) return null;
-    const ps = m[1].split(/\s*(?:∪|\\cup)\s*/).map((p) => /^([[(\]])\s*(.+?)\s*(?:;|,\s+|,(?!\d))\s*(.+?)\s*([\])[])$/.exec(p.trim()));
+    const ps = m[1].split(/\s*(?:∪|\\cup)\s*|(?<=[)\]])\s*(?:,|και|and|ή|or)\s*(?=[([])/).map((p) => /^([[(\]])\s*(.+?)\s*(?:;|,\s+|,(?!\d))\s*(.+?)\s*([\])[])$/.exec(p.trim()));
     if (!ps.every(Boolean)) return null;
     const far = (q: string) => (/∞|\\infty/.test(q) ? (/^[-−]/.test(q) ? -Infinity : Infinity) : attempt(() => numberOf(parseMath(q), 0)));
     const es = ps.map((p) => ({ a: far(p![2]), b: far(p![3]), l: p![1] === '[', r: p![4] === ']' }));

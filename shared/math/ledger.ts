@@ -93,7 +93,7 @@ const AMOUNT = /(?<![\p{L}\d])([nmVcCMN])_?\s*\(\s*((?:(?:H|He|Li|C|N|O|F|Na|Mg|
 function latex(s: string): string {
   return s.replace(/\\ /g, ' ').replace(/€|(?<!\p{L})(?:ευρώ|euros?)(?!\p{L})/gu, ' ').replace(/(^|[=(])\s*\+(?=\s*[\d\p{L}])/gu, '$1').replace(/\\(?:text|mathrm|rm|operatorname)\s*\{\s*([^{}]*?)\s*\}/g, (m, t: string, at: number) => (/\d\s*(?:\\[,;: ])?\s*$/.test(s.slice(0, at)) ? m : t))
     .replace(/\\([A-Za-z]+)/g, (m, n: string) => CAPS[n] ?? m).replace(/\^\s*\{?\s*(?:\\circ|°|ο(?=[\s)}]|$))\s*\}?|°/g, ' ')
-    .replace(/\[([^[\]]{1,24})\]/g, (_m, t: string) => `[${t.replace(/[_^{}\s]/g, '').replace(/⁺/g, '+').replace(/⁻/g, '-').replace(/[₀-₉⁰-⁹¹²³]/g, (d) => d.normalize('NFKC'))}]`);
+    .replace(/\[([^[\]]{1,24})\]/g, (m, t: string) => (!/[A-ZΑ-Ω]/.test(t) ? m : `[${t.replace(/[_^{}\s]/g, '').replace(/⁺/g, '+').replace(/⁻/g, '-').replace(/[₀-₉⁰-⁹¹²³]/g, (d) => d.normalize('NFKC'))}]`));
 }
 
 /* ---------- Values ---------- */
@@ -273,7 +273,7 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
   /** v = 4 ή v = −4: the values of one letter. */
   const either: boolean[] = [];
   const claims = rows.map((r) => {
-    let t = tools.strip(named(r.text.replace(REACTION, '').replace(/^\s*[,;.]\s*/, '')).replace(/\s+\(\s*\d\s*\)\s*$/, '')).replace(/\((?=[^()]*[≈=])[^()]*\)\s*$/, '');
+    let t = tools.strip(named(r.text.replace(/(?<![\p{L}\d])(\p{L})_?\{?1\s*,\s*2\}?(?=\s*=)/gu, '$1').replace(REACTION, '').replace(/^\s*[,;.]\s*/, '')).replace(/\s+\(\s*\d\s*\)\s*$/, '')).replace(/\((?=[^()]*[≈=])[^()]*\)\s*$/, '');
     const after = t.lastIndexOf(':');
     if (after >= 0 && /=/.test(t.slice(after))) t = t.slice(after + 1).trim();
     const parts = t.split(/\s*;\s*|,\s+(?=\S)|\s+(?:και|and|&|ή|or|∨|άρα|οπότε|so|hence)\s+/u).filter(Boolean);
@@ -433,6 +433,9 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     const [a, b] = [whole ? { c: whole.c, e: all.map((v) => whole.e[[...e.names].indexOf(v)]) } : safe(() => product(l, r, all)), safe(() => product(p, q, all))];
     if (a && b) {
       if (all.length < 3 && !next) return null;
+      // α1·λ = 6 and α1·λ⁴ = 48 are two things that are given; neither comes from the other.
+      const alone = [[l, r], [p, q]].map(([x, y]) => (plainNumber(x) ? numberOf(x, 0) : plainNumber(y) ? numberOf(y, 0) : null));
+      if (alone[0] !== null && alone[1] !== null && Math.abs(alone[0] - alone[1]) > 1e-9 && all.length > 1 && all.some((_, i) => Math.abs(b.e[i] / a.e[i] - b.e[0] / a.e[0]) > 1e-6)) return null;
       const ks = all.map((_, i) => b.e[i] / a.e[i]);
       const k = ks.find((x) => ks.filter((y) => Math.abs(x - y) < 1e-6).length * 2 > ks.length) ?? ks[0];
       const off = all.filter((_, i) => Math.abs(ks[i] - k) > 1e-6);
@@ -445,10 +448,11 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     if (same0 === null) return null;
     if (next) {
     // The same terms on the same sides, with another sign: the student may have turned a vector into its size.
+    const flat2 = all.every((v) => /^[xy]$/.test(names.shown.get(v) ?? v));
     const [was, is] = [[terms(l).map((t) => ({ ...t, at: 0 })), terms(r).map((t) => ({ ...t, at: 1 }))].flat(), [terms(p).map((t) => ({ ...t, at: 0 })), terms(q).map((t) => ({ ...t, at: 1 }))].flat()];
     const twin = is.map((t) => was.findIndex((o) => safe(() => agree(o.n, t.n, all))));
     if (was.length > 2 && twin.length === was.length && twin.every((i) => i >= 0) && new Set(twin).size === twin.length) {
-      if (is.every((t, i) => was[twin[i]].at === t.at)) return { status: 'care', say: SAY.turned };
+      if (is.every((t, i) => was[twin[i]].at === t.at) && !flat2) return { status: 'care', say: SAY.turned };
       return { status: 'wrong', say: SAY.follows, slip: SAY.moved };
     }
     }
@@ -459,7 +463,7 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
       if (ks.length > 1 && is2.whole.size === ks.length && ratio.every((x) => x)) {
         const size = ratio.every((x) => Math.abs(Math.abs(x) - Math.abs(ratio[0])) < 1e-9);
         const stay = ks.every((k) => was2.left.has(k) === is2.left.has(k));
-        if (size && (ks.length < 3 || stay || !was2.left.size || was2.left.size === ks.length)) return { status: 'care', say: SAY.turned };
+        if (size && !all.every((v) => /^[xy]$/.test(names.shown.get(v) ?? v)) && (ks.length < 3 || stay || !was2.left.size || was2.left.size === ks.length)) return { status: 'care', say: SAY.turned };
         // One number is off; when all are, these are two different equations.
         if (!size && !ratio.some((x, i) => ratio.some((y, j) => i < j && Math.abs(x - y) < 1e-9))) return null;
         if (!next) return { status: 'care', say: SAY.turned };
@@ -579,6 +583,8 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     }
     for (const e of back) {
       if (e.names.size < 2) continue;
+      // «Αν λ = −1: −x + y = 2 και x − y = 2»: two equations of one system, or of a new case.
+      if ([...e.names].every((q) => /^[xy]$/.test(names.shown.get(q) ?? q)) && (e.row === row || /^\s*(?:για|αν|όταν|for|if|when)(?!\p{L})/iu.test(rows[row].text))) continue;
       const v = accuse(e, now, next(e));
       if (v) return v;
     }
@@ -602,6 +608,8 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
   rows.forEach((r, row) => {
     if (Date.now() > until) return put(r, { status: 'unsure', say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') });
     const said: Verdict[] = [];
+    // «x = 1: y = −2» after «x = 3: y = 0»: another case, with values of its own.
+    if (/^\s*(?:(?:άρα|οπότε|και|so)\s+)?(?:(?:για|αν|όταν|for|if|when)\s+)?[xyt]\s*=\s*[^=,:;]+?\s*[:,]\s*(?=.*=)/iu.test(r.text)) for (let i = past.length - 1; i >= 0; i--) if (past[i].value && [...past[i].names].every((q) => /^[xyt]$/.test(names.shown.get(q) ?? q))) past.splice(i, 1);
     for (const text of claims[row]) {
       const about = /≈/.test(text);
       const bits = text.split(/[=≈]/).map((t) => t.trim());
