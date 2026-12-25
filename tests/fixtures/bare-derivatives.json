@@ -1,0 +1,2302 @@
+[
+{
+"id": "z001",
+"topic": "latex",
+"kind": "wrong",
+"line": 2,
+"note": "quotient rule with plus in the numerator",
+"text": "f(x)=\\frac{x^2}{x+a}\nf'(x)=\\frac{2x(x+a)+x^2}{(x+a)^2}"
+},
+{
+"id": "z002",
+"topic": "λογάριθμος",
+"kind": "right",
+"note": "chain rule, κ cancels",
+"text": "g(x) = ln(x/κ)   (κ>0, x>0)\ng'(x) = 1/(x/κ) · 1/κ = κ/x · 1/κ = 1/x"
+},
+{
+"id": "z003",
+"topic": "μέγιστο ύψος",
+"kind": "wrong",
+"line": 4,
+"note": "value is υ₀²/(2g)",
+"text": "y(t)=υ₀t − ½gt²\ny'(t)=υ₀ − gt\ny'(t)=0 ⇔ t=υ₀/g\ny(υ₀/g)=υ₀²/g − υ₀²/g=0"
+},
+{
+"id": "z004",
+"topic": "ln(αx)",
+"kind": "wrong",
+"line": 2,
+"note": "inner derivative α missing",
+"text": "f(x)=ln(αx), α>0\nαρα f'(x)=1/(αx) για καθε x>0\nf'(1)=1/α"
+},
+{
+"id": "z005",
+"topic": "δίκλαδη με παραμέτρους",
+"kind": "right",
+"note": "continuous at 1; equality of side derivatives needs β=2α",
+"text": "f(x) = { αx² , x<1  ·  βlnx + α , x≥1 }\nf'(x) = 2αx για x<1 και f'(x) = β/x για x>1\nΓια να είναι παραγωγίσιμη στο 1 πρέπει 2α = β"
+},
+{
+"id": "z006",
+"topic": "γινόμενο παραγώγων",
+"kind": "wrong",
+"line": 2,
+"note": "(uv)' taken as u'v'",
+"text": "f(x) = x²e^(αx)\nf'(x) = 2x·αe^(αx)\nf'(x) = 2αxe^(αx)"
+},
+{
+"id": "z007",
+"topic": "μονοτονία",
+"kind": "wrong",
+"line": 4,
+"note": "f' is negative between -1 and 1",
+"text": "f(x)=x³ − 3x+μ\nf'(x)=3x² − 3\nf'(x)=0 ⇔ x=1 ή x=−1\nf γνησίως αύξουσα στο [−1, 1]"
+},
+{
+"id": "z008",
+"topic": "κοινός παράγοντας",
+"kind": "wrong",
+"line": 3,
+"note": "αx²+2x = x(αx+2)",
+"text": "f(x)=x²e^(αx)\nf'(x)=2xe^(αx)+αx²e^(αx)\nf'(x)=xe^(αx)(2+α)"
+},
+{
+"id": "z009",
+"topic": "συν = 0",
+"kind": "wrong",
+"line": 3,
+"note": "cos x=0 at κπ+π/2",
+"text": "f(x) = αημx + β , α≠0\nf'(x) = ασυνx\nf'(x) = 0 ⇔ συνx = 0 ⇔ x = κπ, κ∈Ζ"
+},
+{
+"id": "z010",
+"topic": "εκθετική εξίσωση",
+"kind": "wrong",
+"line": 3,
+"note": "e^x=λ gives x=lnλ",
+"text": "f(x) = e^x - λx, λ>0\nf'(x) = e^x - λ\nf'(x) = 0 ⇔ e^x = λ ⇔ x = e^λ"
+},
+{
+"id": "z011",
+"topic": "διαφορική σχέση",
+"kind": "right",
+"note": "f''=-f",
+"text": "f(x) = αημx + βσυνx\nf'(x) = ασυνx − βημx\nf''(x) = −αημx − βσυνx = −f(x)\nάρα f''(x) + f(x) = 0"
+},
+{
+"id": "z012",
+"topic": "παράγωγος ως προς α",
+"kind": "wrong",
+"line": 2,
+"note": "variable is α, should be 2αx",
+"text": "g(α)=α²x+1\ng'(α)=α²"
+},
+{
+"id": "z013",
+"topic": "ταλάντωση",
+"kind": "right",
+"note": "derivative of cosine with amplitude A",
+"text": "x(t) = A·συν(ωt)\nx'(t) = −Aω·ημ(ωt)\nx''(t) = −Aω²·συν(ωt)"
+},
+{
+"id": "z014",
+"topic": "ρίζες της f'",
+"kind": "right",
+"note": "both roots of f' given, factorisation right",
+"text": "Έστω f(x)=x³-3αx²+1\nf'(x)=3x²-6αx=3x(x-2α)\nf'(x)=0 ⇔ x=0 ή x=2α"
+},
+{
+"id": "z015",
+"topic": "δεύτερη παράγωγος γινομένου",
+"kind": "wrong",
+"line": 3,
+"note": "f''=(λ²x+2λ)e^{λx}",
+"text": "f(x) = xe^(λx)\nf'(x) = e^(λx) + λxe^(λx) = (1+λx)e^(λx)\nf''(x) = λe^(λx) + λ(1+λx) = λ(e^(λx)+1+λx)"
+},
+{
+"id": "z016",
+"topic": "ελληνικό πληκτρολόγιο",
+"kind": "wrong",
+"line": 2,
+"note": "derivative of αχ is α",
+"text": "f(χ)=χ^2+αχ+1\nf΄(χ)=2χ+αχ"
+},
+{
+"id": "z017",
+"topic": "ομογραφική",
+"kind": "wrong",
+"line": 3,
+"note": "αδ-βγ, sign error when simplifying",
+"text": "f(x)=(αx+β)/(γx+δ)\nf'(x)=(α(γx+δ)-γ(αx+β))/(γx+δ)²\nf'(x)=(αδ+βγ)/(γx+δ)²"
+},
+{
+"id": "z018",
+"topic": "e^(x²)",
+"kind": "wrong",
+"line": 2,
+"note": "exponent must stay x²",
+"text": "y = e^(x²)\ny' = 2x·e^(2x)"
+},
+{
+"id": "z019",
+"topic": "γινόμενο με άγνωστη f",
+"kind": "wrong",
+"line": 2,
+"note": "product rule as product",
+"text": "h(x) = x²·f(x)\nh'(x) = 2x·f'(x)"
+},
+{
+"id": "z020",
+"topic": "ψύξη",
+"kind": "right",
+"note": "Newton cooling, T0 and c constant",
+"text": "T(t) = c + (T0 - c)*e^(-k*t)\nT'(t) = -k*(T0 - c)*e^(-k*t)\nT'(t) = -k*(T(t) - c)"
+},
+{
+"id": "z021",
+"topic": "άπειρες λύσεις",
+"kind": "right",
+"note": "sin x=0 at integer multiples of π",
+"text": "f(x)=συνx\nf'(x)=-ημx\nf'(x)=0 ⇔ ημx=0 ⇔ x=κπ, κ∈Ζ"
+},
+{
+"id": "z022",
+"topic": "πηλίκο αριθμοί",
+"kind": "wrong",
+"line": 2,
+"note": "2(x+3)-(2x-1)=7 not 5",
+"text": "f(x)=(2x-1)/(x+3)\nf'(x)=(2(x+3)-(2x-1))/(x+3)^2=5/(x+3)^2"
+},
+{
+"id": "z023",
+"topic": "x e^{-bx}",
+"kind": "right",
+"note": "maximum at 1/b",
+"text": "f(x) = Axe^(-bx), b>0, A>0\nf'(x) = Ae^(-bx) - Abxe^(-bx) = Ae^(-bx)(1 - bx)\nf'(x) = 0 <=> 1 - bx = 0 <=> x = 1/b\nf(1/b) = A/(be)"
+},
+{
+"id": "z024",
+"topic": "ln²",
+"kind": "wrong",
+"line": 2,
+"note": "factor 1/x missing",
+"text": "f(x) = ln²x\nf'(x) = 2lnx"
+},
+{
+"id": "z025",
+"topic": "παράγοντας (x-α)",
+"kind": "wrong",
+"line": 3,
+"note": "2(x-β)+(x-α) = 3x-2β-α",
+"text": "f(x) = (x−α)²(x−β)\nf'(x) = 2(x−α)(x−β) + (x−α)²\nf'(x) = (x−α)(3x − 2β + α)"
+},
+{
+"id": "z026",
+"topic": "κύλινδρος",
+"kind": "right",
+"note": "derivative in r, h constant",
+"text": "V(r) = πr²h , h σταθερό\nV'(r) = 2πrh"
+},
+{
+"id": "z027",
+"topic": "μονοτονία",
+"kind": "right",
+"note": "λ irrelevant, signs of 3(x-1)(x+1) right",
+"text": "f(x)=x³-3x+λ\nf'(x)=3x²-3=3(x-1)(x+1)\nf'(x)=0 ⇔ x=±1\nΗ f είναι γνησίως αύξουσα στο (-∞, -1] και στο [1, +∞)\nκαι γνησίως φθίνουσα στο [-1, 1]"
+},
+{
+"id": "z028",
+"topic": "αντίστροφη",
+"kind": "right",
+"note": "f' and f'' of 1/(x-α)",
+"text": "f(x) = 1/(x-α)\nf'(x) = -1/(x-α)²\nf''(x) = 2/(x-α)³"
+},
+{
+"id": "z029",
+"topic": "x lnα",
+"kind": "wrong",
+"line": 2,
+"note": "lnα is constant; product rule with (lnα)'=1/α",
+"text": "f(x) = x·lnα\nf'(x) = lnα + x/α"
+},
+{
+"id": "z030",
+"topic": "εφ(2x)",
+"kind": "wrong",
+"line": 2,
+"note": "factor 2 missing",
+"text": "f(x)=εφ(2x)\nf'(x)=1/συν²(2x)"
+},
+{
+"id": "z031",
+"topic": "παρονομαστής",
+"kind": "wrong",
+"line": 2,
+"note": "denominator not squared",
+"text": "f(x)=(x−α)/(x+α)\nf'(x)=((x+α) − (x−α))/(x+α)=2α/(x+α)"
+},
+{
+"id": "z032",
+"topic": "κύκλος",
+"kind": "right",
+"note": "implicit differentiation, y function of x",
+"text": "x² + y² = ρ² , y = y(x)\n2x + 2y·y' = 0\ny' = -x/y (y≠0)"
+},
+{
+"id": "z033",
+"topic": "κινητική ενέργεια",
+"kind": "wrong",
+"line": 2,
+"note": "υ'(t) missing",
+"text": "K(t) = ½mυ²(t)\nK'(t) = mυ(t)"
+},
+{
+"id": "z034",
+"topic": "μέσο κόστος",
+"kind": "right",
+"note": "positive root only because x>0",
+"text": "Κ(x) = αx² + βx + γ με α, γ > 0 και x > 0\nM(x) = Κ(x)/x = αx + β + γ/x\nM'(x) = α − γ/x²\nM'(x) = 0 ⇔ x² = γ/α ⇔ x = √(γ/α)"
+},
+{
+"id": "z035",
+"topic": "παράγωγος στο α",
+"kind": "right",
+"note": "3α²-2α²=α²",
+"text": "f(x)=x³-αx²\nf'(x)=3x²-2αx\nf'(α)=3α²-2α²=α²"
+},
+{
+"id": "z036",
+"topic": "δεύτερη παράγωγος κλάσματος",
+"kind": "wrong",
+"line": 3,
+"note": "sign of f'' should be plus",
+"text": "f(x) = 1/(x−α)\nf'(x) = −1/(x−α)²\nf''(x) = −2/(x−α)³"
+},
+{
+"id": "z037",
+"topic": "λογάριθμος με βάση α",
+"kind": "right",
+"note": "change of base",
+"text": "f(x)=log_α(x)=lnx/lnα , 0<α≠1\nf'(x)=1/(xlnα)"
+},
+{
+"id": "z038",
+"topic": "εκθέτης γράμμα",
+"kind": "right",
+"note": "power rule with letter exponent",
+"text": "f(x)=x^ν\nf'(x)=νx^(ν-1)\nf''(x)=ν(ν-1)x^(ν-2)"
+},
+{
+"id": "z039",
+"topic": "τιμή α μετά",
+"kind": "right",
+"note": "α=-3 then roots 0 and 2",
+"text": "f(x) = x³ + αx²\nΓια α = -3 έχουμε f'(x) = 3x² - 6x\nf'(x) = 0 ⇔ 3x(x-2) = 0 ⇔ x = 0 ή x = 2"
+},
+{
+"id": "z040",
+"topic": "εκθετική με παράμετρο",
+"kind": "right",
+"note": "chain rule, then identity f''-λ²f=0",
+"text": "f(x) = e^(λx)\nf'(x) = λe^(λx)\nf''(x) = λ²e^(λx)\nάρα f''(x) - λ²f(x) = 0"
+},
+{
+"id": "z041",
+"topic": "ομογραφική",
+"kind": "right",
+"note": "quotient rule, αγx cancels",
+"text": "f(x) = (αx+β)/(γx+δ)\nf'(x) = [α(γx+δ) - γ(αx+β)]/(γx+δ)² = (αδ-βγ)/(γx+δ)²"
+},
+{
+"id": "z042",
+"topic": "ln(ημx)",
+"kind": "right",
+"note": "cot",
+"text": "y = ln(ημx), x∈(0,π)\ny' = συνx/ημx = σφx\ny'' = -1/ημ²x"
+},
+{
+"id": "z043",
+"topic": "ρίζα τετραγώνου για x<0",
+"kind": "right",
+"note": "√x²=-x for x<0",
+"text": "Για x < 0 είναι f(x) = √(x²) = -x\nάρα f'(x) = -1"
+},
+{
+"id": "z044",
+"topic": "π σταθερά",
+"kind": "wrong",
+"line": 2,
+"note": "π² is constant, treated as variable",
+"text": "f(x) = κx + π²\nf'(x) = κ + 2π"
+},
+{
+"id": "z045",
+"topic": "λογιστική",
+"kind": "right",
+"note": "f' = k f (1-f)",
+"text": "f(x)=1/(1+e^(-kx))\nf'(x)=ke^(-kx)/(1+e^(-kx))^2\nf'(x)=k*f(x)*(1-f(x))"
+},
+{
+"id": "z046",
+"topic": "τριγωνομετρική με γινόμενο",
+"kind": "right",
+"note": "ημx terms cancel, xσυνx is left",
+"text": "f(x) = xημx + συνx\nf'(x) = ημx + xσυνx − ημx = xσυνx"
+},
+{
+"id": "z047",
+"topic": "ημ(x²)",
+"kind": "wrong",
+"line": 1,
+"note": "inner derivative 2x missing",
+"text": "(ημ(x²))' = συν(x²)"
+},
+{
+"id": "z048",
+"topic": "επαναορισμός f",
+"kind": "right",
+"note": "f redefined in line 3",
+"text": "α) f(x) = x² + α\nf'(x) = 2x\nβ) f(x) = x³ + α\nf'(x) = 3x²"
+},
+{
+"id": "z049",
+"topic": "ταυτότητα",
+"kind": "wrong",
+"line": 3,
+"note": "middle term 6αx missing",
+"text": "f(x) = (x+α)³\nf'(x) = 3(x+α)²\n= 3x² + 3α²"
+},
+{
+"id": "z050",
+"topic": "παραγοντοποίηση",
+"kind": "wrong",
+"line": 3,
+"note": "3x²-6αx = 3x(x-2α)",
+"text": "f(x) = x³ − 3αx² + 5\nf'(x) = 3x² − 6αx\nf'(x) = 3x(x − 6α)\nf'(x) = 0 ⇔ x = 0 ή x = 6α"
+},
+{
+"id": "z051",
+"topic": "ln σύνθετη",
+"kind": "wrong",
+"line": 2,
+"note": "inner derivative 2x missing",
+"text": "f(x)=ln(x²+1)\nf'(x)=1/(x²+1)\nf'(0)=1"
+},
+{
+"id": "z052",
+"topic": "ραδιενέργεια",
+"kind": "right",
+"note": "N' = -λN",
+"text": "N(t) = N₀·e^(-λt)\nN'(t) = -λN₀·e^(-λt) = -λN(t)"
+},
+{
+"id": "z053",
+"topic": "ρίζα x",
+"kind": "wrong",
+"line": 2,
+"note": "factor 1/2 missing",
+"text": "f(x)=sqrt(x)+3\nf'(x)=1/sqrt(x)"
+},
+{
+"id": "z054",
+"topic": "εφαπτομένη γωνίας",
+"kind": "right",
+"note": "1/cos² = 1+tan²",
+"text": "f(x)=εφ(κx)\nf'(x)=κ/συν²(κx)=κ(1+εφ²(κx))"
+},
+{
+"id": "z055",
+"topic": "σταθερά e^α",
+"kind": "right",
+"note": "e^α and lnα are constants",
+"text": "f(x) = e^α·x + lnα\nf'(x) = e^α"
+},
+{
+"id": "z056",
+"topic": "μέγιστο lnx/x",
+"kind": "right",
+"note": "quotient rule, maximum at e",
+"text": "Έστω f(x) = lnx/x , x > 0\nΗ f είναι παραγωγίσιμη με f'(x) = ((1/x)·x - lnx)/x²\nf'(x) = (1 - lnx)/x² για κάθε x > 0\nf'(x) = 0 ⇔ lnx = 1 ⇔ x = e\nf'(x) > 0 ⇔ 0 < x < e\nμέγιστο: f(e) = 1/e\nοπότε lnx/x ≤ 1/e για κάθε x > 0"
+},
+{
+"id": "z057",
+"topic": "σύνθεση με άγνωστη f",
+"kind": "wrong",
+"line": 2,
+"note": "factor α missing",
+"text": "g(x) = f(αx+β)\ng'(x) = f'(αx+β)"
+},
+{
+"id": "z058",
+"topic": "φόρτιση πυκνωτή",
+"kind": "right",
+"note": "two minus signs cancel",
+"text": "q(t) = Q(1 - e^(-t/τ))\ni(t) = q'(t) = (Q/τ)·e^(-t/τ)"
+},
+{
+"id": "z059",
+"topic": "σύνθεση με άγνωστη f",
+"kind": "right",
+"note": "chain rule on f(αx)",
+"text": "g(x)=f(αx)\ng'(x)=αf'(αx)\ng''(x)=α²f''(αx)"
+},
+{
+"id": "z060",
+"topic": "γινόμενο με α^x",
+"kind": "right",
+"note": "product rule with α^x lnα",
+"text": "Έστω f(x) = xα^x με α > 0\nf'(x) = α^x + xα^x·lnα = α^x(1 + xlnα)"
+},
+{
+"id": "z061",
+"topic": "ημ²",
+"kind": "right",
+"note": "double angle",
+"text": "y = ημ²x\ny' = 2ημx·συνx = ημ(2x)\ny'' = 2συν(2x)"
+},
+{
+"id": "z062",
+"topic": "συν² με α",
+"kind": "right",
+"note": "double angle, right sign",
+"text": "f(x) = συν²(αx)\nf'(x) = 2συν(αx)·(-ημ(αx))·α = -αημ(2αx)"
+},
+{
+"id": "z063",
+"topic": "κλάσμα α/x",
+"kind": "wrong",
+"line": 2,
+"note": "sign wrong",
+"text": "f(x) = α/x + β\nf'(x) = α/x²"
+},
+{
+"id": "z064",
+"topic": "x ln x",
+"kind": "right",
+"note": "product rule",
+"text": "(xlnx − x)' = lnx + x·(1/x) − 1 = lnx"
+},
+{
+"id": "z065",
+"topic": "ρυθμός μεταβολής",
+"kind": "right",
+"note": "chain rule with r(t)",
+"text": "V(t) = (4/3)π·r(t)³\nV'(t) = 4π·r(t)²·r'(t)"
+},
+{
+"id": "z066",
+"topic": "επαναορισμός f",
+"kind": "wrong",
+"line": 4,
+"note": "after redefinition f' is 3x²+α",
+"text": "f(x) = x² + αx\nf'(x) = 2x + α\nΑν f(x) = x³ + αx\nτότε f'(x) = 2x + α"
+},
+{
+"id": "z067",
+"topic": "ανάπτυγμα",
+"kind": "right",
+"note": "two equivalent forms",
+"text": "f(x) = (x+α)³\nf'(x) = 3(x+α)² = 3x² + 6αx + 3α²\nf''(x) = 6x + 6α = 6(x+α)"
+},
+{
+"id": "z068",
+"topic": "ημ²",
+"kind": "wrong",
+"line": 2,
+"note": "factor συνx missing",
+"text": "f(x)=ημ²x\nf'(x)=2ημx"
+},
+{
+"id": "z069",
+"topic": "πολλές συναρτήσεις",
+"kind": "wrong",
+"line": 4,
+"note": "g'(x)=-βημx",
+"text": "f(x) = αημx\nf'(x) = ασυνx\ng(x) = βσυνx\ng'(x) = βημx"
+},
+{
+"id": "z070",
+"topic": "αριθμητικές σταθερές",
+"kind": "right",
+"note": "e² and π³ are constants",
+"text": "f(x)=e²x+π³\nf'(x)=e²"
+},
+{
+"id": "z071",
+"topic": "πεπλεγμένη",
+"kind": "wrong",
+"line": 2,
+"note": "y' missing in the second term",
+"text": "x²+y²=ρ² , όπου y=y(x)\n2x+2y=0\ny=-x"
+},
+{
+"id": "z072",
+"topic": "log βάσης α",
+"kind": "wrong",
+"line": 2,
+"note": "lnα belongs in the denominator",
+"text": "f(x) = lnx/lnα\nf'(x) = lnα/x"
+},
+{
+"id": "z073",
+"topic": "ρυθμός όγκου",
+"kind": "wrong",
+"line": 2,
+"note": "r'(t) missing",
+"text": "V(t) = (4/3)πr³(t)\nV'(t) = 4πr²(t)"
+},
+{
+"id": "z074",
+"topic": "δίκλαδη",
+"kind": "wrong",
+"line": 4,
+"note": "the derivative of -x is -1, so 3βx²-1",
+"text": "f(x)=αx² , αν x ≤ 0\nf(x)=βx³ − x , αν x > 0\nγια x < 0: f'(x)=2αx\nγια x > 0: f'(x)=3βx²"
+},
+{
+"id": "z075",
+"topic": "λογάριθμος σταθεράς επί x",
+"kind": "right",
+"note": "α cancels: derivative is 1/x",
+"text": "f(x) = ln(αx), α > 0\nΗ f είναι παραγωγίσιμη στο (0,+∞) με f'(x) = 1/x για κάθε x > 0"
+},
+{
+"id": "z076",
+"topic": "εκθετική μείωση",
+"kind": "wrong",
+"line": 2,
+"note": "minus of -λ lost",
+"text": "N(t)=N0*e^(-λt)\nN'(t)=λ*N0*e^(-λt)"
+},
+{
+"id": "z077",
+"topic": "όγκος σφαίρας",
+"kind": "right",
+"note": "derivative with respect to r",
+"text": "V(r) = (4/3)πr³\nV'(r) = 4πr²"
+},
+{
+"id": "z078",
+"topic": "ορισμός παραγώγου",
+"kind": "right",
+"note": "limit definition at 1",
+"text": "f(x)=αx²\nf'(1) = lim(x→1) (αx²−α)/(x−1) = lim(x→1) α(x+1) = 2α"
+},
+{
+"id": "z079",
+"topic": "απλοποίηση κλάσματος",
+"kind": "right",
+"note": "simplify first, valid for x≠α",
+"text": "f(x) = (x²-α²)/(x-α) , x≠α\nf(x) = (x-α)(x+α)/(x-α) = x+α\nf'(x) = 1"
+},
+{
+"id": "z080",
+"topic": "γινόμενο με άγνωστη f",
+"kind": "right",
+"note": "product rule",
+"text": "g(x)=x^2*f(x)\ng'(x)=2x*f(x)+x^2*f'(x)"
+},
+{
+"id": "z081",
+"topic": "ακρότατα με f''",
+"kind": "right",
+"note": "full study, second derivative test",
+"text": "f(x)=x^3-6x^2+9x+1\nf'(x)=3x^2-12x+9=3(x-1)(x-3)\nf'(x)=0 <=> x=1 ή x=3\nf''(x)=6x-12\nf''(1)=-6 < 0 άρα τοπικό μέγιστο το f(1)=5\nf''(3)=6 > 0 άρα τοπικό ελάχιστο το f(3)=1"
+},
+{
+"id": "z082",
+"topic": "ρίζα της f'",
+"kind": "wrong",
+"line": 3,
+"note": "3x²=12α² gives ±2α, not ±4α",
+"text": "f(x) = x³ - 12α²x\nf'(x) = 3x² - 12α²\nf'(x) = 0 ⇔ x² = 4α² ⇔ x = 4α ή x = -4α"
+},
+{
+"id": "z083",
+"topic": "φόρτιση",
+"kind": "wrong",
+"line": 2,
+"note": "sign: the two minuses give plus",
+"text": "q(t) = Q(1 - e^(-t/τ))\nq'(t) = -(Q/τ)e^(-t/τ)"
+},
+{
+"id": "z084",
+"topic": "x√x",
+"kind": "right",
+"note": "exponent 3/2",
+"text": "f(x) = x√x = x^(3/2) , x>0\nf'(x) = (3/2)·x^(1/2) = 3√x/2"
+},
+{
+"id": "z085",
+"topic": "εύρεση α",
+"kind": "right",
+"note": "f'(1)=0 is a condition giving α=-2",
+"text": "f(x)=x²+αx+3\nf'(x)=2x+α\nf'(1) = 0 άρα 2+α=0 άρα α = -2\nοπότε f(x)=x²-2x+3 και f'(x)=2x-2"
+},
+{
+"id": "z086",
+"topic": "κίνηση",
+"kind": "right",
+"note": "υ₀, α constants, derivative in t",
+"text": "s(t)=υ₀t+½αt²\ns'(t)=υ₀+αt\ns''(t)=α"
+},
+{
+"id": "z087",
+"topic": "x ln x",
+"kind": "wrong",
+"line": 1,
+"note": "product rule as product of derivatives",
+"text": "(x·lnx)' = 1·(1/x) = 1/x"
+},
+{
+"id": "z088",
+"topic": "τρίτη παράγωγος",
+"kind": "wrong",
+"line": 4,
+"note": "(6αx+2β)'=6α",
+"text": "f(x)=αx³+βx²\nf'(x)=3αx²+2βx\nf''(x)=6αx+2β\nf'''(x)=6α+2β"
+},
+{
+"id": "z089",
+"topic": "latex",
+"kind": "right",
+"note": "quotient rule in LaTeX",
+"text": "f(x)=\\frac{x}{x^2+a^2}\nf'(x)=\\frac{(x^2+a^2)-2x^2}{(x^2+a^2)^2}=\\frac{a^2-x^2}{(x^2+a^2)^2}"
+},
+{
+"id": "z090",
+"topic": "ελληνικό πληκτρολόγιο",
+"kind": "right",
+"note": "χ typed for x and ΄ for prime",
+"text": "f(χ)=χ^3+αχ\nf΄(χ)=3χ^2+α\nf΄΄(χ)=6χ"
+},
+{
+"id": "z091",
+"topic": "αρνητικός εκθέτης",
+"kind": "wrong",
+"line": 2,
+"note": "exponent should be -3",
+"text": "f(x) = kx^(-2)\nf'(x) = -2kx^(-1)"
+},
+{
+"id": "z092",
+"topic": "τιμή f''",
+"kind": "wrong",
+"line": 3,
+"note": "f''(1)=6-6=0",
+"text": "f(x) = x³ - 3x² + 2\nf'(x) = 3x² - 6x και f''(x) = 6x - 6\nf''(1) = 6"
+},
+{
+"id": "z093",
+"topic": "κώνος με r=h/2",
+"kind": "right",
+"note": "r eliminated first; h depends on t",
+"text": "V=(1/3)πr²h και r=h/2\nV(t)=πh³(t)/12\nV'(t)=(π/4)·h²(t)·h'(t)"
+},
+{
+"id": "z094",
+"topic": "παράγωγος ως προς α",
+"kind": "right",
+"note": "the variable is α, x is constant",
+"text": "f(α)=α²x+αx²\nf'(α)=2αx+x²"
+},
+{
+"id": "z095",
+"topic": "απόλυτη τιμή",
+"kind": "wrong",
+"line": 2,
+"note": "derivative is -1 for x<2",
+"text": "f(x) = |x - 2|\nf'(x) = 1 για κάθε x ≠ 2"
+},
+{
+"id": "z096",
+"topic": "ελάχιστη περίμετρος",
+"kind": "right",
+"note": "side √E, P=4√E",
+"text": "P(x) = 2x + 2E/x , x>0\nP'(x) = 2 − 2E/x² = 2(x²−E)/x²\nP'(x) = 0 ⇔ x = √E\nP(√E) = 4√E"
+},
+{
+"id": "z097",
+"topic": "πολλές συναρτήσεις",
+"kind": "right",
+"note": "sum and product of two simple functions",
+"text": "f(x)=αx, g(x)=βx²\nf'(x)=α, g'(x)=2βx\n(f+g)'(x)=α+2βx\n(f·g)'(x)=3αβx²"
+},
+{
+"id": "z098",
+"topic": "αντικατάσταση β=2α",
+"kind": "right",
+"note": "β replaced before the derivative",
+"text": "f(x) = αx² + βx\nαν β = 2α τότε f(x) = αx² + 2αx\nf'(x) = 2αx + 2α = 2α(x+1)"
+},
+{
+"id": "z099",
+"topic": "διαδοχικές παράγωγοι",
+"kind": "right",
+"note": "product rule each time",
+"text": "f(x) = xe^x\nf'(x) = (x+1)e^x\nf''(x) = (x+2)e^x\nf'''(x) = (x+3)e^x"
+},
+{
+"id": "z100",
+"topic": "εκθέτης ν",
+"kind": "wrong",
+"line": 2,
+"note": "exponent must drop by one",
+"text": "f(x)=x^ν\nf'(x)=νx^(ν+1)"
+},
+{
+"id": "z101",
+"topic": "διακρίνουσα",
+"kind": "wrong",
+"line": 3,
+"note": "Δ=(2α)²-4·3·3 = 4α²-36",
+"text": "f(x) = x³ + αx² + 3x\nf'(x) = 3x² + 2αx + 3\nΔ = 4α² - 12"
+},
+{
+"id": "z102",
+"topic": "συνθήκη για f'(1)",
+"kind": "right",
+"note": "the condition is a requirement, not a claim",
+"text": "f(x)=αx³+x\nf'(x)=3αx²+1\nθέλουμε f'(1)=4\nδηλαδή 3α+1=4 ⇔ α=1"
+},
+{
+"id": "z103",
+"topic": "α^(2x)",
+"kind": "right",
+"note": "2lnα = ln α²",
+"text": "f(x)=α^(2x) , α>0\nf'(x)=2α^(2x)·lnα=α^(2x)·ln(α²)"
+},
+{
+"id": "z104",
+"topic": "εφαπτομένη ευθεία",
+"kind": "right",
+"note": "tangent at x=1",
+"text": "f(x) = x² + κ\nf'(x) = 2x\nf(1) = 1 + κ , f'(1) = 2\nε: y − (1+κ) = 2(x − 1)\ny = 2x + κ − 1"
+},
+{
+"id": "z105",
+"topic": "α^(2x)",
+"kind": "wrong",
+"line": 2,
+"note": "factor 2 missing",
+"text": "f(x)=α^(2x), α>0\nf'(x)=α^(2x)*lnα"
+},
+{
+"id": "z106",
+"topic": "δευτεροβάθμια",
+"kind": "right",
+"note": "power rule, α β γ constants",
+"text": "f(x) = αx² + βx + γ\nη f ειναι παραγωγισιμη με f'(x) = 2αx + β"
+},
+{
+"id": "z107",
+"topic": "παράγωγος ως προς k",
+"kind": "right",
+"note": "variable k, maximum at k=x/2",
+"text": "P(k) = kx - k^2\nP'(k) = x - 2k\nP'(k) = 0 <=> k = x/2"
+},
+{
+"id": "z108",
+"topic": "ρίζα με παράμετρο",
+"kind": "right",
+"note": "equivalent odd forms, valid for α,x>0",
+"text": "f(x) = √(αx) με α>0, x>0\nf'(x) = α/(2√(αx))\n= √α/(2√x)\n= √(αx)/(2x)"
+},
+{
+"id": "z109",
+"topic": "δεύτερη παράγωγος κίνησης",
+"kind": "wrong",
+"line": 3,
+"note": "derivative of αt is α",
+"text": "s(t)=υ₀t+½αt²\ns'(t)=υ₀+αt\ns''(t)=αt"
+},
+{
+"id": "z110",
+"topic": "ln με ρίζα",
+"kind": "right",
+"note": "simplifies to 1/√(x²+α²)",
+"text": "f(x) = ln(x + √(x²+α²)) , α ≠ 0\nf'(x) = (1 + x/√(x²+α²))/(x + √(x²+α²))\nf'(x) = 1/√(x²+α²)"
+},
+{
+"id": "z111",
+"topic": "σύστημα για α, β",
+"kind": "right",
+"note": "α+β=3 and 2α+β=5",
+"text": "f(x) = αx² + βx και f'(x) = 2αx + β\nΠρέπει f(1) = 3 και f'(1) = 5\nα + β = 3\n2α + β = 5\nάρα α = 2 και β = 1"
+},
+{
+"id": "z112",
+"topic": "δύναμη παρένθεσης",
+"kind": "wrong",
+"line": 2,
+"note": "factor α missing",
+"text": "f(x)=(αx+β)^3\nf'(x)=3(αx+β)^2\nf''(x)=6(αx+β)"
+},
+{
+"id": "z113",
+"topic": "πρόσημο πηλίκου",
+"kind": "wrong",
+"line": 2,
+"note": "numerator order reversed",
+"text": "f(x) = x/(x²+α)\nf'(x) = (2x² - (x²+α))/(x²+α)² = (x²-α)/(x²+α)²"
+},
+{
+"id": "z114",
+"topic": "χρόνος μέγιστου ύψους",
+"kind": "wrong",
+"line": 3,
+"note": "t=u0/g, fraction inverted",
+"text": "h(t)=u0*t-(1/2)*g*t^2\nh'(t)=u0-g*t\nh'(t)=0 <=> t=g/u0"
+},
+{
+"id": "z115",
+"topic": "τιμή στο γράμμα",
+"kind": "right",
+"note": "α=2 substituted before differentiating",
+"text": "f(x) = x^α + α\nγια α = 2: f(x) = x² + 2\nf'(x) = 2x"
+},
+{
+"id": "z116",
+"topic": "εκθετική μείον γραμμική",
+"kind": "right",
+"note": "minimum value λ-λlnλ",
+"text": "Έστω f(x) = e^x − λx με λ > 0\nf'(x) = e^x − λ\nf'(x) = 0 ⇔ e^x = λ ⇔ x = lnλ\nf(lnλ) = λ − λlnλ"
+},
+{
+"id": "z117",
+"topic": "τριγωνομετρική εξίσωση",
+"kind": "right",
+"note": "two solutions in [0,2π]",
+"text": "f(x) = ημx - x/2 , x ∈ [0, 2π]\nf'(x) = συνx - 1/2\nf'(x) = 0 ⇔ συνx = 1/2 ⇔ x = π/3 ή x = 5π/3"
+},
+{
+"id": "z118",
+"topic": "ρίζα",
+"kind": "wrong",
+"line": 2,
+"note": "inner derivative 2x missing",
+"text": "g(x) = √(x²+β)\ng'(x) = 1/(2√(x²+β))"
+},
+{
+"id": "z119",
+"topic": "εφαπτομένη ευθεία",
+"kind": "wrong",
+"line": 4,
+"note": "y = 2λx - λ, constant sign wrong",
+"text": "Έστω f(x) = λx²\nτότε f'(x) = 2λx\nf(1) = λ και f'(1) = 2λ\nε: y = 2λx + λ"
+},
+{
+"id": "z120",
+"topic": "παράγωγος ως προς y",
+"kind": "right",
+"note": "variable y, x constant",
+"text": "g(y) = xy² + x²\ng'(y) = 2xy\ng''(y) = 2x"
+},
+{
+"id": "z121",
+"topic": "απόλυτη τιμή με α",
+"kind": "right",
+"note": "±1 on each side",
+"text": "f(x) = |x − α|\nγια x > α: f(x) = x − α , f'(x) = 1\nγια x < α: f(x) = α − x , f'(x) = −1"
+},
+{
+"id": "z122",
+"topic": "ln x² για x>0",
+"kind": "right",
+"note": "restriction x>0 makes ln x² = 2lnx",
+"text": "f(x)=ln(x²)\nγια x > 0: f(x)=2lnx\nοπότε f'(x)=2/x"
+},
+{
+"id": "z123",
+"topic": "παραγοντοποίηση f'",
+"kind": "right",
+"note": "common factor (x-α)",
+"text": "f(x) = (x-α)²(x-β)\nf'(x) = 2(x-α)(x-β) + (x-α)²\n= (x-α)(2x - 2β + x - α)\n= (x-α)(3x - α - 2β)"
+},
+{
+"id": "z124",
+"topic": "ln",
+"kind": "right",
+"note": "x| | derivative 1/x for x≠0",
+"text": "f(x)=ln|x|, x≠0\nf'(x)=1/x\nf''(x)=-1/x^2"
+},
+{
+"id": "z125",
+"topic": "ελάχιστο κόστος",
+"kind": "wrong",
+"line": 3,
+"note": "square root forgotten",
+"text": "M(x)=αx+γ/x , α,γ>0 , x>0\nM'(x)=α − γ/x²\nM'(x)=0 ⇔ x=γ/α"
+},
+{
+"id": "z126",
+"topic": "βοηθητική συνάρτηση",
+"kind": "wrong",
+"line": 3,
+"note": "common factor leaves f'-λf",
+"text": "g(x) = e^(−λx)f(x)\ng'(x) = −λe^(−λx)f(x) + e^(−λx)f'(x)\ng'(x) = e^(−λx)(f'(x) + λf(x))"
+},
+{
+"id": "z127",
+"topic": "σταθερή συνάρτηση",
+"kind": "right",
+"note": "everything is constant in x",
+"text": "f(x)=α²+lnβ , x∈R\nf'(x)=0"
+},
+{
+"id": "z128",
+"topic": "x^x",
+"kind": "right",
+"note": "written as exponential",
+"text": "f(x) = x^x = e^(xlnx) , x>0\nf'(x) = e^(xlnx)·(lnx + 1) = x^x(lnx+1)"
+},
+{
+"id": "z129",
+"topic": "γινόμενο",
+"kind": "right",
+"note": "product rule and factorisation",
+"text": "(x²e^x)' = 2xe^x + x²e^x = xe^x(x+2)"
+},
+{
+"id": "z130",
+"topic": "e² σταθερά",
+"kind": "wrong",
+"line": 2,
+"note": "e²x has derivative e²",
+"text": "f(x) = e²·x\nf'(x) = 2e·x"
+},
+{
+"id": "z131",
+"topic": "κινητική ενέργεια",
+"kind": "right",
+"note": "chain rule in t, υ'=a",
+"text": "K(t) = ½mυ²(t)\nK'(t) = ½m·2υ(t)·υ'(t) = mυ(t)υ'(t)"
+},
+{
+"id": "z132",
+"topic": "δεύτερη παράγωγος ταλάντωσης",
+"kind": "wrong",
+"line": 3,
+"note": "second derivative loses the minus",
+"text": "x(t)=Aημ(ωt)\nx'(t)=Aωσυν(ωt)\nx''(t)=Aω²ημ(ωt)"
+},
+{
+"id": "z133",
+"topic": "βοηθητική συνάρτηση",
+"kind": "right",
+"note": "product rule and factor e^{-λx}",
+"text": "g(x) = f(x)·e^(−λx)\ng'(x) = f'(x)e^(−λx) − λf(x)e^(−λx) = e^(−λx)(f'(x) − λf(x))"
+},
+{
+"id": "z134",
+"topic": "διακρίνουσα της f'",
+"kind": "right",
+"note": "Δ=4α²-36 ≤0 for -3≤α≤3",
+"text": "f(x)=x³+αx²+3x+1\nf'(x)=3x²+2αx+3\nΔ=4α²-36\nΘέλουμε Δ≤0 ⇔ α²≤9 ⇔ -3≤α≤3"
+},
+{
+"id": "z135",
+"topic": "x",
+"kind": "right",
+"note": "x| | 2|x| holds also at 0",
+"text": "f(x) = x|x|\nγια x>0: f(x) = x², f'(x) = 2x\nγια x<0: f(x) = -x², f'(x) = -2x\nδηλαδή f'(x) = 2|x|"
+},
+{
+"id": "z136",
+"topic": "σύνθετη εκθετική",
+"kind": "right",
+"note": "triple chain",
+"text": "y = e^(ημ(αx))\ny' = αe^(ημ(αx))συν(αx)"
+},
+{
+"id": "z137",
+"topic": "σταθερός όρος",
+"kind": "wrong",
+"line": 2,
+"note": "γ was kept in the derivative",
+"text": "f(x) = αx² + βx + γ\nf'(x) = 2αx + β + γ"
+},
+{
+"id": "z138",
+"topic": "ρίζα",
+"kind": "right",
+"note": "chain rule under root",
+"text": "f(x) = √(x²+α²)\nf'(x) = 2x/(2√(x²+α²)) = x/√(x²+α²)"
+},
+{
+"id": "z139",
+"topic": "πηλίκο αριθμοί",
+"kind": "right",
+"note": "2(x+3)-(2x-1)=7",
+"text": "f(x) = (2x-1)/(x+3)\nf'(x) = (2(x+3)-(2x-1))/(x+3)^2 = 7/(x+3)^2"
+},
+{
+"id": "z140",
+"topic": "μονοτονία με ln",
+"kind": "right",
+"note": "α>0, sign of (α-x)/x",
+"text": "f(x) = αlnx - x, α > 0, x > 0\nf'(x) = α/x - 1 = (α-x)/x\nf'(x) > 0 ⇔ x < α\nάρα f γν. αύξουσα στο (0, α] και γν. φθίνουσα στο [α, +∞)\nμέγιστο το f(α) = αlnα - α"
+},
+{
+"id": "z141",
+"topic": "πηλίκο παραγώγων",
+"kind": "wrong",
+"line": 2,
+"note": "(u/v)' taken as u'/v'",
+"text": "h(x) = x³/(x²+1)\nh'(x) = 3x²/(2x) = 3x/2"
+},
+{
+"id": "z142",
+"topic": "εμβαδόν τετραγώνου",
+"kind": "right",
+"note": "chain rule with x(t) and constant k",
+"text": "E(t)=k*x(t)^2\nE'(t)=2*k*x(t)*x'(t)"
+},
+{
+"id": "z143",
+"topic": "τριγωνομετρική εξίσωση",
+"kind": "wrong",
+"line": 3,
+"note": "cos x = 1/2 gives π/3 and 5π/3",
+"text": "f(x) = 2ημx - x , x∈[0,2π]\nf'(x) = 2συνx - 1\nf'(x) = 0 ⇔ συνx = 1/2 ⇔ x = π/6 ή x = 11π/6"
+},
+{
+"id": "z144",
+"topic": "καμπύλη Gauss",
+"kind": "right",
+"note": "chain rule and f''",
+"text": "f(x) = e^(-x^2/(2s^2))\nf'(x) = -(x/s^2)*e^(-x^2/(2s^2))\nf''(x) = (x^2/s^4 - 1/s^2)*e^(-x^2/(2s^2))"
+},
+{
+"id": "z145",
+"topic": "απόλυτη τιμή",
+"kind": "right",
+"note": "x/|x| equals sign of x",
+"text": "y=|x|\ny'=x/|x| , x ≠ 0"
+},
+{
+"id": "z146",
+"topic": "σταθερά ως μεταβλητή",
+"kind": "wrong",
+"line": 2,
+"note": "α³ differentiated as if α were the variable",
+"text": "f(x)=x²+α³\nf'(x)=2x+3α²"
+},
+{
+"id": "z147",
+"topic": "σκάλα",
+"kind": "right",
+"note": "implicit differentiation, then values 2*3*2+2*4*y'=0",
+"text": "x²(t)+y²(t)=25\n2x(t)x'(t)+2y(t)y'(t)=0\nγια x=3, y=4 και x'=2:\n2·3·2+2·4·y'=0\ny'=-12/8=-1,5"
+},
+{
+"id": "z148",
+"topic": "τιμή παραγώγου",
+"kind": "wrong",
+"line": 3,
+"note": "f'(1)=3-2α",
+"text": "f(x) = x³ − αx²\nf'(x) = 3x² − 2αx\nf'(1) = 3 − α"
+},
+{
+"id": "z149",
+"topic": "απλοποίηση ρίζας",
+"kind": "wrong",
+"line": 3,
+"note": "1.5√x is right, simplification 3/(2√x) is not",
+"text": "f(x) = x√x\nf'(x) = √x + x/(2√x)\nf'(x) = 3/(2√x)"
+},
+{
+"id": "z150",
+"topic": "άθροισμα x^α και α^x",
+"kind": "wrong",
+"line": 2,
+"note": "α^x needs lnα",
+"text": "f(x) = x^α + α^x , α>0\nf'(x) = αx^(α-1) + α^x"
+},
+{
+"id": "z151",
+"topic": "α^x με κανόνα δύναμης",
+"kind": "wrong",
+"line": 2,
+"note": "power rule used on exponential",
+"text": "f(x) = α^x , α>0\nf'(x) = x·α^(x−1)"
+},
+{
+"id": "z152",
+"topic": "ημίτονο με φάση",
+"kind": "right",
+"note": "chain rule, f'' = -ω² f",
+"text": "f(x)=ημ(ωx+φ)\nf'(x)=ωσυν(ωx+φ)\nf''(x)=-ω²ημ(ωx+φ)=-ω²f(x)"
+},
+{
+"id": "z153",
+"topic": "ψύξη",
+"kind": "wrong",
+"line": 3,
+"note": "T-c = (T0-c)e^{-kt}, so T' = -k(T-c), not -kT",
+"text": "T(t) = c + (T0-c)e^(-kt)\nT'(t) = -k(T0-c)e^(-kt)\nT'(t) = -kT(t)"
+},
+{
+"id": "z154",
+"topic": "λύση για α",
+"kind": "wrong",
+"line": 3,
+"note": "2+α=0 gives α=-2",
+"text": "f(x)=x²+αx\nf'(x)=2x+α\nf'(1)=0 άρα 2+α=0 άρα α=2\nοπότε f(x)=x²+2x"
+},
+{
+"id": "z155",
+"topic": "πρόσημο συν",
+"kind": "wrong",
+"line": 2,
+"note": "minus sign missing",
+"text": "x(t)=Aσυν(ωt)\nx'(t)=Aωημ(ωt)"
+},
+{
+"id": "z156",
+"topic": "κορυφή παραβολής",
+"kind": "right",
+"note": "derivative vanishes at vertex",
+"text": "f(x) = αx² + βx + γ, α≠0\nf'(-β/(2α)) = 2α·(-β/(2α)) + β = -β + β = 0"
+},
+{
+"id": "z157",
+"topic": "εσωτερική παράγωγος",
+"kind": "wrong",
+"line": 2,
+"note": "factor κ missing",
+"text": "Έστω f(x) = e^(κx), x∈R\nΗ f είναι παραγωγίσιμη με f'(x) = e^(κx)\nκαι f''(x) = e^(κx)"
+},
+{
+"id": "z158",
+"topic": "τρίτη παράγωγος",
+"kind": "right",
+"note": "successive derivatives of a cubic",
+"text": "f(x)=ax^3+bx^2+cx+d\nf'(x)=3ax^2+2bx+c\nf''(x)=6ax+2b\nf'''(x)=6a"
+},
+{
+"id": "z159",
+"topic": "βολή",
+"kind": "right",
+"note": "max height time and value h0+u0^2/(2g)",
+"text": "h(t) = h0 + u0*t - (1/2)*g*t^2\nh'(t) = u0 - g*t\nh'(t) = 0 <=> t = u0/g\nh(u0/g) = h0 + u0^2/(2*g)"
+},
+{
+"id": "z160",
+"topic": "δίκλαδη",
+"kind": "right",
+"note": "both side derivatives at 1 equal 2, so f'(1)=2",
+"text": "f(x) = x² , αν x ≤ 1\nf(x) = 2x − 1 , αν x > 1\nf'(x) = 2x , αν x < 1\nf'(x) = 2 , αν x > 1\nκαι f'(1) = 2"
+},
+{
+"id": "a001",
+"topic": "μοναδική ρίζα",
+"kind": "right",
+"note": "γνησίως μονότονη",
+"text": "f(x)=x³+x−2\nf'(x)=3x²+1>0 για κάθε x∈R\nάρα η f είναι γνησίως αύξουσα στο R\nf(1)=0\nοπότε η x=1 είναι η μοναδική ρίζα της f"
+},
+{
+"id": "a002",
+"topic": "ρίζα, γινόμενο",
+"kind": "wrong",
+"line": 3,
+"note": "αριθμητής 3x+2a",
+"text": "f(x) = x√(x+a), x>−a, a>0\nf'(x) = √(x+a) + x/(2√(x+a))\nf'(x) = (3x + a)/(2√(x+a))\nf'(x) = 0 ⇔ x = −a/3"
+},
+{
+"id": "a003",
+"topic": "μονοτονία",
+"kind": "wrong",
+"line": 4,
+"note": "ανάποδη μονοτονία",
+"text": "f(x) = −x² + 2ax\nf'(x) = −2x + 2a\nf'(x) = 0 ⇔ x = a\nη f είναι γνησίως φθίνουσα στο (−∞,a] και γνησίως αύξουσα στο [a,+∞)\nάρα έχει ελάχιστο στο a"
+},
+{
+"id": "a004",
+"topic": "ρητή, πράξεις πρόσημο",
+"kind": "wrong",
+"line": 3,
+"note": "−(−2)=+2, σωστός αριθμητής 5",
+"text": "f(x)=(3x-2)/(x+1)\nf'(x)=[3(x+1)-(3x-2)]/(x+1)^2\nf'(x)=(3x+3-3x-2)/(x+1)^2\nf'(x)=1/(x+1)^2"
+},
+{
+"id": "a005",
+"topic": "ρίζα, ελάχιστο",
+"kind": "right",
+"note": "στο 0 δεν παραγωγίζεται, το ελάχιστο είναι στο a",
+"text": "f(x) = (x − 3a)√x, x≥0, a>0\nπαραγωγίζω: f'(x) = √x + (x−3a)/(2√x), x>0\nf'(x) = (3x − 3a)/(2√x)\nf'(x)=0 ⇔ x=a\nf(a) = −2a√a ελάχιστο"
+},
+{
+"id": "a006",
+"topic": "ρυθμός μεταβολής, κώνος",
+"kind": "right",
+"note": "r=h/2 δίνει V=πh³/12",
+"text": "V = (1/3)πr²h με r = h/2\nV(t) = πh³(t)/12\nV'(t) = πh²(t)h'(t)/4\nαν V'(t) = k τότε h'(t) = 4k/(πh²(t))"
+},
+{
+"id": "a007",
+"topic": "άγνωστη συνάρτηση, σύνθεση",
+"kind": "wrong",
+"line": 3,
+"note": "χρειάζεται α² στη δεύτερη παράγωγο",
+"text": "g(x) = f(αx + β)\ng'(x) = α·f'(αx + β)\ng''(x) = α·f''(αx + β)"
+},
+{
+"id": "a008",
+"topic": "ρυθμός μεταβολής, κύκλος",
+"kind": "right",
+"note": "αριθμητική αντικατάσταση με δεκαδικό κόμμα",
+"text": "Ε(t) = π·r²(t)\nΕ'(t) = 2π·r(t)·r'(t)\nr'(t) = 0,5 και r(t₀) = 10\nΕ'(t₀) = 2π·10·0,5 = 10π"
+},
+{
+"id": "a009",
+"topic": "λογάριθμος, δεύτερη παράγωγος",
+"kind": "right",
+"note": "τιμή στο 0",
+"text": "f(x) = ln(x² + κ²), κ≠0\nf'(x) = 2x/(x²+κ²)\nf''(x) = 2(κ² − x²)/(x²+κ²)²\nf''(0) = 2/κ²"
+},
+{
+"id": "a010",
+"topic": "άγνωστη συνάρτηση, πηλίκο",
+"kind": "wrong",
+"line": 4,
+"note": "ο παρονομαστής είναι 2²=4, σωστό −1",
+"text": "g(x) = f(x)/x, x>0\ng'(x) = (xf'(x) − f(x))/x²\nf(2) = 6, f'(2) = 1\ng'(2) = (2·1 − 6)/2 = −2"
+},
+{
+"id": "a011",
+"topic": "παράγωγος σε μία γραμμή",
+"kind": "right",
+"note": "αλυσίδα με αρνητικές δυνάμεις",
+"text": "(1/(x^2+a))' = -2x/(x^2+a)^2\n(1/(x^2+a)^2)' = -4x/(x^2+a)^3"
+},
+{
+"id": "a012",
+"topic": "λογάριθμος",
+"kind": "right",
+"note": "το α απλοποιείται",
+"text": "f(x) = ln(αx), α>0, x>0\nf'(x) = α/(αx)\nf'(x) = 1/x\nf''(x) = −1/x²"
+},
+{
+"id": "a013",
+"topic": "λογάριθμος, ελάχιστο",
+"kind": "right",
+"note": "τιμή στο e^(λ-1)",
+"text": "f(x) = x·lnx − λx, x>0\nf'(x) = lnx + 1 − λ\nf'(x) = 0 ⇔ lnx = λ − 1 ⇔ x = e^(λ−1)\nf(e^(λ−1)) = e^(λ−1)(λ−1) − λe^(λ−1) = −e^(λ−1)\nάρα η f έχει ελάχιστο το −e^(λ−1)"
+},
+{
+"id": "a014",
+"topic": "ρίζα τέλειου τετραγώνου",
+"kind": "right",
+"note": "πηλίκο με απόλυτη τιμή",
+"text": "f(x) = √(x² − 2ax + a²)\nf(x) = |x − a|\nf'(x) = (x−a)/|x−a|, x≠a\nf'(a+1) = 1 και f'(a−1) = −1"
+},
+{
+"id": "a015",
+"topic": "ακρότατο, τιμή",
+"kind": "wrong",
+"line": 4,
+"note": "σωστή τιμή 1−4λ²",
+"text": "f(x) = x² − 4λx + 1, λ≠0\nf'(x) = 2x − 4λ\nf'(x) = 0 ⇔ x = 2λ\nf(2λ) = 1 + 4λ² ελάχιστο"
+},
+{
+"id": "a016",
+"topic": "κανόνας αλυσίδας",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει ο παράγοντας 2x",
+"text": "f(x) = (x² + a)³\nf'(x) = 3(x² + a)²\nf'(1) = 3(1 + a)²"
+},
+{
+"id": "a017",
+"topic": "τριγωνομετρική, αντίστροφο",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει το μείον",
+"text": "f(x) = a/ημx, x∈(0,π), a>0\nf'(x) = aσυνx/ημ²x\nf'(x) = 0 ⇔ x = π/2\nf(π/2) = a"
+},
+{
+"id": "a018",
+"topic": "ρητή, απλοποίηση",
+"kind": "wrong",
+"line": 3,
+"note": "το τετράγωνο του παρονομαστή χάθηκε",
+"text": "f(x) = x/(x+b), b≠0\nf'(x) = (x + b − x)/(x+b)²\nf'(x) = b/(x+b)\nf'(0) = 1"
+},
+{
+"id": "a019",
+"topic": "ταλάντωση",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει το μείον στην παράγωγο του συνημιτόνου",
+"text": "θ(t) = θ₀·συν(ωt)\nθ'(t) = θ₀ω·ημ(ωt)\nθ''(t) = θ₀ω²·συν(ωt)"
+},
+{
+"id": "a020",
+"topic": "ρίζα, γινόμενο",
+"kind": "right",
+"note": "πεδίο x<k για την παράγωγο",
+"text": "f(x) = x√(k−x), k>0, x≤k\nf'(x) = √(k−x) − x/(2√(k−x)), x<k\nf'(x) = (2k−3x)/(2√(k−x))\nf'(x) = 0 ⇔ x = 2k/3"
+},
+{
+"id": "a021",
+"topic": "κατακόρυφη βολή",
+"kind": "wrong",
+"line": 4,
+"note": "5·2²=20, σωστό ύψος 20",
+"text": "h(t)=20t-5t^2\nh'(t)=20-10t\nh'(t)=0 => t=2\nh(2)=40-10=30 μέγιστο ύψος"
+},
+{
+"id": "a022",
+"topic": "κίνηση",
+"kind": "right",
+"note": "ταχύτητα και επιτάχυνση",
+"text": "x(t)=t^3-6t^2+9t, t>=0\nυ(t)=3t^2-12t+9\nυ(t)=0 <=> t=1 ή t=3\nα(t)=6t-12\nα(2)=0\nγια 1<t<3 είναι υ(t)<0, κινείται προς τα αρνητικά"
+},
+{
+"id": "a023",
+"topic": "τριγωνομετρική, πηλίκο",
+"kind": "right",
+"note": "ημ²+συν²=1 και απλοποίηση",
+"text": "f(x) = ημx/(1+συνx)\nf'(x) = [συνx(1+συνx) + ημ²x]/(1+συνx)²\nf'(x) = (1+συνx)/(1+συνx)²\nf'(x) = 1/(1+συνx)"
+},
+{
+"id": "a024",
+"topic": "άλλος τύπος της f",
+"kind": "right",
+"note": "πρώτα απλοποίηση",
+"text": "f(x)=(x+a)^2-(x-a)^2\nf(x)=4ax\nf'(x)=4a\nf''(x)=0"
+},
+{
+"id": "a025",
+"topic": "πρόσημο της f'",
+"kind": "wrong",
+"line": 4,
+"note": "έξω από τις ρίζες η f' είναι θετική",
+"text": "f(x)=x^3-3x+1\nf'(x)=3x^2-3\nf'(x)=0 <=> x=1 ή x=-1\nf'(x)<0 για x<-1 ή x>1\nάρα f γν. φθίνουσα στο (-∞,-1] και στο [1,+∞)"
+},
+{
+"id": "a026",
+"topic": "τριγωνομετρική εξίσωση",
+"kind": "right",
+"note": "περιοδικές λύσεις",
+"text": "f(x)=x+2συνx\nf'(x)=1−2ημx\nf'(x)=0 ⇔ ημx=1/2\n⇔ x=2κπ+π/6 ή x=2κπ+5π/6, κ∈Z"
+},
+{
+"id": "a027",
+"topic": "διακρίνουσα της f'",
+"kind": "right",
+"note": "Δ<0 ακριβώς για 0<λ<3",
+"text": "f(x) = x³ + λx² + λx − 1\nf'(x) = 3x² + 2λx + λ\nΔ = 4λ² − 12λ\nΔ = 4λ(λ − 3)\nΓια 0<λ<3 είναι Δ<0 άρα f'(x)>0 για κάθε x∈R και η f είναι γνησίως αύξουσα στο R"
+},
+{
+"id": "a028",
+"topic": "άγνωστη συνάρτηση, σύνθεση με x²",
+"kind": "right",
+"note": "η f' υπολογίζεται στο 2, όχι στο 1",
+"text": "g(x) = f(x²+1), f'(2) = 5\ng'(x) = 2x·f'(x²+1)\ng'(1) = 2·f'(2)\ng'(1) = 10"
+},
+{
+"id": "a029",
+"topic": "ταλάντωση",
+"kind": "right",
+"note": "α εδώ είναι η επιτάχυνση",
+"text": "x(t) = A·ημ(ωt+φ)\nυ(t) = x'(t) = Aω·συν(ωt+φ)\nα(t) = υ'(t) = −Aω²·ημ(ωt+φ)\nάρα α(t) = −ω²·x(t)"
+},
+{
+"id": "a030",
+"topic": "άγνωστη συνάρτηση, τετράγωνο",
+"kind": "right",
+"note": "δεύτερη παράγωγος με κανόνα γινομένου",
+"text": "([f(x)]²)' = 2f(x)·f'(x)\n([f(x)]²)'' = 2[f'(x)]² + 2f(x)·f''(x)"
+},
+{
+"id": "a031",
+"topic": "τιμή στο γράμμα",
+"kind": "right",
+"note": "επιλογή α=3",
+"text": "f(x) = x² − 2αx + 1\nf'(x) = 2x − 2α\nγια α=3: f(x) = x² − 6x + 1\nf'(x) = 2x − 6\nf'(x) = 0 ⇔ x = 3, f(3) = −8"
+},
+{
+"id": "a032",
+"topic": "εφαπτομένη γωνίας",
+"kind": "right",
+"note": "δύο μορφές της παραγώγου",
+"text": "f(x) = εφ(ax), συν(ax)≠0\nf'(x) = a/συν²(ax)\nf'(x) = a(1 + εφ²(ax))\nf'(0) = a"
+},
+{
+"id": "a033",
+"topic": "εύρεση παραμέτρου από f'(1)=0",
+"kind": "right",
+"note": "συνθήκη στο σημείο, μετά αντικατάσταση",
+"text": "f(x)=ax^3-6x+1\nf'(x)=3ax^2-6\nf'(1)=0 => 3a-6=0 => a=2\nf(x)=2x^3-6x+1\nf'(x)=6x^2-6=6(x-1)(x+1)"
+},
+{
+"id": "a034",
+"topic": "διακρίνουσα της f'",
+"kind": "wrong",
+"line": 3,
+"note": "4·3·3=36, όχι 12",
+"text": "f(x) = x³ + kx² + 3x\nf'(x) = 3x² + 2kx + 3\nΔ = 4k² − 12\nΔ < 0 ⇔ k² < 3"
+},
+{
+"id": "a035",
+"topic": "τριγωνομετρική, ταυτότητα",
+"kind": "right",
+"note": "τα διπλάσια γινόμενα διαγράφονται",
+"text": "f(x)=aημx+bσυνx\nf'(x)=aσυνx−bημx\nf''(x)=−aημx−bσυνx=−f(x)\n(f(x))²+(f'(x))²=a²+b²"
+},
+{
+"id": "a036",
+"topic": "εκθετική με βάση a",
+"kind": "wrong",
+"line": 2,
+"note": "χρησιμοποίησε κανόνα δύναμης, σωστό a^x·lna",
+"text": "f(x) = a^x, a>0, a≠1\nf'(x) = x·a^(x−1)\nf'(1) = 1"
+},
+{
+"id": "a037",
+"topic": "LaTeX, ρητή",
+"kind": "right",
+"note": "μέγιστο στο 0 με τιμή 1",
+"text": "f(x)=\\frac{a}{x^{2}+a}, a>0\nf'(x)=\\frac{-2ax}{(x^{2}+a)^{2}}\nf'(x)>0 \\Leftrightarrow x<0\nf(0)=1 μέγιστο"
+},
+{
+"id": "a038",
+"topic": "εκθετική, λύση εξίσωσης",
+"kind": "wrong",
+"line": 4,
+"note": "x=(1/2)lna",
+"text": "f(x) = e^(2x) − 2ax, a>1\nf'(x) = 2e^(2x) − 2a\nf'(x) = 0 ⇔ e^(2x) = a\n⇔ x = 2lna\nf(2lna) ελάχιστο"
+},
+{
+"id": "a039",
+"topic": "εκθετική, δεύτερη παράγωγος",
+"kind": "wrong",
+"line": 3,
+"note": "(-a)(-a)=a², λάθος πρόσημο",
+"text": "f(x) = e^(−ax)\nf'(x) = −ae^(−ax)\nf''(x) = −a²e^(−ax)\nf''(0) = −a²"
+},
+{
+"id": "a040",
+"topic": "ρητή, εύρεση k",
+"kind": "right",
+"note": "παραγοντοποίηση για k=3",
+"text": "α) f(x) = (x²+k)/(x+1), x≠−1\nf'(x) = (x²+2x−k)/(x+1)²\nf'(1) = 0 ⇔ 3 − k = 0 ⇔ k = 3\nβ) για k=3: f'(x) = (x−1)(x+3)/(x+1)²\nf γν. φθίνουσα στο [−3,−1) και στο (−1,1]\nf(1) = 2 τοπικό ελάχιστο\nf(−3) = −6 τοπικό μέγιστο"
+},
+{
+"id": "a041",
+"topic": "εύρεση k",
+"kind": "wrong",
+"line": 4,
+"note": "k=3, λάθος πρόσημο",
+"text": "f(x)=x^3-kx+2\nf'(x)=3x^2-k\nf'(1)=0 => 3-k=0\nk=-3\nf'(x)=3x^2+3"
+},
+{
+"id": "a042",
+"topic": "απόλυτη τιμή",
+"kind": "wrong",
+"line": 3,
+"note": "για x<c η παράγωγος είναι −1",
+"text": "f(x) = |x − c|\nγια x>c: f'(x) = 1\nγια x<c: f'(x) = 1\nάρα f'(x) = 1 για κάθε x≠c"
+},
+{
+"id": "a043",
+"topic": "εφαπτομένη από την αρχή των αξόνων",
+"kind": "right",
+"note": "το σημείο επαφής προκύπτει",
+"text": "f(x) = e^(ax), a>0\nf'(x) = ae^(ax)\nε: y − e^(ax₀) = ae^(ax₀)(x − x₀)\nδιέρχεται από το O(0,0): −e^(ax₀) = −ax₀e^(ax₀)\nάρα ax₀ = 1, x₀ = 1/a\nε: y = aex"
+},
+{
+"id": "a044",
+"topic": "άγνωστη συνάρτηση, λογάριθμος",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει ο αριθμητής f'(x)",
+"text": "g(x) = ln f(x), f(x)>0\ng'(x) = 1/f(x)\nf(0)=2 και f'(0)=6\ng'(0) = 1/2"
+},
+{
+"id": "a045",
+"topic": "πολυώνυμο, παραγοντοποίηση",
+"kind": "wrong",
+"line": 3,
+"note": "σωστό 6(x+2)(x−1)",
+"text": "f(x)=2x³+3x²−12x+1\nf'(x)=6x²+6x−12\nf'(x)=6(x−2)(x+1)\nf'(x)=0 ⇔ x=2 ή x=−1"
+},
+{
+"id": "a046",
+"topic": "εφαπτομένη, ρίζα",
+"kind": "wrong",
+"line": 4,
+"note": "σταθερός όρος 1",
+"text": "f(x)=√x\nf'(x)=1/(2√x)\nf(4)=2 και f'(4)=1/4\nε: y=(1/4)x+2"
+},
+{
+"id": "a047",
+"topic": "τριγωνομετρική, τετράγωνο",
+"kind": "right",
+"note": "τύπος διπλάσιας γωνίας",
+"text": "f(x) = ημ²(ωx)\nf'(x) = 2ωημ(ωx)συν(ωx)\nf'(x) = ωημ(2ωx)\nf''(x) = 2ω²συν(2ωx)"
+},
+{
+"id": "a048",
+"topic": "τριγωνομετρική εξίσωση σε διάστημα",
+"kind": "wrong",
+"line": 4,
+"note": "συνx=1/2 δίνει x=π/3",
+"text": "f(x)=2ημx−x, x∈[0,π]\nf'(x)=2συνx−1\nf'(x)=0 ⇔ συνx=1/2\n⇔ x=π/6\nf(π/6)=1−π/6"
+},
+{
+"id": "a049",
+"topic": "υποερωτήματα",
+"kind": "wrong",
+"line": 3,
+"note": "λείπει το 2x στην τρίτη",
+"text": "α) f(x)=3x²−5x, f'(x)=6x−5\nβ) g(x)=(x+1)/x, g'(x)=−1/x²\nγ) h(x)=e^(x²), h'(x)=e^(x²)\nh'(0)=1"
+},
+{
+"id": "a050",
+"topic": "λογάριθμος, ανισότητα",
+"kind": "right",
+"note": "μέγιστο στο e και συνέπεια",
+"text": "f(x)=lnx/x, x>0\nf'(x)=(1−lnx)/x²\nf'(x)>0 ⇔ lnx<1 ⇔ 0<x<e\nf(e)=1/e μέγιστο\nάρα lnx ≤ x/e για κάθε x>0"
+},
+{
+"id": "a051",
+"topic": "άγνωστη συνάρτηση, γινόμενο",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει το x μπροστά από την f'",
+"text": "g(x) = x·f(x)\ng'(x) = f(x) + f'(x)\nf(2)=1, f'(2)=4\ng'(2) = 5"
+},
+{
+"id": "a052",
+"topic": "γινόμενο πολυωνύμων",
+"kind": "right",
+"note": "αναπτύσσεται σωστά",
+"text": "f(x) = (x²+a)(x³−b)\nf'(x) = 2x(x³−b) + 3x²(x²+a)\nf'(x) = 5x⁴ + 3ax² − 2bx"
+},
+{
+"id": "a053",
+"topic": "μεταβλητή y",
+"kind": "right",
+"note": "ασυνήθιστη ισοδύναμη μορφή",
+"text": "g(y) = y²/(y+b)\ng'(y) = [2y(y+b) − y²]/(y+b)²\ng'(y) = (y²+2by)/(y+b)²\ng'(y) = 1 − b²/(y+b)²"
+},
+{
+"id": "a054",
+"topic": "ρίζα, συντελεστής, μία γραμμή",
+"kind": "wrong",
+"line": 1,
+"note": "σωστό x/√(x²+k)",
+"text": "(sqrt(x^2+k))' = 2x/sqrt(x^2+k)\nγια x=1 βγαίνει 2/sqrt(1+k)"
+},
+{
+"id": "a055",
+"topic": "ρητός εκθέτης",
+"kind": "right",
+"note": "κυβική ρίζα στον παρονομαστή",
+"text": "f(x) = (x+c)^(2/3), x > −c\nf'(x) = (2/3)(x+c)^(−1/3)\nf'(x) = 2/(3∛(x+c))"
+},
+{
+"id": "a056",
+"topic": "ρυθμός μεταβολής, κύκλος",
+"kind": "wrong",
+"line": 3,
+"note": "λείπει το r'(t)",
+"text": "r'(t) = k, με k>1\nE(t) = πr²(t)\nE'(t) = 2πr(t)\nόταν r=4: E' = 8π"
+},
+{
+"id": "a057",
+"topic": "τιμή στο γράμμα, ρίζες",
+"kind": "wrong",
+"line": 5,
+"note": "χάθηκε η ρίζα −2",
+"text": "f(x) = x³ − 3ax + 2\nf'(x) = 3x² − 3a\nγια a=4: f'(x) = 3x² − 12\nf'(x) = 0 ⇔ x² = 4\n⇔ x = 2 μοναδική ρίζα"
+},
+{
+"id": "a058",
+"topic": "πολυώνυμο, ακρότατα",
+"kind": "wrong",
+"line": 4,
+"note": "η f' δεν αλλάζει πρόσημο στο 0",
+"text": "f(x)=x⁴−4x³\nf'(x)=4x³−12x²=4x²(x−3)\nf'(x)=0 ⇔ x=0 ή x=3\nη f έχει τοπικό μέγιστο στο 0 και τοπικό ελάχιστο στο 3\nf(3)=−27"
+},
+{
+"id": "a059",
+"topic": "τριώνυμο με a<0",
+"kind": "right",
+"note": "η φορά αλλάζει γιατί a<0",
+"text": "f(x) = ax² + bx + c, a<0\nf'(x) = 2ax + b\nf'(x) > 0 ⇔ 2ax > −b ⇔ x < −b/(2a)\nf(−b/(2a)) = (4ac − b²)/(4a) μέγιστο"
+},
+{
+"id": "a060",
+"topic": "άρτια συνάρτηση",
+"kind": "right",
+"note": "παραγώγιση της σχέσης",
+"text": "f(−x) = f(x) για κάθε x∈R, f παραγωγίσιμη\n(f(−x))' = f'(x)\n−f'(−x) = f'(x)\nγια x=0: −f'(0) = f'(0)\nάρα f'(0) = 0"
+},
+{
+"id": "a061",
+"topic": "άλλος τύπος της f, λογάριθμοι",
+"kind": "wrong",
+"line": 2,
+"note": "ln(ax)+lnx=ln(ax²)",
+"text": "f(x) = ln(ax) + lnx, x>0, a>0\nf(x) = ln((a+1)x)\nf'(x) = 1/x"
+},
+{
+"id": "a062",
+"topic": "τριγωνομετρική, σύνθετη",
+"kind": "right",
+"note": "δεύτερη παράγωγος με γινόμενο",
+"text": "f(x) = συν(x² + β)\nf'(x) = −2x·ημ(x² + β)\nf''(x) = −2ημ(x² + β) − 4x²συν(x² + β)"
+},
+{
+"id": "a063",
+"topic": "διακρίνουσα, παράμετρος",
+"kind": "right",
+"note": "στο μ=3 η f' έχει διπλή ρίζα, η f παραμένει γν. αύξουσα",
+"text": "f(x)=x^3-3x^2+μx+2\nf'(x)=3x^2-6x+μ\nΔ=36-12μ\nΔ≤0 όταν μ≥3\nάρα για μ≥3 η f είναι γνησίως αύξουσα στο R"
+},
+{
+"id": "a064",
+"topic": "απόλυτη τιμή, γινόμενο",
+"kind": "right",
+"note": "παραγωγίσιμη και στο 0",
+"text": "f(x) = αx|x|\nαν x>0: f(x)=αx², f'(x)=2αx\nαν x<0: f(x)=−αx², f'(x)=−2αx\nf'(0) = 0\nάρα f'(x) = 2α|x| για κάθε x∈R"
+},
+{
+"id": "a065",
+"topic": "LaTeX, πρόσημο της f'",
+"kind": "wrong",
+"line": 3,
+"note": "για x<0 η f' είναι αρνητική",
+"text": "f(x) = \\frac{x^{2}}{x^{2}+c}, c>0\nf'(x) = \\frac{2cx}{(x^{2}+c)^{2}}\nf'(x) > 0 για κάθε x \\in \\mathbb{R}\nάρα η f είναι γνησίως αύξουσα στο \\mathbb{R}"
+},
+{
+"id": "a066",
+"topic": "εκθετική με βάση",
+"kind": "right",
+"note": "ln2+lna = ln(2a)",
+"text": "f(x) = 2^x + a^x, a>0\nf'(x) = 2^x·ln2 + a^x·lna\nf'(0) = ln2 + lna\nf'(0) = ln(2a)"
+},
+{
+"id": "a067",
+"topic": "τριγωνομετρική, μονοτονία σε διάστημα",
+"kind": "right",
+"note": "κλειστό διάστημα",
+"text": "f(x)=ημx−xσυνx, x∈[0,π]\nf'(x)=συνx−συνx+xημx\nf'(x)=xημx\nf'(x)>0 στο (0,π) άρα f γν. αύξουσα στο [0,π]\nμέγιστο f(π)=π"
+},
+{
+"id": "a068",
+"topic": "ρυθμός μεταβολής, σφαίρα",
+"kind": "right",
+"note": "επίλυση ως προς r'",
+"text": "V(t) = (4/3)π r³(t)\nV'(t) = 4π r²(t) r'(t)\nV'(t₀) = 100, r(t₀) = 5\n100 = 4π·25·r'(t₀)\nr'(t₀) = 1/π"
+},
+{
+"id": "a069",
+"topic": "άγνωστη συνάρτηση, σύνθεση",
+"kind": "right",
+"note": "ο παράγοντας α βγαίνει κάθε φορά",
+"text": "g(x) = f(αx)\ng'(x) = α·f'(αx)\ng''(x) = α²·f''(αx)\ng'(0) = α·f'(0)"
+},
+{
+"id": "a070",
+"topic": "πολυώνυμο, ακρότατα",
+"kind": "right",
+"note": "ολικά ελάχιστα στα ±2, τοπικό μέγιστο στο 0",
+"text": "f(x)=x⁴−8x²+5\nf'(x)=4x³−16x=4x(x²−4)\nf'(x)=0 ⇔ x=0 ή x=2 ή x=−2\nf(2)=f(−2)=−11 ελάχιστο\nf(0)=5 τοπικό μέγιστο"
+},
+{
+"id": "a071",
+"topic": "κλάδοι, παράμετροι",
+"kind": "right",
+"note": "συνέχεια και παραγωγισιμότητα στο 1",
+"text": "f(x) = αx+β αν x<1 και f(x) = x² αν x≥1, παραγωγίσιμη στο R\nf'(x) = α αν x<1 και f'(x) = 2x αν x>1\nσυνέχεια στο 1: α + β = 1\nπαραγωγίσιμη στο 1: α = 2\nάρα β = −1"
+},
+{
+"id": "a072",
+"topic": "κανόνας αλυσίδας",
+"kind": "right",
+"note": "αλυσίδα δύο φορές",
+"text": "f(x) = (2x − b)^5\nf'(x) = 10(2x − b)^4\nf''(x) = 80(2x − b)^3\nf''(b) = 80b^3"
+},
+{
+"id": "a073",
+"topic": "γινόμενο παρενθέσεων",
+"kind": "right",
+"note": "παραγοντοποίηση με κοινό παράγοντα",
+"text": "P(x) = (x−a)²(x−b)\nP'(x) = 2(x−a)(x−b) + (x−a)²\nP'(x) = (x−a)(3x − a − 2b)\nP'(x)=0 ⇔ x=a ή x=(a+2b)/3"
+},
+{
+"id": "a074",
+"topic": "πολυώνυμο, ελάχιστο",
+"kind": "right",
+"note": "παραβολή με κορυφή στο k",
+"text": "Έστω f(x)=x^2-2kx+k^2+3\nf'(x)=2x-2k\nf'(x)=0 άρα x=k\nf(k)=3 ελάχιστο"
+},
+{
+"id": "a075",
+"topic": "ισχύς σε αντίσταση",
+"kind": "wrong",
+"line": 4,
+"note": "P(r)=E²/(4r)",
+"text": "P(R) = E²R/(R+r)², R>0\nP'(R) = E²(r−R)/(R+r)³\nP'(R) = 0 ⇔ R = r\nP_max = P(r) = E²/(2r)"
+},
+{
+"id": "a076",
+"topic": "ρίζα, πεδίο ορισμού",
+"kind": "right",
+"note": "παραγωγίσιμη μόνο στο ανοικτό, μονοτονία στο κλειστό",
+"text": "f(x)=sqrt(4-x^2), D=[-2,2]\nf'(x)=-x/sqrt(4-x^2), x στο (-2,2)\nf γν. αύξουσα στο [-2,0] και γν. φθίνουσα στο [0,2]\nμέγιστο f(0)=2\nελάχιστο f(-2)=f(2)=0"
+},
+{
+"id": "a077",
+"topic": "δύο συναρτήσεις, γινόμενο",
+"kind": "wrong",
+"line": 4,
+"note": "η παράγωγος γινομένου δεν είναι γινόμενο παραγώγων",
+"text": "f(x) = x² + λ, g(x) = λx³, λ≠0\nf'(x) = 2x, g'(x) = 3λx²\nh(x) = f(x)·g(x)\nh'(x) = f'(x)·g'(x) = 6λx³"
+},
+{
+"id": "a078",
+"topic": "κυρτότητα και εφαπτομένη",
+"kind": "wrong",
+"line": 8,
+"note": "f''>0 σημαίνει κυρτή",
+"text": "f(x) = x³ − 3x² + ax\nf'(x) = 3x² − 6x + a\nf''(x) = 6x − 6\nf''(x) = 0 ⇔ x = 1\nf(1) = a − 2 και f'(1) = a − 3\nη εφαπτομένη στο x₀=1 είναι y = (a−3)x + 1\nf''(x) > 0 ⇔ x > 1\nάρα η f είναι κοίλη στο [1,+∞)"
+},
+{
+"id": "a079",
+"topic": "λογάριθμος, αλυσίδα",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει ο παράγοντας k",
+"text": "Έστω f(x)=ln(kx+1), k>1\nf'(x)=1/(kx+1)\nf'(0)=1"
+},
+{
+"id": "a080",
+"topic": "τριγωνομετρική εξίσωση",
+"kind": "wrong",
+"line": 3,
+"note": "συν²x=1/a",
+"text": "f(x) = εφx − ax, a>1, x∈(0,π/2)\nf'(x) = 1/συν²x − a\nf'(x) = 0 ⇔ συν²x = a\n⇔ συνx = √a"
+},
+{
+"id": "a081",
+"topic": "εκθετική, ελάχιστο",
+"kind": "right",
+"note": "a>0 ώστε να ορίζεται το lna",
+"text": "f(x) = e^x − ax, a>0\nf'(x) = e^x − a\nf'(x)=0 ⇔ e^x=a ⇔ x=lna\nγια x<lna f'(x)<0 και για x>lna f'(x)>0\nελάχιστο f(lna) = a − a·lna = a(1−lna)"
+},
+{
+"id": "a082",
+"topic": "διπλός λογάριθμος",
+"kind": "right",
+"note": "πεδίο x>1",
+"text": "f(x)=ln(lnx), x>1\nf'(x)=(1/x)/lnx=1/(xlnx)\nf'(e)=1/e\nf'(x)>0 άρα f γν. αύξουσα στο (1,+∞)"
+},
+{
+"id": "a083",
+"topic": "τριγωνομετρική, δύο μορφές",
+"kind": "right",
+"note": "τύπος διπλάσιας γωνίας",
+"text": "f(x) = k − 2kημ²x\nf(x) = kσυν2x\nf'(x) = −2kημ2x\nf'(x) = −4kημxσυνx"
+},
+{
+"id": "a084",
+"topic": "εύρεση κ και τιμή",
+"kind": "wrong",
+"line": 7,
+"note": "f(1)=1−2=−1",
+"text": "f(x) = κx⁴ − 2x²\nf'(x) = 4κx³ − 4x\nf'(1) = 0 ⇒ 4κ − 4 = 0 ⇒ κ = 1\nf(x) = x⁴ − 2x²\nf'(x) = 4x(x−1)(x+1)\nf'(x) = 0 ⇔ x = 0 ή x = 1 ή x = −1\nf(1) = 1 τοπικό ελάχιστο"
+},
+{
+"id": "a085",
+"topic": "άγνωστη συνάρτηση, λογάριθμος",
+"kind": "right",
+"note": "δεδομένη σχέση f'=xf",
+"text": "f(x) > 0 και f'(x) = x·f(x)\ng(x) = ln f(x)\ng'(x) = f'(x)/f(x)\ng'(x) = x\ng''(x) = 1"
+},
+{
+"id": "a086",
+"topic": "διακρίνουσα, ανισότητα",
+"kind": "wrong",
+"line": 5,
+"note": "σωστό −√3<a<√3",
+"text": "f(x) = x³ + ax² + x − 5\nf'(x) = 3x² + 2ax + 1\nΔ = 4a² − 12\nΔ < 0 ⇔ a² < 3\n⇔ a < √3"
+},
+{
+"id": "a087",
+"topic": "δύο συναρτήσεις",
+"kind": "right",
+"note": "παράλληλες εφαπτόμενες, x₀>0",
+"text": "f(x) = ax², a>0 και g(x) = lnx, x>0\nf'(x) = 2ax\ng'(x) = 1/x\nf'(x₀) = g'(x₀) ⇔ 2ax₀² = 1\nx₀ = 1/√(2a)"
+},
+{
+"id": "a088",
+"topic": "άλλος τύπος της f",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει το διπλάσιο γινόμενο 2ax",
+"text": "f(x) = (x+a)², a≠0\nf(x) = x² + a²\nf'(x) = 2x"
+},
+{
+"id": "a089",
+"topic": "ρίζα, δεύτερη παράγωγος",
+"kind": "right",
+"note": "η δεύτερη παράγωγος απλοποιείται σε a² στον αριθμητή",
+"text": "f(x) = √(x²+a²), a≠0\nf'(x) = x/√(x²+a²)\nf''(x) = [√(x²+a²) − x²/√(x²+a²)]/(x²+a²)\nf''(x) = a²/(√(x²+a²))³"
+},
+{
+"id": "a090",
+"topic": "ρητή, πρόσημο",
+"kind": "wrong",
+"line": 2,
+"note": "(k/x)'=−k/x²",
+"text": "f(x) = x + k/x, x>0, k>0\nf'(x) = 1 + k/x²\nf'(x) > 0 άρα η f είναι γνησίως αύξουσα στο (0,+∞)"
+},
+{
+"id": "a091",
+"topic": "ανισότητα με ελάχιστο",
+"kind": "right",
+"note": "ολικό ελάχιστο στο 0",
+"text": "f(x)=e^x-x-1\nf'(x)=e^x-1\nf'(x)<0 για x<0 και f'(x)>0 για x>0\nελάχιστο f(0)=0\nάρα e^x>=x+1 για κάθε x"
+},
+{
+"id": "a092",
+"topic": "κλάδοι",
+"kind": "wrong",
+"line": 4,
+"note": "πλευρικές παράγωγοι 2 και 3, δεν παραγωγίζεται στο 1",
+"text": "f(x) = { x², αν x≤1 ; 3x−2, αν x>1 }\nf'(x) = 2x, αν x<1\nf'(x) = 3, αν x>1\nf'(1) = 2·1 = 2"
+},
+{
+"id": "a093",
+"topic": "εκθετική, πηλίκο",
+"kind": "right",
+"note": "ασυνήθιστη ισοδύναμη μορφή μετά από διαίρεση με e^x",
+"text": "f(x) = e^x/(e^x + c), c>0\nf'(x) = [e^x(e^x+c) − e^x·e^x]/(e^x+c)²\nf'(x) = ce^x/(e^x+c)²\nf'(x) = c/(e^x + 2c + c²e^(−x))"
+},
+{
+"id": "a094",
+"topic": "ρητή, πηλίκο",
+"kind": "right",
+"note": "τοπικό ελάχιστο μεγαλύτερο από το τοπικό μέγιστο, σωστό",
+"text": "f(x)=(x^2+3)/(x-1), x≠1\nf'(x)=[2x(x-1)-(x^2+3)]/(x-1)^2\nf'(x)=(x^2-2x-3)/(x-1)^2\nf'(x)=0 <=> x=3 ή x=-1\nf(-1)=-2 τοπικό μέγιστο, f(3)=6 τοπικό ελάχιστο"
+},
+{
+"id": "a095",
+"topic": "λογάριθμος, πρόσημο",
+"kind": "wrong",
+"line": 3,
+"note": "σωστό 0<x<e",
+"text": "f(x) = lnx/x, x>0\nf'(x) = (1 − lnx)/x²\nf'(x) > 0 ⇔ x > e\nοπότε η f είναι γνησίως αύξουσα στο [e,+∞)"
+},
+{
+"id": "a096",
+"topic": "εκθετική, τιμή ακροτάτου",
+"kind": "wrong",
+"line": 4,
+"note": "f(−1)=−1/e",
+"text": "f(x)=xe^x\nf'(x)=(x+1)e^x\nf'(x)=0 ⇔ x=−1\nf(−1)=1/e ελάχιστο"
+},
+{
+"id": "a097",
+"topic": "κατακόρυφη βολή",
+"kind": "right",
+"note": "μέγιστο ύψος",
+"text": "h(t) = υ₀t − (1/2)gt²\nh'(t) = υ₀ − gt\nh'(t) = 0 ⇔ t = υ₀/g\nh_max = h(υ₀/g) = υ₀²/g − υ₀²/(2g) = υ₀²/(2g)"
+},
+{
+"id": "a098",
+"topic": "άλλος τύπος της f, πεδίο",
+"kind": "right",
+"note": "x≠a",
+"text": "f(x) = (x²−a²)/(x−a), x≠a\nf(x) = x + a\nf'(x) = 1 για κάθε x≠a"
+},
+{
+"id": "a099",
+"topic": "άγνωστη συνάρτηση, τιμές",
+"kind": "wrong",
+"line": 4,
+"note": "πολλαπλασίασε αντί να προσθέσει, σωστό 7",
+"text": "h(x) = x²·f(x)\nh'(x) = 2x·f(x) + x²·f'(x)\nf(1) = 2 και f'(1) = 3\nh'(1) = 2·2·3 = 12"
+},
+{
+"id": "a100",
+"topic": "ρητή, τιμές ακροτάτων",
+"kind": "wrong",
+"line": 4,
+"note": "f(−3)=−6",
+"text": "f(x)=x+9/x\nf'(x)=1−9/x²\nf'(x)=0 ⇔ x=3 ή x=−3\nf(3)=6 και f(−3)=6"
+},
+{
+"id": "a101",
+"topic": "τριγωνομετρική, τέταρτες δυνάμεις",
+"kind": "right",
+"note": "ημ²+συν²=1 μετά την παραγώγιση",
+"text": "f(x) = a·ημ⁴x − a·συν⁴x\nf'(x) = 4a·ημ³x·συνx + 4a·συν³x·ημx\nf'(x) = 4a·ημx·συνx\nf'(x) = 2a·ημ(2x)"
+},
+{
+"id": "a102",
+"topic": "κανόνας γινομένου",
+"kind": "wrong",
+"line": 2,
+"note": "γινόμενο παραγώγων αντί για κανόνα γινομένου",
+"text": "f(x) = ax·lnx, x>0, a>0\nf'(x) = a·(1/x) = a/x\nf'(x) > 0 άρα f γνησίως αύξουσα"
+},
+{
+"id": "a103",
+"topic": "x στη x",
+"kind": "right",
+"note": "γράφεται ως εκθετική",
+"text": "f(x) = x^x, x>0\nf(x) = e^(x·lnx)\nf'(x) = x^x·(lnx + 1)\nf'(x) = 0 ⇔ lnx = −1 ⇔ x = 1/e\nf γν. φθίνουσα στο (0,1/e], γν. αύξουσα στο [1/e,+∞)"
+},
+{
+"id": "a104",
+"topic": "κανόνας πηλίκου",
+"kind": "wrong",
+"line": 2,
+"note": "ανάποδη σειρά στον αριθμητή",
+"text": "f(x)=(x^2-c)/(x-1)\nf'(x)=[(x^2-c)-2x(x-1)]/(x-1)^2\nf'(x)=(-x^2+2x-c)/(x-1)^2"
+},
+{
+"id": "a105",
+"topic": "ρυθμός μεταβολής, σκάλα",
+"kind": "wrong",
+"line": 4,
+"note": "λάθος πρόσημο, y'=−3/4",
+"text": "x²(t) + y²(t) = 100\n2x(t)x'(t) + 2y(t)y'(t) = 0\nτη στιγμή που x=6, y=8 και x'=1\ny' = 6/8 = 3/4"
+},
+{
+"id": "a106",
+"topic": "εφαπτομένη",
+"kind": "wrong",
+"line": 4,
+"note": "σταθερός όρος −4, όχι +4",
+"text": "f(x) = x² + αx\nf'(x) = 2x + α\nf(2) = 4 + 2α, f'(2) = 4 + α\nε: y = (4+α)x + 4"
+},
+{
+"id": "a107",
+"topic": "ρητή, ελάχιστο",
+"kind": "right",
+"note": "περιορισμός x>0, α>0",
+"text": "f(x) = x + α²/x, x>0 και α>0\nf'(x) = 1 − α²/x²\nf'(x) = (x−α)(x+α)/x²\nf γν. φθίνουσα στο (0,α] και γν. αύξουσα στο [α,+∞)\nάρα f(x) ≥ f(α) = 2α για κάθε x>0"
+},
+{
+"id": "a108",
+"topic": "εκθετική, αλυσίδα",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει ο παράγοντας a",
+"text": "f(x) = (e^(ax) + 1)²\nf'(x) = 2(e^(ax) + 1)·e^(ax)\nf'(0) = 4"
+},
+{
+"id": "a109",
+"topic": "τριγωνομετρική, δεύτερη παράγωγος",
+"kind": "wrong",
+"line": 4,
+"note": "λείπει ο παράγοντας 2",
+"text": "f(x)=ημxσυνx\nf'(x)=συν²x−ημ²x\nf'(x)=συν2x\nf''(x)=−ημ2x"
+},
+{
+"id": "a110",
+"topic": "πολυώνυμο, ρίζες της f'",
+"kind": "wrong",
+"line": 4,
+"note": "αντεστραμμένο κλάσμα, σωστό x=2β/(3α)",
+"text": "f(x) = αx³ − βx², α>0, β>0\nf'(x) = 3αx² − 2βx\nf'(x) = x(3αx − 2β)\nf'(x) = 0 ⇔ x = 0 ή x = 3α/(2β)"
+},
+{
+"id": "a111",
+"topic": "εκθετική με λογάριθμο",
+"kind": "right",
+"note": "e^(2lnx)=x² για x>0",
+"text": "f(x)=e^(2lnx), x>0\nf(x)=x²\nf'(x)=2x\nf'(x)=(2/x)·e^(2lnx)"
+},
+{
+"id": "a112",
+"topic": "ρυθμός μεταβολής, σκάλα",
+"kind": "right",
+"note": "αρνητικός ρυθμός, σωστός",
+"text": "x²(t) + h²(t) = 25\n2x(t)x'(t) + 2h(t)h'(t) = 0\nh'(t) = −x(t)x'(t)/h(t)\nόταν x=3 είναι h=4 και x'=2\nh' = −3·2/4 = −3/2"
+},
+{
+"id": "a113",
+"topic": "σταθερές ως γράμματα",
+"kind": "wrong",
+"line": 2,
+"note": "παραγώγισε ως προς τα a, b",
+"text": "f(x) = a²x + b³, b≠0\nf'(x) = 2a + 3b²\nf''(x) = 0"
+},
+{
+"id": "a114",
+"topic": "σταθερές ως γράμματα",
+"kind": "right",
+"note": "οι όροι χωρίς x φεύγουν",
+"text": "f(x) = x·lnα + e^β + α², α>0\nf'(x) = lnα\nf''(x) = 0"
+},
+{
+"id": "a115",
+"topic": "λογάριθμος πηλίκου",
+"kind": "right",
+"note": "ανάλυση σε διαφορά λογαρίθμων",
+"text": "f(x) = ln((a+x)/(a−x)), −a<x<a, a>0\nf(x) = ln(a+x) − ln(a−x)\nf'(x) = 1/(a+x) + 1/(a−x)\nf'(x) = 2a/(a²−x²) > 0\nοπότε η f είναι γνησίως αύξουσα στο (−a,a)"
+},
+{
+"id": "a116",
+"topic": "ρυθμός μεταβολής, κύβος",
+"kind": "wrong",
+"line": 4,
+"note": "ξέχασε το τετράγωνο, σωστό 30",
+"text": "V(t) = a³(t)\nV'(t) = 3a²(t)a'(t)\na(t₀) = 10 και a'(t₀) = 0,1\nV'(t₀) = 3·10·0,1 = 3"
+},
+{
+"id": "a117",
+"topic": "ρητή, ομογραφική",
+"kind": "right",
+"note": "ad>bc δίνει θετική παράγωγο σε κάθε διάστημα του πεδίου",
+"text": "f(x) = (ax+b)/(cx+d), c≠0\nf'(x) = [a(cx+d) − c(ax+b)]/(cx+d)²\nf'(x) = (ad − bc)/(cx+d)²\nαν ad>bc τότε f'(x)>0 και η f είναι γνησίως αύξουσα σε καθένα από τα διαστήματα του πεδίου ορισμού της"
+},
+{
+"id": "a118",
+"topic": "εύρεση δύο παραμέτρων",
+"kind": "right",
+"note": "δεδομένες δύο ρίζες της f'",
+"text": "Έστω f(x) = x³ + αx² + βx\nf'(x) = 3x² + 2αx + β\nf'(1) = 0 και f'(−3) = 0\n3 + 2α + β = 0 και 27 − 6α + β = 0\nοπότε α = 3 και β = −9\nάρα f'(x) = 3(x−1)(x+3)"
+},
+{
+"id": "a119",
+"topic": "λογάριθμος απόλυτης τιμής",
+"kind": "right",
+"note": "ισχύει και για x<a",
+"text": "f(x) = ln|x−a|, x≠a\nf'(x) = 1/(x−a)\nf''(x) = −1/(x−a)²"
+},
+{
+"id": "a120",
+"topic": "εκθετική, δεύτερη παράγωγος",
+"kind": "right",
+"note": "τιμές k που μηδενίζουν την παράσταση",
+"text": "y = e^(kx)\ny' = ke^(kx)\ny'' = k²e^(kx)\ny'' − 3y' + 2y = (k² − 3k + 2)e^(kx)\ny'' − 3y' + 2y = 0 ⇔ k=1 ή k=2"
+},
+{
+"id": "a121",
+"topic": "λογάριθμος με ρίζα",
+"kind": "right",
+"note": "απλοποίηση σύνθετου κλάσματος",
+"text": "f(x)=ln(x+√(x²+1))\nf'(x)=(1+x/√(x²+1))/(x+√(x²+1))\nf'(x)=1/√(x²+1)\nf'(0)=1"
+},
+{
+"id": "a122",
+"topic": "εκθετική, ρίζες της f'",
+"kind": "wrong",
+"line": 4,
+"note": "δεύτερη ρίζα a−2",
+"text": "f(x) = (x−a)²e^x\nf'(x) = 2(x−a)e^x + (x−a)²e^x\nf'(x) = (x−a)(x−a+2)e^x\nf'(x) = 0 ⇔ x = a ή x = a+2"
+},
+{
+"id": "a123",
+"topic": "υποερωτήματα",
+"kind": "right",
+"note": "τρεις ανεξάρτητες παραγωγίσεις",
+"text": "α) f(x)=x³−12x ⇒ f'(x)=3x²−12\nβ) g(x)=x·e^(−x) ⇒ g'(x)=(1−x)e^(−x)\nγ) h(x)=ημ3x ⇒ h'(x)=3συν3x"
+},
+{
+"id": "a124",
+"topic": "εκθετική, γινόμενο",
+"kind": "right",
+"note": "μέγιστο στο -2/k με k>0",
+"text": "Έστω f(x) = x²e^(kx), k>0\nf'(x) = 2xe^(kx) + kx²e^(kx)\nf'(x) = x(kx+2)e^(kx)\nf'(x) = 0 ⇔ x = 0 ή x = −2/k\nf γν. αύξουσα στο (−∞,−2/k], γν. φθίνουσα στο [−2/k,0], γν. αύξουσα στο [0,+∞)\nf(−2/k) = 4/(k²e²) τοπικό μέγιστο"
+},
+{
+"id": "a125",
+"topic": "λογάριθμος, δεύτερη παράγωγος",
+"kind": "wrong",
+"line": 3,
+"note": "αντίθετο πρόσημο στον αριθμητή",
+"text": "f(x) = ln(x²+1) + kx\nf'(x) = 2x/(x²+1) + k\nf''(x) = (2x²−2)/(x²+1)²\nf''(x) > 0 ⇔ x<−1 ή x>1"
+},
+{
+"id": "a126",
+"topic": "κόστος, μεταβλητή q",
+"kind": "right",
+"note": "το c χάνεται στην παράγωγο του μέσου κόστους",
+"text": "K(q) = 0,1q² + cq + 50, q>0\nK'(q) = 0,2q + c\nM(q) = K(q)/q = 0,1q + c + 50/q\nM'(q) = 0,1 − 50/q²\nM'(q) = 0 ⇔ q² = 500 ⇔ q = 10√5"
+},
+{
+"id": "a127",
+"topic": "ρητή, ακρότατα",
+"kind": "right",
+"note": "ολικά ακρότατα στα ±k",
+"text": "f(x)=x/(x²+k²), k>0\nf'(x)=(k²−x²)/(x²+k²)²\nf'(x)=0 ⇔ x=k ή x=−k\nf(k)=1/(2k) μέγιστο και f(−k)=−1/(2k) ελάχιστο"
+},
+{
+"id": "a128",
+"topic": "εκθετική, φυσική",
+"kind": "right",
+"note": "ραδιενεργός διάσπαση",
+"text": "N(t) = N₀·e^(−λt)\nN'(t) = −λN₀·e^(−λt)\nάρα N'(t) = −λ·N(t)\nN'(0) = −λN₀"
+},
+{
+"id": "a129",
+"topic": "εφαπτομένη παράλληλη σε ευθεία",
+"kind": "right",
+"note": "δύο εφαπτόμενες",
+"text": "f(x)=x³−3x\nf'(x)=3x²−3\nf'(x)=9 ⇔ x²=4 ⇔ x=2 ή x=−2\nf(2)=2, f(−2)=−2\nοι εφαπτόμενες είναι y=9x−16 και y=9x+16"
+},
+{
+"id": "a130",
+"topic": "LaTeX, εκθετική",
+"kind": "right",
+"note": "σημείο καμπής στο 2/k",
+"text": "f(x) = xe^{-kx}, k \\neq 0\nf'(x) = (1-kx)e^{-kx}\nf''(x) = (k^{2}x-2k)e^{-kx}\nf''(x) = 0 \\Leftrightarrow x = \\frac{2}{k}"
+},
+{
+"id": "a131",
+"topic": "άγνωστη συνάρτηση, εκθετική",
+"kind": "right",
+"note": "δεδομένες τιμές στο 0",
+"text": "Έστω g(x)=e^x f(x)\ng'(x)=e^x f(x)+e^x f'(x)\ng'(x)=e^x (f(x)+f'(x))\nf(0)=1 και f'(0)=-1\nάρα g'(0)=0"
+},
+{
+"id": "a132",
+"topic": "ρίζα, πρόσημο",
+"kind": "wrong",
+"line": 2,
+"note": "λείπει το μείον από την εσωτερική παράγωγο",
+"text": "f(x) = √(a² − x²), −a<x<a\nf'(x) = x/√(a² − x²)\nf'(x) > 0 ⇔ x > 0"
+},
+{
+"id": "a133",
+"topic": "κίνηση",
+"kind": "wrong",
+"line": 3,
+"note": "(6bt)'=6b",
+"text": "x(t) = t³ − 3bt²\nυ(t) = 3t² − 6bt\nα(t) = 6t − 6\nα(t) = 0 ⇔ t = 1"
+},
+{
+"id": "a134",
+"topic": "άγνωστη συνάρτηση, πηλίκο",
+"kind": "right",
+"note": "δεδομένη σχέση, σε διάστημα η g είναι σταθερή",
+"text": "g(x) = f(x)/x, x>0\ng'(x) = (x·f'(x) − f(x))/x²\nαν x·f'(x) = f(x) για κάθε x>0, τότε g'(x) = 0\nάρα g(x) = c, οπότε f(x) = cx"
+},
+{
+"id": "a135",
+"topic": "άγνωστη συνάρτηση, γινόμενο",
+"kind": "right",
+"note": "δεδομένες τιμές στο 1",
+"text": "g(x) = x·f(x)\ng'(x) = f(x) + x·f'(x)\ng''(x) = 2f'(x) + x·f''(x)\nf(1)=2, f'(1)=−3\ng'(1) = 2 + 1·(−3) = −1"
+},
+{
+"id": "a136",
+"topic": "ρητή, δεύτερη παράγωγος",
+"kind": "wrong",
+"line": 3,
+"note": "αριθμητής 2a²",
+"text": "f(x) = 1/(ax+b), a>1\nf'(x) = −a/(ax+b)²\nf''(x) = 2a/(ax+b)³"
+},
+{
+"id": "a137",
+"topic": "εφαπτομένη",
+"kind": "right",
+"note": "ο σταθερός όρος δεν εξαρτάται από το α",
+"text": "f(x) = x² − αx\nf'(x) = 2x − α\nf(1) = 1 − α και f'(1) = 2 − α\nε: y − (1−α) = (2−α)(x−1)\nε: y = (2−α)x − 1"
+},
+{
+"id": "a138",
+"topic": "βελτιστοποίηση, μεταβλητή r",
+"kind": "right",
+"note": "κυλινδρικό δοχείο",
+"text": "S(r) = 2πr² + 2V/r, r>0 (V>0 σταθερό)\nS'(r) = 4πr − 2V/r²\nS'(r) = 0 ⇔ 4πr³ = 2V ⇔ r³ = V/(2π)\nS''(r) = 4π + 4V/r³ > 0"
+},
+{
+"id": "a139",
+"topic": "πολυώνυμο, μονοτονία",
+"kind": "right",
+"note": "α>0 δηλωμένο, κλειστά διαστήματα σωστά",
+"text": "f(x) = αx³ − 3αx + β, α>0\nf'(x) = 3αx² − 3α\nf'(x) = 3α(x−1)(x+1)\nf'(x) = 0 ⇔ x = 1 ή x = −1\nη f είναι γνησίως αύξουσα στο (−∞,−1], γνησίως φθίνουσα στο [−1,1] και γνησίως αύξουσα στο [1,+∞)\nf(−1) = 2α + β τοπικό μέγιστο\nf(1) = β − 2α τοπικό ελάχιστο"
+},
+{
+"id": "a140",
+"topic": "βελτιστοποίηση, μεταβλητή r",
+"kind": "wrong",
+"line": 5,
+"note": "r³=27 δίνει r=3",
+"text": "S(r) = 2πr² + c/r, r>0\nS'(r) = 4πr − c/r²\nS'(r) = 0 ⇔ r³ = c/(4π)\nγια c=108π: r³ = 27\nr = 9\nS(9) = 174π"
+},
+{
+"id": "a141",
+"topic": "τριγωνομετρική σε διάστημα",
+"kind": "right",
+"note": "μοναδική λύση στο [0,π]",
+"text": "f(x)=ημx+συνx, x∈[0,π]\nf'(x)=συνx−ημx\nf'(x)=0 ⇔ εφx=1 ⇔ x=π/4\nf(π/4)=√2/2+√2/2=√2 μέγιστο\nf(π)=−1 ελάχιστο"
+},
+{
+"id": "a142",
+"topic": "απόλυτη τιμή",
+"kind": "right",
+"note": "κλάδοι και μη παραγωγισιμότητα στο a",
+"text": "f(x) = |x−a|\nγια x>a: f(x)=x−a, άρα f'(x)=1\nγια x<a: f(x)=a−x, άρα f'(x)=−1\nστο x₀=a η f δεν είναι παραγωγίσιμη"
+},
+{
+"id": "a143",
+"topic": "τριγωνομετρική, αλυσίδα, μία γραμμή",
+"kind": "wrong",
+"line": 1,
+"note": "λείπει ο παράγοντας a",
+"text": "(ημ²(ax))' = 2ημ(ax)συν(ax)\n(συν²(ax))' = −2ημ(ax)συν(ax)"
+},
+{
+"id": "a144",
+"topic": "λογάριθμος τετραγώνου",
+"kind": "right",
+"note": "με απόλυτη τιμή",
+"text": "f(x)=ln(x²), x≠0\nf(x)=2ln|x|\nf'(x)=2/x\nf γν. φθίνουσα στο (−∞,0) και γν. αύξουσα στο (0,+∞)"
+},
+{
+"id": "a145",
+"topic": "εκθετική, μέγιστο",
+"kind": "right",
+"note": "τιμή στο a+1",
+"text": "f(x)=(x-a)e^(-x)\nf'(x)=e^(-x)-(x-a)e^(-x)\nf'(x)=(1+a-x)e^(-x)\nf'(x)=0 άρα x=a+1\nf(a+1)=e^(-a-1) μέγιστο"
+},
+{
+"id": "a146",
+"topic": "άγνωστη συνάρτηση, σχέση f'=2f",
+"kind": "right",
+"note": "δεδομένη σχέση",
+"text": "f'(x) = 2f(x) για κάθε x∈R, f(0) = 3\ng(x) = e^(−2x)·f(x)\ng'(x) = −2e^(−2x)f(x) + e^(−2x)f'(x)\ng'(x) = e^(−2x)(f'(x) − 2f(x)) = 0\ng(x) = g(0) = 3\nf(x) = 3e^(2x)"
+},
+{
+"id": "a147",
+"topic": "κλάδοι",
+"kind": "right",
+"note": "παραγωγίσιμη στο σημείο αλλαγής",
+"text": "f(x) = { x², αν x≤1 ; 2x−1, αν x>1 }\nf'(x) = 2x, αν x<1\nf'(x) = 2, αν x>1\nη f είναι συνεχής στο 1 και τα πλευρικά όρια του λόγου μεταβολής είναι 2 και 2\nάρα f'(1) = 2"
+},
+{
+"id": "a148",
+"topic": "άγνωστη συνάρτηση, ρίζα",
+"kind": "right",
+"note": "τιμές στο 3",
+"text": "g(x) = √f(x), f(x)>0\ng'(x) = f'(x)/(2√f(x))\nf(3) = 4 και f'(3) = 8\ng'(3) = 8/(2·2) = 2"
+},
+{
+"id": "a149",
+"topic": "κυρτότητα",
+"kind": "right",
+"note": "α>0 δηλωμένο",
+"text": "f(x) = x⁴ − 6α²x², α>0\nf'(x) = 4x³ − 12α²x\nf''(x) = 12x² − 12α²\nf''(x) < 0 ⇔ −α < x < α\nη f είναι κοίλη στο [−α,α] και κυρτή στα (−∞,−α], [α,+∞)"
+},
+{
+"id": "a150",
+"topic": "απόλυτη τιμή τριωνύμου",
+"kind": "right",
+"note": "κλάδοι, δύο γωνιακά σημεία",
+"text": "f(x)=|x^2-4|\nαν |x|>2 τότε f'(x)=2x\nαν |x|<2 τότε f'(x)=-2x\nστα -2 και 2 δεν παραγωγίζεται\nf(2)=f(-2)=0 ελάχιστο"
+}
+]

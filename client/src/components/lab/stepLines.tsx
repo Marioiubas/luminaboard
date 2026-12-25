@@ -43,6 +43,7 @@ export const verdictOf = (c: StepCheck): string => {
     case 'wrong': return tr('First mistake: line {n}.', { n: o.line! });
     case 'care': return tr('Look at line {n} again: it may be wrong.', { n: o.line! });
     case 'short': return tr('Write the solution under the exercise, one step on each line.');
+    case 'one': return tr('This line is right.');
     case 'open': return tr('No mistake found, but some lines could not be checked.');
     case 'done': return tr('Every step follows from the one before.');
     default: return tr('Right so far. It is not finished yet.');

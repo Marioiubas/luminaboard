@@ -164,6 +164,20 @@ to be caught on its line, about one right solution in thirty to be called wrong,
 
 Not built: vector proofs, induction, unknown contact points, areas with a parameter.
 
+**49, fourth part (built).** Students often type only a function and its derivative, with no exercise above them. `shared/math/derived.ts` works out the derivative itself: the function says which letter is the variable, and every other letter is a
+fixed number. It then follows what is done with it: another form, a value, the roots, the sign, monotonicity on an interval, the discriminant, the tangent, functions in pieces, υ(t) and α(t) under x(t), and a function without a
+formula, as in $g(x)=x^2f(x)$. One line such as $(x^2-3x+1)'=2x-3$ is now a whole answer.
+
+Measured on two sets of pages written and checked by others, each before it was opened (old checker → new):
+
+| Set | Mistakes caught on their line | Right pages called wrong | Lines not checked |
+|---|---|---|---|
+| 9 (160 pages) | 11 → 57 of 70 | 3 → 3 of 90 | 351 → 71 of 506 |
+| 10 (150 pages) | 9 → 39 of 60 | 3 → 1 of 90 | 525 → 127 of 722 |
+
+What each set showed was then fixed, so on these two sets the numbers are now better (121 of 130 caught, no right page called wrong); set 10 is the honest guide for new pages: about two mistakes in three. Both are tests
+(`tests/fixtures/bare-derivatives.json`). Still not judged: rates with a relation such as $x^2(t)+y^2(t)=25$, a relation given for an unknown function ($f'(x)=2f(x)$), integrals with letters.
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

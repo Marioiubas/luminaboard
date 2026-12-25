@@ -49,7 +49,7 @@ const make = (n: Node): Made => {
     }
   }
 };
-const ev = (n: Node, p: P): number => { left--; let f = made.get(n); if (!f) made.set(n, f = make(n)); return f(p); };
+export const ev = (n: Node, p: P): number => { left--; let f = made.get(n); if (!f) made.set(n, f = make(n)); return f(p); };
 /** The limit from one side by numbers alone, when they settle; otherwise null. */
 const edge = (n: Node, p: P, x: number, side: 1 | -1): number | null => {
   let row = [0, 1, 2, 3, 4, 5].map((i) => ev(n, { ...p, x: x + (side * 2 ** -i) / 64 }));
@@ -58,18 +58,18 @@ const edge = (n: Node, p: P, x: number, side: 1 | -1): number | null => {
   for (let k = 1; row.length > 1; k++) { last = row[row.length - 1]; row = row.slice(1).map((v, i) => v + (v - row[i]) / (2 ** k - 1)); }
   return near(row[0], last, 1e-9) || Math.abs(row[0] - last) < 1e-9 ? row[0] : null;
 };
-const N = (v: number): Node => {
+export const N = (v: number): Node => {
   if (v < 0) return { k: 'neg', a: N(-v) };
   for (let d = 1; d <= 60; d++) if (near(v * d, Math.round(v * d), 1e-11)) return { k: 'num', n: BigInt(Math.round(v * d)), d: BigInt(d) };
   return { k: 'num', n: BigInt(Math.round(v * 1e12)), d: 1000000000000n };
 };
-const B = (op: '+' | '-' | '*' | '/' | '^', a: Node, b: Node): Node => ({ k: 'bin', op, a, b });
+export const B = (op: '+' | '-' | '*' | '/' | '^', a: Node, b: Node): Node => ({ k: 'bin', op, a, b });
 const F = (name: string, a: Node): Node => ({ k: 'fn', name, a });
 const is0 = (n: Node) => n.k === 'num' && n.n === 0n, is1 = (n: Node) => n.k === 'num' && n.n === n.d;
 const mul = (a: Node, b: Node): Node => (is0(a) || is0(b) ? N(0) : is1(a) ? b : is1(b) ? a : B('*', a, b));
 const add = (a: Node, b: Node, op: '+' | '-' = '+'): Node => (is0(b) ? a : is0(a) ? (op === '+' ? b : { k: 'neg', a: b }) : B(op, a, b));
 /** The derivative in x; every other letter is a fixed number. */
-const D = (n: Node): Node => {
+export const D = (n: Node): Node => {
   if (!variablesIn(n).has('x')) return N(0);
   switch (n.k) {
     case 'var': return N(1);
@@ -82,6 +82,7 @@ const D = (n: Node): Node => {
         case 'tan': return B('/', d, B('^', F('cos', u), N(2)));
         case 'cot': return { k: 'neg', a: B('/', d, B('^', F('sin', u), N(2))) };
         case 'ln': return B('/', d, u);
+        case 'log': return B('/', d, B('*', u, F('ln', N(10))));
         case 'exp': return mul(n, d);
         case 'sqrt': return B('/', d, B('*', N(2), n));
         case 'abs': return mul(B('/', u, n), d);

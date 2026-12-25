@@ -86,6 +86,9 @@ The conditions of theorems, false converses and missing cases are read by `share
 Exercises with a parameter are read by `shared/math/params.ts`: forgotten cases, lost or extra values, conditions that are not equivalent. It says «wrong» about a sentence only when it knows every word in the sentence and in the question. On
 150 solutions it had not seen it caught 9 of 30 mistakes on their line and called 4 of 120 right solutions wrong (before: 2 and 5).
 
+A function and its derivative typed with no exercise above them are read by `shared/math/derived.ts`: it works out the derivative, with every letter but the variable as a fixed number, and follows what is done with it. An unknown function is tried
+with two very different ones, and a mistake is named only when both agree. On 150 pages it had not seen it caught 39 of 60 mistakes on their line and called 1 of 90 right pages wrong (before: 9 and 3).
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

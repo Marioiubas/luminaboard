@@ -139,9 +139,10 @@ const SETS = /^\s*(?:θετω|εστω|πρεπει|διν|να\s|διαιρω|�
  * The one sentence about a whole solution. «Every step follows» is said only when each line was judged and none is
  * asked about: a line that was only noted may be the one with the mistake.
  */
-export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'open' | 'done' | 'going'; line?: number } {
+export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' | 'open' | 'done' | 'going'; line?: number } {
   if (c.first !== null) return { is: 'wrong', line: c.first };
-  if (c.lines.length < 2) return { is: 'short' };
+  // (x² − 3x)' = 2x − 3 is a whole answer on one line.
+  if (c.lines.length < 2) return { is: c.lines[0]?.status === 'ok' ? 'one' : 'short' };
   const care = c.lines.find((l) => l.status === 'care');
   if (care) return { is: 'care', line: care.line };
   const start = c.lines.findIndex((l) => l.status === 'start');

@@ -4612,6 +4612,7 @@ export const el: Record<string, string> = {
   "First mistake: line {n}.": "Πρώτο λάθος: γραμμή {n}.",
   "Write the solution under the exercise, one step on each line.": "Γράψτε τη λύση κάτω από την άσκηση, ένα βήμα σε κάθε γραμμή.",
   "No mistake found, but some lines could not be checked.": "Δεν βρέθηκε λάθος, αλλά μερικές γραμμές δεν μπόρεσαν να ελεγχθούν.",
+  "This line is right.": "Αυτή η γραμμή είναι σωστή.",
   "Every step follows from the one before.": "Κάθε βήμα προκύπτει από το προηγούμενο.",
   "Right so far. It is not finished yet.": "Σωστά ως εδώ. Δεν τελείωσε ακόμη.",
   "The exercise on the first line, then one step on each line": "Η άσκηση στην πρώτη γραμμή, μετά ένα βήμα σε κάθε γραμμή",
