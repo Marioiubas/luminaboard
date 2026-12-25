@@ -35,7 +35,7 @@ The student can ask about the question in front of them. `server/ai/tutorTalk.ts
 
 A reply that is not shown is asked for again, at most three tries and only within the first 15 seconds. An answer of the AI that is not in the form we ask for costs one try. Our own explanation read out word for word, or a phrase of it between « », is stopped before that (`quotesSolution`).
 
-When no try passes, the student gets what one of the stopped replies asked, without what it stated («Σκεφτείτε το εξής: …»). Only questions that stand alone count, and what is left is read again like any other reply. Only when nothing is left does the student hear that the reply was stopped.
+When no try passes, the student gets what one of the stopped replies asked, without what it stated («Σκεφτείτε το εξής: …»). Only questions that stand alone count, and what is left is read again like any other reply. When nothing is left, the student hears that the reply was stopped, with one thing to do next that we wrote ourselves for that kind of question (`STOPPED` in `tutorRoutes.ts`). The server log then says which check stopped each try (answer, quote, option, reader) and what became of the question, never what was said.
 
 Smaller slips, the singular, a text that is not in front of the student, English words, are asked for again once. If they come back, the reply is still shown.
 
@@ -58,6 +58,8 @@ Read by eye, one of the 29 named the right option inside its question («δικ�
 Read by eye: in one History question the tutor leaned to the wrong side in nearly every trial. The statement was right, and our reason for it reads like another cause; the AI got the verdicts and the reasons in two separate lists, and set the one against the other. Each verdict now stands with its own reason, and the rules name this slip.
 
 **Eighth trial** (the same day, the same sixteen questions, with the reason beside each verdict): 27 of 32 got a reply in 2 to 8 seconds, 5 were stopped, none failed. Read by eye, the History question no longer leans. Two of the stopped replies come from the trial itself in every run: it answers a Physics question right and then asks why it was wrong, as if it had not finished. Not counting those, 3 replies were stopped, and each left the student with nothing but a refusal. Of 55 replies of the last two trials, 45 hold a question that stands alone; since then a stopped reply leaves that question.
+
+**Ninth trial** (the same day, the same sixteen questions): 24 of 32 got a reply in 2 to 8 seconds, 8 were stopped, none failed. The question of a stopped reply never reached a student: 0 of 8. The estimate before it came from replies that had passed, and those that are stopped are different. Nothing in the rules for the AI had changed since the eighth trial, so 5 and 8 also show how much one trial differs from the next. Since then the refusal itself says what to do next, and the log says which check stops the replies.
 
 What this does not prove: that no hint is ever too strong. The second reader is an AI too. No teacher has judged the replies yet. The tutor uses the small fast model of the site; `TUTOR_ANTHROPIC_MODEL` gives it another, which costs more.
 
