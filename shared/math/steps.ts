@@ -1,5 +1,7 @@
-import { compareMath, normalizeMath, parseMath, variablesIn, type Node } from './equivalence';
+import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
 import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
+import { checkLedger, isLedger, isQuantity, REACTION } from './ledger';
+import { putIn, bare, plainNumber, rounded } from './numbers';
 import { tex } from './print';
 import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
 import { domainOf, numberOf, numberPt, pretty } from './study';
@@ -72,78 +74,6 @@ const rename = (n: Node, from: string): Node =>
     : n.k === 'bin' ? { ...n, a: rename(n.a, from), b: rename(n.b, from) }
       : n.k === 'neg' || n.k === 'fn' ? { ...n, a: rename(n.a, from) } : n;
 
-/* ---------- Numbers in the place of letters: R = V/I, R = 12/3 ---------- */
-
-const fill = (n: Node, by: Map<string, Node>): Node =>
-  n.k === 'var' ? by.get(n.name) ?? n
-    : n.k === 'bin' ? { ...n, a: fill(n.a, by), b: fill(n.b, by) }
-      : n.k === 'neg' || n.k === 'fn' ? { ...n, a: fill(n.a, by) } : n;
-const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
-/** Every number written in it, and every sum of numbers alone. */
-function numbersIn(n: Node, into: Node[] = []): Node[] {
-  if (plainNumber(n)) into.push(n);
-  if (n.k === 'bin') { numbersIn(n.a, into); numbersIn(n.b, into); } else if (n.k === 'neg' || n.k === 'fn') numbersIn(n.a, into);
-  return into;
-}
-/**
- * The same formula with numbers for some of its letters? «yes» when numbers of the new line, put in for the
- * letters that are gone, give exactly this line; «maybe» when it cannot be ruled out (v² may have become 9);
- * «no» when no letter is gone, or the formula does not depend on those that are.
- */
-function putIn(old: string[], next: string[]): 'yes' | 'maybe' | 'no' {
-  const was = old.map((s) => parseMath(s)), now = next.map((s) => parseMath(s));
-  const of = (ns: Node[]) => new Set(ns.flatMap((n) => [...variablesIn(n)]));
-  const had = of(was), has = of(now);
-  const gone = [...had].filter((v) => !has.has(v));
-  if (!gone.length) return 'no';
-  const others = [...new Set([...had, ...has])].filter((v) => !gone.includes(v));
-  // What stays a letter gets a value of its own, two times.
-  const at = [[1.37, 0.61], [2.83, 1.19]].map(([a, d]) => new Map(others.map((v, i) => [v, { k: 'num', n: BigInt(Math.round((a + i * d) * 100)), d: 100n } as Node])));
-  const value = (n: Node, by: Map<string, Node>) => numberOf(fill(n, by), 0);
-  const trial = (k: number) => new Map([...at[0], ...gone.map((v, i): [string, Node] => [v, { k: 'num', n: BigInt(k + 7 * i), d: 5n }])]);
-  if (was.every((n) => { const [p, q] = [value(n, trial(9)), value(n, trial(23))]; return near(p, q) || Math.abs(p) + Math.abs(q) < 1e-12; })) return 'no';
-  const maybe = gone.some((v) => !/^x$/i.test(v)) ? 'maybe' : 'no';
-  if ([...has].some((v) => !had.has(v)) || now.every((n) => n.k !== 'bin')) return maybe;
-  const seen = new Set<number>();
-  // 3·10^8 is one number, also in the middle of a product.
-  const powers = next.flatMap((s) => [...normalizeMath(s).matchAll(/\d+(?:[.,]\d+)?\s*\*\s*10\s*\^\s*(?:\(\s*-?\d+\s*\)|-?\d+)/g)].map((m) => parseMath(m[0])));
-  const numbers = [...now.flatMap((n) => numbersIn(n)), ...powers].filter((n) => { const v = numberOf(n, 0); return Number.isFinite(v) && !seen.has(v) && Boolean(seen.add(v)); });
-  if (numbers.length ** gone.length > 20000) return maybe;
-  const want = at.map((by) => now.map((n) => value(n, by)));
-  const pick = (i: number, by: Array<[string, Node]>): boolean => {
-    if (i < gone.length) return numbers.some((n) => pick(i + 1, [...by, [gone[i], n]]));
-    return at.every((m, j) => { const got = was.map((n) => value(n, new Map([...m, ...by]))); return got.every((g, q) => near(g, want[j][q])) || (got.length === 2 && near(got[0], want[j][1]) && near(got[1], want[j][0])); });
-  };
-  return pick(0, []) ? 'yes' : maybe;
-}
-
-const SI = 'kg|mol|rad|Hz|Pa|eV|[msNJWVAΩ\u2126KCFTHLM]';
-/** Not the unit itself: 3 mA is not 3, so what follows may differ by a power of ten. */
-const SCALED = 'km|cm|mm|nm|μm|µm|mg|g|mA|μA|µA|kΩ|k\u2126|MΩ|mV|kV|kJ|MJ|kW|MW|kWh|kPa|atm|bar|mL|ml|min|h|mT|μF|µF|nF|mH|kHz|MHz|kN|μC|µC|nC|MeV|keV';
-const UNIT = `(?:${SCALED}|${SI})(?![\\p{L}])(?:\\s*\\^?\\{?-?\\d\\}?(?![\\d.,])|[²³])?`;
-const UNITS = new RegExp(`((?:\\d|\\d\\})\\)?)(\\s*)(${UNIT}(?:\\s*[*/·]\\s*\\(?${UNIT}(?:\\s*[*·]?\\s*${UNIT}\\))?)*)`, 'gu');
-/** Without the units after its numbers; null when it has none. */
-function bare(s: string): { s: string; scaled: boolean; spaced: boolean } | null {
-  let scaled = false, spaced = true, any = false;
-  const flat = s.replace(/\\(?:text|mathrm|rm|textrm)\s*\{\s*([^{}]*?)\s*\}/g, ' $1').replace(/\\[,;: ]|~/g, ' ').replace(/\\(?:Omega|Ω)(?![A-Za-z])/g, 'Ω').replace(/\\cdot(?![A-Za-z])/g, '·');
-  const t = flat.replace(UNITS, (_, n: string, gap: string, u: string) => {
-    any = true;
-    if (!gap) spaced = false;
-    if (new RegExp(`(?<!\\p{L})(?:${SCALED})(?!\\p{L})`, 'u').test(u)) scaled = true;
-    return `${n} `;
-  });
-  return any ? { s: t.trim(), scaled, spaced } : null;
-}
-/** Is b the number a, as far as b is written out? 1.71 for 12/7, 3.98·10^-19. */
-function rounded(a: Node, b: Node, text: string): 'same' | 'rounded' | 'whole' | 'no' {
-  const p = numberOf(a, 0), q = numberOf(b, 0);
-  if (near(p, q)) return 'same';
-  const m = /^[-+]?\d+(?:[.,](\d+))?\s*(?:(?:\*|·|×|\\cdot|\\times)\s*10\s*\^\s*[({]?\s*(-?\d+)\s*[)}]?)?$/.exec(text.trim());
-  if (!m || !Number.isFinite(p)) return 'no';
-  if (Math.abs(p - q) > 0.51 * 10 ** (Number(m[2] ?? 0) - (m[1]?.length ?? 0))) return 'no';
-  return m[1] ? 'rounded' : Math.abs(q) >= 10 && !m[2] ? 'whole' : 'no';
-}
-
 type Rel = '=' | '<' | '<=' | '>' | '>=';
 const FLIP: Record<Rel, Rel> = { '=': '=', '<': '>', '>': '<', '<=': '>=', '>=': '<=' };
 /** One relation, a chain of them as written: 1 < x ≤ 3. */
@@ -157,7 +87,7 @@ type Said =
   | { k: 'note' };
 
 const WORDS = /^(?:και\s+)?(?:άρα|αρα|οπότε|οποτε|δηλαδή|δηλαδη|επομένως|επομενως|τότε|τοτε|έτσι|ετσι|έχουμε|εχουμε|είναι|ειναι|ισχύει|ισχυει|λύση|λυση|λύσεις|so|then|hence|thus|therefore|we have|solution)\s*:?\s+/iu;
-const tidy = (s: string) => s
+const tidy = (s: string) => s.replace(/\{,\}/g, ',')
   .replace(/\$/g, '').replace(/\\(?:Leftrightarrow|iff|Rightarrow|implies)(?![A-Za-z])/g, '⇔')
   .replace(/\\(?:le|leq|leqslant)(?![A-Za-z])|≤|=<|⩽/g, '<=').replace(/\\(?:ge|geq|geqslant)(?![A-Za-z])|≥|⩾/g, '>=').replace(/\\(?:ne|neq)(?![A-Za-z])|!=/g, '≠')
   .replace(/\\lt(?![A-Za-z])/g, '<').replace(/\\gt(?![A-Za-z])/g, '>').replace(/\\approx(?![A-Za-z])/g, '≈').replace(/\\in(?![A-Za-z])/g, '∈').replace(/\\cup(?![A-Za-z])/g, '∪').replace(/\\infty/g, '∞')
@@ -167,11 +97,13 @@ const tidy = (s: string) => s
 
 const FN = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim/giu;
 /** Words, not letters that stand for numbers. */
-const isWord = (t: string) => /^[\p{L}΄'’]+$/u.test(t) && (/^(?:να|η|ή|το|τα|τη|την|της|των|με|σε|αν|ότι|για|από|is|if|the|an?)$/iu.test(t) ? !/^(?:η|ή|a)$/iu.test(t) : t.replace(FN, '').length >= (/[α-ωά-ώ]/iu.test(t) ? 4 : 5));
+const isWord = (t: string) => !isQuantity(t) && /^[\p{L}΄'’]+$/u.test(t) && (/^(?:να|η|ή|το|τα|τη|την|της|των|με|σε|αν|ότι|για|από|is|if|the|an?)$/iu.test(t) ? !/^(?:η|ή|a)$/iu.test(t) : t.replace(FN, '').length >= (/[α-ωά-ώ]/iu.test(t) ? 4 : 5));
 const prose = (s: string) => s.replace(/\\\p{L}+/gu, ' ').split(/[^\p{L}΄'’]+/u).some((t) => t && isWord(t));
 
 function strip(s: string): string {
   let t = s.trim().replace(/^(?:\d{1,2}|[α-ωa-z])\)\s*(?=\S)/iu, (m) => (/[+\-*/^=<>]/.test(s.slice(m.length, m.length + 1)) || !/[(]/.test(s) ? (/[+\-*/^=<>]/.test(s.slice(m.length, m.length + 1)) ? m : '') : m));
+  // «K2Cr2O7: 2 + 2x − 14 = 0»: the substance it is about.
+  t = t.replace(/^[A-Z][A-Za-z\d()]{1,14}\s*:\s*(?=[^:]*=)/, '');
   for (let i = 0; i < 3; i++) t = t.replace(WORDS, '');
   // «Να λυθεί η εξίσωση x^2 = 4»: the exercise is what follows the words.
   for (;;) { const m = /^([\p{L}΄'’]+)[\s:,]+(?=\S)/u.exec(t); if (!m || !(isWord(m[1]) || (/^(?:η|την?|οι)$/iu.test(m[1]) && prose(t)))) break; t = t.slice(m[0].length); }
@@ -275,7 +207,6 @@ interface Eq { l: Node; rel: Rel; r: Node }
 interface Line { sols: Part[]; eqs: Eq[]; shown: boolean; slack: number; broken?: [string, string] }
 
 const isX = (n: Node) => n.k === 'var' && n.name === 'x';
-const plainNumber = (n: Node) => variablesIn(n).size === 0;
 const places = (s: string) => { const m = /\d[.,](\d+)/.exec(s); return m ? 0.51 * 10 ** -m[1].length : 0; };
 
 function readClaims(any: Claim[], letter: string, w: Work, put?: (s: string) => Node | null): Line {
@@ -483,15 +414,19 @@ function wrongDerivatives(f: Node): Slip[] {
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   const L = (el: string, en: string) => (lang === 'el' ? el : en);
   const lines: StepLine[] = [];
-  const rows = tidy(text).split('\n').slice(0, MAX_LINES)
-    .flatMap((t, i) => t.split('⇔').map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  const rows = text.trim().split('\n').slice(0, MAX_LINES)
+    .flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : tidy(t).split('⇔')).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
   const out: StepCheck = { lines, first: null, end: 'unknown', what: null };
   // Words before the exercise.
   const skipped: StepLine[] = [];
-  const isStart = (t: string) => { const q = said(t); return (q.k !== 'note' && !(q.k === 'expr' && /^[\d\s.,]*$/.test(q.sides.join(''))) && q.k !== 'all') || /∫|\\int/.test(t); };
+  const isStart = (t: string) => { if (REACTION.test(t)) return false; const q = said(t); return (q.k !== 'note' && !(q.k === 'expr' && /^[\d\s.,]*$/.test(q.sides.join(''))) && q.k !== 'all') || /∫|\\int/.test(t); };
   while (rows.length > 1 && !isStart(rows[0].text) && rows.some((r) => isStart(r.text))) skipped.push({ ...rows.shift()!, status: 'note' });
   lines.push(...skipped);
   if (!rows.length) return out;
+  if (isLedger([...skipped, ...rows], { prose, strip })) return checkLedger([...skipped, ...rows], {
+    lang, strip, prose, again: (t) => checkSteps(t, lang),
+    named: (a, b) => within(() => fresh(() => { const mine = fromNode(parseMath(b)); for (const s of slips(parseMath(a)).slice(0, 80)) if (within(() => isZero(sub(fromNode(s.n), mine)))) return L(s.el, s.en); return null; }, 1200)),
+  });
   const until = Date.now() + 5000;
   const w = () => new Work(lang);
   /** Numbers have gone in, so units may follow them; some of them are not the basic ones (mA, g, km). */
@@ -749,27 +684,6 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
 
   /** The units go when only the unknown should be left. */
   const plain = (t: string, letter: string) => (numeric && letters(t.split(/[=<>≈]/).join('+')).every((q) => q === letter) ? t : bare(t)?.s ?? t);
-  /** V = I·R with numbers in it. The new relation when the line is one (it has been put down); null when it is something else. */
-  const relation = (r: { line: number; text: string }, old: string[], sides: string[]): string[] | null => {
-    if (old.length !== 2 || sides.length !== 2 || compareMath(old.join('='), sides.join('=')).verdict === 'equal') return null;
-    const clean = sides.map((s) => { const u = bare(s); if (u?.scaled) scaled = true; return u?.s ?? s; });
-    const as = [sides, clean].map((q) => within(() => putIn(old, q)));
-    if (!as.includes('yes')) {
-      if (!as.includes('maybe')) return null;
-      put(r, 'unsure', { say: cant });
-      return sides;
-    }
-    const now = as[0] === 'yes' ? sides : clean;
-    numeric = true;
-    put(r, 'note', { say: NUMBERS });
-    const left = [...new Set(now.flatMap(letters))];
-    if (left.length === 1) {
-      const l = readLine({ k: 'claims', any: [{ sides: now, rels: ['='] }], dropped: [] }, left[0]);
-      // Very small and very large numbers are beyond what the solutions are compared with.
-      if (l && isPoints(l.sols) && l.sols.length && l.sols.every((p) => p.a.v === 0 || (Math.abs(p.a.v) > 1e-3 && Math.abs(p.a.v) < 1e6))) start(l, left[0]);
-    }
-    return now;
-  };
 
   /* ----- First line: what kind of exercise? ----- */
   const first = rows[0], s0 = said(first.text);
@@ -848,8 +762,6 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
           // The formula solved for another letter.
           if (x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && !/x/i.test(t)) {
             out.what = 'formula';
-            const next = relation(r, formula, x.any[0].sides);
-            if (next) { formula = next; continue; }
             const v = compareMath(formula.join('='), x.any[0].sides.join('='));
             if (v.verdict !== 'inconclusive') formula = x.any[0].sides;
             put(r, v.verdict === 'equal' ? fine() : v.verdict === 'different' ? 'wrong' : 'unsure', v.verdict === 'equal' ? {} : { say: v.verdict === 'different' ? L('Αυτός ο τύπος δεν προκύπτει από τον αρχικό.', 'This formula does not follow from the first one.') : cant });
@@ -912,16 +824,14 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
     for (const [i, r] of rows.slice(1).entries()) {
       if (going) { drive(i + 1); return out; }
       const x = said(r.text);
-      if (x.k === 'claims' && x.any.length === 1 && x.any[0].rels.every((q) => q === '=') && s0.any.length === 1 && s0.any[0].rels.every((q) => q === '=')) {
-        const old = strip(base).split('=').map((q) => q.trim());
-        const next = relation(r, old, x.any[0].sides);
-        if (next) { base = next.join('='); continue; }
-      }
       if (x.k !== 'claims' || x.any.some((c) => c.rels.some((q) => q !== '=')) || /[<>]/.test(base)) { put(r, x.k === 'claims' ? 'unsure' : 'note', x.k === 'claims' ? { say: cant } : {}); continue; }
       let v = compareMath(strip(base), strip(r.text)).verdict;
       // General solutions (x = 2κπ + π/6) bring new letters, and one angle may be all an interval leaves.
       const trig = (q: string) => /ημ|συν|εφ|σφ|sin|cos|tan|cot/.test(q);
       if (v === 'different' && (names(x).some((q) => !letters(strip(base).split('=')[0]).includes(q) && !letters(strip(base).split('=')[1] ?? '').includes(q)) || (trig(base) && !trig(r.text)))) v = 'inconclusive';
+      // Numbers may have taken the place of letters.
+      const [old, now] = [strip(base), strip(r.text)].map((q) => q.split('=').map((p) => p.trim()));
+      if (v === 'different' && old.length === 2 && now.length === 2 && within(() => putIn(old, now)) !== 'no') v = 'inconclusive';
       const kept = v === 'different' && all.length === 1 ? within(() => keepsRoots(origin, x.any, all[0])) : false;
       if (v === 'different' && all.length > 1 && all.every((q) => /^[xyzwωφ]$/.test(q))) put(r, 'unsure', { say: L('Τα συστήματα εξισώσεων δεν ελέγχονται ακόμη.', 'Systems of equations are not checked yet.') });
       else if (v === 'different' && kept !== false) {

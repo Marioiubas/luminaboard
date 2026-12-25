@@ -1,0 +1,630 @@
+# epitaxynsi-xronos | 2 | algebra
+υ = υ0 + α·t
+t = (υ + υ0)/α
+t = (25 + 5)/2 = 15 s
+s = υ0·t + ½·α·t²
+s = 5·15 + ½·2·15² = 75 + 225 = 300 m
+
+# ptosi-riza | 3 | algebra
+h = 1/2*g*t^2
+t^2 = 2*h/g
+t = 2*h/g
+t = 2*80/10 = 16 s
+v = g*t = 10*16 = 160 m/s
+
+# trivi-dynami | 2 | sums
+N = m·g = 6·10 = 60 N
+T = μ·N = 0,25·60 = 1,5 N
+ΣF = F - T = 21,5 - 1,5 = 20 N
+a = ΣF/m = 20/6 = 3,33 m/s²
+
+# thmke-epivradynsi | 3 | algebra
+Από ΘΜΚΕ: ½mυ² - ½mυ0² = -T·s
+½mυ² = ½mυ0² - T·s
+υ² = υ0² + 2·T·s/m
+υ² = 10² + 2·3·8/2 = 100 + 24 = 124
+υ = √124 = 11,1 m/s
+
+# elatirio-taxytita | 3 | algebra
+1/2kx² = 1/2mυ²
+kx² = mυ²
+υ² = mx²/k
+υ² = 2·0,5²/50 = 0,5/50 = 0,01
+υ = 0,1 m/s
+
+# plastiki-apoleia | 3 | sums
+m1·υ1 = (m1 + m2)·V
+V = m1·υ1/(m1 + m2)
+V = 3·8/(3 + 1) = 24/4 = 4 m/s
+Kαρχ = ½·3·8² = 96 J
+Kτελ = ½·4·4² = 32 J
+Q = 96 - 32 = 64 J
+
+# elastiki-pososto | 4 | carried
+υ1' = (m1 - m2)/(m1 + m2)·υ1 = (2 - 3)/5·10 = -2 m/s
+υ2' = 2m1/(m1 + m2)·υ1 = 4/5·10 = 8 m/s
+K1 = ½·2·10² = 100 J
+K2' = ½·m2·υ2'² = ½·3·6² = 54 J
+π = K2'/K1·100% = 54%
+
+# kykliki-syxnotita | 2 | sums
+T = 0,2 s
+f = 1/T = 1/0,2 = 0,5 Hz
+ω = 2πf = 2·3,14·0,5 = 3,14 rad/s
+υ = ω·R = 3,14·2 = 6,28 m/s
+
+# voli-veli | 2 | carried
+t = √(2h/g) = √(2·45/10) = √9 = 3 s
+x = υ0·t = 20·2 = 40 m
+d = √(x² + h²) = √(40² + 45²)
+d = √3625 = 60,2 m
+
+# atwood-tasi | 5 | algebra
+m1·g - T = m1·a
+T - m2·g = m2·a
+m1·g - m2·g = (m1 + m2)·a
+a = (6 - 4)·10/(6 + 4) = 2 m/s²
+T = m2·g - m2·a
+T = 4·10 - 4·2 = 32 N
+
+# isxys-antlia | 1 | sums
+W = m·g·h = 80·10·15 = 1200 J
+P = W/t
+P = 1200/30 = 40 W
+
+# aat-taxytita | 2 | algebra
+½DA² = ½mυ² + ½Dx²
+mυ² = DA² + Dx²
+υ² = D(A² + x²)/m
+υ² = 200·(0,04 + 0,01)/2 = 5
+υ = √5 = 2,24 m/s
+
+# aat-maza | 3 | algebra
+T = 2\pi\sqrt{\frac{m}{k}}
+T^2 = 4\pi^2\frac{m}{k}
+m = \frac{4\pi^2 k}{T^2}
+m = \frac{4\cdot 10\cdot 100}{0,4^2} = \frac{4000}{0,16} = 25000\ kg
+
+# elatirio-platos | 5 | carried
+m·g = k·Δl
+Δl = 1·10/100 = 0,1 m
+ω = √(k/m) = √(100/1) = 10 rad/s
+A = Δl
+υmax = ω·A = 10·0,01 = 0,1 m/s
+Kmax = ½·1·0,1² = 0,005 J
+
+# kyma-mikos | 2 | algebra
+υ = λ·f
+λ = f/υ
+λ = 500/340 = 1,47 m
+d = 3·λ = 3·1,47 = 4,41 m
+
+# stasimo-xordi | 2 | sums
+L = k·λ/2
+λ = 2L/k = 2·0,9/3 = 0,3 m
+f = υ/λ = 12/0,3 = 40 Hz
+
+# troxos-epitaxynsi | 4 | algebra
+Στ = I·α_γ
+I = ½·M·R²
+F·R = ½·M·R²·α_γ
+α_γ = F/(2·M·R)
+α_γ = 12/(2·3·0,2) = 10 rad/s²
+ω = α_γ·t = 10·2 = 20 rad/s
+
+# stroformi-patinaz | 4 | carried
+I1·ω1 = I2·ω2
+ω2 = I1·ω1/I2 = 8·3/2 = 12 rad/s
+K1 = ½·8·3² = 36 J
+K2 = ½·I2·ω2² = ½·2·10² = 100 J
+W = K2 - K1 = 100 - 36 = 64 J
+
+# dokos-ropes | 2 | sums
+F2·5 - 100·2,5 - 50·4 = 0
+F2·5 = 350
+F2 = 350/5 = 70 N
+F1 = 100 + 50 - 70 = 80 N
+
+# bernoulli-piesi | 2 | algebra
+p1 + ½ρυ1² = p2 + ½ρυ2²
+p2 = p1 + ½ρ(υ2² - υ1²)
+p2 = 150000 + 500·(36 - 4)
+p2 = 150000 + 16000 = 166000 Pa
+
+# paroxi-solina | 3 | sums
+A1·υ1 = A2·υ2
+υ2 = A1·υ1/A2 = 12·3/4 = 9 m/s
+Π = A2·υ2 = 4·10^-4·9 = 3,6·10^-4 m³/s
+t = V/Π = 0,036/(3,6·10^-4) = 100 s
+
+# ydravliko-piestirio | 2 | algebra
+\frac{F_1}{A_1} = \frac{F_2}{A_2}
+F_2 = \frac{F_1 A_1}{A_2}
+F_2 = \frac{200\cdot 10}{50} = 40\ N
+
+# treis-antistates | 1 | sums
+Rολ = R1 + R2 + R3 = 2 + 3 + 7 = 13 Ω
+I = V/Rολ = 26/13 = 2 A
+V3 = I·R3 = 2·7 = 14 V
+P3 = V3·I = 14·2 = 28 W
+
+# parallili-syndesi | 2 | algebra
+1/R12 = 1/R1 + 1/R2
+R12 = (R1 + R2)/(R1·R2)
+R12 = (4 + 12)/(4·12) = 16/48 = 0,33 Ω
+I = V/R12 = 6/0,33 = 18,2 A
+
+# esoteriki-antistasi | 2 | algebra
+Vπ = E - I·r
+I·r = E + Vπ
+r = (E + Vπ)/I
+r = (12 + 10)/4 = 5,5 Ω
+P = I²·r = 4²·5,5 = 88 W
+
+# joule-thermotita | 3 | carried
+I = P/V = 2200/220 = 10 A
+R = V/I = 220/10 = 22 Ω
+Q = I²·R·t = 10²·20·60 = 120000 J
+Q = 120 kJ
+
+# coulomb-epitaxynsi | 3 | sums
+r = 20 cm = 0,2 m
+F = k·q1·q2/r²
+F = 9·10^9·4·10^-6·10^-6/0,2² = 36·10^-3/0,04 = 0,09 N
+m = 10 g = 0,01 kg
+a = F/m = 0,09/0,01 = 9 m/s²
+
+# pyknotis-energeia | 2 | carried
+Q = C·V = 20·10^-6·100 = 2·10^-3 C
+U = ½·Q·V = ½·2·10^-4·100 = 10^-2 J
+U = 10 mJ
+
+# aktina-troxias | 3 | algebra
+B·q·υ = m·υ²/R
+B·q = m·υ/R
+R = B·q/(m·υ)
+R = 0,2·10^-3/(10^-6·10^2) = 2·10^-4/10^-4 = 2 m
+
+# ravdos-isxys | 3 | carried
+E_επ = B·υ·L = 0,8·5·0,5 = 2 V
+I = E_επ/Rολ = 2/4 = 0,5 A
+F_L = B·I·L = 0,8·0,4·0,5 = 0,16 N
+P = F_L·υ = 0,16·5 = 0,8 W
+
+# oriaki-taxytita | 2 | algebra
+F = B²·L²·υ/R
+υ = F·B²·L²/R
+υ = 8·0,5²·1²/2 = 1 m/s
+E_επ = B·υ·L = 0,5·1·1 = 0,5 V
+
+# metavoli-rois | 1 | sums
+ΔΦ = Φ2 - Φ1 = 0,03 - 0,08 = 0,05 Wb
+E = -N·ΔΦ/Δt = -200·0,05/0,5 = -20 V
+I = E/R = -20/10 = -2 A
+
+# isoxori-kelvin | 1 | sums
+T1 = 27 + 273 = 310 K
+p1/T1 = p2/T2
+p2 = p1·T2/T1
+p2 = 2·620/310 = 4 atm
+
+# protos-nomos | 2 | algebra
+Q = ΔU + W
+ΔU = Q + W
+ΔU = 800 + 300 = 1100 J
+ΔU = 3/2·n·R·ΔT ⇒ ΔT = 2·ΔU/(3·n·R)
+ΔT = 2·1100/(3·1·8,31) = 88,2 K
+
+# carnot-ergo | 2 | carried
+e = 1 - Tc/Th = 1 - 300/400 = 0,25
+W = e·Qh = 0,35·2000 = 700 J
+|Qc| = Qh - W = 2000 - 700 = 1300 J
+
+# ergo-exagogis | 2 | algebra
+h·f = φ + K
+φ = h·f + K
+φ = 5 + 2 = 7 eV
+φ = 7·1,6·10^-19 = 11,2·10^-19 J
+f0 = φ/h = 11,2·10^-19/(6,6·10^-34) = 1,7·10^15 Hz
+
+# mol-maza | 2 | algebra
+n = m/Mr
+m = n/Mr
+m = 0,5/40 = 0,0125 g
+
+# araiosi-sygkentrosi | 2 | algebra
+0,5·50 = C2·250
+C2 = 250/(0,5·50) = 10 M
+V2 = 250 mL = 0,25 L
+n = C2·V2 = 10·0,25 = 2,5 mol
+
+# anamixi-naoh | 1 | sums
+n1 = C1·V1 = 0,2·0,3 = 0,6 mol
+n2 = C2·V2 = 0,5·0,1 = 0,05 mol
+nολ = 0,6 + 0,05 = 0,65 mol
+Cτελ = 0,65/0,4 = 1,625 M
+
+# perieketikotita-oxiko | 2 | carried
+m = 5·300/100 = 15 g
+n = m/Mr = 12/60 = 0,2 mol
+C = n/V = 0,2/0,3 = 0,67 M
+
+# katastatiki-n2 | 2 | algebra
+P·V = n·R·T
+n = R·T/(P·V)
+n = 0,082·300/(3·4,1) = 24,6/12,3 = 2 mol
+m = n·Mr = 2·28 = 56 g
+
+# osmotiki-orou | 2 | sums
+T = 37 + 273 = 310 K
+Π = C·R·T = 0,3·0,082·310 = 76,3 atm
+Μετά την αραίωση: Π' = Π/2
+Π' = 76,3/2 = 38,15 atm
+
+# osmotiki-zaxari | 2 | algebra
+\Pi V = \frac{m}{M_r} R T
+m = \frac{\Pi V R T}{M_r}
+m = \frac{0,82\cdot 1\cdot 0,082\cdot 300}{342} = 0,059\ g
+
+# thermidometria | 1 | sums
+Δθ = 32 - 20 = 14 °C
+q = m·c·Δθ = 200·4,18·14 = 11704 J
+q = 11,7 kJ
+ΔH = -11,7/0,2 = -58,5 kJ/mol
+
+# hess-grammata | 2 | algebra
+ΔH1 = ΔH2 + ΔH3
+ΔH3 = ΔH2 - ΔH1
+ΔH3 = -100 - (-250) = 150 kJ
+άρα ενδόθερμη, ΔH3 > 0
+
+# kausi-prosima | 2 | sums
+ΔH = -394 + 2·(-286) - (-75)
+ΔH = -394 - 572 - 75 = -1041 kJ
+Q = 0,5·1041 = 520,5 kJ
+
+# taxytita-b | 2 | carried
+υ = (0,8 - 0,2)/20 = 0,03 M/s
+υ_B = 2·υ = 2·0,02 = 0,04 M/s
+Δ[B] = υ_B·Δt = 0,04·20 = 0,8 M
+
+# stathera-k | 3 | sums
+υ = k·[A]²·[B]
+k = υ/([A]²·[B])
+k = 8·10^-3/(0,2²·0,5) = 8·10^-3/0,02 = 4
+υ' = 4·0,1²·0,5 = 0,02 M/s
+
+# taxytita-riza | 3 | algebra
+υ = k·[A]²
+[A]² = υ/k
+[A] = υ/k
+[A] = 0,09/0,25 = 0,36 M
+
+# kc-no2 | 3 | carried
+[NO2] = 0,4/2 = 0,2 M
+[N2O4] = 0,2/2 = 0,1 M
+Kc = [NO2]²/[N2O4] = 0,4²/0,1 = 1,6
+Kc' = 1/Kc = 1/1,6 = 0,625
+
+# kc-hi-exisosi | 3 | algebra
+\frac{(2x)^2}{(1-x)^2} = 4
+\frac{2x}{1-x} = 2
+2x = 2 - x
+3x = 2 \Rightarrow x = 0,67
+[HI] = 2x = 1,34\ M
+
+# kc-agnosti | 2 | algebra
+Kc = [Γ]²/([A]·[B])
+[A] = Kc·[B]/[Γ]²
+[A] = 4·0,5/2² = 0,5 M
+n(A) = 0,5·10 = 5 mol
+
+# ph-hcl | 2 | sums
+n(HCl) = 0,02·0,5 = 0,01 mol
+C = 0,01/0,1 = 0,01 M
+pH = -log(10^-2) = 2
+pOH = 14 - 2 = 12
+
+# asthenes-oxy | 2 | algebra
+Ka = x²/C
+x² = Ka/C
+x² = 10^-5/0,1 = 10^-4
+x = [H3O⁺] = 10^-2 M
+pH = 2
+
+# ammonia-ph | 4 | sums
+[OH⁻]² = Kb·C = 10^-5·0,1 = 10^-6
+[OH⁻] = 10^-3 M
+pOH = 3
+pH = 14 - 3 = 10
+[H3O⁺] = 10^-10 M
+
+# rythmistiko-oxalo | 3 | carried
+n(HA)τελ = 0,5 - 0,2 = 0,3 mol
+n(A⁻) = 0,2 mol
+[H3O⁺] = Ka·n(HA)τελ/n(A⁻) = 10^-5·0,5/0,2 = 2,5·10^-5 M
+pH = 5 - log2,5 = 4,6
+
+# ogkometrisi-oxeos | 2 | algebra
+Cοξ·Vοξ = Cβ·Vβ
+Cοξ = Cβ·Vοξ/Vβ
+Cοξ = 0,1·25/10 = 0,25 M
+m = 0,25·0,025·60 = 0,375 g
+
+# kmno4-feso4 | 3 | carried
+n(KMnO4) = 0,2·0,03 = 0,006 mol
+n(FeSO4) = 5·0,006 = 0,03 mol
+C = n/V = 0,3/0,1 = 3 M
+m = 3·152 = 456 g στο 1 L
+
+# alkanio-kausi | 3 | sums
+14ν + 2 = 58
+14ν = 56
+ν = 56/14 = 3
+n(CO2) = 3·0,2 = 0,6 mol
+V = 0,6·22,4 = 13,44 L
+
+# meigma-alkoolon | 7 | carried
+x + y = 0,5
+32x + 46y = 19,5
+x = 0,5 - y
+16 - 32y + 46y = 19,5
+14y = 3,5
+y = 0,25 mol
+x = 0,5 - 0,2 = 0,3 mol
+m1 = 0,3·32 = 9,6 g
+
+# synantisi-podilaton | 4 | algebra
+xA = 15t, xB = 500 - 10t
+Συνάντηση: xA = xB
+15t = 500 - 10t
+5t = 500
+t = 100 s
+xA = 15·100 = 1500 m
+
+# ekdromi-mesi | 3 | sums
+s1 = 50·2 = 100 km
+s2 = 80·3 = 240 km
+sολ = 100 + 240 = 360 km
+tολ = 2 + 3 = 5 h
+Uμ = 360/5 = 72 km/h = 20 m/s
+
+# megisto-ypsos | 3 | algebra
+0 = \upsilon_0^2 - 2 g h
+2 g h = \upsilon_0^2
+h = \frac{2 g}{\upsilon_0^2}
+h = \frac{2 \cdot 10}{20^2} = \frac{20}{400} = 0,05\ m
+
+# synistameni | 3 | algebra
+F1 = 3 N, F2 = 4 N
+Fολ² = F1² + F2²
+Fολ = F1² + F2²
+Fολ = 9 + 16 = 25 N
+a = Fολ/m = 25/5 = 5 m/s²
+
+# elkithro-sxoini | 4 | carried
+Fx = F·συνφ = 60·0,8 = 48 N
+Fy = F·ημφ = 60·0,6 = 36 N
+N = w - Fy = 100 - 36 = 64 N
+T = μ·N = 0,5·46 = 23 N
+a = (Fx - T)/m = (48 - 23)/10 = 2,5 m/s²
+
+# anelkystiras-katevainei | 2 | algebra
+m g - N = m a
+N = m g + m a
+N = m (g + a)
+N = 70 (10 + 2) = 840 N
+
+# aytokinito-kilovat | 3 | sums
+v = 72 km/h = 20 m/s
+P = F*v
+P = 1500*20 = 30000 W = 3 kW
+σε 2 h: E = P*t = 3*2 = 6 kWh
+
+# apodosi-mixanis | 2 | algebra
+η = Wωφ/Wδαπ
+Wδαπ = η·Wωφ
+Wδαπ = 0,8·400 = 320 J
+P = Wδαπ/t = 320/4 = 80 W
+
+# doryforos-r-2R | 4 | algebra
+\frac{G M m}{r^2} = \frac{m \upsilon^2}{r}
+\upsilon^2 = \frac{G M}{r}
+G M = g_0 R^2 \Rightarrow \upsilon^2 = \frac{g_0 R^2}{2R}
+\upsilon^2 = 2 g_0 R
+\upsilon^2 = 2 \cdot 10 \cdot 6,4 \cdot 10^6 = 1,28 \cdot 10^8
+\upsilon = 1,13 \cdot 10^4\ m/s
+
+# ekriksi-energeia | 4 | carried
+v1 = m2·v2/m1 = 1·9/3 = 3 m/s
+K1 = 1/2·3·3^2 = 13,5 J
+K2 = 1/2·1·9^2 = 40,5 J
+Kολ = K1 + K2 = 13,5 + 45 = 58,5 J
+K1/Kολ = 13,5/58,5 = 0,23 = 23%
+
+# elastiki-systima | 4 | algebra
+3 \cdot 4 = 3\upsilon_1' + \upsilon_2'
+4 + \upsilon_1' = \upsilon_2'
+12 = 3\upsilon_1' + 4 + \upsilon_1'
+4\upsilon_1' = 12 + 4 = 16
+\upsilon_1' = 4\ m/s
+\upsilon_2' = 4 + 4 = 8\ m/s
+
+# aat-epitaxynsi | 3 | sums
+ω = 2π/T = 2π/0,4 = 5π rad/s
+υmax = ωA = 5π·0,2 = π m/s
+αmax = ω²A = 25π²·0,2 = 50π² m/s²
+ΣFmax = m·αmax = 0,1·50π² = 5π² N
+
+# lc-revma | 2 | carried
+\omega = \frac{1}{\sqrt{4 \cdot 10^{-2} \cdot 10^{-6}}} = 5 \cdot 10^3\ rad/s
+I = \omega Q = 5 \cdot 10^2 \cdot 10^{-4} = 5 \cdot 10^{-2}\ A
+U = \frac{1}{2} \cdot 4 \cdot 10^{-2} \cdot (5 \cdot 10^{-2})^2
+U = 5 \cdot 10^{-5}\ J
+
+# diathlasi-gyali | 2 | algebra
+n_1 \eta\mu\theta_1 = n_2 \eta\mu\theta_2
+\eta\mu\theta_2 = \frac{n_2 \eta\mu\theta_1}{n_1}
+\eta\mu\theta_2 = \frac{1,5 \cdot 0,4}{1} = 0,6
+\sigma\upsilon\nu\theta_2 = \sqrt{1 - 0,36} = 0,8
+
+# steiner-ravdos | 2 | sums
+Icm = M·L²/12 = 6·2²/12 = 2 kg·m²
+I = Icm + M·d² = 2 + 6·1² = 12 kg·m²
+αγων = Στ/I = 60/12 = 5 rad/s²
+ω = αγων·t = 5·2 = 10 rad/s
+
+# ravdos-katakoryfi | 4 | algebra
+MgL/2 = ½Iω²
+I = ML²/3
+MgL/2 = ML²ω²/6
+ω² = g/(3L)
+ω² = 10/(3·0,3) = 11,1
+ω = 3,33 rad/s
+
+# soma-se-nero | 2 | carried
+V = m/ρ = 2,4/800 = 0,003 m³
+Άνωση: A = ρν·g·V = 1000·10·0,03 = 300 N
+w = m·g = 2,4·10 = 24 N
+F = A - w = 300 - 24 = 276 N
+
+# ixodes-ladi | 3 | sums
+l = 3 mm = 0,003 m
+F = n*A*v/l
+F = 0,2*0,3*4/0,003 = 8 N
+P = F*v = 8*4 = 32 W
+
+# antistasi-syrmatos | 3 | sums
+S = 0,5 mm² = 0,5·10^-6 m²
+R = ρ·L/S
+R = 1,6·10^-8·50/(0,5·10^-6) = 16 Ω
+I = V/R = 8/16 = 0,5 A
+
+# lampa-me-antistasi | 4 | carried
+Iκ = Pκ/Vκ = 40/20 = 2 A
+Rλ = Vκ/Iκ = 20/2 = 10 Ω
+Rολ = Rλ + R = 10 + 5 = 15 Ω
+I = V/Rολ = 30/12 = 2,5 A
+Pλ = I²·Rλ = 2,5²·10 = 62,5 W
+
+# pyknotes-4-12 | 3 | algebra
+1/C = 1/C1 + 1/C2
+1/C = 1/4 + 1/12 = 4/12 = 1/3
+C = 1/3 = 0,33 μF
+Q = C·V = 0,33·12 = 3,96 μC
+
+# pinio-roi | 2 | sums
+B = \mu_0 \frac{N}{l} I
+B = 4\pi \cdot 10^{-7} \cdot \frac{1000}{0,5} \cdot 5 = 4\pi \cdot 10^{-2}\ T
+\Phi = B A = 4\pi \cdot 10^{-2} \cdot 10^{-3} = 4\pi \cdot 10^{-5}\ Wb
+
+# isothermi-ogkos | 2 | algebra
+p_1 V_1 = p_2 V_2
+V_2 = \frac{p_2 V_1}{p_1}
+V_2 = \frac{2 \cdot 3}{6} = 1\ L
+\Delta V = 1 - 3 = -2\ L
+
+# wien-asteri | 3 | sums
+λ1·T1 = λ2·T2
+T2 = λ1·T1/λ2
+T2 = 600·5000/400 = 750 K
+T2/T1 = 750/5000 = 0,15
+
+# xlorio-protonia | 4 | algebra
+Z + N = 35
+N = Z + 1
+2Z + 1 = 35
+2Z = 36
+Z = 18
+N = 18 + 1 = 19
+
+# dialyma-pyknotita | 4 | carried
+mδ = 30 + 120 = 150 g
+V = m/ρ = 150/1,2 = 125 mL = 0,125 L
+n = 30/40 = 0,75 mol
+C = n/V = 0,57/0,125 = 4,56 M
+
+# poto-alkool | 1 | sums
+Vαλκ = 40/100·700 = 28 mL
+m = ρ·V = 0,8·28 = 22,4 g
+n = m/Mr = 22,4/46 = 0,49 mol
+
+# ydrogonanthrakas-typos | 1 | sums
+n_C = \frac{2,4}{12} = 0,3\ mol
+n_H = \frac{0,6}{1} = 0,6\ mol
+\frac{n_H}{n_C} = \frac{0,6}{0,3} = 2
+(CH_2)_\nu: 14\nu = 42
+\nu = \frac{42}{14} = 3
+
+# aeras-kausis | 2 | carried
+V(O2) = 2·30 = 60 L
+V(N2) = 4·V(O2) = 4·30 = 120 L
+Vαέρα = 60 + 120 = 180 L
+
+# so2-se-so3 | 2 | sums
+\Delta H = 2(-396) - 2(-297)
+\Delta H = -792 + 594 = -298\ kJ
+\Delta H' = \frac{-298}{4} = -74,5\ kJ
+
+# methanio-kausi | 4 | carried
+q = m·c·Δθ = 500·4,2·6 = 12600 J
+άρα q = 12,6 kJ
+n = 0,8/16 = 0,05 mol
+ΔH = -16,2/0,05 = -324 kJ/mol
+για 2 mol: 2·324 = 648 kJ
+
+# taxi-x | 4 | sums
+\frac{\upsilon_2}{\upsilon_1} = \frac{0,27}{0,03} = 9
+3^x = 9 \Rightarrow x = 2
+\upsilon = k [A]^2 \Rightarrow k = \frac{\upsilon}{[A]^2}
+k = \frac{0,03}{0,1^2} = 0,3
+\upsilon' = 0,3 \cdot 0,2^2 = 0,012\ M/s
+
+# misi-antidrasi | 2 | algebra
+K_c'^2 = \frac{1}{K_c}
+K_c' = \frac{1}{K_c}
+K_c' = \frac{1}{0,25} = 4
+
+# kp-se-kc | 1 | sums
+RT = 0,082·500 = 4,1
+Kp = Kc·RT
+Kc = Kp/RT = 8,2/4,1 = 2
+
+# sygkentrosi-apo-ka | 2 | algebra
+Ka = x²/C
+C = Ka/x²
+C = 10^-5/(10^-3)² = 10^-5/10^-6 = 10 M
+n = 10·0,1 = 1 mol
+
+# amonia-amonio | 3 | carried
+n(NH_3) = 0,4 \cdot 0,5 = 0,2\ mol
+n(NH_4^+) = 0,1\ mol
+[OH^-] = K_b \frac{n(NH_3)}{n(NH_4^+)} = 10^{-5} \cdot \frac{0,4}{0,1} = 4 \cdot 10^{-5}\ M
+pOH = 5 - 0,6 = 4,4
+pH = 14 - 4,4 = 9,6
+
+# hcl-naoh-perisseia | 4 | sums
+n(HCl) = 0,1·0,3 = 0,03 mol
+n(NaOH) = 0,1·0,2 = 0,02 mol
+περισσεύουν 0,03 - 0,02 = 0,01 mol HCl
+C = 0,01/0,5 = 0,2 M
+pH = -log0,2 = 0,7
+
+# esteras-kc9 | 5 | algebra
+\frac{x^2}{(2-x)^2} = 9
+\frac{x}{2-x} = 3
+x = 6 - 3x
+4x = 6
+x = \frac{4}{6} = 0,67\ mol
+m = 0,67 \cdot 88 = 59\ g
+
+# dixromiko | 2 | sums
+2·n1 = 6·n2
+n2 = 2·n1/6 = 2·0,6/6 = 0,02 mol
+V = n2/C = 0,02/0,1 = 0,2 L = 200 mL
+
+# diegersi-n3 | 3 | carried
+E3 = -13,6/9 = -1,51 eV
+ΔE = E3 - E1 = -1,51 + 13,6 = 12,09 eV
+ΔE = 12,9·1,6·10^-19 = 2,06·10^-18 J
+f = ΔE/h = 2,06·10^-18/(6,63·10^-34) = 3,11·10^15 Hz

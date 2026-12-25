@@ -225,7 +225,9 @@ test('formulas with units, powers of ten and an unknown on the other side', () =
     [['R = V/I', 'R = 12V/3A', 'R = 4Ω'], 'start note ok'],
     [['F = m*a', 'F = 2 kg * 5 m/s^2', 'F = 10 N'], 'start note ok'],
     [['F = m*a', 'F = 2 kg * 5 m/s^2', 'F = 7 N'], 'start note wrong'],
-    [['F = m*a', 'F = 5 m', 'F = 10'], 'start note wrong'],
+    [['F = m*a', 'F = 5 N', 'F = 10 N'], 'start unsure wrong'],
+    // Five times the mass, not five metres.
+    [['F = m*a', 'F = 5 m', 'F = 10'], 'start note unsure'],
     [['V = I*R', '12 V = 3 A * R', 'R = 4 Ω'], 'start note ok'],
     [['V = I*R', '12 = 3*R', 'R = 6'], 'start note wrong'],
     [['I = V/R', 'R = V/I', 'R = 12/3', 'R = 6'], 'start ok note wrong'],
@@ -234,9 +236,12 @@ test('formulas with units, powers of ten and an unknown on the other side', () =
     [['E = h*c/λ', 'E = 6.63*10^-34*3*10^8/(5*10^-7)', 'E = 3.98*10^-18'], 'start note wrong'],
     [['c = n/V', 'c = 0,5/0,25', 'c = 2 M'], 'start note ok'],
     [['R = V/I = 12/3 = 4'], 'start note ok'],
-    // 3 mA is not 3 A: the number is not judged.
-    [['R = V/I', 'R = 12 V / 3 mA', 'R = 4000 Ω'], 'start note unsure'],
-    [['V = I*R', '12 V = 3 mA * R', 'R = 4000'], 'start note unsure'],
+    // 3 mA is not 3 A.
+    [['R = V/I', 'R = 12 V / 3 mA', 'R = 4000 Ω'], 'start note ok'],
+    [['R = V/I', 'R = 12 V / 3 mA', 'R = 4 kΩ'], 'start note ok'],
+    [['R = V/I', 'R = 12 V / 3 mA', 'R = 4 Ω'], 'start note unsure'],
+    [['R = V/I', 'R = 12 V / 3 mA', 'R = 5 kΩ'], 'start note wrong'],
+    [['V = I*R', '12 V = 3 mA * R', 'R = 4000'], 'start note ok'],
     // v² may have become 9 in the head.
     [['K = 1/2*m*v^2', 'K = 0.5*2*9', 'K = 9'], 'start unsure ok'],
   ] as Array<[string[], string]>) assert.equal(of(...text), want, text.join(' | '));

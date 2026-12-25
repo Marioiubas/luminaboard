@@ -85,6 +85,26 @@ The same checker is:
 - an experiment, `/?view=lab&id=solution-check`, with ready mistakes for the class to discuss
 - the judge of handwritten steps in the study area (`server/ai/stepProof.ts`). The AI reads the handwriting; whether a line holds is proved. Without AI, lines that were not checked are said to be unchecked. Before this, the app said "Your algebra looks solid" without looking.
 
+### Physics and chemistry
+
+A solution with formulas is not a chain: a line may come from any line above it, or be a new formula, or numbers put in. `shared/math/ledger.ts` reads those.
+
+- **Wrong** is said only with evidence: sums that do not agree, a formula with the same letters that does not follow, another value for the same letter.
+- **Asked about**: a value carried over that is not the one found above, a sign that turned, a positive root kept. These can be right for a reason the student knows.
+- **Not certain**: a new formula, or numbers put in with sums done in the head.
+- A difference of a thousand is forgiven only when a unit explains it.
+
+It does not check that a new formula suits the exercise, nor the unit itself (kg·m·s for kg·m/s).
+
+`tests/fixtures/solutions.txt` holds 270 right solutions and `tests/fixtures/mistakes.txt` 100 with one mistake each. All were written with AI and no teacher has read them. Two batches were written by a helper that had not seen the checker, and were measured before anything was adjusted to them:
+
+| Batch | Right solutions with a false "wrong" | Mistakes called wrong | Mistakes asked about |
+|---|---|---|---|
+| First, 90 right and 60 wrong | 7 | 39 | 0 |
+| Second, 50 right and 40 wrong | 1 | 25 | 6 |
+
+After the fixes no right solution of the two batches has a false "wrong", and 90 of the 100 mistakes are found or asked about on their line. Real students' solutions have not been measured.
+
 ## Which sections cost marks
 
 `shared/exam/advice.ts` looks at the student's last papers.
