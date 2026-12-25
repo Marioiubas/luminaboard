@@ -53,6 +53,7 @@ const SCRIPTS = {
   'board-tools': { seconds: 30 },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },
+  'busy-server': { seconds: 12 },
   'live-notes': { seconds: 19 },
   'voice-en': { seconds: 12 },
   'voice-el': { seconds: 21 },

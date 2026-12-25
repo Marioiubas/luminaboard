@@ -19,6 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { said } from '../utils/said';
 
 interface StudyAssessmentRunnerModalProps {
   isOpen: boolean;
@@ -117,7 +118,7 @@ export const StudyAssessmentRunnerModal: React.FC<StudyAssessmentRunnerModalProp
       });
       onGraded(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Unable to grade submission.'));
+      setError(said(err, t('Unable to grade submission.')));
     } finally {
       setSubmitting(false);
     }

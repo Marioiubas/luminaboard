@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { fetchSystemReadiness } from '../utils/authApi';
 import { t, tx } from '../i18n';
+import { said } from '../utils/said';
 
 interface SystemReadinessModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
       const data = await fetchSystemReadiness();
       setStatus(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Could not fetch server readiness.'));
+      setError(said(err, t('Could not fetch server readiness.')));
     } finally {
       setLoading(false);
     }

@@ -6,6 +6,7 @@ import {
   StudyMasteryStats,
   StudySpaceSummary,
 } from '@shared/types';
+import { notOk, said } from '../utils/said';
 import { StudyBoardCreationWizard } from './StudyBoardCreationWizard';
 import {
   ArrowRight,
@@ -60,15 +61,19 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
   const [searchQuery, setSearchQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       const [spRes, rmRes, crRes] = await Promise.all([
         fetch('/api/study-spaces'),
         fetch('/api/rooms'),
         fetch('/api/courses'),
       ]);
+      // An empty list would look as if the student's boards were gone.
+      if (!spRes.ok) setError(notOk(spRes.status, t('Your study boards could not be loaded. Try again.')));
       if (spRes.ok) {
         const d = await spRes.json();
         setSpaces(d.studySpaces || []);
@@ -82,6 +87,8 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
         const d = await crRes.json();
         setCourses(d.courses || []);
       }
+    } catch (err) {
+      setError(said(err, t('Your study boards could not be loaded. Try again.')));
     } finally {
       setLoading(false);
     }
@@ -106,7 +113,13 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
   }, [spaces, searchQuery, subjectFilter]);
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/study-spaces/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const failed = t('This was not deleted. Try again.');
+    try {
+      const res = await fetch(`/api/study-spaces/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!res.ok && res.status !== 404) return setError(notOk(res.status, failed));
+    } catch (err) {
+      return setError(said(err, failed));
+    }
     setConfirmDeleteId(null);
     await loadData();
   };
@@ -262,6 +275,13 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 {subj}
               </button>
             ))}
+          </div>
+        )}
+
+        {error && (
+          <div role="alert" data-testid="hub-error" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+            <span>{error}</span>
+            <button type="button" onClick={() => void loadData()} className="h-7 rounded-lg border border-rose-300 bg-white px-2.5 font-semibold hover:bg-rose-100">{t('Try again')}</button>
           </div>
         )}
 

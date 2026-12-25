@@ -3,6 +3,7 @@ import { AuthUser, UserRole } from '@shared/types';
 import { GraduationCap, Loader2, Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 import { loginAccount, registerAccount } from '../utils/authApi';
 import { t } from '../i18n';
+import { said } from '../utils/said';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClose();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('Authentication failed.'));
+      setError(said(err, t('Authentication failed.')));
     } finally {
       setSubmitting(false);
     }

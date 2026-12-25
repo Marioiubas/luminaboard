@@ -20,6 +20,7 @@ import {
   paperForGroup,
 } from '../utils/stickyClusterLayout';
 import { t, tn, tx } from '../i18n';
+import { said } from '../utils/said';
 
 export interface ClusterApplyHere {
   pageId: string;
@@ -141,7 +142,7 @@ export const StickyClusterPanel: React.FC<StickyClusterPanelProps> = ({
       setStage('preview');
     } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : t('Could not group the notes.'));
+      setError(said(err, t('Could not group the notes.')));
       setStage('setup');
     } finally {
       abortRef.current = null;

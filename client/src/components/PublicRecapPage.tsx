@@ -18,6 +18,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { t as tr, tx } from '../i18n';
+import { notOk, said } from '../utils/said';
 
 interface PublicRecapPageProps {
   recapId: string;
@@ -41,14 +42,14 @@ export const PublicRecapPage: React.FC<PublicRecapPageProps> = ({
   useEffect(() => {
     fetch(`/api/recaps/${encodeURIComponent(recapId)}${shareToken ? `?s=${encodeURIComponent(shareToken)}` : ''}`)
       .then(async (res) => {
-        if (!res.ok) throw new Error(tr('Session recap not found.'));
+        if (!res.ok) throw new Error(notOk(res.status, tr('Session recap not found.')));
         return res.json();
       })
       .then((data) => {
         setRecap(data.recap);
         setHomework(data.homework || null);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : tr('Unable to load recap.')));
+      .catch((err) => setError(said(err, tr('Unable to load recap.'))));
   }, [recapId, shareToken]);
 
   useEffect(() => {

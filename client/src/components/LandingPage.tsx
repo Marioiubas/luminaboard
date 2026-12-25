@@ -16,6 +16,7 @@ import {
 } from '@shared/types';
 import { getTeacherToken, loadAISettings, saveAISettings, setTeacherToken } from '../utils/aiSettingsStorage';
 import { fetchAuthStatus, logoutAccount } from '../utils/authApi';
+import { notOk, passing } from '../utils/said';
 import { ImportedSlidePayload } from '../utils/pdfImporter';
 import { AISettingsModal } from './AISettingsModal';
 import { ArchiveSessionsSection } from './ArchiveSessionsSection';
@@ -695,7 +696,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         return;
       }
 
-      setJoinError(tr('Classroom or Course “{code}” not found. Check your 6-character code.', { code: cleaned }));
+      // Only when both were looked for: a busy server has not said that the code is wrong.
+      setJoinError(notOk(passing(res.status) ? res.status : courseRes.status, tr('Classroom or Course “{code}” not found. Check your 6-character code.', { code: cleaned })));
       setJoining(false);
     } catch {
       setJoinError(tr('Could not reach classroom server.'));

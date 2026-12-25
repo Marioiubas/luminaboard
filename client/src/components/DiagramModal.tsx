@@ -5,6 +5,7 @@ import type { DiagramElement, DiagramLayout, DiagramSpec, DiagramStyle } from '@
 import { layoutDiagram } from '@shared/diagram/layout';
 import { DIAGRAM_PRESETS } from '@shared/diagram/presets';
 import { drawBoardElement, preloadMathImages } from '../utils/canvasRenderer';
+import { said } from '../utils/said';
 
 export interface DiagramDraft {
   spec: DiagramSpec;
@@ -137,7 +138,7 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
         setNote(data.reply || t('Couldn’t draw the diagram.'));
       }
     } catch (e) {
-      setNote(e instanceof Error ? e.message : t('Couldn’t draw the diagram.'));
+      setNote(said(e, t('Couldn’t draw the diagram.')));
     } finally {
       setBusy(false);
     }

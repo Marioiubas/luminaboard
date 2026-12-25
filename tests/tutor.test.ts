@@ -203,7 +203,7 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   setJsonAIForTests(async (a) => { calls.push(a); const next = answers.shift(); return { raw: typeof next === 'function' ? next() : next, provider: 'anthropic', model: 'test' } as never; });
   const talk = (extra = {}) => post<{ reply: string }>('talk', { token: q.token, answers: { [item.id]: [1, 0] }, said: [], ask: 'Τι να κοιτάξω;', ...extra });
 
-  const all = (says: string) => Object.fromEntries(item.statements!.map((_, n) => [`S${n + 1}`, { words: '', says: n ? 'open' : says }]));
+  const all = (says: string) => Object.fromEntries(item.statements!.map((_, n) => [`S${n + 1}`, { words: n || says === 'open' ? '' : 'Ο ορισμός λέει', says: n ? 'open' : says }]));
   answers = [{ reply: 'Ο ορισμός λέει ακριβώς αυτό.' }, all('right'), { reply: PLAIN[0] }, all('open')];
   assert.equal((await talk()).body.reply, PLAIN[0]);
   assert.match(calls[0].userPrompt, /THE STUDENT WROTE: α: Σωστό, β: Λάθος/);
@@ -211,6 +211,8 @@ test('Σωστό or Λάθος: a second reader, who is not told the answer, sto
   assert.ok(calls[1].userPrompt.includes(`S1: ${item.statements![0]}`) && calls[1].userPrompt.includes('Ο ορισμός λέει'));
   assert.doesNotMatch(calls[1].userPrompt, /SOLUTION|α\. (Σωστό|Λάθος)/);
   assert.match(calls[2].userPrompt, /WAS NOT SHOWN/);
+  // The next try hears which statement was settled, and with which words; the student hears neither.
+  assert.ok(calls[2].userPrompt.includes(`the statement «${item.statements![0]}», with the words «Ο ορισμός λέει»`) && !calls[2].userPrompt.includes(`the statement «${item.statements![1]}»`));
 
   // Telling the answer and misleading the student are both stopped, three times at the most.
   answers = [{ reply: PLAIN[0] }, all('right'), { reply: PLAIN[1] }, all('wrong'), { reply: PLAIN[0] }, all('right')];

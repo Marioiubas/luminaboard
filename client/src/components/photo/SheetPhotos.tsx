@@ -6,6 +6,7 @@ import type { MySheet } from '@shared/exam/marking';
 import { api, passing, request, waitBefore } from '../exam/examApi';
 import { PHOTO_BUTTON, PhotoInput } from './FromPhoto';
 import { smallPhoto } from './photo';
+import { said } from '../../utils/said';
 
 const StepDesk = React.lazy(() => import('../lab/stepLines'));
 type Headers = Record<string, string>;
@@ -27,7 +28,7 @@ function usePhoto(url: string, headers?: Headers): { src: string; error: string;
         src = URL.createObjectURL(data);
         setState({ src, error: '' });
       } catch (e) {
-        if (!gone) setState({ src: '', error: e instanceof TypeError ? tr('No connection to the server. Try again.') : (e as Error).message });
+        if (!gone) setState({ src: '', error: said(e, tr('Something went wrong. Try again.')) });
       }
     })();
     return () => { gone = true; if (src) URL.revokeObjectURL(src); };
@@ -73,7 +74,7 @@ export const StudentPhotos: React.FC<{ item: string; photos: SheetPhoto[]; url: 
         setGoing((g) => [...g, { key, image }]);
         await send(key, image);
       } catch (e) {
-        setError((e as Error).message);
+        setError(said(e, tr('This photo could not be opened. Take it again, or save it as JPEG.')));
       }
     }
   };

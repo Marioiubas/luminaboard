@@ -1,6 +1,6 @@
 import { extractJsonObject, stripDataUrlPrefix } from './jsonHelper';
 import { combineSignals } from './abortScope';
-import { AIKeyRejectedError, AIProviderError, refused } from './errors';
+import { AIKeyRejectedError, AIProviderError, askProvider, refused } from './errors';
 
 export { AIKeyRejectedError };
 
@@ -99,7 +99,12 @@ export async function generateWithAnthropic(params: {
   }
   content.push({ type: 'text', text: userPrompt });
 
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+  const response = await askProvider<{
+    error?: { message?: string };
+    content?: Array<{ type: string; text?: string }>;
+    stop_reason?: string;
+    usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+  }>('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -122,12 +127,7 @@ export async function generateWithAnthropic(params: {
   });
 
   answered(apiKey, response.status);
-  const data = (await response.json()) as {
-    error?: { message?: string };
-    content?: Array<{ type: string; text?: string }>;
-    stop_reason?: string;
-    usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
-  };
+  const { data } = response;
   if (data.usage) {
     const read = data.usage.cache_read_input_tokens || 0;
     anthropicCacheStats.calls += 1;

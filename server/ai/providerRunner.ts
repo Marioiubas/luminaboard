@@ -5,6 +5,7 @@ import { AIBudgetExceededError, chargeAICall, currentAIContext, unitsForCall } f
 import { memoryBlockFor } from '../schoolMemory';
 import { languageInstruction, withCorePrompt } from '../prompts';
 import { combineSignals, currentAbortSignal } from './abortScope';
+import { passing } from './errors';
 import { GarbledReplyError } from './jsonHelper';
 import { lessonInstruction } from './lessonPrompt';
 
@@ -59,16 +60,20 @@ export async function runConfiguredJsonAI(params: {
   const memory = params.memory === false || mode === 'demo' ? '' : memoryBlockFor(currentAIContext(), params.userPrompt);
   const systemPrompt = withCorePrompt(params.systemPrompt) + memory + languageInstruction(currentAIContext()?.language) + lessonInstruction(currentAIContext()?.lesson);
 
-  // A garbled reply is asked for once more, inside the same time limit.
+  // A garbled reply, a lost connection or passing trouble of the provider: asked once more, inside the same
+  // time limit. Not after a long wait, which would be doubled, nor when the other provider can answer instead.
   const startedAt = Date.now();
-  const once = async (call: (signal: AbortSignal | undefined) => Promise<Record<string, unknown>>) => {
+  const once = async (call: (signal: AbortSignal | undefined) => Promise<Record<string, unknown>>, otherReady = false) => {
     try {
       return await call(combineSignals(cancel, params.timeoutMs));
     } catch (err) {
-      const left = params.timeoutMs ? params.timeoutMs - (Date.now() - startedAt) : undefined;
-      if (!(err instanceof GarbledReplyError) || cancel?.aborted || (left !== undefined && left < 800)) throw err;
+      const again = passing(err) && !otherReady, spent = Date.now() - startedAt, pause = again ? 400 : 0;
+      const left = params.timeoutMs ? params.timeoutMs - spent - pause : undefined;
+      if (!(err instanceof GarbledReplyError || (again && spent < 20_000)) || cancel?.aborted || (left !== undefined && left < 800)) throw err;
       // The shape only, never the text: enough to teach extractJsonObject the slip.
-      console.warn(`[ai] garbled reply, asking once more. ${err.message}`);
+      console.warn(`[ai] ${again ? 'no answer' : 'garbled reply'}, asking once more. ${(err as Error).message}`);
+      if (pause) await new Promise((go) => setTimeout(go, pause));
+      if (cancel?.aborted) throw cancel.reason;
       return await call(combineSignals(cancel, left));
     }
   };
@@ -92,7 +97,7 @@ export async function runConfiguredJsonAI(params: {
       imageBase64: params.imageBase64,
       maxOutputTokens: maxTokens,
       signal,
-    }));
+    }), mode === 'auto' && Boolean(anthropicKey));
     return { raw, providerUsed: `Google Gemini (${geminiModel})` };
   };
 
