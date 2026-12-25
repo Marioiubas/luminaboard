@@ -389,9 +389,10 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
     });
     const lost = came as { line: number; at: number } | null;
     if (lost && last && differ(origin, prev).extra !== null && out.first === null) {
-      out.first = lost.line;
       const shows = lines.map((l) => { const q = tools.said(l.text); return Boolean(q && (q === 'none' || q.any.length)); }).lastIndexOf(true);
-      Object.assign(lines[Math.max(lost.at, shows)], wrong(`Κάποια από αυτές τις τιμές δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${lost.line}.`, `One of these values does not satisfy the original and must be rejected. It came in at line ${lost.line}.`));
+      const end = Math.max(lost.at, shows);
+      out.first = lines[end].line;
+      Object.assign(lines[end], wrong(`Κάποια από αυτές τις τιμές δεν επαληθεύει την αρχική και πρέπει να απορριφθεί. Μπήκε στη γραμμή ${lost.line}.`, `One of these values does not satisfy the original and must be rejected. It came in at line ${lost.line}.`));
     }
     return finish(last);
   }
@@ -416,7 +417,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         const n = s ? attempt(() => parseMath(s.split('=')[0])) : null;
         if (n && !tools.prose(s) && [...variablesIn(n)].every((v) => v === 'x')) {
           // x³ + αx² + βx − 6 is not x³ and something else.
-          if (/^\s*[-+*/·^]/.test(bits.slice(k).join(''))) return false;
+          if (/^\s*[-−–+*/·×⋅^(]/.test(bits.slice(k).join(''))) return false;
           src.set(m[1], [n]); return true;
         }
       }

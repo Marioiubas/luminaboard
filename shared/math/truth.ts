@@ -35,7 +35,7 @@ export const write = (n: Node): string => {
 };
 
 /** Zeros of h, also those it only touches, and those at the end of its domain; `ends`: where it stops being defined or jumps. */
-function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends: number[]; runs: boolean } {
+export function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends: number[]; runs: boolean } {
   const at: number[] = [], zeros: number[] = [], ends: number[] = [];
   // Zero along a whole stretch (an identity, |x| = x): only the ends of the stretch are kept.
   let runs = false;
@@ -74,7 +74,7 @@ function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]; ends:
 }
 
 /** What may not be 0 in n: its denominators, and the cosine of a tangent. (x² − 1)/(x − 1) has a value near 1 and none at 1, so no sampling sees it. */
-function below(n: Node, out: Node[] = []): Node[] {
+export function below(n: Node, out: Node[] = []): Node[] {
   if (n.k === 'neg' || n.k === 'fn') below(n.a, out);
   if (n.k === 'bin') { below(n.a, out); below(n.b, out); }
   const no = n.k === 'bin' && n.op === '/' ? n.b : n.k === 'bin' && n.op === '^' && plainNumber(n.b) && numberOf(n.b, 0) < 0 ? n.a
