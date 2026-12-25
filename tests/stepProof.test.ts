@@ -30,3 +30,9 @@ test('without AI nothing unchecked is called right', () => {
   assert.equal(gradeWithoutAI(['2x=4', 'x=8'], 'el').firstDivergenceStep, 2);
   assert.equal(gradeWithoutAI([], 'el').overallStatus, 'incomplete');
 });
+
+test('a formula with its numbers in is not blamed for the slip after it', () => {
+  const r = withProof(ai([['R = V / I', 'correct'], ['R = 12 / 3', 'correct'], ['R = 6 Ω', 'error']]), 'el');
+  assert.deepEqual(r.steps.map((s) => s.status), ['correct', 'correct', 'error']);
+  assert.equal(r.firstDivergenceStep, 3);
+});

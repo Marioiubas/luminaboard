@@ -197,3 +197,52 @@ test('what cannot be judged is never called wrong', () => {
 test('English', () => {
   assert.match(at('3x+5=11\n3x=11+5', 'en').lines[1].slip!, /changes side/);
 });
+
+/** The whole solution: the formula, the numbers in it, the result. */
+const PHYSICS: Array<(a: number, b: number, c: number) => [string, string, number]> = [
+  (a, b) => ['R = V / I', `R = ${a} / ${b}`, a / b],
+  (a, b) => ['F = m*a', `F = ${a}*${b}`, a * b],
+  (a, b) => ['K = 1/2*m*v^2', `K = 1/2*${a}*${b}^2`, a * b * b / 2],
+  (a, b, c) => ['v = v0 + a*t', `v = ${a} + ${b}*${c}`, a + b * c],
+  (a, b, c) => ['T1 = T2*V1/V2', `T1 = ${a}*${b}/${c}`, a * b / c],
+  (a, b) => ['T = 2*π*√(m/k)', `T = 2*π*√(${a}/${b})`, 2 * Math.PI * Math.sqrt(a / b)],
+  (a, b) => ['R = \\frac{V}{I}', `R = \\frac{${a}\\,\\text{V}}{${b}\\,\\text{A}}`, a / b],
+];
+test('numbers in the place of letters are no mistake, and the sum after them is checked', () => {
+  state = 11;
+  for (let i = 0; i < 280; i++) {
+    const [formula, put, v] = PHYSICS[i % PHYSICS.length](rand(2, 40), rand(2, 9), rand(2, 9));
+    const result = (x: number) => `${formula.split('=')[0]}= ${Number.isInteger(x) ? x : x.toFixed(3)}`;
+    const good = at([formula, put, result(v)].join('\n'));
+    assert.deepEqual(good.lines.map((l) => l.status), ['start', 'note', 'ok'], `${put} → ${result(v)}: ${JSON.stringify(good.lines.at(-1))}`);
+    assert.equal(at([formula, put, result(v + nz(1, 4))].join('\n')).first, 3, `${put} → ${result(v)} and more`);
+  }
+});
+
+test('formulas with units, powers of ten and an unknown on the other side', () => {
+  const of = (...lines: string[]) => at(lines.join('\n')).lines.map((l) => l.status).join(' ');
+  for (const [text, want] of [
+    [['R = V/I', 'R = 12V/3A', 'R = 4Ω'], 'start note ok'],
+    [['F = m*a', 'F = 2 kg * 5 m/s^2', 'F = 10 N'], 'start note ok'],
+    [['F = m*a', 'F = 2 kg * 5 m/s^2', 'F = 7 N'], 'start note wrong'],
+    [['F = m*a', 'F = 5 m', 'F = 10'], 'start note wrong'],
+    [['V = I*R', '12 V = 3 A * R', 'R = 4 Ω'], 'start note ok'],
+    [['V = I*R', '12 = 3*R', 'R = 6'], 'start note wrong'],
+    [['I = V/R', 'R = V/I', 'R = 12/3', 'R = 6'], 'start ok note wrong'],
+    [['v^2 = 2*g*h', 'v^2 = 2*10*5', 'v^2 = 100', 'v = 10'], 'start note ok care'],
+    [['E = h*c/λ', 'E = 6.63*10^-34*3*10^8/(5*10^-7)', 'E = 3.98*10^-19'], 'start note ok'],
+    [['E = h*c/λ', 'E = 6.63*10^-34*3*10^8/(5*10^-7)', 'E = 3.98*10^-18'], 'start note wrong'],
+    [['c = n/V', 'c = 0,5/0,25', 'c = 2 M'], 'start note ok'],
+    [['R = V/I = 12/3 = 4'], 'start note ok'],
+    // 3 mA is not 3 A: the number is not judged.
+    [['R = V/I', 'R = 12 V / 3 mA', 'R = 4000 Ω'], 'start note unsure'],
+    [['V = I*R', '12 V = 3 mA * R', 'R = 4000'], 'start note unsure'],
+    // v² may have become 9 in the head.
+    [['K = 1/2*m*v^2', 'K = 0.5*2*9', 'K = 9'], 'start unsure ok'],
+  ] as Array<[string[], string]>) assert.equal(of(...text), want, text.join(' | '));
+});
+
+test('mistakes in algebra with letters are still mistakes', () => {
+  for (const text of ['A = (a+b)^2\nA = a^2 + b^2', 'A = (a^2-b^2)/(a-b)\nA = a - b', 'A = a*(b+c) - a*b - a*c\nA = 1', 'A = (x+1)^2 - x^2 - 2*x\nA = 2', 'V = I*R\nI = V*R', 'V = I*R\nR = I/V'])
+    assert.equal(at(text).first, 2, text);
+});
