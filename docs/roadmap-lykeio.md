@@ -140,7 +140,29 @@ Measured on three sets the code had not seen, each before anything was fixed for
 | 3 | 5 → 10 of 20 | 4 → 1 of 60 |
 
 What they showed was fixed, and all of them are now tests (`tests/fixtures/theorem-solutions.json`, 661 solutions), so they can no longer measure anything. They were written by an AI: real students' solutions are
-still needed (48). Not built: conditions on a parameter (λ ≠ 2 forgotten), signs that depend on a parameter, vector proofs, induction.
+still needed (48).
+
+**49, third part (built).** `shared/math/params.ts` reads exercises with a parameter (α, λ, κ …). It works out what the question asks for (how many roots, for every x, a limit, a tangent, an extremum, continuity …) and
+compares each line with that, for many values of the parameter and exactly where a condition changes. It finds a forgotten case (λ = 2 makes the coefficient of $x^2$ zero), a value that is lost or does not belong, a condition
+that is not equivalent, and a wrong derivative or discriminant with a parameter in it.
+
+It can say «wrong» about a sentence only when it knows every word in it and in the question. With an unknown word it says «look again» or nothing. Too much work also means nothing is said; the work is counted, so a busy computer
+does not change the verdict.
+
+Measured on five sets of solutions with a parameter, each before anything was fixed for it (old checker → new):
+
+| Set | Mistakes caught on their line | Right solutions called wrong |
+|---|---|---|
+| 4 | 1 → 14 of 30 | 1 → 3 of 50 |
+| 5 | 1 → 12 of 30 | 3 → 8 of 50 |
+| 6 | 1 → 11 of 25 | 5 → 13 of 75 |
+| 7 | 2 → 7 of 30 | 3 → 6 of 90 |
+| 8 | 2 → 9 of 30 | 5 → 4 of 120 |
+
+After sets 4 to 7 it was held back, because it called more right solutions wrong than the old one. The rule about unknown words came after set 7, and set 8 is the first where it did not. So on new exercises expect about one mistake in three
+to be caught on its line, about one right solution in thirty to be called wrong, and more than half of the lines to stay unjudged (480 of 834 in set 8). All five sets are now tests (`tests/fixtures/parameter-solutions.json`, 530 solutions).
+
+Not built: vector proofs, induction, unknown contact points, areas with a parameter.
 
 ## Needs a person
 
