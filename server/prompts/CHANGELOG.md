@@ -58,3 +58,4 @@ To change a prompt:
 | `realtime@2026-12-22.2` | The same for the spoken conversation: "delete it" is one item, not the board. |
 | `simulation@2026-12-22.1` | New (Phase 27): writes a simulation as data (sliders, rates, results, drawings, laws), never as code. The app checks units, numbers and laws; a refused answer goes back once with the list of mistakes. |
 | `simulation@2026-12-22.2` | First live check: 4 of 9 simulations multiplied or divided by 100 for a % or cm quantity that is already in base units (a satellite at 1 % of its speed). Says so with examples, and the app now refuses such formulas. Also: show the whole phenomenon, in a unit of time that suits it. |
+| `solve@2026-12-25.1`, `exercise@2026-12-25.1`, `hint@2026-12-25.1`, `summary@2026-12-25.1` | The replies are now held to a fixed form, so "reply" is always there: empty, or the question back. |

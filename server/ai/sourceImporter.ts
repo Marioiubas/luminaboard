@@ -7,6 +7,8 @@ import {
   ImportedSource,
   QuizArtifact,
 } from '../../shared/types';
+import { choiceForm, fields, list, text } from './jsonSchema';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { readChoices, readPrompt } from './quizItems';
 import { assertPublicUrlShape, safeFetchText } from '../safeFetch';
@@ -262,6 +264,14 @@ function slidePlanToBoardPage(plan: SlidePlan, background: BoardBackground = 'co
   };
 }
 
+const FORM = fields({
+  summary: text(),
+  keyConcepts: list(text()),
+  formulas: list(text()),
+  slides: list(fields({ title: text(), bullets: list(text()), latexFormula: text(), discussionPrompt: text() })),
+  quizQuestions: list(choiceForm(['mcq', 'tf'])),
+});
+
 export async function buildSmartLessonFromSource(params: {
   kind: 'pdf' | 'url' | 'excerpt';
   title: string;
@@ -298,7 +308,7 @@ Return ONLY valid JSON:
     {
       "title": "short slide title",
       "bullets": ["concise classroom teaching point 1", "point 2", "point 3"],
-      "latexFormula": "optional pure KaTeX LaTeX expression without $ signs",
+      "latexFormula": "pure KaTeX LaTeX expression without $ signs, or empty",
       "discussionPrompt": "thought-provoking question for the class"
     }
   ],
@@ -354,8 +364,10 @@ Return ONLY valid JSON:
       systemPrompt,
       userPrompt,
       maxTokens: 3200,
+      schema: FORM,
     });
 
+    if (!aiOut) demoOr('make slides from this', () => null);
     if (aiOut) {
       const r = aiOut.raw;
       providerUsed = aiOut.providerUsed;
@@ -398,8 +410,9 @@ Return ONLY valid JSON:
         if (read.length) quizQuestions = read;
       }
     }
-  } catch {
-    // Fallback cleanly to deterministic Smart Source Analyzer
+  } catch (err) {
+    // Ready-made slides and questions: development and demo classrooms only.
+    demoOr('make slides from this', () => null, err);
   }
 
   const source: ImportedSource = {

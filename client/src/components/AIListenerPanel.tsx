@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { t, tx } from '../i18n';
+import { notOk, said } from '../utils/said';
 
 interface AIListenerPanelProps {
   role: UserRole;
@@ -143,10 +144,12 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
   const [simText, setSimText] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [micStatus, setMicStatus] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [showSimulator, setShowSimulator] = useState(false);
   const lastAnalyzedLenRef = useRef(0);
 
-  const runAnalysis = async () => {
+  /** By itself every few sentences, when a failure is no news: the next one will do. When asked for, the teacher is told. */
+  const runAnalysis = async (asked = false) => {
     if (role !== 'teacher' || analyzing) return;
     setAnalyzing(true);
     try {
@@ -162,12 +165,12 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
           anthropicModel: aiSettings?.anthropicModel,
         }),
       });
-      const data = (await res.json()) as { intelligence?: ClassroomIntelligence };
-      if (res.ok && data.intelligence) {
-        onUpdateIntelligence?.(data.intelligence);
-      }
-    } catch {
-      // ignore transient network errors
+      const data = (await res.json().catch(() => ({}))) as { intelligence?: ClassroomIntelligence; error?: string };
+      if (!res.ok || !data.intelligence) throw new Error(data.error || notOk(res.status, t('Lumina couldn’t look at how the class is doing. Try again.')));
+      onUpdateIntelligence?.(data.intelligence);
+      setFailure(null);
+    } catch (err) {
+      if (asked) setFailure(said(err, t('Lumina couldn’t look at how the class is doing. Try again.')));
     } finally {
       setAnalyzing(false);
     }
@@ -348,7 +351,7 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
           <button
             type="button"
             disabled={analyzing}
-            onClick={runAnalysis}
+            onClick={() => void runAnalysis(true)}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
           >
             {analyzing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
@@ -356,6 +359,11 @@ export const AIListenerPanel: React.FC<AIListenerPanelProps> = ({
           </button>
         </div>
 
+        {failure && (
+          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs text-rose-800 leading-relaxed">
+            {failure}
+          </p>
+        )}
         {micStatus && (
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-600 leading-relaxed">
             {micStatus}

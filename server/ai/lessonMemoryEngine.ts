@@ -1,3 +1,4 @@
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LESSON_MEMORY_PROMPT } from '../prompts/memory';
 import { parseLearnedLesson, type LearnedLesson, type LessonDigest } from '../schoolMemory';
@@ -23,6 +24,7 @@ export async function learnFromLesson(
     systemPrompt: LESSON_MEMORY_PROMPT,
     userPrompt,
     maxTokens: 700,
+    schema: fields({ summary: text(), terms: list(text()), misconceptions: list(text()) }),
     fast: true,
     timeoutMs: 25_000,
     memory: false, // summarise this lesson on its own terms

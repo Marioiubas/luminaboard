@@ -8,6 +8,7 @@ import {
   CopilotResponse,
   CopilotSlidePlan,
 } from '../../shared/types';
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export const COPILOT_MODES: CopilotMode[] = [
@@ -54,6 +55,13 @@ function stripMathDelimiters(latex: string): string {
     .trim();
 }
 
+const FORM = fields({
+  title: text(),
+  blocks: list(fields({ type: text(['heading', 'text', 'bullet', 'step', 'math', 'question']), content: text() })),
+  slides: list(fields({ title: text(), bullets: list(text()), formula: text() })),
+  followUps: list(text()),
+});
+
 function buildSystemPrompt(req: CopilotRequest): string {
   const audience =
     req.audience === 'student'
@@ -65,7 +73,7 @@ Return ONLY one JSON object, no markdown fences, matching:
 {
   "title": "short title (max 60 characters)",
   "blocks": [{ "type": "heading" | "text" | "bullet" | "step" | "math" | "question", "content": "string" }],
-  "slides": [{ "title": "string", "bullets": ["string"], "formula": "optional LaTeX" }],
+  "slides": [{ "title": "string", "bullets": ["string"], "formula": "LaTeX, or empty" }],
   "followUps": ["3 short follow-up requests the user might ask next"]
 }
 Rules:
@@ -802,6 +810,7 @@ export async function runTeachingCopilot(req: CopilotRequest): Promise<CopilotRe
     userPrompt: buildUserPrompt(req),
     imageBase64: req.imageBase64,
     maxTokens: req.mode === 'outline' ? 3072 : 2048,
+    schema: FORM,
   });
 
   if (!aiOut) {

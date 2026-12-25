@@ -1796,10 +1796,12 @@ app.post('/api/ai/translate', aiRateLimiter, async (req, res) => {
       res.status(404).json({ error: 'Classroom not found.' });
       return;
     }
-    const language: SupportedLanguage = body.language || 'en';
+    const original = room.language ?? 'en';
+    const language: SupportedLanguage = body.language && Object.hasOwn(LANGUAGE_LABELS, body.language) ? body.language : original;
     const intelligence = await translateClassroomIntelligence({
       intelligence: room.intelligence,
       language,
+      original,
       provider: body.provider,
       geminiKey: body.geminiKey,
       geminiModel: body.geminiModel,

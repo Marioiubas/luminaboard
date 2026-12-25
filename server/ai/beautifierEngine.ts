@@ -1,5 +1,6 @@
 import { AIProviderMode } from '../../shared/types';
 import { AIUnavailableError, demoOr } from '../aiContext';
+import { fields, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export interface BeautifyResult {
@@ -93,6 +94,7 @@ Return ONLY valid JSON:
       userPrompt,
       imageBase64: params.imageBase64,
       maxTokens: 1024,
+      schema: fields({ latex: text(), label: text() }),
     });
 
     if (!aiOut) {

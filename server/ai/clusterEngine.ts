@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import { ClusterGroup, ClusterNote, ClusterRequest, ClusterResponse } from '../../shared/types';
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 const MAX_GROUPS = 8;
 const OTHER_LABEL = 'Other ideas';
+
+const FORM = fields({ groups: list(fields({ label: text(), summary: text(), noteIds: list(text()) })), insight: text() });
 
 function makeId(): string {
   return `clu-${crypto.randomUUID().slice(0, 8)}`;
@@ -302,6 +305,7 @@ export async function clusterStickyNotes(req: ClusterRequest): Promise<ClusterRe
     systemPrompt: buildSystemPrompt(req),
     userPrompt: buildUserPrompt(req),
     maxTokens: 2048,
+    schema: FORM,
   });
 
   if (!aiOut) {

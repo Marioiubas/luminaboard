@@ -30,6 +30,8 @@ import {
   TutorMessage,
 } from '../../shared/types';
 import { generateAIArtifact } from './aiService';
+import { RUBRIC_FORM, fields, list, text, whole } from './jsonSchema';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 function makeId(prefix: string): string {
@@ -484,6 +486,19 @@ function buildGroundedDemoQuestions(params: {
   return questions.slice(0, cfg.count);
 }
 
+const TEST_FORM = fields({
+  title: text(),
+  questions: list(fields({ id: text(), topic: text(), type: text(['mcq', 'tf', 'short']), prompt: text(), options: list(text()), correctIndex: whole, sampleAnswer: text(), answer: text(), rubric: RUBRIC_FORM, explanation: text(), hint: text(), points: whole })),
+});
+const STEPS_FORM = fields({
+  summary: text(),
+  firstDivergenceStep: whole,
+  overallStatus: text(['correct', 'needs_fix', 'incomplete']),
+  steps: list(fields({ stepNumber: whole, studentWork: text(), status: text(['correct', 'warning', 'error']), feedback: text(), hint: text() })),
+  nextHint: text(),
+  detectedGapTopic: text(),
+});
+
 export async function generateStudyAssessment(params: {
   space: StudySpace;
   mode: AssessmentMode;
@@ -522,11 +537,11 @@ Return ONLY valid JSON:
       "topic": "short topic tag (2-5 words)",
       "type": "mcq" | "tf" | "short",
       "prompt": "clear exam-grade question text (use $...$ for inline LaTeX where helpful)",
-      "options": ["required array of 4 strings for mcq or 2 for tf; omit for short"],
+      "options": ["4 strings for mcq, 2 for tf; [] for short"],
       "correctIndex": 0,
       "sampleAnswer": "exact correct option or strong model short-answer",
-      "answer": "short questions with one exact result only: that result, a number with its unit (\"20 m/s\") or a formula; omit otherwise",
-      "rubric": [{ "describe": "what a full short answer must say", "points": 1, "anyOf": ["ways of saying it"] }],
+      "answer": "short questions with one exact result only: that result, a number with its unit (\"20 m/s\") or a formula; empty otherwise",
+      "rubric": [{ "describe": "what a full short answer must say ([] when there is an exact answer, and for mcq and tf)", "points": 1, "anyOf": ["ways of saying it"] }],
       "explanation": "clear 1-2 sentence explanation referencing the concept",
       "hint": "helpful non-spoiler hint",
       "points": ${cfg.pointsPerQ}
@@ -564,8 +579,10 @@ ${contextText}`;
       userPrompt,
       imageBase64: params.imageBase64,
       maxTokens: 3800,
+      schema: TEST_FORM,
     });
 
+    if (!aiOut) demoOr('make the questions', () => null);
     if (aiOut) {
       const r = aiOut.raw;
       providerUsed = aiOut.providerUsed;
@@ -603,11 +620,12 @@ ${contextText}`;
               ...(rawType === 'short' && sanitizeRubric(q.rubric) ? { rubric: sanitizeRubric(q.rubric) } : {}),
             };
           });
-        if (read.length) questions = read;
-      }
+        questions = read.length ? read : demoOr('make the questions', () => questions);
+      } else demoOr('make the questions', () => null);
     }
-  } catch {
-    // Fall back cleanly to note-grounded demo engine
+  } catch (err) {
+    // Ready-made questions: development and demo classrooms only. A student must not take them for a real test.
+    demoOr('make the questions', () => null, err);
   }
 
   return {
@@ -847,6 +865,7 @@ ${contextText}`;
       userPrompt,
       imageBase64: params.imageBase64,
       maxTokens: 1600,
+      schema: fields({ reply: text(), citedNotes: list(text()), suggestedAction: text(['quiz', 'visual', 'gap']) }),
     });
 
     if (aiOut) {
@@ -860,8 +879,9 @@ ${contextText}`;
         providerUsed: aiOut.providerUsed,
       };
     }
-  } catch {
-    // Fallback cleanly to offline note-grounded explainer
+    demoOr('explain that', () => null);
+  } catch (err) {
+    demoOr('explain that', () => null, err);
   }
 
   // Deterministic note-grounded Smart Demo Coach
@@ -992,7 +1012,7 @@ Return ONLY valid JSON:
       "topic": "short concept tag",
       "front": "clear question, prompt, or incomplete relation to recall",
       "back": "concise accurate answer with key equation or intuition",
-      "hint": "1 optional short nudge"
+      "hint": "1 short nudge, or empty"
     }
   ]
 }`;
@@ -1016,6 +1036,7 @@ ${params.focusTopic ? `Priority Focus Topic: ${params.focusTopic}\n` : ''}${exis
       systemPrompt,
       userPrompt,
       maxTokens: 2000,
+      schema: fields({ flashcards: list(fields({ topic: text(), front: text(), back: text(), hint: text() })) }),
     });
 
     if (aiOut && Array.isArray(aiOut.raw.flashcards)) {
@@ -1035,8 +1056,9 @@ ${params.focusTopic ? `Priority Focus Topic: ${params.focusTopic}\n` : ''}${exis
         return { flashcards: parsed.slice(0, targetCount), providerUsed: aiOut.providerUsed };
       }
     }
-  } catch {
-    // Fallback cleanly to deterministic lesson-grounded deck builder
+    demoOr('make the cards', () => null);
+  } catch (err) {
+    demoOr('make the cards', () => null, err);
   }
 
   // Deterministic note- and gap-grounded Smart Flashcards
@@ -1196,11 +1218,11 @@ export async function gradeHandwrittenSteps(params: {
 
   const systemPrompt = `You are LuminaBoard's Step-by-Step Handwritten Solution Auditor for a student studying ${space.subject}.
 Examine the student's whiteboard work (handwritten snapshot and/or extracted text) against their imported lesson notes.
-Break the student's derivation into numbered steps, mark each step "correct", "warning" (missing unit/justification), or "error" (sign, algebraic, or physics/math divergence), identify "firstDivergenceStep" (1-based number or null if all steps look right), and give a Socratic non-spoiler "nextHint".
+Break the student's derivation into numbered steps, mark each step "correct", "warning" (missing unit/justification), or "error" (sign, algebraic, or physics/math divergence), identify "firstDivergenceStep" (1-based number, or 0 if all steps look right), and give a Socratic non-spoiler "nextHint".
 Return ONLY valid JSON:
 {
   "summary": "1-2 sentence diagnostic summary of the derivation so far",
-  "firstDivergenceStep": number | null,
+  "firstDivergenceStep": 0,
   "overallStatus": "correct" | "needs_fix" | "incomplete",
   "steps": [
     {
@@ -1208,11 +1230,11 @@ Return ONLY valid JSON:
       "studentWork": "concise transcript of step",
       "status": "correct" | "warning" | "error",
       "feedback": "specific feedback referencing lesson formulas/notes",
-      "hint": "optional gentle fix hint"
+      "hint": "gentle fix hint, or empty"
     }
   ],
   "nextHint": "actionable hint to fix or finish the solution without giving away the final answer",
-  "detectedGapTopic": "short concept tag if an error/weakness was found (optional)"
+  "detectedGapTopic": "short concept tag if an error/weakness was found, else empty"
 }`;
 
   const userPrompt = `${params.problemContext ? `Problem / Prompt Focus: ${params.problemContext}\n\n` : ''}Captured / Typed Student Work on Whiteboard:
@@ -1232,6 +1254,7 @@ ${contextText}`;
       userPrompt,
       imageBase64: params.imageBase64,
       maxTokens: 1800,
+      schema: STEPS_FORM,
     });
 
     if (aiOut && Array.isArray(aiOut.raw.steps)) {
@@ -1252,7 +1275,7 @@ ${contextText}`;
 
       if (steps.length > 0) {
         const div =
-          typeof aiOut.raw.firstDivergenceStep === 'number'
+          typeof aiOut.raw.firstDivergenceStep === 'number' && aiOut.raw.firstDivergenceStep > 0
             ? aiOut.raw.firstDivergenceStep
             : steps.find((s) => s.status === 'error')?.stepNumber ?? null;
         return withProof({

@@ -94,16 +94,16 @@ Reply with JSON only: {"for":"lumina|student|class|self","sure":0.0,"steps":[...
 
 export const FOLLOW_ALONG_RULES = `Follow-along is on: when "for" is "self" and the teacher has just stated a formula or described a graph or diagram worth showing, add "offer": ONE write_formula or draw_diagram step for exactly what was said (else leave "offer" out). Never offer anything the teacher did not say.`;
 
-export const SOLVE_PROMPT_VERSION = 'solve@2026-12-21.1';
+export const SOLVE_PROMPT_VERSION = 'solve@2026-12-25.1';
 
 /** Phase 13: worked solutions written on the board, step by step. */
 export const SOLVE_PROMPT = `You write the worked solution of one equation or short problem on a classroom whiteboard for a Λύκειο (ages 15–18) math or physics class.
-Reply with JSON only: {"latex":"...","label":"..."}
+Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - "latex": bare KaTeX LaTeX, no $ signs, as \\begin{aligned} … \\end{aligned}: one step per line, & before =, \\\\ between lines, at most 8 lines. Show the steps a teacher would write (move terms, factor, divide), then the final answer last. Short words between steps go in \\text{} («\\text{άρα}», «\\text{ή}»).
 - Check the arithmetic. Give every solution (both roots of a quadratic) or say there is none.
 - In a Greek class use the class's notation: υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8.
 - "label": a short name in the class's language («Λύση», "Solution").
-- If the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
+- "reply" stays empty. Only if the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-22.1';
 
@@ -174,30 +174,30 @@ Rules:
 - If the teacher asks to change a diagram, you get the current one; return the whole changed diagram.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-21.1';
+export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-25.1';
 
 export const EXERCISE_PROMPT = `You write ONE new practice exercise for a Λύκειο (ages 15–18) math or physics class, like the one the teacher gives: the same skill and difficulty, different numbers (chosen so the answer comes out clean).
-Reply with JSON only: {"latex":"...","label":"...","answer":"..."}
+Reply with JSON only: {"latex":"...","label":"...","answer":"...","reply":""}
 - "latex": bare KaTeX LaTeX, no $ signs: the exercise statement, words in \\text{}, at most 3 lines in \\begin{aligned} … \\end{aligned} with \\\\ between lines. In a Greek class write it in Greek with the class's notation (υ, α, \\ημ, decimal comma 9{,}8).
 - "label": short, in the class's language («Άσκηση», "Exercise").
 - "answer": the final answer in plain text (checked), for the teacher only.
-- If the original exercise is unclear, reply {"latex":"","label":"","answer":"","reply":"short question back"}.`;
+- "reply" stays empty. Only if the original exercise is unclear, reply {"latex":"","label":"","answer":"","reply":"short question back"}.`;
 
-export const HINT_PROMPT_VERSION = 'hint@2026-12-21.1';
+export const HINT_PROMPT_VERSION = 'hint@2026-12-25.1';
 
 export const HINT_PROMPT = `You give ONE hint for a problem on a classroom whiteboard (Λύκειο, ages 15–18): the idea or the first step only, never the final answer.
-Reply with JSON only: {"latex":"...","label":"..."}
+Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - "latex": bare KaTeX LaTeX, no $ signs, at most 2 short lines (\\begin{aligned} … \\end{aligned}); words in \\text{}. E.g. \\text{Παραγοντοποιήστε: } x^2-5x+6=(x-2)(x-3). In a Greek class write in Greek with the class's notation.
 - "label": «Υπόδειξη» in a Greek class, otherwise "Hint".
-- If the problem is unclear, reply {"latex":"","label":"","reply":"short question back"}.`;
+- "reply" stays empty. Only if the problem is unclear, reply {"latex":"","label":"","reply":"short question back"}.`;
 
 /** lesson_summary: the lesson so far as a few board bullets. */
-export const SUMMARY_PROMPT_VERSION = 'summary@2026-12-21.1';
+export const SUMMARY_PROMPT_VERSION = 'summary@2026-12-25.1';
 export const SUMMARY_PROMPT = `You sum up a lesson so far for the class whiteboard (Λύκειο, ages 15–18), from what the teacher said, the lesson notes and the slide titles.
-Reply with JSON only: {"title":"...","points":["...", "..."]}
+Reply with JSON only: {"title":"...","points":["...", "..."],"reply":""}
 - "title": a short slide title, e.g. «Σύνοψη: Παράγωγοι» in a Greek class, "Summary: Derivatives" otherwise.
 - "points": 3 to 6 short bullet points (at most 15 words each) with the key ideas, definitions and formulas actually covered, in the order taught. Formulas in $…$ with the class's notation. Nothing that was not covered.
-- If there is too little to sum up, reply {"title":"","points":[],"reply":"short reason"}.`;
+- "reply" stays empty. Only if there is too little to sum up, reply {"title":"","points":[],"reply":"short reason"}.`;
 
 
 export const HANDWRITING_PROMPT_VERSION = 'handwriting@2026-12-21.1';

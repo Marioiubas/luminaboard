@@ -10,6 +10,7 @@ import {
   QuizArtifact,
 } from '../../shared/types';
 import { generateDemoArtifact } from './demoEngine';
+import { choiceForm, fields, list, text, type JsonSchema } from './jsonSchema';
 import { getEnvAIStatus, runConfiguredJsonAI } from './providerRunner';
 import { readChoices, readPrompt } from './quizItems';
 
@@ -308,6 +309,13 @@ function normalizeArtifact(
   } satisfies NotesArtifact;
 }
 
+/** Not the dashboard: the columns of its charts have names of their own, which a fixed form cannot hold. */
+const FORMS: Partial<Record<AIAction, JsonSchema>> = {
+  quiz: fields({ title: text(), sourceSummary: text(), questions: list(choiceForm(['mcq', 'tf'])) }),
+  notes: fields({ title: text(), summary: text(), keyPoints: list(text()), formulas: list(text()), flashcards: list(fields({ id: text(), front: text(), back: text(), tag: text() })) }),
+  animation: fields({ title: text(), description: text(), learningGoals: list(text()), interactionHints: list(text()), htmlCode: text() }),
+};
+
 export async function generateAIArtifact(req: AIGenerateRequest): Promise<AIArtifact> {
   const aiOut = await runConfiguredJsonAI({
     provider: req.provider,
@@ -319,6 +327,7 @@ export async function generateAIArtifact(req: AIGenerateRequest): Promise<AIArti
     userPrompt: buildUserPrompt(req),
     imageBase64: req.imageBase64,
     maxTokens: req.action === 'animation' ? 6144 : 4096,
+    schema: FORMS[req.action],
   });
 
   if (!aiOut) {
