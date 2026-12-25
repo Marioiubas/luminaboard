@@ -39,6 +39,7 @@ const GREEK: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', de
 export function normalizeMath(src: string): string {
   let s = src
     .replace(/\$/g, '')
+    .replace(/[½¼¾]/g, (m) => ({ '½': '(1/2)', '¼': '(1/4)' })[m] ?? '(3/4)')
     .replace(/\\(?:left|right|,|;|!|quad|displaystyle)(?![A-Za-z])/g, ' ')
     .replace(/\\(?:cdot|times)(?![A-Za-z])|[·×⋅∙]/g, '*')
     .replace(/÷/g, '/')

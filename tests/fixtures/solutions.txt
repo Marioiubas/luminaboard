@@ -1,0 +1,1691 @@
+# kinematics
+v = v0 + a*t
+v = 5 + 2*4
+v = 13 m/s
+s = v0*t + 1/2*a*t^2
+s = 5*4 + 1/2*2*4^2
+s = 20 + 16
+s = 36 m
+# newton
+ΣF = m*a
+F - T = m*a
+20 - 4 = 2*a
+16 = 2*a
+a = 8 m/s^2
+v = a*t
+v = 8*3 = 24 m/s
+# newton2
+F - T = m*a
+a = (F - T)/m
+a = (20 - 4)/2
+a = 8 m/s^2
+# friction
+N = m*g = 2*10 = 20 N
+T = μ*N = 0,2*20 = 4 N
+ΣF = F - T = 10 - 4 = 6 N
+a = ΣF/m = 6/2 = 3 m/s^2
+# energy
+K1 + U1 = K2 + U2
+0 + m*g*h = 1/2*m*v^2 + 0
+g*h = v^2/2
+v^2 = 2*g*h
+v = √(2*g*h)
+v = √(2*10*5)
+v = √100
+v = 10 m/s
+# workenergy
+Kτελ - Kαρχ = WF + WT
+1/2*m*v^2 - 0 = F*s - T*s
+1/2*2*v^2 = 20*4 - 4*4
+v^2 = 64
+v = 8 m/s
+# ohm
+Rολ = R1 + R2
+Rολ = 4 + 6
+Rολ = 10 Ω
+I = V/Rολ
+I = 20/10
+I = 2 A
+V1 = I*R1
+V1 = 2*4 = 8 V
+P = I^2*Rολ
+P = 4*10
+P = 40 W
+# parallel
+1/R = 1/R1 + 1/R2
+1/R = 1/3 + 1/6
+1/R = 2/6 + 1/6
+1/R = 3/6
+R = 2 Ω
+# emf
+I = E/(R+r)
+I = 12/(5+1)
+I = 2 A
+Vπ = E - I*r
+Vπ = 12 - 2*1
+Vπ = 10 V
+# plastic
+pαρχ = pτελ
+m1*v1 + m2*v2 = (m1 + m2)*V
+2*10 + 0 = (2+3)*V
+20 = 5*V
+V = 4 m/s
+Kαρχ = 1/2*m1*v1^2 = 1/2*2*10^2 = 100 J
+Kτελ = 1/2*(m1+m2)*V^2 = 1/2*5*16 = 40 J
+Q = Kαρχ - Kτελ = 100 - 40 = 60 J
+# elastic
+v1' = (m1-m2)/(m1+m2)*v1
+v1' = (1-3)/(1+3)*8
+v1' = -4 m/s
+v2' = 2*m1/(m1+m2)*v1
+v2' = 2*1/(1+3)*8
+v2' = 4 m/s
+# sho
+D = m*ω^2
+ω = √(D/m)
+ω = √(100/1)
+ω = 10 rad/s
+T = 2π/ω
+T = 2π/10
+T = 0,2π s
+vmax = ω*A
+vmax = 10*0,1
+vmax = 1 m/s
+E = 1/2*D*A^2
+E = 1/2*100*0,1^2
+E = 0,5 J
+# shoenergy
+K + U = E
+1/2*m*v^2 + 1/2*D*x^2 = 1/2*D*A^2
+m*v^2 = D*(A^2 - x^2)
+v^2 = D/m*(A^2 - x^2)
+v^2 = 100*(0,25 - 0,09)
+v^2 = 16
+v = ±4 m/s
+# shoenergy3
+E = K + U
+E = 3U + U
+E = 4U
+1/2*D*A^2 = 4*1/2*D*x^2
+A^2 = 4*x^2
+x = ±A/2
+# wave
+v = λ*f
+λ = v/f
+λ = 340/170
+λ = 2 m
+# spring
+F = k*x
+k = F/x
+k = 20/0,1
+k = 200 N/m
+# gas
+P*V = n*R*T
+n = P*V/(R*T)
+n = 2*24,6/(0,082*300)
+n = 2 mol
+# boyle
+P1*V1 = P2*V2
+P2 = P1*V1/V2
+P2 = 2*6/3
+P2 = 4 atm
+# boylein
+P1*V1 = P2*V2
+2*6 = P2*3
+12 = 3*P2
+P2 = 4 atm
+# coulomb
+F = k*q1*q2/r^2
+F = 9*10^9*2*10^-6*3*10^-6/(0,3)^2
+F = 54*10^-3/(9*10^-2)
+F = 6*10^-1
+F = 0,6 N
+# photon
+E = h*f
+E = h*c/λ
+E = 6,63*10^-34*3*10^8/(500*10^-9)
+E = 3,98*10^-19 J
+# photoelectric
+K = h*f - φ
+K = 5 - 2
+K = 3 eV
+# flux
+F = B*I*L
+F = 2*5*0,4
+F = 4 N
+# induction
+E = B*v*L
+E = 0,5*4*1
+E = 2 V
+I = E/(R+r)
+I = 2/(3+1) = 0,5 A
+FL = B*I*L = 0,5*0,5*1 = 0,25 N
+# torque
+Στ = 0
+F1*d1 = F2*d2
+F1*2 = 30*4
+2*F1 = 120
+F1 = 60 N
+# equilibrium
+ΣF = 0
+T1 + T2 - w = 0
+T1 + T2 = 100
+Στ = 0
+T2*4 - w*2 = 0
+4*T2 = 200
+T2 = 50 N
+T1 = 100 - 50 = 50 N
+# rotation
+Στ = I*αγων
+F*R = 1/2*M*R^2*αγων
+F = 1/2*M*R*αγων
+10 = 1/2*4*0,5*αγων
+αγων = 10 rad/s^2
+# fluids
+Π = A*v
+A1*v1 = A2*v2
+v2 = A1*v1/A2
+v2 = 10*2/5
+v2 = 4 m/s
+# bernoulli
+p1 + 1/2*ρ*v1^2 = p2 + 1/2*ρ*v2^2
+p1 - p2 = 1/2*ρ*(v2^2 - v1^2)
+Δp = 1/2*1000*(16 - 4)
+Δp = 6000 Pa
+# circular
+v = 2*π*R/T
+v = ω*R
+ω = 2*π/T
+ω = 2*π/2
+ω = π rad/s
+aκ = ω^2*R
+aκ = π^2*0,5
+# centripetal
+Fκ = m*v^2/R
+T - w = m*v^2/R
+T = m*g + m*v^2/R
+T = 1*10 + 1*4^2/2
+T = 10 + 8
+T = 18 N
+# incline
+ΣFx = m*a
+m*g*ημ30 = m*a
+a = g*ημ30
+a = 10*1/2
+a = 5 m/s^2
+# incline2
+ΣFx = m*a
+m*g*ημφ - T = m*a
+2*10*0,6 - 4 = 2*a
+12 - 4 = 2*a
+a = 4 m/s^2
+# heat
+Q = m*c*Δθ
+Q = 0,5*4200*20
+Q = 42000 J
+# efficiency
+η = W/Q
+η = 300/1000
+η = 0,3
+η = 30%
+# firstlaw
+Q = ΔU + W
+500 = ΔU + 200
+ΔU = 500 - 200
+ΔU = 300 J
+# plastic opposite
+p = p'
+m1*v1 - m2*v2 = (m1+m2)*V
+2*6 - 4*1,5 = 6*V
+6 = 6*V
+V = 1 m/s
+# doppler-ish
+fA = (v + vA)/v*fs
+fA = (340 + 34)/340*680
+fA = 374/340*680
+fA = 748 Hz
+# pendulum energy
+m*g*l = 1/2*m*v^2
+v = √(2*g*l)
+v = √(2*10*0,8)
+v = √16
+v = 4 m/s
+# mol
+n = m/Mr
+n = 8/40
+n = 0,2 mol
+c = n/V
+c = 0,2/0,5
+c = 0,4 M
+# molunits
+n = m/Mr = 8 g/40 g/mol = 0,2 mol
+c = n/V = 0,2 mol/0,5 L = 0,4 M
+# gasvol
+n = V/Vm
+n = 4,48/22,4
+n = 0,2 mol
+m = n*Mr
+m = 0,2*44
+m = 8,8 g
+# mr
+Mr = 2*1 + 32 + 4*16
+Mr = 2 + 32 + 64
+Mr = 98
+n = 49/98 = 0,5 mol
+# dilution
+c1*V1 = c2*V2
+c2 = c1*V1/V2
+c2 = 2*0,1/0,5
+c2 = 0,4 M
+# dilution ml
+c1*V1 = c2*V2
+1*200 = c2*500
+c2 = 200/500
+c2 = 0,4 M
+# mixing
+n1 + n2 = n3
+c1*V1 + c2*V2 = c3*V3
+0,1*0,2 + 0,3*0,2 = c3*0,4
+0,02 + 0,06 = 0,4*c3
+c3 = 0,2 M
+# ph
+[H3O+] = 0,01 M
+pH = -log[H3O+]
+pH = -log(10^-2)
+pH = 2
+# ph2
+pH = -log(10^-3)
+pH = 3
+pOH = 14 - pH
+pOH = 14 - 3 = 11
+# ka
+Ka = x^2/(c - x)
+Ka = x^2/c
+10^-5 = x^2/0,1
+x^2 = 10^-6
+x = 10^-3 M
+# ka2
+Ka = x^2/c
+x^2 = Ka*c
+x^2 = 10^-5*0,1
+x^2 = 10^-6
+x = 10^-3
+pH = 3
+# alpha
+α = √(Ka/c)
+α = √(10^-5/0,1)
+α = √(10^-4)
+α = 10^-2
+# kakb
+Ka*Kb = Kw
+Kb = Kw/Ka
+Kb = 10^-14/10^-5
+Kb = 10^-9
+# buffer
+[H3O+] = Ka*c1/c2
+[H3O+] = 10^-5*0,1/0,1
+[H3O+] = 10^-5
+pH = 5
+# kc
+Kc = [NH3]^2/([N2]*[H2]^3)
+Kc = 0,2^2/(0,1*0,2^3)
+Kc = 0,04/(0,1*0,008)
+Kc = 0,04/0,0008
+Kc = 50
+# kc simple
+Kc = [Γ]^2/([Α]*[Β])
+4 = (2x)^2/((1-x)*(1-x))
+2 = 2x/(1-x)
+2 - 2x = 2x
+4x = 2
+x = 0,5
+# yield
+α = 0,6/1
+α = 0,6
+α = 60%
+# rate
+u = -Δ[Α]/Δt
+u = -(0,2 - 0,8)/60
+u = 0,6/60
+u = 0,01 M/s
+# rate law
+u = k*[Α]^2*[Β]
+k = u/([Α]^2*[Β])
+k = 0,08/(0,2^2*0,1)
+k = 0,08/0,004
+k = 20
+# hess
+ΔH = ΔH1 + ΔH2
+ΔH = -110 + (-283)
+ΔH = -393 kJ
+# thermo
+ΔH = ΣΔHπρ - ΣΔHαντ
+ΔH = 2*(-242) - 2*(0) - 0
+ΔH = -484 kJ
+# heatreact
+1 mol δίνει 890 kJ
+0,5 mol δίνει x
+x = 0,5*890
+x = 445 kJ
+# proportion
+x/3 = 34/2
+x = 3*34/2
+x = 51 g
+# osmotic
+Π = c*R*T
+Π = 0,1*0,082*300
+Π = 2,46 atm
+# osmotic2
+Π*V = n*R*T
+Π*V = m/Mr*R*T
+Mr = m*R*T/(Π*V)
+Mr = 18*0,082*300/(2,46*1)
+Mr = 180
+# neutralise
+nοξ = nβ
+c1*V1 = c2*V2
+0,1*V1 = 0,2*25
+V1 = 50 mL
+# w/v
+Στα 100 mL υπάρχουν 4 g
+Στα 1000 mL υπάρχουν x
+x = 4*1000/100
+x = 40 g
+n = 40/40 = 1 mol
+c = 1 M
+# electron
+E = -2,18*10^-18/n^2
+E2 = -2,18*10^-18/4
+E2 = -5,45*10^-19 J
+# deltaE
+ΔE = E3 - E2
+ΔE = -1,51 - (-3,4)
+ΔE = 1,89 eV
+# units m/s km/h
+v = 72 km/h
+v = 72*1000/3600
+v = 20 m/s
+# free fall
+h = 1/2*g*t^2
+t^2 = 2*h/g
+t = √(2*h/g)
+t = √(2*45/10)
+t = √9
+t = 3 s
+# free fall2
+h = 1/2*g*t^2
+45 = 1/2*10*t^2
+45 = 5*t^2
+t^2 = 9
+t = 3 s
+# horizontal throw
+x = v0*t
+y = 1/2*g*t^2
+20 = 5*t^2
+t = 2 s
+x = 10*2
+x = 20 m
+# braking
+v = v0 - a*t
+0 = 20 - 5*t
+5*t = 20
+t = 4 s
+s = v0*t - 1/2*a*t^2
+s = 20*4 - 1/2*5*4^2
+s = 80 - 40
+s = 40 m
+# momentum
+Δp = pτελ - pαρχ
+Δp = m*v2 - m*v1
+Δp = 2*3 - 2*(-5)
+Δp = 6 + 10
+Δp = 16 kg*m/s
+F = Δp/Δt
+F = 16/0,2
+F = 80 N
+# explosion
+0 = m1*v1 - m2*v2
+m1*v1 = m2*v2
+v2 = m1*v1/m2
+v2 = 3*4/6 = 2 m/s
+# power
+P = W/t
+P = 600/30
+P = 20 W
+W = P*t = 20*60 = 1200 J
+# efield
+E = k*Q/r^2
+E = 9*10^9*4*10^-9/3^2
+E = 36/9
+E = 4 N/C
+# capacitor
+Q = C*V
+Q = 2*10^-6*100
+Q = 2*10^-4 C
+# snell
+n1*ημθ1 = n2*ημθ2
+1*ημ30 = n2*ημθ2
+# trans
+I = Ι0*ημ(ωt)
+V = V0*ημ(ωt)
+# acvrms
+Vεν = V0/√2
+Vεν = 220√2/√2
+Vεν = 220 V
+# sho eq
+x = A*ημ(ωt)
+x = 0,2*ημ(10t)
+v = ω*A*συν(ωt)
+v = 2*συν(10t)
+a = -ω^2*x
+a = -100*x
+a = -100*0,1 = -10 m/s^2
+
+# lx kinematics
+\upsilon = \upsilon_0 + \alpha t
+\upsilon = 10 + 2 \cdot 5
+\upsilon = 20\,\text{m/s}
+# lx collision
+m_1 \upsilon_1 + m_2 \upsilon_2 = (m_1 + m_2) V
+2 \cdot 6 + 0 = (2 + 1) V
+V = 4\,\text{m/s}
+\Delta K = \frac{1}{2}(m_1+m_2)V^2 - \frac{1}{2} m_1 \upsilon_1^2
+\Delta K = 24 - 36 = -12\,\text{J}
+# lx impulse
+\Delta p = p_{\tau\varepsilon\lambda} - p_{\alpha\rho\chi}
+\Delta p = m\upsilon' - m\upsilon
+\Delta p = -0{,}2 \cdot 10 - 0{,}2 \cdot 15
+\Delta p = -5\,\text{kg m/s}
+F = \frac{\Delta p}{\Delta t}
+F = \frac{-5}{0{,}01} = -500\,\text{N}
+# lx oscillation
+T = 2\pi\sqrt{\frac{m}{k}}
+T = 2\pi\sqrt{\frac{1}{100}}
+T = \frac{2\pi}{10}
+T = 0{,}2\pi\,\text{s}
+\omega = \frac{2\pi}{T} = 10\,\text{rad/s}
+\upsilon_{max} = \omega A
+\upsilon_{max} = 10 \cdot 0{,}2 = 2\,\text{m/s}
+\alpha_{max} = \omega^2 A = 100 \cdot 0{,}2 = 20\,\text{m/s}^2
+# lx photoelectric
+K_{max} = hf - \varphi
+eV_0 = hf - \varphi
+V_0 = \frac{hf - \varphi}{e}
+# lx de broglie
+\lambda = \frac{h}{p}
+p = m\upsilon
+\lambda = \frac{h}{m\upsilon}
+\lambda = \frac{6{,}6\cdot 10^{-34}}{9\cdot 10^{-31}\cdot 10^6}
+\lambda = 7{,}3\cdot 10^{-10}\,\text{m}
+# lx wire
+B = \frac{\mu_0 I}{2\pi r}
+B = \frac{4\pi\cdot 10^{-7}\cdot 10}{2\pi\cdot 0{,}1}
+B = 2\cdot 10^{-5}\,\text{T}
+# lx rod in field
+E = B\upsilon L
+I = \frac{E}{R + r}
+F_L = BIL
+F_L = \frac{B^2 L^2 \upsilon}{R + r}
+mg = \frac{B^2 L^2 \upsilon_{o\rho}}{R + r}
+# lx radius charged
+q\upsilon B = \frac{m\upsilon^2}{R}
+R = \frac{m\upsilon}{qB}
+T = \frac{2\pi R}{\upsilon}
+T = \frac{2\pi m}{qB}
+# lx rolling
+mgh = \frac{1}{2} m \upsilon^2 + \frac{1}{2} I \omega^2
+mgh = \frac{1}{2} m \upsilon^2 + \frac{1}{2}\cdot\frac{1}{2} m R^2 \omega^2
+mgh = \frac{1}{2} m \upsilon^2 + \frac{1}{4} m \upsilon^2
+mgh = \frac{3}{4} m \upsilon^2
+\upsilon = \sqrt{\frac{4gh}{3}}
+\upsilon = \sqrt{\frac{4\cdot 10\cdot 0{,}3}{3}}
+\upsilon = 2\,\text{m/s}
+# lx rolling dynamics
+mg\eta\mu\varphi - T = ma
+TR = \frac{1}{2} m R^2 a_{\gamma\omega\nu}
+T = \frac{1}{2} m a
+mg\eta\mu\varphi = \frac{3}{2} m a
+a = \frac{2g\eta\mu\varphi}{3}
+# lx kc
+K_c = \frac{[NH_3]^2}{[N_2][H_2]^3}
+K_c = \frac{0{,}2^2}{0{,}1\cdot 0{,}2^3}
+K_c = \frac{0{,}04}{0{,}0008}
+K_c = 50
+# lx ka
+K_a = \frac{x^2}{c - x}
+K_a = \frac{x^2}{c}
+x^2 = K_a c
+x = \sqrt{10^{-5}\cdot 0{,}1}
+x = 10^{-3}
+pH = 3
+# lx buffer
+[H_3O^+] = K_a\frac{c_{o\xi}}{c_{\beta\alpha\sigma}}
+[H_3O^+] = 10^{-5}\cdot\frac{0{,}1}{0{,}1}
+[H_3O^+] = 10^{-5}
+pH = -\log[H_3O^+]
+pH = 5
+# lx moles
+n = \frac{m}{M_r}
+n = \frac{4{,}6}{46}
+n = 0{,}1\,\text{mol}
+V = nV_m
+V = 0{,}1\cdot 22{,}4
+V = 2{,}24\,\text{L}
+# lx rate
+\upsilon = k[A]^2[B]
+k = \frac{\upsilon}{[A]^2[B]}
+k = \frac{2\cdot 10^{-3}}{0{,}1^2\cdot 0{,}2}
+k = 1
+# lx mean rate
+\upsilon = -\frac{\Delta[A]}{\Delta t}
+\upsilon = -\frac{0{,}4 - 1}{20}
+\upsilon = 0{,}03\,\text{M/s}
+# lx osmotic
+\Pi V = nRT
+\Pi V = \frac{m}{M_r}RT
+M_r = \frac{mRT}{\Pi V}
+M_r = \frac{9\cdot 0{,}082\cdot 300}{1{,}23\cdot 1}
+M_r = 180
+# lx dilution
+c_1V_1 = c_2V_2
+c_2 = \frac{c_1V_1}{V_2}
+c_2 = \frac{0{,}5\cdot 100}{500} = 0{,}1\,\text{M}
+# words
+Από τη διατήρηση της ενέργειας: m*g*h = 1/2*m*v^2
+άρα v = √(2gh)
+Αντικαθιστώ: v = √(2*10*0,8) = √16 = 4 m/s
+# data first
+m = 2 kg, v = 5 m/s
+K = 1/2*m*v^2
+K = 1/2*2*25
+K = 25 J
+# data first 2
+I = 2 A
+R = 10 Ω
+t = 60 s
+Q = I^2*R*t
+Q = 2^2*10*60
+Q = 2400 J
+# units carried
+F = m*a = 3 kg * 4 m/s^2 = 12 N
+W = F*s = 12 N * 5 m = 60 J
+P = W/t = 60 J/10 s = 6 W
+# grams
+m = 200 g = 0,2 kg
+p = m*v = 0,2*5 = 1 kg*m/s
+# kmh
+v = 90 km/h = 25 m/s
+K = 1/2*m*v^2 = 1/2*1000*25^2
+K = 312500 J
+# two bodies
+T - m1*g = m1*a
+m2*g - T = m2*a
+m2*g - m1*g = (m1+m2)*a
+a = (m2-m1)*g/(m1+m2)
+a = (3-2)*10/5
+a = 2 m/s^2
+T = m1*(g+a) = 2*12 = 24 N
+# projectile
+y = 1/2*g*t^2
+t = √(2*y/g)
+t = √(2*45/10) = 3 s
+x = v0*t = 10*3 = 30 m
+vy = g*t = 30 m/s
+v = √(vx^2+vy^2)
+v = √(10^2+30^2)
+v = √1000
+v = 31,6 m/s
+# angle
+εφθ = vy/vx = 10/10 = 1
+θ = 45°
+# resistors
+R12 = R1*R2/(R1+R2)
+R12 = 6*3/(6+3)
+R12 = 2 Ω
+Rολ = R12 + R3 = 2 + 4 = 6 Ω
+I = E/(Rολ+r) = 14/7 = 2 A
+V12 = I*R12 = 4 V
+I1 = V12/R1 = 4/6 = 0,67 A
+# acceleration at point
+ΣF = -D*x
+a = -D/m*x
+a = -100/1*0,1
+a = -10 m/s^2
+# escape
+1/2*m*v^2 - G*M*m/R = 0
+v^2 = 2*G*M/R
+v = √(2*G*M/R)
+# satellites
+G*M*m/r^2 = m*v^2/r
+v = √(G*M/r)
+# hess
+ΔH = ΔH1 + ΔH2
+ΔH = -394 + 283
+ΔH = -111 kJ
+# formation
+ΔH = ΣΔHπρ - ΣΔHαντ
+ΔH = (-394 - 2*286) - (-75)
+ΔH = -966 + 75
+ΔH = -891 kJ
+# strong base
+[OH-] = 10^-2
+pOH = 2
+pH = 14 - pOH = 12
+# weak base
+Kb = 10^-14/10^-9 = 10^-5
+[OH-] = √(Kb*c)
+[OH-] = √(10^-5*0,1) = 10^-3 M
+pOH = 3
+pH = 14 - 3 = 11
+# degree
+α = x/c
+α = 0,001/0,1
+α = 0,01
+α = 1%
+# neutralisation
+na = nb
+ca*Va = cb*Vb
+ca = cb*Vb/Va
+ca = 0,1*20/25
+ca = 0,08 M
+# yield
+α = n/nθ
+α = 0,6/0,8
+α = 0,75 ή 75%
+# doppler
+fA = (v+vA)/v*fs
+fA = (340+20)/340*680
+fA = 720 Hz
+# transformer
+V1/V2 = N1/N2
+V2 = V1*N2/N1
+V2 = 220*100/1000
+V2 = 22 V
+# standing
+L = 3*λ/4
+λ = 4*L/3
+λ = 4*0,6/3
+λ = 0,8 m
+f = v/λ = 340/0,8 = 425 Hz
+# quadratic time
+s = v0*t + 1/2*a*t^2
+24 = 2*t + 1/2*2*t^2
+t^2 + 2*t - 24 = 0
+Δ = 4 + 96 = 100
+t = (-2 ± 10)/2
+t = 4 s ή t = -6 s (απορρίπτεται)
+# vector signs
+pαρχ = pτελ
+0 = m1*v1 - m2*v2
+m1*v1 = m2*v2
+v2 = m1*v1/m2
+v2 = 3*2/1
+v2 = 6 m/s
+# wien
+λ1*T1 = λ2*T2
+T2 = λ1*T1/λ2
+T2 = 600*3000/400
+T2 = 4500 K
+# compton
+λ' - λ = h/(m*c)*(1 - συνφ)
+λ' = λ + h/(m*c)*(1 - συνφ)
+# gas work
+W = P*ΔV
+W = 10^5*(5-3)*10^-3
+W = 200 J
+Q = ΔU + W
+ΔU = Q - W = 500 - 200 = 300 J
+# carnot
+e = 1 - Tc/Th
+e = 1 - 300/500
+e = 0,4
+W = e*Qh = 0,4*1000 = 400 J
+
+# eok-metatopisi
+Δx = x2 - x1 = 50 - 10 = 40 m
+\upsilon = \frac{\Delta x}{\Delta t}
+\upsilon = \frac{40}{8} = 5\ m/s
+
+# kmh-se-ms
+υ = 72 km/h = 72·1000/3600 = 20 m/s
+s = υ·t
+t = s/υ
+t = 500/20 = 25 s
+
+# fren-aytokinitou
+υ0 = 108 km/h = 30 m/s
+υ = υ0 - a·t
+0 = 30 - a·5
+a = 6 m/s²
+s = υ0·t - ½·a·t²
+s = 30·5 - ½·6·5² = 150 - 75 = 75 m
+
+# epitaxynsi-xoris-xrono
+v^2 = v0^2 + 2*a*s
+v^2 - v0^2 = 2*a*s
+a = (v^2 - v0^2)/(2*s)
+a = (400 - 100)/(2*75) = 300/150 = 2 m/s^2
+v = v0 + a*t
+t = (v - v0)/a = (20 - 10)/2 = 5 s
+
+# eleftheri-ptosi
+h = 1/2*g*t^2
+t^2 = 2*h/g
+t = sqrt(2*h/g)
+t = sqrt(2*45/10) = sqrt(9) = 3 s
+v = g*t = 10*3 = 30 m/s
+
+# trivi-olisthisis
+N = m·g = 4·10 = 40 N
+Tολ = μ·N = 0,2·40 = 8 N
+ΣF = m·a
+F - Tολ = m·a
+a = (F - Tολ)/m = (20 - 8)/4 = 3 m/s²
+υ = a·t = 3·4 = 12 m/s
+
+# keklimeno-leio
+w_x = m·g·ημφ = 2·10·0,5 = 10 N
+ΣF_x = m·α ⇒ m·g·ημφ = m·α
+α = g·ημφ = 10·0,5 = 5 m/s²
+υ² = 2·α·s = 2·5·10 = 100
+υ = 10 m/s
+
+# dyo-somata-nima
+F - T = m1·a
+T = m2·a
+F - m2·a = m1·a
+F = (m1 + m2)·a
+a = F/(m1 + m2) = 30/(4 + 2) = 5 m/s²
+T = 2·5 = 10 N
+
+# troxalia-atwood
+m1·g - T = m1·a (1)
+T - m2·g = m2·a (2)
+(1)+(2): m1·g - m2·g = (m1 + m2)·a
+a = (m1 - m2)·g/(m1 + m2)
+a = (3 - 2)·10/5 = 2 m/s²
+Από (2): T = m2·g + m2·a = m2·(g + a)
+T = 2·(10 + 2) = 24 N
+
+# thmke-trivi
+Από ΘΜΚΕ: Kτελ - Kαρχ = W_F + W_T
+½mυ² - 0 = F·s - T·s
+½·2·υ² = 10·9 - 6·9
+υ² = 36
+υ = 6 m/s
+
+# adme-ypsos
+K1 + U1 = K2 + U2
+0 + m*g*h = 1/2*m*v^2 + 0
+v^2 = 2*g*h
+v = \sqrt{2gh} = \sqrt{2*10*3,2} = \sqrt{64} = 8 m/s
+
+# elatirio-ektoxefsi
+Uελ = 1/2kx²
+1/2kx² = 1/2mυ²
+υ² = kx²/m
+υ = x√(k/m)
+υ = 0,2·√(200/2) = 0,2·10 = 2 m/s
+
+# isxys-geranou
+W = m·g·h = 50·10·12 = 6000 J
+P = W/t
+P = 6000/20 = 300 W = 0,3 kW
+υ = h/t = 12/20 = 0,6 m/s
+P = w·υ = 500·0,6 = 300 W
+
+# orizontia-voli
+x = υ0·t, y = ½gt²
+t = √(2y/g) = √(2·20/10) = 2 s
+x = 15·2 = 30 m
+υy = g·t = 10·2 = 20 m/s
+υ = √(υ0² + υy²) = √(15² + 20²) = √625 = 25 m/s
+
+# plastiki-krousi
+m1·υ1 + m2·υ2 = (m1 + m2)·V
+V = (m1υ1 + m2υ2)/(m1 + m2)
+V = (2·6 + 1·0)/(2 + 1) = 4 m/s
+Kαρχ = ½·2·6² = 36 J
+Kτελ = ½·3·4² = 24 J
+ΔK = Kτελ - Kαρχ = 24 - 36 = -12 J
+άρα Q = 12 J
+
+# elastiki-krousi
+\upsilon_1' = \frac{m_1-m_2}{m_1+m_2}\upsilon_1
+\upsilon_1' = \frac{1-3}{1+3}\cdot 8 = -4\ m/s
+\upsilon_2' = \frac{2m_1}{m_1+m_2}\upsilon_1 = \frac{2}{4}\cdot 8 = 4\ m/s
+K_1 = \frac{1}{2}\cdot 1\cdot 8^2 = 32\ J
+K_1' = \frac{1}{2}\cdot 1\cdot 4^2 = 8\ J
+K_2' = \frac{1}{2}\cdot 3\cdot 4^2 = 24\ J
+K_1' + K_2' = 8 + 24 = 32\ J
+
+# vlima-xylo
+p_αρχ = p_τελ
+m·υ = (M + m)·V
+V = m·υ/(M + m) = 0,01·400/(1,99 + 0,01) = 4/2 = 2 m/s
+½·(M + m)·V² = (M + m)·g·h
+V² = 2·g·h
+h = V²/(2·g) = 4/20 = 0,2 m = 20 cm
+
+# mpala-toixos
+Δp = p' - p = -m·υ' - m·υ
+Δp = -0,5·8 - 0,5·12 = -4 - 6 = -10 kg·m/s
+F = Δp/Δt = -10/0,02 = -500 N
+|F| = 500 N
+
+# aat-stathera-D
+ω = 2π/T = 2π/0,2 = 10π rad/s
+D = m·ω²
+D = 1·(10π)² = 100π² ≈ 1000 N/m (π² ≈ 10)
+υmax = ω·A = 10π·0,1 = π m/s
+
+# aat-energeia
+E = K + U
+½DA² = ½mυ² + ½Dx²
+DA² - Dx² = mυ²
+υ² = D(A² - x²)/m
+υ² = 100·(0,1² - 0,06²)/1 = 100·0,0064 = 0,64
+υ = ±0,8 m/s
+
+# periodos-elatiriou
+T = 2\pi\sqrt{\frac{m}{k}}
+T^2 = 4\pi^2\frac{m}{k}
+k = \frac{4\pi^2 m}{T^2}
+k = \frac{4\cdot 10\cdot 0,9}{0,6^2} = \frac{36}{0,36} = 100\ N/m
+
+# katakoryfo-elatirio
+Θ.Ι.: ΣF = 0 => m*g = k*Δl
+Δl = m*g/k = 2*10/200 = 0.1 m = 10 cm
+ω = sqrt(k/m) = sqrt(200/2) = 10 rad/s
+A = Δl = 0.1 m
+a_max = ω^2*A = 100*0.1 = 10 m/s^2
+
+# hxitiko-kyma
+υ = λ·f
+λ = υ/f = 340/850 = 0,4 m = 40 cm
+T = 1/f = 1/850 = 1,18·10^-3 s
+t = d/υ = 680/340 = 2 s
+
+# exisosi-kymatos
+y = 0,2·ημ2π(5t - 2x) (S.I.)
+1/T = 5 ⇒ T = 0,2 s
+1/λ = 2 ⇒ λ = 0,5 m
+υ = λ/T = 0,5/0,2 = 2,5 m/s
+ω = 2π/T = 10π rad/s
+υmax = ω·Α = 10π·0,2 = 2π m/s
+
+# stasimo-kyma
+k = 3, L = 1,75 m
+L = (2k+1)\frac{\lambda}{4}
+\lambda = \frac{4L}{2k+1} = \frac{4\cdot 1,75}{7} = 1\ m
+f = \frac{\upsilon}{\lambda} = \frac{10}{1} = 10\ Hz
+
+# troxos-stathera-dynami
+I = ½·M·R² = ½·4·0,5² = 0,5 kg·m²
+Στ = I·α_γων
+F·R = ½·M·R²·α_γων
+α_γων = 2F/(M·R)
+α_γων = 2·10/(4·0,5) = 10 rad/s²
+ω = α_γων·t = 10·3 = 30 rad/s
+K = ½·I·ω² = ½·0,5·30² = 225 J
+
+# kylindros-keklimeno
+Mg·ημφ - T = M·a (1)
+T·R = ½MR²·a_γ
+a = a_γ·R άρα T = ½M·a
+(1): Mg·ημφ - ½M·a = M·a
+Mg·ημφ = 3/2·M·a
+a = 2g·ημφ/3 = 2·10·0,6/3 = 4 m/s²
+
+# diatirisi-stroformis
+L1 = L2
+I1·ω1 = I2·ω2
+ω2 = I1·ω1/I2 = 6·2/1,5 = 8 rad/s
+K1 = ½·6·2² = 12 J, K2 = ½·1,5·8² = 48 J
+W = K2 - K1 = 48 - 12 = 36 J
+
+# isorropia-dokou
+Στ(A) = 0
+F2·L - w·L/2 - w1·x = 0
+F2·4 - 200·2 - 100·1 = 0
+4·F2 = 500
+F2 = 500/4 = 125 N
+ΣFy = 0: F1 + F2 = w + w1
+F1 = 200 + 100 - 125 = 175 N
+
+# bernoulli-orizontios
+A1·υ1 = A2·υ2
+υ2 = A1·υ1/A2 = 10·2/5 = 4 m/s
+p1 + ½ρυ1² = p2 + ½ρυ2²
+p1 - p2 = ½ρ(υ2² - υ1²)
+Δp = ½·1000·(16 - 4) = 6000 Pa
+
+# torricelli-doxeio
+p_atm + ρgh = p_atm + ½ρυ²
+ρgh = ½ρυ²
+υ = √(2gh) = √(2·10·0,8) = 4 m/s
+A = 2 cm² = 2·10^-4 m²
+Π = A·υ = 2·10^-4·4 = 8·10^-4 m³/s = 0,8 L/s
+t = V/Π = 40/0,8 = 50 s
+
+# antistates-seira
+Rολ = R1 + R2 = 4 + 6 = 10 Ω
+I = V/Rολ = 20/10 = 2 A
+V1 = I·R1 = 2·4 = 8 V
+V2 = I·R2 = 2·6 = 12 V
+P1 = I²·R1 = 2²·4 = 16 W
+
+# kykloma-piges-parallila
+1/R12 = 1/R1 + 1/R2
+R12 = R1·R2/(R1 + R2) = 3·6/(3 + 6) = 2 Ω
+Rολ = R12 + r = 2 + 1 = 3 Ω
+I = E/Rολ = 12/3 = 4 A
+Vπ = E - I·r = 12 - 4·1 = 8 V
+I1 = Vπ/R1 = 8/3 = 2,67 A
+
+# kirchhoff-systima
+I1 + I2 = 5
+2·I1 = 3·I2
+I1 = 5 - I2
+2·(5 - I2) = 3·I2
+10 - 2·I2 = 3·I2
+10 = 5·I2
+I2 = 2 A, I1 = 5 - 2 = 3 A
+
+# thermosifonas-kostos
+P = V^2/R
+R = V^2/P = 220^2/1100 = 44 Ω
+I = P/V = 1100/220 = 5 A
+W = P*t = 1,1 kW * 2 h = 2,2 kWh
+κόστος = 2,2*0,15 = 0,33 €
+
+# coulomb-dyo-fortia
+F = k·q1·q2/r²
+r = 30 cm = 0,3 m
+F = 9·10^9·2·10^-6·3·10^-6/0,3²
+F = 54·10^-3/0,09 = 0,6 N
+
+# dynamiko-entasi
+E = kQ/r^2, V = kQ/r
+V/E = r
+r = 900/300 = 3 m
+Q = V*r/k = 900*3/(9*10^9) = 3*10^-7 C = 0,3 μC
+
+# epipedos-pyknotis
+d = 2 mm = 0,002 m
+C = Q/V ⇒ Q = C·V
+Q = 10·10^-6·50 = 5·10^-4 C
+U = ½·Q·V = ½·5·10^-4·50 = 1,25·10^-2 J
+E = V/d = 50/0,002 = 25000 V/m
+
+# protonio-se-pedio
+F = q·E και F = m·a άρα a = q·E/m
+a = 1,6·10^-19·10^4/(1,6·10^-27) = 10^12 m/s²
+t = L/υ0 = 0,1/10^6 = 10^-7 s
+y = ½·a·t² = ½·10^12·10^-14 = 5·10^-3 m = 5 mm
+
+# fortio-se-B
+B q \upsilon = \frac{m\upsilon^2}{R}
+R = \frac{m\upsilon}{B q}
+R = \frac{2\cdot 10^{-6}\cdot 10^3}{0,5\cdot 10^{-2}} = 0,4\ m
+T = \frac{2\pi R}{\upsilon} = \frac{2\pi m}{B q}
+
+# laplace-isorropia
+F_L = B·I·L = 0,5·4·0,25 = 0,5 N
+Ισορροπία: F_L = m·g
+m = F_L/g = 0,5/10 = 0,05 kg = 50 g
+
+# ravdos-oriaki
+E_επ = B·υ·L
+I = E_επ/(R + r) = B·υ·L/(R + r)
+F_L = B·I·L = B²·L²·υ/(R + r)
+Οριακή: ΣF = 0 => F = F_L
+υ_ορ = F·(R + r)/(B²·L²)
+υ_ορ = 2·(1,5 + 0,5)/(1²·1²) = 4 m/s
+I = 1·4·1/2 = 2 A
+
+# faraday-pinio
+E = N·|ΔΦ|/Δt
+ΔΦ = ΔB·A = 0,4·0,05 = 0,02 Wb
+E = 100·0,02/0,1 = 20 V
+I = E/R = 20/40 = 0,5 A = 500 mA
+q = I·Δt = 0,5·0,1 = 0,05 C
+
+# isoxori-metavoli
+p1·V1/T1 = p2·V2/T2
+V1 = V2 άρα p1/T1 = p2/T2
+T1 = 27 + 273 = 300 K
+p2 = p1·T2/T1 = 1·600/300 = 2 atm
+θ2 = 600 - 273 = 327 °C
+
+# isovari-1os-nomos
+W = p·ΔV = 10^5·(5 - 3)·10^-3 = 200 J
+ΔU = 3/2·n·R·ΔT = 3/2·p·ΔV
+ΔU = 3/2·200 = 300 J
+Q = ΔU + W = 300 + 200 = 500 J
+
+# mixani-carnot
+e = 1 - \frac{T_c}{T_h} = 1 - \frac{300}{500} = 0,4
+e = \frac{W}{Q_h} \Rightarrow W = e Q_h
+W = 0,4\cdot 1000 = 400\ J
+|Q_c| = Q_h - W = 1000 - 400 = 600\ J
+
+# fotoilektriko
+K = h·f - φ
+E = h·f = 6,63·10^-34·10^15 = 6,63·10^-19 J
+E = 6,63·10^-19/(1,6·10^-19) = 4,14 eV
+K = 4,14 - 2,14 = 2 eV
+e·V0 = K άρα V0 = 2 V
+
+# fotonia-laser
+λ = 600 nm = 600·10^-9 m
+E = h·c/λ
+E = 6,63·10^-34·3·10^8/(600·10^-9) = 3,3·10^-19 J
+Eολ = P·t = 1·1 = 1 J
+N = Eολ/E = 1/(3,3·10^-19) = 3·10^18 φωτόνια
+
+# de-broglie
+\lambda = \frac{h}{p} = \frac{h}{m\upsilon}
+p = 9,1\cdot 10^{-31}\cdot 2\cdot 10^6 = 1,82\cdot 10^{-24}\ kg m/s
+\lambda = \frac{6,63\cdot 10^{-34}}{1,82\cdot 10^{-24}} = 3,64\cdot 10^{-10}\ m
+
+# mol-naoh
+n = m/Mr = 8/40 = 0,2 mol
+V = 500 mL = 0,5 L
+C = n/V = 0,2/0,5 = 0,4 M
+
+# stp-co2
+V = n·22,4 ⇒ n = V/22,4
+n = 5,6/22,4 = 0,25 mol
+m = n·Mr = 0,25·44 = 11 g
+N = n·N_A = 0,25·6,02·10^23 = 1,505·10^23 μόρια
+
+# araiosi
+C1·V1 = C2·V2
+V2 = C1·V1/C2 = 2·100/0,5 = 400 mL
+Vνερού = V2 - V1 = 400 - 100 = 300 mL
+
+# anamixi-diavmaton
+nτελ = n1 + n2
+Cτελ·(V1 + V2) = C1·V1 + C2·V2
+Cτελ = (0,1·0,2 + 0,4·0,1)/(0,2 + 0,1)
+Cτελ = 0,06/0,3 = 0,2 M
+
+# perieketikotita-wv
+100/250 = 4/x
+x = 4·250/100 = 10 g
+n = 10/40 = 0,25 mol
+C = 0,25/0,25 = 1 M
+
+# pykno-hcl
+m = ρ·V = 1,2 g/mL·1000 mL = 1200 g
+m_HCl = 36,5/100·1200 = 438 g
+n = m_HCl/Mr = 438/36,5 = 12 mol
+C = 12/1 = 12 M
+
+# katastatiki-o2
+P V = n R T
+n = \frac{P V}{R T}
+n = \frac{2\cdot 8,2}{0,082\cdot 400} = \frac{16,4}{32,8} = 0,5\ mol
+m = n\cdot M_r = 0,5\cdot 32 = 16\ g
+
+# mr-aeriou
+PV = (m/Mr)·R·T
+Mr = m·R·T/(P·V)
+Mr = 4,4·0,082·300/(1·2,46) = 44
+ρ = P·Mr/(R·T) = 1·44/(0,082·300) = 1,79 g/L
+
+# osmotiki-glykozi
+Π = C·R·T
+T = 27 + 273 = 300 K
+C = Π/(R·T) = 2,46/(0,082·300) = 0,1 M
+n = C·V = 0,1·0,2 = 0,02 mol
+Mr = m/n = 3,6/0,02 = 180
+
+# osmotiki-ouria
+\Pi V = nRT
+\Pi V = \frac{m}{M_r} R T
+M_r = \frac{m R T}{\Pi V}
+M_r = \frac{6\cdot 0,082\cdot 300}{2,46\cdot 1} = 60
+
+# thermidometro
+q = m·c·Δθ
+q = 500·4,2·(30 - 20) = 21000 J = 21 kJ
+ΔH = -q/n = -21/0,5 = -42 kJ/mol
+
+# hess-co
+C + O2 → CO2, ΔH1 = -393,5 kJ
+CO + ½O2 → CO2, ΔH2 = -283 kJ
+ΔH = ΔH1 - ΔH2
+ΔH = -393,5 - (-283) = -110,5 kJ
+
+# kausi-methaniou
+ΔH = ΔHf(CO2) + 2·ΔHf(H2O) - ΔHf(CH4)
+ΔH = -393 + 2·(-286) - (-75)
+ΔH = -393 - 572 + 75 = -890 kJ
+n(CH4) = 3,2/16 = 0,2 mol
+Q = 0,2·890 = 178 kJ
+
+# mesi-taxytita
+A + 2B → Γ
+υ = -Δ[A]/Δt = -(0,4 - 1)/30 = 0,6/30 = 0,02 M/s
+υ_B = 2·υ = 2·0,02 = 0,04 M/s
+Δ[Γ] = υ·Δt = 0,02·30 = 0,6 M
+
+# nomos-taxytitas
+υ = k·[A]^x
+υ2/υ1 = ([A]2/[A]1)^x
+(16·10^-3)/(4·10^-3) = (0,2/0,1)^x
+4 = 2^x άρα x = 2
+k = υ1/[A]1^2 = 4·10^-3/0,1^2 = 0,4 M^-1·s^-1
+
+# kc-n2o4
+N2O4 ⇌ 2NO2
+ΧΙ: 1 - x = 0,5 mol, 2x = 1 mol
+[N2O4] = 0,5/2 = 0,25 M
+[NO2] = 1/2 = 0,5 M
+Kc = [NO2]²/[N2O4] = 0,5²/0,25 = 1
+
+# kc-hi
+K_c = \frac{[HI]^2}{[H_2][I_2]}
+64 = \frac{(2x)^2}{(1-x)^2}
+8 = \frac{2x}{1-x}
+8 - 8x = 2x
+10x = 8 \Rightarrow x = 0,8
+[HI] = 2x = 2\cdot 0,8 = 1,6\ M
+
+# piliko-qc
+Qc = [Γ]/([A]·[B]) = 0,2/(0,1·0,5) = 4
+Kc = 10
+Qc < Kc άρα προς τα δεξιά
+Kc = (0,2 + x)/((0,1 - x)·(0,5 - x))
+
+# apodosi-nh3
+N2 + 3H2 ⇌ 2NH3
+α = x/n_αρχ = 0,5/2 = 0,25 ή 25%
+n(N2) = 2 - 0,5 = 1,5 mol
+n(H2) = 6 - 3·0,5 = 4,5 mol
+n(NH3) = 2·0,5 = 1 mol
+nολ = 1,5 + 4,5 + 1 = 7 mol
+
+# ph-isxyrou-oxeos
+[H3O+] = C = 0,01 M = 10^-2 M
+pH = -log[H3O+] = -log(10^-2) = 2
+pOH = 14 - pH = 14 - 2 = 12
+[OH-] = 10^-12 M
+
+# asthenes-oxy
+K_a = \frac{[H_3O^+][A^-]}{[HA]} \approx \frac{x^2}{C}
+x = \sqrt{K_a C} = \sqrt{10^{-5}\cdot 0,1} = \sqrt{10^{-6}} = 10^{-3}
+[H_3O^+] = 10^{-3}\ M \Rightarrow pH = 3
+\alpha = \frac{x}{C} = \frac{10^{-3}}{0,1} = 10^{-2}
+
+# asthenis-vasi
+Kb = x²/C
+x² = Kb·C = 2·10^-5·0,2 = 4·10^-6
+x = [OH⁻] = 2·10^-3 M
+pOH = -log(2·10^-3) = 3 - 0,3 = 2,7
+pH = 14 - 2,7 = 11,3
+
+# alati-ph
+Ka·Kb = Kw ⇒ Kb = Kw/Ka
+Kb = 10^-14/10^-5 = 10^-9
+[OH-] = √(Kb·C) = √(10^-9·0,1) = √(10^-10) = 10^-5 M
+pOH = 5 και pH = 14 - 5 = 9
+
+# rythmistiko-henderson
+pH = pKa + log(Cβ/Cοξ)
+pH = 5 + log(0,2/0,2) = 5 + 0 = 5
+Cβ' = 0,2·0,1/0,2 = 0,1 M
+Cοξ' = 0,2·0,1/0,2 = 0,1 M
+pH' = 5 + log(0,1/0,1) = 5
+
+# rythmistiko-me-naoh
+HA + NaOH → NaA + H2O
+n(HA)τελ = 0,3 - 0,1 = 0,2 mol
+n(A⁻) = 0,1 mol
+Ka = [H3O⁺]·n(A⁻)/n(HA)
+[H3O⁺] = Ka·n(HA)/n(A⁻) = 10^-5·0,2/0,1 = 2·10^-5 M
+pH = -log(2·10^-5) = 5 - 0,3 = 4,7
+
+# ogkometrisi-xidi
+Cοξ·Vοξ = Cβ·Vβ
+Cοξ = Cβ·Vβ/Vοξ = 0,1·20/25 = 0,08 M
+n = 0,08·0,025 = 0,002 mol = 2 mmol
+m = n·Mr = 0,002·60 = 0,12 g
+
+# isodynamo-simeio
+n(HA) = 0,1·0,05 = 0,005 mol
+Vβ = n/Cβ = 0,005/0,1 = 0,05 L = 50 mL
+Vολ = 50 + 50 = 100 mL = 0,1 L
+[A-] = 0,005/0,1 = 0,05 M
+Kb = 10^-14/(2·10^-5) = 5·10^-10
+[OH-]^2 = 5·10^-10·0,05 = 25·10^-12
+[OH-] = 5·10^-6 M
+
+# oxeidoanagogi-kmno4
+1 mol KMnO4 οξειδώνει 5 mol Fe²⁺
+n(KMnO4) = C·V = 0,1·0,02 = 0,002 mol
+n(Fe²⁺) = 5·0,002 = 0,01 mol
+C = 0,01/0,05 = 0,2 M
+
+# arithmos-oxeidosis
+K2Cr2O7: 2·(+1) + 2x + 7·(-2) = 0
+2 + 2x - 14 = 0
+2x = 12
+x = +6
+
+# zn-me-hcl
+Zn + 2HCl → ZnCl2 + H2
+n(Zn) = 6,5/65 = 0,1 mol
+n(H2) = 0,1 mol, V = 0,1·22,4 = 2,24 L
+n(HCl) = 2·0,1 = 0,2 mol
+V(HCl) = n/C = 0,2/2 = 0,1 L = 100 mL
+
+# perisseia-vasis
+n(HCl) = 0,2·0,5 = 0,1 mol
+n(NaOH) = 0,3·0,5 = 0,15 mol
+περίσσεια NaOH: 0,15 - 0,1 = 0,05 mol
+[OH-] = 0,05/1 = 0,05 M
+pOH = -log(5·10^-2) = 1,3
+pH = 14 - 1,3 = 12,7
+
+# kausi-alkaniou
+n(CO2) = 8,8/44 = 0,2 mol
+0,1·ν = 0,2 άρα ν = 2
+Mr = 14ν + 2 = 14·2 + 2 = 30
+m = 0,1·30 = 3 g
+
+# alkooli-typos
+CνH2ν+1OH: Mr = 14ν + 18
+14ν + 18 = 46
+14ν = 46 - 18 = 28
+ν = 28/14 = 2
+
+# alkooliki-zymosi
+n(γλυκ) = 90/180 = 0,5 mol
+n(αιθ) = 2·0,5 = 1 mol
+mθεωρ = 1·46 = 46 g
+mπρ = 80/100·46 = 36,8 g
+
+# meigma-organikon
+x + y = 0,3
+46x + 60y = 15,2
+y = 0,3 - x
+46x + 60(0,3 - x) = 15,2
+46x + 18 - 60x = 15,2
+14x = 2,8
+x = 0,2 mol, y = 0,1 mol
+
+# asvestonero
+[OH⁻] = 2C = 2·0,05 = 0,1 M
+pOH = 1, pH = 14 - 1 = 13
+n = C·V = 0,05·0,2 = 0,01 mol
+m = 0,01·74 = 0,74 g = 740 mg
+
+# koini-ion
+HA: 0,1 M, HCl: 0,1 M
+Ka = [H3O+]·[A-]/[HA]
+[A-] = Ka·[HA]/[H3O+]
+[A-] = 10^-5·0,1/0,1 = 10^-5 M
+α = 10^-5/0,1 = 10^-4
+
+# ostwald-araiosi
+Ka = α²·C
+α1²·C1 = α2²·C2
+α2/α1 = √(C1/C2) = √(0,4/0,1) = 2
+α2 = 2·α1 = 2·0,01 = 0,02
+
+# merikes-pieseis
+nολ = 2 + 3 = 5 mol
+P1 = n1/nολ·Pολ = 2/5·10 = 4 atm
+P2 = Pολ - P1 = 10 - 4 = 6 atm
+
+# enydro-alas
+CuSO4·xH2O: 160 + 18x = 250
+18x = 90
+x = 90/18 = 5
+m(H2O) = 0,1·5·18 = 9 g
+
+# metavasi-ydrogonou
+ΔE = E3 - E2
+ΔE = -2,18·10^-18/9 + 2,18·10^-18/4 = 3,03·10^-19 J
+ΔE = h·f ⇒ f = ΔE/h
+f = 3,03·10^-19/(6,63·10^-34) = 4,57·10^14 Hz
+
+# synantisi-aytokiniton
+xA = 20t, xB = 600 - 10t
+Όταν συναντιούνται: xA = xB
+20t = 600 - 10t
+30t = 600
+t = 20 s
+xA = 20·20 = 400 m
+
+# taksidi-mesi-taxytita
+s1 = 60·2 = 120 km
+s2 = 80·1 = 80 km
+sολ = 120 + 80 = 200 km, tολ = 3 h
+Uμ = sολ/tολ = 200/3 = 66,7 km/h
+Uμ = 66,7/3,6 = 18,5 m/s
+
+# voli-pros-ta-pano
+\upsilon = \upsilon_0 - g t
+0 = \upsilon_0 - g t \Rightarrow t = \frac{\upsilon_0}{g}
+t = \frac{20}{10} = 2\ s
+h_{max} = \upsilon_0 t - \frac{1}{2} g t^2
+h_{max} = 20 \cdot 2 - \frac{1}{2} \cdot 10 \cdot 2^2 = 40 - 20 = 20\ m
+
+# kathetes-dynameis
+F1 = 6 N, F2 = 8 N, m = 2 kg
+Fολ² = F1² + F2²
+Fολ = √(36 + 64) = √100 = 10 N
+εφθ = F2/F1 = 8/6 = 1,33
+a = Fολ/m = 10/2 = 5 m/s²
+
+# plagia-dynami-se-kivotio
+Fx = F·συνφ = 50·0,8 = 40 N
+Fy = F·ημφ = 50·0,6 = 30 N
+Στον y: N + Fy = w
+N = w - Fy = 100 - 30 = 70
+T = μΝ = 0,2·70 = 14 N
+Στον x: Fx - T = mα
+α = (40 - 14)/10 = 2,6 m/s²
+
+# anelkystiras
+N - m g = m a
+N = m g + m a = m (g + a)
+N = 60 (10 + 2) = 720 N
+Βάρος: w = 60*10 = 600 N
+N - w = 120 N
+
+# kinitiras-apodosi
+Eδαπ = 2000 J, η = 75%
+η = Wωφ/Eδαπ
+Wωφ = η·Eδαπ = 0,75·2000 = 1500 J
+Wωφ = mgh άρα h = Wωφ/(mg)
+h = 1500/(50·10) = 3 m
+
+# entasi-varytitas-ypsos
+g = \frac{G M}{(R+h)^2},\ g_0 = \frac{G M}{R^2}
+\frac{g}{g_0} = \frac{R^2}{(R+h)^2}
+h = R: \frac{g}{g_0} = \frac{R^2}{4R^2} = \frac{1}{4}
+g = \frac{9,8}{4} = 2,45\ m/s^2
+
+# doryforos-taxytita
+GMm/r² = mυ²/r
+υ² = GM/r
+GM = g0·R² και r = 2R
+υ² = g0·R²/(2R) = g0·R/2
+υ² = 10·6,4·10^6/2 = 32·10^6
+υ = 5,66·10^3 m/s = 5,66 km/s
+
+# anakyklosi
+Στο πάνω σημείο N = 0
+mg = mυ²/R => υ² = gR
+υ = √(10·0,9) = √9 = 3 m/s
+ΑΔΜΕ: ½mυΑ² = ½mυ² + mg·2R
+υΑ² = υ² + 4gR = 9 + 36 = 45
+υΑ = √45 = 6,7 m/s
+
+# ekriksi
+0 = m1·v1 - m2·v2
+m1·v1 = m2·v2
+v1 = m2·v2/m1 = 2·6/4 = 3 m/s
+K1 = 1/2·4·3^2 = 18 J, K2 = 1/2·2·6^2 = 36 J
+Kολ = 18 + 36 = 54 J
+
+# elastiki-me-systima
+2 \cdot 6 = 2\upsilon_1' + 4\upsilon_2'
+6 + \upsilon_1' = \upsilon_2'
+12 = 2\upsilon_1' + 4(6 + \upsilon_1')
+12 = 6\upsilon_1' + 24
+6\upsilon_1' = -12
+\upsilon_1' = -2\ m/s
+\upsilon_2' = 6 - 2 = 4\ m/s
+
+# arxiki-fasi
+x = Aημ(ωt + φ0)
+t = 0: A/2 = Aημφ0
+ημφ0 = 1/2 άρα φ0 = π/6
+υmax = ωA = 5·0,4 = 2 m/s
+x = 0,4ημ(5t + π/6)
+υ = 2συν(5t + π/6)
+
+# fthinousa-talantosi
+A = A0·e^(-Λt)
+A0/2 = A0·e^(-Λ·10)
+e^(-10Λ) = 1/2
+10Λ = ln2 = 0,69
+Λ = 0,069 s^-1
+σε t = 20 s: A = A0/4 = 8/4 = 2 cm
+
+# kykloma-lc
+\omega = \frac{1}{\sqrt{L C}}
+\omega = \frac{1}{\sqrt{10^{-2} \cdot 10^{-4}}} = \frac{1}{10^{-3}} = 10^3\ rad/s
+I = \omega Q = 10^3 \cdot 2 \cdot 10^{-3} = 2\ A
+U = \frac{1}{2} L I^2 = \frac{1}{2} \cdot 10^{-2} \cdot 2^2 = 2 \cdot 10^{-2}\ J
+
+# platos-symvolis
+r1 - r2 = 6 - 5 = 1 m, λ = 3 m
+Α' = 2Α·|συν(π(r1 - r2)/λ)|
+Α' = 2·3·|συν(π/3)| = 6·0,5 = 3 cm
+
+# diathlasi
+n_1 \eta\mu\theta_1 = n_2 \eta\mu\theta_2
+\eta\mu\theta_2 = \frac{n_1 \eta\mu\theta_1}{n_2}
+\eta\mu\theta_2 = \frac{1 \cdot 0,866}{1,732} = 0,5
+\theta_2 = 30^\circ
+\upsilon_2 = \frac{c}{n_2} = \frac{3 \cdot 10^8}{1,732} = 1,73 \cdot 10^8\ m/s
+
+# ravdos-steiner
+I = Icm + M·d², d = L/2
+I = M·L²/12 + M·L²/4 = M·L²/3
+I = 3·1²/3 = 1 kg·m²
+Στ = M·g·L/2 = 3·10·0,5 = 15 N·m
+αγων = Στ/I = 15/1 = 15 rad/s²
+
+# ravdos-pou-peftei
+MgL/2 = ½Iω²
+I = ML²/3
+MgL/2 = ML²ω²/6
+3g = Lω²
+ω² = 3g/L = 30/1,2 = 25
+ω = 5 rad/s
+υ = ωL = 5·1,2 = 6 m/s
+
+# sfaira-kyliomeni
+M g h = \frac{1}{2} M \upsilon^2 + \frac{1}{2} I \omega^2
+I = \frac{2}{5} M R^2,\ \omega = \frac{\upsilon}{R}
+g h = \frac{1}{2} \upsilon^2 + \frac{1}{5} \upsilon^2 = \frac{7}{10} \upsilon^2
+\upsilon = \sqrt{\frac{10 g h}{7}}
+\upsilon = \sqrt{\frac{10 \cdot 10 \cdot 0,7}{7}} = \sqrt{10} = 3,16\ m/s
+
+# xylo-pou-epipleei
+Ισορροπία: A = w
+ρν·g·V' = ρξ·g·V
+V'/V = ρξ/ρν
+V'/V = 600/1000 = 0,6
+άρα είναι βυθισμένο το 60%, έξω το 40%
+
+# ixodes-plaka
+l = 2 mm = 0,002 m
+F = n*A*v/l
+F = 0,1*0,5*2/0,002 = 50 N
+P = F*v = 50*2 = 100 W
+
+# syrma-xalkou
+S = 1 mm² = 10^-6 m²
+R0 = ρ·L/S = 1,7·10^-8·100/10^-6 = 1,7 Ω
+Rθ = R0(1 + αθ)
+Rθ = 1,7·(1 + 0,004·50) = 1,7·1,2 = 2,04 Ω
+
+# lamptiras-misi-tasi
+Κανονικά: Iκ = Pκ/Vκ = 60/120 = 0,5 A
+R = Vκ/Iκ = 120/0,5 = 240 Ω
+Με 60 V: I = 60/240 = 0,25 A
+P = 60·0,25 = 15 W
+15/60 = 0,25 = 25%
+
+# pyknotes-seira
+\frac{1}{C} = \frac{1}{C_1} + \frac{1}{C_2} = \frac{1}{3} + \frac{1}{6} = \frac{1}{2}
+C = 2\ \mu F
+Q = C V = 2 \cdot 60 = 120\ \mu C
+V_1 = \frac{120}{3} = 40\ V,\ V_2 = \frac{120}{6} = 20\ V
+
+# solinoeides
+B = \mu_0 \frac{N}{l} I
+\frac{N}{l} = \frac{500}{0,2} = 2500
+B = 4\pi \cdot 10^{-7} \cdot 2500 \cdot 2 = 2\pi \cdot 10^{-3}\ T
+
+# metasximatistis
+V1/V2 = N1/N2
+V2 = V1·N2/N1 = 220·50/1000 = 11 V
+I2 = V2/R = 11/5,5 = 2 A
+Ιδανικός: V1·I1 = V2·I2
+I1 = 11·2/220 = 0,1 A = 100 mA
+
+# isothermi-ergo
+p1V1 = p2V2
+p2 = p1V1/V2 = 3·2/6 = 1 atm
+W = p1V1·ln(V2/V1), ln3 = 1,1
+W = 3·10^5·2·10^-3·1,1 = 660 J
+Επειδή ΔU = 0, Q = W = 660 J
+
+# compton
+Δλ = h/(m·c)·(1 - συνφ)
+φ = 90° άρα Δλ = h/(m·c)
+Δλ = 6,63·10^-34/(9,1·10^-31·3·10^8) = 2,43·10^-12 m
+λ' = λ + Δλ = 100 + 2,43 = 102,43 pm
+
+# xlorio-isotopa
+A_r = 0,75 \cdot 35 + 0,25 \cdot 37
+A_r = 26,25 + 9,25 = 35,5
+M_r(Cl_2) = 2 \cdot 35,5 = 71
+
+# natrio-protonia
+A = Z + N = 23
+N = Z + 1
+Z + Z + 1 = 23
+2Z = 22
+Z = 11, N = 12
+
+# alatonero-ww-wv
+mδ = 20 + 180 = 200 g
+20/200·100 = 10 άρα 10% w/w
+V = m/ρ = 200/1,1 = 181,8 mL
+20/181,8·100 = 11 άρα 11% w/v
+
+# krasi-alkool
+750 mL κρασί, 12% v/v
+Vαλκ = 12/100·750 = 90 mL
+m = ρ·V = 0,8·90 = 72 g
+n = 72/46 = 1,57 mol
+
+# empeirikos-typos
+n(C) = 40/12 = 3,33
+n(H) = 6,7/1 = 6,7
+n(O) = 53,3/16 = 3,33
+Αναλογία 1:2:1, δηλ. (CH2O)ν
+30ν = 180
+ν = 6, άρα C6H12O6
+
+# meigma-n2-h2
+\overline{M_r} = \frac{m_{ολ}}{n_{ολ}}
+m_{ολ} = 2 \cdot 28 + 3 \cdot 2 = 56 + 6 = 62\ g
+n_{ολ} = 2 + 3 = 5\ mol
+\overline{M_r} = \frac{62}{5} = 12,4
+
+# kausi-propaniou-aeras
+C3H8 + 5O2 → 3CO2 + 4H2O
+V(O2) = 5·10 = 50 L
+Ο αέρας έχει 20% O2
+Vαέρα = 50·100/20 = 250 L
+V(CO2) = 3·10 = 30 L
+
+# enthalpia-so3
+2SO_2 + O_2 \rightarrow 2SO_3
+\Delta H = 2\Delta H_f(SO_3) - 2\Delta H_f(SO_2)
+\Delta H = 2(-396) - 2(-297) = -792 + 594 = -198\ kJ
+\frac{-198}{2} = -99\ kJ/mol
+
+# thermidometro-ovida
+q = (m·c + C)·Δθ
+q = (1000·4,2 + 800)·4 = 5000·4 = 20000 J
+δηλαδή q = 20 kJ
+n = 0,4/16 = 0,025 mol
+ΔH = -20/0,025 = -800 kJ/mol
+
+# taxytita-thermokrasia
+από 20 °C σε 50 °C: Δθ = 30 °C
+30/10 = 3 διπλασιασμοί
+υ2 = 2^3·υ1 = 8·υ1
+υ2 = 8·0,05 = 0,4 M/min
+
+# taxi-antidrasis
+\frac{\upsilon_3}{\upsilon_1} = 2^y = 2 \Rightarrow y = 1
+\upsilon = k [A]^2 [B]
+k = \frac{\upsilon}{[A]^2 [B]}
+k = \frac{10^{-2}}{0,1^2 \cdot 0,2} = \frac{10^{-2}}{2 \cdot 10^{-3}} = 5\ M^{-2} s^{-1}
+
+# antistrofi-isorropia
+2SO3 ⇌ 2SO2 + O2, Kc = 0,04
+SO2 + ½O2 ⇌ SO3, Kc'
+Kc' = √(1/Kc)
+Kc' = √(1/0,04) = √25 = 5
+
+# kp-kai-kc
+Kp = Kc(RT)^Δn
+Δn = 2 - 1 = 1
+Kp = Kc·R·T = 0,01·0,082·500 = 0,41
+
+# diaspasi-pcl5
+K_c = \frac{[PCl_3][Cl_2]}{[PCl_5]} = \frac{x^2}{3(0,9 - x)}
+0,05 = \frac{x^2}{3(0,9 - x)}
+x^2 = 0,15(0,9 - x)
+x^2 + 0,15x - 0,135 = 0
+x = \frac{-0,15 + \sqrt{0,0225 + 0,54}}{2} = \frac{-0,15 + 0,75}{2} = 0,3
+\alpha = \frac{0,3}{0,9} = 0,33
+
+# ka-apo-ph
+pH = 3 => [H3O+] = 10^-3 M
+Ka = x²/C = (10^-3)²/0,05
+Ka = 10^-6/0,05 = 2·10^-5
+α = x/C = 10^-3/0,05 = 0,02 = 2%
+
+# rythmistiko-amonias
+[OH^-] = K_b \frac{C_{NH_3}}{C_{NH_4^+}}
+[OH^-] = 10^{-5} \cdot \frac{0,3}{0,1} = 3 \cdot 10^{-5}\ M
+pOH = 5 - \log 3 = 5 - 0,48 = 4,52
+pH = 14 - 4,52 = 9,48
+
+# meriki-exoudeterosi
+pH = 1 άρα C = 0,1 M
+n(HCl) = 0,1·0,1 = 0,01 mol
+μένουν 0,01 - 0,005 = 0,005 mol
+C' = 0,005/0,5 = 0,01 M
+pH = 2
+
+# deiktis
+Ka = [H3O+]·[Δ-]/[ΗΔ]
+[Δ-]/[ΗΔ] = Ka/[H3O+]
+[Δ-]/[ΗΔ] = 10^-5/10^-6 = 10
+άρα επικρατεί το χρώμα της βασικής μορφής
+
+# esteropoiisi
+K_c = \frac{x^2}{(1-x)^2} = 4
+\frac{x}{1-x} = 2
+x = 2 - 2x
+3x = 2
+x = \frac{2}{3} = 0,67\ mol
+
+# oxeidosi-aithanolis
+αιθανόλη: δίνει 2 e⁻, Cr2O7²⁻: παίρνει 6 e⁻
+2·n1 = 6·n2
+n2 = 2·n1/6 = 2·0,3/6 = 0,1 mol
+V = n2/C = 0,1/0,5 = 0,2 L = 200 mL
+
+# ionismos-ydrogonou
+E_n = \frac{E_1}{n^2},\ E_1 = -2,18 \cdot 10^{-18}\ J
+\Delta E = 0 - E_1 = 2,18 \cdot 10^{-18}\ J
+E = 2,18 \cdot 10^{-18} \cdot 6,02 \cdot 10^{23} = 1,31 \cdot 10^6\ J
+E = 1310\ kJ/mol
