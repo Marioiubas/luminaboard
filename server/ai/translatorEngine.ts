@@ -3,7 +3,8 @@ import {
   ClassroomIntelligence,
   SupportedLanguage,
 } from '../../shared/types';
-import { demoOr } from '../aiContext';
+import { currentAIContext, demoOr, runWithAIContext } from '../aiContext';
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 export const LANGUAGE_LABELS: Record<SupportedLanguage, string> = {
@@ -66,9 +67,36 @@ function demoTranslateText(text: string, lang: SupportedLanguage, prefix = ''): 
   return `${prefix}${out}`;
 }
 
+/** The rules of a Greek class ("write every word in Greek") stay out of a text meant for a student who reads another language. */
+export function inLanguage<T>(language: SupportedLanguage, fn: () => T): T {
+  const ctx = currentAIContext();
+  return ctx ? runWithAIContext({ ...ctx, language: language === 'el' ? 'el' : 'en' }, fn) : fn();
+}
+
+const FORM = fields({
+  examSignals: list(fields({ id: text(), quote: text(), concept: text() })),
+  backgroundNotes: list(fields({ id: text(), topic: text(), summary: text(), bullets: list(text()) })),
+  studentClarifications: list(fields({ id: text(), topic: text(), beforeConfusion: text(), nowClear: text() })),
+});
+
+/** What a class has had translated already: thirty students of one class ask for the same words. */
+const done = new Map<string, Promise<Awaited<ReturnType<typeof runConfiguredJsonAI>>>>();
+
+/** The words of the reply on the item they belong to; what the reply left out stays as it was. */
+function put<T extends { id: string }>(items: T[], reply: unknown, names: Array<keyof T & string>): T[] {
+  const said = (Array.isArray(reply) ? reply : []).filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'));
+  return items.map((item) => {
+    const r = said.find((x) => x.id === item.id);
+    const good = (v: unknown, was: unknown) => (Array.isArray(was) ? Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') : typeof v === 'string' && Boolean(v.trim()));
+    return r ? { ...item, ...Object.fromEntries(names.filter((n) => good(r[n], item[n])).map((n) => [n, r[n]])) } : item;
+  });
+}
+
 export async function translateClassroomIntelligence(params: {
   intelligence: ClassroomIntelligence;
   language: SupportedLanguage;
+  /** The language the class is taught in: nothing to translate into it. */
+  original?: SupportedLanguage;
   provider?: AIProviderMode;
   geminiKey?: string;
   geminiModel?: string;
@@ -76,20 +104,26 @@ export async function translateClassroomIntelligence(params: {
   anthropicModel?: string;
 }): Promise<ClassroomIntelligence> {
   const { intelligence, language } = params;
-  if (language === 'en') return intelligence;
+  if (language === (params.original ?? 'en')) return intelligence;
+  if (!intelligence.examSignals.length && !intelligence.backgroundNotes.length && !intelligence.studentClarifications.length) return intelligence;
 
   const langName = LANGUAGE_LABELS[language] || language;
-  const systemPrompt = `Translate the classroom examSignals, backgroundNotes, and studentClarifications cleanly into ${langName}, keeping math variables (vx, vy, g, θ) intact.
-Return ONLY valid JSON with keys: examSignals, backgroundNotes, studentClarifications matching the input structure.`;
+  const systemPrompt = `Translate the classroom examSignals, backgroundNotes, and studentClarifications cleanly into ${langName}, keeping formulas ($...$) and math variables (vx, vy, g, θ) intact. Every item given comes back, with its own id.
+Return ONLY valid JSON:
+{
+  "examSignals": [{ "id": "as given", "quote": "translated", "concept": "translated" }],
+  "backgroundNotes": [{ "id": "as given", "topic": "translated", "summary": "translated", "bullets": ["translated"] }],
+  "studentClarifications": [{ "id": "as given", "topic": "translated", "beforeConfusion": "translated", "nowClear": "translated" }]
+}`;
 
   const userPrompt = JSON.stringify({
-    examSignals: intelligence.examSignals.slice(0, 6),
-    backgroundNotes: intelligence.backgroundNotes.slice(0, 3),
-    studentClarifications: intelligence.studentClarifications.slice(0, 5),
+    examSignals: intelligence.examSignals.slice(0, 6).map(({ id, quote, concept }) => ({ id, quote, concept })),
+    backgroundNotes: intelligence.backgroundNotes.slice(0, 3).map(({ id, topic, summary, bullets }) => ({ id, topic, summary, bullets })),
+    studentClarifications: intelligence.studentClarifications.slice(0, 5).map(({ id, topic, beforeConfusion, nowClear }) => ({ id, topic, beforeConfusion, nowClear })),
   });
 
   try {
-    const aiOut = await runConfiguredJsonAI({
+    const ask = () => inLanguage(language, () => runConfiguredJsonAI({
       provider: params.provider,
       geminiKey: params.geminiKey,
       geminiModel: params.geminiModel,
@@ -98,21 +132,26 @@ Return ONLY valid JSON with keys: examSignals, backgroundNotes, studentClarifica
       systemPrompt,
       userPrompt,
       maxTokens: 2200,
-    });
+      schema: FORM,
+    }));
+    const ownKey = Boolean(params.geminiKey?.trim() || params.anthropicKey?.trim() || params.provider === 'demo');
+    const key = `${language}\n${userPrompt}`;
+    let asked = ownKey ? ask() : done.get(key);
+    if (!asked) {
+      asked = ask();
+      done.set(key, asked);
+      asked.then((out) => { if (!out) done.delete(key); }, () => done.delete(key));
+      if (done.size > 100) done.delete([...done.keys()][0]);
+    }
+    const aiOut = await asked;
 
     if (aiOut) {
       const r = aiOut.raw;
       return {
         ...intelligence,
-        examSignals: Array.isArray(r.examSignals)
-          ? (r.examSignals as ClassroomIntelligence['examSignals'])
-          : intelligence.examSignals,
-        backgroundNotes: Array.isArray(r.backgroundNotes)
-          ? (r.backgroundNotes as ClassroomIntelligence['backgroundNotes'])
-          : intelligence.backgroundNotes,
-        studentClarifications: Array.isArray(r.studentClarifications)
-          ? (r.studentClarifications as ClassroomIntelligence['studentClarifications'])
-          : intelligence.studentClarifications,
+        examSignals: put(intelligence.examSignals, r.examSignals, ['quote', 'concept']),
+        backgroundNotes: put(intelligence.backgroundNotes, r.backgroundNotes, ['topic', 'summary', 'bullets']),
+        studentClarifications: put(intelligence.studentClarifications, r.studentClarifications, ['topic', 'beforeConfusion', 'nowClear']),
       };
     }
   } catch (err) {

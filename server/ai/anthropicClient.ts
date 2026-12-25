@@ -81,8 +81,6 @@ export async function generateWithAnthropic(params: {
   schema?: JsonSchema;
 }): Promise<Record<string, unknown>> {
   const { apiKey, model, systemPrompt, userPrompt, imageBase64, maxTokens = 8192, fast, timeoutMs } = params;
-  const effectiveMaxTokens =
-    maxTokens <= 512 ? maxTokens : Math.min(16384, Math.ceil(maxTokens * 1.35));
 
   const content: Array<Record<string, unknown>> = [];
   if (imageBase64) {
@@ -104,7 +102,12 @@ export async function generateWithAnthropic(params: {
     });
   }
   content.push({ type: 'text', text: userPrompt });
-  const extra = fast ? fastRequestOptions(model) : {}, schema = params.schema && holdsTo(model) ? params.schema : undefined;
+  const extra = fast ? fastRequestOptions(model) : {};
+  // Thinking counts towards the limit too: a practice test in Greek was cut off in the middle, every time.
+  // A model that thinks gets room for both; what it does not use costs nothing.
+  const thinks = holdsTo(model) && (extra.thinking as { type?: string } | undefined)?.type !== 'disabled';
+  const effectiveMaxTokens = thinks ? 16384 : maxTokens <= 512 ? maxTokens : Math.min(16384, Math.ceil(maxTokens * 1.35));
+  const schema = params.schema && holdsTo(model) ? params.schema : undefined;
 
   const response = await askProvider<{
     error?: { message?: string };

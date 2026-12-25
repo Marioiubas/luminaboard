@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { normalizeForMatch } from '../../shared/textGrading';
 import { LiveNoteSection, LiveNotesDoc, LiveNotesState, NoteStyle } from '../../shared/types';
+import { either, fields, list, text, whole } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LIVE_NOTES_PROMPT } from '../prompts/liveLesson';
 
@@ -222,6 +223,16 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
 }
 
 const SYSTEM_PROMPT = LIVE_NOTES_PROMPT;
+const FORM = fields({
+  ops: list(either(
+    fields({ op: text(['add_point']), section: whole, text: text() }),
+    fields({ op: text(['add_section']), heading: text() }),
+    fields({ op: text(['add_formula']), section: whole, latex: text() }),
+    fields({ op: text(['edit_point']), section: whole, point: whole, text: text() }),
+    fields({ op: text(['rename_section']), section: whole, heading: text() }),
+    fields({ op: text(['set_title']), title: text() }),
+  )),
+});
 
 function describeDoc(doc: LiveNotesDoc): string {
   if (doc.sections.length === 0) return '(no notes yet)';
@@ -277,6 +288,7 @@ export async function generateNoteOps(req: NoteUpdateRequest): Promise<NoteUpdat
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
     maxTokens: 700,
+    schema: FORM,
     fast: true,
     timeoutMs: 15000,
   });

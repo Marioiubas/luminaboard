@@ -14,6 +14,8 @@ import {
   TextElement,
   TopicConfusionStat,
 } from '../../shared/types';
+import { fields, list, text, whole, yesNo } from './jsonSchema';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 
 function makeId(prefix: string): string {
@@ -271,6 +273,15 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
   };
 }
 
+const FORM = fields({
+  backgroundNotes: list(fields({ id: text(), topic: text(), summary: text(), bullets: list(text()) })),
+  examSignals: list(fields({ id: text(), quote: text(), concept: text(), importance: text(['critical', 'high']) })),
+  spottedQuestions: list(fields({ id: text(), question: text(), topic: text(), source: text(['audio', 'qa']), status: text(['open', 'clarified']), suggestedAnswer: text() })),
+  blindSpots: list(fields({ id: text(), title: text(), detail: text(), severity: text(['high', 'medium']), relatedTopic: text(), suggestedAction: text(['quiz', 'animation', 'dashboard', 'recap']) })),
+  topicConfusion: list(fields({ topic: text(), confusionCount: whole, resolvedCount: whole, topMisconception: text(), clarificationNote: text() })),
+  studentClarifications: list(fields({ id: text(), topic: text(), beforeConfusion: text(), nowClear: text(), examRelevance: yesNo })),
+});
+
 export async function analyzeClassroomAudioAndState(params: {
   room: RoomState;
   quizResults: Record<string, QuizAggregatedResults>;
@@ -331,10 +342,11 @@ Return ONLY valid JSON matching this schema:
       systemPrompt,
       userPrompt,
       maxTokens: 3500,
+      schema: FORM,
     });
 
     if (!aiOut) {
-      return buildDemoIntelligence(room, quizResults);
+      return demoOr('look at how the class is doing', () => buildDemoIntelligence(room, quizResults));
     }
 
     const raw = aiOut.raw;
@@ -402,8 +414,9 @@ Return ONLY valid JSON matching this schema:
           }))
         : [],
     };
-  } catch {
-    return buildDemoIntelligence(room, quizResults);
+  } catch (err) {
+    // What is already known about the class stays: poorer notes must not replace it.
+    return demoOr('look at how the class is doing', () => buildDemoIntelligence(room, quizResults), err);
   }
 }
 

@@ -133,9 +133,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const [showAudioBar, setShowAudioBar] = useState(false);
   const [consentDismissed, setConsentDismissed] = useState(false);
   const [highContrastMode, setHighContrastMode] = useState(false);
-  const [language, setLanguage] = useState<SupportedLanguage>('en');
+  const [language, setLanguage] = useState<SupportedLanguage | ''>(''); // '': as the class has it
   const [translatedIntel, setTranslatedIntel] = useState<ClassroomIntelligence | null>(null);
   const [translatingIntel, setTranslatingIntel] = useState(false);
+  const [translationFailed, setTranslationFailed] = useState(false);
   const [showTourModal, setShowTourModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [creatingStudySpace, setCreatingStudySpace] = useState(false);
@@ -185,9 +186,10 @@ export const StudentView: React.FC<StudentViewProps> = ({
     }
   }, [hasChalk, canDrawShared]);
 
-  // Translate classroom intelligence when language != 'en'
+  // Translate classroom intelligence when the student chose another language than the class's
   useEffect(() => {
-    if (!roomState || language === 'en') {
+    setTranslationFailed(false);
+    if (!roomState || !language) {
       setTranslatedIntel(null);
       return;
     }
@@ -200,11 +202,15 @@ export const StudentView: React.FC<StudentViewProps> = ({
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && data?.intelligence) {
-          setTranslatedIntel(data.intelligence as ClassroomIntelligence);
-        }
+        if (cancelled) return;
+        setTranslatedIntel((data?.intelligence as ClassroomIntelligence | undefined) ?? null);
+        setTranslationFailed(!data?.intelligence);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (cancelled) return;
+        setTranslatedIntel(null);
+        setTranslationFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setTranslatingIntel(false);
       });
@@ -1161,7 +1167,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 <StudentTutorPanel
                   roomCode={roomState.code}
                   subject={roomState.subject}
-                  language={language}
+                  language={language || undefined}
                   messages={tutorMessages}
                   pendingCapture={tutorPendingCapture}
                   lassoActive={studentTool === 'student-tutor-lasso'}
@@ -1260,12 +1266,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         )}
                         <select
                           value={language}
-                          onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+                          onChange={(e) => setLanguage(e.target.value as SupportedLanguage | '')}
                           aria-label={tr('Select translation language')}
                           className="h-8 rounded-lg border border-slate-300 bg-slate-50 px-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-600"
                         >
-                          <option value="en">{tr('English (Original)')}</option>
-                          <option value="el">{tr('Ελληνικά (Greek)')}</option>
+                          <option value="">{tr('As taught in class')}</option>
+                          {roomLanguage === 'el' ? <option value="en">{tr('English')}</option> : <option value="el">{tr('Ελληνικά (Greek)')}</option>}
                           <option value="es">{tr('Español (Spanish)')}</option>
                           <option value="fr">{tr('Français (French)')}</option>
                           <option value="de">{tr('Deutsch (German)')}</option>
@@ -1275,6 +1281,11 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         </select>
                       </div>
                     </div>
+                    {translationFailed && (
+                      <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        {tr('The translation couldn’t be made, so you see the text as it was taught.')}
+                      </p>
+                    )}
                     <AIListenerPanel
                       role="student"
                       roomCode={roomState.code}

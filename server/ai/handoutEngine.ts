@@ -7,7 +7,17 @@ import {
   HandoutSection,
   LessonHandout,
 } from '../../shared/types';
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
+
+const FORM = fields({
+  title: text(),
+  overview: text(),
+  sections: list(fields({ heading: text(), points: list(text()), formulas: list(text()) })),
+  keyTerms: list(fields({ term: text(), definition: text() })),
+  practice: list(fields({ question: text(), answer: text() })),
+  takeaways: list(text()),
+});
 
 const LEVEL_LABEL: Record<string, string> = {
   middle: 'middle school (ages 11-14)',
@@ -207,6 +217,7 @@ export async function generateLessonHandout(req: HandoutRequest): Promise<Lesson
     userPrompt: buildUserPrompt(req),
     imageBase64: req.imageBase64,
     maxTokens: 4096,
+    schema: FORM,
   });
   if (!aiOut) return buildOfflineHandout(req);
   return normalizeHandout(aiOut.raw, req, aiOut.providerUsed);

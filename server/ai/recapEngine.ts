@@ -13,6 +13,8 @@ import {
   TextElement,
 } from '../../shared/types';
 import { luminaDb } from '../db';
+import { RUBRIC_FORM, fields, list, text, whole } from './jsonSchema';
+import { demoOr } from '../aiContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { readChoices, readPrompt } from './quizItems';
 
@@ -68,6 +70,12 @@ function demoHomeworkFromRoom(room: RoomState, focusTopics: string[]): HomeworkQ
 
   return qs.slice(0, 5);
 }
+
+const FORM = fields({
+  summary: text(),
+  tutorRecommendation: text(),
+  questions: list(fields({ id: text(), prompt: text(), topic: text(), type: text(['mcq', 'short']), options: list(text()), correctIndex: whole, sampleAnswer: text(), answer: text(), rubric: RUBRIC_FORM, hint: text() })),
+});
 
 export async function generateSessionRecapAndHomework(params: {
   room: RoomState;
@@ -152,17 +160,19 @@ Return ONLY valid JSON:
       "options": ["A", "B", "C", "D"],
       "correctIndex": 0,
       "sampleAnswer": "expected short answer or winning option",
-      "answer": "for a short question with one exact result: just that result, a number with its unit (\"20 m/s\") or a formula (\"v = v0 + a t\"); omit otherwise",
+      "answer": "for a short question with one exact result: just that result, a number with its unit (\"20 m/s\") or a formula (\"v = v0 + a t\"); empty otherwise",
       "rubric": [{ "describe": "what a full answer must say", "points": 1, "anyOf": ["two or three ways of saying it"] }],
       "hint": "helpful hint without giving it away"
     }
   ]
 }
-Give "rubric" (2-3 criteria) only for short explain-why questions that have no exact "answer".`,
+Give "rubric" (2-3 criteria) only for short explain-why questions that have no exact "answer"; otherwise []. "options" is [] and "correctIndex" 0 for a short question.`,
       userPrompt: `Session: ${room.title} (${room.subject}, mode=${room.sessionMode})\nTopics: ${topicsCovered.join(', ')}\nExam focus: ${examFocus.join(' | ')}\nConfusion notes: ${room.confusionPins.map((p) => p.note || p.topic).join('; ') || 'none'}\nQ&A: ${room.questions.map((q) => q.text).join('; ') || 'none'}`,
       maxTokens: 2400,
+      schema: FORM,
     });
 
+    if (!aiOut) demoOr('write the recap', () => null);
     if (aiOut) {
       if (aiOut.raw.summary) summary = String(aiOut.raw.summary);
       if (aiOut.raw.tutorRecommendation) tutorRecommendation = String(aiOut.raw.tutorRecommendation);
@@ -190,8 +200,9 @@ Give "rubric" (2-3 criteria) only for short explain-why questions that have no e
         if (read.length) hwQuestions = read;
       }
     }
-  } catch {
-    // Fallback cleanly to deterministic generator
+  } catch (err) {
+    // Ready-made words and homework: development and demo classrooms only.
+    demoOr('write the recap', () => null, err);
   }
 
   const homeworkId = makeId('hw');

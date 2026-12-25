@@ -60,7 +60,7 @@ interface StudentTutorPanelProps {
 export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
   roomCode,
   subject,
-  language = 'en',
+  language,
   messages,
   pendingCapture,
   lassoActive,
@@ -156,7 +156,7 @@ export const StudentTutorPanel: React.FC<StudentTutorPanelProps> = ({
             <span>{t('Socratic AI Tutor')}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            {language !== 'en' && (
+            {language && (
               <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold uppercase text-indigo-700">
                 <Globe className="h-3 w-3" />
                 {language}

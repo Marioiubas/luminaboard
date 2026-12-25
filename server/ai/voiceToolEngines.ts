@@ -3,6 +3,7 @@ import { isTask } from '../../shared/math/ask';
 import { readable } from '../../shared/math/study';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
+import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT, SUMMARY_PROMPT } from '../prompts/liveLesson';
 import { convertUnits } from './units';
@@ -129,6 +130,7 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
     systemPrompt: SOLVE_PROMPT,
     userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Problem: ${problem}`,
     maxTokens: 900,
+    schema: fields({ latex: text(), label: text(), reply: text() }),
     fast: true,
     timeoutMs: 12000,
   });
@@ -204,6 +206,7 @@ async function boardMath(prompt: string, step: VoiceAction, subject: string | un
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: prompt,
+    schema: fields({ latex: text(), label: text(), ...(prompt === EXERCISE_PROMPT ? { answer: text() } : {}), reply: text() }),
     userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Class language: ${greek() ? 'Greek' : 'English'}\nProblem: ${problem}`,
     maxTokens: 700,
     fast: true,
@@ -272,6 +275,7 @@ export async function lessonSummary(step: VoiceAction, room: RoomState): Promise
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: SUMMARY_PROMPT,
+    schema: fields({ title: text(), points: list(text()), reply: text() }),
     userPrompt: [
       room.subject ? `Lesson subject: ${room.subject}` : '',
       `Class language: ${greek(room) ? 'Greek' : 'English'}`,
