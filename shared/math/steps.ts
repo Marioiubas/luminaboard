@@ -8,6 +8,7 @@ import { putIn, bare, plainNumber, rounded } from './numbers';
 import { tex } from './print';
 import { Cannot, LINE, Work, close, ptOf, shut, where, zerosOf, type Edge, type Lang, type Part } from './solve';
 import { domainOf, numberOf, numberPt, pretty } from './study';
+import { explained } from './why';
 import { checkKnown } from './known';
 import { alone } from './alone';
 import { always, checkWhole, clean, even, type Row, type Tools } from './whole';
@@ -130,7 +131,7 @@ const KEEP = /\(?\s*(?:δεκτ[ήέηεόο]\p{L}*|accepted)\s*\)?/iu;
 
 function said(raw: string): Said {
   const whole = raw.trim().replace(/[.;,]+$/, '').replace(WORDS, '');
-  if (/(?:για\s+κ[αά]θε|ταυτ[οό]τητα|α[οό]ριστη|for\s+(?:all|every)|identity)/iu.test(whole) && !/[=<>]/.test(whole)) return { k: 'all' };
+  if (/(?:για\s+κ[αά]θε|ταυτ[οό]τητα|α[οό]ριστη|for\s+(?:all|every)|identity)/iu.test(whole) && !/[=<>]/.test(whole)) return /≠|\\ne|!=/.test(whole) ? { k: 'note' } : { k: 'all' };
   const kept = KEEP.test(raw) && !/\s(?:ή|or)\s/iu.test(raw);
   let s = strip(kept ? raw.replace(KEEP, ' ') : raw);
   if (kept) s = s.replace(/^(?:η|την?|the)\s+/iu, '');
@@ -430,7 +431,7 @@ function wrongDerivatives(f: Node): Slip[] {
 let deep = 0;
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   const { text: usual, back, name } = typed(text.trim());
-  const c = checkTyped(usual, lang);
+  const c = explained(checkTyped(usual, lang), lang, (s) => { const x = said(tidy(s)); return x.k === 'claims' && x.any.length ? x.any : null; });
   return usual === text.trim() ? c : { ...c, lines: c.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
 }
 /** What is said about the unknown, by the name it has in the solution. */
