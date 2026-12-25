@@ -184,7 +184,13 @@ async function run(lang) {
   // addressed to Lumina stay out of the notes.
   const lesson = EL ? ['Σήμερα θα δούμε ', 'τον δεύτερο νόμο ', 'του Νεύτωνα.'] : ['Today we look at ', 'Newton’s second ', 'law.'];
   for (const piece of lesson) { say({ serverContent: { inputTranscription: { text: piece } } }); await wait(150); }
+  // Lumina comments on the lesson although nobody spoke to her: the class must not hear or see it.
+  say({ serverContent: { modelTurn: { parts: [{ inlineData: { data: sine(0.4), mimeType: 'audio/pcm;rate=24000' } }] } } });
+  say({ serverContent: { outputTranscription: { text: EL ? 'Σωστά, πολύ ωραία!' : 'Correct, well done!' } } });
+  say({ serverContent: { turnComplete: true } });
   await wait(1800);
+  const after = await teacher.textContent('[data-testid="realtime-lines"]').catch(() => '');
+  check(`[${lang}] Her comment on lesson talk is kept from the class`, !/Σωστά, πολύ|well done/.test(after), after);
   const joined = lesson.join('').trim();
   check(`[${lang}] Lesson speech heard by Gemini reaches the notes as one sentence`, segs.includes(joined), JSON.stringify(segs));
   check(`[${lang}] …the command to Lumina is not put in the notes`, !segs.some((t) => /κόκκινο|in red/.test(t)), JSON.stringify(segs));

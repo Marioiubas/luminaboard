@@ -3,6 +3,7 @@ import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
+import { repairCommand, repairNouns, soundsLikeFormula } from '../../shared/heardGreek';
 import { diagramParams } from '../../shared/diagram/params';
 import type { LabVoice } from '../../shared/lab/voice';
 import { labRule } from './labRules';
@@ -256,6 +257,8 @@ export const VOICE_SYSTEM_PROMPT = VOICE_COMMANDS_PROMPT;
 
 export interface VoiceCommandRequest {
   text: string;
+  /** The recogniser's other guesses at the same words, likeliest first. */
+  alsoHeard?: string[];
   room: RoomState;
   openArtifactTitle?: string;
   pendingConfirmation?: string;
@@ -313,7 +316,7 @@ const DIAGRAM_WORDS =
 /** «… και δίπλα ένα παράδειγμα», "… and next to it an example": one more thing, without a verb. */
 const AND_MORE = /(?:^|[\s,])(?:και|and)\s+(?:δίπλα|διπλα|από κάτω|απο κατω|από πάνω|απο πανω|μετά|μετα|επίσης|επισης|next to|below|under(?:neath)?|above|beside|also)(?=[\s,.!?]|$)/i;
 /** «γράψε μπλε, όχι, πράσινο», "… sorry, I mean …": only the last version counts. */
-const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|συγνωμη|λάθος,|εννοώ|εννοω|όχι,|καλύτερα|sorry|i mean|no wait|actually|scratch that)(?=[\s,.!?]|$)/i;
+const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|συγνωμη|λάθος,|εννοώ|εννοω|όχι,|ή μάλλον|η μαλλον|ή καλύτερα|καλύτερα|sorry|i mean|no wait|actually|scratch that)(?=[\s,.!?]|$)/i;
 
 /**
  * A rule matched, but the sentence says more than the rule can do: a "write" with a colour, size
@@ -323,6 +326,8 @@ export function ruleNeedsPlanner(text: string, kind: string): boolean {
   // The rules can only copy the words, in the language they were said.
   if (/^(?:write_on_board|add_sticky|new_slide|rename_slide)$/.test(kind) && asksForTranslation(text)) return true;
   if (/^(?:write_on_board|write_formula|draw_diagram|new_slide|make_quiz)$/.test(kind) && (AND_MORE.test(text) || CHANGED_MIND.test(text))) return true;
+  // «γράψε χείσων ύψεων μηδέν…»: a formula heard wrong. Copied as it stands it would be nonsense on the board.
+  if (kind === 'write_on_board' && soundsLikeFormula(text) && !isSpokenEquation(text)) return true;
   if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
   return false;
@@ -680,11 +685,42 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   return { action: ruled };
 }
 
+/** Steps whose words come from the teacher: those are only ever taken as they were first heard. */
+const HAS_WORDS = (a: VoiceAction) => Boolean(a.text || a.title || a.latex);
+/** Steps that remove something: never run on a second guess. */
+const REMOVES = new Set(['clear_board', 'delete_slide', 'delete_element', 'end_live_lesson']);
+
+/**
+ * `instantAction` for words as a recogniser wrote them. When the rules don't know the first guess,
+ * the command is put right by sound («γράψει τον τύπο»), then the other guesses are tried. Words to
+ * write on the board are never changed.
+ */
+export function heardAction(text: string, alsoHeard: string[], room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction; text: string } {
+  const first = instantAction(text, room, pointed);
+  if (first.action || !hasGreek(text)) return { ...first, text };
+  const repaired = repairCommand(text);
+  const said = repaired ?? text;
+  const second = repaired ? instantAction(repaired, room, pointed) : first;
+  if (second.action) return { ...second, text: said };
+  const backup = second.backup ?? first.backup;
+  if (backup) return { action: null, backup, text: said };
+  const nouns = repairNouns(said);
+  for (const guess of [nouns, ...alsoHeard.slice(0, 2).flatMap((g) => [g, repairNouns(repairCommand(g) ?? g)])]) {
+    if (guess === said) continue;
+    const { action } = instantAction(guess, room, pointed);
+    if (action && !HAS_WORDS(action) && !REMOVES.has(action.kind)) return { action, text: said };
+  }
+  return { action: null, text: said };
+}
+
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
   const subject = req.room.subject;
-  const { action: instant, backup: ruled } = instantAction(req.text, req.room, req);
+  const asHeard = req.text;
+  const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
+  req = { ...req, text: said };
+  const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
   if (instant) return { steps: [await completeFormula(instant, subject)], source: 'rules', providerUsed: null };
 
   const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
@@ -694,6 +730,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     req.pendingConfirmation ? `Waiting for the teacher to confirm: ${req.pendingConfirmation}` : '',
     '',
     `Teacher said: "Lumina, ${req.text}"`,
+    others.length ? `The recogniser's other guesses at the same words: ${others.map((t) => `"${t}"`).join(' / ')}` : '',
     asksForDefinition(req.text) ? DEFINITION_NOTE : '',
     asksForTranslation(req.text) ? TRANSLATION_NOTE : '',
     asksToDeleteIt(req.text) ? DELETE_IT_NOTE : '',
@@ -752,10 +789,11 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     return { kind: 'write_formula', text: action.text, latex: plainToLatex(action.text) };
   }
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
-  // the words go on the board as said.
+  // the words go on the board as said. Words the formula writer can't read are asked about, not written.
   if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {
     const result = await writeFormula({ request: action.text, subject });
-    return result.latex ? { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label } : action;
+    if (result.latex) return { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label };
+    return result.providerUsed && result.reply ? { kind: 'none', reply: result.reply } : action;
   }
   if (action.kind === 'write_formula' && action.latex) {
     return currentAIContext()?.language === 'el' ? { ...action, latex: toGreekNotation(action.latex) } : action;

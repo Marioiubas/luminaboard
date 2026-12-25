@@ -2233,6 +2233,8 @@ export interface VoiceAction {
 
 /** What the teacher's screen knows that the server does not. */
 export interface VoiceCommandContext {
+  /** The recogniser's other guesses at the command, likeliest first. */
+  alsoHeard?: string[];
   openArtifactTitle?: string;
   pendingConfirmation?: string;
   /** The last few things Lumina did, newest last, so "make it bigger" has a target. */

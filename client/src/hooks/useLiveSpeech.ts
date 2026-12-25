@@ -48,7 +48,8 @@ export function useLiveSpeech(opts: {
   active: boolean;
   paused?: boolean;
   lang: string;
-  onFinal: (text: string) => void;
+  /** `guesses`: what else the recogniser thought these same words could be, likeliest first. */
+  onFinal: (text: string, guesses?: string[]) => void;
   /**
    * Speech that should act right away (a "Lumina, ..." command) is handed to `onFinal` as soon as the
    * teacher pauses, instead of waiting for the browser to finish the sentence. Browsers can take many
@@ -61,7 +62,7 @@ export function useLiveSpeech(opts: {
    * Urgent words that have held still for a moment, before they count as said: the caller can
    * start working on them early. They are not final, and may still change.
    */
-  onPreview?: (text: string) => void;
+  onPreview?: (text: string, guesses?: string[]) => void;
   /** How long urgent words must hold still before `onPreview` (default 450 ms). */
   previewPauseMs?: number;
 }): { status: LiveSpeechStatus; interim: string; error: string | null; supported: boolean } {
@@ -105,6 +106,7 @@ export function useLiveSpeech(opts: {
     // still being recognised. Results are numbered per session, so both reset on every restart.
     let committed = new Map<number, string>();
     let pendingByIndex = new Map<number, string>();
+    let guessesByIndex = new Map<number, string[]>();
     let urgentTimer: number | undefined;
     let previewTimer: number | undefined;
 
@@ -114,7 +116,7 @@ export function useLiveSpeech(opts: {
       const before = committed.get(index);
       if (before === undefined) {
         committed.set(index, text);
-        onFinalRef.current(text);
+        onFinalRef.current(text, guessesByIndex.get(index));
         return;
       }
       const a = norm(before);
@@ -148,6 +150,7 @@ export function useLiveSpeech(opts: {
       rec.maxAlternatives = 3;
       committed = new Map();
       pendingByIndex = new Map();
+      guessesByIndex = new Map();
       rec.lang = lang;
       rec.onstart = () => {
         setStatus('listening');
@@ -170,6 +173,10 @@ export function useLiveSpeech(opts: {
             }
           }
           if (!text) continue;
+          guessesByIndex.set(
+            i,
+            Array.from({ length: result.length || 0 }, (_, a) => result[a]?.transcript?.trim() || '').filter((g) => g && g !== text)
+          );
           if (result.isFinal) {
             pendingByIndex.delete(i);
             emit(i, text);
@@ -191,7 +198,7 @@ export function useLiveSpeech(opts: {
             previewTimer = undefined;
             for (const [index, text] of pendingByIndex) {
               if (committed.get(index) === text || !isUrgentRef.current?.(text)) continue;
-              onPreviewRef.current?.(text);
+              onPreviewRef.current?.(text, guessesByIndex.get(index));
             }
           }, previewPauseMs);
         }

@@ -266,6 +266,44 @@ test('realtime session: no allowance means no session; stop ends waiting calls a
   }
 });
 
+test('realtime session: silent about lesson talk, no leaked notes on the board, one job for the same request twice', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost({ students: () => ['Μαρία Ιωάννου'] });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400, slowToolWaitMs: 400 });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status', 3000, 1);
+    const talk = (text: string, said: string) => {
+      g.say({ serverContent: { inputTranscription: { text } } });
+      g.say({ serverContent: { modelTurn: { parts: [{ inlineData: { data: 'BBBB' } }] }, outputTranscription: { text: said } } });
+      g.say({ serverContent: { turnComplete: true } });
+    };
+    talk('Η ορμή διατηρείται.', 'Σωστά!');
+    await h.until('rt:turn_done');
+    assert.ok(!h.sent.some((m) => m.type === 'rt:audio' || (m.type === 'rt:transcript' && m.who === 'lumina')), 'nothing of it is heard or shown');
+    assert.ok(h.sent.some((m) => m.type === 'rt:transcript' && m.who === 'teacher'), 'the lesson still reaches the notes');
+    assert.equal(s.stats().silenced, 1);
+    talk('Λούμινα, πόσοι είναι μέσα;', 'Ένας.');
+    await h.until('rt:audio');
+
+    g.say({ toolCall: { functionCalls: [
+      { id: 'g1', name: 'announce', args: { text: 'Παρακαλώ<ctrl94>thought\nAccording to the developer instructions' } },
+      { id: 'q1', name: 'make_quiz', args: { topic: 'ορμή' } },
+      { id: 'q2', name: 'make_quiz', args: { topic: 'ορμή' } },
+    ] } });
+    await g.until(() => responses(g.got).some((r) => r.id === 'g1') && responses(g.got).some((r) => r.id === 'q2'));
+    assert.equal(responses(g.got).find((r) => r.id === 'g1')?.response.status, 'failed');
+    assert.equal(responses(g.got).find((r) => r.id === 'q2')?.response.status, 'running');
+    await h.until('rt:tool_call');
+    assert.deepEqual(h.sent.flatMap((m) => (m.type === 'rt:tool_call' ? [m.name] : [])), ['make_quiz']);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('readToolResult: only known statuses and bounded text from the browser', () => {
   assert.deepEqual(readToolResult({ status: 'done', summary: 'ok', created: ['a', 3] }), { status: 'done', summary: 'ok', created: ['a'] });
   assert.equal(readToolResult({ status: 'hacked' }).status, 'failed');

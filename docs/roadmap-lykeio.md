@@ -178,6 +178,26 @@ Measured on two sets of pages written and checked by others, each before it was 
 What each set showed was then fixed, so on these two sets the numbers are now better (121 of 130 caught, no right page called wrong); set 10 is the honest guide for new pages: about two mistakes in three. Both are tests
 (`tests/fixtures/bare-derivatives.json`). Still not judged: rates with a relation such as $x^2(t)+y^2(t)=25$, a relation given for an unknown function ($f'(x)=2f(x)$), integrals with letters.
 
+**Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
+played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).
+
+*Talking with her (Gemini, 120 sentences, before any fix).* 30 of 34 commands with her name and 15 of 16 formulas were done as asked, half of them within about a second, and nothing was ever done to the board because of lesson talk. But
+she **spoke** when nobody asked her: after 16 of 26 sentences of the lesson and 6 of 10 that only mentioned her («Σωστά, η ορμή διατηρείται»). Telling her not to was not enough, so the server now holds her voice until somebody spoke to
+her, or she did something (`server/ai/speechGate.ts`). On the recorded replies this silences 20 of the 22, and none of the 101 that answered a real request.
+
+*The browser's own recognition (240 sentences, before anything was fixed for them; old code → new).*
+
+| | Old | New | After fixing what they showed |
+|---|---|---|---|
+| Commands where her name was not recognised, of 166 | 30 | 9 | 5 |
+| Written on the board or done wrongly, of 166 | 9 | 16 | 4 |
+| Woken by talk about her or by the lesson, of 44 | 4 | 2 | 0 |
+| Commands without her name that reach her, of 30 | 21 | 21 | 25 |
+
+The second row got worse at first: commands she used to miss now arrived, and a formula heard wrong («χείσων ύψεων μηδέν…») was copied on the board as it stood. Now anything that sounds like a formula goes to the AI,
+which knows the usual mishearings and asks when it can't tell (`soundsLikeFormula` in `shared/heardGreek.ts`). The four left are formulas too, which the formula writer reads next. The last column is measured on the sentences it was
+fixed with, so expect less on new ones. A question asked without her name that needs no tool («πόσοι ψήφισαν ναι;») is not answered aloud. Still needed: real teachers, in a real classroom (48).
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

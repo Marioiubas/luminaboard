@@ -370,6 +370,11 @@ From an outside review of how commands run. DeepSeek was considered and dropped.
 - **Board awareness.** Lumina gets the board summary (with refs, the selection and the handwriting
   reading) as background whenever it changes (checked every 3 s, and right after each tool call),
   never as a question.
+- **Quiet unless spoken to.** Gemini may comment on anything it hears, and that can't be switched off. `server/ai/speechGate.ts`
+  holds her audio and words on the server until the teacher said her name or a request, she used a tool, she reports a
+  tool's result, or her own question is being answered; otherwise they are dropped. `/api/health` counts the dropped
+  replies (`silenced`). A call that carries the model's own notes instead of content (`<thought>`, "system
+  instruction") fails instead of being written on the board, and the same call twice in a turn runs once.
 - **Session care.** One session per room; closed after 100 s without audio, when the teacher's
   socket closes or the live lesson ends. A GoAway or dropped line reconnects with the resumption
   handle. Cost: 2 units at start and 1 per minute against the school's daily AI allowance.

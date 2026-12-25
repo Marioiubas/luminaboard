@@ -55,6 +55,7 @@ import { useRealtimeLumina } from '../hooks/useRealtimeLumina';
 import type { RealtimeServerMessage, RealtimeToolResult } from '@shared/realtime';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { overheardCandidate, yesOrNo } from '@shared/addressee';
+import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
 import { formatNumber, getLang, t, tn } from '../i18n';
@@ -624,23 +625,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
    * planning now, and the final words reuse that plan if they come out the same.
    */
   const lastPreviewRef = useRef('');
-  const previewVoiceCommand = (heard: string) => {
+  /** The recogniser's other guesses at a command, without her name. */
+  const otherCommands = (command: string, guesses?: string[]) => {
+    const rest = (guesses || []).map((g) => splitWakePhrase(g)?.command ?? g).filter((g) => g && g !== command);
+    return rest.length ? [...new Set(rest)].slice(0, 2) : undefined;
+  };
+  const previewVoiceCommand = (heard: string, guesses?: string[]) => {
     const split = splitWakePhrase(heard.trim());
     const command = split ? split.command : commandArmedUntilRef.current > Date.now() ? heard.trim() : '';
     if (!command || command.split(/\s+/).length < 2 || command === lastPreviewRef.current) return;
     // A «ναι»/«όχι» to a waiting question is answered on the spot, never planned.
     if (yesOrNo(command) && voiceToastsRef.current.some((t) => t.status === 'confirm')) return;
     lastPreviewRef.current = command;
-    send({ type: 'live:command_preview', text: command, context: voiceCommandContext() });
+    send({ type: 'live:command_preview', text: command, context: { ...voiceCommandContext(), alsoHeard: otherCommands(command, guesses) } });
   };
-  const sendVoiceCommand = (command: string) => {
+  const sendVoiceCommand = (command: string, guesses?: string[]) => {
     const text = command.trim();
     if (!text) return;
     const id = `vc-${Math.random().toString(36).slice(2, 10)}`;
     setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     lastPreviewRef.current = '';
-    send({ type: 'live:command', id, text, context: voiceCommandContext() });
+    send({ type: 'live:command', id, text, context: { ...voiceCommandContext(), alsoHeard: otherCommands(text, guesses) } });
     // If the answer never comes (connection dropped), don't leave a spinner forever, and tell the
     // server to stop: a plan arriving after this must not be carried out behind the teacher's back.
     voiceTimersRef.current.set(
@@ -692,7 +698,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     return true;
   };
   /** Every final sentence goes through here: lesson speech to the notes, "Lumina, ..." to commands. */
-  const handleHeard = (text: string) => {
+  const handleHeard = (text: string, guesses?: string[]) => {
     const clean = text.trim();
     if (!clean) return;
     const split = splitWakePhrase(clean);
@@ -700,7 +706,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (commandArmedUntilRef.current > Date.now()) {
         setCommandArmedUntil(0);
         setLastHeard(clean);
-        sendVoiceCommand(clean);
+        sendVoiceCommand(clean, guesses);
         return;
       }
       if (answerPendingConfirm(clean)) return;
@@ -708,7 +714,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (listenAllRef.current) {
         const students = (roomStateRef.current?.students || []).map((st) => st.name);
         const offerOk = followAlong && Date.now() - lastOfferAtRef.current > 25000;
-        const check = overheardCandidate(clean, { students, followAlong: offerOk });
+        const check = overheardAsHeard(clean, { students, followAlong: offerOk });
         // Explanations only ask for an offer now and then; instructions always go through.
         const followTooSoon = check.why === 'follow' && Date.now() - lastFollowAskAtRef.current < 10000;
         if (check.candidate && !followTooSoon) {
@@ -723,7 +729,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (split.command) {
       setCommandArmedUntil(0);
       setLastHeard(tr('Lumina, {command}', { command: split.command }));
-      sendVoiceCommand(split.command);
+      sendVoiceCommand(split.command, guesses);
     } else {
       setCommandArmedUntil(Date.now() + 8000);
     }

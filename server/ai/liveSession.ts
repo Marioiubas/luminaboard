@@ -5,6 +5,7 @@ import { VOICE_TOOLS, sanitizeVoiceStep, type VoiceTool } from '../../shared/voi
 import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
 import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
 import { REALTIME_PROMPT } from '../prompts/liveLesson';
+import { SpeechGate } from './speechGate';
 
 /**
  * Phase 18: Lumina as one continuous voice session (Gemini Live). The teacher's microphone audio
@@ -160,6 +161,8 @@ export interface RealtimeHost {
   /** The teacher's language, for the first instruction. */
   language(): 'el' | 'en' | undefined;
   log?(line: string): void;
+  /** Names of the students in class, so «Μαρία, γράψε…» is not taken as said to Lumina. */
+  students?(): string[];
   /** Phase 21: bytes already waiting on the link to the teacher's screen (backpressure). */
   buffered?(): number;
 }
@@ -195,6 +198,9 @@ interface CallRecord {
   lane: ExecutionLane;
   abort: AbortController;
 }
+
+/** Control marks and headings of the model's own reasoning. */
+const LEAKED_NOTES = /<ctrl\d+>|<\/?(?:thought|think|tool_call)>|developer instructions|system instruction/i;
 
 type State = 'connecting' | 'live' | 'reconnecting' | 'closed';
 
@@ -232,6 +238,17 @@ export class RealtimeSession {
   private replyStarted = false;
   private contextSoon: NodeJS.Timeout | null = null;
   private counts = { toolCalls: 0, cancelled: 0, reconnects: 0 };
+  /** Her voice reaches the class only when she was spoken to, or reports what she did. */
+  private gate = new SpeechGate(
+    (r) => {
+      if (r.kind === 'words') this.host.send({ type: 'rt:transcript', who: 'lumina', text: r.text });
+      // Lumina's voice is dropped, not queued, when the teacher's link is far behind.
+      else if (this.downGate.allow(this.host.buffered?.() ?? 0)) this.host.send({ type: 'rt:audio', data: r.data });
+    },
+    () => this.host.students?.() ?? []
+  );
+  /** Slow jobs asked for in this turn: the model sometimes sends the same call twice. */
+  private askedThisTurn = new Set<string>();
 
   constructor(
     private host: RealtimeHost,
@@ -327,19 +344,24 @@ export class RealtimeSession {
           this.replyStarted = true;
           this.trace.add('speech_to_reply_audio', Date.now() - this.heardAt);
         }
-        // Lumina's voice is dropped, not queued, when the teacher's link is far behind.
-        if (this.downGate.allow(this.host.buffered?.() ?? 0)) this.host.send({ type: 'rt:audio', data: part.inlineData.data });
+        this.gate.reply({ kind: 'audio', data: part.inlineData.data });
       }
       const heard = (content.inputTranscription as { text?: string } | undefined)?.text;
       if (heard) {
         this.heardAt = Date.now();
         this.replyStarted = false;
         this.host.send({ type: 'rt:transcript', who: 'teacher', text: heard });
+        this.gate.heard(heard);
       }
       const said = (content.outputTranscription as { text?: string } | undefined)?.text;
-      if (said) this.host.send({ type: 'rt:transcript', who: 'lumina', text: said });
-      if (content.interrupted) this.host.send({ type: 'rt:interrupted' });
+      if (said) this.gate.reply({ kind: 'words', text: said });
+      if (content.interrupted) {
+        this.gate.interrupted();
+        this.host.send({ type: 'rt:interrupted' });
+      }
       if (content.turnComplete) {
+        this.gate.turnDone();
+        this.askedThisTurn.clear();
         this.host.send({ type: 'rt:turn_done' });
         // A new turn starts fresh: an unfinished step only blocks the calls made with it.
         this.blockedBy = null;
@@ -408,6 +430,10 @@ export class RealtimeSession {
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
     // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
     if (SLOW_TOOL_KINDS.has(fc.name)) response.scheduling = 'WHEN_IDLE';
+    // After a failure the same request is a new try, not a repeat.
+    if (result.status === 'failed' || result.status === 'cancelled') this.askedThisTurn.delete(`${fc.name} ${JSON.stringify(fc.args || {})}`);
+    // A look-up only reads: whether its answer is said aloud depends on who was asked.
+    if (fc.name !== 'look_up') this.gate.reported(result.status === 'needs_confirmation');
     this.upstreamSend({ toolResponse: { functionResponses: [response] } });
   }
 
@@ -424,6 +450,22 @@ export class RealtimeSession {
       this.respond(fc, { status: 'not_started', summary: `Not started: “${this.blockedBy}” did not finish.` });
       return;
     }
+    // The model's own notes sometimes leak into the words («Παρακαλώ<ctrl94>thought …»): a message
+    // like that must never reach the board or the students.
+    const args = JSON.stringify(fc.args || {});
+    if (LEAKED_NOTES.test(args)) {
+      this.respond(fc, { status: 'failed', summary: 'The words of this call were garbled, so nothing was done. Call it again with only the words meant for the class.', error: 'garbled' });
+      return;
+    }
+    if (background) {
+      const key = `${fc.name} ${args}`;
+      if (this.askedThisTurn.has(key)) {
+        this.respond(fc, { status: 'running', summary: 'Already being made: this is the same request twice.' });
+        return;
+      }
+      this.askedThisTurn.add(key);
+    }
+    this.gate.acted();
     const step = sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
     if (step.kind === 'none') {
       this.respond(fc, { status: 'failed', summary: step.reply || 'Not a board action.', error: 'invalid' });
@@ -518,7 +560,7 @@ export class RealtimeSession {
 
   /** Phase 21: numbers for this session (latency, dropped audio, calls). */
   stats() {
-    return { latency: this.trace.summary(), audioUp: this.upGate.snapshot, audioDown: this.downGate.snapshot, ...this.counts };
+    return { latency: this.trace.summary(), audioUp: this.upGate.snapshot, audioDown: this.downGate.snapshot, silenced: this.gate.silenced, ...this.counts };
   }
 
   private pushContext(force: boolean): void {
@@ -585,7 +627,7 @@ export function readToolResult(raw: unknown): RealtimeToolResult {
  * Phase 21: totals over every realtime session since the server started, for /api/health.
  * Only numbers: no words, no names.
  */
-const totals = { sessions: 0, toolCalls: 0, cancelled: 0, reconnects: 0, audioUpDropped: 0, audioDownDropped: 0 };
+const totals = { sessions: 0, toolCalls: 0, cancelled: 0, reconnects: 0, silenced: 0, audioUpDropped: 0, audioDownDropped: 0 };
 const recentLatency = new LatencyTrace(500);
 
 export function recordRealtimeSession(s: ReturnType<RealtimeSession['stats']>): void {
@@ -593,6 +635,7 @@ export function recordRealtimeSession(s: ReturnType<RealtimeSession['stats']>): 
   totals.toolCalls += s.toolCalls;
   totals.cancelled += s.cancelled;
   totals.reconnects += s.reconnects;
+  totals.silenced += s.silenced;
   totals.audioUpDropped += s.audioUp.dropped;
   totals.audioDownDropped += s.audioDown.dropped;
   for (const [name, v] of Object.entries(s.latency)) recentLatency.add(name, v.p50);
