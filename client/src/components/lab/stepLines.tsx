@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check as Tick, CircleAlert, CircleHelp, CircleX, CornerDownRight, Dot } from 'lucide-react';
 import type { StepCheck, StepLine } from '@shared/math/steps';
-import { outcome } from '@shared/math/evidence';
+import { outcome, worded } from '@shared/math/evidence';
 import { getLang, t as tr } from '../../i18n';
 import { richTextToHtml } from '../../utils/latex';
 
@@ -38,7 +38,11 @@ const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; nam
 };
 
 export const verdictOf = (c: StepCheck): string => {
-  const o = outcome(c);
+  const o = outcome(c), said = sentence(c, o);
+  // Similar triangles the wrong way round: every step after that is right, and so is not a word about the start.
+  return (o.is === 'done' || o.is === 'going') && worded(c) ? `${said} ${tr('Check yourself that your formula fits the words of the exercise: the app cannot.')}` : said;
+};
+const sentence = (c: StepCheck, o: ReturnType<typeof outcome>): string => {
   switch (o.is) {
     case 'wrong': return tr('First mistake: line {n}.', { n: o.line! });
     case 'care': return tr('Look at line {n} again: it may be wrong.', { n: o.line! });

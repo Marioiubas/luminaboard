@@ -192,7 +192,25 @@ Measured on three sets written and checked by others, each once before it was op
 | 13 (90, as varied as possible) | 5 → 17 of 24 | 4 → 4 of 66 | 375 → 104 |
 
 So on new exercises expect about seven mistakes in ten to be caught on their line and about one right solution in twenty to be called wrong, as before. On these three sets the numbers are now 106 of 121 and none of 189, because they were used for
-the fixes. All are tests (`tests/fixtures/linked-rates.json`, with 82 of our own). Not judged: rates told only in words for two quantities at once, values at a numbered moment (E'(3)), some tangents to a moving point, motion written with t itself.
+the fixes. All are tests (`tests/fixtures/linked-rates.json`, with 82 of our own). Not judged: rates told only in words for two quantities at once.
+
+**49, sixth part (built).** A quantity with a formula of its own: values at a numbered moment (E'(3) = 14), position, velocity and acceleration in t, tangents and where they are parallel or perpendicular to a line, greatest and least values
+with the ends of the domain (`shared/math/moments.ts`), and one unit turned into another (`shared/math/convert.ts`). It works the formula out itself and names the usual mistakes: the rate at the value instead of at the moment, «stops»
+where the acceleration is zero, the distance taken as the change of position, the slope of a perpendicular, an end of the domain that was forgotten.
+
+Measured on four sets written and checked by others, each once before it was opened (old checker → new). After each set what it showed was fixed, so each row is a later version:
+
+| Set | Mistakes caught on their line | Wrong solutions with nothing marked | Right solutions called wrong | Right solutions followed to the end |
+|---|---|---|---|---|
+| 14 (120 solutions) | 17 → 24 of 48 | 2 → 10 | 6 → 6 of 72 | 16 → 43 |
+| 15 (80) | 8 → 9 of 32 | 5 → 10 | 8 → 8 of 48 | 8 → 23 |
+| 16 (60) | 15 → 18 of 20 | 0 → 0 | 9 → 7 of 40 | 1 → 6 |
+| 17 (60, all right) | none planted | none planted | 10 → 3 of 60 | 5 → 25 |
+
+So on new pages of this kind about half of the mistakes were caught on their line, and one right solution in nine was called wrong over the four sets (one in twenty on the last). Because the checker follows more, it also passed
+more wrong solutions with nothing marked: 20 of 100, before 7. Since the fixes six still pass, and all six start from a wrong model (similar triangles the wrong way round, a fence that was forgotten, inflow and leak added); the steps
+after it are right and the app cannot see the mistake, so under an exercise told in words it now asks the student to check that the formula fits them. After the fixes the same sets give 83 of 100 caught and none of 220 called wrong, which says nothing about new pages. All are tests (`tests/fixtures/moments.json`, with
+91 of our own). Not judged: a model taken from the words, tangency with a parameter, common tangents, functions in pieces.
 
 **Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
 played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).

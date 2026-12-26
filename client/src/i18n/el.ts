@@ -5264,4 +5264,5 @@ export const el: Record<string, string> = {
   "Before and after": "Πριν και μετά",
   'See the questions': 'Δείτε τις ερωτήσεις',
   'Version {n}': 'Εκδοχή {n}',
+  'Check yourself that your formula fits the words of the exercise: the app cannot.': 'Ελέγξτε εσείς ότι ο τύπος σας ταιριάζει με τα λόγια της άσκησης: η εφαρμογή δεν μπορεί.',
 };

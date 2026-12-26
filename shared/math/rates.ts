@@ -33,7 +33,7 @@ const GIVEN = /(?<!\p{L})(?:για|αν|εάν|όταν|έστω|με|θέτω|�
 const SO = /(?<!\p{L})(?:άρα|οπότε|επομένως|συνεπώς|δηλαδή|so|hence|thus|therefore)(?!\p{L})|[⇒⇔]/iu;
 const ASKS = /[;?]\s*$|(?<!\p{L})(?:να\s+(?:βρ|υπολογ|δείξ|αποδείξ)\p{L}*|βρείτε|υπολογίστε|find|show that|how fast)(?!\p{L})/iu;
 const UNIT = String.raw`(?:k|c|d|m)?m[²³]?(?:\^\d)?|rad|μονάδ\p{L}*|μον\.?|τ\.?\s?μ\.?|lt|L|€|ευρώ|χιλ\.?\s*ευρώ|μέτρα|μοίρες|°|μ\.?|k?Pa|atm|bar|m?A|k?V|Ω|k?W|N|k?J|kg|g|°?C|mol`;
-const UNITS = new RegExp(String.raw`(?<=[\d)πe²³])\s*(?:${UNIT})?\s*(?:/|ανά|per)\s*(?:s(?:²|\^2)?|sec|min|h|hr|λεπτ\p{L}*|δευτ\p{L}*|ώρα|μήνα|η?μέρα|έτος|χρόνο|εβδομάδα|μονάδα|κομμάτι)(?![\p{L}(])(?:\.)?|(?<=[\d)π])\s+(?:${UNIT})(?![\p{L}('])`, 'gu');
+export const UNITS = new RegExp(String.raw`(?<=[\d)}πe²³])\s*(?:${UNIT})?\s*(?:/|ανά|per)\s*(?:s(?:²|\^2)?|sec|min|h|hr|λεπτ\p{L}*|δευτ\p{L}*|ώρα|μήνα|η?μέρα|έτος|χρόνο|εβδομάδα|μονάδα|κομμάτι)(?![\p{L}(])(?:\.)?|(?<=[\d)}π])\s+(?:${UNIT})(?![\p{L}('])`, 'gu');
 /** The same where s is a quantity of the page: then 10/s is a fraction. */
 const UNITS_S = new RegExp(String.raw`(?<=[\d)πe²³])\s*(?:${UNIT})\s*(?:/|ανά|per)\s*(?:s(?:²|\^2)?|sec|min|h|hr|λεπτ\p{L}*|δευτ\p{L}*|ώρα|μήνα|η?μέρα|έτος|χρόνο|εβδομάδα|μονάδα|κομμάτι)(?![\p{L}(])(?:\.)?|(?<=[\d)π])\s+(?:${UNIT})(?![\p{L}('])`, 'gu');
 
@@ -49,8 +49,73 @@ const SOLIDS: Array<[RegExp, string, string, Said]> = [
 ];
 const SOLID = [/κών|κωνικ|(?<!\p{L})cone/iu, /κύλινδρ|κυλινδρ|cylind/iu, /σφαίρ|σφαιρ|sphere|spheric/iu, /κύβ|πυραμίδ|πρίσμ|cube|pyramid|prism/iu];
 
+/** Letters are called by the words beside them: «έστω x το μήκος», «ύψος h». */
+const flatWord = (w: string) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ').slice(0, 5);
+const QUANTITY = 'μήκο|πλάτο|ύψο|υψο|βάση|βάσε|πλευρ|ακτίν|ακμή|ακμ|διάμετρ|διαγών|απόστασ|αποστάσ|στάθμ|σκιά|κορυφ|κάθετ|γωνί|όγκ|εμβαδ|περίμετρ|υποτείν|τετμημέν|τεταγμέν|length|width|height|radius|base|side|edge|distance|depth|βάθο';
+const SHORT: Record<string, string[]> = { υψοσ: ['h', 'υ'], ακτιν: ['r', 'ρ', 'R'], τετμη: ['x'], τεταγ: ['y'], ογκοσ: ['V'], ογκου: ['V'], εμβαδ: ['E', 'Ε'], heigh: ['h'], radiu: ['r'] };
+interface Told { letter: string; rate: boolean; n: number; sure: boolean }
+/** «το ύψος αυξάνεται με 2 cm/s ενώ η βάση μειώνεται με 3 cm/s, όταν το ύψος είναι 10 cm»: what the exercise says of each letter. */
+export function toldOf(typed: string[], letters: Set<string>): Told[] {
+  const asked = typed.filter((t, i) => i === 0 || i < 3 && (ASKS.test(t) || !/=|⇔/.test(t)) && (t.match(/(?<!\p{L})\p{L}{3,}/gu) ?? []).length > 4).map((t) => t.replace(/\$/g, '').replace(/[−–]/g, '-')).join('\n'), page = typed.join('\n').replace(/\$/g, '');
+  const names = new Map<string, string | null>(), sure = new Set<string>(), has = (v: string) => letters.has(v);
+  const call = (w: string, v: string) => { const k = flatWord(w); if (!has(v)) return; if (names.has(k) && names.get(k) !== v) names.set(k, null); else { names.set(k, v); sure.add(k); } };
+  for (const m of page.matchAll(new RegExp(`(?<!\\p{L})((?:${QUANTITY})\\p{L}*)\\s+(?:του\\s+|της\\s+|είναι\\s+|έστω\\s+)?(\\p{L}\\d?)(?![\\p{L}'’΄])(?!\\s+(?:το|η|την|the)\\s+(?:${QUANTITY}))`, 'giu'))) if (!/^[ηοΗΟ]$/.test(m[2])) call(m[1], m[2]);
+  for (const m of page.matchAll(new RegExp(`(?<![\\p{L}'])(\\p{L}\\d?)(?:\\s*\\(\\s*t\\s*\\))?\\s*(?:είναι|:|=)?\\s*(?:το|η|την|τη|οι|the)\\s+((?:${QUANTITY})\\p{L}*)`, 'giu'))) call(m[2], m[1]);
+  for (const m of page.matchAll(new RegExp(`(?<![\\p{L}'])(\\p{L}\\d?)\\s*[:=]\\s*((?:${QUANTITY})\\p{L}*)`, 'giu'))) call(m[2], m[1]);
+  for (const [k, vs] of Object.entries(SHORT)) if (!names.has(k)) { const v = vs.filter(has); if (v.length === 1 && ![...names.values()].includes(v[0])) names.set(k, v[0]); }
+  /** The last quantity named before this place, in the same part of the sentence. */
+  const who = (before: string, verb: boolean): { v: string; sure: boolean } | null => {
+    const part = before.split(/[.;·\n]|(?<!\p{L})(?:ενώ|όταν|while|when)(?!\p{L})/u).pop()!;
+    const all = [...part.matchAll(new RegExp(`(?<!\\p{L})(?:((?:${QUANTITY})\\p{L}*)|(\\p{L}\\d?)(?=\\s*(?:\\(\\s*t\\s*\\)\\s*)?(?:$|(?:του|της|να|που|αυξ|μει|ελατ|μεγαλ|είναι|γίν|=)))(?!\\p{L}))`, 'giu'))];
+    const m = all.pop();
+    if (!m || m[2] && !has(m[2])) return null;
+    // «… και η παραγωγή αυξάνεται»: something else came in between.
+    const gap = part.slice(m.index + m[0].length);
+    if (/(?<!\p{L})(?:η|ο|οι|το|τα|the)\s+\p{L}{3}|(?<!\p{L})(?:στιγμή|moment|instant)/iu.test(gap) || verb && /[=<>]/.test(gap) || (gap.match(/\p{L}{2,}/gu) ?? []).length > 4) return null;
+    if (m[2]) return { v: m[2], sure: true };
+    // «μήκος x»: the letter follows.
+    const k = flatWord(m[1]), v = names.get(k);
+    return v ? { v, sure: sure.has(k) } : null;
+  };
+  const out: Told[] = [], num = (t: string) => Number(t.replace(',', '.'));
+  for (const m of asked.matchAll(/(αυξάν|αυξαν|μεγαλών|μεγαλώσ|μειών|ελαττών|μικραίν|συρρικν|increas|grow|decreas|shrink)\p{L}*((?:\s+\p{L}+){0,6}?)\s+(\d+(?:[.,]\d+)?)\s*(π(?!\p{L}))?\s*(?:[^\s\d,.;]*\s*(?:\/|ανά|per)|(?:\p{L}+\s+)?(?:το|την|τη|κάθε)\s+(?:δευτ|λεπτ|ώρα|sec))/giu)) {
+    if (/(?<!\p{L})(?:όταν|ενώ|που|while|when)(?!\p{L})/iu.test(m[2]) || /ονται/.test(m[0])) continue;
+    const w = who(asked.slice(0, m.index), true);
+    if (w) out.push({ letter: w.v, rate: true, n: (/^(?:αυξ|μεγ|inc|gro)/i.test(m[1]) ? 1 : -1) * num(m[3]) * (m[4] ? Math.PI : 1), sure: w.sure });
+  }
+  const from = asked.search(/(?<!\p{L})(?:όταν|στιγμή|when|instant|moment)/iu);
+  if (from >= 0) for (const m of asked.slice(from).matchAll(/(?<!\p{L})(?:είναι|γίνει|γίνεται|ίσ[οηα]\s+με|is|=)\s+(\d+(?:[.,]\d+)?)\s*(?:cm|dm|km|m|μ\.?|εκ\.?|μέτρα)?(?=\s*(?:$|[,.;\n]|και|ενώ|and|είναι))/giu)) {
+    const w = who(asked.slice(0, from + m.index), false);
+    if (w) out.push({ letter: w.v, rate: false, n: num(m[1]), sure: w.sure });
+  }
+  // «… και το πλάτος 6 cm».
+  if (from >= 0) for (const m of asked.slice(from).matchAll(new RegExp(`(?<!\\p{L})(?:${QUANTITY})\\p{L}*\\s+(?:(?:του|της|its)\\s+)?(\\d+(?:[.,]\\d+)?)\\s*(?:cm|dm|km|m)(?![\\p{L}/²³^])`, 'giu'))) { const v = names.get(flatWord(m[0])); if (v) out.push({ letter: v, rate: false, n: num(m[1]), sure: sure.has(flatWord(m[0])) }); }
+  // «η διάμετρος αυξάνεται με 4 cm/s», where the letter is the radius: half of it.
+  if (!names.get('διαμε')) { const v = names.get('ακτιν') ?? names.get('radiu'), m = /διάμετρ\p{L}*[^.;,\n]{0,40}?(αυξάν|μεγαλών|μειών|ελαττών|μικραίν)\p{L}*\s+(?:\p{L}+\s+){0,3}(\d+(?:[.,]\d+)?)\s*(?:cm|dm|km|mm|m)\s*\/\s*(?:s|sec|min|h)(?!\p{L})/iu.exec(asked); if (v && m && !/ακτίν\p{L}*[^.;\n]{0,30}(?:αυξάν|μεγαλών|μειών|ελαττών|μικραίν)/iu.test(asked)) out.push({ letter: v, rate: true, n: (/^(?:αυξ|μεγ)/i.test(m[1]) ? 0.5 : -0.5) * num(m[2]), sure: true }); }
+  // Said twice of one letter: it cannot be told which is meant.
+  return out.filter((q) => out.filter((z) => z.letter === q.letter && z.rate === q.rate && !near(z.n, q.n, 1e-9)).length === 0);
+}
+
 export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
-  const typed = text.split('\n').slice(0, 40), rows = typed.map((t) => clean(plainer(t.slice(0, 400))).replace(/≈|≃/g, '≅').replace(/(\d+(?:[.,]\d+)?)\s*(?:°|μοίρες|\^\\circ|\^\{\\circ\})/g, '($1π/180)'));
+  // x_A, the abscissa of A: a letter of its own.
+  const low = [...new Set([...text.matchAll(/(?<!\p{L})([xyE])_\{?([A-ZΑ-Ω])\}?(?!\p{L})/gu)].map((m) => m[0]))], spare = [...'ξζχψqwp'].filter((q) => !new RegExp(`(?<!\\p{L})${q}(?!\\p{L}{2})`, 'u').test(text));
+  if (low.length && low.length <= spare.length) {
+    const by = new Map(low.map((q, i) => [q, spare[i]])), plain = [...by].reduce((t, [q, v]) => t.split(q).join(v), text);
+    const got = whole(c, plain, lang), back = (t?: string) => t && [...by].reduce((z, [q, v]) => z.replace(new RegExp(`(?<=\\$[^$]*)${v}(?=[^$]*\\$)`, 'gu'), q), t), shown = text.split('\n');
+    return got === c ? c : { ...got, lines: got.lines.map((l) => ({ ...l, text: (shown[l.line - 1] ?? l.text).trim(), ...(l.say ? { say: back(l.say) } : {}), ...(l.slip ? { slip: back(l.slip) } : {}) })) };
+  }
+  return whole(c, text, lang);
+}
+function whole(c: StepCheck, text: string, lang: Lang): StepCheck {
+  const state = { stuck: false, used: false };
+  const one = linked(c, text, lang, true, state);
+  // What was understood from the words does not fit the rest: without it.
+  return state.used && state.stuck ? linked(c, text, lang, false, state) : one;
+}
+function linked(c: StepCheck, text: string, lang: Lang, listen: boolean, state: { stuck: boolean; used: boolean }): StepCheck {
+  const typed = text.split('\n').slice(0, 40), rows = typed.map((t) => clean(plainer(t.slice(0, 400))).replace(/≈|≃/g, '≅').replace(/(\d+(?:[.,]\d+)?)\s*(?:°|μοίρες|\^\\circ|\^\{\\circ\})/g, '($1π/180)')
+    // «α) x = 1: …  β) x = e: …» on one line.
+    .replace(/(?<=\S)\s+[α-δa-d]\)\s*(?=\p{L}\d?\s*=[^=:]*:)/gu, ', '));
   const page = rows.join('\n');
   if (!/'/.test(page) || /∫|\\int|lim|\\begin/.test(page)) return c;
   /** The letters that change: x(t), x'(t₀), and x' alone when the page speaks of time or of rates. */
@@ -58,7 +123,7 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
   const primed = new Set([...page.matchAll(/(\p{L}\d?)\s*'+(?!\s*\(\s*(?!t)[^()]*\))/gu)].map((m) => m[1]));
   if (!timed.size && (primed.size < 2 || /(?<!\p{L})(?:[fg]|h(?=\s*'\s*\(\s*x))\s*'/u.test(page))) return c;
   // Without x(t), a prime may also mean «after» (υ₁' in a collision, P'V' of a gas), the complement of an event, or another point.
-  if (!timed.size && (![...primed].some((v) => /\p{Ll}/u.test(v)) && !/\p{L}\s*\/\s*(?:s|sec|min|h)(?!\p{L})/u.test(page) || /\p{L}(?:\d|[₀-₉]|_\S+)\s*'|'[ \t]*[²³^]|(?<!\p{L})P\s*\(\s*[A-ZΑ-Ω]\s*'|κρούσ|συγκρού|collision|(?<!\p{L})(?:μετά|after)(?!\p{L})/iu.test(page) || /\p{Lu}'[ \t]*[·*]?[ \t]*\p{Lu}[ \t]*'/u.test(page))) return c;
+  if (!timed.size && (![...primed].some((v) => /\p{Ll}/u.test(v)) && !/\p{L}\s*\/\s*(?:s|sec|min|h)(?!\p{L})/u.test(page) || !/ρυθμ|(?<!\p{L})rate/iu.test(page) && /'[ \t]*[²³^]/.test(page) || /\p{L}(?:\d|[₀-₉]|_\S+)\s*'|(?<!\p{L})P\s*\(\s*[A-ZΑ-Ω]\s*'|κρούσ|συγκρού|collision|(?<!\p{L})(?:μετά|after)(?!\p{L})/iu.test(page) || /\p{Lu}'[ \t]*[·*]?[ \t]*\p{Lu}[ \t]*'/u.test(page))) return c;
   const moving = new Set([...timed, ...primed].filter((v) => v !== 't'));
   if (moving.size < 2 || /''/.test(page)) return c;
 
@@ -118,6 +183,10 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
     }
     push(s.length);
   });
+  // The x and y of a tangent, where the points that move have letters of their own.
+  if (/εφαπτ|tangent/iu.test(page) && !moving.has('x') && !moving.has('y')) for (let k = claims.length; k--; ) if (claims[k].sides.some((n) => variablesIn(n).has('x') || variablesIn(n).has('y'))) claims.splice(k, 1);
+  // «εφω = y' = x»: here y' is the slope of the tangent, a derivative in x and no rate.
+  if (/εφαπτομ|tangent/iu.test(page)) for (const q of claims) if (q.sides.length > 2 && !/\(\s*t\s*\)/.test(q.text) && /^\s*(?:εφ|tan|λ)/u.test(q.text)) { const rest = q.sides.filter((n) => !(n.k === 'var' && n.name === "y'")); if (rest.length === q.sides.length - 1 && ![...rest].some((n) => [...variablesIn(n)].some((v) => v.includes("'")))) q.sides = rest; }
   if (!claims.length) return c;
   /** Numbers told in words, which this file does not read. */
   const told = rows.some((t) => /\d/.test(t) && (t.match(/(?<!\p{L})\p{L}{3,}/gu) ?? []).length > 4);
@@ -217,7 +286,14 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
   // «από το (1, −2)», «Α(3, 4)».
   if (moving.has('x') && moving.has('y')) for (const m of page.matchAll(/(?:σημείο|από το|θέση|στο|point|through)\s*\p{Lu}?\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*\)/gu)) { if (now.length) { now.length = 0; break; } if (/=/.test(page.slice(0, m.index).split('\n').pop()!) && !/^(?:από το|στο|θέση|through)/u.test(m[0])) continue; for (const [v, n] of [['x', m[1]], ['y', m[2]]]) now.push(B('-', { k: 'var', name: v }, N(Number(n.replace(',', '.'))))); }
   let general: Point[] = [], here: Point[] = [], stale = true, loose = false;
-  const fresh = () => { if (!stale) return; stale = false; general = points([...relations, ...always]); here = now.length ? points([...relations, ...always, ...now]) : general; };
+  const fresh = () => { if (!stale) return; stale = false; general = points([...relations, ...always]); here = now.length ? points([...relations, ...always, ...now]) : general; if (relations.length && here.length < 3) state.stuck = true; };
+  const told_ = new Map<string, Told>();
+  if (listen) for (const q of toldOf(typed, new Set([...moving].filter((v) => all.includes(v))))) {
+    const v = q.rate ? rate(q.letter) : q.letter;
+    if (q.rate && !letters.includes(v)) continue;
+    (q.rate ? always : now).push(B('-', { k: 'var', name: v }, N(q.n)));
+    told_.set(v, q); state.used = true;
+  }
   const places = (s: string) => Math.max(0, ...[...s.matchAll(/\d[.,](\d+)/g)].map((m) => m[1].length));
   const agree = (a: Node, b: Node, p: Point, text: string, rough: boolean) => {
     const [u, v] = [ev(a, p), ev(b, p)], w = Math.abs(u - v), big = Math.max(0.01, size(a, p) + size(b, p)), dp = places(text);
@@ -250,7 +326,8 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
     return undefined;
   };
 
-  const less = [...rows.join('\n').matchAll(LESS)].filter((m) => /ρυθμ|ταχύτητα|rate|speed/i.test(m[1]) || m[4] && /(?<!\p{L})(?:με|κατά|by|at)(?!\p{L})/iu.test(m[1])).map((m) => Number(m[2].replace(',', '.')) * (m[3] ? Math.PI : 1))
+  // Grain that falls on a heap at 10 m³/h makes it grow.
+  const less = [...rows.join('\n').matchAll(LESS)].filter((m) => !(/^πέφτ/iu.test(m[0]) && /³|\^3|^\s*(?:L|lt)/u.test(m[4] ?? '')) && (/ρυθμ|ταχύτητα|rate|speed/i.test(m[1]) || m[4] && /(?<!\p{L})(?:με|κατά|by|at)(?!\p{L})/iu.test(m[1]))).map((m) => Number(m[2].replace(',', '.')) * (m[3] ? Math.PI : 1))
     // The same number for something that grows: it cannot be told which one is meant.
     .filter((z) => inWords.filter((w) => near(z, w, 1e-9)).length === 1);
   const SIGN: Said = ['Η άσκηση λέει ότι κάτι μειώνεται με αυτόν τον ρυθμό. Τότε η παράγωγός του είναι αρνητική: δείτε ξανά το πρόσημο.', 'The exercise says that something decreases at this rate. Its derivative is then negative: look at the sign again.'];
@@ -266,21 +343,34 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
     }
     return null;
   };
+  /** The rates told in words: 0,5 m/s. */
+  const perTime = rows.slice(0, 2).filter((_t, i) => i === 0 || ASKS.test(rows[i])).flatMap((t) => [...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(π?)\s*(?:[^\s\d,.;]*\s*\/\s*(?:s|sec|min|h|λεπτ|δευτ|ώρα)|\p{L}+\s+(?:ανά|το|την|κάθε)\s+(?:δευτ|λεπτ|ώρα))/gu)].map((m) => Number(m[1].replace(',', '.')) * (m[2] ? Math.PI : 1)));
   const moving_ = () => letters.filter((v) => v.includes("'"));
   const add = (d: Node, at: boolean) => { (at ? now : always).push(d); stale = true; };
   const relate = (d: Node) => { relations.push(d); const r = along(d); if (r && [...variablesIn(r)].some((v) => v.includes("'"))) relations.push(r); stale = true; };
 
+  const twice = new Set<string>();
+  let reached: number | null = null;
   for (const q of claims) {
     const asked = ASKS.test(rows[q.row]) || ASKS.test(q.words);
     const put = (v: Mark, say?: Said, slip?: Said) => {
       const old = out.get(q.row);
       if (old?.v === 'wrong') return;
-      out.set(q.row, v === 'wrong' ? { v, say, slip } : { v: !old ? v : old.v === null || v === null ? null : v === 'care' || old.v === 'care' ? 'care' : v === 'ok' || old.v === 'ok' ? 'ok' : 'given', say: say ?? old?.say });
+      // What the exercise says is never the mistake.
+      if (v === 'wrong' && (q.row === 0 || asked && q.row < 3)) { v = null; say = slip = undefined; }
+      out.set(q.row, v === 'wrong' ? { v, say, slip } : { v: !old ? v : v === 'care' || old.v === 'care' ? 'care' : old.v === null || v === null ? null : v === 'ok' || old.v === 'ok' ? 'ok' : 'given', say: say ?? old?.say });
       if (v === 'wrong') failed = true;
       if (v === null) loose = true;
     };
     if (failed) { put(null); continue; }
     const instant = q.instant;
+    // «… όταν x = 1 και όταν x = e»: two moments, and neither holds for the whole page.
+    const alone = q.sides.length === 2 ? sole(q.sides[0]) : null, still = [...new Set(q.sides.flatMap((n) => [...variablesIn(n)]))];
+    if (still.length === 1 && still[0] === 't') { if (!out.has(q.row)) out.set(q.row, { v: null }); continue; }
+    if (alone && q.row === 0 && plain(q.sides[1])) { if (twice.has(alone)) continue; const old = now.findIndex((e) => variablesIn(e).size === 1 && variablesIn(e).has(alone)); if (old >= 0 && Math.abs(ev(now[old], { [alone]: ev(q.sides[1], {}) })) > 1e-9) { now.splice(old, 1); twice.add(alone); stale = true; continue; } }
+    // «Στις 45°: συν²θ = 1/2», after a rate was found for θ = 0: another moment.
+    if (reached !== null && still.length === 1 && !still[0].includes("'") && !q.so && (GIVEN.test(q.words) || /^[^=]*:/.test(rows[q.row]) || new RegExp(`${still[0]}\\s*=[^:=]*:`, 'u').test(rows[q.row])) && now.length) { fresh(); const d = B('-', q.sides[0], q.sides[1]); if (here.length && here.every((p) => Math.abs(ev(d, p)) > 1e-6)) { now.length = 0; stale = true; reached = null; } }
+    if (still.length === 1 && still[0].includes("'") && now.length && q.sides.some(plain)) reached = q.row;
     for (let k = 1; k < q.sides.length; k++) {
       if (failed) break;
       const [a, b] = [q.sides[k - 1], q.sides[k]], d = B('-', a, b), vs = [...variablesIn(d)], rateIn = vs.some((v) => v.includes("'"));
@@ -306,9 +396,18 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
       if (q.early && k === 1 && sole(a) && covered(d) && free) { put('wrong', EARLY); continue; }
       if (one) {
         const v = vs[0], n = sole(a) ? a : b;
+        // y' = −4·0,5/3, where 0,5 is the rate that was told: then the other rate has to come out 0,5.
+        if (k === 1 && sole(a) && v.includes("'") && !known && !loose && here.length > 3 && perTime.length && /[·*/]/.test(q.text.split(/=|≅/)[1]) && (q.text.split(/=|≅/)[1].match(/\d+(?:[.,]\d+)?/g) ?? []).length > 1 && perTime.some((z) => (q.text.split(/=|≅/)[1].match(/\d+(?:[.,]\d+)?/g) ?? []).some((w) => near(Number(w.replace(',', '.')), z, 1e-9))) && !settled(a, here)) {
+          const others = moving_().filter((w) => w !== v), ps = points([...relations, ...always, ...now, d], 6);
+          if (ps.length > 3 && others.length === 1 && settled({ k: 'var', name: others[0] }, ps) && !settled({ k: 'var', name: others[0] }, here) && ps.every((p) => !perTime.some((z) => near(Math.abs(p[others[0]]), z, 1e-4)))) { put('wrong', VALUE); continue; }
+        }
         if (settled(n, here)) {
           if (h === 'some') { put('ok'); add(d, true); continue; }
-          if (h === 'none' && !loose) { put('wrong', q.early ? EARLY : VALUE); continue; }
+          if (h === 'none' && !loose) {
+            const q_ = told_.get(v), is = ev(sole(a) ? b : a, {});
+            if (q_ && !q_.sure) { put(near(q_.n, -is, 1e-9) ? 'care' : null, near(q_.n, -is, 1e-9) ? SIGN : undefined); if (failed) break; loose = true; continue; }
+            put('wrong', q.early ? EARLY : q_ && near(q_.n, -is, 1e-9) ? SIGN : VALUE); continue;
+          }
           put(null); continue;
         }
         // θ = π/4 from εφθ = 1: one of many, and it satisfies everything.
@@ -331,6 +430,9 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
       if (!rateIn) {
         // A relation between the quantities: the first of its kind is given, and the same one again has to agree.
         const inside = relations.some((r) => { const w = [...variablesIn(r)]; return w.length === vs.length && vs.every((v) => w.includes(v)); });
+        // d = √(x² + y²) = √(0,09 + 0,16) = 0,5: the numbers belong to one moment.
+        const lead = sole(q.sides[0]);
+        if (k > 1 && plain(b) && !plain(a) && lead && moving.has(lead) && primed.has(lead)) { add(d, true); put(known ? 'given' : null); continue; }
         if (vs.some((v) => changes(v)) && (!inside || known)) {
           if (instant && (known || vs.length === 1) || here.length && now.length && instant) { add(d, true); put(known || vs.length === 1 ? 'given' : null); } else { relate(d); put(q.so && relations.length > 2 ? null : 'given'); }
           continue;
@@ -358,9 +460,21 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
       const from = plain(a) ? a : plain(b) ? b : null, amount = from ? Math.abs(ev(from, {})) : NaN;
       if (told && from && h === 'none' && free && inWords.some((z) => near(z, amount, 1e-9))) { add(d, true); put('given'); continue; }
       if (told && !(vs.filter((v) => v.includes("'")).length > 1 && !plain(a) && !plain(b)) && (q.text.match(/\d+/g) ?? []).length > 1 && relations.some((w) => { const z = [...variablesIn(w)]; return z.some((v) => v.includes("'") && vs.includes(v)) && z.some((v) => !vs.includes(v) && !settled({ k: 'var', name: v }, here)); })) { put(null); continue; }
+      // «όταν το Α απέχει 0,3 km και το Β 0,4 km», and then 0,5·d' = 0,3·(−60) + …: values that were only told in words.
+      if (h === 'none' && !loose && vs.every((v) => v.includes("'")) && fits(d)) { put('ok'); add(d, true); continue; }
       if (h === 'none' && !loose) { put('wrong', free || !instant && vs.some((v) => !v.includes("'")) ? RATE : EQUAL, why(a, b, q)); continue; }
       put(null);
     }
+  }
+  function fits(d: Node): boolean {
+    const open = all.filter((v) => !v.includes("'") && moving.has(v) && !variablesIn(d).has(v) && ![...always, ...now].some((e) => variablesIn(e).size === 1 && variablesIn(e).has(v)) && !settled({ k: 'var', name: v }, here)), ns = [...new Set(inWords.filter((z) => z > 0))].slice(0, 7);
+    if (!open.length || open.length > 2 || ns.length < open.length) return false;
+    const picks = open.length === 1 ? ns.map((z) => [z]) : ns.flatMap((z) => ns.map((w) => [z, w]));
+    return picks.some((pick) => {
+      const at = pick.map((z, k) => B('-', { k: 'var', name: open[k] } as Node, N(z)));
+      const ps = points([...relations, ...always, ...now, ...at], 3);
+      return ps.length > 1 && ps.every((p) => agree(d, N(0), p, '', false));
+    });
   }
   function ss(d: Node) { return [...variablesIn(d)].length === 2; }
 

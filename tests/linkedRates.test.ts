@@ -27,12 +27,14 @@ test("a forgotten x'(t) and a value put in too early are named", () => {
   assert.ok(early.first === 4 && /Πρώτα παραγωγίζουμε/.test(early.lines.find((l) => l.line === 4)?.say ?? ''), JSON.stringify(early.lines));
 });
 
-test('a rate the words call falling, and the volume of a named solid, are asked about', () => {
+test('a rate the words call falling is wrong or asked about, and so is the volume of a named solid', () => {
   const rest = "\nE(t) = πr²(t)\nE'(t) = 2πr(t)r'(t)\nr(t₀) = 5";
-  assert.equal(marks(`Η ακτίνα r(t) ενός κύκλου μειώνεται με ρυθμό 2 cm/s\nr'(t) = 2${rest}`).all[1], 'care');
-  assert.equal(marks(`Η ακτίνα r(t) ενός κύκλου μειώνεται με ρυθμό 2 cm/s\nr'(t) = -2${rest}`).all[1], 'start');
+  assert.equal(marks(`Η ακτίνα r(t) ενός κύκλου μειώνεται με ρυθμό 2 cm/s\nr'(t) = 2${rest}`).all[1], 'wrong');
+  // The words do not say which letter it is.
+  assert.equal(marks(`Ένας κύκλος μικραίνει: η ακτίνα του μειώνεται με ρυθμό 2 cm/s\nr'(t) = 2${rest}`).all[1], 'care');
+  assert.equal(marks(`Η ακτίνα r(t) ενός κύκλου μειώνεται με ρυθμό 2 cm/s\nr'(t) = -2${rest}`).all[1], 'ok');
   // The same number for something that grows, and a verb that belongs to something else.
-  assert.equal(marks("Το μήκος x(t) μειώνεται με ρυθμό 2 cm/s και το πλάτος y(t) αυξάνεται με ρυθμό 2 cm/s\nE(t) = x(t)y(t)\nx'(t) = -2, y'(t) = 2\nE'(t) = x'(t)y(t) + x(t)y'(t)").all[2], 'start');
+  assert.equal(marks("Το μήκος x(t) μειώνεται με ρυθμό 2 cm/s και το πλάτος y(t) αυξάνεται με ρυθμό 2 cm/s\nE(t) = x(t)y(t)\nx'(t) = -2, y'(t) = 2\nE'(t) = x'(t)y(t) + x(t)y'(t)").all[2], 'ok');
   assert.equal(marks("Πόσο γρήγορα κατεβαίνει η κορυφή όταν η βάση απομακρύνεται με 2 m/s;\nx²(t) + y²(t) = 25\nx'(t) = 2\n2x(t)x'(t) + 2y(t)y'(t) = 0").all[2], 'start');
   assert.equal(marks("Κώνος με ύψος h(t) και ακτίνα r(t)\nV(t) = πr²(t)h(t)\nV'(t) = 2πr(t)r'(t)h(t) + πr²(t)h'(t)").all[1], 'care');
 });
