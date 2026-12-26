@@ -67,3 +67,9 @@ export type TutorAnswer =
   | { done: true; token: string; marks: ItemMark[]; right: boolean };
 export interface Said { who: 'me' | 'tutor'; text: string }
 export const MAX_ASK = 600;
+
+/** What an AI thinks of the formulas a solution begins with: an opinion, never a proof. */
+export type FitAnswer =
+  | { fits: 'yes' | 'unsure' }
+  /** `words`: the phrase of the exercise that the formula of `line` does not fit. */
+  | { fits: 'no'; line: number; words: string; ask?: string };

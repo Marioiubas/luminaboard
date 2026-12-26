@@ -5,6 +5,7 @@ import { MAX_ASK, type Hint, type Level, type Said, type TutorAnswer, type Tutor
 import type { ExamAnswers, ItemMark } from '../../shared/exam/types';
 import { AIKeyRejectedError } from '../ai/anthropicClient';
 import { failAI } from '../ai/failure';
+import { fitsWords } from '../ai/modelCheck';
 import { tutorTalk } from '../ai/tutorTalk';
 import type { Gate } from './allowed';
 import { leaks } from './leaks';
@@ -22,6 +23,7 @@ const STOPPED: Record<string, string> = {
   choice: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: say in your own words what the question asks. Which option can you rule out first, and why?',
   other: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: write down what is given and what is asked. Which rule or definition connects them?',
 };
+const NO_READER = 'Lumina can’t read the exercise now. The check of the steps works without it.';
 const open = (v: unknown): Step | null => unseal<Step>('tutor question v1', v);
 const close = (s: Step): string => seal('tutor question v1', s);
 const answersIn = (v: unknown): ExamAnswers => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as ExamAnswers;
@@ -93,6 +95,25 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
       if (gone.signal.aborted) return;
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
       failAI(res, 'tutor', err);
+    }
+  });
+
+  /** Whether the first formulas of a solution fit the words of the exercise. Nothing of it is kept. */
+  app.post('/api/tutor/fit', aiLimit, async (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const lines = (typeof b.text === 'string' ? b.text : '').trimEnd().split('\n').map((l) => l.trim());
+    if (lines.filter(Boolean).length < 2) return void res.status(400).json({ error: 'Write the exercise first, then your solution under it.' });
+    if (lines.length > 40 || lines.join('\n').length > 4000) return void res.status(400).json({ error: 'That is too long. Send one exercise at a time.' });
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+    try {
+      const r = await fitsWords(lines, gone.signal);
+      if (!r) return void res.status(503).json({ error: NO_READER });
+      res.json(r);
+    } catch (err) {
+      if (gone.signal.aborted) return;
+      if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: NO_READER });
+      failAI(res, 'fit', err);
     }
   });
 }
