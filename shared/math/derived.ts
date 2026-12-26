@@ -44,6 +44,10 @@ export const clean = (t: string) => t
   .replace(/([<>≤≥]\s*[^\s=<>≤≥,;⇔⇒]+)\s+(?=\p{L}'+\s*\([^()]*\)\s*[<>≤≥=])/gu, '$1 , ')
   .replace(/[₀-₉]/g, (q) => q.normalize('NFKC')).replace(/\\?infty|άπειρο/g, '∞').replace(/([\p{L}])_\{?(\d)\}?/gu, '$1$2')
   .replace(/\\?d?frac\{d([a-zA-Z])\}\{d([a-zα-ω])\}|(?<!\p{L})d([a-zA-Z])\s*\/\s*d([a-zα-ω])(?!\p{L})/gu, (_z, a, b, c, d) => `${a ?? c}'(${b ?? d})`)
+  // \sigma\upsilon\nu, \upsilon(t), \frac{5π}{3}.
+  .replace(/\\eta\s*\\mu(?![a-z])/g, 'ημ').replace(/\\sigma\s*\\upsilon\s*\\nu(?![a-z])/g, 'συν').replace(/\\(?:var)?epsilon\s*\\(?:var)?phi(?![a-z])/g, 'εφ').replace(/\\sigma\s*\\(?:var)?phi(?![a-z])/g, 'σφ').replace(/\\[,;!:]/g, ' ')
+  .replace(/\\(alpha|beta|gamma|upsilon|omega|theta|vartheta|phi|varphi|rho|lambda|mu|pi)(?![a-z])/g, (_z, w) => (({ alpha: 'α', beta: 'β', gamma: 'γ', upsilon: 'υ', omega: 'ω', theta: 'θ', vartheta: 'θ', phi: 'φ', varphi: 'φ', rho: 'ρ', lambda: 'λ', mu: 'μ', pi: 'π' }) as Record<string, string>)[w])
+  .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))')
   .replace(/^\s*(?:[α-ωa-z]|\d{1,2})\)\s+(?=\S)/u, '').replace(/\(([^()=]*[<>≤≥≠][^()=]*)\)/g, ', $1 ,')
   .replace(/(?<=(?:με|για|όπου|αν|with|for|,)\s+)(\p{L}\d?)\s*,\s*(\p{L}\d?)\s*([<>≤≥≠])\s*(-?\d+)/gu, '$1 $3 $4, $2 $3 $4')
   .replace(/\^\s*\{?\s*\\prime\s*\}?|\^\s*\{\s*('+)\s*\}/g, (_z, p) => p ?? "'").replace(/\^\s*('+)/g, '$1');

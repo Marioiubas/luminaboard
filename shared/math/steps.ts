@@ -1,5 +1,7 @@
 import { typed } from './typed';
-import { sober } from './evidence';
+import { angles, sober } from './evidence';
+import { convert } from './convert';
+import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
 import { differ, whereOf } from './truth';
@@ -446,8 +448,11 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   const plain_ = deep ? read : within(() => conditions(read, usual, lang, (n) => within(() => fresh(() => plainText(diff(fromNode(n))))))) ?? read;
   const asked = deep ? plain_ : within(() => parameters(plain_, usual, lang, read)) ?? plain_;
   const alone = deep ? asked : within(() => derived(asked, usual, lang, wrongDerivatives)) ?? asked;
-  const c = deep ? alone : within(() => rates(alone, usual, lang)) ?? alone;
-  return usual === text.trim() ? c : { ...c, lines: c.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
+  const linked = deep ? alone : within(() => rates(alone, usual, lang)) ?? alone;
+  const own = usual === text.trim() ? linked : { ...linked, lines: linked.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
+  // From here on in the letters of the solution: x(t) is a position, and t is time.
+  const moved = deep ? own : within(() => moments(angles(own, lang), text.trim(), lang)) ?? own;
+  return deep ? moved : within(() => convert(moved, text.trim(), lang)) ?? moved;
 }
 /** What is said about the unknown, by the name it has in the solution. */
 const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));

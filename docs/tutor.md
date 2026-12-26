@@ -92,6 +92,9 @@ with two very different ones, and a mistake is named only when both agree. On 15
 Linked rates of change (the ladder, a cone that fills, the shadow) are read by `shared/math/rates.ts`: every quantity and its rate is an unknown, and a line is wrong only when it fails at every point that satisfies the relations and their
 derivatives. On three sets it had not seen (310 solutions) it caught 85 of 121 mistakes on their line and called 7 of 189 right solutions wrong (before: 20 and 9).
 
+Values at a moment, motion in t, tangents and greatest or least values are read by `shared/math/moments.ts`, and changes of units by `shared/math/convert.ts`. On four sets it had not seen (320 solutions) it caught 51 of 100 mistakes on their
+line and called 24 of 220 right solutions wrong (before: 40 and 33). In 20 of the 100 it found nothing wrong (before: 7). Since the fixes six still pass, all with a mistake in the formula taken from the words, which it cannot see: under such an exercise the student is asked to check that.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

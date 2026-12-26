@@ -133,8 +133,24 @@ export function sober(check: StepCheck, lang: 'el' | 'en', only = false): StepCh
   return { ...check, lines, first, end: first === null && check.end === 'wrong' ? 'unknown' : check.end };
 }
 
+const ANGLE = /^\s*(?:\\)?(?:ω|θ|φ|omega|theta|varphi|phi)\s*=\s*(?:\d*\s*\\?(?:π|pi)\s*\/\s*\d+|\\frac\s*\{\d*\s*(?:π|\\pi)\s*\}\s*\{\d+\})\s*$/u;
+/** «εφω = 1 ⇔ ω = π/4»: the letter of an angle, with one value that an angle of a figure can have. Asked about, not called wrong. */
+export function angles(check: StepCheck, lang: 'el' | 'en'): StepCheck {
+  const at = (l: StepLine) => l.status === 'wrong' && /^(?:Χάθηκε λύση|A solution was lost)/.test(l.say ?? '') && ANGLE.test(l.text.replace(/\$/g, ''));
+  if (!check.lines.some(at)) return check;
+  const lines = check.lines.map((l): StepLine => at(l) ? { line: l.line, text: l.text, status: 'care', say: lang === 'el' ? 'Σωστό για οξεία γωνία, ή αν η άσκηση δίνει διάστημα: γράψτε το. Αλλιώς η εξίσωση έχει και άλλες λύσεις.' : 'Right for an acute angle, or if the exercise gives an interval: say so. Otherwise the equation has more solutions.' } : l);
+  const first = lines.find((l) => l.status === 'wrong')?.line ?? null;
+  return { ...check, lines, first, end: first === null && check.end === 'wrong' ? 'unknown' : check.end };
+}
+
 /** What a line that was only noted may be without anything having been left unjudged: a choice, a condition, what is given. */
 const SETS = /^\s*(?:θετω|εστω|πρεπει|διν|να\s|διαιρω|πολλαπλασιαζω|αν(?!\p{L})|let|put|set|need|given|find|divide|multiply)/u;
+/** The first line gives the exercise. */
+const ASKED = /[;?]\s*$|(?<!\p{L})(?:να\s+(?:βρ|υπολογ|δε[ιί]ξ|αποδε[ιί]ξ|λ[υύ]|μελετ|προσδιορ|εξετ)\p{L}*|(?:βρ|δε[ιί]ξ|υπολογ[ιί]σ|αποδε[ιί]ξ)\p{L}*τε|find|show\s+that|prove|solve)(?!\p{L})/iu;
+
+/** An exercise told in words: that the formula fits them is not something the steps can show. */
+export const worded = (c: StepCheck): boolean => c.lines.slice(0, 2).some((l) => (l.text.replace(/\$[^$]*\$/g, ' ').match(/\p{L}{3,}/gu) ?? []).length >= 9);
+
 /**
  * The one sentence about a whole solution. «Every step follows» is said only when each line was judged and none is
  * asked about: a line that was only noted may be the one with the mistake.
@@ -145,7 +161,8 @@ export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' 
   if (c.lines.length < 2) return { is: c.lines[0]?.status === 'ok' ? 'one' : 'short' };
   const care = c.lines.find((l) => l.status === 'care');
   if (care) return { is: 'care', line: care.line };
-  const start = c.lines.findIndex((l) => l.status === 'start');
+  // The exercise itself is not a step of the solution.
+  const start = Math.max(c.lines.findIndex((l) => l.status === 'start'), c.lines[0].status === 'note' && ASKED.test(c.lines[0].text) ? 0 : -1);
   if (c.end === 'unknown' || c.lines.some((l, i) => l.status === 'unsure' || (l.status === 'note' && i > start && /[=≈]/.test(l.text) && !SETS.test(plain(l.text))))) return { is: 'open' };
   return { is: c.end === 'done' ? 'done' : 'going' };
 }

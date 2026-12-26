@@ -144,7 +144,14 @@ function sameNumber(a: Side, b: Side, about: boolean): Same {
 }
 
 /** How large the terms of the two sides are, so that 0 = 20 − 5t has a measure. */
-const scale = (l: Node, r: Node) => { const ts = [...terms(l), ...terms(r)]; return (x: number) => Math.max(...ts.map((t) => Math.abs(numberOf(t.n, x))), 1e-300); };
+/** The size of (x − 1)(2x² − x − 1) by what its factors are made of, not by a value that is 0 at a root. */
+const sized = (n: Node, x: number): number => {
+  if (n.k === 'neg') return sized(n.a, x);
+  if (n.k === 'bin' && n.op === '*') return sized(n.a, x) * sized(n.b, x);
+  if (n.k === 'bin' && (n.op === '+' || n.op === '-')) return Math.max(sized(n.a, x), sized(n.b, x));
+  return Math.abs(numberOf(n, x));
+};
+const scale = (l: Node, r: Node) => { const ts = [...terms(l), ...terms(r)]; return (x: number) => Math.max(...ts.map((t) => sized(t.n, x)), 1e-300); };
 /** Where l = r holds for the only letter in it, from very small to very large numbers. */
 function rootsOf(r: { l: string; r: string }): number[] {
   const [l, m] = [r.l, r.r].map((s) => degrees(parseMath(s)));
@@ -676,9 +683,9 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
       said.push(v);
     }
     const verdict = said.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a), said[0] ?? { status: 'note' });
-    const odd = verdict.status === 'wrong' ? null : safe(() => unitDoubt(r.text, leader, new Set(past.flatMap((e) => [...e.names].flatMap((v) => [...show(v)].slice(0, 1))))));
-    // x' = 3 cm/min: a rate has a unit of its own.
-    put(r, odd && !(/'$/.test(odd.name) && /\/\s*(?:s|sec|min|h)$/.test(odd.unit)) ? { status: 'care', say: SAY.unit(odd.name, odd.unit, odd.right) } : verdict);
+    const odd = verdict.status === 'wrong' ? null : safe(() => unitDoubt(r.text.replace(/^\s*(?:για\s+)?t\d?\s*=\s*[\d.,/]+\s*(?:s|sec|min|h)?\s*:\s*/u, ''), leader, new Set(past.flatMap((e) => [...e.names].flatMap((v) => [...show(v)].slice(0, 1))))));
+    // x' = 3 cm/min: a rate has a unit of its own. In «t = 1: V' = 27 cm³/s» the unit is that of V'.
+    put(r, odd && !/ρυθμ/iu.test(odd.name) && !(/'$/.test(odd.name) && /\/\s*(?:s|sec|min|h)$/.test(odd.unit)) ? { status: 'care', say: SAY.unit(odd.name, odd.unit, odd.right) } : verdict);
     const named = /^([^=≈]*\p{L}[^=≈]*)[=≈]/u.exec(r.text)?.[1];
     if (named) leader = named;
   });
