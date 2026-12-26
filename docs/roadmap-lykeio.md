@@ -272,7 +272,7 @@ The solutions are in `tests/fixtures/three-rounds.json`, held by `tests/fairness
 - `shared/math/settled.ts` takes a caution back when a later line settles it.
 - `shared/math/overlooked.ts` adds mistakes that had passed: `2x = 2κπ + c → x = 2κπ + c/2`, `ln x² = 2ln x`, a sum of terms counted from the wrong place, a missing zero in Horner, `|α+β|² = |α|² + |β|²`, a listed answer with a root missing.
 
-*A fault found on the way, already in the live version.* What one solution left behind changed the verdict of the next, for as long as the page or the server stayed up: after one such text, 3 of 146 known mistakes were not seen any more. Each check now starts clean (`apart` in `shared/math/exact.ts`), and a test holds it.
+*A fault found on the way, already in the live version.* On the server, where the study lab's steps are marked, what one solution left behind could change the verdict of the next: after one such text, 3 of 146 known mistakes were not seen any more until a restart. The step checker's page was not affected, since it starts a new worker for every check. Each check now starts clean (`apart` in `shared/math/exact.ts`), and a test holds it.
 
 Kept on purpose: when a theorem (Rolle, Bolzano, Θ.Μ.Τ.) is used and its condition is not mentioned, the checker still asks for it. Two exercises in one text are still not checked against each other. A test holds the time: a repeated phrase could make an early version of this work stand still.
 

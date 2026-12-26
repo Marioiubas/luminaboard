@@ -20,7 +20,7 @@ test('the mistakes that were found stay found, on their own line', () => {
 });
 
 test('what one solution holds does not change the verdict of the next', () => {
-  // The page and the server keep running: after this one, a wrong limit in the next was not seen any more.
+  // The server keeps running: after this one, a wrong limit in the next was not seen any more.
   const before = right.find((t) => t.startsWith('f(x)=ημ(ax)/x για x<0'))!, next = wrong.find(([, t]) => t.includes('[2 + x·ημ(1/x)]'))!;
   checkSteps(before, 'el'); assert.equal(first(next[1]), next[0]);
 });

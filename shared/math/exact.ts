@@ -52,7 +52,7 @@ export function fresh<T>(work: () => T, ms = 4000, partly = false): T {
 }
 /**
  * The same emptying, with no clock of its own. What one solution left in the table changed what was found in the
- * next one, for as long as the page or the server stayed up.
+ * next one on the server, which keeps running (the page starts a new worker for every check).
  */
 export function apart<T>(work: () => T): T {
   const had = atoms;
