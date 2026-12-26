@@ -465,7 +465,7 @@ function equationIn(t: string): { on: Test; roots: number[] } | null {
 function valuesIn(t: string): { on: Test; values: number[] } | null {
   const list = /^\s*(?:άρα\s+)?(?:οι\s+)?(?:λύσεις|ρίζες|solutions|roots)\s*(?:είναι|της εξίσωσης|are)?\s*(?:οι|τις|τα|το|the)?\s*:?\s*((?:-?[\d.,/]*\d)(?:\s*(?:,|και|ή|and)\s*-?[\d.,/]*\d)*)\s*\.?\s*$/iu.exec(t), plain = list?.[1].split(/,\s+|\s*(?:και|ή|and)\s*/u).map((q) => numOf(q.trim()));
   if (plain?.length && plain.every((v): v is number => v !== null)) return { on: (x) => plain.some((v) => near(v!, x, 1e-7)), values: plain as number[] };
-  const vs = [...t.matchAll(new RegExp(String.raw`(?<![\p{L}\d])x(?:_?\d)?\s*=\s*(${NUM})(?=$|[\s.,;])`, 'gu'))].map((m) => numOf(m[1]));
+  const vs = [...t.matchAll(new RegExp(String.raw`(?<![\p{L}\d^{(*·/+-]|[-+*/^]\s)x(?:_?\d)?\s*=\s*(${NUM})(?=$|[\s.,;])`, 'gu'))].map((m) => numOf(m[1]));
   if (!vs.length || vs.some((v) => v === null) || /[<>≤≥≠∈]/.test(t) || (t.match(/=/g) ?? []).length !== vs.length) return null;
   return { on: (x) => vs.some((v) => near(v!, x, 1e-7)), values: [...new Set(vs as number[])] };
 }

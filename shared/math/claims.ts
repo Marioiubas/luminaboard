@@ -306,6 +306,9 @@ function formulas({ q, b0, all, lines, put }: Page): void {
 function values({ q, b0, lines, fx, put, topic }: Page): void {
   for (const l of lines.slice(1)) if (!/(?<!\p{L})(?:ατοπο|αδυνατ\p{L}*|αν|δεν|εστω|εως|ψευδ\p{L}*)(?!\p{L})|\d,\s?\d/u.test(l.b + (lines[l.i + 1]?.b.slice(0, 40) ?? ''))) for (const c of l.c) if (c.length === 1 && !/[<>≠±≈∈'[\]]|LIM|∫|\d[.,]\d/.test(c[0]) && FN.test(c[0])) {
     const vs = splitEq(c[0].replace(/log_\s*(\d+)\s*(\d+(?:\/\d+)?|\([^()]*\))/g, '(ln($2)/ln($1))')).map(numberIn);
+    // συν150 = −συν30, with the angles in degrees.
+    const deg = splitEq(c[0].replace(/(ημ|συν|εφ|σφ|sin|cos|tan)(\s*\^?\s*\{?[2²]\}?(?=\s*\())?\s*\(?\s*(\d{2,3})\s*\)?(?![\d.π/])/gu, '$1$2($3*π/180)')).map(numberIn);
+    if (deg.length > 1 && deg.every((v) => close(v, deg[0], 2e-3))) continue;
     if (vs.length > 1 && vs.every(Number.isFinite) && splitEq(c[0]).every((z) => !/^[-+*/]/.test(z) || /^-/.test(z)) && vs.some((v) => !close(v, vs[0], 2e-3))) put(l.i, ['Αυτοί οι αριθμοί δεν είναι ίσοι. Δείτε ξανά τον τύπο που χρησιμοποιήσατε: $\\cos(-θ)=\\cos θ$, $\\sin(-θ)=-\\sin θ$, $\\log_α θ=\\frac{\\log θ}{\\log α}$.', 'These numbers are not equal. Look again at the formula you used: $\\cos(-θ)=\\cos θ$, $\\sin(-θ)=-\\sin θ$, $\\log_a θ=\\frac{\\log θ}{\\log a}$.']);
   }
   const wave = /περιοδο/.test(b0) ? /^[^=]*=\s*[-+\d.,/\s*]*(ημ|συν|εφ|σφ)\s*(?:²|\^2)?\s*(?:\(\s*)?(\d+(?:[.,/]\d+)?|π)?\s*\*?\s*x(?:\s*\/\s*(\d+))?/u.exec(/f\s*\(\s*x\s*\)\s*=.*/u.exec(q)?.[0] ?? '') : null;

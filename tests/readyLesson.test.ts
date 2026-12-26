@@ -26,6 +26,9 @@ import { EARLY, EXAMPLE as ACID, LAST as VINEGAR, ORANGE_ENDS, RUNS as ACIDS, ti
 import { blackPrice, EXAMPLE as CEILING, GUESS as CAPPED, LAST as TRADES, RUNS as PRICES, trade } from '../server/lessons/market';
 import { COUNT, EXAMPLE as STRANDS, GENE, LAST as STOPPED, read as peptide, readings, RUNS as GENES, seen as PEPTIDES } from '../server/lessons/gene';
 import { ARRAYS, bubble, PASS, ranked, RUNS as SORTS, swap, SWAPS } from '../server/lessons/sorting';
+import { EXAMPLE as CLIFF, fly, GUESSES as DROPS, HOME as AT_HOME, LAST as LEVEL, RUNS as THROWS } from '../server/lessons/projectile';
+import { EXAMPLE as GARDEN, GUESSES as TRIES, LAST as LATER, MORE, read as trinomial, RUNS as CURVES, signs, value } from '../server/lessons/quadratic';
+import { ASKED, EXAMPLE as PRAISE, RUNS as TURNED, SHOWN, TENSES as TIMES, verb as latinVerb } from '../server/lessons/latinPassive';
 import { equivalenceVolume, express, integral, mutationKind, sortSteps, titrationPh } from '../shared/lab/models';
 import { nitrogenQ, slope } from '../shared/lab/models';
 import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
@@ -319,4 +322,73 @@ test('the trials of the last three stay inside the sliders of their experiments'
   const inside = (x: number, [min, max, step]: number[]) => assert.ok(x >= min && x <= max && Math.abs((x - min) / step - Math.round((x - min) / step)) < 1e-6, `${x} in ${min}–${max}`);
   for (const r of PRICES) for (const p of ECONOMICS.market.params) inside(r.v[p.id as keyof typeof r.v], [p.min, p.max, p.step!]);
   for (const r of SORTS) { inside(r.v.n, [4, 16, 1]); inside(r.v.speed, [1, 20, 1]); inside(r.v.seed, [1, 997, 1]); }
+});
+
+test('projectile: the time comes from the height, the distance from both, the speed from Pythagoras', () => {
+  const seen = THROWS.map((r) => fly(r.v)), [a, b, c, d] = seen;
+  assert.deepEqual(seen.map((s) => [s.time, s.range].map((x) => Math.round(x * 1e6) / 1e6)), [[2, 20], [2, 40], [4, 40], [2, 30]]);
+  near(a.time, b.time); near(c.time, 2 * a.time); near(c.range, 2 * a.range); near(d.speed, 25);
+  // Stopped after a second: the level part has not changed, the other is g·t.
+  const half = fly(THROWS[3].v, THROWS[3].v.t);
+  near(half.vx, 15); near(half.vy, 10); assert.ok(half.speed < d.speed);
+  const cliff = fly(CLIFF), home = fly(AT_HOME);
+  [cliff.time, cliff.range, cliff.vy, cliff.speed].forEach((x, i) => near(x, [3, 120, 30, 50][i]));
+  [home.time, home.range, home.speed].forEach((x, i) => near(x, [4, 120, 50][i]));
+  near(fly(DROPS[1]).range, 2 * fly(DROPS[0]).range); assert.equal(DROPS[1].h, 4 * DROPS[0].h);
+  near(fly(LEVEL.slow).time, 3); near(fly(LEVEL.fast).time, 3);
+  const part = fly(LEVEL.part, LEVEL.part.t);
+  near(part.vx, 12); near(part.vy, 5); assert.ok(LEVEL.part.t < fly(LEVEL.part).time, 'still in the air');
+  near(fly(LEVEL.far).range, 3 * fly(LEVEL.near).range); assert.equal(LEVEL.far.h, 9 * LEVEL.near.h);
+  const right = rightOf('projectile');
+  assert.match(right['lesson-projectile-3'], /^20 m:/);
+  assert.match(right['lesson-projectile-4'], /σε 3 s$/);
+  assert.match(right['lesson-projectile-5'], /^Οριζόντια 12 m\/s, κατακόρυφη 5 m\/s$/);
+  assert.match(right['lesson-projectile-6'], /^45 m:/);
+});
+
+test('quadratic: the signs in each interval, and what each answer says of any x', () => {
+  assert.deepEqual(CURVES.map((r) => signs(r.v).join('')), ['+−+', '−+−', '++', '+', '−']);
+  assert.deepEqual(CURVES.map((r) => trinomial(r.v).D), [16, 16, 0, -8, -8]);
+  assert.deepEqual([CURVES[0], CURVES[1], CURVES[2]].map((r) => trinomial(r.v).roots.map((x) => x + 0)), [[-1, 3], [-1, 3], [1]]);
+  // Every quarter from −12 to 12, the roots with them.
+  const all = (is: (x: number) => boolean, says: (x: number) => boolean) => { for (let i = -48; i <= 48; i++) assert.equal(is(i / 4), says(i / 4), String(i / 4)); };
+  const right = rightOf('quadratic');
+  all((x) => value(TRIES.roots, x) > 0, (x) => x < -3 || x > 3); assert.equal(right['lesson-quadratic-1'], 'x < −3 ή x > 3');
+  all((x) => value(TRIES.minus, x) > 0, (x) => 1 < x && x < 3); assert.equal(right['lesson-quadratic-2'], '1 < x < 3');
+  all((x) => value(TRIES.none, x) > 0, () => true); assert.equal(trinomial(TRIES.none).D, -3);
+  all((x) => value(LATER.roots, x) >= 0, (x) => x <= -4 || x >= 2); assert.equal(right['lesson-quadratic-4'], 'x ≤ −4 ή x ≥ 2'); assert.equal(trinomial(LATER.roots).D, 36);
+  all((x) => value(LATER.minus, x) < 0, (x) => x < -2 || x > 3); assert.equal(right['lesson-quadratic-5'], 'x < −2 ή x > 3');
+  const [always, touches, two, never] = LATER.always;
+  all((x) => value(always, x) < 0, () => true); assert.equal(trinomial(always).D, -16);
+  assert.equal(value(touches, 1), 0); assert.ok(value(two, 0) < 0); all((x) => value(never, x) < 0, () => false);
+  // The garden, and the inequalities of the notes.
+  assert.equal(GARDEN.v.b, GARDEN.half); assert.equal(-GARDEN.v.c, GARDEN.least);
+  all((x) => x * (GARDEN.half - x) >= GARDEN.least, (x) => 1 <= x && x <= 5);
+  assert.deepEqual([trinomial(GARDEN.v).D, trinomial(GARDEN.v).vertex], [16, [3, 4]]);
+  const says: Array<[(y: number) => boolean, (x: number) => boolean]> = [[(y) => y > 0, (x) => x < 1 || x > 4], [(y) => y >= 0, (x) => x >= -2 && x <= 2], [(y) => y > 0, () => true], [(y) => y <= 0, (x) => x >= 0.5 && x <= 2], [(y) => y < 0, (x) => x !== 3], [(y) => y < 0, () => false]];
+  MORE.forEach((v, i) => all((x) => says[i][0](value(v, x)), says[i][1]));
+});
+
+test('latin-passive: the sentences of the experiment, of the slides and of the questions agree with the tables', () => {
+  assert.deepEqual(TURNED.map((r) => `${r.turn.from} ${r.turn.want[0]}`), [
+    'Amicus puellas iuvat. Puellae ab amico iuvantur.', 'Milites urbem defenderunt. Urbs a militibus defensa est.',
+    'Duces castra moverant. Castra a ducibus mota erant.', 'Legati a consule accepti sunt. Consul legatos accepit.']);
+  assert.equal(SHOWN.active.join(' '), 'Hostes urbem deleverunt'); assert.equal(SHOWN.passive.join(' '), 'Urbs ab hostibus deleta est');
+  assert.equal(PRAISE.passive.join(' '), 'Boni milites ab imperatore laudati sunt');
+  assert.deepEqual(TIMES.map((t) => `${t.act} ${t.pass}`), ['delent deletur', 'delebant delebatur', 'delebunt delebitur', 'deleverunt deleta est', 'deleverant deleta erat', 'deleverint deleta erit']);
+  assert.deepEqual([ASKED.before.who, ASKED.before.what, ASKED.after.who, ASKED.after.what], ['ab hostibus', 'bello', 'a consule', 'metu']);
+  // The wrong answers are other forms of the same verb, never the right one spelled in another way.
+  const [scribo, mitto] = ['scribo', 'mitto'].map((v) => (t: Parameters<typeof latinVerb>[1], voice: 'act' | 'pass', k: 0 | 1) => latinVerb(v, t, voice, k));
+  const options = Object.fromEntries(questionsOf(lessonById('latin-passive')!).map((q) => [q.id, q.options]));
+  assert.deepEqual(options['lesson-latin-passive-2'], [scribo('pres', 'pass', 1), scribo('pres', 'pass', 0), scribo('pres', 'act', 1), scribo('fut', 'pass', 1)]);
+  assert.deepEqual(options['lesson-latin-passive-5'], [mitto('pres', 'pass', 0), mitto('pres', 'pass', 1), mitto('pres', 'act', 0), mitto('fut', 'pass', 0)]);
+  assert.deepEqual(options['lesson-latin-passive-3'], (['perf', 'pres', 'plup', 'impf'] as const).map((t) => `Urbs ab hostibus ${latinVerb('deleo', t, 'pass', 0, 'f')}.`));
+  assert.deepEqual(options['lesson-latin-passive-6'], (['perf', 'pres', 'plup', 'impf'] as const).map((t) => `Rex exercitum ${latinVerb('duco', t, 'act', 0)}.`));
+  assert.equal(latinVerb('duco', 'perf', 'pass', 0, 'm'), 'ductus est'); assert.equal(latinVerb('moveo', 'pres', 'pass', 1), 'moventur');
+});
+
+test('the trials of projectile and quadratic stay inside the sliders of their experiments', () => {
+  const inside = (x: number, [min, max, step]: number[]) => assert.ok(x >= min && x <= max && Math.abs((x - min) / step - Math.round((x - min) / step)) < 1e-6, `${x} in ${min}–${max}`);
+  for (const v of [...THROWS.map((r) => r.v), CLIFF, AT_HOME]) { inside(v.v0, [1, 50, 1]); inside(v.h, [0, 80, 1]); }
+  for (const v of [...CURVES.map((r) => r.v), GARDEN.v]) { inside(v.a, [-4, 4, 0.25]); inside(v.b, [-8, 8, 0.5]); inside(v.c, [-8, 8, 0.5]); }
 });

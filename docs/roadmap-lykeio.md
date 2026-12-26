@@ -95,7 +95,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 
 | Phase | Builds | Needs first |
 |---|---|---|
-| **45 Whole lessons** (twelve written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄), Επαγωγή και Lenz (Φυσική Γ΄), Ολοκλήρωμα και εμβαδόν (Μαθηματικά Γ΄), Ογκομέτρηση (Χημεία Γ΄), Ισορροπία και επιβολή τιμών (Οικονομία Γ΄), Από το γονίδιο στο πεπτίδιο (Βιολογία Γ΄), Ταξινόμηση ευθείας ανταλλαγής (Πληροφορική Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
+| **45 Whole lessons** (fifteen written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄), Επαγωγή και Lenz (Φυσική Γ΄), Ολοκλήρωμα και εμβαδόν (Μαθηματικά Γ΄), Ογκομέτρηση (Χημεία Γ΄), Ισορροπία και επιβολή τιμών (Οικονομία Γ΄), Από το γονίδιο στο πεπτίδιο (Βιολογία Γ΄), Ταξινόμηση ευθείας ανταλλαγής (Πληροφορική Γ΄), Οριζόντια βολή (Φυσική Β΄), Πρόσημο τριωνύμου και ανισώσεις (Άλγεβρα Α΄), Από την ενεργητική στην παθητική σύνταξη (Λατινικά Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
 | **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** (software ✓, `docs/exam-studio.md`, A whole school at once, and [several servers](institutional-readiness.md)) | class papers, sheets and marks written straight to Postgres, with a version on each; each classroom owned by one server, and taken over by another when that one stops. Off until it is turned on | a paid plan with several servers, and a trial on the real hosting |
 
@@ -279,6 +279,30 @@ Kept on purpose: when a theorem (Rolle, Bolzano, Θ.Μ.Τ.) is used and its cond
 The solutions are in `tests/fixtures/cautions.json`, held by `tests/cautions.test.ts`. They too were written by an AI.
 
 The other three are found too, but on a neighbouring line. Still weak: a condition left out of an otherwise right argument gets a remark only where a theorem asks for it.
+
+**49, eleventh part (built).** Right solutions that still got a red mark. Three more unseen sets, 300 right solutions and 120 with one mistake, scored before they were opened:
+
+| Three unseen sets together | Before | After |
+|---|---|---|
+| Right solutions called wrong | 28 of 300 | 15 |
+| Right solutions with a needless caution | 2 of 300 | 15 |
+| Mistakes caught on their line | 83 of 120 | 81 |
+
+**The honest reading: a wrong red mark is about half as common on work it has not seen (from one right solution in eleven to one in twenty), but most of those it lost became a yellow question, not silence.** After the measurement the false alarms were fixed. Today two of the 300 are still called wrong and 15 get a caution; that is no longer an unseen measurement.
+
+- `shared/math/doubt.ts` asks how sure a red mark is. «This does not follow» on a line that says several things, or that leads nowhere further down, becomes yellow: «look at this line again: it may be wrong». A sum that does not come out, a rule quoted wrongly or a line with one plain statement stays red.
+- `shared/math/overlooked.ts`: the exercise asks for κ > 0 and the last line keeps κ = −5 too.
+- `shared/math/hand.ts`, `fair.ts`: a function written case by case, `Df = R − {1}`, `6 : 2 = 3`, the product of two vectors, `y = ±x/2` turned into two lines.
+
+*Five faults found on the way, already in the live version.*
+
+- `\sqrt[3]{2}` was read as √3·2, `∛8` was not read, and `\log_28` was taken for a logarithm with base 28. This is the reader that also compares a student's answer with ours, so a right answer typed that way could be marked wrong (`shared/math/equivalence.ts`).
+- An integral with a letter as a bound was worked out as if the letter were 0, so the right lines after it could be called wrong (`shared/math/whole.ts`).
+- A student's answer such as `2√3`, typed as a formula, could get full marks where the right answer was `∛2`, because both hold the word «sqrt» (`shared/answerCheck.ts`).
+- On a slow phone the checker could run out of time half way and then call a right line wrong. It now says that it ran out of time (`hurried` in `shared/math/doubt.ts`). A sum that does not come out is still marked.
+- One half-finished line could stop the check of the whole solution with an error (`shared/math/steps.ts`).
+
+Still open: when a line gives two equations and only the second is wrong, it can pass. The first two sets are in `tests/fixtures/doubt.json`, held by `tests/doubt.test.ts`. They too were written by an AI.
 
 **Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
 played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).

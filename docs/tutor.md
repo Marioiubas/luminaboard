@@ -103,6 +103,8 @@ On three more unseen sets (240 right solutions, 60 with a mistake) it called 19 
 
 On the next three unseen sets (220 right solutions, 100 with a mistake) needless cautions fell from 16 to 10, right solutions called wrong stayed at 14, and mistakes caught on their line went from 59 to 60. `shared/math/hand.ts` reads ways of writing by hand, `shared/math/settled.ts` takes back a caution that a later line settles, and `shared/math/overlooked.ts` adds rules that had passed. A caution about a theorem's condition that is not mentioned stays on purpose. After the false alarms were fixed one caution is left in the three sets, which is no longer an unseen measurement (`tests/cautions.test.ts`).
 
+`shared/math/doubt.ts` asks how sure a red mark is. «This does not follow» on a line that says several things becomes yellow («look at this line again: it may be wrong»); a sum that does not come out or a rule quoted wrongly stays red. On three more unseen sets (300 right solutions, 120 with a mistake) right solutions called wrong fell from 28 to 15, needless cautions rose from 2 to 15, and mistakes caught on their line went from 83 to 81. So about one right solution in twenty still gets a red mark it should not have, on work it has not seen (`tests/doubt.test.ts`).
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

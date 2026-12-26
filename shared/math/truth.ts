@@ -90,6 +90,9 @@ const places = (s: string) => { const m = /^\s*[-−]?\d+[.,](\d+)\s*$/.exec(s);
 const TURN = /^(?:κ|k|ν|n|λ|ρ|μ|m)$/;
 export const turnOf = (n: Node): string | null => { const vs = [...variablesIn(n)]; return vs.length === 1 && TURN.test(vs[0]) ? vs[0] : null; };
 
+interface Each { rel: string; f: (x: number) => number; zeros: number[]; ends: number[]; holes: number[]; runs: boolean; always: boolean | null; gone?: (x: number) => boolean }
+/** Every term of a sum is nearly 0 there: 2·4^x − 5·6^x + 3·9^x at −30. */
+const tiny = (n: Node, x: number): boolean => (n.k === 'bin' && (n.op === '+' || n.op === '-') ? tiny(n.a, x) && tiny(n.b, x) : n.k === 'neg' ? tiny(n.a, x) : Math.abs(numberOf(n, x)) < 1e-6);
 /** Every relation of a chain. Null when it is not about this letter alone. */
 export function whereOf(any: Claim[], letter: string, snap: number[] = []): Where | null {
   const parts = any.map((c): Where | null => {
@@ -106,7 +109,7 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       }
     }
     if (ns.some((n) => [...variablesIn(n)].some((v) => v !== letter))) return null;
-    const each = c.rels.map((rel, i) => {
+    const each = c.rels.map((rel, i): Each => {
       const l = put(ns[i], letter, { k: 'var', name: 'x' }), r = put(ns[i + 1], letter, { k: 'var', name: 'x' });
       const f = (x: number) => { const [p, q] = [numberOf(l, x), numberOf(r, x)], d = p - q; return Number.isFinite(d) && Math.abs(d) <= 1e-13 * (Math.abs(p) + Math.abs(q)) ? 0 : d; };
       // Sums at the end of the line: x = (7 + 5)/6 = 2.
@@ -114,17 +117,18 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       const slack = rel === '=' && l.k === 'var' && plainNumber(r) ? places(c.sides[i + 1]) : 0;
       const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [], runs: false } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [], runs: false } : scan(f, wavy);
       // Far out 3^x and 2^x are both nearly 0: that is no solution.
-      if (!wavy) { const gone = (z: number) => Math.abs(z) > SPAN && Math.abs(numberOf(l, z)) < 1e-6 && Math.abs(numberOf(r, z)) < 1e-6 && !(plainNumber(l) || plainNumber(r)); got.zeros = got.zeros.filter((z) => !gone(z)); }
+      const gone = (z: number) => Math.abs(z) > SPAN && Math.abs(numberOf(l, z)) < 1e-6 && Math.abs(numberOf(r, z)) < 1e-6 && (!(plainNumber(l) || plainNumber(r)) || tiny(l, z) && tiny(r, z)) && f(0.7) !== 0;
+      if (!wavy) got.zeros = got.zeros.filter((z) => !gone(z));
       // Where a curve only touches, the crossing is found to six digits: 2κπ is written exactly.
       else got.zeros = got.zeros.map((z) => { const q = Math.round(z / (Math.PI / 60)) * (Math.PI / 60); return Math.abs(q - z) < 1e-5 && Math.abs(f(q)) < 1e-11 ? q : z; });
       const holes = [...below(l), ...below(r)].flatMap((n) => scan((x) => { const v = numberOf(n, x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
       got.zeros = got.zeros.filter((z) => !holes.some((h) => near(h, z)));
-      return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null };
+      return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null, gone: wavy ? undefined : gone };
     });
-    const at = (x: number) => each.every(({ rel, f, zeros, ends, holes, runs, always }) => {
+    const at = (x: number) => each.every(({ rel, f, zeros, ends, holes, runs, always, gone }: Each) => {
       if (always !== null) return always;
       if (holes.some((z) => near(z, x))) return false;
-      if (zeros.some((z) => near(z, x)) || (runs && f(x) === 0)) return rel.includes('=');
+      if (zeros.some((z) => near(z, x)) || (runs && f(x) === 0 && !gone?.(x))) return rel.includes('=');
       if (rel === '=') return false;
       if (ends.some((z) => near(z, x)) && !Number.isFinite(f(x))) return false;
       const v = f(x);

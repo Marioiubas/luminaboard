@@ -19,7 +19,23 @@ function usual(t0: string, i: number, all: string[]): string {
   let t = t0;
   // «… για x ≠ 0»: what the equation says already.
   if (!i && /λυθε[ίι]|λ[ύυ]σ[ετ]/iu.test(t)) t = t.replace(/\s*,?\s+(?:για|με|[όο]ταν)\s+(?:κ[άα]θε\s+)?\$?\s*x\s*(?:≠|\\neq?(?![a-z])|!=)\s*[-−]?\s*\d+\s*\$?\s*\.?\s*$/u, '');
+  // «3^(x+1) + 3^(x-1) = 30 , να βρεθεί το x»: the task after its equation.
+  if (!i) t = t.replace(/^((?:[^\p{L}=]|\p{L}{1,3}(?!\p{L})|sqrt)*=(?:[^\p{L}=]|\p{L}{1,3}(?!\p{L})|sqrt)*?)\s*[,.;:]?\s+(?:να\s+(?:βρ|λυ|λύ|υπολογ)\p{L}*|solve|find)(?:\s+(?:το|η|την|τα|οι|τις|the|for))?(?:\s+(?:x|λύσεις|λυσεις|εξίσωση|εξισωση|ρίζες|ριζες))?\s*[;.]?\s*$/iu, '$1');
   if (!i) t = turned(t).replace(/(?<=λυθε[ίι]|λ[ύυ]σετε|λυθο[ύυ]ν)\s+στο\s+(?:σ[ύυ]νολο\s+)?\$?\s*(?:R|ℝ|IR|\\mathbb\s*\{?R\}?)\s*\$?\s*,?(?=\s+(?:η|οι|την?|τις))/iu, '');
+  // «Df = R − {1}»: the domain of f, not D·f.
+  t = t.replace(/(?<![\p{L}\d_])([DΑA])([fghφ])(?=\s*=\s*(?:\(?\s*(?:R|ℝ|IR|\\mathbb)|[[(]))/gu, 'D_$2');
+  // «α₁ = 6 : 2 = 3», «(3/5) : (−4/5) = −3/4»: a division. (2, 2)·(−3, 3) = −6 + 6: the product of two vectors.
+  t = t.replace(/(=\s*(?:\([-−]?\d[\d.,/]*\)|\d[\d.,/]*))(?:\s+:\s+|:)(\([-−]?\d[\d.,/]*\)|\d[\d.,/]*)(?=\s*=)/gu, '$1/($2)')
+    .replace(/(?<![\p{L}\d])\(\s*([-−]?\d+)(\s*,\s*)([-−]?\d+)\s*\)\s*[*·]\s*\(\s*([-−]?\d+)\s*,\s*([-−]?\d+)\s*\)(?=\s*=\s*([-−]?\d+)\s*([-+−]\s*\d+)?)/gu, (m, a: string, gap: string, b: string, c: string, d: string, p?: string, q?: string) => {
+      const n = (z = '') => Number(z.replace(/−/g, '-').replace(/\s/g, ''));
+      // (−0,6)·(−0,8) = 0,48 has decimals in it.
+      return /\s/.test(gap) || q && n(p) === n(a) * n(c) && n(q) === n(b) * n(d) ? `((${a})·(${c})+(${b})·(${d}))` : m;
+    });
+  // «Αν x < 1: A = 6 − 2x», where the exercise gives A(x).
+  const of = i ? /(?<![\p{L}\\])([A-ZΑ-Ω])\s*\(\s*x\s*\)\s*=/u.exec(all[0])?.[1] : null;
+  if (of) t = t.replace(new RegExp(String.raw`^((?:\s*\S{1,2}\))?\s*(?:αν|για|[όο]ταν|if|for|when)(?!\p{L})[^:=]*(?:[<>≤≥∈]|\\(?:le|ge|in)q?(?![a-z]))[^:=]*[:,]\s*\$?\s*)${of}(?=\s*=)`, 'iu'), `$1${of}(x)`);
+  // «ρίζα(2x+3) = x», «ρίζα3/2»; ln[(2 − x)/(2 + x)]⁻¹ is the logarithm of the turned fraction.
+  t = t.replace(/(?<!\p{L})(x?)ρ[ίι]ζα(?=\s?\(|[\dx])/giu, '$1√').replace(/(?<!\p{L})(ln|log)\s*\[([^[\]]*)\]\s*(?:⁻¹|\^\s*\{?\s*\(?\s*[-−]\s*1\s*\)?\s*\}?)/giu, '$1([$2]^(-1))');
   // «ολοκλήρωμα από 0 έως 1 του …dx», «ολοκλ_0^1».
   t = t.replace(new RegExp(String.raw`${P}ολοκλ(?:[ήη]ρωμα)?\.?\s+απ[όο]\s+(?:το\s+)?(\S+)\s+(?:[έε]ως|ως|μ[έε]χρι)\s+(?:το\s+)?(\S+)\s+(?:του\s+|της\s+)?(?=.*\bd\s*x)`, 'giu'), '∫_{$1}^{$2} ')
     .replace(new RegExp(String.raw`${P}ολοκλ(?:[ήη]ρωμα)?\.?\s*(?=_)`, 'giu'), '∫');

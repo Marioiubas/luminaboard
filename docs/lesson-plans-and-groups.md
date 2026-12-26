@@ -51,6 +51,9 @@ Written so far (nobody has taught with them yet):
 | Ισορροπία της αγοράς και επιβολή τιμών | Οικονομία Γ΄ κεφ. 5 | market | more demand raises both price and quantity; under a price ceiling only what is offered is sold; a ceiling above the equilibrium, or a floor below it, changes nothing |
 | Από το γονίδιο στο πεπτίδιο και γονιδιακές μεταλλάξεις | Βιολογία Γ΄ κεφ. 2 (and 6) | dna | the mRNA looks like the coding strand; the start codon counts and the stop codon does not; one changed base may change nothing, one amino acid or the length |
 | Ταξινόμηση ευθείας ανταλλαγής (φυσαλίδα) | Πληροφορική Γ΄ 3.7 | sorting | one pass brings the smallest to the front; the comparisons depend only on N; a swap needs a third variable |
+| Οριζόντια βολή | Φυσική Β΄ 1.1 | projectile | the time of the fall comes from the height, not from the speed; the level part of the velocity never changes; four times the height gives twice the distance |
+| Πρόσημο τριωνύμου και ανισώσεις 2ου βαθμού | Άλγεβρα Α΄ 4.2 | quadratic | x² > 9 has two halves; a negative α turns the signs round; a negative discriminant means always or never, not «no solution» |
+| Από την ενεργητική στην παθητική σύνταξη | Λατινικά Γ΄, uses of the ablative | latin-turns | a person takes a/ab, a thing the plain ablative; the verb agrees with the new subject; participle + est is a perfect, not a present |
 
 The list in a classroom starts with the lessons of its own subject. The worked example of the chemistry lesson uses Kc (4.3) and is optional, for classes that have been taught it.
 

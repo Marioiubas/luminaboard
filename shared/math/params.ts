@@ -3,6 +3,7 @@ import { beside, functionsIn, goes, near, NUM, numOf, plainWords, show, turns, t
 import { fill } from './numbers';
 import type { StepCheck, StepLine } from './steps';
 import { attempt, scan } from './truth';
+import { over } from './exact';
 
 /**
  * Exercises with a parameter: for which values of λ does what the exercise asks for really hold? That is worked out by
@@ -21,7 +22,7 @@ interface Verdict { status: 'ok' | 'care' | 'wrong'; say?: Pair }
 /** So many formulas may be worked out, and then nothing is said: counted, so that a busy computer gives the same answer. The clock is only for what never ends. */
 const WORK = 1_000_000;
 let left = Infinity, stop = Infinity;
-const late = () => left < 0 || Date.now() > stop;
+const late = () => left < 0 || over(stop);
 /** A limit, or a root of the equation: a number for each value of the parameter, by a name of its own. */
 const worth = new Map<string, (p: P) => number>();
 type Made = (p: P) => number;
@@ -243,6 +244,8 @@ class Reader {
       const at = variablesIn(arg).size ? (hv === null || !h ? null : hv + (h[1][0] === '<' || h[1] === '≤' ? -1e-7 : 1e-7)) : ev(arg, {}), n = deriv(fn, d.replace(/\s/g, '').length, at);
       return give(n && attempt(() => put(n, arg)));
     });
+    // E(α) is the area for that α, not e·α.
+    t = t.replace(/(?<![\p{L}\\])([A-Z])\s*\(\s*(\p{L})\s*\)/gu, (m, _f: string, x: string) => (this.w.names.includes(x) ? ' ¿ ' : m));
     const q = this.w.quads[this.w.use];
     if (q) {
       if (!this.w.fns.has('P')) t = t.replace(/(?<!\p{L})(P)(S)(?!\p{L})|(?<!\p{L})(S)(P)(?![\p{L}(])/gu, (_m, a?: string, b?: string, d?: string, e?: string) => `${a ?? d}·${b ?? e}`);
@@ -759,7 +762,7 @@ export function parameters(c: StepCheck, text: string, lang: Lang, first_: StepC
           lead = sides[sides.length - 1];
           if (rels[rels.length - 1] !== '=' || !variablesIn(lead).size) lead = sides.length > 1 && rels[rels.length - 1] !== '=' ? sides[sides.length - 2] : lead;
         }
-        if (!s.claims.length) lead = null;
+        if (!s.claims.length || s.broken) lead = null;
       });
 
       /* 2. What each part says of the parameter. */

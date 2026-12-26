@@ -52,7 +52,7 @@ export function looksSymbolic(s: string): boolean {
   const t = s.trim();
   if (!t || t.length > 120) return false;
   if (/[A-Za-zΑ-Ωα-ωά-ώ]{4,}/.test(t.replace(/\\[a-z]+|sqrt|sin|cos|tan|exp|log|συν/gi, ''))) return false;
-  return /[=+\-*/^()²³√]/.test(t) || /\d[a-zα-ω]/i.test(t);
+  return /[=+\-*/^()²³√∛∜]/.test(t) || /\d[a-zα-ω]/i.test(t) || /\\(?:[dt]?frac|sqrt|ln|log|pi)(?![a-z])/.test(t);
 }
 
 /**

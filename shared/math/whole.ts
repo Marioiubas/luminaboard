@@ -3,6 +3,7 @@ import { bare, fill, plainNumber } from './numbers';
 import type { StepCheck, StepLine, StepStatus } from './steps';
 import { numberOf } from './study';
 import { areaOf, at, attempt, differ, inside, limitOf, put, SPAN, solveAll, turnOf, whereOf, write, type Claim, type Point, type Where } from './truth';
+import { over } from './exact';
 
 /**
  * Whole solutions in mathematics, as they are written: words between the steps, «άρα» in the middle of a line, a
@@ -100,7 +101,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
   const cant: V = { status: 'unsure', say: L('Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.', 'I cannot check this line with certainty.') };
   const wrong = (el: string, en: string, more: Partial<V> = {}): V => ({ status: 'wrong', say: L(el, en), ...more });
   const put_ = (r: Row, v: V) => {
-    if (Date.now() > tools.until) throw new Error('late');
+    if (over(tools.until)) throw new Error('late');
     if (v.status === 'ok' && out.first !== null) v = { ...v, status: 'follows' };
     lines.push({ line: r.line, text: r.text, ...v });
     if (v.status === 'wrong' && out.first === null) out.first = r.line;
@@ -401,7 +402,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
   /** `mixed`: sums with names, lines and circles, and no function given. */
   function functions(mixed: boolean): StepCheck | null {
     const src = new Map<string, Node[]>();
-    const DEF = /(?<!\p{L})([fghFPQ])\s*\(\s*x\s*\)\s*=\s*(.+)$/u;
+    // Not the end of «2xe^{−x²}f(x) = 0».
+    const DEF = /(?<![\p{L}}*·⋅^\d]|[}*·⋅^]\s|x\)\s?)([fghFPQ])\s*\(\s*x\s*\)\s*=\s*(.+)$/u;
     let i = 0, x0: number | null = null;
     const define = (all: string): boolean => {
       const two = all.split(/\s*(?:,|;|και|and)\s+(?=[fghFPQ]\s*\(\s*x\s*\)\s*=)/u);
@@ -494,13 +496,15 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         s = `${s.slice(0, from)}(${t})${s.slice(k).replace(/^\)\s*'/, '')}`;
       }
       const sub = (q: string) => q.replace(/[₋⁻]/g, '-').replace(/[₀-₉]/g, (c) => c.normalize('NFKC')).replace(/[⁰-⁹¹²³]/g, (c) => c.normalize('NFKC'));
+      /** A bound that is a number: κ is none. */
+      const bound = (q: string) => attempt(() => { const n = parseMath(sub(q).replace(/^\{|\}$/g, '')); return plainNumber(n) ? numberOf(n, 0) : null; });
       const BOUND = '(\\{[^{}]*(?:\\{[^{}]*\\}[^{}]*)*\\}|[-₋]?[\\p{L}\\d]|₋?[₀-₉]+)', TOP = '(\\{[^{}]*(?:\\{[^{}]*\\}[^{}]*)*\\}|√\\d+|-?[\\p{L}\\d]|⁻?[⁰-⁹¹²³]+)';
       for (let guard = 0; guard < 6; guard++) {
         const m = new RegExp(`(?:\\\\int|∫)\\s*_?\\s*${BOUND}\\s*\\^?\\s*${TOP}\\s*`, 'u').exec(s);
         if (!m) break;
         const tail = s.slice(m.index + m[0].length), e = /\s*(?:\\mathrm\s*\{\s*d\s*\}|d)\s*([xtuyω])(?![\p{L}])/u.exec(tail);
         if (!e) return null;
-        const f = attempt(() => put(parseMath(tail.slice(0, e.index).trim() || '1'), e[1], { k: 'var', name: 'x' })), [a, b] = [m[1], m[2]].map((q) => attempt(() => numberOf(parseMath(sub(q).replace(/^\{|\}$/g, '')), 0)));
+        const f = attempt(() => put(parseMath(tail.slice(0, e.index).trim() || '1'), e[1], { k: 'var', name: 'x' })), [a, b] = [m[1], m[2]].map(bound);
         const v = f && a !== null && b !== null && [...variablesIn(f)].every((q) => q === 'x') ? areaOf(f, a, b) : null;
         if (v === null) return null;
         area = { f: f!, a: a!, b: b! };
@@ -511,7 +515,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         let from = -1, end = -1, m: RegExpExecArray | null = null;
         for (let j = 0; j < s.length; j++) if (s[j] === '[') { const k = shutAt(s, j), q = k > 0 ? new RegExp(`^\\s*_?\\s*${BOUND}\\s*\\^?\\s*${TOP}`, 'u').exec(s.slice(k + 1)) : null; if (q) { [from, end, m] = [j, k, q]; break; } }
         if (!m) break;
-        const f = attempt(() => { const n = parseMath(s.slice(from + 1, end)), v = [...variablesIn(n)]; return v.length === 1 ? put(n, v[0], { k: 'var', name: 'x' }) : n; }), [a, b] = [m[1], m[2]].map((q) => attempt(() => numberOf(parseMath(sub(q).replace(/^\{|\}$/g, '')), 0)));
+        const f = attempt(() => { const n = parseMath(s.slice(from + 1, end)), v = [...variablesIn(n)]; return v.length === 1 ? put(n, v[0], { k: 'var', name: 'x' }) : n; }), [a, b] = [m[1], m[2]].map(bound);
         if (!f || a === null || b === null || [...variablesIn(f)].some((q) => q !== 'x')) return null;
         s = `${s.slice(0, from)}${str(numberOf(f, b) - numberOf(f, a))}${s.slice(end + 1 + m[0].length)}`;
       }
@@ -563,7 +567,7 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         const v = attempt(() => { const [l, m, x, y] = [...line!, pair[1], pair[2]].map((q) => parseMath(q)); return near(at(l, { x: numberOf(x, 0), y: numberOf(y, 0) }), at(m, { x: numberOf(x, 0), y: numberOf(y, 0) })); });
         if (v !== null) { put_(r, v ? fine() : wrong('Αυτές οι τιμές δεν επαληθεύουν την εξίσωση.', 'These values do not satisfy the equation.')); done = true; continue; }
       }
-      if (r.note && !(turn as unknown)) { put_(r, { status: 'note' }); continue; }
+      if (r.note && !(turn as unknown)) { if (/^\s*(?:[α-ω]|i{1,3}|\d)\s*[).]\s.*=|=[^=]*(?:∫|\\int)/u.test(r.text)) chain = null; put_(r, { status: 'note' }); continue; }
       // «για y = 0, 3x + 2 = 0», «x = 1: y = −2»: what is set here says nothing about the values found before.
       const set = /^\s*(?:(?:για|αν|όταν|for|if|when)\s+[xyt]\s*=\s*[^=,:;]+?\s*(?:,|:|είναι|τότε|έχουμε)|[xyt]\s*=\s*[^=,:;]+?\s*:)\s*(?=.*=)/iu.exec(r.text);
       if (set) { for (const q of ['x', 'y', 't']) vals.delete(q); chain = null; }
