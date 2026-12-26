@@ -146,6 +146,7 @@ const ALIASES: Record<string, string> = {
   pascal: 'Pa',
   κουλόμπ: 'C',
   coulomb: 'C',
+  Cb: 'C',
   ampere: 'A',
   amperes: 'A',
   βάτ: 'W',
@@ -174,6 +175,8 @@ const plainWord = (w: string) => w.normalize('NFD').replace(/\p{M}+/gu, '').toLo
 /** The same words without accents, in capitals or small letters. */
 const SPELLED = new Map(Object.entries(ALIASES).filter(([w]) => w.length > 2).map(([w, u]) => [plainWord(w), u]));
 SPELLED.set('ohm', 'ohm');
+/** «νανόμετρα», «μιλιαμπέρ», «μικροκουλόμπ». */
+const SPOKEN: Record<string, string> = { νανο: 'n', μικρο: 'μ', μιλι: 'm', χιλιοστο: 'm', κιλο: 'k', χιλιο: 'k', μεγα: 'M', πικο: 'p' };
 /** Greek capitals that look like Latin ones: «20 Ν». */
 const LOOKS: Record<string, string> = { Α: 'A', Κ: 'K', Μ: 'M', Ν: 'N', Τ: 'T', Η: 'H', κ: 'k' };
 const PREFIX: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, c: 1e-2, m: 1e-3, μ: 1e-6, u: 1e-6, n: 1e-9, p: 1e-12 };
@@ -181,7 +184,11 @@ const PREFIX: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, c: 1e-2
 function lookupUnit(sym: string, typed: boolean): Unit | null {
   const s = ALIASES[sym] ?? (sym.length > 2 ? SPELLED.get(plainWord(sym)) : undefined) ?? sym.replace(/[ΑΚΜΝΤΗκ]/g, (c) => LOOKS[c]);
   if (BASE[s]) return BASE[s];
-  if (typed) { const t = TYPED[sym.replace(/\.$/, '')] ?? TYPED[s] ?? (s === 'mM' ? { factor: 1, dim: TYPED.M.dim } : undefined); if (t) return t; }
+  if (typed) { const t = TYPED[sym.replace(/\.$/, '')] ?? TYPED[s] ?? (s === 'mM' ? { factor: 1, dim: TYPED.M.dim } : undefined); if (t) return t;
+    const w = plainWord(s), k = Object.keys(SPOKEN).find((p) => w.startsWith(p) && w.length > p.length + 1);
+    if (k) { const u = lookupUnit(w.slice(k.length), false); if (u) return { factor: u.factor * PREFIX[SPOKEN[k]], dim: u.dim }; }
+    // «1,5 KW», «2 Kg» (a K alone is kelvin).
+    if (/^K./.test(s)) { const u = lookupUnit(`k${s.slice(1)}`, false); if (u) return u; } }
   // A prefix only on a real unit symbol: "km", "mA", "μF", "kWh" is handled as kW·h by the parser.
   for (const [p, f] of Object.entries(PREFIX)) {
     if (s.startsWith(p) && s.length > p.length && BASE[s.slice(p.length)]) {
@@ -208,11 +215,15 @@ export function parseUnit(raw: string, typed = false): Unit | null {
     for (const w of words) {
       const m = /^([^\^\d-]+)(?:\^?(-?\d+))?$/.exec(w);
       if (!m) return null;
-      const u = lookupUnit(m[1], typed);
-      if (!u) return null;
-      const p = (m[2] ? Number(m[2]) : 1) * sign;
-      factor *= Math.pow(u.factor, p);
-      for (let k = 0; k < 7; k++) dim[k] += u.dim[k] * p;
+      const whole = lookupUnit(m[1], typed);
+      // «10 kgm2», «5 Ns»: two units with nothing between them, and the power is of the last.
+      const two = !whole && typed ? /^(kg|N|J|W|kW|A|mA|C|V|T|Pa)(m|s|h|K|A)$/.exec(m[1]) : null;
+      if (!whole && !two) return null;
+      for (const [u, n] of two ? [[lookupUnit(two[1], typed)!, 1], [lookupUnit(two[2], typed)!, Number(m[2] ?? 1)]] as const : [[whole!, Number(m[2] ?? 1)]] as const) {
+        const p = n * sign;
+        factor *= Math.pow(u.factor, p);
+        for (let k = 0; k < 7; k++) dim[k] += u.dim[k] * p;
+      }
     }
   }
   return { factor, dim };

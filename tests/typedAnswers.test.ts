@@ -24,7 +24,25 @@ test('a year or a binary number has to be that number, a measurement may be roun
 test('a short word is marked, and never taken for an empty answer', () => {
   assert.equal(markAnswer('Ναι', { answer: 'ναι', sampleAnswer: 'Ναι, επειδή η ορμή διατηρείται στο σύστημα.' }).verdict, 'full');
   const m = checkAnswer('RNA', 'DNA');
-  assert.ok(m.review && m.points === 0);
+  assert.equal(m.verdict, 'none');
+  assert.equal(checkAnswer('', 'DNA').verdict, 'blank');
+});
+
+test('what happens to a quantity, in other words', () => {
+  for (const [ref, said, want] of [['αυξάνεται', 'μεγαλώνει', 'full'], ['μειώνεται', 'ελαττώνεται', 'full'], ['παραμένει σταθερή', 'δεν αλλάζει', 'full'], ['σταθερή', 'μένει η ίδια', 'full'],
+    ['διπλασιάζεται', 'γίνεται διπλάσια', 'full'], ['υποδιπλασιάζεται', 'γίνεται η μισή', 'full'], ['αυξάνεται', 'μειώνεται', 'none'], ['σταθερή', 'αυξάνεται', 'none'],
+    ['διπλασιάζεται', 'υποδιπλασιάζεται', 'none'], ['τετραπλασιάζεται', 'διπλασιάζεται', 'none'], ['αυξάνεται', 'δεν αυξάνεται', 'ask'], ['διπλασιάζεται', 'αυξάνεται', 'ask']]) {
+    const m = checkAnswer(said, ref);
+    assert.equal(m.review ? 'ask' : m.verdict, want, `${ref} <- ${said}`);
+  }
+});
+
+test('a very long or odd answer is marked quickly', () => {
+  for (const bit of ['1.234', '√', '±1 ή ', '^', '((', '5 m ', '[1,']) for (const ref of ['5 m/s', 'x=2 ή x=3', '1821', 'Doppler']) {
+    const t = performance.now();
+    checkAnswer(bit.repeat(4000), ref);
+    assert.ok(performance.now() - t < 3000, `${bit} ${ref}`);
+  }
 });
 
 const say = (lines: string[]) => checkSteps(lines.join('\n')).lines.map((l) => l.status);

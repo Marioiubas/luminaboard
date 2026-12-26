@@ -11,14 +11,24 @@ export class Beyond extends Error {}
 
 export interface Q { n: bigint; d: bigint }
 const babs = (x: bigint) => (x < 0n ? -x : x);
-const bgcd = (a: bigint, b: bigint): bigint => { while (b) [a, b] = [b, a % b]; return babs(a); };
+const SAFE = 2n ** 53n, HUGE = 10n ** 60n;
+/** This runs hundreds of thousands of times for one solution: numbers that fit are worked as plain whole numbers, which is just as exact. */
+const bgcd = (a: bigint, b: bigint): bigint => {
+  if (a < 0n) a = -a;
+  if (b < 0n) b = -b;
+  while (b >= SAFE || a >= SAFE && b) { const t = a % b; a = b; b = t; }
+  if (a >= SAFE) return a;
+  let u = Number(a), v = Number(b);
+  while (v) { const t = u % v; u = v; v = t; }
+  return BigInt(u);
+};
 export function q(n: bigint | number, d: bigint | number = 1n): Q {
   let a = BigInt(n), b = BigInt(d);
   if (b === 0n) throw new Beyond('division by zero');
-  if (b < 0n) [a, b] = [-a, -b];
-  const g = bgcd(a, b) || 1n;
-  if (a / g > 10n ** 60n || b / g > 10n ** 60n) throw new Beyond('numbers too large');
-  return { n: a / g, d: b / g };
+  if (b < 0n) { a = -a; b = -b; }
+  if (b !== 1n) { const g = bgcd(a, b); if (g > 1n) { a /= g; b /= g; } }
+  if (a > HUGE || b > HUGE) throw new Beyond('numbers too large');
+  return { n: a, d: b };
 }
 export const qAdd = (a: Q, b: Q) => q(a.n * b.d + b.n * a.d, a.d * b.d);
 export const qMul = (a: Q, b: Q) => q(a.n * b.n, a.d * b.d);

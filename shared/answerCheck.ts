@@ -1,4 +1,5 @@
-import { exactNumber, exactReference, inLettersOf, namesFunction, plainAnswer, sameInfinity, samePoint, sameRange, sameValues, sameWords } from './answerReading';
+import { exactNumber, exactReference, inLettersOf, namesFunction, plainAnswer, sameInfinity, samePoint, sameRange, sameTurns, sameValues, sameWords, shortWords, wholeAngle, withPowers } from './answerReading';
+import { sameKind } from './answerWords';
 import { sameNumber } from './exam/answers';
 import { finalAnswer } from './finalAnswer';
 import { compareMath } from './math/equivalence';
@@ -33,6 +34,11 @@ export function compareQuantities(answer: string, reference: string, relTol = 0.
   if (!got) return { verdict: 'unparsed', expected };
   const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(relTol * Math.abs(b), 1e-12);
   // «1.000 m» is a thousand metres in Greek writing and one metre in English: either reading may be meant.
+  const wanted = /^\s*[-+−]?[1-9]\d{0,2}(?:\.\d{3})+(?![\d,.])/.exec(reference);
+  if (wanted && !close(got.si, expected.si)) {
+    const other = compareQuantities(answer, wanted[0].replace(/\./g, '') + reference.slice(wanted[0].length), relTol);
+    if (other.verdict === 'correct') return other;
+  }
   const grouped = /^\s*[-+−]?\d{1,3}(?:\.\d{3})+(?![\d,.])/.exec(answer);
   if (grouped && !close(got.si, expected.si)) {
     const other = compareQuantities(grouped[0].replace(/\./g, '') + answer.slice(grouped[0].length), reference, relTol);
@@ -172,6 +178,9 @@ function compareFormula(said: string, ref: string) {
   const refParts = ref.split('=').map((x) => x.trim());
   if (refParts.length === 1) return compareMath(parts[parts.length - 1], ref);
   if (parts.length === 1 && refParts.length === 2 && /^\p{L}[\p{L}\p{N}_()'′]{0,6}$/u.test(refParts[0])) return compareMath(said, refParts[1]);
+  // «a_ν = 3ν − 1» and «αν = 3ν − 1»: the same name.
+  const name = (s: string) => s.replace(/[_{}\s]/g, '');
+  if (parts.length > 1 && refParts.length === 2 && /^\p{L}_?\{?[\p{L}\d]{0,3}\}?$/u.test(refParts[0]) && name(refParts[0]).length > 1 && name(parts[0]) === name(refParts[0])) return compareMath(parts[parts.length - 1], refParts[1]);
   // «y' = 2x» and «f'(x) = 2x»: two names of one derivative.
   const primes = (s: string) => /^(?:\p{L}\s*(['′]*)\s*\(\s*\p{L}\s*\)|[yψ](['′]*))$/u.exec(s);
   const p = primes(parts[0]), q = refParts.length === 2 ? primes(refParts[0]) : null;
@@ -186,7 +195,9 @@ function compareFormula(said: string, ref: string) {
  */
 export function checkAnswer(answer: unknown, reference: string, max = 1, opts: { rubric?: RubricCriterion[]; topic?: string; relTol?: number } = {}): AnswerMark {
   const typed = typeof answer === 'string' ? answer.trim() : typeof answer === 'number' ? String(answer) : '';
-  const text = plainAnswer(typed).trim();
+  // A formula, a set or a name is short. A long text is a solution: its conclusion is at the end, and only its numbers and words are read.
+  const brief = typed.length <= 200;
+  const text = plainAnswer(typed.slice(-1500).replace(/^\s*(?:η\s+)?(?:σωστ[ήη]\s+)?(?:απ[άα]ντηση|answer)\s*(?:ε[ίι]ναι\s*(?:το|η|ο)?)?\s*[:=]?\s+/iu, '').replace(/^\s*(?:(?:[άα]ρα|τελικ[άα]|οπ[όο]τε|επομ[έε]νως|δηλαδ[ήη]|πρ[έε]πει)\s*,?\s*)+(?:να\s+)?(?:ε[ίι]ναι\s+)?/iu, '')).trim();
   if (!typed) return { kind: 'text', verdict: 'blank', points: 0 };
   const half = Math.round((max / 2) * 10) / 10;
 
@@ -196,12 +207,19 @@ export function checkAnswer(answer: unknown, reference: string, max = 1, opts: {
     return { kind: 'rubric', verdict: points >= max ? 'full' : points > 0 ? 'partial' : 'none', points, rubric: r };
   }
 
+  const kind = brief ? sameKind(text, plainAnswer(reference).trim()) : null;
+  if (kind === 'full') return { kind: 'text', verdict: 'full', points: max };
+  if (kind === 'none') return { kind: 'text', verdict: 'none', points: 0, reason: 'The value is not right.' };
+  if (kind === 'ask') return { kind: 'text', verdict: 'unchecked', points: 0, review: true };
+
+  // «pH = 13» and «ΔΗ = −20 kJ» are asked as the number.
+  const named = plainAnswer(reference).trim(), rhs = /^(?:\p{L}[\p{L}\d_{}]*(?:\([\p{L}\d]+\))?|\|[^|=]+\|)\s*=\s*([^=]+)$/u.exec(named)?.[1];
   // «4π m/s» is a number with a unit as well.
-  const asked = plainAnswer(reference).trim(), of = exactNumber(asked);
+  const asked = rhs && (parseQuantity(rhs) || exactNumber(rhs)) ? rhs.trim() : named, of = exactNumber(asked);
   const ref = of?.unit ? `${of.value} ${of.unit}` : asked;
   const quantity = parseQuantity(ref);
   // «√3/2», «5/2 N», «10^5 Pa», «π/6»: one number, though not written as a decimal.
-  const said1 = exactNumber(text);
+  const said1 = brief ? exactNumber(text) : null;
   if (quantity && said1) {
     const v = compareQuantities(`${said1.value} ${said1.unit}`, ref, opts.relTol).verdict;
     if (v === 'correct') return { kind: 'numeric', verdict: 'full', points: max };
@@ -209,8 +227,15 @@ export function checkAnswer(answer: unknown, reference: string, max = 1, opts: {
     if (v === 'wrong_unit') return { kind: 'numeric', verdict: 'partial', points: half, reason: 'The unit is not the right kind of quantity.' };
     if (v === 'wrong_value') return { kind: 'numeric', verdict: 'none', points: 0, reason: 'The value is not right.' };
   }
+  // «x = 2,5» is the root itself, not a measurement.
+  if (quantity && !quantity.unit && ref !== named && opts.relTol === undefined) opts = { ...opts, relTol: 0.005 };
+  // «επιβράδυνση 2 m/s²» for −2 m/s², «εκλύονται 890 kJ»: the sign is said in words.
+  if (quantity && quantity.value < 0 && /μ[έε]τρο|επιβρ[άα]δ|εκλ[ύυ]|ελαττ[ώω]|μει[ώω]|απορροφ|αποβ[άα]λλ/iu.test(text)) {
+    const got = finalAnswer(text, quantity, (x, y) => Math.abs(x - y) <= 0.02 * Math.abs(y));
+    if (got.kind === 'final' && ['correct', 'missing_unit'].includes(compareQuantities(got.claim.text, ref.replace(/^\s*[-−]\s*/, ''), opts.relTol).verdict)) return { kind: 'numeric', verdict: 'unchecked', points: 0, review: true };
+  }
   // 1822 is not 1821, and 100110 is not 100101: a whole number without a unit is counted, not measured.
-  if (quantity && !quantity.unit && /^[-+−]?\d+$/.test(ref) && !/\d[.,]\d/.test(text) && opts.relTol === undefined) opts = { ...opts, relTol: 0 };
+  if (quantity && !quantity.unit && /^[-+−]?\d+$/.test(ref) && !/\d[.,]\d/.test(text) && (opts.relTol === undefined || ref !== named)) opts = { ...opts, relTol: 0 };
   if (quantity) {
     const near = (x: number, y: number) => Math.abs(x - y) <= Math.max((opts.relTol ?? 0.02) * Math.abs(y), 1e-12);
     const said = finalAnswer(text, quantity, near);
@@ -231,35 +256,47 @@ export function checkAnswer(answer: unknown, reference: string, max = 1, opts: {
     if (!/\d/.test(text)) return { kind: 'numeric', verdict: 'none', points: 0, reason: 'No number was given.' };
   }
 
-  const far = quantity ? undefined : sameInfinity(text, ref);
+  const far = quantity || !brief ? undefined : sameInfinity(text, ref);
   if (far !== undefined) return far ? { kind: 'symbolic', verdict: 'full', points: max } : far === null ? { kind: 'symbolic', verdict: 'unchecked', points: 0, review: true, reason: 'Could not be checked automatically. The teacher decides.' } : { kind: 'symbolic', verdict: 'none', points: 0, reason: 'The value is not right.' };
 
   // An exact number is asked: the same number, or that number rounded to two decimals or more.
-  const exact = quantity ? null : exactReference(ref);
+  const exact = quantity || !brief ? null : exactReference(ref);
   if (exact !== null) {
     const last = said1 ? said1.text : text.split(/[=≈≃]/).pop()!.trim();
     const q = parseQuantity(said1 ? `${said1.value} ${said1.unit}` : last);
     const turned = q?.unit && !/^rad$|^ακτ/i.test(q.unit) && q.dim.every((d) => !d) ? q.si : null;
-    const same = turned !== null ? Math.abs(turned - exact) <= 1e-3 * Math.max(1e-9, Math.abs(exact)) : sameNumber(q && q.unit ? String(q.value) : last, exact);
+    // 16,7 % is 1/6: as exact as its digits.
+    const digits = /%/.test(q?.unit ?? '') ? 0.51 * 10 ** -((/[.,](\d+)/.exec(last)?.[1].length ?? 1) + 2) : 0;
+    let same = turned !== null ? Math.abs(turned - exact) <= Math.max(digits, 1e-3 * Math.abs(exact)) : sameNumber(q && q.unit ? String(q.value) : last, exact);
+    // «το όριο είναι 0,25».
+    if (same === null) {
+      const of = parseQuantity(exact.toFixed(12)), got = of && finalAnswer(text, of, (x, y) => Math.abs(x - y) <= 0.005 * Math.abs(y));
+      if (got?.kind === 'final') same = sameNumber(got.claim.text, exact) || null;
+    }
     if (same) return { kind: 'symbolic', verdict: 'full', points: max };
     if (same === false) return { kind: 'symbolic', verdict: 'none', points: 0, reason: 'The value is not right.' };
   }
 
   // «x > 2», «(2, +∞)», «x = 2 ή x = 3».
-  const point = quantity || exact !== null ? null : samePoint(text, ref);
-  const range = quantity || exact !== null || point !== null ? { asked: false, same: null } : sameRange(text, ref);
-  const list = point !== null ? point : range.asked ? range.same : quantity || exact !== null ? null : sameValues(text, ref);
+  const turned = quantity || !brief || exact !== null ? { asked: false, same: null } : sameTurns(text, ref);
+  if (turned.asked) return turned.same ? { kind: 'symbolic', verdict: 'full', points: max } : turned.same === false ? { kind: 'symbolic', verdict: 'none', points: 0, reason: 'The value is not right.' } : { kind: 'symbolic', verdict: 'unchecked', points: 0, review: true, reason: 'Could not be checked automatically. The teacher decides.' };
+  const point = quantity || !brief || exact !== null ? null : samePoint(text, ref);
+  const range = quantity || !brief || exact !== null || point !== null ? { asked: false, same: null } : sameRange(text, ref);
+  const list = point !== null ? point : range.asked ? range.same : quantity || !brief || exact !== null ? null : sameValues(text, ref);
   if (list !== null) return list ? { kind: 'symbolic', verdict: 'full', points: max } : { kind: 'symbolic', verdict: 'none', points: 0, reason: 'The value is not right.' };
   if (range.asked) return { kind: 'symbolic', verdict: 'unchecked', points: 0, review: true, reason: 'Could not be checked automatically. The teacher decides.' };
 
-  if (!quantity && (looksSymbolic(ref) || namesFunction(ref))) {
-    const said = inLettersOf(text.replace(/^[^:=]*:\s*/, ''), ref);
-    let r = compareFormula(said, ref);
+  if (!quantity && brief && (looksSymbolic(ref) || namesFunction(ref))) {
+    // «1/x, x > 0»: where it holds, said beside it.
+    const bare = text.replace(/^[^:=]*:\s*/, '').replace(/^([^<>≠≤≥]+?)(?:,|\s+(?:με|για|όπου|where|for))\s*\p{L}\s*(?:[<>≠≤≥]|>=|<=)[^=]*$/iu, '$1');
+    const said = wholeAngle(inLettersOf(withPowers(bare, ref), ref));
+    const formula = wholeAngle(ref);
+    let r = compareFormula(said, formula);
     // 3,14r² is πr² to everybody.
-    if (r?.verdict === 'different' && /π|pi/.test(ref) && /3[.,]14\d*/.test(said)) { const p = compareFormula(said.replace(/3[.,]14\d*/g, 'π'), ref); if (p?.verdict === 'equal') r = p; }
+    if (r?.verdict === 'different' && /π|pi/.test(ref) && /3[.,]14\d*/.test(said)) { const p = compareFormula(said.replace(/3[.,]14\d*/g, 'π'), formula); if (p?.verdict === 'equal') r = p; }
     // «e^2x» may have been meant as e^(2x): a person can tell.
     if (r?.verdict === 'different' && /\^\s*-?\d*\s*\p{L}/u.test(said)) {
-      const p = compareFormula(said.replace(/\^\s*(-?\d+\s*\p{L}|-\s*\p{L})(?!\p{L})/gu, '^($1)'), ref);
+      const p = compareFormula(said.replace(/\^\s*(-?\d+\s*\p{L}|-\s*\p{L})(?!\p{L})/gu, '^($1)'), formula);
       if (p?.verdict === 'equal') return { kind: 'symbolic', verdict: 'unchecked', points: 0, review: true, reason: 'Could not be checked automatically. The teacher decides.' };
     }
     if (r?.verdict === 'different') return { kind: 'symbolic', verdict: 'none', points: 0, reason: 'Not equivalent to the expected expression.' };
@@ -271,12 +308,16 @@ export function checkAnswer(answer: unknown, reference: string, max = 1, opts: {
     if (r) return { kind: 'symbolic', verdict: 'unchecked', points: 0, review: true, reason: 'Could not be checked automatically. The teacher decides.' };
   }
 
-  if (sameWords(typed, reference)) return { kind: 'text', verdict: 'full', points: max };
+  if (brief && sameWords(typed, reference)) return { kind: 'text', verdict: 'full', points: max };
   // «mgh» and «m·g·h»: letters side by side are a product, when signs of a product are written between them.
-  if (/^\p{L}{2,4}$/u.test(ref) && /[·*×⋅∙/^\s]/.test(text) && looksSymbolic(text)) {
+  if (brief && /^\p{L}{2,4}$/u.test(ref) && /[·*×⋅∙/^\s]/.test(text) && looksSymbolic(text)) {
     const r = compareMath(inLettersOf(text.split('=').pop()!, ref), ref);
     if (r.verdict === 'equal') return { kind: 'symbolic', verdict: 'full', points: max };
   }
+  const few = brief ? shortWords(typed, reference) : null;
+  if (few === 'full') return { kind: 'text', verdict: 'full', points: max };
+  if (few === 'none') return { kind: 'text', verdict: 'none', points: 0 };
+  if (few === 'ask') return { kind: 'text', verdict: 'unchecked', points: 0, review: true };
 
   const mark = gradeShortAnswer(typed, `${reference.trim()} ${opts.topic || ''}`, max);
   // «όχι» for «ναι», «RNA» for «DNA»: too short for key words, and not nothing.
@@ -292,7 +333,7 @@ export function markAnswer(answer: unknown, q: { answer?: string; sampleAnswer: 
   if (q.rubric?.length) return checkAnswer(answer, q.sampleAnswer, max, { rubric: q.rubric });
   if (q.answer?.trim()) {
     const exact = checkAnswer(answer, q.answer, max);
-    if (exact.kind !== 'text' || exact.verdict === 'blank' || exact.verdict === 'full') return exact;
+    if (exact.kind !== 'text' || exact.verdict === 'blank' || exact.verdict === 'full' || exact.review) return exact;
   }
   return checkAnswer(answer, q.sampleAnswer, max, { topic: q.topic });
 }
