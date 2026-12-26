@@ -5,6 +5,7 @@ import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
 import { fair } from './fair';
+import { quotedRules } from './rules';
 import { plainSlips } from './slips';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
@@ -461,7 +462,8 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   if (deep) return moved;
   const last = within(() => convert(moved, text.trim(), lang)) ?? moved;
   const just = within(() => fair(last, text.trim(), tools)) ?? last;
-  return within(() => plainSlips(just, text.trim(), tools)) ?? just;
+  const plain = within(() => plainSlips(just, text.trim(), tools)) ?? just;
+  return within(() => quotedRules(plain, text.trim(), tools)) ?? plain;
 }
 /** What is said about the unknown, by the name it has in the solution. */
 const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));
