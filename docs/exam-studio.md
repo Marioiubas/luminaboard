@@ -107,6 +107,9 @@ paper with its answers, so later changes to the questions do not touch it.
 - **Privacy.** Retention replaces names here as in homework. The papers are in the data export, and are deleted with the
   classroom or the account.
 
+- **Before and after.** A short test before the teaching and one after, in two versions that change over, to see whether
+  the class learned: see [learning intelligence](learning-intelligence.md#before-and-after).
+
 ## A whole school at once
 
 - **Class papers, sheets and marks live in Postgres**, in tables of their own (`lumina.exam_papers`, `lumina.exam_sheets`), not in

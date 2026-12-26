@@ -8,7 +8,9 @@ import { luminaDb, studentStore } from './db';
 import { isStudentId, memberScope, Roster } from './students';
 import { roomEvidence, studySpaceEvidence } from './learningEvidence';
 import { roomManager } from './roomManager';
+import { checksFrom } from './exam/checks';
 import { classExams } from './exam/store';
+import type { ClassCheck } from '../shared/learning/check';
 import { examPlace } from '../shared/exam/places';
 
 /** The people of this lesson's course, each under one name. */
@@ -23,6 +25,14 @@ export async function paperEvidence(code: string): Promise<LearningEvidence[]> {
       return place && s.max > 0 ? [{ student: name, studentId, topic: matchConcept(place.title) ? place.title : matchConcept(place.chapterTitle) ? place.chapterTitle : place.title, score: s.got / s.max, weight: Math.min(3, Math.max(0.5, s.max / 4)), at, source: 'paper' as const }] : [];
     })
   );
+}
+
+/** The tests before and after the teaching, of every lesson of the course. */
+export async function classChecks(code: string): Promise<ClassCheck[]> {
+  const room = roomManager.getRoom(code);
+  if (!room) return [];
+  const rooms = roomManager.listCourseRooms(code);
+  return checksFrom(await classExams.checkPapers(rooms.map((r) => r.code)), courseRoster(room), rooms);
 }
 
 /** Every lesson of the course (or just this lesson): its quizzes, its homework and its papers. */

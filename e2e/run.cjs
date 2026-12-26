@@ -37,6 +37,7 @@ const SCRIPTS = {
   history: { seconds: 10 },
   exam: { seconds: 25 },
   'class-exam': { seconds: 55 },
+  'before-after': { seconds: 40 },
   essay: { seconds: 20 },
   coverage: { seconds: 8 },
   review: { seconds: 25, own: true },

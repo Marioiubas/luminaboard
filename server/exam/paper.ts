@@ -237,6 +237,124 @@ export function makeWork(subjectId: string, seed: number, ref: string, level: 'b
   return paper && { ...paper, section: place.title };
 }
 
+/* ---------- Before and after ---------- */
+
+/** What one version should take: marks of work, so that it fits in a lesson, and answers, so that it says something. */
+const PAIR = { section: { enough: 10, most: 16, answers: 5, statements: 4 }, chapter: { enough: 16, most: 20, answers: 7, statements: 4 } };
+/** How many separate answers a question asks for. */
+const answersIn = (q: MadeQuestion) => q.items.reduce((n, m) => n + (m.key.k === 'truth' || m.key.k === 'match' ? m.key.right.length : m.key.k === 'words' ? m.key.want.length : 1), 0);
+/** What stays the same when only the numbers change; `words`: also what is asked. */
+const shapeOf = (q: MadeQuestion, words: boolean) => JSON.stringify(q.items.map((m) => [m.item.kind, m.item.marks, m.key.k, [...(m.from ?? [])].sort(), words ? m.item.ask.replace(/[-−\d.,{}]+/g, '#') : '']));
+/** What it asks, whatever the numbers. */
+const asksOf = (q: MadeQuestion) => q.items.map((m) => `${q.stem ?? ''}|${m.item.ask}`.replace(/[-−\d.,{}]+/g, '#'));
+const answersOf = (q: MadeQuestion) => JSON.stringify(q.items.map((m) => (m.key.k === 'choice' ? m.answer : m.key)));
+
+/** The same statement in both: whoever remembers it has learned nothing. */
+const repeats = (a: MadeQuestion, b: MadeQuestion): boolean => { const had = new Set(a.items.flatMap((m) => m.item.statements ?? [])); return b.items.some((m) => m.item.statements?.some((x) => had.has(x))); };
+
+/** The first parts of a long exercise, up to the last on these sections. Null when most of it is on something else. */
+function startOf(q: MadeQuestion, refs: string[], most: number): MadeQuestion | null {
+  const on = (m: Made) => [m.item.at].flat().some((ref) => refs.includes(ref));
+  let sum = 0, about = 0, end = 0, best = 0;
+  for (const [i, m] of q.items.entries()) {
+    sum += m.item.marks;
+    if (sum > most) break;
+    if (on(m)) { about += m.item.marks; end = i + 1; best = sum; }
+  }
+  return end && about * 2 >= best ? { ...q, items: q.items.slice(0, end) } : null;
+}
+
+/**
+ * Two short tests on the same sections, as alike as we can make them: exercises come twice with other
+ * numbers, statements and short questions are shared out. Half the class writes one first and half the
+ * other, and they change over for the second time, so what is left of a difference between them cancels out.
+ * Null when there is too little that the app can mark by itself.
+ */
+export function makePair(subjectId: string, seed: number, refs: string[], allowed?: Allowed | null): [ExamPaperMade, ExamPaperMade] | null {
+  const bank = Object.hasOwn(BANKS, subjectId) ? BANKS[subjectId] : undefined, form = examPaperOf(subjectId);
+  if (!bank || !form || !refs.length || !refs.every((ref) => examPlace(subjectId, ref)) || !Number.isInteger(seed) || seed < 1 || seed > 999_999) return null;
+  const r = new Rand(seed * 8 + 4), want = refs.length > 1 ? PAIR.chapter : PAIR.section;
+  const kinds = r.mix(refs).map((ref) => kindsOf(bank, ref, allowed));
+  const both: Array<[MadeQuestion, MadeQuestion]> = [];
+  const marks = () => both.reduce((n, [q]) => n + marksOf(q), 0);
+  const answers = () => both.reduce((n, [q]) => n + answersIn(q), 0);
+  // Shared out so that each has both right and wrong ones. Two that say nearly the same go one to each, never together.
+  const dealt: [Statement[], Statement[]] = [[], []];
+  for (const [all] of kinds) {
+    const mixed = r.mix(all).filter((s, i, a) => a.findIndex((t) => t.text === s.text) === i);
+    for (const s of [...mixed.filter((x) => x.right), ...mixed.filter((x) => !x.right)]) {
+      const least = [0, 1].filter((v) => !dealt[v].some((t) => alike(s.text, t.text))).sort((a, b) => dealt[a].length - dealt[b].length)[0];
+      if (least !== undefined) dealt[least].push(s);
+    }
+  }
+  const some = Math.min(dealt[0].length, dealt[1].length);
+  const judged = (n: number) => dealt.map((pool) => ({ items: [truth(r, pool, n * 2, n)] })) as [MadeQuestion, MadeQuestion];
+  if (some >= 2) both.push(judged(Math.min(want.statements, some)));
+
+  const fixed = new Map<string, MadeQuestion>();
+  // The same thing asked twice in one test says no more about a student than once.
+  const asked = new Set<string>();
+  const full = () => marks() >= want.enough && answers() >= want.answers && both.length >= (refs.length > 1 ? 3 : 2);
+  const twins = (all: Single[]) => {
+    for (const s of all) {
+      if (full()) return;
+      const room = Math.max(8, want.most - marks());
+      const made = () => { const q = makeOpen(r, subjectId, [s], allowed), left = q && onlyMarked(q); return left && startOf(left, refs, room); };
+      const one = made();
+      if (!one || asksOf(one).some((x) => asked.has(x))) continue;
+      let two: MadeQuestion | null = null, near: MadeQuestion | null = null;
+      for (let i = 0; i < 60 && !two; i++) {
+        const q = made();
+        if (!q || repeats(q, one) || answersOf(q) === answersOf(one) || shapeOf(q, false) !== shapeOf(one, false)) continue;
+        if (shapeOf(q, true) === shapeOf(one, true)) two = q;
+        else near ??= q;
+      }
+      two ??= near;
+      if (two) { both.push([one, two]); for (const x of [...asksOf(one), ...asksOf(two)]) asked.add(x); }
+      else fixed.set(s.id, one);
+    }
+  };
+  // One from each section in turn, so that a chapter is not one section.
+  const inTurn = (k: 1 | 2) => { const lists = kinds.map((x) => r.mix(x[k])); return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => (l[i] ? [l[i]] : []))).flat(); };
+  twins(inTurn(2));
+  twins(inTurn(1));
+  // Questions without numbers: two of the same kind and marks, one in each.
+  const kind = (q: MadeQuestion) => JSON.stringify(q.items.map((m) => [m.key.k, m.item.marks]));
+  const rest = [...fixed.values()];
+  while (rest.length > 1 && !(marks() >= want.enough && answers() >= want.answers)) {
+    const a = rest.shift()!;
+    const j = rest.findIndex((b) => kind(b) === kind(a) && answersOf(b) !== answersOf(a) && !repeats(a, b));
+    if (j < 0) continue;
+    const [b] = rest.splice(j, 1);
+    both.push(r.int(0, 1) ? [a, b] : [b, a]);
+  }
+  // With little else to ask, more statements.
+  if (some > want.statements && answers() < want.answers) both[0] = judged(Math.min(want.statements + 3, some));
+  // A handful of sentences to judge and nothing else is mostly luck.
+  if (answers() < (both.length > 1 ? PAIR.section.answers : want.statements + 3)) return null;
+  const version = (v: 0 | 1) => assemble(subjectId, form.name, seed, refs.length > 1 ? 'chapter' : refs[0], both.map((q, i) => ({ id: String(i + 1), q: q[v] })));
+  const one = version(0), two = version(1);
+  if (!one || !two) return null;
+  // To judge a sentence takes a minute, whatever its marks: at the pace of an exam it would count three.
+  const pace = examFormOf(subjectId)!.minutes / 100, all = both.flatMap(([q]) => q.items), judge = all.filter((m) => m.key.k === 'truth');
+  const minutes = Math.round(judge.reduce((n, m) => n + (m.item.statements?.length ?? 0), 0) + pace * all.filter((m) => m.key.k !== 'truth').reduce((n, m) => n + m.item.marks, 0));
+  for (const p of [one, two]) p.view.minutes = Math.max(5, minutes);
+  return [one, two];
+}
+/** The sections of a chapter there are questions for: by a section of it. */
+export function chapterRefs(subjectId: string, ref: string): string[] {
+  const place = examPlace(subjectId, ref);
+  return place ? examSections(subjectId).filter((s) => s.bookId === place.bookId && s.chapterTitle === place.chapterTitle).map((s) => s.ref) : [];
+}
+const pairs = new Map<string, boolean>();
+/** Whether there is enough here for a before and an after. */
+export function hasPair(subjectId: string, refs: string[]): boolean {
+  const k = `${subjectId}|${refs.join('|')}`;
+  let has = pairs.get(k);
+  if (has === undefined) pairs.set(k, (has = [1, 2, 3].some((seed) => makePair(subjectId, seed, refs))));
+  return has;
+}
+
 /* ---------- One question at a time ---------- */
 
 /** The kinds of questions a section has that the app can mark: ideas, short questions, exercises. */

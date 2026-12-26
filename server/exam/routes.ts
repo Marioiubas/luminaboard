@@ -236,7 +236,7 @@ export function examRoutes(app: Express, { store, photos, read, begun, isRoomTea
   };
   app.get('/api/exams/:id/about', async (req, res) => {
     const p = await shared(req, res);
-    if (p) res.json({ title: p.title, subject: p.made.view.subject, minutes: p.timed ? p.made.view.minutes : null, marks: p.made.view.marks, open: p.open });
+    if (p) res.json({ title: p.title, subject: p.made.view.subject, minutes: p.timed ? p.made.view.minutes : null, marks: p.made.view.marks, open: p.open, ...(p.check ? { check: true } : {}) });
   });
   app.post('/api/exams/:id/start', async (req, res) => {
     const p = await shared(req, res);
@@ -248,7 +248,7 @@ export function examRoutes(app: Express, { store, photos, read, begun, isRoomTea
     const r = await store.start(p, name, studentId);
     if ('error' in r) return void res.status(409).json({ error: r.error === 'closed' ? 'Your teacher has closed this paper.' : 'This paper already has as many sheets as it can take.' });
     if (studentId) seen(p.roomCode, studentId, name);
-    res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(p, r.sheet), ...SAVED });
+    res.status(201).json({ sheetId: r.sheet.id, sheetKey: r.sheet.key, sheet: store.mine(r.paper, r.sheet), ...(r.paper.id !== p.id ? { paper: { id: r.paper.id, token: r.paper.shareToken } } : {}), ...SAVED });
   });
   const own = async (req: Request, res: Response) => {
     const p = await shared(req, res);

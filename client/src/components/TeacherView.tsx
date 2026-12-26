@@ -4723,6 +4723,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       {showLearning && (
         <ClassLearningModal
           roomCode={roomState.code}
+          subject={roomState.lesson?.subject ?? roomState.subject}
           onClose={() => setShowLearning(false)}
           onQuickCheck={(topic) => {
             setShowLearning(false);
