@@ -35,10 +35,30 @@ const SUPERSCRIPTS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2',
 
 const GREEK: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', theta: 'θ', kappa: 'κ', lambda: 'λ', mu: 'μ', nu: 'ν', rho: 'ρ', tau: 'τ', phi: 'φ', omega: 'ω' };
 
+const ROOT = /\\?sqrt\s*\[\s*([^[\]]{1,8}?)\s*\]\s*|[∛∜]\s*|(?<![\p{L}\d)}\]])([³⁴⁵⁶⁷⁸⁹])\s*√\s*/u;
+/** \sqrt[3]{x}, ∛x and ³√x are x^(1/3), not √3·x. */
+function roots(s: string): string {
+  for (let guard = 0; guard < 12; guard++) {
+    const m = ROOT.exec(s);
+    if (!m) break;
+    const from = m.index + m[0].length, n = m[1] ?? (m[2] ? SUPERSCRIPTS[m[2]] : m[0][0] === '∛' ? '3' : '4');
+    let end = from;
+    if (/[({]/.test(s[from] ?? '')) {
+      for (let d = 0; end < s.length; end++) { if (/[({]/.test(s[end])) d++; else if (/[)}]/.test(s[end]) && !--d) { end++; break; } }
+    } else end += /^(?:\d+(?:[.,]\d+)?|\p{L})/u.exec(s.slice(from))?.[0].length ?? 0;
+    if (end === from) break;
+    const under = s.slice(from, end).replace(/^[({]([\s\S]*)[)}]$/, '$1');
+    s = `${s.slice(0, m.index)}(((${under}))^(1/(${n})))${s.slice(end)}`;
+  }
+  return s;
+}
+
 /** LaTeX and typed notation to one plain form. */
 export function normalizeMath(src: string): string {
-  let s = src
+  let s = roots(src)
     .replace(/\$/g, '')
+    // \log_28 is log₂8, and \log_{10}100 is not log of base 10100.
+    .replace(/log\s*_\s*\{\s*(\d+)\s*\}|\\log\s*_\s*(\d)(?=\d)/g, (_m, p?: string, q?: string) => ` log_${p ?? q} `)
     .replace(/[½¼¾]/g, (m) => ({ '½': '(1/2)', '¼': '(1/4)' })[m] ?? '(3/4)')
     .replace(/\\(?:left|right|,|;|!|quad|displaystyle)(?![A-Za-z])/g, ' ')
     .replace(/\\(?:cdot|times)(?![A-Za-z])|[·×⋅∙]/g, '*')

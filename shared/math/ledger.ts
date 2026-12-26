@@ -3,6 +3,7 @@ import { bare, fill, inSI, near, numbersIn, plainNumber, putIn, rounded } from '
 import type { StepCheck, StepLine, StepStatus } from './steps';
 import { numberOf } from './study';
 import { unitDoubt } from './unitCheck';
+import { over } from './exact';
 
 /**
  * Reads the solution of a physics or chemistry exercise: several formulas side by side, not one that is
@@ -68,6 +69,8 @@ class Names {
       const index = at?.replace('_', '') ?? '';
       while (rest) {
         const fn = FN.exec(rest);
+        // log_3(8): the base stays low.
+        if (fn && fn[0] === 'log' && fn[0] === rest && /^_\d+$/.test(at ?? '')) return `${out} log${at} `;
         if (fn) { out += ` ${fn[0]}`; rest = rest.slice(fn[0].length); if (rest || index) out += ' '; continue; }
         // ΑΔ is a side of a figure, not Α and a change.
         const inner = /^[Α-Ω]Δ$/u.test(rest) ? -1 : /(?<=.)(?:ημ|συν|εφ|Σ|(?<!Σ)Δ)/u.exec(rest)?.index ?? -1;
@@ -623,7 +626,7 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
   /** Lines with cubic metres: a litre there is a cubic decimetre. */
   const near3 = new Set(rows.filter((r) => /m(?:\s*\^\s*\{?3|³)/.test(r.text)).map((r) => r.line));
   rows.forEach((r, row) => {
-    if (Date.now() > until) return put(r, { status: 'unsure', say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') });
+    if (over(until)) return put(r, { status: 'unsure', say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') });
     const said: Verdict[] = [];
     // «x = 1: y = −2» after «x = 3: y = 0»: another case, with values of its own.
     if (/^\s*(?:(?:άρα|οπότε|και|so)\s+)?(?:(?:για|αν|όταν|for|if|when)\s+)?[xyt]\s*=\s*[^=,:;]+?\s*[:,]\s*(?=.*=)/iu.test(r.text)) for (let i = past.length - 1; i >= 0; i--) if (past[i].value && [...past[i].names].every((q) => /^[xyt]$/.test(names.shown.get(q) ?? q))) past.splice(i, 1);

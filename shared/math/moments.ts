@@ -30,6 +30,7 @@ const ASKS = /[;?]\s*$|(?<!\p{L})(?:να\s+(?:βρ|υπολογ|δείξ|απο�
 const MOST = /(?<!\p{L})(?:μέγιστ|μεγαλύτερ|maxim|greatest|largest|max(?!\p{L}))/iu, LEAST = /(?<!\p{L})(?:ελάχιστ|μικρότερ|minim|least|smallest|min(?!\p{L}))/iu;
 const TOTAL = /(?<!\p{L})(?:ολικ|συνολικ|total)\p{L}*\s+(?:\p{L}+\s+){0,2}(?:διάστημα|διαστήμα|απόσταση|απόστασ|distance|διαδρομή)|(?<!\p{L})(?:διανύ|διένυσ|διήνυσ)|το\s+διάστημα/iu;
 
+const folds = (n: Node): boolean => (n.k === 'fn' ? n.name === 'abs' || folds(n.a) : n.k === 'bin' ? folds(n.a) || folds(n.b) : n.k === 'neg' && folds(n.a));
 export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
   const typed = text.split('\n').slice(0, 40);
   const rows = typed.map((t) => clean(t.slice(0, 400)).replace(/≈|≃|\\(?:approx|simeq|cong)(?![A-Za-z])/g, '≅').replace(/\\,|\\;/g, ' ').replace(/\\pi(?![a-z])/g, 'π').replace(/\\cup/g, '∪')
@@ -454,6 +455,8 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
         const ok = same(ns[j - 1]!, ns[j]!, v, places(s.text) ? 0.01 : 0), two = s.sides[j].trim()[0] !== main && /^\s*\p{L}\d?\s*'*\s*\([^()]*\)\s*$/u.test(s.sides[j]) || WHEN.test(s.words) || GIVEN.test(s.words);
         if (ok) { put('ok'); continue; }
         if (ok === null || !lead && !(goes && k === 0) || j === 1 && two && !/'/.test(s.sides[0])) break;
+        // A(x) = |x − 1| + |x − 4|, and then A(x) = 2x − 5 where x ≥ 4.
+        if (folds(ns[j - 1]!) && !folds(ns[j]!) && Array.from({ length: 121 }, (_, q) => (q - 60) / 4 + 0.1).filter((z) => Math.abs(ev(ns[j - 1]!, { [v]: z }) - ev(ns[j]!, { [v]: z })) < 1e-7).length > 7) break;
         put('wrong', j === 1 ? (/'/.test(s.sides[0]) || /^[υvuαa]/.test(s.sides[0].trim()) && speedy ? DERIVATIVE : PUT) : FORM);
       }
       if (failed) break;

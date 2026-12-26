@@ -184,8 +184,22 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
       const m = /=\s*([^=<>⇔→]*x[^=<>⇔→]*?)\s*(?:⇔|→)\s*([-−]?\s*[\d.,/]*\d)\s*\.?\s*$/u.exec(full_), to = /(?:→|lim[^\d]*?|x_?0\s*=)\s*(-?[\d.,/]*\d)/u.exec(given[0].replace(/−/g, '-')), n = m ? parse(m[1]) : null, is = m ? parse(m[2]) : null, x = to ? parse(to[1]) : null;
       return n && is && x && near(at(n, { x: at(x, {}) }), at(is, {})) ? 'ok' : null;
     }
+    // «Αν 1 ≤ x ≤ 5: A(x) = 4», «Αν x > 5: A(x) = …»: another case, not the next step.
+    if (/δεν είναι ίση με την προηγούμενη|is not equal to the one before/.test(say) && l.line > 1 && check.lines[i - 1]?.line !== l.line) {
+      const on = (z = '') => /^\s*(?:\S{1,2}\))?\s*(?:αν|για|όταν|οταν|if|for|when)\s+((?:[^:=,]|(?<=[<>])=)*x(?:[^:=,]|(?<=[<>])=)*?)\s*[:,]/iu.exec(tidy(z))?.[1], [p, q] = [on(given[l.line - 2]), on(given[l.line - 1])].map((z) => (z && /[<>≤≥]/.test(z) ? setOf(z) : null));
+      if (p && q && !p.edges.concat(q.edges, [-1e3, 1e3]).some((e) => [e - 1e-3, e, e + 1e-3].some((x) => p.at(x) && q.at(x)))) {
+        // What the line says after its own first sign must still agree with itself.
+        const own = tidy(given[l.line - 1]).replace(/^.*?[<>≤≥]=?[^:,]*[:,]/u, '').split('=').slice(1).map((z) => parse(z.trim().replace(/[.;,]$/, '')));
+        return own.every((n) => n && [0.37, 2.9, 7.3].every((x) => near(at(n, { x }), at(own[0]!, { x })))) ? 'new' : null;
+      }
+    }
     // ΜΑ = 2ΜΒ ⇔ ΜΑ² = 4ΜΒ²: two letters are one length.
     if (/^(?:Αυτός ο τύπος δεν προκύπτει|This formula does not follow)/.test(say)) {
+      // «y = x/2 και y = −x/2, δηλαδή x − 2y = 0 και x + 2y = 0»: each of them is one of the line before.
+      const eqs = (z = '') => tidy(z).replace(/^\s*(?:άρα|αρα|δηλαδή|δηλαδη|οπότε|so)\s+/iu, '').split(/\s+(?:και|κι|ή|and|or)\s+|,\s+/u).map((w) => /^([^=]*)=([^=]*)$/u.exec(w.trim().replace(/^.*\p{L}{4,}\s+/u, ''))).map((m) => (m ? [parse(m[1]), parse(m[2])] : null));
+      const mine = eqs(given[l.line - 1]), theirs = eqs(given[l.line - 2]).filter((w) => w?.[0] && w[1]), spots = [{ x: 1.37, y: 0.61 }, { x: -2.11, y: 3.3 }, { x: 0.43, y: -1.9 }];
+      const ratio = (a: (typeof mine)[number], b: (typeof mine)[number]) => { const ks = spots.map((p) => (at(a![0]!, p) - at(a![1]!, p)) / (at(b![0]!, p) - at(b![1]!, p))); return ks.every((k) => Number.isFinite(k) && k !== 0 && near(k, ks[0])); };
+      if (mine.length > 1 && theirs.length >= mine.length && mine.every((a) => a?.[0] && a[1] && theirs.some((b) => ratio(a, b)))) return 'ok';
       const sq = /^\s*(\d*)\s*(\p{Lu}{2})\s*(?:²|\^\s*2)\s*=\s*(\d*)\s*(\p{Lu}{2})\s*(?:²|\^\s*2)\s*$/u.exec(l.text), was = above.map((z) => /^\s*(\d*)\s*(\p{Lu}{2})\s*=\s*(\d*)\s*(\p{Lu}{2})\s*$/u.exec(z.text)).filter(Boolean).pop();
       if (sq && was && sq[2] === was[2] && sq[4] === was[4]) { const [a, b, c, d] = [sq[1], sq[3], was[1], was[3]].map((z) => Number(z || 1)); if (near(a / b, (c / d) ** 2)) return 'ok'; }
     }

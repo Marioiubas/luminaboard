@@ -5,6 +5,7 @@ import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
 import { fair } from './fair';
+import { doubted, hurried } from './doubt';
 import { quotedRules } from './rules';
 import { hand } from './hand';
 import { answers } from './overlooked';
@@ -12,7 +13,7 @@ import { settled } from './settled';
 import { plainSlips } from './slips';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
-import { Beyond, ZERO, apart, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
+import { Beyond, ZERO, apart, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, over, pAtoms, atomOf, poly, stopped, sub, valueOf, type El } from './exact';
 import { checkLedger, isLedger, isQuantity, REACTION } from './ledger';
 import { putIn, bare, plainNumber, rounded } from './numbers';
 import { tex } from './print';
@@ -461,6 +462,11 @@ const keyed = (t: string): string => {
   return /(?<![\p{L}\d])e\s*(?:\^|[ˣ²³⁻])|(?<!\p{L})ln(?!\p{L})|\d\s*[·*]?\s*e\s*\^/u.test(s) ? s.replace(/(?<![\p{L}\d.,])(\d+)e(?=[-+−]\d)/gu, '$1e ') : s;
 };
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  if (deep) return marked(text, lang);
+  const before = stopped(), out = doubted(marked(text, lang), text, (t) => marked(t, lang), lang);
+  return stopped() > before ? hurried(out, lang) : out;
+}
+function marked(text: string, lang: Lang): StepCheck {
   const usual = deep ? text : hand(text);
   if (usual === text) return apart(() => checkTypedOut(text, lang));
   const own = text.trim().split('\n'), read = usual.trim().split('\n'), out = apart(() => checkTypedOut(usual, lang));
@@ -538,7 +544,7 @@ function checkTyped(text: string, lang: Lang): StepCheck {
   if (known) return alone(under(divided(known, lang), all, lang), lang);
   if (ledger && (typed.some((t) => REACTION.test(t.trim())) || !inX && !rows.some((r) => school(even(r.text))))) return alone(under(divided(sober(checkRows(plain_(), lang), lang, true), lang), all, lang), lang);
   const one = sober(checkRows(all.map((r) => ({ line: r.line, text: r.note ? 'σημείωση' : r.read ?? r.text, shown: r.text })), lang, !ledger), lang);
-  if (rows.length < 2 || deep > 2 || Date.now() > until) return one;
+  if (rows.length < 2 || deep > 2 || over(until)) return one;
   deep++;
   const whole = ((read: () => StepCheck | null) => { try { return read(); } catch { return null; } finally { deep--; } })(() => checkWhole(all, tools));
   const best = better(one, whole && sober(whole, lang));
@@ -952,7 +958,7 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
   const rest = (i: number) => rows.slice(i + 1);
   const drive = (from: number) => {
     for (let i = from; i < rows.length; i++) {
-      if (Date.now() > until) { put(rows[i], 'unsure', { say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') }); continue; }
+      if (over(until)) { put(rows[i], 'unsure', { say: L('Η λύση είναι πολύ μεγάλη για να ελεγχθεί ολόκληρη.', 'The solution is too long to check in full.') }); continue; }
       if (cases) {
         const c: { left: number; all: Part[]; shown: boolean } = cases;
         const l = readLine(said(rows[i].text), going!.letter);
@@ -1104,6 +1110,8 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
       if (x.k !== 'claims' || x.any.some((c) => c.rels.some((q) => q !== '=')) || /[<>]/.test(base)) { put(r, x.k === 'claims' ? 'unsure' : 'note', x.k === 'claims' ? { say: cant } : {}); continue; }
       let v = compareMath(strip(base), strip(r.text)).verdict;
       // General solutions (x = 2κπ + π/6) bring new letters, and one angle may be all an interval leaves.
+      // E(α) = 1 − 1/α, and then E(α) = 3/4: for which α, not another formula of E.
+      if (v === 'different' && /^\s*\p{L}\s*\(\s*\p{L}\s*\)\s*=/u.test(base) && base.split('=')[0].replace(/\s/g, '') === r.text.split('=')[0].replace(/\s/g, '') && /^[^=]*=[\s\d.,/√()−-]+$/u.test(r.text)) { put(r, 'note'); continue; }
       const trig = (q: string) => /ημ|συν|εφ|σφ|sin|cos|tan|cot/.test(q);
       if (v === 'different' && (names(x).some((q) => !letters(strip(base).split('=')[0]).includes(q) && !letters(strip(base).split('=')[1] ?? '').includes(q)) || (trig(base) && !trig(r.text)))) v = 'inconclusive';
       // Numbers may have taken the place of letters.
@@ -1121,7 +1129,7 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
     out.end = wrongBefore() ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'going';
     return out;
   }
-  if (s0.k === 'expr' && within(() => parseMath(s0.sides[0])) && !(prose(first.text) && !/[-+*/^=·√(\\²³]/.test(s0.sides[0]))) {
+  if (s0.k === 'expr' && s0.sides[0] && within(() => parseMath(s0.sides[0])) && !(prose(first.text) && !/[-+*/^=·√(\\²³]/.test(s0.sides[0]))) {
     out.what = 'expression';
     put(first, 'start');
     let base = s0.sides[0];

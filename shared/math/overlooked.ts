@@ -69,6 +69,17 @@ function quarter({ q, lines, put }: Page): void {
   }
 }
 
+/** «Να βρείτε κ > 0 …» and the answer «κ = 2 και κ = −5». */
+function kept({ q, lines, put }: Page): void {
+  const m = /(?:βρε[ίι]τε|βρε[ίι]|βρεθε[ίι]|find)\s+(?:το(?:ν)?\s+|τα\s+|the\s+)?(?:πραγματικ\S+\s+|αριθμ\S+\s+)*([a-zα-ω])\s*([<>])\s*0(?![\d.,/])/iu.exec(q);
+  if (!m || lines.length < 2) return;
+  const l = lines[lines.length - 1], v = m[1], one = String.raw`${v}\s*=\s*(${NUM})`;
+  const g = new RegExp(String.raw`(?:^|[^\p{L}\d=+*/^)-]\s*)${one}\s*(?:και|ή|η|and|or|,)\s*${one}\s*\.?\s*$`, 'u').exec(l.t.replace(/−/g, '-'));
+  if (!g || /απορρ|δεκτ|δεν\s|μ[όο]νο|κρατ|reject|only|accept/iu.test(l.t)) return;
+  const bad = [g[1], g[2]].map(numberIn).filter((x) => Number.isFinite(x) && (m[2] === '>' ? x <= 0 : x >= 0));
+  if (bad.length === 1) put(l.i, [`Η άσκηση ζητά $${v}${m[2]}0$: η τιμή $${v}=${bad[0]}$ απορρίπτεται.`, `The exercise asks for $${v}${m[2]}0$: the value $${v}=${bad[0]}$ is rejected.`]);
+}
+
 /** ημΑ = √3/2 in a triangle, «άρα Α = 60°»: 120° as well, where all the values are asked. */
 function twin({ q, b0, lines, all, put }: Page): void {
   if (!/τριγων/.test(b0) || !/δυνατ|τις\s+τιμες|ποιες/.test(b0) || /οξει|αμβλει|οξυγων|αμβλυγων|(?<!\p{L})ή(?!\p{L})/u.test(bare(q) + '\n' + bare(lines.slice(1).map((l) => l.t).join('\n')) + (/\sή\s/.test(all) ? ' ή ' : ''))) return;
@@ -196,7 +207,7 @@ function slice({ lines, put }: Page): void {
 }
 
 export function overlooked(p: Page): void {
-  for (const f of [half, root, quarter, twin, turn, added, onePoint, sides, wall, before, definite, family, horner, pythagoras, slice]) try { f(p); } catch { /* what cannot be read is not judged */ }
+  for (const f of [half, root, quarter, kept, twin, turn, added, onePoint, sides, wall, before, definite, family, horner, pythagoras, slice]) try { f(p); } catch { /* what cannot be read is not judged */ }
 }
 
 const WORD = String.raw`(?:οι\s+)?(?:(?:δεκτ[έε]ς\s+)?(?:λ[ύυ]σεις|ρ[ίι]ζες)|δ[ύυ]ο\s+λ[ύυ]σεις|solutions|roots)`;

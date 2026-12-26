@@ -11,14 +11,17 @@ import { EQUILIBRIUM } from './equilibrium';
 import { GENE_LESSON } from './gene';
 import { INDUCTION } from './induction';
 import { INTEGRAL } from './integral';
+import { LATIN_PASSIVE } from './latinPassive';
 import { LOOPS } from './loops';
 import { MARKET } from './market';
 import { MENDEL } from './mendel';
+import { PROJECTILE } from './projectile';
+import { QUADRATIC } from './quadratic';
 import { SORTING } from './sorting';
 import { TITRATION } from './titration';
 import type { Lesson, LessonPart, LessonQuestion } from './types';
 
-export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM, ELASTICITY, MENDEL, LOOPS, INDUCTION, INTEGRAL, TITRATION, MARKET, GENE_LESSON, SORTING];
+export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM, ELASTICITY, MENDEL, LOOPS, INDUCTION, INTEGRAL, TITRATION, MARKET, GENE_LESSON, SORTING, PROJECTILE, QUADRATIC, LATIN_PASSIVE];
 export const lessonById = (id: unknown): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const lessonsOf = (subjectId: string): Lesson[] => LESSONS.filter((l) => l.subjectIds.includes(subjectId));
 /** A lesson's question as every other question of ours, so that a teacher can read it and hold it back. */

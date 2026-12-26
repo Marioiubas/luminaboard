@@ -25,6 +25,10 @@ const LESSONS = [
   { id: 'market', later: true, subject: 'Οικονομία', ref: '2392/5', runs: 4, title: 'Ισορροπία της αγοράς και επιβολή τιμών' },
   { id: 'gene', later: true, subject: 'Βιολογία', ref: '2407/2', runs: 5, title: 'Από το γονίδιο στο πεπτίδιο και γονιδιακές μεταλλάξεις' },
   { id: 'sorting', later: true, subject: 'Πληροφορική', ref: '2411/3.7', runs: 4, title: 'Ταξινόμηση ευθείας ανταλλαγής (φυσαλίδα)' },
+  // Not of the last year: a class opened from its book is the one that knows its own lessons.
+  { id: 'projectile', grade: 'Β΄', book: { subjectId: 'B-2056', bookId: '2425' }, subject: 'Φυσική', ref: '2425/1.1', runs: 4, title: 'Οριζόντια βολή' },
+  { id: 'quadratic', grade: 'Α΄', book: { subjectId: 'A-2027', bookId: '2364' }, subject: 'Άλγεβρα', ref: '2364/4.2', runs: 5, title: 'Πρόσημο τριωνύμου και ανισώσεις 2ου βαθμού' },
+  { id: 'latin-passive', subject: 'Λατινικά', ref: 'latin/ablative', runs: 4, title: 'Από την ενεργητική στην παθητική σύνταξη' },
 ];
 
 (async () => {
@@ -33,12 +37,12 @@ const LESSONS = [
   const errors = [];
   const teach = async (L) => {
     const BASE = server.url;
-    const { room, teacherToken } = await (await fetch(`${BASE}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: `${L.subject} Γ΄`, subject: L.subject, background: 'white', language: 'el' }) })).json();
+    const { room, teacherToken } = await (await fetch(`${BASE}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: `${L.subject} ${L.grade ?? 'Γ΄'}`, subject: L.subject, lesson: L.book, background: 'white', language: 'el' }) })).json();
     const open = async (o, url, init) => {
       const ctx = await browser.newContext({ locale: 'el-GR', ...o });
       await ctx.addInitScript(([c, tok]) => { try { localStorage.setItem('lumina.lang', 'el'); localStorage.setItem('lumina.walkthrough.seen', '1'); if (tok) sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok); } catch { /* the empty page a new tab starts with */ } }, [room.code, init]);
       const p = await ctx.newPage();
-      p.setDefaultTimeout(8000);
+      p.setDefaultTimeout(15000);
       p.on('pageerror', (e) => errors.push(`${L.id}: ${e.message}`));
       await p.goto(BASE + url);
       await p.waitForSelector('canvas');
@@ -85,7 +89,7 @@ const LESSONS = [
       const show = t.getByRole('button', { name: 'Εμφάνιση αποτελεσμάτων' }).last();
       if (await show.count()) { await show.click(); await sleep(150); }
       // A program stopped at its start has no reading yet: its text tells the trials apart.
-      seen.push(L.id === 'loops' ? await t.locator('[data-widget-id] textarea').first().inputValue() : (await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')
+      seen.push(L.id === 'latin-passive' ? await t.locator('[data-latin-turn]').innerText() : L.id === 'loops' ? await t.locator('[data-widget-id] textarea').first().inputValue() : (await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')
         // Twice the turns a second and twice the windings give the same voltage; the curves differ.
         + (L.id === 'induction' ? ` #${(await t.locator('[data-lab-frame] svg').first().innerHTML()).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}` : ''));
       await shot(`run-${i + 1}`);
@@ -99,9 +103,12 @@ const LESSONS = [
     await t.locator('[data-create]').waitFor();
     await until(async () => (await t.locator('[data-new-scope] option').count()) > 5);
     check(`${L.id}: homework from its own section`, (await t.locator('[data-new-scope]').inputValue()) === L.ref && (await t.locator('[data-new-title]').inputValue()) === `Εργασία: ${L.title}`);
+    await Promise.all([t, s].map((p) => p.context().close()));
   };
   try {
-    const done = await Promise.allSettled(LESSONS.map(teach));
+    // Five lessons at a time: with all fifteen open at once (30 pages) a page could take more than its time.
+    const done = [], left = LESSONS.map((_, i) => i);
+    await Promise.all([1, 2, 3, 4, 5].map(async () => { for (let i = left.shift(); i !== undefined; i = left.shift()) [done[i]] = await Promise.allSettled([teach(LESSONS[i])]); }));
     for (const [i, d] of done.entries()) if (d.status === 'rejected') { failed++; console.log(`FAIL  ${LESSONS[i].id} stopped:`, d.reason.message.slice(0, 600)); }
     if (failed) for (const [i, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: path.join(OUT, `stopped-${i}.png`) }).catch(() => {});
     check('no page error', !errors.length, errors.join(' | ').slice(0, 300));

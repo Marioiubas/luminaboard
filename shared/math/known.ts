@@ -4,6 +4,7 @@ import type { StepCheck, StepLine, StepStatus } from './steps';
 import { numberOf } from './study';
 import { at, attempt, whereOf, type Point } from './truth';
 import type { Row, Tools } from './whole';
+import { over } from './exact';
 
 /**
  * Exercises where what is given fixes everything else: ημα = 3/5 with π/2 < α < π, the two roots of an equation,
@@ -23,7 +24,7 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
   const cant: V = { status: 'unsure', say: L('Δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.', 'I cannot check this line with certainty.') };
   const bad = (el: string, en: string): V => (out.first === null ? { status: 'wrong', say: L(el, en) } : cant);
   const SUMS = () => bad('Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ τους.', 'The sums inside this line do not agree with each other.');
-  const put = (r: Row, v: V) => { if (Date.now() > tools.until) throw new Error('late'); lines.push({ line: r.line, text: r.text, ...v }); if (v.status === 'wrong') out.first ??= r.line; };
+  const put = (r: Row, v: V) => { if (over(tools.until)) throw new Error('late'); lines.push({ line: r.line, text: r.text, ...v }); if (v.status === 'wrong') out.first ??= r.line; };
   const RANK: StepStatus[] = ['note', 'start', 'ok', 'follows', 'care', 'unsure', 'wrong'];
   const worst = (vs: V[]): V => (vs.length ? vs.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a)) : { status: 'note' });
   const text_ = (r: Row) => (r.read ?? r.text).replace(/(\p{L})_\{?(\d)\}?/gu, '$1$2');

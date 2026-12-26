@@ -60,7 +60,12 @@ export function apart<T>(work: () => T): T {
   try { return work(); } finally { atoms = had; }
 }
 /** The time for this exercise is over: nothing more can be worked out. */
-export const late = () => Date.now() > until;
+export const late = () => over(until);
+let stops = 0;
+/** Whether that moment has passed. Counted: see `stopped`. */
+export function over(when: number): boolean { const is = Date.now() > when; if (is) stops++; return is; }
+/** How many times something had to stop before it was done. What is said after that rests on half the work. */
+export const stopped = () => stops;
 export const atomOf = (id: string): Atom => atoms.get(id)!;
 const ORDER: Record<AtomKind, number> = { pi: 0, sqrt: 1, ln: 2, x: 3, sin: 4, cos: 5, exp: 6 };
 function atom(kind: AtomKind, u?: El): string {
