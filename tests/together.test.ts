@@ -14,7 +14,7 @@ import { getClientIp } from '../server/security';
 import { HOME, roomKey, Together, type TogetherOptions } from '../server/together';
 import { cloud } from './examBackends';
 
-const pg = await cloud(5563);
+const pg = await cloud(5565);
 const skip = pg ? false : 'no Postgres here';
 const sleep = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 const LEASE = 600;
