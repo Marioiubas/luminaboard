@@ -17,7 +17,7 @@ function withoutUnit(s: string, units: string[]): string {
 /** Units a question can ask for in words, and how a student writes them after the number. */
 const NAMED: Array<[words: string, written: string[]]> = [
   ['τετραγωνικά χιλιόμετρα', ['km²', 'χμ²']], ['τετραγωνικά εκατοστά', ['cm²', 'εκ²', 'τ.εκ']], ['τετραγωνικά μέτρα', ['m²', 'μ²', 'τ.μ']], ['κυβικά εκατοστά', ['cm³', 'εκ³']], ['κυβικά μέτρα', ['m³', 'μ³']],
-  ['μοίρες', ['°', 'º']], ['ακτίνια', ['rad']], ['χιλιόμετρα', ['km', 'χμ']], ['εκατοστά', ['cm', 'εκ']], ['μέτρα', ['m', 'μ']],
+  ['μοίρες', ['°', 'º']], ['ακτίνια', ['rad']], ['χιλιόμετρα', ['km', 'χμ', 'χλμ']], ['εκατοστά', ['cm', 'εκ']], ['μέτρα', ['m', 'μ']],
   ['δευτερόλεπτα', ['s', 'sec', 'δευτ']], ['λεπτά', ['min']], ['ώρες', ['h']], ['ευρώ', ['€']],
 ];
 /** The same unit in other words: 0,5 M is 0,5 mol/L. */
@@ -222,6 +222,7 @@ export function sameFormula(text: string, want: string): { same: boolean | null;
 /** Numbers one after the other, as a program writes them. */
 export function readNumbers(text: string, units: string[] = []): number[] | null {
   const bare = new Set(units.map(bareUnit));
-  const parts = tidy(text).split(/[\s;]+|,\s+|,(?=-?\d+(?:,|$))/).filter((x) => x && !bare.has(bareUnit(x))).map((x) => readNumber(x, units));
+  // «2,5 3,5» has decimal commas; «8,12,10» has commas between the numbers.
+  const s = tidy(text), parts = s.split(/\d,?\s+[-+\d√]|;/.test(s) ? /[\s;]+|,\s+/ : /[\s;]+|,\s+|,(?=-?\d+(?:,|$))/).filter((x) => x && !bare.has(bareUnit(x))).map((x) => readNumber(x, units));
   return parts.length && parts.every((p) => p !== null) ? (parts as number[]) : null;
 }

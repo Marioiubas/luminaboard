@@ -330,6 +330,8 @@ chance could have done it. How it works and how much a class of 6 to 28 can show
 
 **49, twelfth part (built).** A line with two equations is no longer ticked when only the first is right («f'(x) = 3x² − 3 και f''(x) = 6»). Exponential equations and exercises with a parameter are checked two to five times faster, so an old phone or a busy computer no longer runs out of time and misses a mistake. Short answers in homework and quizzes are read the way students type them: measurements in [educational-verification.md](educational-verification.md).
 
+**49, thirteenth part (built).** The marker of the exam papers reads answers the way students type them (sentences, calculations, other units, phone spelling), and leaves to a person what it is not sure of: measurements in [educational-verification.md](educational-verification.md).
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.
