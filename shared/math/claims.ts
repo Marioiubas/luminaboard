@@ -1,6 +1,7 @@
 import { variablesIn, type Node } from './equivalence';
 import { bare, clauses, close, goes, LIMIT, numberIn, parse, type Say, type World } from './lines';
 import { habits } from './habits';
+import { overlooked } from './overlooked';
 import { areaOf, at, attempt, differ, gauss, whereOf } from './truth';
 
 /**
@@ -375,5 +376,5 @@ function told({ q, lines, put }: Page): void {
 }
 
 export function claims(p: Page): void {
-  for (const work of [told, lost, values, integrals, division, shape, formulas, habits]) attempt(() => work(p));
+  for (const work of [told, lost, values, integrals, division, shape, formulas, habits, overlooked]) attempt(() => work(p));
 }

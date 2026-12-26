@@ -11,6 +11,7 @@ import { plannedMinutes } from '../shared/lesson/plan';
 import { gate } from '../server/exam/allowed';
 import { ReviewStore } from '../server/exam/reviewStore';
 import { examSections, makePaper } from '../server/exam/paper';
+import { ECONOMICS } from '../shared/sim/economics';
 import { reviewDesk, reviewPaper } from '../server/exam/reviewDesk';
 import { actOnPlan, cleanPlan } from '../server/lessonPlan';
 import { crash, EXAMPLE, RUNS } from '../server/lessons/collisions';
@@ -22,7 +23,10 @@ import { AGAIN, born, daughtersIll, PLANTS, RUNS as CROSSES, share, sonsIll } fr
 import { average, EXAMPLE as COIL, GUESSES as FLUX, LAST as BIG, RUNS as COILS, spin } from '../server/lessons/induction';
 import { area, F as LINE, G as DIP, LAST as AREAS, P, read as sums, RUNS as SUMS, UNDER, WAVE } from '../server/lessons/integral';
 import { EARLY, EXAMPLE as ACID, LAST as VINEGAR, ORANGE_ENDS, RUNS as ACIDS, titrate, volumeAt } from '../server/lessons/titration';
-import { equivalenceVolume, integral, titrationPh } from '../shared/lab/models';
+import { blackPrice, EXAMPLE as CEILING, GUESS as CAPPED, LAST as TRADES, RUNS as PRICES, trade } from '../server/lessons/market';
+import { COUNT, EXAMPLE as STRANDS, GENE, LAST as STOPPED, read as peptide, readings, RUNS as GENES, seen as PEPTIDES } from '../server/lessons/gene';
+import { ARRAYS, bubble, PASS, ranked, RUNS as SORTS, swap, SWAPS } from '../server/lessons/sorting';
+import { equivalenceVolume, express, integral, mutationKind, sortSteps, titrationPh } from '../shared/lab/models';
 import { nitrogenQ, slope } from '../shared/lab/models';
 import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
 import { roomForStudents, studentSafeMessage } from '../server/studentView';
@@ -267,4 +271,52 @@ test('the trials of the three stay inside the sliders of their experiments', () 
   COILS.forEach((r) => inside(r.v, { f: [0.1, 3, 0.1], N: [10, 400, 10], B: [0.1, 1.5, 0.05], A: [50, 500, 10], R: [1, 50, 1] }));
   SUMS.forEach((r) => inside(r.v, { a: [0, 6, 0.5], b: [0, 6, 0.5], n: [1, 100, 1] }));
   ACIDS.forEach((r) => inside({ ...r.v }, { vb: [0, 50, 0.1], ca: [0.05, 0.18, 0.01], pka: [3, 8, 0.1] }));
+});
+
+test('market: what is sold is the smaller of the two, and a limit on the wrong side changes nothing', () => {
+  const [free, more, low, high] = PRICES.map((r) => trade(r.v));
+  for (const s of [free, low, high]) { near(s.P0, 10); near(s.Q0, 80); }
+  near(free.extra, 18); near(more.short, 20); near(more.Pe, 12); near(more.Qe, 90);
+  assert.deepEqual([low.QD, low.QS, low.short, high.QD, high.QS, high.extra].map((x) => Math.round(x * 1e9) / 1e9), [96, 60, 36, 64, 100, 36]);
+  const guess = trade(CAPPED), shop = trade(CEILING), up = trade(TRADES.shift), cap = trade(TRADES.ceiling);
+  assert.deepEqual([guess.P0, guess.Q0, guess.QD, guess.QS, guess.short], [10, 90, 110, 70, 40]);
+  assert.deepEqual([shop.P0, shop.Q0, shop.QD, shop.QS, shop.short, blackPrice(CEILING)], [14, 90, 110, 70, 40, 18]);
+  near(up.P0, 10); near(up.Q0, 60); near(up.Pe, 14); near(up.Qe, 72); near(up.QD, 90); near(TRADES.shift.a - TRADES.shift.b * up.Pe, 48);
+  assert.deepEqual([cap.P0, cap.Q0, cap.QD, cap.QS, cap.short], [15, 75, 100, 60, 40]);
+  const right = rightOf('market');
+  assert.match(right['lesson-market-2'], /^70:/); assert.equal(right['lesson-market-4'], '14 € και 72 μονάδες'); assert.equal(right['lesson-market-5'], 'Πωλούνται 60, έλλειμμα 40');
+});
+
+test('gene: the peptides the class sees, and only one way to read the example', () => {
+  assert.deepEqual(PEPTIDES.map((s) => [s.acids, s.kind]), [[6, 'none'], [6, 'silent'], [6, 'missense'], [3, 'nonsense'], [6, 'outside']]);
+  assert.equal(PEPTIDES[0].names, 'Met – Glu – Leu – Trp – Lys – Gly'); assert.equal(PEPTIDES[2].names, 'Met – Val – Leu – Trp – Lys – Gly');
+  // Each trial changes the base its question names.
+  for (const r of GENES) { assert.match(r.gene, /^[ACGT]{12,30}$/); assert.deepEqual([...GENE].flatMap((b, i) => (b === r.gene[i] ? [] : [i + 1])), r.at ? [r.at] : []); if (r.at) assert.match(r.ask, new RegExp(`${r.at}η`)); }
+  assert.deepEqual([COUNT.before, COUNT.after, STOPPED.gene, STOPPED.changed].map((s) => [s.length, peptide(s).acids, express(s).stopped]), [[19, 4, true], [22, 5, true], [27, 8, true], [27, 4, true]]);
+  assert.equal(mutationKind(STOPPED.gene, STOPPED.changed), 'nonsense');
+  assert.deepEqual(readings(STRANDS.upper, STRANDS.lower), [false, false, false, true]);
+  assert.deepEqual([peptide(STRANDS.coding).names, peptide(STRANDS.coding).acids], ['Met – Pro – Phe – Glu – Val', 5]);
+  const right = rightOf('gene');
+  assert.equal(right['lesson-gene-1'], `5΄-${express('ATGCCAGAA').mrna.match(/.{3}/g)!.join(' ')}-3΄`); assert.equal(express(right['lesson-gene-4'].replace(/[^ACGT]/g, '')).mrna, 'AUGGGUCAC');
+  assert.match(right['lesson-gene-2'], /^4:/); assert.match(right['lesson-gene-5'], /^5:/); assert.match(right['lesson-gene-6'], /^4:/);
+});
+
+test('sorting: passes, comparisons and swaps are the experiment’s, the commands are run', () => {
+  assert.deepEqual(ARRAYS[0], [50, 90, 40, 41, 19]);
+  assert.deepEqual(ARRAYS.map((a) => { const s = bubble(a); return [s.compares, s.moves]; }), [[10, 8], [10, 0], [10, 10], [45, 20]]);
+  // Every pass puts the smallest of the rest in its place; the last one leaves the array in order.
+  for (const a of [...ARRAYS, PASS.before, PASS.after]) { const up = [...a].sort((x, y) => x - y); bubble(a).passes.forEach((p, i) => { assert.deepEqual(p.a.slice(0, i + 1), up.slice(0, i + 1)); assert.equal(p.compares, ((i + 1) * (2 * a.length - i - 2)) / 2); }); assert.deepEqual(bubble(a).passes.at(-1)!.a, up); }
+  const right = rightOf('sorting');
+  assert.equal(right['lesson-sorting-1'], bubble(PASS.before).passes[0].a.join(', ')); assert.equal(right['lesson-sorting-4'], bubble(PASS.after).passes[0].a.join(', '));
+  const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
+  assert.equal(parseInt(right['lesson-sorting-2'], 10), sortSteps(upTo(6), 'bubble').at(-1)!.compares);
+  assert.deepEqual([upTo(8), upTo(8).reverse()].map((a) => [bubble(a).compares, bubble(a).moves]), [[28, 0], [28, 28]]);
+  assert.deepEqual([SWAPS.before, SWAPS.after, SWAPS.right].map(swap), [['3', '3'], ['4', '4'], ['3', '8']]);
+  assert.deepEqual([1, 2, 3, 4].map((i) => ranked(i).map((x) => `${x.name} ${x.grade}`).join(' ')), ['Άννα 14 Νίκος 18 Ελένη 16 Πέτρος 19', 'Πέτρος 19 Άννα 14 Νίκος 18 Ελένη 16', 'Πέτρος 19 Νίκος 18 Άννα 14 Ελένη 16', 'Πέτρος 19 Νίκος 18 Ελένη 16 Άννα 14']);
+});
+
+test('the trials of the last three stay inside the sliders of their experiments', () => {
+  const inside = (x: number, [min, max, step]: number[]) => assert.ok(x >= min && x <= max && Math.abs((x - min) / step - Math.round((x - min) / step)) < 1e-6, `${x} in ${min}–${max}`);
+  for (const r of PRICES) for (const p of ECONOMICS.market.params) inside(r.v[p.id as keyof typeof r.v], [p.min, p.max, p.step!]);
+  for (const r of SORTS) { inside(r.v.n, [4, 16, 1]); inside(r.v.speed, [1, 20, 1]); inside(r.v.seed, [1, 997, 1]); }
 });

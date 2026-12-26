@@ -123,6 +123,9 @@ function rest({ q, b0, lines, put }: Page): void {
 function chain({ lines, put }: Page): void {
   for (const l of lines.slice(1)) for (const c of l.c) if (c.length === 1 && !/[<>≈≠±→]|LIM|∫|\[/.test(c[0]) && /(?:ημ|συν|εφ|σφ|sin|cos|tan)\s*\(?\s*-?\s*\(?\s*[\dπ]/u.test(c[0])) {
     const vs = c[0].split('=').map((z) => numberIn(z.trim())).filter(Number.isFinite);
+    // συν60 where the exercise speaks of 60°.
+    const by = c[0].replace(/(ημ|συν|εφ|σφ|sin|cos|tan)\s*\(?\s*(\d{2,3})\s*\)?(?![\d.π/])/gu, '$1($2*π/180)').split('=').map((z) => numberIn(z.trim())).filter(Number.isFinite);
+    if (by.length === vs.length && by.every((v) => close(v, by[0], 1e-6))) continue;
     if (vs.length > 1 && !/\d[.,]\d/.test(c[0]) && vs.some((v) => !close(v, vs[0], 1e-6))) put(l.i, ['Αυτοί οι αριθμοί δεν είναι ίσοι μεταξύ τους. Θυμηθείτε: $\\sin(-θ)=-\\sin θ$, $\\cos(-θ)=\\cos θ$, και $-\\cos θ=\\cos(π-θ)$.', 'These numbers are not equal to each other. Remember: $\\sin(-θ)=-\\sin θ$, $\\cos(-θ)=\\cos θ$, and $-\\cos θ=\\cos(π-θ)$.']);
   }
 }

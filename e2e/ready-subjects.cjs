@@ -22,6 +22,9 @@ const LESSONS = [
   { id: 'induction', later: true, subject: 'Φυσική', ref: '2404/5.2', runs: 5, title: 'Ηλεκτρομαγνητική επαγωγή και κανόνας του Lenz' },
   { id: 'integral', later: true, subject: 'Μαθηματικά', ref: '2433/3.7', runs: 5, title: 'Ορισμένο ολοκλήρωμα και εμβαδόν' },
   { id: 'titration', later: true, subject: 'Χημεία', ref: '5592/5.6', runs: 4, title: 'Ογκομέτρηση οξέος με βάση και δείκτες' },
+  { id: 'market', later: true, subject: 'Οικονομία', ref: '2392/5', runs: 4, title: 'Ισορροπία της αγοράς και επιβολή τιμών' },
+  { id: 'gene', later: true, subject: 'Βιολογία', ref: '2407/2', runs: 5, title: 'Από το γονίδιο στο πεπτίδιο και γονιδιακές μεταλλάξεις' },
+  { id: 'sorting', later: true, subject: 'Πληροφορική', ref: '2411/3.7', runs: 4, title: 'Ταξινόμηση ευθείας ανταλλαγής (φυσαλίδα)' },
 ];
 
 (async () => {

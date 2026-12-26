@@ -1,19 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, SkipBack, SkipForward } from 'lucide-react';
-import { searchSteps, sortSteps, type SortKind } from '@shared/lab/models';
+import { searchSteps, mixedNumbers, sortSteps, type SortKind } from '@shared/lab/models';
 import { t as tr, tn } from '../../i18n';
 import { C, Choice, LabButton, LabFrame, PlayBar, Read, Slider, Stage, useClock, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
-
-/** The same mixed-up numbers for everyone who sees this lesson. */
-function numbers(seed: number, n: number): number[] {
-  let s = seed * 7919 + 13;
-  return Array.from({ length: n }, () => {
-    s = (s * 1103515245 + 12345) % 2147483648;
-    return 5 + (Math.floor(s / 65536) % 95);
-  });
-}
 
 const Code: React.FC<{ lines: string[]; at: number }> = ({ lines, at }) => (
   <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 py-2 text-[12px] leading-6 text-slate-800">
@@ -32,7 +23,7 @@ const SORT_CODE: Record<SortKind, string[]> = {
 export const SortingLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { kind: 'bubble', n: 8, seed: 3, speed: 3, playing: false, t: 0 });
   const kind = v.kind as SortKind;
-  const steps = useMemo(() => sortSteps(numbers(v.seed, v.n), kind), [v.seed, v.n, kind]);
+  const steps = useMemo(() => sortSteps(mixedNumbers(v.seed, v.n), kind), [v.seed, v.n, kind]);
   const clock = useClock(v, set, { max: steps.length - 1, speed: v.speed });
   const i = Math.min(steps.length - 1, Math.floor(clock.t + 1e-6));
   const s = steps[i];
@@ -94,7 +85,7 @@ export const SortingLab: React.FC<LabProps> = (props) => {
 
 export const SearchLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { n: 15, seed: 5, key: 0, step: 0 });
-  const a = useMemo(() => [...new Set(numbers(v.seed, 60))].slice(0, v.n).sort((p, q) => p - q), [v.seed, v.n]);
+  const a = useMemo(() => [...new Set(mixedNumbers(v.seed, 60))].slice(0, v.n).sort((p, q) => p - q), [v.seed, v.n]);
   const key = v.key || a[Math.floor(a.length * 0.8)];
   const serial = useMemo(() => searchSteps(a, key, false), [a, key]);
   const binary = useMemo(() => searchSteps(a, key, true), [a, key]);

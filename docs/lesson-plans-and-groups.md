@@ -48,6 +48,9 @@ Written so far (nobody has taught with them yet):
 | Ηλεκτρομαγνητική επαγωγή και κανόνας του Lenz | Φυσική Γ΄ 5.2, 5.4 | induction and alternating voltage | the voltage follows how fast the flux changes, not the flux; the same change in half the time gives twice the voltage; the current opposes the change, not the field |
 | Ορισμένο ολοκλήρωμα και εμβαδόν | Μαθηματικά Γ΄ 3.7 | integral as an area | below the axis the integral is negative; where the sign changes, integral and area differ; the integral does not give the sign of f everywhere |
 | Ογκομέτρηση οξέος με βάση και δείκτες | Χημεία Γ΄ 5.6 | titration | the volume depends on the moles, not on how strong the acid is; the pH at the equivalence point is not always 7; the indicator must change on the steep part |
+| Ισορροπία της αγοράς και επιβολή τιμών | Οικονομία Γ΄ κεφ. 5 | market | more demand raises both price and quantity; under a price ceiling only what is offered is sold; a ceiling above the equilibrium, or a floor below it, changes nothing |
+| Από το γονίδιο στο πεπτίδιο και γονιδιακές μεταλλάξεις | Βιολογία Γ΄ κεφ. 2 (and 6) | dna | the mRNA looks like the coding strand; the start codon counts and the stop codon does not; one changed base may change nothing, one amino acid or the length |
+| Ταξινόμηση ευθείας ανταλλαγής (φυσαλίδα) | Πληροφορική Γ΄ 3.7 | sorting | one pass brings the smallest to the front; the comparisons depend only on N; a swap needs a third variable |
 
 The list in a classroom starts with the lessons of its own subject. The worked example of the chemistry lesson uses Kc (4.3) and is optional, for classes that have been taught it.
 

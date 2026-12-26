@@ -50,6 +50,15 @@ export function fresh<T>(work: () => T, ms = 4000, partly = false): T {
     return out;
   } finally { [atoms, until] = had; }
 }
+/**
+ * The same emptying, with no clock of its own. What one solution left in the table changed what was found in the
+ * next one, for as long as the page or the server stayed up.
+ */
+export function apart<T>(work: () => T): T {
+  const had = atoms;
+  atoms = new Map();
+  try { return work(); } finally { atoms = had; }
+}
 /** The time for this exercise is over: nothing more can be worked out. */
 export const late = () => Date.now() > until;
 export const atomOf = (id: string): Atom => atoms.get(id)!;
