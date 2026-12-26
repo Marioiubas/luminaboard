@@ -13,14 +13,14 @@ type Lang = 'el' | 'en';
 export interface Read { any: Claim[]; dropped: Claim[] }
 export interface Tools { read: (s: string) => Read | null; tidy: (s: string) => string; lang: Lang }
 
-const DOUBT = /^(?:Χάθηκε λύση: η προηγ|A solution was lost|Τα δύο μέλη δεν είναι ίσα|The two sides are not equal|Αυτή η γραμμή δεν είναι ίση με την προηγ|This line is not equal to the|Η παράγωγος δεν είναι αυτή|That is not the derivative|Αυτός ο τύπος δεν προκύπτει|This formula does not follow|Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
+const DOUBT = /^(?:Κάποια από αυτές τις τιμές δεν επαληθεύει|Some of these values do not satisfy|Απορρίφθηκε μια τιμή|A value was rejected|Η τιμή .{1,40} δεν επαληθεύει την αρχική|The value .{1,40} does not satisfy|Για εμβαδόν ολοκληρώνουμε το|For an area we integrate|Δεν έχει τις ίδιες λύσεις με την αρχική|It does not have the same solutions|Λείπει μια λύση της εξ|A solution of the equation is missing|Λείπουν οι περιορισμοί|Αυτός ο τύπος δεν είναι ίσος με τον προηγ|This formula is not equal to|Αυτή η μορφή της παραγώγου δεν|Η παράγωγος δεν βγαίνει έτσι|Χάθηκε λύση: η προηγ|A solution was lost|Τα δύο μέλη δεν είναι ίσα|The two sides are not equal|Αυτή η γραμμή δεν είναι ίση με την προηγ|This line is not equal to the|Η παράγωγος δεν είναι αυτή|That is not the derivative|Αυτός ο τύπος δεν προκύπτει|This formula does not follow|Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
 const FUNCTIONS = /^(?:arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim|pi)$/iu;
 const NAMES = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim/giu;
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b));
 const parse = (s: string): Node | null => attempt(() => parseMath(s));
 const NOWHERE: Where = { at: () => false, edges: [], wavy: false };
 /** «x > 0 και 1 − ln x ≥ 0», «ln x = 2, x > 0». */
-const BOTH = /\s+(?:και|and)\s+|,\s*(?=x\s*[<>≠])/iu;
+const BOTH = /\s+(?:και|κι|and)\s+|,\s*(?=x\s*[<>≠])/iu;
 /** «…, αφού η ln είναι 1-1»: the reason, after what it is the reason of. */
 const WHY = /(?<=\S)\s*,?\s(?:αφού|αφου|επειδή|επειδη|γιατί|γιατι|διότι|διοτι|since|because)(?!\p{L}).*$/iu;
 const COND = /^\s*(?:αν|για|όταν|οταν|αφού|αφου|επειδή|επειδη|if|for|when|since)\s+(?:το\s+)?([^:,]*?[<>=≤≥][^:,]*?)\s*(?::|,|\s(?:είναι|έχουμε|τότε|ισχύει)\s)\s*(?=\S)/iu;
@@ -48,6 +48,20 @@ export function alike(ns: Node[], only: (p: Record<string, number>) => boolean =
   return seen >= 5;
 }
 
+/** The one letter that `now` no longer has stands for a number: 2x − 2α is 2x − 6 for α = 3. */
+function found(was: Node, now: Node): boolean {
+  const [a, b] = [variablesIn(was), variablesIn(now)], gone = [...a].filter((v) => !b.has(v));
+  if (gone.length !== 1 || [...b].some((v) => !a.has(v)) || !b.size) return false;
+  const v = gone[0], pts = [0.7, 1.9, 2.6].map((z, j) => Object.fromEntries([...b].map((q, k) => [q, z + k * 0.83 + j * 0.11]))), h = (p: Record<string, number>, z: number) => at(was, { ...p, [v]: z }) - at(now, p);
+  // It has to be in there in the first power: then one point gives the number, and the others confirm it.
+  const [p] = pts, [h0, h1] = [h(p, 0), h(p, 1)], z = h0 / (h0 - h1);
+  return Number.isFinite(z) && pts.every((q) => near(h(q, z), 0) || Math.abs(h(q, z)) < 1e-7);
+}
+/** A solution pasted without its exercise: no question, and no sentence to begin with. What the exercise says is then unknown. */
+export const bare = (rows: string[]): boolean => !rows.slice(0, 3).some((r) => /[;?]\s*$|(?<!\p{L})(?:να\s+\p{L}{3,}|βρείτε|βρειτε|υπολογίστε|λύστε|find|solve|show that)(?!\p{L})/iu.test(r)) && ((rows[0] ?? '').replace(/\\[a-z]+/gi, ' ').match(/(?<!\p{L})\p{L}{4,}/gu) ?? []).length < 4;
+/** An answer, and not something still to be solved: «1 ≤ x ≤ 4», «x = 3 ή x = −2», «κ < 5». */
+const ANSWER = /^\s*(?:(?:άρα|αρα|δηλ\p{L}*\.?|οπότε|οποτε|με|για|πεδίο ορισμού:?|πεδιο ορισμου:?|πρέπει|πρεπει|ορίζεται(?:\s+για)?|so|hence)\s+)*(?:(?:-?[\d.,/√π]+\s*<=?\s*)?[xωtyκλαβμ]\s*(?:[<>]=?|=|≠)\s*-?\s*[\d.,/√()π]+\s*(?:,|ή|η|και|or|and)?\s*)+[.,;]?\s*(?:\([^()]*\)|,?\s*δεκτ\p{L}*)?\.?\s*$/iu;
+
 /** What the exercise asks the limit of, and where. */
 export function limitAsked(texts: string[]): number | null {
   for (const t of texts) {
@@ -72,7 +86,7 @@ export const plainly = (t: string): string => t.replace(/log\s*([₂-₉])/g, (_
 export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang }: Tools): StepCheck {
   if (check.first === null) return check;
   const tidy = (s: string) => tidied(plainly(s));
-  const given = text.split('\n').map(tidy);
+  const given = text.split('\n').map((t) => tidy(t).replace(/(?<!\\eta\s?)\\(?:lambda|kappa|mu|alpha|beta|omega)(?![a-z])/g, (m) => ({ l: 'λ', k: 'κ', m: 'μ', a: 'α', b: 'β', o: 'ω' })[m[1]]!));
   /** Where a condition holds; every part of «x > 0 και x ≠ 1» that can be read. */
   const holdsAt = (t: string): Where[] => t.split(/\s+(?:και|and)\s+|,\s+|&/iu).flatMap((s) => { const r = read(s), w = r?.any.length ? attempt(() => whereOf(r.any, 'x')) : null; return w ? [w] : []; });
   const setOf = (t0: string): Where | null => {
@@ -90,8 +104,45 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
 
   /** The numbers of «οι ρίζες είναι 1 και 4». */
   const numbers = (t: string): number[] => (t.match(/(?<![\p{L}\d_^])-?\s*\d+(?:[.,/]\d+)?(?![\p{L}\d(^])/gu) ?? []).flatMap((s) => { const n = parse(s); return n ? [at(n, {})] : []; });
+  const alone = bare(given);
+  /** f'(x), E(x), υ(x) in the place of its formula, the last one written above. */
+  const filled = (t: string, i: number): string => t.replace(/(?<!\p{L})(\p{L})\s*(['’′΄´]{0,3})\s*\(\s*x\s*\)/gu, (m, f: string, d: string) => {
+    for (let k = i; k--;) {
+      const own = new RegExp(`(?<![\\p{L}(])${f}\\s*(['’′΄´]{0,3})\\s*\\(\\s*x\\s*\\)\\s*=([^<>⇔:;]+)`, 'u').exec(tidy(check.lines[k].text));
+      if (!own || own[1].length !== d.length) continue;
+      const e = own[2].split('=').pop()!.replace(/,.*$/u, '').trim(), n = parse(e);
+      if (n && [...variablesIn(n)].every((v) => v === 'x')) return `(${e})`;
+    }
+    return m;
+  });
+  /** «Α ⇔ Β ⇔ x = 2», where every step has the same solutions, in the one letter it is about. */
+  const holds = (t: string, i: number): boolean => {
+    const ps = t.replace(/^[^⇔]*(?<![\p{L}\\])\p{L}{4,}[^=<>⇔]*(?:[=<>]+\s*-?\d+)?\s*,\s*(?=(?:άρα|αρα|οπότε|οποτε)\s)/iu, '').split(/⇔|,?\s*(?<!\p{L})(?:άρα|αρα|οπότε|οποτε|δηλαδή|δηλαδη|δηλ\.)(?!\p{L})/u).map((s) => s.replace(/^.*:\s*/u, '').replace(/[.;]\s*.*$/u, '').replace(/,\s*(?:που|το οποίο|η οποία|ο οποίος|which)(?!\p{L}).*$/iu, '').replace(/,?\s*(?:δεκτ|απορρ)\p{L}*.*$/iu, '').trim()).filter((s) => /[=<>≠]/.test(s) && !/^\s*[\p{Lu}Δ]\s*(?:[<>]=?|=|≠)\s*0\s*$/u.test(s)).map((s) => filled(s, i));
+    // What is said after the answer («άρα πρέπει λ ≠ 2») is not a step of the same chain.
+    const done = ps.findIndex((s, k) => k > 0 && ANSWER.test(s));
+    if (done > 0) ps.length = done + 1;
+    if (ps.length < 2 || ANSWER.test(ps[0])) return false;
+    const rs = ps.map((s) => read(s)?.any ?? []), ls = [...new Set(rs.flat().flatMap((c) => c.sides).flatMap((s) => { const n = parse(s); return n ? [...variablesIn(n)] : ['?', '!']; }))];
+    if (ls.length !== 1 || !rs.every((r) => r.length)) return false;
+    const ws = rs.map((r) => attempt(() => whereOf(r, ls[0])));
+    return ws.every(Boolean) && ws.every((w) => same(w!, ws[0]!)) && differ(ws[0]!, NOWHERE).lost !== null;
+  };
+  /** «V'(4) = π(80 − 48) = 32π και V'(8) = −32π»: numbers only, and each of them comes out. */
+  const values = (t: string): boolean => {
+    const ps = t.replace(/\\pi(?![a-z])/g, 'π').replace(WHY, '').split(/\s+(?:και|κι|and)\s+|,\s+|;\s*|(?<!\p{L})(?:άρα|αρα|οπότε|οποτε)(?!\p{L})/iu).map((z) => z.trim().replace(/[.;]$/, '').replace(/(?<=[\d)π])\s+[a-zA-Zμ][a-zA-Zμ²³/·^\d]*$/u, '')).filter(Boolean);
+    let n = 0;
+    return ps.length > 1 && ps.every((z) => {
+      const own = /^(?:\p{L}{2,}\s+)*(\p{L})\s*(['’′΄´]*)\s*\(\s*([^()=]+)\s*\)\s*=(.+)$/u.exec(z);
+      if (!own) return false;
+      const rest = own[4].split('='), vs = rest.map((q) => parse(q.trim()));
+      if (/^\s*[xt]\s*$/.test(own[3]) || rest.length === 1 && /^\s*\p{L}\s*\(/u.test(rest[0])) return true;
+      const ks = vs.map((q) => (q && !variablesIn(q).size ? at(q, {}) : NaN));
+      n++;
+      return ks.every((v) => Number.isFinite(v) && Math.abs(v - ks[0]) < 6e-3 * Math.max(1, Math.abs(v)));
+    }) && n > 0;
+  };
   /** Right, or new; null when nothing speaks for the line. */
-  const speaks = (i: number): 'ok' | 'new' | 'kept' | null => {
+  const speaks = (i: number): 'ok' | 'new' | 'kept' | 'positive' | null => {
     const l = check.lines[i], t = tidy(l.text), above = check.lines.slice(0, i), start = COND.exec(tidy(given[l.line - 1] ?? ''));
     const here = COND.exec(t) ?? start, conds = here ? holdsAt(here[1].replace(/\([^()]*\p{L}{3,}[^()]*\)/gu, '')) : [], body = t.replace(COND, '').trim();
     const pieces = body.split('⇔').map((s) => s.trim()).filter(Boolean);
@@ -103,11 +154,138 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
     }
     if (/^(?:Οι πράξεις|The sums)/.test(l.say ?? '')) {
       const line = given[l.line - 1] ?? '';
+      // π(x) = αx³ − x² − x − 1: here π is a polynomial, and π(1) its value.
+      if (/(?:π|\\pi)\s*\(\s*-?[\d./]+\s*\)/u.test(line) && /(?:π|\\pi)\s*\(\s*x\s*\)\s*=/u.test(given.slice(0, l.line).join('\n'))) return 'new';
       // [x² + 3x]₀^α: from 0 to a letter.
       if (/\]\s*_?\{?\s*[-\d.,]+\s*\}?\s*\^\s*\{?\s*\p{L}/u.test(line) || /\]\s*_\{?\s*\p{L}/u.test(line)) return 'new';
+      // «ημ(π/2) = 1, συν(π/2) = 0 οπότε υ = −5π/2», «u = (1 + 5)/2 = 3 ή u = (1 − 5)/2 = −2»: several sums on one line.
+      const sums = line.replace(/^[^:]*:\s*/u, (m) => (/\p{L}{3,}|\p{L}\s*=/u.test(m) ? '' : m)).split(/,\s+|\s+(?:ή|η|και|or|and|οπότε|οποτε|άρα|αρα|δηλαδή|so)\s+|;\s*/iu).map((z) => z.trim().replace(/[.;]$/, '')).filter(Boolean);
+      const nums_ = sums.map((z) => z.split('=').filter((q, k) => k || !/^\s*[\p{L}\\]+\d?\s*$/u.test(q)).map((q) => { const n = parse(q.replace(/(?<=[\d)π}])\s+[a-zA-Zμ][a-zA-Zμ²³/·^\d]*\s*$/u, '')); return n && !variablesIn(n).size ? at(n, {}) : NaN; }));
+      if (sums.length > 1 && nums_.some((v) => v.length > 1) && nums_.every((v) => v.length && v.every((q) => Number.isFinite(q) && Math.abs(q - v[0]) < 1e-7 * Math.max(1, Math.abs(q))))) return 'ok';
       // √1 = 1 > 1/2: every sign in it holds.
       const cs = body.split('⇔').flatMap((s) => read(s.replace(/^[^:=<>]*=[^:=<>]*:/u, ''))?.any ?? []);
       return cs.length && cs.every((c) => c.sides.slice(1).every((s, k) => { const [p, q] = [c.sides[k], s].map((z) => { const n = parse(z); return n && !variablesIn(n).size ? at(n, {}) : NaN; }), r = c.rels[k]; return r === '=' ? near(p, q) : r === '<' ? p < q : r === '>' ? p > q : r === '<=' ? p <= q : p >= q; })) ? 'ok' : null;
+    }
+    const say = l.say ?? '', full_ = given[l.line - 1] ?? '', guessed = !l.slip || /^(?:Όλα τα άλλα συμφωνούν|Everything else agrees)/.test(l.slip), kind = /ίδιες λύσεις|same solutions|^Αυτή η γραμμή δεν (?:προκύπτει|είναι ίση)|^This line (?:does not follow|is not equal)|^Χάθηκε λύση|^A solution was lost/.test(say);
+    // The value that does not fit is turned away further down: «το 2 απορρίπτεται, γιατί 2 < 5».
+    if (/^(?:Η τιμή|The value)/.test(say)) {
+      const v = /x=\s*([-−]?[\d.,{}/]+)/.exec(say)?.[1].replace(/\{,\}/g, ',').replace('−', '-');
+      const from = Number(/(?:Μπήκε στη γραμμή|came in at line|line)\s+(\d+)/.exec(say)?.[1] ?? l.line);
+      return v && given.slice(Math.min(from, l.line) - 1).some((z) => /απορρ[ίι]πτ|δεν\s+(?:είναι|ειναι)\s+δεκτ|μη\s+δεκτ|(?<!\p{L})όχι\s+δεκτ|reject/iu.test(z) && new RegExp(`(?<![\\d.,/])${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d.,/]*\\d)`, 'u').test(z.replace(/−/g, '-'))) ? 'ok' : null;
+    }
+    // «x = 3 ή x = −1», and further down «το −1 απορρίπτεται».
+    if (/^(?:Κάποια από αυτές|Some of these)/.test(say)) {
+      const out = given.slice(l.line).filter((z) => /απορρ[ίι]πτ|reject|(?<!\p{L})(?:δεν|μη|όχι|οχι)\s+(?:είναι\s+|ειναι\s+)?δεκτ/iu.test(z)).flatMap((z) => numbers(z.replace(/−/g, '-').replace(/\([^()]*\)|(?<!\p{L})(?:γιατί|γιατι|διότι|διοτι|επειδή|επειδη|αφού|αφου|because|since)(?!\p{L}).*$/giu, ' '))), last = setOf(body), eq = setOf(given[0].replace(/^.*(?:εξίσωση|εξισωση|equation|λύσετε την|λυθεί η|λυστε την|λύστε την|λύστε τη|λυστε τη)\s*:?\s*/iu, ''));
+      const bad = last && eq ? last.edges.filter((x) => last.at(x) && !eq.at(x)) : [];
+      return bad.length && bad.every((x) => out.some((z) => near(z, x))) ? 'ok' : null;
+    }
+    // «g(x) = … = x + 3 → 6», where x goes to the 3 of the exercise.
+    if (/δεν είναι ίση με την προηγούμενη|is not equal to the one before/.test(say) && /^\s*[-−]?\s*[\d.,/]+\s*\.?\s*$/.test(l.text)) {
+      const m = /=\s*([^=<>⇔→]*x[^=<>⇔→]*?)\s*(?:⇔|→)\s*([-−]?\s*[\d.,/]*\d)\s*\.?\s*$/u.exec(full_), to = /(?:→|lim[^\d]*?|x_?0\s*=)\s*(-?[\d.,/]*\d)/u.exec(given[0].replace(/−/g, '-')), n = m ? parse(m[1]) : null, is = m ? parse(m[2]) : null, x = to ? parse(to[1]) : null;
+      return n && is && x && near(at(n, { x: at(x, {}) }), at(is, {})) ? 'ok' : null;
+    }
+    // ΜΑ = 2ΜΒ ⇔ ΜΑ² = 4ΜΒ²: two letters are one length.
+    if (/^(?:Αυτός ο τύπος δεν προκύπτει|This formula does not follow)/.test(say)) {
+      const sq = /^\s*(\d*)\s*(\p{Lu}{2})\s*(?:²|\^\s*2)\s*=\s*(\d*)\s*(\p{Lu}{2})\s*(?:²|\^\s*2)\s*$/u.exec(l.text), was = above.map((z) => /^\s*(\d*)\s*(\p{Lu}{2})\s*=\s*(\d*)\s*(\p{Lu}{2})\s*$/u.exec(z.text)).filter(Boolean).pop();
+      if (sq && was && sq[2] === was[2] && sq[4] === was[4]) { const [a, b, c, d] = [sq[1], sq[3], was[1], was[3]].map((z) => Number(z || 1)); if (near(a / b, (c / d) ** 2)) return 'ok'; }
+    }
+    // «Η x = −1 απορρίπτεται, γιατί δεν ικανοποιεί τη x ≥ 1», with that condition further up.
+    if (/^(?:Απορρίφθηκε|A value was rejected)/.test(say)) {
+      const said = full_.replace(/−/g, '-'), v = /(?<!\p{L})x\s*=\s*(-?[\d.,/]*\d)/u.exec(said)?.[1], x = v ? at(parse(v)!, {}) : NaN, c = /(?<!\p{L})x\s*([<>]=?)\s*(-?[\d.,/]*\d)(?![\d\p{L}(^*/])/gu;
+      const why = [...said.matchAll(c)].map((m) => m[0].replace(/\s/g, '')), before = given.slice(0, l.line - 1).flatMap((z) => [...z.replace(/−/g, '-').matchAll(c)].map((m) => m[0].replace(/\s/g, '')));
+      return Number.isFinite(x) && why.some((z) => before.includes(z) && setOf(z)?.at(x) === false) ? 'ok' : null;
+    }
+    // «Στο (0, 6) είναι 12 − 2x > 0, άρα V'(x) = 0 μόνο για x = 2»: the zero itself comes out.
+    const zero = /(?<!\p{L})(\p{L}\s*['’′΄´]+\s*\(\s*x\s*\))\s*=\s*0\s+(?:μόνο\s+|μονο\s+|ακριβώς\s+)?(?:για|όταν|οταν|στο|for|at)\s+x\s*=\s*(-?[\d.,/]*\d)/u.exec(full_.replace(/−/g, '-'));
+    if (zero && /δεν είναι ίση|δεν προκύπτει|is not equal|does not follow/.test(say)) { const f = filled(zero[1], i), n = f === zero[1] ? null : parse(f), x = parse(zero[2]); if (n && x && near(at(n, { x: at(x, {}) }), 0)) return 'ok'; }
+    // «Οι τιμές x = 2κπ + π απορρίπτονται»: they are not the solutions, and the line says so.
+    if (kind && /απορρ[ίι]πτ|reject/iu.test(full_) && /[κkνn]\s*π|π\s*[κkνn]/u.test(full_)) {
+      const w = setOf(full_.replace(/\s*(?:απορρ|reject).*$/iu, '').replace(/^.*?(?=x\s*=)/u, '').replace(/\s+(?:και|and)\s+/gu, ' ή ')), eq = setOf(given[0]);
+      if (w && eq && w.edges.filter((e) => w.at(e)).length > 1 && w.edges.every((e) => !w.at(e) || !eq.at(e))) return 'ok';
+    }
+    // «Αν x > 0, αυτό σημαίνει 1 < x < 2, ενώ αν x < 0, σημαίνει −2 < x < −1»: the cases of one line, together.
+    const cases = full_.replace(/−/g, '-').split(/(?<!\p{L})(?:αν|για|όταν|οταν|if|for)\s+(?=(?:[-\d.,/]+\s*<=?\s*)?x\s*[<>])/iu).slice(1);
+    if (kind && cases.length > 1) {
+      const ws = cases.map((z) => {
+        const m = /^((?:[-\d.,/]+\s*<=?\s*)?x\s*[<>]=?\s*-?[\d.,/]*\d)\s*[,:]?\s*(.*)$/su.exec(z), on = m ? setOf(m[1]) : null, last = m ? m[2].split(/⇔|(?<!\p{L})(?:άρα|αρα|οπότε|δηλαδή)(?!\p{L})/u).pop()!.replace(/,?\s*(?:ενώ|ενω|και|while|and)?\s*[.;,]?\s*$/u, '') : '';
+        const w = on ? comesTo(last.replace(/^.*\p{L}{3,}\s+(?=[-\dx])/u, '')) : null;
+        return on && w ? kept(w, [on]) : null;
+      });
+      if (ws.every(Boolean)) {
+        const all: Where = { at: (x) => ws.some((w) => w!.at(x)), edges: ws.flatMap((w) => w!.edges), wavy: false };
+        if (above.some((z) => { const w = comesTo(tidy(z.text)); return w && same(w, all); })) return 'ok';
+      }
+    }
+    // P(x) = (x − 1)(x² − x − 6), then «x² − x − 6 = 0 ⇔ …» alone, and all the roots in the answer.
+    if (/^(?:Χάθηκε λύση|A solution was lost)/.test(say) && l.text.split('=').length === 2 && !/(?<!\p{L})(?:ή|or)(?!\p{L})/u.test(l.text)) {
+      const mine = setOf(l.text), left = l.text.split('=')[0].replace(/\s/g, ''), eq = setOf(given[0].replace(/^.*?(?:(?:εξίσωση|εξισωση|equation|λυθεί|λυθει|λύστε|λυστε|λύσετε|λυσετε)\s*(?:η|την?|το)?\s*:?\s*)/iu, ''));
+      if (mine && eq && given.slice(0, l.line - 1).some((z) => new RegExp(`\\)\\*?\\(${left.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)|\\(${left.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\*?\\(`).test(z.replace(/\s/g, ''))) && mine.edges.every((x) => !mine.at(x) || eq.at(x))) {
+        const lost = eq.edges.filter((x) => eq.at(x) && !mine.at(x)), after = given.slice(l.line).flatMap((z) => numbers(z.replace(/−/g, '-')));
+        if (lost.length && lost.every((x) => after.some((z) => near(z, x)))) return 'new';
+      }
+    }
+    if (kind && guessed) {
+      // «Για 0 ≤ x < 1: 2x − 1 = 0 ⇔ …» and then «Για 1 ≤ x ≤ 2: x + 3 = 0 ⇔ …»: each piece has an equation of its own.
+      if (COND.test(full_) && above.some((z) => COND.test(given[z.line - 1] ?? '')) && holds(full_.replace(COND, ''), i)) return 'new';
+      // «1 ≤ x ≤ 4», and under it a second inequality with its own solution.
+      const ends_ = given.slice(Math.max(0, l.line - 4), l.line - 1).map((z) => z.split(/⇔|:/).pop()!.replace(/^.*?(?:\)|(?<!\p{L})(?:άρα|αρα|δηλαδή|δηλαδη|οπότε|οποτε))\s*(?=[-\dxωtκλ])/u, ''));
+      if (above.length && ends_.some((z) => ANSWER.test(z)) && holds(full_, i)) return 'new';
+      // «Κοινές λύσεις: 2 < x ≤ 4», of the two above it.
+      if (/κοιν|συναλήθ|συναληθ|ταυτόχρ|συγχρόνως|common|both/iu.test(full_)) {
+        const mine = comesTo(full_.replace(/^.*(?:κοιν|συναλ|ταυτ|συγχρ|common|both)\p{L}*(?:\s+\p{L}+)*\s*:?\s*/iu, '')), two = ends_.map((z) => (ANSWER.test(z) ? setOf(z.replace(/^\s*(?:άρα|αρα|δηλαδή)\s*/iu, '')) : null)).filter((z): z is Where => Boolean(z)).slice(-2);
+        if (mine && two.length === 2 && same(mine, kept(two[0], [two[1]]))) return 'ok';
+      }
+      // 2x = κ + x and then x = κ: the same equation, a number of times over.
+      const eq = (t: string) => { const c = read(t)?.any ?? []; const q = c.length === 1 && c[0].sides.length === 2 && c[0].rels[0] === '=' ? c[0].sides.map(parse) : []; return q[0] && q[1] ? { p: q[0], q: q[1], v: variablesIn(q[1], variablesIn(q[0])) } : null; };
+      const [e1, e2] = [above.length ? eq(tidy(above[i - 1].text)) : null, eq(body)];
+      if (e1 && e2 && e1.v.size > 1 && e1.v.size === e2.v.size && [...e1.v].every((v) => e2.v.has(v))) {
+        const k = Array.from({ length: 8 }, (_x, j) => { const p = Object.fromEntries([...e1.v].map((q, m) => [q, 0.37 + j * 0.91 + m * 1.3 * (j % 2 ? 1 : -1)])); return (at(e1.p, p) - at(e1.q, p)) / (at(e2.p, p) - at(e2.q, p)); });
+        if (k.every((z) => Number.isFinite(z) && Math.abs(z) > 1e-9 && near(z, k[0]))) return 'ok';
+      }
+      // «E'(x) = 0 ⇔ x = 5», with the E'(x) of a line above.
+      if (/['’′΄´]\s*\(\s*x\s*\)/u.test(full_) && holds(full_, i)) return 'ok';
+      if (values(full_)) return 'new';
+      if (/(?<!\p{L})(?:υπάρχει|υπαρχει|there is|Bolzano)(?!\p{L})/iu.test(full_)) return 'new';
+      // u = lnx: «x = 1 → u = 0, x = e → u = 1».
+      const ends = [...full_.matchAll(/(?<!\p{L})x\s*=\s*([^,;:⇔=→]+?)\s*(?:⇔|→|:|,?\s*(?:τότε|τοτε|άρα|είναι|έχουμε))\s*(?:το\s+)?([uωyt])\s*=\s*([^,;:⇔→]+?)(?=\s*(?:$|[,;.]|και\s))/gu)];
+      const by = ends.length ? given.slice(0, l.line).map((z) => new RegExp(`(?<!\\p{L})${ends[0][2]}\\s*=\\s*([^,;=]*x[^,;=]*)`, 'u').exec(z)?.[1]).filter(Boolean).pop() : undefined, g = by ? parse(by.replace(/\s*(?:άρα|αρα|οπότε|τότε).*$/u, '')) : null;
+      if (g && ends.every((e) => { const [a, b] = [parse(e[1]), parse(e[3].split('=').pop()!)]; return a && b && near(at(g, { x: at(a, {}) }), at(b, {})); })) return 'ok';
+    }
+    // Only the exercise could say that nothing else is meant: t ≥ 0, x in [0, 2π], x > 0.
+    if (/^(?:Χάθηκε λύση|Λείπει μια λύση|A solution)/.test(say) || kind && /ίδιες|same sol/.test(say)) {
+      const t0 = text.split('\n')[l.line - 1] ?? '';
+      if (alone && /(?<!\p{L})t(?!\p{L})/u.test(t0) && !/(?<!\p{L})x(?!\p{L}|\s*['’′΄(])/u.test(t0)) {
+        const [a, b] = [i ? above[i - 1].text : '', l.text].map((z) => comesTo(tidy(z).replace(/(?<![^\P{L}π])t(?!\p{L}|\s*['’′΄(])/gu, 'x')));
+        if (/^(?:Χάθηκε|Λείπει|A sol)/.test(say) || a && b && differ(a, b).extra === null) return 'kept';
+      }
+      const was = above.length ? comesTo(tidy(above[i - 1].text)) : null, now = comesTo(body);
+      if (alone && guessed && was?.wavy && now && !now.wavy && differ(was, now).extra === null) {
+        const mine = now.edges.filter((e) => now.at(e)), all = was.edges.filter((e) => was.at(e));
+        if (mine.length > 1 && all.every((e) => e < Math.min(...mine) - 1e-6 || e > Math.max(...mine) + 1e-6 || mine.some((m) => Math.abs(m - e) < 1e-6))) return 'kept';
+      }
+    }
+    // ∫ f = −2, and then E = |−2| or 2 − (−2): the integral itself is right.
+    if (/^(?:Για εμβαδόν|For an area)/.test(say)) {
+      const own = /(?:=|είναι|is)\s*([-−]?[^=]*)$/u.exec(full_.replace(/[.;]\s*$/, '')), n = own ? parse(own[1].trim()) : null, neg = Boolean(n) && !variablesIn(n!).size && at(n!, {}) < 0;
+      return !/^\s*(?:[Άα]ρα\s+)?[ΕE]\s*(?:\([^()]*\))?\s*=/u.test(full_) && neg && given.slice(l.line).some((z) => { const e = /(?<!\p{L})[ΕE]\d?\s*(?:\([^()]*\))?\s*=(.*)$/u.exec(z), v = e ? parse(e[1].split(/[=≈]/).pop()!.replace(/\s*(?:τ\.\s*μ\.?|τμ|cm²|m²).*$/u, '').replace(/[.;]\s*$/, '').trim()) : null; return Boolean(v) && !variablesIn(v!).size && at(v!, {}) > 0; }) ? 'ok' : null;
+    }
+    // «Αν υ < 30 τότε K'(υ) < 0, αν υ > 30 τότε K'(υ) > 0», of a speed: nobody means −40.
+    if (/^(?:Το πρόσημο|The sign)/.test(say)) {
+      const raw_ = text.split('\n'), here_ = raw_[l.line - 1] ?? '', cs = [...here_.matchAll(/(?<![<>≤≥\d]\s*)(?<!\p{L})(\p{L})\s*([<>])\s*(\d+(?:[.,/]\d+)?)[^<>=;]*?(\p{L})\s*(['’′΄´]+)\s*\(\s*\1\s*\)\s*([<>])\s*0/gu)], v = cs[0]?.[1];
+            const all_ = Boolean(v) && cs.length === (here_.match(/['’′΄´]\s*\(/gu) ?? []).length, stated = all_ && raw_.slice(0, l.line).some((z) => new RegExp(`(?<!\\p{L})${v}\\s*>\\s*0(?![.,\\d])|(?<!\\p{L}|\\d)0\\s*<\\s*${v}(?!\\p{L})`, 'u').test(z));
+      const right = all_ && (stated || v !== 'x') && cs.every((c) => {
+        const f = raw_.slice(0, l.line - 1).map((z) => new RegExp(`(?<!\\p{L})${c[4]}\\s*['’′΄´]{${c[5].length}}\\s*\\(\\s*${v}\\s*\\)\\s*=([^<>⇔⇒]+)`, 'u').exec(z)?.[1]).filter((z) => z?.includes(v)).pop(), n = f ? parse(tidy(f).split('=').pop()!.replace(/[.,;]$/, '').trim()) : null, a = parse(c[3]);
+        if (!n || !a || [...variablesIn(n)].some((q) => q !== v)) return false;
+        const e = at(a, {});
+        return [0.02, 0.2, 0.5, 0.8, 0.98].every((k) => { const y = at(n, { [v]: c[2] === '<' ? e * k : e / k }); return c[6] === '<' ? y < 0 : y > 0; });
+      });
+      if (right) return stated ? 'ok' : 'positive';
+    }
+    if (/^Λείπουν οι περιορισμοί/.test(say)) return alone && /^\s*(?:πρέπει|πρεπει|ορίζεται|οριζεται|περιορισμ)/iu.test(given[0]) ? 'new' : null;
+    // f'(x) = 2x − 2α and then f'(x) = 2x − 6: α was found somewhere we cannot see.
+    if (/^(?:Αυτός ο τύπος δεν είναι ίσος|This formula is not equal|Αυτή η μορφή της παραγώγου|Η παράγωγος δεν βγαίνει έτσι)/.test(say)) {
+      const mine = parse(body.split('=').pop()!.replace(/[.,;]$/, '').trim()), head = body.split('=')[0].replace(/^.*(?<!\p{L})(?:άρα|αρα|οπότε|είναι|so)\s+/iu, '').replace(/\s/g, ''), old = above.map((z) => tidy(z.text)).filter((z) => z.replace(/\s/g, '').includes(`${head}=`)).flatMap((z) => { const n = parse(z.split('=').pop()!.replace(/[.,;]$/, '').trim()); return n ? [n] : []; }).pop();
+      return mine && old && found(old, mine) ? 'new' : null;
     }
     // «για x = 0: 1 + (y − 3)² = 13»: a number put into an equation written above.
     const put = /(?<!\p{L})(\p{L})\s*=\s*(-?[\d.,/]+)\s*:\s*(.+)$/u.exec(given[l.line - 1] ?? '');
@@ -209,9 +387,9 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
     // h(u) = √u: a derivative written with u inside it.
     if (/^(?:Η παράγωγος δεν|That is not the derivative)/.test(l.say ?? '')) return /(?<!\p{L})([uω])\s*['’′]/u.test(given[l.line - 1] ?? '') && /(?<!\p{L})[uω]\s*=[^=]*x/u.test(given.slice(0, l.line).join('\n')) ? 'new' : null;
     // «x³ = 1 ⇔ x = 1 και x³ = 8 ⇔ x = 2»: two cases, each worked out on its own.
-    const apart = (given[l.line - 1] ?? '').replace(/^\s*(?:[Άα]ρα|[Οο]π[όο]τε)\s+/u, '').split(/\s+(?:και|and)\s+|,\s+/iu);
+    const apart = (given[l.line - 1] ?? '').replace(/^\s*(?:[Άα]ρα|[Οο]π[όο]τε)\s+/u, '').replace(/,\s+[^=<>]*$/u, '').split(/\s+(?:και|and)\s+|,\s+/iu);
     if (apart.length > 1 && apart.every((z) => z.includes('⇔'))) {
-      const each = apart.map((z) => z.split('⇔').map((s) => setOf(s.trim())));
+      const each = apart.map((z) => z.split('⇔').map((s) => { const c = read(s.trim())?.any ?? [], ls = [...new Set(c.flatMap((q) => q.sides).flatMap((q) => { const n = parse(q); return n ? [...variablesIn(n)] : []; }))]; return c.length && ls.length === 1 ? attempt(() => whereOf(c, ls[0])) : null; }));
       if (each.every((ws) => ws.every(Boolean) && ws.every((w) => same(w!, ws[0]!)))) return 'new';
     }
     // «λ = 6 ή λ = −2», and then x = −λ/2: a letter that nothing since the start speaks of.
@@ -228,6 +406,7 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
     const v = wrong || !DOUBT.test(l.say ?? '') ? null : attempt(() => speaks(i));
     if (!v) { wrong = true; return l; }
     taken = true;
+    if (v === 'positive') return { line: l.line, text: l.text, status: 'care', say: lang === 'el' ? 'Σωστό για θετικές τιμές. Δείτε ότι το λέει η άσκηση, ή γράψτε το.' : 'Right for positive values. See that the exercise says so, or write it.' };
     if (v === 'kept') return { line: l.line, text: l.text, status: 'care', say: lang === 'el' ? 'Κρατήθηκαν μόνο οι τιμές που ταιριάζουν στη συνθήκη που γράψατε. Δείτε ότι τη δίνει η άσκηση.' : 'Only the values that fit your condition were kept. See that the exercise gives it.' };
     return v === 'ok' ? { line: l.line, text: l.text, status: 'ok' } : { line: l.line, text: l.text, status: 'unsure', say: lang === 'el' ? 'Εδώ αρχίζει κάτι νέο: δεν μπορώ να ελέγξω αυτή τη γραμμή με βεβαιότητα.' : 'Something new starts here: I cannot check this line with certainty.' };
   });

@@ -4441,7 +4441,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                                 {art.title}
                               </h4>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <button
                                 type="button"
                                 onClick={() =>

@@ -95,7 +95,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 
 | Phase | Builds | Needs first |
 |---|---|---|
-| **45 Whole lessons** (six written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
+| **45 Whole lessons** (nine written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄), Επαγωγή και Lenz (Φυσική Γ΄), Ολοκλήρωμα και εμβαδόν (Μαθηματικά Γ΄), Ογκομέτρηση (Χημεία Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
 | **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** (software ✓, `docs/exam-studio.md`, A whole school at once, and [several servers](institutional-readiness.md)) | class papers, sheets and marks written straight to Postgres, with a version on each; each classroom owned by one server, and taken over by another when that one stops. Off until it is turned on | a paid plan with several servers, and a trial on the real hosting |
 
@@ -240,6 +240,23 @@ Four sets were written by helpers that had not seen the checker, half or more of
 So more mistakes are found, and false alarms on work it has not seen are still about one in twelve. All eleven of sets 3 and 4 were then fixed. The solutions are in `tests/fixtures/rule-slips.json`: none of the 210 right ones may be called wrong again, and 167 of the 170 mistakes must be found on their line.
 
 All of them were written by an AI. Real students' solutions are still needed to know how it does with them.
+
+**49, ninth part (built).** Right solutions called wrong. Three more sets by helpers that had not seen the checker, 80 right and 20 with one mistake in each, scored before they were opened:
+
+| Unseen set | Right solutions called wrong, before | After | Mistakes caught on their line, before | After |
+|---|---|---|---|---|
+| 1 | 3 of 80 | 3 | 18 of 20 | 18 |
+| 2 | 10 of 80 | 10 | 9 of 20 | 9 |
+| 3 | 7 of 80 | 6 | 14 of 20 | 15 |
+
+**The honest reading: the gain on work it has not seen is small, and about one right solution in thirteen is still called wrong.** Each false alarm has its own cause, so fixing those of one set helps little with the next. After the third set all nineteen were fixed; none is left in the three, which is no longer an unseen measurement.
+
+What did change much: the same right solution typed another way (bullets, no accents, no exercise above it, `^2`). 188 of these had been called wrong, now 23. The planted mistakes of all sets are found as before (899 of 1,088, before 896).
+
+- *A wrong answer that had been accepted.* `x³ − 3x² + 4 ≤ 0` with the answer `x ≤ −1`: the curve also touches zero at 2, so 2 is a solution too. The checker now tries such points.
+- *Habits* (`shared/math/habits.ts`): a number of terms counted one short, «φθίνουσα» on a union of intervals, an inflection point where the curvature does not change, the old bounds after a substitution, `ημ4x/x → 1`, the zero of a divisor with the wrong sign, 3/0 with a denominator that changes sign.
+
+The solutions are in `tests/fixtures/three-rounds.json`, held by `tests/fairness.test.ts`. They too were written by an AI.
 
 The other three are found too, but on a neighbouring line. Still weak: a condition left out of an otherwise right argument gets a remark only where a theorem asks for it.
 

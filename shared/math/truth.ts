@@ -67,7 +67,9 @@ export function scan(h: (x: number) => number, wavy: boolean): { zeros: number[]
     } else if (i > 0 && Number.isFinite(hs[i - 1]) && Math.abs(u) <= Math.abs(hs[i - 1]) && Math.abs(u) <= Math.abs(v)) {
       let [a, b] = [at[i - 1], at[i + 1]];
       for (let j = 0; j < 90; j++) { const [c, d] = [a + (b - a) * 0.382, a + (b - a) * 0.618]; if (Math.abs(h(c)) <= Math.abs(h(d))) b = d; else a = c; }
-      if (Math.abs(h((a + b) / 2)) < 1e-12 * Math.max(1, Math.abs(u) * 1e3)) add(zeros, (a + b) / 2);
+      // Where a curve only touches, it is flat: x = 2 is found as 1.99999999.
+      const z = (a + b) / 2, r = Math.round(z * 5040) / 5040;
+      if (Math.abs(h(z)) < 1e-12 * Math.max(1, Math.abs(u) * 1e3)) add(zeros, Math.abs(r - z) < 1e-6 && Math.abs(h(r)) <= 1e-15 * Math.max(1, Math.abs(u) * 1e3) + Math.abs(h(z)) / 4 ? r : z);
     }
   }
   return { zeros, ends, runs };
@@ -97,7 +99,7 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
     // x = 2κπ + π/6, and 2x = 2κπ + π/3.
     if (c.rels.every((r) => r === '=')) {
       const last = ns[ns.length - 1], turn = turnOf(last);
-      if (turn) {
+      if (turn && turn !== letter) {
         const all: number[] = [];
         for (let k = -40; k <= 40; k++) { const v = numberOf(put(last, turn, num(k)), 0); const r = attempt(() => oneRoot(ns[0], letter, v)); if (r === null) return null; all.push(...r); }
         return { at: (x) => all.some((v) => near(v, x)), edges: all.filter((v) => Math.abs(v) <= SPAN + 1), wavy: true };

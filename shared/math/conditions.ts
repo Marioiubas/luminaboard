@@ -57,6 +57,8 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
    */
   const about = (t: string): Fn | null => {
     const all = [...t.matchAll(/(?<!\p{L})([fghφ])\s*((?:['’′]\s*)*)(\(\s*[^()]*\)\s*(?:=|<|>|≤|≥|≠)?)?(?=$|[^\p{L}]|\s)/gu)].filter((m) => fns.has(m[1]));
+    const whole_ = [...t.matchAll(/(?<!\p{L})(?:η|the)\s+([fghφ])\s*((?:['’′]\s*)+)\(\s*x\s*\)\s*=\s*[^,;=]*?\s(?:είναι|ειναι|is)\s+(?:γν|strictly|increas|decreas)/giu)].filter((m) => fns.has(m[1]));
+    if (whole_.length) return nth(fns.get(whole_[0][1])!, whole_[0][2].replace(/\s/g, '').length);
     const own = all.filter((m) => m[2].trim() && !m[3] && /(?:η|την?|για|στην?|the|for|to)\s*$/iu.test(t.slice(0, m.index)) && !/^\s*(?:δεν )?(?:μηδεν|αλλαζ|εχει προσημο|ειναι (?:θετικ|αρνητικ)|(?:διατηρ|changes|is (?:positive|negative)))/u.test(plainWords(t.slice(m.index + m[0].length))));
     if (own.length) return nth(fns.get(own[0][1])!, own[0][2].replace(/\s/g, '').length);
     if (all.length) return fns.get((all.find((m) => !m[2].trim()) ?? all[0])[1])!;
@@ -66,7 +68,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
   raw.forEach((t, i) => {
     const line = i + 1, w = plainWords(t);
     const defined = functionsIn(t, raw.slice(i + 1, i + 3)).filter(([n]) => !fns.has(n) && !/^\s*(?:για|αν|οταν|for|if|when)\s+(?:x|[-\d.,/]+)\s*[<>≤≥=≠∈]/u.test(w));
-    for (const [n, f] of defined) fns.set(n, f);
+    for (const [n, f] of defined) if (!/lim/.test(t) || f.node && variablesIn(f.node).size) fns.set(n, f);
     said.push(w);
     const before = said.join('\n'), f = about(t), spans = spansIn(t);
     const dom = /x\s*(?:>=|≥|>)\s*(-?[\d./]+)(?!\s*[<≤\d])/u.exec(t);
@@ -472,7 +474,9 @@ function given(raw: string[], text: string, set: (line: number, v: Verdict) => v
     if (!g) {
       const c = i < 3 && !CASE.test(w) && !/^\s*(?:πρεπει|περιορισμ)/.test(w) && /[<>≤≥]/.test(t) && !/['’′]|(?<!\p{L})[fgh]\s*\(/u.test(t) ? claimIn(t.split(/\s*⇔\s*/)[0]) : null;
       if (i < 2 && /[<>≤≥][^<>≤≥]*\s(?:και|and)\s[^<>≤≥]*[<>≤≥]/u.test(t) && !/\s(?:με|για|with|for)\s/u.test(t)) { over = true; return; }
-      if (c && !/^x\s*(?:∈|[<>≤≥])/.test(c.text)) { g = { on: c.on, line: i + 1, roots: null }; const q = c.text.split(/<=|>=|[<>≤≥]/).map((z) => attempt(() => parseMath(z.replace(/\s*(?:,|με|with|και|and)\s.*$/u, '')))); if (q.length >= 2 && q[0] && q[1]) poles = { k: 'bin', op: '-', a: q[0], b: q[1] }; }
+      if (c && !/^x\s*(?:∈|[<>≤≥])/.test(c.text)) { g = { on: c.on, line: i + 1, roots: null }; const q = c.text.split(/<=|>=|[<>≤≥]/).map((z) => attempt(() => parseMath(z.replace(/\s*(?:,|με|with|και|and)\s.*$/u, '')))); if (q.length >= 2 && q[0] && q[1]) poles = { k: 'bin', op: '-', a: q[0], b: q[1] };
+        // x³ − 3x² + 4 ≤ 0 holds at x = 2 too, where the curve only touches 0: that point has to be tried.
+        const p = poles, z = p && attempt(() => scan((x) => numberOf(p, x), false).zeros); if (z && z.length < 9) at.push(...z.map((x) => { const r = Math.round(x * 5040) / 5040; return near(r, x, 1e-7) ? r : x; })); }
       const e = !g && i < 3 && !CASE.test(w) && !labelled.has(i) && !/^\s*(?:πρεπει|περιορισμ)/.test(w) && !/['’′]|(?<!\p{L})[fghφ]\s*\(|[<>≤≥∈∫]|lim/u.test(t) ? equationIn(t.split(/\s*⇔\s*/)[0]) : null;
       // The exercise is an equation that this cannot answer: the next line is not the exercise.
       if (e && !e.roots.length) { over = true; return; }
@@ -571,6 +575,8 @@ function sums(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdic
   raw.forEach((t, i) => {
     seen ||= /∫/.test(t);
     if (!seen) return;
+    // «x = 0 → u = 1, x = √3 → u = 4», «du = 2x dx»: said on the way, and not what the integral is equal to.
+    if (!/∫|\[/.test(t) && (/[→⇔].*=|=.*[→⇔]/.test(t) || /(?<!\p{L})d\s*[utωy]\s*=/u.test(t)) && !/^\s*=/.test(t)) return;
     const sides = t.replace(/\(?\s*τ\.?\s*μ\.?\s*\)?\s*\.?\s*$/u, '').split('=').map((q) => q.trim()), on = sides[0] === '';
     const vs = sides.filter((q, k) => q && !(k === 0 && /^(?:\p{L}+\s+)?\p{Lu}(?:\s*\(\s*Ω\s*\))?$/u.test(q))).map((q) => amount(q, fns));
     const same = vs.length > 0 && vs.every((v) => v !== null && near(v, vs[0]!, 1e-5));
@@ -578,6 +584,8 @@ function sums(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdic
     was = vs.length ? vs[vs.length - 1] : null;
     // I = ∫… further up, and here I = something else.
     const name = /(?:^|[\s,:])([IΙJ])\s*$/u.exec(sides[0])?.[1].replace('Ι', 'I'), v = vs.find((q) => q !== null);
+    // «I = J προκύπτει 2I = π/2»: 2I, and not I.
+    if (/\d\s*[·*]?\s*[IΙJ]\s*$/u.test(sides[1] ?? '') || /[-+*\/·]\s*[IΙJ]\s*$/u.test(sides[0])) return;
     if (!name || v === undefined || v === null || sides.length < 2) return;
     const old = worth.get(name);
     if (old === undefined) worth.set(name, v);

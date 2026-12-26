@@ -1,4 +1,4 @@
-// The ready lessons of Μαθηματικά and Χημεία: first on the list in their own class, every slide, every trial, the questions.
+// The ready lessons beside «Κρούσεις»: their place on the list in their own class, every slide, every trial, the questions.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +19,9 @@ const LESSONS = [
   { id: 'elasticity', subject: 'Οικονομία', ref: '2392/2', runs: 4, title: 'Ελαστικότητα ζήτησης και συνολική δαπάνη' },
   { id: 'mendel', subject: 'Βιολογία', ref: '2407/5', runs: 4, title: 'Διασταυρώσεις και πιθανότητες' },
   { id: 'loops', subject: 'Πληροφορική', ref: '2411/8.2.1', runs: 5, title: 'ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών' },
+  { id: 'induction', later: true, subject: 'Φυσική', ref: '2404/5.2', runs: 5, title: 'Ηλεκτρομαγνητική επαγωγή και κανόνας του Lenz' },
+  { id: 'integral', later: true, subject: 'Μαθηματικά', ref: '2433/3.7', runs: 5, title: 'Ορισμένο ολοκλήρωμα και εμβαδόν' },
+  { id: 'titration', later: true, subject: 'Χημεία', ref: '5592/5.6', runs: 4, title: 'Ογκομέτρηση οξέος με βάση και δείκτες' },
 ];
 
 (async () => {
@@ -46,7 +49,8 @@ const LESSONS = [
     await t.getByRole('button', { name: 'Σχέδιο μαθήματος', exact: true }).click();
     const plan = t.locator('[data-plan]');
     await plan.locator('[data-ready-lesson]').first().waitFor();
-    check(`${L.id}: first in a class of its subject`, (await plan.locator('[data-ready-lesson]').first().getAttribute('data-ready-lesson')) === L.id);
+    const list = await plan.locator('[data-ready-lesson]').evaluateAll((x) => x.map((e) => e.getAttribute('data-ready-lesson')));
+    check(`${L.id}: ${L.later ? 'second' : 'first'} in a class of its subject`, list.indexOf(L.id) === (L.later ? 1 : 0), list.join(' '));
     await plan.locator(`[data-ready-lesson="${L.id}"] [data-open-lesson]`).click();
     await until(async () => (await plan.locator('[data-part]').count()) === 7);
     await plan.getByRole('button', { name: 'Έναρξη μαθήματος' }).click();
@@ -78,7 +82,9 @@ const LESSONS = [
       const show = t.getByRole('button', { name: 'Εμφάνιση αποτελεσμάτων' }).last();
       if (await show.count()) { await show.click(); await sleep(150); }
       // A program stopped at its start has no reading yet: its text tells the trials apart.
-      seen.push(L.id === 'loops' ? await t.locator('[data-widget-id] textarea').first().inputValue() : (await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' '));
+      seen.push(L.id === 'loops' ? await t.locator('[data-widget-id] textarea').first().inputValue() : (await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')
+        // Twice the turns a second and twice the windings give the same voltage; the curves differ.
+        + (L.id === 'induction' ? ` #${(await t.locator('[data-lab-frame] svg').first().innerHTML()).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}` : ''));
       await shot(`run-${i + 1}`);
     }
     check(`${L.id}: each trial shows something else`, new Set(seen).size === L.runs, seen.join(' || '));

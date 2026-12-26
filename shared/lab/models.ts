@@ -130,13 +130,13 @@ export function riemann(f: Fn, a: number, b: number, n: number, kind: SumKind) {
   return { dx, bars, sum: bars.reduce((s, q) => s + q.h * dx, 0) };
 }
 
-/** Definite integral (Simpson). */
+/** Definite integral (Simpson). Pieces that cancel give 0, not −1,16·10⁻¹⁶. */
 export function integral(f: Fn, a: number, b: number): number {
   const n = 1000;
   const h = (b - a) / n;
-  let s = f(a) + f(b);
-  for (let i = 1; i < n; i++) s += f(a + i * h) * (i % 2 ? 4 : 2);
-  return (s * h) / 3;
+  let s = f(a) + f(b), size = Math.abs(s);
+  for (let i = 1; i < n; i++) { const v = f(a + i * h) * (i % 2 ? 4 : 2); s += v; size += Math.abs(v); }
+  return Math.abs(s) <= size * 1e-13 ? 0 : (s * h) / 3;
 }
 
 export type ConicKind = 'circle' | 'ellipse' | 'parabola' | 'hyperbola';

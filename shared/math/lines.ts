@@ -28,7 +28,7 @@ export const lims = (t: string) => t.replace(/\\?lim\s+([^=<>;→]+?)\s*,?\s*(?:
 /** The relations of a line; «ή» between two of them leaves them together, as cases. */
 export function clauses(t: string): string[][] {
   const kept = t.replace(/«[^»]*»/g, (m) => m.replace(/\p{L}/gu, 'Ω')).replace(/\\?\p{L}[\p{L}\u0300-\u036f]*/gu, (w) => (/^(?:ή|or|\\lor|\\vee)$/u.test(w) ? '§' : w.startsWith('\\') || w === 'LIM' || FUNCTIONS.test(w) || (w.replace(NAMES, '').length < 3 && !SMALL.test(w)) ? w : '¦'));
-  return kept.split(/[¦⇔;&]|(?<=\s)\|(?=\s)|,\s+|,(?=\s*[\p{L}_\d]+\s*=)|\.\s+|:|\.$/u).map((s) => s.split('§').map((z) => z.trim().replace(/^[,.\s]+|[,.\s]+$/g, '').replace(/^(?:[ℝR]\s+)?[ηΗοΟ]\s+(?=\S)/u, '')).filter(Boolean)).filter((s) => s.length);
+  return kept.split(/[¦⇔;&]|(?<=\s)\|(?=\s)|,\s+|,(?!(?<=\d,)\d)(?=\s*[\p{L}_\d]+\s*=)|\.\s+|:|\.$/u).map((s) => s.split('§').map((z) => z.trim().replace(/^[,.\s]+|[,.\s]+$/g, '').replace(/^(?:[ℝR]\s+)?[ηΗοΟ]\s+(?=\S)/u, '')).filter(Boolean)).filter((s) => s.length);
 }
 
 /** The names of a world put into an expression. The value, or null when a letter is left. */

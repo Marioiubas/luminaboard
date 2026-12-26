@@ -1,5 +1,6 @@
 import { variablesIn, type Node } from './equivalence';
 import { bare, clauses, close, goes, LIMIT, numberIn, parse, type Say, type World } from './lines';
+import { habits } from './habits';
 import { areaOf, at, attempt, differ, gauss, whereOf } from './truth';
 
 /**
@@ -197,6 +198,13 @@ function formulas({ q, b0, all, lines, put }: Page): void {
       const [p, r] = [parse(ns[k - 1]), parse(ns[k])];
       if (!p || !r || !(FN.test(ns[k - 1]) && FN.test(ns[k]) || /ταυτοτητ/.test(l.b) && /απλοποι|παραγοντοπ|αναπτυ|παραστασ/.test(b0))) continue;
       const v = [...variablesIn(r, variablesIn(p))];
+      // «Από τον τύπο … έχουμε 2ημx·συνx = √3·συνx»: the equation, rewritten with the formula, and not the formula itself.
+      if (v.length === 1 && lines.slice(0, l.i).some((z) => (z.i ? z.c.flat() : clauses(z.t).flat()).some((y) => {
+        const [g, h, more] = splitEq(y.replace(/^.*(?<!\p{L})(?:εξισωση|εξίσωση|να λυθεί η|λύσετε την?)\s*:?\s*/u, '')).map((w) => parse(w));
+        if (!g || !h || more !== undefined) return false;
+        const both = SPREAD.map((x) => [at(g, { [v[0]]: x }) - at(h, { [v[0]]: x }), at(p, { [v[0]]: x }) - at(r, { [v[0]]: x })]).filter((w) => w.every(Number.isFinite));
+        return both.length > 3 && both.every(([w, u]) => close(w, u, 1e-6) || close(w, -u, 1e-6));
+      }))) continue;
       if (v.length === 1 && variablesIn(p).size && variablesIn(r).size && unlike(p, r, SPREAD, v[0])) put(l.i, ['Αυτός ο τύπος δεν ισχύει: δοκιμάστε τον με έναν αριθμό στη θέση της μεταβλητής.', 'This formula does not hold: try it with a number in place of the letter.']);
     }
   }
@@ -367,5 +375,5 @@ function told({ q, lines, put }: Page): void {
 }
 
 export function claims(p: Page): void {
-  for (const work of [told, lost, values, integrals, division, shape, formulas]) attempt(() => work(p));
+  for (const work of [told, lost, values, integrals, division, shape, formulas, habits]) attempt(() => work(p));
 }

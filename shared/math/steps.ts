@@ -445,7 +445,30 @@ function wrongDerivatives(f: Node): Slip[] {
 
 /** How deep a solution is inside another: a part that is given back to the reader. */
 let deep = 0;
+/** «- x² = 4»: a dash that begins a point of a list, and not a minus. A dash with no space after it is a minus. */
+const POINT = /^(\s*)(?:[•●▪‣◦*]\s*|[-–—−]\s+)(?=\S)/u, DASH = /^\s*[-–—−]\s+\S/u;
+/** A line said in words, or one that starts with f(x), Δ =, x = … as a point of a list. */
+const POINT_WORD = /^\s*[-–—−]\s+(?:\p{Script=Greek}{3,}\s|[Αα]ν\s|[Γγ]ια\s|[Ηη]\s|[Τΐτ]ο\s)/u;
+/** «x = 0 → u = 1, x = 2 → u = 5»: the ends of an integral with the new letter, and no step. */
+const BOUNDS = /^\s*(?:(?:για|Για|όταν|Όταν|αν|Αν|for|when)\s+)?x\s*=\s*[^=,;⇔]+⇔\s*([utωy])\s*=\s*[^=,;⇔]+?(?:\s*[,;]\s*|\s+(?:και|and)\s+)(?:(?:για|όταν|αν|for|when)\s+)?x\s*=\s*[^=,;⇔]+⇔\s*\1\s*=\s*[^=,;⇔]+$/u;
+/** «->» is an arrow, and next to e^x «3e-1» is 3e − 1, not 0,3. */
+const keyed = (t: string): string => {
+  // «x^2 = 4 -> x = 2» and not «x->0»: what stands before it is a relation.
+  const s = t.replace(/<-{1,2}>/g, '⇔').split('\n').map((l) => (/lim|(?<!\p{L})[οό]ρι[οα](?!\p{L})/iu.test(l) ? l : l.replace(/[ \t]*-{1,2}>[ \t]*/g, (m, at: number) => (/[=<>≤≥][^,;]*$/.test(l.slice(0, at).replace(/-{1,2}>/g, '')) && !/(?:^|[\s,;(])[xtν]$/u.test(l.slice(0, at)) ? ' → ' : m)))).join('\n');
+  return /(?<![\p{L}\d])e\s*(?:\^|[ˣ²³⁻])|(?<!\p{L})ln(?!\p{L})|\d\s*[·*]?\s*e\s*\^/u.test(s) ? s.replace(/(?<![\p{L}\d.,])(\d+)e(?=[-+−]\d)/gu, '$1e ') : s;
+};
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  const typed = keyed(text).trim().split('\n');
+  const strip_ = (all: boolean) => typed.map((t) => (/^\s*[•●▪‣◦*]/u.test(t) || DASH.test(t) && (all || POINT_WORD.test(t)) ? t.replace(POINT, '$1') : t)).join('\n');
+  const dashed = typed.map((t) => DASH.test(t)), rest = typed.flatMap((t, i) => (i && t.trim() ? [dashed[i]] : []));
+  if (!dashed.some(Boolean) || deep) return checkRead(strip_(false), lang);
+  const list = rest.length > 1 && rest.every(Boolean), first = checkRead(strip_(list), lang);
+  if (first.first === null || !dashed.slice(0, first.first).some(Boolean)) return first;
+  // It may be a minus after all, or a list with a line of its own in between: wrong only if it is wrong both ways.
+  const other = checkRead(strip_(!list), lang);
+  return other.first === null || other.first > first.first ? other : first;
+}
+function checkRead(text: string, lang: Lang): StepCheck {
   // f΄(x) with the Greek accent key in place of the prime.
   text = text.replace(/(?<=(?<!\p{L})[fghφFG][ \t]?['’′΄´ʹ]?)[΄´ʹ](?=\s*[΄´ʹ'’′(>=<≥≤])/gu, "'");
   // [eˣ]₀¹ in small digits.
@@ -480,7 +503,7 @@ function factorAlone(c: StepCheck, typed: string[], lang: Lang): StepCheck {
 }
 function checkTyped(text: string, lang: Lang): StepCheck {
   const typed = text.trim().split('\n').slice(0, MAX_LINES), until = Date.now() + 4000;
-  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => (/^\s*(?:Δ|D|\\Delta)\s*=/.test(p) ? p.split(/,\s*(?=(?:οι\s+)?(?:ρίζες|ριζες|roots)(?!\p{L}))/iu) : [p])).flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : BOUNDS.test(tidy(t)) ? [tidy(t).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => (/^\s*(?:Δ|D|\\Delta)\s*=/.test(p) ? p.split(/,\s*(?=(?:οι\s+)?(?:ρίζες|ριζες|roots)(?!\p{L}))/iu) : [p])).flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
   // α1 + 3ω = 11 and α1 + 8ω = 31: a system.
   const terms_ = (t: string) => { const x = said(t); return x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && /^[αa]1 [ωλ]$|^[ωλ] [αa]1$/.test([...new Set(x.any[0].sides.flatMap((s) => within(() => [...variablesIn(parseMath(s))]) ?? ['?']))].sort().join(' ')); };
   const ledger = rows.filter((r) => terms_(r.text)).length < 2 && (typed.some((t) => REACTION.test(t.trim())) || isLedger(rows, { prose, strip }));

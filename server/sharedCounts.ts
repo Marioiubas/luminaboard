@@ -22,10 +22,12 @@ export class SharedCounts {
     return crypto.createHmac('sha256', this.secret()).update(key).digest('base64url');
   }
   private prepare(): Promise<unknown> {
-    this.ready ??= (async () => {
+    const make = async () => {
       await this.ask(`CREATE UNLOGGED TABLE IF NOT EXISTS ${COUNTS} (key text PRIMARY KEY, n integer NOT NULL, until timestamptz NOT NULL)`, []);
       await this.ask(`ALTER TABLE ${COUNTS} ENABLE ROW LEVEL SECURITY`, []);
-    })().catch((err: unknown) => {
+    };
+    // Servers that start together: Postgres refuses one of two that make the same table at once. By then it is there.
+    this.ready ??= make().catch(make).catch((err: unknown) => {
       this.ready = null; // asked again next time
       throw err;
     });
