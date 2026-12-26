@@ -2,7 +2,7 @@ import { fromNode } from './exact';
 import { fill, plainNumber } from './numbers';
 import { Work, limNum, limit } from './solve';
 import { parseMath, variablesIn, type Node } from './equivalence';
-import { numberOf } from './study';
+import { curveOf, numberOf } from './study';
 
 /**
  * Where a relation holds, by plain numbers: for the equations the exact algebra does not solve (ημx = 1/2,
@@ -93,8 +93,22 @@ export const turnOf = (n: Node): string | null => { const vs = [...variablesIn(n
 interface Each { rel: string; f: (x: number) => number; zeros: number[]; ends: number[]; holes: number[]; runs: boolean; always: boolean | null; gone?: (x: number) => boolean }
 /** Every term of a sum is nearly 0 there: 2·4^x − 5·6^x + 3·9^x at −30. */
 const tiny = (n: Node, x: number): boolean => (n.k === 'bin' && (n.op === '+' || n.op === '-') ? tiny(n.a, x) && tiny(n.b, x) : n.k === 'neg' ? tiny(n.a, x) : Math.abs(numberOf(n, x)) < 1e-6);
-/** Every relation of a chain. Null when it is not about this letter alone. */
+/**
+ * Every relation of a chain. Null when it is not about this letter alone. One exercise asks the same thing many times,
+ * and 6^x = 54 takes 15 ms to work out: the last answers are kept. They depend on nothing but what is asked.
+ */
 export function whereOf(any: Claim[], letter: string, snap: number[] = []): Where | null {
+  const key = JSON.stringify([letter, snap, any.map((c) => [c.sides, c.rels])]);
+  let got = asked.get(key);
+  if (got === undefined) {
+    got = findWhere(any, letter, snap);
+    if (asked.size >= 400) asked.delete(asked.keys().next().value!);
+    asked.set(key, got);
+  }
+  return got && { ...got, edges: [...got.edges] };
+}
+const asked = new Map<string, Where | null>();
+function findWhere(any: Claim[], letter: string, snap: number[]): Where | null {
   const parts = any.map((c): Where | null => {
     const ns = c.sides.map((s) => attempt(() => parseMath(s)));
     if (!ns.every((n): n is Node => Boolean(n)) || ns.length < 2) return null;
@@ -111,7 +125,8 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
     if (ns.some((n) => [...variablesIn(n)].some((v) => v !== letter))) return null;
     const each = c.rels.map((rel, i): Each => {
       const l = put(ns[i], letter, { k: 'var', name: 'x' }), r = put(ns[i + 1], letter, { k: 'var', name: 'x' });
-      const f = (x: number) => { const [p, q] = [numberOf(l, x), numberOf(r, x)], d = p - q; return Number.isFinite(d) && Math.abs(d) <= 1e-13 * (Math.abs(p) + Math.abs(q)) ? 0 : d; };
+      const left = curveOf(l), right = curveOf(r);
+      const f = (x: number) => { const p = left(x), q = right(x), d = p - q; return Number.isFinite(d) && Math.abs(d) <= 1e-13 * (Math.abs(p) + Math.abs(q)) ? 0 : d; };
       // Sums at the end of the line: x = (7 + 5)/6 = 2.
       if (plainNumber(l) && plainNumber(r)) { const d = numberOf(l, 0) - numberOf(r, 0), same = near(numberOf(l, 0), numberOf(r, 0)) || Math.abs(d) <= (rel === '=' ? places(c.sides[i + 1]) : 0), ok = same ? rel.includes('=') : rel !== '=' && (rel[0] === '<' ? d < 0 : d > 0); return { rel, f, zeros: [], ends: [], holes: [], runs: false, always: ok }; }
       const slack = rel === '=' && l.k === 'var' && plainNumber(r) ? places(c.sides[i + 1]) : 0;
@@ -121,7 +136,7 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       if (!wavy) got.zeros = got.zeros.filter((z) => !gone(z));
       // Where a curve only touches, the crossing is found to six digits: 2κπ is written exactly.
       else got.zeros = got.zeros.map((z) => { const q = Math.round(z / (Math.PI / 60)) * (Math.PI / 60); return Math.abs(q - z) < 1e-5 && Math.abs(f(q)) < 1e-11 ? q : z; });
-      const holes = [...below(l), ...below(r)].flatMap((n) => scan((x) => { const v = numberOf(n, x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
+      const holes = [...below(l), ...below(r)].flatMap((n) => curveOf(n)).flatMap((g) => scan((x) => { const v = g(x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
       got.zeros = got.zeros.filter((z) => !holes.some((h) => near(h, z)));
       return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null, gone: wavy ? undefined : gone };
     });

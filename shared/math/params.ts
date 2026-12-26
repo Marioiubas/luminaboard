@@ -69,6 +69,12 @@ const F = (name: string, a: Node): Node => ({ k: 'fn', name, a });
 const is0 = (n: Node) => n.k === 'num' && n.n === 0n, is1 = (n: Node) => n.k === 'num' && n.n === n.d;
 const mul = (a: Node, b: Node): Node => (is0(a) || is0(b) ? N(0) : is1(a) ? b : is1(b) ? a : B('*', a, b));
 const add = (a: Node, b: Node, op: '+' | '-' = '+'): Node => (is0(b) ? a : is0(a) ? (op === '+' ? b : { k: 'neg', a: b }) : B(op, a, b));
+/** a^(b − 1). From x² comes 2x and not 2x^(2 − 1): the second derivative is then the number 2, and no formula of x. */
+const less = (a: Node, b: Node): Node => {
+  if (b.k !== 'num') return B('^', a, add(b, N(1), '-'));
+  const n = b.n - b.d;
+  return n === 0n ? N(1) : n === b.d ? a : B('^', a, n < 0n ? { k: 'neg', a: { k: 'num', n: -n, d: b.d } } : { k: 'num', n, d: b.d });
+};
 /** The derivative in x; every other letter is a fixed number. */
 export const D = (n: Node): Node => {
   if (!variablesIn(n).has('x')) return N(0);
@@ -95,10 +101,10 @@ export const D = (n: Node): Node => {
       if (n.op === '+' || n.op === '-') return add(D(a), D(b), n.op);
       if (n.op === '*') return add(mul(D(a), b), mul(a, D(b)));
       if (n.op === '/') return variablesIn(b).has('x') ? B('/', add(mul(D(a), b), mul(a, D(b)), '-'), B('^', b, N(2))) : B('/', D(a), b);
-      if (!variablesIn(b).has('x')) return mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a));
+      if (!variablesIn(b).has('x')) return mul(mul(b, less(a, b)), D(a));
       const up = mul(mul(n, a.k === 'const' && a.name === 'e' ? N(1) : F('ln', a)), D(b));
       // x^x: the letter is below and above.
-      return variablesIn(a).has('x') ? add(up, mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a))) : up;
+      return variablesIn(a).has('x') ? add(up, mul(mul(b, less(a, b)), D(a))) : up;
     }
     default: return N(0);
   }

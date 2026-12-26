@@ -25,6 +25,31 @@ differently. `shared/answerCheck.ts` now checks answers the way a teacher would.
 
 Anything that cannot be parsed falls through to the next step rather than being marked wrong.
 
+### The way students type
+
+`shared/answerReading.ts` and `shared/answerWords.ts` read a short answer as it is typed on a phone: «20 μετρα/δευτ», «50 νιουτον»,
+«χ=2 , ψ=-1», «ριζα3/2», «x>=3» for `[3, +∞)`, «25/3/1821», «h2so4», «K=2 L=8 M=1», «0x2f», «S<-S+i»,
+«μεγαλώνει» for «αυξάνεται», «ευθ. ομαλή», missing accents, Greek letters for Latin ones.
+
+- An exact number (√3/2, π/6, 1/4) is compared exactly, or as exactly as the decimals typed. The 2 % is only for measurements.
+- A year, a ratio, a binary or hexadecimal number, a surname, a chemical formula, an interval and its ends, a point and its order: right or wrong,
+  never «close enough». Before December 2026, «1822» got full marks for «1821».
+- A Latin ending or another word beside the right one («RNA πολυμεράση» for «DNA πολυμεράση») does not get full marks.
+- Where a person could disagree, the teacher decides.
+- Answers longer than 200 characters are read as a solution (conclusion and words), and marked in under a fifth of a second.
+
+Measured on two sets of 300 answers, each written by an AI that had not seen the code, **before** anything was fixed for that set:
+
+| | as a teacher would | right answer that lost marks | wrong answer with full marks | sent to the teacher |
+|---|---|---|---|---|
+| First set, old marker | 159 | 60 | 5 | 63 |
+| First set, new marker | 241 | 17 | 1 | 41 |
+| Second set, old marker | 124 | 74 | 4 | 79 |
+| Second set, new marker | 233 | 21 | 3 | 36 |
+
+(The rest got part of the marks where they should have had none, or the reverse.) What was found was then fixed: on these same two sets nothing right loses marks now and nothing wrong gains
+full marks. **On new answers expect the figures in the table**: 6 to 10 in 100 marked differently from a teacher, 12 to 14 in 100 left for the teacher. The answers are not from real students.
+
 ### The conclusion, not any number
 
 The right number somewhere in the text is not enough: «20 m/s … άρα υ = 25 m/s» is wrong.
@@ -74,6 +99,8 @@ If no question is left, the teacher gets the questions made from the notes, or a
 ## Tests
 
 `tests/quizItems.test.ts`: missing, impossible, empty and extra choices.
+
+`tests/typedAnswers.test.ts` with `tests/fixtures/typed-answers.json`: about 1,040 typed answers and the mark each should get.
 
 `tests/answers.test.ts`: 142 cases of equivalent, different and undecidable expressions, final answers,
 contradictions and rejected values in Greek and English, and the teacher's own marks.

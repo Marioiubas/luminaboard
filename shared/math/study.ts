@@ -48,6 +48,42 @@ export interface Ask {
 
 /* ---------- Plain numbers ---------- */
 
+type Curve = (x: number) => number;
+/** The formula as a ready function. A part without x is worked out once: exact fractions are slow to turn into decimals. */
+function ready(n: Node): { f: Curve; fixed: boolean } {
+  const keep = (f: Curve, fixed: boolean) => {
+    if (!fixed) return { f, fixed };
+    const v = f(0);
+    return { f: () => v, fixed };
+  };
+  switch (n.k) {
+    case 'num': return keep(() => Number(n.n) / Number(n.d), true);
+    case 'const': return keep(() => (n.name === 'pi' ? Math.PI : Math.E), true);
+    case 'var': return { f: (x) => x, fixed: false };
+    case 'neg': { const a = ready(n.a), f = a.f; return keep((x) => -f(x), a.fixed); }
+    case 'fn': {
+      const a = ready(n.a), u = a.f;
+      switch (n.name) {
+        case 'cot': return keep((x) => 1 / Math.tan(u(x)), a.fixed);
+        case 'ln': return keep((x) => Math.log(u(x)), a.fixed);
+        case 'log': return keep((x) => Math.log10(u(x)), a.fixed);
+        default: { const g = (Math as unknown as Record<string, Curve>)[n.name]; return keep((x) => g(u(x)), a.fixed); }
+      }
+    }
+    default: {
+      const a = ready(n.a), b = ready(n.b), u = a.f, v = b.f, fixed = a.fixed && b.fixed;
+      switch (n.op) {
+        case '+': return keep((x) => u(x) + v(x), fixed);
+        case '-': return keep((x) => u(x) - v(x), fixed);
+        case '*': return keep((x) => u(x) * v(x), fixed);
+        case '/': return keep((x) => u(x) / v(x), fixed);
+        default: return keep((x) => u(x) ** v(x), fixed);
+      }
+    }
+  }
+}
+/** The same numbers as numberOf, for a formula that is worked out at thousands of values. */
+export const curveOf = (n: Node): Curve => ready(n).f;
 export function numberOf(n: Node, x: number): number {
   switch (n.k) {
     case 'num': return Number(n.n) / Number(n.d);

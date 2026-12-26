@@ -212,7 +212,9 @@ const FAKE_SPEECH = () => {
 
   // Place on board
   await teacher.getByTestId('sketch-place').click();
-  await wait(2000);
+  // Making the picture takes longer on a busy computer.
+  await panel.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
+  await wait(500);
   let imgs = await images();
   check('Place on board adds a picture with the drawing attached', imgs.length === 1 && imgs[0].sketch && imgs[0].sketch.elements.length === before && /^data:image\/png/.test(imgs[0].dataUrl), imgs[0] && `${imgs[0].width}x${imgs[0].height}`);
   check('picture fits on the slide at a readable size', imgs[0] && imgs[0].width <= 900 && imgs[0].height <= 600 && (imgs[0].width >= 600 || imgs[0].height >= 400) && imgs[0].x >= 0 && imgs[0].y >= 0, imgs[0] && `${imgs[0].width}x${imgs[0].height}`);

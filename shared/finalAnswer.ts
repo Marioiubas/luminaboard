@@ -19,6 +19,8 @@ export interface Claim {
   label: string;
   /** After a word that announces a conclusion. */
   concluded: boolean;
+  /** «20 ή 25 N»: the unit comes after the last of them. */
+  shared?: true;
 }
 
 export type FinalAnswer =
@@ -29,7 +31,7 @@ export type FinalAnswer =
   /** No number offered. */
   | { kind: 'none' };
 
-const NUMBER = /[-+−]?(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*[x×·*]\s*10\s*(?:\^\s*\(?\s*[-−+]?\d+\s*\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)|e[-+]?\d+)?/gu;
+const NUMBER = /[-+−]?(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*[x×·*]\s*10\s*(?:\^\s*\(?\s*[-−+]?\d+\s*\)?|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)|e[-+]?\d+|E[-+]\d+)?/gu;
 
 // Written without accents and in small letters, as the text is before these are looked for.
 const CUES = [
@@ -89,7 +91,7 @@ function labelBefore(before: string): string {
 }
 
 /** Whole numbers written as words, for answers without a single digit. */
-const WORDS: Record<string, string> = { μηδεν: '0', ενα: '1', δυο: '2', τρια: '3', τεσσερα: '4', πεντε: '5', εξι: '6', επτα: '7', εφτα: '7', οκτω: '8', οχτω: '8', εννεα: '9', εννια: '9', δεκα: '10', εικοσι: '20', εκατο: '100', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twenty: '20' };
+const WORDS: Record<string, string> = { μηδεν: '0', ενα: '1', δυο: '2', τρια: '3', τεσσερα: '4', πεντε: '5', εξι: '6', επτα: '7', εφτα: '7', οκτω: '8', οχτω: '8', εννεα: '9', εννια: '9', δεκα: '10', εντεκα: '11', ενδεκα: '11', δωδεκα: '12', δεκατρια: '13', δεκατεσσερα: '14', δεκαπεντε: '15', δεκαεξι: '16', δεκαεπτα: '17', δεκαοκτω: '18', δεκαεννεα: '19', εικοσι: '20', τριαντα: '30', σαραντα: '40', πενηντα: '50', εκατο: '100', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', twenty: '20' };
 export function digitsForWords(text: string): string {
   return /\d/.test(text) ? text : text.replace(/\p{L}+/gu, (w) => WORDS[plain(w)] ?? w);
 }
@@ -140,7 +142,11 @@ export function numericClaims(text: string): Claim[] {
     if (REJECTED_BEFORE.test(low.slice(0, at)) || REJECTED_AFTER.test(low.slice(stop))) continue;
     const q = parseQuantity(`${raw}${unit}`);
     if (!q) continue;
-    out.push({ text: `${raw}${unit}`.trim(), q, label: labelBefore(text.slice(0, at)), concluded: from >= 0 && at >= from });
+    out.push({ text: `${raw}${unit}`.trim(), q, label: labelBefore(text.slice(0, at)), concluded: from >= 0 && at >= from, ...(!unit && /^(?:ή|η|και|or|and)\s+[-+−]?\d/iu.test(next) ? { shared: true as const } : {}) });
+  }
+  for (let i = out.length - 2; i >= 0; i--) {
+    const u = out[i].shared && out[i + 1].q.unit, q = u ? parseQuantity(`${out[i].text} ${u}`) : null;
+    if (q) out[i] = { ...out[i], text: `${out[i].text} ${u}`, q };
   }
   return out;
 }

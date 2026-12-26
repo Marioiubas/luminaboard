@@ -730,7 +730,9 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
   // A mistake found by the others on an earlier line stays, unless everything on that line is true.
   const at_ = c.first !== null ? out.get(c.first - 1) : undefined, there = c.lines.filter((l) => l.line === c.first);
   // «√t = 2 ⇔ t = 4 και √t = 4 ⇔ t = 16»: every step after the first equation was checked, and it was one of those steps.
-  const cleared = at_?.sure === true || at_?.chain === true && there.length > 1 && there[0].status !== 'wrong';
+  // «f'(x) = 3x² − 3 και f''(x) = 6» is no equation for x: a second derivative beside the first, found wrong.
+  const pair = c.first !== null && /(?<!\p{L})(\p{L}\d?)\s*('*)\s*\(\s*([a-z])\s*\)\s*=[^=]*\3[^=]*?(?:,|\s(?:και|and)\s)\s*\1\s*\2'\s*\(\s*\3\s*\)\s*=\s*[-−]?[\d.,/√\s]+$/u.test(rows[c.first - 1] ?? '');
+  const cleared = !pair && (at_?.sure === true || at_?.chain === true && there.length > 1 && there[0].status !== 'wrong');
   const first = c.first !== null && !cleared && (bad === null || c.first <= bad) ? c.first : bad;
   if (first === c.first && c.first !== null) return c;
   const merged = new Map<number, StepLine>();

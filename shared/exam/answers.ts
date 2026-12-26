@@ -138,6 +138,9 @@ function inequality(text: string): Span | null {
     const a = readNumber(two[1]), b = readNumber(two[4]);
     return a === null || b === null || a >= b ? null : [a, b, two[2] === '<=' && Number.isFinite(a), two[3] === '<=' && Number.isFinite(b)];
   }
+  // «2 < x» is «x > 2».
+  const turned = /^([^<>=\p{L}]+)([<>]=?)\s*(\p{L})$/u.exec(q);
+  if (turned) return inequality(`${turned[3]} ${turned[2].replace(/[<>]/, (c) => (c === '<' ? '>' : '<'))} ${turned[1]}`);
   const one = /^\p{L}\s*([<>]=?)(.+)$/iu.exec(q);
   const v = one && readNumber(one[2]);
   if (!one || v === null) return null;
