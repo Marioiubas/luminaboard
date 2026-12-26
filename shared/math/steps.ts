@@ -4,6 +4,8 @@ import { convert } from './convert';
 import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
+import { fair } from './fair';
+import { plainSlips } from './slips';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
 import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
@@ -157,6 +159,8 @@ function said(raw0: string): Said {
   if (/(?<!\p{L})[fφνNF]_?\{?\d\}?\s*\\?%/u.test(s)) return { k: 'note' };
   if (/(?<!\p{L})[PQ]\s*\(\s*-?\d+(?:[.,/]\d+)?\s*\)/u.test(s)) return { k: 'note' };
   s = s.replace(/(\p{L})_?([1-4])(?=\s*(?:=|≈|,\s*\p{L}_?[1-4]\s*=))/gu, (m, l: string) => (/^[xtyω]$/i.test(l) ? l : m)).replace(/([xtyω])_?1\s*,\s*\1_?2(?=\s*=)/giu, '$1').replace(/(?<!\p{L})([xtyω])_?\{?1,2\}?/giu, '$1');
+  // «x² = 4, x > 0», «x² = 4 (x > 0)»: the condition holds together with the equation, it is not another case.
+  s = s.replace(/^([^,;<>]*=[^,;<>]*?)\s*(?:[,;]\s*(?:με\s+|για\s+|with\s+)?|\(\s*)(\p{L}\s*[<>]=?\s*-?\d+(?:[.,/]\d+)?)\s*\)?$/u, '$1 και $2');
   const both = s.split(/\s+(?:ή|η|or|∨)\s+|\s*∨\s*|[,;]\s*(?=\p{L}[^=<>]{0,12}(?:<=|>=|=|<|>|≈))/iu).flatMap((p) => {
     const parts = p.split(/\s+(?:και|and|&)\s+/iu);
     // «x = 2 και x = 3» lists two solutions; «x > 1 και x < 3» is one condition, which stays whole.
@@ -449,10 +453,15 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   const asked = deep ? plain_ : within(() => parameters(plain_, usual, lang, read)) ?? plain_;
   const alone = deep ? asked : within(() => derived(asked, usual, lang, wrongDerivatives)) ?? asked;
   const linked = deep ? alone : within(() => rates(alone, usual, lang)) ?? alone;
-  const own = usual === text.trim() ? linked : { ...linked, lines: linked.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
+  const tools = { tidy, lang, read: (s: string) => { const x = said(tidy(s)); return x.k === 'claims' ? x : null; } };
+  const judged = deep ? linked : within(() => fair(linked, usual, tools)) ?? linked;
+  const own = usual === text.trim() ? judged : { ...judged, lines: judged.lines.map((l) => ({ ...l, text: back(l.line, l.text), ...(name ? Object.fromEntries((['say', 'slip', 'right'] as const).filter((k) => l[k]).map((k) => [k, called(l[k]!, name)])) : {}) })) };
   // From here on in the letters of the solution: x(t) is a position, and t is time.
   const moved = deep ? own : within(() => moments(angles(own, lang), text.trim(), lang)) ?? own;
-  return deep ? moved : within(() => convert(moved, text.trim(), lang)) ?? moved;
+  if (deep) return moved;
+  const last = within(() => convert(moved, text.trim(), lang)) ?? moved;
+  const just = within(() => fair(last, text.trim(), tools)) ?? last;
+  return within(() => plainSlips(just, text.trim(), tools)) ?? just;
 }
 /** What is said about the unknown, by the name it has in the solution. */
 const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));

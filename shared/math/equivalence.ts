@@ -50,7 +50,9 @@ export function normalizeMath(src: string): string {
     .replace(/\\sigma\s*\\upsilon\s*\\nu(?![A-Za-z])/g, ' συν ')
     .replace(/\\varepsilon\s*\\varphi(?![A-Za-z])/g, ' εφ ')
     .replace(/\\([a-z]+)/g, (m, name: string) => GREEK[name] ?? m)
-    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (m) => `^(${[...m].map((c) => SUPERSCRIPTS[c]).join('')})`);
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (m) => `^(${[...m].map((c) => SUPERSCRIPTS[c]).join('')})`)
+    // \frac12, \frac6x, \frac{x}2: a part of one sign needs no braces.
+    .replace(/(\\[dt]?frac)\s*([\dα-ωπ]|(?<=\s)[a-zA-Z])(?=\s*[\d\p{L}{])/gu, '$1{$2}').replace(/(\\[dt]?frac\s*\{[^{}]*\})\s*([\d\p{L}])/gu, '$1{$2}');
   for (let i = 0; i < 6; i++) {
     const next = s
       .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))')
