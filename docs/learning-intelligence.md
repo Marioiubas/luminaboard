@@ -44,6 +44,39 @@ From the class picture, ranked:
 Each move (except *Move on*) has **Quick check on this**, which runs Lumina's usual quick-test flow
 on that topic (with the usual "send to devices?" confirmation).
 
+## Before and after
+
+Everything above says where a student stands. It does not say whether they learned: lessons, quizzes and homework
+differ in difficulty, so a higher score may only mean an easier question. For that there is a test before the teaching
+and one after («Πριν και μετά», in the class's progress and in its papers).
+
+- **Two versions.** `makePair` in `server/exam/paper.ts` makes two tests on a chapter or a section, as alike as it can:
+  exercises come in both with other numbers, sentences to judge and short questions are shared out, and no sentence is in
+  both. The app marks all of it. Questions held back or waiting for approval stay out, as in every paper. About 25 to 30 minutes.
+- **They change over.** Half the class starts with each version and writes the other one after. If one is harder, half the
+  class seems to rise and half to fall by the same amount, and it cancels. There is one link for each time and the server
+  chooses the version, evenly even when everybody opens it at once. The test after can be given from a later lesson of the course.
+- **Same student.** Matched by the student's device or, when nothing contradicts it, by their name. Two students with one
+  name on unknown devices are left out and listed, never guessed. Later replacing the names keeps the pairs.
+- **Results wait.** Students see nothing until the test after has been given: each will write what a classmate wrote first.
+- **What is said** (`checkChange` in `shared/learning/check.ts`). Only students who wrote both times count. The change comes
+  with the range it most likely lies in (95%). Better or worse is said only when all of that range is on one side of zero;
+  otherwise «no clear change». With fewer than three students in either half nothing is said.
+
+In a simulation (3,000 classes for each line; about 7 answers a test), with and without one version being much harder:
+
+| Class | No real change: says better / worse | True rise of about 10 points: noticed | About 19 points: noticed |
+|---|---|---|---|
+| 6 students | 2% / 2% | 6–7% | 16–18% |
+| 12 | 2–3% / 3% | 21% | 60–63% |
+| 20 | 3% / 3–4% | 35–37% | 85–87% |
+| 28 | 3% / 4% | 47–49% | 96% |
+
+So in an ordinary class only a large change is certain to be noticed, and «no clear change» does not mean that nothing was
+learned. The test shows whether the class changed, not why. For one student a few questions say little. There is enough
+to ask for 140 of the 167 chapters the app has questions on, and for 217 of 943 single sections; the rest are not
+offered. No real class has used it yet.
+
 ## Where to find it
 
 - **Teacher → Τάξη menu → Πρόοδος τάξης (Class learning)**: moves, concept bars, per-student view.
@@ -62,3 +95,6 @@ on that topic (with the usual "send to devices?" confirmation).
 stretch), study plan ordering and budget, evidence from rooms and study spaces, look-up, replay.
 Browser: `p24-learning` (16): real quiz answers from three students → API and panel, quick check,
 replay chapters/captions/playback, Study Lab plan and budget change.
+
+`tests/checks.test.ts` (9): the two versions, what the numbers allow, the simulation in short, sharing out and pairing on both
+stores. `e2e/before-after.cjs`: a class of eight from the first test to the result.

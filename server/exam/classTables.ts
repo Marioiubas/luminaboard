@@ -109,6 +109,7 @@ export class LocalTables implements ExamTables {
     return paperIds.flatMap((id) => this.sheetsOf(id)).map(seatOf);
   }
   async addPaper(p: PaperRow, max: number): Promise<boolean> {
+    if (this.onePaper(p.id)) return true;
     if (this.rows<PaperRow>('SELECT data_json FROM exam_papers WHERE room_code = ?', p.roomCode).filter((x) => Boolean(x.auto) === Boolean(p.auto)).length >= max) return false;
     this.savePaper(p);
     return true;

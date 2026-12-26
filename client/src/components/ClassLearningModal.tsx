@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Brain, GraduationCap, Loader2, Sparkles, Users, X, Zap } from 'lucide-react';
+import { Brain, GraduationCap, Loader2, Sparkles, TrendingUp, Users, X, Zap } from 'lucide-react';
 import type { ClassLearningReport, MasteryLevel, TeachingMoveKind } from '@shared/learning/mastery';
 import { teacherHeaders } from '../utils/aiSettingsStorage';
 import { t, tn } from '../i18n';
 import { Dialog } from './Dialog';
+import { ClassChecks } from './exam/ClassChecks';
 
 interface ClassLearningModalProps {
   roomCode: string;
+  /** The class's subject, chosen already for a new test. */
+  subject?: string;
   onClose: () => void;
   /** Start a quick check on a topic (goes through Lumina's usual quiz flow). */
   onQuickCheck: (topic: string) => void;
@@ -38,7 +41,7 @@ const moveLabel = (k: TeachingMoveKind) =>
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode, onClose, onQuickCheck }) => {
+export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode, subject, onClose, onQuickCheck }) => {
   const [report, setReport] = useState<ClassLearningReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -107,6 +110,12 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
             </div>
           )}
           {!loading && error && <p className={`${report ? 'pb-3' : 'py-6'} text-sm text-rose-600`}>{error}</p>}
+          <section className="pb-6" data-testid="before-after">
+            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-slate-500">
+              <TrendingUp className="h-4 w-4 text-violet-500" /> {t('Did they get better?')}
+            </h3>
+            <ClassChecks roomCode={roomCode} subject={subject} />
+          </section>
           {!loading && report && !report.evidenceCount && (
             <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600" data-testid="learning-empty">
               <GraduationCap className="mx-auto mb-2 h-8 w-8 text-slate-400" />

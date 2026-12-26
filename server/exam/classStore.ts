@@ -5,6 +5,8 @@
  */
 import crypto from 'node:crypto';
 import { cleanRemarks, type Remark } from '../../shared/exam/essay';
+import type { CheckPart } from '../../shared/learning/check';
+import { foldName } from '../../shared/studentCode';
 import { finalMark, itemMarks, itemRemarks, type ClassPaper, type ClassSheet, type Marker, type Marking, type MarkingDesk, type Markings, type MySheet, type SheetPhotos } from '../../shared/exam/marking';
 import { sectionScores } from '../../shared/exam/scores';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamResult, SectionScore } from '../../shared/exam/types';
@@ -13,8 +15,8 @@ import { homeworkPseudonyms } from '../retention';
 import type { ExamTables } from './classTables';
 import { markPaper, type ExamPaperMade } from './paper';
 
-export interface PaperRow { id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
-export interface SheetRow { id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings; /** The pictures themselves are in the photo store. */ photos?: SheetPhotos }
+export interface PaperRow { /** One paper of a before and after. */ check?: CheckPart & { /** For the second round: the papers of the first. */ before?: string[] }; id: string; roomCode: string; title: string; createdAt: number; made: ExamPaperMade; timed: boolean; markers: 1 | 2; open: boolean; released: boolean; /** Group work: the app's marks are given at once. */ auto?: boolean; shareToken: string; markerTokens: { 2: string; 3: string } }
+export interface SheetRow { /** The sheet the same student wrote before the teaching. */ before?: string; id: string; paperId: string; key: string; no: number; name: string; studentId?: string; startedAt: number; handedAt?: number; lateBy?: number; answers: ExamAnswers; /** When each answer was last changed, by this server's clock. */ times?: Record<string, number>; result?: ExamResult; markings: Markings; /** The pictures themselves are in the photo store. */ photos?: SheetPhotos }
 
 export const MAX_PAPERS = 60;
 /** Group work of a lesson is counted apart: a few groups, a few times. */
@@ -57,7 +59,8 @@ export class ClassExams {
   }
 
   async list(roomCode: string): Promise<ClassPaper[]> {
-    const papers = await this.tables().papers([roomCode]);
+    // Those of a before and after are shown together, not one by one.
+    const papers = (await this.tables().papers([roomCode])).filter((p) => !p.check);
     const sheets = await this.tables().sheets(papers.map((p) => p.id));
     return papers.map((p) => this.shown(p, sheets.filter((s) => s.paperId === p.id)));
   }
@@ -113,23 +116,96 @@ export class ClassExams {
   }
 
   /** A student who comes back, also on another device, goes on with the sheet they had. */
-  async start(p: PaperRow, name: string, studentId?: string): Promise<{ sheet: SheetRow } | { error: 'closed' | 'full' }> {
+  async start(p: PaperRow, name: string, studentId?: string): Promise<{ sheet: SheetRow; paper: PaperRow } | { error: 'closed' | 'full' }> {
+    if (!p.check) return this.seat(p, name, studentId);
+    // One at a time: thirty who press Start together must still be shared out evenly.
+    const key = `${p.check.id}:${p.check.round}`;
+    const mine = (this.sharing.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
+      const { paper, before } = await this.versionFor(p, name, studentId);
+      return this.seat(paper, name, studentId, before);
+    });
+    this.sharing.set(key, mine);
+    try {
+      return await mine;
+    } finally {
+      if (this.sharing.get(key) === mine) this.sharing.delete(key);
+    }
+  }
+  private readonly sharing = new Map<string, Promise<unknown>>();
+
+  /** The version a student gets: the one they have, the one they have not written yet, or the one fewer have. */
+  private async versionFor(p: PaperRow, name: string, studentId?: string): Promise<{ paper: PaperRow; before?: string }> {
+    const { id, round, before = [] } = p.check!;
+    const papers = (await this.tables().papers([p.roomCode])).filter((x) => x.check?.id === id && x.check.round === round);
+    const seats = await this.tables().seats([...papers.map((x) => x.id), ...before]);
+    const now = seats.filter((s) => !before.includes(s.paperId));
+    const had = studentId && now.find((s) => s.studentId === studentId);
+    if (had) return { paper: papers.find((x) => x.id === had.paperId)! };
+    const first = seats.filter((s) => before.includes(s.paperId));
+    const byName = first.filter((s) => foldName(s.name) === foldName(name));
+    const mine = studentId && first.find((s) => s.studentId === studentId);
+    // A name two students share says nothing about whose sheet it was. On a new device it says which version to give, not who it is.
+    const was = mine || (byName.length === 1 ? byName[0] : undefined);
+    const sure = was && (mine || !studentId || !was.studentId);
+    const count = (x: PaperRow) => now.filter((s) => s.paperId === x.id).length;
+    const other = was && papers.find((x) => x.check!.version !== before.indexOf(was.paperId) + 1);
+    const paper = other ?? [...papers].sort((a, b) => count(a) - count(b) || a.check!.version - b.check!.version)[0] ?? p;
+    return { paper, ...(sure && other ? { before: was.id } : {}) };
+  }
+
+  private async seat(p: PaperRow, name: string, studentId?: string, before?: string): Promise<{ sheet: SheetRow; paper: PaperRow } | { error: 'closed' | 'full' }> {
     // Again when somebody else took the number, or the same student started on another device, at this moment.
     for (let n = 0; n < 20; n++) {
       const all = await this.tables().seats([p.id]);
       const mine = studentId && all.find((s) => s.studentId === studentId);
       const had = mine && (await this.sheet(p.id, mine.id));
-      if (had) return { sheet: had };
+      if (had) return { sheet: had, paper: p };
       if (!p.open) return { error: 'closed' };
       if (all.length >= MAX_SHEETS) return { error: 'full' };
       const taken = new Set(all.map((s) => s.no));
       let no = 0;
       do no = crypto.randomInt(100, 1000); while (taken.has(no));
-      const sheet: SheetRow = { id: crypto.randomUUID(), paperId: p.id, key: token(), no, name, startedAt: this.now(), answers: {}, markings: {}, ...(studentId ? { studentId } : {}) };
-      if (await this.tables().addSheet(sheet)) return { sheet };
+      const sheet: SheetRow = { id: crypto.randomUUID(), paperId: p.id, key: token(), no, name, startedAt: this.now(), answers: {}, markings: {}, ...(studentId ? { studentId } : {}), ...(before ? { before } : {}) };
+      if (await this.tables().addSheet(sheet)) return { sheet, paper: p };
       if (!(await this.paper(p.id))) return { error: 'closed' };
     }
     throw new Error('No sheet could be given.');
+  }
+
+  /* ---------- Before and after ---------- */
+
+  private async addRound(roomCode: string, rows: Array<{ id: string; made: ExamPaperMade; check: NonNullable<PaperRow['check']> }>, title: string): Promise<boolean> {
+    for (const [i, r] of rows.entries()) {
+      const p: PaperRow = { ...r, roomCode, title, createdAt: this.now(), timed: false, markers: 1, open: true, released: false, auto: true, shareToken: token(), markerTokens: { 2: token(), 3: token() } };
+      if (await this.tables().addPaper(p, MAX_GROUP_WORK)) continue;
+      await this.tables().dropPapers(rows.slice(0, i).map((x) => x.id));
+      return false;
+    }
+    return true;
+  }
+  /** The first round. False: the classroom has too many papers. */
+  addCheck(roomCode: string, pair: [ExamPaperMade, ExamPaperMade], o: { title: string; about: string; refs: string[] }): Promise<boolean> {
+    const id = crypto.randomUUID();
+    return this.addRound(roomCode, pair.map((made, i) => ({ id: crypto.randomUUID(), made, check: { id, round: 1, version: (i + 1) as 1 | 2, subjectId: made.view.subjectId, refs: o.refs, about: o.about } })), o.title);
+  }
+  /** The second round: the same two versions, given in this classroom. Asked twice, it is given once. */
+  async addAfter(roomCode: string, first: PaperRow[]): Promise<boolean> {
+    const rows = [...first].sort((a, b) => a.check!.version - b.check!.version);
+    const before = rows.map((p) => p.id);
+    const again = (p: PaperRow) => { const h = crypto.createHash('sha256').update(`${p.check!.id}:2:${p.check!.version}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
+    if (!(await this.addRound(roomCode, rows.map((p) => ({ id: again(p), made: p.made, check: { ...p.check!, round: 2, before } })), rows[0].title))) return false;
+    // Nobody writes the «before» once the «after» is given.
+    for (const p of rows) await this.tables().changePaper(p.id, (was) => (was.open ? { ...was, open: false } : was));
+    return true;
+  }
+  /** Every paper of a before and after in these classrooms, with its sheets. */
+  async checkPapers(roomCodes: string[]): Promise<Array<{ paper: PaperRow; sheets: SheetRow[] }>> {
+    const papers = (await this.tables().papers(roomCodes)).filter((p) => p.check);
+    const all = await this.tables().sheets(papers.map((p) => p.id));
+    return papers.map((paper) => ({ paper, sheets: all.filter((s) => s.paperId === paper.id) }));
+  }
+  async dropCheck(papers: PaperRow[]): Promise<void> {
+    await this.tables().dropPapers(papers.map((p) => p.id));
   }
 
   /**

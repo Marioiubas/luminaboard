@@ -77,6 +77,7 @@ import { PHOTO_LIMITS } from '../shared/photos';
 import { Receipts, receiptRoutes, SAFE_WITHIN } from './receipts';
 import { proposeGroups } from './groups';
 import { tutorRoutes } from './exam/tutorRoutes';
+import { checkRoutes } from './exam/checks';
 import { examRoutes } from './exam/routes';
 import { approvedIn, readByTeachers, reviewRoutes } from './exam/reviewRoutes';
 import { lessonRoutes } from './lessons/routes';
@@ -156,7 +157,7 @@ import type { RememberLessonResult, SchoolMemoryKind, SchoolMemoryResponse } fro
 import { normalizeLessonLanguage } from '../shared/types';
 import { requestLanguage, translateResponses } from './i18n';
 import { attachWebSocketServer, disconnectClientsForRestart, STILL_LOADING } from './wsHandler';
-import { classLearningReport, studySpacePlan } from './learningReport';
+import { classLearningReport, courseRoster, studySpacePlan } from './learningReport';
 import { closedTo, homeworkToCopy, lessonToCopy } from './lessonCopy';
 import { intelligenceForStudents } from './studentView';
 import { homeworkForStudent, isRoomTeacher, mayManageRoom, newShareToken, ownsRoom, sameSecret, shareTokenFrom } from './access';
@@ -538,6 +539,15 @@ examRoutes(app, {
   seen: (code, studentId, name) => {
     const room = roomManager.getRoom(code);
     if (room) studentStore.seen(memberScope(room), studentId, name);
+  },
+});
+checkRoutes(app, {
+  store: classExams,
+  gate: questionGate,
+  isRoomTeacher,
+  course: (code) => {
+    const room = roomManager.getRoom(code);
+    return room ? { rooms: roomManager.listCourseRooms(room.code), roster: courseRoster(room) } : null;
   },
 });
 tutorRoutes(app, {

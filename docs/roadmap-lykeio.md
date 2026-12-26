@@ -215,6 +215,9 @@ which knows the usual mishearings and asks when it can't tell (`soundsLikeFormul
 fixed with, so expect less on new ones. On the live site after the change (22 new sentences): all 8 commands with her name were
 answered, and she stayed silent after all 10 sentences of the lesson and 3 of 4 that only mentioned her. The fourth was heard without its article («ότι LUMINA κάνει λάθη») and is now covered. A question asked without her name that needs no tool («πόσοι ψήφισαν ναι;») is not answered aloud. Still needed: real teachers, in a real classroom (48).
 
+**Measuring learning (built).** The third thing the review asked for. A test before the teaching and one after, in two versions that the halves of the class exchange, with a range and not only a number, and «no clear change» when
+chance could have done it. How it works and how much a class of 6 to 28 can show is in [learning intelligence](learning-intelligence.md#before-and-after). It gives the pilot (44) something better to count than use. Still needed: real classes.
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

@@ -16,8 +16,9 @@ import { ItemResult, SectionTable, num } from './ExamMarks';
 import { settled } from '../../utils/saved';
 import { MAIN, SIDE, api, clock, passing, request, waitBefore } from './examApi';
 
-interface About { title: string; subject: string; minutes: number | null; marks: number; open: boolean }
-interface Ticket { sheetId: string; sheetKey: string }
+interface About { /** A short test before or after the teaching. */ check?: boolean; title: string; subject: string; minutes: number | null; marks: number; open: boolean }
+/** `paper`: the version this student got, when it is not the one of the link. */
+interface Ticket { sheetId: string; sheetKey: string; paper?: { id: string; token: string } }
 const KEEP_EVERY = 30_000;
 const noSheet = () => tr('The server no longer has this sheet. Your answers are kept on this device. Tell your teacher, then open this page again and start with the same name.');
 /** `pending`: when each answer the server does not have yet was written here. */
@@ -31,6 +32,7 @@ const readKept = (key: string): Kept | null => {
 };
 
 const NONE: never[] = [];
+const sheetUrl = (id: string, t: Ticket) => `/api/exams/${encodeURIComponent(t.paper?.id ?? id)}/mine/${t.sheetId}`;
 /** A paper the teacher gave, for the student who writes it. The server keeps the answers while they write. */
 export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: () => void }> = ({ id, shareToken, onBack }) => {
   const store = `lumina-class-exam:${id}`;
@@ -74,7 +76,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     setSheet(s);
     setNow(Date.now());
   }, []);
-  const mine = useCallback(<T,>(body?: unknown) => api<T>(`/api/exams/${encodeURIComponent(id)}/mine/${ticket.current!.sheetId}${q}`, body, { 'x-sheet-key': ticket.current!.sheetKey }), [id, q]);
+  const mine = useCallback(<T,>(body?: unknown) => api<T>(`${sheetUrl(id, ticket.current!)}${ticket.current!.paper ? `?s=${encodeURIComponent(ticket.current!.paper.token)}` : q}`, body, { 'x-sheet-key': ticket.current!.sheetKey }), [id, q]);
 
   const edits = (): ExamEdits => Object.fromEntries(Object.entries(pending.current).filter(([k]) => k in live.current).map(([k, at]) => [k, { v: live.current[k], ago: Math.max(0, Date.now() - at) }]));
   /** Written again while it was being sent: it still has to go. */
@@ -132,7 +134,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
       const kept = readKept(store);
       if (!kept?.sheetId || !kept.sheetKey) return;
       writer.current = kept.name ?? '';
-      ticket.current = { sheetId: kept.sheetId, sheetKey: kept.sheetKey };
+      ticket.current = { sheetId: kept.sheetId, sheetKey: kept.sheetKey, ...(kept.paper ? { paper: kept.paper } : {}) };
       live.current = kept.answers ?? {};
       // Kept by an older version of this page, which did not note what had been sent.
       pending.current = kept.pending ?? Object.fromEntries(Object.keys(live.current).map((k) => [k, Date.now()]));
@@ -163,7 +165,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     setBusy(false);
     if (!r.ok) return setError(r.error);
     try { localStorage.setItem('luminaboard:student-name', clean); } catch { /* asked again next time */ }
-    ticket.current = { sheetId: r.value.sheetId, sheetKey: r.value.sheetKey };
+    ticket.current = { sheetId: r.value.sheetId, sheetKey: r.value.sheetKey, ...(r.value.paper ? { paper: r.value.paper } : {}) };
     // The same student after their sheet was lost: what they had written comes along, unless the server has something newer.
     const had = left.current?.name === clean ? left.current : null;
     left.current = null;
@@ -225,7 +227,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
     return () => window.clearTimeout(end);
   }, [until]);
   const taking = Boolean(sheet && (!sheet.handedAt || (until && !shut)));
-  const own = sheet && ticket.current ? { url: `/api/exams/${encodeURIComponent(id)}/mine/${ticket.current.sheetId}`, headers: { 'x-sheet-key': ticket.current.sheetKey } } : null;
+  const own = sheet && ticket.current ? { url: sheetUrl(id, ticket.current), headers: { 'x-sheet-key': ticket.current.sheetKey } } : null;
   const onPaper = Boolean(sheet?.view.questions.some((x) => x.items.some((i) => i.kind === 'written')));
   const count = sheet ? answered(sheet.view.questions, answers) : null;
   const rest = writing && sheet!.endsAt ? sheet!.endsAt - now : null;
@@ -265,6 +267,7 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         {about && !sheet && (
           <form className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5" onSubmit={(e) => { e.preventDefault(); void start(); }}>
             <p className="text-sm text-slate-700">{about.subject}, {tr('{n} marks', { n: about.marks })}. {about.minutes ? tr('You have {n} minutes from the moment you start. The clock goes on if you leave the page.', { n: about.minutes }) : tr('There is no time limit.')}</p>
+            {about.check && <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950" data-check-note>{tr('This shows your teacher what the class knows now. Answer what you can. Don’t guess: leave empty what you don’t know.')}</p>}
             {!about.open && <p className="text-sm font-medium text-amber-900">{tr('Your teacher has closed this paper. You can open it only if you had already started.')}</p>}
             <label className="block text-sm font-medium">{tr('Your name')}
               <input value={name} maxLength={80} autoComplete="name" data-name onChange={(e) => setName(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal" />

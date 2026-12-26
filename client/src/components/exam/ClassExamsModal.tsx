@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Copy, Loader2, Plus, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Loader2, Plus, X } from 'lucide-react';
 import type { ClassPaper, FinalMark } from '@shared/exam/marking';
 import { itemMarks } from '@shared/exam/marking';
 import { commonMistakes, type CommonMistake } from '@shared/exam/mistakes';
@@ -8,34 +8,20 @@ import { placeName, type ExamPlace } from '@shared/exam/places';
 import type { ExamResult } from '@shared/exam/types';
 import type { MarkingDesk as Desk } from '@shared/exam/marking';
 import { t as tr, tn } from '../../i18n';
-import { RichText } from '../../utils/richMath';
 import { teacherHeaders } from '../../utils/aiSettingsStorage';
 import { SectionTable, num } from './ExamMarks';
+import { ClassChecks } from './ClassChecks';
+import { CopyLink } from './CopyLink';
 import { MarkingDesk } from './MarkingDesk';
+import { MistakeList } from './MistakeList';
 import { ScopeOptions, firstScope } from './ScopeOptions';
 import { MAIN, SIDE, api } from './examApi';
 import { examGroups, examSubjectName as nameOf, onceEach } from './subjects';
 import { Dialog } from '../Dialog';
 
 interface SubjectRow { id: string; parts: string[]; sections: Array<ExamPlace & { questions: number }> }
-/** Common mistakes on the page: more than these are not a subject for one lesson. */
-const SHOWN = 8;
 const LINK = 'text-xs font-semibold text-indigo-700 hover:underline';
 const FIELD = 'mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal';
-
-const CopyLink: React.FC<{ url: string; label: string; id: string }> = ({ url, label, id }) => {
-  const [done, setDone] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  return (
-    <div>
-      <span className="text-xs font-medium text-slate-600">{label}</span>
-      <div className="mt-1 flex gap-2">
-        <input ref={field} readOnly value={url} data-link={id} aria-label={label} onFocus={(e) => e.target.select()} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 text-xs" />
-        <button type="button" className={`${SIDE} !h-9 !px-3 !text-xs`} onClick={() => { void navigator.clipboard?.writeText(url).then(() => setDone(true), () => field.current?.select()); }}><Copy className="h-3.5 w-3.5" />{done ? tr('Copied') : tr('Copy')}</button>
-      </div>
-    </div>
-  );
-};
 
 const FinalCell: React.FC<{ f: FinalMark }> = ({ f }) =>
   f.state === 'done' ? <b className="tabular-nums">{num(f.mark!)} / 20</b> : <span className={`text-xs ${f.state === 'third' ? 'font-semibold text-amber-900' : 'text-slate-500'}`}>{f.state === 'third' ? tr('Needs a third marker') : tr('Being marked')}</span>;
@@ -49,7 +35,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
   const [rows, setRows] = useState<SubjectRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'new' | 'marking'>(wish ? 'new' : 'list');
+  const [view, setView] = useState<'list' | 'new' | 'marking' | 'checks'>(wish ? 'new' : 'list');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState<string | null>(null);
   const [scores, setScores] = useState<ReturnType<typeof sectionScores>>([]);
@@ -120,7 +106,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
       <div className="flex w-full max-w-4xl flex-col overflow-hidden bg-slate-50 text-slate-900 sm:rounded-2xl">
         <header className="flex min-h-[56px] items-center gap-3 border-b border-slate-200 bg-white px-4">
           {back && <button type="button" onClick={back} aria-label={tr('Back')} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>}
-          <h2 className="min-w-0 flex-1 truncate text-base font-bold">{view === 'new' ? tr('New paper') : paper?.title ?? tr('Class papers')}</h2>
+          <h2 className="min-w-0 flex-1 truncate text-base font-bold">{view === 'new' ? tr('New paper') : view === 'checks' ? tr('Before and after') : paper?.title ?? tr('Class papers')}</h2>
           <button type="button" onClick={onClose} aria-label={tr('Close')} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -148,11 +134,13 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
               <button type="button" disabled={busy || !form.subject} data-create onClick={() => void create()} className={MAIN}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}{tr('Make the paper')}</button>
             </div>
           )}
+          {view === 'checks' && <ClassChecks roomCode={roomCode} subject={subject} />}
           {view === 'marking' && paper && <MarkingDesk paperId={paper.id} headers={headers} onChange={() => void load()} />}
           {view === 'list' && !paper && (
             <>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="min-w-0 flex-1 basis-60 text-sm text-slate-600">{tr('Give the class a paper in the form of the official exam. The app marks what it can work out; you mark the rest.')}</p>
+                <button type="button" data-checks onClick={() => setView('checks')} className={SIDE}>{tr('Before and after')}</button>
                 <button type="button" data-new onClick={() => setView('new')} className={MAIN}><Plus className="h-4 w-4" />{tr('New paper')}</button>
               </div>
               {!papers && !error && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{tr('Loading…')}</p>}
@@ -188,17 +176,7 @@ export const ClassExamsModal: React.FC<{ roomCode: string; subject?: string; wis
               {mistakes.length > 0 && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-4" data-common-mistakes>
                   <h3 className="text-sm font-bold">{tr('Mistakes several students made')}</h3>
-                  <ul className="mt-1 divide-y divide-slate-100">
-                    {mistakes.slice(0, SHOWN).map((m) => (
-                      <li key={`${m.item} ${m.kind} ${m.text}`} className="flex gap-3 py-2.5 text-sm">
-                        <span className="w-14 shrink-0 font-semibold tabular-nums" aria-label={tr('{n} of {of} students', { n: m.n, of: m.of })}>{m.n}/{m.of}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-xs text-slate-600"><b>{m.item}.</b> <RichText text={m.ask} /></p>
-                          <p className="mt-0.5 overflow-x-auto">{m.kind === 'chose' && `${tr('They chose')}: `}{m.kind === 'line' && `${tr('They judged this wrongly')}: `}<RichText text={m.text} /></p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
+                  <MistakeList mistakes={mistakes} />
                 </section>
               )}
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
