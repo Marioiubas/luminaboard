@@ -4,6 +4,7 @@ import { examFormOf, examPaperOf } from '../../shared/curriculum/index';
 import { sameChem } from '../../shared/exam/chemWords';
 import { formulaSlip, notation, numberSlip, numbersSlip, setSlip } from '../../shared/exam/slips';
 import { readNumbers, sameFormula, sameNumber, sameSet, unitsAsked } from '../../shared/exam/answers';
+import { hasWords, refuses, typedFormula, typedLatin, typedNumber, typedNumbers, typedSet } from '../../shared/exam/typed';
 import { GREEK_A_ORDER, GREEK_B_ORDER, GREEK_ORDER, HISTORY_A_ORDER, HISTORY_B_ORDER, HISTORY_C_ORDER, HISTORY_ORDER, LANGUAGE_A_ORDER, LANGUAGE_B_ORDER, LANGUAGE_ORDER, LATIN_B_ORDER, LATIN_ORDER, examPlace, type ExamPlace } from '../../shared/exam/places';
 import type { ExamAnswer, ExamAnswers, ExamPaperView, ExamQuestion, ExamResult, ItemMark } from '../../shared/exam/types';
 import { judgeGlossa } from '../lab/glossaJudge';
@@ -414,7 +415,7 @@ const listOf = (a: ExamAnswer | undefined, n: number) => Array.from({ length: n 
 const shownForms = (want: string[]): string => { const seen = new Set<string>(); return want.filter((w) => { const k = w.split(' ').sort().join(' '); return !seen.has(k) && seen.add(k); }).join(' ή '); };
 const shownChem = (want: string[]): string => want.map((w) => (/^[A-Z(]/.test(w) ? ch(w) : w)).join(' ή ');
 
-function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQuestion['items'][number], said: ExamAnswer | undefined, seed: number): ItemMark {
+function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQuestion['items'][number] & { stem?: string }, said: ExamAnswer | undefined, seed: number): ItemMark {
   const { key } = made;
   const base = { id: item.id, max, answer: made.answer, ...(made.how ? { how: made.how } : {}) };
   const whole = (ok: boolean | null): ItemMark => (ok === null ? { ...base, got: 0, state: 'hand', note: 'unread' } : { ...base, got: ok ? max : 0, state: ok ? 'right' : 'wrong' });
@@ -441,11 +442,35 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
   }
   if (!text) return { ...base, got: 0, state: 'blank', ...(key.k === 'words' && key.from === undefined ? { lines: key.want.map(() => false), why: key.want.map(key.chem ? shownChem : shownForms) } : {}) };
   switch (key.k) {
-    case 'number': { const units = unitsAsked(item); return told(whole(sameNumber(text, key.v, key.tol, units, key.slips?.map(([v]) => v))), () => numberSlip(text, key, item.unit, units), () => notation('number', text, units)); }
-    case 'formula': { const f = sameFormula(text, key.src); return { ...told(whole(f.same), () => formulaSlip(text, key)), ...(f.sampled ? { note: 'sampled' as const } : {}) }; }
-    case 'set': return told(whole(sameSet(text, key.v, key.loose)), () => setSlip(text, key), () => notation('set', text));
+    case 'number': {
+      const units = unitsAsked(item), euler = text.replace(/(\d)\s*e\s*(?=[-+−–]\s*\d)/g, '$1·e ');
+      let typed = typedNumber(text, item);
+      // «-14e+13» is a power of ten to a calculator, and -14·e + 13 in an integral: right when either is the answer.
+      if (euler !== text) { const t = typedNumber(euler, item); if (!t.scale && !t.odd && sameNumber(t.text, key.v, key.tol, units, key.slips?.map(([v]) => v))) typed = t; }
+      const by = typed.scale ?? 1;
+      // In another unit the wanted value is measured with that unit too.
+      const at = by === 1 ? key : { ...key, v: key.v * by, slips: key.slips?.map(([v, why]) => [v * by, why] as [number, string]) };
+      const ok = sameNumber(typed.text, at.v, at.tol, units, at.slips?.map(([v]) => v));
+      // The right number with a unit that measures something else: a person decides.
+      return told(whole(typed.odd && ok ? null : ok), () => numberSlip(typed.text, at, by === 1 ? item.unit : undefined, units), () => notation('number', typed.text, units));
+    }
+    case 'formula': {
+      let read = text, f = sameFormula(text, key.src);
+      if (!f.same) for (const t of typedFormula(text, key.src, item.label)) {
+        const g = sameFormula(t.text, key.src);
+        if (g.same) { read = t.text; f = t.loose ? { same: null } : g; break; }
+        if (f.same === null && g.same === false && !t.loose) { read = t.text; f = g; }
+      }
+      if (refuses(text) || (f.same === false && hasWords(read))) f = { same: null };
+      return { ...told(whole(f.same), () => formulaSlip(read, key)), ...(f.sampled ? { note: 'sampled' as const } : {}) };
+    }
+    case 'set': {
+      const typed = typedSet(text, item), ok = sameSet(typed.text, key.v, key.loose);
+      // «από 1 έως 5» does not say whether the ends belong.
+      return told(whole(typed.about && ok === false && sameSet(typed.text, key.v, true) ? null : ok), () => setSlip(typed.text, key), () => notation('set', typed.text));
+    }
     case 'numbers': {
-      const got = readNumbers(text, unitsAsked(item));
+      const got = readNumbers(typedNumbers(text, item, key.v.length), unitsAsked(item));
       if (!got) return whole(null);
       if (got.length === key.v.length && got.every((g, i) => g === key.v[i])) return whole(true);
       // Marks up to the first slip, as in a table of values.
@@ -467,7 +492,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
         const n = marks.reduce<number>((s, x) => s + (x === 'right' ? 1 : x === 'letters' ? 0.5 : 0), 0);
         return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, ...(accents.some(Boolean) ? { accents } : {}), why: key.want.map(shownForms) };
       }
-      const right = key.want.map((w, i) => (key.chem ? sameChem(got[i] ?? '', w) : w.some((x) => plainLatin(x) === plainLatin(got[i] ?? ''))));
+      const right = key.want.map((w, i) => (key.chem ? sameChem(got[i] ?? '', w) : w.some((x) => plainLatin(x) === plainLatin(typedLatin(got[i] ?? '')))));
       const n = right.filter(Boolean).length;
       return { ...base, got: share(max, n, right.length), state: n === right.length ? 'right' : n ? 'part' : 'wrong', lines: right, why: key.want.map(key.chem ? shownChem : shownForms) };
     }
@@ -488,7 +513,7 @@ function markOne(max: number, made: ExamPaperMade['keys'][string], item: ExamQue
 }
 
 export function markPaper(paper: ExamPaperMade, answers: ExamAnswers): ExamResult {
-  const marks = paper.view.questions.flatMap((q) => q.items.map((item) => markOne(item.marks, paper.keys[item.id], item, Object.hasOwn(answers, item.id) ? answers[item.id] : undefined, paper.view.seed)));
+  const marks = paper.view.questions.flatMap((q) => q.items.map((item) => markOne(item.marks, paper.keys[item.id], q.stem ? { ...item, stem: q.stem } : item, Object.hasOwn(answers, item.id) ? answers[item.id] : undefined, paper.view.seed)));
   const hand = marks.filter((m) => m.state === 'hand').reduce((s, m) => s + m.max, 0);
   return { marks, got: Math.round(marks.reduce((s, m) => s + m.got, 0) * 100) / 100, max: paper.view.marks, hand };
 }

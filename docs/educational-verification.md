@@ -50,6 +50,28 @@ Measured on two sets of 300 answers, each written by an AI that had not seen the
 (The rest got part of the marks where they should have had none, or the reverse.) What was found was then fixed: on these same two sets nothing right loses marks now and nothing wrong gains
 full marks. **On new answers expect the figures in the table**: 6 to 10 in 100 marked differently from a teacher, 12 to 14 in 100 left for the teacher. The answers are not from real students.
 
+### The same for exam papers
+
+The timed papers have their own, stricter marker (`server/exam/paper.ts`, `shared/exam/answers.ts`). `shared/exam/typed.ts` brings what was typed
+to the plain form those readers know: a sentence, a calculation that ends in the answer, another unit of the same kind (5000 mA for 5 A), «ριζα3/2»,
+«x>=3», «χ2-3χ», «(-οο,1]», numbers in words. It never judges: whatever it is not sure of stays as typed, gets no mark by itself and waits for a person.
+
+- «πάνω από 5», «όχι 5», «5, απορρίπτεται», «5 ή 6», «στο x = 5» where the value is asked, a wrong unit, the name of another quantity: a person looks.
+- A student who practises alone has no such person: an answer that cannot be read gets nothing, and the screen says so while they type.
+
+Measured on answers written by an AI that had not seen the code, to questions of our own papers, **before** anything was fixed for that set:
+
+| | as a teacher would | right answer that lost marks | wrong answer with full marks | could not be read |
+|---|---|---|---|---|
+| Third set (400), old marker | 225 | 1 | 0 | 172 |
+| Third set, new marker | 337 | 3 | 4 | 54 |
+| Fourth set (419), old marker | 198 | 4 | 0 | 216 |
+| Fourth set, new marker | 364 | 4 | 4 | 46 |
+
+(The rest got part of the marks, or the reverse.) The old marker paid nothing wrong because it read so little. What was found was then fixed, except one
+rounded relative mass (12,8 g for 12,72 g, inside the tolerance of the question). **On new answers expect the figures in the table**: about 1 in 100 wrongly
+paid, 1 in 100 wrongly refused, 11 in 100 left unread. Half of these answers are wrong on purpose, and none is from a real student.
+
 ### The conclusion, not any number
 
 The right number somewhere in the text is not enough: «20 m/s … άρα υ = 25 m/s» is wrong.

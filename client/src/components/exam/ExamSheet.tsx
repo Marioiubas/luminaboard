@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { readNumber, readNumbers, readSet, unitsAsked } from '@shared/exam/answers';
+import { readsAsFormula, typedNumber, typedNumbers, typedSet } from '@shared/exam/typed';
 import type { Remark } from '@shared/exam/essay';
 import type { ExamAnswer, ExamAnswers, ExamItem, ExamQuestion, ExamReading } from '@shared/exam/types';
-import { parseMath } from '@shared/math/equivalence';
 import { t as tr, tn } from '../../i18n';
 import { RichText } from '../../utils/richMath';
 import { FamilyTree } from '../lab/FamilyTree';
@@ -28,24 +28,18 @@ export function answered(questions: ExamQuestion[], answers: ExamAnswers): { don
 }
 
 /** Can the app read what was typed? Said before the paper is handed in, not after. */
-function unreadable(item: ExamItem, text: string): string | null {
+function unreadable(item: ExamItem & { stem?: string }, text: string): string | null {
   if (!text.trim()) return null;
-  if (item.kind === 'number' && readNumber(text, unitsAsked(item)) === null) return tr('This doesn’t read as a number. Write e.g. 3/2, -0.5, √3, e^2 or 2π.');
-  if (item.kind === 'numbers' && !readNumbers(text, unitsAsked(item))) return tr('Write only numbers, with spaces between them.');
-  if (item.kind === 'set' && !readSet(text)) return tr('This doesn’t read as an interval. Write e.g. (-∞, 1] ∪ [3, +∞) or x > 2.');
-  if (item.kind === 'formula') {
-    try {
-      parseMath(text.split('=').pop()!);
-    } catch {
-      return tr('This doesn’t read as a formula. Write e.g. 2x - 1, (x^2 - 3)e^x or (4e^x - 2)/(e^x + 1).');
-    }
-  }
+  if (item.kind === 'number' && readNumber(typedNumber(text, item).text, unitsAsked(item)) === null) return tr('This doesn’t read as a number. Write e.g. 3/2, -0.5, √3, e^2 or 2π.');
+  if (item.kind === 'numbers' && !readNumbers(typedNumbers(text, item, 2), unitsAsked(item))) return tr('Write only numbers, with spaces between them.');
+  if (item.kind === 'set' && !readSet(typedSet(text, item).text)) return tr('This doesn’t read as an interval. Write e.g. (-∞, 1] ∪ [3, +∞) or x > 2.');
+  if (item.kind === 'formula' && !readsAsFormula(text, item.label)) return tr('This doesn’t read as a formula. Write e.g. 2x - 1, (x^2 - 3)e^x or (4e^x - 2)/(e^x + 1).');
   return null;
 }
 
 const Label: React.FC<{ tex?: string }> = ({ tex }) => (tex ? <span className="flex-shrink-0 text-sm text-slate-700"><RichText text={`$${tex}$`} /></span> : null);
 
-const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => void; locked: boolean; signs: string[] }> = ({ item, value, onChange, locked, signs }) => {
+const Typed: React.FC<{ item: ExamItem & { stem?: string }; value: string; onChange: (v: string) => void; locked: boolean; signs: string[] }> = ({ item, value, onChange, locked, signs }) => {
   const [left, setLeft] = useState(false);
   const bad = left && !locked ? unreadable(item, value) : null;
   const add = item.kind === 'set' ? ['∞', '∪', '[', ']'] : item.kind === 'numbers' ? [] : signs;
@@ -86,7 +80,7 @@ const Typed: React.FC<{ item: ExamItem; value: string; onChange: (v: string) => 
 
 const listOf = (v: ExamAnswer | undefined, n: number): Array<number | null> => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? v[i] ?? null : null));
 
-export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[]; remarks?: Remark[]; read?: boolean }> = ({ item, value, onChange, locked, signs, remarks, read }) => {
+export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefined; onChange: (v: ExamAnswer) => void; locked: boolean; signs: string[]; remarks?: Remark[]; read?: boolean; stem?: string }> = ({ item, stem, value, onChange, locked, signs, remarks, read }) => {
   if (item.kind === 'choice')
     return (
       <fieldset className="space-y-1.5" disabled={locked}>
@@ -191,7 +185,7 @@ export const ItemAnswer: React.FC<{ item: ExamItem; value: ExamAnswer | undefine
       </div>
     );
   }
-  return <Typed item={item} value={typeof value === 'string' ? value : ''} onChange={onChange} locked={locked} signs={signs} />;
+  return <Typed item={stem ? { ...item, stem } : item} value={typeof value === 'string' ? value : ''} onChange={onChange} locked={locked} signs={signs} />;
 };
 
 /** A text the questions are about. One that an earlier question already has is folded. */
@@ -259,7 +253,7 @@ export const ExamSheet: React.FC<{
               <p className="text-sm leading-relaxed">
                 {alone ? q.items.length > 1 && <b className="mr-2">{item.id.replace(/^\d+\./, '')}.</b> : <b className="mr-2">{item.id}.</b>}<RichText text={item.ask} /> {!alone && <span className="whitespace-nowrap text-xs text-slate-500">({marksName(item.marks)})</span>}
               </p>
-              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} read={read} />
+              <ItemAnswer item={item} value={answers[item.id]} onChange={(v) => onAnswer(item.id, v)} locked={locked} signs={signs} remarks={remarks?.[item.id]} read={read} stem={q.stem} />
               {after?.(item)}
             </li>
           ))}
