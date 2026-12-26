@@ -6,10 +6,13 @@ import type { Allowed } from '../exam/allowed';
 import { choice, idOf, Rand, type MadeQuestion } from '../exam/kit';
 import { COLLISIONS } from './collisions';
 import { DERIVATIVE } from './derivative';
+import { ELASTICITY } from './elasticity';
 import { EQUILIBRIUM } from './equilibrium';
+import { LOOPS } from './loops';
+import { MENDEL } from './mendel';
 import type { Lesson, LessonPart, LessonQuestion } from './types';
 
-export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM];
+export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM, ELASTICITY, MENDEL, LOOPS];
 export const lessonById = (id: unknown): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const lessonsOf = (subjectId: string): Lesson[] => LESSONS.filter((l) => l.subjectIds.includes(subjectId));
 /** A lesson's question as every other question of ours, so that a teacher can read it and hold it back. */

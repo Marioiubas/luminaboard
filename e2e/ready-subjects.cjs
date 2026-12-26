@@ -16,6 +16,9 @@ const until = async (f, ms = 10000) => {
 const LESSONS = [
   { id: 'derivative', subject: 'Μαθηματικά', ref: '2433/2.1', runs: 6, title: 'Η έννοια της παραγώγου' },
   { id: 'equilibrium', subject: 'Χημεία', ref: '5592/4.2', runs: 4, title: 'Θέση χημικής ισορροπίας' },
+  { id: 'elasticity', subject: 'Οικονομία', ref: '2392/2', runs: 4, title: 'Ελαστικότητα ζήτησης και συνολική δαπάνη' },
+  { id: 'mendel', subject: 'Βιολογία', ref: '2407/5', runs: 4, title: 'Διασταυρώσεις και πιθανότητες' },
+  { id: 'loops', subject: 'Πληροφορική', ref: '2411/8.2.1', runs: 5, title: 'ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών' },
 ];
 
 (async () => {
@@ -69,12 +72,13 @@ const LESSONS = [
     const seen = [];
     for (let i = 0; i < L.runs; i++) {
       await runs.nth(i).click();
-      await t.locator('[data-reading]').first().waitFor();
+      await t.locator('[data-reading], [data-glossa-steps]').first().waitFor();
       await sleep(L.id === 'equilibrium' ? 2600 : 350);
       // Where the class says first what it expects.
       const show = t.getByRole('button', { name: 'Εμφάνιση αποτελεσμάτων' }).last();
       if (await show.count()) { await show.click(); await sleep(150); }
-      seen.push((await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' '));
+      // A program stopped at its start has no reading yet: its text tells the trials apart.
+      seen.push(L.id === 'loops' ? await t.locator('[data-widget-id] textarea').first().inputValue() : (await t.locator('[data-reading]').allInnerTexts()).join(' | ').replace(/\s+/g, ' '));
       await shot(`run-${i + 1}`);
     }
     check(`${L.id}: each trial shows something else`, new Set(seen).size === L.runs, seen.join(' || '));

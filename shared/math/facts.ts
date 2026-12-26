@@ -225,9 +225,16 @@ export function setOf(text: string): Test | null {
   if (bits.length < 3 || bits.length % 2 === 0) return null;
   const sides = bits.filter((_, i) => i % 2 === 0).map((q) => attempt(() => parseMath(q))), rels = bits.filter((_, i) => i % 2 === 1);
   if (!sides.every((n): n is Node => n !== null && [...variablesIn(n)].every((v) => v === 'x')) || !sides.some((n) => variablesIn(n).size)) return null;
+  // (1/3)^(x²−1) and (1/3)^(2x+2) are both nearly 0 far out, and still not equal.
+  const power = (n: Node): boolean => (n.k === 'bin' ? n.op === '^' && variablesIn(n.b).size > 0 || power(n.a) || power(n.b) : (n.k === 'neg' || n.k === 'fn') && power(n.a)), tiny = sides.map(power);
+  /** The logarithm of such a power, which does not vanish. */
+  const size = (n: Node, x: number) => (n.k === 'bin' && n.op === '^' && !variablesIn(n.a).size ? numberOf(n.b, x) * Math.log(numberOf(n.a, 0)) : NaN);
   return (x) => {
     const v = sides.map((n) => numberOf(n, x));
-    return v.every(Number.isFinite) && rels.every((r, i) => { const [a, b] = [v[i], v[i + 1]], same = near(a, b, 1e-10); return r === '=' ? same : r === '≠' ? !same : /[<≤]/.test(r) ? (r === '<' ? a < b && !same : a < b || same) : r === '>' ? a > b && !same : a > b || same; });
+    return v.every(Number.isFinite) && rels.every((r, i) => {
+      let [a, b] = [v[i], v[i + 1]];
+      if (tiny[i] && tiny[i + 1]) { const [p, q] = [size(sides[i], x), size(sides[i + 1], x)]; if (Number.isFinite(p) && Number.isFinite(q)) [a, b] = [p, q]; }
+      const same = near(a, b, 1e-10); return r === '=' ? same : r === '≠' ? !same : /[<≤]/.test(r) ? (r === '<' ? a < b && !same : a < b || same) : r === '>' ? a > b && !same : a > b || same; });
   };
 }
 /** The first part of a sentence that says something of x. */

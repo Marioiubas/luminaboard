@@ -95,7 +95,9 @@ export const D = (n: Node): Node => {
       if (n.op === '*') return add(mul(D(a), b), mul(a, D(b)));
       if (n.op === '/') return variablesIn(b).has('x') ? B('/', add(mul(D(a), b), mul(a, D(b)), '-'), B('^', b, N(2))) : B('/', D(a), b);
       if (!variablesIn(b).has('x')) return mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a));
-      return mul(mul(n, a.k === 'const' && a.name === 'e' ? N(1) : F('ln', a)), D(b));
+      const up = mul(mul(n, a.k === 'const' && a.name === 'e' ? N(1) : F('ln', a)), D(b));
+      // x^x: the letter is below and above.
+      return variablesIn(a).has('x') ? add(up, mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a))) : up;
     }
     default: return N(0);
   }
@@ -572,7 +574,7 @@ export function parameters(c: StepCheck, text: string, lang: Lang, first_: StepC
   left = WORK; stop = Date.now() + 4000;
   worth.clear();
   within_ = null;
-  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400).replace(/[−–](?=\s*[\d\p{L}(√|∞])/gu, '-').replace(/\$/g, '').replace(/[₀-₉]/g, (q) => q.normalize('NFKC')).replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/⟺|\\iff|\\Leftrightarrow/g, '⇔').replace(/\\Rightarrow|⟹/g, '⇒').replace(/(?<!\p{L})([αβγκλμabkm])\s*,\s*([αβγκλμabkm])\s*(>=|<=|[<>≤≥≠])\s*(-?\d+(?:[.,/]\d+)?)/gu, '$1 $3 $4, $2 $3 $4'));
+  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400).replace(/(=\s*-?\d[\d.,/]*)\s*(?:->|→)\s*(?=[^=\n]*=)/g, '$1 ⇔ ').replace(/[−–](?=\s*[\d\p{L}(√|∞])/gu, '-').replace(/\$/g, '').replace(/[₀-₉]/g, (q) => q.normalize('NFKC')).replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/⟺|\\iff|\\Leftrightarrow/g, '⇔').replace(/\\Rightarrow|⟹/g, '⇒').replace(/(?<!\p{L})([αβγκλμabkm])\s*,\s*([αβγκλμabkm])\s*(>=|<=|[<>≤≥≠])\s*(-?\d+(?:[.,/]\d+)?)/gu, '$1 $3 $4, $2 $3 $4'));
   if (raw.length < 2) return c;
   const asks = (t: string) => ASK.test(plainWords(t)) || /[;?]\s*$/.test(t);
   // The question may take two lines.

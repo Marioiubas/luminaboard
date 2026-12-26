@@ -42,6 +42,9 @@ Written so far (nobody has taught with them yet):
 | Κρούσεις | Φυσική Γ΄ 5.2–5.3 | collision | see `collisions.ts` |
 | Η έννοια της παραγώγου | Μαθηματικά Γ΄ 2.1 | secant and tangent | slope of a secant; the limit is not «0/0»; continuous but with no derivative |
 | Θέση χημικής ισορροπίας | Χημεία Γ΄ 4.2 | N₂O₄ ⇌ 2NO₂ | volume; temperature; the shift never undoes the whole change |
+| Ελαστικότητα ζήτησης και συνολική δαπάνη | Οικονομία Γ΄, chapter 2 | elasticity of demand | with inelastic demand spending goes with the price, with elastic against it; a constant slope is not a constant elasticity |
+| Διασταυρώσεις και πιθανότητες | Βιολογία Γ΄, chapter 5 | crosses | each birth is independent; from the children back to the parents' genotype; a son's X comes from his mother |
+| ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών | Πληροφορική Γ΄ 8.2.1–8.2.2 | ΓΛΩΣΣΑ interpreter | when the condition is checked; the value after the loop; the order of the commands |
 
 The list in a classroom starts with the lessons of its own subject. The worked example of the chemistry lesson uses Kc (4.3) and is optional, for classes that have been taught it.
 
