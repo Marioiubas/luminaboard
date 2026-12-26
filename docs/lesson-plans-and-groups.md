@@ -45,8 +45,13 @@ Written so far (nobody has taught with them yet):
 | Ελαστικότητα ζήτησης και συνολική δαπάνη | Οικονομία Γ΄, chapter 2 | elasticity of demand | with inelastic demand spending goes with the price, with elastic against it; a constant slope is not a constant elasticity |
 | Διασταυρώσεις και πιθανότητες | Βιολογία Γ΄, chapter 5 | crosses | each birth is independent; from the children back to the parents' genotype; a son's X comes from his mother |
 | ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών | Πληροφορική Γ΄ 8.2.1–8.2.2 | ΓΛΩΣΣΑ interpreter | when the condition is checked; the value after the loop; the order of the commands |
+| Ηλεκτρομαγνητική επαγωγή και κανόνας του Lenz | Φυσική Γ΄ 5.2, 5.4 | induction and alternating voltage | the voltage follows how fast the flux changes, not the flux; the same change in half the time gives twice the voltage; the current opposes the change, not the field |
+| Ορισμένο ολοκλήρωμα και εμβαδόν | Μαθηματικά Γ΄ 3.7 | integral as an area | below the axis the integral is negative; where the sign changes, integral and area differ; the integral does not give the sign of f everywhere |
+| Ογκομέτρηση οξέος με βάση και δείκτες | Χημεία Γ΄ 5.6 | titration | the volume depends on the moles, not on how strong the acid is; the pH at the equivalence point is not always 7; the indicator must change on the steep part |
 
 The list in a classroom starts with the lessons of its own subject. The worked example of the chemistry lesson uses Kc (4.3) and is optional, for classes that have been taught it.
+
+For a teacher of the subject to judge: the turning coil belongs more to 5.6 than to 5.2; the direction of the current comes from the slides, not from the experiment; the experiment also calls bromothymol blue suitable for a weak acid.
 
 To add a lesson: a file like `collisions.ts`, one line in `server/lessons/index.ts`, its title in `shared/lesson/ready.ts`. `tests/readyLesson.test.ts` checks time, sections, ids and that everything drawn is on the board; add a check of its numbers.
 

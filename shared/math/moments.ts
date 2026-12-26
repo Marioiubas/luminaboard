@@ -165,7 +165,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
       from = m.index + w.length;
       if (w === '⇔') join = 'iff'; else if (w === '⇒') join = 'imp';
       else if (/^(?:ή|η|or|είτε)$/u.test(w)) join = 'or';
-      else if (/^(?:και|and)$/u.test(w)) { join = 'and'; words += ` ${w}`; }
+      else if (/^(?:και|κι|and)$/u.test(w)) { join = 'and'; words += ` ${w}`; }
       else if (/^\p{L}/u.test(w)) { words += ` ${w}`; if (join === 'line') join = out.length ? 'word' : 'line'; }
       else if (out.length && join !== 'iff' && join !== 'imp') join = 'and';
     }
@@ -462,7 +462,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
       const rest: Seg = { ...s, sides: s.sides.slice(j - 1), rels: s.rels.slice(j - 1) };
       if (rest.rels.some((r) => r === '≠' || r === '∈')) { if (rest.rels.length === 1 && rest.sides[0].trim() === v) { bounds(rest.text); put('given'); } else put(null); continue; }
       const group = [rest];
-      while (ss[k + 1] && (ss[k + 1].join === 'or' || ss[k + 1].join === 'and' && /^\s*(?:και|and)?\s*$/u.test(ss[k + 1].words) && rest.sides[0].trim() === v && ss[k + 1].sides[0].trim() === v && ss[k + 1].rels.every((r) => r === '=') && rest.rels.every((r) => r === '=')) && !ss[k + 1].sides.some((q) => !side(q))) group.push(ss[++k]);
+      while (ss[k + 1] && (ss[k + 1].join === 'or' || ss[k + 1].join === 'and' && /^\s*(?:και|κι|and)?\s*$/u.test(ss[k + 1].words) && rest.sides[0].trim() === v && ss[k + 1].sides[0].trim() === v && ss[k + 1].rels.every((r) => r === '=') && rest.rels.every((r) => r === '=')) && !ss[k + 1].sides.some((q) => !side(q))) group.push(ss[++k]);
       const own = group.every((g) => g.sides.some((q) => q.trim() === v) && g.sides.every((q) => { const n = side(q); return q.trim() === v || n && !variablesIn(n).size; }));
       const next = ss[k + 1];
       // «Για t = 4»: the moment the rest of the line is about. «h'(t) > 0 για t < 4»: where it holds.
@@ -490,6 +490,8 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
         const on = region(more, v);
         if (!on) { put(null); continue; }
         const q = differ(within(on), within(w));
+        // «x = x² (για x ≥ 0)»: an equation to be solved there, and not one that holds there.
+        if (q.lost !== null && s.rels.every((r) => r === '=') && more.some((z) => !z.rels.includes('='))) { put(null); continue; }
         put(q.lost === null || edgeOnly(within(on), within({ ...w, at: (x) => on.at(x) && w.at(x) })) ? 'ok' : 'wrong', SIGNS);
         continue;
       }

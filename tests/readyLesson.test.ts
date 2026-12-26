@@ -19,6 +19,10 @@ import { EXAMPLE as FLASK, mixture, STATES } from '../server/lessons/equilibrium
 import { EXAMPLE as SHOP, GUESSES, LAST, percent, RUNS as MARKETS, sell } from '../server/lessons/elasticity';
 import { AFTER, EXAMPLE as HALVING, go, RUNS as PROGRAMS, table } from '../server/lessons/loops';
 import { AGAIN, born, daughtersIll, PLANTS, RUNS as CROSSES, share, sonsIll } from '../server/lessons/mendel';
+import { average, EXAMPLE as COIL, GUESSES as FLUX, LAST as BIG, RUNS as COILS, spin } from '../server/lessons/induction';
+import { area, F as LINE, G as DIP, LAST as AREAS, P, read as sums, RUNS as SUMS, UNDER, WAVE } from '../server/lessons/integral';
+import { EARLY, EXAMPLE as ACID, LAST as VINEGAR, ORANGE_ENDS, RUNS as ACIDS, titrate, volumeAt } from '../server/lessons/titration';
+import { equivalenceVolume, integral, titrationPh } from '../shared/lab/models';
 import { nitrogenQ, slope } from '../shared/lab/models';
 import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
 import { roomForStudents, studentSafeMessage } from '../server/studentView';
@@ -216,4 +220,51 @@ test('loops: every answer is what the program does when it runs', () => {
   [seen[1], seen[0], seen[4], ...AFTER.map(go)].forEach((s, i) => assert.equal(right[`lesson-loops-${i + 1}`].split(':')[0], s.out[0]));
   const halves = go(HALVING);
   assert.deepEqual([halves.out[0], halves.checks, halves.times, table().map((r) => r.a).join(' ').trim()], ['4', 5, 4, '50 25 12 6']);
+});
+
+test('induction: the voltage follows how fast the flux changes, on the numbers of the experiment', () => {
+  const [top, zero, turn, fast, more] = COILS.map((r) => spin(r.v));
+  near(top.phi, 10); near(top.v, 0); near(zero.phi, 0); near(zero.v, zero.V); near(turn.phi, 10);
+  assert.deepEqual([zero.V, fast.V, more.V].map((v) => v.toFixed(2)), ['3.14', '6.28', '6.28']);
+  near(fast.most, 10); near(more.most, 10);
+  // Trial Γ: positive while the flux falls, negative while it rises.
+  for (let t = 0.05; t < 2; t += 0.1) { const now = spin({ ...COILS[2].v, t }), next = spin({ ...COILS[2].v, t: t + 0.001 }); assert.equal(Math.sign(now.v), -Math.sign(next.phi - now.phi)); }
+  assert.deepEqual(FLUX.map((v) => Math.round(v * 1e9) / 1e9), [2, 4]); near(average(COIL.N, spin(COIL).most / 1000, 0, COIL.t), 2); near(BIG, 80);
+  const right = rightOf('induction');
+  assert.equal(right['lesson-induction-2'], '4 V'); assert.equal(right['lesson-induction-5'], '80 V');
+});
+
+test('integral: with its sign, and the area without it', () => {
+  const about = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-3, `${a} is not ${b}`);
+  const seen = SUMS.map((r) => ({ ...sums(r.v), area: area(LINE, r.v.a, r.v.b, [4]) }));
+  [[10, 8, 8], [8.2, 8, 8], [-1.95, -2, 2], [6.45, 6, 10], [0.2, 0, 4]].forEach(([sum, exact, all], i) => { near(seen[i].sum, sum); near(seen[i].exact, exact); near(seen[i].area, all); });
+  about(integral(UNDER, 1, 4), -5); about(integral(WAVE, 0, P), 7); about(integral(WAVE, P, 5), -3);
+  near(integral(DIP, 0, 1), 4 / 3); near(integral(DIP, 1, 3), -4 / 3); near(area(DIP, 0, 3, [1, 3]), 8 / 3); near(integral(LINE, 0, 8), 0);
+  const { under, both } = AREAS;
+  near(integral(under.f, under.a, under.b), -4); near(area(under.f, under.a, under.b, under.roots), 4);
+  near(integral(both.f, both.a, both.b), 3); near(integral(both.f, 1, 3), 4); near(area(both.f, both.a, both.b, both.roots), 5);
+  const right = rightOf('integral');
+  assert.equal(right['lesson-integral-1'], '−5'); assert.equal(right['lesson-integral-4'], 'Ολοκλήρωμα −4, εμβαδόν 4'); assert.equal(right['lesson-integral-5'], '5');
+});
+
+test('titration: the volume comes from the moles, the pH from what is left', () => {
+  const [strong, weak, early, dense] = ACIDS.map((r) => titrate(r.v));
+  near(strong.ve, 25); near(weak.ve, 25); near(dense.ve, 30);
+  assert.ok(Math.abs(strong.pHe - 7) < 1e-6 && weak.pHe > 8.3 && weak.pHe < 10 && dense.pHe > 8.3 && dense.pHe < 10);
+  // Methyl orange has changed by 10 mL, and had already before a third of what is needed; phenolphthalein has not started.
+  assert.ok(early.pH > ORANGE_ENDS && early.pH < 8.3 && EARLY.vb < 25 / 3 && EARLY.c < 0.1 / 3);
+  assert.ok(volumeAt({ ...ACIDS[2].v, pka: 4.76 }, ORANGE_ENDS) < 25 / 3);
+  const half = titrate({ ...ACIDS[1].v, vb: weak.ve / 2 }).pH;
+  assert.ok(Math.abs(half - 4.8) < 0.01);
+  near(equivalenceVolume(ACID), 37.5); assert.ok(Math.abs(titrationPh(ACID, 37.5) - 9) < 0.01); near(equivalenceVolume(VINEGAR), 30);
+  assert.match(rightOf('titration')['lesson-titration-4'], /^30 mL:/);
+});
+
+test('the trials of the three stay inside the sliders of their experiments', () => {
+  const inside = (v: Record<string, unknown>, limits: Record<string, [number, number, number]>) => {
+    for (const [k, [min, max, step]] of Object.entries(limits)) { const x = v[k] as number; assert.ok(x >= min && x <= max && Math.abs((x - min) / step - Math.round((x - min) / step)) < 1e-6, `${k} = ${x}`); }
+  };
+  COILS.forEach((r) => inside(r.v, { f: [0.1, 3, 0.1], N: [10, 400, 10], B: [0.1, 1.5, 0.05], A: [50, 500, 10], R: [1, 50, 1] }));
+  SUMS.forEach((r) => inside(r.v, { a: [0, 6, 0.5], b: [0, 6, 0.5], n: [1, 100, 1] }));
+  ACIDS.forEach((r) => inside({ ...r.v }, { vb: [0, 50, 0.1], ca: [0.05, 0.18, 0.01], pka: [3, 8, 0.1] }));
 });

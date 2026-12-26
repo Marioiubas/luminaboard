@@ -8,11 +8,14 @@ import { COLLISIONS } from './collisions';
 import { DERIVATIVE } from './derivative';
 import { ELASTICITY } from './elasticity';
 import { EQUILIBRIUM } from './equilibrium';
+import { INDUCTION } from './induction';
+import { INTEGRAL } from './integral';
 import { LOOPS } from './loops';
 import { MENDEL } from './mendel';
+import { TITRATION } from './titration';
 import type { Lesson, LessonPart, LessonQuestion } from './types';
 
-export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM, ELASTICITY, MENDEL, LOOPS];
+export const LESSONS: Lesson[] = [COLLISIONS, DERIVATIVE, EQUILIBRIUM, ELASTICITY, MENDEL, LOOPS, INDUCTION, INTEGRAL, TITRATION];
 export const lessonById = (id: unknown): Lesson | undefined => LESSONS.find((l) => l.id === id);
 export const lessonsOf = (subjectId: string): Lesson[] => LESSONS.filter((l) => l.subjectIds.includes(subjectId));
 /** A lesson's question as every other question of ours, so that a teacher can read it and hold it back. */

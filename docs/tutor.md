@@ -99,6 +99,8 @@ line and called 24 of 220 right solutions wrong (before: 40 and 33). In 20 of th
 
 `shared/math/rules.ts` and `shared/math/claims.ts` read the textbook rules themselves: the ν-th term, the remainder, the families of a trigonometric equation, foci and tangents, perpendicular slopes, limits, continuity, Bolzano and Θ.Μ.Τ., the formulas of derivatives and integrals. A line that uses one wrongly is marked where it is written, with the rule as it should be. On four sets it had not seen (380 solutions, scored before they were opened) it caught 105 of 170 mistakes on their line (before: 66) and called 17 of 210 right solutions wrong (before: 15). After each set its false alarms were fixed, so none are left in these four; that is no longer an unseen measurement.
 
+On three more unseen sets (240 right solutions, 60 with a mistake) it called 19 right ones wrong and caught 42 mistakes on their line (before: 20 and 41). So on work it has not seen, about one right solution in thirteen still gets a red mark it should not have. A right solution typed another way (bullets, no accents, no exercise above it) is now called wrong far less: 23 of 188 that used to be. `shared/math/habits.ts` adds mistakes where every sum is right: a term not counted, one interval made of two, bounds not changed after a substitution.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

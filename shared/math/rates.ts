@@ -1,5 +1,6 @@
 import { clean } from './derived';
 import { parseMath, variablesIn, type Node } from './equivalence';
+import { bare } from './fair';
 import { near } from './facts';
 import { fill } from './numbers';
 import { B, D, N, ev } from './params';
@@ -349,6 +350,8 @@ function linked(c: StepCheck, text: string, lang: Lang, listen: boolean, state: 
   const add = (d: Node, at: boolean) => { (at ? now : always).push(d); stale = true; };
   const relate = (d: Node) => { relations.push(d); const r = along(d); if (r && [...variablesIn(r)].some((v) => v.includes("'"))) relations.push(r); stale = true; };
 
+  /** Nothing of the exercise is here: no question, and no sentence to begin with. */
+  const alone_ = bare(rows);
   const twice = new Set<string>();
   let reached: number | null = null;
   for (const q of claims) {
@@ -462,6 +465,15 @@ function linked(c: StepCheck, text: string, lang: Lang, listen: boolean, state: 
       if (told && !(vs.filter((v) => v.includes("'")).length > 1 && !plain(a) && !plain(b)) && (q.text.match(/\d+/g) ?? []).length > 1 && relations.some((w) => { const z = [...variablesIn(w)]; return z.some((v) => v.includes("'") && vs.includes(v)) && z.some((v) => !vs.includes(v) && !settled({ k: 'var', name: v }, here)); })) { put(null); continue; }
       // «όταν το Α απέχει 0,3 km και το Β 0,4 km», and then 0,5·d' = 0,3·(−60) + …: values that were only told in words.
       if (h === 'none' && !loose && vs.every((v) => v.includes("'")) && fits(d)) { put('ok'); add(d, true); continue; }
+      // 2xx' + 2yy' = 0, and nowhere before it a relation with both x and y: it was differentiated in the head.
+      if (h === 'none' && !loose && k === 1 && vs.filter((v) => v.includes("'")).length > 1 && !relations.some((r) => { const w = variablesIn(r); return vs.filter((v) => v.includes("'")).every((v) => w.has(v) || w.has(v.replace(/'/g, ''))); })) { add(d, false); put(null); continue; }
+      // A solution without its exercise: «2·3·2 + 2·4·y' = 0», whose 3 and 2 were given where we cannot see them.
+      if (h === 'none' && !loose && alone_ && /\d/.test(q.text) && vs.every((v) => v.includes("'") || !changes(v)) && !why(a, b, q)) {
+        const gone = (n: Set<string>, m: Set<string>) => [...n].some((v) => !m.has(v) && !settled({ k: 'var', name: v }, here));
+        if (k > 1 ? gone(variablesIn(a), variablesIn(b)) : relations.some((r) => { const w = variablesIn(r); return vs.filter((v) => v.includes("'")).every((v) => w.has(v)) && [...w].some((v) => v.includes("'")) && gone(w, new Set(vs)); })) {
+          if (points([...relations, ...always, ...now, d], 4).length > 2) { add(d, true); put(null); continue; }
+        }
+      }
       if (h === 'none' && !loose) { put('wrong', free || !instant && vs.some((v) => !v.includes("'")) ? RATE : EQUAL, why(a, b, q)); continue; }
       put(null);
     }

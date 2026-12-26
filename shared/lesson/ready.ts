@@ -1,4 +1,4 @@
-export const LESSON_TITLES: Record<string, string> = { collisions: 'Κρούσεις', derivative: 'Η έννοια της παραγώγου', equilibrium: 'Θέση χημικής ισορροπίας', elasticity: 'Ελαστικότητα ζήτησης και συνολική δαπάνη', mendel: 'Διασταυρώσεις και πιθανότητες', loops: 'ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών' };
+export const LESSON_TITLES: Record<string, string> = { collisions: 'Κρούσεις', derivative: 'Η έννοια της παραγώγου', equilibrium: 'Θέση χημικής ισορροπίας', elasticity: 'Ελαστικότητα ζήτησης και συνολική δαπάνη', mendel: 'Διασταυρώσεις και πιθανότητες', loops: 'ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ με πίνακα τιμών', induction: 'Ηλεκτρομαγνητική επαγωγή και κανόνας του Lenz', integral: 'Ορισμένο ολοκλήρωμα και εμβαδόν', titration: 'Ογκομέτρηση οξέος με βάση και δείκτες' };
 
 /** What the teacher's screen knows of a lesson that is ready to teach. */
 export interface ReadyLessonInfo {

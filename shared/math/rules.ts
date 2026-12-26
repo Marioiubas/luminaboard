@@ -1,6 +1,6 @@
 import { claims } from './claims';
 import { variablesIn, type Node } from './equivalence';
-import { plainly, type Tools } from './fair';
+import { bare as without, plainly, type Tools } from './fair';
 import { agrees, bare, clauses, close, goes, infinite, LIMIT, limitIn, lims, loose, NUM, numberIn, parse, spell, valueIn, type Say, type World } from './lines';
 import type { StepCheck, StepLine } from './steps';
 import { at, attempt, differ, whereOf } from './truth';
@@ -284,7 +284,7 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
   }
 
   // One formula for f, wherever it is asked.
-  const made = [...all.matchAll(/(?<!\p{L})f\s*\(\s*x\s*\)\s*=\s*([^=<>⇔;:«»\n]+?)(?=\s*(?:$|\n|[.;,]\s|[.;]$|\s(?:στο|στα|με|για|και|αν|έχει|εχει|είναι|ειναι|ως|in|on|for|and|is|\[)|\s(?!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan|sqrt)(?!\p{L}{3}))\p{L}{3,}|\s*\[))/gmu)].map((m) => m[1].trim());
+  const made = [...all.matchAll(/(?<!\p{L})(?<![\d|]\s?|[-−+*/·]\s?)f\s*\(\s*x\s*\)\s*=\s*([^=<>⇔;:«»\n]+?)(?=\s*(?:$|\n|[.;,]\s|[.;]$|\s(?:στο|στα|με|για|και|αν|έχει|εχει|είναι|ειναι|ως|in|on|for|and|is|\[)|\s(?!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan|sqrt)(?!\p{L}{3}))\p{L}{3,}|\s*\[))/gmu)].map((m) => m[1].trim());
   const f = made.length ? parse(made[0]) : null, fx = f && [...variablesIn(f)].join() === 'x' && !/f\s*\(\s*x\s*\)\s*=[^\n]*(?:αν\s+x(?!\s*(?:≠|!=)\s*(-?[\d./]+)\s+και\s+f\s*\(\s*\1\s*\))|,\s*x\s*[<>≠]|cases)/u.test(q) && !/f\s*\(\s*x\s*\)\s*=[^\n]*(?:για|for)\s+x\s*(?:[<>≤≥]|∈)[^\n]*(?:για|for)\s+x\s*(?:[<>≤≥]|∈)/u.test(q) ? f : null;
 
   if (/LIM|όρι|ορι/u.test(all)) {
@@ -304,7 +304,9 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
       const m = /(?:^|[:,]\s*|\s(?:το|είναι|ειναι|ότι|οτι)\s+)([^:;,=]*x[^:;,=]*?)\s*(?:→|->)\s*(\S+)\s+(?:όταν|οταν|καθώς|καθως|για|when|as)\s+x\s*(?:→|->)\s*([-+]?(?:∞|[\d.,/]*\d))[.;,]?\s*$/u.exec(l.t), v = m ? limitIn(`LIM«${m[3]}» ${m[1]}`, fx) : null, u = m ? infinite(m[2]) ?? numberIn(m[2]) : NaN;
       if (v !== null && !Number.isNaN(u) && (Number.isFinite(v) && Number.isFinite(u) ? !close(v, u, 0.012) : v !== u)) put(l.i, ['Αυτό το όριο δεν έχει αυτή την τιμή εκεί που τείνει το x. Το $\\lim\\frac{\\sin x}{x}=1$, για παράδειγμα, ισχύει για $x\\to0$· στο άπειρο είναι 0.', 'This limit does not have this value where x tends to. $\\lim\\frac{\\sin x}{x}=1$, for example, holds for $x\\to0$; at infinity it is 0.']);
     }
-    if (is !== null) for (const l of lines.slice(1)) {
+    // Two limits, and no exercise that says which one is asked.
+    const which = lines.filter((l) => /LIM|(?<!\p{L})lim/u.test(l.t)).length > 1 && without([lines[0].t]);
+    if (is !== null && !which) for (const l of lines.slice(1)) {
       const m = /(?:το\s+(?:ζητουμενο\s+)?οριο\s+(?:ειναι|ισουται\s+με|βγαινει|κανει)|the\s+limit\s+is)\s*:?\s*([^,;:⇔]+?)\.?\s*$/u.exec(l.b), y = infinity ? /(?<!\p{L})y\s*=\s*(-?[\d./]+)\s+(?:ειναι\s+)?(?:η\s+)?οριζοντια/u.exec(l.b) : null;
       const s = (m ?? y)?.[1].split('=').map((z) => infinite(z.trim()) ?? numberIn(z)) ?? [], v = s.length ? s[s.length - 1] : NaN;
       if (!Number.isNaN(v) && (Number.isFinite(v) || Number.isFinite(is) ? !(Number.isFinite(v) && Number.isFinite(is) && close(v, is, 0.012)) : v !== is)) put(l.i, ['Το όριο που ζητά η άσκηση δεν βγαίνει τόσο. Στο ±∞ ένα πηλίκο πολυωνύμων έχει το όριο του πηλίκου των **μεγιστοβάθμιων όρων**: συγκρίνετε πρώτα τους βαθμούς.', 'The limit the exercise asks for does not come to this. At ±∞ a quotient of polynomials has the limit of the quotient of its **leading terms**: compare the degrees first.']);
