@@ -13,7 +13,7 @@ type Lang = 'el' | 'en';
 export interface Read { any: Claim[]; dropped: Claim[] }
 export interface Tools { read: (s: string) => Read | null; tidy: (s: string) => string; lang: Lang }
 
-const DOUBT = /^(?:Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
+const DOUBT = /^(?:Τα δύο μέλη δεν είναι ίσα|The two sides are not equal|Αυτή η γραμμή δεν είναι ίση με την προηγ|This line is not equal to the|Η παράγωγος δεν είναι αυτή|That is not the derivative|Αυτός ο τύπος δεν προκύπτει|This formula does not follow|Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
 const FUNCTIONS = /^(?:arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim|pi)$/iu;
 const NAMES = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim/giu;
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -28,8 +28,8 @@ const COND = /^\s*(?:αν|για|όταν|οταν|αφού|αφου|επειδ�
 /** Every expression that stands in a line, words left out. */
 function expressions(t: string): Node[] {
   return t.split(/[=⇔:;≈]|<=?|>=?|→/).flatMap((part) => {
-    const kept = part.replace(/\\?\p{L}[\p{L}\u0300-\u036f'’΄]*/gu, (w) => (w.startsWith('\\') || FUNCTIONS.test(w) || w.replace(NAMES, '').length < 3 && !/^(?:να|το|τα|με|σε|αν|τη|or|is|of|if|the|η|ή)$/iu.test(w) ? w : ' | '));
-    return kept.split('|').flatMap((s) => { const e = /[-+*/^√(]/.test(s) ? parse(s.trim().replace(/^[=,.\s]+|[,.\s]+$/g, '')) : null; return e && variablesIn(e).size ? [e] : []; });
+    const kept = part.replace(/\\?\p{L}[\p{L}\u0300-\u036f'’΄]*/gu, (w) => (w.startsWith('\\') || FUNCTIONS.test(w) || w.replace(NAMES, '').length < 3 && !/^(?:να|το|τα|με|σε|αν|τη|or|is|of|if|the|η|ή)$/iu.test(w) ? w : ' ¦ '));
+    return kept.split('¦').flatMap((s) => { const e = /[-+*/^√(]/.test(s) ? parse(s.trim().replace(/^[=,.\s]+|[,.\s]+$/g, '')) : null; return e && variablesIn(e).size ? [e] : []; });
   });
 }
 /** The same number wherever both exist. `only`: where the line itself says that it holds. */
@@ -93,7 +93,7 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
   /** Right, or new; null when nothing speaks for the line. */
   const speaks = (i: number): 'ok' | 'new' | 'kept' | null => {
     const l = check.lines[i], t = tidy(l.text), above = check.lines.slice(0, i), start = COND.exec(tidy(given[l.line - 1] ?? ''));
-    const here = COND.exec(t) ?? start, conds = here ? holdsAt(here[1]) : [], body = t.replace(COND, '').trim();
+    const here = COND.exec(t) ?? start, conds = here ? holdsAt(here[1].replace(/\([^()]*\p{L}{3,}[^()]*\)/gu, '')) : [], body = t.replace(COND, '').trim();
     const pieces = body.split('⇔').map((s) => s.trim()).filter(Boolean);
     if (/^(?:Αυτές δεν είναι οι ρίζες|These are not the roots)/.test(l.say ?? '')) {
       // ω = eˣ: the roots are those of the equation in ω.
@@ -130,6 +130,16 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
       const e = expressions(body)[0], old = above.flatMap((z) => expressions(tidy(z.text)));
       if (e && old.some((o) => alike([o, e]))) return 'ok';
     }
+    // «Αν x < 1: f(x) = −1/(x + 1)», under the line of x > 1: compared with the formula of the exercise, where this case holds.
+    if (conds.length && !/[<>]/.test(body)) {
+      const mine = expressions(body.replace(/(?<!\p{L})[fgh]\s*\(\s*x\s*\)/gu, '')), old = given.slice(0, l.line - 1).flatMap((z) => expressions(z));
+      if (mine.length && mine.every((e) => old.some((o) => alike([o, e], (p) => p.x !== undefined && conds.every((w) => w.at(p.x)))))) return 'ok';
+    }
+    // f given in pieces: which formula f(1) takes is not read here.
+    if (/^(?:Τα δύο μέλη δεν|The two sides are not)/.test(l.say ?? '') && /(?<!\p{L})([fgh])\s*\(\s*x\s*\)\s*=.*(?<!\p{L})\1\s*\(\s*x\s*\)\s*=/u.test(given[0]) && /(?<!\p{L})[fgh]\s*\(\s*-?[\d./]+\s*\)/u.test(given[l.line - 1] ?? '')) return 'new';
+    // |f(x)| = √(x² + 4), and f(x) < 0 was shown: −f(x) = √(x² + 4).
+    const sized = /\|\s*([fgh])\s*\(\s*x\s*\)\s*\|/u.exec(given.slice(0, l.line).join('\n'))?.[1], sign = sized ? new RegExp(`(?<!\\p{L}|\\|)${sized}\\s*\\(\\s*x\\s*\\)\\s*([<>])\\s*0`, 'u').exec(given.slice(0, l.line).join('\n'))?.[1] : undefined;
+    if (sign && new RegExp(`^\\s*${sign === '<' ? '[-−]' : ''}\\s*${sized}\\s*\\(\\s*x\\s*\\)\\s*=`, 'u').test(body.split(/δηλαδή|δηλ\.?|άρα|αρα|οπότε/u).pop()!)) return 'new';
     // √(x² + 6x) = x√(1 + 6/x) for x > 0: true by itself. A chain is judged side by side, so the whole line is read.
     const full = (given[l.line - 1] ?? '').replace(COND, '').trim();
     if (!/^=/.test(full) && /[=<>]/.test(full)) {
@@ -145,7 +155,7 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
     if (mine) {
       const stated = above.filter((z) => /πρέπει|περιορισμ|ορίζεται|πεδίο|πεδιο|must|domain|(?<!\p{L})με(?!\p{L})/iu.test(z.text)).flatMap((z) => holdsAt(tidy(z.text).replace(/^.*?(?:πρέπει|περιορισμ\p{L}*\s*:?|ορίζεται\s+(?:για|όταν|αν)|must have|must)\s*(?:να\s+(?:είναι|ισχύει)\s+)?:?/iu, '')).filter((w) => { const d = differ(w, NOWHERE); return d.lost !== null; }));
       const by = [...conds, ...stated.filter((w) => !w.wavy)];
-      const olds = above.flatMap((z) => tidy(z.text).split('⇔')).flatMap((s) => { const w = setOf(s.replace(COND, '')); return w ? [w] : []; });
+      const olds = above.flatMap((z) => tidy(z.text).split(/⇔|:\s|,?\s*(?<!\p{L})(?:δηλ(?:αδή|αδη)?|άρα|αρα|οπότε|οποτε)(?!\p{L})\.?/u)).flatMap((s) => { const w = setOf(s.replace(COND, '')); return w ? [w] : []; });
       if (by.length && olds.some((w) => same(kept(w, by), kept(mine, by)) && differ(kept(w, by), NOWHERE).lost !== null)) return 'ok';
       // «x = 3 (x > 0)»: a condition of the student's own, which the exercise may or may not give.
       const own = /(?:[,;]\s*(?:με\s+|για\s+)?|\(\s*)(x\s*[<>]=?\s*-?\d+(?:[.,/]\d+)?)\s*\)?\s*$/u.exec(given[l.line - 1] ?? ''), only = own ? setOf(own[1]) : null;
@@ -179,6 +189,19 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
     if (called.length && called.every((f) => !above.some((z) => new RegExp(`(?<!\\p{L})${f}\\s*\\(`, 'u').test(z.text)))) return 'new';
     const [now, before] = [names(body), above.flatMap((z) => names(tidy(z.text)))];
     if (/ίδιες λύσεις|same solutions/.test(l.say ?? '') && !l.slip && now.length && now.every((v) => !before.includes(v))) return 'new';
+    // h(u) = √u: a derivative written with u inside it.
+    if (/^(?:Η παράγωγος δεν|That is not the derivative)/.test(l.say ?? '')) return /(?<!\p{L})([uω])\s*['’′]/u.test(given[l.line - 1] ?? '') && /(?<!\p{L})[uω]\s*=[^=]*x/u.test(given.slice(0, l.line).join('\n')) ? 'new' : null;
+    // «x³ = 1 ⇔ x = 1 και x³ = 8 ⇔ x = 2»: two cases, each worked out on its own.
+    const apart = (given[l.line - 1] ?? '').replace(/^\s*(?:[Άα]ρα|[Οο]π[όο]τε)\s+/u, '').split(/\s+(?:και|and)\s+|,\s+/iu);
+    if (apart.length > 1 && apart.every((z) => z.includes('⇔'))) {
+      const each = apart.map((z) => z.split('⇔').map((s) => setOf(s.trim())));
+      if (each.every((ws) => ws.every(Boolean) && ws.every((w) => same(w!, ws[0]!)))) return 'new';
+    }
+    // «λ = 6 ή λ = −2», and then x = −λ/2: a letter that nothing since the start speaks of.
+    const since = check.lines.slice(Math.max(0, check.lines.slice(0, i).map((z) => z.status).lastIndexOf('start')), i), told = /(?:^|\s)(\p{L})(?:_?\d)?\s*=/u.exec(body)?.[1];
+    if (/ίδιες λύσεις|same solutions/.test(l.say ?? '') && !l.slip && told && now.length > 1 && since.length && !since.some((z) => names(tidy(z.text)).includes(told))) return 'new';
+    // y = 2x + β, and then «d(Ο, ε) = ρ»: a condition on β alone.
+    if (/^(?:Αυτός ο τύπος δεν προκύπτει|This formula does not follow)/.test(l.say ?? '') && new Set(body.replace(/^.*:/u, '').split('=').flatMap((e) => { const n = parse(e.trim()); return n ? [...variablesIn(n)] : ['', '?']; })).size === 1 && /πρ[έε]πει|[Αα]πόσταση|αποσταση|(?<!\p{L})d\s*\(|must/u.test(given[l.line - 1] ?? '') && since.some((z) => names(tidy(z.text)).length > 2)) return 'new';
     return null;
   };
 

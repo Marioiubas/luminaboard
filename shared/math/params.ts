@@ -95,7 +95,9 @@ export const D = (n: Node): Node => {
       if (n.op === '*') return add(mul(D(a), b), mul(a, D(b)));
       if (n.op === '/') return variablesIn(b).has('x') ? B('/', add(mul(D(a), b), mul(a, D(b)), '-'), B('^', b, N(2))) : B('/', D(a), b);
       if (!variablesIn(b).has('x')) return mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a));
-      return mul(mul(n, a.k === 'const' && a.name === 'e' ? N(1) : F('ln', a)), D(b));
+      const up = mul(mul(n, a.k === 'const' && a.name === 'e' ? N(1) : F('ln', a)), D(b));
+      // x^x: the letter is below and above.
+      return variablesIn(a).has('x') ? add(up, mul(mul(b, B('^', a, add(b, N(1), '-'))), D(a))) : up;
     }
     default: return N(0);
   }

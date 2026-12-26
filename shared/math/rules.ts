@@ -1,89 +1,20 @@
-import { parseMath, variablesIn, type Node } from './equivalence';
+import { claims } from './claims';
+import { variablesIn, type Node } from './equivalence';
 import { plainly, type Tools } from './fair';
+import { agrees, bare, clauses, close, goes, infinite, LIMIT, limitIn, lims, loose, NUM, numberIn, parse, spell, valueIn, type Say, type World } from './lines';
 import type { StepCheck, StepLine } from './steps';
-import { at, attempt, differ, limitOf, whereOf } from './truth';
+import { at, attempt, differ, whereOf } from './truth';
 
 /**
  * A rule remembered wrongly, with right sums after it: α₁₅ = α₁ + 15ω, the focus of x² = 8y on the wrong axis, a
  * remainder at P(3) for a division by x + 3. No line contradicts the one above, so each is held against what the
  * exercise itself fixes. Only what the exercise gives in full is used, and only what a line states about those names.
  */
-type Say = readonly [string, string];
-/** One way the exercise can turn out: a value for each name. */
-type World = Map<string, number>;
 interface Topic {
   worlds: World[];
   /** What to say when a line about this name is wrong. */
   why: (names: string[]) => Say;
 }
-const parse = (s: string): Node | null => attempt(() => parseMath(s));
-const bare = (s: string) => s.normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase();
-const LETTERS: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', varepsilon: 'ε', epsilon: 'ε', lambda: 'λ', kappa: 'κ', omega: 'ω', nu: 'ν', rho: 'ρ', xi: 'ξ', upsilon: 'υ', theta: 'θ', varphi: 'φ', phi: 'φ', mu: 'μ', pi: 'π' };
-const FUNCTIONS = /^(?:arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|pi)$/iu;
-const NAMES = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|pi/giu;
-const SMALL = /^(?:να|το|τα|με|σε|αν|τη|της|οι|ως|or|is|of|if|the|in|at|as|και|άρα|αρα|για|από|έχω|έτσι|and|so)$/iu;
-
-/** One spelling for what is typed in several: subscripts, letters in LaTeX, arrows, signs. */
-export function spell(t: string): string {
-  return t.replace(/\\(?:displaystyle|left|right|limits|quad|qquad|,|;|!)(?![A-Za-z])/g, ' ')
-    .replace(/\\eta\s*\\mu(?![A-Za-z])/g, 'ημ ').replace(/\\sigma\s*\\upsilon\s*\\nu(?![A-Za-z])/g, 'συν ').replace(/\\(?:varepsilon|epsilon)\s*\\(?:varphi|phi)(?![A-Za-z])/g, 'εφ ')
-    .replace(/\\(?:text|mathrm|operatorname)\s*\{([^{}]*)\}/g, ' $1 ')
-    .replace(/\\([A-Za-z]+)/g, (m, n: string) => LETTERS[n] ?? m)
-    .replace(/[₀-₉]+/g, (m) => `_${m.normalize('NFKC')}`).replace(/_\{\s*([\p{L}\d]+)\s*\}/gu, '_$1').replace(/ᵥ/g, '_ν')
-    .replace(/[−–]/g, '-').replace(/\\cdot|\\times|[·×⋅∙]/g, '*').replace(/\\pm|\+\/-/g, '±').replace(/\u0374|΄|′|’/g, "'");
-}
-/** LIM(to|side): a limit, before the arrow is taken for «therefore». */
-const lims = (t: string) => t.replace(/\\?lim\s*(?:_\s*\{\s*x\s*(?:→|\\to|\\rightarrow|->)\s*([^{}]+)\}|_?\s*\(\s*x\s*(?:→|\\to|->)\s*([^()]+)\)|_?\s*x\s*(?:→|\\to|->)\s*([-+]?(?:∞|\\infty|[\d.,/π]+)[+⁺⁻-]?))/gu, (_m, a?: string, b?: string, c?: string) => ` LIM«${(a ?? b ?? c ?? '').trim()}» `);
-
-/** The relations of a line; «ή» between two of them leaves them together, as cases. */
-function clauses(t: string): string[][] {
-  const kept = t.replace(/«[^»]*»/g, (m) => m.replace(/\p{L}/gu, 'Ω')).replace(/\\?\p{L}[\p{L}\u0300-\u036f]*/gu, (w) => (/^(?:ή|or|\\lor|\\vee)$/u.test(w) ? '§' : w.startsWith('\\') || w === 'LIM' || FUNCTIONS.test(w) || (w.replace(NAMES, '').length < 3 && !SMALL.test(w)) ? w : '|'));
-  return kept.split(/[|⇔;&]|,\s+|,(?=\s*[\p{L}_\d]+\s*=)|\.\s+|:|\.$/u).map((s) => s.split('§').map((z) => z.trim().replace(/^[,.\s]+|[,.\s]+$/g, '')).filter(Boolean)).filter((s) => s.length);
-}
-
-/** α_15, S_ν, ω: a name with its index, not part of another word. */
-const TOKEN = /(?<![\p{L}\\])([\p{L}])(?:_([\p{L}\d]+))?('?)(?![\p{L}_])/gu;
-/** The names of a world put into an expression. The value, or null when a letter is left. */
-function valueIn(s: string, w: World): { v: number; used: string[] } | null {
-  const used: string[] = [];
-  const out = s.replace(/(?<![\p{L}\\])([\p{L}])\s*('?)\s*\(\s*([^()]+)\s*\)/gu, (m, f: string, d: string, x: string) => {
-    const n = parse(x), key = n && !variablesIn(n).size ? `${f}${d}(${+at(n, {}).toFixed(9)})` : `${f}${d}(${x.trim()})`, v = w.get(key);
-    if (v === undefined) return m;
-    used.push(key);
-    return `(${v})`;
-  }).replace(/([\p{L}])_?([\p{L}\d]*)(?:_([\p{L}\d]+))?('?)/gu, (m, a: string, b: string, c: string | undefined, d: string) => {
-    if (FUNCTIONS.test(a + b)) return m;
-    const whole = `${a}${b ? `_${b}` : ''}${c ? `_${c}` : ''}${d}`;
-    const v = w.get(whole);
-    if (v !== undefined) { used.push(whole); return `(${v})`; }
-    // αω, νω: two names side by side.
-    const each = [...(a + b)].map((z) => w.get(z));
-    if (b && !c && !d && !/_/.test(m) && each.every((z) => z !== undefined)) { used.push(...(a + b)); return each.map((z) => `(${z})`).join('*'); }
-    return m;
-  });
-  const n = parse(out);
-  if (!n || variablesIn(n).size) return null;
-  const v = at(n, {});
-  return Number.isFinite(v) ? { v, used } : null;
-}
-const loose = (s: string) => /\d[.,]\d/.test(s);
-const close = (p: number, q: number, by: number) => Math.abs(p - q) <= by * Math.max(1, Math.abs(p), Math.abs(q));
-
-/** α₁₅ = α₁ + 15ω: every side that can be worked out has the same value. Null when there is nothing to compare. */
-function agrees(s: string, w: World): { ok: boolean; used: string[] } | null {
-  if (/[<>≠±∈]|LIM/.test(s)) return null;
-  const sides = s.split(/=|≈/).map((z) => z.trim());
-  if (sides.length < 2 || sides.some((z) => !z)) return null;
-  const got = sides.flatMap((z) => { const v = valueIn(z, w); return v ? [{ ...v, z }] : []; });
-  const used = got.flatMap((g) => g.used);
-  if (got.length < 2 || !used.length) return null;
-  const by = s.includes('≈') || got.some((g) => loose(g.z)) ? 0.012 : 1e-6;
-  return { ok: got.every((g) => close(g.v, got[0].v, by)), used };
-}
-
-const NUM = String.raw`-?\s*(?:\d+(?:[.,]\d+)?(?:\s*/\s*\d+)?|\(\s*-?\d+\s*/\s*\d+\s*\)|√\d+)`;
-const numberIn = (s: string): number => { const n = parse(s.trim()); return n && !variablesIn(n).size ? at(n, {}) : NaN; };
-
 /* ---------- Sequences ---------- */
 
 function sequences(q: string, all: string[]): Topic | null {
@@ -162,7 +93,7 @@ function general(s: string, w: World): boolean | null {
   });
 }
 /** «Οι 2, x, 18 είναι διαδοχικοί όροι γεωμετρικής προόδου»: x² = 2·18. */
-function between(q: string): { letter: string; ok: (v: number) => boolean; say: Say } | null {
+function between(q: string): { letter: string; ok: (v: number) => boolean; mixed: (p: Node, r: Node) => boolean; say: Say } | null {
   const b = bare(q), geo = /γεωμετρικ/.test(b), ari = /αριθμητικ/.test(b);
   if (geo === ari || !/διαδοχικ/.test(b)) return null;
   const m = /(?:οι|αριθμοι|the)\s+([^,;=]+?)\s*[,;]\s+([^,;=]+?)\s*(?:[,;]\s+|\s+και\s+)([^,;=\s]+(?:\s*[-+*]\s*[^,;=\s]+)*)(?=\s|[,.;]|$)/u.exec(b);
@@ -173,17 +104,24 @@ function between(q: string): { letter: string; ok: (v: number) => boolean; say: 
   return {
     letter: vs[0],
     ok: (v) => { const [x, y, z] = (ns as Node[]).map((n) => at(n, { [vs[0]]: v })); return geo ? close(y * y, x * z, 1e-6) : close(2 * y, x + z, 1e-6); },
-    say: geo ? ['Για τρεις διαδοχικούς όρους γεωμετρικής προόδου ισχύει $β^2=αγ$. Αυτή η τιμή δεν το επαληθεύει.', 'Three consecutive terms of a geometric sequence satisfy $b^2=ac$. This value does not.'] : ['Για τρεις διαδοχικούς όρους αριθμητικής προόδου ισχύει $2β=α+γ$. Αυτή η τιμή δεν το επαληθεύει.', 'Three consecutive terms of an arithmetic sequence satisfy $2b=a+c$. This value does not.'],
+    // 2x = 4·25, or x² = 4 + 25: the relation of the other kind of sequence, half of it.
+    mixed: (p, r) => {
+      const alike = (one: (x: number, y: number, z: number) => number, n: Node) => [1.3, 2.7, 5.1].every((v) => { const [x, y, z] = (ns as Node[]).map((k) => at(k, { [vs[0]]: v })), a = at(n, { [vs[0]]: v }); return Number.isFinite(a) && close(a, one(x, y, z), 1e-6); });
+      const [twice, square, product, sum] = [(_x: number, y: number) => 2 * y, (_x: number, y: number) => y * y, (x: number, _y: number, z: number) => x * z, (x: number, _y: number, z: number) => x + z];
+      return [[p, r], [r, p]].some(([u, w]) => alike(twice, u) && alike(product, w) || alike(square, u) && alike(sum, w));
+    },
+    say: geo ? ['Για τρεις διαδοχικούς όρους γεωμετρικής προόδου ισχύει $β^2=αγ$. Εδώ δεν ισχύει.', 'Three consecutive terms of a geometric sequence satisfy $b^2=ac$. Here it does not hold.'] : ['Για τρεις διαδοχικούς όρους αριθμητικής προόδου ισχύει $2β=α+γ$. Εδώ δεν ισχύει.', 'Three consecutive terms of an arithmetic sequence satisfy $2b=a+c$. Here it does not hold.'],
   };
 }
 
 /* ---------- Polynomials ---------- */
 
+const REMAINDER: Say = ['Το υπόλοιπο της διαίρεσης του $P(x)$ με το $x-ρ$ είναι $P(ρ)$, όπου ρ ο αριθμός που **μηδενίζει** τον διαιρέτη.', 'The remainder of $P(x)$ divided by $x-r$ is $P(r)$, where r is the number that makes the divisor **zero**.'];
 interface Rem { name: string; is: number; root: number; p: Node }
 /** The remainder of P(x) : (x + 3) is P(−3). */
 function remainder(q: string): Rem | null {
   if (!/υπολοιπο|remainder/.test(bare(q))) return null;
-  const made = /(?<!\p{L})([PQfpΡ])\s*\(\s*x\s*\)\s*=\s*([-+*^()\dx²³⁴⁵⁶.,/\s]+?)(?=\s*(?:με|διά|δια|:|,\s|;|\.?$|by|\p{L}{2,}))/u.exec(q) ?? /()((?:\d*\s*x[²³⁴⁵⁶\d^]*\s*[-+]\s*)(?:[-+*^\dx²³⁴⁵⁶\s]+))(?=\s*(?:με|διά|δια|:|by))/u.exec(q);
+  const made = /(?<!\p{L})([PQfpΡ])\s*\(\s*x\s*\)\s*=\s*([-+*^()\dx²³⁴⁵⁶.,/\s]+?)(?=\s*(?:με|διά|δια|:|,\s|;|\.?$|by|\p{L}{2,}))/u.exec(q) ?? /()(?<![\p{L}\d+*^]\s*)((?:\d*\s*x[²³⁴⁵⁶\d^]*\s*[-+]\s*)(?:[-+*^\dx²³⁴⁵⁶\s]+))(?=\s*(?:με|διά|δια|:|by))/u.exec(q);
   const by = /(?:με|διά|δια|:|by)\s+(?:το\s+|την\s+)?\(?\s*(-?\d*\s*x\s*[-+]\s*\d+)\s*\)?(?![\s*]*[(\dx^²³])/u.exec(q);
   if (!made || !by || (bare(q).match(/υπολοιπο/g) ?? []).length > 1) return null;
   const p = parse(made[2]), d = parse(by[1]);
@@ -191,31 +129,6 @@ function remainder(q: string): Rem | null {
   const [d0, d1] = [at(d, { x: 0 }), at(d, { x: 1 })], root = -d0 / (d1 - d0);
   return { name: made[1], is: at(p, { x: root }), root, p };
 }
-
-/* ---------- Limits ---------- */
-
-const goes = (to0: string): { to: number; node: Node | null; side: 1 | -1 | 0 } | null => {
-  let to = to0.replace(/\\infty/g, '∞').trim();
-  const side = /[+⁺]\s*$/.test(to) ? 1 : /[-⁻−]\s*$/.test(to) ? -1 : 0;
-  to = to.replace(/\s*\^?\s*\{?\s*[+⁺⁻−-]\s*\}?$/, '');
-  if (/∞/.test(to)) return { to: /^\s*[-−]/.test(to) ? -Infinity : Infinity, node: null, side: 0 };
-  const n = parse(to);
-  return n && !variablesIn(n).size ? { to: at(n, {}), node: n, side } : null;
-};
-const LIMIT = /LIM«([^»]*)»\s*(.+)$/u;
-/** A limit as it stands in a line, worked out. */
-function limitIn(s: string, f: Node | null): number | null {
-  const m = LIMIT.exec(s);
-  if (!m || (s.match(/LIM/g) ?? []).length !== 1 || !/^\s*LIM/.test(s)) return null;
-  const g = goes(m[1]), body = /^\s*\(?\s*f\s*\(\s*x\s*\)\s*\)?\s*$/.test(m[2]) ? f : /[fghF]\s*'?\s*\(/.test(m[2]) ? null : parse(m[2]);
-  if (!g || !body || [...variablesIn(body)].some((v) => v !== 'x')) return null;
-  const v = attempt(() => limitOf(body, g.to, g.node, g.side));
-  if (v === null || !Number.isFinite(g.to)) return v;
-  // Held against numbers close by, so that what is said is certain.
-  const near = (g.side ? [g.side] : [1, -1]).map((k) => at(body, { x: g.to + k * 1e-4 }));
-  return near.every((z) => Number.isFinite(v) ? close(z, v, 0.02) : Math.abs(z) > 20 && Math.sign(z) === Math.sign(v)) ? v : null;
-}
-const infinite = (s: string): number | null => (/^\(?\s*\+?\s*(?:∞|\\infty)\s*\)?$/.test(s) ? Infinity : /^\(?\s*-\s*(?:∞|\\infty)\s*\)?$/.test(s) ? -Infinity : null);
 
 /* ---------- Planes and curves ---------- */
 
@@ -262,7 +175,7 @@ function drawn(raw: string, g: Plane): Say | null {
   const off = (vs: number[], is: number) => vs.length > 0 && vs.some((v) => !close(v, is, 1e-6));
   const names = [...g.points.keys()];
   if (g.circle && !/\b(?:εστω|αν)\b/.test(b)) {
-    if (off(value(String.raw`(?:ακτινα\s*(?:ειναι\s*)?(?:(?:ρ|r)\s*=)?|(?<![\p{L}/*+^-]\s*)(?:ρ|r)\s*=)\s*${END}`), g.circle.r)) return ['Η ακτίνα δεν είναι αυτή: στην εξίσωση $(x-x_0)^2+(y-y_0)^2=ρ^2$ το δεύτερο μέλος είναι το **τετράγωνο** της ακτίνας.', 'This is not the radius: in $(x-x_0)^2+(y-y_0)^2=r^2$ the right-hand side is the **square** of the radius.'];
+    if (off(value(String.raw`(?:ακτινα\s*(?:ειναι\s*)?(?:(?:ρ|r)\s*=)?|(?<![\p{L}\d/*+^-]\s*)(?:ρ|r)\s*=)\s*${END}`), g.circle.r)) return ['Η ακτίνα δεν είναι αυτή: στην εξίσωση $(x-x_0)^2+(y-y_0)^2=ρ^2$ το δεύτερο μέλος είναι το **τετράγωνο** της ακτίνας.', 'This is not the radius: in $(x-x_0)^2+(y-y_0)^2=r^2$ the right-hand side is the **square** of the radius.'];
     const k = /κεντρο/.test(b) && !names.length ? said.find((z) => b.indexOf('κεντρο') < raw.indexOf(z.name)) ?? (said.length === 1 ? said[0] : undefined) : undefined;
     if (k && !same(k.p, g.circle.k)) return ['Το κέντρο δεν είναι αυτό: στην $(x-x_0)^2+(y-y_0)^2=ρ^2$ είναι $K(x_0,\\,y_0)$, με αντίθετα πρόσημα από εκείνα που φαίνονται.', 'This is not the centre: in $(x-x_0)^2+(y-y_0)^2=r^2$ it is $K(x_0,\\,y_0)$, with signs opposite to those you see.'];
   }
@@ -279,18 +192,33 @@ function drawn(raw: string, g: Plane): Say | null {
     const { foci, a, b: b_, c, kind } = g.oval, es = said.filter((z) => /^[EΕ]'?\d?$/.test(z.name));
     const RULE: Say = kind === 'e' ? ['Στην έλλειψη είναι $γ^2=α^2-β^2$, με α το μεγαλύτερο, και οι εστίες βρίσκονται στον μεγάλο άξονα.', 'In an ellipse $c^2=a^2-b^2$, with a the greater, and the foci are on the major axis.'] : ['Στην υπερβολή είναι $γ^2=α^2+β^2$, και οι εστίες βρίσκονται στον άξονα που τέμνει η καμπύλη.', 'In a hyperbola $c^2=a^2+b^2$, and the foci are on the axis the curve crosses.'];
     if (es.some((z) => !same([Math.abs(z.p[0]), Math.abs(z.p[1])], foci))) return RULE;
-    if (off(value(String.raw`(?<![\p{L}/*+^-]\s*)γ\s*=\s*${END}`), c)) return RULE;
-    if (off(value(String.raw`(?<![\p{L}/*+^-]\s*)γ\s*(?:²|\^\s*\{?2\}?)\s*=\s*${END}`), c * c)) return RULE;
-    if (off(value(String.raw`(?:εκκεντροτητα\s*(?:ειναι\s*)?(?:ε\s*=)?|(?<![\p{L}/*+^-]\s*)ε\s*=)\s*(?:γ\s*/\s*α\s*=\s*)?${END}`), c / a)) return ['Η εκκεντρότητα είναι $ε=\\frac{γ}{α}$.', 'The eccentricity is $e=\\frac{c}{a}$.'];
-    if (off(value(String.raw`(?<![\p{L}/*+^-]\s*)α\s*=\s*${END}`), a) && off(value(String.raw`(?<![\p{L}/*+^-]\s*)α\s*=\s*${END}`), b_)) return ['Αυτό δεν είναι το α: ο παρονομαστής είναι το **τετράγωνό** του.', 'This is not a: the denominator is its **square**.'];
+    if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)γ\s*=\s*${END}`), c)) return RULE;
+    if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)γ\s*(?:²|\^\s*\{?2\}?)\s*=\s*${END}`), c * c)) return RULE;
+    if (off(value(String.raw`(?:εκκεντροτητα\s*(?:ειναι\s*)?(?:ε\s*=)?|(?<![\p{L}\d/*+^-]\s*)ε\s*=)\s*(?:γ\s*/\s*α\s*=\s*)?${END}`), c / a)) return ['Η εκκεντρότητα είναι $ε=\\frac{γ}{α}$.', 'The eccentricity is $e=\\frac{c}{a}$.'];
+    if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)α\s*=\s*${END}`), a) && off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)α\s*=\s*${END}`), b_)) return ['Αυτό δεν είναι το α: ο παρονομαστής είναι το **τετράγωνό** του.', 'This is not a: the denominator is its **square**.'];
+  }
+  // λ = (y₂ − y₁)/(x₂ − x₁).
+  if (g.points.size === 2 && !g.line && !/καθετ|παραλληλ|μεσο/.test(g.text) && /σημεια|ευθεια\p{L}*\s+(?:αβ|ab)|διευθυνσης/u.test(g.text)) {
+    const [P, Q] = [...g.points.values()], k = (Q[1] - P[1]) / (Q[0] - P[0]), v = value(String.raw`(?<![\p{L}\d/*+^-]\s*)λ(?:_(?:αβ|ab|ε))?\s*=\s*${END}`);
+    if (Number.isFinite(k) && off(v, k)) return ['Ο συντελεστής διεύθυνσης δεν είναι αυτός: $λ=\\frac{y_2-y_1}{x_2-x_1}$, με τα ίδια σημεία στην ίδια σειρά πάνω και κάτω, και με τα πρόσημά τους.', 'This is not the slope: $m=\\frac{y_2-y_1}{x_2-x_1}$, with the points in the same order above and below, and with their signs.'];
+  }
+  // ΑΒ = (x_B − x_A, y_B − y_A).
+  for (const m of raw.matchAll(/(?<![\p{L}\d])(\d*)\s*(?:\\(?:vec|overrightarrow)\s*\{?\s*)?([\p{Lu}])([\p{Lu}])\}?\s*=\s*((?:\([^()=]*(?:\([^()]*\)[^()=]*)*\)\s*=?\s*)+)/gu)) {
+    const [A, B] = [g.points.get(m[2]), g.points.get(m[3])], k = m[1] ? Number(m[1]) : 1;
+    if (A && B) for (const z of m[4].split('=')) { const v = /^\s*\((.*)[,;](.*)\)\s*$/.exec(z), p = v ? [numberIn(v[1]), numberIn(v[2])] : [NaN]; if (p.every(Number.isFinite) && !same(p as Pt, [k * (B[0] - A[0]), k * (B[1] - A[1])])) return ['Το διάνυσμα δεν είναι αυτό: $\\vec{ΑΒ}=(x_Β-x_Α,\\,y_Β-y_Α)$, συντεταγμένες του **τέλους** μείον της **αρχής**.', 'This is not the vector: $\\vec{AB}=(x_B-x_A,\\,y_B-y_A)$, coordinates of the **end** minus those of the **start**.']; }
+  }
+  if (g.oval?.kind === 'h' && /ασυμπτωτ/.test(g.text + b)) {
+    const { a, b: b_, foci } = g.oval, k = foci[0] ? b_ / a : a / b_, m = /(?<!\p{L})y\s*=\s*([-+±]?[^=;,⇔]*x[^=;,⇔]*?)(?=\s*(?:$|[;,.⇔]|\s\p{L}))/u.exec(raw.replace(/\*/g, '*'));
+    const n = m ? parse(m[1].replace(/±/g, '').replace(/(?<!\p{L})[aα](?!\p{L})/gu, `(${a})`).replace(/(?<!\p{L})[bβ](?!\p{L})/gu, `(${b_})`)) : null;
+    if (n && [...variablesIn(n)].join() === 'x' && close(at(n, { x: 0 }), 0, 1e-9) && !close(Math.abs(at(n, { x: 1 })), k, 1e-6)) return ['Οι ασύμπτωτες της $\\frac{x^2}{α^2}-\\frac{y^2}{β^2}=1$ είναι $y=\\pm\\frac{β}{α}x$.', 'The asymptotes of $\\frac{x^2}{a^2}-\\frac{y^2}{b^2}=1$ are $y=\\pm\\frac{b}{a}x$.'];
   }
   // The slope of the perpendicular to AB, or to the line of the exercise.
   const [A, B] = [...g.points.values()], two = g.points.size === 2 && names.join('') in { ΑΒ: 1, AB: 1, ΒΓ: 1, BC: 1, ΚΛ: 1, ΜΝ: 1, MN: 1 };
   const slope = two && /μεσοκαθετ/.test(g.text) ? (B[1] - A[1]) / (B[0] - A[0]) : !two && g.line && g.line.b && g.points.size < 2 && /καθετη/.test(g.text) && !/εφαπτ|παραλληλ/.test(g.text) ? -g.line.a / g.line.b : NaN;
-  if (Number.isFinite(slope) && slope !== 0 && /(?:μεσο)?καθετη/.test(b)) {
-    const m = /(?:μεσο)?καθετη.*?(?:συντελεστη\s+διευθυνσης|κλιση|λ(?:_[\p{L}\d]+|')?)\s*(?:λ(?:_[\p{L}\d]+|')?)?\s*=?\s*([-+\d\s/().]+)$/u.exec(b.replace(/[.,;]\s*$/, ''));
-    const v = m ? numberIn(m[1]) : NaN;
-    if (Number.isFinite(v) && !close(v * slope, -1, 1e-6)) return ['Δύο κάθετες ευθείες έχουν γινόμενο συντελεστών διεύθυνσης −1: ο ένας είναι ο **αντίθετος του αντίστροφου** του άλλου.', 'The slopes of two perpendicular lines multiply to −1: one is **minus the reciprocal** of the other.'];
+  if (Number.isFinite(slope) && slope !== 0 && /(?:μεσο)?καθετ(?:η|ες|ων)/.test(b)) {
+    const m = /(?:μεσο)?καθετ(?:η|ες|ων).*?(?:συντελεστη\s+διευθυνσης|κλιση|λ(?:_[\p{L}\d]+|')?)\s*(?:λ(?:_[\p{L}\d]+|')?)?\s*=?\s*([-+\d\s/().]+)$/u.exec(b.replace(/[.,;]\s*$/, ''));
+    const v = m ? numberIn(m[1]) : NaN, by = /(?<!\p{L})λ\S*\s*[*·]\s*(\(?-?[\d./]+\)?)\s*=\s*(-?[\d./]*\d)|(\(?-?[\d./]+\)?)\s*[*·]\s*λ\S*\s*=\s*(-?[\d./]*\d)/u.exec(b), k = by ? [numberIn(by[1] ?? by[3]), numberIn(by[2] ?? by[4])] : [];
+    if (Number.isFinite(v) && !close(v * slope, -1, 1e-6) || k.length && close(k[0], slope, 1e-6) && !close(k[1], -1, 1e-6)) return ['Δύο κάθετες ευθείες έχουν γινόμενο συντελεστών διεύθυνσης −1: ο ένας είναι ο **αντίθετος του αντίστροφου** του άλλου.', 'The slopes of two perpendicular lines multiply to −1: one is **minus the reciprocal** of the other.'];
   }
   if (two) {
     const mid = /μεσο/.test(b) ? said.filter((z) => !names.includes(z.name)) : [], M: Pt = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
@@ -300,16 +228,23 @@ function drawn(raw: string, g: Plane): Say | null {
   }
   if (g.line && (g.points.size === 1 || !g.points.size && g.circle)) {
     const P = g.points.size ? A : g.circle!.k, d = Math.abs(g.line.a * P[0] + g.line.b * P[1] + g.line.c) / Math.hypot(g.line.a, g.line.b);
-    if (off(value(String.raw`(?<![\p{L}/*+^-]\s*)d\s*(?:\([^()]*\))?\s*=\s*${END}`), d)) return ['Η απόσταση σημείου από ευθεία είναι $\\frac{|Ax_0+By_0+Γ|}{\\sqrt{A^2+B^2}}$. Εδώ δεν βγαίνει αυτή η τιμή.', 'The distance of a point from a line is $\\frac{|Ax_0+By_0+C|}{\\sqrt{A^2+B^2}}$. It does not give this value here.'];
+    if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)d\s*(?:\([^()]*\))?\s*=\s*${END}`), d)) return ['Η απόσταση σημείου από ευθεία είναι $\\frac{|Ax_0+By_0+Γ|}{\\sqrt{A^2+B^2}}$. Εδώ δεν βγαίνει αυτή η τιμή.', 'The distance of a point from a line is $\\frac{|Ax_0+By_0+C|}{\\sqrt{A^2+B^2}}$. It does not give this value here.'];
   }
   return null;
+}
+
+/** A zero denominator, or a tangent that is not there. */
+function broken(n: Node, x: number): boolean {
+  if (n.k === 'bin') return n.op === '/' && Math.abs(at(n.b, { x })) < 1e-7 || broken(n.a, x) || broken(n.b, x);
+  if (n.k === 'fn') return n.name === 'tan' && Math.abs(Math.cos(at(n.a, { x }))) < 1e-7 || n.name === 'cot' && Math.abs(Math.sin(at(n.a, { x }))) < 1e-7 || broken(n.a, x);
+  return n.k === 'neg' ? broken(n.a, x) : false;
 }
 
 /* ---------- The whole ---------- */
 
 export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }: Tools): StepCheck {
   const raw = text.split('\n').slice(0, 40).map((t) => spell(plainly(t)));
-  const given = raw.map((t) => tidy(lims(t)).replace(/_\{?\s*([\p{L}\d]+)\s*\}?/gu, '_$1'));
+  const given = raw.map((t) => tidy(lims(t)).replace(/_\{\s*([\p{L}\d]+)\s*\}/gu, '_$1').replace(/_\s+(?=[\p{L}\d])/gu, '_'));
   const q = given[0], b0 = bare(q), all = given.join('\n');
   // Two exercises in one: whose rule it is cannot be told.
   if (/(?:^|\s)(?:α|a|i|1)\)\s/u.test(q) && /\s(?:β|b|ii|2)\)\s/u.test(q)) return check;
@@ -332,21 +267,25 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
   const seq = attempt(() => sequences(q, given));
   topic(seq, general);
   const mid = seq ? null : attempt(() => between(q));
-  if (mid) each((c) => { const v = c.map((s) => { const m = s.split('='); return m[0].trim() === mid.letter ? numberIn(m[m.length - 1]) : NaN; }); return v.every(Number.isFinite) && !v.some(mid.ok) ? mid.say : null; });
+  if (mid) each((c) => {
+    if (c.length === 1 && c[0].split('=').length === 2) { const [p, r] = c[0].replace(/^.*?(?:πρεπει|ισχυει|εχω|ειναι)\s+/u, '').split('=').map((s) => parse(s)); if (p && r && mid.mixed(p, r)) return mid.say; }
+    const v = c.map((s) => { const m = s.split('='); return m[0].trim() === mid.letter ? numberIn(m[m.length - 1]) : NaN; }); return v.every(Number.isFinite) && !v.some(mid.ok) ? mid.say : null; });
 
   const rem = attempt(() => remainder(q));
   if (rem) for (const l of lines.slice(1)) {
+    const named = /υπολοιπο(?!.*δεν\s).*?(?:ειναι|=|ισουται\s+με)\s*(?:το\s+|ισο\s+με\s+)?[pρ]\s*\(\s*(-?\s*[\d./]+)\s*\)/u.exec(l.b);
+    if (named && !close(at(rem.p, { x: numberIn(named[1]) }), rem.is, 1e-6)) put(l.i, REMAINDER);
     const m = /υπολοιπο\p{L}*\s*(?:της\s+διαιρεσης\s*)?(?:ειναι|ισουται\s+με|βγαινει|:|=|αρα)?\s*(?:το\s+)?((?:(?:υ|u|r)(?:\s*\(\s*x\s*\))?\s*=)?[^,;⇔]*)$|(?<!\p{L})(?:υ|u)\s*=\s*([^,;⇔]*)$/u.exec(l.b.replace(/[.,;]\s*$/, ''));
     if (!m) continue;
     const w: World = new Map();
     for (const z of l.t.matchAll(/(?<!\p{L})\p{L}\s*\(\s*(-?[\d./]+)\s*\)/gu)) { const x = numberIn(z[1]); if (Number.isFinite(x)) for (const n of [rem.name, bare(rem.name), 'p', 'ρ']) w.set(`${n}(${+x.toFixed(9)})`, at(rem.p, { x })); }
     const vs = (m[1] ?? m[2]).replace(/^(?:υ|u|r)(?:\s*\(\s*x\s*\))?\s*=/u, '').split('=').map((z) => valueIn(z.trim(), w)?.v).filter((v): v is number => v !== undefined);
-    if (vs.length && vs.some((v) => !close(v, rem.is, 1e-6))) put(l.i, ['Το υπόλοιπο της διαίρεσης του $P(x)$ με το $x-ρ$ είναι $P(ρ)$, όπου ρ ο αριθμός που **μηδενίζει** τον διαιρέτη.', 'The remainder of $P(x)$ divided by $x-r$ is $P(r)$, where r is the number that makes the divisor **zero**.']);
+    if (vs.length && vs.some((v) => !close(v, rem.is, 1e-6))) put(l.i, REMAINDER);
   }
 
   // One formula for f, wherever it is asked.
   const made = [...all.matchAll(/(?<!\p{L})f\s*\(\s*x\s*\)\s*=\s*([^=<>⇔;:«»\n]+?)(?=\s*(?:$|\n|[.;,]\s|[.;]$|\s(?:στο|στα|με|για|και|αν|έχει|εχει|είναι|ειναι|ως|in|on|for|and|is|\[)|\s(?!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan|sqrt)(?!\p{L}{3}))\p{L}{3,}|\s*\[))/gmu)].map((m) => m[1].trim());
-  const f = made.length ? parse(made[0]) : null, fx = f && [...variablesIn(f)].join() === 'x' && !/f\s*\(\s*x\s*\)\s*=[^\n]*(?:αν\s+x|,\s*x\s*[<>≠]|cases)/u.test(q) ? f : null;
+  const f = made.length ? parse(made[0]) : null, fx = f && [...variablesIn(f)].join() === 'x' && !/f\s*\(\s*x\s*\)\s*=[^\n]*(?:αν\s+x(?!\s*(?:≠|!=)\s*(-?[\d./]+)\s+και\s+f\s*\(\s*\1\s*\))|,\s*x\s*[<>≠]|cases)/u.test(q) && !/f\s*\(\s*x\s*\)\s*=[^\n]*(?:για|for)\s+x\s*(?:[<>≤≥]|∈)[^\n]*(?:για|for)\s+x\s*(?:[<>≤≥]|∈)/u.test(q) ? f : null;
 
   if (/LIM|όρι|ορι/u.test(all)) {
     const asked = clauses(q).flatMap((c) => c).filter((s) => s.includes('LIM')), is = asked.length === 1 ? limitIn(asked[0].split('=')[0], fx) : null;
@@ -360,6 +299,11 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
       return L && vs.some((z) => (Number.isFinite(z.v) || Number.isFinite(L.v) ? !close(z.v, L.v, loose(c[0]) ? 0.012 : 1e-6) || Number.isFinite(z.v) !== Number.isFinite(L.v) : z.v !== L.v))
         ? ['Αυτό το όριο δεν έχει αυτή την τιμή. Αν βγαίνει απροσδιόριστη μορφή ($\\frac{0}{0}$, $\\frac{\\infty}{\\infty}$, $\\infty-\\infty$), χρειάζεται πρώτα μετασχηματισμός.', 'This limit does not have this value. If it is an indeterminate form ($\\frac{0}{0}$, $\\frac{\\infty}{\\infty}$, $\\infty-\\infty$), it must be rewritten first.'] : null;
     });
+    // «ημx/x → 1 όταν x → +∞».
+    for (const l of lines.slice(1)) {
+      const m = /(?:^|[:,]\s*|\s(?:το|είναι|ειναι|ότι|οτι)\s+)([^:;,=]*x[^:;,=]*?)\s*(?:→|->)\s*(\S+)\s+(?:όταν|οταν|καθώς|καθως|για|when|as)\s+x\s*(?:→|->)\s*([-+]?(?:∞|[\d.,/]*\d))[.;,]?\s*$/u.exec(l.t), v = m ? limitIn(`LIM«${m[3]}» ${m[1]}`, fx) : null, u = m ? infinite(m[2]) ?? numberIn(m[2]) : NaN;
+      if (v !== null && !Number.isNaN(u) && (Number.isFinite(v) && Number.isFinite(u) ? !close(v, u, 0.012) : v !== u)) put(l.i, ['Αυτό το όριο δεν έχει αυτή την τιμή εκεί που τείνει το x. Το $\\lim\\frac{\\sin x}{x}=1$, για παράδειγμα, ισχύει για $x\\to0$· στο άπειρο είναι 0.', 'This limit does not have this value where x tends to. $\\lim\\frac{\\sin x}{x}=1$, for example, holds for $x\\to0$; at infinity it is 0.']);
+    }
     if (is !== null) for (const l of lines.slice(1)) {
       const m = /(?:το\s+(?:ζητουμενο\s+)?οριο\s+(?:ειναι|ισουται\s+με|βγαινει|κανει)|the\s+limit\s+is)\s*:?\s*([^,;:⇔]+?)\.?\s*$/u.exec(l.b), y = infinity ? /(?<!\p{L})y\s*=\s*(-?[\d./]+)\s+(?:ειναι\s+)?(?:η\s+)?οριζοντια/u.exec(l.b) : null;
       const s = (m ?? y)?.[1].split('=').map((z) => infinite(z.trim()) ?? numberIn(z)) ?? [], v = s.length ? s[s.length - 1] : NaN;
@@ -395,10 +339,14 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
     if (eqs.length === 2) {
       const [[a, b, c], [p, u, r]] = eqs, is: Record<string, number> = { D: a * u - p * b, D_x: c * u - r * b, D_y: a * r - p * c };
       each((c_) => {
-        const m = c_.length === 1 ? /^D(?:_?([xyψ]))?\s*=\s*(.+)$/u.exec(c_[0]) : null, v = m ? m[2].split('=').map(numberIn) : [];
+        const m = c_.length === 1 ? /^D(?:_?([xyψ]))?\s*=\s*(.+)$/u.exec(c_[0]) : null, v = m ? m[2].replace(/≠.*$/, '').split('=').map(numberIn).filter(Number.isFinite) : [];
         return m && v.length && v.every(Number.isFinite) && v.some((z) => !close(Math.abs(z), Math.abs(is[m[1] ? `D_${m[1] === 'x' ? 'x' : 'y'}` : 'D']), 1e-6))
           ? ['Η ορίζουσα δεν είναι αυτή: $\\begin{vmatrix}α&β\\\\α\'&β\'\\end{vmatrix}=αβ\'-α\'β$, κάθε αριθμός με το πρόσημό του.', 'This is not the determinant: $\\begin{vmatrix}a&b\\\\a\'&b\'\\end{vmatrix}=ab\'-a\'b$, each number with its sign.'] : null;
       });
+      if (is.D) {
+        const [x, y] = [is.D_x / is.D, is.D_y / is.D], w: World = new Map([['x', x], ['y', y], ['ψ', y], ['D', is.D], ['D_x', is.D_x], ['Dx', is.D_x], ['D_y', is.D_y], ['Dy', is.D_y]]);
+        each((c_, i) => (i && c_.length === 1 && /^[xyψ]\s*=/.test(c_[0]) && agrees(c_[0], w)?.ok === false ? ['Οι τύποι είναι $x=\\frac{D_x}{D}$ και $y=\\frac{D_y}{D}$, με την D στον **παρονομαστή**. Οι τιμές αυτές δεν επαληθεύουν το σύστημα.', 'The formulas are $x=\\frac{D_x}{D}$ and $y=\\frac{D_y}{D}$, with D in the **denominator**. These values do not satisfy the system.'] : null));
+      }
     }
   }
 
@@ -418,7 +366,7 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
   // x = 2κπ + …: none of the equations above holds for it.
   const SOLUTIONS: Say = ['Αυτές οι τιμές δεν επαληθεύουν την εξίσωση. Θυμηθείτε: $\\sin x=\\sin θ$ δίνει $x=2κπ+θ$ ή $x=2κπ+π-θ$, $\\cos x=\\cos θ$ δίνει $x=2κπ±θ$, και $\\tan x=\\tan θ$ δίνει $x=κπ+θ$.', 'These values do not satisfy the equation. Remember: $\\sin x=\\sin θ$ gives $x=2kπ+θ$ or $x=2kπ+π-θ$, $\\cos x=\\cos θ$ gives $x=2kπ±θ$, and $\\tan x=\\tan θ$ gives $x=kπ+θ$.'];
   if (/ημ|συν|εφ|σφ|sin|cos|tan/.test(all) && !/(?:360|180)\s*\*?\s*[κkn]/.test(all)) {
-    const eqs: Array<(x: number) => number> = [];
+    const eqs: Array<(x: number) => number> = [], own0 = clauses(q).flat().filter((z) => z.split('=').length === 2 && /ημ|συν|εφ|σφ|sin|cos|tan/.test(z)).map((z) => z.split('=').map((y) => parse(y.trim()))), first = own0.length === 1 && own0[0].every((n) => n && [...variablesIn(n)].every((v) => v === 'x')) ? (x: number) => at(own0[0][0]!, { x }) - at(own0[0][1]!, { x }) : null;
     let unread = false;
     for (const l of lines) {
       const cs = l.i ? l.c : clauses(l.t);
@@ -429,35 +377,52 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
           for (const sign of /±/.test(s) ? ['+', '-'] : ['']) {
             const [p, r] = [sides[0], sides[sides.length - 1]].map((z) => parse(z.replace(/±/g, sign).replace(/[κkn](?=\s*(?:π|$|[-+*/)]))/gu, 'κ')));
             if (!p || !r || [...variablesIn(r, variablesIn(p))].some((v) => !/^[xκ]$/.test(v))) continue;
-            let bad = 0, seen = 0;
+            let bad = 0, seen = 0, out = 0;
             for (let k = -4; k <= 5; k++) {
               const h = (x: number) => at(p, { x, κ: k }) - at(r, { x, κ: k }), m = h(1) - h(0), x = -h(0) / m;
               if (!Number.isFinite(x) || Math.abs(h(2.5) - (h(0) + 2.5 * m)) > 1e-9) { seen = 0; break; }
               const v = eqs.map((e) => Math.abs(e(x)));
+              if (first && own0[0].some((n) => broken(n!, x))) out++;
               if (v.some((z) => !Number.isFinite(z) || z > 1e6)) continue;
               seen++;
               if (v.every((z) => z > 1e-4)) bad++;
             }
             if (seen >= 5 && bad >= 3) put(l.i, SOLUTIONS);
+            else if (out === 10 && /λυσ|αρα|επομενως/.test(l.b) && !/αδυνατ|απορρ|δεκτ|περιορισμ|πρεπει/.test(lines.slice(l.i).map((z) => z.b).join(' '))) put(l.i, ['Για αυτές τις τιμές δεν ορίζεται η αρχική εξίσωση (μηδενίζεται παρονομαστής ή δεν υπάρχει η εφαπτομένη). Γράψτε πρώτα τους περιορισμούς.', 'The original equation is not defined for these values (a zero denominator, or no tangent). Write the restrictions first.']);
           }
         } else if (/ημ|συν|εφ|σφ|sin|cos|tan/.test(s) && sides.length > 1 && !/[<>≠∈]/.test(s)) {
           for (const sign of /±/.test(s) ? ['+', '-'] : ['']) {
             const ns = sides.map((z) => parse(z.replace(/±/g, sign)));
             if (!ns.every(Boolean) || ns.some((n) => [...variablesIn(n!)].some((v) => v !== 'x'))) { unread ||= /x/.test(s) && !/^[\p{L}]\s*=/u.test(s); continue; }
             if (!ns.some((n) => variablesIn(n!).size)) continue;
-            for (let j = 1; j < ns.length; j++) eqs.push((x) => at(ns[j - 1]!, { x }) - at(ns[j]!, { x }));
+            for (let j = 1; j < ns.length; j++) if (variablesIn(ns[j]!, variablesIn(ns[j - 1]!)).size) eqs.push((x) => at(ns[j - 1]!, { x }) - at(ns[j]!, { x }));
           }
         } else if (/ημ|συν|εφ|σφ|sin|cos|tan/.test(s) && /[<>]/.test(s)) unread = true;
       }
     }
   }
 
+  // «όλες οι λύσεις: x = 2κπ + π/4» for εφx = 1: half of them are missing.
+  attempt(() => {
+    const eq = clauses(q).filter((c) => c.length === 1 && /ημ|συν|εφ|σφ|sin|cos|tan/.test(c[0]) && c[0].split('=').length === 2 && !/[<>≠∈±]/.test(c[0])).map((c) => c[0].replace(/\(\s*$/, ''));
+    const [p, r] = eq.length === 1 ? eq[0].split('=').map((z) => parse(z.trim())) : [null, null];
+    if (!p || !r || [...variablesIn(r, variablesIn(p))].join() !== 'x' || /[[(]\s*-?[\dπ][^()[\]]*[,;][^()[\]]*[\])]|διαστημα|<|>|∈/u.test(q.replace(/∈\s*(?:ℝ|R)/g, ''))) return;
+    const W = whereOf([{ sides: eq[0].split('=').map((z) => z.trim()), rels: ['='] }], 'x'), roots = W?.edges.filter((x) => W.at(x) && Math.abs(x) < 6.6) ?? [];
+    const round = roots.filter((x) => x > 0.01).every((x) => Math.abs(at(p, { x: x - 2 * Math.PI }) - at(r, { x: x - 2 * Math.PI })) < 1e-6);
+    const said = lines.slice(1).flatMap((l) => l.c.flatMap((c) => c.filter((s) => /^x\s*=/.test(s) && /π/.test(s) && /(?<!\p{L})[κkn](?!\p{L})|[κkn]π/u.test(s)).map((s) => ({ i: l.i, s }))));
+    if (roots.length < 2 || !round || !said.length) return;
+    const last = said[said.length - 1].i, alone = lines.slice(1).filter((l) => /(?<!\p{L})x\s*=/u.test(l.t) && !said.some((z) => z.i === l.i) && l.i > said[0].i);
+    if (alone.length) return;
+    const vals = said.flatMap(({ s }) => (/±/.test(s) ? ['+', '-'] : ['']).flatMap((g) => { const n = parse(s.split('=').pop()!.replace(/±/g, g).replace(/[κkn](?=\s*(?:π|$|[-+*/)]))/gu, 'κ')); if (!n || [...variablesIn(n)].join() !== 'κ') throw new Error('unread'); return Array.from({ length: 41 }, (_z, k) => at(n, { κ: k - 20 })); }));
+    if (roots.some((x) => !vals.some((v) => Math.abs(v - x) < 1e-5))) put(last, ['Εδώ λείπουν λύσεις. Θυμηθείτε: $\\sin x=\\sin θ$ δίνει **δύο** οικογένειες, $\\cos x=\\cos θ$ δίνει $x=2κπ±θ$, και η εφαπτομένη έχει περίοδο **π**: $x=κπ+θ$.', 'Solutions are missing here. Remember: $\\sin x=\\sin θ$ gives **two** families, $\\cos x=\\cos θ$ gives $x=2kπ±θ$, and the tangent has period **π**: $x=kπ+θ$.']);
+  });
+
   // y = logx, and then the equation in y.
   for (const l of lines.slice(1)) {
     const m = /(?:θετω|θετουμε|θετοντας|εστω|οπου|let|set)\s+(?:οπου\s+)?([\p{L}])\s*=\s*([^=<>⇔,;]+?)(?=\s*(?:$|[.,;⇔]|\s(?:και|με|τοτε|αρα|οποτε|>|<)\s))/u.exec(l.b), g = m && m[1] !== 'x' ? parse(m[2]) : null;
     if (!m || !g || [...variablesIn(g)].join() !== 'x') continue;
     const rel = (s: string) => s.split('=').length === 2 && !/[<>≠±]/.test(s);
-    const from = [...lines.slice(0, l.i)].reverse().flatMap((z) => (z.i ? z.c : clauses(z.t))).find((c) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === 'x'; })())?.[0];
+    const from = [...lines.slice(0, l.i)].reverse().flatMap((z) => [...(z.i ? z.c : clauses(z.t))].reverse()).find((c) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === 'x'; })())?.[0];
     const next = lines.slice(l.i).flatMap((z) => z.c.map((c) => ({ i: z.i, c }))).find(({ c }) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === m[1]; })());
     if (!from || !next) break;
     const by = new RegExp(`(?<!\\p{L})${m[1]}(?![\\p{L}_])`, 'gu'), to = (s: string) => s.replace(by, `(${m[2]})`), sidesOf = (s: string) => s.split('=').map((z) => z.trim());
@@ -489,7 +454,19 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
   }
 
   const g = attempt(() => plane(q));
-  if (g) for (const l of lines.slice(1)) for (const part of l.t.split(/⇔|;|,\s+(?=\p{L})|\s(?:και|άρα|αρα|οπότε|με)\s/u)) put(l.i, attempt(() => drawn(part, g)));
+  if (g) for (const l of lines.slice(1)) {
+    // K(−Α/2, −Β/2) = (3, −1).
+    const t = l.t.replace(/([\p{Lu}]'?)\s*\((?:[^()=]|\([^()=]*\))*\)\s*=\s*\(\s*(-?[\d./]+)\s*[,;]\s*(-?[\d./]+)\s*\)/gu, '$1($2, $3)');
+    // The square completed: the same centre with another radius, or a centre on the other side.
+    if (g.circle && l.i && !/(?<!\p{L})(?:εστω|αν|αλλος|νεος|ζητουμενος|C_?[12])(?!\p{L})/u.test(l.b)) for (const c of l.c) if (c.length === 1 && c[0].split('=').length === 2) {
+      const e = attempt(() => conic(c[0]));
+      if (!e || !close(e.A, e.B, 1e-9) || Math.abs(e.A) < 1e-9) continue;
+      const k: Pt = [-e.C / (2 * e.A), -e.D / (2 * e.A)], r2 = k[0] ** 2 + k[1] ** 2 - e.E / e.A, at0 = same(k, g.circle.k);
+      if (at0 ? !close(r2, g.circle.r ** 2, 1e-6) : close(Math.abs(k[0]), Math.abs(g.circle.k[0]), 1e-9) && close(Math.abs(k[1]), Math.abs(g.circle.k[1]), 1e-9)) put(l.i, at0 ? ['Αυτή δεν είναι η εξίσωση του ίδιου κύκλου: όποιον αριθμό προσθέτουμε στο ένα μέλος για να συμπληρωθεί τετράγωνο, τον προσθέτουμε και στο άλλο, και ο σταθερός όρος αλλάζει πρόσημο όταν αλλάζει μέλος.', 'This is not the equation of the same circle: a number added to one side to complete a square is added to the other too, and the constant changes sign when it changes side.'] : ['Αυτή δεν είναι η εξίσωση του ίδιου κύκλου: στην $(x-x_0)^2+(y-y_0)^2=ρ^2$ είναι $K(x_0,\\,y_0)$. Ελέγξτε τα πρόσημα.', 'This is not the equation of the same circle: in $(x-x_0)^2+(y-y_0)^2=r^2$ the centre is $K(x_0,\\,y_0)$. Check the signs.']);
+    }
+    for (const part of t.split(/⇔|;|,\s+(?=\p{L})|\s(?:και|άρα|αρα|οπότε|με)\s/u)) put(l.i, attempt(() => drawn(part, g)));
+    if (/καθετ(?:ες|ων)[\s,]/.test(l.b) || /[\p{Lu}]{2}\s*=\s*\(/u.test(l.t)) put(l.i, attempt(() => drawn(t, g)));
+  }
 
   // The tangent of a circle at one of its points, as the answer.
   if (g?.circle && g.points.size === 1 && /εφαπτομεν/.test(b0) && lines.length > 1) {
@@ -509,11 +486,13 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
     }
   }
 
+  claims({ q, b0, all, lines, fx, put, topic });
+
   const line = [...found.keys()].sort((x, y) => x - y)[0];
   // Found already, and nothing said of why: then the rule is said.
   if (line !== undefined && check.first === line + 1) {
     const say = found.get(line)![lang === 'el' ? 0 : 1];
-    return { ...check, lines: check.lines.map((l) => (l.status === 'wrong' && !l.slip && /δεν έχουν τις ίδιες λύσεις|do not have the same solutions/.test(l.say ?? '') ? { ...l, say } : l)) };
+    return { ...check, lines: check.lines.map((l) => (l.status === 'wrong' && !l.slip && /δεν έχουν τις ίδιες λύσεις|Δεν έχει τις ίδιες λύσεις|do not have the same solutions|does not have the same solutions/i.test(l.say ?? '') ? { ...l, say } : l)) };
   }
   if (line === undefined || check.first !== null && check.first <= line + 1) return check;
   const k = check.lines.findIndex((l) => l.line === line + 1);

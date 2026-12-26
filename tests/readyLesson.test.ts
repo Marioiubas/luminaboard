@@ -16,6 +16,9 @@ import { actOnPlan, cleanPlan } from '../server/lessonPlan';
 import { crash, EXAMPLE, RUNS } from '../server/lessons/collisions';
 import { CORNER, SLOPES } from '../server/lessons/derivative';
 import { EXAMPLE as FLASK, mixture, STATES } from '../server/lessons/equilibrium';
+import { EXAMPLE as SHOP, GUESSES, LAST, percent, RUNS as MARKETS, sell } from '../server/lessons/elasticity';
+import { AFTER, EXAMPLE as HALVING, go, RUNS as PROGRAMS, table } from '../server/lessons/loops';
+import { AGAIN, born, daughtersIll, PLANTS, RUNS as CROSSES, share, sonsIll } from '../server/lessons/mendel';
 import { nitrogenQ, slope } from '../shared/lab/models';
 import { LESSONS, lessonById, lessonChange, lessonInfo, lessonQuiz, openLesson, questionsOf, quizIdOf } from '../server/lessons';
 import { roomForStudents, studentSafeMessage } from '../server/studentView';
@@ -185,4 +188,32 @@ test('what changed counts those who answered both times, once each', () => {
   assert.deepEqual(get([before]).ideas, []);
   assert.equal(lessonChange(null, () => undefined, () => []), null);
   assert.ok(!JSON.stringify(lessonInfo(l)).includes('correct'));
+});
+
+test('elasticity: spending follows whichever changes by more, on the numbers of the experiment', () => {
+  const seen = MARKETS.map((r) => sell(r.v));
+  assert.deepEqual(seen.map((s) => [s.S1, s.S2].map(Math.round)), [[100, 160], [160, 100], [100, 160], [175, 175]]);
+  seen.forEach((s, i) => { const { P1, P2 } = MARKETS[i].v; assert.equal(Math.sign(Math.round(s.S2 - s.S1)) + 0, Math.sign(Math.round((P2 - P1) * (1 + s.Ea) * 100)) + 0); });
+  const [up, down] = GUESSES.map((v) => ({ v, s: sell(v) }));
+  near(percent(up.v.P1, up.v.P2), 25); near(percent(up.s.Q1, up.s.Q2), -12.5); assert.ok(up.s.S2 > up.s.S1);
+  near(percent(down.v.P1, down.v.P2), -10); near(percent(down.s.Q1, down.s.Q2), 50); assert.ok(down.s.S2 > down.s.S1);
+  const shop = sell(SHOP), last = sell(LAST);
+  near(shop.E1, -2); near(shop.S1, 250); near(shop.S2, 270); near(last.E1, -0.25); near(last.E2, -2);
+  assert.equal(rightOf('elasticity')['lesson-elasticity-6'], '-0,25 στα 3 € και -2 στα 10 €');
+});
+
+test('mendel: the shares of the squares, and the families the notes promise', () => {
+  near(share('Aa', 'Aa'), 1 / 4); near(share('Aa', 'aa'), 1 / 2); near(share('AA', 'aY'), 0); near(share('Aa', 'AY'), 1 / 4);
+  near(sonsIll('Aa', 'AY'), 1 / 2); near(daughtersIll('Aa', 'AY'), 0); near(sonsIll('Aa', 'aY'), 1 / 2);
+  assert.deepEqual([born('Aa', 'Aa', CROSSES[0].v.seed, 4), born('Aa', 'Aa', AGAIN, 4), born('Aa', 'Aa', AGAIN, 104), PLANTS.white], [0, 3, 24, 51]);
+  const right = rightOf('mendel');
+  assert.match(right['lesson-mendel-1'], /^1\/4:/); assert.match(right['lesson-mendel-4'], /^1\/2:/); assert.match(right['lesson-mendel-6'], /^1\/2:/);
+});
+
+test('loops: every answer is what the program does when it runs', () => {
+  const seen = PROGRAMS.map((r) => go(r.code)), right = rightOf('loops');
+  assert.deepEqual(seen.map((s) => [s.times, s.out[0]]), [[3, '13'], [0, '20'], [1, '24'], [3, '9'], [3, '15']]);
+  [seen[1], seen[0], seen[4], ...AFTER.map(go)].forEach((s, i) => assert.equal(right[`lesson-loops-${i + 1}`].split(':')[0], s.out[0]));
+  const halves = go(HALVING);
+  assert.deepEqual([halves.out[0], halves.checks, halves.times, table().map((r) => r.a).join(' ').trim()], ['4', 5, 4, '50 25 12 6']);
 });

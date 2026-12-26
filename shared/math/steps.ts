@@ -448,6 +448,9 @@ let deep = 0;
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   // f΄(x) with the Greek accent key in place of the prime.
   text = text.replace(/(?<=(?<!\p{L})[fghφFG][ \t]?['’′΄´ʹ]?)[΄´ʹ](?=\s*[΄´ʹ'’′(>=<≥≤])/gu, "'");
+  // [eˣ]₀¹ in small digits.
+  text = text.replace(/\[[^[\]\n]*\](?=\s*₋?[₀-₉]+\s*⁻?[⁰¹²³⁴-⁹])/g, (m) => m.replace(/ˣ/g, '^x'));
+  text = text.replace(/\]\s*(₋?[₀-₉]+)\s*(⁻?[⁰¹²³⁴-⁹]+)/g, (_m, p: string, q: string) => `]_{${p.normalize('NFKC').replace('−', '-')}}^{${q.normalize('NFKC').replace('−', '-')}}`);
   const { text: usual, back, name } = typed(text.trim());
   const read = explained(factorAlone(checkTyped(usual, lang), usual.split('\n'), lang), lang, (s) => { const x = said(tidy(s)); return x.k === 'claims' && x.any.length ? x.any : null; });
   const plain_ = deep ? read : within(() => conditions(read, usual, lang, (n) => within(() => fresh(() => plainText(diff(fromNode(n))))))) ?? read;
@@ -477,7 +480,7 @@ function factorAlone(c: StepCheck, typed: string[], lang: Lang): StepCheck {
 }
 function checkTyped(text: string, lang: Lang): StepCheck {
   const typed = text.trim().split('\n').slice(0, MAX_LINES), until = Date.now() + 4000;
-  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => (/^\s*(?:Δ|D|\\Delta)\s*=/.test(p) ? p.split(/,\s*(?=(?:οι\s+)?(?:ρίζες|ριζες|roots)(?!\p{L}))/iu) : [p])).flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
   // α1 + 3ω = 11 and α1 + 8ω = 31: a system.
   const terms_ = (t: string) => { const x = said(t); return x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && /^[αa]1 [ωλ]$|^[ωλ] [αa]1$/.test([...new Set(x.any[0].sides.flatMap((s) => within(() => [...variablesIn(parseMath(s))]) ?? ['?']))].sort().join(' ')); };
   const ledger = rows.filter((r) => terms_(r.text)).length < 2 && (typed.some((t) => REACTION.test(t.trim())) || isLedger(rows, { prose, strip }));
@@ -944,7 +947,8 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
     const f = integral[2];
     const todo = [...(integral[3] ? integral[3].split('=').map((t) => ({ line: first.line, text: t.trim() })) : []), ...rows.slice(1)];
     let last = false;
-    for (const r of todo) for (const side of strip(r.text).split('=').map((t) => t.trim()).filter(Boolean)) {
+    // «η F(x) = x² + x, με F(1) = 2 και F(3) = 12»: said of F, not one more form of it.
+    for (const r of todo) if (/(?<!\p{L})F\s*\(\s*-?[\dπ]/u.test(r.text)) put(r, 'note'); else for (const side of strip(r.text).split('=').map((t) => t.trim()).filter(Boolean)) {
       if (/∫|\\int/.test(side)) { put({ line: r.line, text: side }, 'note'); continue; }
       const c = /\s*\+\s*(?:c|C|σ)\s*$/u.test(side);
       const F0 = side.replace(/\s*\+\s*(?:c|C|σ)\s*$/u, '');
