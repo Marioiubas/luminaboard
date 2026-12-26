@@ -101,6 +101,10 @@ The same checker is:
 - an experiment, `/?view=lab&id=solution-check`, with ready mistakes for the class to discuss
 - the judge of handwritten steps in the study area (`server/ai/stepProof.ts`). The AI reads the handwriting; whether a line holds is proved. Without AI, lines that were not checked are said to be unchecked. Before this, the app said "Your algebra looks solid" without looking.
 
+### Whether the formula fits the words
+
+The steps cannot show it: with similar triangles the wrong way round, everything after that is right. `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It sets the exercise up from the words first, and only then reads the student's lines. A doubt is given only when it names a line with a formula and words that are really in the exercise, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept. No screen uses it yet: first it is measured.
+
 ### Physics and chemistry
 
 A solution with formulas is not a chain: a line may come from any line above it, or be a new formula, or numbers put in. `shared/math/ledger.ts` reads those.
