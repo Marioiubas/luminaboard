@@ -4,8 +4,9 @@ import { Loader2 } from 'lucide-react';
 import { latexToUnicode } from '@shared/latexUnicode';
 import type { StepCheck } from '@shared/math/steps';
 import { getLang, t as tr } from '../../i18n';
+import { FitsWords } from './fitsWords';
 import { StepLines, useStepCheck, verdictOf } from './stepLines';
-import { outcome } from '@shared/math/evidence';
+import { outcome, worded } from '@shared/math/evidence';
 import { Bench, LabButton, LabFrame, Read, TextField, useLab, type LabProps } from './kit';
 
 const lang = getLang() === 'el' ? 'el' : 'en';
@@ -65,6 +66,8 @@ export const StepsLab: React.FC<LabProps & { onCheck?: (c: StepCheck, text: stri
                   {bad.right && v.hint < 2 && <LabButton onClick={() => set({ hint: 2 })}>{tr('What should hold here?')}</LabButton>}
                 </div>
               )}
+              {/* A mistake in the steps comes first. */}
+              {!stale && !bad && check.lines.length > 1 && worded(check) && <FitsWords key={v.checked} text={v.checked} />}
             </>
           )}
         </div>

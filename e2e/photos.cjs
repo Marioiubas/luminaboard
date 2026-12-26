@@ -10,7 +10,7 @@ const { Client } = require('pg');
 const check = (name, ok, detail = '') => tell(ok, name + (detail ? `  — ${detail}` : ''));
 
 run(async () => {
-  const pg = await postgres(5547);
+  const pg = await postgres(5549);
   if (!pg) return console.log('SKIPPED: no Postgres installed here');
   // A database of its own: other checks may be using the same Postgres.
   const admin = new Client({ connectionString: pg.url });

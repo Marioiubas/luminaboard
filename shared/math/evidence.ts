@@ -163,6 +163,6 @@ export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' 
   if (care) return { is: 'care', line: care.line };
   // The exercise itself is not a step of the solution.
   const start = Math.max(c.lines.findIndex((l) => l.status === 'start'), c.lines[0].status === 'note' && ASKED.test(c.lines[0].text) ? 0 : -1);
-  if (c.end === 'unknown' || c.lines.some((l, i) => l.status === 'unsure' || (l.status === 'note' && i > start && /[=≈]/.test(l.text) && !SETS.test(plain(l.text))))) return { is: 'open' };
+  if (c.end === 'unknown' || c.lines.some((l, i) => l.status === 'unsure' || (l.status === 'note' && i > start && /[=≈<>≤≥]|\\(?:le|ge)q?(?![a-z])/.test(l.text) && !SETS.test(plain(l.text))))) return { is: 'open' };
   return { is: c.end === 'done' ? 'done' : 'going' };
 }

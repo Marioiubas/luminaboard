@@ -164,7 +164,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
       push(m.index);
       from = m.index + w.length;
       if (w === '⇔') join = 'iff'; else if (w === '⇒') join = 'imp';
-      else if (/^(?:ή|or|είτε)$/u.test(w)) join = 'or';
+      else if (/^(?:ή|η|or|είτε)$/u.test(w)) join = 'or';
       else if (/^(?:και|and)$/u.test(w)) { join = 'and'; words += ` ${w}`; }
       else if (/^\p{L}/u.test(w)) { words += ` ${w}`; if (join === 'line') join = out.length ? 'word' : 'line'; }
       else if (out.length && join !== 'iff' && join !== 'imp') join = 'and';

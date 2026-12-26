@@ -179,7 +179,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
         const part = t.slice(m.index, own[k + 1]?.index ?? t.length).split(/\s(?:και|ενώ|and)\s|;/u)[0], last = part.split('=').pop()!, v = spansIn(last)[0], d = /^[[(]/.test(m[2]) ? spansIn(m[2])[0]?.s : zone ?? R, g = fns.get(m[1]);
         if (v && d && g) claims.push({ g, d, v: v.s });
       });
-      if (!own.length && set_ && spans.length) { const after = spans.filter((z) => z.at > set_.index); if (after.length && !/[∪]/.test(t.slice(set_.index))) claims.push({ g: f, d: after.length > 1 ? after[0].s : zone ?? R, v: after[after.length - 1].s }); }
+      if (!own.length && set_ && spans.length) { const after = spans.filter((z) => z.at > set_.index && !/(?:στο|στα|πανω στο|on|in)\s*(?:διαστημα\s*|the interval\s*)?$/iu.test(t.slice(0, z.at).normalize('NFD').replace(/\p{M}/gu, '')) || /=\s*$/.test(t.slice(0, z.at))); if (after.length && !/[∪]/.test(t.slice(set_.index))) claims.push({ g: f, d: after.length > 1 ? after[0].s : zone ?? R, v: after[after.length - 1].s }); }
       for (const { g, d, v } of claims) {
         const got = values(g, d);
         if (!got) continue;
@@ -202,7 +202,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       for (const part of w.split(/\s+(?:και|ενω|and|while)\s+|[;·]\s*|,\s+(?=(?:\p{L}+\s+)?(?:μεγιστ|ελαχιστ|τοπικ|maxim|minim))/u)) {
         const kind = /μεγιστ|maxim/.test(part) ? -1 : /ελαχιστ|minim/.test(part) ? 1 : /ακροτατ|extrem/.test(part) ? 0 : null, turn = /καμπησ|inflection/.test(part);
         if (kind === null && !turn) continue;
-        const m = new RegExp(String.raw`x_?0?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
+        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x_?0?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
         const x0 = m ? numOf(m[1]) : null;
         if (x0 === null || !Number.isFinite(x0)) continue;
         if (!Number.isFinite(f.at(x0))) { set(line, { status: 'wrong', say: [`Στο $x=${show(x0)}$ η συνάρτηση δεν ορίζεται.`, `The function is not defined at $x=${show(x0)}$.`] }); continue; }

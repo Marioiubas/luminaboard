@@ -33,5 +33,12 @@ globalThis.fetch = async (url, init) => {
     console.log(`fake AI: work${JSON.parse(init.body).messages[0].content.some((c) => c.type === 'image') ? ' with its photo' : ' WITHOUT A PHOTO'}`);
   }
   if (/Copy out this page of a document/.test(asked)) raw = { lines: [{ text: 'Φωτοσύνθεση' }, { text: 'Στους χλωροπλάστες των φυτικών κυττάρων το φως δίνει την ενέργεια για να φτιαχτεί γλυκόζη από διοξείδιο του άνθρακα και νερό.', unsure: true }] };
+  // Whether a formula fits the words: with «ΑΝΤΙΣΤΡΟΦΑ» in the exercise it does not, and the second reader agrees.
+  if (/^THE LINES:/.test(asked)) {
+    const turned = /ΑΝΤΙΣΤΡΟΦΑ/.test(asked);
+    raw = /THE DOUBT:/.test(asked) ? { meaning: '', test: '', holds: 'no' }
+      : { mine: '', letters: '', theirs: '', fits: turned ? 'no' : /ΑΒΕΒΑΙΟ/.test(asked) ? 'unsure' : 'yes', line: turned ? 2 : 0, words: turned ? 'μέσα σε 4 ώρες' : '', ask: turned ? 'Τι διαιρούμε με τι για να βρούμε ταχύτητα;' : '' };
+    console.log('fake AI: words read');
+  }
   return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(raw) }], stop_reason: 'end_turn' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };

@@ -5264,5 +5264,11 @@ export const el: Record<string, string> = {
   "Before and after": "Πριν και μετά",
   'See the questions': 'Δείτε τις ερωτήσεις',
   'Version {n}': 'Εκδοχή {n}',
-  'Check yourself that your formula fits the words of the exercise: the app cannot.': 'Ελέγξτε εσείς ότι ο τύπος σας ταιριάζει με τα λόγια της άσκησης: η εφαρμογή δεν μπορεί.',
+  'Whether your formula fits the words of the exercise, the steps cannot show.': 'Αν ο τύπος σας ταιριάζει με τα λόγια της άσκησης, τα βήματα δεν μπορούν να το δείξουν.',
+  'Ask Lumina whether the formula fits the words': 'Ρωτήστε τη Lumina αν ο τύπος ταιριάζει με τα λόγια',
+  'Lumina is reading the exercise…': 'Η Lumina διαβάζει την άσκηση…',
+  'Lumina found nothing in your formula that does not fit the words of the exercise.': 'Η Lumina δεν βρήκε στον τύπο σας κάτι που να μην ταιριάζει με τα λόγια της άσκησης.',
+  'Lumina is not sure. Write what each letter means, and put your result back into the words of the exercise.': 'Η Lumina δεν είναι βέβαιη. Γράψτε τι σημαίνει κάθε γράμμα και δοκιμάστε το αποτέλεσμά σας στα λόγια της άσκησης.',
+  'Look at the formula of line {n} again. The exercise says:': 'Δείτε ξανά τον τύπο της γραμμής {n}. Η άσκηση λέει:',
+  'This is the opinion of an AI, not a proof. It can be wrong.': 'Είναι η γνώμη μιας τεχνητής νοημοσύνης, όχι απόδειξη. Μπορεί να κάνει λάθος.',
 };

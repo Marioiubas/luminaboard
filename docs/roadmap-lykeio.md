@@ -212,6 +212,20 @@ more wrong solutions with nothing marked: 20 of 100, before 7. Since the fixes s
 after it are right and the app cannot see the mistake, so under an exercise told in words it now asks the student to check that the formula fits them. After the fixes the same sets give 83 of 100 caught and none of 220 called wrong, which says nothing about new pages. All are tests (`tests/fixtures/moments.json`, with
 91 of our own). Not judged: a model taken from the words, tangency with a parameter, common tangents, functions in pieces.
 
+**49, seventh part (built).** Two things the reviews asked for: fewer right solutions called wrong, and a check of the formula taken from the words.
+
+- *False alarms.* Three sets of 120 solutions from every chapter were written by a helper that had not seen the checker. The first was used for work. The other two were scored once before they were opened:
+
+| 240 unseen solutions | Before | After |
+|---|---|---|
+| Right solutions called wrong (of 192) | 15 | 10 |
+| Mistakes caught on their line (of 48) | 28 | 29 |
+
+  The ten were then fixed. All 360 are in `tests/fixtures/whole-lykeio.json`, and none of the 288 right ones may be called wrong again. One cause was common: in «x² = 4, x > 0» the condition was read as a second case, so x = 2 was marked wrong. `\\frac12` without braces was misread too.
+- *The formula and the words.* `POST /api/tutor/fit`, measured on 96 unseen exercises: 48 of 48 right formulas left alone, 43 of 48 wrong ones pointed at on their line (`docs/tutor.md`). A button in the solution check asks for it.
+
+Still not found: a number of terms counted one short, a wrong determinant sign that shows only in the answer, and mistakes in sentences.
+
 **Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
 played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).
 

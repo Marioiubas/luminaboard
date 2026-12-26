@@ -40,7 +40,7 @@ const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; nam
 export const verdictOf = (c: StepCheck): string => {
   const o = outcome(c), said = sentence(c, o);
   // Similar triangles the wrong way round: every step after that is right, and so is not a word about the start.
-  return (o.is === 'done' || o.is === 'going') && worded(c) ? `${said} ${tr('Check yourself that your formula fits the words of the exercise: the app cannot.')}` : said;
+  return (o.is === 'done' || o.is === 'going') && worded(c) ? `${said} ${tr('Whether your formula fits the words of the exercise, the steps cannot show.')}` : said;
 };
 const sentence = (c: StepCheck, o: ReturnType<typeof outcome>): string => {
   switch (o.is) {

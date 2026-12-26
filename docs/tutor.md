@@ -95,6 +95,8 @@ derivatives. On three sets it had not seen (310 solutions) it caught 85 of 121 m
 Values at a moment, motion in t, tangents and greatest or least values are read by `shared/math/moments.ts`, and changes of units by `shared/math/convert.ts`. On four sets it had not seen (320 solutions) it caught 51 of 100 mistakes on their
 line and called 24 of 220 right solutions wrong (before: 40 and 33). In 20 of the 100 it found nothing wrong (before: 7). Since the fixes six still pass, all with a mistake in the formula taken from the words, which it cannot see: under such an exercise the student is asked to check that.
 
+`shared/math/fair.ts` looks again at each «does not follow» before it is said. A line may come from any line above it, from one case only, from a new unknown, or be the limit the exercise asks for: then the red mark is taken back. `shared/math/slips.ts` adds three mistakes that had passed: a formula for a sum of angles with the wrong sign, a function that does not take the given value, and wrong factors or a wrong limit after right sums. On two sets it had not seen (240 solutions from every chapter) right solutions called wrong fell from 15 to 10 of 192, and mistakes caught on their line went from 28 to 29 of 48. After those ten were fixed there are none left in the two sets, but that is no longer an unseen measurement.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:
@@ -103,7 +105,20 @@ The same checker is:
 
 ### Whether the formula fits the words
 
-The steps cannot show it: with similar triangles the wrong way round, everything after that is right. `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It sets the exercise up from the words first, and only then reads the student's lines. A doubt is given only when it names a line with a formula and words that are really in the exercise, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept. No screen uses it yet: first it is measured.
+The steps cannot show it: with similar triangles the wrong way round, everything after that is right. `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It sets the exercise up from the words first, and only then reads the student's lines. A doubt is given only when it names a line with a formula and words that are really in the exercise, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept.
+
+In the laboratory's solution check, a word problem with no mistake in its steps has a button for it. It is not offered in class exams.
+
+It was measured on the live server with 96 exercises it had not seen (48 with a right formula, 48 with a wrong one: equations, percentages, sequences, areas and probability, rates, greatest and least values, motion, physics), written with AI and read by no teacher:
+
+| | |
+|---|---|
+| Right formula, no doubt raised | 48 of 48 |
+| Wrong formula, doubt on its line | 43 of 48 |
+| Wrong formula, doubt on another line | 1 |
+| Wrong formula, «not sure» | 4 |
+
+An answer took 10 seconds in the middle case and 22 at most. The prompts were not changed after the measurement. A clean text written by an AI is easier than a student's, so a real class will do worse.
 
 ### Physics and chemistry
 

@@ -113,6 +113,8 @@ export function whereOf(any: Claim[], letter: string, snap: number[] = []): Wher
       const got = slack ? { zeros: [numberOf(r, 0)].map((v) => snap.find((s) => Math.abs(s - v) <= slack) ?? v), ends: [], runs: false } : l.k === 'var' && plainNumber(r) && Number.isFinite(numberOf(r, 0)) ? { zeros: [numberOf(r, 0)], ends: [], runs: false } : scan(f, wavy);
       // Far out 3^x and 2^x are both nearly 0: that is no solution.
       if (!wavy) { const gone = (z: number) => Math.abs(z) > SPAN && Math.abs(numberOf(l, z)) < 1e-6 && Math.abs(numberOf(r, z)) < 1e-6 && !(plainNumber(l) || plainNumber(r)); got.zeros = got.zeros.filter((z) => !gone(z)); }
+      // Where a curve only touches, the crossing is found to six digits: 2κπ is written exactly.
+      else got.zeros = got.zeros.map((z) => { const q = Math.round(z / (Math.PI / 60)) * (Math.PI / 60); return Math.abs(q - z) < 1e-5 && Math.abs(f(q)) < 1e-11 ? q : z; });
       const holes = [...below(l), ...below(r)].flatMap((n) => scan((x) => { const v = numberOf(n, x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
       got.zeros = got.zeros.filter((z) => !holes.some((h) => near(h, z)));
       return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null };
