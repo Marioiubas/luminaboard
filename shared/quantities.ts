@@ -2,13 +2,13 @@
  * Numbers with units: «72 km/h», «9,81 m/s²», «3·10⁸ m/s», «20 μέτρα ανά δευτερόλεπτο», brought to SI
  * so they can be compared, with their dimensions so a wrong kind of unit is noticed.
  */
-/** Dimension exponents: length, mass, time, current, temperature, amount. */
-export type Dim = [number, number, number, number, number, number];
+/** Dimension exponents: length, mass, time, current, temperature, amount, money. */
+export type Dim = [number, number, number, number, number, number, number];
 interface Unit {
   factor: number;
   dim: Dim;
 }
-const D = (l = 0, m = 0, t = 0, i = 0, k = 0, n = 0): Dim => [l, m, t, i, k, n];
+const D = (l = 0, m = 0, t = 0, i = 0, k = 0, n = 0, c = 0): Dim => [l, m, t, i, k, n, c];
 
 const BASE: Record<string, Unit> = {
   m: { factor: 1, dim: D(1) },
@@ -42,7 +42,19 @@ const BASE: Record<string, Unit> = {
   bar: { factor: 1e5, dim: D(-1, 1, -2) },
   '%': { factor: 0.01, dim: D() },
   rad: { factor: 1, dim: D() },
+  dm: { factor: 0.1, dim: D(1) },
+  dL: { factor: 1e-4, dim: D(3) },
   '°': { factor: Math.PI / 180, dim: D() },
+};
+/** Only after a number that was typed: in a formula, M is a name. */
+const TYPED: Record<string, Unit> = {
+  M: { factor: 1000, dim: D(-3, 0, 0, 0, 0, 1) },
+  '€': { factor: 1, dim: D(0, 0, 0, 0, 0, 0, 1) },
+  'τ.μ': { factor: 1, dim: D(2) },
+  'τ.εκ': { factor: 1e-4, dim: D(2) },
+  'τ.χλμ': { factor: 1e6, dim: D(2) },
+  'κ.μ': { factor: 1, dim: D(3) },
+  'κ.εκ': { factor: 1e-6, dim: D(3) },
 };
 /** Greek spellings seen in Λύκειο answers. */
 const ALIASES: Record<string, string> = {
@@ -57,6 +69,7 @@ const ALIASES: Record<string, string> = {
   κιλά: 'kg',
   γρ: 'g',
   ohms: 'ohm',
+  όμ: 'ohm',
   μέτρα: 'm',
   μέτρο: 'm',
   μέτρων: 'm',
@@ -107,12 +120,68 @@ const ALIASES: Record<string, string> = {
   degrees: '°',
   '°C': 'K', // differences only: a temperature change in °C equals the same change in K
   oC: 'K',
+  εκατοστά: 'cm',
+  εκατοστόμετρα: 'cm',
+  χιλιοστά: 'mm',
+  χιλιόμετρο: 'km',
+  χμ: 'km',
+  χιλιόγραμμα: 'kg',
+  χιλιόγραμμο: 'kg',
+  χλγρ: 'kg',
+  χλγ: 'kg',
+  γραμμάριο: 'g',
+  gr: 'g',
+  λίτρα: 'L',
+  λίτρο: 'L',
+  λίτρων: 'L',
+  lt: 'L',
+  liters: 'L',
+  litres: 'L',
+  mlt: 'mL',
+  ευρώ: '€',
+  euro: '€',
+  euros: '€',
+  EUR: '€',
+  πασκάλ: 'Pa',
+  pascal: 'Pa',
+  κουλόμπ: 'C',
+  coulomb: 'C',
+  ampere: 'A',
+  amperes: 'A',
+  βάτ: 'W',
+  ωμ: 'ohm',
+  τέσλα: 'T',
+  tesla: 'T',
+  βέμπερ: 'Wb',
+  weber: 'Wb',
+  χερτζ: 'Hz',
+  hertz: 'Hz',
+  κέλβιν: 'K',
+  kelvin: 'K',
+  μολ: 'mol',
+  moles: 'mol',
+  mole: 'mol',
+  ακτίνια: 'rad',
+  μοίρα: '°',
+  μοιρών: '°',
+  º: '°',
+  λεπτών: 'min',
+  ωρών: 'h',
+  δευτερολέπτων: 's',
+  χιλιομέτρων: 'km',
 };
+const plainWord = (w: string) => w.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+/** The same words without accents, in capitals or small letters. */
+const SPELLED = new Map(Object.entries(ALIASES).filter(([w]) => w.length > 2).map(([w, u]) => [plainWord(w), u]));
+SPELLED.set('ohm', 'ohm');
+/** Greek capitals that look like Latin ones: «20 Ν». */
+const LOOKS: Record<string, string> = { Α: 'A', Κ: 'K', Μ: 'M', Ν: 'N', Τ: 'T', Η: 'H', κ: 'k' };
 const PREFIX: Record<string, number> = { G: 1e9, M: 1e6, k: 1e3, h: 1e2, c: 1e-2, m: 1e-3, μ: 1e-6, u: 1e-6, n: 1e-9, p: 1e-12 };
 
-function lookupUnit(sym: string): Unit | null {
-  const s = ALIASES[sym] ?? sym;
+function lookupUnit(sym: string, typed: boolean): Unit | null {
+  const s = ALIASES[sym] ?? (sym.length > 2 ? SPELLED.get(plainWord(sym)) : undefined) ?? sym.replace(/[ΑΚΜΝΤΗκ]/g, (c) => LOOKS[c]);
   if (BASE[s]) return BASE[s];
+  if (typed) { const t = TYPED[sym.replace(/\.$/, '')] ?? TYPED[s] ?? (s === 'mM' ? { factor: 1, dim: TYPED.M.dim } : undefined); if (t) return t; }
   // A prefix only on a real unit symbol: "km", "mA", "μF", "kWh" is handled as kW·h by the parser.
   for (const [p, f] of Object.entries(PREFIX)) {
     if (s.startsWith(p) && s.length > p.length && BASE[s.slice(p.length)]) {
@@ -124,7 +193,7 @@ function lookupUnit(sym: string): Unit | null {
 }
 
 /** "km/h", "m/s^2", "kg·m/s²", "N m", "m s^-1", "J/(kg·K)". null when it isn't a unit. */
-export function parseUnit(raw: string): Unit | null {
+export function parseUnit(raw: string, typed = false): Unit | null {
   let s = raw.trim().replace(/\s+(?:ανά|ανα|per|το|στο)\s+/giu, '/').replace(/²/g, '^2').replace(/³/g, '^3').replace(/⁻¹/g, '^-1').replace(/[·⋅*×]/g, ' ').replace(/\s*\^\s*/g, '^');
   if (!s) return { factor: 1, dim: D() };
   if (s.length > 40) return null;
@@ -139,11 +208,11 @@ export function parseUnit(raw: string): Unit | null {
     for (const w of words) {
       const m = /^([^\^\d-]+)(?:\^?(-?\d+))?$/.exec(w);
       if (!m) return null;
-      const u = lookupUnit(m[1]);
+      const u = lookupUnit(m[1], typed);
       if (!u) return null;
       const p = (m[2] ? Number(m[2]) : 1) * sign;
       factor *= Math.pow(u.factor, p);
-      for (let k = 0; k < 6; k++) dim[k] += u.dim[k] * p;
+      for (let k = 0; k < 7; k++) dim[k] += u.dim[k] * p;
     }
   }
   return { factor, dim };
@@ -174,7 +243,7 @@ export function parseQuantity(raw: string): Quantity | null {
   const value = Number(m[1]);
   if (!Number.isFinite(value)) return null;
   const unitText = m[2].trim();
-  const u = parseUnit(unitText);
+  const u = parseUnit(unitText, true);
   if (!u) return null;
   return { value, unit: unitText, si: value * u.factor, dim: u.dim };
 }

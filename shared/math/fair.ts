@@ -83,7 +83,32 @@ export function limitAsked(texts: string[]): number | null {
 export const plainly = (t: string): string => t.replace(/log\s*([₂-₉])/g, (_m, d: string) => `log_${d.normalize('NFKC')} `)
   .replace(/(\d+(?:[.,]\d+)?)\s*(?:\^\s*\{?\s*\\circ(?![a-z])\s*\}?|\\degree(?![a-z])|°)/g, '($1*π/180)');
 
-export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang }: Tools): StepCheck {
+/**
+ * «y = x/2 και y = −x/2, δηλαδή x − 2y = 0 και x + 3y = 0». Taken together the two lines meet at one point, and every
+ * line through it «follows». They were given as two lines, so each of the new ones has to be one of them.
+ */
+function twoLines(check: StepCheck, text: string, tidy: (s: string) => string, lang: Lang): StepCheck {
+  if (!check.lines.some((l) => l.status === 'ok' && l.line > 1)) return check;
+  const rows = text.split('\n'), spots = [{ x: 1.37, y: 0.61 }, { x: -2.11, y: 3.3 }, { x: 0.43, y: -1.9 }];
+  const of = (row = '') => tidy(row).replace(/^\s*(?:άρα|αρα|δηλαδή|δηλαδη|οπότε|so)\s+/iu, '').split(/\s+(?:και|κι|and)\s+(?:η\s+)?|,\s+/u).map((w) => {
+    const m = /^\s*([^=]*)=([^=]*?)[.;]?\s*$/u.exec(w), a = m && parse(m[1]), b = m && parse(m[2]);
+    if (!m || !a || !b || [...variablesIn(a), ...variablesIn(b)].some((v) => v !== 'x' && v !== 'y')) return null;
+    return { text: w.trim(), off: spots.map((p) => at(a, p) - at(b, p)), solved: m[1].trim() === 'y' && !variablesIn(b).has('y') };
+  });
+  const lines = check.lines.map((l): StepLine => {
+    if (l.status !== 'ok' || l.line < 2) return l;
+    const was = of(rows[l.line - 2]), now = of(rows[l.line - 1]);
+    if (was.length !== 2 || now.length !== 2 || !was.every((w) => w?.solved) || !now.every((w) => w && !w.solved && /x/.test(w.text) && /y/.test(w.text))) return l;
+    const one = (a: number[], b: number[]) => a.every((v, i) => Number.isFinite(v / b[i]) && near(v / b[i], a[0] / b[0]));
+    const odd = now.find((w) => !was.some((b) => one(w!.off, b!.off)));
+    if (!odd) return l;
+    return { line: l.line, text: l.text, status: 'care', say: lang === 'el' ? `Η $${odd.text}$ δεν είναι καμία από τις δύο ευθείες της προηγούμενης γραμμής. Ξαναδείτε την.` : `$${odd.text}$ is neither of the two lines above. Look at it again.` };
+  });
+  return lines.some((l, i) => l !== check.lines[i]) ? { ...check, lines, end: check.first === null ? 'unknown' : check.end } : check;
+}
+
+export function fair(before: StepCheck, text: string, { read, tidy: tidied, lang }: Tools): StepCheck {
+  const check = twoLines(before, text, (s) => tidied(plainly(s)), lang);
   if (check.first === null) return check;
   const tidy = (s: string) => tidied(plainly(s));
   const given = text.split('\n').map((t) => tidy(t).replace(/(?<!\\eta\s?)\\(?:lambda|kappa|mu|alpha|beta|omega)(?![a-z])/g, (m) => ({ l: 'λ', k: 'κ', m: 'μ', a: 'α', b: 'β', o: 'ω' })[m[1]]!));

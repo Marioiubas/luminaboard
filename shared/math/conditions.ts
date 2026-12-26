@@ -1,6 +1,6 @@
 import { parseMath, variablesIn, type Node } from './equivalence';
 import type { StepCheck, StepLine } from './steps';
-import { numberOf } from './study';
+import { curveOf, numberOf } from './study';
 import { attempt, scan } from './truth';
 import { NUM, against, agree, bend, beside, claimIn, corner, corners, formula, functionsIn, gap, goes, holds, inside, jump, near, numOf, plainFn, plainWords, points, setOf, show, spansIn, tries, turns, values, type Fn, type Seen, type Span, type Test } from './facts';
 
@@ -454,7 +454,7 @@ function equationIn(t: string): { on: Test; roots: number[] } | null {
     if (q.length !== 2 || /^x$/.test(q[0].trim())) continue;
     const [a, b] = q.map((z) => attempt(() => parseMath(z)));
     if (!a || !b || ![a, b].every((n) => [...variablesIn(n)].every((v) => v === 'x')) || !variablesIn(a).size && !variablesIn(b).size) continue;
-    const got = scan((x) => numberOf({ k: 'bin', op: '-', a, b }, x), false);
+    const got = scan(curveOf({ k: 'bin', op: '-', a, b }), false);
     const zeros = got.zeros.map((z) => { const r = Math.round(z * 1e6) / 1e6; return near(z, r, 1e-7) ? r : z; }).filter((z) => Number.isFinite(numberOf({ k: 'bin', op: '-', a, b }, z)));
     if (got.runs || !zeros.length || zeros.length > 4) return { on: () => false, roots: [] };
     return { on: (x) => zeros.some((z) => near(z, x, 1e-7)), roots: zeros };
@@ -482,7 +482,7 @@ function given(raw: string[], text: string, set: (line: number, v: Verdict) => v
       if (i < 2 && /[<>≤≥][^<>≤≥]*\s(?:και|and)\s[^<>≤≥]*[<>≤≥]/u.test(t) && !/\s(?:με|για|with|for)\s/u.test(t)) { over = true; return; }
       if (c && !/^x\s*(?:∈|[<>≤≥])/.test(c.text)) { g = { on: c.on, line: i + 1, roots: null }; const q = c.text.split(/<=|>=|[<>≤≥]/).map((z) => attempt(() => parseMath(z.replace(/\s*(?:,|με|with|και|and)\s.*$/u, '')))); if (q.length >= 2 && q[0] && q[1]) poles = { k: 'bin', op: '-', a: q[0], b: q[1] };
         // x³ − 3x² + 4 ≤ 0 holds at x = 2 too, where the curve only touches 0: that point has to be tried.
-        const p = poles, z = p && attempt(() => scan((x) => numberOf(p, x), false).zeros); if (z && z.length < 9) at.push(...z.map((x) => { const r = Math.round(x * 5040) / 5040; return near(r, x, 1e-7) ? r : x; })); }
+        const p = poles, z = p && attempt(() => scan(curveOf(p), false).zeros); if (z && z.length < 9) at.push(...z.map((x) => { const r = Math.round(x * 5040) / 5040; return near(r, x, 1e-7) ? r : x; })); }
       const e = !g && i < 3 && !CASE.test(w) && !labelled.has(i) && !/^\s*(?:πρεπει|περιορισμ)/.test(w) && !/['’′]|(?<!\p{L})[fghφ]\s*\(|[<>≤≥∈∫]|lim/u.test(t) ? equationIn(t.split(/\s*⇔\s*/)[0]) : null;
       // The exercise is an equation that this cannot answer: the next line is not the exercise.
       if (e && !e.roots.length) { over = true; return; }
@@ -647,7 +647,7 @@ function sameRoots(a: string, b: string): boolean {
     const fs = all.map(([l, r]) => { const n: Node = { k: 'bin', op: '-', a: parseMath(l), b: parseMath(r) }; variablesIn(n, names); return n; }), [name, more] = [...names];
     if (!name || more) return null;
     const as = (n: Node): Node => (n.k === 'var' ? { ...n, name: 'x' } : n.k === 'bin' ? { ...n, a: as(n.a), b: as(n.b) } : n.k === 'neg' || n.k === 'fn' ? { ...n, a: as(n.a) } : n);
-    const got = fs.map((n) => scan((x) => numberOf(as(n), x), false));
+    const got = fs.map((n) => scan(curveOf(as(n)), false));
     return got.some((g) => g.runs) ? null : { name, at: [...new Set(got.flatMap((g) => g.zeros).map((x) => Math.round(x * 1e6) / 1e6))].sort((p, q) => p - q) };
   });
   const [p, q] = [of(a), of(b)];

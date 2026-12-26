@@ -554,7 +554,9 @@ function check(c: StepCheck, text: string, lang: Lang, slips: Slips, sample: 0 |
         }
         const wide = variablesIn(T.n).size > 0, narrow = formula ? !variablesIn(n).has(main!) && variablesIn(T.n).has(main!) : ![...variablesIn(n)].some((q) => variablesIn(T.n).has(q)) && wide;
         // f'(x) = 2x − α = 0, f'(1) = 3: now it is an equation.
-        const alone = m === 0 && !mine.length && ss.length === 1 && formula && !/^\s*0\s*$/.test(exprs[m].text) && s.join === 'line';
+        // «f'(x) = 3x² − 3 και f''(x) = 6»: the second is a formula too, like the one beside it.
+        const by = ss[0].sides, pair = j === 1 && ss.length === 2 && s.join !== 'iff' && s.sides.length === 2 && by.length === 2 && by[0].call?.arg === main && by[0].call.name === z.name && by[0].call.k === z.k - 1 && Boolean(by[1].node && variablesIn(by[1].node).has(main!));
+        const alone = m === 0 && !mine.length && formula && !/^\s*0\s*$/.test(exprs[m].text) && (ss.length === 1 && s.join === 'line' || pair);
         if (formula && narrow && !/^\s*0\s*$/.test(exprs[m].text) && ss[j + 1]?.join !== 'iff' && rows[i + 1] === undefined && !own_.length && !every_ && u === 'no' && !alone && m === 0) { v = null; break; }
         if (depends && (told || !says(exprs[m]) && !spot)) { v = null; break; }
 
