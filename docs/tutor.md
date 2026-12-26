@@ -97,6 +97,8 @@ line and called 24 of 220 right solutions wrong (before: 40 and 33). In 20 of th
 
 `shared/math/fair.ts` looks again at each «does not follow» before it is said. A line may come from any line above it, from one case only, from a new unknown, or be the limit the exercise asks for: then the red mark is taken back. `shared/math/slips.ts` adds three mistakes that had passed: a formula for a sum of angles with the wrong sign, a function that does not take the given value, and wrong factors or a wrong limit after right sums. On two sets it had not seen (240 solutions from every chapter) right solutions called wrong fell from 15 to 10 of 192, and mistakes caught on their line went from 28 to 29 of 48. After those ten were fixed there are none left in the two sets, but that is no longer an unseen measurement.
 
+`shared/math/rules.ts` and `shared/math/claims.ts` read the textbook rules themselves: the ν-th term, the remainder, the families of a trigonometric equation, foci and tangents, perpendicular slopes, limits, continuity, Bolzano and Θ.Μ.Τ., the formulas of derivatives and integrals. A line that uses one wrongly is marked where it is written, with the rule as it should be. On four sets it had not seen (380 solutions, scored before they were opened) it caught 105 of 170 mistakes on their line (before: 66) and called 17 of 210 right solutions wrong (before: 15). After each set its false alarms were fixed, so none are left in these four; that is no longer an unseen measurement.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

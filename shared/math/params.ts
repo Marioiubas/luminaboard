@@ -574,7 +574,7 @@ export function parameters(c: StepCheck, text: string, lang: Lang, first_: StepC
   left = WORK; stop = Date.now() + 4000;
   worth.clear();
   within_ = null;
-  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400).replace(/[−–](?=\s*[\d\p{L}(√|∞])/gu, '-').replace(/\$/g, '').replace(/[₀-₉]/g, (q) => q.normalize('NFKC')).replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/⟺|\\iff|\\Leftrightarrow/g, '⇔').replace(/\\Rightarrow|⟹/g, '⇒').replace(/(?<!\p{L})([αβγκλμabkm])\s*,\s*([αβγκλμabkm])\s*(>=|<=|[<>≤≥≠])\s*(-?\d+(?:[.,/]\d+)?)/gu, '$1 $3 $4, $2 $3 $4'));
+  const raw = text.split('\n').slice(0, 60).map((t) => t.slice(0, 400).replace(/(=\s*-?\d[\d.,/]*)\s*(?:->|→)\s*(?=[^=\n]*=)/g, '$1 ⇔ ').replace(/[−–](?=\s*[\d\p{L}(√|∞])/gu, '-').replace(/\$/g, '').replace(/[₀-₉]/g, (q) => q.normalize('NFKC')).replace(/ℝ/g, 'R').replace(/\\cup/g, '∪').replace(/\\infty|άπειρο/g, '∞').replace(/([-+])\s+∞/g, '$1∞').replace(/⟺|\\iff|\\Leftrightarrow/g, '⇔').replace(/\\Rightarrow|⟹/g, '⇒').replace(/(?<!\p{L})([αβγκλμabkm])\s*,\s*([αβγκλμabkm])\s*(>=|<=|[<>≤≥≠])\s*(-?\d+(?:[.,/]\d+)?)/gu, '$1 $3 $4, $2 $3 $4'));
   if (raw.length < 2) return c;
   const asks = (t: string) => ASK.test(plainWords(t)) || /[;?]\s*$/.test(t);
   // The question may take two lines.

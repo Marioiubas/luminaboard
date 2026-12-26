@@ -200,6 +200,12 @@ function formulas({ q, b0, all, lines, put }: Page): void {
       if (v.length === 1 && variablesIn(p).size && variablesIn(r).size && unlike(p, r, SPREAD, v[0])) put(l.i, ['Αυτός ο τύπος δεν ισχύει: δοκιμάστε τον με έναν αριθμό στη θέση της μεταβλητής.', 'This formula does not hold: try it with a number in place of the letter.']);
     }
   }
+  // √((x − 3)²) = x − 3, where the exercise says x < 3.
+  const side = /(?<!\p{L})(?:αν|για|οταν|με|if|for)\s+x\s*([<>])\s*(-?\d+(?:[./]\d+)?)(?![\d\p{L}*^(])/u.exec(b0), xs = side ? [0.7, 1.9, 4.3].map((h) => numberIn(side[2]) + (side[1] === '<' ? -h : h)) : [];
+  if (xs.length) for (const l of lines.slice(1)) if (!/(?<!\p{L})αν(?!\p{L})/u.test(l.b)) for (const c of l.c) if (c.length === 1 && /√|sqrt/.test(c[0]) && !/[<>≈≠±]|LIM/.test(c[0])) {
+    const ns = splitEq(c[0]).map((z) => parse(z.replace(/^(?:αρα|οποτε|ειναι)\s+/u, '')));
+    if (ns.length > 1 && ns.every(onlyX) && ns.slice(1).some((n, k) => xs.every((x) => { const [u, v] = [at(ns[k]!, { x }), at(n!, { x })]; return Number.isFinite(u) && Number.isFinite(v) && !close(u, v, 1e-6) && close(Math.abs(u), Math.abs(v), 1e-6); }))) put(l.i, ['Είναι $\\sqrt{α^2}=|α|$, όχι α. Με τη συνθήκη που δίνει η άσκηση η παράσταση μέσα στην απόλυτη τιμή είναι αρνητική, άρα αλλάζει πρόσημο.', '$\\sqrt{a^2}=|a|$, not a. Under the condition of the exercise the expression inside is negative, so its sign changes.']);
+  }
   // √(4x² + 1) = x√(4 + 1/x²) for x < 0, on the way to a limit.
   const lim = LIMIT.exec(clauses(q).flat().find((s) => s.includes('LIM')) ?? ''), to = lim ? goes(lim[1].replace(/Ω/g, 'x')) ?? goes(/LIM«([^»]*)»/.exec(q)?.[1] ?? '') : null;
   if (to && (q.match(/LIM/g) ?? []).length === 1) {
@@ -336,6 +342,8 @@ function lost({ b0, all, lines, put }: Page): void {
 
 /** A rule told wrongly, whatever the numbers are. The words are without accents and in small letters. */
 const TOLD: ReadonlyArray<readonly [RegExp, Say]> = [
+  [/συνεχης.*σε\s+(?:καθε\s+)?ανοι[κχ]τ[οα]\s+διαστημα\p{L}*\s+(?:παιρνει|εχει|παρουσιαζει).*(?:μεγιστ|ελαχιστ)/u, ['Το θεώρημα μέγιστης και ελάχιστης τιμής θέλει **κλειστό** διάστημα $[α,β]$. Σε ανοικτό μπορεί να μην υπάρχει ούτε μέγιστη ούτε ελάχιστη τιμή.', 'The extreme value theorem needs a **closed** interval $[a,b]$. On an open one there may be no greatest and no least value.']],
+  [/(?:\(\s*[+-]?\s*∞\s*\)|[+-]?∞)\s*[*·]\s*0\s*=\s*0|0\s*[*·]\s*(?:\(\s*[+-]?\s*∞\s*\)|∞)\s*=\s*0/u, ['Το $0\\cdot(\\pm\\infty)$ είναι απροσδιόριστη μορφή, όχι 0: γράψτε το γινόμενο ως πηλίκο ή αλλάξτε μεταβλητή.', '$0\\cdot(\\pm\\infty)$ is an indeterminate form, not 0: write the product as a quotient or change the variable.']],
   [/αριθμος\s+(?:δια|προς)\s+(?:το\s+)?(?:μηδεν|0)\s+(?:κανει|δινει|ειναι|ισουται\s+με|=)\s*[+-]?\s*(?:∞|απειρο)/u, ['Όταν μηδενίζεται μόνο ο παρονομαστής, μετράει το **πρόσημό** του κοντά στο σημείο: αν αλλάζει, τα πλευρικά όρια είναι διαφορετικά και το όριο δεν υπάρχει.', 'When only the denominator tends to zero its **sign** near the point matters: if it changes, the one-sided limits differ and the limit does not exist.']],
   [/^(?!.*παραγωγισ).*(?:rolle|μεσης\s+τιμης|θ\.?μ\.?τ).*(?:αρκ(?:ουν|ει)|χρειαζ\p{L}*\s+μονο)/u, ['Χρειάζεται και η f να είναι **παραγωγίσιμη** στο ανοικτό διάστημα. Ελέγξτε το πρώτα.', 'f must also be **differentiable** on the open interval. Check that first.']],
   [/(?<!\p{L})[αaκkcβ]\s*\/\s*0(?!\s*[.,]?\d).*(?:παντα|παντοτε).*(?:∞|απειρο)/u, ['Όταν μηδενίζεται μόνο ο παρονομαστής, μετράει το **πρόσημό** του: τα πλευρικά όρια μπορεί να είναι $+\\infty$ και $-\\infty$, και τότε το όριο δεν υπάρχει.', 'When only the denominator tends to zero its **sign** matters: the one-sided limits can be $+\\infty$ and $-\\infty$, and then the limit does not exist.']],
@@ -346,7 +354,7 @@ const TOLD: ReadonlyArray<readonly [RegExp, Say]> = [
   [/ακεραι\p{L}*\s+ριζ\p{L}*.*διαιρετ\p{L}*\s+(?:του\s+)?συντελεστη\s+(?:του\s+)?(?:μεγιστοβαθμιου|x)/u, ['Οι πιθανές ακέραιες ρίζες είναι οι διαιρέτες του **σταθερού όρου**, όχι του συντελεστή του μεγιστοβάθμιου.', 'The possible integer roots are the divisors of the **constant term**, not of the leading coefficient.']],
   [/καθετ\p{L}*\s+(?:ευθει\p{L}*\s+)?(?:εχουν|ειναι).*(?:αντιθετους|ισους|αντιστροφους(?!\s+και\s+αντιθ))\s+(?:τους\s+)?συντελεστες/u, ['Δύο κάθετες ευθείες έχουν $λ_1λ_2=-1$: ο ένας συντελεστής είναι ο **αντίθετος του αντίστροφου** του άλλου.', 'Two perpendicular lines have $m_1m_2=-1$: one slope is **minus the reciprocal** of the other.']],
   [/παραλληλ\p{L}*\s+(?:ευθει\p{L}*\s+)?(?:εχουν|ειναι).*(?:αντιθετους|αντιστροφους)\s+(?:τους\s+)?συντελεστες/u, ['Δύο παράλληλες ευθείες έχουν **ίσους** συντελεστές διεύθυνσης.', 'Two parallel lines have **equal** slopes.']],
-  [/συνεχης.*(?:αρα|οποτε|επομενως|συνεπως)\s+(?:η\s+f\s+)?(?:ειναι\s+)?(?:και\s+)?παραγωγισιμη\s*(?:$|[.,;]|στο\s+x)/u, ['Η συνέχεια δεν δίνει παραγωγισιμότητα (δείτε την $|x|$ στο 0). Ισχύει μόνο το αντίστροφο.', 'Continuity does not give differentiability (see $|x|$ at 0). Only the converse holds.']],
+  [/συνεχης.*(?:αρα|οποτε|επομενως|συνεπως)\s+(?:η\s+f\s+)?(?:ειναι\s+)?(?:και\s+)?παραγωγισιμη\s*(?:$|[.,;]|στο\s+x)|(?:αφου|επειδη|εφοσον|καθως)\s+(?:η\s+f\s+)?ειναι\s+συνεχης[^.;]{0,25}?\s(?:θα\s+)?ειναι\s+και\s+παραγωγισιμη/u, ['Η συνέχεια δεν δίνει παραγωγισιμότητα (δείτε την $|x|$ στο 0). Ισχύει μόνο το αντίστροφο.', 'Continuity does not give differentiability (see $|x|$ at 0). Only the converse holds.']],
 ];
 function told({ q, lines, put }: Page): void {
   const base = /(?<![\d.,)])\(?\s*(?:(\d+)\s*\/\s*(\d+)|(0[.,]\d+))\s*\)?\s*\^\s*\{?\(?\s*-?\d*\s*x/.exec(q.replace(/\\frac\s*\{?(\d)\}?\s*\{?(\d+?)\}?(?=\s*\))/g, '$1/$2')), small = base ? (base[3] ? true : Number(base[1]) < Number(base[2])) : false;

@@ -58,7 +58,7 @@ run(async () => {
   await t.locator('[data-apart]').check();
   await t.locator('[data-begin]').click();
   await t.locator('[data-open-section]').first().waitFor();
-  check((await t.locator('[data-read]').innerText()) === '0 / 462', `the teacher sees all the questions, without an account (${await t.locator('[data-read]').innerText()})`);
+  check((await t.locator('[data-read]').innerText()) === '0 / 468', `the teacher sees all the questions, without an account (${await t.locator('[data-read]').innerText()})`);
   check(await narrow(t), 'the list fits a phone');
   await t.screenshot({ path: path.join(OUT, '2-sections.png') });
   await t.locator('[data-open-section="2411/3.6"]').click();
@@ -88,7 +88,7 @@ run(async () => {
   const q = t.locator('[data-review-question]').first();
   await q.locator('[data-ok]').click();
   await q.locator('[data-opinion="ok"]').waitFor();
-  check((await t.locator('[data-read]').innerText()) === '3 / 462', 'each answer counts at once');
+  check((await t.locator('[data-read]').innerText()) === '3 / 468', 'each answer counts at once');
   await t.screenshot({ path: path.join(OUT, '3-section.png'), fullPage: true });
   await t.reload();
   await t.locator('[data-open-section="2411/3.6"]').click();
@@ -99,7 +99,7 @@ run(async () => {
   await t.context().setOffline(true);
   await t.locator('[data-statement]').nth(2).locator('[data-ok]').click();
   await t.getByRole('alert').first().waitFor();
-  check(/δεν αποθηκεύτηκε/.test(await t.getByRole('alert').first().innerText()) && (await t.locator('[data-read]').innerText()) === '3 / 462', 'without a connection it says that it was not saved');
+  check(/δεν αποθηκεύτηκε/.test(await t.getByRole('alert').first().innerText()) && (await t.locator('[data-read]').innerText()) === '3 / 468', 'without a connection it says that it was not saved');
   await t.context().setOffline(false);
   await t.locator('[data-next-section]').click();
   check((await t.locator('[data-review-section]').getAttribute('data-review-section')) !== '2411/3.6', 'on to the next section');
@@ -118,7 +118,7 @@ run(async () => {
   await o.reload();
   check(/2 ερωτήσεις εγκρίθηκαν, 1 με παρατήρηση/.test(await o.locator('[data-progress]').innerText()), `the owner sees how far they are (${await o.locator('[data-progress]').innerText()})`);
   check(/ΠΕ86 Πληροφορικής/.test(await o.locator('[data-reader]').innerText()) && /σε 1 πριν|σε 1 από/.test(await o.locator('[data-reader]').innerText()), `and what they teach (${await o.locator('[data-reader]').innerText()})`);
-  check(/2 από τις 462 εγκεκριμένες, 0 από δύο εκπαιδευτικούς/.test(await o.locator('[data-count="C-2079"]').innerText()), 'and how far the subject is');
+  check(/2 από τις 468 εγκεκριμένες, 0 από δύο εκπαιδευτικούς/.test(await o.locator('[data-count="C-2079"]').innerText()), 'and how far the subject is');
   check((await o.locator('[data-remark]').count()) === 1 && /«πάντα»/.test(await o.locator('[data-remark]').innerText()), 'and what needs correcting');
   // Until it is corrected nobody is given it; the owner may decide otherwise.
   const wrong = await o.locator('[data-remark] [data-held]').getAttribute('data-held');
@@ -137,7 +137,7 @@ run(async () => {
   await o.screenshot({ path: path.join(OUT, '4-owner.png'), fullPage: true });
   await o.goto(`${BASE}/?view=coverage&id=C-2079`);
   const said = await o.locator('[data-subject="C-2079"] [data-checked]').innerText();
-  check(/ενέκρινε 2 από τις 462/.test(said) && !/Καθηγητή/.test(said), `the public page counts them, without a name (${said.slice(0, 70)}…)`);
+  check(/ενέκρινε 2 από τις 468/.test(said) && !/Καθηγητή/.test(said), `the public page counts them, without a name (${said.slice(0, 70)}…)`);
   check((await o.locator('[data-subject="C-2355"] [data-unchecked]').count()) === 1, 'the other subjects still say that nobody has');
 
   await o.goto(`${BASE}/?view=review`);

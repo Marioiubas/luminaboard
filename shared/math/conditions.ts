@@ -202,7 +202,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       for (const part of w.split(/\s+(?:και|ενω|and|while)\s+|[;·]\s*|,\s+(?=(?:\p{L}+\s+)?(?:μεγιστ|ελαχιστ|τοπικ|maxim|minim))/u)) {
         const kind = /μεγιστ|maxim/.test(part) ? -1 : /ελαχιστ|minim/.test(part) ? 1 : /ακροτατ|extrem/.test(part) ? 0 : null, turn = /καμπησ|inflection/.test(part);
         if (kind === null && !turn) continue;
-        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x_?0?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
+        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x(?:_?0|₀)?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
         const x0 = m ? numOf(m[1]) : null;
         if (x0 === null || !Number.isFinite(x0)) continue;
         if (!Number.isFinite(f.at(x0))) { set(line, { status: 'wrong', say: [`Στο $x=${show(x0)}$ η συνάρτηση δεν ορίζεται.`, `The function is not defined at $x=${show(x0)}$.`] }); continue; }

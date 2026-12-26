@@ -104,11 +104,11 @@ function between(q: string): { letter: string; ok: (v: number) => boolean; mixed
   return {
     letter: vs[0],
     ok: (v) => { const [x, y, z] = (ns as Node[]).map((n) => at(n, { [vs[0]]: v })); return geo ? close(y * y, x * z, 1e-6) : close(2 * y, x + z, 1e-6); },
-    // 2x = 4·25, or x² = 4 + 25: the relation of the other kind of sequence, half of it.
+    // 2x = 4·25, or x² = 4 + 25: the relation of the other kind of sequence, half or all of it.
     mixed: (p, r) => {
       const alike = (one: (x: number, y: number, z: number) => number, n: Node) => [1.3, 2.7, 5.1].every((v) => { const [x, y, z] = (ns as Node[]).map((k) => at(k, { [vs[0]]: v })), a = at(n, { [vs[0]]: v }); return Number.isFinite(a) && close(a, one(x, y, z), 1e-6); });
       const [twice, square, product, sum] = [(_x: number, y: number) => 2 * y, (_x: number, y: number) => y * y, (x: number, _y: number, z: number) => x * z, (x: number, _y: number, z: number) => x + z];
-      return [[p, r], [r, p]].some(([u, w]) => alike(twice, u) && alike(product, w) || alike(square, u) && alike(sum, w));
+      return [[p, r], [r, p]].some(([u, w]) => alike(twice, u) && alike(geo ? sum : product, w) || alike(twice, u) && alike(product, w) || alike(square, u) && alike(geo ? sum : product, w));
     },
     say: geo ? ['Για τρεις διαδοχικούς όρους γεωμετρικής προόδου ισχύει $β^2=αγ$. Εδώ δεν ισχύει.', 'Three consecutive terms of a geometric sequence satisfy $b^2=ac$. Here it does not hold.'] : ['Για τρεις διαδοχικούς όρους αριθμητικής προόδου ισχύει $2β=α+γ$. Εδώ δεν ισχύει.', 'Three consecutive terms of an arithmetic sequence satisfy $2b=a+c$. Here it does not hold.'],
   };
@@ -176,7 +176,7 @@ function drawn(raw: string, g: Plane): Say | null {
   const names = [...g.points.keys()];
   if (g.circle && !/\b(?:εστω|αν)\b/.test(b)) {
     if (off(value(String.raw`(?:ακτινα\s*(?:ειναι\s*)?(?:(?:ρ|r)\s*=)?|(?<![\p{L}\d/*+^-]\s*)(?:ρ|r)\s*=)\s*${END}`), g.circle.r)) return ['Η ακτίνα δεν είναι αυτή: στην εξίσωση $(x-x_0)^2+(y-y_0)^2=ρ^2$ το δεύτερο μέλος είναι το **τετράγωνο** της ακτίνας.', 'This is not the radius: in $(x-x_0)^2+(y-y_0)^2=r^2$ the right-hand side is the **square** of the radius.'];
-    const k = /κεντρο/.test(b) && !names.length ? said.find((z) => b.indexOf('κεντρο') < raw.indexOf(z.name)) ?? (said.length === 1 ? said[0] : undefined) : undefined;
+    const k = /κεντρο/.test(b) && !names.length ? said.find((z) => b.indexOf('κεντρο') < raw.indexOf(z.name)) ?? (said.length === 1 ? said[0] : undefined) : !names.length && !/(?<!\p{L})(?:διερχ\p{L}*|σημει\p{L}*)/u.test(b) ? said.find((z) => /^[KΚ]$/.test(z.name)) : undefined;
     if (k && !same(k.p, g.circle.k)) return ['Το κέντρο δεν είναι αυτό: στην $(x-x_0)^2+(y-y_0)^2=ρ^2$ είναι $K(x_0,\\,y_0)$, με αντίθετα πρόσημα από εκείνα που φαίνονται.', 'This is not the centre: in $(x-x_0)^2+(y-y_0)^2=r^2$ it is $K(x_0,\\,y_0)$, with signs opposite to those you see.'];
   }
   if (g.focus) {

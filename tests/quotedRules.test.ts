@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { checkSteps } from '../shared/math/steps';
 
 const { right, wrong } = JSON.parse(readFileSync(new URL('./fixtures/quoted-rules.json', import.meta.url), 'utf8')) as { right: string[]; wrong: Array<[number, string]> };
-/** Two hundred solutions written by an AI that had not seen the checker, half of them with one rule misused. */
+/** Almost four hundred solutions written by an AI that had not seen the checker, some of them with one rule misused. */
 const pages = JSON.parse(readFileSync(new URL('./fixtures/rule-slips.json', import.meta.url), 'utf8')) as { right: string[]; wrong: Array<[number, string]> };
 const say = (t: string, lang: 'el' | 'en' = 'el') => checkSteps(t, lang).lines.find((l) => l.status === 'wrong')?.say ?? '';
 

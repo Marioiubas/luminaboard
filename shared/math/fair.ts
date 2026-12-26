@@ -13,7 +13,7 @@ type Lang = 'el' | 'en';
 export interface Read { any: Claim[]; dropped: Claim[] }
 export interface Tools { read: (s: string) => Read | null; tidy: (s: string) => string; lang: Lang }
 
-const DOUBT = /^(?:Τα δύο μέλη δεν είναι ίσα|The two sides are not equal|Αυτή η γραμμή δεν είναι ίση με την προηγ|This line is not equal to the|Η παράγωγος δεν είναι αυτή|That is not the derivative|Αυτός ο τύπος δεν προκύπτει|This formula does not follow|Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
+const DOUBT = /^(?:Χάθηκε λύση: η προηγ|A solution was lost|Τα δύο μέλη δεν είναι ίσα|The two sides are not equal|Αυτή η γραμμή δεν είναι ίση με την προηγ|This line is not equal to the|Η παράγωγος δεν είναι αυτή|That is not the derivative|Αυτός ο τύπος δεν προκύπτει|This formula does not follow|Αυτές δεν είναι οι ρίζες|Οι πράξεις μέσα στη γραμμή δεν συμφωνούν μεταξύ|These are not the roots|The sums inside this line do not agree with each|Αυτή η εξίσωση δεν είναι ίδια με της προηγούμενης|This equation is not the same as|Αυτή η γραμμή δεν (?:προκύπτει από την προηγούμενη|είναι ίση με την προηγούμενη)|Χάθηκε λύση|Το πρόσημο δεν είναι αυτό|This line (?:does not follow from|is not equal to) the|A solution was lost|The sign is not)/;
 const FUNCTIONS = /^(?:arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim|pi)$/iu;
 const NAMES = /arcsin|arccos|arctan|sqrt|frac|sin|cos|tan|cot|συν|ημ|εφ|σφ|abs|exp|log|ln|lim/giu;
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -131,9 +131,26 @@ export function fair(check: StepCheck, text: string, { read, tidy: tidied, lang 
       if (e && old.some((o) => alike([o, e]))) return 'ok';
     }
     // «Αν x < 1: f(x) = −1/(x + 1)», under the line of x > 1: compared with the formula of the exercise, where this case holds.
-    if (conds.length && !/[<>]/.test(body)) {
-      const mine = expressions(body.replace(/(?<!\p{L})[fgh]\s*\(\s*x\s*\)/gu, '')), old = given.slice(0, l.line - 1).flatMap((z) => expressions(z));
-      if (mine.length && mine.every((e) => old.some((o) => alike([o, e], (p) => p.x !== undefined && conds.every((w) => w.at(p.x)))))) return 'ok';
+    if (conds.length && !/[<>]|['’′]/.test(body)) {
+      // Every side has to be read whole: a letter left out would make «3βx²» look like something else.
+      const sides = body.replace(/→.*$/u, '').split(/[=≈]/).map((z) => z.trim()).filter((z) => z && !/^[fghφF]\s*\(\s*x\s*\)$/u.test(z)).map((z) => parse(z.replace(/[.,;]$/, ''))), old = expressions(given[0]).filter((n) => n.k === 'bin' || n.k === 'fn');
+      if (sides.length && sides.every((e) => e && old.some((o) => alike([o, e], (p) => p.x !== undefined && conds.every((w) => w.at(p.x)))))) return 'ok';
+    }
+    if (/^(?:Χάθηκε λύση|A solution|A root)/.test(l.say ?? '')) {
+      const line = text.split('\n')[l.line - 1] ?? '', nums = numbers(body);
+      // x = (5 ± 1)/2, δηλ. 3 ή 2.
+      const pm = /=\s*([^=:;]*±[^=:;,]*?)\s*,?\s*(?:δηλ(?:αδή)?\.?|άρα|οπότε|ή|=)\s*[^=]*$/u.exec(line), two = pm ? ['+', '-'].map((s) => { const n = parse(tidy(pm[1].replace('±', s))); return n && !variablesIn(n).size ? at(n, {}) : NaN; }) : [];
+      if (two.length && !/[=<>]/.test(body) && nums.length === 2 && two.every((v) => nums.some((n) => near(n, v)))) return 'ok';
+      // «Η πρώτη δίνει x = 4. Η δεύτερη: 3x = 2, άρα x = 2/3»: every case of the line above, one after the other.
+      if (/πρώτη|πρωτη|first/iu.test(line) && /δεύτερη|δευτερη|second/iu.test(line)) {
+        const each = [...line.matchAll(/(?<![\p{L}\d)])x\s*=\s*(-?[\d./]*\d)(?![\d\p{L}(^])/gu)].map((m) => `x = ${m[1]}`), all = each.length > 1 ? setOf(each.join(' ή ')) : null;
+        if (all && above.some((z) => { const w = comesTo(tidy(z.text)); return w && same(w, all); })) return 'ok';
+      }
+    }
+    // After «λ² − 4 = (λ − 2)(λ + 2)», which always holds, an equation is a new one.
+    if (/ίδιες λύσεις|same solutions/.test(l.say ?? '') && !l.slip && above.length) {
+      const c = read(tidy(above[i - 1].text))?.any ?? [], s = c.length === 1 && c[0].rels.every((r) => r === '=') ? c[0].sides.map(parse) : [];
+      if (s.length === 2 && s.every(Boolean) && s.some((n) => variablesIn(n!).size) && alike(s as Node[])) return 'new';
     }
     // f given in pieces: which formula f(1) takes is not read here.
     if (/^(?:Τα δύο μέλη δεν|The two sides are not)/.test(l.say ?? '') && /(?<!\p{L})([fgh])\s*\(\s*x\s*\)\s*=.*(?<!\p{L})\1\s*\(\s*x\s*\)\s*=/u.test(given[0]) && /(?<!\p{L})[fgh]\s*\(\s*-?[\d./]+\s*\)/u.test(given[l.line - 1] ?? '')) return 'new';

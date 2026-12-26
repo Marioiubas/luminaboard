@@ -95,7 +95,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 
 | Phase | Builds | Needs first |
 |---|---|---|
-| **45 Whole lessons** (three written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
+| **45 Whole lessons** (six written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
 | **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** (software ✓, `docs/exam-studio.md`, A whole school at once, and [several servers](institutional-readiness.md)) | class papers, sheets and marks written straight to Postgres, with a version on each; each classroom owned by one server, and taken over by another when that one stops. Off until it is turned on | a paid plan with several servers, and a trial on the real hosting |
 
@@ -225,6 +225,23 @@ after it are right and the app cannot see the mistake, so under an exercise told
 - *The formula and the words.* `POST /api/tutor/fit`, measured on 96 unseen exercises: 48 of 48 right formulas left alone, 43 of 48 wrong ones pointed at on their line (`docs/tutor.md`). A button in the solution check asks for it.
 
 Still not found: a number of terms counted one short, a wrong determinant sign that shows only in the answer, and mistakes in sentences.
+
+**49, eighth part (built).** Rules quoted wrongly: the mistake the checker missed most, because the lines that follow agree with each other.
+
+Four sets were written by helpers that had not seen the checker, half or more of each right. Each was scored once with the old and the new code before it was opened, and used for work after that, so the last row says most:
+
+| Unseen set | Mistakes caught on their line, before | After | Right solutions called wrong, before | After |
+|---|---|---|---|---|
+| 1 (50 right, 50 wrong) | 14 | 23 | 2 | 3 |
+| 2 (50 right, 50 wrong) | 20 | 28 | 2 | 3 |
+| 3 (60 right, 40 wrong) | 20 | 32 | 7 | 7 |
+| 4 (50 right, 30 wrong) | 12 | 22 | 4 | 4 |
+
+So more mistakes are found, and false alarms on work it has not seen are still about one in twelve. All eleven of sets 3 and 4 were then fixed. The solutions are in `tests/fixtures/rule-slips.json`: none of the 210 right ones may be called wrong again, and 167 of the 170 mistakes must be found on their line.
+
+All of them were written by an AI. Real students' solutions are still needed to know how it does with them.
+
+The other three are found too, but on a neighbouring line. Still weak: a condition left out of an otherwise right argument gets a remark only where a theorem asks for it.
 
 **Greek voice (built).** The review put it first. There was no recording of a teacher to use, so commands, lesson talk and maths read aloud were written by others, spoken by synthetic Greek voices with room noise, and
 played to both ways she listens: Gemini on the live site, and a speech recogniser as in a browser (not Chrome's own).
