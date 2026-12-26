@@ -95,7 +95,7 @@ each phase is finished only with unit tests, a browser check in Greek, and a pag
 
 | Phase | Builds | Needs first |
 |---|---|---|
-| **45 Whole lessons** (nine written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄), Επαγωγή και Lenz (Φυσική Γ΄), Ολοκλήρωμα και εμβαδόν (Μαθηματικά Γ΄), Ογκομέτρηση (Χημεία Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
+| **45 Whole lessons** (twelve written ✓, `docs/lesson-plans-and-groups.md`, Ready lessons) | a lesson for one chapter that a teacher can open and teach: plan, board, experiment, questions, homework. Written: Κρούσεις (Φυσική Γ΄), Η έννοια της παραγώγου (Μαθηματικά Γ΄), Θέση χημικής ισορροπίας (Χημεία Γ΄), Ελαστικότητα ζήτησης (Οικονομία Γ΄), Διασταυρώσεις (Βιολογία Γ΄), ΟΣΟ και ΜΕΧΡΙΣ_ΟΤΟΥ (Πληροφορική Γ΄), Επαγωγή και Lenz (Φυσική Γ΄), Ολοκλήρωμα και εμβαδόν (Μαθηματικά Γ΄), Ογκομέτρηση (Χημεία Γ΄), Ισορροπία και επιβολή τιμών (Οικονομία Γ΄), Από το γονίδιο στο πεπτίδιο (Βιολογία Γ΄), Ταξινόμηση ευθείας ανταλλαγής (Πληροφορική Γ΄) | for each, two teachers of the subject to read it and one to teach it; then the next chapters |
 | **46 A tutor for each student** (software ✓, [the tutor](tutor.md)) | help between lessons, from the student’s own mistakes and the class’s material. The app’s part is built: what to study today, guided practice, a conversation that does not give the answer away | the conversation tried with real replies (the key), and what the pilot shows |
 | **47 Several servers** (software ✓, `docs/exam-studio.md`, A whole school at once, and [several servers](institutional-readiness.md)) | class papers, sheets and marks written straight to Postgres, with a version on each; each classroom owned by one server, and taken over by another when that one stops. Off until it is turned on | a paid plan with several servers, and a trial on the real hosting |
 
@@ -257,6 +257,26 @@ What did change much: the same right solution typed another way (bullets, no acc
 - *Habits* (`shared/math/habits.ts`): a number of terms counted one short, «φθίνουσα» on a union of intervals, an inflection point where the curvature does not change, the old bounds after a substitution, `ημ4x/x → 1`, the zero of a divisor with the wrong sign, 3/0 with a denominator that changes sign.
 
 The solutions are in `tests/fixtures/three-rounds.json`, held by `tests/fairness.test.ts`. They too were written by an AI.
+
+**49, tenth part (built).** Needless yellow cautions on right solutions. Three more unseen sets, 220 right solutions and 100 with one mistake, scored before they were opened:
+
+| Three unseen sets together | Before | After |
+|---|---|---|
+| Right solutions with a needless caution | 16 of 220 | 10 |
+| Right solutions called wrong | 14 of 220 | 14 |
+| Mistakes caught on their line | 59 of 100 | 60 |
+
+**The honest reading: fewer needless cautions, but no fewer right solutions called wrong (about one in sixteen) on work it has not seen.** After each set its false alarms were fixed. Today none of the 220 is called wrong, one keeps a caution on purpose, and 91 of the 100 mistakes are caught on their line; that is no longer an unseen measurement.
+
+- `shared/math/hand.ts` turns ways of writing by hand (`D =` for the discriminant, `x1=2 x2=-3`, bounds of an integral in words, «να λυθεί» at the end) into what the checker reads, line for line.
+- `shared/math/settled.ts` takes a caution back when a later line settles it.
+- `shared/math/overlooked.ts` adds mistakes that had passed: `2x = 2κπ + c → x = 2κπ + c/2`, `ln x² = 2ln x`, a sum of terms counted from the wrong place, a missing zero in Horner, `|α+β|² = |α|² + |β|²`, a listed answer with a root missing.
+
+*A fault found on the way, already in the live version.* On the server, where the study lab's steps are marked, what one solution left behind could change the verdict of the next: after one such text, 3 of 146 known mistakes were not seen any more until a restart. The step checker's page was not affected, since it starts a new worker for every check. Each check now starts clean (`apart` in `shared/math/exact.ts`), and a test holds it.
+
+Kept on purpose: when a theorem (Rolle, Bolzano, Θ.Μ.Τ.) is used and its condition is not mentioned, the checker still asks for it. Two exercises in one text are still not checked against each other. A test holds the time: a repeated phrase could make an early version of this work stand still.
+
+The solutions are in `tests/fixtures/cautions.json`, held by `tests/cautions.test.ts`. They too were written by an AI.
 
 The other three are found too, but on a neighbouring line. Still weak: a condition left out of an otherwise right argument gets a remark only where a theorem asks for it.
 

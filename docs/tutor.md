@@ -101,6 +101,8 @@ line and called 24 of 220 right solutions wrong (before: 40 and 33). In 20 of th
 
 On three more unseen sets (240 right solutions, 60 with a mistake) it called 19 right ones wrong and caught 42 mistakes on their line (before: 20 and 41). So on work it has not seen, about one right solution in thirteen still gets a red mark it should not have. A right solution typed another way (bullets, no accents, no exercise above it) is now called wrong far less: 23 of 188 that used to be. `shared/math/habits.ts` adds mistakes where every sum is right: a term not counted, one interval made of two, bounds not changed after a substitution.
 
+On the next three unseen sets (220 right solutions, 100 with a mistake) needless cautions fell from 16 to 10, right solutions called wrong stayed at 14, and mistakes caught on their line went from 59 to 60. `shared/math/hand.ts` reads ways of writing by hand, `shared/math/settled.ts` takes back a caution that a later line settles, and `shared/math/overlooked.ts` adds rules that had passed. A caution about a theorem's condition that is not mentioned stays on purpose. After the false alarms were fixed one caution is left in the three sets, which is no longer an unseen measurement (`tests/cautions.test.ts`).
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

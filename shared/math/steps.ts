@@ -6,10 +6,13 @@ import { rates } from './rates';
 import { derived } from './derived';
 import { fair } from './fair';
 import { quotedRules } from './rules';
+import { hand } from './hand';
+import { answers } from './overlooked';
+import { settled } from './settled';
 import { plainSlips } from './slips';
 import { differ, whereOf } from './truth';
 import { compareMath, parseMath, variablesIn, type Node } from './equivalence';
-import { Beyond, ZERO, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
+import { Beyond, ZERO, apart, asQ, byAtom, diff, div, fresh, fromNode, hasX, isZero, late, mul, num, pAtoms, atomOf, poly, sub, valueOf, type El } from './exact';
 import { checkLedger, isLedger, isQuantity, REACTION } from './ledger';
 import { putIn, bare, plainNumber, rounded } from './numbers';
 import { tex } from './print';
@@ -458,6 +461,13 @@ const keyed = (t: string): string => {
   return /(?<![\p{L}\d])e\s*(?:\^|[ˣ²³⁻])|(?<!\p{L})ln(?!\p{L})|\d\s*[·*]?\s*e\s*\^/u.test(s) ? s.replace(/(?<![\p{L}\d.,])(\d+)e(?=[-+−]\d)/gu, '$1e ') : s;
 };
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
+  const usual = deep ? text : hand(text);
+  if (usual === text) return apart(() => checkTypedOut(text, lang));
+  const own = text.trim().split('\n'), read = usual.trim().split('\n'), out = apart(() => checkTypedOut(usual, lang));
+  // Shown as it was written, where one line is one step.
+  return { ...out, lines: out.lines.map((l) => (own[l.line - 1] !== read[l.line - 1] && out.lines.filter((z) => z.line === l.line).length === 1 ? { ...l, text: own[l.line - 1].trim() } : l)) };
+}
+function checkTypedOut(text: string, lang: Lang): StepCheck {
   const typed = keyed(text).trim().split('\n');
   const strip_ = (all: boolean) => typed.map((t) => (/^\s*[•●▪‣◦*]/u.test(t) || DASH.test(t) && (all || POINT_WORD.test(t)) ? t.replace(POINT, '$1') : t)).join('\n');
   const dashed = typed.map((t) => DASH.test(t)), rest = typed.flatMap((t, i) => (i && t.trim() ? [dashed[i]] : []));
@@ -489,7 +499,9 @@ function checkRead(text: string, lang: Lang): StepCheck {
   const last = within(() => convert(moved, text.trim(), lang)) ?? moved;
   const just = within(() => fair(last, text.trim(), tools)) ?? last;
   const plain = within(() => plainSlips(just, text.trim(), tools)) ?? just;
-  return within(() => quotedRules(plain, text.trim(), tools)) ?? plain;
+  const quoted = within(() => quotedRules(plain, text.trim(), tools)) ?? plain;
+  const told = within(() => settled(quoted, text.trim(), tools)) ?? quoted;
+  return within(() => answers(told, text.trim(), tools)) ?? told;
 }
 /** What is said about the unknown, by the name it has in the solution. */
 const called = (s: string, name: string) => s.replace(/\$[^$]*\$/g, (m) => m.replace(/(?<![A-Za-z\\])x(?![A-Za-z])/g, { ω: '\\omega ', θ: '\\theta ', φ: '\\varphi ' }[name] ?? name));
@@ -503,7 +515,7 @@ function factorAlone(c: StepCheck, typed: string[], lang: Lang): StepCheck {
 }
 function checkTyped(text: string, lang: Lang): StepCheck {
   const typed = text.trim().split('\n').slice(0, MAX_LINES), until = Date.now() + 4000;
-  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : BOUNDS.test(tidy(t)) ? [tidy(t).replace(/⇔/g, '→')] : tidy(t).split('⇔').flatMap((p) => (/^\s*(?:Δ|D|\\Delta)\s*=/.test(p) ? p.split(/,\s*(?=(?:οι\s+)?(?:ρίζες|ριζες|roots)(?!\p{L}))/iu) : [p])).flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
+  const rows = typed.flatMap((t, i) => (REACTION.test(t.trim()) ? [t] : /lim/.test(t) ? [tidy(t.replace(/(?<!\.)\.\s*$/, '')).replace(/⇔/g, '→')] : BOUNDS.test(tidy(t)) ? [tidy(t).replace(/⇔/g, '→')] : tidy(t).split(/⇔|(?<=^[^:=]*x[^:=]*=\s*0)\s*:\s*(?=(?:Δ|D)\s*=)|(?<=⇔[^,⇔]*),\s+(?=[^,⇔∈]*x[^,⇔∈]*=[^,⇔∈]*⇔)/u).flatMap((p) => (/^\s*(?:Δ|D|\\Delta)\s*=/.test(p) ? p.split(/,\s*(?=(?:οι\s+)?(?:ρίζες|ριζες|roots)(?!\p{L}))/iu) : [p])).flatMap((p) => p.split(/,\s*(?=[A-EG-OR-ZΑ-Ω]\s*['’′]+\s*\(\s*x\s*\)\s*=)/u)).flatMap((p) => (/^[^,=]*(?<!\p{L})x[^,=]*=[^,=]*,\s*(?:με\s+)?(?:Δ|D)\s*=\s*\(?-?\d[^,;]*$/u.test(p) && !/ημ|συν|εφ|sin|cos|ln|log/.test(p) ? p.split(/,\s*(?=(?:με\s+)?(?:Δ|D)\s*=)/u) : [p]))).map((p) => p.trim()).filter(Boolean).map((p) => ({ line: i + 1, text: p })));
   // α1 + 3ω = 11 and α1 + 8ω = 31: a system.
   const terms_ = (t: string) => { const x = said(t); return x.k === 'claims' && x.any.length === 1 && x.any[0].sides.length === 2 && /^[αa]1 [ωλ]$|^[ωλ] [αa]1$/.test([...new Set(x.any[0].sides.flatMap((s) => within(() => [...variablesIn(parseMath(s))]) ?? ['?']))].sort().join(' ')); };
   const ledger = rows.filter((r) => terms_(r.text)).length < 2 && (typed.some((t) => REACTION.test(t.trim())) || isLedger(rows, { prose, strip }));
@@ -919,7 +931,7 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
       }
     }
     if (v.verdict === 'equal') {
-      const only = v.domain === 'region' ? L('Οι δύο μορφές δεν ορίζονται για τις ίδιες τιμές: γράψτε για ποια $x$ ισχύει.', 'The two forms are not defined for the same values: say for which $x$ this holds.') : undefined;
+      const only = v.domain === 'region' && !rows.some((x) => /lim|[όο]ρι[οα](?!\p{L})/iu.test(x.text)) ? L('Οι δύο μορφές δεν ορίζονται για τις ίδιες τιμές: γράψτε για ποια $x$ ισχύει.', 'The two forms are not defined for the same values: say for which $x$ this holds.') : undefined;
       put(r, only ? 'care' : fine(), only ? { say: only } : v.domain === 'points' ? { say: L('Σωστό, εκτός από τις τιμές όπου μηδενίζεται ο παρονομαστής.', 'Right, except where the denominator is zero.') } : {});
       return true;
     }

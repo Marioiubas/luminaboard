@@ -81,7 +81,8 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
     const both = !zone && !i ? new RegExp(String.raw`(?:με|for|with|,)\s*(${NUM})\s*(≤|<=|<)\s*x\s*(≤|<=|<)\s*(${NUM})(?=$|[\s.,;])`, 'u').exec(t) : null;
     if (both && numOf(both[1]) !== null && numOf(both[4]) !== null) zone = { a: numOf(both[1])!, b: numOf(both[4])!, ina: both[2] !== '<', inb: both[3] !== '<' };
     // «Να εξετάσετε αν ισχύει το Θ. Rolle …»: the question, not a claim.
-    const no = NOT.test(w) || ASKED.test(w) || i === 0 && /[;?]\s*$/.test(t);
+    // «Rolle για την f στο [0, 3]» at the top is the exercise, and «με Bolzano θα χρειαζόμασταν …» a thought.
+    const no = NOT.test(w) || ASKED.test(w) || i === 0 && (/[;?]\s*$/.test(t) || raw.length > 1 && !/υπαρχ|αρα|επομεν|συνεπ|exist|hence/.test(w)) || /(?<!\p{L})θα (?:χρειαζ|ηθελ|επρεπε|μπορουσ)/u.test(w);
 
     /* Bolzano, Θ.Ε.Τ., Rolle, Θ.Μ.Τ., Θ.Μ.Ε.Τ. */
     const which = /bolzano|μπολζανο|μπολτσανο/.test(w) ? 'bolzano' : /rolle|ρολ(?!\p{L}{3})/u.test(w) ? 'rolle' : /(?<!\p{L})θ\.?\s*μ\.?\s*ε\.?\s*τ(?!\p{L})|μεγιστησ (?:και|-|–) ?ελαχιστησ|extreme value theorem/u.test(w) ? 'extreme' : /(?<!\p{L})θ\.?\s*μ\.?\s*τ(?!\p{L})|μεσησ τιμησ|mean value/u.test(w) ? 'mean' : /(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων τιμων|intermediate value/u.test(w) ? 'between' : null;
@@ -145,7 +146,9 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       const m = new RegExp(String.raw`[fgh]\s*['’′]\s*\(\s*(${NUM})\s*\)\s*=\s*0`, 'u').exec(t), x0 = m ? numOf(m[1]) : null;
       if (x0 !== null && (near(x0, zone.a) || near(x0, zone.b))) set(line, { status: 'wrong', say: [`Το Θ. Fermat ισχύει μόνο σε εσωτερικό σημείο. Το $${show(x0)}$ είναι άκρο του διαστήματος: εκεί η παράγωγος μπορεί να μην είναι $0$.`, `Fermat’s theorem holds only at an inner point. $${show(x0)}$ is an end of the interval: the derivative there need not be $0$.`] });
     }
-    if (!fns.size && /fermat|φερμα/.test(w) && !/εσωτερικ|παραγωγισ|ανοικτ|interior|inner|differentiab/.test(before)) set(line, { status: 'care', say: ['Λείπουν οι προϋποθέσεις για το Θ. Fermat: γράψτε ότι το σημείο είναι εσωτερικό και ότι η συνάρτηση παραγωγίζεται εκεί.', 'The conditions of Fermat’s theorem are missing: write that the point is an inner one and that the function can be differentiated there.'] });
+    // A polynomial with letters in it, on the whole line: every point is an inner one.
+    const wide = !zone && /(?<!\p{L})[fgh]\s*\(\s*x\s*\)\s*=\s*(?:[-+*·^().,/\d\s²³⁴⁵x]|(?<!\p{L})[αβγκλμabc](?=x|\s|$|[-+*·).,]))+?(?=$|[,.;]?\s+\p{L}{2,}|[,.;]\s)/u.test(raw[0]) && !/[[(]\s*-?\d+\s*[,;]\s*-?\d+\s*[\])]/.test(raw[0]);
+    if (!wide && !fns.size && /fermat|φερμα/.test(w) && !/εσωτερικ|παραγωγισ|ανοικτ|interior|inner|differentiab/.test(before)) set(line, { status: 'care', say: ['Λείπουν οι προϋποθέσεις για το Θ. Fermat: γράψτε ότι το σημείο είναι εσωτερικό και ότι η συνάρτηση παραγωγίζεται εκεί.', 'The conditions of Fermat’s theorem are missing: write that the point is an inner one and that the function can be differentiated there.'] });
 
     /* «Συνεχής στο [0, 2]», «παραγωγίσιμη στο (0, 2)», «συνεχής στο 1», «σταθερή» */
     if (f && !no && !MAYBE.test(w)) {
@@ -363,6 +366,8 @@ function limits(raw: string[], fns: Map<string, Fn>, derive: (n: Node) => string
       let to = (m[1] ?? m[2] ?? m[3]).trim();
       const side = /\+\s*$/.test(to) && !/∞/.test(to) ? 1 : /-\s*$/.test(to) ? -1 : 0;
       to = to.replace(/\^?\s*[+-]\s*$/, '');
+      // «lim ημx/x = 1 και lim συνx = 1»: two limits side by side, and no step from one to the other.
+      if (/(?:(?<!\p{L})(?:και|κι|and)|[,;])\s*$/iu.test(bit.slice(0, m.index))) last = null;
       const at = numOf(to);
       const rest = bit.slice(m.index + m[0].length).replace(/\s*\((?=[^()]*\p{L}{3})[^()]*\)\s*$/u, '').replace(/\s*\(\s*(?:0\s*\/\s*0|[-+]?∞\s*\/\s*[-+]?∞)[^()]*\)\s*$/, '').replace(/^\s*[[{](.*)[\]}]\s*$/, '$1');
       const inner = /^\s*([fgh])\s*\(\s*x\s*\)\s*$/.exec(rest), body = inner ? fns.get(inner[1])?.node ?? null : formula(rest);
@@ -379,6 +384,7 @@ function limits(raw: string[], fns: Map<string, Fn>, derive: (n: Node) => string
       if (lu === null || lv === null) { set(i + 1, { status: 'unsure' }); continue; }
       const fits = (near(lu, 0) && near(lv, 0)) || (!Number.isFinite(lu) && !Number.isFinite(lv));
       if (!fits) set(i + 1, { status: 'wrong', say: [`Ο κανόνας De L’Hospital ισχύει μόνο στις μορφές $\\frac{0}{0}$ και $\\frac{\\infty}{\\infty}$. Εδώ ο αριθμητής τείνει στο $${show(lu)}$ και ο παρονομαστής στο $${show(lv)}$.`, `L’Hôpital’s rule holds only for the forms $\\frac{0}{0}$ and $\\frac{\\infty}{\\infty}$. Here the numerator tends to $${show(lu)}$ and the denominator to $${show(lv)}$.`] });
+      else if (/(?<!\p{L})δεν?\s+(?:μας\s+)?(?:βοηθ|εφαρμ|μπορ|ισχ|δ[ίι]ν|χρησιμ|does not|cannot)/iu.test(t)) continue;
       else if (!formed) set(i + 1, { status: 'care', say: ['Ισχύει, αλλά λείπει η προϋπόθεση του κανόνα De L’Hospital: γράψτε ότι η μορφή είναι $\\frac{0}{0}$ ή $\\frac{\\infty}{\\infty}$.', 'It holds, but the condition of L’Hôpital’s rule is missing: write that the form is $\\frac{0}{0}$ or $\\frac{\\infty}{\\infty}$.'] });
       else set(i + 1, { status: 'ok' });
     }

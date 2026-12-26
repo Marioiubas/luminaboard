@@ -216,7 +216,7 @@ function drawn(raw: string, g: Plane): Say | null {
   const [A, B] = [...g.points.values()], two = g.points.size === 2 && names.join('') in { ΑΒ: 1, AB: 1, ΒΓ: 1, BC: 1, ΚΛ: 1, ΜΝ: 1, MN: 1 };
   const slope = two && /μεσοκαθετ/.test(g.text) ? (B[1] - A[1]) / (B[0] - A[0]) : !two && g.line && g.line.b && g.points.size < 2 && /καθετη/.test(g.text) && !/εφαπτ|παραλληλ/.test(g.text) ? -g.line.a / g.line.b : NaN;
   if (Number.isFinite(slope) && slope !== 0 && /(?:μεσο)?καθετ(?:η|ες|ων)/.test(b)) {
-    const m = /(?:μεσο)?καθετ(?:η|ες|ων).*?(?:συντελεστη\s+διευθυνσης|κλιση|λ(?:_[\p{L}\d]+|')?)\s*(?:λ(?:_[\p{L}\d]+|')?)?\s*=?\s*([-+\d\s/().]+)$/u.exec(b.replace(/[.,;]\s*$/, ''));
+    const m = /(?:μεσο)?καθετ(?:η|ες|ων).*?(?:συντελεστη\s+διευθυνσης|κλιση|λ(?:_?[\p{L}\d]+|')?)\s*(?:λ(?:_?[\p{L}\d]+|')?)?\s*=?\s*([-+\d\s/().]+)$/u.exec(b.replace(/[.,;]\s*$/, ''));
     const v = m ? numberIn(m[1]) : NaN, by = /(?<!\p{L})λ\S*\s*[*·]\s*(\(?-?[\d./]+\)?)\s*=\s*(-?[\d./]*\d)|(\(?-?[\d./]+\)?)\s*[*·]\s*λ\S*\s*=\s*(-?[\d./]*\d)/u.exec(b), k = by ? [numberIn(by[1] ?? by[3]), numberIn(by[2] ?? by[4])] : [];
     if (Number.isFinite(v) && !close(v * slope, -1, 1e-6) || k.length && close(k[0], slope, 1e-6) && !close(k[1], -1, 1e-6)) return ['Δύο κάθετες ευθείες έχουν γινόμενο συντελεστών διεύθυνσης −1: ο ένας είναι ο **αντίθετος του αντίστροφου** του άλλου.', 'The slopes of two perpendicular lines multiply to −1: one is **minus the reciprocal** of the other.'];
   }

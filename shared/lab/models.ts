@@ -165,6 +165,12 @@ export interface SortStep {
   line: number;
 }
 
+/** The same mixed-up numbers for everyone who sees a lesson with this seed. */
+export function mixedNumbers(seed: number, n: number): number[] {
+  let s = seed * 7919 + 13;
+  return Array.from({ length: n }, () => { s = (s * 1103515245 + 12345) % 2147483648; return 5 + (Math.floor(s / 65536) % 95); });
+}
+
 export function sortSteps(input: number[], kind: SortKind): SortStep[] {
   const a = [...input];
   const n = a.length;
