@@ -23,6 +23,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 - On a slide the teacher's settings are shared: `ai:sync_state` is accepted from the teacher only,
   checked by `sanitizeSyncState`, saved with the room, and students see the controls locked.
 - Lumina opens one by name («άνοιξε το πείραμα με τις κρούσεις»): tool `open_lab`.
+- How a teacher arranges one is in [On the board](#on-the-board).
 
 To add one: an entry in the catalogue, its calculations in `models.ts` with a test, a component, its
 line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then opens it on a desktop and a phone by itself;
@@ -137,10 +138,32 @@ description is what Lumina writes when a teacher says «φτιάξε μια πρ
 - Nobody but us has checked the wording yet. The texts are our own, not from the books.
 - Checks: `tests/exercises.test.ts`, `tests/ownNumbers.test.ts`, `tests/studyBank.test.ts`, `tests/exerciseResults.test.ts` and `node e2e/run.cjs exercises`.
 
+### On the board
+
+A teacher makes an experiment theirs without leaving the slide. It all travels in the shared settings
+(`shared/lab/look.ts`, keys that start with `_`), so the class sees the same and it is there after a reload.
+
+- **Dragged in the picture.** The launch arrow and the height of a throw, the top of a slope, the velocity
+  arrows of a collision, the body on a spring, the car and the moment on its graph, M and N of a tangent, α and β of an
+  integral, a transformed graph, the ends, the focus and M of a conic, the vertex of a parabola, the two lines of a
+  system, the volume of a titration, the point of an enzyme's curve. A graph gets one with `dots={[{ …, drag }]}`, any other
+  drawing with `<Drag><Grip/></Drag>`; `snap` keeps the slider's steps and limits, and the arrow keys work too.
+  A picture that fits itself to its numbers holds its size while something in it is held (`useHeld`).
+- **Customise** (`ArrangePanel.tsx`): its own title, which settings and results show, only the picture. A control that is left
+  out stays registered, so Lumina can still set it. A result that is left out is not told to Lumina.
+- **Each student on their own**: every student works on a copy with the teacher's settings to start from, and one press
+  brings the teacher's settings back. What they do stays on their screen: the teacher does not see it.
+- **One more beside it**: up to four copies on a slide, placed so that they do not cover each other, with names that tell them
+  apart, and one button that starts them all together.
+- **Write the results on the board**: settings and results as text, without the results while they are hidden. When the slide
+  is full they go on a new one.
+- Checks: `tests/labLook.test.ts` and `node e2e/run.cjs lab-arrange`.
+
 ### By voice
 
 While an experiment is open on the slide, Lumina works it: «βάλε τη γωνία στις 30 μοίρες», «στη Σελήνη»,
-«ξεκίνα το πείραμα», «κατάγραψε τη μέτρηση», «κρύψε τα αποτελέσματα», «κλείσε το πείραμα». Every change can be undone,
+«ξεκίνα το πείραμα», «κατάγραψε τη μέτρηση», «κρύψε τα αποτελέσματα», «βάλε ένα ακόμη δίπλα», «ξεκίνα τα μαζί»,
+«άσε τους μαθητές να το δοκιμάσουν», «κλείσε το πείραμα». Every change can be undone,
 and the class sees it as if the teacher had moved the slider.
 
 - There is no list per experiment. `Slider`, `Choice`, `Check`, `TextField` and `PlayBar` (`lab/kit.tsx`) sign

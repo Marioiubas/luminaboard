@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { conic, integral, riemann, slope, type ConicKind, type Fn, type SumKind } from '@shared/lab/models';
 import { compileExpression } from '@shared/diagram/expr';
 import { t as tr } from '../../i18n';
-import { C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft, plotPad, Press } from './kit';
+import { C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, Drag, Grip, num, snap, useClock, useLab, type LabProps, ft, plotPad, Press } from './kit';
 
 const W = 640;
 
@@ -91,8 +91,8 @@ export const DerivativeLab: React.FC<LabProps> = (props) => {
               ...(Number.isFinite(m) ? [{ f: (q: number) => y0 + m * (q - v.x0), color: C.rose, width: 2.5, label: tr('tangent') }] : []),
             ]}
             dots={[
-              { x: v.x0, y: y0, color: C.rose, label: 'M' },
-              ...(v.secant ? [{ x: v.x0 + v.h, y: y1, color: C.amber, label: 'N' }] : []),
+              { x: v.x0, y: y0, color: C.rose, label: 'M', drag: locked ? undefined : { label: tr('Point {name}: move it', { name: 'M' }), step: 0.1, to: (q) => set({ x0: snap(q, -4, 4, 0.05) }) } },
+              ...(v.secant ? [{ x: v.x0 + v.h, y: y1, color: C.amber, label: 'N', drag: locked ? undefined : { label: tr('Point {name}: move it', { name: 'N' }), step: 0.1, to: (q: number) => set({ h: snap(q - v.x0, -2, 2, 0.01) }) } }] : []),
               ...(v.prime ? [{ x: v.x0, y: m, color: C.green }] : []),
             ]}
           />
@@ -150,6 +150,7 @@ export const IntegralLab: React.FC<LabProps> = (props) => {
             area={b > a ? { f: g, from: a, to: b, color: C.indigo } : undefined}
             lines={[{ f: g, color: C.indigo, width: 3, label: 'f' }]}
             marks={[{ x: a, color: C.rose, label: 'α' }, { x: b, color: C.rose, label: 'β' }]}
+            dots={locked ? [] : (['a', 'b'] as const).map((e) => ({ x: v[e], y: 0, color: C.rose, drag: { label: tr('End {name}: move it', { name: v[e] === a && (e === 'a' || v.a !== v.b) ? 'α' : 'β' }), step: 0.5, to: (q: number) => set({ [e]: snap(q, 0, 6, 0.5) }) } }))}
           />
         </Stage>
       }
@@ -304,7 +305,7 @@ export const TransformLab: React.FC<LabProps> = (props) => {
       locked={locked}
       stage={
         <Stage w={W} h={400} label={tr('A function and its transformation')}>
-          <Plot size={[W, 398]} x={[-8, 8]} y={[-5, 5]} xLabel="x" yLabel="y" lines={[{ f: q.f, color: '#94a3b8', dash: true, label: `f(x) = ${q.label}` }, { f: g, color: C.indigo, width: 3.2, label: formula }]} />
+          <Plot size={[W, 398]} x={[-8, 8]} y={[-5, 5]} xLabel="x" yLabel="y" lines={[{ f: q.f, color: '#94a3b8', dash: true, label: `f(x) = ${q.label}` }, { f: g, color: C.indigo, width: 3.2, label: formula }]} dots={locked ? [] : [{ x: v.c, y: v.d, color: C.rose, hollow: true, drag: { label: tr('The graph: move it'), step: 0.5, to: (x, y) => set({ c: snap(x, -5, 5, 0.5), d: snap(y, -4, 4, 0.5) }) } }]} />
         </Stage>
       }
       controls={
@@ -322,6 +323,18 @@ export const TransformLab: React.FC<LabProps> = (props) => {
 };
 
 /* ---------- Conic sections ---------- */
+
+/** Where on the slider the point of the curve nearest to the hand is. */
+function conicAt(kind: ConicKind, a: number, b: number, x: number, y: number): number {
+  const share = (n: number) => Math.min(100, Math.max(0, Math.round(n * 100)));
+  if (kind === 'parabola') return share((y / 6.4 + 1) / 2);
+  if (kind === 'hyperbola') {
+    const half = Math.min(49, Math.max(0, Math.round((Math.asinh(y / b) / 1.3 + 1) * 25)));
+    return half + (x < 0 ? 0 : 50);
+  }
+  const th = Math.atan2(kind === 'circle' ? y : (y * a) / b, x) / (2 * Math.PI);
+  return share(th < 0 ? th + 1 : th);
+}
 
 export const ConicsLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { kind: 'ellipse', a: 5, b: 3, p: 4, at: 15 });
@@ -385,7 +398,24 @@ export const ConicsLab: React.FC<LabProps> = (props) => {
               <text x={X(Number(x))} y={cy + 20} {...ft(14)} fontWeight={700} fill={C.ink} textAnchor="middle">{l}</text>
             </g>
           ))}
-          <circle cx={X(M[0])} cy={Y(M[1])} r={7} fill={C.rose} stroke="#fff" strokeWidth={2} />
+          {!locked && kind !== 'parabola' && (
+            <Drag x={X(a)} y={cy} step={s / 2} label={tr('End {name}: move it', { name: kind === 'circle' ? 'ρ' : 'α' })} onMove={(x) => set({ a: snap((x - cx) / s, 1, 6, 0.5) })}>
+              <Grip x={X(a)} y={cy} color={C.indigo} />
+            </Drag>
+          )}
+          {!locked && (kind === 'ellipse' || kind === 'hyperbola') && (
+            <Drag x={cx} y={Y(b)} step={s / 2} label={tr('End {name}: move it', { name: 'β' })} onMove={(_x, y) => set({ b: snap((cy - y) / s, 1, kind === 'ellipse' ? v.a : 6, 0.5) })}>
+              <Grip x={cx} y={Y(b)} color={C.indigo} />
+            </Drag>
+          )}
+          {!locked && kind === 'parabola' && (
+            <Drag x={X(F1[0])} y={cy} step={s / 4} label={tr('The focus: move it')} onMove={(x) => set({ p: snap(((x - cx) / s) * 2, 1, 8, 0.5) })}>
+              <Grip x={X(F1[0])} y={cy} color={C.ink} />
+            </Drag>
+          )}
+          <Drag x={X(M[0])} y={Y(M[1])} off={locked} step={14} label={tr('Point {name}: move it', { name: 'M' })} onMove={(px, py) => set({ at: conicAt(kind, a, b, (px - cx) / s, (cy - py) / s) })}>
+            {locked ? <circle cx={X(M[0])} cy={Y(M[1])} r={7} fill={C.rose} stroke="#fff" strokeWidth={2} /> : <Grip x={X(M[0])} y={Y(M[1])} color={C.rose} />}
+          </Drag>
           <text x={X(M[0]) + 10} y={Y(M[1]) - 12} {...ft(14)} fontWeight={700} fill={C.rose} stroke="#fff" strokeWidth={4} paintOrder="stroke">M</text>
           <text x={16} y={26} {...ft(16)} fontWeight={700} fill={C.indigo} stroke="#fff" strokeWidth={4} paintOrder="stroke">{eq}</text>
         </Stage>

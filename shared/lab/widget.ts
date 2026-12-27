@@ -48,7 +48,8 @@ export function sanitizeSyncState(raw: unknown): SyncedState | null {
 }
 
 /** Settings the tool bar keeps next to the experiment's own: `_ask`, `_hide`, `_rate`, `_rows`,
- * and the exercise that is on (`_ex`) with whether its solution is shown (`_how`). */
+ * the exercise that is on (`_ex`) with whether its solution is shown (`_how`), and how the teacher
+ * arranged it (`_name`, `_bare`, `_less`, `_free`: see look.ts). */
 export const splitLabState = (state: SyncedState | undefined): { own: SyncedState; bench: SyncedState } => {
   const own: SyncedState = {}, bench: SyncedState = {};
   for (const [k, v] of Object.entries(state ?? {})) (k.startsWith('_') ? bench : own)[k] = v;
@@ -60,7 +61,7 @@ const MAX_LINK = 6000;
 /** An experiment's settings as part of its address. Null when they are too long for one. */
 export function writeLabLink(state: SyncedState): string | null {
   const { own, bench } = splitLabState(state);
-  const keep = { ...own, ...(bench._ask ? { _ask: bench._ask } : {}), ...(bench._hide ? { _hide: true } : {}), ...(bench._ex ? { _ex: bench._ex } : {}) };
+  const keep = { ...own, ...(bench._ask ? { _ask: bench._ask } : {}), ...(bench._hide ? { _hide: true } : {}), ...(bench._ex ? { _ex: bench._ex } : {}), ...(bench._name ? { _name: bench._name } : {}), ...(bench._less ? { _less: bench._less } : {}), ...(bench._bare ? { _bare: true } : {}) };
   if ('playing' in keep) keep.playing = false;
   const bytes = new TextEncoder().encode(JSON.stringify(keep));
   let raw = '';

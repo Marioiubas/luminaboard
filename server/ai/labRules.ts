@@ -22,6 +22,15 @@ const DEFAULTS = /^(?:(?:βαλε |γυρνα |γυρισε |επαναφερε 
 const CLOSE = /^(?:κλεισε|βγαλε|αφαιρεσε|σβησε|close|remove) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)$/;
 const BIG = /^(?:μεγαλωσε|ανοιξε|βαλε|δειξε|show|open|make|put) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)(?: (?:σε|in|on|to))? ?(?:πληρη προβολη|ολη την οθονη|πληρη οθονη|μεγαλο|full screen|full view|bigger|the whole screen)$/;
 
+const COPY = /^(?:(?:βαλε|ανοιξε|φτιαξε|προσθεσε|δειξε) (?:μου |μασ )?(?:(?:αλλο )?ενα |αλλη )?(?:(?:ακομα|ακομη|δευτερο|ιδιο|ιδιο πειραμα|αντιγραφο|αντιγραφο του|αλλο) ?)+(?:πειραμα |του πειραματοσ |ενα )?(?:διπλα|διπλα του|διπλα σε αυτο|για συγκριση)|(?:διπλασιασε|αντεγραψε) (?:το |την )(?:πειραμα|προσομοιωση)(?: διπλα)?|(?:duplicate|copy) (?:the |this )(?:experiment|simulation)|(?:put|add|open) (?:another|a second|a copy|one more|a second copy|another one)(?: (?:experiment|copy|one|of it))? (?:beside|next to)(?: it)?)$/;
+const TOGETHER = /^(?:(?:ξεκινα|ξεκινησε|τρεξε|παιξε) (?:τα |και τα )?(?:δυο |2 |ολα |δυο πειραματα |2 πειραματα |πειραματα |ολα τα πειραματα )?(?:μαζι|ταυτοχρονα)|(?:start|run|play) (?:them |both |all |both of them |all of them |the experiments |both experiments )?(?:together|at the same time|at once))$/;
+const CONTROLS = '(?:τισ ρυθμισεισ|τα χειριστηρια|τουσ δρομεισ|τα κουμπια|the controls|the sliders|the settings)(?: (?:του πειραματοσ|of the experiment))?';
+const BARE = new RegExp(`^(?:(?:δειξε|αφησε|ασε|κρατα)(?: μασ| μου)? μονο (?:την εικονα|το σχημα|το σχεδιο)(?: του πειραματοσ)?|(?:show|leave|keep) (?:only|just) the (?:picture|drawing)|(?:κρυψε|βγαλε|hide) ${CONTROLS})$`);
+const CONTROLS_BACK = new RegExp(`^(?:δειξε|εμφανισε|φερε|show|bring back)(?: μασ| μου| ξανα| παλι)* ${CONTROLS}(?: ξανα| παλι| again)?$`);
+const OWN = /^(?:(?:ασε|αφησε)(?: τουσ| τα)? (?:μαθητεσ|παιδια) να (?:το )?(?:δοκιμασουν|πειραματιστουν|αλλαξουν|παιξουν|δουλεψουν)(?: (?:το πειραμα|μονοι τουσ|μονα τουσ|με το πειραμα))*|(?:ο )?καθε μαθητησ (?:μονοσ του|στο δικο του|το δικο του(?: πειραμα| αντιγραφο)?)|let (?:the |my )?students (?:try|change|explore) (?:it|the experiment)(?: (?:on their own|themselves|by themselves))?|(?:each|every) student on their own)$/;
+const FOLLOW = /^(?:(?:οι μαθητεσ|τα παιδια) να (?:με )?ακολουθουν(?: εμενα| ξανα| παλι)*|(?:the )?students (?:should )?follow me(?: again)?|make (?:the )?students follow me(?: again)?)$/;
+const WRITE = new RegExp(`^(?:(?:γραψε|βαλε|περασε)(?: μασ| μου)? ${RESULTS} (?:στον|πανω στον) πινακα|(?:write|put) ${RESULTS} on the (?:board|whiteboard))$`);
+
 const SET = '(?:βαλε|βαλτε|κανε|αλλαξε|ρυθμισε|θεσε|ορισε|πηγαινε|παμε|ανεβασε|κατεβασε|αυξησε|μειωσε|set|make|put|change|turn|move|raise|lower|increase|decrease|bring)';
 const TO = '(?:στισ|στουσ|στο|στη|στην|στον|στα|σε|ισο με|ιση με|ισα με|ισον|να ειναι|να γινει|ωσ|μεχρι|to be|equal to|to|at|as|=)';
 const NUMBER = '([-−]?\\d+(?:[.,]\\d+)?)';
@@ -53,12 +62,19 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
     .replace(/ (?:(?:σε )?παρακαλω|τωρα|please|now)$/, '');
   if (!t || t.split(' ').length > 12) return null;
 
+  if (COPY.test(t)) return act('copy_beside');
+  if (OWN.test(t)) return act('students_own_copy');
+  if (FOLLOW.test(t)) return act('students_follow');
+  if (BARE.test(t)) return act('only_picture');
+  if (CONTROLS_BACK.test(t)) return act('show_controls');
   if (lab.playing !== null) {
+    if (TOGETHER.test(t)) return act('start_together');
     if (RESTART.test(t)) return act('restart');
     if (START.test(t) && !now.waiting) return act('start');
     // A bare «σταμάτα» is the experiment's while it runs; otherwise it stops Lumina herself.
     if (PAUSE.test(t) && !now.waiting && (lab.playing || /πειραμα|προσομοιωσ|κινηση|experiment|simulation|motion/.test(t))) return act('pause');
   }
+  if (WRITE.test(t) && !now.busy) return act('write_results');
   if (lab.measures) {
     if (RECORD.test(t)) return act('record');
     if (HIDE.test(t) && !now.busy) return act('hide_results');

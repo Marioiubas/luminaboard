@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { circuit, collide, idealGas, incline, oscillator, projectile, refraction, waves } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
-import { Ans, Arrow, Bars, C, FN, Check, Choice, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, useClock, useAnswer, useFrames, useLab, type LabProps, ft } from './kit';
+import { Ans, Arrow, Bars, C, FN, Check, Choice, Drag, Grip, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, snap, useClock, useAnswer, useFrames, useHeld, useLab, type LabProps, ft } from './kit';
 
 const W = 640;
 
@@ -23,7 +23,8 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
   const H = 360;
   const left = 46;
   const ground = H - 34;
-  const s = Math.min((W - left - 40) / Math.max(p.range, twin?.range ?? 0, 1), (ground - 34) / Math.max(p.top, twin?.top ?? 0, 1));
+  const fit = useHeld(Math.min((W - left - 40) / Math.max(p.range, twin?.range ?? 0, 1), (ground - 34) / Math.max(p.top, twin?.top ?? 0, 1)));
+  const s = fit.now;
   const X = (x: number) => left + x * s;
   const Y = (y: number) => ground - y * s;
   const curve = (q: typeof p, to: number) => Array.from({ length: 81 }, (_, i) => q.at((to * i) / 80)).map((d, i) => `${i ? 'L' : 'M'}${X(d.x).toFixed(1)} ${Y(d.y).toFixed(1)}`).join('');
@@ -32,6 +33,15 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
   const turned = Math.abs(now.vx * k) >= 6 && Math.abs(now.vy * k) >= 6;
   const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((q) => q * s > 46) ?? 2000;
   const change = (patch: Partial<typeof v>) => set({ ...patch, playing: false, t: 0 });
+  // Before it is thrown: a handle whose direction is the angle and whose distance is the speed.
+  const rad = (v.angle * Math.PI) / 180;
+  const reach = 44 + v.v0 * 2.6;
+  const grip = { x: X(0) + reach * Math.cos(rad), y: Y(v.h) - reach * Math.sin(rad) };
+  const aim = (x: number, y: number) => {
+    const dx = x - X(0), dy = Y(v.h) - y;
+    change({ v0: snap((Math.hypot(dx, dy) - 44) / 2.6, 1, 50), angle: snap((Math.atan2(dy, Math.max(0, dx)) * 180) / Math.PI, 0, 85) });
+  };
+  const still = !v.playing && clock.t === 0 && !locked;
   return (
     <LabFrame
       locked={locked}
@@ -60,6 +70,18 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
             </>
           )}
           <circle cx={X(now.x)} cy={Y(now.y)} r={9} fill={C.indigo} stroke="#fff" strokeWidth={2} />
+          {still && (
+            <>
+              <Drag x={left - 13} y={Y(v.h)} step={s} label={tr('Height of the throw: move it')} onPick={fit.hold} onDrop={fit.drop} onMove={(_x, y) => change({ h: snap((ground - y) / s, 0, 80) })}>
+                <Grip x={left - 13} y={Y(v.h)} color={C.soft} />
+              </Drag>
+              <line x1={X(0)} y1={Y(v.h)} x2={grip.x} y2={grip.y} stroke={C.rose} strokeWidth={1.5} strokeDasharray="4 4" />
+              <Drag x={grip.x} y={grip.y} step={5} label={tr('Speed and angle of the throw: move them')} onPick={fit.hold} onDrop={fit.drop} onMove={aim}>
+                <Grip x={grip.x} y={grip.y} color={C.rose} />
+              </Drag>
+              {fit.held && <text x={grip.x + 16} y={grip.y - 14} {...ft(13)} fontWeight={700} fill={C.rose} stroke="#fff" strokeWidth={4} paintOrder="stroke">{num(v.v0)} m/s, {num(v.angle)}°, h = {num(v.h)} m</text>}
+            </>
+          )}
         </Stage>
       }
       controls={
@@ -116,6 +138,11 @@ export const InclineLab: React.FC<LabProps> = (props) => {
           <path d={`M${top.x} ${top.y}L${foot.x} ${foot.y}H${top.x}Z`} fill="#f1f5f9" stroke={C.soft} strokeWidth={2} strokeLinejoin="round" />
           <path d={`M${foot.x - 54} ${foot.y}A54 54 0 0 1 ${foot.x - 54 * Math.cos(a)} ${foot.y - 54 * Math.sin(a)}`} fill="none" stroke={C.amber} strokeWidth={2} />
           <text x={foot.x - 72} y={foot.y - 9} {...ft(13)} fontWeight={700} fill={C.amber} textAnchor="end">{v.angle}°</text>
+          {!locked && (
+            <Drag x={top.x} y={top.y} step={6} label={tr('Top of the slope: move it')} onMove={(x, y) => change({ angle: snap((Math.atan2(foot.y - y, foot.x - x) * 180) / Math.PI, 5, 60) })}>
+              <Grip x={top.x} y={top.y} color={C.amber} />
+            </Drag>
+          )}
           <rect x={cx - size / 2} y={cy - size / 2} width={size} height={size} rx={4} fill="#c7d2fe" stroke={C.indigo} strokeWidth={2} transform={`rotate(${v.angle} ${cx} ${cy})`} />
           <Arrow x={cx} y={cy} dx={0} dy={r.w * k} color={C.ink} label="B" />
           <Arrow x={cx} y={cy} dx={r.normal * k * Math.sin(a)} dy={-r.normal * k * Math.cos(a)} color={C.green} label="N" />
@@ -371,15 +398,23 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
   const k = 28;
   const dt = clock.t - 2;
   const hit = meet && dt >= 0;
-  const x1 = W / 2 - s1 / 2 + (hit ? r.v1 : v.u1) * dt * k;
-  const x2 = W / 2 + s2 / 2 + (hit ? r.v2 : v.u2) * dt * k;
+  // While its arrow is held a body stays where it was: it would move away from the hand.
+  const at1 = useHeld(W / 2 - s1 / 2 + (hit ? r.v1 : v.u1) * dt * k);
+  const at2 = useHeld(W / 2 + s2 / 2 + (hit ? r.v2 : v.u2) * dt * k);
+  const x1 = at1.now, x2 = at2.now;
+  const still = !v.playing && clock.t === 0 && !locked;
   const kind = v.e === 1 ? 'elastic' : v.e === 0 ? 'plastic' : 'part';
   const change = (patch: Partial<typeof v>) => set({ ...patch, playing: false, t: 0 });
-  const body = (x: number, s: number, m: number, vel: number, color: string, soft: string) => (
+  const body = (x: number, s: number, m: number, vel: number, color: string, soft: string, hand: { label: string; held: ReturnType<typeof useHeld>; to: (u: number) => void }) => (
     <g>
       <rect x={x - s / 2} y={track - s} width={s} height={s} rx={6} fill={soft} stroke={color} strokeWidth={2.5} />
       <text x={x} y={track - s / 2} {...ft(13)} fontWeight={700} fill={color} textAnchor="middle" dominantBaseline="central">{num(m, 1)} kg</text>
-      <Arrow x={x} y={track - s - 14} dx={vel * 16} dy={0} color={color} label={hit ? answer(num(vel, 1)) : num(vel, 1)} shift={[0, -13]} />
+      <Arrow x={x} y={track - s - 14} dx={vel * 16} dy={0} color={color} label={hit ? answer(num(vel, 1)) : num(vel, 1)} shift={[0, still ? -22 : -13]} />
+      {still && (
+        <Drag x={x + vel * 16} y={track - s - 14} step={8} label={hand.label} onPick={hand.held.hold} onDrop={hand.held.drop} onMove={(px) => hand.to(snap((px - x) / 16, -5, 5, 0.5))}>
+          <Grip x={x + vel * 16} y={track - s - 14} color={color} />
+        </Drag>
+      )}
     </g>
   );
   const pMax = Math.max(1, ...[v.m1 * v.u1, v.m2 * v.u2, v.m1 * r.v1, v.m2 * r.v2, r.momentum].map(Math.abs)) * 1.25;
@@ -389,8 +424,8 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
       stage={
         <Stage w={W} h={H} label={tr('Two bodies on a smooth track')}>
           <line x1={0} x2={W} y1={track} y2={track} stroke={C.soft} strokeWidth={3} />
-          {body(x1, s1, v.m1, hit ? r.v1 : v.u1, C.indigo, '#e0e7ff')}
-          {body(x2, s2, v.m2, hit ? r.v2 : v.u2, C.amber, '#fef3c7')}
+          {body(x1, s1, v.m1, hit ? r.v1 : v.u1, C.indigo, '#e0e7ff', { label: tr('Velocity of body {n}: move its arrow', { n: 1 }), held: at1, to: (u1) => change({ u1 }) })}
+          {body(x2, s2, v.m2, hit ? r.v2 : v.u2, C.amber, '#fef3c7', { label: tr('Velocity of body {n}: move its arrow', { n: 2 }), held: at2, to: (u2) => change({ u2 }) })}
           <text x={16} y={166} {...ft(12)} fontWeight={700} fill={C.ink}>{tr('Momentum (kg·m/s)')}</text>
           <Bars at={[10, 188]} size={[310, 122]} max={pMax} items={[
             { label: tr('1, before'), value: v.m1 * v.u1, color: '#a5b4fc' },
@@ -466,8 +501,11 @@ export const OscillationLab: React.FC<LabProps> = (props) => {
           <path d={coil} fill="none" stroke={C.ink} strokeWidth={2.2} strokeLinejoin="round" />
           <line x1={mid} x2={mid} y1={26} y2={122} stroke={C.green} strokeDasharray="4 4" />
           <text x={mid} y={20} {...ft(12)} fontWeight={600} fill={C.green} textAnchor="middle">{tr('equilibrium, x = 0')}</text>
-          <rect x={bx - 26} y={y - 30} width={52} height={66} rx={5} fill="#c7d2fe" stroke={C.indigo} strokeWidth={2.5} />
-          <text x={bx} y={y + 3} {...ft(13)} fontWeight={700} fill={C.indigo} textAnchor="middle" dominantBaseline="central">{num(v.m, 1)} kg</text>
+          {!v.playing && clock.t === 0 && !locked && <text x={bx + 34} y={y + 26} {...ft(12)} fontWeight={600} fill={C.soft}>↔</text>}
+          <Drag x={bx} y={y} step={35} off={locked} label={tr('The body: pull it to set the amplitude')} onMove={(x) => change({ A: snap(Math.abs(x - mid) / k, 0.05, 0.3, 0.05) })}>
+            <rect x={bx - 26} y={y - 30} width={52} height={66} rx={5} fill="#c7d2fe" stroke={C.indigo} strokeWidth={2.5} />
+            <text x={bx} y={y + 3} {...ft(13)} fontWeight={700} fill={C.indigo} textAnchor="middle" dominantBaseline="central">{num(v.m, 1)} kg</text>
+          </Drag>
           <Arrow x={bx} y={y - 40} dx={(s.v / (v.A * w0)) * 60} dy={0} color={C.rose} label={V} shift={[0, -1]} />
           <Plot
             at={[0, 126]}

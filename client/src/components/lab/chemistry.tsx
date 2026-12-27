@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { REACTIONS, balanceOf, equivalenceVolume, nitrogenEquilibrium, nitrogenQ, reactionRate, shells, titrationPh, type Titration } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
 import { ELEMENTS } from '../../utils/chemistryData';
-import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, sub, sup, useClock, useFrames, useLab, type LabProps, ft, Press } from './kit';
+import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, snap, sub, sup, useClock, useFrames, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
 
@@ -329,7 +329,7 @@ export const TitrationLab: React.FC<LabProps> = (props) => {
             yLabel="pH"
             lines={[{ pts: curve, color: '#c7d2fe', width: 2 }, { pts: curve.filter((q) => q[0] <= v.vb), color: C.indigo, width: 3.2 }]}
             marks={[{ y: ind.from, color: '#cbd5e1' }, { y: ind.to, color: '#cbd5e1', label: ind.label }, ...(v.vb >= ve - 0.01 ? [{ x: ve, color: C.green, label: tr('equivalence point') }] : [])]}
-            dots={[{ x: v.vb, y: ph, color: C.rose }]}
+            dots={[{ x: v.vb, y: ph, color: C.rose, drag: locked ? undefined : { label: tr('Volume added: move the point'), step: 1, to: (x) => set({ vb: snap(x, 0, 50, 0.1) }) } }]}
           />
         </Stage>
       }

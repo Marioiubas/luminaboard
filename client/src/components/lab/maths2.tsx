@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Dices } from 'lucide-react';
 import { chances, histogram, linearSystem, progression, quadratic, readNumbers, seeded, statistics, throwOnce, vectors, type ChanceKind } from '@shared/lab/models2';
 import { t as tr } from '../../i18n';
-import { useAnswer, Ans, Arrow, C, Check, Choice, Drag, LabButton, LabFrame, Plot, Read, Slider, Stage, TextField, ft, num, useLab, type LabProps } from './kit';
+import { useAnswer, Ans, Arrow, C, Check, Choice, Drag, LabButton, LabFrame, Plot, Read, Slider, Stage, TextField, ft, num, snap as fitTo, useLab, type LabProps } from './kit';
 
 const W = 640;
 /** "3x − 2y + 5": terms with their signs, zeros left out. */
@@ -21,12 +21,17 @@ export const QuadraticLab: React.FC<LabProps> = (props) => {
   const X = (x: number) => 40 + ((x + 8) / 16) * (W - 54);
   const cuts = q.roots.filter((r) => Math.abs(r) < 8);
   const edges = [-8, ...cuts, 8];
+  /** The parabola moves with its vertex and keeps its shape: α stays. */
+  const moveVertex = (x: number, y: number) => {
+    const b = fitTo(-2 * v.a * x, -8, 8, 0.5);
+    set({ b, c: fitTo(y + (b * b) / (4 * v.a), -8, 8, 0.5) });
+  };
   return (
     <LabFrame
       locked={locked}
       stage={
         <Stage w={W} h={440} label={tr('Parabola with its roots, vertex and sign')}>
-          <Plot size={[W, 380]} x={[-8, 8]} y={[-10, 10]} xLabel="x" yLabel="y" lines={[{ f, color: C.indigo, width: 3.2 }]} marks={q.vertex ? [{ x: q.vertex[0], color: '#94a3b8' }] : []} dots={[...q.roots.map((x, i) => ({ x, y: 0, color: C.rose, label: q.roots.length > 1 ? `x${'₁₂'[i]}` : 'x₀' })), ...(q.vertex ? [{ x: q.vertex[0], y: q.vertex[1], color: C.green, label: 'K' }] : []), { x: 0, y: v.c, color: C.amber }]} />
+          <Plot size={[W, 380]} x={[-8, 8]} y={[-10, 10]} xLabel="x" yLabel="y" lines={[{ f, color: C.indigo, width: 3.2 }]} marks={q.vertex ? [{ x: q.vertex[0], color: '#94a3b8' }] : []} dots={[...q.roots.map((x, i) => ({ x, y: 0, color: C.rose, label: q.roots.length > 1 ? `x${'₁₂'[i]}` : 'x₀' })), ...(q.vertex ? [{ x: q.vertex[0], y: q.vertex[1], color: C.green, label: 'K', drag: locked ? undefined : { label: tr('Vertex {name}: move it', { name: 'K' }), step: 0.5, to: moveVertex } }] : []), { x: 0, y: v.c, color: C.amber, drag: locked ? undefined : { label: tr('Where it meets the y axis: move it'), step: 0.5, to: (_x: number, y: number) => set({ c: fitTo(y, -8, 8, 0.5) }) } }]} />
           {v.sign && v.a !== 0 && (
             <g>
               <line x1={X(-8)} x2={X(8)} y1={408} y2={408} stroke={C.soft} strokeWidth={2} />
@@ -154,12 +159,19 @@ export const LinearSystemLab: React.FC<LabProps> = (props) => {
   const r = linearSystem(v.a1, v.b1, v.c1, v.a2, v.b2, v.c2);
   const line = (a: number, b: number, c: number, color: string, label: string) => (b !== 0 ? { f: (x: number) => (c - a * x) / b, color, width: 3, label } : { pts: (a !== 0 ? [[c / a, -40], [c / a, 40]] : []) as Array<[number, number]>, color, width: 3, label });
   const eq = (a: number, b: number, c: number) => `${terms([[a, 'x'], [b, 'y']])} = ${num(c)}`;
+  /** Each line is moved, parallel to itself, from where it meets an axis. */
+  const hand = (n: 1 | 2, a: number, b: number, c: number, color: string) => {
+    if (!a && !b) return [];
+    const onY = b !== 0 && Math.abs(c / b) <= 7.5;
+    return [{ x: onY || !a ? 0 : c / a, y: onY || !a ? c / b : 0, color, hollow: true, drag: { label: tr('Line {name}: move it', { name: n === 1 ? 'ε₁' : 'ε₂' }), step: onY || !a ? Math.abs(1 / b) : Math.abs(1 / a), to: (x: number, y: number) => set({ [n === 1 ? 'c1' : 'c2']: fitTo(onY || !a ? b * y : a * x, -12, 12) }) } }];
+  };
+  const hands = [...hand(1, v.a1, v.b1, v.c1, C.indigo), ...hand(2, v.a2, v.b2, v.c2, C.rose)];
   return (
     <LabFrame
       locked={locked}
       stage={
         <Stage w={W} h={420} label={tr('Two lines and where they meet')}>
-          <Plot size={[W, 418]} x={[-12, 12]} y={[-8, 8]} xLabel="x" yLabel="y" lines={[line(v.a1, v.b1, v.c1, C.indigo, 'ε₁'), line(v.a2, v.b2, v.c2, C.rose, 'ε₂')]} dots={r.kind === 'one' ? [{ x: r.x, y: r.y, color: C.green, label: answer(`(${num(r.x)} ; ${num(r.y)})`), drop: true }] : []} />
+          <Plot size={[W, 418]} x={[-12, 12]} y={[-8, 8]} xLabel="x" yLabel="y" lines={[line(v.a1, v.b1, v.c1, C.indigo, 'ε₁'), line(v.a2, v.b2, v.c2, C.rose, 'ε₂')]} dots={[...(r.kind === 'one' ? [{ x: r.x, y: r.y, color: C.green, label: answer(`(${num(r.x)} ; ${num(r.y)})`), drop: true }] : []), ...(locked ? [] : hands)]} />
         </Stage>
       }
       controls={
