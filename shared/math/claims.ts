@@ -7,6 +7,7 @@ import { answered } from './answered';
 import { posed } from './posed';
 import { recalled } from './recalled';
 import { stated } from './stated';
+import { turned } from './turned';
 import { areaOf, at, attempt, differ, gauss, whereOf } from './truth';
 
 /**
@@ -385,5 +386,5 @@ function told({ q, lines, put }: Page): void {
 }
 
 export function claims(p: Page): void {
-  for (const work of [told, lost, values, integrals, division, shape, formulas, habits, overlooked, recalled, given, stated, posed, answered]) attempt(() => work(p));
+  for (const work of [told, lost, values, integrals, division, shape, formulas, habits, overlooked, recalled, given, stated, posed, answered, turned]) attempt(() => work(p));
 }

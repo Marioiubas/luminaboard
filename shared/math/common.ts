@@ -2,6 +2,8 @@ import { atomsOf, molarMass } from '../lab/chem';
 import { variablesIn } from './equivalence';
 import { chains, givens, level, numeral } from './formula';
 import { parse, type Say } from './lines';
+import { amounts, beliefs, misread } from './believed';
+import { bodies, mixtures, putIn, shares, sidesOf } from './placed';
 import { at, attempt } from './truth';
 
 /**
@@ -9,15 +11,15 @@ import { at, attempt } from './truth';
  * put in, a square that did not reach the number beside it. And a few of one chapter each that need no reading of the
  * whole exercise: °C in the gas law, the turns of a coil, the peak of an alternating current used as its steady value.
  */
-const plain = (t: string) => t.normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase();
-const NO = /(?<!\p{L})(?:δεν|οχι|αν|αντι|εστω|λαθος)(?!\p{L})/u;
+export const plain = (t: string) => t.normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase();
+export const NO = /(?<!\p{L})(?:δεν|οχι|αν|αντι|εστω|λαθος)(?!\p{L})/u;
 /** No blanks round the signs: words stay apart from the letters. */
-const tight = (t: string) => level(t).replace(/\s*([-+*/^=()≈,;:|])\s*/g, '$1').replace(/(?<=\d)\s+(?=(?:sin|cos|√))/g, '');
-const near = (a: number, b: number, e = 0.01) => Math.abs(a - b) <= e * Math.max(Math.abs(a), Math.abs(b), 1e-300);
+export const tight = (t: string) => level(t).replace(/\s*([-+*/^=()≈,;:|])\s*/g, '$1').replace(/(?<=\d)\s+(?=(?:sin|cos|√))/g, '');
+export const near = (a: number, b: number, e = 0.01) => Math.abs(a - b) <= e * Math.max(Math.abs(a), Math.abs(b), 1e-300);
 /** The υ of the student, and not the v it is read as. */
 const greek = (n: string) => n.replace(/^v/, 'υ').replace(/^a(?!\p{L})/u, 'α');
-type Line = { t: string; p: string; s: string; i: number; cs: ReturnType<typeof chains> };
-interface Sheet { q: string; raw: string; lines: Line[]; put: (i: number, say: Say) => void }
+export type Line = { t: string; p: string; s: string; i: number; cs: ReturnType<typeof chains> };
+export interface Sheet { q: string; raw: string; lines: Line[]; put: (i: number, say: Say) => void }
 
 /** x² = 10⁻⁶, άρα x = 10⁻⁶. */
 function rooted({ lines, put }: Sheet): void {
@@ -149,6 +151,6 @@ function formulas({ raw, lines, put }: Sheet): void {
 
 export function common(raw: string[]): { bad: Map<number, Say>; good: Set<number> } {
   const bad = new Map<number, Say>(), lines = raw.map((t, i): Line => ({ t, i, p: plain(t), s: tight(t), cs: i ? chains(level(t)) : [] })).slice(1).filter((l) => !NO.test(l.p)), sheet: Sheet = { q: plain(raw[0]), raw: raw[0], lines, put: (i, say) => { if (!bad.has(i)) bad.set(i, say); } };
-  for (const f of [rooted, signs, reached, chapters, places, formulas]) attempt(() => f(sheet));
+  for (const f of [rooted, signs, reached, chapters, places, formulas, putIn, bodies, mixtures, beliefs, misread, (z: Sheet) => amounts(z, sidesOf, shares)]) attempt(() => f(sheet));
   return { bad, good: new Set() };
 }
