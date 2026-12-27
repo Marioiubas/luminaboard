@@ -67,7 +67,7 @@ export const StepsLab: React.FC<LabProps & { onCheck?: (c: StepCheck, text: stri
                 </div>
               )}
               {/* A mistake in the steps comes first. */}
-              {!stale && !bad && check.lines.length > 1 && worded(check) && <FitsWords key={v.checked} text={v.checked} />}
+              {!stale && !bad && check.lines.length > 1 && (worded(check) || outcome(check).is === 'open') && <FitsWords key={v.checked} text={v.checked} />}
             </>
           )}
         </div>

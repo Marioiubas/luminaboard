@@ -7,8 +7,8 @@ import { request } from '../exam/examApi';
 import { LabButton } from './kit';
 
 /**
- * The one thing the steps cannot show: whether the formula fits the words. Asked only on request, because an AI reads
- * the solution. Give it the text as `key`: an answer is about that text alone.
+ * What the steps cannot show: whether the formula fits the words, whether the law holds here. Asked only on request,
+ * because an AI reads the solution. Give it the text as `key`: an answer is about that text alone.
  */
 export const FitsWords: React.FC<{ text: string }> = ({ text }) => {
   const [busy, setBusy] = useState(false);
@@ -29,16 +29,16 @@ export const FitsWords: React.FC<{ text: string }> = ({ text }) => {
   };
   return (
     <div data-fits={said?.fits ?? ''} className="space-y-1.5">
-      {!said && !busy && <LabButton quiet onClick={() => void ask()}>{tr('Ask Lumina whether the formula fits the words')}</LabButton>}
+      {!said && !busy && <LabButton quiet onClick={() => void ask()}>{tr('Ask Lumina for a second look')}</LabButton>}
       {busy && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{tr('Lumina is reading the exercise…')}</p>}
       {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
       {said && (
         <div className={`space-y-1 rounded-xl border px-3 py-2.5 text-sm text-slate-900 ${said.fits === 'no' ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'}`}>
-          {said.fits === 'yes' && <p>{tr('Lumina found nothing in your formula that does not fit the words of the exercise.')}</p>}
+          {said.fits === 'yes' && <p>{tr('Lumina read your solution and found no mistake in it.')}</p>}
           {said.fits === 'unsure' && <p>{tr('Lumina is not sure. Write what each letter means, and put your result back into the words of the exercise.')}</p>}
           {said.fits === 'no' && (
             <>
-              <p>{tr('Look at the formula of line {n} again. The exercise says:', { n: said.line })} <q className="font-medium" dangerouslySetInnerHTML={{ __html: richTextToHtml(said.words) }} /></p>
+              <p>{said.own ? tr('Look at line {n} again. You wrote:', { n: said.line }) : tr('Look at line {n} again. The exercise says:', { n: said.line })} <q className="font-medium" dangerouslySetInnerHTML={{ __html: richTextToHtml(said.words) }} /></p>
               {said.ask && <p dangerouslySetInnerHTML={{ __html: richTextToHtml(said.ask) }} />}
             </>
           )}

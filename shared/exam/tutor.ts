@@ -68,8 +68,8 @@ export type TutorAnswer =
 export interface Said { who: 'me' | 'tutor'; text: string }
 export const MAX_ASK = 600;
 
-/** What an AI thinks of the formulas a solution begins with: an opinion, never a proof. */
+/** What an AI thinks of the lines that no program could prove: an opinion, never a proof. */
 export type FitAnswer =
   | { fits: 'yes' | 'unsure' }
-  /** `words`: the phrase of the exercise that the formula of `line` does not fit. */
-  | { fits: 'no'; line: number; words: string; ask?: string };
+  /** `words`: the phrase that `line` does not fit. `own`: they are the student's, on that line, and not of the exercise. */
+  | { fits: 'no'; line: number; words: string; own?: true; ask?: string };

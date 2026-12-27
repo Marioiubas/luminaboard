@@ -98,7 +98,7 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
     }
   });
 
-  /** Whether the first formulas of a solution fit the words of the exercise. Nothing of it is kept. */
+  /** A second look at what the step checker cannot prove. Nothing of it is kept. */
   app.post('/api/tutor/fit', aiLimit, async (req, res) => {
     const b = (req.body || {}) as Record<string, unknown>;
     const lines = (typeof b.text === 'string' ? b.text : '').trimEnd().split('\n').map((l) => l.trim());
