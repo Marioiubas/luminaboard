@@ -332,6 +332,8 @@ chance could have done it. How it works and how much a class of 6 to 28 can show
 
 **49, thirteenth part (built).** The marker of the exam papers reads answers the way students type them (sentences, calculations, other units, phone spelling), and leaves to a person what it is not sure of: measurements in [educational-verification.md](educational-verification.md).
 
+**49, fourteenth part (built).** The step checker holds what a solution says in words, and its final answer, against the exercise: domains, sets of solutions, how many roots, probabilities, triangles, samples, greatest and least. On the last two sets it had not seen it caught 85 of 110 mistakes on their line (before: 73) and called 6 of 240 right solutions wrong (before: 7): measurements in [tutor.md](tutor.md).
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

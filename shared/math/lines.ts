@@ -22,6 +22,17 @@ export function spell(t: string): string {
     .replace(/(?<=(?:->|→|[-+(])\s*)[oοО]{2}(?!\p{L})/gu, '∞').replace(/(?<=[\dπκ²³)√}]\s*)\s[ηΗ]\s+(?=[\p{L}](?:_?\d)?\s*[=<>])/gu, ' ή ')
     .replace(/[−–]/g, '-').replace(/\\cdot|\\times|[·×⋅∙]/g, '*').replace(/\\pm|\+\/-/g, '±').replace(/\u0374|΄|′|’/g, "'");
 }
+/** \\frac{x²}{4} as (x²)/(4) and \\sqrt{3} as √(3), the way it is typed without LaTeX: what looks for one form finds both. */
+export function flat(t: string): string {
+  let s = t.replace(/[⁻⁺⁰¹²³⁴-⁹]*ˣ/g, (m) => (m === 'ˣ' ? '^x' : `^(${m.replace(/⁻/g, '-').replace(/⁺/g, '+').normalize('NFKC')})`)).replace(/\\ /g, ' ').replace(/\\sqrt\s*(\d)(?!\d)/g, '√$1').replace(/\^\s*\{\s*(\d+|\p{L})\s*\}(?![\d\p{L}])/gu, '^$1').replace(/\\[dtc]frac(?![A-Za-z])/g, '\\frac').replace(/\\frac\s*(\d)\s*(?=[\d\p{L}{\\])/gu, '\\frac{$1}').replace(/\\frac\s*([\p{L}])\s*(?=[\d\p{L}{])/gu, '\\frac{$1}').replace(/(\\frac\s*\{[^{}]*\})\s*([\d\p{L}])/gu, '$1{$2}');
+  const one = (z: string) => (/^\s*(?:\d+|[\p{L}])\s*$/u.test(z) ? z.trim() : `(${z.trim()})`);
+  for (let k = 0; k < 8; k++) {
+    const n = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, (_m, z: string) => `√${/^\s*\d+\s*$/.test(z) ? z.trim() : `(${z.trim()})`}`).replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/gu, (m, u: string, v: string, i: number, w: string) => (/(?:^|[-+=(,;:⇔<>])\s*$/.test(w.slice(0, i)) && !/^\s*[\^\p{L}\d(√\\]/u.test(w.slice(i + m.length)) ? `${one(u)}/${one(v)}` : `(${one(u)}/${one(v)})`));
+    if (n === s) return s;
+    s = n;
+  }
+  return s;
+}
 /** LIM(to|side): a limit, before the arrow is taken for «therefore». */
 export const lims = (t: string) => t.replace(/\\?lim\s+([^=<>;→]+?)\s*,?\s*(?:όταν|οταν|καθώς|καθως)\s+(?:το\s+)?x\s*(?:→|->|τείνει\s+στο|τεινει\s+στο)\s*([-+]?\s*(?:∞|[\d.,/π]*[\dπ])[⁺⁻]?)/gu, 'lim(x→$2) $1').replace(/\\?lim\s*(?:_\s*\{\s*x\s*(?:→|\\to|\\rightarrow|->)\s*([^{}]+)\}|_?\s*\(\s*x\s*(?:→|\\to|->)\s*([^()]+)\)|_?\s*x\s*(?:→|\\to|->)\s*([-+]?(?:∞|\\infty|[\d.,/π]+)[+⁺⁻-]?))/gu, (_m, a?: string, b?: string, c?: string) => ` LIM«${(a ?? b ?? c ?? '').trim()}» `);
 

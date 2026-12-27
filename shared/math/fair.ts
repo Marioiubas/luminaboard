@@ -171,6 +171,8 @@ export function fair(before: StepCheck, text: string, { read, tidy: tidied, lang
     const l = check.lines[i], t = tidy(l.text), above = check.lines.slice(0, i), start = COND.exec(tidy(given[l.line - 1] ?? ''));
     const here = COND.exec(t) ?? start, conds = here ? holdsAt(here[1].replace(/\([^()]*\p{L}{3,}[^()]*\)/gu, '')) : [], body = t.replace(COND, '').trim();
     const pieces = body.split('⇔').map((s) => s.trim()).filter(Boolean);
+    // «Στην πρώτη x = 4», «στη δεύτερη x = −2»: the two equations of the line above, one by one.
+    if (/^\s*(?:(?:σ|από\s+τ|απο\s+τ|η\s+)(?:την?|ην?)?\s*)(?:πρώτη|πρωτη|δεύτερη|δευτερη)(?:\s+(?:εξίσωση|εξισωση|δίνει|δινει|έχουμε|εχουμε))*\s*[,:]?\s*(?=[xtωκλμ]\s*=)/iu.test(given[l.line - 1] ?? '') && i) return 'new';
     if (/^(?:Αυτές δεν είναι οι ρίζες|These are not the roots)/.test(l.say ?? '')) {
       // ω = eˣ: the roots are those of the equation in ω.
       const xs = numbers((/(?:ρίζες|ριζες|λύσεις|λυσεις|roots|solutions)\s+(?:είναι|ειναι|are)?\s*(?:τα|οι|τις)?\s*(.*?)(?:,?\s*(?:άρα|αρα|οπότε|δηλ|so)(?!\p{L}).*)?$/iu.exec(given[l.line - 1] ?? '') ?? ['', ''])[1]);

@@ -10,6 +10,8 @@
  * With no such witness the line is asked about and not called wrong. Rules that say what exactly is wrong («no extremum
  * at 0», «Bolzano needs a continuous function») are evidence by themselves and stay as they are.
  */
+import { complete } from './answered';
+import { flat } from './lines';
 import type { StepCheck, StepLine } from './steps';
 import { parseMath, variablesIn } from './equivalence';
 import { over } from './exact';
@@ -93,6 +95,7 @@ export function doubted(check: StepCheck, text: string, again: (t: string) => St
   const bits = own.split(/[,;]\s+|\s(?:και|and)\s/u).filter((t) => /⇒|⇔|=>|->/.test(t));
   if (bits.length > 1 && !late() && bits.some((t) => again(t).first !== null)) return check;
   if (SUMS.test(said) && /lim/.test(own)) return check;
+  if (complete(flat(rows[0] ?? ''), own)) return { ...rest, lines: [...check.lines.slice(0, i), { line: at, text: own.trim(), status: 'ok' }, ...rest.lines.filter((l) => l.line >= at).map((l) => ({ ...l, line: l.line + 1 }))] };
   const say = alone
     ? lang === 'el' ? 'Δεν βλέπω πώς προκύπτει αυτή η γραμμή, όμως όσα ακολουθούν στέκουν και χωρίς αυτήν. Ξαναδείτε την.' : 'I cannot see how this line follows, yet what comes after it holds without it. Look at it again.'
     : lang === 'el' ? 'Κάτι εδώ δεν μου ταιριάζει με τα προηγούμενα, αλλά η γραμμή λέει πολλά μαζί και μπορεί να τη διάβασα λάθος. Ξαναδείτε την ή γράψτε τα χωριστά.' : 'Something here does not fit what came before, but the line says several things at once and I may have misread it. Look at it again, or write them apart.';

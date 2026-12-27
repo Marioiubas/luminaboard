@@ -567,6 +567,8 @@ export function checkWhole(rows: Row[], tools: Tools): StepCheck | null {
         const v = attempt(() => { const [l, m, x, y] = [...line!, pair[1], pair[2]].map((q) => parseMath(q)); return near(at(l, { x: numberOf(x, 0), y: numberOf(y, 0) }), at(m, { x: numberOf(x, 0), y: numberOf(y, 0) })); });
         if (v !== null) { put_(r, v ? fine() : wrong('Αυτές οι τιμές δεν επαληθεύουν την εξίσωση.', 'These values do not satisfy the equation.')); done = true; continue; }
       }
+      // «β) …»: another question, and nothing of the first one's sum goes on here.
+      if (/^\s*[β-ω]\s*[).]\s/u.test(r.text)) chain = null;
       if (r.note && !(turn as unknown)) { if (/^\s*(?:[α-ω]|i{1,3}|\d)\s*[).]\s.*=|=[^=]*(?:∫|\\int)/u.test(r.text)) chain = null; put_(r, { status: 'note' }); continue; }
       // «για y = 0, 3x + 2 = 0», «x = 1: y = −2»: what is set here says nothing about the values found before.
       const set = /^\s*(?:(?:για|αν|όταν|for|if|when)\s+[xyt]\s*=\s*[^=,:;]+?\s*(?:,|:|είναι|τότε|έχουμε)|[xyt]\s*=\s*[^=,:;]+?\s*:)\s*(?=.*=)/iu.exec(r.text);

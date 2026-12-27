@@ -91,12 +91,15 @@ export function settled(check: StepCheck, text: string, { read, tidy, lang }: To
   const positive = (l: StepLine): boolean => {
     const m = /(?:^|[\s,;(])(\|[^|]+\||\(\p{Lu}{2}\)|\\?\p{L}+(?:_?\{?\d\}?|[₀-₉])?)\s*=\s*(?:[^=⇔]+=\s*)?([^=]+?)[\s.;]*$/u.exec(tidy(l.text)), all = raw.join('\n'), task = raw[0] ?? '';
     if (/θετικ|positive/iu.test(all) || /δεκτ|απορρ/iu.test(raw[l.line - 1] ?? '')) return true;
+    if (/^\s*s(?:_?\{?\p{L}\}?)?\s*[=≈]/u.test(l.text) && /διακ[ύυ]μανσ|απ[όο]κλισ|μεταβολ[ήη]ς|x̄|μεταβλητ|variance|deviation/iu.test(all)) return true;
     if (!m) return false;
     const name = m[1].replace(/^\\/, ''), v = parse(m[2].replace(/\s+(?:m|s|cm|μ|m\/s|sec)$/u, ''));
-    if (/^\||^\(/.test(name)) return true;
+    // A length: |α|, (ΑΒ), ΑΒ.
+    if (/^\||^\(|^\p{Lu}{2}$/u.test(name)) return true;
     if (new RegExp(String.raw`${P}${name.replace(/[{}]/g, '')}\s*(?:>|≥|>=)\s*0`, 'u').test(all)) return true;
     if (/^(?:ρ|R|r|d|rho)$/.test(name) || /^t(?:_?\{?\d\}?|[₀-₉])?$/.test(name) && /χρ[όο]ν|στιγμ|m\/s|δευτερ|time|second/iu.test(all)) return true;
     if (/^(?:α|β|γ|a|b|c|alpha|beta|gamma|p)$/.test(name) && CONIC.test(all)) return true;
+    if (name === 'σ' && /διακ[ύυ]μανσ|απ[όο]κλισ|μεταβολ[ήη]ς|variance|deviation/iu.test(all)) return true;
     if (LENGTHS.test(task) && !/^(?:λ|κ|μ|m|k)$/.test(name)) return true;
     // One root only, and it is this one: nothing was left out.
     const x = v && !variablesIn(v).size ? attempt(() => whereOf([{ sides: [name, m[2]], rels: ['='] }], name))?.edges[0] : undefined;
@@ -126,6 +129,8 @@ export function settled(check: StepCheck, text: string, { read, tidy, lang }: To
     if (ENDS.test(say) && /[άα]ρρητ|irrational/iu.test(raw[0] ?? '') && /[άα]τοπ|contradiction/iu.test(text)) return { line: l.line, text: l.text, status: 'ok' };
     // 4y = 4(x + 2) is a line, and no force that turned.
     if (TURNED.test(say) && /ευθε[ίι]|εφαπτομ|παραβολ|κ[ύυ]κλ|[έε]λλειψ|υπερβολ/iu.test(raw[0] ?? '') && /x/.test(l.text) && /y/.test(l.text)) return { line: l.line, text: l.text, status: 'unsure', say: unsure };
+    // |6 − 8 − 8|/5 = 10/5: the size of a number, and nothing turned.
+    if (TURNED.test(say) && !/\p{L}/u.test(l.text) && [raw[l.line - 1], raw[l.line - 2]].some((t) => /\|[-−+\d.,\s·*()]+\|/.test(t ?? ''))) return { line: l.line, text: l.text, status: 'ok' };
     if (ENDS.test(say) && attempt(() => extraGone(l, i)) || POSITIVE.test(say) && attempt(() => positive(l))) return { line: l.line, text: l.text, status: 'ok' };
     // α·β is a number that depends on the angle: the letters say nothing about what stands in front of them.
     if (FRONT.test(say) && (VECTORS.test(text) || /γων[ίι]α\s*(?:των\s*)?\(?\s*\\?\p{L}+\s*,/iu.test(text))) return { line: l.line, text: l.text, status: 'unsure', say: unsure };

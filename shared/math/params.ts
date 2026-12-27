@@ -1,3 +1,4 @@
+import { bare } from './lines';
 import { parseMath, variablesIn, type Node } from './equivalence';
 import { beside, functionsIn, goes, near, NUM, numOf, plainWords, show, turns, type Fn } from './facts';
 import { fill } from './numbers';
@@ -1006,7 +1007,8 @@ export function parameters(c: StepCheck, text: string, lang: Lang, first_: StepC
         const p = use.extra ?? use.lost;
         // A later line that could not be read may hold the answer.
         const unread = !end && rows.some((r) => r.i > fin.i && r.segs.some((y) => y.broken && y.text.includes(names[0])));
-        if (p && !unread && !(use.lost && !use.extra && met(use.lost)) && !(goal.points && !goal.points.length && !use.extra)) {
+        // «για λ = ±2 οι ρίζες είναι μόνο δύο»: why the ends stay out, and not the answer.
+        if (p && !unread && !/στα ακρα|δεν τ[αο] (?:παιρν|κρατ|δεχ)|^\s*\(\s*για\s/.test(bare(fin.w)) && !(use.lost && !use.extra && met(use.lost)) && !(goal.points && !goal.points.length && !use.extra)) {
           const why = goal.why?.(p, !use.extra);
           // Nothing in common, and no mistake found above: the question may be another one than what was read here.
           const sure = use.both > 0 || eq && /εξισωσ|equation/.test(w) && !world.fns.size && second(eq) || goal.points && /[fghPQ]\s*\(\s*x\s*\)\s*=/.test(stated);

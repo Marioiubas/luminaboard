@@ -1138,6 +1138,12 @@ function checkRows(rows: Array<{ line: number; text: string; shown?: string }>, 
       const x = said(r.text);
       const sides = x.k === 'expr' ? x.sides : x.k === 'claims' && x.any.length === 1 && x.any[0].rels.every((q) => q === '=') ? x.any[0].sides : null;
       if (!sides) { put(r, 'note'); continue; }
+      // √Δ = 11, x = (7 ± 11)/6 on the way to 3x² − 7x − 6 = 3(x − 3)(x + 2/3): the roots, not the expression again.
+      if (x.k === 'claims' && sides.length > 1 && (/^(?:√|sqrt)\s*\(?\s*[ΔD]\s*\)?$/u.test(sides[0]) || /^[xyωt]$/u.test(sides[0]) && /[²2]/.test(base) && !letters(sides.slice(1).join(' ')).length)) {
+        const [head, ...vs] = sides, off = vs.find((v, i) => i > 0 && !/±/.test(v + vs[i - 1]) && compareMath(vs[i - 1], v).verdict === 'different');
+        if (off) put(r, 'wrong', { say: L(`Οι πράξεις δεν συμφωνούν: το $${head}$ δεν βγαίνει $${off}$.`, `The sums do not agree: $${head}$ does not come out as $${off}$.`) }); else put(r, 'note');
+        continue;
+      }
       // β = lim (f(x) − x) = …: a quantity with a name of its own, not the line above.
       if (x.k === 'claims' && /^(?:\p{L}{1,2}[²2]?|\p{L}_?\{?\p{L}\}?)$/u.test(sides[0]) && !called_.has(sides[0]) && !letters(base).includes(sides[0].replace(/[²2]$/, '')) && sides.length > 1) {
         called_.add(sides[0]);
