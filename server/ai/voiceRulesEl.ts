@@ -127,6 +127,29 @@ export function simulationOf(folded: string, asSaid: string): VoiceAction | null
 const ASKS_FOR_CONTENT_EL =
   /^(?:(?:μου|μασ|τουσ)\s|(?:(?:τον|το|την|τη|τα|τισ|τουσ|ενα|εναν|μια|μερικα|μερικεσ|καποια|καποιεσ|δυο|τρια|τρεισ|τεσσερα|τεσσερισ|πεντε|\d+)\s+)?(?:\S+(?:α|εσ|η|ο|ουσ)\s+)?(?:ορισμ\S*|παραδειγμα\S*|λιστα|βηματα|ημερομηνια|ιδιοτητεσ|χαρακτηριστικα|διαφορεσ|ομοιοτητεσ|μοναδα|μοναδεσ|πλεονεκτηματα|μειονεκτηματα|στοχουσ|περιληψη|συνοψη|αποδειξη|ερωτησεισ|ασκηση|ασκησεισ|προτασ\S*|εξηγηση|συμπερασμα|συμπερασματα|εφαρμογεσ|λυση|απαντηση)(?![\p{L}]))/u;
 
+/** «τρία ολοκληρώματα», «μερικά δύσκολα όρια», «τους τρεις νόμους του …»: so many of a kind of thing, for Lumina to think of. */
+const SO_MANY_EL =
+  /^(?:τον|την?|το|τουσ|τισ|τα|εναν?|μια|δυο|τρ(?:ια|εισ)|τεσσερ(?:α|ισ)|πεντε|εξι|ε[φπ]τα|ο[χκ]τω|εννεα|εννια|δεκα|\d+|μερικ(?:α|εσ|ουσ)|καποι(?:α|εσ|ουσ|ο|ον)|λιγ(?:α|εσ|ουσ)|αλλ(?:α|εσ|ουσ|ο|η|ον))\s+(?:\S+\s+){0,2}?(?:προβλημα(?:τα)?|θεμα(?:τα)?|ολοκληρωμα(?:τα)?|ορι[οα]|παραγωγ(?:ο|ουσ)|εξισωσ(?:η|εισ)|ανισωσ(?:η|εισ)|συναρτησ(?:η|εισ)|πραξεισ|κλασμα(?:τα)?|νομο(?:υσ)?|αρχεσ|αξιωμα(?:τα)?|θεωρημα(?:τα)?|κανον(?:α|εσ)|αντιδρασ(?:η|εισ)|ενωσεισ|στοιχεια|ρημα(?:τα)?|λεξεισ|φρασεισ|ερωτησ(?:η|εισ)|λογουσ|αιτι(?:α|εσ)|συνεπειεσ|τροπουσ|ειδη|σταδια|φασεισ|ιδεεσ|συμβουλεσ)(?![\p{L}])(?!\s*:|\s+(?:ειναι|εχει|εχουν|ηταν|πρεπει|μπορει|μπορουν|θα|δεν)(?![\p{L}]))/u;
+/**
+ * «έναν διάλογο ανάμεσα σε δύο φίλους», «τη σημασία της εντροπίας», «τα κύρια σημεία του κειμένου»: a
+ * thing named and nothing said about it. «Ο νόμος του Ohm» is a heading and stays as it is.
+ */
+const A_THING_EL = /^(?:(?:εναν?|μια|μερικ(?:α|εσ|ουσ)|λιγ(?:α|εσ|ουσ)|τον|την?|τουσ|τισ)\s+\S|(?:το|τα)\s+(?:\S+\s+){1,3}(?:του|τησ|των|για|αναμεσα|μεταξυ)\s)/u;
+/** «το όριο είναι άπειρο», «ένα σώμα κινείται ευθύγραμμα»: a sentence, dictated. */
+const A_SENTENCE_EL = /(?:^|\s)(?:ειναι|ηταν|εχ(?:ει|ουν|ουμε)|πρεπει|μπορ(?:ει|ουν|ουμε)|θα|δεν|μην?|ισουται|σημαινει|\S{3,}(?:εται|ονται|αται|ειται|ουνται|ωνται))(?![\p{L}])/u;
+/** What they are for, or that the answers stay out: said about something Lumina makes. */
+const TO_WORK_ON_EL =
+  /(?:^|\s)(?:(?:για|ωσ|σαν)\s+(?:εξασκηση|ασκηση|ασκησεισ|το σπιτι)|χωρισ\s+(?:(?:τισ|τη|την)\s+)?(?:απαντησ|λυσ)(?:η|εισ)|να\s+(?:τ(?:ο|α|ισ|ην?|ον|ουσ)\s+)?(?:λυσουν|υπολογισουν|βρουν|λυσουμε))(?![\p{L}])/u;
+const MORE_OF_IT_EL = /^(?:αλλ(?:ο|η|ον) (?:ενα|μια|εναν|τοσ|τετοι)|ακομα? (?:ενα|μια|εναν|δυο|τρια)|κατι (?:για|σχετικ|σαν|παρομοιο)|το ιδιο|τα ιδια)/u;
+/** «ασκήσεις 3 και 4 σελίδα 45»: homework, copied as it is said. */
+const HOMEWORK_EL = /^(?:ασκησ(?:η|εισ)|ερωτησ(?:η|εισ)|προβλημα(?:τα)?)\s+\d|(?:^|\s)σελιδ(?:α|εσ)\s+\d/u;
+const wantsContentEl = (body: string) => !HOMEWORK_EL.test(body) && [ASKS_FOR_CONTENT_EL, SO_MANY_EL, TO_WORK_ON_EL, MORE_OF_IT_EL].some((r) => r.test(body));
+/** Probably a request, but «ένα σώμα πέφτει από ψηλά» is not: the AI decides, and without it the words are copied. */
+export const maybeWantsContentEl = (said: string) => {
+  const body = foldGreek(said);
+  return !HOMEWORK_EL.test(body) && A_THING_EL.test(body) && !A_SENTENCE_EL.test(body);
+};
+
 export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   const t = normalizeGreekCommand(raw);
   const said = matchGreek(t, raw);
@@ -273,7 +296,7 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
   const maths = folded.match(
     /^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|δειξε)(?:\s+(?:μου|μασ|τουσ))?(?:\s+(?:στον|στο) πινακα)?\s+(?=(?:το |την |τη |τον |ενα )?(?:ολοκληρωμα|οριο|παραγωγο|αθροισμα|κλασμα|λογαριθμο|τετραγωνικη ριζα)(?![\p{L}]))/u
   );
-  if (maths) return { kind: 'write_formula', text: raw.slice(maths[0].length).trim().replace(/[.;!]+$/, '').slice(0, 200) };
+  if (maths && !TO_WORK_ON_EL.test(folded)) return { kind: 'write_formula', text: raw.slice(maths[0].length).trim().replace(/[.;!]+$/, '').slice(0, 200) };
 
   // «Κάνε μελέτη της χι επί λογάριθμο χι», «λύσε την ανίσωση …»: when the formula can be read for certain.
   const study = studyRule(raw);
@@ -307,7 +330,7 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
   if (write) {
     const body = folded.slice(write[0].length).trim();
     if (/^(?:ασ ?το|ασε(?: το)?|ακυρο|τιποτα|δεν πειραζει|ξεχνα το)(?![\p{L}])/u.test(body)) return { kind: 'cancel' };
-    if (ASKS_FOR_CONTENT_EL.test(body)) return null;
+    if (wantsContentEl(body)) return null;
     const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^(?:(?:ε{2,}|εμ+|μμ+|ε)[\s,.…]+)+/i, '').replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
     if (text && !/^(στον|στο) πίνακα$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }

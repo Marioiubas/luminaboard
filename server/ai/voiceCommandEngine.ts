@@ -10,7 +10,7 @@ import { labRule } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { foldGreek, hasGreek, matchGreekVoiceRule, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
+import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
@@ -114,6 +114,22 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
 /** "write a definition of inertia", "write the date": Lumina has to come up with it, not copy the request. */
 const ASKS_FOR_CONTENT_EN =
   /^(?:(?:me|us|them)\s|(?:(?:the|a|an|some|two|three|four|five|\d+)\s+)?(?:\w+\s+)?(?:definitions?|examples?|list|steps|date|properties|differences|similarities|units?|pros|cons|advantages|disadvantages|summary|proof|questions?|exercises?|sentences?|explanation|conclusions?|applications?)\b)/i;
+
+/** "three integrals", "a few hard limits", "the first three laws of …": so many of a kind of thing, for Lumina to think of. */
+const SO_MANY_EN =
+  /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
+/** "a poem about the sea", "some notes on enzymes", "the meaning of entropy": a thing named and nothing said about it. */
+const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s)/i;
+/** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
+const A_SENTENCE_EN = /\b(?:is|are|was|were|has|have|had|can|can[’']?t|must|will|won[’']?t|does|do|don[’']?t|goes|means|equals|starts?|ends?)\b/i;
+/** What they are for, or that the answers stay out: said about something Lumina makes. */
+const TO_WORK_ON_EN = /\b(?:for (?:practice|exercise|homework)|as (?:an )?exercises?|for (?:them|us|the (?:class|students|kids|children)) to|without (?:the |any |their )?(?:answers?|solutions?|results?))\b/i;
+const MORE_OF_IT_EN = /^(?:another|one more|something (?:about|on|for|like|similar)|the same\b)/i;
+/** "exercises 3 and 4 page 45": homework, copied as it is said. */
+const HOMEWORK_EN = /^(?:homework\b|(?:exercises?|questions?|problems?)\s+\d)|\bpages?\s+\d/i;
+const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && [ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
+/** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
+const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : !HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body));
 
 function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
@@ -244,7 +260,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
 
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
     || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
-  if (write && ASKS_FOR_CONTENT_EN.test(write[1].trim())) return null;
+  if (write && wantsContentEn(write[1].trim())) return null;
   if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {
     const text = capitalize(write[1].trim().replace(/^(?:(?:um+|uh+|er+)[\s,.…]+)+/i, '').replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
@@ -327,14 +343,15 @@ const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|�
 
 /**
  * A rule matched, but the sentence says more than the rule can do: a "write" with a colour, size
- * or place, or "draw a circle" (one plain shape, not a geometry diagram).
+ * or place, or "draw a circle" (one plain shape, not a geometry diagram). `said`: what the rule would write.
  */
-export function ruleNeedsPlanner(text: string, kind: string): boolean {
+export function ruleNeedsPlanner(text: string, kind: string, said?: string): boolean {
   // The rules can only copy the words, in the language they were said.
   if (/^(?:write_on_board|add_sticky|new_slide|rename_slide)$/.test(kind) && asksForTranslation(text)) return true;
   if (/^(?:write_on_board|write_formula|draw_diagram|new_slide|make_quiz)$/.test(kind) && (AND_MORE.test(text) || CHANGED_MIND.test(text))) return true;
   // «γράψε χείσων ύψεων μηδέν…»: a formula heard wrong. Copied as it stands it would be nonsense on the board.
   if (kind === 'write_on_board' && soundsLikeFormula(text) && !isSpokenEquation(text)) return true;
+  if (kind === 'write_on_board' && maybeWantsContent(said ?? '')) return true;
   if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
   return false;
@@ -695,7 +712,7 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const plotted = needsPlanner(text) ? null : plotRule(text, room, pointed);
   if (plotted) return { action: plotted };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
-  if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
+  if (ruled && ruleNeedsPlanner(text, ruled.kind, ruled.text)) return { action: null, backup: ruled };
   return { action: ruled };
 }
 

@@ -77,13 +77,14 @@ test('a formula heard wrong goes to the AI, not on the board as nonsense', () =>
     'γράψε χείσων ύψεων μηδέταυση είναι ένα δεύτερο αδατάυ τετράγωνο',
     'γράψε βαπτωμένη χί σου νημή των οχή ίσουν ένα',
     'γράψε λογάριθμος του ατου επί βητέσου λογάριθμος ατου',
-    'γράψε τη χημική εξίσωση της φωτοσύνθεσης',
     'γράψε με πλέον τύπο της ελαστικότητας ζήτησης',
   ]) {
     const { action, backup } = heardAction(heard, [], benchRoom());
     assert.equal(action, null, heard);
     assert.equal(backup?.kind, 'write_on_board', heard);
   }
+  // A request is not nonsense, but there is nothing to copy without the AI.
+  assert.deepEqual({ ...heardAction('γράψε τη χημική εξίσωση της φωτοσύνθεσης', [], benchRoom()), text: '' }, { action: null, text: '' });
   // Plain words are still written at once.
   for (const heard of ['γράψε αύριο διαγώνισμα στα κεφάλαια δύο και τρία', 'γράψε οι ειρηνευτικές συμφωνίες', 'γράψε η παρουσίαση είναι την Τρίτη'])
     assert.equal(heardAction(heard, [], benchRoom()).action?.kind, 'write_on_board', heard);
