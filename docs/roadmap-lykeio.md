@@ -334,6 +334,8 @@ chance could have done it. How it works and how much a class of 6 to 28 can show
 
 **49, fourteenth part (built).** The step checker holds what a solution says in words, and its final answer, against the exercise: domains, sets of solutions, how many roots, probabilities, triangles, samples, greatest and least. On the last two sets it had not seen it caught 85 of 110 mistakes on their line (before: 73) and called 6 of 240 right solutions wrong (before: 7): measurements in [tutor.md](tutor.md).
 
+**49, fifteenth part (built).** The step checker knows the laws of physics and chemistry and what the numbers of a usual exercise fix. It looks once more at lines it had left unjudged, and no longer tells a finished solution that it is unfinished. On the last set it had not seen it caught 33 of 50 mistakes on their line (before: 20), in physics and chemistry 17 of 32 (before: 4), and called 5 of 100 right solutions wrong (before: 5): measurements in [tutor.md](tutor.md).
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

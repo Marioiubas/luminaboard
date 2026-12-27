@@ -1,11 +1,14 @@
 import { typed } from './typed';
 import { angles, sober } from './evidence';
+import { again } from './again';
+import { confirm } from './confirm';
 import { convert } from './convert';
 import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
 import { fair } from './fair';
 import { doubted, hurried } from './doubt';
+import { exercise, quantities } from './measured';
 import { quotedRules } from './rules';
 import { hand } from './hand';
 import { answers } from './overlooked';
@@ -463,11 +466,17 @@ const keyed = (t: string): string => {
 };
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   if (deep) return marked(text, lang);
-  const before = stopped(), out = doubted(marked(text, lang), text, (t) => marked(t, lang), lang);
+  const before = stopped(), first_ = doubted(marked(text, lang), text, (t) => marked(t, lang), lang), told = within(() => again(first_, text, (t) => marked(t, lang))) ?? first_;
+  const sober_ = within(() => quantities(told, text)) ?? told;
+  const out = within(() => confirm(sober_, text, { tidy, lang, read: () => null })) ?? sober_;
   return stopped() > before ? hurried(out, lang) : out;
 }
 function marked(text: string, lang: Lang): StepCheck {
-  const usual = deep ? text : hand(text);
+  // «= 0,5 (50%)»: the same number, said twice.
+  // log_{1/2} is −log₂.
+  // «x = −1, 0, 1» is three values.
+  const several = (s: string) => s.replace(/(?<![\p{L}\d^)²³]|[·*+\-−/^]\s*)([xyt]) = (-?\d+(?:\/\d+)?)((?:, -?\d+(?:\/\d+)?)+)(?=\s*$)/gmu, (_m, x: string, a: string, b: string) => [a, ...b.split(', ').slice(1)].map((v) => `${x} = ${v}`).join(' ή '));
+  const usual = deep ? text : several(hand(text)).replace(/log\s*_\s*(?:\{\s*1\s*\/\s*(\d+)\s*\}|\(\s*1\s*\/\s*(\d+)\s*\))\s*(?=[(\d])/g, (_m, a?: string, b?: string) => `(-1)*log_${a ?? b}`).replace(/(=[^=()\n]*\d)\s*\(\s*(?:ή\s+|δηλ(?:αδή|\.)\s+)?\d+(?:[.,]\d+)?\s*%\s*\)/gu, '$1');
   if (usual === text) return apart(() => checkTypedOut(text, lang));
   const own = text.trim().split('\n'), read = usual.trim().split('\n'), out = apart(() => checkTypedOut(usual, lang));
   // Shown as it was written, where one line is one step.
@@ -504,7 +513,7 @@ function checkRead(text: string, lang: Lang): StepCheck {
   if (deep) return moved;
   const last = within(() => convert(moved, text.trim(), lang)) ?? moved;
   const just = within(() => fair(last, text.trim(), tools)) ?? last;
-  const plain = within(() => plainSlips(just, text.trim(), tools)) ?? just;
+  const slips = within(() => plainSlips(just, text.trim(), tools)) ?? just, plain = within(() => exercise(slips, text.trim())) ?? slips;
   const quoted = within(() => quotedRules(plain, text.trim(), tools)) ?? plain;
   const told = within(() => settled(quoted, text.trim(), tools)) ?? quoted;
   return within(() => answers(told, text.trim(), tools)) ?? told;

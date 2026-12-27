@@ -4614,6 +4614,7 @@ export const el: Record<string, string> = {
   "No mistake found, but some lines could not be checked.": "Δεν βρέθηκε λάθος, αλλά μερικές γραμμές δεν μπόρεσαν να ελεγχθούν.",
   "This line is right.": "Αυτή η γραμμή είναι σωστή.",
   "Every step follows from the one before.": "Κάθε βήμα προκύπτει από το προηγούμενο.",
+  "What you wrote is right.": "Όσα γράψατε είναι σωστά.",
   "Right so far. It is not finished yet.": "Σωστά ως εδώ. Δεν τελείωσε ακόμη.",
   "The exercise on the first line, then one step on each line": "Η άσκηση στην πρώτη γραμμή, μετά ένα βήμα σε κάθε γραμμή",
   "The check did not finish. Try with fewer lines.": "Ο έλεγχος δεν ολοκληρώθηκε. Δοκιμάστε με λιγότερες γραμμές.",

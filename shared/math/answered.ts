@@ -4,6 +4,7 @@ import { clauses, close, numberIn, parse, type Say } from './lines';
 import { asked, denied, formulaOf, setIn } from './stated';
 import { between, half, kinds } from './extremes';
 import { crossed, height, scaled, similar, sums } from './fixed';
+import { WORTH } from './worth';
 import { at, attempt } from './truth';
 
 /**
@@ -39,7 +40,8 @@ function roots(p: Page): void {
   const bad = vs.find((v) => !near(v));
   if (bad !== undefined) {
     if (lines.some((z) => z.i > l.i && /(?<!\p{L})αρα(?!\p{L})|λυσ/u.test(z.b))) return;
-    if (gap(bad) > 0.02) put(l.i, [`Το $x=${show(bad)}$ δεν επαληθεύει την αρχική εξίσωση. Αν έγινε αντικατάσταση με άλλο γράμμα, οι τιμές που βρέθηκαν είναι **εκείνου** του γράμματος.`, `$x=${show(bad)}$ does not satisfy the original equation. After a substitution, the values found belong to the **new** letter.`]);
+    // «x² − 3x = 10» and «2^x = 2³» are equations still, not a value of x.
+    if (gap(bad) > 0.02 && /(?<![\p{L}\d^)²³]|[·*+\-−/^]\s*)x(?:_?\d|[₁₂₃])?\s*=/u.test(l.t)) put(l.i, [`Το $x=${show(bad)}$ δεν επαληθεύει την αρχική εξίσωση. Αν έγινε αντικατάσταση με άλλο γράμμα, οι τιμές που βρέθηκαν είναι **εκείνου** του γράμματος.`, `$x=${show(bad)}$ does not satisfy the original equation. After a substitution, the values found belong to the **new** letter.`]);
     return;
   }
   const lost = is.find((r) => !vs.some((v) => Math.abs(r - v) < 0.006 * Math.max(1, Math.abs(r))));
@@ -99,6 +101,8 @@ function quantities({ q, b0, lines, put }: Page): void {
       const n = numberIn(h[1]), u = h[2], g = own.filter((z) => close(z.n, n, 1e-9) && kind(z.u) === kind(u));
       if (n && g.length && !g.some((z) => same(z.u, u)) && !own.some((z) => z !== g[0] && same(z.u, u) && close(z.n, n, 1e-9)) && !/=/.test(flat(l.t).slice(0, h.index).split(/[,;]\s|\s(?:και|αρα|άρα)\s/u).pop() ?? '') && !/^\s*[=≈*·/]/.test(flat(l.t).slice(h.index + h[0].length))) put(l.i, [`Η άσκηση δίνει $${h[1]}\\text{ ${g[0].u}}$ και όχι $\\text{${u}}$: θέλει μετατροπή, δεν αλλάζει μόνο η μονάδα.`, `The exercise gives $${h[1]}\\text{ ${g[0].u}}$, not $\\text{${u}}$: it must be converted, not only renamed.`]);
     }
+    // «1η: 6/10» and «2η: 6/10».
+    if (row) { const one = (z: string) => /^\s*(?:(?:στη[νς]?|την|η)\s+)?([12])\s*η(?!\p{L})[^\d]*(\d+)\s*\/\s*(\d+)\s*[.;]?\s*$/iu.exec(z), now = one(l.t), was = now?.[1] === '2' ? lines.slice(1, l.i).map((z) => one(z.t)).find((z) => z?.[1] === '1') : null; if (now && was && now[3] === was[3] && now[3] !== '1') put(l.i, ['**Χωρίς** επανάθεση, μετά την πρώτη επιλογή μένει ένα λιγότερο και στο σύνολο.', '**Without** replacement there is one fewer in the whole after the first draw.']); }
     if (row && counts.length > 1) {
       const m = /(?<![\d.,/*^])(\d+)\s*[*·]\s*(\d+)(?!\s*[\d.,/*^!])/u.exec(l.t) ?? /(?<![\d.,])(\d+)\/\d+\s*[*·]\s*(\d+)\/\d+/u.exec(l.t);
       if (m && m[1] === m[2] && counts.filter((c) => c === Number(m[1])).length === 1 && Number(m[1]) > 1) put(l.i, [`**Χωρίς** επανάθεση, μετά την πρώτη επιλογή μένει ένα λιγότερο: $${m[1]}\\cdot ${Number(m[1]) - 1}$ και όχι $${m[1]}\\cdot ${m[1]}$.`, `**Without** replacement, one fewer is left after the first draw: $${m[1]}\\cdot ${Number(m[1]) - 1}$, not $${m[1]}\\cdot ${m[1]}$.`]);
@@ -151,6 +155,6 @@ function domain({ q, b0, lines, put }: Page): void {
 }
 
 export function answered(p: Page): void {
-  for (const f of [roots, inside, letters, quantities, told, powers, domain, between, kinds, half, sums, similar, crossed, scaled, height]) attempt(() => f(p));
+  for (const f of [roots, inside, letters, quantities, told, powers, domain, between, kinds, half, sums, similar, crossed, scaled, height, ...WORTH]) attempt(() => f(p));
   
 }

@@ -9,7 +9,7 @@ import { areaOf, at, attempt, below, differ, limitOf, scan, whereOf, type Rel, t
  */
 export const only = (n: Node | null | undefined, v = 'x'): n is Node => Boolean(n) && [...variablesIn(n!)].join() === v;
 export const plain = (n: Node | null | undefined): n is Node => Boolean(n) && !variablesIn(n!).size;
-export const denied = (b: string) => /(?<!\p{L})(?:δεν|οχι|αν|εστω|υποθετ\p{L}*|υποθεσ\p{L}*|λαθος|ψευδ\p{L}*|ατοπο|αδυνατ\p{L}*|ουτε|λεγανε|θα\s+επρεπε)(?!\p{L})/u.test(b.replace(/αν\s+και\s+μονο\s+αν/g, ''));
+export const denied = (b: string) => /(?<!\p{L})(?:δεν|οχι|αν(?!\s*=)|εστω|υποθετ\p{L}*|υποθεσ\p{L}*|λαθος|ψευδ\p{L}*|ατοπο|αδυνατ\p{L}*|ουτε|λεγανε|θα\s+επρεπε)(?!\p{L})/u.test(b.replace(/αν\s+και\s+μονο\s+αν/g, ''));
 const SPREAD = [0.31, 0.77, 1.23, 1.9, 2.6, 3.7, 5.2, 8.3, -0.4, -1.3, -2.2, -3.9, -7.1];
 const slope = (f: (x: number) => number, x: number) => (f(x + 1e-5) - f(x - 1e-5)) / 2e-5;
 const END = String.raw`(?=\s*(?:$|[.,;]\s|[.;]$|\s(?:και|με|να|στο|για|οπου|όπου|αν|όταν|οταν|ειναι|είναι|τεμνει|τέμνει|and|x\s*[<>≥≤∈≠])(?!\p{L})))`;
@@ -54,7 +54,7 @@ function solved(p: Page): void {
   const a = asked(p);
   if (!a) return;
   const { lines, put } = p, l = [...lines.slice(1)].reverse().find((z) => /[∈=<>≤≥]|[([].*[,;].*[\])]/.test(z.t));
-  if (!l || !/(?<!\p{L})(?:αρα|λυσ\p{L}*|τελικα|επομενως|συνεπως|οποτε|δηλαδη|ωστε|τοτε|συνολο|αληθευει|ισχυει)(?!\p{L})|∈/u.test(l.b) || /ανηκει|περιορισμ|πρεπει|απορρ|δεκτ|εξαιρ|κοιν|συναληθ|εκτος/.test(l.b)) return;
+  if (!l || !/(?<!\p{L})(?:αρα|λυσ\p{L}*|τελικα|επομενως|συνεπως|οποτε|δηλαδη|ωστε|τοτε|συνολο|αληθευει|ισχυει)(?!\p{L})|∈/u.test(l.b) || /ανηκει|περιορισμ|πρεπει|απορρ|δεκτ|εξαιρ|κοιν|συναληθ|εκτος|προσημ|παραγοντ|γινομεν|μηδενιζ/.test(l.b)) return;
   // «1 ≤ x ≤ 5 και x ≠ 1, άρα x ∈ (1, 5]»: what comes last is the answer.
   const end = l.t.split(/(?<!\p{L})(?:άρα|αρα|δηλαδή|δηλαδη|οπότε|οποτε|επομένως|επομενως)(?!\p{L})|⇔/u).filter((z) => /[∈=<>≤≥]|[([].*[,;].*[\])]/.test(z)).pop() ?? l.t;
   if (/≠|!=/.test(end)) return;

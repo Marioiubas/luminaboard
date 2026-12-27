@@ -81,7 +81,7 @@ function parts({ q, b0, lines, put }: Page): void {
 function converse({ lines, fx, put }: Page): void {
   if (!fx) return;
   for (const l of lines.slice(1)) {
-    if (!/bolzano|μπολζανο|f\s*\([^()]*\)\s*[·*]?\s*f\s*\([^()]*\)\s*>\s*0/.test(l.b) || !/δεν\s+(?:μηδενιζεται|εχει\s+(?:καμια\s+)?ριζα|υπαρχει\s+(?:καμια\s+)?ριζα)/.test(l.b)) continue;
+    if (!/bolzano|μπολζανο|f\s*\([^()]*\)\s*[·*]?\s*f\s*\([^()]*\)\s*(?:=[\s\d.,*·()-]+)?>\s*0/.test(l.b) || !/δεν\s+(?:μηδενιζεται|εχει\s+(?:καμια\s+)?ριζα|υπαρχει\s+(?:καμια\s+)?ριζα)/.test(l.b)) continue;
     const m = new RegExp(String.raw`[(\[]\s*(${NUM})\s*[,;]\s*(${NUM})\s*[)\]]`).exec(l.t), [a, b] = m ? [numberIn(m[1]), numberIn(m[2])] : [NaN, NaN];
     if (!(a < b)) continue;
     const v = Array.from({ length: 199 }, (_x, k) => at(fx, { x: a + (b - a) * (k + 1) / 200 }));

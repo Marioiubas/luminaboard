@@ -1,5 +1,6 @@
 import type { StepGradeItem, StepGradeResult } from '../../shared/types';
 import { checkSteps, type StepCheck, type StepLine } from '../../shared/math/steps';
+import { unfinished } from '../../shared/math/evidence';
 
 type Lang = 'el' | 'en';
 const RANK: Record<StepLine['status'], number> = { wrong: 5, care: 4, unsure: 3, follows: 2, ok: 2, start: 1, note: 0 };
@@ -60,7 +61,7 @@ export function gradeSteps(read: ReadSolution, lang: Lang): StepGradeResult {
   const has = (v: StepGradeItem['verdict']) => steps.some((s) => s.verdict === v);
   const verdict = wrong ? 'wrong' : has('unknown') ? 'unknown' : has('likely') ? 'likely' : has('proven') ? 'proven' : 'unknown';
   // Without AI only the algebra can tell that the end was reached.
-  const finished = steps.length > 0 && read.finished !== false && (read.finished === undefined ? check.end === 'done' : check.end !== 'going');
+  const finished = steps.length > 0 && read.finished !== false && (read.finished === undefined ? check.end === 'done' : !unfinished(check));
   return {
     summary: !steps.length ? L('Γράψτε τη λύση με μία εξίσωση σε κάθε γραμμή, για να ελεγχθεί.', 'Write the solution with one equation on each line, so that it can be checked.')
       : wrong ? L(`Το πρώτο λάθος είναι στο βήμα ${wrong.stepNumber}.`, `The first mistake is at step ${wrong.stepNumber}.`)
@@ -68,6 +69,7 @@ export function gradeSteps(read: ReadSolution, lang: Lang): StepGradeResult {
           : verdict === 'unknown' ? L('Δεν βρέθηκε λάθος, αλλά δεν ελέγχθηκαν όλες οι γραμμές.', 'No mistake was found, but not every line was checked.')
             : verdict === 'likely' ? L('Η Lumina δεν βρήκε λάθος. Δεν έχει όμως αποδειχθεί ότι όλα τα βήματα είναι σωστά.', 'Lumina found no mistake. It is not proven, though, that every step is right.')
               : finished ? L('Κάθε βήμα προκύπτει από το προηγούμενο.', 'Every step follows from the one before.')
+                : read.finished === undefined && !unfinished(check) ? L('Όσα γράψατε είναι σωστά.', 'What you wrote is right.')
                 : L('Σωστά μέχρι εδώ. Η λύση δεν έχει τελειώσει.', 'Right so far. The solution is not finished.'),
     verdict,
     finished,

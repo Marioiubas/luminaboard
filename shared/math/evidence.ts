@@ -152,10 +152,20 @@ const ASKED = /[;?]\s*$|(?<!\p{L})(?:να\s+(?:βρ|υπολογ|δε[ιί]ξ|α
 export const worded = (c: StepCheck): boolean => c.lines.slice(0, 2).some((l) => (l.text.replace(/\$[^$]*\$/g, ' ').match(/\p{L}{3,}/gu) ?? []).length >= 9);
 
 /**
+ * Is it known that there is more to do? Only when an equation or inequality is asked for and the last line still has
+ * the unknown tied up in it. A check at the end, a proof or «Α = 5» may well be the whole answer.
+ */
+export function unfinished(c: StepCheck): boolean {
+  if (c.end !== 'going' || !/^(?:equation|inequality)$/.test(c.what ?? '') || /αποδει|δει[χξ]|prove|show that/i.test(c.lines[0]?.text ?? '')) return false;
+  const last = c.lines[c.lines.length - 1].text.replace(/\$/g, '').replace(/^.*(?:⇔|⇒|=>|<=>|→)/, '').trim(), sides = last.split(/[=<>≤≥]=?/).map((s) => s.trim());
+  return sides.length === 2 && sides.every(Boolean) && /(?<!\p{L})[a-zα-ω](?!\p{L})/iu.test(last) && !sides.some((s) => /^[a-zα-ω]_?\d?$/iu.test(s));
+}
+
+/**
  * The one sentence about a whole solution. «Every step follows» is said only when each line was judged and none is
  * asked about: a line that was only noted may be the one with the mistake.
  */
-export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' | 'open' | 'done' | 'going'; line?: number } {
+export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' | 'open' | 'done' | 'going' | 'fine'; line?: number } {
   if (c.first !== null) return { is: 'wrong', line: c.first };
   // (x² − 3x)' = 2x − 3 is a whole answer on one line.
   if (c.lines.length < 2) return { is: c.lines[0]?.status === 'ok' ? 'one' : 'short' };
@@ -164,5 +174,5 @@ export function outcome(c: StepCheck): { is: 'wrong' | 'care' | 'short' | 'one' 
   // The exercise itself is not a step of the solution.
   const start = Math.max(c.lines.findIndex((l) => l.status === 'start'), c.lines[0].status === 'note' && ASKED.test(c.lines[0].text) ? 0 : -1);
   if (c.end === 'unknown' || c.lines.some((l, i) => l.status === 'unsure' || (l.status === 'note' && i > start && /[=≈<>≤≥]|\\(?:le|ge)q?(?![a-z])/.test(l.text) && !SETS.test(plain(l.text))))) return { is: 'open' };
-  return { is: c.end === 'done' ? 'done' : 'going' };
+  return { is: c.end === 'done' ? 'done' : unfinished(c) ? 'going' : 'fine' };
 }

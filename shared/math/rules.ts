@@ -2,6 +2,7 @@ import { claims } from './claims';
 import { variablesIn, type Node } from './equivalence';
 import { bare as without, plainly, type Tools } from './fair';
 import { agrees, bare, clauses, close, flat, goes, infinite, LIMIT, limitIn, lims, loose, NUM, numberIn, parse, spell, valueIn, type Say, type World } from './lines';
+import { science } from './science';
 import type { StepCheck, StepLine } from './steps';
 import { at, attempt, differ, whereOf } from './truth';
 
@@ -32,10 +33,10 @@ function sequences(q: string, all: string[]): Topic | null {
     if (list[5]) end = numberIn(list[5]);
   } else {
     const terms = new Map<number, number>(), sums = new Map<number, number>();
-    for (const m of q.matchAll(new RegExp(String.raw`(?<!\p{L}|[-+*/(=]\s*)([αaSΣ])_?\s*(\d+)\s*=\s*(${NUM})(?![\d\p{L}(*^])`, 'gu'))) (/[αa]/.test(m[1]) ? terms : sums).set(Number(m[2]), numberIn(m[3]));
-    const first = new RegExp(String.raw`(?:πρωτο\p{L}*\s+ορο\p{L}*)\s*(?:τον|το|=|ειναι|ισο\p{L}*\s+με)?\s*(?:[αa]_?1\s*=)?\s*(${NUM})(?![\d\p{L}])`, 'u').exec(b);
+    for (const m of q.matchAll(new RegExp(String.raw`(?<!\p{L}|[-+*/(=]\s*)([αaSΣ])_?\s*(\d+)\s*=\s*(${NUM})(?![\d\p{L}(*^/√])`, 'gu'))) (/[αa]/.test(m[1]) ? terms : sums).set(Number(m[2]), numberIn(m[3]));
+    const first = new RegExp(String.raw`(?:πρωτο\p{L}*\s+ορο\p{L}*)\s*(?:τον|το|=|ειναι|ισο\p{L}*\s+με)?\s*(?:[αa]_?1\s*=)?\s*(${NUM})(?![\d\p{L}/√])`, 'u').exec(b);
     if (first && !terms.has(1)) terms.set(1, numberIn(first[1]));
-    const step = new RegExp(String.raw`(?<!\p{L})(?:${geo ? 'λ|λογο\\p{L}*' : 'ω|w|d|διαφορα\\p{L}*'})\s*(?:=|ειναι|:)?\s*(?:[λωwd]\s*=)?\s*(${NUM})(?![\d\p{L}(*^])`, 'u').exec(b);
+    const step = new RegExp(String.raw`(?<!\p{L})(?:${geo ? 'λ|λογο\\p{L}*' : 'ω|w|d|διαφορα\\p{L}*'})\s*(?:=|ειναι|:)?\s*(?:[λωwd]\s*=)?\s*(${NUM})(?![\d\p{L}(*^/√])`, 'u').exec(b);
     const s = step ? numberIn(step[1]) : NaN, T = [...terms], S = [...sums];
     if ([...T, ...S].some(([, v]) => !Number.isFinite(v)) || T.length + S.length + (Number.isFinite(s) ? 1 : 0) !== 2) return null;
     if (!geo) {
@@ -56,7 +57,7 @@ function sequences(q: string, all: string[]): Topic | null {
   }
   const term = (w: { a: number; s: number }, n: number) => (how === 'a' ? w.a + (n - 1) * w.s : w.a * w.s ** (n - 1));
   const sum = (w: { a: number; s: number }, n: number) => (how === 'a' ? n * w.a + n * (n - 1) / 2 * w.s : w.s === 1 ? n * w.a : w.a * (w.s ** n - 1) / (w.s - 1));
-  const to = new RegExp(String.raw`[αa]_ν\s*=\s*(${NUM})(?![\d\p{L}(*^])`, 'u').exec(q);
+  const to = new RegExp(String.raw`[αa]_ν\s*=\s*(${NUM})(?![\d\p{L}(*^/√])`, 'u').exec(q);
   if (to) end = numberIn(to[1]);
   // «Ποιος όρος της είναι ίσος με 47;»
   const asks = /(?:ποιος|ποιοσ|ποια ταξη|ποιας ταξης)[^;]*?(?:ισο\p{L}*\s+με|ειναι(?:\s+το)?)\s*(-?\d+)\s*;/u.exec(b);
@@ -81,7 +82,7 @@ function sequences(q: string, all: string[]): Topic | null {
 /** α_ν = 3ν + 2, for every ν. */
 function general(s: string, w: World): boolean | null {
   const m = /^([αaSΣ])_?([νn])\s*=\s*(.+)$/u.exec(s), step = w.get('ω') ?? w.get('λ')!, first = w.get('α_1');
-  if (!m || w.has('ν') || first === undefined || step === undefined) return null;
+  if (!m || first === undefined || step === undefined) return null;
   const how = w.has('ω') ? 'a' : 'g', sides = m[3].split('=').map((z) => z.trim());
   if (!sides.every((z) => new RegExp(`${m[2]}(?!\\p{L})`, 'u').test(z.replace(/[αaSΣ]_?[νn]/gu, ' ')))) return null;
   return [2, 3, 5].every((n) => {
@@ -246,20 +247,33 @@ function broken(n: Node, x: number): boolean {
 
 /* ---------- The whole ---------- */
 
+/** The values the last exercise fixes, as the rules above worked them out. */
+let last: { text: string; worlds: World[][]; good: Set<number> } = { text: '', worlds: [], good: new Set() };
+export const worldsOf = (text: string): World[][] => (last.text === text.trim() ? last.worlds : []);
+/** The lines (from 0) whose formulas are laws of physics or chemistry, told rightly. */
+export const lawsOf = (text: string): Set<number> => (last.text === text.trim() ? last.good : new Set());
+
 export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }: Tools): StepCheck {
+  last = { text, worlds: [], good: new Set() };
   const raw = text.split('\n').slice(0, 40).map((t) => spell(plainly(t)));
+  // «αν = α1 + …» in a sequence is its n-th term, and no «if».
+  if (/προ[όο]δο|ακολουθ/iu.test(raw[0])) raw.forEach((t, i) => { if (i) raw[i] = t.replace(/(?<!\p{L})αν(?=\s*=[^=;,]*(?<!\p{L})ν(?!\p{L}))/gu, 'α_ν'); });
   const given = raw.map((t) => flat(tidy(lims(t))).replace(/_\{\s*([\p{L}\d]+)\s*\}/gu, '_$1').replace(/_\s+(?=[\p{L}\d])/gu, '_'));
   const q = given[0], b0 = bare(q), all = given.join('\n');
-  // Two exercises in one: whose rule it is cannot be told.
-  if (/(?:^|\s)(?:α|a|i|1)\)\s/u.test(q) && /\s(?:β|b|ii|2)\)\s/u.test(q)) return check;
   const found = new Map<number, Say>();
   const put = (i: number, s: Say | null | undefined) => { if (s && !found.has(i)) found.set(i, s); };
+  const taught = science(text.split('\n').slice(0, 40));
+  last.good = taught.good;
+  for (const [i, s] of taught.bad) put(i, s);
+  // Two exercises in one: whose rule it is cannot be told.
+  if (/(?:^|\s)(?:α|a|i|1)\)\s/u.test(q) && /\s(?:β|b|ii|2)\)\s/u.test(q)) return verdict(check, found, lang);
   const lines = given.map((t, i) => ({ i, t, c: i ? clauses(t) : [], b: bare(t) }));
   const each = (work: (c: string[], i: number, l: (typeof lines)[number]) => Say | null | undefined) => { for (const l of lines) for (const c of l.c) put(l.i, attempt(() => work(c, l.i, l))); };
 
   /** Every case of the clause is false in every world. */
   const topic = (T: Topic | null, more: (s: string, w: World) => boolean | null = () => null) => {
     if (!T?.worlds.length) return;
+    last.worlds.push(T.worlds);
     let worlds = T.worlds;
     each((c) => {
       const got = worlds.map((w) => c.map((s) => { const g = attempt(() => more(s, w)); if (g !== null) return { ok: g, used: [s[0]] }; return attempt(() => agrees(s, w)); }));
@@ -425,10 +439,10 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
 
   // y = logx, and then the equation in y.
   for (const l of lines.slice(1)) {
-    const m = /(?:θετω|θετουμε|θετοντας|εστω|οπου|let|set)\s+(?:οπου\s+)?([\p{L}])\s*=\s*([^=<>⇔,;]+?)(?=\s*(?:$|[.,;⇔]|\s(?:και|με|τοτε|αρα|οποτε|>|<)\s))/u.exec(l.b), g = m && m[1] !== 'x' ? parse(m[2]) : null;
+    const m = /(?:θετω|θετουμε|θετοντας|εστω|οπου|let|set)\s+(?:οπου\s+)?([\p{L}])\s*=\s*([^=<>⇔,;]+?)(?=\s*(?:$|[.,;⇔]|\s*[<>]|\s(?:και|με|τοτε|αρα|οποτε)\s))/u.exec(l.b), g = m && m[1] !== 'x' ? parse(m[2]) : null;
     if (!m || !g || [...variablesIn(g)].join() !== 'x') continue;
     const rel = (s: string) => s.split('=').length === 2 && !/[<>≠±]/.test(s);
-    const from = [...lines.slice(0, l.i)].reverse().flatMap((z) => [...(z.i ? z.c : clauses(z.t))].reverse()).find((c) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === 'x'; })())?.[0];
+    const from = [...lines.slice(0, l.i)].reverse().flatMap((z) => [...(z.i ? z.c : clauses(z.t))].reverse()).find((c) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === 'x' && [0.37, 1.21, 2.9].some((x) => !(Math.abs(at(p, { x }) - at(r, { x })) < 1e-9)); })())?.[0];
     const next = lines.slice(l.i).flatMap((z) => z.c.map((c) => ({ i: z.i, c }))).find(({ c }) => c.length === 1 && rel(c[0]) && (() => { const [p, r] = c[0].split('=').map((z) => parse(z)); return p && r && [...variablesIn(r, variablesIn(p))].join() === m[1]; })());
     if (!from || !next) break;
     const by = new RegExp(`(?<!\\p{L})${m[1]}(?![\\p{L}_])`, 'gu'), to = (s: string) => s.replace(by, `(${m[2]})`), sidesOf = (s: string) => s.split('=').map((z) => z.trim());
@@ -494,6 +508,11 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
 
   claims({ q, b0, all, lines, fx, put, topic });
 
+  return verdict(check, found, lang);
+}
+
+/** The first mistake found is the first wrong line, unless there is one before it. */
+function verdict(check: StepCheck, found: Map<number, Say>, lang: Tools['lang']): StepCheck {
   const line = [...found.keys()].sort((x, y) => x - y)[0];
   // Found already, and nothing said of why: then the rule is said.
   if (line !== undefined && check.first === line + 1) {

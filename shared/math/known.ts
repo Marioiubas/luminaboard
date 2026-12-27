@@ -126,14 +126,17 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
       // «…= 0,15. Ποια η πιθανότητα …;»: the question is not part of the number.
       const t = read(r).replace(LABEL, '').replace(/(\d)\s*[.;]\s+(?=\p{L}{2,}).*$/u, '$1').replace(/(\d+(?:[.,]\d+)?)\s*\\?%/g, '($1/100)');
       // The exercise in words, with its numbers: «Για τα ενδεχόμενα Α, Β ισχύει P(A) = 0,6 …. Να βρεθεί …».
-      if (r === rows[0] && r.note) for (const m of read(r).matchAll(/(?<![\p{L}\d)+*/·-]\s*)[PΡ]\s*(\((?:[^()]|\([^()]*\))*\))\s*=\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)(?!\s*[-+*/·%\d]|[.,]\d)/gu)) {
+      if (r === rows[0] && rows.length > 1) for (const m of read(r).matchAll(/(?<![\p{L}\d]|[)+*/·-]\s*)[PΡ]\s*(\((?:[^()]|\([^()]*\))*\))\s*=\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)(?!\s*[-+*/·%\d]|[.,]\d)/gu)) {
         const e = event(m[1].slice(1, -1)), v = attempt(() => at(parseMath(m[2]), {}));
         if (e && v !== null) { const q: Eq = [...all.map((x) => Number(e.includes(x))), v]; if (state(reduce(known, q)) === 'new') { learn(q); told.push(q); begun = true; } }
       }
+      // What is asked is no claim about it.
+      if (r === rows[0] && rows.length > 1 && begun && /(?<!\p{L})(?:να|βρε[ίι]τε|βρες|υπολογ\p{L}*|ποι\p{L}*|π[όο]σ\p{L}*|find)(?!\p{L})/iu.test(read(r))) { put(r, { status: 'start' }); continue; }
       if (r.note || !/[=≈]/.test(t) || /[<>≠]/.test(t)) { put(r, { status: 'note' }); continue; }
       put(r, worst(apart(t.replace(/^[^=()\d]*\p{L}{4,}\s+(?=[PΡ]\s*\()/u, '').replace(/^(?:[\p{L}΄'’]{3,}\s+|(?:η|το|τα|αν|Αν|if|If)\s+)+/u, '').replace(/(?<=\d)\s*,?\s+(?:να|find)\s.*$/iu, '')).map((p): V => {
         if (!/[=≈]/.test(p)) return { status: 'note' };
-        const sides = p.split(/[=≈]/).map((s) => s.trim());
+        // «γ) P = P(A∪B) − P(A∩B)»: P with nothing after it is the answer of this part.
+        const sides = p.split(/[=≈]/).map((s) => s.trim()).filter((s, j) => j || !/^[PΡ]$/.test(s));
         if (sides.some((s) => !s)) return cant;
         if (!EVENT.test(p)) { const ok = numbers(sides); return ok === null ? { status: 'note' } : ok ? (judged++, fine()) : SUMS(); }
         // Each side as a sum of the four pieces.
@@ -166,7 +169,7 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
           return v;
         }
         if (blind) return cant;
-        if (!eqs.length) { judged++; return fine(); }
+        if (!eqs.length) { judged++; return r === rows[0] && rows.length > 1 ? { status: 'start' } : fine(); }
         if (!extra) { const first = !begun; begun = true; return { status: first ? 'start' : 'note' }; }
         return /ασυμβ|ξένα|disjoint|exclusive/iu.test(rows.map((q) => q.text).join(' ')) ? { status: 'note' } : { status: 'care', say: L('Αυτό δεν ισχύει πάντα: χρειάζεται κάτι ακόμη, π.χ. ότι τα ενδεχόμενα είναι ασυμβίβαστα. Γράψτε το.', 'This is not always true: something more is needed, for example that the events are mutually exclusive. Write it.') };
       })));

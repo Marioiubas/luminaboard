@@ -85,7 +85,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
     const no = NOT.test(w) || ASKED.test(w) || i === 0 && (/[;?]\s*$/.test(t) || raw.length > 1 && !/υπαρχ|αρα|επομεν|συνεπ|exist|hence/.test(w)) || /(?<!\p{L})θα (?:χρειαζ|ηθελ|επρεπε|μπορουσ)/u.test(w);
 
     /* Bolzano, Θ.Ε.Τ., Rolle, Θ.Μ.Τ., Θ.Μ.Ε.Τ. */
-    const which = /bolzano|μπολζανο|μπολτσανο/.test(w) ? 'bolzano' : /rolle|ρολ(?!\p{L}{3})/u.test(w) ? 'rolle' : /(?<!\p{L})θ\.?\s*μ\.?\s*ε\.?\s*τ(?!\p{L})|μεγιστησ (?:και|-|–) ?ελαχιστησ|extreme value theorem/u.test(w) ? 'extreme' : /(?<!\p{L})θ\.?\s*μ\.?\s*τ(?!\p{L})|μεσησ τιμησ|mean value/u.test(w) ? 'mean' : /(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων τιμων|intermediate value/u.test(w) ? 'between' : null;
+    const which = /bolzano|μπολζανο|μπολτσανο/.test(w) ? 'bolzano' : /rolle|(?<!\p{L})ρολ(?!οσ?(?!\p{L})|\p{L}{3})/u.test(w) ? 'rolle' : /(?<!\p{L})θ\.?\s*μ\.?\s*ε\.?\s*τ(?!\p{L})|μεγιστησ (?:και|-|–) ?ελαχιστησ|extreme value theorem/u.test(w) ? 'extreme' : /(?<!\p{L})θ\.?\s*μ\.?\s*τ(?!\p{L})|μεσησ τιμησ|mean value/u.test(w) ? 'mean' : /(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων τιμων|intermediate value/u.test(w) ? 'between' : null;
     const name: Pair = which ? { bolzano: ['Θ. Bolzano', 'Bolzano’s theorem'], rolle: ['Θ. Rolle', 'Rolle’s theorem'], mean: ['Θ.Μ.Τ.', 'the mean value theorem'], between: ['Θ. Ενδιάμεσων Τιμών', 'the intermediate value theorem'], extreme: ['Θ. Μέγιστης και Ελάχιστης Τιμής', 'the extreme value theorem'] }[which] as Pair : ['', ''];
     if (which && !no) {
       const letters = !spans.length && /[[(]\s*[^\s,;[\]()]*\p{L}[^,;[\]()]*[,;][^,;[\]()]+[\])]/u.test(t.replace(/(?<!\p{L})(?:π|e)(?!\p{L})/gu, '3'));
@@ -207,7 +207,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       for (const part of w.split(/\s+(?:και|ενω|and|while)\s+|[;·]\s*|,\s+(?=(?:\p{L}+\s+)?(?:μεγιστ|ελαχιστ|τοπικ|maxim|minim))/u)) {
         const kind = /μεγιστ|maxim/.test(part) ? -1 : /ελαχιστ|minim/.test(part) ? 1 : /ακροτατ|extrem/.test(part) ? 0 : null, turn = /καμπησ|inflection/.test(part);
         if (kind === null && !turn) continue;
-        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x(?:_?0|₀)?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?<!\p{L})(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
+        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x(?:_?0|₀)?\s*=\s*(${NUM})(?![\d\p{L}]|\s*[/*·^√])`, 'u').exec(part) ?? new RegExp(String.raw`(?<!\p{L})(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(]|\s*[/*·^√])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
         const x0 = m ? numOf(m[1]) : null;
         if (x0 === null || !Number.isFinite(x0)) continue;
         if (!Number.isFinite(f.at(x0))) { set(line, { status: 'wrong', say: [`Στο $x=${show(x0)}$ η συνάρτηση δεν ορίζεται.`, `The function is not defined at $x=${show(x0)}$.`] }); continue; }
