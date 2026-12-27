@@ -1,4 +1,4 @@
-// Under an exercise told in words the student can ask whether the formula fits them. The AI is a stand-in.
+// Where not every line could be proved, the student can ask Lumina for a second look. The AI is a stand-in.
 const { chromium } = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -23,14 +23,14 @@ run(async () => {
     p.setDefaultTimeout(8000);
     p.on('pageerror', (e) => errors.push(e.message.slice(0, 200)));
     await p.goto(`${server.url}/?view=tutor`);
-    const box = p.locator('[data-solution] textarea'), ask = p.getByRole('button', { name: 'Ρωτήστε τη Lumina αν ο τύπος ταιριάζει με τα λόγια' });
+    const box = p.locator('[data-solution] textarea'), ask = p.getByRole('button', { name: 'Ζητήστε από τη Lumina μια δεύτερη ματιά' });
     const go = async (text) => { await box.fill(text); await p.getByRole('button', { name: 'Έλεγχος', exact: true }).click(); await p.locator('[data-verdict]').waitFor(); await p.waitForTimeout(200); };
     const words = (extra) => `Ένα αυτοκίνητο έκανε διαδρομή διακοσίων χιλιομέτρων μέσα σε 4 ώρες με σταθερή ταχύτητα. Να βρείτε την ταχύτητά του. ${extra}`;
     await go('x^2-5x+6=0\nx=2 ή x=3');
     check((await ask.count()) === 0, `${name}: nothing to ask under a bare equation`);
     await go(`${words('')}\n200 = 4x\nx = 60`);
     check((await ask.count()) === 0, `${name}: a mistake in the steps comes first`);
-    for (const [extra, fits, seen] of [['', 'yes', /δεν βρήκε στον τύπο σας/], ['ΑΒΕΒΑΙΟ', 'unsure', /δεν είναι βέβαιη/], ['ΑΝΤΙΣΤΡΟΦΑ', 'no', /τύπο της γραμμής 2.*μέσα σε 4 ώρες[\s\S]*Τι διαιρούμε/]]) {
+    for (const [extra, fits, seen] of [['', 'yes', /δεν βρήκε λάθος/], ['ΑΒΕΒΑΙΟ', 'unsure', /δεν είναι βέβαιη/], ['ΑΝΤΙΣΤΡΟΦΑ', 'no', /γραμμή 2.*μέσα σε 4 ώρες[\s\S]*Τι διαιρούμε/]]) {
       await go(`${words(extra)}\n200 = 4x\nx = 50`);
       check((await p.locator('[data-fits]').getAttribute('data-fits')) === '', `${name}: nothing is asked until the student asks`);
       await ask.click();

@@ -108,8 +108,8 @@ function limits({ q, lines, put }: Page): void {
     const names = [...variablesIn(g, variablesIn(f))].filter((z) => z !== 'x');
     if (variablesIn(g).has('x') || names.length > 2) continue;
     if (names.length) {
-      // A polynomial with letters: its limit is its value.
-      if (/[/√^]|ln|log|ημ|συν|εφ|sin|cos|e/.test(m[2]) || /=/.test(l.t.slice(m.index + m[0].length, m.index + m[0].length + 3)) && !variablesIn(g).size) continue;
+      // A polynomial with letters: its limit is its value. «= 0» with no letter is a condition that is asked for.
+      if (/[/√^]|ln|log|ημ|συν|εφ|sin|cos|e/.test(m[2]) || !variablesIn(g).size) continue;
       const vs = [[1.3, 2.7], [-2.1, 0.6], [3.9, -1.7]].map(([a, b]) => { const e = { x: there, [names[0]]: a, ...(names[1] ? { [names[1]]: b } : {}) }; return [at(f, e), at(g, e)]; });
       if (vs.flat().every(Number.isFinite) && vs.every(([a, b]) => !close(a, b, 1e-6))) put(l.i, [`Στο όριο βάζουμε όπου x το ${there} σε **κάθε** x της παράστασης, και κρατάμε ό,τι δεν έχει x.`, `In the limit put ${there} for **every** x, and keep what has no x.`]);
       continue;

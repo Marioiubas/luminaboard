@@ -1,4 +1,4 @@
-/** The AI's opinion on whether a formula fits the words: what may be shown of it, and when it stays «unsure». */
+/** The AI's second look at what no program could prove: what may be shown of it, and when it stays «unsure». */
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { DEFEND_PROMPT, FIT_PROMPT, fitsWords } from '../server/ai/modelCheck';
@@ -25,7 +25,7 @@ test('a doubt that two readers share is shown with the line and the words of the
   assert.deepEqual(asked.map((a) => a.systemPrompt), [FIT_PROMPT, DEFEND_PROMPT]);
   assert.match(asked[0].userPrompt, /^3: V\(t\)/m, 'the numbers are those on the screen, empty lines counted');
   assert.doesNotMatch(asked[0].userPrompt, /^2:/m);
-  assert.match(asked[1].userPrompt, /line 3 does not fit/);
+  assert.match(asked[1].userPrompt, /line 3 is wrong/);
 });
 
 test('one reader is enough to find nothing, and then no second one is asked', async () => {
@@ -49,6 +49,15 @@ test('a doubt that points at nothing is not shown', async () => {
     assert.deepEqual(await fitsWords(TANK), { fits: 'unsure' }, JSON.stringify(x));
     assert.equal(asked.length, 1);
   }
+});
+
+test('a sentence can be doubted too, and then the words are the student’s own', async () => {
+  const redox = ['Στην αντίδραση Zn + CuSO4 → ZnSO4 + Cu ποιο στοιχείο οξειδώνεται;', 'Zn: από 0 σε +2', 'Ο Zn αυξάνει τον αριθμό οξείδωσης, επομένως ανάγεται'];
+  ai({ ...doubt, line: 3, words: 'επομένως ανάγεται', ask: 'Πώς λέγεται η αύξηση του αριθμού οξείδωσης;' });
+  assert.deepEqual(await fitsWords(redox), { fits: 'no', line: 3, words: 'επομένως ανάγεται', own: true, ask: 'Πώς λέγεται η αύξηση του αριθμού οξείδωσης;' });
+  assert.match(asked[1].userPrompt, /line 3 is wrong: look at «επομένως ανάγεται»/);
+  // The exercise itself is never doubted, nor a line with nothing in it.
+  for (const line of [1, 2]) { ai({ ...doubt, line, words: 'ποιο στοιχείο οξειδώνεται' }); assert.equal((await fitsWords(line === 1 ? redox : [redox[0], 'Zn'])) ?.fits, 'unsure'); }
 });
 
 test('words are found whatever their accents and signs, and lose the marks around them', async () => {
