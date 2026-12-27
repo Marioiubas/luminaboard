@@ -113,6 +113,7 @@ export async function generateWithAnthropic(params: {
     error?: { message?: string };
     content?: Array<{ type: string; text?: string }>;
     stop_reason?: string;
+    stop_details?: { category?: string | null } | null;
     usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
   }>('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -157,13 +158,16 @@ export async function generateWithAnthropic(params: {
     throw refused(response.status, data.error?.message || `Anthropic API returned HTTP ${response.status}`, apiKey === process.env.ANTHROPIC_API_KEY?.trim());
   }
 
+  // A declined request is an ordinary reply without text (or with half of one). Which kind it was says what to change.
+  if (data.stop_reason === 'refusal') throw new AIProviderError(`Anthropic declined the request (${data.stop_details?.category ?? 'no category'}).`);
+
   const text = data.content
     ?.filter((block) => block.type === 'text')
     .map((block) => block.text || '')
     .join('\n') || '';
 
   if (!text) {
-    throw new AIProviderError('Anthropic API returned an empty response.');
+    throw new AIProviderError(`Anthropic API returned an empty response (${data.stop_reason ?? 'no stop reason'}).`);
   }
 
   try {

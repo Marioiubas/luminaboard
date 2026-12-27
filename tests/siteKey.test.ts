@@ -33,3 +33,11 @@ test('a teacher’s own key that is refused says nothing about the site', async 
   await assert.rejects(ask('mine'), /Your AI key is not accepted/);
   assert.equal(getEnvAIStatus().anthropicKeyRejected, undefined);
 });
+
+test('a declined request is told apart from an empty reply, and half a reply is not read', async () => {
+  const ask = () => generateWithAnthropic({ apiKey: 'k', model: 'claude-haiku-5-5', systemPrompt: 's', userPrompt: 'u' });
+  answer(200, { content: [{ type: 'text', text: '{"fits":"yes"}' }], stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'reasoning_extraction' } });
+  await assert.rejects(ask(), /declined the request \(reasoning_extraction\)/);
+  answer(200, { content: [], stop_reason: 'end_turn' });
+  await assert.rejects(ask(), /empty response \(end_turn\)/);
+});
