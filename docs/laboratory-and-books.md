@@ -49,11 +49,22 @@ line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then ope
   no antiderivative, and a right line of a student's solution could be called wrong. An equation in one unknown that the
   exact algebra cannot solve is checked by plain numbers: a lost root is a mistake, a gained one a reminder to check.
 - Every statement is also compared with plain numbers of the formula as typed. When no rule reaches an answer, that
-  part is marked and says why. Absolute values, cube roots, letters other than x and branches are refused by name.
+  part is marked and says why. Absolute values, cube roots and branches are refused by name.
 - Trigonometric functions are studied on [0, 2π] unless ends are given.
 - `tests/fixtures/mathsStudio.json` holds 46 studies and 20 areas worked out separately with SymPy.
 - By voice: tool `study_function`. «Κάνε μελέτη της χι επί λογάριθμο χι» needs no AI (`server/ai/spokenFormula.ts`); a
   sentence that can be read in two ways («χι συν ένα δια χι») goes to the planner.
+- A formula may hold up to three letters (x² − 2κx + 5). Each gets a slider and the study is worked out again for the
+  value it stands at (`shared/math/letters.ts`). It does not solve for every κ: that is the step checker's work.
+- **Method.** Each step opens what the school book asks for there: why, how, what to write, the usual mistake
+  (`shared/math/method.ts`, fixed text, no AI). A question to Lumina about the step goes to `POST /api/lab/method`. The
+  server works the step out again and gives the AI those lines to explain. While somebody is still answering the step it
+  gets no lines, and a reply that holds the answer is asked for once more and then not shown (`server/ai/methodTalk.ts`).
+- **You first.** Each step asks before it shows: `shared/math/tries.ts` marks the answer by its value, so 1/3, 0,33 and
+  x > 0 or (0, +∞) all count. It says when only an end is wrong or something is missing, never what it is. On a live
+  board everyone answers on their own screen and the class goes on when the teacher does.
+- On a board the teacher writes a step on the slide with one press; it starts at the top, clear of the experiment and of
+  what is there. A point on the curve with its tangent is dragged for the whole class. Check: `node e2e/run.cjs lab-board`.
 
 ### ΓΛΩΣΣΑ workbench
 

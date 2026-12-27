@@ -39,6 +39,8 @@ interface PinnedWidgetCardProps {
   onAnswerExercise?: (key: string, answer: { text?: string; state?: SyncedState }) => void;
   exerciseTally?: ExerciseTally;
   onToggleQuizReveal?: (revealed: boolean) => void;
+  /** The teacher writes a step of an experiment on the board. */
+  onWriteFromLab?: (title: string, lines: string[]) => void;
 }
 
 /** Opens a pinned experiment in full view from anywhere on the screen; the card keeps its settings. */
@@ -67,6 +69,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   onToggleQuizReveal,
   onAnswerExercise,
   exerciseTally,
+  onWriteFromLab,
 }) => {
   const dragRef = useRef<{
     kind: 'move' | 'resize';
@@ -151,7 +154,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
         if (role === 'teacher') onSyncStateChange?.(next);
       }}
       following={following}
-      klass={{ send: role === 'student' ? onAnswerExercise : undefined, tally: exerciseTally, students: onlineStudentCount }}
+      klass={{ send: role === 'student' ? onAnswerExercise : undefined, tally: exerciseTally, students: onlineStudentCount, write: role === 'teacher' ? onWriteFromLab : undefined }}
     />
   );
   const titleText = toolkit?.title || artifact?.title || t('Pinned Widget');

@@ -186,7 +186,7 @@ test('every address of the app is somebody’s', () => {
   const by = (k: string | null) => [...routes].filter((r) => ownerKeyOf(r.replace(/:\w+/g, 'x1')) === k).sort();
   // These change nothing that only one server may change. Look before adding one.
   const anywhere = by(null).filter((r) => !/^\/api\/(exams\/:id|exam|tutor)\//.test(r));
-  assert.deepEqual(anywhere, ['/api/client-errors', '/api/coverage', '/api/exams/:id', '/api/health', '/api/lab/glossa/check', '/api/rtc/config', '/api/server-info']);
+  assert.deepEqual(anywhere, ['/api/client-errors', '/api/coverage', '/api/exams/:id', '/api/health', '/api/lab/glossa/check', '/api/lab/method', '/api/rtc/config', '/api/server-info']);
   for (const r of routes) if (r.startsWith('/api/rooms/:code')) assert.equal(ownerKeyOf(r.replace(':code', 'ab12')), 'room:AB12', r);
   assert.equal(ownerKeyOf('/api/rooms'), HOME);
   assert.equal(ownerKeyOf('/api/homework/h1/submit?s=2'), 'homework:h1');

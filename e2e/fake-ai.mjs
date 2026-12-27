@@ -40,6 +40,11 @@ globalThis.fetch = async (url, init) => {
       : { answer: '', fits: turned ? 'no' : /ΑΒΕΒΑΙΟ/.test(asked) ? 'unsure' : 'yes', line: turned ? 2 : 0, words: turned ? 'μέσα σε 4 ώρες' : '', ask: turned ? 'Τι διαιρούμε με τι για να βρούμε ταχύτητα;' : '' };
     console.log('fake AI: words read');
   }
+  // A question on a step of the function study: «ΦΑΝΕΡΩΣΕ» makes her give the answer away.
+  if (/^LANGUAGE: /.test(asked) && /THEY ASK:/.test(asked)) {
+    raw = { reply: /ΦΑΝΕΡΩΣΕ/.test(asked) ? 'Η παράγωγος είναι $2x - 6$.' : 'Ποιος κανόνας παραγωγίζει μια δύναμη; Γράψτε τον πρώτα.' };
+    console.log(`fake AI: method${/OUR LINES/.test(asked) ? ' with our lines' : ''}`);
+  }
   // Lumina's own pages of notes, her pictures from parts, and what she notes down of the lesson.
   const system = JSON.stringify(JSON.parse(init.body).system || '');
   if (/the notes on one topic/.test(system)) {
