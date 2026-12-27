@@ -1,3 +1,5 @@
+import type { SceneSpec } from './scene';
+
 /**
  * Diagrams Lumina draws on the board. The AI writes a small description (`DiagramSpec`), the
  * layout code turns it into drawing primitives (`DiagramPrim`) in the diagram's own coordinates,
@@ -54,6 +56,15 @@ export interface GraphCurve {
   label?: string;
   dashed?: boolean;
   color?: string;
+  /** Draw it only for x from `from` to `to` (a branch, or a function on a closed interval). */
+  from?: number;
+  to?: number;
+  /** Draw the derivative of `expr` instead of `expr` itself. */
+  deriv?: boolean;
+  /** `expr` is in x and y and the curve is where it is 0: "x^2+y^2-9" is a circle. */
+  implicit?: boolean;
+  /** A tangent line, drawn for another curve. */
+  tangent?: boolean;
 }
 
 /** A number on a diagram the teacher can change live (a slider), e.g. a in "a*x^2", or υ0. */
@@ -80,9 +91,15 @@ export interface GraphSpec {
   /** Vertical (x = …) or horizontal (y = …) lines, e.g. asymptotes. */
   lines?: Array<{ x?: number; y?: number; label?: string; dashed?: boolean }>;
   /** Shade the area under curve `curve` between `from` and `to` (e.g. displacement on a υ–t graph). */
-  shade?: { curve: number; from: number; to: number; label?: string };
+  shade?: { curve: number; from: number; to: number; label?: string; /** Up to this curve instead of the axis. */ and?: number };
   /** Number labels on the axes (default true). */
   ticks?: boolean;
+  /** Faint squares behind the curves. */
+  grid?: boolean;
+  /** Empty axes, asked for as such: functions are added to them later. */
+  blank?: boolean;
+  /** The teacher chose the ranges of the axes: a new curve does not change them. */
+  fixed?: boolean;
 }
 
 export interface ProjectileSpec {
@@ -154,9 +171,9 @@ export interface FlowchartSpec {
   edges: Array<{ from: string; to: string; label?: string }>;
 }
 
-export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec;
+export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec;
 export type DiagramType = DiagramSpec['type'];
-export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart'];
+export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene'];
 
 /** Drawing primitives, in the diagram's own coordinates (y down). `c` = colour (default: the ink). */
 export type DiagramPrim =

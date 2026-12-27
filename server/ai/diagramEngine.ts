@@ -11,6 +11,8 @@ import type { DiagramLayout, DiagramSpec } from '../../shared/diagram/types';
 export interface DiagramResult {
   spec: DiagramSpec | null;
   layout: DiagramLayout | null;
+  /** Better shown as a picture of the idea (`visualise`) than as one of these diagrams. */
+  picture?: boolean;
   /** Why nothing came back (AI unsure, no AI key). */
   reply?: string;
   /** preset = a ready-made diagram; ai = described by the model. */
@@ -79,7 +81,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
     ]
       .filter(Boolean)
       .join('\n'),
-    maxTokens: 1200,
+    maxTokens: 1800,
     fast: true,
     timeoutMs: 15000,
   });
@@ -97,6 +99,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
     });
   }
   const out = layoutSpec(ai.raw, lang);
+  if (!out && !previous && ai.raw.picture === true) return done({ spec: null, layout: null, picture: true, source: 'ai', providerUsed: ai.providerUsed });
   if (!out) {
     const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';
     return done({ spec: null, layout: null, reply: reply || 'I couldn’t tell what to draw.', source: 'ai', providerUsed: ai.providerUsed });

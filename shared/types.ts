@@ -1428,6 +1428,8 @@ export type ServerWSMessage =
       type: 'live:notes_updated';
       liveNotes: LiveNotesState;
     }
+  /** The plan holds something that takes longer (a picture, full notes): keep waiting for its result. */
+  | { type: 'live:command_progress'; id: string }
   | {
       /** Sent only to the teacher who spoke the command. */
       type: 'live:command_result';
@@ -2074,6 +2076,9 @@ export type VoiceActionKind =
   | 'write_on_board'
   | 'write_formula'
   | 'draw_diagram'
+  | 'plot'
+  | 'visualise'
+  | 'write_notes'
   | 'make_quiz'
   | 'group_stickies'
   | 'lesson_handout'
@@ -2152,6 +2157,21 @@ export interface VoiceAction {
   simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */
   diagram?: { spec: DiagramSpec; layout: DiagramLayout };
+  /** plot: what to put on the graph, take off it, or change (see shared/diagram/plot.ts). */
+  functions?: string[];
+  points?: string[];
+  derivative?: boolean;
+  area?: boolean;
+  find?: string[];
+  remove?: string[];
+  xMin?: number;
+  xMax?: number;
+  yMin?: number;
+  yMax?: number;
+  fresh?: boolean;
+  /** write_notes: how much, and the notes themselves once written. */
+  length?: 'short' | 'full';
+  notes?: { title: string; blocks: CopilotBlock[] };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */
   seconds?: number;
   /** spotlight_student: the name as spoken. */

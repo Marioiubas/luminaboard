@@ -87,6 +87,7 @@ const FAKE_SPEECH = () => {
   await tctx.addInitScript(
     ([c, tok]) => {
       sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+      localStorage.setItem('lumina.liveDockOpen', '1');
       localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
       localStorage.setItem('lumina.speechLang', 'en-GB');
     },

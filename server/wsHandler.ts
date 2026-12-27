@@ -131,8 +131,14 @@ const realtimeRebinds = new WeakMap<RealtimeSession, (ws: WebSocket) => void>();
 const realtimeSelection = new WeakMap<WebSocket, string[]>();
 /** …and the experiment open there. */
 const realtimeLab = new WeakMap<WebSocket, LabVoice | undefined>();
+/** …and the item Lumina last wrote or changed there. */
+const realtimeTouched = new WeakMap<WebSocket, string | undefined>();
 /** The server gives up on a command after this, a little before the teacher's screen does (18 s). */
 export const VOICE_SERVER_DEADLINE_MS = VOICE_COMMAND_BUDGET_MS + 1500;
+/** …and after this much more once it is known to hold a picture or full notes (the screen is told to wait). */
+export const VOICE_SLOW_EXTRA_MS = 28_000;
+/** Plans that turned out to need the longer time, by their abort signal. */
+const slowPlans = new WeakMap<AbortSignal, { slow: boolean; tell?: () => void }>();
 /** Same words = same plan: case, accents, punctuation and spacing don't matter. */
 export function voicePreviewKey(text: string): string {
   return text
@@ -244,8 +250,15 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     if (!current) return undefined;
     const shown = current.artifacts.find((a) => a.id === current.activeArtifactId);
     const page = current.pages.find((p) => p.id === current.currentPageId);
+    const pace: { slow: boolean; tell?: () => void } = { slow: false };
+    slowPlans.set(signal, pace);
     return runWithAIContext(roomManager.getAIContext(roomCode), () => withAbortSignal(signal, async () => interpretVoiceCommand({
       text,
+      onSlow: () => {
+        if (pace.slow) return;
+        pace.slow = true;
+        pace.tell?.();
+      },
       alsoHeard: Array.isArray(ctx.alsoHeard)
         ? ctx.alsoHeard.filter((r): r is string => typeof r === 'string').slice(0, 2).map((r) => r.slice(0, MAX_VOICE_COMMAND_CHARS))
         : undefined,
@@ -322,6 +335,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const handwriting = page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), 0) : undefined;
           const ctx = buildVoiceContext(room, {
             selectedIds: realtimeSelection.get(target),
+            touchedId: realtimeTouched.get(target),
             lab: realtimeLab.get(target),
             handwriting,
             slideTimes: roomManager.getSlideTimes(roomCode),
@@ -334,7 +348,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           if (!room) return [];
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target), lab: realtimeLab.get(target) });
           const run = () =>
-            finishVoiceSteps([step], { text: '', room, quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
+            finishVoiceSteps([step], { text: '', room, selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
           return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
         },
         lookUp: (raw) => {
@@ -1232,7 +1246,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           // The slide the plan is made for: a plan arriving after the teacher moved on is not run elsewhere.
           const pageId = roomManager.getRoom(roomCode)?.currentPageId;
           const abort = early?.abort || new AbortController();
-          const deadline = setTimeout(() => abort.abort(new DOMException('Took too long', 'TimeoutError')), VOICE_SERVER_DEADLINE_MS);
+          const tooLong = () => abort.abort(new DOMException('Took too long', 'TimeoutError'));
+          let deadline = setTimeout(tooLong, VOICE_SERVER_DEADLINE_MS);
           const inFlight = voiceInFlight.get(ws) || new Map<string, AbortController>();
           voiceInFlight.set(ws, inFlight);
           inFlight.set(id, abort);
@@ -1242,6 +1257,14 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
             inFlight.delete(id);
             return;
           }
+          const pace = slowPlans.get(abort.signal);
+          const giveTime = () => {
+            clearTimeout(deadline);
+            deadline = setTimeout(tooLong, VOICE_SLOW_EXTRA_MS);
+            send(ws, { type: 'live:command_progress', id });
+          };
+          if (pace?.slow) giveTime();
+          else if (pace) pace.tell = giveTime;
           planned
             .then(({ steps, say, source, providerUsed, addressee, offer, looked }) => {
               // Cancelled while the answer was on its way: the teacher already moved on.
@@ -1287,6 +1310,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
               });
             })
             .finally(() => {
+              if (pace) pace.tell = undefined;
               clearTimeout(deadline);
               inFlight.delete(id);
             });
@@ -1335,6 +1359,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
             Array.isArray(msg.selectedIds) ? msg.selectedIds.filter((r): r is string => typeof r === 'string').slice(0, 20).map((r) => r.slice(0, 80)) : []
           );
           realtimeLab.set(ws, readLabVoice(msg.lab));
+          realtimeTouched.set(ws, typeof msg.touchedId === 'string' ? msg.touchedId.slice(0, 80) : undefined);
           realtimeSessions.get(ws)?.contextChanged();
           break;
         }

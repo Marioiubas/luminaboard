@@ -60,3 +60,23 @@ export function toGreekNotation(latex: string): string {
     })
     .join('');
 }
+
+/** A label that only spells the formula out («Ολοκλήρωμα ln(x) + tan(x)») says nothing more than it: none. */
+export function formulaLabel(label: string | undefined): string | undefined {
+  const l = label?.trim();
+  if (!l || /[=∫^√]|\p{L}\s*\([^()]*[xt][^()]*\)|(?<!\p{L})(?:ln|log|tan|sin|cos|cot|ημ|συν|εφ|σφ|dx)(?!\p{L})/u.test(l)) return undefined;
+  return l;
+}
+
+/** The same formula, however it was spaced or typed: «\\int x\\,dx =» and «\\int x dx». */
+export function formulaKey(latex: string): string {
+  return toGreekNotation(latex)
+    .replace(/\\(?:left|right|displaystyle|quad|qquad|[,;:! ])/g, '')
+    .replace(/[\s{}$]/g, '')
+    .replace(/=\??$/, '');
+}
+
+/** An exercise left open ends at "=", with the space after it empty: never "= ?" . */
+export function blankAnswer(latex: string): string {
+  return latex.replace(/=\s*(?:\\(?:,|;|:|!|quad|qquad| )\s*)*(?:\?|;|\\text\{\s*[?;]\s*\}|\\ldots|\\dots|\\cdots|\\_+|_{2,}|\.{3,}|…|\\square|\\Box|\\boxed\{\s*(?:\\[a-z]+\s*)?\})\s*$/u, '=');
+}

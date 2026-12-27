@@ -14,7 +14,7 @@ const ALL_KINDS: Record<VoiceActionKind, true> = {
   qa_pin: true, qa_answered: true, give_chalk: true, take_chalk: true, set_codraw: true, assign_miniboard: true,
   clear_miniboards: true, set_room_lock: true, set_exam_lock: true, admit_student: true, pause_timer: true, resume_timer: true,
   make_interactive: true, open_sketch: true, answer: true, set_language: true, next_slide: true, previous_slide: true,
-  go_to_slide: true, new_slide: true, write_on_board: true, write_formula: true, draw_diagram: true, make_quiz: true,
+  go_to_slide: true, new_slide: true, write_on_board: true, write_formula: true, draw_diagram: true, plot: true, visualise: true, write_notes: true, make_quiz: true,
   group_stickies: true, lesson_handout: true, start_timer: true, stop_timer: true, spotlight_student: true,
   share_with_class: true, show_notes: true, reveal_answers: true, close: true, undo: true, clear_board: true,
   pause_listening: true, end_live_lesson: true, confirm: true, cancel: true, none: true,

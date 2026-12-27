@@ -1,0 +1,110 @@
+import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
+import { richTextToUnicode } from '../../shared/latexUnicode';
+import { toGreekNotation } from '../../shared/mathText';
+import { finalSigmas } from '../../shared/greekText';
+import { SCENE_KINDS } from '../../shared/diagram/scene';
+import { findScene } from '../../shared/diagram/scenes';
+import { NOTES_PROMPT, SCENE_PROMPT } from '../prompts/liveLesson';
+import { currentAIContext } from '../aiContext';
+import { layoutSpec } from './diagramEngine';
+import { fields, list, text, whole, type JsonSchema } from './jsonSchema';
+import { runConfiguredJsonAI } from './providerRunner';
+
+/**
+ * The two things Lumina makes from an idea instead of a formula: a picture of it (`visualise`) and
+ * notes on it (`write_notes`). Both see what is already on the slide.
+ */
+
+const greekClass = (room: RoomState, said: string) => (currentAIContext()?.language ?? room.language ?? (/[\u0370-\u03ff]/.test(said) ? 'el' : 'en')) === 'el';
+
+/** The words and formulas on the open slide, for "visualise them" and so nothing is written twice. */
+export function slideWords(room: RoomState, most = 1800): string {
+  const page = room.pages.find((p) => p.id === room.currentPageId);
+  const words = (el: BoardElement): string => (el.kind === 'text' ? el.text.replace(/\s+/g, ' ') : el.kind === 'math' ? `$${el.latex}$` : el.kind === 'diagram' ? `(a drawing: ${el.spec.title || el.request || el.spec.type})` : '');
+  return (page?.elements || []).map(words).filter(Boolean).join('\n').slice(0, most);
+}
+
+/** Some fields are left out for most parts, so only the first few are required. */
+const PART: JsonSchema = {
+  type: 'object',
+  properties: { kind: text([...SCENE_KINDS]), x: whole, y: whole, w: whole, h: whole, x2: whole, y2: whole, text: text(), color: text(['black', 'grey', 'red', 'blue', 'green', 'orange', 'yellow', 'purple', 'cyan', 'pink', 'brown']), level: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), dashed: { type: 'boolean' } },
+  required: ['kind', 'x', 'y'],
+  additionalProperties: false,
+};
+const SCENE_FORM = fields({ title: text(), panels: list(fields({ title: text(), caption: text(), parts: list(PART) })), reply: text() });
+
+export async function visualise(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
+  const what = (step.text || '').trim();
+  if (!what) return { kind: 'none', reply: 'What should I show?' };
+  const greek = greekClass(room, what);
+  const lang = greek ? 'el' : 'en';
+  const ready = findScene(what, lang);
+  const made = (raw: unknown): VoiceAction | null => {
+    const out = layoutSpec(raw, lang);
+    return out && { ...step, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };
+  };
+  if (ready) return made(ready)!;
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: SCENE_PROMPT,
+    schema: SCENE_FORM,
+    userPrompt: [room.subject ? `Lesson subject: ${room.subject}` : '', `Class language: ${greek ? 'Greek' : 'English'}`, `On the slide now:\n${slideWords(room) || '(empty)'}`, `Show: ${what}`].filter(Boolean).join('\n'),
+    maxTokens: 3200,
+    fast: true,
+    timeoutMs: 24000,
+  });
+  if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
+  const panels = Array.isArray(ai.raw.panels) ? ai.raw.panels : [];
+  const drawn = panels.length ? made({ ...ai.raw, panels: panels.map(readPanel), type: 'scene' }) : null;
+  return drawn ?? { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'I couldn’t tell what to draw.' };
+}
+
+/** The form has whole numbers only: how full or fast a part is comes as a percentage. */
+function readPanel(raw: unknown): unknown {
+  const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const parts = Array.isArray(p.parts) ? p.parts : [];
+  return { ...p, parts: parts.map((q) => (q && typeof q === 'object' && typeof (q as { level?: unknown }).level === 'number' ? { ...q, level: (q as { level: number }).level / 100 } : q)) };
+}
+
+const NOTE_BLOCKS = ['heading', 'text', 'bullet', 'math', 'example'];
+const NOTES_FORM = fields({ title: text(), blocks: list(fields({ type: text(NOTE_BLOCKS), content: text() })), reply: text() });
+
+export async function writeNotes(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
+  const topic = (step.text || '').trim();
+  if (!topic) return { kind: 'none', reply: 'Notes about what?' };
+  const greek = greekClass(room, topic);
+  const short = step.length === 'short';
+  const ai = await runConfiguredJsonAI({
+    memory: false,
+    systemPrompt: NOTES_PROMPT,
+    schema: NOTES_FORM,
+    userPrompt: [
+      room.subject ? `Lesson subject: ${room.subject}` : '',
+      `Class language: ${greek ? 'Greek' : 'English'}`,
+      `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
+      `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
+      `Notes on: ${topic}`,
+    ].filter(Boolean).join('\n'),
+    maxTokens: 2200,
+    fast: true,
+    timeoutMs: 24000,
+  });
+  if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
+  const blocks: CopilotBlock[] = [];
+  for (const raw of Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : []) {
+    const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
+    const content = typeof b.content === 'string' ? b.content.trim() : '';
+    if (!content) continue;
+    if (b.type === 'math') {
+      const latex = content.replace(/^\$+|\$+$/g, '').slice(0, 400);
+      blocks.push({ type: 'math', content: greek ? toGreekNotation(latex) : latex });
+      continue;
+    }
+    // Text on the board is plain: formulas inside a sentence are written with real symbols.
+    const words = finalSigmas(richTextToUnicode(greek ? content.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : content)).slice(0, 420);
+    blocks.push(b.type === 'example' ? { type: 'text', content: words } : { type: b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text', content: words.replace(/^[•\-–]\s+/, '') });
+  }
+  if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
+  const title = finalSigmas(richTextToUnicode((typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic)).slice(0, 90);
+  return { ...step, label: title, notes: { title, blocks } };
+}

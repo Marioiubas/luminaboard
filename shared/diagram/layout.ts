@@ -1,5 +1,7 @@
+import { layoutScene } from './scene';
 import { compileExpression } from './expr';
 import { graphParamValues } from './params';
+import { MAX_CURVES, MAX_LINES, MAX_POINTS } from './sanitize';
 import type {
   CircuitPart,
   CircuitSpec,
@@ -179,6 +181,91 @@ function layoutForces(spec: ForcesSpec): DiagramPrim[] {
 
 // ---------------------------------------------------------------- graph
 
+const CURVE_COLORS = [BLUE, RED, GREEN, ORANGE, PURPLE, '#0891b2', '#be185d', '#65a30d'];
+
+type Bounds = { x1: number; y1: number; x2: number; y2: number };
+const overlap = (a: Bounds, b: Bounds) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+
+/** What a curve draws as a function of x: the expression or its derivative, on its interval. Null when it cannot be read. */
+export function curveFunction(c: GraphSpec['curves'][number], values: Record<string, number>): ((x: number) => number) | null {
+  if (!c.expr) return null;
+  let f: (x: number) => number;
+  try {
+    f = compileExpression(c.expr, values);
+  } catch {
+    return null;
+  }
+  const slope = (x: number) => {
+    const h = 1e-4 * Math.max(1, Math.abs(x));
+    return (f(x + h) - f(x - h)) / (2 * h);
+  };
+  const g = c.deriv ? slope : f;
+  if (c.from === undefined && c.to === undefined) return g;
+  return (x) => (x < (c.from ?? -Infinity) - 1e-9 || x > (c.to ?? Infinity) + 1e-9 ? NaN : g(x));
+}
+
+/** The points where an expression in x and y is 0, joined into lines (marching squares). */
+export function traceCurve(expr: string, values: Record<string, number>, xs: [number, number], ys: [number, number]): Array<Array<[number, number]>> {
+  const at: Record<string, number> = { ...values, y: 0 };
+  let f: (x: number) => number;
+  try {
+    f = compileExpression(expr, at);
+  } catch {
+    return [];
+  }
+  const NX = 130;
+  const NY = 90;
+  const X = (i: number) => xs[0] + ((xs[1] - xs[0]) * i) / NX;
+  const Y = (j: number) => ys[0] + ((ys[1] - ys[0]) * j) / NY;
+  const v: number[][] = [];
+  for (let j = 0; j <= NY; j++) {
+    at.y = Y(j);
+    v.push(Array.from({ length: NX + 1 }, (_, i) => f(X(i)) || 1e-12));
+  }
+  // Every crossing lies on one edge of the net, so the two squares beside the edge share it.
+  const point = new Map<string, [number, number]>();
+  const next = new Map<string, string[]>();
+  const cross = (i: number, j: number, across: boolean): string | null => {
+    const a = v[j][i];
+    const b = across ? v[j][i + 1] : v[j + 1][i];
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a > 0 === b > 0) return null;
+    const k = `${i},${j},${across}`;
+    const s = a / (a - b);
+    if (!point.has(k)) point.set(k, across ? [X(i + s), Y(j)] : [X(i), Y(j + s)]);
+    return k;
+  };
+  const join = (a: string, b: string) => {
+    next.set(a, [...(next.get(a) || []), b]);
+    next.set(b, [...(next.get(b) || []), a]);
+  };
+  for (let j = 0; j < NY; j++)
+    for (let i = 0; i < NX; i++) {
+      const hits = [cross(i, j, true), cross(i + 1, j, false), cross(i, j + 1, true), cross(i, j, false)].filter((k): k is string => !!k);
+      if (hits.length >= 2) join(hits[0], hits[1]);
+      if (hits.length === 4) join(hits[2], hits[3]);
+    }
+  const out: Array<Array<[number, number]>> = [];
+  const used = new Set<string>();
+  const ends = [...next.keys()].sort((a, b) => next.get(a)!.length - next.get(b)!.length);
+  for (const start of ends) {
+    if (used.has(start)) continue;
+    const line = [start];
+    used.add(start);
+    for (let k: string | undefined = start; k; ) {
+      const from: string[] = next.get(k)!;
+      const on: string | undefined = from.find((n) => !used.has(n));
+      if (!on && line.length > 2 && from.includes(start)) line.push(start);
+      if (on) {
+        line.push(on);
+        used.add(on);
+      }
+      k = on;
+    }
+    if (line.length > 1) out.push(line.map((k) => point.get(k)!));
+  }
+  return out;
+}
+
 function niceStep(range: number): number {
   const raw = range / 6;
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -193,6 +280,10 @@ function fmt(v: number): string {
   const r = Math.round(v * 1000) / 1000;
   return greek ? String(r).replace('.', ',') : String(r);
 }
+
+/** Where a name may stand beside a point: distance across and down, and the side it grows to. */
+const BESIDE: Array<[number, number, 'left' | 'right']> = [[8, -14, 'left'], [-8, -14, 'right'], [10, 18, 'left'], [-10, 18, 'right'], [16, 0, 'left'], [-16, 0, 'right']];
+const FURTHER: typeof BESIDE = [[14, -30, 'left'], [-14, -30, 'right'], [14, 34, 'left'], [-14, 34, 'right'], [34, 0, 'left'], [-34, 0, 'right']];
 
 function layoutGraph(spec: GraphSpec): DiagramPrim[] {
   const p: DiagramPrim[] = [];
@@ -214,15 +305,8 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
 
   // Shaded area first, under everything.
   const values = graphParamValues(spec);
-  const curves = spec.curves.slice(0, 5).map((c) => {
-    let fn: ((x: number) => number) | null = null;
-    if (c.expr) {
-      try {
-        fn = compileExpression(c.expr, values);
-      } catch {
-        fn = null;
-      }
-    }
+  const curves = spec.curves.slice(0, MAX_CURVES).map((c) => {
+    const fn = c.implicit ? null : curveFunction(c, values);
     // Point curves are straight segments between the points; used for the shaded area.
     let along = fn;
     const pts = [...(c.points || [])].sort((m, n) => m[0] - n[0]);
@@ -241,18 +325,32 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
     const fn = curves[spec.shade.curve].along!;
     const a = Math.max(xmin, Math.min(spec.shade.from, spec.shade.to));
     const b = Math.min(xmax, Math.max(spec.shade.from, spec.shade.to));
-    const pts: Array<[number, number]> = [[sx(a), Y0]];
+    const other = spec.shade.and === undefined ? null : curves[spec.shade.and]?.along;
+    const pts: Array<[number, number]> = other ? [] : [[sx(a), Y0]];
     for (let i = 0; i <= 60; i++) {
       const x = a + ((b - a) * i) / 60;
       const y = Math.min(ymax, Math.max(ymin, fn(x)));
       if (Number.isFinite(y)) pts.push([sx(x), sy(y)]);
     }
-    pts.push([sx(b), Y0]);
+    if (!other) pts.push([sx(b), Y0]);
+    else
+      for (let i = 60; i >= 0; i--) {
+        const x = a + ((b - a) * i) / 60;
+        const y = Math.min(ymax, Math.max(ymin, other(x)));
+        if (Number.isFinite(y)) pts.push([sx(x), sy(y)]);
+      }
     p.push({ t: 'poly', pts, closed: true, fill: '#bfdbfe', w: 0.01, c: '#bfdbfe' });
     if (spec.shade.label) {
       const mid = (a + b) / 2;
       p.push(label(sx(mid), (Y0 + sy(Math.min(ymax, Math.max(ymin, fn(mid))))) / 2, spec.shade.label, { c: '#1e3a8a' }));
     }
+  }
+
+  if (spec.grid) {
+    const across = niceStep(xmax - xmin);
+    for (let v = Math.ceil(xmin / across) * across; v <= xmax + 1e-9; v += across) p.push({ t: 'line', x1: sx(v), y1: T, x2: sx(v), y2: T + H, w: 1, c: '#e2e8f0' });
+    const up = niceStep(ymax - ymin);
+    for (let v = Math.ceil(ymin / up) * up; v <= ymax + 1e-9; v += up) p.push({ t: 'line', x1: L, y1: sy(v), x2: L + W, y2: sy(v), w: 1, c: '#e2e8f0' });
   }
 
   // Axes
@@ -278,7 +376,7 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
   }
 
   // Lines (asymptotes, levels)
-  for (const ln of (spec.lines || []).slice(0, 6)) {
+  for (const ln of (spec.lines || []).slice(0, MAX_LINES)) {
     if (typeof ln.x === 'number' && ln.x >= xmin && ln.x <= xmax) {
       p.push({ t: 'line', x1: sx(ln.x), y1: T - 10, x2: sx(ln.x), y2: T + H, dash: ln.dashed !== false, w: 1.5, c: GREY });
       if (ln.label) p.push(label(sx(ln.x) + 6, T - 4, ln.label, { size: SMALL, align: 'left' }));
@@ -288,25 +386,76 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
     }
   }
 
+  /** Of the places for a name, the first with nothing under it; else the one that covers the least. */
+  const clearest = (places: DiagramPrim[]): void => {
+    const marks: Array<[number, number, number]> = [];
+    const words: ReturnType<typeof primBounds>[] = [];
+    const trace = (pts: Array<[number, number]>, weight: number) => {
+      for (let k = 1; k < pts.length; k++) {
+        const [[x0, y0], [x1, y1]] = [pts[k - 1], pts[k]];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 5));
+        for (let n = 0; n <= steps; n++) marks.push([x0 + ((x1 - x0) * n) / steps, y0 + ((y1 - y0) * n) / steps, weight]);
+      }
+    };
+    for (const q of p) {
+      if (q.t === 'label') words.push(primBounds(q));
+      else if (q.t === 'poly' && (q.w ?? 2) > 1) trace(q.pts, 4);
+      else if (q.t === 'line' && (q.w ?? 2) > 1) trace([[q.x1, q.y1], [q.x2, q.y2]], q.dash ? 1 : 5);
+      else if (q.t === 'dot') marks.push([q.x, q.y, 20]);
+    }
+    let best: DiagramPrim | null = null;
+    let least = Infinity;
+    places.forEach((place, n) => {
+      const b = primBounds(place);
+      let cost = Math.min(n * 0.02, 2);
+      for (const w of words) if (overlap(b, w)) cost += 80;
+      for (const [x, y, weight] of marks) if (x > b.x1 - 1 && x < b.x2 + 1 && y > b.y1 + 2 && y < b.y2 - 2) cost += weight;
+      if (b.y1 < T - 34 || b.y2 > T + H + 40 || b.x1 < 0) cost += 60;
+      if (cost < least) [least, best] = [cost, place];
+    });
+    if (best) p.push(best);
+  };
+  /** Names are placed last, when every line is there. */
+  const named: Array<() => void> = [];
+
   // Curves
   curves.forEach(({ c, fn }, i) => {
-    const color = c.color || [BLUE, RED, GREEN, ORANGE, PURPLE][i % 5];
+    const color = c.color || CURVE_COLORS[i % CURVE_COLORS.length];
     const segments: Array<Array<[number, number]>> = [];
     if (fn) {
       let seg: Array<[number, number]> = [];
-      const N = 160;
-      for (let k = 0; k <= N; k++) {
-        const x = xmin + ((xmax - xmin) * k) / N;
-        const y = fn(x);
-        const span = ymax - ymin;
-        if (!Number.isFinite(y) || y > ymax + span * 0.02 || y < ymin - span * 0.02) {
+      const a = Math.max(xmin, c.from ?? xmin);
+      const b = Math.min(xmax, c.to ?? xmax);
+      const span = ymax - ymin;
+      const inside = (y: number) => Number.isFinite(y) && y <= ymax + span * 0.02 && y >= ymin - span * 0.02;
+      // Where the curve leaves the drawing it is drawn right up to the edge.
+      const edge = (inX: number, outX: number): [number, number] => {
+        let [near, far] = [inX, outX];
+        for (let j = 0; j < 24; j++) {
+          const mid = (near + far) / 2;
+          if (inside(fn(mid))) near = mid;
+          else far = mid;
+        }
+        return [sx(near), sy(fn(near))];
+      };
+      const N = 240;
+      for (let k = 0; b > a && k <= N; k++) {
+        const x = a + ((b - a) * k) / N;
+        const before = a + ((b - a) * (k - 1)) / N;
+        if (!inside(fn(x))) {
+          const end = seg.length ? edge(before, x) : null;
+          if (end) seg.push(end);
           if (seg.length > 1) segments.push(seg);
           seg = [];
           continue;
         }
-        seg.push([sx(x), sy(y)]);
+        const start = !seg.length && k ? edge(x, before) : null;
+        if (start) seg.push(start);
+        seg.push([sx(x), sy(fn(x))]);
       }
       if (seg.length > 1) segments.push(seg);
+    } else if (c.implicit && c.expr) {
+      for (const s of traceCurve(c.expr, values, [xmin, xmax], [ymin, ymax])) segments.push(s.map(([x, y]) => [sx(x), sy(y)] as [number, number]));
     } else if (c.points?.length) {
       const pts = c.points
         .filter((pt) => Array.isArray(pt) && Number.isFinite(pt[0]) && Number.isFinite(pt[1]))
@@ -315,12 +464,18 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
       if (pts.length > 1) segments.push(pts);
     }
     for (const s of segments) p.push({ t: 'poly', pts: s, w: 3, c: color, dash: c.dashed });
-    const last = segments[segments.length - 1]?.[segments[segments.length - 1].length - 1];
-    if (c.label && last) p.push(label(last[0] + 8, last[1] - 14, c.label, { c: color, align: 'left' }));
+    if (!c.label || !segments.length) return;
+    // The name goes at the end of the curve when it is clear there, else beside another part of it.
+    const outermost = c.implicit ? segments.flat().reduce((m, q) => (q[0] - q[1] > m[0] - m[1] ? q : m)) : null;
+    const along: Array<[number, number]> = [
+      ...(outermost ? [outermost] : []),
+      ...[...segments].reverse().flatMap((s) => Array.from({ length: 21 }, (_, k) => s[Math.round((s.length - 1) * (1 - k / 20))])),
+    ];
+    named.push(() => clearest(along.flatMap(([x, y]) => BESIDE.map(([dx, dy, align]) => label(x + dx, y + dy, c.label!, { c: color, align })))));
   });
 
   // Points
-  for (const pt of (spec.points || []).slice(0, 10)) {
+  for (const pt of (spec.points || []).slice(0, MAX_POINTS)) {
     if (!(pt.x >= xmin && pt.x <= xmax && pt.y >= ymin && pt.y <= ymax)) continue;
     const px = sx(pt.x);
     const py = sy(pt.y);
@@ -329,8 +484,10 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
       p.push({ t: 'line', x1: px, y1: py, x2: X0, y2: py, dash: true, w: 1.2, c: GREY });
     }
     p.push({ t: 'dot', x: px, y: py, r: 5 });
-    if (pt.label) p.push(label(px + 10, py - 16, pt.label, { align: 'left', size: SMALL }));
+    if (!pt.label) continue;
+    named.unshift(() => clearest(BESIDE.concat(FURTHER).map(([dx, dy, align]) => label(px + dx, py + dy, pt.label!, { align, size: SMALL }))));
   }
+  for (const place of named) place();
   return p;
 }
 
@@ -919,6 +1076,9 @@ export function layoutDiagram(spec: DiagramSpec, opts: { lang?: 'el' | 'en' } = 
       break;
     case 'flowchart':
       prims = layoutFlowchart(spec);
+      break;
+    case 'scene':
+      prims = layoutScene(spec);
       break;
     default:
       prims = [];

@@ -605,7 +605,7 @@ function mathKey(el: MathElement): string {
 function mathSvg(el: MathElement, w: number, h: number): string {
   const size = Math.max(14, Math.round(el.fontSize * 0.9));
   const label = el.label
-    ? `<div style="font:700 12px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#4f46e5;margin-bottom:2px">${escapeHtml(el.label)}</div>`
+    ? `<div style="font:700 12px system-ui,sans-serif;letter-spacing:.02em;color:#4f46e5;margin-bottom:2px">${escapeHtml(el.label)}</div>`
     : '';
   const body = latexToHtml(el.latex, { display: false, output: 'mathml' });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;color:${escapeHtml(el.color || '#1e1b4b')};font-size:${size}px;font-family:'Latin Modern Math','STIX Two Math','Cambria Math',serif">${label}<div>${body}</div></div></foreignObject></svg>`;

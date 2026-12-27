@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { BoardElement, BoardPage, DiagramElement, RoomState, VoiceAction } from '../shared/types';
+import { layoutDiagram } from '../shared/diagram/layout';
+import { applyPlot, emptyAxes } from '../shared/diagram/plot';
+import { primBounds } from '../shared/diagram/layout';
+import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
+import { SCENE_KINDS } from '../shared/diagram/scene';
+import { findScene } from '../shared/diagram/scenes';
+import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
+import { finalSigmas } from '../shared/greekText';
+import { lessonSpeech } from '../shared/addressee';
+import { findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
+import { graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow } from '../client/src/utils/voiceBoard';
+import { meansExisting, plotFrom, plotRule } from '../server/ai/plotRule';
+import { interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
+import { setJsonAIForTests } from '../server/ai/providerRunner';
+import { applyNoteOps } from '../server/ai/liveNotesEngine';
+import { renderLiveNotesPages } from '../server/liveNotesLayout';
+import { elementBox } from '../server/ai/voiceContext';
+
+const textAt = (id: string, x: number, y: number, text = 'Κάποιο κείμενο στον πίνακα', createdAt = 1): BoardElement => ({ id, kind: 'text', x, y, text, color: '#000', fontSize: 28, createdAt });
+const graphOn = (id: string, functions: string[] | undefined, createdAt = 1): DiagramElement => {
+  const spec = applyPlot(null, { functions }).spec;
+  const layout = layoutDiagram(spec, { lang: 'el' });
+  return { id, kind: 'diagram', x: 400, y: 200, width: Math.round(layout.width * 1.2), height: Math.round(layout.height * 1.2), style: 'clean', color: '#000', spec, layout, createdAt };
+};
+const roomWith = (elements: BoardElement[]): RoomState =>
+  ({ code: 'VB1', title: 'Μάθημα', pages: [{ id: 'p1', title: 'Διαφάνεια', background: 'white', elements, createdAt: 1 }], currentPageId: 'p1', students: [], waitingStudents: [], artifacts: [], confusionPins: [], questions: [], transcript: [], qaQuestions: [], language: 'el' }) as unknown as RoomState;
+const crosses = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+test('a drawing goes in the middle of what the teacher sees, and beside what is there', () => {
+  const layout = layoutDiagram(emptyAxes(), { lang: 'el' });
+  const at = placeDrawing(layout, [], viewCenter(undefined))!;
+  assert.ok(Math.abs(at.x + (layout.width * at.scale) / 2 - 800) < 3 && Math.abs(at.y + (layout.height * at.scale) / 2 - 450) < 3);
+  assert.ok(at.scale > 1.2, 'large enough to read from the back');
+  const left = placeDrawing(layout, [], viewCenter({ x: 0, y: 0, w: 900, h: 900 }))!;
+  assert.ok(left.x < at.x);
+  const work = textAt('t', 500, 420, 'Μια γραμμή που βρίσκεται ακριβώς στη μέση του πίνακα');
+  const beside = placeDrawing(layout, [work], viewCenter(undefined))!;
+  assert.ok(!crosses({ x: beside.x, y: beside.y, w: layout.width * beside.scale, h: layout.height * beside.scale }, elementBox(work)!));
+  const full = Array.from({ length: 16 }, (_, i) => textAt(`f${i}`, (i % 2) * 800 + 20, 20 + Math.floor(i / 2) * 110, 'Γραμμή μετά από γραμμή ώσπου να γεμίσει όλος ο πίνακας'));
+  assert.equal(placeDrawing(layout, full, viewCenter(undefined)), null, 'no room: the caller makes a slide');
+});
+
+test('lines of writing go under one another', () => {
+  const written = (el: BoardElement) => el.id.startsWith('vtx-');
+  const first = nextLineSpot([], 500, 60, written)!;
+  assert.ok(Math.abs(first.x + 250 - 800) < 2 && first.y < 120);
+  const second = nextLineSpot([textAt('vtx-1', first.x, first.y)], 500, 60, written)!;
+  assert.equal(second.x, first.x);
+  assert.ok(second.y > first.y + 30);
+  assert.equal(findOpenSpot([textAt('all', 0, 0)], 1700, 100), null);
+});
+
+test('a function goes on the graph that is there: same item, axes in the same place', () => {
+  const axes = graphOn('g1', undefined);
+  assert.equal(graphFor([axes, graphOn('g2', ['x'], 5)], {})!.id, 'g2');
+  assert.equal(graphFor([axes, graphOn('g2', ['x'], 5)], { touchedId: 'g1' })!.id, 'g1');
+  const plotted = applyPlot(axes.spec as never, { functions: ['y = x^2'] });
+  const next = redrawn(axes, plotted.spec, 'el');
+  assert.equal(next.id, 'g1');
+  assert.equal((next.spec as { curves: unknown[] }).curves.length, 1);
+  const origin = (el: DiagramElement) => {
+    const lines = el.layout.prims.filter((p) => p.t === 'line' && p.arrow === 'end') as Array<{ x1: number; y1: number; x2: number; y2: number }>;
+    const k = el.width / el.layout.width;
+    return [el.x + lines.find((l) => l.x1 === l.x2)!.x1 * k, el.y + lines.find((l) => l.y1 === l.y2)!.y1 * k];
+  };
+  const [a, b] = [origin(axes), origin(next)];
+  assert.ok(Math.abs(a[0] - b[0]) < 3 && Math.abs(a[1] - b[1]) < 3, `${a} ${b}`);
+});
+
+test('spoken plots are read at once, in both languages', () => {
+  const room = roomWith([graphOn('g1', ['x^2'])]);
+  const read = (s: string) => plotRule(s, room);
+  assert.deepEqual(read('draw an x and y axis'), { kind: 'plot' });
+  assert.deepEqual(read('σχεδίασε άξονες χι και ψι'), { kind: 'plot' });
+  assert.deepEqual(read('draw the function x squared on the existing graph')?.functions, ['y = x^2']);
+  assert.deepEqual(read('σχεδίασε την χι τετράγωνο στους ίδιους άξονες')?.functions, ['y = x^2']);
+  assert.deepEqual(read('σχεδίασε ημίτονο χι πάνω στο γράφημα που έφτιαξες')?.functions, ['y = sin(x)']);
+  assert.equal(read('draw x squared in a new graph')?.fresh, true);
+  assert.equal(read('σχεδίασε την εφαπτομένη στο ένα')?.at, '1');
+  assert.equal(read('σχεδίασε την παράγωγό της')?.derivative, true);
+  for (const other of ['σχεδίασε ένα τρίγωνο', 'draw a circle', 'σχεδίασε την χι τετράγωνο και την χι στον κύβο', 'βάλε χρονόμετρο 5 λεπτά', 'draw forces on a box', 'κάνε το α 3']) assert.equal(read(other), null, other);
+  assert.equal(plotFrom('την παράγωγό της', false), null, 'nothing to take the derivative of');
+  assert.ok(meansExisting('βάλε ένα σημείο στο ίδιο γράφημα') && !meansExisting('σχεδίασε σε νέο γράφημα το x'));
+});
+
+test('the engine: a plot needs no AI, and a change goes to the drawing that is there', async () => {
+  const room = roomWith([graphOn('g1', undefined)]);
+  const plot = await interpretVoiceCommand({ text: 'draw the function x squared on the existing graph', room });
+  assert.deepEqual([plot.source, plot.steps[0].kind, plot.steps[0].functions], ['rules', 'plot', ['y = x^2']]);
+  let prompt = '';
+  setJsonAIForTests(async (p) => {
+    prompt = p.userPrompt;
+    return p.systemPrompt.includes('You are Lumina')
+      ? { raw: { steps: [{ kind: 'draw_diagram', text: 'a red dot at the top of the existing diagram' }] }, providerUsed: 'test' }
+      : { raw: { diagram: { type: 'geometry', points: [{ name: 'A', x: 0, y: 0 }, { name: 'B', x: 3, y: 0 }], segments: [{ from: 'A', to: 'B' }] } }, providerUsed: 'test' };
+  });
+  try {
+    const changed = await interpretVoiceCommand({ text: 'on the existing diagram put a mark at the top and make it red', room });
+    assert.equal(changed.steps[0].elementId, 'g1');
+    assert.ok(prompt.includes('Current diagram'));
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+test('the laws of thermodynamics are shown without AI; anything else is put together from parts', async () => {
+  const room = roomWith([textAt('vtx-1', 50, 50, '1ος νόμος: Q = ΔU + W')]);
+  const ready = findScene('τους τρεις πρώτους νόμους της θερμοδυναμικής', 'el')!;
+  assert.equal(ready.panels.length, 3);
+  assert.equal(findScene('ο δεύτερος νόμος του Νεύτωνα', 'el')!.panels.length, 1);
+  assert.equal(findScene('ο νόμος της παγκόσμιας έλξης του Νεύτωνα', 'el'), null);
+  assert.equal(findScene('ο νόμος του Ωμ', 'el'), null);
+  let slow = 0;
+  let asked = '';
+  setJsonAIForTests(async (p) => {
+    if (p.systemPrompt.includes('ready-made parts')) {
+      asked = p.userPrompt;
+      return { raw: { title: 'Ο κύκλος του νερού', panels: [{ title: 'Εξάτμιση', caption: '', parts: [{ kind: 'sun', x: 20, y: 15 }, { kind: 'cloud', x: 70, y: 15 }, { kind: 'beaker', x: 50, y: 55, level: 50 }, { kind: 'dragon', x: 1, y: 1 }] }], reply: '' }, providerUsed: 'test' };
+    }
+    return { raw: { steps: [{ kind: 'visualise', text: p.userPrompt.includes('οπτικοποίησέ τους') ? 'οι τρεις πρώτοι νόμοι της θερμοδυναμικής' : 'ο κύκλος του νερού' }] }, providerUsed: 'test' };
+  });
+  try {
+    const them = await interpretVoiceCommand({ text: 'οπτικοποίησέ τους', room, onSlow: () => slow++ });
+    assert.equal(them.steps[0].kind, 'visualise');
+    assert.equal((them.steps[0].diagram!.spec as { panels: unknown[] }).panels.length, 3);
+    const water = await interpretVoiceCommand({ text: 'δείξε μας παραστατικά τι παθαίνει το νερό στη φύση', room, onSlow: () => slow++ });
+    const spec = water.steps[0].diagram!.spec as { type: string; panels: Array<{ parts: Array<{ kind: string; level?: number }> }> };
+    assert.deepEqual([spec.type, spec.panels[0].parts.map((p) => p.kind)], ['scene', ['sun', 'cloud', 'beaker']]);
+    assert.equal(spec.panels[0].parts[2].level, 0.5);
+    assert.ok(asked.includes('Q = ΔU + W'), 'it sees what is on the slide');
+    assert.ok(slow >= 2, 'the longer time is asked for');
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+test('in a picture no two pieces of writing meet, and everything stays inside', () => {
+  const kinds = SCENE_KINDS.filter((k) => !['arrow', 'line', 'wave', 'text'].includes(k));
+  const crowded = sanitizeDiagramSpec({ type: 'scene', panels: [0, 1, 2, 3].map((n) => ({ title: 'Τίτλος', caption: 'Μια λεζάντα που εξηγεί την εικόνα', parts: kinds.slice(n * 11, n * 11 + 11).map((kind, i) => ({ kind, x: 12 + (i % 4) * 25, y: 12 + Math.floor(i / 4) * 22, h: 11, text: 'λέξη εδώ', expr: kind === 'graph' ? 'x^2' : undefined })) })) })!;
+  for (const spec of [crowded, findScene('laws of thermodynamics', 'en')!, findScene('νόμοι του Νεύτωνα', 'el')!, findScene('οι καταστάσεις της ύλης', 'el')!]) {
+    const layout = layoutDiagram(spec, { lang: 'el' });
+    const labels = layout.prims.filter((p) => p.t === 'label').map((p) => ({ p, b: primBounds(p) }));
+    for (const [i, a] of labels.entries()) {
+      assert.ok(a.b.x1 > -2 && a.b.y1 > -2 && a.b.x2 < layout.width + 2 && a.b.y2 < layout.height + 2, JSON.stringify(a.p));
+      for (const b of labels.slice(i + 1)) assert.ok(!(a.b.x1 + 1 < b.b.x2 && b.b.x1 + 1 < a.b.x2 && a.b.y1 + 3 < b.b.y2 && b.b.y1 + 3 < a.b.y2), `${JSON.stringify(a.p)} on ${JSON.stringify(b.p)}`);
+    }
+  }
+  assert.equal(sanitizeDiagramSpec({ type: 'scene', panels: [{ parts: [{ kind: 'dragon', x: 1, y: 1 }] }] }), null);
+});
+
+test('notes: full, with real symbols, and without what is already on the slide', async () => {
+  const room = roomWith([{ id: 'vmath-1', kind: 'math', x: 0, y: 0, latex: "(x^2)' = 2x", color: '#000', fontSize: 30, createdAt: 1 }]);
+  setJsonAIForTests(async (p) =>
+    p.systemPrompt.includes('You are Lumina')
+      ? { raw: { steps: [{ kind: 'write_notes', text: 'παράγωγοι' }] }, providerUsed: 'test' }
+      : { raw: { title: 'Η παράγωγοσ', blocks: [{ type: 'text', content: 'Η παράγωγοσ στο $x_0$ είναι η κλίση.' }, { type: 'math', content: "(x^2)'=2x" }, { type: 'math', content: '$(\\sin x)\' = \\cos x$' }, { type: 'bullet', content: '• Προσοχή' }], reply: '' }, providerUsed: 'test' }
+  );
+  try {
+    const { steps } = await interpretVoiceCommand({ text: 'γράψε μου αναλυτικές σημειώσεις και μεθοδολογία για τις παραγώγους παρακαλώ πολύ', room });
+    const notes = steps[0].notes!;
+    assert.equal(notes.title, 'Η παράγωγος');
+    assert.equal(notes.blocks[0].content, 'Η παράγωγος στο x₀ είναι η κλίση.');
+    assert.equal(newNotes(notes.blocks, room.pages[0].elements).length, 3);
+    assert.ok(notes.blocks[2].content.includes('\\ημ'));
+    assert.equal(notes.blocks[3].content, 'Προσοχή');
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+test('an exercise ends at "=", without a label that repeats it', () => {
+  for (const [from, to] of [['\\int x\\,dx = ?', '\\int x\\,dx ='], ['a = \\ldots', 'a ='], ['x = 5', 'x = 5'], ['a = \\text{;}', 'a =']]) assert.equal(blankAnswer(from), to);
+  assert.equal(formulaLabel('Ολοκλήρωμα ln(x) + tan(x)'), undefined);
+  assert.equal(formulaLabel('Κινητική ενέργεια'), 'Κινητική ενέργεια');
+  assert.equal(formulaKey('\\int \\left(x\\right)\\,dx ='), formulaKey('\\int (x) dx'));
+  assert.equal(finalSigmas('παράγωγοσ και σ, σ.Δ. ο αριθμόσ.'), 'παράγωγος και σ, σ.Δ. ο αριθμός.');
+});
+
+test('the same thing said twice by the live voice is written once', () => {
+  const now = 1_000_000;
+  const el = { ...textAt('vtx-1', 0, 0, 'Πρώτος νόμος:\nQ = ΔU + W'), createdAt: now - 3000 };
+  assert.equal(writtenJustNow([el], { text: 'Πρώτος νόμος: Q = ΔU + W' }, now)?.id, 'vtx-1');
+  assert.equal(writtenJustNow([el], { text: 'Πρώτος νόμος: Q = ΔU + W' }, now + 60_000), undefined);
+});
+
+test('what was asked of Lumina is not lesson talk', () => {
+  assert.equal(lessonSpeech('Γράψε τρία ολοκληρώματα για εξάσκηση.', true), '');
+  assert.equal(lessonSpeech('Η παράγωγος είναι η κλίση της εφαπτομένης. Γράψε τον ορισμό στον πίνακα.', true), 'Η παράγωγος είναι η κλίση της εφαπτομένης.');
+  assert.equal(lessonSpeech('Γράψε τρία ολοκληρώματα για εξάσκηση.', false), 'Γράψε τρία ολοκληρώματα για εξάσκηση.');
+});
+
+test('live notes: nothing that is on the board already, and never over it', () => {
+  const doc = { title: '', sections: [{ id: 's1', heading: 'Ολοκληρώματα', points: [], formulas: [] }] };
+  const { doc: next } = applyNoteOps(doc, [
+    { op: 'add_formula', section: 1, latex: '\\int (\\ln x + \\tan x)\\,dx' },
+    { op: 'add_formula', section: 1, latex: '\\int x dx' },
+    { op: 'add_point', section: 1, text: 'Η παράγωγοσ της σταθερής είναι μηδέν' },
+  ], { formulas: ['\\int \\left(\\ln x + \\εφ x\\right) dx ='], texts: [] });
+  assert.deepEqual(next.sections[0].formulas, ['\\int x dx']);
+  assert.deepEqual(next.sections[0].points, ['Η παράγωγος της σταθερής είναι μηδέν']);
+
+  const long = { title: 'Μάθημα', sections: [1, 2, 3].map((n) => ({ id: `s${n}`, heading: `Ενότητα ${n}`, points: Array.from({ length: 5 }, (_, i) => `Σημείωση ${n}.${i}: μια πλήρης πρόταση που χρειάζεται δύο γραμμές για να χωρέσει στη στήλη`), formulas: [] })) };
+  const mine = textAt('vtx-9', 300, 330, 'Κάτι που έγραψε η Λούμινα στη μέση');
+  const page: BoardPage = { id: 'page-live-1', title: '', background: 'white', elements: [mine], createdAt: 1 };
+  const pages = renderLiveNotesPages(long, [page], { language: 'el' });
+  assert.ok(pages[0].elements.some((el) => el.id === 'vtx-9'));
+  for (const el of pages[0].elements) if (el.id !== 'vtx-9' && el.kind === 'text') assert.ok(!crosses(elementBox(el)!, elementBox(mine)!), (el as { text: string }).text);
+});
+
+const _typed: VoiceAction['kind'][] = ['plot', 'visualise', 'write_notes'];
+void _typed;
+
+test('names on a graph stand clear of the curves and of each other', () => {
+  let spec = applyPlot(null, { functions: ['x^2'] }, 'el').spec;
+  for (const change of [{ derivative: true }, { tangentAt: '1' }, { find: ['intersections' as const] }]) spec = applyPlot(spec, change, 'el').spec;
+  const { prims } = layoutDiagram(spec, { lang: 'el' });
+  const names = prims.filter((p) => p.t === 'label' && p.size > 15).map((p) => ({ p, b: primBounds(p) }));
+  const onCurve = prims.flatMap((p) => (p.t === 'poly' ? p.pts : []));
+  for (const [i, { p, b }] of names.entries()) {
+    assert.equal(onCurve.filter(([x, y]) => x > b.x1 && x < b.x2 && y > b.y1 + 4 && y < b.y2 - 4).length, 0, JSON.stringify(p));
+    for (const o of names.slice(i + 1)) assert.ok(b.x2 <= o.b.x1 || o.b.x2 <= b.x1 || b.y2 <= o.b.y1 || o.b.y2 <= b.y1, JSON.stringify([p, o.p]));
+  }
+  assert.ok(prims.some((p) => p.t === 'label' && p.text.replace(/\\ | |\$/g, '') === '(2,4)'), 'whole numbers with a comma');
+});
+
+test('a sentence that holds an equation is written as a sentence', async () => {
+  setJsonAIForTests(async () => ({ raw: { steps: [{ kind: 'write_on_board', text: '1ος νόμος: Q = ΔU + W' }] }, providerUsed: 'test' }));
+  try {
+    const { steps } = await interpretVoiceCommand({ text: 'γράψε στον πίνακα αναλυτικά τον πρώτο νόμο της θερμοδυναμικής με τον τύπο του', room: roomWith([]) });
+    assert.deepEqual([steps[0].kind, steps[0].text], ['write_on_board', '1ος νόμος: Q = ΔU + W']);
+  } finally {
+    setJsonAIForTests(null);
+  }
+});

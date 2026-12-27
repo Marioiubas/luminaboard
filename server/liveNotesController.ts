@@ -140,6 +140,12 @@ export function createLiveNotesController(broadcast: Broadcast) {
       .join(' ')
       .slice(-EARLIER_CONTEXT_CHARS);
     const currentPage = room.pages.find((p) => p.id === room.currentPageId);
+    // Written by hand, by voice or by a tool on the open slide: already there for the class.
+    const shown = (currentPage?.elements || []).filter((el) => !el.id.startsWith('ln-'));
+    const onBoard = {
+      texts: shown.flatMap((el) => (el.kind === 'text' ? [el.text.replace(/\s+/g, ' ').trim()] : [])).filter(Boolean).slice(-12),
+      formulas: shown.flatMap((el) => (el.kind === 'math' ? [el.latex] : [])).slice(-12),
+    };
     const slideTitle = currentPage && !ln.pageIds.includes(currentPage.id) ? currentPage.title : '';
 
     inFlight.add(k);
@@ -156,6 +162,7 @@ export function createLiveNotesController(broadcast: Broadcast) {
           newSpeech: speech,
           earlierSpeech: earlier,
           slideTitle,
+          onBoard,
           subject: room.subject,
           roomTitle: room.title,
           style: getTeacherPrefs(roomManager.getOwnerUserId(code)).noteStyle,
@@ -164,7 +171,7 @@ export function createLiveNotesController(broadcast: Broadcast) {
       const latest = roomManager.getLiveNotes(code);
       if (!latest) return;
       const ops = translateOps(result.ops, sentIds, latest.doc);
-      const { doc, changed } = applyNoteOps(latest.doc, ops);
+      const { doc, changed } = applyNoteOps(latest.doc, ops, onBoard);
       roomManager.updateLiveNotes(code, {
         doc,
         processedUntil: Math.max(latest.processedUntil, until),

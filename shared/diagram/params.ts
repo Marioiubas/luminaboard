@@ -6,14 +6,14 @@ import type { DiagramParam, DiagramSpec, GraphSpec, ProjectileSpec } from './typ
  * projectile has its launch speed, angle, height and gravity.
  */
 
-const KNOWN = ['sqrt', 'sin', 'cos', 'tan', 'exp', 'abs', 'log', 'ln', 'pi', 'ημ', 'συν', 'εφ', 'π'];
-const RESERVED = new Set(['x', 't', 'e', 'π']);
+const KNOWN = ['arcsin', 'arccos', 'arctan', 'sqrt', 'cbrt', 'sin', 'cos', 'tan', 'cot', 'exp', 'abs', 'log', 'ln', 'pi', 'ημ', 'συν', 'εφ', 'σφ', 'π'];
+const RESERVED = new Set(['x', 'y', 't', 'e', 'π']);
 
 export function isParamName(name: string): boolean {
   return /^[a-zα-ω]$/.test(name) && !RESERVED.has(name);
 }
 
-/** Letters an expression uses besides x, t, e and function names ("a*x^2+b*sin(kx)" → a, b, k). */
+/** Letters an expression uses besides x, y, t, e and function names ("a*x^2+b*sin(kx)" → a, b, k). */
 export function freeLetters(expr: string): string[] {
   const found = new Set<string>();
   for (const word of expr.toLowerCase().match(/[a-zα-ωάέήίόύώ]+/g) || []) {

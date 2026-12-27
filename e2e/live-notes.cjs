@@ -88,6 +88,7 @@ const FAKE_SPEECH = () => {
   await tctx.addInitScript(
     ([c, tok]) => {
       sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+      localStorage.setItem('lumina.liveDockOpen', '1');
       localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
       localStorage.setItem('lumina.speechLang', 'en-GB');
     },
@@ -200,7 +201,7 @@ const FAKE_SPEECH = () => {
   check('Notes list folds away while the notes slide is on screen', (await teacher.getByRole('button', { name: 'Show notes' }).isVisible()));
   const dockBox = await teacher.getByRole('region', { name: 'Live lesson' }).boundingBox();
   const canvasBox = await teacher.locator('canvas').first().boundingBox();
-  check('Folded dock sits above the slide, not over it', dockBox.y + dockBox.height <= canvasBox.y + 4, `dock bottom ${Math.round(dockBox.y + dockBox.height)}, slide top ${Math.round(canvasBox.y)}`);
+  check('Folded dock leaves the top of the slide, where writing starts, free', dockBox.y > canvasBox.y + canvasBox.height * 0.7, `dock ${Math.round(dockBox.y)}–${Math.round(dockBox.y + dockBox.height)}, slide ${Math.round(canvasBox.y)}–${Math.round(canvasBox.y + canvasBox.height)}`);
   await teacher.screenshot({ path: path.join(OUT, '01-teacher-live.png') });
   await student.screenshot({ path: path.join(OUT, '02-student-notes-slide.png') });
 

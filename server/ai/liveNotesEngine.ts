@@ -4,11 +4,13 @@ import { LiveNoteSection, LiveNotesDoc, LiveNotesState, NoteStyle } from '../../
 import { either, fields, list, text, whole } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LIVE_NOTES_PROMPT } from '../prompts/liveLesson';
+import { finalSigmas } from '../../shared/greekText';
+import { formulaKey } from '../../shared/mathText';
 
 export const MAX_SECTIONS = 14;
 export const MAX_POINTS_PER_SECTION = 8;
 export const MAX_FORMULAS_PER_SECTION = 4;
-const MAX_POINT_CHARS = 220;
+const MAX_POINT_CHARS = 260;
 const MAX_HEADING_CHARS = 70;
 
 function makeId(prefix: string): string {
@@ -60,6 +62,14 @@ export function sanitizeLiveNotesDoc(input: unknown): LiveNotesDoc {
 function cleanText(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
   return value.replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+const cleanWords = (value: unknown, max: number): string => finalSigmas(cleanText(value, max));
+
+/** What Lumina or the teacher already put on the slide: it is not noted a second time. */
+export interface OnBoard {
+  formulas: string[];
+  texts: string[];
 }
 
 /** Greek-safe: letters of any script count, accents and case are ignored. */
@@ -129,12 +139,14 @@ export function parseNoteOps(raw: unknown): NoteOp[] {
 }
 
 /** Applies ops to a copy of the doc. Returns the new doc and whether anything changed. */
-export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotesDoc; changed: boolean } {
+export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[], onBoard: OnBoard = { formulas: [], texts: [] }): { doc: LiveNotesDoc; changed: boolean } {
   const next: LiveNotesDoc = {
     title: doc.title,
     sections: doc.sections.map((s) => ({ ...s, points: [...s.points], formulas: [...s.formulas] })),
   };
   let changed = false;
+  const shown = new Set(onBoard.formulas.map(formulaKey));
+  const written = onBoard.texts.map(normalizeForCompare).filter((w) => w.length > 24);
   // When an add_section is skipped (duplicate heading, or too many sections), later ops still refer
   // to the number the model expected the new section to get; point that number at a real section.
   const aliases = new Map<number, number>();
@@ -144,7 +156,7 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
   for (const op of ops) {
     switch (op.op) {
       case 'set_title': {
-        const title = cleanText(op.title, 90);
+        const title = cleanWords(op.title, 90);
         if (title && title !== next.title) {
           next.title = title;
           changed = true;
@@ -152,7 +164,7 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
         break;
       }
       case 'add_section': {
-        const heading = cleanText(op.heading, MAX_HEADING_CHARS);
+        const heading = cleanWords(op.heading, MAX_HEADING_CHARS);
         if (!heading) break;
         expectedCount += 1;
         const existingIdx = next.sections.findIndex(
@@ -173,7 +185,7 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
       }
       case 'rename_section': {
         const s = sectionAt(op.section);
-        const heading = cleanText(op.heading, MAX_HEADING_CHARS);
+        const heading = cleanWords(op.heading, MAX_HEADING_CHARS);
         if (s && heading && heading !== s.heading) {
           s.heading = heading;
           changed = true;
@@ -182,8 +194,10 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
       }
       case 'add_point': {
         const s = sectionAt(op.section);
-        const text = cleanText(op.text, MAX_POINT_CHARS);
-        if (!s || !text || isDuplicatePoint(s, text)) break;
+        const text = cleanWords(op.text, MAX_POINT_CHARS);
+        if (!s || !text || next.sections.some((x) => isDuplicatePoint(x, text))) break;
+        const said = normalizeForCompare(text);
+        if (said.length > 24 && written.some((w) => w.includes(said) || said.includes(w))) break;
         if (s.points.length >= MAX_POINTS_PER_SECTION) break;
         s.points.push(text);
         changed = true;
@@ -191,7 +205,7 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
       }
       case 'edit_point': {
         const s = sectionAt(op.section);
-        const text = cleanText(op.text, MAX_POINT_CHARS);
+        const text = cleanWords(op.text, MAX_POINT_CHARS);
         if (!s || !text || op.point < 1 || op.point > s.points.length) break;
         if (s.points[op.point - 1] !== text) {
           s.points[op.point - 1] = text;
@@ -203,7 +217,8 @@ export function applyNoteOps(doc: LiveNotesDoc, ops: NoteOp[]): { doc: LiveNotes
         const s = sectionAt(op.section);
         const latex = cleanText(op.latex, 200);
         if (!s || !latex || s.formulas.length >= MAX_FORMULAS_PER_SECTION) break;
-        if (s.formulas.some((f) => f.replace(/\s+/g, '') === latex.replace(/\s+/g, ''))) break;
+        const key = formulaKey(latex);
+        if (shown.has(key) || next.sections.some((x) => x.formulas.some((f) => formulaKey(f) === key))) break;
         s.formulas.push(latex);
         changed = true;
         break;
@@ -252,6 +267,7 @@ export interface NoteUpdateRequest {
   /** A little of what was said just before, for context only. */
   earlierSpeech: string;
   slideTitle: string;
+  onBoard?: OnBoard;
   subject?: string;
   roomTitle?: string;
   /** The teacher's preference: concise (default) or detailed notes. */
@@ -273,12 +289,15 @@ export async function generateNoteOps(req: NoteUpdateRequest): Promise<NoteUpdat
     'Notes so far:',
     describeDoc(req.doc),
     '',
+    req.onBoard && (req.onBoard.texts.length || req.onBoard.formulas.length)
+      ? `Already on the board (written there separately, do not note it again): ${[...req.onBoard.texts, ...req.onBoard.formulas].join(' | ').slice(0, 900)}`
+      : '',
     req.earlierSpeech ? `Said just before (already handled, context only): "${req.earlierSpeech}"` : '',
     `New words from the teacher: "${req.newSpeech}"`,
     '',
     `A new section would be number ${nextSection}.`,
     req.style === 'detailed'
-      ? 'Style: this teacher wants fuller notes. A bullet may add a short explanation or example (up to 30 words), and noting more of what is said is welcome.'
+      ? 'Style: this teacher wants fuller notes. A bullet may add an explanation or example (up to 40 words), and noting more of what is said is welcome.'
       : '',
   ]
     .filter((line, i, arr) => line !== '' || arr[i - 1] !== '')
@@ -287,7 +306,7 @@ export async function generateNoteOps(req: NoteUpdateRequest): Promise<NoteUpdat
   const ai = await runConfiguredJsonAI({
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
-    maxTokens: 700,
+    maxTokens: 1000,
     schema: FORM,
     fast: true,
     timeoutMs: 15000,

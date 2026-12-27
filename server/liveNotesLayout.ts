@@ -1,3 +1,4 @@
+import { elementBox } from './ai/voiceContext';
 import crypto from 'node:crypto';
 import {
   BOARD_HEIGHT,
@@ -94,7 +95,16 @@ interface Placed {
   /** A heading that starts a column gets space before it removed. */
 }
 
-function place(blocks: Block[]): Placed[] {
+type Area = { x: number; y: number; w: number; h: number };
+
+/** Writing and drawings the teacher or Lumina put on a notes slide. Pen marks are left out: they mark the notes themselves. */
+function addedAreas(page: BoardPage | undefined): Area[] {
+  return (page?.elements || [])
+    .filter((el) => !el.id.startsWith('ln-') && (el.kind === 'text' || el.kind === 'math' || el.kind === 'diagram' || el.kind === 'image'))
+    .flatMap((el) => elementBox(el) ?? []);
+}
+
+function place(blocks: Block[], added: Area[][] = []): Placed[] {
   const placed: Placed[] = [];
   let column = 0;
   let y = CONTENT_TOP;
@@ -110,9 +120,21 @@ function place(blocks: Block[]): Placed[] {
       column += 1;
       y = CONTENT_TOP;
     }
-    const start = y === CONTENT_TOP ? y : y + gapBefore;
     // A single block taller than a column still gets placed; it is clipped visually, never lost.
     h = Math.min(h, columnHeight);
+    let start = y === CONTENT_TOP ? y : y + gapBefore;
+    // Never over what was put on the slide besides the notes: under it, or in the next column.
+    for (let tries = 0; tries < 400; tries++) {
+      const x = MARGIN_X + (column % 2) * (COLUMN_W + COLUMN_GAP);
+      const need = Math.min(h + keepWith, columnHeight);
+      const hit = (added[Math.floor(column / 2)] || []).find((o) => o.x < x + COLUMN_W && o.x + o.w > x && o.y < start + need && o.y + o.h > start);
+      if (!hit) break;
+      start = hit.y + hit.h + 14;
+      if (start + need > CONTENT_BOTTOM) {
+        column += 1;
+        start = CONTENT_TOP;
+      }
+    }
     placed.push({ block: b, column, y: start });
     y = start + h;
   }
@@ -120,10 +142,10 @@ function place(blocks: Block[]): Placed[] {
 }
 
 /** Picks the largest point size whose layout fits in as few pages as possible (one if it can). */
-function layout(doc: LiveNotesDoc): { placed: Placed[]; pageCount: number } {
+function layout(doc: LiveNotesDoc, added: Area[][] = []): { placed: Placed[]; pageCount: number } {
   let best: { placed: Placed[]; pageCount: number } | null = null;
   for (const size of [22, 20, 18]) {
-    const placed = place(buildBlocks(doc, size));
+    const placed = place(buildBlocks(doc, size), added);
     const columns = placed.length ? placed[placed.length - 1].column + 1 : 1;
     const pageCount = Math.max(1, Math.ceil(columns / 2));
     if (!best || pageCount < best.pageCount) best = { placed, pageCount };
@@ -148,7 +170,7 @@ export function renderLiveNotesPages(
   const greek = opts.language === 'el';
   const pageTitle = greek ? 'Ζωντανές σημειώσεις' : LIVE_NOTES_PAGE_TITLE;
   const now = opts.now ?? Date.now();
-  const { placed, pageCount } = layout(doc);
+  const { placed, pageCount } = layout(doc, existing.map(addedAreas));
   const pages: BoardPage[] = [];
 
   for (let p = 0; p < pageCount; p++) {

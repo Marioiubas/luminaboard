@@ -61,3 +61,9 @@ To change a prompt:
 | `solve@2026-12-25.1`, `exercise@2026-12-25.1`, `hint@2026-12-25.1`, `summary@2026-12-25.1` | The replies are now held to a fixed form, so "reply" is always there: empty, or the question back. |
 | `voice-commands@2026-12-25.1` | Greek commands as recognisers really write them: endings («γράψει» for «γράψε»), maths by sound, and the recogniser's other guesses at the same words, sent with the command. Garbled words are asked about, not written. |
 | `realtime@2026-12-25.1` | On the live site she answered 22 of 36 lesson sentences that were not for her («Σωστά, η ορμή διατηρείται»). The rule now names the kinds of sentences to leave alone; the server also holds her voice until she is spoken to (`speechGate.ts`), because the rule alone was not kept. |
+| `scene@2026-12-27.1` | New: a picture of an idea ("visualise the three laws"), put together from ready-made parts, for everything the six exact diagram types cannot show. |
+| `notes@2026-12-27.1` | New: full notes on a topic (definition, meaning, formulas, method, worked example, usual mistake), told what is already on the slide. |
+| `voice-commands@2026-12-27.1`, `realtime@2026-12-27.1` | From a teacher's first lesson with the voice: "x squared on the existing graph" drew new axes, "visualise them" was refused, an exercise got "=?" . Graphs now go through `plot`, which adds to the graph on the slide; "I can't" only after looking for a way with the tools together; each thing is written once; an open exercise ends at "=". |
+| `diagram@2026-12-27.1` | When none of the six kinds fits it answers `picture`, and the request is drawn by `scene` instead of being refused. |
+| `formula@2026-12-27.1` | No label that spells out dictated maths, and no "?" after "=". |
+| `live-notes@2026-12-27.1` | Fuller bullets (with the reason, condition or units), a formula beside each stated relation, commands to Lumina never noted, nothing repeated that is already on the board. |

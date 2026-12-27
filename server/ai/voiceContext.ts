@@ -1,3 +1,4 @@
+import { describeGraph } from '../../shared/diagram/plot';
 import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
 import { describeLab, type LabVoice } from '../../shared/lab/voice';
@@ -90,6 +91,10 @@ export function describeElement(el: BoardElement): string {
       return `formula ${el.label ? `"${short(el.label, 40)}" ` : ''}$${short(el.latex, 60)}$ ${colorName(el.color)}`;
     case 'diagram': {
       const params = diagramParams(el.spec);
+      if (el.spec.type === 'graph') {
+        const set = params.length ? `; settable: ${params.map((p) => `${p.name}=${Number(p.value.toFixed(2))}`).join(', ')}` : '';
+        return `graph "${short(el.spec.title || el.request || 'graph', 40)}" (${short(describeGraph(el.spec), 180)}${set})`;
+      }
       const live = params.length ? `, settable: ${params.map((p) => `${p.name}=${Number(p.value.toFixed(2))}${p.unit && p.unit !== '°' ? ` ${p.unit}` : p.unit || ''}`).join(', ')}` : '';
       return `diagram "${short(el.spec.title || el.request || el.spec.type, 50)}" (${el.spec.type}${live})`;
     }
@@ -298,6 +303,12 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
     // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
     ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && /^#?\d+$/.test(step.target?.trim() ?? ''));
+  // A graph to add to, or a drawing to change: with no item named, the step finds it by itself.
+  if ((step.kind === 'plot' || step.kind === 'draw_diagram') && step.target) {
+    const id = ctx.elementRefs.get(step.target.trim().replace(/^(?!#)/, '#'));
+    const drawing = room.pages.flatMap((p) => p.elements).find((el) => el.id === id && el.kind === 'diagram');
+    return { ...step, target: undefined, elementId: drawing?.id };
+  }
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);

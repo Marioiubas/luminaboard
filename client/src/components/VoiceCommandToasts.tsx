@@ -30,9 +30,9 @@ export interface VoiceToast {
   looked?: string[];
 }
 
-/** Keeps the last two cards plus any step still waiting, before a new card is added. */
+/** Keeps the last card plus any step still waiting, before a new card is added. */
 export function recentToasts(prev: VoiceToast[]): VoiceToast[] {
-  const keep = new Set(prev.filter((t) => !t.step).slice(-2).map((t) => t.id));
+  const keep = new Set(prev.filter((t) => !t.step).slice(-1).map((t) => t.id));
   return prev.filter((t) => keep.has(t.id) || (t.step && (t.status === 'confirm' || t.status === 'thinking'))).slice(-8);
 }
 

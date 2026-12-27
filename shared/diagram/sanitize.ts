@@ -1,3 +1,4 @@
+import { sanitizeScene } from './scene';
 import type {
   CircuitPart,
   CircuitPartKind,
@@ -26,6 +27,11 @@ const num = (v: unknown): number | undefined => {
 const bool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 const color = (v: unknown): string | undefined => (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : undefined);
 const oneOf = <T extends string>(v: unknown, options: readonly T[]): T | undefined => (options.includes(v as T) ? (v as T) : undefined);
+
+/** What one graph holds. */
+export const MAX_CURVES = 8;
+export const MAX_POINTS = 14;
+export const MAX_LINES = 8;
 
 const DIRS = ['up', 'down', 'left', 'right', 'normal', 'into_surface', 'along_up', 'along_down'] as const;
 const PARTS: CircuitPartKind[] = ['battery', 'resistor', 'lamp', 'switch', 'switch_closed', 'ammeter', 'voltmeter', 'capacitor', 'coil', 'diode'];
@@ -109,14 +115,15 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
             .map((p) => [p[0], p[1]] as [number, number])
             .slice(0, 50);
           if (!expr && points.length < 2) return null;
-          return { expr, points: points.length ? points : undefined, label: str(co.label, 40), dashed: bool(co.dashed), color: color(co.color) };
+          return { expr, points: points.length ? points : undefined, label: str(co.label, 40), dashed: bool(co.dashed), color: color(co.color), from: num(co.from), to: num(co.to), deriv: bool(co.deriv), implicit: bool(co.implicit), tangent: bool(co.tangent) };
         })
         .filter(Boolean)
-        .slice(0, 5) as GraphCurve[];
+        .slice(0, MAX_CURVES) as GraphCurve[];
       const shade = obj(o.shade);
       const graphPoints = arr(o.points);
-      // Axes with nothing on them are not a diagram: let the caller ask again or explain.
-      if (!curves.length && !graphPoints.length && !arr(o.lines).length) return null;
+      // Axes with nothing on them are not a diagram, unless empty axes were asked for: let the
+      // caller ask again or explain.
+      if (!curves.length && !graphPoints.length && !arr(o.lines).length && o.blank !== true) return null;
       return {
         type: 'graph',
         title,
@@ -131,19 +138,22 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
             return x === undefined || y === undefined ? null : { x, y, label: str(po.label, 30), guides: bool(po.guides) };
           })
           .filter(Boolean)
-          .slice(0, 10) as Array<{ x: number; y: number }>,
+          .slice(0, MAX_POINTS) as Array<{ x: number; y: number }>,
         lines: arr(o.lines)
           .map((l) => {
             const lo = obj(l);
             return { x: num(lo.x), y: num(lo.y), label: str(lo.label, 30), dashed: bool(lo.dashed) };
           })
           .filter((l) => l.x !== undefined || l.y !== undefined)
-          .slice(0, 6),
+          .slice(0, MAX_LINES),
         shade:
           num(shade.from) !== undefined && num(shade.to) !== undefined
-            ? { curve: Math.max(0, Math.round(num(shade.curve) ?? 0)), from: num(shade.from)!, to: num(shade.to)!, label: str(shade.label, 30) }
+            ? { curve: Math.max(0, Math.round(num(shade.curve) ?? 0)), from: num(shade.from)!, to: num(shade.to)!, label: str(shade.label, 30), and: num(shade.and) }
             : undefined,
         ticks: bool(o.ticks),
+        grid: bool(o.grid),
+        blank: curves.length || graphPoints.length ? undefined : bool(o.blank),
+        fixed: bool(o.fixed),
         params: sanitizeParams(o.params),
       };
     }
@@ -256,6 +266,8 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
           .slice(0, 24) as Array<{ from: string; to: string }>,
       };
     }
+    case 'scene':
+      return sanitizeScene(o, title);
     default:
       return null;
   }

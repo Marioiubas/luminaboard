@@ -163,8 +163,8 @@ const FAKE_SPEECH = () => {
   check('Undo removes the voice diagram', ds.length === 1);
 
   await say('Λούμινα, κάνε τη γραφική παράσταση της y = x² - 4');
-  txt = await waitToast(/Σχεδιάστηκε/);
-  check('voice: «κάνε τη γραφική παράσταση της y = x² - 4»', /Σχεδιάστηκε/.test(txt), txt);
+  txt = await waitToast(/Σχεδίασα: y/);
+  check('voice: «κάνε τη γραφική παράσταση της y = x² - 4», beside the drawing that is there', /Σχεδίασα: y/.test(txt) && !/δεν είχε χώρο/.test(txt), txt);
   await wait(1200);
   await teacher.screenshot({ path: path.join(OUT, '05-voice-graph.png') });
   await say('Λούμινα, σχεδίασε μια τροχαλία με δύο μάζες');

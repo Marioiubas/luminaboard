@@ -154,3 +154,20 @@ export function overheardCandidate(text: string, opts: { students?: string[]; fo
   if (opts.followAlong && !notebook && words.length >= 4 && MATH_TALK.test(rest)) return { candidate: true, why: 'follow' };
   return { candidate: false, dropped: 'class' };
 }
+
+/**
+ * What of a heard stretch is lesson talk, for the notes. `acted`: Lumina carried something out on
+ * these words, so the part that asked for it is left out, not noted as if it had been taught.
+ */
+export function lessonSpeech(text: string, acted: boolean, students: string[] = []): string {
+  const all = text.trim();
+  if (!acted) return all;
+  const parts = all.split(/(?<=[.!;?…])\s+/).map((s) => s.trim()).filter(Boolean);
+  const kept = parts.filter((s) => {
+    const check = overheardCandidate(s, { students });
+    return !check.candidate || check.why === 'follow';
+  });
+  // Nothing in it is plainly the request (it was heard badly): a short stretch was the request itself.
+  if (kept.length === parts.length) return all.split(/\s+/).length <= 40 ? '' : all;
+  return kept.join(' ');
+}

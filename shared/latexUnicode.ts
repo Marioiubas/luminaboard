@@ -16,11 +16,11 @@ const SYMBOLS: Record<string, string> = {
   angle: '∠', triangle: '△', partial: '∂', nabla: '∇', sum: 'Σ', int: '∫', sqrt: '√', cdots: '⋯',
   ldots: '…', dots: '…', quad: '  ', qquad: '    ', ',': ' ', ';': ' ', ':': ' ', '!': '', ' ': ' ',
   '%': '%', '$': '$', '{': '{', '}': '}', '\\': ' ', in: '∈', cup: '∪', cap: '∩', emptyset: '∅',
-  sin: 'sin', cos: 'cos', tan: 'tan', log: 'log', ln: 'ln', max: 'max', min: 'min', lim: 'lim',
+  sin: 'sin', cos: 'cos', tan: 'tan', cot: 'cot', arcsin: 'arcsin', arccos: 'arccos', arctan: 'arctan', log: 'log', ln: 'ln', max: 'max', min: 'min', lim: 'lim',
   ημ: 'ημ', συν: 'συν', εφ: 'εφ', σφ: 'σφ', left: '', right: '', displaystyle: '', ell: 'ℓ',
 };
 
-const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'log', 'ln', 'ημ', 'συν', 'εφ', 'σφ', 'lim']);
+const FUNCTIONS = new Set(['sin', 'cos', 'tan', 'cot', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'ημ', 'συν', 'εφ', 'σφ', 'lim']);
 
 const SUP: Record<string, string> = {
   '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',

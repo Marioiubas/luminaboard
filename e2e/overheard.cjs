@@ -105,6 +105,7 @@ async function run(lang) {
   const tctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: EL ? 'el-GR' : 'en-US', deviceScaleFactor: 1 });
   await tctx.addInitScript(([c, tok, lg]) => {
     sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+    localStorage.setItem('lumina.liveDockOpen', '1');
     localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
     localStorage.setItem('luminaboard:tour-seen:live-walkthrough-v1', '1');
     localStorage.setItem('lumina.lang', lg);
