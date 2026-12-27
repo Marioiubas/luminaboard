@@ -313,6 +313,8 @@ function formulas({ q, b0, all, lines, put }: Page): void {
 /** συν(−π/3) = −1/2, log₉27 = 27/9; the period of 2ημ3x; S_ν = 2ν² − ν; numbers put between two others. */
 function values({ q, b0, lines, fx, put, topic }: Page): void {
   for (const l of lines.slice(1)) if (!/(?<!\p{L})(?:ατοπο|αδυνατ\p{L}*|αν|δεν|εστω|εως|ψευδ\p{L}*)(?!\p{L})|\d,\s?\d/u.test(l.b + (lines[l.i + 1]?.b.slice(0, 40) ?? ''))) for (const c of l.c) if (c.length === 1 && !/[<>≠±≈∈'[\]]|LIM|∫|\d[.,]\d/.test(c[0]) && FN.test(c[0])) {
+    // υεν2/υεν1 is a ratio of two quantities, whatever its letters spell.
+    if (/(\p{L}+)_?\d\s*\/\s*\1_?\d/u.test(l.t)) continue;
     const vs = splitEq(c[0].replace(/log_\s*(\d+)\s*(\d+(?:\/\d+)?|\([^()]*\))/g, '(ln($2)/ln($1))')).map(numberIn);
     // συν150 = −συν30, with the angles in degrees.
     const deg = splitEq(c[0].replace(/(ημ|συν|εφ|σφ|sin|cos|tan)(\s*\^?\s*\{?[2²]\}?(?=\s*\())?\s*\(?\s*(\d{2,3})\s*\)?(?![\d.π/])/gu, '$1$2($3*π/180)')).map(numberIn);

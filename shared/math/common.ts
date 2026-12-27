@@ -4,6 +4,10 @@ import { chains, givens, level, numeral } from './formula';
 import { parse, type Say } from './lines';
 import { amounts, beliefs, misread } from './believed';
 import { bodies, mixtures, putIn, shares, sidesOf } from './placed';
+import { converted } from './converted';
+import { dims } from './dims';
+import { classroom } from './classroom';
+import { classroomMore } from './classroomMore';
 import { at, attempt } from './truth';
 
 /**
@@ -13,6 +17,8 @@ import { at, attempt } from './truth';
  */
 export const plain = (t: string) => t.normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase();
 export const NO = /(?<!\p{L})(?:δεν|οχι|αν|αντι|εστω|λαθος)(?!\p{L})/u;
+/** What the line itself says: «δεν υπάρχουν εξωτερικές ροπές» goes, and what follows from it stays. */
+export const said = (t: string) => (/(?<!\p{L})(?:δεν|οχι)(?!\p{L})/u.test(plain(t)) && !/(?<!\p{L})(?:αν|αντι|εστω|λαθος)(?!\p{L})/u.test(plain(t)) ? t.split(/(?<=[,;:.])\s+|(?=\s(?:άρα|αρα|οπότε|οποτε|επομένως)\s)/u).filter((z) => !NO.test(plain(z))).join(' ') : t);
 /** No blanks round the signs: words stay apart from the letters. */
 export const tight = (t: string) => level(t).replace(/\s*([-+*/^=()≈,;:|])\s*/g, '$1').replace(/(?<=\d)\s+(?=(?:sin|cos|√))/g, '');
 export const near = (a: number, b: number, e = 0.01) => Math.abs(a - b) <= e * Math.max(Math.abs(a), Math.abs(b), 1e-300);
@@ -128,7 +134,7 @@ function places({ q, raw, lines, put }: Sheet): void {
     // The weight of an even rod is at its middle.
     if (rod && heavy && /ομογεν/.test(q) && raw.replace(',', '.').split(new RegExp(`(?<![\\d.])${esc(heavy[1])}(?![\\d.])`)).length === 2 && /ραβδ|δοκ|σανιδ/.test(q.slice(0, heavy.index)) && any(`(?<![\\d.*/])${esc(heavy[1])}\\*${esc(rod[1])}(?![\\d.*/])`, l.s) && /=/.test(l.s) && !/\(1\/2\)|\/2/.test(l.s)) say('Το βάρος μιας ομογενούς ράβδου ασκείται στο **μέσο** της: ο μοχλοβραχίονας είναι $\\frac{L}{2}$.', 'The weight of a uniform rod acts at its **middle**: the arm is $\\frac{L}{2}$.');
     // The base above, the acid below.
-    if (/pk_?a?\s*\+\s*log[\s({[]*(?:c|\[)?[\s_({]*(?:οξ|ha(?!\p{L}))[^+]*\/[^+]*(?:βασ|αλατ|a\^?-)/u.test(l.p)) say('Εξίσωση Henderson–Hasselbalch: $pH=pK_a+\\log\\frac{c_{βάσης}}{c_{οξέος}}$, με τη **βάση** (το άλας) επάνω.', 'Henderson–Hasselbalch: $pH=pK_a+\\log\\frac{c_{base}}{c_{acid}}$, with the **base** (the salt) above.');
+    if (/pk_?a?\s*\+\s*log[\s({[]*(?:c|\[)?[\s_({]*(?:οξ|ha(?!\p{L}))[^+]*\/[^+]*(?:βασ|β(?!\p{L})|αλατ|a\^?-)/u.test(l.p)) say('Εξίσωση Henderson–Hasselbalch: $pH=pK_a+\\log\\frac{c_{βάσης}}{c_{οξέος}}$, με τη **βάση** (το άλας) επάνω.', 'Henderson–Hasselbalch: $pH=pK_a+\\log\\frac{c_{base}}{c_{acid}}$, with the **base** (the salt) above.');
   }
 }
 
@@ -150,7 +156,7 @@ function formulas({ raw, lines, put }: Sheet): void {
 }
 
 export function common(raw: string[]): { bad: Map<number, Say>; good: Set<number> } {
-  const bad = new Map<number, Say>(), lines = raw.map((t, i): Line => ({ t, i, p: plain(t), s: tight(t), cs: i ? chains(level(t)) : [] })).slice(1).filter((l) => !NO.test(l.p)), sheet: Sheet = { q: plain(raw[0]), raw: raw[0], lines, put: (i, say) => { if (!bad.has(i)) bad.set(i, say); } };
-  for (const f of [rooted, signs, reached, chapters, places, formulas, putIn, bodies, mixtures, beliefs, misread, (z: Sheet) => amounts(z, sidesOf, shares)]) attempt(() => f(sheet));
+  const bad = new Map<number, Say>(), lines = raw.map((t) => (t === raw[0] ? t : said(t))).map((t, i): Line => ({ t, i, p: plain(t), s: tight(t), cs: i ? chains(level(t)) : [] })).slice(1).filter((l) => l.t && !NO.test(l.p)), sheet: Sheet = { q: plain(raw[0]), raw: raw[0], lines, put: (i, say) => { if (!bad.has(i)) bad.set(i, say); } };
+  for (const f of [dims, converted, rooted, signs, reached, chapters, places, formulas, putIn, bodies, mixtures, beliefs, classroom, classroomMore, misread, (z: Sheet) => amounts(z, sidesOf, shares)]) attempt(() => f(sheet));
   return { bad, good: new Set() };
 }

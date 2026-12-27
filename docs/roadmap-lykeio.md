@@ -340,6 +340,8 @@ chance could have done it. How it works and how much a class of 6 to 28 can show
 
 **49, seventeenth part (built).** More of the mistakes that got through are found: numbers put wrongly into a right formula, common beliefs in physics and chemistry, steps in maths whose value the exercise fixes. New sets with more variety showed that physics and chemistry were weaker than thought (32 of 100 mistakes caught; maths 74 of 100), and that such rules hardly carry over: on a sealed mixed set 62 of 100 (before: 59), with none of 100 right solutions called wrong. So Lumina's second look, on request, now reads laws, conversions and sentences too, and not only the first formula: measurements in [tutor.md](tutor.md).
 
+**49, eighteenth part (built).** Physics and chemistry again: the checker works out the values an exercise fixes (motion, forces, circuits, waves, rigid bodies, moles, equilibrium, pH) and holds every line against them, checks units and balancing, and knows more of the usual habits. On two sealed sets it finds 55 of 100 mistakes (before: 44 and 38). Right solutions called wrong stayed at 3 of 100 on both; those six were fixed afterwards. Measurements in [tutor.md](tutor.md).
+
 ## Needs a person
 
 - Written permission from ΙΕΠ (Τράπεζα Θεμάτων), the Ministry and ΙΤΥΕ «Διόφαντος» before copying any of their content.

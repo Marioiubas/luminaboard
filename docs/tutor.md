@@ -152,6 +152,15 @@ Then three sets with many different kinds of mistake were written (460 solutions
 
 So the checker is much weaker in physics and chemistry than the earlier, more uniform sets had shown, and **rules written for known mistakes hardly carry over to new ones**: 74 of the eleventh set are caught now, but only 3 more of the thirteenth. `placed.ts` (numbers put in the place of letters), `believed.ts` (what many students believe), `turned.ts` and `missteps.ts` hold them; `tests/fixtures/believed.json` keeps them and the right lines that come close to them. What no rule sees is left to the second look below.
 
+A further round was only about physics and chemistry. Instead of more formulas, the checker now works out what the numbers of an exercise fix and compares every line with it: `tasks.ts` (some fifty kinds of physics exercise), `moles.ts` (equations, moles, yields, equilibrium), `ions.ts` (pH, mixtures, buffers), `bits.ts` (orders of reaction, electron shells, balancing), `converted.ts` and `dims.ts` (units), `classroom.ts` and `classroomMore.ts` (usual habits: the ½ left out, the sine for the cosine, the cause that is not proportional). Two sets were kept sealed, 100 wrong and 100 right each, and each was scored once before it was read:
+
+| Set, physics and chemistry only | Mistakes caught on their line (before → after) | Right solutions called wrong (before → after) |
+|---|---|---|
+| Fourteenth, sealed, after the first half of the work | 44 → 55 of 100 | 3 → 3 of 100 |
+| Fifteenth, sealed, after the second half | 38 → 55 of 100 | 3 → 3 of 100 |
+
+So on physics and chemistry it has not seen it finds a little more than **one mistake in two**, and calls about three right solutions in a hundred wrong. The false alarms of both sets were fixed afterwards, and rules were written for the kinds that were missed. On all nine sets it knows it now finds 514 of 561 and calls none of 685 right solutions wrong; that is no measurement. `tests/fixtures/science.json` keeps them.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

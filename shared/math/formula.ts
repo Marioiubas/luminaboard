@@ -117,7 +117,7 @@ export function givens(q: string): Given[] {
     if (!v) continue;
     // ημ(10t): time, and not tonnes.
     const unit = m[3]?.trim() === 't' && /^\s*[)+\-*]/.test(s.slice(m.index! + m[0].length)) ? '' : (m[3] ?? '').replace(/\s/g, '').replace(/^([^(]*)\)$/, '$1'), f = unit ? factorOf(unit) : 1, d = unit && !/°/.test(unit) && unit !== 'M' ? parseUnit(unit.replace(/\^\((-?\d)\)/g, '^$1').replace(/(?<=[a-zA-ZΩ])(?=-?\d)/g, '^'), true) : null;
-    const kind = unit === 'M' || /^mol\/L$/.test(unit) ? 'c' : /°C/.test(unit) ? 'T' : unit === 'K' ? 'T' : /eV$/.test(unit) ? 'eV' : d ? kinds.find(([z]) => z === d.dim.join())?.[1] ?? unit : '';
+    const kind = unit === 'M' || /^mol\/L$/.test(unit) ? 'c' : /°C/.test(unit) ? 'T' : unit === 'K' ? 'T' : /eV$/.test(unit) ? 'eV' : /^(?:rad|r)\/s$/.test(unit) ? 'ω' : d ? kinds.find(([z]) => z === d.dim.join())?.[1] ?? unit : '';
       out.push({ si: /°C/.test(unit) ? v.raw + 273 : /eV$/.test(unit) ? v.raw : unit === 'M' ? v.raw : v.raw * (f ?? 1), raw: v.raw, unit, name: m[1] ?? '', at: m.index!, kind });
   }
   return out;

@@ -476,7 +476,7 @@ export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   return checked(text, lang);
 }
 function checked(text: string, lang: Lang): StepCheck {
-  const before = stopped(), first_ = doubted(marked(text, lang), text, (t) => marked(t, lang), lang), told = within(() => again(first_, text, (t) => marked(t, lang))) ?? first_;
+  const before = stopped(), first_ = doubted(marked(text, lang), text, (t) => marked(t, lang), lang), told = within(() => again(first_, text, (t) => marked(t, lang), lang)) ?? first_;
   const quiet = within(() => quantities(told, text)) ?? told, sober_ = within(() => calm(quiet, text)) ?? quiet;
   const out = within(() => confirm(sober_, text, { tidy, lang, read: () => null })) ?? sober_;
   return stopped() > before ? hurried(out, lang) : out;

@@ -130,7 +130,7 @@ export function matter(raw: string[]): { bad: Map<number, Say>; good: Set<number
   // ΔΗ from the enthalpies of formation.
   const main = given.length === 1 ? given[0] : null;
   if (main && /ΔH_?f|σχηματισμ/u.test(q)) {
-    const f = new Map([...q.slice(main.end).matchAll(new RegExp(String.raw`(${SPECIES})(?:\((?:s|g|l|aq)\))?\s*\)?\s*[=:]\s*([-+]?\s*\d+(?:\.\d+)?)`, 'gu'))].map((m) => [m[1], Number(m[2].replace(/\s/g, ''))])), free = (x: string) => /^(?:[A-Z][a-z]?|[A-Z][a-z]?2|O3?|P4|S8)$/.test(x);
+    const f = new Map([...q.slice(main.end).matchAll(new RegExp(String.raw`(?<!Mr\s*\(?\s*)(${SPECIES})(?:\((?:s|g|l|aq)\))?\s*\)?\s*[=:]\s*([-+]?\s*\d+(?:\.\d+)?)`, 'gu'))].map((m) => [m[1], Number(m[2].replace(/\s/g, ''))])), free = (x: string) => /^(?:[A-Z][a-z]?|[A-Z][a-z]?2|O3?|P4|S8)$/.test(x);
     if (f.size && [...main.left, ...main.right].every((z) => f.has(z.x) || free(z.x))) {
       const w = main.right.reduce((s, z) => s + z.k * (f.get(z.x) ?? 0), 0) - main.left.reduce((s, z) => s + z.k * (f.get(z.x) ?? 0), 0);
       for (const { cs: chain, i } of steps) for (const c of chain) if (/^ΔH(?:°|0|ο|o)?$/u.test(c.name)) { const v = c.sides.slice(1).map((z) => numeral(z.replace(/\[/g, '(').replace(/\]/g, ')'))?.raw ?? NaN).filter(Number.isFinite); if (v.length && v.every((z) => !near(z, w, 0.01))) put(i, ['Από τις ενθαλπίες σχηματισμού: $ΔH=ΣΔH_f(\\text{προϊόντων})-ΣΔH_f(\\text{αντιδρώντων})$, κάθε μία **επί τον συντελεστή** της.', 'From the enthalpies of formation: $ΔH=ΣΔH_f(\\text{products})-ΣΔH_f(\\text{reactants})$, each **times its number** in the equation.']); else if (v.length) good.add(i); }
@@ -223,7 +223,7 @@ export function matter(raw: string[]): { bad: Map<number, Say>; good: Set<number
     // The root forgotten is a power of ten away.
     if (fixed && K && (Number.isFinite(H) && Math.abs(Math.log10(H / h)) > 0.9 || Number.isFinite(O) && Math.abs(Math.log10(O / oh)) > 0.9)) { put(i, say!); continue; }
     // After the dilution the first [H₃O⁺] is of the past.
-    if (!fixed && /αραι|προσθετ|προσθεσ|αναμ|μεχρι|εξουδετ|ογκομετρ/.test(b) && /(?<!\p{L})[cC][₂2'′τ]|αρα[ίι]ω|ανάμ[ειί]|εξουδετ[έε]ρ/iu.test(t)) { h = NaN; oh = NaN; }
+    if (!fixed && /αραι|προσθετ|προσθεσ|αναμ|μεχρι|εξουδετ|ογκομετρ|διαλυουμε|διαβιβ/.test(b) && /(?<!\p{L})(?:μετ[άα]|τελικ[άαόο])(?!\p{L})|(?<!\p{L})[cC][₂2'′τ]|αρα[ίι]ω|ανάμ[ειί]|εξουδετ[έε]ρ/iu.test(t)) { h = NaN; oh = NaN; }
     if (!fixed) { if (Number.isFinite(H)) { h = H; oh = NaN; } if (Number.isFinite(O)) { oh = O; h = NaN; } }
     const p = at(String.raw`(?<!\p{L})pH`), want = h > 0 ? -Math.log10(h) : oh > 0 ? 14 + Math.log10(oh) : NaN;
     if (Number.isFinite(p) && Number.isFinite(want)) {

@@ -72,12 +72,16 @@ export function lawful(raw: string[]): { bad: Map<number, Say>; good: Set<number
   const minus = raw.some((t) => /(?<!\p{L})[αa]\s*=\s*(?:[^=,;]*=\s*)*[-−]\s*\d/u.test(t));
   const judge = (c: Chain, i: number): boolean => {
     const name = c.name.replace(/\^2$/, ''), power = c.name.endsWith('^2') ? 2 : 1;
-    let proven = false, want = NaN, all = true;
+    let proven = false, want = NaN, all = true, changed = false;
     // ½DA² = ½D·A₀²/64: after the law, the same quantity in other letters.
     const written = new Set<string>();
+    // V = V₁ + V₂ = kq/r − kq/r: two of them put together, each by its own law.
+    const shared_ = c.sides.findIndex((z) => /^\s*(\p{L})\p{L}?1'?\s*[-+]\s*\1\p{L}?2'?/u.test(z));
     for (const [k, s] of c.sides.entries()) {
-      if (!k) continue;
+      if (!k || shared_ > 0 && k > shared_ && /[-+]/.test(s.trim().slice(1))) continue;
       let tried: Law | null = null, fits: number | null = null;
+      // ½·(I₁/2)·4ω₁² = I₁ω₁²: after the numbers have gone in and come out, the law no longer looks like itself.
+      if (/\(\s*\d[\d./]*\s*\*?\s*\p{L}\d?\s*\)|\(\s*\p{L}\d?\s*\/\s*\d+\s*\)/u.test(s)) changed = true;
       const v = numeral(s);
       // «3π cm²» is a number with its unit, and not mc².
       if (v) { if (!proven || !Number.isFinite(want) || ![v.raw, v.tight, v.si].some((x) => Math.abs(x - want) <= 0.012 * Math.abs(want))) all = false; continue; }
@@ -99,7 +103,7 @@ export function lawful(raw: string[]): { bad: Map<number, Say>; good: Set<number
         if (!l.quiet && !(trig && !own) && !scaled && ratio.every(Number.isFinite) && (!number || /\/2|\/\(2|2π|√\(2|14/.test(l.by))) tried ??= l;
       }
       if (fits !== null) { proven = true; if (crowd && letters[fits].some((z) => /^m/.test(z))) all = false; continue; }
-      if (tried) { bad.set(i, [`Ο νόμος δεν είναι έτσι: $${tried.tex}$. Δείτε εκθέτες, πρόσημα και αριθμητικούς συντελεστές.`, `This is not the law: $${tried.tex}$. Look at the powers, the signs and the numbers in front.`]); return false; }
+      if (tried && !changed) { bad.set(i, [`Ο νόμος δεν είναι έτσι: $${tried.tex}$. Δείτε εκθέτες, πρόσημα και αριθμητικούς συντελεστές.`, `This is not the law: $${tried.tex}$. Look at the powers, the signs and the numbers in front.`]); return false; }
       all = false;
     }
     if (proven && Number.isFinite(want) && !env.has(name) && power === 1) env.set(name, want);

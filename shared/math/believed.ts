@@ -1,4 +1,5 @@
 import { near, tight, type Sheet } from './common';
+import { MORE_BELIEFS, scaled } from './believedMore';
 import { givens, level, numeral } from './formula';
 
 /**
@@ -6,7 +7,7 @@ import { givens, level, numeral } from './formula';
  * friction is always at its limit, that points of one disc share their speed, that Q > K sends a reaction forwards.
  * Each rule needs the exercise to be of its kind and the line to say the thing itself.
  */
-interface Belief { when?: RegExp; not?: RegExp; /** In the line, plain and lower case. */ said?: RegExp; /** In the line, letters levelled and no blanks. */ wrote?: RegExp; unless?: RegExp; el: string; en: string }
+export interface Belief { when?: RegExp; not?: RegExp; /** In the line, plain and lower case. */ said?: RegExp; /** In the line, letters levelled and no blanks. */ wrote?: RegExp; unless?: RegExp; el: string; en: string }
 const E = String.raw`(?=$|[=;,:\s⇒→⇔]|\()`, S = String.raw`(?:^|(?<![ΣΔ]\s?)[;,:\s⇒→⇔](?!(?<=[ΣΔ]\s)))`;
 const w = (s: string) => new RegExp(S + s + E, 'u');
 const V = String.raw`v\p{L}*\d?'?`;
@@ -57,7 +58,8 @@ const TABLE: ReadonlyArray<Belief> = [
 ];
 
 export function beliefs({ q, lines, put }: Sheet): void {
-  for (const l of lines) for (const b of TABLE) {
+  for (const l of lines) { const s = scaled(q, l.p); if (s) put(l.i, [s[0], s[1]]); }
+  for (const l of lines) for (const b of [...TABLE, ...MORE_BELIEFS]) {
     if (b.when && !b.when.test(q) || b.not?.test(q) || b.unless?.test(l.p) || !(b.said?.test(l.p) || b.wrote?.test(l.s))) continue;
     put(l.i, [b.el, b.en]);
   }
