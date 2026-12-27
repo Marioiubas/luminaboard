@@ -142,19 +142,29 @@ This was measured on three more sets nobody had read (390 right solutions, 50 wr
 
 On the tenth set 41 of 50 mistakes were caught on their line both before and after. So about one right solution in twenty-one is still called wrong on work it has not seen (before: one in fifteen on this set, one in seventeen over the three). The set is small, and the difference could partly be chance. The faults of the tenth set were fixed afterwards as well (`tests/fixtures/calm.json`).
 
+Then three sets with many different kinds of mistake were written (460 solutions, 300 of them with one mistake), and scored before anyone had read them:
+
+| Set | Mistakes caught on their line (before → after) | Right solutions called wrong |
+|---|---|---|
+| Eleventh: physics and chemistry (100 wrong, 30 right) | 32 of 100, then used to write rules | 1 |
+| Twelfth: maths (100 wrong, 30 right) | 74 of 100, then used to write rules | 1 |
+| Thirteenth: mixed (100 wrong, 100 right), sealed until the rules were finished | 59 → 62 of 100 | 0 → 0 of 100 |
+
+So the checker is much weaker in physics and chemistry than the earlier, more uniform sets had shown, and **rules written for known mistakes hardly carry over to new ones**: 74 of the eleventh set are caught now, but only 3 more of the thirteenth. `placed.ts` (numbers put in the place of letters), `believed.ts` (what many students believe), `turned.ts` and `missteps.ts` hold them; `tests/fixtures/believed.json` keeps them and the right lines that come close to them. What no rule sees is left to the second look below.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:
 - an experiment, `/?view=lab&id=solution-check`, with ready mistakes for the class to discuss
 - the judge of handwritten steps in the study area (`server/ai/stepProof.ts`). The AI reads the handwriting; whether a line holds is proved. Without AI, lines that were not checked are said to be unchecked. Before this, the app said "Your algebra looks solid" without looking.
 
-### Whether the formula fits the words
+### A second look at what cannot be proved
 
-The steps cannot show it: with similar triangles the wrong way round, everything after that is right. `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It sets the exercise up from the words first, and only then reads the student's lines. A doubt is given only when it names a line with a formula and words that are really in the exercise, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept.
+The steps cannot show whether the formula fits the words: with similar triangles the wrong way round, everything after that is right. Nor whether a law holds in this situation, or whether a sentence is true («αυξάνει τον αριθμό οξείδωσης, άρα ανάγεται»). `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It solves the exercise first, and only then reads the student's lines. A doubt is given only when it names a line of the solution and words that are really in the exercise or on that line, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept.
 
-In the laboratory's solution check, a word problem with no mistake in its steps has a button for it. It is not offered in class exams.
+In the laboratory's solution check there is a button for it when no mistake was found in the steps and the exercise is told in words or some line could not be checked. It is not offered in class exams.
 
-It was measured on the live server with 96 exercises it had not seen (48 with a right formula, 48 with a wrong one: equations, percentages, sequences, areas and probability, rates, greatest and least values, motion, physics), written with AI and read by no teacher:
+At first it judged only whether the formula fits the words. It was measured on the live server with 96 exercises it had not seen (48 with a right formula, 48 with a wrong one: equations, percentages, sequences, areas and probability, rates, greatest and least values, motion, physics), written with AI and read by no teacher:
 
 | | |
 |---|---|
