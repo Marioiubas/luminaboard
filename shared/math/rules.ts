@@ -248,13 +248,22 @@ function broken(n: Node, x: number): boolean {
 /* ---------- The whole ---------- */
 
 /** The values the last exercise fixes, as the rules above worked them out. */
-let last: { text: string; worlds: World[][]; good: Set<number> } = { text: '', worlds: [], good: new Set() };
-export const worldsOf = (text: string): World[][] => (last.text === text.trim() ? last.worlds : []);
+interface Found { worlds: World[][]; good: Set<number>; taught: Map<number, Say> }
+/** A solution is read several times, with a line left out: the last few readings are all kept. */
+const recent = new Map<string, Found>();
+let last: Found = { worlds: [], good: new Set(), taught: new Map() };
+export const worldsOf = (text: string): World[][] => recent.get(text.trim())?.worlds ?? [];
 /** The lines (from 0) whose formulas are laws of physics or chemistry, told rightly. */
-export const lawsOf = (text: string): Set<number> => (last.text === text.trim() ? last.good : new Set());
+export const lawsOf = (text: string): Set<number> => recent.get(text.trim())?.good ?? new Set();
+
+/** What the physics and chemistry rules found, by line (from 0), also where another mark came first. */
+export const faultsOf = (text: string): Map<number, Say> => recent.get(text.trim())?.taught ?? new Map();
 
 export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }: Tools): StepCheck {
-  last = { text, worlds: [], good: new Set() };
+  last = { worlds: [], good: new Set(), taught: new Map() };
+  recent.delete(text);
+  recent.set(text, last);
+  if (recent.size > 12) recent.delete(recent.keys().next().value!);
   const raw = text.split('\n').slice(0, 40).map((t) => spell(plainly(t)));
   // «αν = α1 + …» in a sequence is its n-th term, and no «if».
   if (/προ[όο]δο|ακολουθ/iu.test(raw[0])) raw.forEach((t, i) => { if (i) raw[i] = t.replace(/(?<!\p{L})αν(?=\s*=[^=;,]*(?<!\p{L})ν(?!\p{L}))/gu, 'α_ν'); });
@@ -264,6 +273,7 @@ export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }
   const put = (i: number, s: Say | null | undefined) => { if (s && !found.has(i)) found.set(i, s); };
   const taught = science(text.split('\n').slice(0, 40));
   last.good = taught.good;
+  last.taught = taught.bad;
   for (const [i, s] of taught.bad) put(i, s);
   // Two exercises in one: whose rule it is cannot be told.
   if (/(?:^|\s)(?:α|a|i|1)\)\s/u.test(q) && /\s(?:β|b|ii|2)\)\s/u.test(q)) return verdict(check, found, lang);

@@ -152,6 +152,15 @@ Then three sets with many different kinds of mistake were written (460 solutions
 
 So the checker is much weaker in physics and chemistry than the earlier, more uniform sets had shown, and **rules written for known mistakes hardly carry over to new ones**: 74 of the eleventh set are caught now, but only 3 more of the thirteenth. `placed.ts` (numbers put in the place of letters), `believed.ts` (what many students believe), `turned.ts` and `missteps.ts` hold them; `tests/fixtures/believed.json` keeps them and the right lines that come close to them. What no rule sees is left to the second look below.
 
+A further round was only about physics and chemistry. Instead of more formulas, the checker now works out what the numbers of an exercise fix and compares every line with it: `tasks.ts` (some fifty kinds of physics exercise), `moles.ts` (equations, moles, yields, equilibrium), `ions.ts` (pH, mixtures, buffers), `bits.ts` (orders of reaction, electron shells, balancing), `converted.ts` and `dims.ts` (units), `classroom.ts` and `classroomMore.ts` (usual habits: the ½ left out, the sine for the cosine, the cause that is not proportional). Two sets were kept sealed, 100 wrong and 100 right each, and each was scored once before it was read:
+
+| Set, physics and chemistry only | Mistakes caught on their line (before → after) | Right solutions called wrong (before → after) |
+|---|---|---|
+| Fourteenth, sealed, after the first half of the work | 44 → 55 of 100 | 3 → 3 of 100 |
+| Fifteenth, sealed, after the second half | 38 → 55 of 100 | 3 → 3 of 100 |
+
+So on physics and chemistry it has not seen it finds a little more than **one mistake in two**, and calls about three right solutions in a hundred wrong. The false alarms of both sets were fixed afterwards, and rules were written for the kinds that were missed. On all nine sets it knows it now finds 514 of 561 and calls none of 685 right solutions wrong; that is no measurement. `tests/fixtures/science.json` keeps them.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:
@@ -163,6 +172,19 @@ The same checker is:
 The steps cannot show whether the formula fits the words: with similar triangles the wrong way round, everything after that is right. Nor whether a law holds in this situation, or whether a sentence is true («αυξάνει τον αριθμό οξείδωσης, άρα ανάγεται»). `POST /api/tutor/fit` (`server/ai/modelCheck.ts`) asks an AI. It solves the exercise first, and only then reads the student's lines. A doubt is given only when it names a line of the solution and words that are really in the exercise or on that line, and when a second reader, asked to defend the student, cannot. Otherwise the answer is «unsure». Nothing is kept.
 
 In the laboratory's solution check there is a button for it when no mistake was found in the steps and the exercise is told in words or some line could not be checked. It is not offered in class exams.
+
+Of the thirteenth set above, 32 mistakes were left unmarked by the checker. Asked on the live server about these and about right solutions of the same set:
+
+| | Only the formula (before) | Laws, units and sentences too | The same, asking for results only (now) |
+|---|---|---|---|
+| Mistakes pointed at on their line | 15 of 32 | 25 of 32 | 28 of 32 |
+| Not sure, or no answer | 17 of 32 | 7 of 32 | 4 of 32 |
+| Right solutions doubted | 0 of 40 | 0 of 39 that got an answer | 0 of 14 so far |
+| Requests that failed | 4 of 72 (first ones, server waking up) | 6 of 72 | 0 of 46 |
+
+With the checker's own 62, a student who asks for the second look can see 90 of the 100 mistakes. The set was used three times for this, though never read, and an answer can differ from one time to the next.
+
+The failures came from the prompt: it asked for the AI's own working in fields of the reply, and such requests are declined now and then (`reasoning_extraction`). It thinks before it answers anyway, so only results are asked for. **Do not add such a field to any prompt**; the log says when a request was declined and why.
 
 At first it judged only whether the formula fits the words. It was measured on the live server with 96 exercises it had not seen (48 with a right formula, 48 with a wrong one: equations, percentages, sequences, areas and probability, rates, greatest and least values, motion, physics), written with AI and read by no teacher:
 

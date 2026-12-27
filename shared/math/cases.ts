@@ -1,6 +1,8 @@
 import { chains, givens, level, numeral, tokens, value, type Given } from './formula';
 import { MORE } from './casesMore';
+import { solved } from './tasks';
 import type { Say } from './lines';
+import { attempt } from './truth';
 
 /**
  * Exercises of physics whose data fix the answer: two resistors in parallel, a block pulled over a rough floor, a gas
@@ -8,7 +10,7 @@ import type { Say } from './lines';
  * gives the same quantity another value is wrong. A case is used only when the exercise gives exactly what it needs and
  * nothing more: one mass, one length, one angle. A thing of a power of ten is let pass: it may be the unit.
  */
-export interface Case { is: Record<string, number | number[] | undefined>; say: Say }
+export interface Case { is: Record<string, number | number[] | undefined>; say: Say; /** Letters that stand for a number here: x = A/2 with A = 1. */ env?: Record<string, number>; /** The usual wrong step on the way, without blanks. */ wrote?: RegExp }
 /** `of`: the values of a kind, in SI; `one`: the only one, or NaN; `cos`, `sin`: when the exercise gives them as numbers. */
 export interface Data { q: string; all: Given[]; of: (kind: string) => number[]; one: (kind: string) => number; g: number; angle: number; cos: number; sin: number; named: (re: RegExp) => number }
 const KE = 9e9, has = (...v: number[]) => v.every(Number.isFinite);
@@ -22,7 +24,7 @@ const CASES: ReadonlyArray<(d: Data) => Case | null | undefined> = [
   ({ q, of, one, g }) => { const h = one('l'); return has(h) && /αφην|ελευθερη\s+πτωση|πεφτει/.test(q) && /υψος|ελευθερη/.test(q) && !of('v').length && !of('t').length && !/κεκλιμ|κυλ|ελατηρι|οριζοντι|τριβ|νημα|αντιστασ|εκκρεμ|υγρ|νερ|αναπηδ|τεταρτ|πεδιο|τελευται|λειο|διαστημα|ραβδ/.test(q) ? { is: { t: Math.sqrt(2 * h / g), tολ: Math.sqrt(2 * h / g), v: [Math.sqrt(2 * g * h), Math.sqrt(g * h)] }, say: ['Στην ελεύθερη πτώση $h=\\frac12gt^2$ και $υ=gt=\\sqrt{2gh}$. Με το ύψος της άσκησης δεν βγαίνει αυτή η τιμή.', 'In free fall $h=\\frac12gt^2$ and $υ=gt=\\sqrt{2gh}$. The height given does not lead to this value.'] } : null; },
   ({ q, of, one, all }) => { const a = one('a'), t = one('t'); return has(a, t) && /ηρεμια/.test(q) && !of('v').length && !of('l').length && !/μετα|επειτα|στη\s+συνεχεια|επιβραδ|τελευται|δευτερο(?:λεπτο)?\s|(?<!\p{L})g\s*=/u.test(q) && all.filter((z) => z.kind).length === 2 ? { is: { v: a * t, s: a * t * t / 2, x: a * t * t / 2, Δx: a * t * t / 2, S: a * t * t / 2 }, say: ['Από την ηρεμία: $υ=αt$ και $s=\\frac12αt^2$, με τον χρόνο στο **τετράγωνο** στο διάστημα.', 'From rest: $υ=αt$ and $s=\\frac12αt^2$, with the time **squared** in the distance.'] } : null; },
   ({ q, of, one }) => { const a = Math.abs(one('a')), v = one('v'); return has(a, v) && /επιβραδ|φρεν/.test(q) && of('t').length === 0 && of('l').length === 0 && !/αντιδρασ|αρχικα|επιταχυν[οε]/.test(q) && !/(?<!\p{L})g\s*=/u.test(q) ? { is: { t: v / a, tστ: v / a, tολ: v / a, Δx: v * v / 2 / a, s: v * v / 2 / a, x: v * v / 2 / a, S: v * v / 2 / a, d: v * v / 2 / a }, say: ['Στην επιβραδυνόμενη κίνηση $υ=υ_0-αt$ και $Δx=υ_0t-\\frac12αt^2$: ως το σταμάτημα $t=\\frac{υ_0}{α}$ και $Δx=\\frac{υ_0^2}{2α}$.', 'Slowing down, $υ=υ_0-αt$ and $Δx=υ_0t-\\frac12αt^2$: until it stops $t=\\frac{υ_0}{α}$ and $Δx=\\frac{υ_0^2}{2α}$.'] } : null; },
-  ({ q, one, g }) => { const v = one('v'), h = one('l'); return has(v, h) && /οριζοντι/.test(q) && /βολ|ριχν|εκτοξ|πετα|βαλλ/.test(q) && /υψος|υψους/.test(q) && !/πλαγι|γωνια|βεληνεκ\p{L}*\s*\d|κατακορυφα\s+προς/u.test(q) ? { is: { t: Math.sqrt(2 * h / g), tολ: Math.sqrt(2 * h / g), x: v * Math.sqrt(2 * h / g), s: v * Math.sqrt(2 * h / g), vy: Math.sqrt(2 * g * h) }, say: ['Στην οριζόντια βολή η πτώση είναι ελεύθερη ($h=\\frac12gt^2$) και η οριζόντια κίνηση ομαλή ($x=υ_0t$).', 'In a horizontal throw the fall is free ($h=\\frac12gt^2$) and the horizontal motion uniform ($x=υ_0t$).'] } : null; },
+  ({ q, one, g }) => { const v = one('v'), h = one('l'); return has(v, h) && /οριζοντι/.test(q) && /βολ|ριχν|εκτοξ|πετα|βαλλ/.test(q) && /υψος|υψους/.test(q) && !/πλαγι|γωνια|σχηματιζ|\d\s*°|βεληνεκ\p{L}*\s*\d|κατακορυφα\s+προς/u.test(q) ? { is: { t: Math.sqrt(2 * h / g), tολ: Math.sqrt(2 * h / g), x: v * Math.sqrt(2 * h / g), s: v * Math.sqrt(2 * h / g), vy: Math.sqrt(2 * g * h) }, say: ['Στην οριζόντια βολή η πτώση είναι ελεύθερη ($h=\\frac12gt^2$) και η οριζόντια κίνηση ομαλή ($x=υ_0t$).', 'In a horizontal throw the fall is free ($h=\\frac12gt^2$) and the horizontal motion uniform ($x=υ_0t$).'] } : null; },
   // Forces.
   ({ q, of, one, g, named }) => { const m = one('m'), F = one('F'), mu = named(/^μ$/); if (!has(m, F) || !/οριζοντι/.test(q) || /γωνια|κεκλιμ|νημα|τροχαλ|σωματα|κατακορυφ|κυλ|ραβδ|ελατηρι|πλαγια/.test(q) || of('v').length || of('N/m').length) return null; if (has(mu)) { const T = mu * m * g; return F > T ? { is: { T, Tολ: T, Tρ: T, a: (F - T) / m, ΣF: F - T, ΣFx: F - T }, say: ['Η τριβή $T=μN$ αντιστέκεται στην κίνηση, άρα **αφαιρείται**: $ΣF=F-T=mα$.', 'Friction $T=μN$ acts against the motion, so it is **subtracted**: $ΣF=F-T=ma$.'] } : null; } return /λει/.test(q) && !/τριβ/.test(q) ? { is: { a: F / m }, say: ['Ο 2ος νόμος του Νεύτωνα είναι $ΣF=mα$, άρα $α=\\frac{F}{m}$.', 'Newton’s second law is $ΣF=ma$, so $a=\\frac{F}{m}$.'] } : null; },
   ({ q, of, angle, g, named }) => { const mu = named(/^μ$/); return /κεκλιμ/.test(q) && has(angle) && /αφην|ολισθαιν|γλιστρ/.test(q) && !of('F').length && !of('v').length && !/κυλ|νημα|τροχαλ|προς\s+τα\s+πανω|ελατηρι|σωματα/.test(q) && (has(mu) || /λει/.test(q)) ? (() => { const a = g * (Math.sin(angle) - (has(mu) ? mu : 0) * Math.cos(angle)); return a > 0 ? { is: { a }, say: ['Στο κεκλιμένο επίπεδο η συνιστώσα του βάρους κατά μήκος του είναι $mg\\,ημφ$ και η κάθετη $mg\\,συνφ$: $α=g(ημφ-μσυνφ)$.', 'On the slope the part of the weight along it is $mg\\sin φ$ and across it $mg\\cos φ$: $a=g(\\sin φ-μ\\cos φ)$.'] as Say } : null; })() : null; },
@@ -53,7 +55,7 @@ const CASES: ReadonlyArray<(d: Data) => Case | null | undefined> = [
   ({ q, one, all }) => { const n = one('n'), T = one('T'), V = one('vol'), p = one('p'), hot = all.some((z) => /°C/.test(z.unit)); if (!has(n, T) || has(V) === has(p) || /μεταβολ|τελικ|αρχικ|ισοθερμ|ισοβαρ|ισοχωρ|αδιαβατ/.test(q)) return null; const R = 8.314; return { is: has(V) ? { p: n * R * T / V, P: n * R * T / V, pV: n * R * T } : { V: n * R * T / p }, say: hot ? ['Στην καταστατική εξίσωση $pV=nRT$ η θερμοκρασία μπαίνει σε **Kelvin**: $T=θ+273$.', 'In $pV=nRT$ the temperature goes in **kelvin**: $T=θ+273$.'] : ['Από την καταστατική εξίσωση $pV=nRT$ δεν βγαίνει αυτή η τιμή.', 'The gas law $pV=nRT$ does not give this value.'] }; },
   ({ q, of }) => { const p = of('p'), V = of('vol'), T = of('T'); if (/ισοθερμ/.test(q) && !/ισοβαρ|ισοχωρ|αδιαβατ/.test(q) && p.length + V.length === 3) return { is: p.length === 1 ? { p2: p[0] * V[0] / V[1], P2: p[0] * V[0] / V[1] } : { V2: p[0] * V[0] / p[1] }, say: ['Στην ισόθερμη μεταβολή $p_1V_1=p_2V_2$: όταν ο όγκος μικραίνει, η πίεση μεγαλώνει.', 'In an isothermal change $p_1V_1=p_2V_2$: when the volume falls the pressure rises.'] };
     const X = /ισοχωρ|σταθερο\s+ογκο/.test(q) ? p : /ισοβαρ|σταθερη\s+πιεση/.test(q) ? V : [], y = X === p ? ['p2', 'P2'] : ['V2']; return X.length === 1 && T.length === 2 && !/εργο|θερμοτητ/.test(q) ? { is: Object.fromEntries(y.map((z) => [z, X[0] * T[1] / T[0]])), say: ['Οι θερμοκρασίες στους νόμους των αερίων μπαίνουν σε **Kelvin** ($T=θ+273$), και το μέγεθος είναι ανάλογο της T.', 'Temperatures in the gas laws go in **kelvin** ($T=θ+273$), and the quantity is proportional to T.'] } : null; },
-  ({ q, of, one }) => { const p = one('p'), V = of('vol'); if (!/ισοβαρ/.test(q) || !has(p) || V.length !== 2) return null; const W = p * (V[1] - V[0]), E = of('E'), down = /(?:εσωτερικ\p{L}*[^.]*)?(?:μειωνεται|ελαττωνεται)/u.test(q), dU = E.length === 1 && /εσωτερικ/.test(q) ? (down ? -1 : 1) * Math.abs(E[0]) : NaN; return { is: { W, ...(has(dU) ? { Q: dU + W, ΔU: dU } : {}) }, say: ['Στην ισοβαρή μεταβολή $W=p(V_2-V_1)$: στη **συμπίεση** το έργο του αερίου είναι αρνητικό. Και $Q=ΔU+W$.', 'At constant pressure $W=p(V_2-V_1)$: in a **compression** the work of the gas is negative. And $Q=ΔU+W$.'] }; },
+  ({ q, of, one }) => { const p = one('p'), V = of('vol'); if (!/ισοβαρ/.test(q) || /ισοχωρ|ισοθερμ|αδιαβατ|κυκλ/.test(q) || !has(p) || V.length !== 2) return null; const W = p * (V[1] - V[0]), E = of('E'), down = /(?:εσωτερικ\p{L}*[^.]*)?(?:μειωνεται|ελαττωνεται)/u.test(q), dU = E.length === 1 && /εσωτερικ/.test(q) ? (down ? -1 : 1) * Math.abs(E[0]) : NaN; return { is: { W, ...(has(dU) ? { Q: dU + W, ΔU: dU } : {}) }, say: ['Στην ισοβαρή μεταβολή $W=p(V_2-V_1)$: στη **συμπίεση** το έργο του αερίου είναι αρνητικό. Και $Q=ΔU+W$.', 'At constant pressure $W=p(V_2-V_1)$: in a **compression** the work of the gas is negative. And $Q=ΔU+W$.'] }; },
   ({ q, of }) => { const T = of('T'); return T.length === 2 && /carnot/.test(q) ? { is: { e: 1 - Math.min(...T) / Math.max(...T), ec: 1 - Math.min(...T) / Math.max(...T), eC: 1 - Math.min(...T) / Math.max(...T) }, say: ['Η απόδοση της μηχανής Carnot είναι $e=1-\\frac{T_c}{T_h}$, με τις θερμοκρασίες σε **Kelvin**.', 'The efficiency of a Carnot engine is $e=1-\\frac{T_c}{T_h}$, with the temperatures in **kelvin**.'] } : null; },
   // Photoelectric effect, in eV.
   ({ q, of }) => { const e = of('eV'); return e.length === 2 && /εργο\s+εξαγωγης/.test(q) && /φωτονι|φωτοηλεκτρ/.test(q) ? { is: { K: Math.abs(e[0] - e[1]), Kmax: Math.abs(e[0] - e[1]) }, say: ['Η φωτοηλεκτρική εξίσωση είναι $K_{max}=hf-φ$: το έργο εξαγωγής **αφαιρείται**.', 'The photoelectric equation is $K_{max}=hf-φ$: the work function is **subtracted**.'] } : null; },
@@ -69,7 +71,9 @@ export function worked(raw: string[]): { bad: Map<number, Say>; good: Set<number
   const d: Data = { q, all: things, of, one: (k) => { const v = of(k); return v.length === 1 ? v[0] : NaN; }, g: gs[0]?.si ?? 10, angle: deg.length === 1 ? deg[0] : NaN, cos: NaN, sin: NaN, named: (re) => { const z = all.filter((y) => re.test(y.name)); return z.length === 1 ? z[0].si : NaN; } };
   const trig = (f: string) => { const m = new RegExp(`${f}\\s*\\p{L}?\\s*(?:=\\s*${f}\\s*\\d+°?\\s*)?=\\s*(\\d+(?:\\.\\d+)?)`, 'u').exec(level(raw[0])); return m ? Number(m[1]) : NaN; };
   d.cos = trig('cos'); d.sin = trig('sin');
-  const cases = [...CASES, ...MORE].map((f) => f(d)).filter((c): c is Case => Boolean(c));
+  const L = level(raw[0]), low = (t: string) => t.normalize('NFD').replace(/[\u0300\u0301]/g, '').normalize('NFC').toLowerCase(), end = (z: Given) => z.at + (/^[^\s=]*\s*=?\s*[-+]?[\d.*^()-]+\s*[^\s\d]*/u.exec(L.slice(z.at))?.[0].length ?? 0);
+  const words = (z: Given) => { const b = all.filter((y) => y.at < z.at).pop(); return `${low(L.slice(b ? end(b) : 0, z.at))}${z.name ? ` ${z.name.toLowerCase()}=` : ''}`; };
+  const cases = [...[...CASES, ...MORE].map((f) => f(d)).filter((c): c is Case => Boolean(c)), ...(attempt(() => solved(d, L.replace(/\s*([-+*/^=()≈,;:|])\s*/g, '$1').replace(/(?<=\d)\s+(?=(?:sin|cos|√))/g, ''), words)) ?? [])];
   if (!cases.length) return { bad, good };
   const env = Object.fromEntries(all.filter((z) => z.name).map((z) => [z.name, z.si]));
   /** What the lines above worked out. */
@@ -82,7 +86,7 @@ export function worked(raw: string[]): { bad: Map<number, Say>; good: Set<number
    * quantity already, or reaches later the right value of another one.
    */
   const ours = (k: Case, sides: string[], name: string, i: number): boolean => {
-    if (!sides.some((s) => /\d/.test(s))) return false;
+    if (!sides.some((s) => /\d/.test(s.replace(/\^\(?-?\d\)?/g, '')))) return false;
     if (every.some((z) => z.v && (z.i < i && z.name === name || z.i > i && z.name !== name) && isRight(k, z.name, z.v))) return false;
     const nums = sides.slice(0, Math.max(1, sides.length - 1)).flatMap((s) => [...s.matchAll(/(?<![\p{L}\d.^_])\d+(?:\.\d+)?/gu)].map((m) => Number(m[0])));
     return !nums.some((n) => n !== 1 && n !== 2 && !all.some((g) => eq(g.raw, n) || eq(g.si, n)) && !(masses.some((m) => eq(m * d.g, n) || all.some((g) => g.kind === 'v' && eq(m * g.si, n)))) && !eq(n, d.g) && found.some((z) => (eq(z.v, n) || eq(z.si, n)) && !isRight(k, z.name, { raw: z.v, si: z.si })));
@@ -90,17 +94,22 @@ export function worked(raw: string[]): { bad: Map<number, Say>; good: Set<number
   raw.forEach((t, i) => {
     if (!i || /(?<!\p{L})(?:αν|έστω|εστω|δεν|όχι|οχι|λάθος|λαθος)(?!\p{L})/iu.test(t)) return;
     let sure = 0, seen = 0;
+    const bare = level(t).replace(/\s*([-+*/^=()])\s*/g, '$1'), either = /(?<!\p{L})[ήη](?!\p{L})|±/u.test(t);
+    for (const k of cases) if (k.wrote?.test(bare) && !bad.has(i)) bad.set(i, k.say);
     const mine = chains(level(t));
     for (const c of mine) {
       seen++;
-      const vs = c.sides.slice(1).map((z) => numeral(z, env)), last = vs.filter(Boolean).pop(), first = vs.find(Boolean);
+      const own = c.sides.slice(1).map((z) => numeral(z, env));
       for (const k of cases) {
+        const vs = k.env ? c.sides.slice(1).map((z) => numeral(z.replace('±', ''), { ...env, ...k.env })) : own, last = vs.filter(Boolean).pop(), first = vs.find(Boolean);
         const want = k.is[c.name];
         if (want === undefined || !last || !first) continue;
         const ws = (Array.isArray(want) ? want : [want]).filter(Number.isFinite), by = c.rels.includes('≈') ? 0.04 : 0.025;
         if (!ws.length) continue;
         const fits = (x: number) => ws.some((w) => Math.abs(x - w) <= by * Math.max(1e-30, Math.abs(w)) || !last.unit && w !== 0 && x / w > 0 && (() => { const p = Math.log10(x / w); return Math.abs(p - Math.round(p)) < 0.012 || Math.abs(x / w - 3.6) < 0.05; })());
-        if (vs.some((v) => v && (fits(v.raw) || fits(v.si) || fits(v.tight)))) { if (vs.every((v) => !v || fits(v.raw) || fits(v.si) || fits(v.tight))) sure++; } else if (!bad.has(i) && ours(k, c.sides.slice(1), c.name, i)) bad.set(i, k.say);
+        if (k.env && !own.every(Boolean) && c.sides.every((z) => /^[\dKUE+*/.()\s-]*$/.test(z)) && vs.filter(Boolean).length > 1 && vs.some((v) => v && !fits(v.raw)) && vs.some((v) => v && fits(v.raw)) && !bad.has(i)) bad.set(i, k.say);
+        else if (either && mine.some((y) => y.name === c.name && y.sides.slice(1).some((z) => { const v = numeral(z, env); return v && fits(v.raw); }))) sure += 0;
+        else if (vs.some((v) => v && (fits(v.raw) || fits(v.si) || fits(v.tight)))) { if (vs.every((v) => !v || fits(v.raw) || fits(v.si) || fits(v.tight))) sure++; } else if (!bad.has(i) && ours(k, c.sides.slice(1), c.name, i)) bad.set(i, k.say);
         break;
       }
     }

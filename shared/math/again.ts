@@ -3,6 +3,7 @@ import { ofFamily, trueAlone } from './calm';
 import { chains, givens, level, numeral, UNIT } from './formula';
 import { close, parse } from './lines';
 import { measured } from './measured';
+import { faultsOf } from './rules';
 import type { StepCheck, StepLine } from './steps';
 import { at, attempt } from './truth';
 
@@ -34,6 +35,8 @@ const same = (a: number, b: number, rough: boolean) => Math.abs(a - b) <= (rough
 const PLAIN = new RegExp(String.raw`(?<=[\d)π%]\s*)${UNIT}\s*[.,]?\s*$`, 'u');
 /** A side with no letters but its unit: «3g/(2L)» is not three grams. */
 const number = (s: string) => !/\p{L}/u.test(s.replace(PLAIN, '').replace(/\([^()]*\p{L}{3}[^()]*\)\s*$/u, '').replace(/sqrt|(?<!\p{L})π(?!\p{L})/gu, '')) && /\d/.test(s);
+/** «1,5·3,33 = 5 N»: 3,33 stands for 10/3, and the result is written with the digits it has. */
+const thirds = (from: string, to: string, a: number, b: number) => /\d\.\d*(?:33|66|67)(?!\d)/.test(from) && Math.abs(a - b) <= 0.004 * Math.abs(b) && Math.abs(a - b) <= 0.5 * 10 ** -(/\.(\d+)/.exec(to)?.[1].length ?? 0);
 /** Every chain of the line: its numbers are one and the same. Null when there is nothing to compare. */
 function agrees(t: string): boolean | null {
   let seen = false;
@@ -45,7 +48,7 @@ function agrees(t: string): boolean | null {
     for (let k = 1; k < vs.length; k++) {
       const [a, b] = [vs[k - 1], vs[k]], rough = c.rels.slice(a.i, b.i).some((r) => r !== '=') || /\d[.]\d/.test(b.s) && !/\d[.]\d{4}/.test(b.s) && c.rels.some((r) => r !== '=');
       const as = [a.v!.raw, a.v!.si, a.v!.tight], bs = [b.v!.raw, b.v!.si, b.v!.tight, ...(/%\s*$/.test(b.s) ? [b.v!.raw * 100] : [])];
-      if (!as.some((x) => bs.some((y) => same(x, y, rough)))) return false;
+      if (!as.some((x) => bs.some((y) => same(x, y, rough))) && !thirds(a.s, b.s, a.v!.raw, b.v!.raw)) return false;
     }
   }
   return seen ? true : null;
@@ -150,14 +153,15 @@ function percent(t: string): boolean {
   return vs.length > 1 && vs.every((v) => Number.isFinite(v) && Math.abs(v - vs[0]) <= 0.002 * Math.abs(vs[0]));
 }
 /** `run`: the whole check, for a part on its own. */
-export function again(check: StepCheck, text: string, run: (t: string) => StepCheck): StepCheck {
+export function again(check: StepCheck, text: string, run: (t: string) => StepCheck, lang: 'el' | 'en' = 'el'): StepCheck {
   const raw = text.trim().split('\n');
   const physics = measured(text);
+  const faults = new Map(faultsOf(text));
   let now = check;
   for (let n = 0; n < 6 && now.first !== null && now.first > 1; n++) {
     const i = now.first, bad = now.lines.filter((l) => l.line === i && l.status === 'wrong'), t = raw[i - 1];
     if (!t || !bad.length) return now;
-    const env = Object.fromEntries(givens(raw[0]).filter((g) => g.name).map((g) => [g.name, g.si])), right = attempt(() => agrees(t)) ?? null;
+    const env = Object.fromEntries(givens(raw[0]).filter((g) => g.name).map((g) => [g.name, g.si])), right = attempt(() => agrees(t) || agrees(t.replace(/(?<=[\d)])\s*π(?:²|\^\{?2\}?)/g, '·10').replace(/π(?:²|\^\{?2\}?)/g, '10'))) ?? null;
     // Another part of the exercise: checked on its own.
     if (PART.test(t) && i > 2 && bad.every((l) => OTHER.test(l.say ?? ''))) {
       const own = run([raw[0].replace(/=/g, ' '), ...raw.slice(i - 1)].join('\n'));
@@ -228,6 +232,8 @@ export function again(check: StepCheck, text: string, run: (t: string) => StepCh
       return FOLLOWS.test(say) && (attempt(() => comes(raw[i - 2], t.split(/⇒|=>|⇔|→/).pop()!) || comes(t.split(/⇒|=>|⇔|→/).slice(0, -1).join(' ; '), t.split(/⇒|=>|⇔|→/).pop()!)) ?? false);
     };
     if (!bad.every(free)) return now;
+    // The sums hold after all, and yet the law is wrong: T = ω/2π.
+    if (faults.has(i - 1)) return { ...now, lines: now.lines.map((l) => (l.line === i && l.status === 'wrong' ? { line: l.line, text: l.text, status: 'wrong', say: faults.get(i - 1)![lang === 'el' ? 0 : 1] } : l)) };
     const lines = now.lines.map((l): StepLine => (l.line === i && l.status === 'wrong' ? { line: l.line, text: l.text, status: 'note' } : l.status === 'follows' ? { line: l.line, text: l.text, status: 'note' } : l)), first = lines.find((l) => l.status === 'wrong')?.line ?? null;
     now = { ...now, lines, first, end: first === null ? 'unknown' : now.end };
   }

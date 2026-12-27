@@ -3,16 +3,19 @@ import { lawful } from './laws';
 import { level } from './formula';
 import type { Say } from './lines';
 import { matter } from './matter';
+import { bits } from './bits';
+import { ions } from './ions';
+import { moles } from './moles';
 import { plugged } from './plugged';
 import { common } from './common';
 import { attempt } from './truth';
 
 const LETTERS: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', eta: 'η', theta: 'θ', vartheta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', upsilon: 'υ', phi: 'φ', varphi: 'φ', Phi: 'Φ', omega: 'ω', Omega: 'Ω', sin: 'ημ', cos: 'συν', tan: 'εφ' };
 /** The reader of photographs writes LaTeX. The rules here know 10^(-3) M, not 10^{-3}\ M. */
-function typeset(t: string): string {
+export function typeset(t: string): string {
   if (!/\\|\^\{|_\{/.test(t)) return t;
   let s = t.replace(/\\(?:left|right)(?![a-z])/g, '').replace(/\\[ ,;:!]/g, ' ').replace(/\\(?:text|mathrm|mathbf|operatorname)\s*\{([^{}]*)\}/g, '$1');
-  for (let k = 0; k < 5; k++) s = s.replace(/\^\{([^{}]*)\}/g, (_m, a: string) => (/^(?:\d|[+-])$/.test(a.trim()) ? `^${a.trim()}` : `^(${a})`)).replace(/_\{([\p{L}\d]*)\}/gu, '_$1').replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))').replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+  for (let k = 0; k < 5; k++) s = s.replace(/\^\{([^{}]*)\}/g, (_m, a: string) => (/^(?:\d|[+-])$/.test(a.trim()) ? `^${a.trim()}` : `^(${a})`)).replace(/_\{([\p{L}\d]*)\}/gu, '_$1').replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_m, a: string, b: string) => (/^[\d.,]+$/.test(a.trim()) && /^[\d.,]+$/.test(b.trim()) ? `(${a.trim()}/${b.trim()})` : `((${a})/(${b}))`)).replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
   return s.replace(/\\(?:Right|Longright|right|longright|Leftright|leftright)arrow|\\(?:implies|iff|to)(?![a-z])/g, '⇒').replace(/\\(?:approx|simeq)(?![a-z])/g, '≈').replace(/\\(?:cdot|times)(?![a-z])/g, '·').replace(/\\([A-Za-z]+)/g, (m, w: string) => LETTERS[w] ?? m);
 }
 
@@ -45,7 +48,7 @@ export function science(typed: string[]): { bad: Map<number, Say>; good: Set<num
   const bad = new Map<number, Say>(), good = new Set<number>();
   // «β) αν η απόσταση διπλασιαστεί»: the numbers given are not those of every line.
   const other = /διπλασι|τριπλασι|τετραπλασι|υποδιπλ|στο μισό|μεταβάλλ|αλλάζ/iu.test(raw[0]);
-  for (const f of [lawful, inWords, ...(other ? [] : [worked, plugged]), matter, common]) {
+  for (const f of [lawful, inWords, ...(other ? [] : [worked, plugged]), matter, moles, ions, bits, common]) {
     const got = attempt(() => f(raw));
     if (!got) continue;
     for (const [i, s] of got.bad) if (!bad.has(i)) bad.set(i, s);
