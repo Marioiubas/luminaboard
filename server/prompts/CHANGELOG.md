@@ -69,3 +69,4 @@ To change a prompt:
 | `live-notes@2026-12-27.1` | Fuller bullets (with the reason, condition or units), a formula beside each stated relation, commands to Lumina never noted, nothing repeated that is already on the board. |
 | `voice-commands@2026-12-27.2` | An open experiment can be copied beside itself to compare two cases, the copies started together, shown as a picture only, given to each student as their own copy, and its results written on the board. |
 | `realtime@2026-12-27.2` | The same acts for the live conversation. |
+| `voice-commands@2026-12-27.3` | Exercises to work on are content too: Lumina thinks of them (one typeset formula each, or numbered problems) and leaves the answers out. The instant rule used to copy «three integrals as exercises» onto the board as it was said. |
