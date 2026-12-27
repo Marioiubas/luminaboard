@@ -309,11 +309,15 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
   /** Back to the start; a simulation Lumina built stays, with its own starting values. */
   const toStart = () => apply(typeof own.current.spec === 'string' ? { spec: own.current.spec, ai: own.current.ai === true } : {});
 
+  /** How the experiment stood before the exercise: the teacher may want those numbers in it. */
+  const before = useRef<SyncedState | null>(null);
+
   /** An exercise of this experiment, with numbers of its own. */
   const startExercise = async () => {
     const m = await import('@shared/lab/exercises');
     const key = m.nextKey(id, Math.floor(Math.random() * 99999), '', own.current);
     const e = key && m.exercise(key, id, lang, own.current);
+    before.current = { ...own.current };
     if (e) apply({ ...e.v }, '', { _hide: true, _ex: e.key });
     else setSaid(tr('Describe a simulation first: its exercises come from its own formulas.'));
   };
@@ -442,6 +446,7 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
             onClose={() => toStart()}
             onAgain={!following ? (v) => apply({ ...v }, '', { _hide: true, _ex: ex }) : undefined}
             klass={klass}
+            before={() => before.current}
           />
         </Suspense>
       )}

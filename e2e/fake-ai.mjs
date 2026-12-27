@@ -45,6 +45,13 @@ globalThis.fetch = async (url, init) => {
     raw = { reply: /ΦΑΝΕΡΩΣΕ/.test(asked) ? 'Η παράγωγος είναι $2x - 6$.' : 'Ποιος κανόνας παραγωγίζει μια δύναμη; Γράψτε τον πρώτα.' };
     console.log(`fake AI: method${/OUR LINES/.test(asked) ? ' with our lines' : ''}`);
   }
+  // A pasted exercise: which of ours it is and its numbers, or what a function exercise asks for.
+  if (/^OUR EXERCISES:/.test(asked)) {
+    const it = asked.split('THE EXERCISE:')[1];
+    raw = /ΤΡΙΒΗ/.test(it) ? { id: 'none', values: [] } : { id: 'motion-stop', values: [{ k: 'v0', v: '20' }, { k: 'a', v: /ΚΕΝΟ/.test(it) ? '4' : '5' }] };
+    console.log('fake AI: exercise read');
+  }
+  if (/^THE EXERCISE:/.test(asked)) raw = { task: 'study', f: 'x^3-12x', g: '', from: '', to: '', how: 'at', at: '', slope: '', px: '', py: '' };
   // Lumina's own pages of notes, her pictures from parts, and what she notes down of the lesson.
   const system = JSON.stringify(JSON.parse(init.body).system || '');
   if (/the notes on one topic/.test(system)) {

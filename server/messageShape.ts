@@ -3,11 +3,14 @@
  * a slide, would break that class for everyone, now and after a restart. Only what the code relies on
  * is checked: a field a newer or older screen adds or leaves out is no reason to refuse.
  */
+import { MOST_KEY } from '../shared/lab/exercises';
 import type { ClientWSMessage } from '../shared/types';
 
 type Is = (v: unknown) => boolean;
 const text: Is = (v) => typeof v === 'string';
 const id: Is = (v) => typeof v === 'string' && v.length > 0 && v.length <= 200;
+/** It holds the teacher's own numbers, so it can be long. */
+const exerciseKey: Is = (v) => typeof v === 'string' && v.length > 0 && v.length <= MOST_KEY;
 const num: Is = (v) => typeof v === 'number' && Number.isFinite(v);
 const bool: Is = (v) => typeof v === 'boolean';
 const opt = (is: Is): Is => (v) => v === undefined || v === null || is(v);
@@ -70,7 +73,7 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'ai:delete_artifact': { artifactId: id },
   'ai:sync_mode': { mode: oneOf('follow_teacher', 'student_sandbox') },
   'ai:sync_state': { artifactId: id, state: obj({}) },
-  'exercise:answer': { artifactId: id, key: id, text: opt(text), state: opt(obj({})) },
+  'exercise:answer': { artifactId: id, key: exerciseKey, text: opt(text), state: opt(obj({})) },
   'quiz:reveal': { artifactId: id, revealed: bool },
   // A question left without an answer has none.
   'quiz:submit': { artifactId: id, answers: list(opt(num)) },

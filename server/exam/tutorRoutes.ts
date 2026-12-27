@@ -7,6 +7,7 @@ import { AIKeyRejectedError } from '../ai/anthropicClient';
 import { failAI } from '../ai/failure';
 import { methodTalk } from '../ai/methodTalk';
 import { fitsWords } from '../ai/modelCheck';
+import { readExercise } from '../ai/readExercise';
 import { tutorTalk } from '../ai/tutorTalk';
 import type { Gate } from './allowed';
 import { leaks } from './leaks';
@@ -26,6 +27,7 @@ const STOPPED: Record<string, string> = {
 };
 const NO_READER = 'Lumina can’t read the exercise now. The check of the steps works without it.';
 const NO_METHOD = 'Lumina can’t answer questions now. The method and the steps work without it.';
+const NO_READING = 'Lumina can’t read the exercise now. You can still pick one from the list and write your own numbers in it.';
 const open = (v: unknown): Step | null => unseal<Step>('tutor question v1', v);
 const close = (s: Step): string => seal('tutor question v1', s);
 const answersIn = (v: unknown): ExamAnswers => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as ExamAnswers;
@@ -119,6 +121,28 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
       if (gone.signal.aborted) return;
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: NO_METHOD });
       failAI(res, 'method', err);
+    }
+  });
+
+  /** An exercise a teacher pastes, carried into an experiment: matched by the AI, written again and solved by the app. */
+  app.post('/api/lab/read-exercise', aiLimit, async (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const text = typeof b.text === 'string' ? b.text.trim() : '';
+    if (text.length < 10) return void res.status(400).json({ error: 'Paste the text of the exercise first.' });
+    if (text.length > 1500) return void res.status(400).json({ error: 'Paste one exercise at a time.' });
+    const lab = typeof b.lab === 'string' ? b.lab.slice(0, 40) : '';
+    const spec = (b.state as Record<string, unknown> | undefined)?.spec;
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+    try {
+      const r = await readExercise({ lab, text, state: typeof spec === 'string' && spec.length < 20_000 ? { spec } : {}, lang: b.lang === 'en' ? 'en' : 'el' }, gone.signal);
+      if (!('problem' in r)) return void ('say' in r ? res.status(422).json({ error: r.say }) : res.json(r));
+      if (r.problem === 'none') return void res.status(422).json({ error: 'This experiment cannot work out that exercise. It has to ask for something the experiment shows, with nothing extra.' });
+      res.status(503).json({ error: NO_READING });
+    } catch (err) {
+      if (gone.signal.aborted) return;
+      if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: NO_READING });
+      failAI(res, 'read-exercise', err);
     }
   });
 

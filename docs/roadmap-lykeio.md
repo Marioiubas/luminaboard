@@ -342,7 +342,9 @@ chance could have done it. How it works and how much a class of 6 to 28 can show
 
 **49, eighteenth part (built).** Physics and chemistry again: the checker works out the values an exercise fixes (motion, forces, circuits, waves, rigid bodies, moles, equilibrium, pH) and holds every line against them, checks units and balancing, and knows more of the usual habits. On two sealed sets it finds 55 of 100 mistakes (before: 44 and 38). Right solutions called wrong stayed at 3 of 100 on both; those six were fixed afterwards. Measurements in [tutor.md](tutor.md).
 
-**50, first part (built).** The function study takes a class's own function: letters with sliders, the method of each step with a question to Lumina about it, «you first» where each step asks before it shows, a point that moves on the curve, and steps written on the board. How it works is in [laboratory and books](laboratory-and-books.md#maths-studio). Next: exercises with full solutions for each experiment, then experiments that are changed on the board itself.
+**50, first part (built).** The function study takes a class's own function: letters with sliders, the method of each step with a question to Lumina about it, «you first» where each step asks before it shows, a point that moves on the curve, and steps written on the board. How it works is in [laboratory and books](laboratory-and-books.md#maths-studio).
+
+**50, second part (built).** Every exercise of an experiment takes the teacher's own numbers, typed in its text or read from the sliders, and its answer and full solution follow. The function study has 39 exercises for the three classes and makes one from any function it can solve, with its questions and its whole solution. The book's own exercises and official solutions are linked beside each experiment, and an exercise pasted from the book is carried into the experiment once the teacher agrees with how it was understood. How it works is in [laboratory and books](laboratory-and-books.md#exercises). Next: experiments that are changed on the board itself.
 
 ## Needs a person
 

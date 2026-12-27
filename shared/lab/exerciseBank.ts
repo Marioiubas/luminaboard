@@ -1,7 +1,7 @@
 import { ECONOMICS } from '../sim/economics';
 import { buildSim, type SimModel } from '../sim/model';
 import { KS, REACTIONS, equilibrium, phWork } from './chem';
-import type { Find, Goal, Say, Template, V } from './exercises';
+import type { Find, Goal, Inside, Say, Template, V } from './exercises';
 import { circuit, collide, conic, equivalenceVolume, express, idealGas, incline, oscillator, projectile, reactionRate, refraction, riemann, select, sortSteps, titrationPh, waves, integral } from './models';
 import {
   EARTH, METALS, SOLIDS, SOLUTES, buffer, calorimeter, carnot, chances, cross, dilute, doppler, field, generator, inMagneticField, linearSystem, mix, motion, orbit, organic, organicName, photoelectric,
@@ -31,6 +31,12 @@ const spring = (v: V) => oscillator(N(v.D), N(v.m), N(v.b), N(v.A));
 const INDEX: Record<string, number> = { air: 1, water: 1.33, glass: 1.5, diamond: 2.42 };
 const MEDIUM: Record<string, [string, string]> = { air: ['αέρα', 'air'], water: ['νερό', 'water'], glass: ['γυαλί', 'glass'], diamond: ['διαμάντι', 'diamond'] };
 const charges = (v: V) => String(v.set).split(';').map((c) => { const [x, y, q] = c.split(',').map(Number); return { x, y, q }; });
+/** One of the two charges, which the experiment keeps in one text. */
+const charge = (i: 0 | 1): Inside => ({
+  range: [-5, 5, 0.5],
+  get: (v) => charges(v)[i].q,
+  set: (v, x) => ({ ...v, set: charges(v).map((c, j) => [c.x, c.y, j === i ? x : c.q].join(',')).join(';') }),
+});
 const magnet = (v: V) => inMagneticField(N(v.q), N(v.m), N(v.v), N(v.B));
 const coil = (v: V) => generator(N(v.N), N(v.B), N(v.A), N(v.f), N(v.R));
 const rolls = (v: V) => rolling(SOLIDS[v.body as SolidId], N(v.angle), N(v.L));
@@ -45,6 +51,7 @@ const PHYSICS: Template[] = [
     end: (v) => N(v.v0) / -N(v.a),
     make: (r) => { const v0 = r.step(8, 20, 2), a = -r.pick([1, 2, 2.5, 4, 5]); return { x0: 0, v0, a, T: Math.max(2, Math.ceil(v0 / -a)), ...still }; },
     value: (v) => line(v).x(line(v).turn!),
+    fit: (v, s) => { const t = N(v.v0) / -N(v.a); return t > 20 ? s.t('Με αυτούς τους αριθμούς το κινητό σταματά αργότερα από τα 20 s που δείχνει το πείραμα.', 'With these numbers it stops later than the 20 s the experiment shows.') : { ...v, T: Math.max(2, Math.ceil(t)) }; },
     ask: (v, s) => s.t(`Ένα αυτοκίνητο κινείται με ${s.n(N(v.v0))} m/s και φρενάρει με σταθερή επιβράδυνση ${s.n(-N(v.a))} m/s². Σε πόσα μέτρα σταματά;`, `A car moves at ${s.n(N(v.v0))} m/s and brakes with a constant deceleration of ${s.n(-N(v.a))} m/s². In how many metres does it stop?`),
     how: (v, s, x) => { const t = -N(v.v0) / N(v.a); return [
       s.t(`Σταματά όταν μηδενιστεί η ταχύτητα: $${s.v} = ${s.v}_0 - |a|t = 0$, άρα $t = \\dfrac{${s.m(N(v.v0))}}{${s.m(-N(v.a))}} = ${s.m(t)}$ s.`, `It stops when its speed is zero: $${s.v} = ${s.v}_0 - |a|t = 0$, so $t = \\dfrac{${s.m(N(v.v0))}}{${s.m(-N(v.a))}} = ${s.m(t)}$ s.`),
@@ -70,6 +77,7 @@ const PHYSICS: Template[] = [
     end: (v) => N(v.T),
     make: (r) => { const a = r.pick([1, 2, 4]), v0 = a * r.int(2, 5); return { x0: 0, v0, a: -a, T: v0 / a + r.int(1, 4), ...still }; },
     value: (v) => line(v).path(N(v.T)),
+    fit: (v, s) => (N(v.T) > N(v.v0) / -N(v.a) ? v : s.t('Σε τόσο χρόνο το κινητό δεν προλαβαίνει να γυρίσει. Δώστε περισσότερα δευτερόλεπτα.', 'In that time it does not turn back. Give it more seconds.')),
     ask: (v, s) => s.t(`Ένα κινητό ξεκινά με ταχύτητα ${s.n(N(v.v0))} m/s και έχει σταθερή επιτάχυνση ${s.n(N(v.a))} m/s². Πόσο διάστημα διανύει σε ${s.n(N(v.T))} s; Προσέξτε: διάστημα, όχι μετατόπιση.`, `A body starts at ${s.n(N(v.v0))} m/s with a constant acceleration of ${s.n(N(v.a))} m/s². What distance does it cover in ${s.n(N(v.T))} s? The distance, not the displacement.`),
     how: (v, s, x) => { const m = line(v), t = m.turn!, go = m.x(t); return [
       s.t(`Η ταχύτητα μηδενίζεται στο $t_1 = ${s.m(t)}$ s. Ως τότε προχωρά $${s.m(go)}$ m.`, `Its speed is zero at $t_1 = ${s.m(t)}$ s. Until then it goes $${s.m(go)}$ m forward.`),
@@ -83,6 +91,7 @@ const PHYSICS: Template[] = [
     make: (r) => { const v0 = r.step(8, 20, 4), a = -r.pick([1, 2, 4]); return { x0: 0, v0, a, T: 20, ...still }; },
     free: () => ({ a: -3 }),
     tests: (v) => { const m = line(v); return [m.turn === null ? NaN : m.x(m.turn)]; },
+    fit: (v, s) => (N(v.v0) / -N(v.a) > 20 ? s.t('Με αυτούς τους αριθμούς το κινητό σταματά αργότερα από τα 20 s που δείχνει το πείραμα.', 'With these numbers it stops later than the 20 s the experiment shows.') : v),
     ask: (v, s) => { const m = line(v), d = m.x(m.turn!); return s.t(`Ένα αυτοκίνητο κινείται με ${s.n(N(v.v0))} m/s. Ρυθμίστε την επιτάχυνση ώστε να σταματήσει ακριβώς στα ${s.n(d)} m.`, `A car moves at ${s.n(N(v.v0))} m/s. Set the acceleration so that it stops at exactly ${s.n(d)} m.`); },
     how: (v, s, d) => [`$0 = ${s.v}_0^2 - 2|a|\\Delta x \\Rightarrow |a| = \\dfrac{${s.v}_0^2}{2\\Delta x} = \\dfrac{${s.m(N(v.v0) ** 2)}}{2 \\cdot ${s.m(d)}} = ${s.m(-N(v.a))}\\ \\mathrm{m/s^2}$`, s.t(`Η επιτάχυνση είναι $a = ${s.m(N(v.a))}\\ \\mathrm{m/s^2}$: αρνητική, γιατί φρενάρει.`, `The acceleration is $a = ${s.m(N(v.a))}\\ \\mathrm{m/s^2}$: negative, because it brakes.`)],
   }),
@@ -127,6 +136,7 @@ const PHYSICS: Template[] = [
     id: 'slope-slides', lab: 'incline', unit: 'm/s²',
     make: (r) => ({ m: r.int(1, 8), angle: r.pick([30, 37, 45, 53]), mus: r.pick([0.4, 0.5]), muk: r.pick([0.1, 0.2, 0.3]), ...still }),
     value: (v) => slopeOf(v).a,
+    fit: (v, s) => { const t = Math.tan(N(v.angle) * RAD); return t <= N(v.muk) ? s.t('Με τόση τριβή το σώμα δεν γλιστρά. Μικρύνετε τον συντελεστή ή μεγαλώστε τη γωνία.', 'With that much friction it does not slide. Make the coefficient smaller or the angle bigger.') : { ...v, mus: Math.max(N(v.muk), Math.min(N(v.mus), Math.floor(t * 20 - 1e-6) / 20)) }; },
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg αφήνεται σε κεκλιμένο επίπεδο γωνίας ${s.n(N(v.angle))}° και γλιστρά. Συντελεστής τριβής ολίσθησης ${s.n(N(v.muk))}. Πόση είναι η επιτάχυνσή του; (g = 10 m/s²)`, `A body of ${s.n(N(v.m))} kg is let go on a slope of ${s.n(N(v.angle))}° and slides. Its kinetic friction coefficient is ${s.n(N(v.muk))}. What is its acceleration? (g = 10 m/s²)`),
     how: (v, s, x) => { const f = `${s.m(N(v.angle))}^\\circ`, r = slopeOf(v); return [
       `$N = mg\\,${s.cos}${f} = ${s.m(r.normal)}$ N, $T = \\mu N = ${s.m(r.friction)}$ N`,
@@ -141,6 +151,7 @@ const PHYSICS: Template[] = [
     id: 'slope-stays', lab: 'incline', unit: 'N',
     make: (r) => ({ m: r.int(1, 8), angle: r.pick([15, 20, 25, 30]), mus: r.pick([0.7, 0.8, 0.9]), muk: 0.4, ...still }),
     value: (v) => slopeOf(v).friction,
+    fit: (v, s) => (Math.tan(N(v.angle) * RAD) > N(v.mus) ? s.t('Σε τόση κλίση το σώμα γλιστρά. Μεγαλώστε τον συντελεστή ή μικρύνετε τη γωνία.', 'On that slope it slides. Make the coefficient bigger or the angle smaller.') : { ...v, muk: Math.min(N(v.muk), N(v.mus)) }),
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg αφήνεται σε κεκλιμένο επίπεδο γωνίας ${s.n(N(v.angle))}°. Συντελεστής στατικής τριβής ${s.n(N(v.mus))}. Πόση τριβή ασκείται πάνω του; (g = 10 m/s²)`, `A body of ${s.n(N(v.m))} kg is put on a slope of ${s.n(N(v.angle))}°. Its static friction coefficient is ${s.n(N(v.mus))}. How large is the friction on it? (g = 10 m/s²)`),
     how: (v, s, x) => { const f = `${s.m(N(v.angle))}^\\circ`, r = slopeOf(v); return [
       s.t(`Η μεγαλύτερη δυνατή στατική τριβή είναι $\\mu_s mg\\,${s.cos}${f} = ${s.m(r.maxStatic)}$ N. Το βάρος σπρώχνει προς τα κάτω με $mg\\,${s.sin}${f} = ${s.m(r.along)}$ N, λιγότερο: το σώμα μένει ακίνητο.`, `The greatest static friction possible is $\\mu_s mg\\,${s.cos}${f} = ${s.m(r.maxStatic)}$ N. The weight pushes it down with $mg\\,${s.sin}${f} = ${s.m(r.along)}$ N, which is less: the body stays still.`),
@@ -154,6 +165,7 @@ const PHYSICS: Template[] = [
     make: (r) => ({ m: 2, angle: r.pick([30, 45]), mus: 0.3, muk: r.pick([0.1, 0.2, 0.25]), ...still }),
     free: () => ({ mus: 0.3, muk: 0 }),
     tests: (v) => [slopeOf(v).a],
+    fit: (v, s) => { const t = Math.tan(N(v.angle) * RAD); return t <= N(v.muk) ? s.t('Με τόση τριβή το σώμα δεν γλιστρά. Μικρύνετε τον συντελεστή ή μεγαλώστε τη γωνία.', 'With that much friction it does not slide. Make the coefficient smaller or the angle bigger.') : { ...v, mus: Math.max(N(v.muk), Math.min(0.3, Math.floor(t * 20 - 1e-6) / 20)) }; },
     ask: (v, s) => s.t(`Το επίπεδο έχει γωνία ${s.n(N(v.angle))}°. Ρυθμίστε τον συντελεστή τριβής ολίσθησης ώστε το σώμα να κατεβαίνει με επιτάχυνση ${s.n(slopeOf(v).a)} m/s².`, `The slope is at ${s.n(N(v.angle))}°. Set the kinetic friction coefficient so that the body goes down with an acceleration of ${s.n(slopeOf(v).a)} m/s².`),
     how: (v, s, a) => { const f = `${s.m(N(v.angle))}^\\circ`; return [`$a = g(${s.sin}${f} - \\mu\\,${s.cos}${f}) \\Rightarrow \\mu = \\dfrac{g\\,${s.sin}${f} - a}{g\\,${s.cos}${f}} = \\dfrac{${s.m(10 * Math.sin(N(v.angle) * RAD))} - ${s.m(a)}}{${s.m(10 * Math.cos(N(v.angle) * RAD))}} = ${s.m(N(v.muk))}$`]; },
   }),
@@ -213,6 +225,7 @@ const PHYSICS: Template[] = [
     id: 'crash-together', lab: 'collision', unit: 'm/s',
     make: (r) => ({ m1: r.int(1, 5), m2: r.int(1, 5), u1: r.int(2, 5), u2: -r.int(1, 5), e: 0, ...still }),
     value: (v) => crash(v).v1,
+    fit: (v, s) => (N(v.u1) > N(v.u2) ? v : s.t('Με αυτές τις ταχύτητες τα σώματα δεν συγκρούονται.', 'With these velocities the bodies do not collide.')),
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m1))} kg κινείται προς τα δεξιά με ${s.n(N(v.u1))} m/s και συγκρούεται πλαστικά με σώμα ${s.n(N(v.m2))} kg που κινείται προς τα αριστερά με ${s.n(-N(v.u2))} m/s. Ποια είναι η κοινή ταχύτητα; (θετική προς τα δεξιά)`, `A body of ${s.n(N(v.m1))} kg moves right at ${s.n(N(v.u1))} m/s, hits one of ${s.n(N(v.m2))} kg that moves left at ${s.n(-N(v.u2))} m/s, and they stick together. What is their common velocity? (positive to the right)`),
     how: (v, s, x) => [s.t('Η ορμή διατηρείται:', 'Momentum is conserved:'), `$V = \\dfrac{m_1${s.v}_1 + m_2${s.v}_2}{m_1 + m_2} = \\dfrac{${s.m(N(v.m1))} \\cdot ${s.m(N(v.u1))} + ${s.m(N(v.m2))} \\cdot ${s.p(N(v.u2))}}{${s.m(N(v.m1) + N(v.m2))}} = ${s.m(x)}$ m/s`],
     slips: (v, s) => [{ v: crash({ ...v, u2: -N(v.u2) }).v1, say: s.t('Το δεύτερο σώμα κινείται αντίθετα: η ταχύτητά του είναι αρνητική.', 'The second body moves the other way: its velocity is negative.') }],
@@ -221,6 +234,7 @@ const PHYSICS: Template[] = [
     id: 'crash-lost', lab: 'collision', unit: 'J',
     make: (r) => ({ m1: r.int(1, 5), m2: r.int(1, 5), u1: r.int(2, 5), u2: r.pick([0, 0, -1, -2]), e: 0, ...still }),
     value: (v) => crash(v).lost,
+    fit: (v, s) => (N(v.u1) > N(v.u2) ? v : s.t('Με αυτές τις ταχύτητες τα σώματα δεν συγκρούονται.', 'With these velocities the bodies do not collide.')),
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m1))} kg με ταχύτητα ${s.n(N(v.u1))} m/s συγκρούεται πλαστικά με σώμα ${s.n(N(v.m2))} kg που ${N(v.u2) ? `έρχεται αντίθετα με ${s.n(-N(v.u2))} m/s` : 'είναι ακίνητο'}. Πόση κινητική ενέργεια χάνεται;`, `A body of ${s.n(N(v.m1))} kg at ${s.n(N(v.u1))} m/s hits one of ${s.n(N(v.m2))} kg that ${N(v.u2) ? `comes the other way at ${s.n(-N(v.u2))} m/s` : 'is at rest'}, and they stick together. How much kinetic energy is lost?`),
     how: (v, s, x) => { const c = crash(v); return [
       s.t(`Από τη διατήρηση της ορμής $V = ${s.m(c.v1)}$ m/s.`, `Momentum gives $V = ${s.m(c.v1)}$ m/s.`),
@@ -230,9 +244,10 @@ const PHYSICS: Template[] = [
   }),
   goal({
     id: 'crash-stop', lab: 'collision', keep: ['m1', 'm2', 'u1', 'e'], abs: 0.02,
-    make: (r) => { const [m1, u1, m2] = r.pick([[1, 4, 2], [2, 3, 3], [3, 2, 4], [1, 5, 4], [2, 4, 4], [3, 4, 6], [2, 2, 1], [1, 3, 5]]); return { m1, u1, m2, u2: (-m1 * u1) / m2, e: 0, ...still }; },
+    make: (r) => { const [m1, u1, m2] = r.pick([[1, 4, 2], [2, 3, 3], [3, 2, 4], [2, 5, 4], [2, 4, 4], [3, 4, 6], [2, 2, 1], [5, 2, 4]]); return { m1, u1, m2, u2: (-m1 * u1) / m2, e: 0, ...still }; },
     free: () => ({ u2: 0 }),
     tests: (v) => [crash(v).v1],
+    fit: (v) => ({ ...v, u2: (-N(v.m1) * N(v.u1)) / N(v.m2) }),
     ask: (v, s) => s.t(`Τα σώματα κολλάνε όταν συγκρουστούν. Ρυθμίστε την ταχύτητα του δεύτερου ώστε μετά τη σύγκρουση να μείνουν και τα δύο ακίνητα. (m₁ = ${s.n(N(v.m1))} kg, υ₁ = ${s.n(N(v.u1))} m/s, m₂ = ${s.n(N(v.m2))} kg)`, `The bodies stick together when they collide. Set the velocity of the second so that both are at rest afterwards. (m₁ = ${s.n(N(v.m1))} kg, v₁ = ${s.n(N(v.u1))} m/s, m₂ = ${s.n(N(v.m2))} kg)`),
     how: (v, s) => [s.t('Η συνολική ορμή πρέπει να είναι μηδέν:', 'The total momentum has to be zero:'), `$m_1${s.v}_1 + m_2${s.v}_2 = 0 \\Rightarrow ${s.v}_2 = -\\dfrac{${s.m(N(v.m1))} \\cdot ${s.m(N(v.u1))}}{${s.m(N(v.m2))}} = ${s.m(N(v.u2))}$ m/s`],
   }),
@@ -325,6 +340,7 @@ const PHYSICS: Template[] = [
     id: 'charges-field', lab: 'charges', unit: 'N/C',
     make: (r) => { const a = r.step(1, 5, 0.5), b = r.pick([-1, 1]) * r.step(1, 5, 0.5); return { set: `22,20,${a};42,20,${b}`, lines: true, px: 32, py: 20, pick: 0 }; },
     value: (v) => { const e = field(charges(v), N(v.px), N(v.py)).E; return e < 1 ? NaN : e; },
+    inside: { q1: charge(0), q2: charge(1) },
     ask: (v, s) => { const [a, b] = charges(v); return s.t(`Δύο σημειακά φορτία, ${s.n(a.q)} μC και ${s.n(b.q)} μC, απέχουν 20 cm. Πόση είναι η ένταση του ηλεκτρικού πεδίου (μέτρο) στο μέσο της απόστασής τους; (k = 9·10⁹ N·m²/C²)`, `Two point charges, ${s.n(a.q)} μC and ${s.n(b.q)} μC, are 20 cm apart. How strong is the electric field halfway between them? (k = 9·10⁹ N·m²/C²)`); },
     how: (v, s, x) => { const [a, b] = charges(v), e = (q: number) => 9e5 * Math.abs(q); return [
       `$E_1 = k\\dfrac{|q_1|}{r^2} = 9 \\cdot 10^9 \\cdot \\dfrac{${s.m(Math.abs(a.q))} \\cdot 10^{-6}}{${s.m(0.1)}^2} = ${s.m(e(a.q))}$ N/C, $E_2 = ${s.m(e(b.q))}$ N/C`,
@@ -337,6 +353,7 @@ const PHYSICS: Template[] = [
     id: 'charges-potential', lab: 'charges', unit: 'V',
     make: (r) => { const a = r.step(1, 5, 0.5), b = r.pick([-1, 1]) * r.step(1, 5, 0.5); return { set: `22,20,${a};42,20,${b}`, lines: true, px: 32, py: 20, pick: 0 }; },
     value: (v) => { const p = field(charges(v), N(v.px), N(v.py)).V; return Math.abs(p) < 1 ? NaN : p; },
+    inside: { q1: charge(0), q2: charge(1) },
     ask: (v, s) => { const [a, b] = charges(v); return s.t(`Δύο σημειακά φορτία, ${s.n(a.q)} μC και ${s.n(b.q)} μC, απέχουν 20 cm. Πόσο είναι το δυναμικό στο μέσο της απόστασής τους; (k = 9·10⁹ N·m²/C²)`, `Two point charges, ${s.n(a.q)} μC and ${s.n(b.q)} μC, are 20 cm apart. What is the potential halfway between them? (k = 9·10⁹ N·m²/C²)`); },
     how: (v, s, x) => { const [a, b] = charges(v); return [s.t('Το δυναμικό είναι μονόμετρο: προστίθεται με το πρόσημό του.', 'Potential is a number, not a vector: it adds up with its sign.'), `$V = k\\dfrac{q_1}{r} + k\\dfrac{q_2}{r} = 9 \\cdot 10^9 \\cdot \\dfrac{(${s.m(a.q)} ${b.q < 0 ? '-' : '+'} ${s.m(Math.abs(b.q))}) \\cdot 10^{-6}}{${s.m(0.1)}} = ${s.m(x)}$ V`]; },
     slips: (v, s) => { const [a, b] = charges(v); return [{ v: 9e4 * (Math.abs(a.q) + Math.abs(b.q)), say: s.t('Το αρνητικό φορτίο δίνει αρνητικό δυναμικό.', 'The negative charge gives a negative potential.') }]; },
@@ -465,6 +482,7 @@ const CHEMISTRY: Template[] = [
     make: (r) => { const x = r.pick(ELEMENTS); return { p: x.p, n: x.n, e: x.p }; },
     value: (v) => N(v.n),
     cover: () => ({ n: 0 }),
+    fit: (v, s) => (element(v) ? v : s.t('Ο συνδυασμός αυτός δεν είναι άτομο ή ιόν της άσκησης.', 'That is not one of the atoms or ions of this exercise.')),
     ask: (v, s) => s.t(`Άτομο ${element(v).sym} έχει ατομικό αριθμό ${v.p} και μαζικό αριθμό ${N(v.p) + N(v.n)}. Πόσα νετρόνια έχει;`, `An atom of ${element(v).sym} has the atomic number ${v.p} and the mass number ${N(v.p) + N(v.n)}. How many neutrons does it have?`),
     how: (v, _s, x) => [`$N = A - Z = ${N(v.p) + N(v.n)} - ${v.p} = ${x}$`],
     slips: (v, s) => [{ v: 2 * N(v.p) + N(v.n), say: s.t('Ο μαζικός αριθμός έχει ήδη μέσα τα πρωτόνια: αφαιρέστε τα.', 'The mass number already counts the protons: take them away.') }],
@@ -474,6 +492,7 @@ const CHEMISTRY: Template[] = [
     make: (r) => { const x = r.pick(ELEMENTS.filter((q) => q.q)); return { p: x.p, n: x.n, e: x.e }; },
     value: (v) => N(v.e),
     cover: (v) => ({ e: N(v.p) }),
+    fit: (v, s) => (element(v) ? v : s.t('Ο συνδυασμός αυτός δεν είναι άτομο ή ιόν της άσκησης.', 'That is not one of the atoms or ions of this exercise.')),
     ask: (v, s) => { const x = element(v); return s.t(`Πόσα ηλεκτρόνια έχει το ιόν ${x.sym} με φορτίο ${x.q}; (ατομικός αριθμός ${x.p})`, `How many electrons does the ion of ${x.sym} with a charge of ${x.q} have? (atomic number ${x.p})`); },
     how: (v, s, x) => { const q = N(v.p) - x; return [s.t(`Το ουδέτερο άτομο έχει ${v.p}. ${q > 0 ? 'Θετικό φορτίο: έχασε' : 'Αρνητικό φορτίο: πήρε'} ${Math.abs(q)}, άρα έχει ${x}.`, `The neutral atom has ${v.p}. ${q > 0 ? 'A positive charge: it lost' : 'A negative charge: it gained'} ${Math.abs(q)}, so it has ${x}.`)]; },
     slips: (v, s) => [
@@ -501,6 +520,7 @@ const CHEMISTRY: Template[] = [
     id: 'titration-half', lab: 'titration', ...pHnear,
     make: (r) => { const ca = r.pick([0.08, 0.1, 0.12, 0.16]); return { acid: 'weak', ca, va: 25, pka: r.step(4, 6, 0.2), ind: 'ph', vb: (ca * 25) / 0.1 / 2 }; },
     value: (v) => titrationPh(acid(v), N(v.vb)),
+    fit: (v) => ({ ...v, vb: (N(v.ca) * 25) / 0.1 / 2 }),
     ask: (v, s) => s.t(`Ογκομετρούμε 25 mL ασθενούς οξέος ${s.n(N(v.ca))} M (pKa = ${s.n(N(v.pka))}) με NaOH 0,1 M. Πόσο είναι το pH όταν έχουν προστεθεί ${s.n(N(v.vb))} mL;`, `25 mL of a weak acid, ${s.n(N(v.ca))} M (pKa = ${s.n(N(v.pka))}), are titrated with NaOH 0.1 M. What is the pH once ${s.n(N(v.vb))} mL have been added?`),
     how: (v, s, x) => [s.t(`Το ισοδύναμο σημείο είναι στα ${s.n(2 * N(v.vb))} mL: είμαστε στη μέση.`, `The equivalence point is at ${s.n(2 * N(v.vb))} mL: this is half way.`), s.t(`Το μισό οξύ έγινε αλάτι, $[HA] = [A^-]$, άρα $\\mathrm{pH} = \\mathrm{p}K_a \\approx ${s.m(Number(x.toFixed(2)))}$.`, `Half the acid has become salt, $[HA] = [A^-]$, so $\\mathrm{pH} = \\mathrm{p}K_a \\approx ${s.m(Number(x.toFixed(2)))}$.`)],
     slips: (_v, s) => [{ v: 7, say: s.t('pH 7 έχουμε στο ισοδύναμο σημείο ισχυρού οξέος με ισχυρή βάση, όχι εδώ.', 'pH 7 is the equivalence point of a strong acid with a strong base, not this.') }],
@@ -577,6 +597,7 @@ const CHEMISTRY: Template[] = [
     id: 'kc-product', lab: 'equilibrium-table', unit: 'mol',
     make: (r) => { const n = r.pick([0.5, 1, 1.5, 2, 3, 4]); return { r: 'hi', n1: n, n2: n, n3: 0, n4: 0, V: r.pick([1, 2, 5, 10]), k: r.pick([8, 10, 12, 14, 15]) }; },
     value: (v) => amount(v).end[2],
+    fit: (v) => ({ ...v, n2: N(v.n1), n3: 0, n4: 0 }),
     ask: (v, s) => s.t(`Σε δοχείο ${s.n(N(v.V))} L βάζουμε ${s.n(N(v.n1))} mol H₂ και ${s.n(N(v.n2))} mol I₂. Για την ισορροπία H₂ + I₂ ⇌ 2HI είναι Kc = ${s.n(KS[N(v.k)])}. Πόσα mol HI υπάρχουν στην ισορροπία;`, `${s.n(N(v.n1))} mol of H₂ and ${s.n(N(v.n2))} mol of I₂ are put in a ${s.n(N(v.V))} L container. For H₂ + I₂ ⇌ 2HI, Kc = ${s.n(KS[N(v.k)])}. How many moles of HI are there at equilibrium?`),
     how: (v, s, y) => { const K = KS[N(v.k)], x = y / 2; return [
       s.t(`Αντιδρούν $x$ mol: μένουν $${s.m(N(v.n1))} - x$ από το καθένα και σχηματίζονται $2x$.`, `$x$ mol react: $${s.m(N(v.n1))} - x$ of each are left and $2x$ are made.`),
@@ -588,6 +609,7 @@ const CHEMISTRY: Template[] = [
     id: 'kc-yield', lab: 'equilibrium-table', unit: '%',
     make: (r) => { const n = r.pick([0.5, 1, 2, 4]); return { r: 'hi', n1: n, n2: n, n3: 0, n4: 0, V: r.pick([1, 2, 5, 10]), k: r.pick([8, 10, 12, 14, 15]) }; },
     value: (v) => 100 * (amount(v).yield ?? NaN),
+    fit: (v) => ({ ...v, n2: N(v.n1), n3: 0, n4: 0 }),
     ask: (v, s) => s.t(`Σε δοχείο ${s.n(N(v.V))} L βάζουμε από ${s.n(N(v.n1))} mol H₂ και I₂. Για την H₂ + I₂ ⇌ 2HI είναι Kc = ${s.n(KS[N(v.k)])}. Πόση είναι η απόδοση της αντίδρασης, επί τοις εκατό;`, `${s.n(N(v.n1))} mol each of H₂ and I₂ are put in a ${s.n(N(v.V))} L container. For H₂ + I₂ ⇌ 2HI, Kc = ${s.n(KS[N(v.k)])}. What is the yield of the reaction, in per cent?`),
     how: (v, s, y) => { const K = KS[N(v.k)]; return [`$\\dfrac{2x}{${s.m(N(v.n1))} - x} = \\sqrt{${s.m(K)}} = ${s.m(Math.sqrt(K))} \\Rightarrow x = ${s.m(amount(v).x)}$ mol`, `$\\alpha = \\dfrac{x}{${s.m(N(v.n1))}} = ${s.m(y / 100)} = ${s.m(y)}\\%$`]; },
   }),
@@ -596,6 +618,7 @@ const CHEMISTRY: Template[] = [
     make: (r) => { const n = r.pick([1, 2, 3, 4, 5]); return { r: 'hi', n1: n, n2: n, n3: 0, n4: 0, V: r.pick([1, 2, 5, 10]), k: r.pick([8, 10, 12, 14]) }; },
     value: (v) => KS[N(v.k)],
     cover: () => ({ k: 0 }),
+    fit: (v) => ({ ...v, n2: N(v.n1), n3: 0, n4: 0 }),
     ask: (v, s) => s.t(`Σε δοχείο ${s.n(N(v.V))} L βάζουμε από ${s.n(N(v.n1))} mol H₂ και I₂. Στην ισορροπία H₂ + I₂ ⇌ 2HI βρίσκουμε ${s.n(amount(v).end[2])} mol HI. Πόση είναι η σταθερά Kc;`, `${s.n(N(v.n1))} mol each of H₂ and I₂ are put in a ${s.n(N(v.V))} L container. At equilibrium, H₂ + I₂ ⇌ 2HI, there are ${s.n(amount(v).end[2])} mol of HI. What is Kc?`),
     how: (v, s, K) => { const e = amount(v).end; return [s.t(`Σχηματίστηκαν $2x = ${s.m(e[2])}$ mol HI, άρα από το H₂ και το I₂ έμειναν $${s.m(e[0])}$ mol.`, `$2x = ${s.m(e[2])}$ mol of HI were made, so $${s.m(e[0])}$ mol of H₂ and of I₂ are left.`), `$K_c = \\dfrac{[\\mathrm{HI}]^2}{[\\mathrm{H_2}][\\mathrm{I_2}]} = \\left(\\dfrac{${s.m(e[2])}}{${s.m(e[0])}}\\right)^2 = ${s.m(K)}$`]; },
     slips: (v, s) => { const e = amount(v).end; return [
@@ -617,7 +640,8 @@ const CHEMISTRY: Template[] = [
       // The base turns a share of the acid into salt; whole tens of mL.
       return { pair: 'acid', pk: r.pick([4, 5, 6]), a: 'weak', ca: c, va, b: 'base', cb, vb: Math.max(10, Math.round((c * va * r.pick([1 / 3, 0.5, 2 / 3])) / cb / 10) * 10) }; },
     value: (v) => flask(v).pH,
-    ask: (v, s) => s.t(`Σε ${s.n(N(v.va))} mL διαλύματος ασθενούς οξέος ΗΑ ${s.n(N(v.ca))} M (pKa = ${v.pk}) προσθέτουμε ${s.n(N(v.vb))} mL διαλύματος NaOH ${s.n(N(v.cb))} M. Πόσο είναι το pH;`, `${s.n(N(v.vb))} mL of NaOH ${s.n(N(v.cb))} M are added to ${s.n(N(v.va))} mL of the weak acid HA ${s.n(N(v.ca))} M (pKa = ${v.pk}). What is the pH?`),
+    fit: (v, s) => (N(v.cb) * N(v.vb) < 0.999 * N(v.ca) * N(v.va) ? v : s.t('Η βάση είναι τόση που δεν μένει οξύ: το διάλυμα δεν είναι πια ρυθμιστικό.', 'There is so much base that no acid is left: this is no longer a buffer.')),
+    ask: (v, s) => s.t(`Σε ${s.n(N(v.va))} mL διαλύματος ασθενούς οξέος ΗΑ ${s.n(N(v.ca))} M (pKa = ${s.n(N(v.pk))}) προσθέτουμε ${s.n(N(v.vb))} mL διαλύματος NaOH ${s.n(N(v.cb))} M. Πόσο είναι το pH;`, `${s.n(N(v.vb))} mL of NaOH ${s.n(N(v.cb))} M are added to ${s.n(N(v.va))} mL of the weak acid HA ${s.n(N(v.ca))} M (pKa = ${s.n(N(v.pk))}). What is the pH?`),
     how: (v, s, x) => { const w = flask(v), [a, , c] = w.reaction!.end; return [s.t(`Μετά την εξουδετέρωση μένουν $${s.m(a)}$ mol HA και σχηματίστηκαν $${s.m(c)}$ mol A⁻: ρυθμιστικό διάλυμα.`, `After the neutralisation $${s.m(a)}$ mol of HA are left and $${s.m(c)}$ mol of A⁻ were made: a buffer.`), `$\\mathrm{pH} = \\mathrm{p}K_a + \\log\\dfrac{${s.m(c)}}{${s.m(a)}} = ${s.m(Number(x.toFixed(2)))}$`]; },
     slips: (v, s) => { const w = flask(v), [a, , c] = w.reaction!.end; return [{ v: N(v.pk) - Math.log10(c / a), say: s.t('Το κλάσμα μπήκε ανάποδα: βάση προς οξύ.', 'The fraction is upside down: base over acid.') }]; },
   }),
@@ -634,7 +658,7 @@ function poly(cs: number[]): { text: string; f: (x: number) => number; d: number
     const term = `${a === 1 && p ? '' : a}${x}`;
     text += text ? ` ${c < 0 ? '-' : '+'} ${term}` : `${c < 0 ? '-' : ''}${term}`;
   });
-  return { text: text || '0', f: (x) => cs.reduce((s, c) => s * x + c, 0), d: cs.slice(0, -1).map((c, i) => c * (deg - i)) };
+  return { text: text || '0', f: (x) => cs.reduce((s, c) => s * x + c, 0), d: cs.slice(0, -1).map((c, i) => Number((c * (deg - i)).toFixed(6))) };
 }
 /** The numbers of a polynomial from its text (only the kind `poly` writes). */
 function readPoly(text: string): number[] {
@@ -645,6 +669,31 @@ function readPoly(text: string): number[] {
     out[k] = (sign === '-' ? -1 : 1) * (num ? Number(num) : 1);
   }
   return Array.from(out, (c) => c ?? 0).reverse();
+}
+/** An antiderivative, term by term: x³ over 3, 2x². */
+function primitive(cs: number[], s: Say): string {
+  let out = '';
+  cs.forEach((c, i) => {
+    if (!c) return;
+    const p = cs.length - i, k = Math.abs(c), x = p === 1 ? 'x' : `x^${p}`, q = k / p;
+    const whole = Number.isInteger(q * 2), top = whole ? q : k;
+    const term = `${top === 1 ? '' : s.m(top)}${x}`;
+    out += `${c < 0 ? (out ? ' - ' : '-') : out ? ' + ' : ''}${whole ? term : `\\dfrac{${term}}{${p}}`}`;
+  });
+  return out || '0';
+}
+/** A polynomial somebody typed (2x² − 3x + 1, 0,5x^3), as `poly` writes it. Null for any other function. */
+export function asPoly(typed: string): string | null {
+  const t = typed.replace(/^\s*[fF]\s*\(\s*[xX]\s*\)\s*=/, '').replace(/[\s·*]/g, '').replace(/[−–]/g, '-').replace(/,/g, '.').replace(/[χΧX]/g, 'x').replace(/([²³⁴])/g, (c) => `^${'²³⁴'.indexOf(c) + 2}`);
+  if (!t || t.length > 80 || !/^[+-]?(\d+(\.\d+)?(x(\^[1-4])?)?|x(\^[1-4])?)([+-](\d+(\.\d+)?(x(\^[1-4])?)?|x(\^[1-4])?))*$/.test(t)) return null;
+  const cs = [0, 0, 0, 0, 0];
+  for (const [, sign, num, x, p] of t.matchAll(/([+-]?)(\d+(?:\.\d+)?)?(x?)(?:\^(\d))?/g)) {
+    if (!num && !x) continue;
+    cs[4 - (x ? Number(p ?? 1) : 0)] += (sign === '-' ? -1 : 1) * (num ? Number(num) : 1);
+  }
+  while (cs.length > 1 && !cs[0]) cs.shift();
+  if (cs.length < 2 || cs.some((c) => Math.abs(c) > 100 || Math.abs(c * 1000 - Math.round(c * 1000)) > 1e-6)) return null;
+  return poly(cs.map((c) => Number(c.toFixed(3)))).text;
 }
 const P = (v: V) => poly(readPoly(String(v.f)));
 const d1 = (v: V) => poly(P(v).d);
@@ -657,7 +706,8 @@ const equation = (a: number, b: number, c: number, s: Say) => `${term(a, 'x')} $
 const conics = (v: V) => conic(v.kind as 'ellipse', N(v.a), N(v.b));
 const series = (v: V) => progression(v.kind as 'arithmetic', N(v.a), N(v.kind === 'arithmetic' ? v.d : v.l), N(v.n));
 const marks = (v: V) => statistics(readNumbers(String(v.data)));
-const list = (v: V) => readNumbers(String(v.data)).join(', ');
+const few = (t: string, s: Say) => readNumbers(t).map((x) => s.n(x)).join(s.el && /\./.test(t) ? '· ' : ', ');
+const list = (v: V, s: Say) => few(String(v.data), s);
 const data = { classes: 5, add: 0, times: 1 };
 
 const MATHS: Template[] = [
@@ -674,6 +724,7 @@ const MATHS: Template[] = [
     make: (r) => { const a = r.pick([1, 2, -1]), at = r.pick([-2, -1.5, -1, 1, 1.5, 2, 2.5]); return { f: poly([a, -2 * a * at, r.int(-3, 3)]).text, x0: at, h: 1, secant: false, prime: false }; },
     free: () => ({ x0: 0 }),
     tests: (v) => [d1(v).f(N(v.x0))],
+    fit: (v, s) => { const c = readPoly(String(v.f)); return c.length === 3 ? { ...v, x0: -c[1] / (2 * c[0]) } : s.t('Η εκφώνηση ζητά τριώνυμο: η εφαπτομένη του είναι οριζόντια σε ένα μόνο σημείο.', 'This exercise takes a quadratic: its tangent is horizontal at one point only.'); },
     ask: (v, s) => s.t(`Βάλτε το x₀ εκεί όπου η εφαπτομένη της f(x) = ${inText(String(v.f), s)} είναι οριζόντια.`, `Put x₀ where the tangent of f(x) = ${inText(String(v.f), s)} is horizontal.`),
     how: (v, s) => [`$f'(x) = ${inTex(d1(v).text, s)} = 0 \\Rightarrow x_0 = ${s.m(N(v.x0))}$`],
   }),
@@ -682,6 +733,7 @@ const MATHS: Template[] = [
     make: (r) => ({ f: poly([1, 0, -r.int(1, 4), 0]).text, x0: r.pick([1.5, 2]), h: 1, secant: false, prime: false }),
     free: () => ({ x0: 0 }),
     tests: (v) => [d1(v).f(N(v.x0))],
+    fit: (v, s) => { const c = readPoly(String(v.f)); return c.length === 4 && !c[1] ? v : s.t('Η εκφώνηση ζητά συνάρτηση της μορφής αx³ + βx + γ.', 'This exercise takes a function of the form αx³ + βx + γ.'); },
     ask: (v, s) => s.t(`Βρείτε ένα σημείο x₀ όπου η εφαπτομένη της f(x) = ${inText(String(v.f), s)} έχει κλίση ${s.n(d1(v).f(N(v.x0)))}.`, `Find a point x₀ where the tangent of f(x) = ${inText(String(v.f), s)} has the slope ${s.n(d1(v).f(N(v.x0)))}.`),
     how: (v, s, m) => [`$f'(x) = ${inTex(d1(v).text, s)} = ${s.m(m)} \\Rightarrow x^2 = ${s.m(N(v.x0) ** 2)} \\Rightarrow x = \\pm ${s.m(N(v.x0))}$`, s.t('Υπάρχουν δύο τέτοια σημεία: δεκτό είναι και το ένα και το άλλο.', 'There are two such points: either one is right.')],
   }),
@@ -690,17 +742,19 @@ const MATHS: Template[] = [
     id: 'integral-area', lab: 'integral',
     make: (r) => ({ f: poly([r.pick([1, 3]), r.pick([0, 2, 4]), r.int(1, 4)]).text, a: r.pick([0, 1]), b: r.pick([2, 3, 4]), n: 8, kind: 'mid' }),
     value: (v) => integral(P(v).f, N(v.a), N(v.b)),
+    fit: (v, s) => (N(v.a) < N(v.b) ? v : s.t('Το κάτω άκρο πρέπει να είναι μικρότερο από το πάνω.', 'The lower end has to be smaller than the upper one.')),
     ask: (v, s) => s.t(`Πόσο είναι το ολοκλήρωμα της f(x) = ${inText(String(v.f), s)} από ${s.n(N(v.a))} ως ${s.n(N(v.b))};`, `What is the integral of f(x) = ${inText(String(v.f), s)} from ${s.n(N(v.a))} to ${s.n(N(v.b))}?`),
-    how: (v, s, x) => { const [a, b, c] = readPoly(String(v.f)); const F = (t: number) => (a * t ** 3) / 3 + (b * t * t) / 2 + c * t; return [
-      `$F(x) = ${a === 3 ? '' : `\\dfrac{${a === 1 ? '' : a}x^3}{3}`}${a === 3 ? 'x^3' : ''}${b ? ` + ${b / 2 === 1 ? '' : s.m(b / 2)}x^2` : ''} + ${c === 1 ? '' : c}x$`,
-      `$\\int_{${v.a}}^{${v.b}} f(x)\\,dx = F(${v.b}) - F(${v.a}) = ${s.m(F(N(v.b)))} - ${s.m(F(N(v.a)))} = ${s.m(x)}$`]; },
+    how: (v, s, x) => { const cs = readPoly(String(v.f)), a = N(v.a), b = N(v.b), F = (t: number) => cs.reduce((all, c, i) => all + (c * t ** (cs.length - i)) / (cs.length - i), 0); return [
+      `$F(x) = ${primitive(cs, s)}$`,
+      `$\\int_{${s.m(a)}}^{${s.m(b)}} f(x)\\,dx = F(${s.m(b)}) - F(${s.m(a)}) = ${s.m(F(b))} - ${s.p(F(a))} = ${s.m(x)}$`]; },
     slips: (v, s) => [{ v: P(v).f(N(v.b)) - P(v).f(N(v.a)), say: s.t('Αφαιρέσατε τιμές της f. Χρειάζεται μια παράγουσα F.', 'You subtracted values of f. It takes an antiderivative F.') }],
   }),
   find({
     id: 'integral-sum', lab: 'integral',
     make: (r) => ({ f: poly([1, 0, r.int(0, 3)]).text, a: 0, b: r.pick([2, 4, 6]), n: r.pick([2, 4]), kind: r.pick(['left', 'right']) }),
     value: (v) => riemann(P(v).f, N(v.a), N(v.b), N(v.n), v.kind as 'left').sum,
-    ask: (v, s) => s.t(`Χωρίζουμε το [${v.a}, ${v.b}] σε ${v.n} ίσα μέρη και παίρνουμε ορθογώνια με ύψος την τιμή της f(x) = ${inText(String(v.f), s)} στο ${v.kind === 'left' ? 'αριστερό' : 'δεξιό'} άκρο κάθε μέρους. Πόσο είναι το άθροισμα των εμβαδών;`, `[${v.a}, ${v.b}] is cut into ${v.n} equal parts, and each gets a rectangle as high as f(x) = ${inText(String(v.f), s)} at its ${v.kind} end. What is the sum of their areas?`),
+    fit: (v, s) => (N(v.a) < N(v.b) ? v : s.t('Το κάτω άκρο πρέπει να είναι μικρότερο από το πάνω.', 'The lower end has to be smaller than the upper one.')),
+    ask: (v, s) => s.t(`Χωρίζουμε το [${s.n(N(v.a))}, ${s.n(N(v.b))}] σε ${v.n} ίσα μέρη και παίρνουμε ορθογώνια με ύψος την τιμή της f(x) = ${inText(String(v.f), s)} στο ${v.kind === 'left' ? 'αριστερό' : 'δεξιό'} άκρο κάθε μέρους. Πόσο είναι το άθροισμα των εμβαδών;`, `[${s.n(N(v.a))}, ${s.n(N(v.b))}] is cut into ${v.n} equal parts, and each gets a rectangle as high as f(x) = ${inText(String(v.f), s)} at its ${v.kind} end. What is the sum of their areas?`),
     how: (v, s, x) => { const q = riemann(P(v).f, N(v.a), N(v.b), N(v.n), v.kind as 'left'); return [`$\\Delta x = ${s.m(q.dx)}$`, `$S = ${s.m(q.dx)} \\cdot (${q.bars.map((b) => s.m(b.h)).join(' + ')}) = ${s.m(x)}$`]; },
     slips: (v, s) => [{ v: riemann(P(v).f, N(v.a), N(v.b), N(v.n), v.kind === 'left' ? 'right' : 'left').sum, say: s.t('Αυτό βγαίνει με το άλλο άκρο.', 'That is with the other end.') }],
   }),
@@ -735,6 +789,7 @@ const MATHS: Template[] = [
     id: 'ellipse-focus', lab: 'conics',
     make: (r) => { const [a, b] = r.pick([[5, 3], [5, 4], [2.5, 1.5], [2.5, 2], [6, 4], [4, 3], [6, 3]]); return { kind: 'ellipse', a, b, p: 4, at: 15 }; },
     value: (v) => 2 * conics(v).c,
+    fit: (v, s) => (N(v.a) > N(v.b) ? v : s.t('Ο μεγάλος άξονας πρέπει να είναι μεγαλύτερος από τον μικρό.', 'The major axis has to be longer than the minor one.')),
     ask: (v, s) => s.t(`Έλλειψη έχει μεγάλο άξονα ${s.n(2 * N(v.a))} και μικρό άξονα ${s.n(2 * N(v.b))}. Πόσο απέχουν οι εστίες της;`, `An ellipse has a major axis of ${s.n(2 * N(v.a))} and a minor axis of ${s.n(2 * N(v.b))}. How far apart are its foci?`),
     how: (v, s, x) => [`$\\alpha = ${s.m(N(v.a))}$, $\\beta = ${s.m(N(v.b))}$, $\\gamma = \\sqrt{\\alpha^2 - \\beta^2} = ${s.m(x / 2)}$`, `$2\\gamma = ${s.m(x)}$`],
     slips: (v, s) => [
@@ -744,9 +799,10 @@ const MATHS: Template[] = [
   }),
   goal({
     id: 'ellipse-round', lab: 'conics', keep: ['kind', 'a'], tol: 0, abs: 0.006,
-    make: (r) => { const [a, b] = r.pick([[5, 3], [5, 4], [2.5, 1.5], [6, 4.8], [6, 3.6]]); return { kind: 'ellipse', a, b, p: 4, at: 15 }; },
+    make: (r) => { const [a, b] = r.pick([[5, 3], [5, 4], [2.5, 1.5], [2.5, 2], [4, 2]]); return { kind: 'ellipse', a, b, p: 4, at: 15 }; },
     free: (v) => ({ b: N(v.a) }),
     tests: (v) => [conics(v).e],
+    fit: (v, s) => (N(v.a) > N(v.b) ? v : s.t('Ο μεγάλος άξονας πρέπει να είναι μεγαλύτερος από τον μικρό.', 'The major axis has to be longer than the minor one.')),
     ask: (v, s) => s.t(`Η έλλειψη έχει α = ${s.n(N(v.a))}. Ρυθμίστε το β ώστε η εκκεντρότητα να είναι ${s.n(conics(v).e)}.`, `The ellipse has α = ${s.n(N(v.a))}. Set β so that its eccentricity is ${s.n(conics(v).e)}.`),
     how: (v, s, e) => [`$\\gamma = \\varepsilon\\alpha = ${s.m(e)} \\cdot ${s.m(N(v.a))} = ${s.m(e * N(v.a))}$`, `$\\beta = \\sqrt{\\alpha^2 - \\gamma^2} = ${s.m(N(v.b))}$`],
   }),
@@ -761,9 +817,10 @@ const MATHS: Template[] = [
   }),
   goal({
     id: 'parabola-touch', lab: 'quadratic', keep: ['a', 'b'], tol: 0, abs: 0.05,
-    make: (r) => { const p = r.pick([-2, -1.5, -1, 1, 1.5, 2]), a = r.pick([1, 2]); return { a, b: -2 * a * p, c: a * p * p, sign: true }; },
+    make: (r) => { const [a, p] = r.pick([[1, -2], [1, -1], [1, 1], [1, 2], [2, -2], [2, -1.5], [2, -1], [2, 1], [2, 1.5], [2, 2]]); return { a, b: -2 * a * p, c: a * p * p, sign: true }; },
     free: () => ({ c: -4 }),
     tests: (v) => [quadratic(N(v.a), N(v.b), N(v.c)).D],
+    fit: (v) => ({ ...v, c: N(v.b) ** 2 / (4 * N(v.a)) }),
     ask: (v, s) => s.t(`Ρυθμίστε το γ ώστε το ${inText(poly([N(v.a), N(v.b), 0]).text, s)} + γ να έχει διπλή ρίζα.`, `Set γ so that ${inText(poly([N(v.a), N(v.b), 0]).text, s)} + γ has a double root.`),
     how: (v, s) => [`$\\Delta = \\beta^2 - 4\\alpha\\gamma = 0 \\Rightarrow \\gamma = \\dfrac{\\beta^2}{4\\alpha} = \\dfrac{${s.m(N(v.b) ** 2)}}{${s.m(4 * N(v.a))}} = ${s.m(N(v.c))}$`],
   }),
@@ -772,7 +829,7 @@ const MATHS: Template[] = [
     id: 'vectors-dot', lab: 'vectors', tol: 0,
     make: (r) => ({ ax: r.int(-6, 6), ay: r.int(-5, 5), bx: r.int(-6, 6), by: r.int(-5, 5), k: 1, l: 1, show: 'dot' }),
     value: (v) => { const d = vectors(N(v.ax), N(v.ay), N(v.bx), N(v.by)).dot; return d === 0 ? NaN : d; },
-    ask: (v, s) => s.t(`Δίνονται τα διανύσματα α = (${v.ax}, ${v.ay}) και β = (${v.bx}, ${v.by}). Πόσο είναι το εσωτερικό τους γινόμενο;`.replace(/-/g, '−'), `Let α = (${v.ax}, ${v.ay}) and β = (${v.bx}, ${v.by}). What is their inner product?`.replace(/-/g, '−')),
+    ask: (v, s) => s.t(`Δίνονται τα διανύσματα α = (${s.n(N(v.ax))}, ${s.n(N(v.ay))}) και β = (${s.n(N(v.bx))}, ${s.n(N(v.by))}). Πόσο είναι το εσωτερικό τους γινόμενο;`.replace(/-/g, '−'), `Let α = (${s.n(N(v.ax))}, ${s.n(N(v.ay))}) and β = (${s.n(N(v.bx))}, ${s.n(N(v.by))}). What is their inner product?`.replace(/-/g, '−')),
     how: (v, s, x) => [`$\\vec{\\alpha} \\cdot \\vec{\\beta} = x_1x_2 + y_1y_2 = ${s.m(N(v.ax))} \\cdot ${s.p(N(v.bx))} + ${s.p(N(v.ay))} \\cdot ${s.p(N(v.by))} = ${s.m(x)}$`],
     slips: (v, s) => [{ v: vectors(N(v.ax), N(v.ay), N(v.bx), N(v.by)).det, say: s.t('Αυτή είναι η ορίζουσα.', 'That is the determinant.') }],
   }),
@@ -781,7 +838,8 @@ const MATHS: Template[] = [
     make: (r) => { const [ax, ay, bx] = r.pick([[4, 2, 1], [3, 2, 2], [6, 3, 2], [2, 4, 6], [-4, 2, 2], [5, 2, -2], [3, -1, 1], [4, 1, -1], [2, 1, 3]]); return { ax, ay, bx, by: (-ax * bx) / ay, k: 1, l: 1, show: 'dot' }; },
     free: () => ({ by: 0 }),
     tests: (v) => [vectors(N(v.ax), N(v.ay), N(v.bx), N(v.by)).dot],
-    ask: (v, s) => s.t(`Τα διανύσματα είναι α = (${v.ax}, ${v.ay}) και β = (${v.bx}, y). Ρυθμίστε το y ώστε να είναι κάθετα.`.replace(/-/g, '−'), `The vectors are α = (${v.ax}, ${v.ay}) and β = (${v.bx}, y). Set y so that they are at right angles.`.replace(/-/g, '−')),
+    fit: (v) => ({ ...v, by: (-N(v.ax) * N(v.bx)) / N(v.ay) }),
+    ask: (v, s) => s.t(`Τα διανύσματα είναι α = (${s.n(N(v.ax))}, ${s.n(N(v.ay))}) και β = (${s.n(N(v.bx))}, y). Ρυθμίστε το y ώστε να είναι κάθετα.`.replace(/-/g, '−'), `The vectors are α = (${s.n(N(v.ax))}, ${s.n(N(v.ay))}) and β = (${s.n(N(v.bx))}, y). Set y so that they are at right angles.`.replace(/-/g, '−')),
     how: (v, s) => [`$\\vec{\\alpha} \\cdot \\vec{\\beta} = 0 \\Rightarrow ${s.m(N(v.ax))} \\cdot ${s.p(N(v.bx))} ${N(v.ay) < 0 ? '-' : '+'} ${Math.abs(N(v.ay)) === 1 ? '' : s.m(Math.abs(N(v.ay)))}y = 0 \\Rightarrow y = ${s.m(N(v.by))}$`],
   }),
 
@@ -798,6 +856,7 @@ const MATHS: Template[] = [
     make: (r) => { const a1 = r.pick([1, 2]), k = r.pick([2, 3, -1, -2]), b1 = r.pick([-2, -1, 1, 2]), c1 = r.pick([1, 2, 3]); return { a1, b1, c1, a2: a1 * k, b2: b1 * k, c2: c1 * k + r.pick([-1, 1, 2]) }; },
     free: () => ({ b2: 0 }),
     tests: (v) => [linearSystem(N(v.a1), N(v.b1), N(v.c1), N(v.a2), N(v.b2), N(v.c2)).D],
+    fit: (v, s) => (Math.abs(N(v.c2) * N(v.a1) - N(v.c1) * N(v.a2)) < 1e-9 ? s.t('Με αυτούς τους αριθμούς οι δύο ευθείες συμπίπτουν: το σύστημα έχει άπειρες λύσεις.', 'With these numbers the two lines are the same: the system has infinitely many solutions.') : { ...v, b2: (N(v.a2) * N(v.b1)) / N(v.a1) }),
     ask: (v, s) => { const one = equation(N(v.a1), N(v.b1), N(v.c1), s), two = `${term(N(v.a2), 'x')} + β₂y = ${s.n(N(v.c2))}`; return s.t(`Δίνεται το σύστημα ${one} και ${two}. Ρυθμίστε το β₂ ώστε να μην έχει καμία λύση: οι δύο ευθείες να γίνουν παράλληλες.`, `Take the system ${one} and ${two}. Set β₂ so that it has no solution: the two lines become parallel.`); },
     how: (v, s) => [`$D = \\alpha_1\\beta_2 - \\alpha_2\\beta_1 = 0 \\Rightarrow \\beta_2 = \\dfrac{\\alpha_2\\beta_1}{\\alpha_1} = \\dfrac{${s.m(N(v.a2))} \\cdot ${s.p(N(v.b1))}}{${s.m(N(v.a1))}} = ${s.m(N(v.b2))}$`],
   }),
@@ -815,14 +874,15 @@ const MATHS: Template[] = [
     make: (r) => ({ kind: r.pick(['arithmetic', 'geometric']), a: r.int(1, 6), d: r.pick([2, 3, 4, 5]), l: r.pick([2, 0.5, 1.5]), n: r.int(5, 8), sums: true }),
     value: (v) => series(v).sums[N(v.n) - 1],
     ask: (v, s) => (v.kind === 'arithmetic' ? s.t(`Αριθμητική πρόοδος έχει α₁ = ${s.n(N(v.a))} και ω = ${s.n(N(v.d))}. Πόσο είναι το άθροισμα των ${v.n} πρώτων όρων;`, `An arithmetic progression has α₁ = ${s.n(N(v.a))} and ω = ${s.n(N(v.d))}. What is the sum of its first ${v.n} terms?`) : s.t(`Γεωμετρική πρόοδος έχει α₁ = ${s.n(N(v.a))} και λόγο λ = ${s.n(N(v.l))}. Πόσο είναι το άθροισμα των ${v.n} πρώτων όρων;`, `A geometric progression has α₁ = ${s.n(N(v.a))} and the ratio λ = ${s.n(N(v.l))}. What is the sum of its first ${v.n} terms?`)),
-    how: (v, s, x) => (v.kind === 'arithmetic' ? [`$S_\\nu = \\dfrac{\\nu}{2}[2\\alpha_1 + (\\nu - 1)\\omega] = \\dfrac{${v.n}}{2}[${2 * N(v.a)} + ${N(v.n) - 1} \\cdot ${s.m(N(v.d))}] = ${s.m(x)}$`] : [`$S_\\nu = \\alpha_1\\dfrac{\\lambda^\\nu - 1}{\\lambda - 1} = ${s.m(N(v.a))} \\cdot \\dfrac{${s.m(N(v.l))}^{${v.n}} - 1}{${s.m(N(v.l))} - 1} = ${s.m(x)}$`]),
+    how: (v, s, x) => (v.kind === 'arithmetic' ? [`$S_\\nu = \\dfrac{\\nu}{2}[2\\alpha_1 + (\\nu - 1)\\omega] = \\dfrac{${v.n}}{2}[${s.m(2 * N(v.a))} + ${N(v.n) - 1} \\cdot ${s.m(N(v.d))}] = ${s.m(x)}$`] : [`$S_\\nu = \\alpha_1\\dfrac{\\lambda^\\nu - 1}{\\lambda - 1} = ${s.m(N(v.a))} \\cdot \\dfrac{${s.m(N(v.l))}^{${v.n}} - 1}{${s.m(N(v.l))} - 1} = ${s.m(x)}$`]),
     slips: (v, s) => [{ v: series(v).terms[N(v.n) - 1], say: s.t('Αυτός είναι ο τελευταίος όρος, όχι το άθροισμα.', 'That is the last term, not the sum.') }],
   }),
   goal({
     id: 'series-limit', lab: 'progressions', keep: ['kind', 'a'], tol: 0.012,
-    make: (r) => ({ kind: 'geometric', a: r.int(1, 8), d: 1.5, l: r.pick([-0.5, 0.2, 0.5, 0.6, 0.75, 0.8]), n: 15, sums: true }),
+    make: (r) => ({ kind: 'geometric', a: r.int(1, 8), d: 1.5, l: r.pick([-0.5, 0.2, 0.5, 0.6, 0.7, 0.8]), n: 15, sums: true }),
     free: () => ({ l: 1.5 }),
     tests: (v) => [series(v).limit ?? NaN],
+    fit: (v, s) => (Math.abs(N(v.l)) < 1 ? v : s.t('Το άθροισμα των άπειρων όρων υπάρχει μόνο όταν |λ| < 1.', 'The infinite sum exists only when |λ| < 1.')),
     ask: (v, s) => s.t(`Γεωμετρική πρόοδος έχει α₁ = ${s.n(N(v.a))}. Ρυθμίστε τον λόγο λ ώστε το άθροισμα των άπειρων όρων της να είναι ${s.n(series(v).limit!)}.`, `A geometric progression has α₁ = ${s.n(N(v.a))}. Set the ratio λ so that the sum of its infinitely many terms is ${s.n(series(v).limit!)}.`),
     how: (v, s, S) => [`$S = \\dfrac{\\alpha_1}{1 - \\lambda} \\Rightarrow \\lambda = 1 - \\dfrac{\\alpha_1}{S} = 1 - \\dfrac{${s.m(N(v.a))}}{${s.m(S)}} = ${s.m(N(v.l))}$`],
   }),
@@ -831,7 +891,7 @@ const MATHS: Template[] = [
     id: 'stats-mean', lab: 'statistics',
     make: (r) => ({ data: Array.from({ length: r.int(5, 8) }, () => r.int(8, 20)).join(' '), ...data }),
     value: (v) => marks(v).mean,
-    ask: (v, s) => s.t(`Οι βαθμοί μιας ομάδας είναι: ${list(v)}. Ποια είναι η μέση τιμή;`, `The marks of a group are: ${list(v)}. What is their mean?`),
+    ask: (v, s) => s.t(`Οι βαθμοί μιας ομάδας είναι: ${list(v, s)}. Ποια είναι η μέση τιμή;`, `The marks of a group are: ${list(v, s)}. What is their mean?`),
     how: (v, s, x) => { const q = marks(v); return [`$\\bar{x} = \\dfrac{\\sum x_i}{\\nu} = \\dfrac{${s.m(q.mean * q.n)}}{${q.n}} = ${s.m(x)}$`]; },
     slips: (v, s) => [{ v: marks(v).median, say: s.t('Αυτή είναι η διάμεσος.', 'That is the median.') }],
   }),
@@ -839,15 +899,16 @@ const MATHS: Template[] = [
     id: 'stats-median', lab: 'statistics', tol: 0,
     make: (r) => ({ data: Array.from({ length: r.int(6, 9) }, () => r.int(8, 20)).join(' '), ...data }),
     value: (v) => marks(v).median,
-    ask: (v, s) => s.t(`Οι βαθμοί μιας ομάδας είναι: ${list(v)}. Ποια είναι η διάμεσος;`, `The marks of a group are: ${list(v)}. What is their median?`),
-    how: (v, s, x) => { const q = marks(v); return [s.t(`Με τη σειρά: ${q.sorted.join(', ')}.`, `In order: ${q.sorted.join(', ')}.`), q.n % 2 ? s.t(`Είναι ${q.n}, περιττό πλήθος: η μεσαία είναι $${s.m(x)}$.`, `There are ${q.n}, an odd number: the middle one is $${s.m(x)}$.`) : s.t(`Είναι ${q.n}, άρτιο πλήθος: το ημιάθροισμα των δύο μεσαίων είναι $${s.m(x)}$.`, `There are ${q.n}, an even number: half the sum of the two in the middle is $${s.m(x)}$.`)]; },
+    ask: (v, s) => s.t(`Οι βαθμοί μιας ομάδας είναι: ${list(v, s)}. Ποια είναι η διάμεσος;`, `The marks of a group are: ${list(v, s)}. What is their median?`),
+    how: (v, s, x) => { const q = marks(v); return [s.t(`Με τη σειρά: ${few(q.sorted.join(' '), s)}.`, `In order: ${few(q.sorted.join(' '), s)}.`), q.n % 2 ? s.t(`Είναι ${q.n}, περιττό πλήθος: η μεσαία είναι $${s.m(x)}$.`, `There are ${q.n}, an odd number: the middle one is $${s.m(x)}$.`) : s.t(`Είναι ${q.n}, άρτιο πλήθος: το ημιάθροισμα των δύο μεσαίων είναι $${s.m(x)}$.`, `There are ${q.n}, an even number: half the sum of the two in the middle is $${s.m(x)}$.`)]; },
     slips: (v, s) => { const xs = readNumbers(String(v.data)), h = Math.floor(xs.length / 2); return [{ v: xs.length % 2 ? xs[h] : (xs[h - 1] + xs[h]) / 2, say: s.t('Πρώτα βάλτε τις τιμές σε αύξουσα σειρά.', 'Put the values in order first.') }]; },
   }),
   find({
     id: 'stats-sd', lab: 'statistics',
     make: (r) => { const m = r.int(9, 14), k = r.pick([1, 2]); return { data: r.pick([[-3, -1, -1, -1, 0, 0, 2, 4], [-1, -1, 1, 1], [-2, -1, 0, 1, 2], [-3, -1, 1, 3], [-2, 0, 0, 2]]).map((x) => m + k * x).join(' '), ...data }; },
     value: (v) => marks(v).sd,
-    ask: (v, s) => s.t(`Δίνονται οι τιμές: ${list(v)}. Πόση είναι η τυπική απόκλιση;`, `Let the values be: ${list(v)}. What is their standard deviation?`),
+    fit: (v) => ({ ...v, ...data }),
+    ask: (v, s) => s.t(`Δίνονται οι τιμές: ${list(v, s)}. Πόση είναι η τυπική απόκλιση;`, `Let the values be: ${list(v, s)}. What is their standard deviation?`),
     how: (v, s, x) => { const q = marks(v); return [`$\\bar{x} = ${s.m(q.mean)}$`, `$s^2 = \\dfrac{\\sum (x_i - \\bar{x})^2}{\\nu} = \\dfrac{${s.m(q.variance * q.n)}}{${q.n}} = ${s.m(q.variance)}$`, `$s = \\sqrt{${s.m(q.variance)}} = ${s.m(x)}$`]; },
     slips: (v, s) => { const q = marks(v); return [{ v: q.variance, say: s.t('Αυτή είναι η διακύμανση. Η τυπική απόκλιση είναι η ρίζα της.', 'That is the variance. The standard deviation is its root.') }, { v: Math.sqrt((q.variance * q.n) / (q.n - 1)), say: s.t('Στο σχολικό βιβλίο διαιρούμε με ν, όχι με ν − 1.', 'The school book divides by ν, not by ν − 1.') }]; },
   }),
@@ -885,8 +946,8 @@ const BIOLOGY: Template[] = [
     id: 'selection-step', lab: 'selection', unit: '%',
     make: (r) => ({ start: r.pick([1, 2, 5, 10, 20]), drug: true, dose: r.pick([50, 60, 75, 80, 90]), gen: 1 }),
     value: (v) => 100 * select(N(v.start) / 100, 1, 1 - N(v.dose) / 100),
-    ask: (v, s) => s.t(`Σε μια αποικία, το ${v.start} % των βακτηρίων είναι ανθεκτικά σε αντιβιοτικό. Μια δόση σκοτώνει το ${v.dose} % των υπόλοιπων και κανένα ανθεκτικό. Τι ποσοστό όσων επέζησαν είναι ανθεκτικά;`, `In a colony, ${v.start} % of the bacteria resist an antibiotic. One dose kills ${v.dose} % of the others and none of the resistant ones. What percentage of the survivors is resistant?`),
-    how: (v, s, x) => { const rest = 100 - N(v.start), live = (rest * (100 - N(v.dose))) / 100; return [s.t(`Από 100 βακτήρια επιζούν τα ${v.start} ανθεκτικά και ${s.n(live)} από τα υπόλοιπα.`, `Of 100 bacteria, the ${v.start} resistant ones survive and ${s.n(live)} of the others.`), `$\\dfrac{${v.start}}{${v.start} + ${s.m(live)}} = ${s.m(x / 100)} = ${s.m(x)}\\%$`]; },
+    ask: (v, s) => s.t(`Σε μια αποικία, το ${s.n(N(v.start))} % των βακτηρίων είναι ανθεκτικά σε αντιβιοτικό. Μια δόση σκοτώνει το ${s.n(N(v.dose))} % των υπόλοιπων και κανένα ανθεκτικό. Τι ποσοστό όσων επέζησαν είναι ανθεκτικά;`, `In a colony, ${s.n(N(v.start))} % of the bacteria resist an antibiotic. One dose kills ${s.n(N(v.dose))} % of the others and none of the resistant ones. What percentage of the survivors is resistant?`),
+    how: (v, s, x) => { const rest = 100 - N(v.start), live = (rest * (100 - N(v.dose))) / 100; return [s.t(`Από 100 βακτήρια επιζούν τα ${s.n(N(v.start))} ανθεκτικά και ${s.n(live)} από τα υπόλοιπα.`, `Of 100 bacteria, the ${s.n(N(v.start))} resistant ones survive and ${s.n(live)} of the others.`), `$\\dfrac{${s.m(N(v.start))}}{${s.m(N(v.start))} + ${s.m(live)}} = ${s.m(x / 100)} = ${s.m(x)}\\%$`]; },
     slips: (v, s) => [{ v: N(v.start), say: s.t('Τόσα ήταν στην αρχή. Τώρα το σύνολο είναι μικρότερο.', 'That is how many there were at the start. The total is smaller now.') }],
   }),
 ];
@@ -942,7 +1003,8 @@ const INFORMATICS: Template[] = [
     id: 'tree-path', lab: 'tree', tol: 0,
     make: (r) => { const all = r.pick([[50, 30, 70, 20, 40, 60, 80, 35], [40, 20, 60, 10, 30, 50, 70, 25], [45, 25, 70, 15, 35, 60, 90, 55, 65], [60, 40, 80, 30, 50, 90, 45, 35]]); return { keys: all.join(' '), walk: 'none', step: 0, find: r.pick(all.slice(1)) }; },
     value: (v) => treePath(tree(v).root, N(v.find)).length,
-    ask: (v, s) => s.t(`Σε άδειο δυαδικό δέντρο αναζήτησης μπαίνουν με τη σειρά: ${String(v.keys).replace(/ /g, ', ')}. Με πόσους κόμβους συγκρίνεται το ${v.find} μέχρι να βρεθεί;`, `These go into an empty binary search tree in this order: ${String(v.keys).replace(/ /g, ', ')}. With how many nodes is ${v.find} compared until it is found?`),
+    fit: (v, s) => (readNumbers(String(v.keys)).includes(N(v.find)) ? { ...v, walk: 'none', step: 0 } : s.t('Ο αριθμός που ψάχνουμε πρέπει να είναι ένας από αυτούς που μπήκαν στο δέντρο.', 'The number looked for has to be one of those put in the tree.')),
+    ask: (v, s) => s.t(`Σε άδειο δυαδικό δέντρο αναζήτησης μπαίνουν με τη σειρά: ${few(String(v.keys), s)}. Με πόσους κόμβους συγκρίνεται το ${v.find} μέχρι να βρεθεί;`, `These go into an empty binary search tree in this order: ${few(String(v.keys), s)}. With how many nodes is ${v.find} compared until it is found?`),
     how: (v, s, x) => { const p = treePath(tree(v).root, N(v.find)); return [s.t('Μικρότερο αριστερά, μεγαλύτερο δεξιά:', 'Smaller to the left, greater to the right:'), `${p.join(' → ')}: ${x}`]; },
     slips: (v, s) => [{ v: treePath(tree(v).root, N(v.find)).length - 1, say: s.t('Μετράει και η σύγκριση με τον ίδιο τον κόμβο.', 'The comparison with the node itself counts too.') }],
   }),
@@ -972,6 +1034,7 @@ const ECONOMY: Template[] = [
     id: 'ppf-cost', lab: 'ppf',
     make: (r) => { const Xm = r.pick([50, 100, 200]), Ym = r.pick([40, 80, 100, 150]); return S({ Xm, Ym, n: 1, X: Xm / 5, Y: 0, dX: r.pick([5, 10, 20]) }); },
     value: (v) => result('ppf', v, 'cost'),
+    fit: (v) => ({ ...v, p_n: 1, p_X: Math.round(E(v, 'Xm') / 5), p_Y: 0, p_dX: Math.min(E(v, 'dX'), Math.floor(E(v, 'Xm') / 5)) }),
     ask: (v, s) => s.t(`Η καμπύλη παραγωγικών δυνατοτήτων είναι ευθεία, από ${s.n(E(v, 'Ym'))} μονάδες Ψ ως ${s.n(E(v, 'Xm'))} μονάδες Χ. Πόσο είναι το κόστος ευκαιρίας του Χ, σε μονάδες του Ψ;`, `The production possibility curve is a straight line from ${s.n(E(v, 'Ym'))} units of Y to ${s.n(E(v, 'Xm'))} units of X. What is the opportunity cost of X, in units of Y?`),
     how: (v, s, x) => [s.t('Πόσο Ψ θυσιάζεται για μία επιπλέον μονάδα Χ. Στην ευθεία είναι παντού ίδιο:', 'How much Y is given up for one more unit of X. On a straight line it is the same everywhere:'), `$\\dfrac{\\Delta ${s.t('\\Psi', 'Y')}}{\\Delta X} = \\dfrac{${s.m(E(v, 'Ym'))}}{${s.m(E(v, 'Xm'))}} = ${s.m(x)}$`],
     slips: (v, s) => [{ v: E(v, 'Xm') / E(v, 'Ym'), say: s.t('Αυτό είναι το κόστος ευκαιρίας του Ψ σε Χ.', 'That is the opportunity cost of Y in X.') }],
@@ -980,6 +1043,7 @@ const ECONOMY: Template[] = [
     id: 'demand-shift', lab: 'demand',
     make: (r) => S({ a: r.step(80, 160, 10), b: r.int(1, 5), P1: r.step(4, 14, 2), P2: 15, s: r.pick([-40, -20, -10, 10, 20, 50]) }),
     value: (v) => result('demand', v, 'Q3'),
+    fit: (v, s) => (E(v, 'a') - E(v, 'b') * E(v, 'P1') > 0 ? v : s.t('Σε αυτή την τιμή δεν ζητείται καθόλου ποσότητα.', 'At that price nothing is demanded.')),
     ask: (v, s) => s.t(`Η ζήτηση ενός αγαθού είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. Λόγω του εισοδήματος, η ζητούμενη ποσότητα ${E(v, 's') > 0 ? 'αυξάνεται' : 'μειώνεται'} κατά ${s.n(Math.abs(E(v, 's')))} % σε κάθε τιμή. Πόση ζητείται τώρα στην τιμή ${s.n(E(v, 'P1'))} €;`, `The demand for a good is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. Because of income, the quantity demanded ${E(v, 's') > 0 ? 'rises' : 'falls'} by ${s.n(Math.abs(E(v, 's')))} % at every price. How much is demanded now at €${s.n(E(v, 'P1'))}?`),
     how: (v, s, x) => { const q = result('demand', v, 'Q1'); return [s.t(`Πριν: $Q = ${s.m(E(v, 'a'))} - ${s.m(E(v, 'b'))} \\cdot ${s.m(E(v, 'P1'))} = ${s.m(q)}$`, `Before: $Q = ${s.m(E(v, 'a'))} - ${s.m(E(v, 'b'))} \\cdot ${s.m(E(v, 'P1'))} = ${s.m(q)}$`), s.t(`Μετά: $${s.m(1 + E(v, 's') / 100)} \\cdot ${s.m(q)} = ${s.m(x)}$`, `After: $${s.m(1 + E(v, 's') / 100)} \\cdot ${s.m(q)} = ${s.m(x)}$`)]; },
     slips: (v, s) => [{ v: result('demand', v, 'Q1'), say: s.t('Τόση ήταν πριν από τη μεταβολή.', 'That was before the change.') }, { v: (result('demand', v, 'Q1') * E(v, 's')) / 100, say: s.t('Αυτή είναι μόνο η μεταβολή.', 'That is the change only.') }],
@@ -989,6 +1053,7 @@ const ECONOMY: Template[] = [
     make: (r) => { const b = r.pick([2, 4, 5]), P = r.pick([10, 11, 12]); return S({ a: 2 * b * P, b, P1: P, P2: 15, s: 0 }); },
     free: () => ({ p_P1: 2 }),
     tests: (v) => [result('demand', v, 'S1')],
+    fit: (v) => ({ ...v, p_P1: E(v, 'a') / (2 * E(v, 'b')), p_s: 0 }),
     ask: (v, s) => s.t(`Η ζήτηση είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. Βρείτε την τιμή P₁ στην οποία οι καταναλωτές ξοδεύουν συνολικά τα περισσότερα.`, `Demand is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. Find the price P₁ at which consumers spend the most altogether.`),
     how: (v, s, x) => [s.t('Η δαπάνη είναι μέγιστη εκεί όπου $|E_D| = 1$, στο μέσο της ευθείας:', 'Spending is greatest where $|E_D| = 1$, in the middle of the line:'), `$P = \\dfrac{\\alpha}{2\\beta} = \\dfrac{${s.m(E(v, 'a'))}}{2 \\cdot ${s.m(E(v, 'b'))}} = ${s.m(E(v, 'P1'))}$ €, $P \\cdot Q = ${s.m(x)}$ €`],
   }),
@@ -996,6 +1061,7 @@ const ECONOMY: Template[] = [
     id: 'elasticity-point', lab: 'elasticity',
     make: (r) => S({ a: r.pick([60, 80, 100]), b: r.pick([4, 5]), P1: r.int(6, 11), P2: 6 }),
     value: (v) => result('elasticity', v, 'E1'),
+    fit: (v, s) => (E(v, 'a') - E(v, 'b') * E(v, 'P1') > 0 ? v : s.t('Σε αυτή την τιμή δεν ζητείται καθόλου ποσότητα.', 'At that price nothing is demanded.')),
     ask: (v, s) => s.t(`Η ζήτηση είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. Πόση είναι η ελαστικότητα ζήτησης ως προς την τιμή στο σημείο όπου P = ${s.n(E(v, 'P1'))} €; (με το πρόσημό της)`, `Demand is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P. What is the price elasticity of demand at the point where P = €${s.n(E(v, 'P1'))}? (with its sign)`),
     how: (v, s, x) => { const q = result('elasticity', v, 'Q1'); return [`$Q = ${s.m(E(v, 'a'))} - ${s.m(E(v, 'b'))} \\cdot ${s.m(E(v, 'P1'))} = ${s.m(q)}$`, `$E_D = \\dfrac{\\Delta Q}{\\Delta P} \\cdot \\dfrac{P}{Q} = -${s.m(E(v, 'b'))} \\cdot \\dfrac{${s.m(E(v, 'P1'))}}{${s.m(q)}} = ${s.m(x)}$`]; },
     slips: (v, s) => [{ v: 1 / result('elasticity', v, 'E1'), say: s.t('Το κλάσμα μπήκε ανάποδα.', 'The fraction is upside down.') }, { v: -E(v, 'b'), say: s.t('Αυτή είναι μόνο η κλίση. Πολλαπλασιάστε με P/Q.', 'That is the slope only. Multiply by P/Q.') }],
@@ -1004,6 +1070,7 @@ const ECONOMY: Template[] = [
     id: 'elasticity-arc', lab: 'elasticity',
     make: (r) => S({ a: r.pick([60, 80, 100]), b: r.pick([4, 5]), P1: r.int(4, 7), P2: r.int(8, 11) }),
     value: (v) => result('elasticity', v, 'Ea'),
+    fit: (v, s) => (E(v, 'a') - E(v, 'b') * Math.max(E(v, 'P1'), E(v, 'P2')) > 0 ? v : s.t('Σε αυτή την τιμή δεν ζητείται καθόλου ποσότητα.', 'At that price nothing is demanded.')),
     ask: (v, s) => s.t(`Όταν η τιμή πάει από ${s.n(E(v, 'P1'))} € σε ${s.n(E(v, 'P2'))} €, η ζητούμενη ποσότητα πάει από ${s.n(result('elasticity', v, 'Q1'))} σε ${s.n(result('elasticity', v, 'Q2'))}. Πόση είναι η ελαστικότητα τόξου; (με το πρόσημό της)`, `When the price goes from €${s.n(E(v, 'P1'))} to €${s.n(E(v, 'P2'))}, the quantity demanded goes from ${s.n(result('elasticity', v, 'Q1'))} to ${s.n(result('elasticity', v, 'Q2'))}. What is the arc elasticity? (with its sign)`),
     how: (v, s, x) => { const [q1, q2, p1, p2] = [result('elasticity', v, 'Q1'), result('elasticity', v, 'Q2'), E(v, 'P1'), E(v, 'P2')]; return [`$E_D = \\dfrac{Q_2 - Q_1}{P_2 - P_1} \\cdot \\dfrac{P_1 + P_2}{Q_1 + Q_2} = \\dfrac{${s.m(q2 - q1)}}{${s.m(p2 - p1)}} \\cdot \\dfrac{${s.m(p1 + p2)}}{${s.m(q1 + q2)}} = ${s.m(x)}$`]; },
     slips: (v, s) => [{ v: result('elasticity', v, 'E1'), say: s.t('Αυτή είναι η ελαστικότητα στο πρώτο σημείο. Στο τόξο μπαίνουν τα αθροίσματα των τιμών και των ποσοτήτων.', 'That is the elasticity at the first point. The arc takes the sums of the prices and of the quantities.') }],
@@ -1018,9 +1085,10 @@ const ECONOMY: Template[] = [
   }),
   goal({
     id: 'production-most', lab: 'production', keep: ['p_g', 'p_d'], tol: 0.002,
-    make: (r) => { const [g, d] = r.pick([[6, 0.4], [6, 0.5], [6, 0.3], [4.5, 0.3], [7.5, 0.5], [3, 0.4], [4, 0.4]]); return S({ L: g / (2 * d), g, d }); },
+    make: (r) => { const [g, d] = r.pick([[6, 0.5], [6, 0.3], [3, 0.3], [4, 0.4], [8, 0.4], [7, 0.5], [8, 0.5], [6, 0.6]]); return S({ L: g / (2 * d), g, d }); },
     free: () => ({ p_L: 1 }),
     tests: (v) => [result('production', v, 'AP')],
+    fit: (v) => ({ ...v, p_L: E(v, 'g') / (2 * E(v, 'd')) }),
     ask: (v, s) => s.t(`Το συνολικό προϊόν είναι TP = ${s.n(E(v, 'g'))}L² − ${s.n(E(v, 'd'))}L³. Ρυθμίστε την εργασία L ώστε το μέσο προϊόν να είναι το μεγαλύτερο δυνατό.`, `Total product is TP = ${s.n(E(v, 'g'))}L² − ${s.n(E(v, 'd'))}L³. Set labour L so that the average product is as large as it can be.`),
     how: (v, s) => [`$AP = \\dfrac{TP}{L} = ${s.m(E(v, 'g'))}L - ${s.m(E(v, 'd'))}L^2$`, s.t(`Είναι παραβολή με κορυφή στο $L = \\dfrac{${s.m(E(v, 'g'))}}{2 \\cdot ${s.m(E(v, 'd'))}} = ${s.m(E(v, 'L'))}$. Εκεί η καμπύλη του οριακού τέμνει αυτήν του μέσου.`, `It is a parabola with its top at $L = \\dfrac{${s.m(E(v, 'g'))}}{2 \\cdot ${s.m(E(v, 'd'))}} = ${s.m(E(v, 'L'))}$. There the marginal curve crosses the average one.`)],
   }),
@@ -1044,6 +1112,7 @@ const ECONOMY: Template[] = [
     id: 'market-price', lab: 'market', unit: '€',
     make: (r) => S({ a: r.step(80, 160, 10), b: r.int(1, 6), c: r.step(-20, 40, 10), d: r.int(2, 9), sD: 0, sS: 0, P: 2 }),
     value: (v) => result('market', v, 'P0'),
+    fit: (v, s) => { const P0 = (E(v, 'a') - E(v, 'c')) / (E(v, 'b') + E(v, 'd')); return P0 > 0 && E(v, 'a') - E(v, 'b') * P0 > 0 ? { ...v, p_sD: 0, p_sS: 0 } : s.t('Με αυτούς τους αριθμούς η αγορά δεν έχει ισορροπία με θετική ποσότητα και τιμή.', 'With these numbers the market has no balance at a positive price and quantity.'); },
     ask: (v, s) => s.t(`Η ζήτηση είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P και η προσφορά Q = ${supply(v, s)}. Ποια είναι η τιμή ισορροπίας;`, `Demand is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P and supply is Q = ${supply(v, s)}. What is the equilibrium price?`),
     how: (v, s, x) => [`$${s.m(E(v, 'a'))} - ${s.m(E(v, 'b'))}P = ${E(v, 'c') ? `${s.m(E(v, 'c'))} + ` : ''}${s.m(E(v, 'd'))}P$`, `$P = \\dfrac{${s.m(E(v, 'a'))} - ${s.p(E(v, 'c'))}}{${s.m(E(v, 'b'))} + ${s.m(E(v, 'd'))}} = ${s.m(x)}$ €`],
     slips: (v, s) => [{ v: result('market', v, 'Q0'), say: s.t('Αυτή είναι η ποσότητα ισορροπίας.', 'That is the equilibrium quantity.') }],
@@ -1052,6 +1121,7 @@ const ECONOMY: Template[] = [
     id: 'market-short', lab: 'market',
     make: (r) => { const b = r.int(2, 6), d = r.int(2, 8), P0 = r.int(6, 12), c = r.pick([0, 10, 20]); return S({ a: c + (b + d) * P0, b, c, d, sD: 0, sS: 0, P: P0 - r.int(1, 4) }); },
     value: (v) => { const x = result('market', v, 'short'); return E(v, 'a') > 160 || E(v, 'a') < 80 ? NaN : x; },
+    fit: (v, s) => { const P0 = (E(v, 'a') - E(v, 'c')) / (E(v, 'b') + E(v, 'd')); return E(v, 'P') < P0 ? { ...v, p_sD: 0, p_sS: 0 } : s.t('Η ανώτατη τιμή πρέπει να είναι κάτω από την τιμή ισορροπίας, αλλιώς δεν δημιουργείται έλλειμμα.', 'The highest price allowed has to be below the balance price, or there is no shortage.'); },
     ask: (v, s) => s.t(`Η ζήτηση είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P και η προσφορά Q = ${supply(v, s)}. Το κράτος ορίζει ανώτατη τιμή ${s.n(E(v, 'P'))} €. Πόσο είναι το έλλειμμα;`, `Demand is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P and supply is Q = ${supply(v, s)}. The state sets a price ceiling of €${s.n(E(v, 'P'))}. How large is the shortage?`),
     how: (v, s, x) => { const [D, Q] = [result('market', v, 'QD'), result('market', v, 'QS')]; return [s.t(`Στην τιμή ${s.n(E(v, 'P'))} €: $Q_D = ${s.m(D)}$, $Q_S = ${s.m(Q)}$`, `At €${s.n(E(v, 'P'))}: $Q_D = ${s.m(D)}$, $Q_S = ${s.m(Q)}$`), `$Q_D - Q_S = ${s.m(x)}$`]; },
   }),
@@ -1060,6 +1130,7 @@ const ECONOMY: Template[] = [
     make: (r) => { const b = r.int(3, 5), d = r.int(4, 6), P = r.int(12, 13), c = r.pick([0, 10]); return S({ a: c + (b + d) * P, b, c, d, sD: 0, sS: 0, P }); },
     free: () => ({ p_P: 2 }),
     tests: (v) => [result('market', v, 'short') - result('market', v, 'extra')],
+    fit: (v, s) => { const P0 = (E(v, 'a') - E(v, 'c')) / (E(v, 'b') + E(v, 'd')); return P0 > 0 && E(v, 'a') - E(v, 'b') * P0 > 0 ? { ...v, p_sD: 0, p_sS: 0, p_P: P0 } : s.t('Με αυτούς τους αριθμούς η αγορά δεν έχει ισορροπία με θετική ποσότητα και τιμή.', 'With these numbers the market has no balance at a positive price and quantity.'); },
     ask: (v, s) => s.t(`Η ζήτηση είναι Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P και η προσφορά Q = ${supply(v, s)}. Ρυθμίστε την τιμή της αγοράς ώστε να μην υπάρχει ούτε έλλειμμα ούτε πλεόνασμα.`, `Demand is Q = ${s.n(E(v, 'a'))} − ${s.n(E(v, 'b'))}P and supply is Q = ${supply(v, s)}. Set the price in the market so that there is neither a shortage nor a surplus.`),
     how: (v, s) => [`$Q_D = Q_S \\Rightarrow P = \\dfrac{${s.m(E(v, 'a'))} - ${s.m(E(v, 'c'))}}{${s.m(E(v, 'b'))} + ${s.m(E(v, 'd'))}} = ${s.m(E(v, 'P'))}$ €`],
   }),
@@ -1083,6 +1154,7 @@ const ECONOMY: Template[] = [
     id: 'labour-jobless', lab: 'labour', unit: '%',
     make: (r) => S({ N: 10000, E: r.step(3500, 4500, 100), U: r.step(150, 500, 50), I1: 120, I2: 126, W: 1000 }),
     value: (v) => result('labour', v, 'u'),
+    fit: (v, s) => (E(v, 'E') + E(v, 'U') <= E(v, 'N') ? v : s.t('Απασχολούμενοι και άνεργοι μαζί δεν μπορεί να είναι περισσότεροι από τον πληθυσμό.', 'The employed and the unemployed together cannot be more than the population.')),
     ask: (v, s) => s.t(`Μια χώρα έχει πληθυσμό ${s.n(E(v, 'N'))} χιλιάδες, ${s.n(E(v, 'E'))} χιλιάδες απασχολούμενους και ${s.n(E(v, 'U'))} χιλιάδες ανέργους. Πόσο είναι το ποσοστό ανεργίας;`, `A country has ${s.n(E(v, 'N'))} thousand people, ${s.n(E(v, 'E'))} thousand employed and ${s.n(E(v, 'U'))} thousand unemployed. What is its unemployment rate?`),
     how: (v, s, x) => [s.t(`Εργατικό δυναμικό: $${s.m(E(v, 'E'))} + ${s.m(E(v, 'U'))} = ${s.m(E(v, 'E') + E(v, 'U'))}$`, `Labour force: $${s.m(E(v, 'E'))} + ${s.m(E(v, 'U'))} = ${s.m(E(v, 'E') + E(v, 'U'))}$`), `$\\dfrac{${s.m(E(v, 'U'))}}{${s.m(E(v, 'E') + E(v, 'U'))}} \\cdot 100 = ${s.m(x)}\\%$`],
     slips: (v, s) => [
@@ -1093,6 +1165,7 @@ const ECONOMY: Template[] = [
     id: 'labour-inflation', lab: 'labour', unit: '%',
     make: (r) => { const I1 = r.step(80, 160, 10); return S({ N: 10000, E: 4000, U: 500, I1, I2: I1 + r.int(2, 24), W: 1000 }); },
     value: (v) => result('labour', v, 'inf'),
+    fit: (v, s) => (E(v, 'I2') > E(v, 'I1') ? v : s.t('Για πληθωρισμό ο φετινός δείκτης πρέπει να είναι μεγαλύτερος από τον περσινό.', 'For inflation this year’s index has to be bigger than last year’s.')),
     ask: (v, s) => s.t(`Ο δείκτης τιμών ήταν ${s.n(E(v, 'I1'))} πέρσι και ${s.n(E(v, 'I2'))} φέτος. Πόσος είναι ο ρυθμός πληθωρισμού;`, `The price index was ${s.n(E(v, 'I1'))} last year and is ${s.n(E(v, 'I2'))} this year. What is the rate of inflation?`),
     how: (v, s, x) => { const [a, b] = [E(v, 'I1'), E(v, 'I2')]; return [`$\\dfrac{${s.m(b)} - ${s.m(a)}}{${s.m(a)}} \\cdot 100 = ${s.m(x)}\\%$`]; },
     slips: (v, s) => { const [a, b] = [E(v, 'I1'), E(v, 'I2')]; return [{ v: b - a, say: s.t('Αυτές είναι οι μονάδες του δείκτη. Διαιρέστε με τον περσινό.', 'Those are points of the index. Divide by last year’s.') }, { v: (100 * (b - a)) / b, say: s.t('Διαιρούμε με τον περσινό δείκτη, όχι με τον φετινό.', 'We divide by last year’s index, not this year’s.') }]; },
@@ -1100,3 +1173,26 @@ const ECONOMY: Template[] = [
 ];
 
 export const BANK: Template[] = [...PHYSICS, ...CHEMISTRY, ...MATHS, ...BIOLOGY, ...INFORMATICS, ...ECONOMY];
+
+/* ---------- Settings that are words, which the teacher may write anew ---------- */
+
+export interface Word {
+  /** What was typed, as the experiment keeps it. Null when it is not one. */
+  read: (typed: string) => string | null;
+  /** The same as it stands in the text of the exercise. */
+  show: (v: string, s: Say) => string;
+  /** What may be written there. */
+  hint: [string, string];
+}
+const row = (least: number, most: number, from: number, to: number, whole: boolean) => (typed: string): string | null => {
+  const xs = readNumbers(typed.replace(/·/g, ';').trim(), most + 1);
+  return /^[\d\s.,;·−-]+$/.test(typed) && xs.length >= least && xs.length <= most && xs.every((x) => x >= from && x <= to && (!whole || Number.isInteger(x))) ? xs.join(' ') : null;
+};
+const WORDS: Record<string, Word> = {
+  'derivative.f': { read: asPoly, show: inText, hint: ['ένα πολυώνυμο του x ως τον 4ο βαθμό, π.χ. 2x² − 3x + 1. Για κάθε άλλη συνάρτηση υπάρχει η Μελέτη συνάρτησης', 'a polynomial in x up to the 4th degree, e.g. 2x² − 3x + 1. For any other function use the maths studio'] },
+  'statistics.data': { read: row(3, 20, 0, 1000, false), show: few, hint: ['3 ως 20 αριθμούς, π.χ. 12, 15, 9', '3 to 20 numbers, e.g. 12, 15, 9'] },
+  'tree.keys': { read: (t) => { const x = row(3, 12, 1, 99, true)(t); return x && new Set(x.split(' ')).size === x.split(' ').length ? x : null; }, show: few, hint: ['3 ως 12 διαφορετικούς ακέραιους ως το 99', '3 to 12 different whole numbers up to 99'] },
+  'dna.gene': { read: (t) => { const x = t.toUpperCase().replace(/[\s-]/g, '').replace(/Α/g, 'A').replace(/Τ/g, 'T'); return /^[ACGT]{9,60}$/.test(x) ? x : null; }, show: (v) => v, hint: ['9 ως 60 βάσεις A, C, G, T, με ATG και κωδικόνιο λήξης', '9 to 60 bases A, C, G, T, with ATG and a stop codon'] },
+};
+WORDS['integral.f'] = WORDS['derivative.f'];
+export const wordOf = (lab: string, k: string): Word | undefined => WORDS[`${lab}.${k}`];
