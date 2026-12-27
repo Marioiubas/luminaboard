@@ -95,6 +95,7 @@ export function describeLab(lab: LabVoice): string {
 export const LAB_ACTS = [
   'start', 'pause', 'restart', 'record', 'clear_measurements', 'hide_results', 'show_results',
   'starting_settings', 'setup', 'question', 'speed', 'press', 'full_screen', 'small_view', 'close',
+  'copy_beside', 'start_together', 'only_picture', 'show_controls', 'students_own_copy', 'students_follow', 'write_results',
 ] as const;
 export type LabAct = (typeof LAB_ACTS)[number];
 

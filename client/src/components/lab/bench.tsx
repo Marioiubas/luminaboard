@@ -1,13 +1,15 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Camera, Check as CheckIcon, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, X } from 'lucide-react';
+import { Bookmark, Camera, Check as CheckIcon, ClipboardPen, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import { GOAL_EXERCISES, LABS_WITH_EXERCISES } from '@shared/lab/exerciseLabs';
 import { SETUPS, type Setup } from '@shared/lab/setups';
 import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } from '@shared/lab/measure';
+import { LOOK_KEYS, RESULT, lookOf } from '@shared/lab/look';
 import { splitLabState, writeLabLink } from '@shared/lab/widget';
 import type { SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
 import { dropLab, newDesk, stopSweep, touchLab, type LabDesk, type LabHandle } from './remote';
-import { Bench, C, LabButton, Plot, Stage, num, type LabProps } from './kit';
+import { ArrangePanel } from './ArrangePanel';
+import { Bench, C, LabButton, Plot, Stage, nameOf, num, type LabProps } from './kit';
 
 /**
  * The tool bar every experiment gets: ready and saved set-ups, results hidden until the class has
@@ -19,7 +21,7 @@ const lang = getLang() === 'el' ? 'el' : 'en';
 const comma = lang === 'el';
 const RATES = [0.25, 0.5, 1, 2];
 
-type Panel = 'setups' | 'ask' | null;
+type Panel = 'setups' | 'ask' | 'arrange' | null;
 interface Saved { name: string; v: SyncedState }
 
 const savedKey = (id: string) => `lumina.lab.setups.${id}`;
@@ -156,13 +158,22 @@ const ownWork = new Map<string, SyncedState>();
  * the experiment itself, each student gets their own copy to work on, until the solution is shown.
  */
 export const LabBench: React.FC<BenchProps> = (props) => {
+  const [again, setAgain] = useState(0);
   const ex = props.following && props.state?._how !== true && typeof props.state?._ex === 'string' ? props.state._ex : '';
-  if (!ex || !GOAL_EXERCISES.has(ex.split(':')[0])) return <BenchBody key="class" {...props} />;
-  const mine = `${props.id} ${ex}`;
+  const goal = Boolean(ex) && GOAL_EXERCISES.has(ex.split(':')[0]);
+  // The teacher lets each student try it: the settings are their own, the arrangement stays the teacher's.
+  const free = !goal && !ex && Boolean(props.following) && lookOf(props.state).free;
+  if (!goal && !free) return <BenchBody key="class" {...props} />;
+  const mine = `${props.place ?? props.id} ${goal ? ex : 'own'}`;
   return (
     <BenchBody
-      key={mine}
+      key={`${mine} ${again}`}
       {...props}
+      lead={free ? props.state : undefined}
+      onTeachers={() => {
+        ownWork.delete(mine);
+        setAgain(again + 1);
+      }}
       following={false}
       working
       state={ownWork.get(mine) ?? props.state}
@@ -174,7 +185,13 @@ export const LabBench: React.FC<BenchProps> = (props) => {
   );
 };
 
-const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Screen, loading, state, onState, following, klass, working }) => {
+interface Working {
+  working?: boolean;
+  /** What the teacher has now, when a student works on a copy of their own. */
+  lead?: SyncedState;
+  onTeachers?: () => void;
+}
+const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading, state, onState, following, klass, working, lead, onTeachers }) => {
   const incoming = splitLabState(state);
   const [epoch, setEpoch] = useState(0);
   const now = useRef(epoch);
@@ -209,7 +226,23 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
     }
     was.current = following;
   }, [following]);
-  const bench = following ? incoming.bench : kept;
+  const bench = useMemo(() => {
+    if (following) return incoming.bench;
+    if (!lead) return kept;
+    const out: SyncedState = { ...kept };
+    for (const k of LOOK_KEYS) {
+      if (lead[k] === undefined) delete out[k];
+      else out[k] = lead[k];
+    }
+    return out;
+  }, [following, incoming.bench, kept, lead]);
+  const look = lookOf(bench);
+  // Out of the picture-only view the tool bar comes back as it was at first, without an open panel.
+  useEffect(() => {
+    if (look.bare) setPanel(null);
+  }, [look.bare]);
+  const lessText = look.less.join('\n');
+  const less = useMemo(() => new Set(lessText.split('\n').filter(Boolean)), [lessText]);
 
   useEffect(() => {
     if (!said) return;
@@ -248,7 +281,10 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
   const table = useMemo(() => readTable(bench._rows), [bench._rows]);
   const onUse = useCallback((what: 'time' | 'readings') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
   const [desk] = useState<LabDesk>(newDesk);
-  const context = useMemo(() => ({ hidden, rate, onUse, desk }), [hidden, rate, onUse, desk]);
+  const bare = look.bare;
+  const context = useMemo(() => ({ hidden, rate, onUse, desk, bare, less }), [hidden, rate, onUse, desk, bare, less]);
+  /** The results the class may see. */
+  const readings = () => [...desk.readings.values()].map((r) => r.current).filter((r) => !less.has(RESULT + nameOf(r)));
 
   /** The number of the new row; null when there is no room for it. */
   const record = (): number | null => {
@@ -256,7 +292,7 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
     for (const { current: c } of desk.controls.values()) if (c.kind === 'number') row.push([c.name, c.shown ?? String(c.value)]);
     const at = desk.play.current?.at;
     if (at) row.push(['t', at]);
-    for (const { current: r } of desk.readings.values()) row.push([r.name, r.text]);
+    for (const r of readings()) row.push([r.name, r.text]);
     if (!row.length) return null;
     const next = addRow(table, row);
     if (!next) {
@@ -266,6 +302,17 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
     keep({ _rows: writeTable(next) });
     setSaid(tr('Measurement {n} is in the table below.', { n: next.rows.length }));
     return next.rows.length;
+  };
+  /** The settings and results as they stand, for the board. */
+  const summary = (): { title: string; lines: string[] } | null => {
+    const settings = [...desk.controls.values()].map(({ current: c }) => (c.kind === 'number' ? `${c.name} = ${c.shown ?? num(c.value as number)}` : c.kind === 'switch' || !String(c.value).trim() ? '' : c.name ? `${c.name}: ${c.value}` : String(c.value))).filter(Boolean);
+    const lines = [...(settings.length ? [settings.join(', ')] : []), ...(hidden ? [] : readings().map((r) => `${r.name}: ${r.text}`))];
+    return lines.length ? { title: look.title || title, lines } : null;
+  };
+  const writeResults = () => {
+    const s = summary();
+    if (s) klass?.write?.(s.title, s.lines);
+    setSaid(s ? tr('Written on the board.') : tr('There is nothing to write yet.'));
   };
   const takePicture = async () => {
     const svg = root.current?.querySelector<SVGSVGElement>('[data-lab-frame] svg[role=img]');
@@ -325,6 +372,8 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
   // What Lumina can do here when the teacher asks by voice.
   const live = useRef<Omit<LabHandle, 'title' | 'root' | 'desk'>>(null!);
   live.current = {
+    summary,
+    look: () => look,
     bench: () => ({ ask, hidden, rate, rates: RATES, measures: uses.readings, timed: uses.time, rows: table.rows.length }),
     snapshot: () => ({ ...own.current, ...keptRef.current }),
     restore: (all) => {
@@ -346,7 +395,9 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
   useEffect(() => {
     if (following) return;
     const h: LabHandle = {
-      title,
+      get title() { return live.current.look().title || title; },
+      summary: () => live.current.summary(),
+      look: () => live.current.look(),
       desk,
       root: () => root.current,
       bench: () => live.current.bench(),
@@ -373,11 +424,17 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
   const item = 'flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
   return (
     <div ref={root} data-lab-bench onPointerDownCapture={byHand}>
-      {!following && (
+      {lead && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-3 py-1.5" data-lab-own>
+          <p className="min-w-0 flex-1 text-xs font-medium text-emerald-950">{tr('This is your own copy: change what you like.')}</p>
+          <LabButton quiet onClick={onTeachers}><Undo2 className="h-3.5 w-3.5" />{tr('Your teacher’s settings')}</LabButton>
+        </div>
+      )}
+      {!following && !(bare && klass) && (
         <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-2 py-1">
           {!working && <button type="button" aria-expanded={panel === 'setups'} onClick={() => toggle('setups')} className={tool(panel === 'setups')}><SlidersHorizontal className="h-3.5 w-3.5" />{tr('Set-ups')}</button>}
           {uses.readings && <button type="button" onClick={() => record()} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
-          {uses.readings && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
+          {uses.readings && !lead && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
           {!working && <button type="button" aria-expanded={panel === 'ask'} onClick={() => toggle('ask')} className={tool(panel === 'ask')}><MessageSquareText className="h-3.5 w-3.5" />{tr('Question')}</button>}
           {!working && (LABS_WITH_EXERCISES.has(id) || id === 'studio') && <button type="button" aria-pressed={Boolean(ex)} onClick={() => (ex ? toStart() : void startExercise())} title={tr('An exercise with new numbers; the experiment works out the answer')} className={tool(Boolean(ex))}><PencilLine className="h-3.5 w-3.5" />{tr('Exercise')}</button>}
           {uses.time && (
@@ -389,7 +446,9 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
               </select>
             </label>
           )}
+          {!working && <button type="button" aria-expanded={panel === 'arrange'} onClick={() => toggle('arrange')} className={tool(panel === 'arrange')}><Wand2 className="h-3.5 w-3.5" />{tr('Customise')}</button>}
           <span className="flex-1" />
+          {!working && klass?.write && <button type="button" onClick={writeResults} aria-label={tr('Write settings and results on the board')} title={tr('Write settings and results on the board')} className={tool(false)}><ClipboardPen className="h-3.5 w-3.5" /></button>}
           {!working && <button type="button" onClick={() => toStart()} aria-label={tr('Starting settings')} title={tr('Starting settings')} className={tool(false)}><RotateCcw className="h-3.5 w-3.5" /></button>}
           <button type="button" onClick={() => void takePicture()} aria-label={tr('Save the picture')} title={tr('Save the picture')} className={tool(false)}><Camera className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => void copyLink()} aria-label={tr('Copy a link with these settings')} title={tr('Copy a link with these settings')} className={tool(false)}><Link2 className="h-3.5 w-3.5" /></button>
@@ -426,6 +485,17 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
           </form>
         </div>
       )}
+      {!following && !(bare && klass) && panel === 'arrange' && (
+        <ArrangePanel
+          look={look}
+          title={title}
+          settings={[...desk.controls.values()].map((c) => nameOf(c.current)).filter(Boolean)}
+          results={[...desk.readings.values()].map((r) => nameOf(r.current)).filter(Boolean)}
+          klass={Boolean(klass)}
+          onChange={keep}
+          onDone={() => setPanel(null)}
+        />
+      )}
       {!following && panel === 'ask' && (
         <form onSubmit={(e) => { e.preventDefault(); setPanel(null); }} className="flex items-start gap-2 border-b border-slate-200 bg-slate-50 p-3">
           <textarea autoFocus rows={2} maxLength={300} value={ask} onChange={(e) => keep({ _ask: e.target.value })} placeholder={tr('What should the class guess or find? It shows above the experiment.')} aria-label={tr('Question for the class')} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -453,7 +523,7 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
       {(ask.trim() || (hidden && !ex)) && (
         <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2" data-lab-ask>
           <p className="min-w-0 flex-1 whitespace-pre-line text-sm font-medium leading-snug text-amber-950">{ask.trim() || tr('The results are hidden. What do you expect?')}</p>
-          {hidden && !following && <LabButton onClick={() => keep({ _hide: false })}><Eye className="h-3.5 w-3.5" />{tr('Show results')}</LabButton>}
+          {hidden && !following && !lead && <LabButton onClick={() => keep({ _hide: false })}><Eye className="h-3.5 w-3.5" />{tr('Show results')}</LabButton>}
         </div>
       )}
       <Bench.Provider value={context}>
@@ -461,7 +531,7 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
           <Screen key={epoch} state={following ? incoming.own : start.current} onState={fromScreen} following={following} klass={klass} />
         </Suspense>
       </Bench.Provider>
-      {table.rows.length > 0 && <Measurements table={table} title={title} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
+      {table.rows.length > 0 && !bare && <Measurements table={table} title={look.title || title} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
     </div>
   );
 };

@@ -1,5 +1,7 @@
 import { fitNumber, changedNumber, foldName, pickName, type LabSetting, type LabVoice } from '@shared/lab/voice';
 import { splitLabState } from '@shared/lab/widget';
+import type { LabLook } from '@shared/lab/look';
+import { RESULT } from '@shared/lab/look';
 import type { SyncedState, VoiceAction } from '@shared/types';
 import { t as tr } from '../../i18n';
 import { formatNumber as num } from './numbers';
@@ -32,7 +34,10 @@ export interface LabDesk {
 export const newDesk = (): LabDesk => ({ controls: new Map(), play: { current: null }, readings: new Map(), buttons: new Map() });
 
 export interface LabHandle {
-  title: string;
+  readonly title: string;
+  /** How the teacher arranged it, and its settings and results as lines for the board. */
+  look: () => LabLook;
+  summary: () => { title: string; lines: string[] } | null;
   root: () => HTMLElement | null;
   desk: LabDesk;
   bench: () => { ask: string; hidden: boolean; rate: number; rates: number[]; measures: boolean; timed: boolean; rows: number };
@@ -61,6 +66,18 @@ export function labOnSlide(): LabHandle | null {
   return [...handles].filter(([h]) => h.root()?.isConnected).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 const pause = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+/** The experiment of this card, if it is loaded. */
+export const labOf = (widgetId: string): LabHandle | undefined => [...handles.keys()].find((x) => labWidgetId(x) === widgetId);
+/** Copies of an experiment, all from the beginning at the same moment. False when they have nothing to start. */
+export async function startTogether(widgetIds: string[]): Promise<boolean> {
+  const labs = widgetIds.map(labOf).filter((h): h is LabHandle => Boolean(h?.desk.play.current));
+  if (!labs.length) return false;
+  stopSweep();
+  for (const h of labs) h.desk.play.current?.reset();
+  await pause(120);
+  for (const h of labs) if (!h.desk.play.current?.playing) h.desk.play.current?.toggle();
+  return true;
+}
 /** The experiment of this card, once it has loaded. */
 export async function labReady(widgetId: string, ms = 6000): Promise<LabHandle | null> {
   const until = Date.now() + ms;
@@ -86,7 +103,7 @@ export function describeOpenLab(h: LabHandle | null = labOnSlide()): LabVoice | 
   const play = h.desk.play.current;
   const playing = sweeping?.lab === h ? true : play ? play.playing : null;
   // While it runs they change all the time; hidden, they are nobody's to tell.
-  const results = !hidden && !playing ? [...h.desk.readings.values()].map((r): [string, string] => [r.current.name, r.current.text]) : [];
+  const results = !hidden && !playing ? [...h.desk.readings.values()].filter((r) => !h.look().less.includes(RESULT + r.current.name.replace(/\s+/g, ' ').trim())).map((r): [string, string] => [r.current.name, r.current.text]) : [];
   return {
     title: h.title,
     settings: controlsOf(h).slice(0, 24).map(({ set: _set, bad: _bad, shown: _shown, ...s }) => s),
@@ -123,7 +140,7 @@ function undoTo(h: LabHandle): () => void {
 function undoBench(h: LabHandle): () => void {
   const { bench } = splitLabState(h.snapshot());
   const widget = labWidgetId(h);
-  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, _ex: '', _how: false, ...bench });
+  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, _ex: '', _how: false, _name: '', _less: '', _bare: false, _free: false, ...bench });
 }
 
 /** The control a step is about: by its name, or by one of its choices. */
@@ -308,6 +325,20 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
       const rate = bench.rates.reduce((x, y) => (Math.abs(y - want) < Math.abs(x - want) ? y : x));
       h.keep({ _rate: rate });
       return { done: tr('Speed of the experiment: ×{n}', { n: num(rate) }), undo: undoTools };
+    }
+    case 'only_picture':
+    case 'show_controls': {
+      const bare = a.act === 'only_picture';
+      if (h.look().bare === bare) return { info: bare ? tr('Only the picture shows already') : tr('The controls are already showing') };
+      h.keep({ _bare: bare });
+      return { done: bare ? tr('Only the picture shows') : tr('The controls are back'), undo: undoTools };
+    }
+    case 'students_own_copy':
+    case 'students_follow': {
+      const free = a.act === 'students_own_copy';
+      if (h.look().free === free) return { info: free ? tr('Each student already has their own copy') : tr('The students already follow you') };
+      h.keep({ _free: free });
+      return { done: free ? tr('Each student now works on their own copy') : tr('The students follow your settings again'), undo: undoTools };
     }
     case 'press': {
       const list = buttonsOf(h);

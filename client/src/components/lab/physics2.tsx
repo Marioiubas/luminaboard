@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { EARTH, METALS, SOLIDS, carnot, doppler, field, fieldLines, generator, inMagneticField, motion, orbit, orbitPath, photoelectric, rolling, type Charge, type SolidId } from '@shared/lab/models2';
 import { t as tr } from '../../i18n';
-import { Ans, Arrow, Bars, C, Check, Choice, Drag, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, ft, num, useClock, useLab, type LabProps } from './kit';
+import { Ans, Arrow, Bars, C, Check, Choice, Drag, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, ft, num, snap, useClock, useHeld, useLab, type LabProps } from './kit';
 
 const W = 640;
 
@@ -14,7 +14,8 @@ export const MotionLab: React.FC<LabProps> = (props) => {
   const clock = useClock(v, set, { max: v.T });
   const t = clock.t;
   const xs = Array.from({ length: 81 }, (_, i) => m.x((v.T * i) / 80));
-  const lo = Math.min(0, ...xs), hi = Math.max(0, ...xs, lo + 1);
+  const fit = useHeld<[number, number]>([Math.min(0, ...xs), Math.max(0, ...xs, Math.min(0, ...xs) + 1)]);
+  const [lo, hi] = fit.now;
   const X = (x: number) => 40 + ((x - lo) / (hi - lo)) * (W - 90);
   const vs = [m.v(0), m.v(v.T), 0];
   const span = (a: number, b: number): [number, number] => [a - (b - a || 1) * 0.08, b + (b - a || 1) * 0.1];
@@ -34,13 +35,15 @@ export const MotionLab: React.FC<LabProps> = (props) => {
             </g>
           ))}
           <text x={W - 8} y={86} {...ft(11.5)} fontWeight={600} fill={C.ink} textAnchor="end">x (m)</text>
-          <g transform={`translate(${X(m.x(t))} 82)`}>
-            <path d="M-24 4V-6Q-24 -9 -20 -9H-12L-7 -18H9L16 -9H21Q25 -9 25 -5V4Z" fill={C.indigo} />
-            <circle cx={-13} cy={6} r={7} fill={C.ink} />
-            <circle cx={14} cy={6} r={7} fill={C.ink} />
-          </g>
+          <Drag x={X(m.x(t))} y={82} step={(W - 90) / (hi - lo)} off={locked || v.playing || t > 0} label={tr('The car: move where it starts')} onPick={fit.hold} onDrop={fit.drop} onMove={(x) => change({ x0: snap(lo + ((x - 40) / (W - 90)) * (hi - lo), -50, 50) })}>
+            <g transform={`translate(${X(m.x(t))} 82)`}>
+              <path d="M-24 4V-6Q-24 -9 -20 -9H-12L-7 -18H9L16 -9H21Q25 -9 25 -5V4Z" fill={C.indigo} />
+              <circle cx={-13} cy={6} r={7} fill={C.ink} />
+              <circle cx={14} cy={6} r={7} fill={C.ink} />
+            </g>
+          </Drag>
           <Arrow x={X(m.x(t))} y={50} dx={(now / Math.max(1, ...vs.map(Math.abs))) * 80} dy={0} color={C.rose} label={V} />
-          <Plot at={[0, 134]} size={[W / 2, 262]} x={[0, v.T]} y={span(lo, hi)} xLabel="t (s)" yLabel="x (m)" lines={[{ f: m.x, color: C.indigo }]} dots={[{ x: t, y: m.x(t), color: C.indigo }]} />
+          <Plot at={[0, 134]} size={[W / 2, 262]} x={[0, v.T]} y={span(lo, hi)} xLabel="t (s)" yLabel="x (m)" lines={[{ f: m.x, color: C.indigo }]} dots={[{ x: t, y: m.x(t), color: C.indigo, drag: locked || v.playing ? undefined : { label: tr('The moment: move it along the graph'), step: 0.5, to: (q) => set({ t: snap(q, 0, v.T, 0.1) }) } }]} />
           <Plot at={[W / 2, 134]} size={[W / 2, 262]} x={[0, v.T]} y={span(Math.min(...vs), Math.max(...vs, 1))} xLabel="t (s)" yLabel={`${V} (m/s)`} lines={[{ f: m.v, color: C.rose }]} area={v.area && t > 0 ? { f: m.v, from: 0, to: t, color: C.rose } : undefined} dots={[{ x: t, y: now, color: C.rose }]} />
         </Stage>
       }

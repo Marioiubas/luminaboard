@@ -72,6 +72,11 @@ test('the experiment is run by voice', () => {
     ['κρύψε τα αποτελέσματα', 'hide_results'], ['δείξε τα αποτελέσματα', 'show_results'],
     ['αρχικές ρυθμίσεις', 'starting_settings'], ['κλείσε το πείραμα', 'close'], ['βάλε το πείραμα σε πλήρη οθόνη', 'full_screen'],
     ['start the experiment', 'start'], ['record the measurement', 'record'], ['hide the results', 'hide_results'], ['close the experiment', 'close'],
+    ['βάλε ένα ακόμη δίπλα', 'copy_beside'], ['άνοιξε ένα δεύτερο πείραμα δίπλα', 'copy_beside'], ['αντέγραψε το πείραμα', 'copy_beside'], ['duplicate the experiment', 'copy_beside'], ['put another one next to it', 'copy_beside'],
+    ['ξεκίνα τα μαζί', 'start_together'], ['ξεκίνα και τα δύο μαζί', 'start_together'], ['start both together', 'start_together'],
+    ['δείξε μόνο την εικόνα', 'only_picture'], ['κρύψε τις ρυθμίσεις', 'only_picture'], ['δείξε ξανά τις ρυθμίσεις', 'show_controls'], ['hide the controls', 'only_picture'], ['show the controls', 'show_controls'],
+    ['άσε τους μαθητές να το δοκιμάσουν μόνοι τους', 'students_own_copy'], ['κάθε μαθητής στο δικό του', 'students_own_copy'], ['let the students try it', 'students_own_copy'], ['οι μαθητές να ακολουθούν εμένα', 'students_follow'],
+    ['γράψε τα αποτελέσματα στον πίνακα', 'write_results'], ['write the results on the board', 'write_results'],
   ]) assert.deepEqual(labRule(said, shot), run(act), said);
   // «σταμάτα» alone stops Lumina, unless the experiment is what is running.
   assert.equal(labRule('σταμάτα', shot), null);

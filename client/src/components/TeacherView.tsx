@@ -75,10 +75,11 @@ import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
 import { labIdOf, labWidget } from '@shared/lab/widget';
+import { MOST_COPIES, copyNames, copyState, lookOf, slots } from '@shared/lab/look';
 import { latexToUnicode } from '@shared/latexUnicode';
 import { STUDY_START, studySettings } from '@shared/math/ask';
 import type { HomeworkWish } from './exam/ClassExamsModal';
-import { actOnLab, describeOpenLab, labHasSetting, labOnSlide, labReady, labWidgetId, setOnLab, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
+import { actOnLab, describeOpenLab, labHasSetting, labOf, labOnSlide, labReady, labWidgetId, setOnLab, startTogether, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
 import { openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
 import { labAbout, labTitle } from './lab';
@@ -1807,6 +1808,37 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     return widget;
   };
 
+  /** One more of an experiment beside it, with the same settings, to compare two cases. Null when there is no room for more. */
+  const copyLab = (widgetId: string): { name: string; undo: () => void } | null => {
+    const room = roomStateRef.current;
+    const from = room?.pinnedWidgets.find((w) => w.id === widgetId);
+    const info = labById(labIdOf(from?.widgetKind) || '');
+    if (!room || !from || !info) return null;
+    const group = room.pinnedWidgets.filter((w) => w.pageId === from.pageId && w.widgetKind === from.widgetKind);
+    if (group.length >= MOST_COPIES) return null;
+    const stateOf = (w: PinnedWidget): SyncedState => labOf(w.id)?.snapshot() ?? room.artifactSyncStates[w.artifactId] ?? {};
+    const state = stateOf(from);
+    const names = copyNames(labTitle(info), group.map((w) => lookOf(stateOf(w)).title), getLang() === 'el' ? 'el' : 'en');
+    const places = slots(group.length + 1);
+    const before = group.map(({ id, x, y, width, height }) => ({ id, patch: { x, y, width, height } }));
+    const untitled = !lookOf(stateOf(group[0])).title;
+    shrinkPinnedLab(widgetId);
+    group.forEach((w, i) => send({ type: 'widget:update', widgetId: w.id, patch: places[i] }));
+    if (untitled) labOf(group[0].id)?.keep({ _name: names.first });
+    const widget: PinnedWidget = { ...labWidget(info.id, from.pageId), ...places[group.length] };
+    send({ type: 'widget:pin', widget });
+    send({ type: 'ai:sync_state', artifactId: widget.artifactId, state: copyState(state, names.next) });
+    openedLabRef.current = widget.id;
+    return {
+      name: names.next,
+      undo: () => {
+        send({ type: 'widget:unpin', widgetId: widget.id });
+        for (const b of before) send({ type: 'widget:update', widgetId: b.id, patch: b.patch });
+        if (untitled) labOf(group[0].id)?.keep({ _name: '' });
+      },
+    };
+  };
+
   const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
     if (!currentPage) return;
     const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
@@ -1844,8 +1876,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   };
 
   /** A step of an experiment, written beside it; the cards on the page count as taken space. */
-  const writeFromLab = (title: string, lines: string[]) => {
-    if (!currentPage) return;
+  const writeFromLab = (title: string, lines: string[]): (() => void) | undefined => {
+    if (!currentPage) return undefined;
     const response: CopilotResponse = {
       id: `lab-${Date.now()}`, mode: 'explain', title, followUps: [], providerUsed: 'lab', createdAt: Date.now(),
       blocks: lines.map((l) => { const m = /^\$([^$]+)\$$/.exec(l.trim()); return m ? { type: 'math', content: m[1] } : { type: 'text', content: l.replace(/\*\*/g, '').replace(/\$([^$]+)\$/g, (_m, x: string) => latexToUnicode(x)) }; }),
@@ -1853,11 +1885,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     // Two steps written one after the other: the first may not be back from the server yet.
     const fresh = justAddedRef.current.filter((j) => j.pageId === currentPage.id && Date.now() - j.at < 5000 && !currentPage.elements.some((el) => el.id === j.el.id)).map((j) => j.el);
     const { elements, fits } = composeResponseOnBoard(response, [...currentPage.elements, ...fresh, ...cardsOnSlide(roomState?.pinnedWidgets, currentPage.id)], { color: activeColor, preferred: { x: 64, y: 72 } });
-    if (!fits) return addCopilotAsSlide(response);
+    if (!fits) return void addCopilotAsSlide(response);
+    const pageId = currentPage.id;
     for (const element of elements) {
-      justAddedRef.current.push({ at: Date.now(), pageId: currentPage.id, el: element });
-      send({ type: 'board:element_add', pageId: currentPage.id, element });
+      justAddedRef.current.push({ at: Date.now(), pageId, el: element });
+      send({ type: 'board:element_add', pageId, element });
     }
+    return () => elements.forEach((el) => send({ type: 'board:element_delete', pageId, elementId: el.id }));
   };
 
   const addCopilotAsSlide = (response: CopilotResponse) => {
@@ -3094,6 +3128,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               send({ type: 'ai:sync_state', artifactId: widget.artifactId, state });
             });
           }
+          if (a.act === 'copy_beside') {
+            const copy = copyLab(widget.id);
+            return copy ? done(t('Beside it: {name}', { name: copy.name }), copy.undo, t('Change one of them and compare.')) : info(t('Four copies are the most that fit on a slide'));
+          }
+          if (a.act === 'start_together') {
+            const group = labCards.filter((w) => w.widgetKind === widget.widgetKind).map((w) => w.id);
+            return (await startTogether(group)) ? done(t('Running from the beginning')) : info(t('This experiment has nothing to start'));
+          }
+          if (a.act === 'write_results') {
+            const text = lab.summary();
+            if (!text) return info(t('There is nothing to write yet.'));
+            const undo = writeFromLab(text.title, text.lines);
+            return done(t('Written on the board.'), undo, lab.bench().hidden ? t('Only the settings: the results are hidden.') : undefined);
+          }
           tell(await actOnLab(lab, a));
         });
         return;
@@ -4154,6 +4202,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
               exerciseTallies={exerciseTallies}
               onWriteFromLab={writeFromLab}
+              onCopyLab={(id) => void copyLab(id)}
               onSyncStateChange={(artifactId, state) =>
                 send({ type: 'ai:sync_state', artifactId, state })
               }

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AMINO, ENZYMES, culture, enzymeRate, express, mutationKind, select, type EnzymeId } from '@shared/lab/models';
 import { getLang, t as tr } from '../../i18n';
-import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, useClock, useLab, type LabProps, ft, Press } from './kit';
+import { C, Check, Choice, LabButton, LabFrame, PlayBar, Plot, Read, Slider, Stage, num, snap, useClock, useLab, type LabProps, ft, Press } from './kit';
 
 const W = 640;
 
@@ -28,7 +28,7 @@ export const EnzymeLab: React.FC<LabProps> = (props) => {
             xLabel={{ T: tr('temperature (°C)'), ph: 'pH', s: tr('substrate (mmol/L)') }[axis]}
             yLabel={tr('speed (% of the greatest)')}
             lines={[{ f: (x) => f(x) * 100, color: C.indigo, width: 3.2 }]}
-            dots={[{ x: { T: v.T, ph: v.ph, s: v.s }[axis], y: now, color: C.rose, drop: true, label: `${num(now, 0)}%` }]}
+            dots={[{ x: { T: v.T, ph: v.ph, s: v.s }[axis], y: now, color: C.rose, drop: true, label: `${num(now, 0)}%`, drag: locked ? undefined : { label: tr('The point on the curve: move it'), step: axis === 'T' ? 1 : 0.5, to: (x) => set({ [axis]: snap(x, ...range[axis], axis === 'T' ? 1 : 0.5) }) } }]}
           />
         </Stage>
       }

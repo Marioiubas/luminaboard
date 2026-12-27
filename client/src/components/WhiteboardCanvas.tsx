@@ -166,6 +166,8 @@ interface WhiteboardCanvasProps {
   onAnswerExercise?: (artifactId: string, key: string, answer: { text?: string; state?: SyncedState }) => void;
   exerciseTallies?: Record<string, ExerciseTally>;
   onWriteFromLab?: (title: string, lines: string[]) => void;
+  /** The teacher puts one more of an experiment beside it. */
+  onCopyLab?: (widgetId: string) => void;
   onSubmitQuiz?: (artifactId: string, answers: number[]) => void;
   onToggleQuizReveal?: (artifactId: string, revealed: boolean) => void;
   // Confusion Heatmap
@@ -272,6 +274,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onAnswerExercise,
       exerciseTallies,
       onWriteFromLab,
+      onCopyLab,
       onSubmitQuiz,
       onToggleQuizReveal,
       confusionPins = [],
@@ -1355,6 +1358,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 onAnswerExercise={(key, answer) => onAnswerExercise?.(widget.artifactId, key, answer)}
                 exerciseTally={exerciseTallies?.[widget.artifactId]}
                 onWriteFromLab={onWriteFromLab}
+                copies={widget.widgetKind?.startsWith('lab:') ? pinnedWidgets.filter((w) => w.widgetKind === widget.widgetKind).map((w) => w.id) : undefined}
+                onCopyLab={onCopyLab && (() => onCopyLab(widget.id))}
                 onSubmitQuiz={(ans) => art && onSubmitQuiz?.(art.id, ans)}
                 onToggleQuizReveal={(rev) => art && onToggleQuizReveal?.(art.id, rev)}
               />

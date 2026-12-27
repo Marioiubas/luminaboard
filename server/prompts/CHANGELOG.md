@@ -67,3 +67,5 @@ To change a prompt:
 | `diagram@2026-12-27.1` | When none of the six kinds fits it answers `picture`, and the request is drawn by `scene` instead of being refused. |
 | `formula@2026-12-27.1` | No label that spells out dictated maths, and no "?" after "=". |
 | `live-notes@2026-12-27.1` | Fuller bullets (with the reason, condition or units), a formula beside each stated relation, commands to Lumina never noted, nothing repeated that is already on the board. |
+| `voice-commands@2026-12-27.2` | An open experiment can be copied beside itself to compare two cases, the copies started together, shown as a picture only, given to each student as their own copy, and its results written on the board. |
+| `realtime@2026-12-27.2` | The same acts for the live conversation. |

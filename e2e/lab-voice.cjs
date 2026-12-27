@@ -172,6 +172,22 @@ const FAKE_SPEECH = () => {
   await tell('αναίρεση', /ναίρεσ|πήρα πίσω/i);
   await teacher.waitForSelector('[data-lab-bench]', { timeout: 8000 }).catch(() => {});
   check('undo brings it back as it was', await is('Γωνία', '50'), await value('Γωνία'));
+  // Two cases side by side.
+  const cards = (p = teacher) => p.locator('[data-lab-bench]').count();
+  await tell('κάθε μαθητής στο δικό του', /δικό του αντίγραφο/);
+  check('the student has a copy of their own', await until(async () => (await student.locator('[data-lab-own]').count()) === 1));
+  await tell('οι μαθητές να ακολουθούν εμένα', /ακολουθούν ξανά/);
+  await tell('βάλε ένα ακόμη δίπλα', /Δίπλα του: .+ Β/);
+  check('one more beside it, for the class too', await until(async () => (await cards()) === 2 && (await cards(student)) === 2));
+  await tell('βάλε τη γωνία στις 70 μοίρες', /Γωνία: 70°/);
+  const angles = (p) => p.locator('[data-lab-bench] [data-setting="Γωνία"]').evaluateAll((l) => l.map((e) => e.getAttribute('data-value')).join(' '));
+  check('the new one is the one that changes', await until(async () => (await angles(student)) === '50 70'), await angles(student));
+  await tell('ξεκίνα τα μαζί', /από την αρχή/);
+  await tell('δείξε μόνο την εικόνα', /μόνο η εικόνα/);
+  await tell('δείξε ξανά τις ρυθμίσεις', /φαίνονται ξανά/);
+  await teacher.screenshot({ path: path.join(OUT, 'beside.png') });
+  await tell('κλείσε το πείραμα', /Έκλεισε το πείραμα/);
+  check('the first one stays', await until(async () => (await cards()) === 1 && (await angles(teacher)) === '50'), await angles(teacher));
   // The maths studio, from a formula said in words; a second question goes to the same card.
   const answered = (q, re) => until(async () => re.test((await q.locator('[data-solver-f] annotation, [data-reading] annotation').allTextContents().catch(() => [])).join(' ').replace(/\s/g, '')));
   await tell('κάνε μελέτη της χι επί λογάριθμο χι', /μελέτη συνάρτησης: x·ln\(x\)/i);

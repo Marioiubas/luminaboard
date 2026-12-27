@@ -486,7 +486,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'work the experiment that is open on the slide. act = start, pause, restart (from the beginning, same settings), record (write the measurement in its table), clear_measurements, hide_results, show_results (so the class guesses first), starting_settings (undo all changes to it), setup (option = one of its ready set-ups), question (option = a question for the class, shown above it), speed (value 0.25, 0.5, 1 or 2), press (option = one of its buttons as listed), full_screen, small_view, close. Opening one is open_lab',
+      'work the experiment that is open on the slide. act = start, pause, restart (from the beginning, same settings), record (write the measurement in its table), clear_measurements, hide_results, show_results (so the class guesses first), starting_settings (undo all changes to it), setup (option = one of its ready set-ups), question (option = a question for the class, shown above it), speed (value 0.25, 0.5, 1 or 2), press (option = one of its buttons as listed), full_screen, small_view, close, copy_beside (a second one next to it with the same settings, to compare two cases), start_together (all copies on the slide from the beginning at once), only_picture (no sliders or results), show_controls, students_own_copy (each student tries it on their own screen), students_follow, write_results (its settings and results as text on the board). Opening one is open_lab',
     example: 'κατάγραψε τη μέτρηση',
     params: [
       { name: 'act', required: true, spec: { type: 'enum', values: LAB_ACTS } },

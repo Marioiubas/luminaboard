@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import { RESULT } from '@shared/lab/look';
 import { fitNumber } from '@shared/lab/voice';
 import type { ExerciseTally, SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
@@ -16,6 +18,8 @@ export interface LabProps {
   onState?: (next: SyncedState) => void;
   /** A student who follows the teacher's settings. */
   following?: boolean;
+  /** Which card on the board this is: two of the same experiment keep apart. */
+  place?: string;
   /** On a live board: where a student's answer to an exercise goes, and how the class did for the teacher. */
   klass?: { send?: (key: string, answer: { text?: string; state?: SyncedState }) => void; tally?: ExerciseTally; students?: number; /** The teacher's: puts lines of the experiment on the board. */ write?: (title: string, lines: string[]) => void };
 }
@@ -23,7 +27,14 @@ export interface LabProps {
 export type Values = Record<string, number | boolean | string>;
 
 /** What the tool bar around an experiment sets for everything inside it (see bench.tsx). */
-export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void; desk?: LabDesk }>({ hidden: false, rate: 1 });
+export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void; desk?: LabDesk; /** Only the picture. */ bare?: boolean; /** What the teacher left out of the panel, by name. */ less?: ReadonlySet<string> }>({ hidden: false, rate: 1 });
+
+/** Where the start button goes when only the picture shows. */
+const PlaySlot = createContext<HTMLElement | null>(null);
+
+/** A row of choices without a name goes by its choices. */
+export const nameOf = (c: { name: string; options?: string[] }): string => (c.name || (c.options ?? []).join(' / ')).replace(/\s+/g, ' ').trim();
+const useLeftOut = (name: string, options?: string[]) => Boolean(useContext(Bench).less?.has(nameOf({ name, options })));
 
 /** Signs a control up so that Lumina can work it by voice (see remote.ts). */
 function useVoice(control: LabControl) {
@@ -215,7 +226,8 @@ export const ft = (n: number) => ({ style: { fontSize: `calc(${n}px * var(--lab-
 export const plotPad = (k: number) => ({ l: 40 * (1 + (k - 1) * 0.8), r: 14, t: 14 * (1 + (k - 1) * 0.4), b: 28 * k });
 
 export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactNode; readouts?: React.ReactNode; locked?: boolean; note?: React.ReactNode; /** Long text that goes under the picture; on a phone, under the controls. */ work?: React.ReactNode }> = ({ stage, controls, readouts, locked, note, work }) => {
-  const { hidden } = useContext(Bench);
+  const { hidden, bare } = useContext(Bench);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
@@ -232,15 +244,16 @@ export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactN
     return () => ro.disconnect();
   }, []);
   return (
-    <div ref={box} className={`flex min-h-full gap-3 p-3 ${wide ? 'flex-row' : 'flex-col'}`} data-lab-frame>
+    <div ref={box} className={`flex min-h-full ${bare ? 'justify-center gap-0 p-2' : 'gap-3 p-3'} ${wide ? 'flex-row' : 'flex-col'}`} data-lab-frame={bare ? 'picture' : ''}>
       <div className={wide ? 'sticky top-[calc(var(--lab-top,0px)+12px)] min-w-0 flex-1 space-y-2.5 self-start' : 'contents'}>
-        <div ref={picture} className={wide ? 'space-y-2.5' : `space-y-2.5 ${pin ? 'sticky top-[var(--lab-top,0px)] z-10 -mx-3 -mt-3 bg-white px-3 pb-1 pt-3' : ''}`}>{stage}</div>
-        {work && <div className={`space-y-2.5 ${wide ? '' : 'order-last'}`}>{work}</div>}
-        {note && !hidden && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
+        <div ref={picture} className={wide ? 'space-y-2.5' : `space-y-2.5 ${pin ? 'sticky top-[var(--lab-top,0px)] z-10 -mx-3 -mt-3 bg-white px-3 pb-1 pt-3' : ''}`}>{stage}{bare && !locked && <div ref={setSlot} className="mx-auto w-full max-w-xs" />}</div>
+        {work && !bare && <div className={`space-y-2.5 ${wide ? '' : 'order-last'}`}>{work}</div>}
+        {note && !hidden && !bare && <p className="text-xs leading-relaxed text-slate-600">{note}</p>}
       </div>
-      <div className={`flex-shrink-0 space-y-3 ${wide ? 'w-[200px] lg:w-[230px]' : 'w-full'}`}>
+      {/* Out of sight, the controls are still there for Lumina and for the start button. */}
+      <div hidden={bare} className={bare ? '' : `flex-shrink-0 space-y-3 ${wide ? 'w-[200px] lg:w-[230px]' : 'w-full'}`}>
         {locked && <p className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-medium text-indigo-800">{tr('You are following your teacher’s settings.')}</p>}
-        <fieldset disabled={locked} className="space-y-3 disabled:opacity-80">{controls}</fieldset>
+        <PlaySlot.Provider value={bare ? slot : null}><fieldset disabled={locked} className="space-y-3 disabled:opacity-80">{controls}</fieldset></PlaySlot.Provider>
         {readouts && <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1" data-lab-readouts>{readouts}</dl>}
       </div>
     </div>
@@ -249,17 +262,21 @@ export const LabFrame: React.FC<{ stage: React.ReactNode; controls: React.ReactN
 
 export const Stage: React.FC<{ w: number; h: number; label: string; children: React.ReactNode; className?: string; onPointer?: (x: number, y: number, k: number) => void }> = ({ w, h, label, children, className = '', onPointer }) => {
   const svg = useRef<SVGSVGElement>(null);
+  const { bare } = useContext(Bench);
   const [k, setK] = useState(1);
   useEffect(() => {
     if (!svg.current) return;
-    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setK(Math.round(Math.min(1.7, Math.max(1, (w * 0.83) / e.contentRect.width)) * 20) / 20));
+    // Held to the height of its card the picture may be narrower than its box.
+    const ro = new ResizeObserver(([e]) => e.contentRect.width > 0 && setK(Math.round(Math.min(1.7, Math.max(1, (w * 0.83) / Math.min(e.contentRect.width, (e.contentRect.height || Infinity) * (w / h)))) * 20) / 20));
     ro.observe(svg.current);
     return () => ro.disconnect();
-  }, [w]);
+  }, [w, h]);
   const at = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!onPointer || !(e.buttons & 1)) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    onPointer(((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h, k);
+    const m = e.currentTarget.getScreenCTM()?.inverse();
+    if (!m) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
+    onPointer(p.x, p.y, k);
   };
   return (
     <svg
@@ -270,7 +287,7 @@ export const Stage: React.FC<{ w: number; h: number; label: string; children: Re
       onPointerDown={at}
       onPointerMove={at}
       className={`block w-full rounded-xl border border-slate-200 bg-white ${onPointer ? 'cursor-crosshair touch-pan-y' : ''} ${className}`}
-      style={{ fontFamily: 'inherit', ['--lab-text' as string]: k }}
+      style={{ fontFamily: 'inherit', ['--lab-text' as string]: k, maxHeight: bare ? 'calc(100cqh - 60px)' : undefined }}
     >
       <TextScale.Provider value={k}>{children}</TextScale.Provider>
     </svg>
@@ -318,6 +335,7 @@ export const Slider: React.FC<{ label: string; value: number; min: number; max: 
   const id = useId();
   const places = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
   useVoice({ name: label, kind: 'number', value, min, max, step, unit, shown: show ?? `${num(value, Math.max(places, 3))}${unit ? ` ${unit}` : ''}`, set: onChange });
+  if (useLeftOut(label)) return null;
   return (
     <div data-setting={label} data-value={show ?? num(value, Math.max(places, 3))} data-unit={show === undefined ? unit : undefined}>
       <div className="flex items-center justify-between gap-2">
@@ -344,6 +362,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
       if (o) onChange(o.id);
     },
   });
+  if (useLeftOut(label ?? '', options.map((o) => o.label))) return null;
   return (
     <div>
       {label && <div className="mb-1 text-xs font-medium text-slate-700">{label}</div>}
@@ -369,6 +388,7 @@ export function Choice<T extends string>({ label, value, options, onChange }: { 
 
 export const Check: React.FC<{ label: string; value: boolean; onChange: (b: boolean) => void }> = ({ label, value, onChange }) => {
   useVoice({ name: label, kind: 'switch', value, set: onChange });
+  if (useLeftOut(label)) return null;
   return (
     <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
       <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-indigo-600" />
@@ -405,6 +425,8 @@ export function Pick<T extends string>({ label, value, groups, onChange }: { lab
       if (o) onChange(o.id);
     },
   });
+  const out = useLeftOut(label);
+  if (out) return null;
   const line = (o: { id: T; label: string }) => <option key={o.id} value={o.id}>{o.label}</option>;
   return (
     <label className="block text-xs font-medium text-slate-700">
@@ -425,6 +447,7 @@ export const Press: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = (p
 
 export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset: () => void; t?: number; unit?: string; children?: React.ReactNode }> = ({ playing, onToggle, onReset, t, unit = 's', children }) => {
   const { desk } = useContext(Bench);
+  const slot = useContext(PlaySlot);
   const at = t === undefined ? undefined : `${num(t, 2)} ${unit}`;
   const play = useRef({ playing, toggle: onToggle, reset: onReset, at });
   play.current = { playing, toggle: onToggle, reset: onReset, at };
@@ -436,7 +459,7 @@ export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset
       if (desk.play.current === mine) desk.play.current = null;
     };
   }, [desk]);
-  return (
+  const bar = (
     <div className="flex items-center gap-1.5" data-lab-play>
       <LabButton quiet primary onClick={onToggle} className="flex-1">
         {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -449,10 +472,11 @@ export const PlayBar: React.FC<{ playing: boolean; onToggle: () => void; onReset
       {t !== undefined && <span data-setting="t" data-value={num(t, 2)} data-unit={unit} className="min-w-[56px] text-right font-mono text-xs tabular-nums text-slate-600">{num(t, 1)} {unit}</span>}
     </div>
   );
+  return slot ? createPortal(bar, slot) : bar;
 };
 
 export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof typeof C }> = ({ k, children, tone }) => {
-  const { hidden, onUse, desk } = useContext(Bench);
+  const { hidden, onUse, desk, less } = useContext(Bench);
   useEffect(() => onUse?.('readings'), [onUse]);
   const id = useId();
   const now = useRef({ name: k, text: '' });
@@ -461,6 +485,7 @@ export const Read: React.FC<{ k: string; children: React.ReactNode; tone?: keyof
     desk?.readings.set(id, now);
     return () => void desk?.readings.delete(id);
   }, [desk, id]);
+  if (less?.has(RESULT + nameOf({ name: k }))) return null;
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5" data-reading={k}>
       <dt className="text-[11px] leading-tight text-slate-600">{k}</dt>
@@ -501,7 +526,7 @@ function ticks(lo: number, hi: number, want: number): number[] {
 }
 
 export interface PlotLine { f?: (x: number) => number; pts?: Array<[number, number]>; color: string; dash?: boolean; width?: number; from?: number; to?: number; label?: string }
-export interface PlotDot { x: number; y: number; color: string; label?: string; drop?: boolean; hollow?: boolean }
+export interface PlotDot { x: number; y: number; color: string; label?: string; drop?: boolean; hollow?: boolean; /** It can be moved by hand: gets where to, in the units of the graph. */ drag?: { label: string; to: (x: number, y: number) => void; /** How far an arrow key moves it. */ step?: number } }
 
 /** A graph inside a Stage. Curves that leave the frame or jump are cut, not joined. */
 export const Plot: React.FC<{
@@ -609,7 +634,13 @@ export const Plot: React.FC<{
         {dots.map((p, i) => Number.isFinite(p.y) && (
           <g key={i}>
             {p.drop && <path d={`M${X(p.x)} ${Y(y0)}V${Y(p.y)}H${X(x0)}`} fill="none" stroke={p.color} strokeWidth={1.2} strokeDasharray="4 4" />}
-            <circle cx={X(p.x)} cy={Y(p.y)} r={5.5} fill={p.hollow ? '#fff' : p.color} stroke={p.hollow ? p.color : '#fff'} strokeWidth={2} />
+            {p.drag ? (
+              <Drag x={X(p.x)} y={Y(p.y)} step={((p.drag.step ?? 0.5) / (x[1] - x[0])) * iw} stepY={((p.drag.step ?? 0.5) / (y[1] - y[0])) * ih} label={p.drag.label} onMove={(px, py) => p.drag!.to(x[0] + ((px - pad.l) / iw) * (x[1] - x[0]), y[0] + ((pad.t + ih - py) / ih) * (y[1] - y[0]))}>
+                <Grip x={X(p.x)} y={Y(p.y)} color={p.color} hollow={p.hollow} />
+              </Drag>
+            ) : (
+              <circle cx={X(p.x)} cy={Y(p.y)} r={5.5} fill={p.hollow ? '#fff' : p.color} stroke={p.hollow ? p.color : '#fff'} strokeWidth={2} />
+            )}
             {p.label && <text x={X(p.x) + (leftward(p) ? -9 : 9)} y={Y(p.y) - 10} textAnchor={leftward(p) ? 'end' : undefined} {...ft(12)} fontWeight={700} fill={p.color} stroke="#fff" strokeWidth={4} paintOrder="stroke">{p.label}</text>}
           </g>
         ))}
@@ -659,14 +690,41 @@ export const Bars: React.FC<{ at: [number, number]; size: [number, number]; max:
 /** Function names as the class writes them: ημ, συν, εφ in Greek. */
 export const FN = getLang() === 'el' ? { sin: 'ημ', cos: 'συν', tan: 'εφ' } : { sin: 'sin', cos: 'cos', tan: 'tan' };
 
+/** What a hand can take hold of: a point with a ring around it, and room for a finger. */
+export const Grip: React.FC<{ x: number; y: number; color: string; hollow?: boolean }> = ({ x, y, color, hollow }) => (
+  <g data-grip>
+    <circle cx={x} cy={y} r={20} fill="transparent" />
+    <circle cx={x} cy={y} r={11} fill={color} fillOpacity={0.16} stroke={color} strokeOpacity={0.55} strokeWidth={1.5} />
+    <circle cx={x} cy={y} r={5.5} fill={hollow ? '#fff' : color} stroke={hollow ? color : '#fff'} strokeWidth={2} />
+  </g>
+);
+
+/** A number given by hand, kept to the steps and limits of its slider. */
+export const snap = (n: number, min: number, max: number, step = 1): number => Math.min(max, Math.max(min, Number((Math.round(n / step) * step).toFixed(6))));
+
+/**
+ * For a picture that fits itself to its numbers: while something in it is held it keeps the size it
+ * had, or what is held would run away from the hand.
+ */
+export function useHeld<T>(now: T): { now: T; hold: () => void; drop: () => void; held: boolean } {
+  const [kept, setKept] = useState<{ v: T } | null>(null);
+  return { now: kept ? kept.v : now, hold: () => setKept((k) => k ?? { v: now }), drop: () => setKept(null), held: Boolean(kept) };
+}
+
 /** Something inside a Stage that is moved by hand, or with the arrow keys once focused. */
-export const Drag: React.FC<{ x: number; y: number; step?: number; label: string; off?: boolean; onMove: (x: number, y: number) => void; onPick?: () => void; children: React.ReactNode }> = ({ x, y, step = 10, label, off, onMove, onPick, children }) => {
+export const Drag: React.FC<{ x: number; y: number; step?: number; stepY?: number; label: string; off?: boolean; onMove: (x: number, y: number) => void; onPick?: () => void; onDrop?: () => void; children: React.ReactNode }> = ({ x, y, step = 10, stepY = step, label, off, onMove, onPick, onDrop, children }) => {
   const held = useRef(false);
   const to = (e: React.PointerEvent<SVGGElement>) => {
-    const m = e.currentTarget.ownerSVGElement?.getScreenCTM()?.inverse();
+    // Its own frame: a graph inside the picture has its own corner.
+    const m = e.currentTarget.getScreenCTM()?.inverse();
     if (!m) return;
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
     onMove(p.x, p.y);
+  };
+  const drop = () => {
+    if (!held.current) return;
+    held.current = false;
+    onDrop?.();
   };
   return (
     <g
@@ -680,16 +738,23 @@ export const Drag: React.FC<{ x: number; y: number; step?: number; label: string
         e.currentTarget.setPointerCapture(e.pointerId);
         onPick?.();
       }}
-      onPointerMove={(e) => held.current && to(e)}
-      onPointerUp={() => (held.current = false)}
-      onPointerCancel={() => (held.current = false)}
+      onPointerMove={(e) => {
+        if (!held.current) return;
+        // The picture under it may follow the hand too.
+        e.stopPropagation();
+        to(e);
+      }}
+      onPointerUp={drop}
+      onPointerCancel={drop}
+      onLostPointerCapture={drop}
       onKeyDown={(e) => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         if (off || !d) return;
         e.preventDefault();
         e.stopPropagation();
         onPick?.();
-        onMove(x + d[0] * step, y + d[1] * step);
+        onMove(x + d[0] * step, y + d[1] * stepY);
+        onDrop?.();
       }}
       className={off ? undefined : 'cursor-grab touch-none focus:outline-none focus-visible:[filter:drop-shadow(0_0_3px_#4f46e5)]'}
     >
@@ -719,6 +784,7 @@ export const TextField: React.FC<{ label: string; value: string; onChange: (s: s
     caret.current = null;
   }, [value]);
   useVoice({ name: label, kind: 'text', value, bad: !ok, set: (said: string) => onChange(said.slice(0, max)) });
+  if (useLeftOut(label)) return null;
   const look = `mt-1 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${mono ? 'font-mono' : ''} ${ok ? 'border-slate-200' : 'border-rose-400'}`;
   return (
     <div>

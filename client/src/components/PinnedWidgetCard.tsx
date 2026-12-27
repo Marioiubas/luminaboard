@@ -16,7 +16,9 @@ import { DashboardArtifactView } from './artifacts/LazyDashboard';
 import { NotesArtifactView } from './artifacts/NotesArtifactView';
 import { QuizArtifactView } from './artifacts/QuizArtifactView';
 import { getToolkit } from './toolkits/toolkitRegistry';
-import { GripHorizontal, Layers, Maximize2, Minimize2, PinOff } from 'lucide-react';
+import { CopyPlus, FastForward, GripHorizontal, ImageIcon, Layers, Maximize2, Minimize2, PinOff, SlidersHorizontal } from 'lucide-react';
+import { MOST_COPIES, lookOf } from '@shared/lab/look';
+import { labOf, startTogether } from './lab/remote';
 import { t } from '../i18n';
 
 interface PinnedWidgetCardProps {
@@ -41,6 +43,9 @@ interface PinnedWidgetCardProps {
   onToggleQuizReveal?: (revealed: boolean) => void;
   /** The teacher writes a step of an experiment on the board. */
   onWriteFromLab?: (title: string, lines: string[]) => void;
+  /** Cards of the same experiment on this slide, this one too, and how to add one more beside it. */
+  copies?: string[];
+  onCopyLab?: () => void;
 }
 
 /** Opens a pinned experiment in full view from anywhere on the screen; the card keeps its settings. */
@@ -70,6 +75,8 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   onAnswerExercise,
   exerciseTally,
   onWriteFromLab,
+  copies = [],
+  onCopyLab,
 }) => {
   const dragRef = useRef<{
     kind: 'move' | 'resize';
@@ -146,8 +153,10 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [big]);
+  const look = lookOf(isLab ? syncedState : undefined);
   const labScreen = isLab && ToolkitComponent && (
     <ToolkitComponent
+      place={widget.id}
       state={following ? syncedState : mine.current ?? syncedState}
       onState={(next) => {
         mine.current = next;
@@ -157,7 +166,15 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       klass={{ send: role === 'student' ? onAnswerExercise : undefined, tally: exerciseTally, students: onlineStudentCount, write: role === 'teacher' ? onWriteFromLab : undefined }}
     />
   );
-  const titleText = toolkit?.title || artifact?.title || t('Pinned Widget');
+  const titleText = look.title || toolkit?.title || artifact?.title || t('Pinned Widget');
+  const headButton = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors';
+  const bareLabel = look.bare ? t('Show the sliders') : t('Only the picture');
+  /** Only the picture, or everything: in the header, because the tool bar goes away with the sliders. */
+  const bareButton = isLab && role === 'teacher' && (
+    <button type="button" aria-pressed={look.bare} onPointerDown={(e) => e.stopPropagation()} onClick={() => labOf(widget.id)?.keep({ _bare: !look.bare })} title={bareLabel} aria-label={bareLabel} className={headButton}>
+      {look.bare ? <SlidersHorizontal className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
+    </button>
+  );
 
   return (
     <div
@@ -203,6 +220,17 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">
+          {isLab && role === 'teacher' && copies.length > 1 && (
+            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => void startTogether(copies)} title={t('Start all together')} aria-label={t('Start all together')} className={headButton}>
+              <FastForward className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {isLab && onCopyLab && copies.length < MOST_COPIES && (
+            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={onCopyLab} title={t('One more beside it, to compare')} aria-label={t('One more beside it, to compare')} className={headButton}>
+              <CopyPlus className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {bareButton}
           {isLab && (
             <button
               type="button"
@@ -253,7 +281,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       <div
         className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-white ${
           isSubjectWidget ? '' : 'p-3'
-        }`}
+        } ${look.bare ? '[container-type:size]' : ''}`}
       >
         {ToolkitComponent && !isLab && <ToolkitComponent />}
         {!big && labScreen}
@@ -263,6 +291,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
               <div className="flex h-12 flex-shrink-0 items-center gap-2 border-b border-slate-200 px-3">
                 <span className={`h-2 w-2 flex-shrink-0 rounded-full ${accentDotClass}`} />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{titleText}</span>
+                {bareButton}
                 <button type="button" autoFocus onClick={() => setBig(false)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                   <Minimize2 className="h-3.5 w-3.5" />
                   {t('Back to the board')}
