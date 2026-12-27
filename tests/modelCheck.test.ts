@@ -6,7 +6,7 @@ import { GarbledReplyError } from '../server/ai/jsonHelper';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 
 const TANK = ['Σε δεξαμενή με 100 L νερό η βρύση ρίχνει 12 L/min και από διαρροή χάνονται 3 L/min. Σε πόσα λεπτά θα έχει 280 L;', '', 'V(t) = 100 + 15t', '100 + 15t = 280', 't = 12'];
-const doubt = { mine: '', letters: '', theirs: '', fits: 'no', line: 3, words: 'από διαρροή χάνονται 3 L/min', ask: 'Η βρύση και η διαρροή αλλάζουν τον όγκο προς την ίδια κατεύθυνση;' };
+const doubt = { answer: '', fits: 'no', line: 3, words: 'από διαρροή χάνονται 3 L/min', ask: 'Η βρύση και η διαρροή αλλάζουν τον όγκο προς την ίδια κατεύθυνση;' };
 let asked: Array<{ systemPrompt: string; userPrompt: string }> = [];
 const ai = (first: unknown, second: unknown = { holds: 'no' }) => {
   asked = [];
@@ -80,4 +80,14 @@ test('no AI, an answer without an opinion, and a student who has left', async ()
   const gone = new AbortController();
   setJsonAIForTests((p) => { if (p.systemPrompt === FIT_PROMPT) return { raw: doubt, providerUsed: 'test' }; gone.abort(); throw new DOMException('gone', 'AbortError'); });
   await assert.rejects(fitsWords(TANK, gone.signal));
+});
+
+test('no field asks the AI to write out its working: such requests are declined now and then', async () => {
+  const forms: string[] = [];
+  setJsonAIForTests((p) => {
+    forms.push(Object.keys((p.schema as { properties: object }).properties).join());
+    return { raw: p.systemPrompt === FIT_PROMPT ? doubt : { decides: '', holds: 'no' }, providerUsed: 'test' };
+  });
+  await fitsWords(TANK);
+  assert.deepEqual(forms, ['answer,fits,line,words,ask', 'decides,holds']);
 });
