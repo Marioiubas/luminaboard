@@ -111,6 +111,8 @@ function statusLine(props: Props): { text: string; tone: 'live' | 'busy' | 'warn
   return { text: props.listenAll ? t('Always listening') : t('Listening'), tone: 'live' };
 }
 
+const OPEN_KEY = 'lumina.liveDockOpen';
+
 export const LiveLessonDock: React.FC<Props> = (props) => {
   const {
     liveNotes,
@@ -134,7 +136,22 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
     quizDelivery,
     onQuizDeliveryChange,
   } = props;
-  const [expanded, setExpanded] = useState(!viewingNotesSlide);
+  // Folded at first: the board is what the class looks at. The teacher's choice is remembered.
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem(OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleExpanded = () => {
+    try {
+      localStorage.setItem(OPEN_KEY, expanded ? '0' : '1');
+    } catch {
+      // Private browsing: it holds until the page is closed.
+    }
+    setExpanded(!expanded);
+  };
   const [typing, setTyping] = useState(speechStatus === 'unsupported');
   const [typed, setTyped] = useState('');
   const [editing, setEditing] = useState<{ section: number; point: number } | null>(null);
@@ -149,9 +166,17 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
     if (speechStatus === 'unsupported') setTyping(true);
   }, [speechStatus]);
 
-  // The notes slide already shows the notes, so fold the list away there to keep the slide clear.
+  // The notes slide already shows the notes, so fold the list away there; elsewhere it is as the teacher left it.
   useEffect(() => {
-    setExpanded(!viewingNotesSlide);
+    if (!viewingNotesSlide) return;
+    setExpanded(false);
+    return () => {
+      try {
+        setExpanded(localStorage.getItem(OPEN_KEY) === '1');
+      } catch {
+        // Private browsing: it stays folded.
+      }
+    };
   }, [viewingNotesSlide]);
 
   // Follow the newest note unless the teacher is editing.
@@ -206,7 +231,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
       className="pointer-events-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white/95 shadow-float backdrop-blur"
     >
       {/* Status row */}
-      <div className="flex items-center gap-2 px-3 pt-2.5">
+      <div className="flex cursor-grab touch-none items-center gap-2 px-3 pt-2.5 active:cursor-grabbing">
         <span className="relative flex h-2.5 w-2.5 flex-shrink-0" aria-hidden="true">
           {status.tone === 'live' && (
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-60" />
@@ -256,7 +281,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           </button>
           <button
             type="button"
-            onClick={() => setExpanded((v) => !v)}
+            onClick={toggleExpanded}
             title={expanded ? t('Hide notes') : t('Show notes')}
             aria-label={expanded ? t('Hide notes') : t('Show notes')}
             aria-expanded={expanded}
@@ -281,10 +306,10 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
         const rt = props.realtime;
         const on = rt.state === 'connecting' || rt.state === 'live' || rt.state === 'reconnecting';
         const last = rt.lines.slice(-2);
-        // Folded, the dock must stay small enough to sit above the slide: the strip shows only
-        // while a session is running. Every Live lesson tries Gemini first; when it is not available
+        // Folded, the dock must stay small: typing takes the strip's place unless a session is
+        // running. Every Live lesson tries Gemini first; when it is not available
         // or fails, the browser listener takes over, and the reason shows in the opened dock.
-        if (!expanded && !on) return null;
+        if (!expanded && !on && typing) return null;
         return (
           <div className="mx-3 mt-2 rounded-xl border border-violet-200 bg-violet-50/70 px-2.5 py-1.5" data-testid="realtime-strip">
             <div className="flex items-center gap-2">

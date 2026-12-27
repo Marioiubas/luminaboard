@@ -35,6 +35,7 @@ const ANCHOR: Record<StepId, string | null> = {
 };
 
 const CARD_W = 340;
+const CARD_H = 250;
 
 /**
  * First-run walkthrough for teachers: turn on Live lesson, say "Lumina, next slide", find the list of
@@ -135,9 +136,10 @@ export const FirstRunWalkthrough: React.FC<Props> = ({
     // Beside a tall panel, below a button.
     if (rect.height > 120 && rect.right + width + 24 < vw) {
       left = rect.right + 12;
-      top = Math.max(12, rect.top);
+      top = Math.max(12, Math.min(rect.top, vh - CARD_H - 12));
     } else {
-      top = Math.min(rect.bottom + 12, vh - 260);
+      // Below it; above it when it sits low on the screen.
+      top = rect.bottom + 12 + CARD_H < vh ? rect.bottom + 12 : Math.max(12, rect.top - CARD_H - 12);
     }
   }
 

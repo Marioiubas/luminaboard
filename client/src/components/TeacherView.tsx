@@ -41,7 +41,10 @@ import {
   buildSlideFromResponse,
   buildSlidesFromPlan,
   composeResponseOnBoard,
+  cardsOnSlide,
+  composeNotes,
   findOpenArea,
+  nextLineSpot,
   findOpenSpot,
   responseToPlainText,
 } from '../utils/boardComposer';
@@ -50,11 +53,15 @@ import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
+import { MovablePanel } from './MovablePanel';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { useRealtimeLumina } from '../hooks/useRealtimeLumina';
 import type { RealtimeServerMessage, RealtimeToolResult } from '@shared/realtime';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
-import { overheardCandidate, yesOrNo } from '@shared/addressee';
+import { lessonSpeech, overheardCandidate, yesOrNo } from '@shared/addressee';
+import { applyPlot } from '@shared/diagram/plot';
+import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
+import { graphFor, newNotes, placeDrawing, plotChange, redrawn, viewCenter, writtenJustNow } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -123,6 +130,8 @@ function setRealtimeAuto(on: boolean) {
   }
 }
 const VOICE_CLIENT_TIMEOUT_MS = 18000;
+/** …and after this long once the server has said that it needs more time. */
+const VOICE_SLOW_TIMEOUT_MS = 31000;
 /** How long one step of a plan is waited for before it is reported as still working. */
 const VOICE_STEP_LIMIT_MS = 90000;
 /** The step limit (browser tests may shorten it to check what happens to a step that overruns). */
@@ -226,6 +235,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     remoteCursors,
     lastRtcSignal,
     voiceResult,
+    voiceProgress,
     quickTestResult,
     send,
     socketBuffered,
@@ -598,6 +608,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const openedArtifactTitleRef = useRef<string | undefined>(undefined);
   /** The item Lumina last added or changed, so "make it red" has a target. */
   const lastTouchedRef = useRef<{ id: string; at: number } | null>(null);
+  /** Items just sent, so that two things made at once do not get the same place. */
+  const justAddedRef = useRef<Array<{ at: number; pageId: string; el: BoardElement }>>([]);
   /** …unless it is gone, or something newer was put on the slide since: then "it" is not certain. */
   const touchedId = () => {
     const last = lastTouchedRef.current;
@@ -649,6 +661,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     send({ type: 'live:command', id, text, context: { ...voiceCommandContext(), alsoHeard: otherCommands(text, guesses) } });
     // If the answer never comes (connection dropped), don't leave a spinner forever, and tell the
     // server to stop: a plan arriving after this must not be carried out behind the teacher's back.
+    waitForVoice(id, VOICE_CLIENT_TIMEOUT_MS);
+  };
+  const waitForVoice = (id: string, ms: number) => {
+    window.clearTimeout(voiceTimersRef.current.get(id));
     voiceTimersRef.current.set(
       id,
       window.setTimeout(() => {
@@ -657,17 +673,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           stopVoiceCommand(id);
           patchVoiceToast(id, { status: 'error', title: tr('No answer from Lumina'), detail: tr('Nothing was changed. Check the connection and try again.') });
         }
-      }, VOICE_CLIENT_TIMEOUT_MS)
+      }, ms)
     );
   };
+  // A picture or full notes take longer: the server says so, and the wait starts again.
+  useEffect(() => {
+    if (!voiceProgress || !voiceToastsRef.current.some((x) => x.id === voiceProgress.id && x.status === 'thinking')) return;
+    patchVoiceToast(voiceProgress.id, { title: tr('Preparing it…') });
+    waitForVoice(voiceProgress.id, VOICE_SLOW_TIMEOUT_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceProgress]);
   /** The last few lesson sentences, so Lumina can tell who a sentence without her name was for. */
   const recentSpeechRef = useRef<string[]>([]);
   /** Sentences heard without "Lumina", sent to be judged: their text, to show if they are acted on. */
   const overheardRef = useRef(new Map<string, string>());
   const lastOfferAtRef = useRef(0);
   const lastFollowAskAtRef = useRef(0);
-  const sendOverheard = (text: string) => {
-    const id = `oh-${Math.random().toString(36).slice(2, 10)}`;
+  const sendOverheard = (text: string, id = `oh-${Math.random().toString(36).slice(2, 10)}`) => {
     overheardRef.current.set(id, text);
     // One offer at a time: a follow-along card stays up a while, so don't ask for the next one at once.
     const wantOffer = followAlong && Date.now() - lastOfferAtRef.current > 25000;
@@ -687,6 +709,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     });
   };
   /** A plain «ναι» / «όχι» answers the question Lumina is waiting on, without her name. */
+  /**
+   * What was heard, kept back for a moment before it goes to the lesson notes: when Lumina acts on
+   * it, it was a request and not lesson talk, so «write three integrals» is not also noted.
+   */
+  const heldSpeechRef = useRef<Array<{ key: string; text: string; timer: number }>>([]);
+  const releaseSpeech = (key: string, acted: boolean) => {
+    const held = heldSpeechRef.current.find((h) => h.key === key);
+    if (!held) return;
+    window.clearTimeout(held.timer);
+    heldSpeechRef.current = heldSpeechRef.current.filter((h) => h !== held);
+    const rest = lessonSpeech(held.text, acted, (roomStateRef.current?.students || []).map((st) => st.name));
+    if (rest) pushTeacherSpeech(rest);
+  };
+  const holdSpeech = (key: string, text: string, ms: number) => {
+    setLastHeard(text);
+    heldSpeechRef.current.push({ key, text, timer: window.setTimeout(() => releaseSpeech(key, false), ms) });
+  };
   const answerPendingConfirm = (clean: string): boolean => {
     const pending = [...voiceToastsRef.current].reverse().find((t) => t.status === 'confirm');
     if (!pending) return false;
@@ -710,7 +749,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return;
       }
       if (answerPendingConfirm(clean)) return;
-      pushTeacherSpeech(clean);
+      let held = false;
       if (listenAllRef.current) {
         const students = (roomStateRef.current?.students || []).map((st) => st.name);
         const offerOk = followAlong && Date.now() - lastOfferAtRef.current > 25000;
@@ -719,9 +758,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const followTooSoon = check.why === 'follow' && Date.now() - lastFollowAskAtRef.current < 10000;
         if (check.candidate && !followTooSoon) {
           if (check.why === 'follow') lastFollowAskAtRef.current = Date.now();
-          sendOverheard(clean);
+          const id = `oh-${Math.random().toString(36).slice(2, 10)}`;
+          // It sounds like a request: noted only once Lumina says it was not one.
+          held = check.why !== 'follow';
+          if (held) holdSpeech(id, clean, 12_000);
+          sendOverheard(clean, id);
         }
       }
+      if (!held) pushTeacherSpeech(clean);
       recentSpeechRef.current = [...recentSpeechRef.current.slice(-5), clean.slice(0, 300)];
       return;
     }
@@ -922,7 +966,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }
     const who = r.addressee;
     const steps = r.steps?.length ? r.steps : [r.action];
-    if (!who || who.for !== 'lumina' || who.sure < OVERHEARD_ASK || !steps.some((st) => st.kind !== 'none')) return;
+    const forLumina = Boolean(who && who.for === 'lumina' && who.sure >= OVERHEARD_ASK && steps.some((st) => st.kind !== 'none'));
+    releaseSpeech(r.id, forLumina);
+    if (!who || !forLumina) return;
     const result: VoiceCommandResult = { ...r, heard };
     if (who.sure >= OVERHEARD_ACT) {
       setVoiceToasts((prev) => [...recentToasts(prev), { id: r.id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now(), overheard: true }]);
@@ -1069,12 +1115,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const out = m.steps.length > 1 ? await runVoicePlan(result) : await runVoiceSingle({ ...result, steps: undefined });
     reply(toRealtimeResult(out.status, out.title));
   };
+  /** The words Lumina last acted on in the live voice session. */
+  const realtimeActedRef = useRef<{ at: number; heard: string } | null>(null);
   const realtime = useRealtimeLumina({
     send,
     onRealtime,
     socketBuffered,
     connected,
-    onToolCall: (m, heard) => void runRealtimeToolCall(m, heard),
+    onToolCall: (m, heard) => {
+      realtimeActedRef.current = { at: Date.now(), heard };
+      for (const h of [...heldSpeechRef.current]) if (h.key.startsWith('rt:')) releaseSpeech(h.key, true);
+      void runRealtimeToolCall(m, heard);
+    },
     // Lumina dropped a call (the teacher changed their mind): stop it if it is still running.
     onToolCancel: (ids) =>
       ids.forEach((callId) => {
@@ -1087,7 +1139,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const split = splitWakePhrase(text);
       const lessonPart = split ? split.before : text;
       if (lessonPart) {
-        pushTeacherSpeech(lessonPart);
+        // The call may come before the end of the sentence is written down, or a moment after it.
+        const acted = realtimeActedRef.current;
+        const same = acted && Date.now() - acted.at < 15_000 && acted.heard.length > 3 && (text.includes(acted.heard.slice(-60).trim()) || acted.heard.includes(text));
+        if (same) {
+          const rest = lessonSpeech(lessonPart, true);
+          if (rest) pushTeacherSpeech(rest);
+        } else holdSpeech(`rt:${Date.now()}:${Math.random()}`, lessonPart, 2500);
         recentSpeechRef.current = [...recentSpeechRef.current.slice(-5), lessonPart.slice(0, 300)];
       }
       if (split) setLastHeard(split.command ? tr('Lumina, {command}', { command: split.command }) : text);
@@ -1101,10 +1159,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const timer = window.setInterval(() => {
       const sel = canvasHandleRef.current?.getSelectedId?.() || '';
       const lab = describeOpenLab();
-      const now = JSON.stringify([sel, lab]);
+      const touched = touchedId();
+      const now = JSON.stringify([sel, touched, lab]);
       if (now === rtSelectionRef.current) return;
       rtSelectionRef.current = now;
-      send({ type: 'rt:context', selectedIds: sel ? [sel] : [], lab });
+      send({ type: 'rt:context', selectedIds: sel ? [sel] : [], touchedId: touched, lab });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [realtimeOn, send]);
@@ -2190,9 +2249,51 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label, cancelNote: t('Cancelled. Nothing was changed.') });
     };
     const findElement = (elementId?: string) => currentPage.elements.find((el) => el.id === elementId);
-    /** Where a new item goes: the named part of the slide, else the first open space. */
+    /** What is on this slide now: items, pinned cards, and what was added a moment ago and is not back from the server yet. */
+    const onSlide = (): BoardElement[] => {
+      const live = roomStateRef.current?.pages.find((p) => p.id === here)?.elements ?? currentPage.elements;
+      justAddedRef.current = justAddedRef.current.filter((j) => Date.now() - j.at < 4000);
+      const waiting = justAddedRef.current.filter((j) => j.pageId === here && !live.some((el) => el.id === j.el.id)).map((j) => j.el);
+      return [...live, ...waiting, ...cardsOnSlide(roomStateRef.current?.pinnedWidgets, here)];
+    };
+    const center = viewCenter(canvasHandleRef.current?.getViewRect());
+    /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
     const placeAt = (w: number, h: number) =>
-      a.position ? findOpenSpot(currentPage.elements, w, h, regionPoint(a.position, w, h)) || regionPoint(a.position, w, h) : findOpenArea(currentPage.elements, w, h);
+      findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
+    /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
+    const lineAt = (w: number, h: number) =>
+      a.position ? findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h)) : nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
+    /** Puts new items here, or on a slide of their own when this one has no room. Returns how to take them back. */
+    const putNew = (elements: BoardElement[], fits: boolean, title: string): (() => void) => {
+      if (fits) {
+        for (const element of elements) {
+          justAddedRef.current.push({ at: Date.now(), pageId: here, el: element });
+          send({ type: 'board:element_add', pageId: here, element });
+        }
+        return () => {
+          justAddedRef.current = justAddedRef.current.filter((j) => !elements.includes(j.el));
+          elements.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));
+        };
+      }
+      const before = new Set(pageIds);
+      createSnapshot(currentPage.title, true);
+      send({ type: 'board:smart_slides_add', pages: [{ id: `page-${Math.random().toString(36).slice(2, 9)}`, title: title.slice(0, 48), background: currentPage.background, elements, createdAt: Date.now() }] });
+      return () => removeSlidesAddedSince(before, here);
+    };
+    const ON_NEW = t('This slide had no room, so it is on a new one.');
+    /** A drawing in the middle of what the teacher sees, as large as reads well. */
+    const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
+      const style = spec.type === 'graph' || spec.type === 'scene' ? 'clean' : 'sketch';
+      const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 };
+      const wanted = a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
+      const here_ = placeDrawing(layout, onSlide(), wanted);
+      const at = here_ ?? placeDrawing(layout, [], middle)!;
+      const element = { ...diagramFromDraft({ spec, layout, style, scale: at.scale, request }, null), x: at.x, y: at.y };
+      return { element, undo: putNew([element], Boolean(here_), richTextToPlain(spec.title || '') || request || t('Drawing')), fits: Boolean(here_) };
+    };
+    /** The graph a plot or a change is about. */
+    const pointedAt = { id: a.elementId, selectedId: canvasHandleRef.current?.getSelectedId?.(), touchedId: lastTouchedRef.current?.id };
+    const lang = getLang() === 'en' ? 'en' : 'el';
     /** Experiments on this slide, the newest last. */
     const labCards = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && labIdOf(w.widgetKind));
     /** The experiment meant: one just opened is waited for, otherwise the one last touched. */
@@ -2283,20 +2384,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const fontSize = a.size === 'large' ? 48 : a.size === 'small' ? 22 : lines.length > 4 ? 26 : 32;
         const w = Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24);
         const h = lines.length * fontSize * 1.3 + 24;
-        const at = placeAt(w, h);
+        const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
+        if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
+        const at = lineAt(w, h);
         const element: TextElement = {
           id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
-          x: at.x,
-          y: at.y,
+          x: at?.x ?? 120,
+          y: at?.y ?? 84,
           text: lines.join('\n'),
           color: voiceColor(a.color) || activeColor,
           fontSize,
           fontWeight: 'normal',
           createdAt: Date.now(),
         };
-        send({ type: 'board:element_add', pageId: here, element });
-        return done(t('Wrote it on the board'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+        const undo = putNew([element], Boolean(at), text);
+        return done(t('Wrote it on the board'), undo, at ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
       }
       case 'write_formula': {
         const latex = (a.latex || '').trim();
@@ -2313,15 +2416,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           fontSize,
           createdAt: Date.now(),
         };
-        const size = mathBoxSize(element);
-        const at = placeAt(size.w, size.h);
-        element.x = at.x;
-        element.y = at.y;
-        send({ type: 'board:element_add', pageId: here, element });
+        const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { latex });
+        if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
+        let size = mathBoxSize(element);
+        while (size.w > BOARD_WIDTH - 80 && element.fontSize > 16) {
+          element.fontSize -= 2;
+          size = mathBoxSize(element);
+        }
+        const at = lineAt(size.w, size.h);
+        element.x = at?.x ?? 120;
+        element.y = at?.y ?? 84;
+        const undo = putNew([element], Boolean(at), a.label || t('Formula'));
         return done(
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
-          () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
-          a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : t('Double-click it to edit.'),
+          undo,
+          a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : at ? t('Double-click it to edit.') : ON_NEW,
           element.id
         );
       }
@@ -2360,6 +2469,43 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           t('Units and numbers are checked. Read its formulas before you rely on it.')
         );
       }
+      case 'plot': {
+        const target = a.fresh || sketchOpen ? null : graphFor(onSlide(), pointedAt);
+        const color = voiceColor(a.color);
+        const plotted = applyPlot(target?.spec ?? null, plotChange(a, color), lang);
+        const asked = [a.functions?.length, a.points?.length, a.at, a.derivative, a.area, a.find?.length, a.remove?.length, a.xMin, a.xMax, a.yMin, a.yMax].some((v) => v !== undefined && v !== false && v !== 0);
+        const why = plotted.trouble.map((x) => `${richTextToPlain(x.what)}: ${t(x.why)}`).join(' ');
+        const changed = JSON.stringify(plotted.spec) !== JSON.stringify(target?.spec ?? null);
+        if (asked && plotted.trouble.length && !plotted.added.length && !plotted.removed) return info(t('I could not plot that'), why);
+        const names = plotted.added.map((x) => richTextToPlain(x)).join(', ');
+        const title = names ? (target ? t('On the graph: {what}', { what: names }) : t('Plotted {what}', { what: names })) : plotted.removed ? t('Took it off the graph') : asked ? t('Changed the graph') : t('Drew the axes');
+        if (target && asked) {
+          if (!changed) return done(t('It is already on the graph'), undefined, why || undefined, target.id);
+          const next = redrawn(target, plotted.spec, lang);
+          send({ type: 'board:element_add', pageId: here, element: next });
+          return done(title, () => send({ type: 'board:element_add', pageId: here, element: target }), why || undefined, target.id);
+        }
+        const layout = layoutDiagram(plotted.spec, { lang });
+        // With the sketch open, Lumina draws there as editable parts.
+        if (sketchOpen && sketchPanelRef.current?.insertDiagram(layout)) {
+          return done(t('Drew it in the sketch: {name}', { name: names || t('Drawing') }), undefined, why || t('Press Ctrl+Z in the sketch to remove it.'));
+        }
+        const { element, undo, fits } = putDrawing(plotted.spec, layout, a.functions?.join(', '));
+        return done(title, undo, [why, fits ? '' : ON_NEW].filter(Boolean).join(' ') || undefined, element.id);
+      }
+      case 'write_notes': {
+        if (!a.notes) return info(t('Notes about what?'), t('Say for example “Lumina, write notes about derivatives”.'));
+        const taken = onSlide();
+        const blocks = newNotes(a.notes.blocks, taken);
+        const notes = { title: a.notes.title, blocks: blocks.length ? blocks : a.notes.blocks };
+        const ink = voiceColor(a.color) || activeColor;
+        const placed = composeNotes(notes, taken, ink);
+        const elements = placed ?? composeNotes(notes, [], ink) ?? composeNotes({ ...notes, blocks: notes.blocks.slice(0, 14) }, [], ink) ?? [];
+        if (!elements.length) return info(t('Notes about what?'));
+        const undo = putNew(elements, Boolean(placed), notes.title);
+        return done(t('Wrote notes: {name}', { name: notes.title }), undo, placed ? t('Written by AI. Read them before the class copies them.') : `${ON_NEW} ${t('Written by AI. Read them before the class copies them.')}`);
+      }
+      case 'visualise':
       case 'draw_diagram': {
         if (!a.diagram) return info(t('What should I draw?'), t('Say for example “Lumina, draw the forces on a box on an incline”.'));
         const { spec, layout } = a.diagram;
@@ -2371,29 +2517,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             t('Press Ctrl+Z in the sketch to remove it.')
           );
         }
-        // At most about 560 board pixels tall; shrink step by step to fit beside the work already
-        // on the slide, and only overlap it when even the smallest size has no room.
-        const full = Math.min(1, 560 / Math.max(1, layout.height));
-        let element = diagramFromDraft({ spec, layout, style: 'sketch', scale: full, request: a.text }, null);
-        let at: { x: number; y: number } | null = null;
-        for (const f of [1, 0.82, 0.68, 0.55]) {
-          const candidate = diagramFromDraft({ spec, layout, style: 'sketch', scale: full * f, request: a.text }, null);
-          at = findOpenSpot(currentPage.elements, candidate.width + 28, candidate.height + 28);
-          if (at) {
-            element = candidate;
-            break;
-          }
+        const old = a.elementId ? onSlide().find((el): el is DiagramElement => el.kind === 'diagram' && el.id === a.elementId) : undefined;
+        const name = spec.title ? richTextToPlain(spec.title) : '';
+        if (old) {
+          send({ type: 'board:element_add', pageId: here, element: redrawn(old, spec, lang, a.text) });
+          return done(name ? t('Changed the drawing: {name}', { name }) : t('Changed the drawing'), () => send({ type: 'board:element_add', pageId: here, element: old }), undefined, old.id);
         }
-        at ??= findOpenArea(currentPage.elements, element.width + 28, element.height + 28);
-        element.x = at.x + 14;
-        element.y = at.y + 14;
-        send({ type: 'board:element_add', pageId: here, element });
-        return done(
-          spec.title ? t('Drew it: {name}', { name: richTextToPlain(spec.title) }) : t('Drew the diagram on the board'),
-          () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }),
-          t('Double-click it to change it in words.'),
-          element.id
-        );
+        const { element, undo, fits } = putDrawing(spec, layout, a.text);
+        return done(name ? t('Drew it: {name}', { name }) : t('Drew the diagram on the board'), undo, fits ? t('Double-click it to change it in words.') : ON_NEW, element.id);
       }
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
@@ -4064,7 +4195,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           )}
 
           {liveOn && roomState.liveNotes && (
-            <div className="pointer-events-none absolute left-3 top-3 z-40" data-tour="live-dock">
+            <MovablePanel storageKey="lumina.liveDockSpot" data-tour="live-dock">
               <LiveLessonDock
                 liveNotes={roomState.liveNotes}
                 speechStatus={liveSpeech.status}
@@ -4104,7 +4235,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   else void realtime.start();
                 }}
               />
-            </div>
+            </MovablePanel>
           )}
 
           <FirstRunWalkthrough

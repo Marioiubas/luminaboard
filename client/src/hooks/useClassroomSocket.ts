@@ -139,6 +139,7 @@ export function useClassroomSocket({
 
   /** Latest answer to a "Lumina, ..." voice command (teacher only). */
   const [voiceResult, setVoiceResult] = useState<VoiceCommandResult | null>(null);
+  const [voiceProgress, setVoiceProgress] = useState<{ id: string } | null>(null);
   const [quickTestResult, setQuickTestResult] = useState<QuickTestResult | null>(null);
   const [announcement, setAnnouncement] = useState<{ text: string; at: number; private?: boolean } | null>(null);
 
@@ -608,6 +609,10 @@ export function useClassroomSocket({
             setRoomState((prev) => (prev ? { ...prev, liveNotes: msg.liveNotes } : prev));
             break;
 
+          case 'live:command_progress':
+            setVoiceProgress({ id: msg.id });
+            break;
+
           case 'live:command_result':
             setVoiceResult(msg.result);
             break;
@@ -850,6 +855,7 @@ export function useClassroomSocket({
     remoteCursors,
     lastRtcSignal,
     voiceResult,
+    voiceProgress,
     quickTestResult,
     announcement,
     send,

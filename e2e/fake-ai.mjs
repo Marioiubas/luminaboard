@@ -40,5 +40,28 @@ globalThis.fetch = async (url, init) => {
       : { answer: '', fits: turned ? 'no' : /ΑΒΕΒΑΙΟ/.test(asked) ? 'unsure' : 'yes', line: turned ? 2 : 0, words: turned ? 'μέσα σε 4 ώρες' : '', ask: turned ? 'Τι διαιρούμε με τι για να βρούμε ταχύτητα;' : '' };
     console.log('fake AI: words read');
   }
+  // Lumina's own pages of notes, her pictures from parts, and what she notes down of the lesson.
+  const system = JSON.stringify(JSON.parse(init.body).system || '');
+  if (/the notes on one topic/.test(system)) {
+    raw = { title: 'Παράγωγοι και ολοκληρώματα', reply: '', blocks: [
+      ...['Παράγωγος', 'Ολοκλήρωμα'].flatMap((h, i) => [
+        { type: 'heading', content: h },
+        { type: 'text', content: i ? 'Το ολοκλήρωμα μιας θετικής συνάρτησης από το α ως το β είναι το εμβαδόν κάτω από τη γραφική της παράσταση.' : 'Η παράγωγοσ στο $x_0$ είναι η κλίση της εφαπτομένης στο σημείο αυτό, δηλαδή ο ρυθμός μεταβολής της συνάρτησης.' },
+        { type: 'math', content: i ? '\\int_a^b f(x)\\,dx = F(b) - F(a)' : "f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0+h)-f(x_0)}{h}" },
+        { type: 'bullet', content: i ? 'Παράδειγμα: το ολοκλήρωμα της 2x από το 0 ως το 3 είναι 9.' : 'Παράδειγμα: για τη x² στο 3 η παράγωγος είναι 6.' },
+        { type: 'bullet', content: i ? 'Προσοχή: κάτω από τον άξονα το ολοκλήρωμα βγαίνει αρνητικό.' : 'Προσοχή: στο |x| δεν υπάρχει παράγωγος στο 0.' },
+      ]),
+    ] };
+    console.log('fake AI: notes');
+  }
+  if (/ready-made parts/.test(system)) {
+    raw = { title: 'Ο κύκλος του νερού', reply: '', panels: [{ title: 'Εξάτμιση', caption: 'Ο ήλιος ζεσταίνει τη θάλασσα', parts: [{ kind: 'sun', x: 20, y: 15 }, { kind: 'beaker', x: 55, y: 50, level: 60 }] }, { title: 'Βροχή', caption: 'Τα σύννεφα δίνουν πίσω το νερό', parts: [{ kind: 'cloud', x: 50, y: 20 }] }] };
+    console.log('fake AI: picture');
+  }
+  if (/New words from the teacher:/.test(asked)) {
+    const said = asked.split('New words from the teacher: "')[1].split('"\n')[0];
+    raw = { ops: [{ op: 'add_section', heading: 'Από το μάθημα' }, { op: 'add_point', section: 1, text: said }] };
+    console.log('fake AI: lesson note');
+  }
   return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(raw) }], stop_reason: 'end_turn' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };

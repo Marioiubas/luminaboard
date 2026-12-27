@@ -202,7 +202,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'write a formula, equation or law typeset (a definition in words is write_on_board). text = the formula asked for, in the teacher\'s words. latex = bare KaTeX only when sure (Greek school physics: υ speed, α acceleration, \\ημ \\συν \\εφ). label = 2-5 word name',
+      'write a formula, equation or law typeset (a definition in words is write_on_board). text = the formula asked for, in the teacher\'s words. latex = bare KaTeX only when sure (Greek school physics: υ speed, α acceleration, \\ημ \\συν \\εφ). Leave the side after = empty when they want it blank («= και κενό»); never put ? there. label = 2-5 word name of a known law, nothing for an exercise or a dictated expression',
     example: 'γράψε τον τύπο της κινητικής ενέργειας',
     params: [
       { name: 'text', spec: { type: 'string', max: 200 } },
@@ -213,21 +213,73 @@ export const VOICE_TOOLS: VoiceTool[] = [
     ],
   },
   {
+    kind: 'plot',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'the graphing tool, instant and exact: draw x and y axes, and put functions, circles, lines, points, tangents, derivatives and areas on them. It ADDS to the graph already on the slide (same axes, same style) unless fresh. "Draw x and y axes" = plot with nothing else. "Draw x squared on them" = plot {functions:["x^2"]}. Use it for every function or curve whose formula you know or can write («παραβολή» = x^2, a circle of radius 3 = x^2+y^2=9), and to take things off or change the ranges. Several things at once go in one call',
+    example: 'σχεδίασε την y = x² στους ίδιους άξονες και την εφαπτομένη της στο 1',
+    params: [
+      { name: 'functions', hint: 'formulas in plain text: "x^2", "y=2x+1", "f(x)=ln(x)", "x^2+y^2=9", "x=2", "x^2, 0<=x<=2", "υ=5+2t"; also sqrt sin cos tan |x| e^x; a letter such as a becomes a slider', spec: { type: 'strings', max: 120, maxItems: 8 } },
+      { name: 'points', hint: '"A(1, 2)", or "A: x=1" for the point of the curve there', spec: { type: 'strings', max: 40, maxItems: 10 } },
+      { name: 'at', hint: 'tangent line where x is this: "1", "π/2"', spec: { type: 'string', max: 30 } },
+      { name: 'derivative', hint: 'also draw the derivative', spec: { type: 'boolean' } },
+      { name: 'area', hint: 'shade under the curve, or between two curves; start and end = from which x to which x, if said', spec: { type: 'boolean' } },
+      { name: 'start', spec: { type: 'string', max: 30 } },
+      { name: 'end', spec: { type: 'string', max: 30 } },
+      { name: 'find', hint: 'mark with points: roots, extrema, intersections', spec: { type: 'strings', max: 20, maxItems: 3 } },
+      { name: 'remove', hint: 'take off: a function, or all, points, tangent, area, derivative', spec: { type: 'strings', max: 80, maxItems: 8 } },
+      { name: 'xMin', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'xMax', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'yMin', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'yMax', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'fresh', hint: 'true only for a separate, new graph', spec: { type: 'boolean' } },
+      { name: 'target', hint: 'which graph, by its ref, when there are several', spec: { type: 'string', max: 8 } },
+      color,
+    ],
+  },
+  {
     kind: 'draw_diagram',
     group: 'board',
     risk: 'safe',
     does:
-      'draw a math/physics diagram, laid out neatly: a function graph on x–y axes (any function, its derivative («παραβολή» alone = y = x²), tangent lines, points, shaded area, x–t / υ–t graphs), forces, projectile, circuit, geometric figure, flowchart. Every request for a graph, plot or curve comes here, even a vague one ("a graph for derivatives"); never answer one with none. text = the teacher\'s request in their words, plus only what they point at on the board (e.g. the function written there); do not add details they did not ask for',
-    example: 'σχεδίασε τη γραφική παράσταση της f(x)=x² και της παραγώγου της',
-    params: [{ name: 'text', required: true, spec: { type: 'string', max: 300 } }],
+      'draw a diagram from a description, laid out neatly: forces, projectile, circuit, geometric figure, flowchart, a graph without a formula (x–t / υ–t from words, a demand curve, "a graph for derivatives"), or a change to a diagram on the slide. A function with a known formula is plot. text = the teacher\'s request in their words, plus only what they point at on the board; do not add details they did not ask for. target = the ref of the diagram to change or add to, when they mean one that is there',
+    example: 'σχεδίασε τις δυνάμεις σε ένα κιβώτιο σε κεκλιμένο επίπεδο',
+    params: [
+      { name: 'text', required: true, spec: { type: 'string', max: 300 } },
+      { name: 'target', hint: 'only to change that diagram', spec: { type: 'string', max: 8 } },
+    ],
     missing: 'What should I draw?',
+  },
+  {
+    kind: 'visualise',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'make a picture of an idea, a law, a process or whatever is written on the board: up to four small drawings side by side with captions (particles, pistons, flames, planets, cells, people, arrows, charts…). For "visualise them", "show it with a picture", "draw what that means", in any subject. text = what to show, written out in full so it can be understood without the board ("the first three laws of thermodynamics", never "them")',
+    example: 'δείξε με μια εικόνα τους τρεις νόμους της θερμοδυναμικής',
+    params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
+    missing: 'What should I show?',
+  },
+  {
+    kind: 'write_notes',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'write proper notes on a topic for the class to copy: definitions, rules, typeset formulas, a worked example, the usual mistake. For "write some notes about …", "write down the theory of …", or anything longer than two sentences. text = the topic or topics, and any wish ("short", "with an example")',
+    example: 'γράψε σημειώσεις για τις παραγώγους και τα ολοκληρώματα',
+    params: [
+      { name: 'text', required: true, spec: { type: 'string', max: 300 } },
+      { name: 'length', hint: 'short or full (default full)', spec: { type: 'enum', values: ['short', 'full'] } },
+    ],
+    missing: 'Notes about what?',
   },
   {
     kind: 'open_lab',
     group: 'board',
     risk: 'safe',
     does:
-      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing or graph is draw_diagram). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, maths-studio exact study of a function, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
+      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing is draw_diagram or visualise, a graph is plot). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, maths-studio exact study of a function, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
     example: 'άνοιξε το πείραμα με τις κρούσεις',
     params: [{ name: 'lab', required: true, spec: { type: 'enum', values: LABS.map((l) => l.id) } }],
     missing: 'Which experiment?',
@@ -265,7 +317,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'add_shape',
     group: 'board',
     risk: 'safe',
-    does: 'draw one plain shape (rect, ellipse = circle, triangle, diamond, line, arrow, double_arrow, axes) with an optional label inside. A shape with given sides, angles or radius is draw_diagram',
+    does: 'draw one plain shape (rect, ellipse = circle, triangle, diamond, line, arrow, double_arrow, axes) with an optional label inside. x and y axes for functions are plot, not this. A shape with given sides, angles or radius is draw_diagram',
     example: 'κάνε έναν κόκκινο κύκλο πάνω δεξιά',
     params: [
       { name: 'shape', required: true, spec: { type: 'enum', values: VOICE_SHAPES } },
@@ -866,8 +918,9 @@ export function sanitizeVoiceStep(input: unknown): VoiceAction {
       const k = [key, ...(ENUM_ALIASES[key] || [])].find((c) => s.values.includes(c));
       if (k) value = k;
     } else if (s.type === 'strings') {
-      if (Array.isArray(v)) {
-        const items = v
+      // One thing alone may come without its list.
+      if (Array.isArray(v) || (typeof v === 'string' && v.trim())) {
+        const items = (Array.isArray(v) ? v : [v])
           .filter((x): x is string | number => typeof x === 'string' || typeof x === 'number')
           .map((x) => String(x).trim().slice(0, s.max))
           .filter(Boolean)

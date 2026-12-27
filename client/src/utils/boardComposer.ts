@@ -10,7 +10,7 @@ import {
   Point,
   TextElement,
 } from '@shared/types';
-import { STICKY_PADDING, SelectionRect, getElementBounds, wrapTextToWidth } from './canvasRenderer';
+import { STICKY_PADDING, SelectionRect, getElementBounds, mathBoxSize, wrapTextToWidth } from './canvasRenderer';
 import { t } from '../i18n';
 
 const MARGIN = 36;
@@ -24,50 +24,101 @@ function intersects(a: SelectionRect, b: SelectionRect): boolean {
   return !(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y);
 }
 
+const PAPER = (el: BoardElement) => el.kind === 'image' && el.width * el.height > BOARD_WIDTH * BOARD_HEIGHT * 0.45;
+
+/** What is on the slide, with a little air around each item. Full-slide imported images count as paper, not content. */
+function takenSpace(elements: BoardElement[]): SelectionRect[] {
+  return elements.filter((el) => !PAPER(el)).map((el) => {
+    const b = getElementBounds(el);
+    return { x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 };
+  });
+}
+
+/** Cards pinned on a slide (experiments, timers) as plain rectangles, so nothing is written under them. */
+export function cardsOnSlide(widgets: Array<{ id: string; pageId?: string; x: number; y: number; width: number; height: number }> | undefined, pageId: string): BoardElement[] {
+  return (widgets || [])
+    .filter((w) => w.pageId === pageId)
+    .map((w) => ({ id: w.id, kind: 'shape', shapeType: 'rect', x1: w.x, y1: w.y, x2: w.x + w.width, y2: w.y + w.height, color: '', width: 0, createdAt: 0 }));
+}
+
+const inBoard = (w: number, h: number, at: Point): Point => ({
+  x: Math.round(Math.max(MARGIN / 2, Math.min(BOARD_WIDTH - w - MARGIN / 2, at.x))),
+  y: Math.round(Math.max(MARGIN / 2, Math.min(BOARD_HEIGHT - h - MARGIN / 2, at.y))),
+});
+const middle = (w: number, h: number): Point => ({ x: (BOARD_WIDTH - w) / 2, y: (BOARD_HEIGHT - h) / 2 });
+
 /**
- * Finds the first open rectangle of size w×h on the slide, scanning from the right-hand side
- * (teachers usually write on the left). Full-slide imported images count as paper, not content.
+ * A place of size w×h on the slide, as near as possible to `preferred` (its top left corner; the
+ * middle of the slide when not given). When there is no room it is the spot that covers the least.
  */
 export function findOpenArea(elements: BoardElement[], w: number, h: number, preferred?: Point): Point {
-  return (
-    findOpenSpot(elements, w, h, preferred) || {
-      x: Math.max(MARGIN / 2, BOARD_WIDTH - w - MARGIN),
-      y: MARGIN,
+  const free = findOpenSpot(elements, w, h, preferred);
+  if (free) return free;
+  const taken = takenSpace(elements);
+  let best = inBoard(w, h, preferred ?? middle(w, h));
+  let least = Infinity;
+  for (let x = MARGIN / 2; x + w <= BOARD_WIDTH - MARGIN / 2; x += 40) {
+    for (let y = MARGIN / 2; y + h <= BOARD_HEIGHT - MARGIN / 2; y += 30) {
+      const covered = taken.reduce((sum, o) => sum + Math.max(0, Math.min(x + w, o.x + o.w) - Math.max(x, o.x)) * Math.max(0, Math.min(y + h, o.y + o.h) - Math.max(y, o.y)), 0);
+      if (covered < least) {
+        least = covered;
+        best = { x: Math.round(x), y: Math.round(y) };
+      }
     }
-  );
+  }
+  return best;
 }
 
 /** Like findOpenArea, but returns null instead of overlapping existing work. */
 export function findOpenSpot(elements: BoardElement[], w: number, h: number, preferred?: Point): Point | null {
-  const obstacles = elements
-    .filter((el) => !(el.kind === 'image' && el.width * el.height > BOARD_WIDTH * BOARD_HEIGHT * 0.45))
-    .map((el) => {
-      const b = getElementBounds(el);
-      return { x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 };
-    });
-  const fits = (x: number, y: number) =>
-    x >= MARGIN / 2 &&
-    y >= MARGIN / 2 &&
-    x + w <= BOARD_WIDTH - MARGIN / 2 &&
-    y + h <= BOARD_HEIGHT - MARGIN / 2 &&
-    !obstacles.some((o) => intersects({ x, y, w, h }, o));
-
-  if (preferred) {
-    const px = Math.round(Math.min(BOARD_WIDTH - w - MARGIN / 2, Math.max(MARGIN / 2, preferred.x)));
-    const py = Math.round(Math.min(BOARD_HEIGHT - h - MARGIN / 2, Math.max(MARGIN / 2, preferred.y)));
-    if (fits(px, py)) return { x: px, y: py };
-  }
-
-  for (let x = BOARD_WIDTH - w - MARGIN; x >= MARGIN / 2; x -= 40) {
-    for (let y = MARGIN; y + h <= BOARD_HEIGHT - MARGIN / 2; y += 30) {
-      if (fits(x, y)) return { x, y };
+  if (w > BOARD_WIDTH - MARGIN || h > BOARD_HEIGHT - MARGIN) return null;
+  const taken = takenSpace(elements);
+  const free = (x: number, y: number) => !taken.some((o) => intersects({ x, y, w, h }, o));
+  const goal = inBoard(w, h, preferred ?? middle(w, h));
+  if (free(goal.x, goal.y)) return goal;
+  // Besides a grid, the places right beside what is there: a tight gap is found exactly.
+  const xs = new Set<number>([goal.x]);
+  const ys = new Set<number>([goal.y]);
+  for (let x = MARGIN / 2; x <= BOARD_WIDTH - w - MARGIN / 2; x += 25) xs.add(Math.round(x));
+  for (let y = MARGIN / 2; y <= BOARD_HEIGHT - h - MARGIN / 2; y += 25) ys.add(Math.round(y));
+  if (taken.length <= 60) {
+    for (const o of taken) {
+      for (const x of [Math.ceil(o.x + o.w + 1), Math.floor(o.x - w - 1)]) if (x >= MARGIN / 2 && x <= BOARD_WIDTH - w - MARGIN / 2) xs.add(x);
+      for (const y of [Math.ceil(o.y + o.h + 1), Math.floor(o.y - h - 1)]) if (y >= MARGIN / 2 && y <= BOARD_HEIGHT - h - MARGIN / 2) ys.add(y);
     }
   }
-  return null;
+  let best: Point | null = null;
+  let nearest = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = (x - goal.x) ** 2 + (y - goal.y) ** 2;
+      if (d < nearest && free(x, y)) {
+        nearest = d;
+        best = { x, y };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Where the next line goes: under the last thing written, in line with it, like a teacher writes.
+ * The first one goes near the top, in the middle. Null when the slide has no room.
+ */
+export function nextLineSpot(elements: BoardElement[], w: number, h: number, isWritten: (el: BoardElement) => boolean): Point | null {
+  const last = elements.filter((el) => (el.kind === 'text' || el.kind === 'math') && isWritten(el)).reduce<BoardElement | null>((m, el) => (!m || el.createdAt >= m.createdAt ? el : m), null);
+  if (!last) return findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 });
+  const b = getElementBounds(last);
+  const under = { x: b.x, y: b.y + b.h + 22 };
+  // The column is full: the next one starts at the top again, beside it.
+  if (under.y + h > BOARD_HEIGHT - MARGIN / 2) return findOpenSpot(elements, w, h, { x: b.x + b.w + 48, y: 84 });
+  return findOpenSpot(elements, w, h, under);
 }
 
 interface LaidOutItem {
   height: number;
+  /** A heading: stays with what comes after it. */
+  keep?: boolean;
   build: (x: number, y: number) => BoardElement;
 }
 
@@ -183,8 +234,8 @@ function buildColumns(layout: ColumnLayout, origin: Point): BoardElement[] {
 }
 
 /**
- * Lays a Copilot answer out as board elements and places the group in genuinely open space
- * (beside a preferred anchor such as a lasso selection when possible). Narrower layouts are
+ * Lays a Copilot answer out as board elements and places the group in genuinely open space, as near
+ * the middle as it can (or a preferred anchor such as a lasso selection). Narrower layouts are
  * tried before giving up; `fits: false` means the slide is too crowded and the caller should
  * put the answer on a fresh slide instead of covering the teacher's work.
  */
@@ -207,6 +258,56 @@ export function composeResponseOnBoard(
     elements: buildColumns(fallback, findOpenArea(existing, Math.min(BOARD_WIDTH - MARGIN, fallback.totalW), fallback.totalH)),
     fits: false,
   };
+}
+
+/**
+ * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
+ * sizes. Null when the slide has no room for them at a size that reads well.
+ */
+export function composeNotes(notes: { title: string; blocks: CopilotResponse['blocks'] }, existing: BoardElement[], color: string): BoardElement[] | null {
+  const ink = color === '#ffffff' ? '#0f172a' : color;
+  const sizes: Array<[number, number, number]> = existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
+  for (const [size, colW, most] of sizes) {
+    const items: LaidOutItem[] = notes.blocks.map((block) => {
+      if (block.type === 'math') {
+        const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.round(size * 1.3), createdAt: Date.now() };
+        while (mathBoxSize(el).w > colW && el.fontSize > 14) el.fontSize -= 2;
+        return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
+      }
+      if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
+      return textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW });
+    });
+    const titleSize = size + 10;
+    const title = textItem(notes.title, { fontSize: titleSize, bold: true, color: ink, maxWidth: colW });
+    const gap = Math.round(size * 0.6);
+    const roomH = BOARD_HEIGHT - MARGIN * 2 - title.height - gap;
+    const columns: LaidOutItem[][] = [[]];
+    let h = 0;
+    items.forEach((item, i) => {
+      const with_ = item.height + (item.keep && items[i + 1] ? items[i + 1].height + gap : 0);
+      if (h + with_ > roomH && columns[columns.length - 1].length) {
+        columns.push([]);
+        h = 0;
+      }
+      columns[columns.length - 1].push(item);
+      h += item.height + gap;
+    });
+    if (columns.length > most) continue;
+    const totalH = title.height + gap + Math.max(...columns.map((c) => c.reduce((sum, it) => sum + it.height + gap, 0)));
+    const totalW = columns.length * colW + (columns.length - 1) * 36;
+    const spot = findOpenSpot(existing, totalW, Math.min(totalH, BOARD_HEIGHT - MARGIN * 2), { x: (BOARD_WIDTH - totalW) / 2, y: MARGIN });
+    if (!spot) continue;
+    const out = [title.build(spot.x, spot.y)];
+    columns.forEach((col, c) => {
+      let y = spot.y + title.height + gap;
+      for (const item of col) {
+        out.push(item.build(Math.round(spot.x + c * (colW + 36)), Math.round(y)));
+        y += item.height + gap;
+      }
+    });
+    return out;
+  }
+  return null;
 }
 
 function slideFromPlan(plan: CopilotSlidePlan, index: number, total: number, background: BoardBackground): BoardPage {

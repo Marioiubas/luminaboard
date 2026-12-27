@@ -2,7 +2,8 @@
  * A small, safe math expression evaluator for graph curves ("2x+1", "10 - 5*t^2", "ημ(x)").
  * No eval: the text is tokenized and parsed into a closure. Supports + - * / ^, brackets,
  * implicit multiplication (2x, 3(x+1), x sin x), the variable x (t is accepted too), pi/π, e,
- * and sin cos tan sqrt abs exp ln log (also ημ συν εφ). A decimal comma between digits is a point.
+ * |x|, and sin cos tan cot sqrt cbrt abs exp ln log arcsin arccos arctan (also ημ συν εφ σφ). A
+ * decimal comma between digits is a point.
  */
 
 type Fn = (x: number) => number;
@@ -14,6 +15,12 @@ const FUNCS: Record<string, (v: number) => number> = {
   ημ: Math.sin,
   συν: Math.cos,
   εφ: Math.tan,
+  cot: (v) => 1 / Math.tan(v),
+  σφ: (v) => 1 / Math.tan(v),
+  arcsin: Math.asin,
+  arccos: Math.acos,
+  arctan: Math.atan,
+  cbrt: Math.cbrt,
   sqrt: Math.sqrt,
   abs: Math.abs,
   exp: Math.exp,
@@ -30,8 +37,8 @@ function tokenize(src: string, extra: Record<string, number> = {}): Tok[] {
     .replace(/[·×]/g, '*')
     .replace(/[−–]/g, '-')
     .replace(/√/g, 'sqrt')
-    .replace(/²/g, '^2')
-    .replace(/³/g, '^3')
+    .replace(/∛/g, 'cbrt')
+    .replace(/⁻?[⁰¹²³⁴-⁹]+/g, (sup) => `^(${[...sup].map((c) => (c === '⁻' ? '-' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c))).join('')})`)
     .replace(/\*\*/g, '^');
   const out: Tok[] = [];
   let i = 0;
@@ -53,7 +60,7 @@ function tokenize(src: string, extra: Record<string, number> = {}): Tok[] {
       i += id[0].length;
       continue;
     }
-    if ('+-*/^()'.includes(ch)) {
+    if ('+-*/^()|'.includes(ch)) {
       out.push({ k: 'op', v: ch });
       i++;
       continue;
@@ -79,17 +86,20 @@ function splitIdentifier(word: string, extra: Record<string, number> = {}): Tok[
 
 /**
  * `params` are named numbers the expression may use besides x ("a*x^2 + b" with a, b set by
- * sliders on the board).
+ * sliders on the board). They are read on every call, so an equation in x and y is worked out by
+ * changing `params.y` between calls.
  */
 export function compileExpression(src: string, params: Record<string, number> = {}): Fn {
   if (src.length > 200) throw new Error('Expression too long');
   const toks = tokenize(src, params);
   let pos = 0;
+  /** Inside |…|, the next bar closes it. */
+  let bars = 0;
   const peek = () => toks[pos];
   const isOp = (v: string) => peek()?.k === 'op' && peek()!.v === v;
   const startsFactor = () => {
     const t = peek();
-    return !!t && (t.k === 'num' || t.k === 'id' || (t.k === 'op' && t.v === '('));
+    return !!t && (t.k === 'num' || t.k === 'id' || (t.k === 'op' && (t.v === '(' || (t.v === '|' && !bars))));
   };
 
   // expr := term (('+'|'-') term)*
@@ -145,8 +155,19 @@ export function compileExpression(src: string, params: Record<string, number> = 
     const t = toks[pos++];
     if (!t) throw new Error('Unexpected end');
     if (t.k === 'num') return () => t.v;
-    if (t.k === 'op' && t.v === '(') {
+    if (t.k === 'op' && t.v === '|' && !bars) {
+      bars++;
       const inner = expr();
+      if (!isOp('|')) throw new Error('Missing |');
+      pos++;
+      bars--;
+      return (x) => Math.abs(inner(x));
+    }
+    if (t.k === 'op' && t.v === '(') {
+      const outside = bars;
+      bars = 0;
+      const inner = expr();
+      bars = outside;
       if (!isOp(')')) throw new Error('Missing )');
       pos++;
       return inner;
@@ -154,8 +175,8 @@ export function compileExpression(src: string, params: Record<string, number> = 
     if (t.k === 'id') {
       if (t.v === 'x' || t.v === 't') return (x) => x;
       if (Object.prototype.hasOwnProperty.call(params, t.v)) {
-        const c = params[t.v];
-        return () => c;
+        const name = t.v;
+        return () => params[name];
       }
       if (t.v in CONSTS) {
         const c = CONSTS[t.v];

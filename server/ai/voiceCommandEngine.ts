@@ -13,6 +13,11 @@ import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../p
 import { foldGreek, hasGreek, matchGreekVoiceRule, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
+import { visualise, writeNotes } from './boardWriter';
+import { graphsOnSlide, meansExisting, plotFrom, plotRule } from './plotRule';
+import { findScene } from '../../shared/diagram/scenes';
+import { finalSigmas } from '../../shared/greekText';
+import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
 import { say } from '../../shared/sim/spec';
 import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
@@ -289,6 +294,8 @@ export interface VoiceCommandRequest {
   learning?: () => Promise<string>;
   /** The teacher's own files for the my_files look-up. */
   files?: (query: string) => string;
+  /** Called when the plan holds something that takes longer (a picture, full notes), so it is given the time. */
+  onSlow?: () => void;
 }
 
 export type Addressee = 'lumina' | 'student' | 'class' | 'self';
@@ -587,6 +594,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     if (it) return [it];
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
+  if (steps.some((s) => ['visualise', 'write_notes', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
@@ -610,13 +618,17 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return giveHint(step, subject);
         case 'convert_units':
           return convertUnitsStep(step, req.room);
+        case 'visualise':
+          return visualise(step, req.room);
+        case 'write_notes':
+          return writeNotes(step, req.room);
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':
           // Memory is about the class, never about one student.
           return { ...step, text: removeStudentNames(step.text || '', req.room.students.map((s) => s.name)) };
         default:
-          return completeFormula(step, subject);
+          return completeFormula(step, subject, req);
       }
     })
   );
@@ -680,6 +692,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
+  const plotted = needsPlanner(text) ? null : plotRule(text, room, pointed);
+  if (plotted) return { action: plotted };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind)) return { action: null, backup: ruled };
   return { action: ruled };
@@ -721,7 +735,10 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
-  if (instant) return { steps: [await completeFormula(instant, subject)], source: 'rules', providerUsed: null };
+  if (instant) {
+    if (instant.kind === 'draw_diagram') req.onSlow?.();
+    return { steps: [await completeFormula(instant, subject, req)], source: 'rules', providerUsed: null };
+  }
 
   const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const userPrompt = [
@@ -741,7 +758,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const ai = await askPlanner(VOICE_SYSTEM_PROMPT, userPrompt, req);
   if (!ai) {
     // Without AI a plain "write …" still works, just without the styling.
-    if (ruled) return { steps: [await completeFormula(ruled, subject)], source: 'rules', providerUsed: null };
+    if (ruled) return { steps: [await completeFormula(ruled, subject, req)], source: 'rules', providerUsed: null };
     return {
       steps: [{ kind: 'none', reply: 'Without an AI key I know: next slide, new slide, timer, undo, write …' }],
       source: 'offline',
@@ -767,8 +784,24 @@ export function showsCollision(text: string): boolean {
   return /συγκρου(?:ονται|ομεν)|που (?:πεφτουν η μια|χτυπ(?:ουν|ιουνται))|collid|crash(?:ing)? into|bump(?:ing)? into/.test(t) && !/διαγραμμα|γραφ|δυναμ|βελ(?:οσ|ος|η)|diagram|graph|force|arrow|plot/.test(t);
 }
 
-export async function completeFormula(action: VoiceAction, subject?: string): Promise<VoiceAction> {
+export async function completeFormula(action: VoiceAction, subject?: string, board?: Pointed & { room: RoomState }): Promise<VoiceAction> {
   if (action.kind === 'draw_diagram') {
+    const said = action.text || '';
+    if (board) {
+      // "x squared on the existing graph" is a plot, whichever tool was picked for it.
+      const plotted = plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
+      if (plotted) return { ...plotted, elementId: action.elementId, color: action.color };
+      if (findScene(said, 'en')) return visualise({ ...action, kind: 'visualise' }, board.room);
+      // Something else on the drawing that is already there: that one is changed, not a new one made.
+      const existing = action.elementId ?? (meansExisting(said) ? graphsOnSlide(board.room, board).pop()?.id : undefined);
+      const before = existing ? board.room.pages.flatMap((p) => p.elements).find((el) => el.id === existing) : undefined;
+      if (before?.kind === 'diagram') {
+        const changed = await drawDiagram({ request: said, subject, previous: before.spec });
+        if (!changed.spec || !changed.layout) return { kind: 'none', reply: changed.reply || 'I couldn’t tell what to draw.' };
+        return { ...action, elementId: before.id, label: changed.spec.title, diagram: { spec: changed.spec, layout: changed.layout } };
+      }
+      action = { ...action, elementId: undefined };
+    }
     // Bodies running into each other can't be shown in a still force diagram; the experiment does it.
     if (showsCollision(action.text || '')) return { kind: 'open_lab', lab: 'collision' };
     const result = await drawDiagram({ request: action.text || '', subject });
@@ -777,6 +810,8 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
       const lab = result.source === 'ai' && result.providerUsed ? findLab(action.text || '') : null;
       if (lab) return { kind: 'open_lab', lab: lab.id };
     }
+    // Not one of the exact kinds of drawing: a picture of the idea.
+    if (result.picture && board) return visualise({ ...action, kind: 'visualise' }, board.room);
     if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
     return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
   }
@@ -785,8 +820,10 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     if (!spec) return { kind: 'none', reply: reply || 'What should I simulate?' };
     return { ...action, label: say(spec.title, 'el'), simulation: JSON.stringify(spec) };
   }
-  if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text)) {
-    return { kind: 'write_formula', text: action.text, latex: plainToLatex(action.text) };
+  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: finalSigmas(action.text) };
+  // A sentence that has an equation in it («1ος νόμος: Q = ΔU + W») stays a sentence.
+  if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text) && !/(?<![\\\p{L}])\p{L}{5,}/u.test(action.text)) {
+    return { kind: 'write_formula', text: action.text, latex: blankAnswer(plainToLatex(action.text)) };
   }
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said. Words the formula writer can't read are asked about, not written.
@@ -796,14 +833,15 @@ export async function completeFormula(action: VoiceAction, subject?: string): Pr
     return result.providerUsed && result.reply ? { kind: 'none', reply: result.reply } : action;
   }
   if (action.kind === 'write_formula' && action.latex) {
-    return currentAIContext()?.language === 'el' ? { ...action, latex: toGreekNotation(action.latex) } : action;
+    const latex = blankAnswer(action.latex);
+    return { ...action, label: formulaLabel(action.label), latex: currentAIContext()?.language === 'el' ? toGreekNotation(latex) : latex };
   }
   if (action.kind !== 'write_formula') return action;
   const request = action.text || '';
-  if (isEquationLike(request)) return { ...action, latex: plainToLatex(request) };
+  if (isEquationLike(request)) return { ...action, latex: blankAnswer(plainToLatex(request)) };
   const result = await writeFormula({ request, subject });
   if (!result.latex) return { kind: 'none', reply: result.reply || 'I couldn’t tell which formula you meant.' };
-  return { ...action, latex: result.latex, label: action.label || result.label };
+  return { ...action, latex: blankAnswer(result.latex), label: formulaLabel(action.label || result.label) };
 }
 
 /**
@@ -835,7 +873,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   if (req.followAlong && addressee.for === 'self' && raw.offer && typeof raw.offer === 'object') {
     const step = sanitizeVoiceStep(raw.offer);
     if (step.kind === 'write_formula' || step.kind === 'draw_diagram') {
-      const done = await completeFormula(step, subject);
+      const done = await completeFormula(step, subject, req);
       if (done.kind !== 'none') offer = done;
     }
   }

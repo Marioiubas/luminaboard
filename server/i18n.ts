@@ -262,6 +262,8 @@ const EL_EXACT: Record<string, string> = {
   'Where does x go?': 'Πού τείνει το x;',
   'The tangent at which point?': 'Σε ποιο σημείο είναι η εφαπτομένη;',
   'I couldn’t tell what to draw.': 'Δεν κατάλαβα τι να σχεδιάσω.',
+  'Notes about what?': 'Σημειώσεις για ποιο θέμα;',
+  'What should I show?': 'Τι να δείξω;',
   'Describe what you want to simulate.': 'Περιγράψτε τι θέλετε να προσομοιώσετε.',
   'Building a simulation needs an AI key. The ready ones are under “Set-ups”.': 'Για να φτιαχτεί προσομοίωση χρειάζεται κλειδί AI. Οι έτοιμες βρίσκονται στις «Διατάξεις».',
   'I couldn’t tell what to simulate. Say which quantities change and what affects them.': 'Δεν κατάλαβα τι να προσομοιώσω. Πείτε ποια μεγέθη αλλάζουν και από τι εξαρτώνται.',

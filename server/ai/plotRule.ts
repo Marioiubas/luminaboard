@@ -1,0 +1,60 @@
+import type { DiagramElement, RoomState, VoiceAction } from '../../shared/types';
+import { readCurve } from '../../shared/diagram/plot';
+import { foldedWithDigits } from './spokenNumbers';
+import { spokenFormula, spokenPoint } from './spokenFormula';
+
+/**
+ * «Σχεδίασε την χι τετράγωνο στους ίδιους άξονες», "draw an x and y axis": plots that can be read
+ * for certain are drawn at once, without the AI. Anything less clear is left to it.
+ */
+
+const VERB = /^(?:(?:lumina|λουμινα) )?(?:(?:σε )?παρακαλω |please |(?:can|could) you (?:please )?|μπορεισ να )?(?:σχεδιασε|σχεδιασεισ|ζωγραφισε|κανε|κανεισ|φτιαξε|φτιαξεισ|βαλε|βαλεισ|δειξε|προσθεσε|προσθεσεισ|draw|plot|graph|sketch|add|put|show|make)(?: μου| μασ| τουσ| me| us)?(?: (?:στον πινακα|on the board))? /u;
+const ON_IT = '(?:πανω )?(?:στουσ|στον|στο|στα|στη|στην|σε|on|onto|to|in|into|over)(?: (?:αυτουσ|αυτον|αυτο|αυτα|ιδιουσ|ιδιο|ιδια|υπαρχον|υπαρχοντεσ|the|that|this|those|these|same|existing|current|previous|first|x|y|χι|ψι|και|and|τουσ|το|τα|ηδη|προηγουμενο|προηγουμενουσ|πρωτο|ενα))* (?:αξονεσ|αξονα|γραφημα|διαγραμμα|γραφικη παρασταση|συστημα(?: αξονων| συντεταγμενων)?|graph|axes|axis|plot|diagram|coordinate system|one)(?: (?:που|that|which|you|i|we) .*)?';
+const TAIL = new RegExp(`[ ,]*(?:${ON_IT}|(?:πανω )?(?:σε αυτ(?:ο|ουσ|α)|εκει|ακριβωσ εκει|on (?:it|them|there)|there|as well|too|επισησ)|in the same (?:axes|graph))$`, 'u');
+const HEAD = /^(?:(?:και|also|now|τωρα|επισησ) )*(?:(?:τη|την|το|τον|τισ|τα|μια|ενα|εναν|the|a|an) )?(?:(?:γραφικη παρασταση|γραφημα|καμπυλη|παραβολη|ευθεια|graph|curve|plot|line|parabola)(?: (?:τησ|του|of|for|με εξισωση|with equation))?(?: the)? )?(?:(?:συναρτηση(?:σ)?|function|εξισωση(?:σ)?|equation) )?(?:(?:την|τη|το) )?/u;
+const AXES = /^(?:(?:τουσ|ενα|εναν|τον|το|μια|the|a|an|some|empty|blank|κενουσ|αδειουσ|new|νεουσ|just|μονο) )*(?:(?:x|χι|χ)(?: ?(?:και|and|,|-)? ?)(?:y|ψι|ψ|υψιλον)[ -]*)?(?:(?:ορθοκανονικο|ορθογωνιο|καρτεσιανο|cartesian) )*(?:αξονεσ|αξονα|συστημα(?: συντεταγμενων| αξονων)|axes|axis|coordinate (?:system|axes|plane))(?: (?:(?:των |του |με |with |for )?(?:x|χι|χ)(?: ?(?:και|and|,|-) ?)(?:των |του )?(?:y|ψι|ψ|υψιλον)|συντεταγμενων))?$/u;
+const FRESH = /(?<!\p{L})(?:νεο|νεουσ|καινουργιο|καινουργιουσ|ξεχωριστ\p{L}*|αλλο|αλλουσ|new|separate|another) (?:γραφημα|αξονεσ|διαγραμμα|συστημα|graph|axes|plot)|separately|ξεχωριστα/u;
+
+export const meansExisting = (said: string): boolean => {
+  const t = foldedWithDigits(said).replace(/[.;!?,]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return !FRESH.test(t) && (new RegExp(`(?<!\\p{L})${ON_IT}`, 'u').test(t) || /(?<!\p{L})(?:existing|υπαρχον|υπαρχοντεσ|ιδιουσ αξονεσ|ιδιο γραφημα)(?!\p{L})/u.test(t));
+};
+
+/** The graphs on the open slide, the one pointed at or last touched at the end. */
+export function graphsOnSlide(room: RoomState, pointed: { selectedIds?: string[]; touchedId?: string } = {}): DiagramElement[] {
+  const page = room.pages.find((p) => p.id === room.currentPageId);
+  const all = (page?.elements || []).filter((el): el is DiagramElement => el.kind === 'diagram').sort((a, b) => a.createdAt - b.createdAt);
+  const rank = (el: DiagramElement) => (pointed.selectedIds?.includes(el.id) ? 2 : el.id === pointed.touchedId ? 1 : 0);
+  return all.sort((a, b) => rank(a) - rank(b));
+}
+
+/** What to plot, from the words after «σχεδίασε» / "draw". Null when it is not a plot that can be read for certain. */
+export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
+  let t = foldedWithDigits(said).replace(/[.;!?]+$/, '').replace(/[«»"“”]/g, '').replace(/\s+/g, ' ').trim();
+  const fresh = FRESH.test(t);
+  if (AXES.test(t)) return { kind: 'plot', ...(fresh || /(?<!\p{L})(?:new|νεουσ)(?!\p{L})/u.test(t) ? { fresh: true } : {}) };
+  t = t.replace(TAIL, '').replace(/ (?:in|on|σε|στο|στουσ) (?:a |an |ενα |μια )?(?:new|separate|another|νεο|νεουσ|καινουργιο|καινουργιουσ|αλλο|αλλουσ|ξεχωριστ\p{L}*) (?:γραφημα|αξονεσ|διαγραμμα|graph|axes|plot)$/u, '').trim();
+  if (hasGraph) {
+    const tangent = /^(?:(?:την|τη|μια|the|a) )?(?:εφαπτομενη|tangent(?: line)?)(?: (?:τησ|του|to it|to the (?:curve|graph)))?(?: γραφικησ παραστασησ| καμπυλησ)? (?:στο|στο σημειο|για|οταν|at|where|when)(?: (?:το|the point|σημειο))?(?: (?:με|with))?(?: ?(?:x|χι|χ)(?: ?0)?(?: ισον| =| is| equals)?)? (.+)$/u.exec(t);
+    const at = tangent && spokenPoint(tangent[1]);
+    if (at && !/oo/.test(at)) return { kind: 'plot', at };
+    if (/^(?:(?:και|also) )?(?:την |τη |the |its )?(?:παραγωγο|derivative)(?: (?:τησ|του|of it))?$/u.test(t)) return { kind: 'plot', derivative: true };
+  }
+  t = t.replace(HEAD, '').trim();
+  // «και» between two functions is not a plus, and «με» starts a condition: both are for the AI.
+  if (!t || /(?<!\p{L})(?:και|and|με|with|where|οπου|απο|from|για|for|which|που|that)(?!\p{L})/u.test(t)) return null;
+  const named = /^(?:y|ψι|ψ|f|g|εφ|φ)(?!\p{L}{2})/u.test(t);
+  const expr = spokenFormula(t.replace(/(?<!\p{L})(?:ψι|ψ)(?!\p{L})/gu, 'y'));
+  if (!expr || /[<>]/.test(expr) || !/x/.test(expr) || (expr === 'x' && !named)) return null;
+  const read = readCurve(expr);
+  if (!read || read.kind !== 'curve') return null;
+  return { kind: 'plot', functions: [read.curve.implicit ? expr : `y = ${expr}`], ...(fresh ? { fresh: true } : {}) };
+}
+
+export function plotRule(raw: string, room: RoomState, pointed: { selectedIds?: string[]; touchedId?: string } = {}): VoiceAction | null {
+  const t = foldedWithDigits(raw).replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+  const verb = VERB.exec(`${t} `);
+  if (!verb) return null;
+  const graphs = graphsOnSlide(room, pointed).filter((el) => el.spec.type === 'graph');
+  return plotFrom(foldedWithDigits(raw).replace(/\s+/g, ' ').trim().slice(verb[0].length), graphs.some((el) => el.spec.type === 'graph' && el.spec.curves.length > 0));
+}

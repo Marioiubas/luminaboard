@@ -192,6 +192,7 @@ async function run(lang) {
   const after = await teacher.textContent('[data-testid="realtime-lines"]').catch(() => '');
   check(`[${lang}] Her comment on lesson talk is kept from the class`, !/Σωστά, πολύ|well done/.test(after), after);
   const joined = lesson.join('').trim();
+  for (let i = 0; i < 40 && !segs.includes(joined); i++) await wait(100);
   check(`[${lang}] Lesson speech heard by Gemini reaches the notes as one sentence`, segs.includes(joined), JSON.stringify(segs));
   check(`[${lang}] …the command to Lumina is not put in the notes`, !segs.some((t) => /κόκκινο|in red/.test(t)), JSON.stringify(segs));
 

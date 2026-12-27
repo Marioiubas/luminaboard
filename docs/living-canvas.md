@@ -29,7 +29,37 @@ height `h_max`, launch height, and the launch speed and angle, using a Greek dec
 Lumina's board summary lists each diagram's live numbers (`settable: a=1, v0=20 m/s`), so it knows
 what it can move.
 
+## The board as a graphing calculator, pictures and notes (27 December)
+
+A teacher tried the live voice and found: drawings in the corner instead of the middle, a second pair
+of axes when a function was asked for *on the existing graph*, "I can't" to "visualise them", writing
+on top of writing, the same thing written twice, and thin notes. What changed:
+
+- **`plot`** adds to the graph that is there: functions, points, a tangent, the derivative, an area,
+  roots, extrema, where curves meet, new ranges, or takes something off. The axes keep their place and
+  size. It is worked out exactly by the app, not by the AI. The graph meant is the one named, else the
+  selected one, the last one touched, the newest; "in a new graph" starts another. Common phrases need
+  no AI at all. Names on the graph look for a place clear of every line.
+- **`visualise`** shows any idea as up to four small pictures. The laws of thermodynamics, Newton's
+  laws and the states of matter are ready; anything else the AI puts together from 46 parts, and the
+  app lays them out so that no words meet. "Them" is what is written on the slide.
+- **`write_notes`** writes a whole page on a topic (definition, formulas, example, what to watch out
+  for), as large as fits.
+- **Places.** Drawings go in the middle of what the teacher sees, writing goes under the last line,
+  and never over anything. When a slide is full, a new one is made and Lumina says so.
+- **Once.** The live notes leave out what was a request to Lumina and what is on the slide already; the
+  same words or formula sent twice within a moment are written once. An exercise ends at "=".
+- **The Live lesson panel** starts folded at the bottom left, and can be dragged.
+
+Limits: pictures and notes on free topics are written by the AI and need the teacher's eye; a picture
+is made of simple parts, so it shows an idea, not a realistic scene.
+
 ## Code map
+
+- `shared/diagram/plot.ts`, `server/ai/plotRule.ts` — the graph's changes, and the phrases read without AI.
+- `shared/diagram/scene.ts`, `scenes.ts`, `server/ai/boardWriter.ts` — pictures from parts, the ready ones, notes.
+- `client/src/utils/voiceBoard.ts` — where things go. `lessonSpeech` in `shared/addressee.ts` — lesson or request.
+- `tests/voiceBoard.test.ts`; browser check `board-voice` (the teacher's trial, replayed).
 
 - `shared/diagram/params.ts` — which numbers are live, defaults, ranges, name aliases, clamping.
 - `shared/diagram/expr.ts` — `compileExpression(src, params)` evaluates curves with those values.

@@ -63,6 +63,7 @@ const SCRIPTS = {
   'lumina-tools': { seconds: 36 },
   'lumina-class-tools': { seconds: 26 },
   realtime: { seconds: 31 },
+  'board-voice': { seconds: 40, own: true },
   'living-diagrams': { seconds: 13 },
   diagrams: { seconds: 20 },
   sketch: { seconds: 70 },
