@@ -164,6 +164,19 @@ The steps cannot show whether the formula fits the words: with similar triangles
 
 In the laboratory's solution check there is a button for it when no mistake was found in the steps and the exercise is told in words or some line could not be checked. It is not offered in class exams.
 
+Of the thirteenth set above, 32 mistakes were left unmarked by the checker. Asked on the live server about these and about right solutions of the same set:
+
+| | Only the formula (before) | Laws, units and sentences too | The same, asking for results only (now) |
+|---|---|---|---|
+| Mistakes pointed at on their line | 15 of 32 | 25 of 32 | 28 of 32 |
+| Not sure, or no answer | 17 of 32 | 7 of 32 | 4 of 32 |
+| Right solutions doubted | 0 of 40 | 0 of 39 that got an answer | 0 of 14 so far |
+| Requests that failed | 4 of 72 (first ones, server waking up) | 6 of 72 | 0 of 46 |
+
+With the checker's own 62, a student who asks for the second look can see 90 of the 100 mistakes. The set was used three times for this, though never read, and an answer can differ from one time to the next.
+
+The failures came from the prompt: it asked for the AI's own working in fields of the reply, and such requests are declined now and then (`reasoning_extraction`). It thinks before it answers anyway, so only results are asked for. **Do not add such a field to any prompt**; the log says when a request was declined and why.
+
 At first it judged only whether the formula fits the words. It was measured on the live server with 96 exercises it had not seen (48 with a right formula, 48 with a wrong one: equations, percentages, sequences, areas and probability, rates, greatest and least values, motion, physics), written with AI and read by no teacher:
 
 | | |
