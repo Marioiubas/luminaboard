@@ -56,7 +56,7 @@ function integrals({ q, b0, lines, fx, put }: Page): void {
   const q1 = wordy(q), asked = [...q1.matchAll(INTEGRAL)];
   let area: number | null = null;
   if (/εμβαδ|area/.test(b0) && (b0.match(/εμβαδ/g) ?? []).length < 2 && !/εφαπτομεν|(?<!\p{L})g\s*\(|ευθεια\s+y|και\s+(?:την\s+)?(?:ευθεια\s+)?y\s*=/u.test(b0)) {
-    const y = fx ?? parse(/(?<!\p{L})y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{3,}))/u.exec(q)?.[1] ?? '?'), xs = [...q.matchAll(/(?<!\p{L})x\s*=\s*(-?[\d./]+|-?π(?:\/\d+)?)(?![\d\p{L}*^(])/gu)].map((m) => numberIn(m[1].replace(/\.$/, '')));
+    const y = fx ?? parse(/(?<!\p{L})y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{3,}))/u.exec(q)?.[1] ?? '?'), xs = [...q.matchAll(/(?<!\p{L})x\s*=\s*(-?[\d./]+|-?π(?:\/\d+)?)(?![\d\p{L}*^(/√])/gu)].map((m) => numberIn(m[1].replace(/\.$/, '')));
     if (onlyX(y) && xs.length === 2 && xs.every(Number.isFinite)) {
       const [a, b] = xs.sort((p, r) => p - r), n = 4000, h = (b - a) / n;
       let s = 0;
@@ -75,7 +75,8 @@ function integrals({ q, b0, lines, fx, put }: Page): void {
   const I = asked.length === 1 && !/εμβαδ/.test(b0) ? numberIn(summed(asked[0][0]) ?? '?') : NaN;
   const F = lines.slice(1).map((l) => /(?<!\p{L})F\s*\(\s*x\s*\)\s*=\s*([^=,;⇔]+?)(?=\s*(?:$|,|;|\.|\s\p{L}{2,}))/u.exec(l.t)?.[1]).find(Boolean), Fn = F ? parse(F) : null;
   type Going = { v: number; say: Say };
-  let going = null as Going | null;
+  // The first line goes straight on from the integral of the exercise: «= ∫ x(ημx)' dx».
+  let going = Number.isFinite(I) && /^\s*=/.test(lines.slice(1).find((l) => /∫|^\s*=/.test(l.t))?.t ?? '') ? { v: I, say: RULE } as Going : null as Going | null;
   for (const l of lines.slice(1)) {
     const t = wordy(l.t).replace(/([EΕ])\s*\(\s*[^()\d]{1,2}\s*\)/gu, '$1');
     const m = /αρχικη\p{L}*\s+(?:της|του)\s+([^=;]+?)\s+(?:ειναι\s+)?(?:η|το|την)\s+(?:F\s*\(\s*x\s*\)\s*=\s*)?([^=,;]+?)(?=\s*(?:$|,|;|\.$|\s(?:και|αρα|με|οποτε|γιατι|αφου)\s))/iu.exec(bare(t));
@@ -98,7 +99,7 @@ function integrals({ q, b0, lines, fx, put }: Page): void {
       if (known.some((v) => !close(v, is.v, by))) put(l.i, is.say);
       next = is;
     }
-    going = next;
+    going = next ?? (/∫|^\s*=/.test(l.t) ? null : going);
   }
 }
 
@@ -142,7 +143,7 @@ function division({ q, lines, put }: Page): void {
     const RULE: Say = ['Αυτό δεν είναι το αποτέλεσμα της διαίρεσης: επαληθεύστε με $P(x)=δ(x)\\,π(x)+υ(x)$.', 'This is not the result of the division: check it with $P(x)=d(x)\\,q(x)+r(x)$.'];
     const v = /πηλικο\s*(?:ειναι\s*)?(?:το\s+)?(?::|=)?\s*(?:π\s*\(\s*x\s*\)\s*=\s*)?([-+*^()\dx²³⁴/\s]*x[-+*^()\dx²³⁴/\s]*?)(?=\s*(?:[.,;]|$|\s\p{L}{2,}))/u.exec(l.b), n = v ? coefs(parse(v[1])) : null;
     if (n && !SPREAD.every((x) => close(poly(n, x), poly(quo, x), 1e-6))) put(l.i, RULE);
-    const u = D.length === 2 ? /υπολοιπο\s*(?:ειναι\s*)?(?:το\s+)?(?::|=)?\s*(?:υ\s*=\s*)?(-?\d+(?:\/\d+)?)(?![\d\p{L}*^(])/u.exec(l.b) : null;
+    const u = D.length === 2 ? /υπολοιπο\s*(?:ειναι\s*)?(?:το\s+)?(?::|=)?\s*(?:υ\s*=\s*)?(-?\d+(?:\/\d+)?)(?![\d\p{L}*^(/√])/u.exec(l.b) : null;
     if (u && !/μετα|συντελεστ/.test(l.b) && !close(numberIn(u[1]), rest[0], 1e-6)) put(l.i, RULE);
   }
 }
@@ -173,11 +174,11 @@ function shape({ q, b0, lines, fx, put }: Page): void {
     }
     const of = /ριζες?\s+(?:της|του)\s+f\s*('*)\s*(?:\(\s*x\s*\))?\s*(?:ειναι|:)\s*(.+)$/u.exec(b), ds = b.includes("f'") ? /(?<!\p{L})f\s*('{1,2})\s*(?:\(\s*x\s*\))?\s*=\s*0\s*(?:⇔|για|στα|=>)\s*(x\s*=.+)$/u.exec(b) : null, r = of ?? ds;
     if (r && !/(?<!\p{L})(?:αλλα|απορρ|δεν|κ)(?!\p{L})/u.test(b)) {
-      const g = r[1].length === 0 ? (x: number) => at(fx, { x }) : r[1].length === 1 ? (x: number) => slope(fx, x) : (x: number) => bend(fx, x), xs = [...r[2].split('⇔').pop()!.matchAll(/(?<!\p{L})x(?:_?\d)?\s*=\s*(-?[\d./√]+)(?![\d\p{L}*^(])/gu)].map((m) => numberIn(m[1].replace(/[./]$/, ''))).filter(Number.isFinite);
+      const g = r[1].length === 0 ? (x: number) => at(fx, { x }) : r[1].length === 1 ? (x: number) => slope(fx, x) : (x: number) => bend(fx, x), xs = [...r[2].split('⇔').pop()!.matchAll(/(?<!\p{L})x(?:_?\d)?\s*=\s*(-?[\d./√]+)(?![\d\p{L}*^(/√])/gu)].map((m) => numberIn(m[1].replace(/[./]$/, ''))).filter(Number.isFinite);
       if (xs.some((x) => Number.isFinite(g(x)) && Math.abs(g(x)) > 1e-2 * Math.max(1, Math.abs(g(x + 1))))) put(l.i, r[1].length ? ['Αυτές δεν είναι οι ρίζες της παραγώγου: αντικαταστήστε τις για να το δείτε.', 'These are not the roots of the derivative: put them in to see it.'] : ['Αυτές δεν είναι οι ρίζες της f: αντικαταστήστε τις για να το δείτε.', 'These are not the roots of f: put them in to see it.']);
     }
     // f(2) = 3 and lim f = 4.
-    const own = /(?<!\p{L})f\s*\(\s*(-?[\d./]+)\s*\)\s*=\s*(-?[\d./]+)(?![\d\p{L}*^(])/u.exec(q.replace(/[.;]\s*$/, '')), c = own ? [numberIn(own[1]), numberIn(own[2].replace(/\.$/, ''))] : [];
+    const own = /(?<!\p{L})f\s*\(\s*(-?[\d./]+)\s*\)\s*=\s*(-?[\d./]+)(?![\d\p{L}*^(/√])/u.exec(q.replace(/[.;]\s*$/, '')), c = own ? [numberIn(own[1]), numberIn(own[2].replace(/\.$/, ''))] : [];
     if (own && /(?:αρα|οποτε|επομενως|συνεπως).*f\s+ειναι\s+συνεχης\s+(?:στο|και\s+στο)\s+(?:x_?0?\s*=?\s*)?/u.test(b) && !/(?:δεν|οχι)\s/.test(b)) {
       const v = [1e-5, -1e-5].map((h) => at(fx, { x: c[0] + h }));
       if (v.every(Number.isFinite) && v.some((z) => Math.abs(z - c[1]) > 1e-2)) put(l.i, ['Δεν είναι συνεχής εκεί: δεν αρκεί να υπάρχει το όριο, πρέπει $\\lim_{x\\to x_0}f(x)=f(x_0)$.', 'It is not continuous there: it is not enough that the limit exists, $\\lim_{x\\to x_0}f(x)=f(x_0)$ must hold.']);
@@ -187,7 +188,7 @@ function shape({ q, b0, lines, fx, put }: Page): void {
       const big = vs.filter((v) => v !== 0);
       if (big.some((v, k) => k > 0 && v * big[k - 1] < 0 && Math.abs(v - big[k - 1]) < (Math.max(...vs) - Math.min(...vs)) / 4)) put(l.i, ['Η f έχει ρίζα σε αυτό το διάστημα. Το θεώρημα Bolzano δεν λέει τίποτα όταν $f(α)f(β)>0$: τότε μπορεί να υπάρχουν ρίζες, μπορεί και όχι.', 'f does have a root in this interval. Bolzano’s theorem says nothing when $f(a)f(b)>0$: there may be roots or not.']);
     }
-    if (/κατακορυφ\p{L}*\s+ασυμπτωτ/u.test(b) && !/δεν\s|πιθαν|υποψηφ|ελεγχ|αναζητ|οχι/.test(b)) for (const m of l.t.matchAll(/(?<!\p{L})x\s*=\s*(-?\d+(?:[./]\d+)?)(?![\d\p{L}*^(])/gu)) {
+    if (/κατακορυφ\p{L}*\s+ασυμπτωτ/u.test(b) && !/δεν\s|πιθαν|υποψηφ|ελεγχ|αναζητ|οχι/.test(b)) for (const m of l.t.matchAll(/(?<!\p{L})x\s*=\s*(-?\d+(?:[./]\d+)?)(?![\d\p{L}*^(/√])/gu)) {
       const a = numberIn(m[1]), far = [1, -1].some((k) => { const [u, v] = [1e-3, 1e-6].map((h) => Math.abs(at(fx, { x: a + k * h }))); return !Number.isFinite(v) && Number.isFinite(u) || v > 1.5 * u && v > 5; });
       if (Number.isFinite(a) && !far) put(l.i, ['Εδώ δεν υπάρχει κατακόρυφη ασύμπτωτη: δεν αρκεί να μηδενίζεται ο παρονομαστής, πρέπει ένα πλευρικό όριο να είναι $\\pm\\infty$.', 'There is no vertical asymptote here: a zero of the denominator is not enough, a one-sided limit must be $\\pm\\infty$.']);
     }
@@ -215,7 +216,7 @@ function formulas({ q, b0, all, lines, put }: Page): void {
     }
   }
   // √((x − 3)²) = x − 3, where the exercise says x < 3.
-  const side = /(?<!\p{L})(?:αν|για|οταν|με|if|for)\s+x\s*([<>])\s*(-?\d+(?:[./]\d+)?)(?![\d\p{L}*^(])/u.exec(b0), xs = side ? [0.7, 1.9, 4.3].map((h) => numberIn(side[2]) + (side[1] === '<' ? -h : h)) : [];
+  const side = /(?<!\p{L})(?:αν|για|οταν|με|if|for)\s+x\s*([<>])\s*(-?\d+(?:[./]\d+)?)(?![\d\p{L}*^(/√])/u.exec(b0), xs = side ? [0.7, 1.9, 4.3].map((h) => numberIn(side[2]) + (side[1] === '<' ? -h : h)) : [];
   if (xs.length) for (const l of lines.slice(1)) if (!/(?<!\p{L})αν(?!\p{L})/u.test(l.b)) for (const c of l.c) if (c.length === 1 && /√|sqrt/.test(c[0]) && !/[<>≈≠±]|LIM/.test(c[0])) {
     const ns = splitEq(c[0]).map((z) => parse(z.replace(/^(?:αρα|οποτε|ειναι)\s+/u, '')));
     if (ns.length > 1 && ns.every(onlyX) && ns.slice(1).some((n, k) => xs.every((x) => { const [u, v] = [at(ns[k]!, { x }), at(n!, { x })]; return Number.isFinite(u) && Number.isFinite(v) && !close(u, v, 1e-6) && close(Math.abs(u), Math.abs(v), 1e-6); }))) put(l.i, ['Είναι $\\sqrt{α^2}=|α|$, όχι α. Με τη συνθήκη που δίνει η άσκηση η παράσταση μέσα στην απόλυτη τιμή είναι αρνητική, άρα αλλάζει πρόσημο.', '$\\sqrt{a^2}=|a|$, not a. Under the condition of the exercise the expression inside is negative, so its sign changes.']);

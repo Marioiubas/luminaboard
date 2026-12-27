@@ -64,7 +64,7 @@ function factor({ q, b0, lines, put }: Page): void {
 
 /** 2 < x < 5 and 1 < y < 3, «άρα 1 < x − y < 2»: what a line says about all of them is tried at some of them. */
 function bounds({ q, b0, lines, put }: Page): void {
-  const N = String.raw`(-?\s*√?\d+(?:[.,/]\d+)?)`, box = [...q.matchAll(new RegExp(String.raw`${N}\s*(<=?|≤)\s*([\p{L}])\s*(<=?|≤)\s*${N}(?![\d\p{L}*^(])`, 'gu'))].map((m) => ({ v: m[3], lo: numberIn(m[1]), hi: numberIn(m[5]) }));
+  const N = String.raw`(-?\s*√?\d+(?:[.,/]\d+)?)`, box = [...q.matchAll(new RegExp(String.raw`${N}\s*(<=?|≤)\s*([\p{L}])\s*(<=?|≤)\s*${N}(?![\d\p{L}*^(/√])`, 'gu'))].map((m) => ({ v: m[3], lo: numberIn(m[1]), hi: numberIn(m[5]) }));
   if (box.length !== 2 || box[0].v === box[1].v || box.some((z) => !(z.lo < z.hi)) || !/μεταξυ|ορια|εκτιμ|περιεχ|τιμες|ανισοτητ|δειξ|between|bounds/.test(b0)) return;
   const [p, r] = box, own = [p.v, r.v].sort().join();
   for (const l of lines.slice(1)) {
@@ -257,9 +257,9 @@ function excluded({ q, b0, lines, put }: Page): void {
   if (/≠|\\neq?|!=|πρωτοβαθμι|πρωτου\s+βαθμου|εξαιρ|ταυτιζ|ομορροπ|αντιρροπ|απορρ|διαφορετικ\p{L}*\s+(?:του|απο)|εκτος|∪|-\s*\{/u.test(rest) && !/β\s*≠\s*0/.test(rest)) return;
   const L = String.raw`(?<!\p{L})${v}`, last = [...lines.slice(1)].reverse().find((l) => {
     if (!/αρα|επομενως|τελικα|συνεπως|οποτε|λοιπον|για\s+καθε|∈|ζητουμεν/.test(l.b)) return false;
-    const vals = [...l.t.matchAll(new RegExp(String.raw`${L}\s*=\s*(-?[\d./]+)(?![\d\p{L}*^(])`, 'gu'))].map((m) => numberIn(m[1]));
+    const vals = [...l.t.matchAll(new RegExp(String.raw`${L}\s*=\s*(-?[\d./]+)(?![\d\p{L}*^(/√])`, 'gu'))].map((m) => numberIn(m[1]));
     if (vals.length) return vals.some((z) => close(z, k, 1e-9));
-    const i = new RegExp(String.raw`${L}\s*∈\s*[(\[]\s*(-\s*∞|-?[\d./]+)\s*[,;]\s*(\+?\s*∞|-?[\d./]+)\s*[)\]]`, 'u').exec(l.t), r = new RegExp(String.raw`(?:(-?[\d./]+)\s*<=?\s*)?${L}\s*(?:([<>])=?\s*(-?[\d./]+))?(?![\d\p{L}*^(])`, 'u').exec(l.t);
+    const i = new RegExp(String.raw`${L}\s*∈\s*[(\[]\s*(-\s*∞|-?[\d./]+)\s*[,;]\s*(\+?\s*∞|-?[\d./]+)\s*[)\]]`, 'u').exec(l.t), r = new RegExp(String.raw`(?:(-?[\d./]+)\s*<=?\s*)?${L}\s*(?:([<>])=?\s*(-?[\d./]+))?(?![\d\p{L}*^(/√])`, 'u').exec(l.t);
     if (i) return (/∞/.test(i[1]) || numberIn(i[1]) < k) && (/∞/.test(i[2]) || numberIn(i[2]) > k);
     return Boolean(r && (r[1] || r[3])) && (!r![1] || numberIn(r![1]) < k) && (!r![3] || (r![2] === '<' ? k < numberIn(r![3]) : k > numberIn(r![3])));
   });

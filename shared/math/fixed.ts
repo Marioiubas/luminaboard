@@ -6,7 +6,7 @@ import { denied } from './stated';
 const N = String.raw`(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)(?![\d.,]*\d|\s*[*/^√])`;
 const read = (t: string, re: string): number => numberIn(new RegExp(re, 'u').exec(t)?.[1] ?? '?');
 /** The last value of «name = … = value». */
-const valueOf = (t: string, name: string): number => { const m = new RegExp(String.raw`(?<![\p{L}\d*/+·-])\s*${name}\s*=\s*([^=<>≈⇔;]*(?:=[^=<>≈⇔;]*)*)`, 'u').exec(t); return m ? numberIn(m[1].split(/,\s|\s(?=\p{L}{2})/u)[0].split('=').pop()!.replace(/\s+\p{L}.*$/u, '').replace(/[.,]\s*$/, '').trim()) : NaN; };
+export const valueOf = (t: string, name: string): number => { const m = new RegExp(String.raw`(?<![\p{L}\d]|[*/+·-]\s*)${name}\s*=\s*([^=<>≈⇔;]*(?:=[^=<>≈⇔;]*)*)`, 'u').exec(t); return m ? numberIn(m[1].split(/,\s|\s(?=\p{L}{2})/u)[0].split('=').pop()!.replace(/\s+\p{L}.*$/u, '').replace(/[.,]\s*$/, '').trim()) : NaN; };
 
 /** |α + β| = |α| + |β|, though the angle is 120°. */
 export function sums({ q, lines, put }: Page): void {
@@ -20,6 +20,7 @@ export function sums({ q, lines, put }: Page): void {
 
 /** Similar triangles: Ε₁/Ε₂ = λ, where it is λ². */
 export function similar({ q, b0, lines, put }: Page): void {
+  if (/ομοι/.test(b0) && !/ογκ|στερε/.test(b0)) for (const l of lines.slice(1)) if (/(?<![\p{L}\d])[EΕ]_?\d'?\s*\/\s*[EΕ]_?\d'?\s*=\s*λ(?!\s*[²^\p{L}*\d_])/u.test(l.t) && !denied(l.b)) put(l.i, ['Τα εμβαδά όμοιων σχημάτων έχουν λόγο $λ^2$, όχι $λ$.', 'The areas of similar figures have ratio $λ^2$, not $λ$.']);
   const k = read(b0, String.raw`λογο\s+ομοιοτητας\s*(?:ισο\s+με\s*|=\s*|λ\s*=\s*)?${N}`);
   if (!/ομοι/.test(b0) || !(k > 0) || close(k, 1, 1e-6) || /ογκ|στερε/.test(b0) || q.split(/ομοι/i).length > 4) return;
   for (const l of lines.slice(1)) {

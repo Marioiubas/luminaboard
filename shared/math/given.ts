@@ -43,7 +43,7 @@ const P = /(?<!\p{L})[PΡ]\s*\(((?:[^()]|\([^()]*\))*)\)\s*(?!['΄’′])/gu;
 function chance({ q, b0, lines, put }: Page): void {
   if (!/ενδεχομεν|πιθανοτητ|probabilit|event/.test(b0)) return;
   const rows: number[][] = [[1, 1, 1, 1, 1]], add = (e: boolean[] | null, v: number) => { if (e && Number.isFinite(v)) rows.push([...e.map(Number), v]); };
-  for (const m of q.matchAll(new RegExp(String.raw`(?<!\p{L})[PΡ]\s*\(((?:[^()]|\([^()]*\))*)\)\s*=\s*(${NUMBER})(?![\d\p{L}*^(])`, 'gu'))) add(event(m[1]), num(m[2]));
+  for (const m of q.matchAll(new RegExp(String.raw`(?<!\p{L})[PΡ]\s*\(((?:[^()]|\([^()]*\))*)\)\s*=\s*(${NUMBER})(?![\d\p{L}*^(/√])`, 'gu'))) add(event(m[1]), num(m[2]));
   if (/ασυμβιβαστ|ξενα\s+μεταξυ|disjoint|exclusive/.test(b0) && !/(?:εξετα|δειξ|ειναι\s+ασυμβιβαστα\s*;)/.test(b0)) add(event('A∩B'), 0);
   if (rows.length !== 4) return;
   const w = gauss(rows);
@@ -125,9 +125,9 @@ function vectors({ q, b0, lines, put }: Page): void {
   for (const [a, p] of points) for (const [b, r] of points) if (a !== b) w.set(a + b, [r[0] - p[0], r[1] - p[1]]);
   let flatOnly = false;
   if (!w.size) {
-    const len = [...t.matchAll(new RegExp(String.raw`\|\s*([\p{Ll}])\s*\|\s*=\s*(?:\|\s*([\p{Ll}])\s*\|\s*=\s*)?${N}(?![\d\p{L}*^(])`, 'gu'))].flatMap((m) => [[m[1], numberIn(m[3])], ...(m[2] ? [[m[2], numberIn(m[3])]] : [])] as Array<[string, number]>);
+    const len = [...t.matchAll(new RegExp(String.raw`\|\s*([\p{Ll}])\s*\|\s*=\s*(?:\|\s*([\p{Ll}])\s*\|\s*=\s*)?${N}(?![\d\p{L}*^(/√])`, 'gu'))].flatMap((m) => [[m[1], numberIn(m[3])], ...(m[2] ? [[m[2], numberIn(m[3])]] : [])] as Array<[string, number]>);
     if (len.length !== 2 || len[0][0] === len[1][0]) return;
-    const [[a, p], [b, r]] = len, ang = /\(\s*([\p{Ll}])\s*[,^]\s*([\p{Ll}])\s*\)\s*=\s*(\([^()]*\)|[\dπ/*]+)/u.exec(t) ?? /()()(?:γωνια|γωνία)[^=]*?=?\s*(\(\s*\d+\s*\*\s*π\s*\/\s*180\s*\)|\d*π\s*\/\s*\d+)/u.exec(t), dot = new RegExp(String.raw`(?<![\p{L}\d]\s*)(?:${a}\s*[*·]\s*${b}|${b}\s*[*·]\s*${a})\s*=\s*${N}(?![\d\p{L}*^(])`, 'u').exec(t);
+    const [[a, p], [b, r]] = len, ang = /\(\s*([\p{Ll}])\s*[,^]\s*([\p{Ll}])\s*\)\s*=\s*(\([^()]*\)|[\dπ/*]+)/u.exec(t) ?? /()()(?:γωνια|γωνία)[^=]*?=?\s*(\(\s*\d+\s*\*\s*π\s*\/\s*180\s*\)|\d*π\s*\/\s*\d+)/u.exec(t), dot = new RegExp(String.raw`(?<![\p{L}\d]\s*)(?:${a}\s*[*·]\s*${b}|${b}\s*[*·]\s*${a})\s*=\s*${N}(?![\d\p{L}*^(/√])`, 'u').exec(t);
     const c = ang ? Math.cos(numberIn(ang[3])) : dot ? numberIn(dot[1]) / p / r : NaN;
     if (!(Math.abs(c) <= 1 + 1e-12) || ang && dot) return;
     w.set(a, [p, 0]); w.set(b, [r * c, r * Math.sqrt(Math.max(0, 1 - c * c))]);
@@ -159,7 +159,7 @@ function triangle({ q, b0, lines, put }: Page): void {
   const name = (s: string) => s.replace(/\\(?:hat|widehat)\s*\{?\s*([ΑΒΓABC])\s*\}?/gu, '$1').replace(/\u0302/g, '').replace(/Â/g, 'Α').replace(/(?<!\p{L})ΒΓ|(?<!\p{L})BC/gu, 'α').replace(/(?<!\p{L})(?:ΑΓ|ΓΑ|AC|CA)(?!\p{L})/gu, 'β').replace(/(?<!\p{L})(?:ΑΒ|ΒΑ|AB|BA)(?!\p{L}|Γ)/gu, 'γ').replace(/(?<=ημ|συν|εφ|sin|cos)\s*\(?\s*([ABC])\s*\)?(?!\p{L})/gu, (_m, c: string) => ({ A: 'Α', B: 'Β', C: 'Γ' })[c]!).replace(/(?<=ημ|συν|εφ|sin|cos)\s*\(\s*([ΑΒΓ])\s*\)/gu, '$1').replace(/(?<=ημ|συν|εφ|sin|cos)\s+(?=[ΑΒΓ](?!\p{L}))/gu, '');
   const t = name(q), S: Record<string, number> = {}, A: Record<string, number> = {}, N = String.raw`((?:\d+(?:[.,]\d+)?\s*)?√\s*\(?\d+\)?|\d+(?:[.,/]\d+)?)`;
   const latin = /(?<!\p{L})[abc]\s*=/u.test(t) && !/(?<!\p{L})[αβγ]\s*=/u.test(t), key: Record<string, string> = latin ? { a: 'α', b: 'β', c: 'γ' } : {};
-  for (const m of t.matchAll(new RegExp(String.raw`(?<![\p{L}\d])([αβγabc])\s*=\s*${N}(?![\d\p{L}*^(])`, 'gu'))) S[key[m[1]] ?? m[1]] = numberIn(m[2]);
+  for (const m of t.matchAll(new RegExp(String.raw`(?<![\p{L}\d])([αβγabc])\s*=\s*${N}(?![\d\p{L}*^(/√])`, 'gu'))) S[key[m[1]] ?? m[1]] = numberIn(m[2]);
   for (const m of t.matchAll(/(?<!\p{L})(?:γωνία\s+|γωνια\s+)?([ΑΒΓABC])\s*=\s*(?:\(\s*(\d+)\s*\*\s*π\s*\/\s*180\s*\)|(\d{2,3})\s*(?:°|ο(?!\p{L})|μοιρ|\^))/gu)) A[({ A: 'Α', B: 'Β', C: 'Γ' } as Record<string, string>)[m[1]] ?? m[1]] = Number(m[2] ?? m[3]) * Math.PI / 180;
   if (/ορθογωνι/.test(b0) && !Object.keys(A).length) { const r = /ορθογωνι\p{L}*\s+(?:τριγωνο\s+)?(?:αβγ\s+)?(?:στο\s+|\(\s*)([αβγ])/u.exec(b0) ?? /(?<!\p{L})([αβγ])\s*=\s*90/u.exec(b0); if (r) A[r[1].toUpperCase()] = Math.PI / 2; }
   const [sides, angles] = [Object.keys(S).filter((k) => 'αβγ'.includes(k)), Object.keys(A)], of = (s: string) => ({ α: 'Α', β: 'Β', γ: 'Γ' })[s]!;
@@ -194,7 +194,7 @@ function triangle({ q, b0, lines, put }: Page): void {
     if (doubtful(l.b) || /υψο|διαμεσ|διχοτομ|προβολ/.test(b0 + l.b) || l.c.some((z) => z.length > 1)) continue;
     for (const c_ of claimsOf(deg(name(l.t)).replace(/(?<!\p{L})(ημ|συν|εφ|sin|cos|tan)\s*\(?\s*([ΑΒΓ])\s*\)?(?!\p{L})/gu, '$1($2)').replace(/\(\s*[ΑA][ΒB][ΓC]\s*\)/gu, area_ ? 'E' : '?').replace(/(\d)\s*°/g, '($1*π/180)'))) {
       let used = false;
-      const s = c_.replace(/^[^=]*\s(?=\S+\s*=)/u, '').split(/=|≈/).map((z) => z.trim()), vs = s.map((z, k) => { const v = valueIn(z, w) ?? (() => { const n = parse(z); return n && !variablesIn(n).size ? { v: numberIn(z), used: [] as string[] } : null; })(); if (v?.used.length && (!k || v.used.length > 0)) used = true; return v ? v.v : null; });
+      const s = c_.replace(/^[^=]*[^\s+*/·-]\s+(?=\S+\s*=)/u, '').split(/=|≈/).map((z) => z.trim()), vs = s.map((z, k) => { const v = valueIn(z, w) ?? (() => { const n = parse(z); return n && !variablesIn(n).size ? { v: numberIn(z), used: [] as string[] } : null; })(); if (v?.used.length && (!k || v.used.length > 0)) used = true; return v ? v.v : null; });
       // Α = 60 without the sign of degrees.
       if (/^[ΑΒΓABC]$/u.test(s[0]) && vs.slice(1).some((v) => v !== null && v > Math.PI)) continue;
       if (used && off(vs, loose(c_) || c_.includes('≈'))) { put(l.i, TRI); break; }

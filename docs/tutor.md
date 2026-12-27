@@ -116,7 +116,20 @@ Five sets were scored before anyone had read them, each with the version of that
 | Fourth (60 wrong, 140 right), after the third had made the rules stricter | 39 → 47 | 6 → 5 |
 | Fifth (50 wrong, 100 right), with nearly all the rules in place | 34 → 38 | 1 → 1 |
 
-So on work it has not seen it finds about three mistakes in four on their line, and calls about one right solution in forty wrong. After that the faults the sets showed were fixed; what it does on them now (`tests/fixtures/stated-rules.json`) is no measurement. The five rules of `fixed.ts` were written after the fifth set and have only been tried on the older ones. All the sets were written by an AI, and no teacher has read them.
+So on work it has not seen it finds about three mistakes in four on their line, and calls about one right solution in forty wrong. After that the faults the sets showed were fixed; what it does on them now (`tests/fixtures/stated-rules.json`) is no measurement. All the sets were written by an AI, and no teacher has read them.
+
+Physics and chemistry have their own rules, joined in `science.ts`: `laws.ts` holds a formula against the law it quotes, `cases.ts` and `casesMore.ts` work out what the numbers of a usual exercise fix, `plugged.ts` puts the values in the student's own formula, `matter.ts` knows chemistry (moles, dilution, pH, Hess, the reagent that runs out), and `common.ts` finds the slips of every chapter (a forgotten root, a lost minus, °C in a gas law). `formula.ts` reads the letters, the units and the LaTeX of a photograph. Three files make the answer milder or fuller: `again.ts` takes back a red mark that a second look does not support, `measured.ts` does the same for cautions about units and signs, and `confirm.ts` looks once more at lines left unjudged, only to say yes. `worth.ts` adds rules about chances, samples and functions.
+
+A right solution whose end the checker cannot recognise was told «Δεν έχει τελειώσει». Now it is told that what it wrote is right.
+
+Two sets of 150 solutions (100 right, 50 wrong; half of them physics, the rest chemistry and maths) were scored before anyone had read them:
+
+| Set | Mistakes caught on their line (before → after) | of these physics and chemistry | Right solutions called wrong | Needless cautions |
+|---|---|---|---|---|
+| Sixth | 16 → 28 of 50 | 4 → 16 of 35 | 5 → 6 of 100 | 12 → 7 |
+| Seventh, after the faults of the sixth were fixed | 20 → 33 of 50 | 4 → 17 of 32 | 5 → 5 of 100 | 11 → 5 |
+
+So on mixed work it has not seen it finds about two mistakes in three on their line, and still calls about one right solution in twenty wrong. It is weaker in physics and chemistry than in maths. The faults the sets showed were fixed afterwards; what it does on them now (`tests/fixtures/science-rules.json`) is no measurement.
 
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 

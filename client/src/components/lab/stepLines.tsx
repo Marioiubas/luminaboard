@@ -40,7 +40,7 @@ const LOOK: Record<StepLine['status'], { icon: React.ReactNode; row: string; nam
 export const verdictOf = (c: StepCheck): string => {
   const o = outcome(c), said = sentence(c, o);
   // Similar triangles the wrong way round: every step after that is right, and so is not a word about the start.
-  return (o.is === 'done' || o.is === 'going') && worded(c) ? `${said} ${tr('Whether your formula fits the words of the exercise, the steps cannot show.')}` : said;
+  return (o.is === 'done' || o.is === 'going' || o.is === 'fine') && worded(c) ? `${said} ${tr('Whether your formula fits the words of the exercise, the steps cannot show.')}` : said;
 };
 const sentence = (c: StepCheck, o: ReturnType<typeof outcome>): string => {
   switch (o.is) {
@@ -50,6 +50,7 @@ const sentence = (c: StepCheck, o: ReturnType<typeof outcome>): string => {
     case 'one': return tr('This line is right.');
     case 'open': return tr('No mistake found, but some lines could not be checked.');
     case 'done': return tr('Every step follows from the one before.');
+    case 'fine': return tr('What you wrote is right.');
     default: return tr('Right so far. It is not finished yet.');
   }
 };

@@ -84,7 +84,7 @@ test('mistakes in the letters of a formula', () => {
 
 test('formulas side by side: each line is checked with the one it comes from', () => {
   for (const [text, want] of [
-    [['E = B*v*L', 'I = E/(R+r)', 'F = B*I*L', 'F = B^2*L^2*v/(R+r)'], 'start note note ok'],
+    [['E = B*v*L', 'I = E/(R+r)', 'F = B*I*L', 'F = B^2*L^2*v/(R+r)'], 'start ok ok ok'],
     [['T - m1*g = m1*a', 'm2*g - T = m2*a', 'm2*g - m1*g = (m1+m2)*a'], 'start note ok'],
     [['Vπ = E - I*r', 'Vπ = 12 - 2*1', 'Vπ = 9 V'], 'start note wrong'],
     [['pH = -log[H3O+]', 'pH = -log(10^-3)', 'pH = 3'], 'start note ok'],
@@ -93,7 +93,7 @@ test('formulas side by side: each line is checked with the one it comes from', (
     [['s = v0*t + 1/2*a*t^2', '24 = 2*t + 1/2*2*t^2', 't^2 + 2*t - 24 = 0', 't = 4 s', 't = -6 s'], 'start note ok care ok'],
     [['Z = 20', 'N = 40 - 20', 'N = 20'], 'start note ok'],
     // The same letter for a second body.
-    [['K = 1/2*m*v^2', 'K = 1/2*2*3^2', 'K = 9 J', 'U = m*g*h', 'U = 2*10*5', 'U = 100 J'], 'start note ok note note ok'],
+    [['K = 1/2*m*v^2', 'K = 1/2*2*3^2', 'K = 9 J', 'U = m*g*h', 'U = 2*10*5', 'U = 100 J'], 'start note ok ok note ok'],
     // After a mistake, what follows from it is not a second one.
     [['V = I*R', 'V = 2*5', 'V = 12', 'V = 12 V'], 'start note wrong follows'],
   ] as Array<[string[], string]>) assert.equal(of(...text), want, text.join(' | '));

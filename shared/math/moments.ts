@@ -473,6 +473,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
         // «E'(x) = 0 για x = 10»: is it a root?
         if (open && k > 0 && open.eq && open.v === v && here !== null && !given && s.join === 'word' && /^\s*(?:για|όταν|for|when)\s*$/iu.test(s.words) && ss[k - 1].rels[ss[k - 1].rels.length - 1] === '=' && open.d) { const z = ev(open.d, { [v]: here }); if (Number.isFinite(z) && !places(rest.text)) { put(Math.abs(z) < 1e-7 ? 'ok' : 'wrong', ROOT); if (failed) break; continue; } }
         extreme(s, t, here); if (say_) { failed = true; say = say_; say_ = null; marks.push('wrong'); break; } put('given'); continue; }
+      const defined = <T extends NonNullable<ReturnType<typeof region>>>(rs: typeof ss, where: T): T => { const all = rs.map((r) => region([{ ...r, sides: [r.sides[0], r.sides[0]], rels: ['='] }], v)); return all.every(Boolean) && all.some((z) => [-7.3, -1.1, -0.2, 0.3, 1.4, 8.7].some((x) => !z!.at(x))) ? { ...where, at: (x: number) => where.at(x) && all.every((z) => z!.at(x)), edges: [...where.edges, ...all.flatMap((z) => z!.edges)] } : where; };
       const w = region(group, v);
       if (!w) { put(null); continue; }
       if (own && group.length === 1 && rest.rels.every((r) => r !== '=') && (question || !open && !next && !WHEN.test(s.words))) { bounds(rest.text); put('given'); continue; }
@@ -484,14 +485,17 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
         k++;
         const that = region([next], v);
         if (!that) { put(null); continue; }
-        put(differ(within(w), within(that)).lost === null || edgeOnly(within(w), within({ ...that, at: (x) => w.at(x) && that.at(x) })) ? 'ok' : 'wrong', SIGNS);
+        // «για x < 1/e είναι f' < 0» of x·lnx: where it is defined, that is for x > 0.
+        const there = defined([next], w);
+        put(differ(within(there), within(that)).lost === null || edgeOnly(within(there), within({ ...that, at: (x) => there.at(x) && that.at(x) })) ? 'ok' : 'wrong', SIGNS);
         continue;
       }
       if (!own && cond && !/(?<!\p{L})(?:ενώ|while|whereas)(?!\p{L})/iu.test(next.words) && !(next.sep === ':' && ss[k + 2])) {
         const more = [ss[++k]];
         while (ss[k + 1]?.join === 'or' && ss[k + 1].sides.some((q) => q.trim() === v)) more.push(ss[++k]);
-        const on = region(more, v);
-        if (!on) { put(null); continue; }
+        const on_ = region(more, v);
+        if (!on_) { put(null); continue; }
+        const on = defined([s], on_);
         const q = differ(within(on), within(w));
         // «x = x² (για x ≥ 0)»: an equation to be solved there, and not one that holds there.
         if (q.lost !== null && s.rels.every((r) => r === '=') && more.some((z) => !z.rels.includes('='))) { put(null); continue; }
