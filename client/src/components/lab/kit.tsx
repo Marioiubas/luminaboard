@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { fitNumber } from '@shared/lab/voice';
 import type { ExerciseTally, SyncedState } from '@shared/types';
@@ -17,7 +17,7 @@ export interface LabProps {
   /** A student who follows the teacher's settings. */
   following?: boolean;
   /** On a live board: where a student's answer to an exercise goes, and how the class did for the teacher. */
-  klass?: { send?: (key: string, answer: { text?: string; state?: SyncedState }) => void; tally?: ExerciseTally; students?: number };
+  klass?: { send?: (key: string, answer: { text?: string; state?: SyncedState }) => void; tally?: ExerciseTally; students?: number; /** The teacher's: puts lines of the experiment on the board. */ write?: (title: string, lines: string[]) => void };
 }
 
 export type Values = Record<string, number | boolean | string>;
@@ -698,7 +698,26 @@ export const Drag: React.FC<{ x: number; y: number; step?: number; label: string
   );
 };
 
-export const TextField: React.FC<{ label: string; value: string; onChange: (s: string) => void; ok?: boolean; error?: string; mono?: boolean; rows?: number; max?: number; placeholder?: string }> = ({ label, value, onChange, ok = true, error, mono, rows, max = 80, placeholder }) => {
+export const TextField: React.FC<{ label: string; value: string; onChange: (s: string) => void; ok?: boolean; error?: string; mono?: boolean; rows?: number; max?: number; placeholder?: string; /** Buttons that write what a keyboard has no key for. «|» is where the cursor goes, or what was selected. */ keys?: Array<{ show: string; put: string; name: string }> }> = ({ label, value, onChange, ok = true, error, mono, rows, max = 80, placeholder, keys }) => {
+  const box = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  const press = (put: string) => {
+    const el = box.current;
+    if (!el) return;
+    const [a, b] = [el.selectionStart ?? value.length, el.selectionEnd ?? value.length];
+    const [before, after = ''] = put.split('|');
+    const next = value.slice(0, a) + before + value.slice(a, b) + after + value.slice(b);
+    if (next.length > max) return;
+    caret.current = a + before.length + (b - a);
+    el.focus();
+    onChange(next);
+  };
+  // With the text, not a frame later: what is typed next must land inside the brackets.
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    box.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
   useVoice({ name: label, kind: 'text', value, bad: !ok, set: (said: string) => onChange(said.slice(0, max)) });
   const look = `mt-1 w-full rounded-lg border bg-white px-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${mono ? 'font-mono' : ''} ${ok ? 'border-slate-200' : 'border-rose-400'}`;
   return (
@@ -708,9 +727,16 @@ export const TextField: React.FC<{ label: string; value: string; onChange: (s: s
         {rows ? (
           <textarea rows={rows} value={value} maxLength={max} placeholder={placeholder} spellCheck={false} aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} py-2`} />
         ) : (
-          <input type="text" value={value} maxLength={max} placeholder={placeholder} spellCheck={false} autoCapitalize="off" aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} h-9`} />
+          <input ref={box} type="text" value={value} maxLength={max} placeholder={placeholder} spellCheck={false} autoCapitalize="off" aria-invalid={!ok} onChange={(e) => onChange(e.target.value)} className={`${look} h-9`} />
         )}
       </label>
+      {keys && (
+        <div role="group" aria-label={tr('Write a symbol')} className="mt-1 flex flex-wrap gap-1">
+          {keys.map((k) => (
+            <button key={k.show} type="button" title={k.name} aria-label={k.name} onPointerDown={(e) => e.preventDefault()} onClick={() => press(k.put)} className="h-8 min-w-[34px] rounded-md border border-slate-200 bg-white px-1.5 font-mono text-xs text-slate-800 hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">{k.show}</button>
+          ))}
+        </div>
+      )}
       {!ok && error && <p className="mt-1 text-[11px] text-rose-700">{error}</p>}
     </div>
   );

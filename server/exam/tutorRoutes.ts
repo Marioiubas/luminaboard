@@ -5,6 +5,7 @@ import { MAX_ASK, type Hint, type Level, type Said, type TutorAnswer, type Tutor
 import type { ExamAnswers, ItemMark } from '../../shared/exam/types';
 import { AIKeyRejectedError } from '../ai/anthropicClient';
 import { failAI } from '../ai/failure';
+import { methodTalk } from '../ai/methodTalk';
 import { fitsWords } from '../ai/modelCheck';
 import { tutorTalk } from '../ai/tutorTalk';
 import type { Gate } from './allowed';
@@ -24,6 +25,7 @@ const STOPPED: Record<string, string> = {
   other: 'Lumina’s reply gave the answer away, so you don’t see it. Try this: write down what is given and what is asked. Which rule or definition connects them?',
 };
 const NO_READER = 'Lumina can’t read the exercise now. The check of the steps works without it.';
+const NO_METHOD = 'Lumina can’t answer questions now. The method and the steps work without it.';
 const open = (v: unknown): Step | null => unseal<Step>('tutor question v1', v);
 const close = (s: Step): string => seal('tutor question v1', s);
 const answersIn = (v: unknown): ExamAnswers => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as ExamAnswers;
@@ -95,6 +97,28 @@ export function tutorRoutes(app: Express, { gate, aiLimit, passages }: { gate: G
       if (gone.signal.aborted) return;
       if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: 'Lumina can’t answer questions now. The exercises, the hints and the solutions work without it.' });
       failAI(res, 'tutor', err);
+    }
+  });
+
+  /** A question about one step of the function study. The step is worked out here again, not taken from the browser. */
+  app.post('/api/lab/method', aiLimit, async (req, res) => {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const ask = typeof b.ask === 'string' ? b.ask.trim().slice(0, MAX_ASK) : '';
+    if (!ask) return void res.status(400).json({ error: 'Write your question first.' });
+    const step = Number(b.step);
+    if (!Number.isInteger(step) || step < 0 || step > 20) return void res.status(400).json({ error: 'That step is not there any more.' });
+    const gone = new AbortController();
+    res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+    try {
+      const r = await methodTalk({ settings: b.settings, step, ask, trying: b.trying === true, lang: b.lang === 'en' ? 'en' : 'el' }, gone.signal);
+      if ('reply' in r) return void res.json({ reply: r.reply });
+      if (r.problem === 'step') return void res.status(400).json({ error: 'That step is not there any more.' });
+      if (r.problem === 'told') return void res.status(409).json({ error: 'Lumina’s reply gave the answer away, so you don’t see it. The method of the step is above.' });
+      res.status(503).json({ error: NO_METHOD });
+    } catch (err) {
+      if (gone.signal.aborted) return;
+      if (err instanceof AIKeyRejectedError) return void res.status(503).json({ error: NO_METHOD });
+      failAI(res, 'method', err);
     }
   });
 

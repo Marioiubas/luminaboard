@@ -165,6 +165,7 @@ interface WhiteboardCanvasProps {
   onSyncStateChange?: (artifactId: string, state: SyncedState) => void;
   onAnswerExercise?: (artifactId: string, key: string, answer: { text?: string; state?: SyncedState }) => void;
   exerciseTallies?: Record<string, ExerciseTally>;
+  onWriteFromLab?: (title: string, lines: string[]) => void;
   onSubmitQuiz?: (artifactId: string, answers: number[]) => void;
   onToggleQuizReveal?: (artifactId: string, revealed: boolean) => void;
   // Confusion Heatmap
@@ -270,6 +271,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onSyncStateChange,
       onAnswerExercise,
       exerciseTallies,
+      onWriteFromLab,
       onSubmitQuiz,
       onToggleQuizReveal,
       confusionPins = [],
@@ -1352,6 +1354,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 onSyncStateChange={(st) => onSyncStateChange?.(widget.artifactId, st)}
                 onAnswerExercise={(key, answer) => onAnswerExercise?.(widget.artifactId, key, answer)}
                 exerciseTally={exerciseTallies?.[widget.artifactId]}
+                onWriteFromLab={onWriteFromLab}
                 onSubmitQuiz={(ans) => art && onSubmitQuiz?.(art.id, ans)}
                 onToggleQuizReveal={(rev) => art && onToggleQuizReveal?.(art.id, rev)}
               />

@@ -2,6 +2,7 @@ import { Beyond, ONE, PI, X, ZERO, add, at as putIn, atomOf, diff, div, divideEx
 import { parseMath, variablesIn, type Node } from './equivalence';
 import { antiderivative } from './integrate';
 import { near, polyTex, tex } from './print';
+import type { Try, Want } from './tries';
 import {
   Cannot, FAR, FARL, LINE, Work, about, close, cut, factor, limNum, limTex, limit, list, open, partTex, partsTex, ptOf, samples, shut, signs, where, within, zerosOf,
   type Cell, type Edge, type Lang, type Lim, type Part, type Pt,
@@ -12,7 +13,7 @@ import {
  * Προσανατολισμού. What is said is also compared with plain numbers of the formula as typed; a part
  * that does not agree, or that no rule reaches, says so and is left out.
  */
-export interface Block { id: string; title: string; ok: boolean; lines: string[] }
+export interface Block { id: string; title: string; ok: boolean; lines: string[]; /** What somebody can be asked before the step is shown (tries.ts). */ tries?: Try[] }
 /** Signs and arrows between the points; the tex of a value, `0` or `||` at them. */
 export interface Row { name: string; at: string[]; between: string[] }
 export interface Table { points: string[]; rows: Row[] }
@@ -270,16 +271,24 @@ export function reason(e: unknown, lang: Lang): string {
 
 /* ---------- Study ---------- */
 
+/** A formula as what somebody has to find: its values at points of the domain. */
+const asCurve = (e: El, D: Part[]): Want => {
+  const xs = D.flatMap(samples).filter((x) => Number.isFinite(valueOf(e, x))).slice(0, 24);
+  return { kind: 'curve', xs, ys: xs.map((x) => valueOf(e, x)) };
+};
+const asParts = (ps: Part[], loose = false): Want => ({ kind: 'parts', parts: ps.map((p) => [p.a.v, p.b.v, p.a.in, p.b.in]), ...(loose ? { loose: true as const } : {}) });
+const asPoints = (ps: Pt[]): Want => ({ kind: 'points', at: ps.map((p) => p.v) });
+
 class Sheet {
   blocks: Block[] = [];
   constructor(readonly lang: Lang) {}
-  add<T>(id: string, el: string, en: string, work: (w: Work) => { lines: string[]; out: T }): T | null {
+  add<T>(id: string, el: string, en: string, work: (w: Work) => { lines: string[]; out: T; tries?: Try[] }): T | null {
     const w = new Work(this.lang), title = this.lang === 'el' ? el : en;
     try {
-      const { lines, out } = work(w);
+      const { lines, out, tries } = work(w);
       // Something in it may have been cut short ("no antiderivative" for one it had no time to find).
       if (late()) throw new Beyond('time');
-      this.blocks.push({ id, title, ok: true, lines: [...w.notes, ...lines] });
+      this.blocks.push({ id, title, ok: true, lines: [...w.notes, ...lines], ...(tries?.length ? { tries } : {}) });
       return out;
     } catch (e) {
       this.blocks.push({ id, title, ok: false, lines: [reason(e, this.lang)] });
@@ -294,15 +303,16 @@ function study(ask: Ask, lang: Lang): Answer {
   const { f, D, raw } = fn;
   const L = (el: string, en: string) => g.pick(el, en);
   const dots: Dot[] = [], guides: Guide[] = [];
-  s.blocks.push({ id: 'domain', title: L('Πεδίο ορισμού', 'Domain'), ok: true, lines: [...g.notes, `$D_f = ${partsTex(D)}$`] });
+  s.blocks.push({ id: 'domain', title: L('Πεδίο ορισμού', 'Domain'), ok: true, lines: [...g.notes, `$D_f = ${partsTex(D)}$`], ...(fn.bounded ? {} : { tries: [{ q: L('Ποιο είναι το πεδίο ορισμού;', 'What is the domain?'), want: asParts(D) }] }) });
 
   s.add('symmetry', 'Συμμετρία', 'Symmetry', (w) => {
+    const asked = (id: number): Try[] => [{ q: w.pick('Είναι άρτια ή περιττή;', 'Is it even or odd?'), want: { kind: 'choice', id, options: [w.pick('Τίποτα από τα δύο', 'Neither'), w.pick('Άρτια', 'Even'), w.pick('Περιττή', 'Odd')] } }];
     const even = D.every((d) => D.some((o) => close(o.a.v, -d.b.v) && close(o.b.v, -d.a.v) && o.a.in === d.b.in && o.b.in === d.a.in));
-    if (!even) return { lines: [w.pick('Το πεδίο ορισμού δεν είναι συμμετρικό ως προς το 0: ούτε άρτια ούτε περιττή.', 'The domain is not symmetric about 0: neither even nor odd.')], out: 0 };
+    if (!even) return { lines: [w.pick('Το πεδίο ορισμού δεν είναι συμμετρικό ως προς το 0: ούτε άρτια ούτε περιττή.', 'The domain is not symmetric about 0: neither even nor odd.')], out: 0, tries: asked(0) };
     const m = putIn(f, neg(X()));
-    if (isZero(sub(m, f))) return { lines: [w.pick('$f(-x)=f(x)$: άρτια, με άξονα συμμετρίας τον $y\'y$.', '$f(-x)=f(x)$: even, symmetric about the $y$ axis.')], out: 1 };
-    if (isZero(add(m, f))) return { lines: [w.pick('$f(-x)=-f(x)$: περιττή, με κέντρο συμμετρίας την αρχή των αξόνων.', '$f(-x)=-f(x)$: odd, symmetric about the origin.')], out: -1 };
-    return { lines: [w.pick('Ούτε άρτια ούτε περιττή.', 'Neither even nor odd.')], out: 0 };
+    if (isZero(sub(m, f))) return { lines: [w.pick('$f(-x)=f(x)$: άρτια, με άξονα συμμετρίας τον $y\'y$.', '$f(-x)=f(x)$: even, symmetric about the $y$ axis.')], out: 1, tries: asked(1) };
+    if (isZero(add(m, f))) return { lines: [w.pick('$f(-x)=-f(x)$: περιττή, με κέντρο συμμετρίας την αρχή των αξόνων.', '$f(-x)=-f(x)$: odd, symmetric about the origin.')], out: -1, tries: asked(2) };
+    return { lines: [w.pick('Ούτε άρτια ούτε περιττή.', 'Neither even nor odd.')], out: 0, tries: asked(0) };
   });
 
   s.add('zeros', 'Σημεία τομής με τους άξονες και πρόσημο', 'Intercepts and sign', (w) => {
@@ -318,7 +328,7 @@ function study(ask: Ask, lang: Lang): Answer {
     }
     for (const c of r.cells) for (const x of samples(c.part)) if (c.sign * raw(x) < -1e-9) throw new Cannot('numbers');
     for (const z of r.zeros) dots.push({ x: z.v, y: 0, kind: 'zero', label: z.tex });
-    return { lines, out: r };
+    return { lines, out: r, tries: [{ q: w.pick('Για ποια x είναι $f(x)=0$;', 'For which x is $f(x)=0$?'), want: asPoints(r.zeros) }] };
   });
 
   // Worked out inside a section, so that when the time is over only that section goes.
@@ -355,12 +365,18 @@ function study(ask: Ask, lang: Lang): Answer {
       dots.push({ x: e.p.v, y: e.y.v, kind: e.max ? 'max' : 'min', label: `(${e.p.tex},\\ ${e.y.tex})` });
     }
     if (!extrema.length) lines.push(w.pick('Δεν έχει ακρότατα.', 'It has no extrema.'));
-    return { lines, out: { r, cells, extrema } };
+    const rises = cells.filter((c) => c.sign > 0).map((c) => c.part);
+    return { lines, out: { r, cells, extrema }, tries: [
+      { q: w.pick('Ποια είναι η $f\'(x)$;', 'What is $f\'(x)$?'), want: asCurve(d1, D1) },
+      { q: w.pick('Πού μηδενίζεται η $f\'$;', 'Where is $f\'$ zero?'), want: asPoints(r.zeros) },
+      { q: w.pick('Σε ποια διαστήματα είναι γνησίως αύξουσα;', 'On which intervals is it strictly increasing?'), want: asParts(rises, true) },
+    ] };
   });
 
   const ends = s.add('limits', 'Όρια στα άκρα του πεδίου ορισμού', 'Limits at the ends of the domain', (w) => {
     const ls = limitsAt(fn, w);
-    return { lines: ls.length ? ls.map((e) => `$\\lim_{${goes(e.edge, e.side)}} f(x) = ${limTex(e.l)}$`) : [w.pick('Το πεδίο ορισμού είναι κλειστό διάστημα.', 'The domain is a closed interval.')], out: ls };
+    return { lines: ls.length ? ls.map((e) => `$\\lim_{${goes(e.edge, e.side)}} f(x) = ${limTex(e.l)}$`) : [w.pick('Το πεδίο ορισμού είναι κλειστό διάστημα.', 'The domain is a closed interval.')], out: ls,
+      tries: ls.map((e) => ({ q: w.pick(`Πόσο είναι το $\\lim_{${goes(e.edge, e.side)}} f(x)$;`, `What is $\\lim_{${goes(e.edge, e.side)}} f(x)$?`), want: { kind: 'value' as const, v: limNum(e.l) } })) };
   });
 
   s.add('range', 'Σύνολο τιμών', 'Range', (w) => {
@@ -383,7 +399,7 @@ function study(ask: Ask, lang: Lang): Answer {
     const top = R[R.length - 1].b, low = R[0].a;
     if (top.in) lines.push(`${w.pick('Ολικό μέγιστο', 'Global maximum')}: $${top.pt!.tex}$`);
     if (low.in) lines.push(`${w.pick('Ολικό ελάχιστο', 'Global minimum')}: $${low.pt!.tex}$`);
-    return { lines, out: R };
+    return { lines, out: R, tries: [{ q: w.pick('Ποιο είναι το σύνολο τιμών;', 'What is the range?'), want: asParts(R) }] };
   });
 
   const bend = s.add('convexity', 'Κυρτότητα και σημεία καμπής', 'Convexity and inflection points', (w) => {
@@ -412,7 +428,10 @@ function study(ask: Ask, lang: Lang): Answer {
       dots.push({ x: p.v, y: y.v, kind: 'turn', label: `(${p.tex},\\ ${y.tex})` });
     });
     if (!turns.length) lines.push(w.pick('Δεν έχει σημεία καμπής.', 'It has no inflection points.'));
-    return { lines, out: { r, cells, turns } };
+    return { lines, out: { r, cells, turns }, tries: [
+      { q: w.pick('Ποια είναι η $f\'\'(x)$;', 'What is $f\'\'(x)$?'), want: asCurve(d2, D1) },
+      { q: w.pick('Για ποια x έχει σημείο καμπής;', 'At which x does it have an inflection point?'), want: asPoints(turns.map((t) => t.p)) },
+    ] };
   });
 
   s.add('asymptotes', 'Ασύμπτωτες', 'Asymptotes', (w) => {
@@ -436,7 +455,8 @@ function study(ask: Ask, lang: Lang): Answer {
       guides.push({ kind: 'line', m: valueOf(m.el, 0), b: isZero(b.el) ? 0 : valueOf(b.el, 0), what: 'asymptote' });
     }
     if (!guides.length && !lines.length) lines.push(w.pick('Δεν έχει ασύμπτωτες.', 'It has no asymptotes.'));
-    return { lines, out: null };
+    const all: Array<{ m: number; b: number } | { x: number }> = guides.flatMap((g): Array<{ m: number; b: number } | { x: number }> => (g.kind === 'x' ? [{ x: g.x }] : [{ m: g.m, b: g.b }]));
+    return { lines, out: null, tries: [{ q: w.pick('Γράψτε μία ασύμπτωτη, αν υπάρχει.', 'Write one asymptote, if there is any.'), want: { kind: 'line', lines: all } }] };
   });
 
   // The table of variation.
@@ -548,7 +568,7 @@ function signTable(ask: Ask, lang: Lang): Answer {
   const out: Block[] = s.blocks;
   if (fn.notes.length || D !== LINE) out.push({ id: 'domain', title: w.pick('Πού ορίζεται', 'Where it exists'), ok: true, lines: [...fn.notes, `$x \\in ${partsTex(D)}$`] });
   if (m && m[3].trim() !== '0') out.push({ id: 'move', title: w.pick('Όλα στο πρώτο μέλος', 'Everything on one side'), ok: true, lines: [`$${pretty(f)} ${op === '=' ? '=' : OP[op as '>']} 0$`] });
-  let result: string | undefined, table: Table | undefined;
+  let result: string | undefined, table: Table | undefined, ends: Try[] | undefined;
   const dots: Dot[] = [];
   if (!hasX(f)) {
     const v = isZero(f) ? 0 : valueOf(f, 0);
@@ -561,7 +581,7 @@ function signTable(ask: Ask, lang: Lang): Answer {
       for (const c of got.cells) for (const x of samples(c.part)) if (c.sign * raw(x) < -1e-9) throw new Cannot('numbers');
       const p = pretty(f);
       if (p !== tex(f)) inner.notes.unshift(`$${tex(f)} = ${p}$`);
-      return { lines: got.zeros.length ? [] : [inner.pick('Δεν μηδενίζεται πουθενά.', 'It is never zero.')], out: got };
+      return { lines: got.zeros.length ? [] : [inner.pick('Δεν μηδενίζεται πουθενά.', 'It is never zero.')], out: got, tries: [{ q: op === '=' ? inner.pick('Ποιες είναι οι λύσεις;', 'What are the solutions?') : inner.pick('Για ποια x μηδενίζεται το πρώτο μέλος;', 'For which x is the left side zero?'), want: asPoints(got.zeros) }] };
     });
     if (r) {
       for (const z of r.zeros) dots.push({ x: z.v, y: 0, kind: 'zero', label: z.tex });
@@ -589,9 +609,9 @@ function signTable(ask: Ask, lang: Lang): Answer {
           rows.push({ ...total, at: pts.map((p, i) => (p.pt && !inDomain(p.v, D) ? '||' : total.at[i])) });
           table = { points: pts.map((p) => (p.pt ? p.pt.tex : p.v > 0 ? '+\\infty' : '-\\infty')), rows };
         }
-        if (op) result = (() => { const S = where(f, D, op as '>', new Work(lang)); return S.length ? `x \\in ${partsTex(S)}` : w.pick('\\text{αδύνατη}', '\\text{no solution}'); })();
+        if (op) result = (() => { const S = where(f, D, op as '>', new Work(lang)); ends = [{ q: w.pick('Για ποια x αληθεύει;', 'For which x is it true?'), want: asParts(S) }]; return S.length ? `x \\in ${partsTex(S)}` : w.pick('\\text{αδύνατη}', '\\text{no solution}'); })();
       }
-      if (result) out.push({ id: 'result', title: w.pick('Απάντηση', 'Answer'), ok: true, lines: [`$${result}$`] });
+      if (result) out.push({ id: 'result', title: w.pick('Απάντηση', 'Answer'), ok: true, lines: [`$${result}$`], ...(ends ? { tries: ends } : {}) });
     }
   }
   return { ok: out.every((b) => b.ok), f: tex(f), blocks: out, table, dots, guides: [], curves: [src], window: frame([raw], dots, [], D), result };
@@ -604,7 +624,7 @@ function tangent(ask: Ask, lang: Lang): Answer {
   const fn = read(ask.f, 'f', w, ask.from, ask.to);
   const { f, D, raw } = fn;
   const d1 = diff(f), D1 = smooth(f, D, w);
-  s.blocks.push({ id: 'derivative', title: w.pick('Παράγωγος', 'Derivative'), ok: true, lines: [...(D === LINE ? [] : [`$D_f = ${partsTex(D)}$`]), `$f'(x) = ${pretty(d1)}$`] });
+  s.blocks.push({ id: 'derivative', title: w.pick('Παράγωγος', 'Derivative'), ok: true, lines: [...(D === LINE ? [] : [`$D_f = ${partsTex(D)}$`]), `$f'(x) = ${pretty(d1)}$`], tries: [{ q: w.pick('Ποια είναι η $f\'(x)$;', 'What is $f\'(x)$?'), want: asCurve(d1, D1) }] });
   let where_: Pt[] = [];
   if (ask.slope !== undefined) {
     const m = numberPt(ask.slope);
@@ -641,7 +661,7 @@ function tangent(ask: Ask, lang: Lang): Answer {
         results.push(eqn);
         lines.push(`$y - f(x_0) = f'(x_0)(x - x_0) \\Leftrightarrow ${eqn}$`);
       } else { const eqn = `y \\approx ${near(mv, i.lang === 'el', 3)}x ${y.v - mv * p.v < 0 ? '-' : '+'} ${near(Math.abs(y.v - mv * p.v), i.lang === 'el', 3)}`; results.push(eqn); lines.push(`$${eqn}$`); }
-      return { lines, out: null };
+      return { lines, out: null, tries: [{ q: i.pick('Ποια είναι η εξίσωση της εφαπτομένης;', 'What is the equation of the tangent?'), want: { kind: 'line', lines: [{ m: mv, b: y.v - mv * p.v }] } }] };
     });
   }
   return { ok: s.blocks.every((b) => b.ok), f: tex(f), blocks: s.blocks, dots, guides, curves: [ask.f], window: frame([raw], dots, [], D), result: results.join(',\\quad ') || undefined };
@@ -712,7 +732,7 @@ function area(ask: Ask, lang: Lang): Answer {
       if (Math.abs(v - approx) > 1e-3 * (1 + approx)) throw new Cannot('numbers');
       result = `E = ${tex(E)}`;
       lines.push(`$${result}${rough({ v, el: E, tex: tex(E) }, i, 3)}$ ${i.pick('τετραγωνικές μονάδες', 'square units')}`);
-      return { lines, out: null };
+      return { lines, out: null, tries: [{ q: i.pick('Πόσο είναι το εμβαδόν;', 'How much is the area?'), want: { kind: 'value', v } }] };
     });
   }
   const raws = two ? [one.raw, two.raw] : [one.raw];
@@ -737,18 +757,19 @@ function limitOf(ask: Ask, lang: Lang): Answer {
   s.add('limit', 'Όριο', 'Limit', (i) => {
     const one_ = (sgn: 1 | -1) => limit(f, far ? far * Infinity : p!.el!, sgn, i);
     const lines: string[] = [];
-    if (far) { const l = one_(far > 0 ? -1 : 1); result = `\\lim_{x \\to ${far > 0 ? '+' : '-'}\\infty} f(x) = ${limTex(l)}`; }
-    else if (side) { if (!exists(side)) throw new Cannot('not inside'); result = `\\lim_{x \\to ${p!.tex}^{${side > 0 ? '+' : '-'}}} f(x) = ${limTex(one_(side))}`; }
+    let got: Lim | undefined;
+    if (far) { const l = got = one_(far > 0 ? -1 : 1); result = `\\lim_{x \\to ${far > 0 ? '+' : '-'}\\infty} f(x) = ${limTex(l)}`; }
+    else if (side) { if (!exists(side)) throw new Cannot('not inside'); result = `\\lim_{x \\to ${p!.tex}^{${side > 0 ? '+' : '-'}}} f(x) = ${limTex(got = one_(side))}`; }
     else {
       const sides = ([1, -1] as const).filter(exists);
       if (!sides.length) throw new Cannot('not inside');
       const ls = sides.map((x) => one_(x));
       const agree = ls.length === 1 || (ls[0].k === 'inf' ? ls[1].k === 'inf' && ls[0].s === ls[1].s : ls[1].k === 'num' && isZero(sub(ls[0].el, ls[1].el)));
       if (!agree) { sides.forEach((x, k) => lines.push(`$\\lim_{x \\to ${p!.tex}^{${x > 0 ? '+' : '-'}}} f(x) = ${limTex(ls[k])}$`)); lines.push(i.pick('Τα πλευρικά όρια διαφέρουν: το όριο δεν υπάρχει.', 'The one-sided limits differ: the limit does not exist.')); return { lines, out: null }; }
-      result = `\\lim_{x \\to ${p!.tex}} f(x) = ${limTex(ls[0])}`;
+      result = `\\lim_{x \\to ${p!.tex}} f(x) = ${limTex(got = ls[0])}`;
     }
     lines.push(`$${result}$`);
-    return { lines, out: null };
+    return { lines, out: null, ...(got ? { tries: [{ q: i.pick('Πόσο είναι το όριο;', 'What is the limit?'), want: { kind: 'value' as const, v: limNum(got) } }] } : {}) };
   });
   const c = p ? p.v : 0;
   const win = frame([raw], [], [], [far ? { a: far > 0 ? { v: 0.1, pt: null, in: false } : { v: -20, pt: null, in: false }, b: far > 0 ? { v: 20, pt: null, in: false } : { v: -0.1, pt: null, in: false } } : { a: { v: c - 4, pt: null, in: false }, b: { v: c + 4, pt: null, in: false } }]);

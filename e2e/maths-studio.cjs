@@ -79,9 +79,9 @@ const check = (name, ok, detail = '') => {
     check('a limit', true, (await tex(p, '[data-reading]'))[0]);
 
     await pick(p, 'Πλήρης μελέτη');
-    await field(p, 'f(x) =').fill('a x + 1');
+    await field(p, 'f(x) =').fill('|x|');
     await p.locator('[data-solver-trouble]').waitFor();
-    check('a letter it does not know is said, not guessed', (await p.locator('[data-reading]').count()) === 0, await p.locator('[data-solver-trouble]').innerText());
+    check('a formula it cannot work with is said, not guessed', (await p.locator('[data-reading]').count()) === 0, await p.locator('[data-solver-trouble]').innerText());
     await field(p, 'f(x) =').fill('');
     await p.getByText('Γράψτε έναν τύπο').waitFor();
     check('an empty formula asks for one', true);

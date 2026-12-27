@@ -1,4 +1,5 @@
 import type { SyncedState, VoiceAction } from '../types';
+import { lettersIn, readLetters, withLetters } from './letters';
 import type { Ask } from './study';
 
 /**
@@ -8,7 +9,7 @@ import type { Ask } from './study';
 export const STUDY_TASKS = ['study', 'signs', 'tangent', 'area', 'limit'] as const;
 export type StudyTask = (typeof STUDY_TASKS)[number];
 
-export const STUDY_START = { mode: 'study' as string, f: 'x ln x', g: '', from: '', to: '', at: '1', how: 'at' as string, slope: '0', px: '0', py: '-1', step: false as boolean, open: 1 as number };
+export const STUDY_START = { mode: 'study' as string, f: 'x ln x', g: '', from: '', to: '', at: '1', how: 'at' as string, slope: '0', px: '0', py: '-1', step: false as boolean, open: 1 as number, /** The values of its letters, «κ=2;λ=-1». */ letters: '' as string, /** You first: a step is shown once it has been answered. */ mine: false as boolean, /** The step whose method is open. */ guide: '' as string, /** A point on the curve, with its tangent. */ trace: false as boolean, tx: 1 as number, zoom: 0 as number };
 export type StudySettings = typeof STUDY_START;
 
 export const isTask = (m: unknown): m is StudyTask => (STUDY_TASKS as readonly unknown[]).includes(m);
@@ -16,7 +17,16 @@ export const isTask = (m: unknown): m is StudyTask => (STUDY_TASKS as readonly u
 /** What is missing before the solver can start. */
 export type Missing = 'formula' | 'limit' | 'slope' | 'point' | 'contact';
 
-export function askOf(v: StudySettings): Ask | Missing {
+/** The letters of the formulas on the screen, each with the value its slider stands at. */
+export function lettersOf(v: Pick<StudySettings, 'mode' | 'f' | 'g' | 'letters'>): Record<string, number> {
+  const kept = readLetters(v.letters ?? ''), out: Record<string, number> = {};
+  for (const l of [...lettersIn(v.f, v.mode === 'signs'), ...(v.mode === 'area' ? lettersIn(v.g) : [])].slice(0, 3)) out[l] = kept[l] ?? 1;
+  return out;
+}
+
+export function askOf(settings: StudySettings): Ask | Missing {
+  const known = lettersOf(settings);
+  const v = Object.keys(known).length ? { ...settings, f: withLetters(settings.f, known, settings.mode === 'signs'), g: withLetters(settings.g, known) } : settings;
   if (!v.f.trim()) return 'formula';
   const ends = v.from.trim() && v.to.trim() ? { from: v.from, to: v.to } : {};
   switch (isTask(v.mode) ? v.mode : 'study') {

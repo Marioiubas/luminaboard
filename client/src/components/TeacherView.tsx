@@ -75,6 +75,7 @@ import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
 import { labIdOf, labWidget } from '@shared/lab/widget';
+import { latexToUnicode } from '@shared/latexUnicode';
 import { STUDY_START, studySettings } from '@shared/math/ask';
 import type { HomeworkWish } from './exam/ClassExamsModal';
 import { actOnLab, describeOpenLab, labHasSetting, labOnSlide, labReady, labWidgetId, setOnLab, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
@@ -1840,6 +1841,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }
     elements.forEach((element) => send({ type: 'board:element_add', pageId: currentPage.id, element }));
     return 'board';
+  };
+
+  /** A step of an experiment, written beside it; the cards on the page count as taken space. */
+  const writeFromLab = (title: string, lines: string[]) => {
+    if (!currentPage) return;
+    const response: CopilotResponse = {
+      id: `lab-${Date.now()}`, mode: 'explain', title, followUps: [], providerUsed: 'lab', createdAt: Date.now(),
+      blocks: lines.map((l) => { const m = /^\$([^$]+)\$$/.exec(l.trim()); return m ? { type: 'math', content: m[1] } : { type: 'text', content: l.replace(/\*\*/g, '').replace(/\$([^$]+)\$/g, (_m, x: string) => latexToUnicode(x)) }; }),
+    };
+    // Two steps written one after the other: the first may not be back from the server yet.
+    const fresh = justAddedRef.current.filter((j) => j.pageId === currentPage.id && Date.now() - j.at < 5000 && !currentPage.elements.some((el) => el.id === j.el.id)).map((j) => j.el);
+    const { elements, fits } = composeResponseOnBoard(response, [...currentPage.elements, ...fresh, ...cardsOnSlide(roomState?.pinnedWidgets, currentPage.id)], { color: activeColor, preferred: { x: 64, y: 72 } });
+    if (!fits) return addCopilotAsSlide(response);
+    for (const element of elements) {
+      justAddedRef.current.push({ at: Date.now(), pageId: currentPage.id, el: element });
+      send({ type: 'board:element_add', pageId: currentPage.id, element });
+    }
   };
 
   const addCopilotAsSlide = (response: CopilotResponse) => {
@@ -4135,6 +4153,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onUnpinWidget={(widgetId) => send({ type: 'widget:unpin', widgetId })}
               onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
               exerciseTallies={exerciseTallies}
+              onWriteFromLab={writeFromLab}
               onSyncStateChange={(artifactId, state) =>
                 send({ type: 'ai:sync_state', artifactId, state })
               }

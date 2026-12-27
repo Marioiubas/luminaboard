@@ -453,7 +453,7 @@ const BenchBody: React.FC<BenchProps & { working?: boolean }> = ({ id, title, Sc
       )}
       <Bench.Provider value={context}>
         <Suspense fallback={loading}>
-          <Screen key={epoch} state={following ? incoming.own : start.current} onState={fromScreen} following={following} />
+          <Screen key={epoch} state={following ? incoming.own : start.current} onState={fromScreen} following={following} klass={klass} />
         </Suspense>
       </Bench.Provider>
       {table.rows.length > 0 && <Measurements table={table} title={title} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
