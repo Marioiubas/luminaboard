@@ -41,6 +41,8 @@ function composed({ q, lines, put }: Page): void {
   const h = f ?? g, name = f ? 'f' : 'g';
   if (!h) return;
   for (const l of lines.slice(1)) for (const m of l.t.matchAll(new RegExp(String.raw`(?<!\p{L})${name}\s*(?:⁻¹|\^\s*[({]?\s*-\s*1\s*[)}]?)\s*\(\s*([xy])\s*\)\s*=\s*([^;⇔<>]+)`, 'gu'))) {
+    // «Λύστε την f⁻¹(x) = x»: an equation, and not what f⁻¹ is.
+    if (q.replace(/\s/g, '').includes(m[0].replace(/\s|[.,]$/g, '')) || new RegExp(`^\\s*${m[1]}\\s*$`).test(m[2]) && /⇔/.test(l.t)) continue;
     for (const z of m[2].split(/,\s|\s(?:με|για|και|όπου|οπου)\s/u)[0].split('=')) {
       const n = parse(z.trim().replace(/[.,]$/, '').replace(new RegExp(String.raw`(?<!\p{L})${name}\s*\(\s*${m[1]}\s*\)`, 'gu'), `(${text(h, q, name).replace(/(?<!\p{L})x(?!\p{L})/gu, m[1])})`));
       if (one(n, m[1]) && never((x) => at(n, { [m[1]]: at(h, { x }) }), (x) => x)) put(l.i, /1\s*\//.test(z) && always((x) => at(n, { [m[1]]: x }), (x) => 1 / at(h, { x }), SPREAD, 2) ? ['Η αντίστροφη συνάρτηση $f^{-1}$ δεν είναι το $\\frac{1}{f(x)}$: λύστε την $y=f(x)$ ως προς x.', 'The inverse function $f^{-1}$ is not $\\frac{1}{f(x)}$: solve $y=f(x)$ for x.'] : ['Αυτή δεν είναι η αντίστροφη: πρέπει $f^{-1}(f(x))=x$. Δοκιμάστε έναν αριθμό.', 'This is not the inverse: $f^{-1}(f(x))=x$ must hold. Try a number.']);

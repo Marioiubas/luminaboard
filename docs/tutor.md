@@ -131,6 +131,17 @@ Two sets of 150 solutions (100 right, 50 wrong; half of them physics, the rest c
 
 So on mixed work it has not seen it finds about two mistakes in three on their line, and still calls about one right solution in twenty wrong. It is weaker in physics and chemistry than in maths. The faults the sets showed were fixed afterwards; what it does on them now (`tests/fixtures/science-rules.json`) is no measurement.
 
+A right solution must also stay unmarked however it is typed. `meant.ts` runs before everything else: it takes away «1) 2) 3)», dashes and full stops, and reads a line the student takes back («2x = 16 … όχι, λάθος», «Λάθος, ξέχασα …, το σωστό είναι …») as taken back, while what replaces it is checked as usual. The answer shows the lines as they were typed. `calm.ts` drops a caution that has nothing to stand on: a check of plain numbers, one case of a family, what the exercise itself says. `again.ts` no longer asks a line to follow from a restriction or a remark that stands at the top because the exercise was not typed; a remark on the way («μεταφέρω το 3») changes nothing. On 2,726 older right solutions without their exercise, 118 are still marked (before: 143).
+
+This was measured on three more sets nobody had read (390 right solutions, 50 wrong):
+
+| Set | Right solutions called wrong, before | After |
+|---|---|---|
+| Eighth and ninth (240 right), used to find the faults | 13 | not a measurement: they were fixed with it |
+| Tenth (150 right), sealed until the fixes were finished | 10 | 7 |
+
+On the tenth set 41 of 50 mistakes were caught on their line both before and after. So about one right solution in twenty-one is still called wrong on work it has not seen (before: one in fifteen on this set, one in seventeen over the three). The set is small, and the difference could partly be chance. The faults of the tenth set were fixed afterwards as well (`tests/fixtures/calm.json`).
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

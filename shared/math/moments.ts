@@ -31,9 +31,11 @@ const MOST = /(?<!\p{L})(?:μέγιστ|μεγαλύτερ|maxim|greatest|larges
 const TOTAL = /(?<!\p{L})(?:ολικ|συνολικ|total)\p{L}*\s+(?:\p{L}+\s+){0,2}(?:διάστημα|διαστήμα|απόσταση|απόστασ|distance|διαδρομή)|(?<!\p{L})(?:διανύ|διένυσ|διήνυσ)|το\s+διάστημα/iu;
 
 const folds = (n: Node): boolean => (n.k === 'fn' ? n.name === 'abs' || folds(n.a) : n.k === 'bin' ? folds(n.a) || folds(n.b) : n.k === 'neg' && folds(n.a));
+/** «f⁻¹(x) = x ⇔ x = f(x)»: the inverse of f is not 1/f. What is said with it is left out. */
+const inverseless = (t: string) => (/(?<!\p{L})[fghφ]\s*(?:⁻¹|\^\s*\{?\(?\s*[-−]\s*1\s*\)?\}?)\s*\(/u.test(t) ? t.split(/(?=⇔|⇒|=>|\\Leftrightarrow|\\Rightarrow)/).filter((p) => !/(?<!\p{L})[fghφ]\s*(?:⁻¹|\^\s*\{?\(?\s*[-−]\s*1\s*\)?\}?)\s*\(/u.test(p)).join('') || 'σημείωση' : t);
 export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
   const typed = text.split('\n').slice(0, 40);
-  const rows = typed.map((t) => clean(t.slice(0, 400)).replace(/≈|≃|\\(?:approx|simeq|cong)(?![A-Za-z])/g, '≅').replace(/\\,|\\;/g, ' ').replace(/\\pi(?![a-z])/g, 'π').replace(/\\cup/g, '∪')
+  const rows = typed.map((t) => clean(inverseless(t.slice(0, 400))).replace(/≈|≃|\\(?:approx|simeq|cong)(?![A-Za-z])/g, '≅').replace(/\\,|\\;/g, ' ').replace(/\\pi(?![a-z])/g, 'π').replace(/\\cup/g, '∪')
     .replace(/(?<!\p{L})[sSdD]_\s*\{?\s*(?:\\text\s*\{)?\s*(?:ολ|tot|συν)\p{L}*\s*\}{0,2}/gu, 'Σ').replace(/\\text\s*\{([^{}]*)\}/g, ' $1 ').replace(/\\(?:quad|qquad)/g, ' ')
     // t = (2 ± 4)/2: the two of them.
     .replace(/((?<!\p{L})\p{L}\d?\s*=\s*)([^=⇔⇒,;±\p{L}]*)±([^=⇔⇒,;±\p{L}]*)(?=$|[,;⇔⇒]|\s\p{L})/gu, '$1$2+$3 ή $1$2-$3')

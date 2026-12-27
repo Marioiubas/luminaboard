@@ -69,7 +69,7 @@ export function lawful(raw: string[]): { bad: Map<number, Say>; good: Set<number
   // Heights h and 9h: the law for the second body has another number in it.
   const several = /(?<![\d.,\p{L}])\d+\s?[hHRrdxmMqQFLl](?![\p{L}\d])/u.test(raw[0]) || /λογο|ποσες\s+φορες/.test(q);
   // A negative acceleration goes with the plus.
-  const minus = raw.some((t) => /(?<!\p{L})[αa]\s*=\s*[-−]\s*\d/u.test(t));
+  const minus = raw.some((t) => /(?<!\p{L})[αa]\s*=\s*(?:[^=,;]*=\s*)*[-−]\s*\d/u.test(t));
   const judge = (c: Chain, i: number): boolean => {
     const name = c.name.replace(/\^2$/, ''), power = c.name.endsWith('^2') ? 2 : 1;
     let proven = false, want = NaN, all = true;
@@ -95,7 +95,7 @@ export function lawful(raw: string[]): { bad: Map<number, Say>; good: Set<number
         const trig = t.list.some((z) => 'f' in z && /sin|cos|tan/.test(z.f)), own = /sin|cos/.test(l.by), scaled = /\(\s*\d[\d./]*\s*\*?\s*\p{L}\d?\s*\)|\(\s*\p{L}\d?\s*\/\s*\d+\s*\)/u.test(s);
         const ratio = POINTS.slice(0, 5).map((_, r) => { const p = Object.fromEntries(letters[j].map((z, y) => [z, POINTS[(y * 3 + r) % 7] + r / 9])); return value(t.list, p, true) / value(right[j], p, true) ** power; });
         const number = ratio.every((z) => Math.abs(z - ratio[0]) < 1e-9 * Math.abs(ratio[0]));
-        if (number && several && /(?:[2-9]|')$/.test(name)) continue;
+        if (number && several && (/(?:[2-9]|')$/.test(name) || /\d$/.test(name) && raw.some((z) => /(?<!\p{L})[hH]\s*\/\s*\d/u.test(z)))) continue;
         if (!l.quiet && !(trig && !own) && !scaled && ratio.every(Number.isFinite) && (!number || /\/2|\/\(2|2π|√\(2|14/.test(l.by))) tried ??= l;
       }
       if (fits !== null) { proven = true; if (crowd && letters[fits].some((z) => /^m/.test(z))) all = false; continue; }

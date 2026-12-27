@@ -136,7 +136,9 @@ function findWhere(any: Claim[], letter: string, snap: number[]): Where | null {
       if (!wavy) got.zeros = got.zeros.filter((z) => !gone(z));
       // Where a curve only touches, the crossing is found to six digits: 2κπ is written exactly.
       else got.zeros = got.zeros.map((z) => { const q = Math.round(z / (Math.PI / 60)) * (Math.PI / 60); return Math.abs(q - z) < 1e-5 && Math.abs(f(q)) < 1e-11 ? q : z; });
-      const holes = [...below(l), ...below(r)].flatMap((n) => curveOf(n)).flatMap((g) => scan((x) => { const v = g(x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros);
+      const holes = [...below(l), ...below(r)].flatMap((n) => curveOf(n)).flatMap((g) => scan((x) => { const v = g(x); return Math.abs(v) <= 1e-13 ? 0 : v; }, wavy).zeros
+        // eˣ is very small far to the left, and is never zero.
+        .filter((h) => Math.abs(h) < 20 || Math.max(Math.abs(g(h - 1)), Math.abs(g(h + 1))) > 1e-10));
       got.zeros = got.zeros.filter((z) => !holes.some((h) => near(h, z)));
       return { rel, f, ...got, ends: [...got.ends, ...holes], holes, always: null, gone: wavy ? undefined : gone };
     });
