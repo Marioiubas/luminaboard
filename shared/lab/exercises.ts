@@ -4,8 +4,9 @@ import { parse, namesIn, type Node } from '../sim/expr';
 import { buildSim, type SimModel } from '../sim/model';
 import { say, type SimSpec } from '../sim/spec';
 import type { SyncedState } from '../types';
-import { BANK } from './exerciseBank';
+import { BANK, wordOf } from './exerciseBank';
 import { seeded } from './models2';
+import { isWhole, rangeOf, type Range } from './ranges';
 
 /**
  * Exercises made from the laboratory's experiments. The numbers are new each time, and the answer
@@ -69,6 +70,9 @@ export class Say {
 
 export interface Slip { v: number; say: string }
 
+/** A number the experiment keeps inside a text of its own. */
+export interface Inside { range: Range; get: (v: V) => number; set: (v: V, x: number) => V }
+
 interface Base {
   id: string;
   lab: string;
@@ -81,6 +85,11 @@ interface Base {
   /** How far off still counts: a share of the value (0.02 when nothing is said), or `abs` as a plain number. */
   tol?: number;
   abs?: number;
+  /** After the teacher changed a number: the settings that hang on it, put right. A sentence when the exercise has no meaning any more. */
+  fit?: (v: V, s: Say) => V | string;
+  inside?: Record<string, Inside>;
+  /** The sliders, for a simulation somebody described. */
+  ranges?: Record<string, Range>;
 }
 export interface Find extends Base {
   value: (v: V) => number;
@@ -175,6 +184,7 @@ function simTemplates(raw: SimSpec): Find[] {
     const number = (v: Float64Array, x: string) => v[model.slot.get(x)!] / model.unit.get(x)!.factor;
     return {
       id: `sim-${id}`, lab: 'studio', unit: o.unit ?? '',
+      ranges: Object.fromEntries(spec.params.map((p) => [`p_${p.id}`, [p.min, p.max, p.step ?? (p.max - p.min) / 20] as const])),
       make: (r) => Object.fromEntries(spec.params.map((p) => {
         const by = p.step ?? (p.max - p.min) / 20;
         return [`p_${p.id}`, need.has(p.id) ? r.step(p.min, p.max, by) : p.value];
@@ -222,10 +232,121 @@ export function templatesOf(lab: string, state?: SyncedState): Template[] {
   return lab === 'studio' ? ofStudio(state) : BANK.filter((t) => t.lab === lab);
 }
 
-const templateOf = (key: string, lab: string, state?: SyncedState): [Template, number] | null => {
-  const m = /^([a-z0-9-]{1,40}|sim-[^:]{1,20}):(\d{1,6})$/iu.exec(key);
+/** The teacher's own values, as they stand in a key. */
+export type Own = Record<string, string>;
+export interface Found { t: Template; seed: number; own: Own }
+
+/** `motion-stop:12`, or with values of the teacher's own `motion-stop:12~v0=17,a=-4`. */
+export function findTemplate(key: string, lab: string, state?: SyncedState): Found | null {
+  const m = key.length <= MOST_KEY ? /^([a-z0-9-]{1,40}|sim-[^:]{1,20}):(\d{1,6})(?:~(.+))?$/iu.exec(key) : null;
   const t = m && templatesOf(lab, state).find((x) => x.id === m[1]);
-  return t ? [t, Number(m[2])] : null;
+  if (!m || !t) return null;
+  const own = Object.create(null) as Own;
+  for (const part of m[3]?.split(',') ?? []) {
+    const at = part.indexOf('=');
+    if (at < 1) return null;
+    try {
+      own[part.slice(0, at)] = decodeURIComponent(part.slice(at + 1));
+    } catch {
+      return null;
+    }
+  }
+  return { t, seed: Number(m[2]), own };
+}
+export const MOST_KEY = 700;
+export const writeKey = (id: string, seed: number, own: Own): string => {
+  const list = Object.entries(own).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join(',');
+  return `${id}:${seed}${list ? `~${list}` : ''}`;
+};
+
+/* ---------- The teacher's own values ---------- */
+
+const samples = new WeakMap<Template, V[]>();
+/** Many settings of an exercise, to tell which values belong to it. */
+export function sampled(t: Template): V[] {
+  let all = samples.get(t);
+  if (!all) samples.set(t, (all = Array.from({ length: 120 }, (_, i) => settings(t, 1 + i * 811, 'el'))));
+  return all;
+}
+/** How far a number of an exercise may go: as far as the experiment's slider, on the side of zero its text speaks of. */
+export function limitsOf(t: Template, k: string): Range | undefined {
+  const inside = t.inside?.[k], range = inside?.range ?? t.ranges?.[k] ?? rangeOf(t.lab, k);
+  if (!range) return undefined;
+  if (t.ranges) return range;
+  const seen = sampled(t).map((v) => (inside ? inside.get(v) : Number(v[k])));
+  const low = Math.min(...seen), high = Math.max(...seen), [min, max, step] = range;
+  return [low > 0 ? Math.max(min, Math.min(step, low)) : low === 0 ? Math.max(min, 0) : min, high < 0 ? Math.min(max, Math.max(-step, high)) : high === 0 ? Math.min(max, 0) : max, step];
+}
+const within = (x: number, [min, max]: Range) => Number.isFinite(x) && x >= min - 1e-9 && x <= max + 1e-9;
+
+/** Whether the slider can be put where the goal is reached. */
+function reachable(t: Goal, v: V): boolean {
+  const free = Object.keys(t.free(v)).filter((k) => typeof v[k] === 'number');
+  const ranges = free.map((k) => rangeOf(t.lab, k));
+  const near = free.map((k, i) => (ranges[i] ? Number((ranges[i]![0] + Math.round((Number(v[k]) - ranges[i]![0]) / ranges[i]![2]) * ranges[i]![2]).toFixed(6)) : Number(v[k])));
+  if (!near.every((x, i) => !ranges[i] || within(x, ranges[i]!))) return false;
+  return reached(t, { ...v, ...Object.fromEntries(free.map((k, i) => [k, near[i]])) }, v);
+}
+const reached = (t: Goal, now: V, v: V): boolean => {
+  const want = t.tests(v), got = t.tests(now);
+  return got.every((x, i) => Number.isFinite(x) && near(x, want[i], t));
+};
+
+/** Where a goal starts: never already there. */
+function startOf(t: Goal, v: V): V {
+  const free = t.free(v);
+  if (!reached(t, { ...v, ...free }, v)) return free;
+  for (const [k, x] of Object.entries(free)) {
+    const r = typeof x === 'number' ? (t.ranges?.[k] ?? rangeOf(t.lab, k)) : undefined;
+    for (const y of r ? [r[0], r[1]] : []) if (!reached(t, { ...v, ...free, [k]: y }, v)) return { ...free, [k]: y };
+  }
+  return free;
+}
+
+/**
+ * The settings with the teacher's own values in them, or what is wrong with these values. `loose`
+ * leaves out whether the exercise can be solved: enough to see how its text would be written.
+ */
+export function withOwn(t: Template, seed: number, own: Own, lang: Lang, loose = false): V | string {
+  const s = new Say(lang), base = settings(t, seed, lang);
+  if (!Object.keys(own).length) return base;
+  const odd = s.t('Αυτή η τιμή δεν ταιριάζει στην άσκηση.', 'That value does not fit this exercise.');
+  let v: V = { ...base };
+  for (const [k, raw] of Object.entries(own)) {
+    const inside = t.inside?.[k], was = inside ? 0 : base[k];
+    if (typeof was === 'number') {
+      const x = raw.trim() ? Number(raw) : NaN, lim = limitsOf(t, k);
+      if (!lim || !Number.isFinite(x)) return odd;
+      if (!within(x, lim)) return s.t(`Το πείραμα δέχεται εδώ από ${s.n(lim[0])} ως ${s.n(lim[1])}.`, `The experiment takes from ${s.n(lim[0])} to ${s.n(lim[1])} here.`);
+      if (isWhole(t.lab, k) && !Number.isInteger(x)) return s.t('Εδώ χρειάζεται ακέραιος αριθμός.', 'This has to be a whole number.');
+      v = inside ? inside.set(v, x) : { ...v, [k]: x };
+    } else if (typeof was === 'boolean') {
+      if (raw !== '1' && raw !== '0') return odd;
+      v = { ...v, [k]: raw === '1' };
+    } else if (typeof was === 'string') {
+      const word = wordOf(t.lab, k);
+      if (word ? word.read(raw) !== raw : !sampled(t).some((q) => q[k] === raw)) return word ? `${s.t('Γράψτε', 'Write')} ${word.hint[s.el ? 0 : 1]}.` : odd;
+      v = { ...v, [k]: raw };
+    } else return odd;
+  }
+  const done = t.fit ? t.fit(v, s) : v;
+  if (typeof done === 'string' || loose) return done;
+  // What hangs on the new values has to stay inside the experiment too.
+  for (const [k, x] of Object.entries(done)) {
+    const r = typeof x === 'number' && x !== base[k] ? (t.ranges?.[k] ?? rangeOf(t.lab, k)) : undefined;
+    if (r && !within(x as number, r)) return s.t('Με αυτούς τους αριθμούς η άσκηση βγαίνει έξω από τα όρια του πειράματος.', 'With these numbers the exercise goes beyond what the experiment can show.');
+  }
+  if (!isGoal(t)) {
+    const y = t.value(done);
+    return Number.isFinite(y) && Math.abs(y) > 1e-9 ? done : s.t('Με αυτούς τους αριθμούς η άσκηση δεν έχει απάντηση, ή η απάντηση είναι μηδέν.', 'With these numbers the exercise has no answer, or the answer is zero.');
+  }
+  if (!t.tests(done).every(Number.isFinite)) return s.t('Με αυτούς τους αριθμούς ο στόχος δεν επιτυγχάνεται.', 'With these numbers the goal cannot be reached.');
+  if (reached(t, { ...done, ...startOf(t, done) }, done)) return s.t('Με αυτούς τους αριθμούς ο στόχος έχει ήδη επιτευχθεί στην αρχή.', 'With these numbers the goal is already reached at the start.');
+  return reachable(t, done) ? done : s.t('Με αυτούς τους αριθμούς ο στόχος πέφτει σε τιμή που ο ρυθμιστής του πειράματος δεν μπορεί να πάρει.', 'With these numbers the goal falls on a value the experiment’s slider cannot take.');
+}
+const ownOf = (f: Found, lang: Lang): V | null => {
+  const v = withOwn(f.t, f.seed, f.own, lang);
+  return typeof v === 'string' ? null : v;
 };
 
 /** The settings of an exercise; numbers that make no sense together are thrown again. */
@@ -242,13 +363,12 @@ function settings(t: Template, seed: number, lang: Lang): V {
 
 /** The exercise a key stands for. Null when the key is not of this experiment. */
 export function exercise(key: string, lab: string, lang: Lang, state?: SyncedState): Exercise | null {
-  const found = templateOf(key, lab, state);
-  if (!found) return null;
-  const [t, seed] = found;
-  const s = new Say(lang), v = settings(t, seed, lang);
+  const found = findTemplate(key, lab, state), v = found && ownOf(found, lang);
+  if (!found || !v) return null;
+  const { t } = found, s = new Say(lang);
   const extra: V = typeof state?.spec === 'string' && lab === 'studio' ? { spec: state.spec, ai: state.ai === true } : {};
   const given = { ...extra, ...v }, solved = t.end ? { ...given, t: t.end(v) } : given;
-  if (isGoal(t)) return { key, kind: 'goal', v: { ...given, ...t.free(v) }, solved, text: t.ask(v, s), unit: '', answer: '', how: t.how(v, s, t.tests(v)[0]) };
+  if (isGoal(t)) return { key, kind: 'goal', v: { ...given, ...startOf(t, v) }, solved, text: t.ask(v, s), unit: '', answer: '', how: t.how(v, s, t.tests(v)[0]) };
   const value = t.value(v), round = t.places === undefined ? value : Number(value.toFixed(t.places));
   return { key, kind: 'find', v: { ...given, ...t.cover?.(v) }, solved, text: t.ask(v, s), unit: t.unit ?? '', answer: `${t.tol === 0 && Number.isInteger(value) ? String(value).replace('-', '−') : s.n(round)}${UNIT(t.unit)}`, how: t.how(v, s, value) };
 }
@@ -261,7 +381,7 @@ export function nextKey(lab: string, spin: number, after = '', state?: SyncedSta
   return `${list[at < 0 ? 0 : (at + 1) % list.length].id}:${1 + (Math.abs(Math.floor(spin)) % 99999)}`;
 }
 /** The same exercise with other numbers. */
-export const otherNumbers = (key: string, spin: number): string => `${key.replace(/:\d+$/, '')}:${1 + (Math.abs(Math.floor(spin)) % 99999)}`;
+export const otherNumbers = (key: string, spin: number): string => `${key.replace(/:\d+(~.*)?$/, '')}:${1 + (Math.abs(Math.floor(spin)) % 99999)}`;
 
 /* ---------- Marking ---------- */
 
@@ -277,10 +397,9 @@ export type Verdict =
 
 /** Marks a typed answer: any way of writing the number, in any unit of the same kind. */
 export function markAnswer(key: string, lab: string, lang: Lang, text: string, state?: SyncedState): Verdict {
-  const found = templateOf(key, lab, state);
-  if (!found || isGoal(found[0])) return { is: 'unread' };
-  const [t, seed] = found as [Find, number];
-  const v = settings(t, seed, lang), want = t.value(v), unit = t.unit ?? '', s = new Say(lang);
+  const found = findTemplate(key, lab, state), v = found && ownOf(found, lang);
+  if (!found || !v || isGoal(found.t)) return { is: 'unread' };
+  const t = found.t, want = t.value(v), unit = t.unit ?? '', s = new Say(lang);
   const typed = text.trim().slice(0, 80);
   if (!typed) return { is: 'unread' };
   const units = unitsAsked({ ask: '', unit });
@@ -306,12 +425,11 @@ export function markAnswer(key: string, lab: string, lang: Lang, text: string, s
 
 /** Marks a goal from the experiment's settings as they are now. */
 export function markGoal(key: string, lab: string, lang: Lang, live: SyncedState): Verdict {
-  const found = templateOf(key, lab, live);
-  if (!found || !isGoal(found[0])) return { is: 'unread' };
-  const t = found[0], v = settings(t, found[1], lang);
+  const found = findTemplate(key, lab, live), v = found && ownOf(found, lang);
+  if (!found || !v || !isGoal(found.t)) return { is: 'unread' };
+  const { t } = found;
   if (t.keep.some((k) => (typeof v[k] === 'number' ? Math.abs(Number(live[k]) - (v[k] as number)) > 1e-6 : live[k] !== v[k]))) return { is: 'moved' };
   // A setting that did not come is where the exercise put it, never where the solution has it.
-  const now = { ...v, ...t.free(v), ...live } as V;
-  const want = t.tests(v), got = t.tests(now);
-  return { is: got.every((x, i) => Number.isFinite(x) && near(x, want[i], t)) ? 'right' : 'wrong' };
+  const now = { ...v, ...startOf(t, v), ...live } as V;
+  return { is: reached(t, now, v) ? 'right' : 'wrong' };
 }

@@ -1,6 +1,8 @@
-import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, CircleHelp, Crosshair, Loader2, PenLine, Send, ZoomIn, ZoomOut } from 'lucide-react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, ChevronRight, CircleHelp, Crosshair, List, Loader2, PenLine, Send, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { latexToUnicode } from '@shared/latexUnicode';
+import { STUDY_EXERCISES, startStudy, studySolution, studyText, type Grade } from '@shared/lab/studyBank';
+import { asTyped } from '@shared/math/asTyped';
 import { STUDY_START, askOf, isTask, lettersOf, type Missing, type StudySettings, type StudyTask } from '@shared/math/ask';
 import { writeLetters } from '@shared/math/letters';
 import { methodOf } from '@shared/math/method';
@@ -9,13 +11,18 @@ import { graphOf, solveMaths, type Answer, type Block, type Table } from '@share
 import { getLang, t as tr } from '../../i18n';
 import { latexToHtml, richTextToHtml } from '../../utils/latex';
 import { request } from '../exam/examApi';
+import PasteExercise from './PasteExercise';
 import { Bench, C, Check, Choice, LabButton, LabFrame, Plot, Read, Slider, Stage, TextField, num, plotPad, useLab, type LabProps, type PlotDot, type PlotLine } from './kit';
 
+const LabChapters = lazy(() => import('../books/LabChapters'));
 const W = 640, H = 400;
 const lang = getLang() === 'el' ? 'el' : 'en';
 const size = (n: number) => ({ fontSize: `calc(${n}px * var(--lab-text, 1))` });
 /** The names Greek books use. */
 const greek = (s: string) => (lang === 'el' ? s.replace(/\\(sin|cos|tan)(?![a-z])/g, (_m, f: string) => `\\operatorname{${{ sin: 'ημ', cos: 'συν', tan: 'εφ' }[f]}}`) : s);
+
+/** Text on the board has no small f to put under a C. */
+const plainNames = (s: string) => s.replace(/C_\{?([fg])\}?/g, 'C$1');
 
 /** A formula. What stands between the tags is the same in plain letters, for Lumina and the measurements. */
 const Tex: React.FC<{ tex: string; children?: string }> = ({ tex }) => <span dangerouslySetInnerHTML={{ __html: latexToHtml(greek(tex)) }} />;
@@ -159,7 +166,7 @@ const Step: React.FC<{ b: Block; i: number; hidden: boolean; asked: boolean; onD
           {!b.ok && <CircleHelp className="h-3.5 w-3.5 text-amber-700" aria-hidden />}
         </h4>
         {methodOf(b.id) && <button type="button" aria-expanded={guide} onClick={onGuide} className={small}><BookOpen className="h-3.5 w-3.5" />{tr('Method')}</button>}
-        {write && !asked && !hidden && <button type="button" disabled={wrote} onClick={() => { write(`${i + 1}. ${b.title}`, b.lines.map(greek)); setWrote(true); }} className={`${small} disabled:text-slate-600`}><PenLine className="h-3.5 w-3.5" />{wrote ? tr('On the board') : tr('Write on the board')}</button>}
+        {write && !asked && !hidden && <button type="button" disabled={wrote} onClick={() => { write(`${i + 1}. ${b.title}`, b.lines.map(greek).map(plainNames)); setWrote(true); }} className={`${small} disabled:text-slate-600`}><PenLine className="h-3.5 w-3.5" />{wrote ? tr('On the board') : tr('Write on the board')}</button>}
       </div>
       <div className="mt-0.5 leading-relaxed text-slate-700">
         {asked ? (
@@ -180,6 +187,27 @@ const KEYS = (lang === 'el'
 const NAMES: Record<string, () => string> = { 'x²': () => tr('squared'), '√': () => tr('square root'), 'α/β': () => tr('fraction'), 'a/b': () => tr('fraction'), 'eˣ': () => tr('e to a power') };
 const keys = () => KEYS.map(([show, put]) => ({ show, put, name: NAMES[show]?.() ?? show }));
 
+/** The exercises of the studio, by class. Their words follow the settings, so any of them can be changed afterwards. */
+const Exercises: React.FC<{ onPick: (v: StudySettings) => void; books: boolean }> = ({ onPick, books }) => {
+  const [grade, setGrade] = useState<Grade>('C');
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2" data-study-exercises>
+      <Choice<Grade> label={tr('Class')} value={grade} onChange={setGrade} options={[{ id: 'A', label: lang === 'el' ? 'Α΄ Λυκείου' : 'Year 1 (Α΄)' }, { id: 'B', label: lang === 'el' ? 'Β΄ Λυκείου' : 'Year 2 (Β΄)' }, { id: 'C', label: lang === 'el' ? 'Γ΄ Λυκείου' : 'Year 3 (Γ΄)' }]} />
+      <ol className="max-h-64 divide-y divide-slate-200 overflow-y-auto">
+        {STUDY_EXERCISES.filter((e) => e.grade === grade).map((e) => (
+          <li key={e.id}>
+            <button type="button" data-study={e.id} onClick={() => onPick(startStudy(e))} className="block w-full px-2 py-1.5 text-left leading-relaxed text-slate-800 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500" style={size(13)}>
+              {studyText(startStudy(e), lang).map((l) => <Line key={l} text={l} />)}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <PasteExercise lab="maths-studio" onUse={(p) => 'settings' in p && onPick(p.settings)} />
+      {books && <Suspense fallback={null}><LabChapters lab="maths-studio" inside /></Suspense>}
+    </div>
+  );
+};
+
 const NEEDS: Record<Missing, () => string> = {
   formula: () => tr('Write a formula to begin.'),
   limit: () => tr('Where does x go?'),
@@ -197,11 +225,15 @@ export const SolverLab: React.FC<LabProps> = (props) => {
   useEffect(() => onUse?.('readings'), [onUse]);
   const mode: StudyTask = isTask(v.mode) ? v.mode : 'study';
   const letters = lettersOf(v);
-  const key = useDeferredValue(JSON.stringify({ ...v, step: false, open: 1, mine: false, guide: '', trace: false, tx: 1, zoom: 0 }));
+  const key = useDeferredValue(JSON.stringify({ ...v, step: false, open: 1, mine: false, task: false, guide: '', trace: false, tx: 1, zoom: 0 }));
   const { answer, missing } = useMemo(() => {
     const ask = askOf(JSON.parse(key) as StudySettings);
     return typeof ask === 'string' ? { answer: NONE, missing: NEEDS[ask]() } : { answer: solveMaths(ask, lang), missing: '' };
   }, [key]);
+
+  const [listed, setListed] = useState(false);
+  const task = v.task ? studyText(v, lang, answer) : [];
+  const write = props.klass?.write;
 
   const colours = [C.indigo, C.amber];
   const lines: PlotLine[] = answer.curves.flatMap((src, i) => { const f = graphOf(src); return f ? [{ f, color: colours[i], width: 3, ...(answer.curves.length > 1 ? { label: i ? 'g' : 'f' } : {}) }] : []; });
@@ -252,7 +284,17 @@ export const SolverLab: React.FC<LabProps> = (props) => {
       locked={locked}
       stage={
         <>
-          {answer.f && <div className="overflow-x-auto px-1 text-slate-900" style={size(16)} data-solver-f><Tex tex={`f(x) = ${answer.f}`} /></div>}
+          {task.length > 0 && (
+            <section aria-label={tr('Exercise')} className="space-y-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2 leading-relaxed text-slate-900" style={size(14)} data-study-task>
+              {task.map((l) => <Line key={l} text={l} />)}
+              <div className="flex flex-wrap gap-1.5">
+                {write && <LabButton onClick={() => write(tr('Exercise'), task.map(greek).map(plainNames))}><PenLine className="h-4 w-4" />{tr('Write it on the board')}</LabButton>}
+                {write && all && !hidden && <LabButton onClick={() => write(tr('Full solution'), studySolution(answer).map(greek).map(plainNames))}><PenLine className="h-4 w-4" />{tr('Write the whole solution')}</LabButton>}
+                {!locked && <LabButton onClick={() => set({ task: false, mine: false })}><X className="h-4 w-4" />{tr('Close the exercise')}</LabButton>}
+              </div>
+            </section>
+          )}
+          {answer.f && <div className="overflow-x-auto px-1 text-slate-900" style={size(16)} data-solver-f><Tex tex={`f(x) = ${(!Object.keys(letters).length && asTyped(v.f)) || answer.f}`} /></div>}
           <Stage w={W} h={H} label={tr('Graph of the function with what was found')} onPointer={locked || !main || v.zoom ? undefined : (px, _y, k) => move(px, k)}>
             <Plot size={[W, H - 4]} x={viewX} y={viewY} xLabel="x" yLabel="y" lines={lines} dots={dots} fills={marked ? fills : []} marks={marks} />
           </Stage>
@@ -282,6 +324,13 @@ export const SolverLab: React.FC<LabProps> = (props) => {
       }
       controls={
         <>
+          {!locked && (
+            <div className="flex flex-wrap gap-1.5">
+              <LabButton aria-expanded={listed} onClick={() => setListed(!listed)}><List className="h-4 w-4" />{tr('Exercises')}</LabButton>
+              {!v.task && <LabButton disabled={!answer.blocks.length} onClick={() => set({ task: true, mine: true, open: 1, step: false })} title={tr('Your own function becomes an exercise: its questions and its full solution')}><PenLine className="h-4 w-4" />{tr('Make this an exercise')}</LabButton>}
+            </div>
+          )}
+          {listed && !locked && <Exercises books={Boolean(props.klass)} onPick={(next) => { set(next); setListed(false); }} />}
           <Choice<StudyTask>
             label={tr('What to find')}
             value={mode}

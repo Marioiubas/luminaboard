@@ -145,5 +145,58 @@ run(async () => {
   check((await student.locator('[data-try=right]').count()) === 1, 'the derivative, typed, is right');
   await student.screenshot({ path: path.join(OUT, '6-derivative.png') });
 
+  // ---- exercises for the study: a ready one, the teacher's own function, one from the book
+  await teacher.getByLabel('Πρώτα εσείς: απαντήστε κάθε βήμα').uncheck();
+  await teacher.getByRole('button', { name: 'Ασκήσεις', exact: true }).click();
+  const list = teacher.locator('[data-study-exercises]');
+  check((await list.locator('[data-study]').count()) >= 8, 'the ready exercises of a class');
+  await list.locator('[data-lab-books]').waitFor();
+  check((await list.getByText('Επίσημες λύσεις (PDF)').count()) > 0, 'with the book’s own and their official solutions');
+  await teacher.screenshot({ path: path.join(OUT, '7-exercises.png') });
+  await list.locator('textarea').fill('Δίνεται η συνάρτηση f(x) = x³ − 12x. Να τη μελετήσετε ως προς τη μονοτονία.');
+  await list.getByRole('button', { name: 'Βάλτε την στο πείραμα' }).click();
+  await list.getByRole('button', { name: 'Ναι, ξεκινήστε την' }).click();
+  const task = (p) => p.locator('[data-study-task]');
+  check(await until(async () => (await task(student).count()) === 1 && /12/.test(await task(student).innerText())), 'a pasted exercise starts for the class, once the teacher agrees');
+  await teacher.screenshot({ path: path.join(OUT, '8-pasted.png') });
+  const had = (await onBoard()).length;
+  await task(teacher).getByRole('button', { name: 'Στον πίνακα', exact: true }).click();
+  check(await until(async () => (await onBoard()).length > had), 'the exercise is written on the board');
+  await teacher.waitForTimeout(400);
+  await teacher.screenshot({ path: path.join(OUT, '9-on-board.png') });
+
+  // ---- an exercise of a physics experiment: from the book, changed, written on the board
+  await asTeacher(() => ({ type: 'board:page_add', title: 'Κίνηση', background: 'white' }));
+  const slide = (await asTeacher()).pages.at(-1).id;
+  await asTeacher(() => ({ type: 'board:page_switch', pageId: slide }));
+  await asTeacher(() => ({ type: 'widget:pin', widget: { id: 'wid-motion', pageId: slide, artifactId: 'lab:motion:e2e2', widgetKind: 'lab:motion', x: 700, y: 60, width: 840, height: 800 } }));
+  const tools = teacher.getByRole('toolbar').getByRole('button', { name: 'Άσκηση', exact: true });
+  await tools.waitFor({ timeout: 15000 });
+  await tools.click();
+  const ex = teacher.locator('[data-lab-exercise]');
+  await ex.waitFor();
+  await ex.getByRole('button', { name: 'Όλες οι ασκήσεις' }).click();
+  await ex.locator('textarea').fill('ΤΡΙΒΗ: σώμα ολισθαίνει σε τραχύ δάπεδο με μ = 0,2. Πόσο έργο παράγει η τριβή;');
+  await ex.getByRole('button', { name: 'Βάλτε την στο πείραμα' }).click();
+  check(await until(async () => /δεν λύνει αυτή την άσκηση/.test(await ex.locator('[data-paste-exercise]').innerText())), 'what the experiment cannot work out is said so');
+  await ex.locator('textarea').fill('ΚΕΝΟ: αυτοκίνητο κινείται με 20 m/s και φρενάρει με 5 m/s². Σε πόσα μέτρα σταματά;');
+  await ex.getByRole('button', { name: 'Βάλτε την στο πείραμα' }).click();
+  await ex.getByRole('button', { name: 'Ναι, ξεκινήστε την' }).waitFor();
+  check(/δεν υπάρχουν στο κείμενό σας: 4\./.test(await ex.locator('[data-paste-found]').innerText()), 'a number that is not in the pasted text is pointed out');
+  await teacher.screenshot({ path: path.join(OUT, '10-check.png') });
+  await ex.getByRole('button', { name: 'Ναι, ξεκινήστε την' }).click();
+  await teacher.locator('[data-own=a]').click();
+  await teacher.keyboard.type('5');
+  await teacher.keyboard.press('Enter');
+  check(await until(async () => /20 m\/s.*5 m\/s²/.test(await student.locator('[data-lab-exercise]').innerText().catch(() => ''))), 'the class sees the exercise with the teacher’s numbers');
+  await student.locator('[data-lab-exercise] input').fill('40');
+  await student.locator('[data-lab-exercise] button[type=submit]').click();
+  check(await until(async () => /Σωστά: 1 από 1/.test(await teacher.locator('[data-exercise-tally]').innerText().catch(() => ''))), 'and its right answer counts');
+  await ex.getByRole('button', { name: 'Λύση', exact: true }).click();
+  await ex.getByRole('button', { name: 'Στον πίνακα με τη λύση' }).click();
+  check(await until(async () => JSON.stringify(await onBoard()).includes('40')), 'the exercise and its solution are written on the board');
+  await teacher.waitForTimeout(500);
+  await teacher.screenshot({ path: path.join(OUT, '11-solution-on-board.png') });
+
   check(!errors.length, `no page errors ${errors.slice(0, 3).join(' | ')}`);
 });

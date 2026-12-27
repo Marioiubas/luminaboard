@@ -61,7 +61,7 @@ export const LabPage: React.FC<{ id?: string; onOpen: (id: string) => void; onBa
             <div className="rounded-2xl border border-slate-200 bg-white shadow-surface">
               <LabView key={lab.id} id={lab.id} state={given} onState={(s) => (state.current = s)} />
             </div>
-            <Suspense fallback={null}><LabChapters lab={lab} /></Suspense>
+            <Suspense fallback={null}><LabChapters lab={lab.id} /></Suspense>
           </>
         ) : (
           <>

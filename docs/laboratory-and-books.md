@@ -56,6 +56,8 @@ line in `index.tsx`, and set-ups in `setups.ts`. `node e2e/run.cjs lab` then ope
   sentence that can be read in two ways («χι συν ένα δια χι») goes to the planner.
 - A formula may hold up to three letters (x² − 2κx + 5). Each gets a slider and the study is worked out again for the
   value it stands at (`shared/math/letters.ts`). It does not solve for every κ: that is the step checker's work.
+- **Exercises** (`shared/lab/studyBank.ts`): 39 for the three classes, and «Κάντε την άσκηση» for any function the study solves. Only the
+  settings are kept; the words are written from them, with the function as typed (`shared/math/asTyped.ts`), and the solution is the study.
 - **Method.** Each step opens what the school book asks for there: why, how, what to write, the usual mistake
   (`shared/math/method.ts`, fixed text, no AI). A question to Lumina about the step goes to `POST /api/lab/method`. The
   server works the step out again and gives the AI those lines to explain. While somebody is still answering the step it
@@ -121,9 +123,19 @@ description is what Lumina writes when a teacher says «φτιάξε μια πρ
   their own copy of the experiment when it has to be set. The server marks each answer again
   (`server/exerciseResults.ts`) and the teacher sees how many answered, how many were right and the usual
   mistakes: no names, no grade, nothing kept after the lesson.
+- **The teacher's own numbers** (`shared/lab/ownNumbers.ts`): the numbers in the text of an exercise are buttons that open for
+  typing (234 numbers in 98 of the 106 kinds). «Αριθμοί από το πείραμα» takes what the sliders have now. The answer and the
+  solution follow, and a number that would make a wrong or impossible exercise is refused with the reason (`fit` and `inside`
+  in the bank, `shared/lab/ranges.ts` for the sliders). They travel in the exercise's key: `motion-stop:3~v0=20,a=-5`.
+- **From the book**: «Όλες οι ασκήσεις» lists them all, links the chapter's own exercise pages and the official solutions
+  (`shared/lab/bookLinks.ts`; linked, never copied), and has a box for pasting an exercise. `POST /api/lab/read-exercise`
+  (`server/ai/readExercise.ts`) asks the AI only which of ours it is and which numbers it has. The app writes it again in its
+  own words, points out numbers the pasted text does not have, and starts it when the teacher agrees. The solution is the app's.
+  An exercise that asks for something the experiment does not work out is refused. How often the real AI matches rightly has not been measured yet.
+- **On the board**: the text, or the text with its solution, is written beside the experiment.
 - To add one: a `find` or a `goal` in the bank, and its experiment (for a goal, its name too) in `exerciseLabs.ts`.
 - Nobody but us has checked the wording yet. The texts are our own, not from the books.
-- Checks: `tests/exercises.test.ts`, `tests/exerciseResults.test.ts` and `node e2e/run.cjs exercises`.
+- Checks: `tests/exercises.test.ts`, `tests/ownNumbers.test.ts`, `tests/studyBank.test.ts`, `tests/exerciseResults.test.ts` and `node e2e/run.cjs exercises`.
 
 ### By voice
 

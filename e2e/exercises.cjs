@@ -61,6 +61,34 @@ const until = async (test, ms = 8000) => {
   await does(a, 'Δείξτε το στο πείραμα');
   check('the experiment shows it', await until(async () => /^49 m/.test(await reads(a, 'Θέση'))), await reads(a, 'Θέση'));
   await a.screenshot({ path: path.join(OUT, 'alone.png'), fullPage: true });
+
+  // The teacher's own numbers, written in the exercise itself.
+  const own = async (k, text) => { await a.locator(`[data-own=${k}]`).click(); await a.keyboard.type(text); await a.keyboard.press('Enter'); };
+  await own('v0', '10');
+  check('a number of the text is written anew', await until(async () => /10 m\/s/.test(await ex(a).locator('p').first().innerText())), await ex(a).locator('p').first().innerText());
+  check('the focus stays on it', await until(async () => (await a.evaluate(() => document.activeElement?.getAttribute('data-own'))) === 'v0'));
+  await answer(a, '25 m');
+  check('the answer follows the new number', (await says(a)) === 'Σωστά!', await says(a));
+  await own('v0', '5000');
+  check('a number the experiment cannot take is refused with the reason', /από .* ως /.test(await a.locator('[data-own-refused]').innerText()), await a.locator('[data-own-refused]').innerText());
+  await a.keyboard.press('Escape');
+  check('…and the exercise stays as it was', /10 m\/s/.test(await ex(a).locator('p').first().innerText()));
+  await does(a, 'Όλες οι ασκήσεις');
+  check('all the exercises of the experiment are listed', (await a.locator('[data-exercise-list] li').count()) >= 4);
+  check('and where it is in the school book, once', /Κεφάλαιο 1/.test(await a.locator('[data-lab-books]').innerText()));
+  await a.screenshot({ path: path.join(OUT, 'own.png'), fullPage: true });
+  await a.locator('[data-exercise-list] button').nth(1).click();
+  check('one of the list starts', await until(async () => /motion-move/.test(await ex(a).getAttribute('data-lab-exercise'))), await ex(a).getAttribute('data-lab-exercise'));
+  await does(a, 'Κλείσιμο άσκησης');
+  await until(async () => (await ex(a).count()) === 0);
+  await a.getByLabel('Αρχική ταχύτητα: γράψτε αριθμό').fill('7');
+  await a.keyboard.press('Enter');
+  await until(async () => (await a.locator('[data-setting="Αρχική ταχύτητα"]').getAttribute('data-value')) === '7');
+  await a.waitForTimeout(400);
+  await a.getByRole('toolbar').getByRole('button', { name: 'Άσκηση', exact: true }).click();
+  await ex(a).waitFor();
+  await does(a, 'Αριθμοί από το πείραμα');
+  check('or the numbers come from the experiment', await until(async () => /(^|\D)7 m\/s/.test(await ex(a).locator('p').first().innerText())), `${await ex(a).locator('p').first().innerText()} ${await a.locator('[data-own-refused]').innerText()}`);
   await does(a, 'Κλείσιμο άσκησης');
   check('closing it brings the experiment back', await until(async () => (await ex(a).count()) === 0 && (await reads(a, 'Θέση')) !== '?'));
 

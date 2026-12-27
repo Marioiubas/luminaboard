@@ -76,7 +76,7 @@ export function readLabLink(text: string | null | undefined): SyncedState | unde
     const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
     const state = sanitizeSyncState(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)))));
     if (state && typeof state._ask === 'string') state._ask = state._ask.slice(0, 300);
-    if (state && !(typeof state._ex === 'string' && /^[\w-]{1,48}:\d{1,6}$/.test(state._ex))) delete state._ex;
+    if (state && !(typeof state._ex === 'string' && /^[\w-]{1,48}:\d{1,6}(~[\w=,.%!~*'()-]{1,640})?$/.test(state._ex))) delete state._ex;
     return state ?? undefined;
   } catch {
     return undefined;
