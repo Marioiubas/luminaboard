@@ -3,6 +3,8 @@ import { angles, sober } from './evidence';
 import { again } from './again';
 import { confirm } from './confirm';
 import { convert } from './convert';
+import { calm } from './calm';
+import { meant } from './meant';
 import { moments } from './moments';
 import { rates } from './rates';
 import { derived } from './derived';
@@ -466,8 +468,16 @@ const keyed = (t: string): string => {
 };
 export function checkSteps(text: string, lang: Lang = 'el'): StepCheck {
   if (deep) return marked(text, lang);
+  const typed = text.trim(), plain = meant(typed);
+  if (plain !== typed) {
+    const own = typed.split('\n'), read = plain.split('\n'), out = checked(plain, lang);
+    return { ...out, lines: out.lines.map((l) => (own[l.line - 1] !== read[l.line - 1] && (l.text === read[l.line - 1]?.trim() || out.lines.filter((z) => z.line === l.line).length === 1) ? { ...l, text: own[l.line - 1].trim() } : l)) };
+  }
+  return checked(text, lang);
+}
+function checked(text: string, lang: Lang): StepCheck {
   const before = stopped(), first_ = doubted(marked(text, lang), text, (t) => marked(t, lang), lang), told = within(() => again(first_, text, (t) => marked(t, lang))) ?? first_;
-  const sober_ = within(() => quantities(told, text)) ?? told;
+  const quiet = within(() => quantities(told, text)) ?? told, sober_ = within(() => calm(quiet, text)) ?? quiet;
   const out = within(() => confirm(sober_, text, { tidy, lang, read: () => null })) ?? sober_;
   return stopped() > before ? hurried(out, lang) : out;
 }

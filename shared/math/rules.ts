@@ -199,7 +199,7 @@ function drawn(raw0: string, g: Plane): Say | null {
     if (es.some((z) => !same([Math.abs(z.p[0]), Math.abs(z.p[1])], foci))) return RULE;
     if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)γ\s*=\s*${END}`), c)) return RULE;
     if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)γ\s*(?:²|\^\s*\{?2\}?)\s*=\s*${END}`), c * c)) return RULE;
-    if (off(value(String.raw`(?:εκκεντροτητα\s*(?:ειναι\s*)?(?:ε\s*=)?|(?<![\p{L}\d/*+^-]\s*)ε\s*=)\s*(?:γ\s*/\s*α\s*=\s*)?${END}`), c / a)) return ['Η εκκεντρότητα είναι $ε=\\frac{γ}{α}$.', 'The eccentricity is $e=\\frac{c}{a}$.'];
+    if (off(value(String.raw`(?:εκκεντροτητα\s*(?:ειναι\s*)?(?:ε\s*=)?|(?<![\p{L}\d/*+^'’′΄´ʹ-]\s*)ε\s*=)\s*(?:γ\s*/\s*α\s*=\s*)?${END}`), c / a)) return ['Η εκκεντρότητα είναι $ε=\\frac{γ}{α}$.', 'The eccentricity is $e=\\frac{c}{a}$.'];
     if (off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)α\s*=\s*${END}`), a) && off(value(String.raw`(?<![\p{L}\d/*+^-]\s*)α\s*=\s*${END}`), b_)) return ['Αυτό δεν είναι το α: ο παρονομαστής είναι το **τετράγωνό** του.', 'This is not a: the denominator is its **square**.'];
   }
   // λ = (y₂ − y₁)/(x₂ − x₁).

@@ -72,7 +72,7 @@ function integrals({ q, b0, lines, fx, put }: Page): void {
   if (!asked.length && area === null) return;
   const RULE: Say = ['Αυτή η τιμή δεν είναι του ολοκληρώματος. Είναι $\\int_α^β f(x)\\,dx=F(β)-F(α)$ με $F\'=f$: παραγωγίστε την F για να δείτε αν δίνει την f, και προσέξτε τα πρόσημα.', 'This is not the value of the integral. $\\int_a^b f(x)\\,dx=F(b)-F(a)$ with $F\'=f$: differentiate F to see if it gives f, and mind the signs.'];
   const AREA: Say = ['Το εμβαδόν είναι $\\int_α^β|f(x)|\\,dx$: όπου η f είναι αρνητική, το ολοκλήρωμα παίρνεται με μείον. Εδώ δεν βγαίνει αυτή η τιμή.', 'The area is $\\int_a^b|f(x)|\\,dx$: where f is negative the integral is taken with a minus. It does not give this value here.'];
-  const I = asked.length === 1 && !/εμβαδ/.test(b0) ? numberIn(summed(asked[0][0]) ?? '?') : NaN;
+  const I = asked.length === 1 && (q.match(/∫/g) ?? []).length < 2 && !/εμβαδ/.test(b0) ? numberIn(summed(asked[0][0]) ?? '?') : NaN;
   const F = lines.slice(1).map((l) => /(?<!\p{L})F\s*\(\s*x\s*\)\s*=\s*([^=,;⇔]+?)(?=\s*(?:$|,|;|\.|\s\p{L}{2,}))/u.exec(l.t)?.[1]).find(Boolean), Fn = F ? parse(F) : null;
   type Going = { v: number; say: Say };
   // The first line goes straight on from the integral of the exercise: «= ∫ x(ημx)' dx».

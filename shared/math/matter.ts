@@ -13,7 +13,7 @@ interface Reaction { left: Side; right: Side; both: boolean; at: number; end: nu
 const LOOK: Record<string, string> = { Η: 'H', Ο: 'O', Ν: 'N', Κ: 'K', Α: 'A', Β: 'B', Ι: 'I', Ρ: 'P', Μ: 'M', Τ: 'T', Ζ: 'Z' };
 const SPECIES = String.raw`(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+`;
 /** Small digits and Greek capitals inside formulas as they are typed on a keyboard. */
-const typed = (t: string) => t.normalize('NFC').replace(/[₀-₉]/g, (c) => c.normalize('NFKC')).replace(/(?<=\d)⁻([⁰¹²³⁴-⁹]+)/gu, (_m, n: string) => `^-${n.normalize('NFKC')}`).replace(/[⁰¹²³⁴-⁹]*[⁺⁻]/gu, (m) => m.normalize('NFKC').replace('−', '-')).replace(/[−–]/g, '-').replace(/[·×⋅]/g, '*').replace(/½/g, '1/2').replace(/(?<=\d),(?=\d)/g, '.').replace(/[ΗΟΝΚΑΒΙΡΜΤΖ](?=[A-Za-z\d()]|\b|$|[^\p{L}])/gu, (c) => LOOK[c]);
+const typed = (t: string) => t.normalize('NFC').replace(/[₀-₉]/g, (c) => c.normalize('NFKC')).replace(/(?<=\d)⁻([⁰¹²³⁴-⁹]+)/gu, (_m, n: string) => `^-${n.normalize('NFKC')}`).replace(/[⁰¹²³⁴-⁹]*[⁺⁻]/gu, (m) => m.normalize('NFKC').replace('−', '-')).replace(/[−–]/g, '-').replace(/[·×⋅]/g, '*').replace(/½/g, '1/2').replace(/=>/g, '⇒').replace(/(?<=\d),(?=\d)/g, '.').replace(/[ΗΟΝΚΑΒΙΡΜΤΖ](?=[A-Za-z\d()]|\b|$|[^\p{L}])/gu, (c) => LOOK[c]);
 const atoms = (x: string): Record<string, number> | null => { try { return atomsOf(x); } catch { return null; } };
 const side = (s: string): Side | null => { const out = s.split(/\s\+\s|\+(?=\s*(?:\d+(?:[./]\d+)?)?\s*[A-Z(])/).map((z) => new RegExp(String.raw`^\s*(\d+(?:[./]\d+)?)?\s*\*?\s*(${SPECIES})\s*(?:\((?:s|g|l|aq)\))?\s*$`).exec(z)); return out.every(Boolean) ? out.map((m) => ({ k: m![1] ? m![1].split('/').map(Number).reduce((a, b) => a / b) : 1, x: m![2] })) : null; };
 /** The equations of the text that balance. */
@@ -82,10 +82,14 @@ export function matter(raw: string[]): { bad: Map<number, Say>; good: Set<number
     const k = new Map([...R.left, ...R.right].map((z) => [z.x, z.k])), left = new Set(R.left.map((z) => z.x)), esc = (x: string) => x.replace(/[()]/g, '\\$&');
     // n(Fe₂O₃) = 0,5 mol, n(Fe) = 0,5 mol: one amount after another, where the equation has 1 and 2.
     const n = new Map<string, number>(), limited = R.left.filter((z) => new RegExp(String.raw`\d\s*(?:mol|g|kg|L|mL)\s+(?:\p{L}+\s+)?${esc(z.x)}(?![A-Za-z\d])`, 'u').test(q)).length > 1;
+    let both = false;
     if (!R.both && !limited && !/αποδοσ|περισσεια|αρχικ|αναμ/.test(b)) for (const { t, i } of steps) for (const m of t.matchAll(new RegExp(String.raw`(?<!\p{L})n\s*\(?\s*(${SPECIES})\)?\s*=\s*([^;,→⇒]*?\d)\s*(?:mol)?(?=\s*(?:$|[;,→⇒]|\.(?!\d)|\s\p{L}))`, 'gu'))) {
       const v = m[2].split('=').map((z) => numeral(level(z))?.raw ?? NaN).pop()!, x = k.get(m[1]);
-      if (!x || !Number.isFinite(v) || n.has(m[1])) continue;
+      if (both || !x || !Number.isFinite(v) || n.has(m[1])) continue;
       const from = [...n].find(([z]) => z !== m[1]);
+      // n(Zn) = 13/65 and n(HCl) = 0,5·1: each from its own data, and nothing said yet of how they react.
+      const work = m[2].split('=')[0], nums = (work.match(/\d+(?:[.,]\d+)?/g) ?? []).map((z) => Number(z.replace(',', '.')));
+      if (from && left.has(m[1]) && left.has(from[0]) && /[*·/]/.test(work) && nums.length > 1 && !nums.some((z) => near(z, from[1], 1e-6))) { both = true; break; }
       if (from) { if (!near(v, from[1] * x / k.get(from[0])!, 0.03)) { put(i, [`Η αναλογία των mol είναι όσο οι συντελεστές της εξίσωσης: ${x} mol ${m[1]} για κάθε ${k.get(from[0])} mol ${from[0]}.`, `The moles go as the numbers in the equation: ${x} mol ${m[1]} for every ${k.get(from[0])} mol ${from[0]}.`]); continue; } good.add(i); }
       n.set(m[1], v);
     }

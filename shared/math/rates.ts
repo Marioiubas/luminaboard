@@ -2,7 +2,6 @@ import { clean } from './derived';
 import { parseMath, variablesIn, type Node } from './equivalence';
 import { bare } from './fair';
 import { near } from './facts';
-import { measured } from './measured';
 import { fill } from './numbers';
 import { B, D, N, ev } from './params';
 import type { StepCheck, StepLine } from './steps';
@@ -102,7 +101,7 @@ export function rates(c: StepCheck, text: string, lang: Lang): StepCheck {
   const now = moving(c, text, lang);
   // λ′ of the scattered ray, E′ after the collision: another value, and no rate, in an exercise that has no rates.
   const says = now.lines.find((l) => l.line === now.first && l.status === 'wrong')?.say ?? '';
-  return now !== c && now.first !== c.first && /^(?:Αυτό δεν προκύπτει όταν παραγωγίζουμε|This is not what we get when we differentiate)/.test(says) && !/ρυθμ|παραγωγ|παράγωγ|γρήγορ|γρηγορ|\(\s*t|d\s*t(?!\p{L})/iu.test(text) && measured(text) ? c : now;
+  return now !== c && now.first !== c.first && says && (/(?<!\p{L})(\p{L})['’′]\s*=\s*(?:\d+\s*[·*]?\s*)?\1(?![\p{L}'’′])/u.test(text) || /(?:\p{L}{4,}.*){3}/u.test(text.trim().split('\n')[0]) && !/ρυθμ|παροχ|[xyhrθφ]['’′]\s*(?:=|[·*]|\()|παραγωγ|παράγωγ|γρήγορ|γρηγορ|\(\s*t|d\s*t(?!\p{L})/iu.test(text)) ? c : now;
 }
 function moving(c: StepCheck, text: string, lang: Lang): StepCheck {
   // x_A, the abscissa of A: a letter of its own.
