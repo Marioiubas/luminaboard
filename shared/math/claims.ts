@@ -1,7 +1,12 @@
 import { variablesIn, type Node } from './equivalence';
 import { bare, clauses, close, goes, LIMIT, numberIn, parse, type Say, type World } from './lines';
+import { given } from './given';
 import { habits } from './habits';
 import { overlooked } from './overlooked';
+import { answered } from './answered';
+import { posed } from './posed';
+import { recalled } from './recalled';
+import { stated } from './stated';
 import { areaOf, at, attempt, differ, gauss, whereOf } from './truth';
 
 /**
@@ -29,7 +34,7 @@ const bend = (f: Node, x: number) => (at(f, { x: x + 1e-3 }) + at(f, { x: x - 1e
 const END = String.raw`(\{[^{}]*\}|\(\s*-?[\d./]+\s*\)|\(\s*-?[\d./π]+\s*\)|-?[\d./]*π(?:/\d+)?|-?\d+(?:[./]\d+)?|e)`, UP = String.raw`(?:\s*\^\s*${END}|([⁻⁰¹²³⁴-⁹]+))`;
 const INTEGRAL = new RegExp(String.raw`∫\s*_\s*${END}${UP}\s*(.+?)\s*\*?\s*d\s*x(?!\p{L})`, 'gu'), BRACKET = new RegExp(String.raw`\[([^[\]]+)\]\s*_\s*${END}${UP}`, 'gu');
 const end = (s: string | undefined, small: string | undefined): number => numberIn((s ?? small!.normalize('NFKC').replace(/−/g, '-')).replace(/[{}]/g, ' '));
-const wordy = (t: string) => t.replace(/ολοκλήρωμα\s+(?:από|απο)\s+(-?[\d./π]+)\s+(?:έως|εως|ως|μέχρι)\s+(-?[\d./π]+)\s+(?:(?:του|της)\s+)?([^=;,]+?)\s*(?:d\s*x)?(?=\s*(?:$|[=;,.⇔]))/giu, '∫_{$1}^{$2} $3 dx').replace(/ολοκληρωμα\s+απο\s+(-?[\d./π]+)\s+(?:εως|ως)\s+(-?[\d./π]+)\s+(?:(?:του|της)\s+)?([^=;,]+?)\s*(?:d\s*x)?(?=\s*(?:$|[=;,.⇔]))/giu, '∫_{$1}^{$2} $3 dx')
+export const wordy = (t: string) => t.replace(/ολοκλ[ήη]ρωμα\s*\(\s*(?:απ[όο]\s+)?(-?[\d./π]+)\s+(?:έως|εως|ως)\s+(-?[\d./π]+)\s*\)/giu, '∫_{$1}^{$2}').replace(/∫\s*\[\s*(-?[\d./πe]+)\s*[,;]\s*(-?[\d./πe]+)\s*\]/gu, '∫_{$1}^{$2}').replace(/ολοκλ[ήη]ρωμα\s+(?:απ[όο])\s+(-?[\d./π]+)\s+(?:έως|εως|ως|μέχρι)\s+(-?[\d./π]+)\s+(?:(?:του|της)\s+)?(?=[^=;]*d\s*[uωty](?!\p{L}))/giu, '∫_{$1}^{$2} ').replace(/ολοκλήρωμα\s+(?:από|απο)\s+(-?[\d./π]+)\s+(?:έως|εως|ως|μέχρι)\s+(-?[\d./π]+)\s+(?:(?:του|της)\s+)?([^=;,]+?)\s*(?:d\s*x)?(?=\s*(?:$|[=;,.⇔]))/giu, '∫_{$1}^{$2} $3 dx').replace(/ολοκληρωμα\s+απο\s+(-?[\d./π]+)\s+(?:εως|ως)\s+(-?[\d./π]+)\s+(?:(?:του|της)\s+)?([^=;,]+?)\s*(?:d\s*x)?(?=\s*(?:$|[=;,.⇔]))/giu, '∫_{$1}^{$2} $3 dx')
   .replace(/(\[[^[\]]+\])\s*(?:από|απο)\s+(-?[\d./π]+)\s+(?:έως|εως|ως|μέχρι)\s+(-?[\d./π]+)/giu, '$1_{$2}^{$3}').replace(/\s*τ\.?\s?μ\.?(?=\s|$)/gu, '');
 /** The numbers at the ends of the first integral. */
 const ends = (s: string) => /^\s*-?\s*∫\s*_?\s*(\S+?)\s*\^\s*(\([^()]*\)|\{[^{}]*\}|\S)/.exec(s)?.slice(1).join().replace(/[{}()\s]/g, '') ?? s;
@@ -50,7 +55,7 @@ function summed(s: string): string | null {
 function integrals({ q, b0, lines, fx, put }: Page): void {
   const q1 = wordy(q), asked = [...q1.matchAll(INTEGRAL)];
   let area: number | null = null;
-  if (/εμβαδ|area/.test(b0) && !/εφαπτομεν|(?<!\p{L})g\s*\(|ευθεια\s+y|και\s+(?:την\s+)?(?:ευθεια\s+)?y\s*=/u.test(b0)) {
+  if (/εμβαδ|area/.test(b0) && (b0.match(/εμβαδ/g) ?? []).length < 2 && !/εφαπτομεν|(?<!\p{L})g\s*\(|ευθεια\s+y|και\s+(?:την\s+)?(?:ευθεια\s+)?y\s*=/u.test(b0)) {
     const y = fx ?? parse(/(?<!\p{L})y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{3,}))/u.exec(q)?.[1] ?? '?'), xs = [...q.matchAll(/(?<!\p{L})x\s*=\s*(-?[\d./]+|-?π(?:\/\d+)?)(?![\d\p{L}*^(])/gu)].map((m) => numberIn(m[1].replace(/\.$/, '')));
     if (onlyX(y) && xs.length === 2 && xs.every(Number.isFinite)) {
       const [a, b] = xs.sort((p, r) => p - r), n = 4000, h = (b - a) / n;
@@ -59,7 +64,7 @@ function integrals({ q, b0, lines, fx, put }: Page): void {
       if (Number.isFinite(s)) area = s;
     }
   }
-  const curves = /εμβαδ/.test(b0) && !fx ? [...q.matchAll(/(?<!\p{L})y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{2,}))/gu)].map((m) => parse(m[1])) : [];
+  const curves = /εμβαδ/.test(b0) && (b0.match(/εμβαδ/g) ?? []).length < 2 && !fx ? [...q.matchAll(/(?<!\p{L})y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{2,}))/gu)].map((m) => parse(m[1])) : [];
   if (curves.length === 2 && curves.every(onlyX) && !/(?<!\p{L})x\s*=|αξον|εφαπτομεν/u.test(b0)) {
     const [f, g] = curves as Node[], d = (x: number) => at(f, { x }) - at(g, { x }), W = attempt(() => whereOf([{ sides: [`(${/y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{2,}))/u.exec(q)![1]})`, `(${[...q.matchAll(/y\s*=\s*([^,;=]+?)(?=\s*(?:,|;|\.|$|\s\p{L}{2,}))/gu)][1][1]})`], rels: ['='] }], 'x')), xs = (W?.edges ?? []).filter((x) => W!.at(x)).sort((p, r) => p - r);
     if (xs.length >= 2 && xs.length < 5) { const n = 4000; let s = 0; for (let k = 1; k < xs.length; k++) { const h = (xs[k] - xs[k - 1]) / n; for (let j = 0; j < n; j++) s += Math.abs(d(xs[k - 1] + (j + 0.5) * h)) * h; } if (Number.isFinite(s)) area = s; }
@@ -379,5 +384,5 @@ function told({ q, lines, put }: Page): void {
 }
 
 export function claims(p: Page): void {
-  for (const work of [told, lost, values, integrals, division, shape, formulas, habits, overlooked]) attempt(() => work(p));
+  for (const work of [told, lost, values, integrals, division, shape, formulas, habits, overlooked, recalled, given, stated, posed, answered]) attempt(() => work(p));
 }

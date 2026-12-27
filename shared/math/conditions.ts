@@ -110,7 +110,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       }
     }
     /* The converse: where a theorem does not apply, it says nothing. */
-    if ((/bolzano|μπολζανο|rolle|(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων/u.test(before) || /δεν (?:υπαρχει|εχει) ριζ|καμια ριζα|no roots?(?!\p{L})/u.test(w) && !ASKED.test(w)) && /(?:δεν (?:υπαρχει|εχει)|καμια ριζα|καμια λυση|no (?:root|solution|such))/.test(w) && fns.size) {
+    if ((/bolzano|μπολζανο|rolle|(?<!\p{L})θ\.?\s*ε\.?\s*τ(?!\p{L})|ενδιαμεσων/u.test(before) || /δεν (?:υπαρχει|εχει) ριζ|καμια ριζα|no roots?(?!\p{L})/u.test(w) && !ASKED.test(w)) && !/(?:δεν (?:υπαρχει|εχει)|καμια)\s+αλλη|no other/.test(w) && /(?:δεν (?:υπαρχει|εχει)|καμια ριζα|καμια λυση|no (?:root|solution|such))/.test(w) && fns.size) {
       // «δεν υπάρχει x₀ με f(x₀) = 1,5»: that value, not 0.
       const aim = new RegExp(String.raw`[fghφ]\s*\(\s*[^()=]+\)\s*=\s*(${NUM})(?![\p{L}\d(])`, 'u').exec(t), level = aim ? numOf(aim[1]) ?? NaN : 0;
       const s = spans.length ? spans[spans.length - 1].s : zone, base = f ?? [...fns.values()][0], rolle = /['’′]\s*\(/.test(t) || (/rolle/.test(before) && !/bolzano/.test(before)), g = rolle ? nth(base, 1) : base;
@@ -184,7 +184,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
         const part = t.slice(m.index, own[k + 1]?.index ?? t.length).split(/\s(?:και|ενώ|and)\s|;/u)[0], last = part.split('=').pop()!, v = spansIn(last)[0], d = /^[[(]/.test(m[2]) ? spansIn(m[2])[0]?.s : zone ?? R, g = fns.get(m[1]);
         if (v && d && g) claims.push({ g, d, v: v.s });
       });
-      if (!own.length && set_ && spans.length) { const after = spans.filter((z) => z.at > set_.index && !/(?:στο|στα|πανω στο|on|in)\s*(?:διαστημα\s*|the interval\s*)?$/iu.test(t.slice(0, z.at).normalize('NFD').replace(/\p{M}/gu, '')) || /=\s*$/.test(t.slice(0, z.at))); if (after.length && !/[∪]/.test(t.slice(set_.index))) claims.push({ g: f, d: after.length > 1 ? after[0].s : zone ?? R, v: after[after.length - 1].s }); }
+      if (!own.length && set_ && spans.length) { const after = spans.filter((z) => z.at > set_.index && !/(?:στο|στα|πανω στο|on|in)\s*(?:διαστημα\s*|the interval\s*)?$/iu.test(t.slice(0, z.at).normalize('NFD').replace(/\p{M}/gu, '')) || /=\s*$/.test(t.slice(0, z.at))); if (after.length && !/[∪]/.test(t.slice(set_.index))) claims.push({ g: f, d: after.length > 1 ? after[0].s : (() => { const own_ = spans.filter((z) => z.at < set_.index); return own_.length === 1 && /(?:στο|στα|on|in)\s*(?:διάστημα\s*|διαστημα\s*|the interval\s*)?$/iu.test(t.slice(0, own_[0].at)) ? own_[0].s : null; })() ?? zone ?? R, v: after[after.length - 1].s }); }
       for (const { g, d, v } of claims) {
         const got = values(g, d);
         if (!got) continue;
@@ -207,7 +207,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
       for (const part of w.split(/\s+(?:και|ενω|and|while)\s+|[;·]\s*|,\s+(?=(?:\p{L}+\s+)?(?:μεγιστ|ελαχιστ|τοπικ|maxim|minim))/u)) {
         const kind = /μεγιστ|maxim/.test(part) ? -1 : /ελαχιστ|minim/.test(part) ? 1 : /ακροτατ|extrem/.test(part) ? 0 : null, turn = /καμπησ|inflection/.test(part);
         if (kind === null && !turn) continue;
-        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x(?:_?0|₀)?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
+        const m = new RegExp(String.raw`(?<!(?:ημ|συν|εφ|σφ|ln|log|sin|cos|tan)\s*[\d.,]*\s*[*·]?\s*|[\d)])x(?:_?0|₀)?\s*=\s*(${NUM})(?![\d\p{L}])`, 'u').exec(part) ?? new RegExp(String.raw`(?<!\p{L})(?:στο|στη θεση|at)\s+(?:το\s+)?(?:σημειο\s+)?(${NUM})(?![\d\p{L}(])`, 'u').exec(part) ?? new RegExp(String.raw`(?:^|[^'’′\p{L}])[a-zα-ω]?\s*\(\s*(${NUM})\s*[,;]\s*(?:${NUM}|f\s*\([^)]*\))\s*\)`, 'u').exec(part) ?? new RegExp(String.raw`[fgh]\s*\(\s*(${NUM})\s*\)`, 'u').exec(part);
         const x0 = m ? numOf(m[1]) : null;
         if (x0 === null || !Number.isFinite(x0)) continue;
         if (!Number.isFinite(f.at(x0))) { set(line, { status: 'wrong', say: [`Στο $x=${show(x0)}$ η συνάρτηση δεν ορίζεται.`, `The function is not defined at $x=${show(x0)}$.`] }); continue; }
@@ -239,7 +239,7 @@ export function conditions(c: StepCheck, text: string, lang: Lang, derive: (n: N
         const until = words[k + 1]?.index ?? t.length;
         // The accents that went make no difference to where a bracket is: count in the plain text.
         // f((−∞, −1]) = (−∞, 2] are values, not where it rises.
-        const all = spansIn(w).filter((z) => !/[fgh]\s*\(\s*$/.test(w.slice(0, z.at)) && !/=\s*$/.test(w.slice(0, z.at))), ahead = words.length > 1 && spots_.some((q) => q < words[0].index) && !spots_.some((q) => q > words[words.length - 1].index), after = ahead ? [] : all.filter((z) => z.at > m.index && z.at < until), from = words[k - 1]?.index ?? 0, use = after.length ? after : all.filter((z) => z.at < m.index && z.at >= from && !words.slice(0, k).some((q) => !ahead && q.index < z.at && k > 0 && spansIn(w.slice(q.index, z.end)).length === 1));
+        const all = spansIn(w).filter((z) => !/[fgh]\s*\(\s*$/.test(w.slice(0, z.at)) && !/(?:=|συνολο τιμων(?:\s+(?:το|ειναι|ειναι το|της f))*)\s*$/.test(w.slice(0, z.at))), ahead = words.length > 1 && spots_.some((q) => q < words[0].index) && !spots_.some((q) => q > words[words.length - 1].index), after = ahead ? [] : all.filter((z) => z.at > m.index && z.at < until), from = words[k - 1]?.index ?? 0, use = after.length ? after : all.filter((z) => z.at < m.index && z.at >= from && !words.slice(0, k).some((q) => !ahead && q.index < z.at && k > 0 && spansIn(w.slice(q.index, z.end)).length === 1));
         const g = about(w.slice(words[k - 1] ? words[k - 1].index + words[k - 1][0].length : 0, m.index)) ?? about(t);
         if (!g) return;
         const everywhere = /(?:στο|σε ολο το|on)\s+(?:συνολο\s+)?(?:r|ir|πεδιο ορισμου|d_?f?)(?![\p{L}\d])/u.exec(w.slice(m.index, until));
@@ -592,7 +592,8 @@ function sums(raw: string[], fns: Map<string, Fn>, set: (line: number, v: Verdic
     const name = /(?:^|[\s,:])([IΙJ])\s*$/u.exec(sides[0])?.[1].replace('Ι', 'I'), v = vs.find((q) => q !== null);
     // «I = J προκύπτει 2I = π/2»: 2I, and not I.
     if (/\d\s*[·*]?\s*[IΙJ]\s*$/u.test(sides[1] ?? '') || /[-+*\/·]\s*[IΙJ]\s*$/u.test(sides[0])) return;
-    if (!name || v === undefined || v === null || sides.length < 2) return;
+    // Ι = ∫… and J = ∫…, both on one line.
+    if (!name || v === undefined || v === null || sides.length < 2 || (t.match(/(?<!\p{L})[IΙJ]\s*=/gu) ?? []).length > 1) return;
     const old = worth.get(name);
     if (old === undefined) worth.set(name, v);
     else if (!near(old, v, 2e-2) && Math.abs(old - v) > 2e-2) set(i + 1, { status: 'wrong', say: ['Δεν είναι ίσο με το ολοκλήρωμα που γράψατε πιο πάνω: ελέγξτε τα πρόσημα.', 'It is not equal to the integral you wrote above: check the signs.'] });

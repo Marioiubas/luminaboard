@@ -27,7 +27,8 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
   const put = (r: Row, v: V) => { if (over(tools.until)) throw new Error('late'); lines.push({ line: r.line, text: r.text, ...v }); if (v.status === 'wrong') out.first ??= r.line; };
   const RANK: StepStatus[] = ['note', 'start', 'ok', 'follows', 'care', 'unsure', 'wrong'];
   const worst = (vs: V[]): V => (vs.length ? vs.reduce((a, b) => (RANK.indexOf(b.status) > RANK.indexOf(a.status) ? b : a)) : { status: 'note' });
-  const text_ = (r: Row) => (r.read ?? r.text).replace(/(\p{L})_\{?(\d)\}?/gu, '$1$2');
+  // «P(A) = 0,5 P(B) = 0,4»: two values, with no comma between them.
+  const text_ = (r: Row) => (r.read ?? r.text).replace(/(\p{L})_\{?(\d)\}?/gu, '$1$2').replace(/((?<!\p{L})[PΡ]\s*\([^()]*\)\s*=\s*\d+(?:[.,/]\d+)?)\s+(?=[PΡ]\s*\([^()]*\)\s*=)/gu, '$1, ');
   const end = () => { out.end = out.first !== null ? 'wrong' : lines.some((l) => l.status === 'unsure') ? 'unknown' : 'done'; return out; };
   const numbers = (sides: string[]): boolean | null => { const v = sides.map((s) => attempt(() => { const n = parseMath(s); return plainNumber(n) ? numberOf(n, 0) : null; })); return v.some((x) => x === null) ? null : v.every((x, i) => !i || near(x!, v[i - 1]!) || Math.abs(x! - v[i - 1]!) <= slack(sides[i])); };
 
@@ -124,8 +125,13 @@ export function checkKnown(rows: Row[], tools: Tools): StepCheck | null {
     for (const r of rows) {
       // «…= 0,15. Ποια η πιθανότητα …;»: the question is not part of the number.
       const t = read(r).replace(LABEL, '').replace(/(\d)\s*[.;]\s+(?=\p{L}{2,}).*$/u, '$1').replace(/(\d+(?:[.,]\d+)?)\s*\\?%/g, '($1/100)');
+      // The exercise in words, with its numbers: «Για τα ενδεχόμενα Α, Β ισχύει P(A) = 0,6 …. Να βρεθεί …».
+      if (r === rows[0] && r.note) for (const m of read(r).matchAll(/(?<![\p{L}\d)+*/·-]\s*)[PΡ]\s*(\((?:[^()]|\([^()]*\))*\))\s*=\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)(?!\s*[-+*/·%\d]|[.,]\d)/gu)) {
+        const e = event(m[1].slice(1, -1)), v = attempt(() => at(parseMath(m[2]), {}));
+        if (e && v !== null) { const q: Eq = [...all.map((x) => Number(e.includes(x))), v]; if (state(reduce(known, q)) === 'new') { learn(q); told.push(q); begun = true; } }
+      }
       if (r.note || !/[=≈]/.test(t) || /[<>≠]/.test(t)) { put(r, { status: 'note' }); continue; }
-      put(r, worst(apart(t.replace(/^(?:[\p{L}΄'’]{3,}\s+|(?:η|το|τα|αν|Αν|if|If)\s+)+/u, '').replace(/(?<=\d)\s*,?\s+(?:να|find)\s.*$/iu, '')).map((p): V => {
+      put(r, worst(apart(t.replace(/^[^=()\d]*\p{L}{4,}\s+(?=[PΡ]\s*\()/u, '').replace(/^(?:[\p{L}΄'’]{3,}\s+|(?:η|το|τα|αν|Αν|if|If)\s+)+/u, '').replace(/(?<=\d)\s*,?\s+(?:να|find)\s.*$/iu, '')).map((p): V => {
         if (!/[=≈]/.test(p)) return { status: 'note' };
         const sides = p.split(/[=≈]/).map((s) => s.trim());
         if (sides.some((s) => !s)) return cant;

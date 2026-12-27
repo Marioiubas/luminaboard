@@ -177,7 +177,7 @@ export const empty = (w: Where) => differ(w, { at: () => false, edges: [], wavy:
 /* ---------- Systems ---------- */
 
 export type Point = Record<string, number>;
-export const at = (n: Node, p: Point): number => numberOf(fill(n, new Map(Object.entries(p).map(([k, v]) => [k, num(v)]))), 0);
+export const at = (n: Node, p: Point): number => (Object.values(p).some((v) => !Number.isFinite(v)) ? NaN : numberOf(fill(n, new Map(Object.entries(p).map(([k, v]) => [k, num(v)]))), 0));
 export const gauss = (m: number[][]): number[] | null => {
   const n = m.length;
   for (let i = 0; i < n; i++) {

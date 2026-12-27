@@ -78,7 +78,7 @@ function unnamed(text: string): string {
 }
 
 export function hand(text: string): string {
-  text = unnamed(text);
+  text = unnamed(text).replace(/((?<!\p{L})(?:και|είναι|ειναι|άρα|αρα|ως|η\s+[fghφ]|συν[άα]ρτηση)\s+)["'«]?1\s*[-–−]\s*1["'»]?(?=\s*(?:$|[.,;:)]|\s\p{L}{2,}))(?![^\n]*1\s*[-–−]\s*1\s*=)/gmu, '$1ένα προς ένα');
   const all = text.replace(/[ \t]{4,}/g, '   ').split('\n');
   // «Το όριο της … όταν x → 1», and then «lim (2x + 3)/(2x)».
   const to = /lim|[όο]ρι[οα]/iu.test(all[0]) && (all[0].match(/x\s*(?:->|→|\\to)/g) ?? []).length === 1 ? GOES.exec(all[0])?.[1] : undefined;

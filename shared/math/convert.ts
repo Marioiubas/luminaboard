@@ -41,7 +41,7 @@ const judge = (row: string): boolean | null => {
   for (const part of row.replace(/\$/g, '').replace(/\\,|\\;|~/g, ' ').replace(/\\(?:text|mathrm)\s*\{([^{}]*)\}/g, ' $1 ').replace(/\\cdot|\\times/g, '·').split(/[;⇒⇔]|=>|,(?!\d)|\.\s|(?<!\p{L})(?:άρα|δηλαδή|οπότε|και|so|and|hence)(?!\p{L})/u)) {
     const sides = part.split(/[=≈≃≅]/);
     if (sides.length < 2 || /[<>≤≥]/.test(part)) continue;
-    const [a, b] = [measure(sides[0], true), measure(sides[sides.length - 1], false)];
+    const k = sides.length > 2 && /^\s*\p{L}(?:_?\p{L})?\s*$/u.test(sides[0]) ? 1 : 0, [a, b] = [measure(sides[k], !k), measure(sides[sides.length - 1], false)];
     if (!a || !b || a.u.dim !== b.u.dim || a.u.by === b.u.by) continue;
     const fits = a.n.some((p) => b.n.some((q) => { const [x, y] = [p * a.u.by / b.u.by, q]; return Math.abs(x - y) <= Math.max(1e-9 * Math.abs(x), 0.6 * 10 ** -b.places * (b.places ? 1 : 0), /[≈≃≅]/.test(part) || b.places ? 0.02 * Math.abs(x) : 0); }));
     if (!fits) return false;

@@ -429,6 +429,8 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
     }
     // m·g·h = ½·m·v²: m is written and does not matter.
     const [l, r, p, q] = [e.l, e.r, now.l, now.r].map((s) => parseMath(s));
+    // «συνθ = α·β/(|α||β|)» and then «συνθ = 3/6»: two vectors do not cancel with their lengths, and here the numbers have been put in.
+    if (/\||abs/.test(e.r) && e.l.replace(/\s/g, '') === now.l.replace(/\s/g, '') && !variablesIn(q).size && variablesIn(r).size) return null;
     const lost = [...e.names].filter((v) => !now.names.has(v));
     const whole = lost.length ? safe(() => product(l, r, [...e.names])) : null;
     const all = [...e.names].filter((v) => now.names.has(v));
@@ -609,6 +611,8 @@ export function checkLedger(given: Row[], tools: Tools): StepCheck {
       if (v) return v;
     }
     if (doubt) return doubt;
+    // α·β = |α||β|·συνθ holds for two vectors, and is no formula of numbers.
+    if (span === 'front' && /\|\s*\\?(?:vec\s*\{?)?\p{L}+\}?\s*\|/u.test(rows[0]?.text ?? '') && /γων|\(\s*\p{L}\s*,\s*\p{L}\s*\)|°|angle/u.test(rows[0]?.text ?? '')) return { status: 'unsure', say: SAY.fresh };
     if (span === 'front') return { status: 'care', say: SAY.front };
     // r = 30 cm, T = 27 + 273: what the exercise gives, for a letter of the formula.
     const given = free(now.r) ? now.r : now.l;

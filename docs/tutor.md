@@ -105,6 +105,19 @@ On the next three unseen sets (220 right solutions, 100 with a mistake) needless
 
 `shared/math/doubt.ts` asks how sure a red mark is. «This does not follow» on a line that says several things becomes yellow («look at this line again: it may be wrong»); a sum that does not come out or a rule quoted wrongly stays red. On three more unseen sets (300 right solutions, 120 with a mistake) right solutions called wrong fell from 28 to 15, needless cautions rose from 2 to 15, and mistakes caught on their line went from 83 to 81. So about one right solution in twenty still gets a red mark it should not have, on work it has not seen (`tests/doubt.test.ts`).
 
+The answers and the words are checked against the exercise itself. `recalled.ts` holds textbook rules used wrongly, `given.ts` and `fixed.ts` what the numbers of the exercise fix (probabilities, vectors, triangles, samples), `stated.ts` what a line says in words (domains, sets of solutions, limits, how many roots), `posed.ts` how the words became an equation, `answered.ts` and `extremes.ts` the final answer put back in the exercise. All are in `shared/math/`, and each says something only when it can work the matter out from the exercise.
+
+Five sets were scored before anyone had read them, each with the version of that moment:
+
+| Set | Mistakes caught on their line (before → after) | Right solutions called wrong (before → after) |
+|---|---|---|
+| First two (200 wrong, 120 right) | 108 → 112 | 2 → not kept |
+| Third (100 wrong, 60 right) | 51 → 63 | 1 → 7 |
+| Fourth (60 wrong, 140 right), after the third had made the rules stricter | 39 → 47 | 6 → 5 |
+| Fifth (50 wrong, 100 right), with nearly all the rules in place | 34 → 38 | 1 → 1 |
+
+So on work it has not seen it finds about three mistakes in four on their line, and calls about one right solution in forty wrong. After that the faults the sets showed were fixed; what it does on them now (`tests/fixtures/stated-rules.json`) is no measurement. The five rules of `fixed.ts` were written after the fifth set and have only been tried on the older ones. All the sets were written by an AI, and no teacher has read them.
+
 `tests/steps.test.ts` holds 300 right solutions, none of which may be called wrong, and more than 350 planted mistakes, each of which must be found on its own line. An independent numeric solver checks the answers.
 
 The same checker is:

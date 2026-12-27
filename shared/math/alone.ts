@@ -95,7 +95,7 @@ function rewritten(text: string, seen: StepLine[], all: StepLine[]): Bad | null 
 /** (x² + 6x) + (y² − 8y) = 0 and then (x² + 6x + 9) + (y² − 8y + 16) = 9: what is added on the left is added on the right. */
 function squares(text: string, before: string): Bad | null {
   const [a, b] = [sides(before), sides(text)];
-  if (!a || !b || a.vs.join() !== 'x,y' || b.vs.join() !== 'x,y' || !/[²2]/.test(text)) return null;
+  if (!a || !b || a.vs.join() !== 'x,y' || b.vs.join() !== 'x,y' || !/²|\^\s*\{?2/.test(text)) return null;
   const f = (e: typeof a) => gaps(e, (p, q) => p - q), [p, q] = [f(a), f(b)];
   if (p.length < 5 || q.length < 5) return null;
   const d = q.map((v, i) => v - p[i]);

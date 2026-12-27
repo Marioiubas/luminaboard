@@ -1,7 +1,7 @@
 import { claims } from './claims';
 import { variablesIn, type Node } from './equivalence';
 import { bare as without, plainly, type Tools } from './fair';
-import { agrees, bare, clauses, close, goes, infinite, LIMIT, limitIn, lims, loose, NUM, numberIn, parse, spell, valueIn, type Say, type World } from './lines';
+import { agrees, bare, clauses, close, flat, goes, infinite, LIMIT, limitIn, lims, loose, NUM, numberIn, parse, spell, valueIn, type Say, type World } from './lines';
 import type { StepCheck, StepLine } from './steps';
 import { at, attempt, differ, whereOf } from './truth';
 
@@ -35,7 +35,7 @@ function sequences(q: string, all: string[]): Topic | null {
     for (const m of q.matchAll(new RegExp(String.raw`(?<!\p{L}|[-+*/(=]\s*)([αaSΣ])_?\s*(\d+)\s*=\s*(${NUM})(?![\d\p{L}(*^])`, 'gu'))) (/[αa]/.test(m[1]) ? terms : sums).set(Number(m[2]), numberIn(m[3]));
     const first = new RegExp(String.raw`(?:πρωτο\p{L}*\s+ορο\p{L}*)\s*(?:τον|το|=|ειναι|ισο\p{L}*\s+με)?\s*(?:[αa]_?1\s*=)?\s*(${NUM})(?![\d\p{L}])`, 'u').exec(b);
     if (first && !terms.has(1)) terms.set(1, numberIn(first[1]));
-    const step = new RegExp(String.raw`(?<!\p{L})(?:${geo ? 'λ|λογο\\p{L}*' : 'ω|w|διαφορα\\p{L}*'})\s*(?:=|ειναι|:)?\s*(?:[λωw]\s*=)?\s*(${NUM})(?![\d\p{L}(*^])`, 'u').exec(b);
+    const step = new RegExp(String.raw`(?<!\p{L})(?:${geo ? 'λ|λογο\\p{L}*' : 'ω|w|d|διαφορα\\p{L}*'})\s*(?:=|ειναι|:)?\s*(?:[λωwd]\s*=)?\s*(${NUM})(?![\d\p{L}(*^])`, 'u').exec(b);
     const s = step ? numberIn(step[1]) : NaN, T = [...terms], S = [...sums];
     if ([...T, ...S].some(([, v]) => !Number.isFinite(v)) || T.length + S.length + (Number.isFinite(s) ? 1 : 0) !== 2) return null;
     if (!geo) {
@@ -168,7 +168,9 @@ function plane(q: string): Plane | null {
   return points.size || out.circle || out.line || out.focus || out.oval ? out : null;
 }
 
-function drawn(raw: string, g: Plane): Say | null {
+const CENTRE: Say = ['Το κέντρο δεν είναι αυτό: στην $(x-x_0)^2+(y-y_0)^2=ρ^2$ είναι $K(x_0,\\,y_0)$, με αντίθετα πρόσημα από εκείνα που φαίνονται.', 'This is not the centre: in $(x-x_0)^2+(y-y_0)^2=r^2$ it is $K(x_0,\\,y_0)$, with signs opposite to those you see.'];
+function drawn(raw0: string, g: Plane): Say | null {
+  const raw = raw0.replace(/^(?:\s*(?:και|με|[άα]ρα|οπ[όο]τε|επομ[έε]νως|δηλαδ[ήη]|τ[όο]τε|ε[ίι]ναι|[έε]χουμε|[έε]χω)\s+)+(?=[\p{L}|]\S{0,3}\s*[=(])/iu, '');
   const b = bare(raw), said = pointsIn(raw);
   const value = (re: string): number[] => { const m = new RegExp(re, 'u').exec(b); return m ? m[1].split('=').map((z) => numberIn(z.replace(/\s+\p{L}{3,}.*$/u, ''))).filter(Number.isFinite) : []; };
   const END = String.raw`([^;:⇔<>≈]*)`;
@@ -177,7 +179,9 @@ function drawn(raw: string, g: Plane): Say | null {
   if (g.circle && !/\b(?:εστω|αν)\b/.test(b)) {
     if (off(value(String.raw`(?:ακτινα\s*(?:ειναι\s*)?(?:(?:ρ|r)\s*=)?|(?<![\p{L}\d/*+^-]\s*)(?:ρ|r)\s*=)\s*${END}`), g.circle.r)) return ['Η ακτίνα δεν είναι αυτή: στην εξίσωση $(x-x_0)^2+(y-y_0)^2=ρ^2$ το δεύτερο μέλος είναι το **τετράγωνο** της ακτίνας.', 'This is not the radius: in $(x-x_0)^2+(y-y_0)^2=r^2$ the right-hand side is the **square** of the radius.'];
     const k = /κεντρο/.test(b) && !names.length ? said.find((z) => b.indexOf('κεντρο') < raw.indexOf(z.name)) ?? (said.length === 1 ? said[0] : undefined) : !names.length && !/(?<!\p{L})(?:διερχ\p{L}*|σημει\p{L}*)/u.test(b) ? said.find((z) => /^[KΚ]$/.test(z.name)) : undefined;
-    if (k && !same(k.p, g.circle.k)) return ['Το κέντρο δεν είναι αυτό: στην $(x-x_0)^2+(y-y_0)^2=ρ^2$ είναι $K(x_0,\\,y_0)$, με αντίθετα πρόσημα από εκείνα που φαίνονται.', 'This is not the centre: in $(x-x_0)^2+(y-y_0)^2=r^2$ it is $K(x_0,\\,y_0)$, with signs opposite to those you see.'];
+    const own = names.length && /^(?:το\s+)?κεντρο(?:\s+(?:του(?:\s+κυκλου)?|ειναι|το|εχει|c))*\s*:?\s*\p{L}'?\s*\(/u.test(b.trim()) && said.length === 1 && !names.includes(said[0].name) && !/περιγεγραμ|εγγεγραμ|συμμετρ/.test(g.text) ? said[0] : null;
+    if (own && !same(own.p, g.circle.k)) return CENTRE;
+    if (k && !same(k.p, g.circle.k)) return CENTRE;
   }
   if (g.focus) {
     const { at: e, axis, c } = g.focus, p = Math.abs(2 * c), f = said.find((z) => /^[EΕF]$/.test(z.name));
@@ -205,10 +209,10 @@ function drawn(raw: string, g: Plane): Say | null {
   // ΑΒ = (x_B − x_A, y_B − y_A).
   for (const m of raw.matchAll(/(?<![\p{L}\d])(\d*)\s*(?:\\(?:vec|overrightarrow)\s*\{?\s*)?([\p{Lu}])([\p{Lu}])\}?\s*=\s*((?:\([^()=]*(?:\([^()]*\)[^()=]*)*\)\s*=?\s*)+)/gu)) {
     const [A, B] = [g.points.get(m[2]), g.points.get(m[3])], k = m[1] ? Number(m[1]) : 1;
-    if (A && B) for (const z of m[4].split('=')) { const v = /^\s*\((.*)[,;](.*)\)\s*$/.exec(z), p = v ? [numberIn(v[1]), numberIn(v[2])] : [NaN]; if (p.every(Number.isFinite) && !same(p as Pt, [k * (B[0] - A[0]), k * (B[1] - A[1])])) return ['Το διάνυσμα δεν είναι αυτό: $\\vec{ΑΒ}=(x_Β-x_Α,\\,y_Β-y_Α)$, συντεταγμένες του **τέλους** μείον της **αρχής**.', 'This is not the vector: $\\vec{AB}=(x_B-x_A,\\,y_B-y_A)$, coordinates of the **end** minus those of the **start**.']; }
+    if (A && B && !/[μΜ][έεΈ]σ[οου]\p{L}*(?:\s+(?:του|της|το|τμήματος|τμηματος|ευθ\p{L}*))*\s*$/u.test(raw.slice(0, m.index))) for (const z of m[4].split('=')) { const v = /^\s*\((.*)[,;](.*)\)\s*$/.exec(z), p = v ? [numberIn(v[1]), numberIn(v[2])] : [NaN]; if (p.every(Number.isFinite) && !same(p as Pt, [k * (B[0] - A[0]), k * (B[1] - A[1])])) return ['Το διάνυσμα δεν είναι αυτό: $\\vec{ΑΒ}=(x_Β-x_Α,\\,y_Β-y_Α)$, συντεταγμένες του **τέλους** μείον της **αρχής**.', 'This is not the vector: $\\vec{AB}=(x_B-x_A,\\,y_B-y_A)$, coordinates of the **end** minus those of the **start**.']; }
   }
   if (g.oval?.kind === 'h' && /ασυμπτωτ/.test(g.text + b)) {
-    const { a, b: b_, foci } = g.oval, k = foci[0] ? b_ / a : a / b_, m = /(?<!\p{L})y\s*=\s*([-+±]?[^=;,⇔]*x[^=;,⇔]*?)(?=\s*(?:$|[;,.⇔]|\s\p{L}))/u.exec(raw.replace(/\*/g, '*'));
+    const { a, b: b_, foci } = g.oval, k = foci[0] ? b_ / a : a / b_, m = /(?<!\p{L})y\s*=\s*([-+±]?[^=;,⇔]*x[^=;,⇔]*?)(?=\s*(?:$|[=;,.⇔]|\s\p{L}))/u.exec(raw.replace(/\*/g, '*'));
     const n = m ? parse(m[1].replace(/±/g, '').replace(/(?<!\p{L})[aα](?!\p{L})/gu, `(${a})`).replace(/(?<!\p{L})[bβ](?!\p{L})/gu, `(${b_})`)) : null;
     if (n && [...variablesIn(n)].join() === 'x' && close(at(n, { x: 0 }), 0, 1e-9) && !close(Math.abs(at(n, { x: 1 })), k, 1e-6)) return ['Οι ασύμπτωτες της $\\frac{x^2}{α^2}-\\frac{y^2}{β^2}=1$ είναι $y=\\pm\\frac{β}{α}x$.', 'The asymptotes of $\\frac{x^2}{a^2}-\\frac{y^2}{b^2}=1$ are $y=\\pm\\frac{b}{a}x$.'];
   }
@@ -244,7 +248,7 @@ function broken(n: Node, x: number): boolean {
 
 export function quotedRules(check: StepCheck, text: string, { read, tidy, lang }: Tools): StepCheck {
   const raw = text.split('\n').slice(0, 40).map((t) => spell(plainly(t)));
-  const given = raw.map((t) => tidy(lims(t)).replace(/_\{\s*([\p{L}\d]+)\s*\}/gu, '_$1').replace(/_\s+(?=[\p{L}\d])/gu, '_'));
+  const given = raw.map((t) => flat(tidy(lims(t))).replace(/_\{\s*([\p{L}\d]+)\s*\}/gu, '_$1').replace(/_\s+(?=[\p{L}\d])/gu, '_'));
   const q = given[0], b0 = bare(q), all = given.join('\n');
   // Two exercises in one: whose rule it is cannot be told.
   if (/(?:^|\s)(?:α|a|i|1)\)\s/u.test(q) && /\s(?:β|b|ii|2)\)\s/u.test(q)) return check;

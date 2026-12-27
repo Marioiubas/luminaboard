@@ -1,4 +1,4 @@
-import type { Page } from './claims';
+import { wordy, type Page } from './claims';
 import { variablesIn } from './equivalence';
 import { bare, close, numberIn, parse, type Say } from './lines';
 import { at, limitOf } from './truth';
@@ -46,7 +46,7 @@ function bend({ lines, fx, put }: Page): void {
   const f = (x: number) => at(fx, { x }), second = (x: number) => slope((z) => slope(f, z, 1e-3), x, 1e-3);
   for (const l of lines.slice(1)) {
     if (!/σημει\p{L}*\s+καμπης|inflection/u.test(l.b) || /(?<!\p{L})(?:δεν|οχι|πιθαν\p{L}*|υποψηφι\p{L}*|αν|not|ισως|ελεγχ\p{L}*)(?!\p{L})/u.test(l.b)) continue;
-    const m = new RegExp(String.raw`(?<!\p{L})[a-zα-ω]?\s*\(\s*(${NUM})\s*,\s*(?:f\s*\(|-?[\d./√]+\s*\))`, 'iu').exec(l.t) ?? new RegExp(String.raw`(?:στο|για|at)\s+(?:x(?:_0|0)?\s*=\s*)(${NUM})(?![\d./*(^])`, 'iu').exec(l.t), x = m ? numberIn(m[1]) : NaN;
+    const m = new RegExp(String.raw`(?<!\p{L})[a-zα-ω]?\s*\(\s*(${NUM})\s*,\s*(?:f\s*\(|-?[\d./√]+\s*\))`, 'iu').exec(l.t) ?? new RegExp(String.raw`(?:στο|για|at)\s+(?:x(?:_0|0)?\s*=\s*)(${NUM})(?![\d./*(^])`, 'iu').exec(l.t) ?? new RegExp(String.raw`(?:το|τα)\s+x(?:_0|0)?\s*=\s*(${NUM})\s+(?:ε[ίι]ναι|δ[ίι]νει)`, 'iu').exec(l.t), x = m ? numberIn(m[1]) : NaN;
     if (!Number.isFinite(x)) continue;
     const vs = [0.05, 0.12, 0.3].flatMap((h) => [second(x - h), second(x + h)]);
     if (vs.every(Number.isFinite) && vs.every((v) => v * vs[0] > 0 && Math.abs(v) > 1e-4)) put(l.i, ['Δεν φτάνει το $f\'\'(x_0)=0$: η $f\'\'$ πρέπει και να **αλλάζει πρόσημο** εκατέρωθεν του $x_0$. Εδώ κρατά το ίδιο πρόσημο, άρα δεν είναι σημείο καμπής.', '$f\'\'(x_0)=0$ is not enough: $f\'\'$ must also **change sign** at $x_0$. Here it keeps the same sign, so this is no inflection point.']);
@@ -90,7 +90,8 @@ function converse({ lines, fx, put }: Page): void {
 }
 
 /** ∫₀² x·e^(x²) dx, u = x², and still from 0 to 2. */
-function ends({ q, lines, put }: Page): void {
+function ends({ q: q0, lines: lines0, put }: Page): void {
+  const q = wordy(q0), lines = lines0.map((l) => ({ ...l, t: wordy(l.t) }));
   const E = String.raw`(\{[^{}]*\}|\([^()]*\)|-?\d+(?:[./]\d+)?|e|π)`, I = (v: string) => new RegExp(String.raw`∫\s*_\s*${E}\s*(?:\^\s*${E}|([⁻⁰¹²³⁴-⁹]+))([^∫=]*?)d\s*${v}(?!\p{L})`, 'u');
   const num = (s: string) => numberIn(s.normalize('NFKC').replace(/−/g, '-').replace(/[{}()]/g, ' ').trim()), old = I('x').exec(q);
   if (!old || (q.match(/∫/g) ?? []).length > 1) return;

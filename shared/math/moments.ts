@@ -5,7 +5,7 @@ import { fill } from './numbers';
 import { B, D, N, ev } from './params';
 import { UNITS } from './rates';
 import type { StepCheck, StepLine } from './steps';
-import { attempt, differ as differs, whereOf, write, type Claim, type Rel, type Where } from './truth';
+import { attempt, differ as differs, SPAN, whereOf, write, type Claim, type Rel, type Where } from './truth';
 
 /**
  * Quantities with a formula of their own: x(t) = t³ − 6t² + 9t, E(x) = x(20 − x). Everything after the formula can be
@@ -480,7 +480,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
       if (own && !eqOnly(group) && !next?.sides.some((q) => q.trim() !== v && variablesIn(side(q) ?? N(0)).has(v)) && /(?<!\p{L})(?:αρνητικ|θετικ|positive|negative)\p{L}*/iu.test(t) && !THUS.test(s.words)) { put(null); continue; }
       const cond = next && !/(?<!\p{L})(?:τότε|then)(?!\p{L})/iu.test(ss[k + 2]?.words ?? '') && (W('για|όταν|αν|στο|στα|for|when|if|on').test(next.words)) && next.sides.some((q) => q.trim() === v) && next.rels.every((r) => /[<>≤≥]/.test(r));
       // «για 0 < x < 6 E' < 0», «x < 2 ⇒ f''(x) > 0»: where, and then what.
-      if (own && !eqOnly(group) && next && (next.join === 'imp' || next.join !== 'iff' && (s.sep === ':' || WHEN.test(s.words) || /(?<!\p{L})(?:τότε|then)(?!\p{L})/iu.test(next.words))) && next.sides.some((q) => q.trim() !== v && variablesIn(side(q) ?? N(0)).has(v)) && next.sides.every((q) => { const n = side(q); return n && [...variablesIn(n)].every((z) => z === v); }) && !next.rels.includes('=')) {
+      if (own && !eqOnly(group) && next && !(ss[k + 2]?.join === 'iff' && /(?:^|\s)(?:και|and)\s*$/iu.test(next.words)) && (next.join === 'imp' || next.join !== 'iff' && (s.sep === ':' || WHEN.test(s.words) || /(?<!\p{L})(?:τότε|then)(?!\p{L})/iu.test(next.words))) && next.sides.some((q) => q.trim() !== v && variablesIn(side(q) ?? N(0)).has(v)) && next.sides.every((q) => { const n = side(q); return n && [...variablesIn(n)].every((z) => z === v); }) && !next.rels.includes('=')) {
         k++;
         const that = region([next], v);
         if (!that) { put(null); continue; }
@@ -509,7 +509,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
         if (d.lost === null && d.extra === null) { put('ok'); open = { w, v, d: zero(group), eq: eqOnly(group) }; }
         else if (s.join === 'iff' || s.join === 'imp' || k === group.length - 1 || THUS.test(s.words)) {
           const eq = group.every((g) => g.rels.every((r) => r === '=' || r === '≅'));
-          if (group.some((g) => places(g.text) || g.rels.includes('≅'))) put(null);
+          if (group.some((g) => places(g.text) || g.rels.includes('≅')) || !eq && ([...a.edges, ...b.edges].some((x) => Math.abs(x) > SPAN) || /[<>≤≥][^⇔⇒]*\sκαι\s[^⇔⇒]*[<>≤≥][^⇔⇒]*⇔/u.test(t))) put(null);
           // «x = 30 (x > 0)»: the condition beside it takes the other root away.
           else if (d.extra === null && eq && group.length === 1 && next && /^\s*\p{L}\d?\s*[<>≤≥]\s*0$|^\s*0\s*[<≤]/u.test(next.text) && next.sides.some((q) => q.trim() === v) && (() => { const on = region([next], v); return Boolean(on) && !on!.at(d.lost!); })()) { bounds(next.text); put('ok'); }
           // A case of its own: «x₀ = 2: f(2) = …».
@@ -518,7 +518,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
           else if (d.extra !== null) put('wrong', eq ? ROOT : SIGNS);
           else if (eq && (v === main && (near(d.lost!, low) || near(d.lost!, high) || !inner(d.lost!)) || /δεκτ|απορρ|accept|reject|επειδή|αφού|since/iu.test(t))) put('ok');
           else if (!eq && edgeOnly(a, b)) put('ok');
-          else put(s.join === 'iff' || s.join === 'imp' || eq && /⇔|⇒/.test(t) ? 'wrong' : null, eq ? LOSTONE : SIGNS);
+          else put((s.join === 'iff' || s.join === 'imp' || eq && /⇔|⇒/.test(t)) && !(eq && /π\.\s?χ\.|παράδειγμα|παραδειγμα/.test(t)) ? 'wrong' : null, eq ? LOSTONE : SIGNS);
           if (!failed) open = { w, v, d: zero(group), eq: eqOnly(group) };
         } else put(null);
         if (!failed && eqOnly(group)) extreme(s, t, null);
@@ -535,7 +535,7 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
       if (open && open.v === v && (s.join === 'iff' || s.join === 'imp' && (() => { const d = differ(within(open!.w), within(w)); return d.lost === null && d.extra === null; })())) {
         const d = differ(within(open.w), within(w));
         const z = zero(group), gone = s.join === 'iff' && open.eq && eqOnly(group) && d.lost !== null && inner(d.lost) && real(d.lost, open) && open.d && Math.abs(ev(open.d, { [v]: d.lost })) < 1e-8 && z && Math.abs(ev(z, { [v]: d.lost })) > 1e-3 && !places(openText + rest.text);
-        put(d.lost === null && d.extra === null || edgeOnly(within(open.w), within(w)) ? 'ok' : gone ? 'wrong' : null, LOSTONE);
+        put(d.lost === null && d.extra === null || edgeOnly(within(open.w), within(w)) ? 'ok' : gone && !/π\.\s?χ\./.test(t) ? 'wrong' : null, LOSTONE);
       } else {
         // f'(x₀)·(−1/3) = −1, so f'(x₀) = −3: the two have no solution in common.
         const call = (g: Seg) => /\p{L}\d?\s*'\s*\(\s*[a-zα-ω]\d?\s*\)/u.exec(g.text)?.[0].replace(/\s/g, '');
@@ -732,7 +732,9 @@ export function moments(c: StepCheck, text: string, lang: Lang): StepCheck {
   // «√t = 2 ⇔ t = 4 και √t = 4 ⇔ t = 16»: every step after the first equation was checked, and it was one of those steps.
   // «f'(x) = 3x² − 3 και f''(x) = 6» is no equation for x: a second derivative beside the first, found wrong.
   const pair = c.first !== null && /(?<!\p{L})(\p{L}\d?)\s*('*)\s*\(\s*([a-z])\s*\)\s*=[^=]*\3[^=]*?(?:,|\s(?:και|and)\s)\s*\1\s*\2'\s*\(\s*\3\s*\)\s*=\s*[-−]?[\d.,/√\s]+$/u.test(rows[c.first - 1] ?? '');
-  const cleared = !pair && (at_?.sure === true || at_?.chain === true && there.length > 1 && there[0].status !== 'wrong');
+  // «f(−1)·f(1) < 0, άρα από Bolzano …»: the values are true, and the theorem does not apply all the same.
+  const theorem = c.first !== null && /θέλει (?:συνεχή|παραγωγίσιμη|κλειστό|ίσες)|needs (?:a continuous|a function|a closed|equal)/.test(c.lines.find((l) => l.line === c.first && l.status === 'wrong')?.say ?? '');
+  const cleared = !pair && !theorem && (at_?.sure === true || at_?.chain === true && there.length > 1 && there[0].status !== 'wrong');
   const first = c.first !== null && !cleared && (bad === null || c.first <= bad) ? c.first : bad;
   if (first === c.first && c.first !== null) return c;
   const merged = new Map<number, StepLine>();
