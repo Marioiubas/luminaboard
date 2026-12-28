@@ -33,6 +33,18 @@ export function coverFor(box: Box, pad = 12): ShapeElement {
   };
 }
 
+/** The question and its solution in one item: only the lines after the first are hidden. Null when it has one line. */
+export function coverAfterFirstLine(el: BoardElement, box: Box): ShapeElement | null {
+  if (el.kind !== 'math' && el.kind !== 'text') return null;
+  const rows = el.kind === 'math' ? el.latex.split(/\\\\(?![a-zA-Z])/).filter((r) => r.replace(/\\end\{[a-z*]+\}/g, '').trim()).length : el.text.split('\n').length;
+  if (rows < 2) return null;
+  // A formula has its name above the first line, and room around the lines.
+  const [head, foot] = el.kind === 'math' ? [11 + (el.label ? 18 : 0), 11] : [0, 0];
+  const top = head + (box.h - head - foot) / rows;
+  const cover = coverFor({ ...box, y: box.y + top, h: box.h - top });
+  return { ...cover, y1: Math.round(box.y + top + 3) };
+}
+
 /** The half or the corner of the slide a place names; without one, all of it. */
 export function partOfSlide(position?: VoiceAction['position']): Box {
   const [W, H] = [BOARD_WIDTH, BOARD_HEIGHT];
@@ -118,6 +130,27 @@ export function copiesOf(el: BoardElement, elements: BoardElement[], count: numb
     from = { ...from, x: spot.x, y: spot.y };
   }
   return out;
+}
+
+/**
+ * One copy of something wide has no room beside it while the first stands in the middle: the first
+ * then moves over (same id) and the two stand side by side.
+ */
+export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): { moved: BoardElement[]; copies: BoardElement[] } | null {
+  const group = withLabel(el, elements, bounds);
+  const box = around(group.map(bounds));
+  const gap = 30;
+  if (elements.some((o) => !group.includes(o))) return null;
+  // Two of a very wide drawing fit only smaller.
+  const k = Math.min(1, (BOARD_WIDTH - 40 - gap) / (2 * box.w));
+  if (k < 1) {
+    if (group.length > 1 || (el.kind !== 'diagram' && el.kind !== 'image')) return null;
+    group[0] = { ...el, width: Math.floor(el.width * k), height: Math.floor(el.height * k) };
+    Object.assign(box, around(group.map(bounds)));
+  }
+  const x = Math.round((BOARD_WIDTH - 2 * box.w - gap) / 2);
+  const moved = group.map((g) => translateElement(g, x - box.x, 0));
+  return { moved, copies: moved.map((g, k) => ({ ...translateElement(g, box.w + gap, 0), id: uid('copy'), createdAt: Date.now() + k })) };
 }
 
 const hits = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

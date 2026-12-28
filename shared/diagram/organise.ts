@@ -160,6 +160,13 @@ function numberLine(title: string | undefined, form: { columns: string[]; rows: 
     points.push({ at: readNumber(text)!, text, ...(name ? { name } : {}), ...(open ? { open } : {}) });
   }
   const ends = form.columns.map(readNumber).filter((v): v is number => v !== null);
+  // Every whole number listed beside the few that were asked for: those are the scale, not points.
+  const bare = points.filter((p) => !p.name && !p.open);
+  const places = [...new Set(points.map((p) => p.at))].sort((a, b) => a - b);
+  if (bare.length >= 4 && bare.length < points.length && places.every((v, i) => !i || Math.abs(v - places[i - 1] - (places[1] - places[0])) < 1e-9)) {
+    points.splice(0, points.length, ...points.filter((p) => !bare.includes(p)));
+    if (ends.length < 2) ends.splice(0, ends.length, places[0], places[places.length - 1]);
+  }
   const marks = [...points.map((p) => p.at), ...intervals.flatMap((v) => [v.from?.at, v.to?.at])].filter((v): v is number => v !== undefined);
   if (!marks.length && ends.length < 2) {
     if (form.rows.length) return null;
@@ -181,6 +188,41 @@ function numberLine(title: string | undefined, form: { columns: string[]; rows: 
   return { type: 'numberline', title, min, max, step, points: points.slice(0, 12), intervals: intervals.slice(0, 5) };
 }
 
+const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const SMALL: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, δυο: 2, τρια: 3, τεσσερα: 4, πεντε: 5, εξι: 6, επτα: 7, εφτα: 7, οκτω: 8, οχτω: 8, εννεα: 9, εννια: 9, δεκα: 10 };
+const count = (w: string) => SMALL[w] ?? Number(w);
+
+/** The rule a set of whole numbers is named by ("πολλαπλάσια του 3", "even numbers"). */
+function ruleOf(name: string): ((n: number) => boolean) | null {
+  const s = flat(name);
+  const many = /(?:πολλαπλασι\S*(?: του| των)?|multiples? of) (\S+)/.exec(s);
+  const div = /(?:διαιρετ\S*(?: του)?|divisors? of|factors? of) (\S+)/.exec(s);
+  const rules: Array<(n: number) => boolean> = [];
+  if (many && count(many[1]) > 0) rules.push((n) => n % count(many[1]) === 0);
+  if (div && count(div[1]) > 0) rules.push((n) => n > 0 && count(div[1]) % n === 0);
+  if (/αρτι|ζυγ|\beven\b/.test(s)) rules.push((n) => n % 2 === 0);
+  if (/περιττ|μονο[ιυύ]|\bodd\b/.test(s)) rules.push((n) => n % 2 === 1);
+  if (/πρωτ(?:οι|ων|ους) αριθμ|πρωτοι$|\bprimes?\b/.test(s)) rules.push((n) => n > 1 && Array.from({ length: Math.floor(Math.sqrt(n)) - 1 }, (_, i) => i + 2).every((d) => n % d));
+  return rules.length === 1 ? rules[0] : null;
+}
+
+/** Sets of numbers with a known rule are worked out, not trusted to whoever listed them. */
+function exactSets(title: string | undefined, names: string[], lists: string[][]): string[][] {
+  const numbers = lists.map((l) => l.map(Number));
+  if (!numbers.every((l) => l.length && l.every((n) => Number.isInteger(n) && n >= 0))) return lists;
+  const parts = (title ?? '').split(/\s(?:και|and|&)\s|,/i);
+  const own = names.map(ruleOf);
+  const rules = own.some(Boolean) ? own : parts.length === names.length ? parts.map(ruleOf) : own;
+  const top = Number(/(?:up to|until|εως|ως|μεχρι)(?: και)?(?: το| τον)? (\d+)/.exec(flat([title, ...names].join(' ')))?.[1] ?? Math.max(...numbers.flat()));
+  if (top > 200) return lists;
+  const from = numbers.some((l) => l.includes(0)) ? 0 : 1;
+  return lists.map((l, i) => {
+    const rule = rules[i];
+    if (!rule || !numbers[i].every((n) => n === 0 || rule(n))) return l;
+    return Array.from({ length: top - from + 1 }, (_, k) => k + from).filter(rule).map(String);
+  });
+}
+
 const EVERYTHING = /^(?:Ω|U|E|all|universe|σύμπαν|βασικό σύνολο|δειγματικός χώρος)$/i;
 
 function venn(title: string | undefined, rows: string[][]): VennSpec | null {
@@ -195,7 +237,7 @@ function venn(title: string | undefined, rows: string[][]): VennSpec | null {
   const key = (v: string) => v.toLowerCase().replace(/\s+/g, ' ');
   // What two sets share is found here, not trusted to whoever wrote the rows.
   const seen = new Map<string, { text: string; inSets: Set<number> }>();
-  sets.forEach((r, i) => items(r).forEach((v) => {
+  exactSets(title, names, sets.map(items)).forEach((list, i) => list.forEach((v) => {
     const at = seen.get(key(v)) ?? { text: v, inSets: new Set<number>() };
     at.inSets.add(i);
     seen.set(key(v), at);
@@ -211,7 +253,7 @@ function venn(title: string | undefined, rows: string[][]): VennSpec | null {
   }
   for (const { text, inSets } of seen.values()) put([...inSets].sort().join(''), text);
   if (all) items(all).forEach((v) => { if (!seen.has(key(v))) put('', v); });
-  for (const k of Object.keys(parts)) parts[k] = parts[k].slice(0, 12).map((v) => v.slice(0, 40));
+  for (const k of Object.keys(parts)) parts[k] = [...parts[k].slice(0, parts[k].length > 12 ? 11 : 12), ...(parts[k].length > 12 ? ['…'] : [])].map((v) => v.slice(0, 40));
   return { type: 'venn', title, sets: names.map((n) => n.slice(0, 40)), parts, ...(all ? { all: all[0].slice(0, 20) } : {}) };
 }
 

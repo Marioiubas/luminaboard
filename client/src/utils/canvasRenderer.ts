@@ -801,9 +801,13 @@ export function mathBoxSize(el: MathElement): { w: number; h: number } {
       .replace(/\\(begin|end)\{[a-z*]+\}/g, '')
       .replace(/\\t?frac/g, '')
       .replace(/\\(operatorname|text|mathrm)\{([^}]*)\}/g, '$2')
+      .replace(/\\qquad/g, 'xxx')
+      .replace(/\\quad/g, 'xx')
       .replace(/\\[a-zA-Z]+/g, 'x')
-      .replace(/[{}&_^\s]/g, '').length;
-  const widest = Math.max(...rows.map(visible), 3);
+      .replace(/[{}_^\s]/g, '').length;
+  // Lines aligned at "&" are columns: the widest of each, not the widest line.
+  const columns = rows.map((row) => row.split('&'));
+  const widest = Math.max(3, Array.from({ length: Math.max(...columns.map((c) => c.length)) }, (_, i) => Math.max(...columns.map((c) => visible(c[i] ?? '')))).reduce((sum, n) => sum + n, 0));
   const fracs = (el.latex.match(/\\(?:d|t)?frac/g) || []).length;
   const tall = /\\(d?frac|sqrt|sum|int|prod|binom|lim)/.test(el.latex);
   const label = el.label ? Math.min(el.label.length * 11, 700) : 0;

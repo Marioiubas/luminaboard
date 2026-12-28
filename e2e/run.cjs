@@ -65,6 +65,7 @@ const SCRIPTS = {
   realtime: { seconds: 31 },
   'board-voice': { seconds: 40, own: true },
   'board-layouts': { seconds: 40, own: true },
+  'board-instruments': { seconds: 40, own: true },
   'lab-board': { seconds: 25, own: true },
   'lab-arrange': { seconds: 30, own: true },
   'living-diagrams': { seconds: 13 },

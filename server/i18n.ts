@@ -425,6 +425,8 @@ const EL_EXACT: Record<string, string> = {
   'Which item should I copy?': 'Ποιο στοιχείο να αντιγράψω;',
   'What should I throw: dice, a coin, or a number?': 'Τι να ρίξω: ζάρια, νόμισμα ή έναν αριθμό;',
   'Which tool should I open?': 'Ποιο εργαλείο να ανοίξω;',
+  'How should I line them up?': 'Πώς να τα στοιχίσω;',
+  'Which instrument: ruler, protractor or compass?': 'Ποιο όργανο: χάρακας, μοιρογνωμόνιο ή διαβήτης;',
   'What should the poll ask?': 'Τι να ρωτά η ψηφοφορία;',
   'What should the students do?': 'Τι να κάνουν οι μαθητές;',
   'What should I do with the plan?': 'Τι να κάνω με το σχέδιο;',

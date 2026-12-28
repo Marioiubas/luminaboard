@@ -86,6 +86,11 @@ export const VOICE_TEMPLATES = [
 ] as const;
 /** The tool cards that can be opened on the slide. */
 export const TOOL_CARDS = ['periodic_table', 'molar_mass', 'scientific_calculator', 'graphing_calculator', 'unit_converter', 'probability_lab', 'protractor', 'punnett_square', 'code_sandbox', 'timeline', 'argument_builder'] as const;
+/** Instruments that lie on top of the teacher's board; what they draw stays on the slide. */
+export const INSTRUMENTS = ['ruler', 'protractor', 'compass'] as const;
+export type InstrumentKind = (typeof INSTRUMENTS)[number];
+export const ARRANGE_HOW = ['left', 'center', 'right', 'top', 'middle', 'bottom', 'row', 'column'] as const;
+export type ArrangeHow = (typeof ARRANGE_HOW)[number];
 export const VOICE_STICKY_COLORS = ['amber', 'sky', 'emerald', 'rose', 'violet'] as const;
 
 const ENUM_ALIASES: Record<string, string[]> = {
@@ -250,7 +255,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'put information in a neat layout: a table with your words (comparison, two columns «Δεδομένα / Ζητούμενα», conjugation, truth table), a bar, line or pie chart of given numbers, a number line with points and intervals, a timeline, a concept map, a Venn diagram. You write the contents. Also changes one that is there: target + add:true with the new rows only, or remove. rows, one string each, cells separated by " | ": table "cell | cell | cell" under columns; charts "label | number" (several numbers = several series, named in columns after the first); number_line "−2", "3 | A" or an interval "(−2, 3]", "x > 2"; timeline "1821 | what happened"; concept_map "branch | leaf | leaf" with title = the centre; venn "Α | 2, 4, 6". Numbers for a chart only from the teacher, the board or well-known facts. Formulas in cells in $…$. A table of values of a function is make_table',
+      'put information in a neat layout: a table with your words (comparison, two columns «Δεδομένα / Ζητούμενα», conjugation, truth table), a bar, line or pie chart of given numbers, a number line with points and intervals, a timeline, a concept map, a Venn diagram. You write the contents. Also changes one that is there: target + add:true with the new rows only, or remove. rows, one string each, cells separated by " | ": table "cell | cell | cell" under columns; charts "label | number" (several numbers = several series, named in columns after the first); number_line: only what must be marked, "−2", "3 | A" (a name only if one was given) or an interval "(−2, 3]", "x > 2"; its two ends, if given, in columns; timeline "1821 | what happened"; concept_map "branch | leaf | leaf" with title = the centre; venn "even numbers | 2, 4, 6": each set by its name with ALL its items, the shared ones in every set they belong to. A pie, bar or line chart is always this tool, never visualise or draw_diagram, and its title is part of it: no write_on_board first. Numbers for a chart only from the teacher, the board or well-known facts. Formulas in cells in $…$. A table of values of a function is make_table',
     example: 'κάνε έναν πίνακα που να συγκρίνει τη μίτωση με τη μείωση',
     params: [
       { name: 'layout', spec: { type: 'enum', values: LAYOUTS } },
@@ -419,7 +424,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     risk: 'safe',
     does: 'hide something on the slide under a cover until the teacher wants it seen: an item (target), or a part of the slide (position: left, right, top, bottom half or a corner; neither = the whole slide)',
     example: 'κρύψε τη λύση',
-    params: [{ ...target, required: false }, { name: 'position', hint: 'the half or corner to cover', spec: { type: 'enum', values: VOICE_POSITIONS } }],
+    params: [{ ...target, required: false }, { name: 'position', hint: 'the half or corner to cover', spec: { type: 'enum', values: VOICE_POSITIONS } }, { name: 'solution', hint: 'true: the item holds a question and its solution, hide only the solution', spec: { type: 'boolean' } }],
   },
   {
     kind: 'uncover',
@@ -449,7 +454,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'open_tool',
     group: 'board',
     risk: 'safe',
-    does: 'open a ready tool card on the slide (show:false closes it): the periodic table, molar masses, calculators, unit converter, probability lab, protractor, Punnett square, code sandbox, timeline and argument builders',
+    does: 'open a ready tool card on the slide (show:false closes it): the periodic table, molar masses, calculators, unit converter, probability lab, Punnett square, code sandbox, timeline and argument builders',
     example: 'άνοιξε τον περιοδικό πίνακα',
     params: [{ name: 'tool', required: true, spec: { type: 'enum', values: TOOL_CARDS } }, { name: 'show', spec: { type: 'boolean' } }],
     missing: 'Which tool should I open?',
@@ -462,6 +467,35 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'καθάρισε τις σημάνσεις απορίας',
   },
   { kind: 'undo', group: 'board', risk: 'safe', does: 'take back the last thing Lumina did', example: 'αναίρεση' },
+  { kind: 'redo', group: 'board', risk: 'safe', does: 'do again what was just undone', example: 'ξανακάνε αυτό που αναίρεσες' },
+  {
+    kind: 'arrange',
+    group: 'board',
+    risk: 'safe',
+    does: 'line up several items: left, center, right (one under the other), top, middle, bottom (side by side), row or column (evenly spaced). Without only: what the teacher has selected, or every item on the slide',
+    example: 'στοίχισε τα σχήματα σε μια σειρά',
+    params: [
+      { name: 'how', required: true, spec: { type: 'enum', values: ARRANGE_HOW } },
+      { name: 'only', hint: 'refs of the items to line up', spec: { type: 'strings', max: 8, maxItems: 40 } },
+    ],
+    missing: 'How should I line them up?',
+  },
+  {
+    kind: 'instrument',
+    group: 'board',
+    risk: 'safe',
+    does: 'lay a ruler, a protractor or a compass on top of the board, turn it or set it (show:false puts it away). With draw, it also draws: a line of that length, an angle of those degrees, a circle of that radius. With a target, the ruler measures that line',
+    example: 'βάλε έναν χάρακα',
+    params: [
+      { name: 'tool', required: true, spec: { type: 'enum', values: INSTRUMENTS } },
+      { name: 'show', spec: { type: 'boolean' } },
+      { name: 'degrees', hint: 'how the ruler is turned, or the angle on the protractor', spec: { type: 'number', min: -360, max: 360 } },
+      { name: 'units', hint: 'length of the ruler or radius of the compass, in squares of the grid', spec: { type: 'number', min: 0.5, max: 36 } },
+      { name: 'draw', hint: 'true when the line, angle or circle is to be drawn', spec: { type: 'boolean' } },
+      { ...target, required: false },
+    ],
+    missing: 'Which instrument: ruler, protractor or compass?',
+  },
   {
     kind: 'highlight_element',
     group: 'board',

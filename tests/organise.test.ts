@@ -10,7 +10,7 @@ import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
 import { slideWords } from '../server/ai/boardWriter';
 import { translate } from '../server/i18n';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
-import { clearOf, copiesOf, coverFor, coversToShow, isCover, partOfSlide, standOut, throwIt } from '../client/src/utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt } from '../client/src/utils/boardTools';
 
 const text = (id: string, x: number, y: number, words = 'Κείμενο', fontSize = 28): BoardElement => ({ id, kind: 'text', x, y, text: words, color: '#000', fontSize, createdAt: 1 });
 const rect = (id: string, x: number, y: number, w: number, h: number): ShapeElement => ({ id, kind: 'shape', shapeType: 'rect', x1: x, y1: y, x2: x + w, y2: y + h, color: '#000', width: 3, createdAt: 1 });
@@ -194,4 +194,48 @@ test('every fixed reply of Lumina is said in Greek too', () => {
 test('a formula keeps its place when it is changed', () => {
   const el: MathElement = { id: 'm', kind: 'math', x: 100, y: 100, latex: 'E=mc^2', color: '#000', fontSize: 40, createdAt: 1 } as MathElement;
   assert.ok(getElementBounds({ ...el, latex: 'E=\\frac{mc^2}{\\sqrt{1-v^2}}' }).h > getElementBounds(el).h);
+});
+
+test('sets of numbers with a rule are worked out; other sets stay as written', () => {
+  const parts = (title: string, rows: string[][]) => { const v = organise({ layout: 'venn', title, rows }); assert.ok(v?.type === 'venn'); return v.parts; };
+  // 12 and 18 were left out of the even numbers by whoever wrote the rows.
+  const wrong = [['A', '2, 4, 6, 8, 10, 14, 16, 20'], ['B', '3, 6, 9, 12, 15, 18']];
+  assert.deepEqual(parts('Even numbers and multiples of three up to 20', wrong)['01'], ['6', '12', '18']);
+  assert.deepEqual(parts('', [['Άρτιοι έως το 10', '2, 4'], ['Πολλαπλάσια του 3', '3, 6, 9']]), { 0: ['2', '4', '8', '10'], '01': ['6'], 1: ['3', '9'] });
+  assert.deepEqual(parts('', [['Διαιρέτες του 12', '1, 2, 3, 4, 6, 12'], ['Διαιρέτες του 8', '1, 2, 4']])['01'], ['1', '2', '4']);
+  assert.deepEqual(parts('', wrong)['01'], ['6'], 'no rule named: nothing is added');
+  assert.deepEqual(parts('Even numbers and multiples of three', [['A', '2, 5'], ['B', '3']])['0'], ['2', '5'], 'a set that breaks the rule is left alone');
+});
+
+test('a number line marks what was asked for, not every whole number', () => {
+  const line = organise({ layout: 'number_line', rows: [...Array.from({ length: 11 }, (_, i) => [String(i - 5)]), ['A', '-2'], ['B', '3']] });
+  assert.ok(line?.type === 'numberline');
+  assert.deepEqual([line.points.map((p) => p.at), line.min, line.max], [[-2, 3], -5, 5]);
+  const four = organise({ layout: 'number_line', rows: [['1'], ['2'], ['3'], ['4']] });
+  assert.equal(four?.type === 'numberline' && four.points.length, 4);
+});
+
+test('hiding a solution leaves the question, and nothing of the solution shows', () => {
+  const math = { id: 'm', kind: 'math', x: 653, y: 84, latex: '\\begin{aligned} x^2 - 5x + 6 &= 0 \\\\ (x-2)(x-3) &= 0 \\\\ x &= 2 \\quad \\text{ή} \\quad x = 3 \\end{aligned}', label: 'Εξίσωση δευτέρου βαθμού', color: '#000000', fontSize: 34, createdAt: 1 } as BoardElement;
+  const b = getElementBounds(math);
+  const cover = coverAfterFirstLine(math, b)!;
+  assert.ok(cover.y1 > b.y + b.h * 0.35 && cover.y1 < b.y + b.h * 0.6, `${cover.y1} in ${b.y}+${b.h}`);
+  assert.ok(cover.y2 >= b.y + b.h && cover.x2 >= b.x + b.w);
+  // Two columns: the widest left side and the widest right side.
+  assert.ok(b.w > 380, String(b.w));
+  assert.equal(coverAfterFirstLine({ ...math, latex: 'x=2' } as BoardElement, b), null);
+});
+
+test('a copy of something wide: the first moves over and the two stand side by side', () => {
+  const wide = rect('r', 440, 130, 720, 640);
+  const pair = sideBySide(wide, [wide], getElementBounds)!;
+  assert.equal(pair.moved[0].id, 'r');
+  const [a, c] = [...pair.moved, ...pair.copies].map(getElementBounds);
+  assert.ok(!overlap(a, c) && a.x >= 0 && c.x + c.w <= 1600);
+  assert.equal(sideBySide(rect('r', 100, 100, 900, 300), [], getElementBounds), null);
+  // A drawing wider than half the slide becomes smaller, in proportion.
+  const drawing = { ...drawn('d', organise(SAMPLES[0])!), x: 378, y: 130, width: 844, height: 640 };
+  const smaller = sideBySide(drawing, [drawing], getElementBounds)!;
+  const [d, e] = [...smaller.moved, ...smaller.copies].map(getElementBounds);
+  assert.ok(!overlap(d, e) && d.x >= 0 && e.x + e.w <= 1600 && Math.abs(d.w / d.h - 844 / 640) < 0.02);
 });

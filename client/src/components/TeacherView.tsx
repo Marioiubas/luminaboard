@@ -54,6 +54,8 @@ import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/p
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
 import { MovablePanel } from './MovablePanel';
+import { SuggestionBar } from './SuggestionBar';
+import { keepSuggestions, suggestionsFor, suggestionsOn } from '../utils/suggestions';
 import { useLiveSpeech } from '../hooks/useLiveSpeech';
 import { useRealtimeLumina } from '../hooks/useRealtimeLumina';
 import type { RealtimeServerMessage, RealtimeToolResult } from '@shared/realtime';
@@ -200,7 +202,11 @@ import {
 } from 'lucide-react';
 import { t as tr } from '../i18n';
 import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, voiceColor, voiceShape } from '../utils/voiceBoardOps';
-import { clearOf, copiesOf, coverFor, coversToShow, partOfSlide, standOut, throwIt, withLabel } from '../utils/boardTools';
+import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
+import { arrangeItems } from '../utils/arrange';
+import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
+import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { OrganiseModal } from './OrganiseModal';
 import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
@@ -258,6 +264,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   });
 
   const canvasHandleRef = useRef<WhiteboardCanvasHandle>(null);
+  /** Undo and redo, slide by slide. */
+  const historyRef = useRef(new BoardHistory());
+  const [instrument, setInstrument] = useState<Instrument | null>(null);
 
   const [activeTool, setActiveTool] = useState<BoardTool>('pen');
   const [activeColor, setActiveColor] = useState('#0f172a');
@@ -352,6 +361,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       roomState.pages.find((p) => p.id === roomState.currentPageId) || roomState.pages[0] || null
     );
   }, [roomState]);
+  const cardOnSlide = (roomState?.pinnedWidgets || []).some((w) => w.pageId === currentPage?.id);
+
+  // ---------- Undo and redo ----------
+  const [canRedo, setCanRedo] = useState(false);
+  useEffect(() => {
+    if (!currentPage) return;
+    historyRef.current.see(currentPage.id, currentPage.elements);
+    setCanRedo(historyRef.current.canRedo(currentPage.id));
+  }, [currentPage]);
+  const applyHistory = (pageId: string, ops: HistoryOps | null) => {
+    if (!ops) return false;
+    ops.remove.forEach((elementId) => send({ type: 'board:element_delete', pageId, elementId }));
+    ops.put.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+    setCanRedo(historyRef.current.canRedo(pageId));
+    return true;
+  };
+  const undoBoard = () => {
+    const page = roomStateRef.current?.pages.find((p) => p.id === currentPage?.id);
+    if (!page || applyHistory(page.id, historyRef.current.undo(page.id))) return;
+    // Nothing done since the page was opened: the last item goes, as before a reload. Redo brings it back.
+    const last = page.elements[page.elements.length - 1];
+    if (!last) return;
+    historyRef.current.undoing();
+    send({ type: 'board:element_delete', pageId: page.id, elementId: last.id });
+  };
+  const redoBoard = () => Boolean(currentPage) && applyHistory(currentPage!.id, historyRef.current.redo(currentPage!.id));
 
   // ---------- Live lesson: the microphone stays on for the whole lesson while enabled ----------
   const liveOn = Boolean(roomState?.liveNotes?.enabled);
@@ -396,6 +431,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   voiceLogRef.current = voiceLog;
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
   const closeCheatSheet = useCallback(() => setCheatSheetOpen(false), []);
+  const [showIdeas, setShowIdeas] = useState(suggestionsOn);
+  const changeIdeas = (on: boolean) => {
+    keepSuggestions(on);
+    setShowIdeas(on);
+  };
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const closeWalkthrough = useCallback(() => setWalkthroughOpen(false), []);
   const voiceToastsRef = useRef<VoiceToast[]>([]);
@@ -630,8 +670,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       pendingConfirmation: pending?.title,
       recent: voiceLogRef.current.filter((e) => e.status === 'done').slice(-3).map((e) => e.title),
       selectedIds: (() => {
-        const sel = canvasHandleRef.current?.getSelectedId?.();
-        return sel ? [sel] : undefined;
+        const sel = canvasHandleRef.current?.getSelectedIds?.() ?? [];
+        return sel.length ? sel.slice(0, 40) : undefined;
       })(),
       touchedId: touchedId(),
       lab: describeOpenLab(),
@@ -868,7 +908,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       voiceUndoRef.current.delete(subId);
       // The next step works on the board as this one left it: wait for the server's echo (for a
       // new slide, until it is the open one; it arrives in a second update).
-      if (status === 'done' && !NO_ROOM_ECHO.has(step.kind)) {
+      if (status === 'done' && !NO_ROOM_ECHO.has(step.kind) && !(step.kind === 'instrument' && !step.draw)) {
         const settledBy = Date.now() + 3000;
         const landed = () =>
           roomStateRef.current !== before &&
@@ -1162,13 +1202,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   useEffect(() => {
     if (!realtimeOn) return;
     const timer = window.setInterval(() => {
-      const sel = canvasHandleRef.current?.getSelectedId?.() || '';
+      const sel = (canvasHandleRef.current?.getSelectedIds?.() ?? []).slice(0, 40);
       const lab = describeOpenLab();
       const touched = touchedId();
       const now = JSON.stringify([sel, touched, lab]);
       if (now === rtSelectionRef.current) return;
       rtSelectionRef.current = now;
-      send({ type: 'rt:context', selectedIds: sel ? [sel] : [], touchedId: touched, lab });
+      send({ type: 'rt:context', selectedIds: sel, touchedId: touched, lab });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [realtimeOn, send]);
@@ -2047,7 +2087,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && currentPage) {
         ev.preventDefault();
-        send({ type: 'board:undo', pageId: currentPage.id });
+        if (ev.shiftKey) redoBoard();
+        else undoBoard();
+        return;
+      }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'y' && currentPage) {
+        ev.preventDefault();
+        redoBoard();
         return;
       }
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -2723,6 +2769,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const lastId = lastVoiceUndoIdRef.current;
         const undo = lastId ? voiceUndoRef.current.get(lastId) : undefined;
         if (lastId && undo) {
+          historyRef.current.undoing();
           undo();
           voiceUndoRef.current.delete(lastId);
           lastVoiceUndoIdRef.current = null;
@@ -2730,8 +2777,55 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           if (what) patchVoiceToast(lastId, { status: 'info', title: tr('Undone: {what}', { what }), canUndo: false });
           return done(what ? t('Undid “{what}”', { what }) : t('Undid the last voice action'));
         }
-        send({ type: 'board:undo', pageId: here });
+        undoBoard();
         return done(t('Undid the last change on this slide'));
+      }
+      case 'redo':
+        return redoBoard() ? done(t('Did it again'), undoBoard) : info(t('There is nothing to do again on this slide'));
+      case 'arrange': {
+        const all = onSlide();
+        const picked = a.elementIds?.length ? a.elementIds : canvasHandleRef.current?.getSelectedIds?.() ?? [];
+        const some = all.filter((el) => (picked.length > 1 ? picked.includes(el.id) : el.kind !== 'stroke' && !isCover(el)));
+        const moved = arrangeItems(some, all, a.how as ArrangeHow, getElementBounds);
+        if (some.length < 2) return info(t('It takes at least two items to line up'));
+        if (!moved.length) return info(t('They are lined up already'));
+        const before = all.filter((el) => moved.some((m) => m.id === el.id));
+        historyRef.current.batch(moved.map((el) => el.id));
+        moved.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(t('Lined them up'), () => before.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+      }
+      case 'instrument': {
+        const kind = a.tool as InstrumentKind;
+        const was = instrument;
+        const back = () => setInstrument(was);
+        const name = kind === 'ruler' ? t('Ruler') : kind === 'compass' ? t('Compass') : t('Protractor');
+        if (a.show === false) {
+          if (!was) return info(t('There is no instrument on the board'));
+          setInstrument(null);
+          return done(t('Put away: {name}', { name: was.kind === 'ruler' ? t('Ruler') : was.kind === 'compass' ? t('Compass') : t('Protractor') }), back);
+        }
+        const el = a.elementId ? findElement(a.elementId) : undefined;
+        if (a.elementId && !el) return info(t('That item is no longer on the slide'));
+        let next = was?.kind === kind
+          ? withSettings(was, { angle: a.degrees, size: a.units })
+          : newInstrument(kind, center, { angle: a.degrees, size: a.units });
+        let length: number | undefined;
+        if (el) ({ it: next, length } = laidOn(next, el, getElementBounds(el)));
+        if (el && a.degrees !== undefined && kind === 'protractor') next = withSettings(next, { angle: a.degrees });
+        const num = (n: number) => String(n).replace('.', getLang() === 'en' ? '.' : ',');
+        setInstrument(next);
+        if (a.draw) {
+          const made = drawnWith(next, { color: voiceColor(a.color) || activeColor, width: Math.max(3, strokeWidth) });
+          historyRef.current.batch(made.map((x) => x.id));
+          made.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+          const what = kind === 'compass' ? t('Circle with radius {n}', { n: num(next.size) }) : kind === 'ruler' ? t('Line with length {n}', { n: num(next.size) }) : t('Angle of {n}°', { n: next.arm });
+          return done(what, () => {
+            made.forEach((x) => send({ type: 'board:element_delete', pageId: here, elementId: x.id }));
+            back();
+          }, t('One unit is one square of the grid.'), made[0].id);
+        }
+        if (length !== undefined) return done(t('It is {n} long', { n: num(length) }), back, t('One unit is one square of the grid.'));
+        return done(name, back, kind === 'ruler' ? t('Draw along its edge with the pen for a straight line.') : t('Drag its handle, then press Draw.'));
       }
       case 'clear_board': {
         const kept = currentPage.elements;
@@ -3005,13 +3099,27 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
         const copies = copiesOf(el, onSlide(), a.count ?? 1, getElementBounds, a.position && ((w, h) => regionPoint(a.position!, w, h)));
+        const [first, second] = [getElementBounds(el), getElementBounds(copies[0])];
+        const onTop = first.x < second.x + second.w && second.x < first.x + first.w && first.y < second.y + second.h && second.y < first.y + first.h;
+        const pair = onTop && copies.length < 3 && (a.count ?? 1) === 1 ? sideBySide(el, onSlide(), getElementBounds) : null;
+        if (pair) {
+          const was = onSlide().filter((x) => pair.moved.some((m) => m.id === x.id));
+          historyRef.current.batch([...pair.moved, ...pair.copies].map((x) => x.id));
+          pair.moved.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+          const takeBack = putNew(pair.copies, true, '');
+          return done(t('Copied it'), () => {
+            takeBack();
+            was.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+          }, undefined, pair.copies[0].id);
+        }
         const undo = putNew(copies, true, '');
         return done(t('Copied it'), undo, undefined, copies[0].id);
       }
       case 'cover': {
         const el = a.elementId ? findElement(a.elementId) : undefined;
         if (a.elementId && !el) return info(t('That item is no longer on the slide'));
-        const cover = el ? coverFor(getElementBounds(el)) : coverFor(partOfSlide(a.position), 0);
+        const solution = a.solution || /λυση|solution|answer|απαντηση/.test((result.heard || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+        const cover = el ? (solution && coverAfterFirstLine(el, getElementBounds(el))) || coverFor(getElementBounds(el)) : coverFor(partOfSlide(a.position), 0);
         const undo = putNew([cover], true, '');
         return done(t('Covered it'), undo, t('Say “Lumina, show it” or press Show on the cover.'));
       }
@@ -3407,6 +3515,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const undoVoiceToast = (toastId: string) => {
     const undo = voiceUndoRef.current.get(toastId);
     if (!undo) return;
+    historyRef.current.undoing();
     undo();
     voiceUndoRef.current.delete(toastId);
     if (lastVoiceUndoIdRef.current === toastId) lastVoiceUndoIdRef.current = null;
@@ -4271,6 +4380,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             <WhiteboardCanvas
               ref={canvasHandleRef}
               mode="teacher"
+              floor={64}
               background={currentPage.background}
               elements={currentPage.elements}
               liveStrokes={liveStrokes}
@@ -4328,6 +4438,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onElementDelete={(elementId: string) =>
                 send({ type: 'board:element_delete', pageId: currentPage.id, elementId })
               }
+              onBatch={(ids) => historyRef.current.batch(ids)}
+              instrument={instrument}
+              onInstrumentChange={setInstrument}
               onEditMath={(element) => setFormulaEditing(element)}
               onPlotMath={plotMath}
               onEditDiagram={(element) => setDiagramEditing(element)}
@@ -4406,7 +4519,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           )}
 
           <FirstRunWalkthrough
-            isOpen={walkthroughOpen}
+            // It steps aside for a tool card that was just opened under it.
+            isOpen={walkthroughOpen && !cardOnSlide}
             onClose={closeWalkthrough}
             liveOn={liveOn}
             onTurnOnLive={() => setLiveLesson(true)}
@@ -4422,7 +4536,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             log={voiceLog}
             canListen={liveSpeech.status !== 'unsupported'}
             onTry={(say) => handleHeard(say)}
+            ideas={showIdeas}
+            onIdeas={changeIdeas}
           />
+
+          {showIdeas && !voiceToasts.length && !walkthroughOpen && !sketchOpen && !overheardOffer && (liveOn || currentPage.elements.length === 0) && !cardOnSlide && (
+            <SuggestionBar
+              say={suggestionsFor(currentPage.elements, roomState.subject).slice(0, liveOn ? 2 : 3)}
+              besidePanel={liveOn}
+              onSay={(sentence) => handleHeard(sentence)}
+              onMore={() => setCheatSheetOpen(true)}
+              onHide={() => changeIdeas(false)}
+            />
+          )}
 
           {overheardOffer && (
             <FollowAlongOffer
@@ -4468,7 +4594,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               drawOverWidgets={drawOverWidgets}
               onToggleDrawOverWidgets={() => setDrawOverWidgets((v) => !v)}
               onImportFiles={handleImportFiles}
-              onUndo={() => send({ type: 'board:undo', pageId: currentPage.id })}
+              onUndo={undoBoard}
+              onRedo={redoBoard}
+              canRedo={canRedo}
+              instrument={instrument?.kind ?? null}
+              onPickInstrument={(kind) => setInstrument((now) => (now?.kind === kind ? null : newInstrument(kind, viewCenter(canvasHandleRef.current?.getViewRect()))))}
               onClear={() => {
                 createSnapshot(`${currentPage.title} • Pre-clear`, true);
                 send({ type: 'board:clear', pageId: currentPage.id });

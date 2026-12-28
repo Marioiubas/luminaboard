@@ -78,3 +78,5 @@ To change a prompt:
 | `notes@2026-12-28.2` | Each formula once; with several topics, a worked example for each. |
 | `voice-commands@2026-12-28.2`, `realtime@2026-12-28.2` | From 58 unseen requests on the live site: tables, charts, number lines, timelines, concept maps and Venn diagrams (`organise`), covering and showing again, copies of an item, frames and underlines, dice and coins, tool cards, "everything except…". A bar chart had come out as empty axes, a table as "I can't", "copy the shape" as a copied slide. |
 | `diagram@2026-12-28.1` | A seventh kind, `organise`: the same layouts from the Diagram window. |
+| `voice-commands@2026-12-28.3`, `realtime@2026-12-28.3` | Ruler, protractor and compass (`instrument`), lining up several items (`arrange`), `redo`. |
+| `diagram@2026-12-28.2` | Sets by name with all their items. The voice prompts (`.3`) also send every pie, bar or line chart to `organise`. |
