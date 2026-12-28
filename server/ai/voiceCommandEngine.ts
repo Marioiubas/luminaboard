@@ -12,9 +12,9 @@ import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { repairCommand, repairNouns, soundsLikeFormula } from '../../shared/heardGreek';
 import { diagramParams } from '../../shared/diagram/params';
 import type { LabVoice } from '../../shared/lab/voice';
-import { bookRule, labRequest, notesRule } from './bookRule';
+import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
-import { labRule, labSteps, withPlainSettings } from './labRules';
+import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -819,6 +819,25 @@ export function heardAction(text: string, alsoHeard: string[], room: RoomState, 
   return { action: null, text: said };
 }
 
+/** An experiment that was just opened is set from what was said about it. Only its settings can come out of this. */
+async function setUpFromWords(req: VoiceCommandRequest, lab: LabVoice): Promise<VoicePlanResult> {
+  const { steps, left } = openingSteps(req.text, lab);
+  if (!left.length) return { steps, source: 'rules', providerUsed: null };
+  const unknown = (parts: string[]): VoiceAction[] => parts.map((reply) => ({ kind: 'none', reply }));
+  const ctx = buildVoiceContext(req.room, { lab });
+  const ai = await askPlanner(VOICE_SYSTEM_PROMPT, [
+    ctx.text,
+    '',
+    `The experiment "${lab.title}" was opened a moment ago. The teacher described it with: "${left.join(', ')}"`,
+    'Reply only with set_parameter steps for its settings (or one run_experiment setup) that these words ask for. Do not open anything. What none of its settings can do: leave it out.',
+  ].join('\n'), req);
+  const asked = ai ? choiceNotSetup(sanitizeVoicePlan(ai.raw).steps, req.text, lab).filter((s) => s.kind === 'set_parameter' || (s.kind === 'run_experiment' && s.act === 'setup')) : [];
+  const have = new Set(steps.map((s) => s.param));
+  const more = asked.filter((s) => s.kind === 'run_experiment' || !have.has(s.param));
+  const setup = more.filter((s) => s.kind === 'run_experiment');
+  return { steps: [...setup, ...steps, ...more.filter((s) => s.kind !== 'run_experiment'), ...(more.length ? [] : unknown(left))], source: ai ? 'ai' : 'rules', providerUsed: ai?.providerUsed ?? null };
+}
+
 export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
@@ -828,6 +847,12 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: [await openBook({ kind: 'open_book', part: req.book.part, bookKey: req.book.key, length: req.book.length, about: req.book.about }, req.room)], source: 'rules', providerUsed: null };
   }
   const asHeard = req.text;
+  if (req.lab?.opening) return setUpFromWords(req, req.lab);
+  const both = bookThenLab(req.text);
+  if (both) {
+    req.onSlow?.();
+    return { steps: await finishVoiceSteps(both, req, buildVoiceContext(req.room, { lab: req.lab })), source: 'rules', providerUsed: null };
+  }
   const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
@@ -866,7 +891,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   }
   const plan = sanitizeVoicePlan(ai.raw);
   // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
-  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(plan.steps, req.text, req.lab) : plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, looked: ai.looked.length ? ai.looked : undefined };
 }
 
@@ -999,7 +1024,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   }
   if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
   const plan = sanitizeVoicePlan(ai.raw);
-  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(plan.steps, req.text, req.lab) : plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee, looked: ai.looked.length ? ai.looked : undefined };
 }
 

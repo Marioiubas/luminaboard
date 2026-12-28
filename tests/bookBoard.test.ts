@@ -5,8 +5,8 @@ import { besideUnit, bookKey, chapterOfKey, exercisesOf, findUnit, linesOf } fro
 import { LABS, labById } from '../shared/lab/catalog';
 import { labsForLesson } from '../shared/books/labs';
 import { bookKeyOf, bookWidget } from '../shared/books/widget';
-import { bookRule, labRequest } from '../server/ai/bookRule';
-import { openBook, readBookTap } from '../server/ai/bookUnit';
+import { bookRule, bookThenLab, labRequest } from '../server/ai/bookRule';
+import { openBook, placeOf, readBookTap } from '../server/ai/bookUnit';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { labSteps } from '../server/ai/labRules';
 import { buildVoiceContext } from '../server/ai/voiceContext';
@@ -295,4 +295,26 @@ test('notes on a topic are written, never the words of the request', () => {
   assert.equal(said('write some notes about derivatives and integrals'), 'write_notes derivatives and integrals');
   for (const t of ['γράψε σημειώσεις για αυτό', 'write notes about this lesson', 'γράψε σημειώσεις για τη μίτωση και σχεδίασε ένα κύτταρο', 'γράψε σημειώσεις για τα οξέα δεξιά']) assert.notEqual(instantAction(t, room()).action?.kind, 'write_notes', t);
   assert.equal(instantAction('γράψε: σημειώσεις για το σπίτι', room()).action?.kind ?? 'write_on_board', 'write_on_board');
+});
+
+test('a unit and an experiment for it, asked for together', () => {
+  for (const said of ['open the chapter on supply and demand and suggest something interactive', 'άνοιξε το κεφάλαιο για τις κρούσεις και πρότεινε ένα πείραμα']) {
+    assert.deepEqual(bookThenLab(said)?.map((a) => [a.kind, a.lab]), [['open_book', undefined], ['open_lab', 'for_unit']], said);
+  }
+  for (const said of ['άνοιξε το κεφάλαιο για τις κρούσεις', 'write notes about supply and demand and a table', 'suggest something interactive']) assert.equal(bookThenLab(said), null, said);
+});
+
+test('the market is economics, not chemistry or physics; a colon starts what is wanted from the unit', () => {
+  for (const said of ['supply and demand equilibrium', 'market equilibrium', 'ισορροπία της αγοράς', 'supply and demand']) assert.equal(findUnit(said, {}).unit?.area, 'economics', said);
+  assert.equal(unit('χημική ισορροπία').length > 4 && (findUnit('χημική ισορροπία', {}).unit?.area ?? findUnit('χημική ισορροπία', {}).choices?.[0].area), 'chemistry');
+  const rolle = placeOf({ kind: 'write_notes', text: 'Θεώρημα Rolle: ορισμός, υποθέσεις και συμπέρασμα' }, room({ subject: 'Μαθηματικά' }));
+  assert.ok('chapter' in rolle && rolle.chapter?.grade === 'C', JSON.stringify(rolle));
+});
+
+test('dropping a ball and a pendulum are experiments of their own', () => {
+  const said = (t: string) => { const a = labRequest(t); return a && [a.lab, a.details]; };
+  assert.deepEqual(said('can you drop a ball from 45 metres and show me how it falls'), ['freefall', 'from 45 metres']);
+  assert.equal(said('ρίξε μια μπάλα από τα 45 μέτρα')?.[0], 'freefall');
+  assert.deepEqual(said('φέρε το εκκρεμές μήκους 2 μέτρα'), ['pendulum', 'μήκους 2 μέτρα']);
+  for (const t of ['ρίξε μια μπάλα', 'ρίξε οριζόντια μια μπάλα από 20 μέτρα', 'drop the pen']) assert.equal(said(t), null, t);
 });

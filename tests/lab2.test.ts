@@ -1,6 +1,7 @@
 import { STUDY_START } from '../shared/math/ask';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { freeFall, pendulum } from '../shared/lab/models';
 import { readFileSync } from 'node:fs';
 import * as M from '../shared/lab/models2';
 import { LABS } from '../shared/lab/catalog';
@@ -262,4 +263,23 @@ test('your own experiment: which letters become sliders', () => {
   const p = readParams('a,2,0,5;b,9,0,5;xx,1,0,2;c,1,3,2;d,a,0,1');
   assert.deepEqual(p, [{ name: 'a', value: 2, min: 0, max: 5 }, { name: 'b', value: 5, min: 0, max: 5 }]);
   assert.deepEqual(readParams(writeParams(p)), p);
+});
+
+test('free fall and the pendulum: known values, energy kept, the exact period', () => {
+  const f = freeFall(45, 0, 10);
+  assert.deepEqual([f.flight, f.impact, f.at(1).y, f.at(9).y], [3, 30, 40, 0]);
+  const up = freeFall(25, 20, 10, 2);
+  assert.deepEqual([up.flight, up.top, up.impact], [5, 45, 30]);
+  assert.deepEqual([freeFall(0, 0, 10).flight, freeFall(0, 20, 10).flight], [0, 4]);
+  for (const t of [0, 0.7, 3.1, 4.9]) assert.ok(Math.abs(up.at(t).U + up.at(t).K - up.energy) < 1e-9);
+  for (const a of [2, 30, 80]) {
+    const p = pendulum(1.5, a, 3.7, 2);
+    // The motion followed in small steps, to the bottom: a quarter of the period.
+    let th = (a * Math.PI) / 180, w = 0, t = 0;
+    for (const dt = 1e-4; th > 0; t += dt) { w -= (3.7 / 1.5) * Math.sin(th) * dt; th += w * dt; }
+    assert.ok(Math.abs(4 * t - p.period) < 0.002, `${a}: ${4 * t} ${p.period}`);
+    assert.ok(Math.abs(p.at(0).angle - a) < 1e-6 && Math.abs(p.at(p.period / 2).angle + a) < 1e-6 && Math.abs(Math.abs(p.at(p.period / 4).v) - p.fastest) < 1e-6);
+    for (let i = 0; i < 40; i++) { const s = p.at(i * 0.31); assert.ok(Math.abs(s.U + s.K - p.energy) < 1e-9); }
+  }
+  assert.ok(pendulum(1, 2, 10).period / pendulum(1, 2, 10).small < 1.0001 && pendulum(1, 80, 10).period / pendulum(1, 80, 10).small > 1.13);
 });

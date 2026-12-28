@@ -153,7 +153,8 @@ export const STRESS: StressCase[] = [
     ['βάλε άξονες χι ψι', 'add_shape|draw_diagram'],
     ['φτιάξε έναν πίνακα τιμών για το χι στο τετράγωνο', 'make_table'],
     ['βάλε ένα κίτρινο χαρτάκι που να λέει διάβασμα για Δευτέρα', 'add_sticky', { stickyColor: 'amber' }],
-    ['φτιάξε μια προσομοίωση με εκκρεμές', 'build_simulation'],
+    ['φτιάξε μια προσομοίωση με εκκρεμές', 'open_lab'],
+    ['φτιάξε μια προσομοίωση με αλεξιπτωτιστή', 'build_simulation'],
   ]),
   ...g('maths', [
     ['πόσο κάνει δώδεκα επί δεκατέσσερα', 'calculate', undefined, 'instant'],

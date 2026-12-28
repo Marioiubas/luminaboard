@@ -24,6 +24,70 @@ export function projectile(p: Projectile) {
   };
 }
 
+/** A body let go, or thrown straight up (v0 > 0) or down, from a height, with no air. */
+export function freeFall(h: number, v0: number, g: number, m = 1) {
+  const flight = (v0 + Math.sqrt(v0 * v0 + 2 * g * h)) / g;
+  return {
+    flight,
+    top: v0 > 0 ? h + (v0 * v0) / (2 * g) : h,
+    /** How fast it is just before it touches the ground. */
+    impact: Math.sqrt(v0 * v0 + 2 * g * h),
+    energy: m * g * h + (m * v0 * v0) / 2,
+    at(t: number) {
+      const s = Math.min(Math.max(t, 0), flight);
+      const y = Math.max(0, h + v0 * s - (g * s * s) / 2);
+      const v = v0 - g * s;
+      return { y, v, U: m * g * y, K: (m * v * v) / 2 };
+    },
+  };
+}
+
+/** The elliptic functions sn, cn, dn (arithmetic-geometric mean), and the quarter of their period. */
+function jacobi(k: number) {
+  const a = [1], c = [k];
+  let b = Math.sqrt(1 - k * k);
+  for (let i = 0; i < 12 && Math.abs(c[i]) > 1e-15; i++) {
+    a.push((a[i] + b) / 2);
+    c.push((a[i] - b) / 2);
+    b = Math.sqrt(a[i] * b);
+  }
+  const n = a.length - 1;
+  return {
+    quarter: Math.PI / (2 * a[n]),
+    sn(u: number) {
+      let phi = 2 ** n * a[n] * u;
+      for (let i = n; i > 0; i--) phi = (phi + Math.asin((c[i] / a[i]) * Math.sin(phi))) / 2;
+      return Math.sin(phi);
+    },
+  };
+}
+
+/**
+ * A simple pendulum let go at rest from an angle (degrees). Exact at every angle; `small` is the
+ * period of the school formula, which holds for small ones.
+ */
+export function pendulum(L: number, angle: number, g: number, m = 1) {
+  const start = angle * RAD;
+  const k = Math.sin(start / 2);
+  const w0 = Math.sqrt(g / L);
+  const J = jacobi(k);
+  const period = (4 * J.quarter) / w0;
+  const rise = (th: number) => L * (1 - Math.cos(th));
+  const fastest = Math.sqrt(2 * g * rise(start));
+  return {
+    period,
+    small: (2 * Math.PI) / w0,
+    fastest,
+    energy: m * g * rise(start),
+    at(t: number) {
+      const th = 2 * Math.asin(k * J.sn(w0 * t + J.quarter));
+      const phase = (((t / period) % 1) + 1) % 1;
+      const v = Math.sqrt(Math.max(0, 2 * g * (rise(start) - rise(th)))) * (phase < 0.5 ? -1 : 1);
+      return { angle: th / RAD, h: rise(th), v, U: m * g * rise(th), K: (m * v * v) / 2, tension: m * g * Math.cos(th) + (m * v * v) / L };
+    },
+  };
+}
+
 /** Head-on collision; e = 1 elastic, e = 0 the bodies stay together. */
 export function collide(m1: number, u1: number, m2: number, u2: number, e: number) {
   const p = m1 * u1 + m2 * u2;

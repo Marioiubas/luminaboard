@@ -70,6 +70,14 @@ export function useLabButton(b: { name: string; off?: boolean; press: () => void
   }, [desk, id, on]);
 }
 
+/** Where an experiment with weights takes place, with the school's g. */
+export const PLANETS = [
+  { id: 'earth', g: 10, label: tr('Earth') },
+  { id: 'moon', g: 1.6, label: tr('Moon') },
+  { id: 'mars', g: 3.7, label: tr('Mars') },
+] as const;
+export type Planet = (typeof PLANETS)[number]['id'];
+
 export const C = {
   indigo: '#4f46e5',
   rose: '#e11d48',

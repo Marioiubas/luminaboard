@@ -1,17 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { circuit, collide, idealGas, incline, oscillator, projectile, refraction, waves } from '@shared/lab/models';
 import { t as tr } from '../../i18n';
-import { Ans, Arrow, Bars, C, FN, Check, Choice, Drag, Grip, LabFrame, PlayBar, Plot, Read, Slider, Stage, V, num, snap, useClock, useAnswer, useFrames, useHeld, useLab, type LabProps, ft } from './kit';
+import { Ans, Arrow, Bars, C, FN, Check, Choice, Drag, Grip, LabFrame, PLANETS, PlayBar, Plot, Read, Slider, Stage, V, num, snap, useClock, useAnswer, useFrames, useHeld, useLab, type LabProps, ft } from './kit';
 
 const W = 640;
 
 /* ---------- Projectiles ---------- */
-
-const PLANETS = [
-  { id: 'earth', g: 10, label: tr('Earth') },
-  { id: 'moon', g: 1.6, label: tr('Moon') },
-  { id: 'mars', g: 3.7, label: tr('Mars') },
-] as const;
 
 export const ProjectileLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { v0: 15, angle: 0, h: 20, planet: 'earth', vectors: true, twin: false, playing: false, t: 0 });

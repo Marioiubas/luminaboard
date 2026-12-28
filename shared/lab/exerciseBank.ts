@@ -2,7 +2,7 @@ import { ECONOMICS } from '../sim/economics';
 import { buildSim, type SimModel } from '../sim/model';
 import { KS, REACTIONS, equilibrium, phWork } from './chem';
 import type { Find, Goal, Inside, Say, Template, V } from './exercises';
-import { circuit, collide, conic, equivalenceVolume, express, idealGas, incline, oscillator, projectile, reactionRate, refraction, riemann, select, sortSteps, titrationPh, waves, integral } from './models';
+import { circuit, collide, conic, equivalenceVolume, express, freeFall, idealGas, incline, oscillator, pendulum, projectile, reactionRate, refraction, riemann, select, sortSteps, titrationPh, waves, integral } from './models';
 import {
   EARTH, METALS, SOLIDS, SOLUTES, buffer, calorimeter, carnot, chances, cross, dilute, doppler, field, generator, inMagneticField, linearSystem, mix, motion, orbit, organic, organicName, photoelectric,
   progression, quadratic, readNumbers, rolling, searchTree, statistics, toBase, treePath, truthTable, vectors, type Family, type SolidId,
@@ -23,6 +23,8 @@ const still = { playing: false, t: 0 };
 
 const G: Record<string, number> = { earth: 10, moon: 1.6, mars: 3.7 };
 const shot = (v: V) => projectile({ v0: N(v.v0), angle: N(v.angle), h: N(v.h), g: G[String(v.planet)] });
+const drop = (v: V) => freeFall(N(v.h), N(v.v0), G[String(v.planet)], N(v.m));
+const swing = (v: V) => pendulum(N(v.L), N(v.a), G[String(v.planet)], N(v.m));
 const line = (v: V) => motion(N(v.x0), N(v.v0), N(v.a));
 const slopeOf = (v: V) => incline(N(v.m), N(v.angle), N(v.mus), N(v.muk));
 const loop = (v: V) => circuit(N(v.E), N(v.r), N(v.r1), N(v.r2), v.parallel === true);
@@ -253,6 +255,78 @@ const PHYSICS: Template[] = [
     fit: (v) => ({ ...v, u2: (-N(v.m1) * N(v.u1)) / N(v.m2) }),
     ask: (v, s) => s.t(`Τα σώματα κολλάνε όταν συγκρουστούν. Ρυθμίστε την ταχύτητα του δεύτερου ώστε μετά τη σύγκρουση να μείνουν και τα δύο ακίνητα. (m₁ = ${s.n(N(v.m1))} kg, υ₁ = ${s.n(N(v.u1))} m/s, m₂ = ${s.n(N(v.m2))} kg)`, `The bodies stick together when they collide. Set the velocity of the second so that both are at rest afterwards. (m₁ = ${s.n(N(v.m1))} kg, v₁ = ${s.n(N(v.u1))} m/s, m₂ = ${s.n(N(v.m2))} kg)`),
     how: (v, s) => [s.t('Η συνολική ορμή πρέπει να είναι μηδέν:', 'The total momentum has to be zero:'), `$m_1${s.v}_1 + m_2${s.v}_2 = 0 \\Rightarrow ${s.v}_2 = -\\dfrac{${s.m(N(v.m1))} \\cdot ${s.m(N(v.u1))}}{${s.m(N(v.m2))}} = ${s.m(N(v.u2))}$ m/s`],
+  }),
+
+  find({
+    id: 'fall-time', lab: 'freefall', unit: 's',
+    end: (v) => drop(v).flight,
+    make: (r) => ({ h: r.pick([5, 20, 45, 80, 125, 180]), v0: 0, m: 1, planet: 'earth', twin: false, ...still }),
+    value: (v) => drop(v).flight,
+    ask: (v, s) => s.t(`Αφήνουμε ένα σώμα να πέσει από ύψος ${s.n(N(v.h))} m. Σε πόσο χρόνο φτάνει στο έδαφος; (g = 10 m/s², χωρίς αέρα)`, `A body is let go from a height of ${s.n(N(v.h))} m. How long does it take to reach the ground? (g = 10 m/s², no air)`),
+    how: (v, s, x) => [`$h = \\frac{1}{2}gt^2 \\Rightarrow t = \\sqrt{\\dfrac{2h}{g}} = \\sqrt{\\dfrac{2 \\cdot ${s.m(N(v.h))}}{10}} = ${s.m(x)}$ s`],
+    slips: (v, s) => [
+      { v: Math.sqrt(N(v.h) / 10), say: s.t('Από το h = ½gt² βγαίνει t² = 2h/g: λείπει το 2.', 'From h = ½gt² comes t² = 2h/g: the 2 is missing.') },
+      { v: (2 * N(v.h)) / 10, say: s.t('Αυτό είναι το t². Μένει η ρίζα.', 'That is t². The root is still to be taken.') },
+      { v: N(v.h) / 10, say: s.t('Η ταχύτητα δεν είναι σταθερή: το ύψος είναι ½gt², όχι g·t.', 'The speed is not constant: the height is ½gt², not g·t.') }],
+  }),
+  find({
+    id: 'fall-speed', lab: 'freefall', unit: 'm/s',
+    end: (v) => drop(v).flight,
+    make: (r) => ({ ...r.pick([{ h: 20, v0: 0 }, { h: 45, v0: 0 }, { h: 80, v0: 0 }, { h: 15, v0: -10 }, { h: 40, v0: -10 }, { h: 25, v0: -20 }, { h: 60, v0: -20 }, { h: 15, v0: 10 }, { h: 25, v0: 20 }]), m: 1, planet: 'earth', twin: false, ...still }),
+    value: (v) => drop(v).impact,
+    ask: (v, s) => { const u = N(v.v0), n = s.n(Math.abs(u)), h = s.n(N(v.h)); return u === 0
+      ? s.t(`Ένα σώμα αφήνεται από ύψος ${h} m. Με ποια ταχύτητα φτάνει στο έδαφος; (g = 10 m/s²)`, `A body is let go from a height of ${h} m. How fast is it when it reaches the ground? (g = 10 m/s²)`)
+      : s.t(`Από ύψος ${h} m ρίχνουμε ένα σώμα κατακόρυφα προς τα ${u > 0 ? 'πάνω' : 'κάτω'} με ${n} m/s. Με ποια ταχύτητα (μέτρο) φτάνει στο έδαφος; (g = 10 m/s²)`, `From a height of ${h} m a body is thrown straight ${u > 0 ? 'up' : 'down'} at ${n} m/s. How fast is it when it reaches the ground? (g = 10 m/s²)`); },
+    how: (v, s, x) => [
+      s.t('Διατήρηση της μηχανικής ενέργειας, από την αρχή ως λίγο πριν το έδαφος:', 'Conservation of mechanical energy, from the start to just before the ground:'),
+      `$mgh + \\frac{1}{2}m${s.v}_0^2 = \\frac{1}{2}m${s.v}^2$`,
+      `$${s.v} = \\sqrt{${s.v}_0^2 + 2gh} = \\sqrt{${s.m(Math.abs(N(v.v0)))}^2 + 2 \\cdot 10 \\cdot ${s.m(N(v.h))}} = ${s.m(x)}$ m/s`],
+    slips: (v, s) => [
+      ...(N(v.v0) ? [{ v: Math.sqrt(20 * N(v.h)), say: s.t('Έτσι θα ήταν αν το αφήναμε χωρίς αρχική ταχύτητα.', 'That is as if it were let go with no initial speed.') },
+        { v: Math.abs(N(v.v0)) + Math.sqrt(20 * N(v.h)), say: s.t('Οι ταχύτητες δεν προστίθενται έτσι: στις ενέργειες προστίθενται τα τετράγωνα.', 'The speeds do not add up like this: in the energies it is the squares that do.') }] : []),
+      { v: Math.sqrt(10 * N(v.h)), say: s.t('Λείπει το 2: είναι υ² = 2gh.', 'The 2 is missing: it is v² = 2gh.') }],
+  }),
+  goal({
+    id: 'fall-height', lab: 'freefall', keep: ['v0', 'planet'],
+    end: (v) => drop(v).flight,
+    make: (r) => ({ h: r.pick([5, 20, 45, 80, 125, 180]), v0: 0, m: 1, planet: 'earth', twin: false, ...still }),
+    free: (v) => ({ h: N(v.h) === 45 ? 20 : 45 }),
+    tests: (v) => [drop(v).flight],
+    ask: (v, s) => s.t(`Ρυθμίστε το ύψος ώστε το σώμα, που αφήνεται χωρίς αρχική ταχύτητα, να κάνει ακριβώς ${s.n(drop(v).flight)} s ως το έδαφος.`, `Set the height so that the body, let go with no initial speed, takes exactly ${s.n(drop(v).flight)} s to reach the ground.`),
+    how: (v, s, t) => [`$h = \\frac{1}{2}gt^2 = \\frac{1}{2} \\cdot 10 \\cdot ${s.m(t)}^2 = ${s.m(N(v.h))}$ m`],
+  }),
+
+  find({
+    id: 'swing-period', lab: 'pendulum', unit: 's',
+    make: (r) => ({ L: r.pick([0.4, 0.5, 0.9, 1, 1.6, 2, 2.5, 3.6, 4]), a: 5, m: r.pick([0.5, 1, 2]), planet: 'earth', curve: 'a', forces: false, ...still }),
+    value: (v) => swing(v).small,
+    ask: (v, s) => s.t(`Απλό εκκρεμές με νήμα ${s.n(N(v.L))} m και σώμα ${s.n(N(v.m))} kg κάνει μικρές ταλαντώσεις. Πόση είναι η περίοδός του; (g = 10 m/s²)`, `A simple pendulum with a string of ${s.n(N(v.L))} m and a body of ${s.n(N(v.m))} kg makes small swings. What is its period? (g = 10 m/s²)`),
+    how: (v, s, x) => [`$T = 2\\pi\\sqrt{\\dfrac{L}{g}} = 2\\pi\\sqrt{\\dfrac{${s.m(N(v.L))}}{10}} = ${s.m(x)}$ s`, s.t('Η μάζα δεν μπαίνει στον τύπο.', 'The mass does not enter the formula.')],
+    slips: (v, s) => [
+      { v: 2 * Math.PI * Math.sqrt(10 / N(v.L)), say: s.t('Το κλάσμα μπήκε ανάποδα: μέσα στη ρίζα είναι L/g.', 'The fraction is upside down: inside the root it is L/g.') },
+      { v: Math.sqrt(N(v.L) / 10), say: s.t('Λείπει το 2π.', 'The 2π is missing.') },
+      { v: 1 / swing(v).small, say: s.t('Αυτή είναι η συχνότητα.', 'That is the frequency.') }],
+  }),
+  find({
+    id: 'swing-speed', lab: 'pendulum', unit: 'm/s',
+    end: (v) => swing(v).period / 4,
+    make: (r) => ({ L: r.pick([0.4, 0.9, 1.6, 2.5, 3.6]), a: 60, m: r.pick([0.5, 1, 2]), planet: 'earth', curve: 'e', forces: false, ...still }),
+    value: (v) => swing(v).fastest,
+    ask: (v, s) => s.t(`Σώμα κρέμεται από νήμα ${s.n(N(v.L))} m. Το εκτρέπουμε κατά ${s.n(N(v.a))}° και το αφήνουμε. Με ποια ταχύτητα περνά από το χαμηλότερο σημείο; (g = 10 m/s²)`, `A body hangs from a string of ${s.n(N(v.L))} m. It is pulled aside by ${s.n(N(v.a))}° and let go. How fast does it pass the lowest point? (g = 10 m/s²)`),
+    how: (v, s, x) => { const h = N(v.L) * (1 - Math.cos(N(v.a) * RAD)); return [
+      s.t(`Ξεκινά πιο ψηλά κατά $h = L(1 - ${s.cos}\\theta) = ${s.m(h)}$ m.`, `It starts higher by $h = L(1 - ${s.cos}\\theta) = ${s.m(h)}$ m.`),
+      `$mgh = \\frac{1}{2}m${s.v}^2 \\Rightarrow ${s.v} = \\sqrt{2gh} = \\sqrt{2 \\cdot 10 \\cdot ${s.m(h)}} = ${s.m(x)}$ m/s`]; },
+    slips: (v, s) => [
+      { v: Math.sqrt(20 * N(v.L)), say: s.t('Το σώμα δεν κατεβαίνει όλο το μήκος του νήματος: το ύψος είναι L(1 − συνθ).', 'The body does not come down the whole length of the string: the height is L(1 − cos θ).') },
+      { v: 20 * N(v.L) * (1 - Math.cos(N(v.a) * RAD)), say: s.t('Αυτό είναι το υ². Μένει η ρίζα.', 'That is v². The root is still to be taken.') }],
+  }),
+  goal({
+    id: 'pendulum-tune', lab: 'pendulum', keep: ['a', 'planet'],
+    make: (r) => ({ L: r.pick([0.4, 0.6, 0.9, 1.6, 2, 2.5, 3.6]), a: 5, m: 1, planet: 'earth', curve: 'a', forces: false, ...still }),
+    free: () => ({ L: 1 }),
+    tests: (v) => [swing(v).small],
+    ask: (v, s) => s.t(`Ρυθμίστε το μήκος του νήματος ώστε το εκκρεμές να έχει περίοδο ${s.n(swing(v).small)} s. (g = 10 m/s²)`, `Set the length of the string so that the pendulum has a period of ${s.n(swing(v).small)} s. (g = 10 m/s²)`),
+    how: (v, s, T) => [`$T = 2\\pi\\sqrt{\\dfrac{L}{g}} \\Rightarrow L = \\dfrac{gT^2}{4\\pi^2} = \\dfrac{10 \\cdot ${s.m(T)}^2}{4\\pi^2} \\approx ${s.m(N(v.L))}$ m`],
   }),
 
   find({

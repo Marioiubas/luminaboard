@@ -30,6 +30,8 @@ export interface LabVoice {
   hidden: boolean;
   /** null: nothing to start. */
   playing: boolean | null;
+  /** It was just opened, and the words are what was said about it: settings, not a new request. */
+  opening?: boolean;
 }
 
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -66,6 +68,7 @@ export function readLabVoice(raw: unknown): LabVoice | undefined {
     measures: src.measures === true,
     hidden: src.hidden === true,
     playing: typeof src.playing === 'boolean' ? src.playing : null,
+    ...(src.opening === true ? { opening: true } : {}),
   };
 }
 

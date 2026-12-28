@@ -21,6 +21,14 @@ export function labWidget(labId: string, pageId: string, others = 0): PinnedWidg
   };
 }
 
+/** Where an experiment fits beside what is written on the slide, at its own size. Null: no room, it goes to the next slide. */
+export function labSpot(taken: Array<{ x: number; y: number; w: number; h: number }>): { x: number; y: number } | null {
+  const { width: w, height: h } = LAB_SIZE;
+  const free = (x: number, y: number) => !taken.some((o) => o.x < x + w && x < o.x + o.w && o.y < y + h && y < o.y + o.h);
+  for (const x of [BOARD_WIDTH - w - 48, BOARD_WIDTH - w - 16, 48, 16]) for (const y of [84, BOARD_HEIGHT - h - 16, 120, 48, 16]) if (free(x, y)) return { x, y };
+  return null;
+}
+
 export const isLab = (id: unknown): id is string => typeof id === 'string' && Boolean(labById(id));
 
 /**

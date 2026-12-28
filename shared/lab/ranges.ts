@@ -10,6 +10,8 @@ export type Range = readonly [min: number, max: number, step: number];
 const LAB_RANGES: Record<string, Record<string, Range>> = {
   motion: { x0: [-50, 50, 1], v0: [-20, 20, 0.5], a: [-5, 5, 0.1], T: [2, 20, 1] },
   projectile: { v0: [1, 50, 1], angle: [0, 85, 1], h: [0, 80, 1] },
+  freefall: { h: [0, 200, 1], v0: [-20, 20, 1], m: [0.5, 10, 0.5] },
+  pendulum: { L: [0.2, 5, 0.1], a: [2, 80, 1], m: [0.5, 10, 0.5] },
   incline: { m: [0.5, 10, 0.5], angle: [5, 60, 1], mus: [0, 1.2, 0.05], muk: [0, 1.2, 0.05] },
   circuit: { E: [1, 24, 1], r: [0, 5, 0.5], r1: [1, 30, 1], r2: [1, 30, 1] },
   gas: { n: [0.5, 1.2, 0.1], T: [150, 600, 10], V: [8, 50, 1] },

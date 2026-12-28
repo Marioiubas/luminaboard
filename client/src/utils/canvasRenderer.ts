@@ -507,7 +507,8 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
       const font = `${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px system-ui,sans-serif`;
       const real = setWidth(html, font);
       if (real > 0) size.w = Math.ceil(real) + RICH_MARGIN;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)};font:${font}">${html}</div></foreignObject></svg>`;
+      // `font` sets the line's height back to its own: it comes before it, or the words sit at the top of the picture.
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;font:${font};line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)}">${html}</div></foreignObject></svg>`;
       const img = await loadSvg(svg);
       richLines.set(key, { img, w: size.w, h: size.h });
       onLoad?.();

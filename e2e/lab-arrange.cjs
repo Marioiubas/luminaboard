@@ -153,7 +153,7 @@ run(async () => {
   // ---- every handle in a picture moves something, with the arrow keys
   const alone = await context('');
   let handles = 0;
-  for (const id of ['projectile', 'incline', 'collision', 'oscillation', 'motion', 'derivative', 'integral', 'transform', 'conics', 'quadratic', 'linear-system', 'titration', 'enzyme']) {
+  for (const id of ['projectile', 'freefall', 'pendulum', 'incline', 'collision', 'oscillation', 'motion', 'derivative', 'integral', 'transform', 'conics', 'quadratic', 'linear-system', 'titration', 'enzyme']) {
     await alone.goto(`${server.url}/?view=lab&id=${id}`);
     await alone.locator('[data-lab-frame]').waitFor({ timeout: 15000 });
     await alone.waitForTimeout(150);

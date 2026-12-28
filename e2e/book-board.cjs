@@ -85,13 +85,24 @@ run(async () => {
         });
         ws.on('error', reject);
       });
-    return { room, page, open, state };
+    const write = (pageId, elements) =>
+      new Promise((resolve, reject) => {
+        const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: 'writer', name: 'Writer' })));
+        ws.on('message', (d) => {
+          if (JSON.parse(String(d)).type !== 'room:state') return;
+          for (const element of elements) ws.send(JSON.stringify({ type: 'board:element_add', pageId, element }));
+          setTimeout(() => { ws.close(); resolve(); }, 300);
+        });
+        ws.on('error', reject);
+      });
+    return { room, page, open, state, write };
   };
   const here = (s) => ({ page: s.pages.find((p) => p.id === s.currentPageId), cards: s.pinnedWidgets.filter((w) => w.pageId === s.currentPageId) });
   const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`) });
 
   // ------------------------------------------------------------------ spoken, without the live voice
-  const { room, page, open, state } = await lesson('Μαθηματικά', false);
+  const { room, page, open, state, write } = await lesson('Μαθηματικά', false);
   await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
   await until(() => page.evaluate(() => window.__listening()));
   const say = (t) => page.evaluate((x) => window.__final(x), t);
@@ -194,6 +205,31 @@ run(async () => {
   await until(async () => here(await state()).cards.some((w) => w.widgetKind === 'lab:projectile'));
   check(await card(/Άνοιξε το πείραμα: .*\(.*15 m\/s.*20 m/), 'the card tells every setting, also one that was so already');
   check((await page.getByText(/Δεν ρυθμίστηκε/).count()) === 0, 'and none of them as something that failed');
+
+  // ------------------------------------------------------------------ never over what is written
+  const over = (c, e) => e.x < c.x + c.width && c.x < e.x + (e.width || 0) && e.y < c.y + c.height && c.y < e.y + (e.height || 0);
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  await say('Λούμινα, ρίξε μια μπάλα από τα 80 μέτρα');
+  const fall = await until(async () => here(await state()).cards.find((w) => w.widgetKind === 'lab:freefall'));
+  check(Boolean(fall) && (await until(async () => (await state()).artifactSyncStates[fall.artifactId]?.h === 80)), '«ρίξε μια μπάλα από τα 80 μέτρα» brings the free fall from that height');
+  await shot(page, '5b-fall');
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  const slide = (await state()).currentPageId;
+  await write(slide, [0, 1, 2].map((k) => ({ id: `line-${k}`, kind: 'text', text: 'Μια γραμμή σημειώσεων στη μέση του πίνακα', x: 420, y: 300 + k * 60, color: '#0f172a', fontSize: 28, width: 700, height: 40, createdAt: Date.now() })));
+  await until(async () => (await page.evaluate(() => 1)) && here(await state()).page.elements.length === 3);
+  await sleep(400);
+  const slides = (await state()).pages.length;
+  await say('Λούμινα, φέρε το εκκρεμές μήκους 2 μέτρα');
+  const swing = await until(async () => (await state()).pinnedWidgets.find((w) => w.widgetKind === 'lab:pendulum'));
+  s = await state();
+  const lines = s.pages.find((p) => p.id === slide).elements;
+  check(Boolean(swing) && lines.length === 3 && (swing.pageId !== slide || !lines.some((e) => over(swing, e))), `the experiment is not over the notes (${swing?.pageId === slide ? 'beside them' : 'on a slide of its own'})`);
+  check(Boolean(await until(async () => (await state()).artifactSyncStates[swing.artifactId]?.L === 2)), 'and its string is 2 m long, as it was said');
+  await shot(page, '5c-swing');
+  await say('Λούμινα, αναίρεση');
+  check(Boolean(await until(async () => { const q = await state(); return !q.pinnedWidgets.some((w) => w.id === swing.id) && q.pages.length === slides && q.currentPageId === slide; })), 'undo takes away the experiment, and the slide it was given');
 
   // ------------------------------------------------------------------ from the lesson's chip
   await say('Λούμινα, νέα διαφάνεια');

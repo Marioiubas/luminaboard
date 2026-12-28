@@ -1,4 +1,5 @@
 import { changedNumber, foldName, nameWords, pickName, sameWord, unitFits, type LabChange, type LabSetting, type LabVoice } from '../../shared/lab/voice';
+import { findLab } from '../../shared/lab/catalog';
 import type { VoiceAction } from '../../shared/types';
 import { foldedWithDigits } from './spokenNumbers';
 
@@ -45,7 +46,7 @@ const CHANGES: Array<[RegExp, LabChange]> = [
   [/^(?:αυξησε|μεγαλωσε|ανεβασε|increase|raise)(?: λιγο)? (.+?)(?: λιγο| a (?:bit|little))?$/, 'more'],
   [/^(?:μειωσε|μικρυνε|κατεβασε|χαμηλωσε|decrease|reduce|lower)(?: λιγο)? (.+?)(?: λιγο| a (?:bit|little))?$/, 'less'],
 ];
-const PICK = /^(?:βαλε|διαλεξε|επιλεξε|κανε|αλλαξε|παμε|πηγαινε|ας παμε|choose|pick|select|use|set|switch to|go to|put)(?: (?:το|τη|την|τον|the|it))? (.+)$/;
+const PICK = /^(?:βαλε|βαλ|διαλεξε|επιλεξε|κανε|καν|αλλαξε|παμε|πηγαινε|ας παμε|choose|pick|select|use|set|make|switch to|go to|put)(?: (?:το|τη|την|τον|the|it|this))? (.+)$/;
 const ON_OFF = /^(δειξε|εμφανισε|αναψε|ενεργοποιησε|show|turn on|switch on|κρυψε|σβησε|αποκρυψε|απενεργοποιησε|hide|turn off|switch off)(?: (?:μασ|us))? (.+)$/;
 
 const act = (a: NonNullable<VoiceAction['act']>, more: Partial<VoiceAction> = {}): VoiceAction => ({ kind: 'run_experiment', act: a, ...more });
@@ -58,7 +59,7 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
     .replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^(?:(?:σε )?παρακαλω|μπορεισ να|please|can you|could you) /, '')
+    .replace(/^(?:(?:τωρα|λοιπον|ωραια|now|ok|okay) )?(?:(?:σε )?παρακαλω|μπορεισ να|please|can you|could you|τωρα|now) /, '')
     .replace(/ (?:(?:σε )?παρακαλω|τωρα|please|now)$/, '');
   if (!t || t.split(' ').length > 12) return null;
 
@@ -124,12 +125,72 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
     if (hit && 'at' in hit) return { kind: 'set_parameter', param: switches[hit.at].name, enabled: !/^(?:κρυψε|σβησε|αποκρυψε|απενεργ|hide|turn off|switch off)/.test(flip[1]) };
   }
   const pick = PICK.exec(t);
-  if (pick && nameWords(pick[1]).some((w) => w.length >= 3)) {
-    const all = lab.settings.filter((s) => s.kind === 'choice').flatMap((s) => (s.options || []).map((option) => ({ s, option })));
-    const hit = pickName(pick[1], all.map((o) => o.option));
-    if (hit && 'at' in hit) return { kind: 'set_parameter', param: all[hit.at].s.name || undefined, option: all[hit.at].option };
+  return pick ? toOption(pick[1], lab) : null;
+}
+
+const toOption = (words: string, lab: LabVoice): VoiceAction | null => {
+  if (!nameWords(words).some((w) => w.length >= 3)) return null;
+  const all = lab.settings.filter((s) => s.kind === 'choice').flatMap((s) => (s.options || []).map((option) => ({ s, option })));
+  // «ασθενές οξύ»: the option, with the name of what is chosen.
+  const hit = pickName(words, all.map((o) => o.option)) ?? pickName(words, all.map((o) => `${o.option} ${o.s.name}`));
+  return hit && 'at' in hit ? { kind: 'set_parameter', param: all[hit.at].s.name || undefined, option: all[hit.at].option } : null;
+};
+
+/**
+ * What was said about an experiment as it was being opened («που γλιστράει σε κεκλιμένο, 35 μοίρες, 4
+ * κιλά»): the settings that are clear, and the words left for the AI. What only names it is neither.
+ */
+export function openingSteps(said: string, lab: LabVoice): { steps: VoiceAction[]; left: string[] } {
+  const steps: VoiceAction[] = [], left: string[] = [];
+  for (const part of labParts(said)) {
+    const found = partSteps(part, lab) ?? within(part, lab);
+    if (found) {
+      steps.push(...found);
+      continue;
+    }
+    const option = toOption(plainPart(part).replace(/^(?:με|with|an?|the|it is|ειναι|να ειναι) /, ''), lab);
+    if (option) steps.push(option);
+    else if (!namesIt(part, lab)) left.push(part);
   }
-  return null;
+  return { steps, left };
+}
+const namesIt = (part: string, lab: LabVoice): boolean => {
+  if (/\d/.test(plainPart(part))) return false;
+  const meant = findLab(part);
+  return Boolean(meant && (meant.title.el === lab.title || meant.title.en === lab.title));
+};
+/** «a block of 4 kilos on a slope at 35 degrees»: each number with the word before or after it. */
+function within(part: string, lab: LabVoice): VoiceAction[] | null {
+  const t = plainPart(part);
+  const found = [...t.matchAll(/(?<![\d.,])[-−]?\d+(?:[.,]\d+)?(?: ?[^\d\s]+){0,2}/g)];
+  if (!found.length) return null;
+  const steps: VoiceAction[] = [];
+  for (const m of found) {
+    const words = m[0].split(' ');
+    const before = t.slice(0, m.index).trim().split(' ').filter((w) => w.length > 3).slice(-2);
+    // «μήκους 2 μέτρα», «ύψος 45 m» before the bare «45 m».
+    const tries = [...before.reverse().map((w) => `${w} ${words.join(' ')}`), ...before.map((w) => `${w} ${words.slice(0, 2).join(' ')}`), words.slice(0, 2).join(' '), words.join(' ')];
+    const hit = tries.map((x) => partSteps(x, lab)).find(Boolean);
+    if (!hit) return null;
+    steps.push(...hit);
+  }
+  // «a ball at 20 m/s on the Moon»
+  for (const w of t.replace(/\d\S*/g, ' ').split(' ').filter((x) => x.length > 3)) {
+    const option = toOption(w, lab);
+    if (option && !steps.some((s) => s.param === option.param && s.option === option.option)) steps.push(option);
+  }
+  return steps;
+}
+
+/** The AI took a ready set-up for a choice that has the same name («κάν' την πλαστική»): only the choice changes, the numbers stay. */
+export function choiceNotSetup(steps: VoiceAction[], said: string, lab: LabVoice): VoiceAction[] {
+  if (/διαταξ|ετοιμ|παραδειγμα|set ?up|ready|preset|example/.test(foldName(said))) return steps;
+  return steps.map((s) => {
+    if (s.kind !== 'run_experiment' || s.act !== 'setup' || !s.option) return s;
+    const words = nameWords(s.option).filter((w) => w.length > 3);
+    const named = words.map((w) => toOption(w, lab)).find((o) => o && nameWords(o.option!).some((w) => nameWords(said).some((x) => sameWord(w, x))));
+    return named ?? s;
+  });
 }
 
 /** Several settings in one breath, each clear by itself: «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή». Null when any of them is not. */
@@ -142,7 +203,7 @@ export function labSteps(said: string, lab: LabVoice): VoiceAction[] | null {
 }
 
 const labParts = (said: string): string[] =>
-  said.split(/\s*[,;·]\s+(?:και\s+|and\s+)?|\s+(?:και|and)\s+(?:με\s+|with\s+)?|\s+(?=(?:χωρίς|without)\s)/i).map((p) => p.trim()).filter(Boolean);
+  said.replace(/\bfrictionless\b/gi, ', without friction, ').split(/\s*[,;·]\s+(?:και\s+|and\s+)?|\s+(?:και|and)\s+(?:με\s+|with\s+)?|\s+(?=(?:χωρίς|without)\s)/i).map((p) => p.trim()).filter((p) => /\d|\p{L}{3}/u.test(p));
 const WITHOUT = /^(?:χωρισ|without|with no|no|μηδενικη|μηδενικο|zero) (?:καθολου |καμια |any |the |την |τη |το )?(.+)$/;
 const BARE_PART = /^(?:(?:βαλε|βαλ|κανε|καν|make|set|put|turn) (?:το|τη|την|it|that|this) (?:(?:στισ|στουσ|στα|στο|στη|στην|to|at) )?)?([-−]?\d+(?:[.,]\d+)?) ?(\D+)$/;
 

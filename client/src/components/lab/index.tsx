@@ -12,6 +12,7 @@ const biology = () => import('./biology');
 const informatics = () => import('./informatics');
 const glossa = () => import('./glossa');
 const physics2 = () => import('./physics2');
+const gravity = () => import('./gravity');
 const maths2 = () => import('./maths2');
 const chemistry2 = () => import('./chemistry2');
 const biology2 = () => import('./biology2');
@@ -30,6 +31,8 @@ const one = <M,>(load: () => Promise<M>, pick: (m: M) => React.FC<LabProps>) => 
 
 const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   projectile: one(physics, (m) => m.ProjectileLab),
+  freefall: one(gravity, (m) => m.FreeFallLab),
+  pendulum: one(gravity, (m) => m.PendulumLab),
   incline: one(physics, (m) => m.InclineLab),
   circuit: one(physics, (m) => m.CircuitLab),
   gas: one(physics, (m) => m.GasLab),
