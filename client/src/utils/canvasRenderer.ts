@@ -502,7 +502,9 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
     .then(async (ok) => {
       if (!ok) throw new Error('unsupported');
       const html = richTextToHtml(line, { output: 'mathml' });
-      const font = `${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px 'Plus Jakarta Sans','Manrope',system-ui,sans-serif`;
+      // A picture made from SVG cannot use the page's web fonts: measured in one, set in another, a
+      // long line lost its last letters.
+      const font = `${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px system-ui,sans-serif`;
       const real = setWidth(html, font);
       if (real > 0) size.w = Math.ceil(real) + RICH_MARGIN;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)};font:${font}">${html}</div></foreignObject></svg>`;

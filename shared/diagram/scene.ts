@@ -347,7 +347,8 @@ export function layoutScene(spec: SceneSpec): DiagramPrim[] {
   let top = 0;
   for (let row = 0; row * columns < spec.panels.length; row++) {
     const panels = spec.panels.slice(row * columns, (row + 1) * columns);
-    const heads = panels.map((p) => (p.title ? wrap(p.title, 20, pw - 24) : []));
+    // A picture of one panel has its title above it already.
+    const heads = panels.map((p) => (p.title && !(spec.title && spec.panels.length === 1) ? wrap(p.title, 20, pw - 24) : []));
     const headH = Math.max(...heads.map((l) => l.length)) * 26 + (heads.some((l) => l.length) ? 14 : 6);
     const feet = panels.map((p) => (p.caption ? wrap(p.caption, SMALL, pw - 28) : []));
     const footH = Math.max(...feet.map((l) => l.length)) * 23 + (feet.some((l) => l.length) ? 16 : 6);

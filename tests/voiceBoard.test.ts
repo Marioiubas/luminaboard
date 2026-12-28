@@ -333,3 +333,9 @@ test('a very flat tangent keeps its slope, and round numbers come out round', ()
   assert.equal(tangent('x^2/1000', '1').label, '$y = 0.002x - 0.001$');
   assert.equal(tangent('x^2', '2').expr, '(4)*x+(-4)');
 });
+
+test('a picture of one panel says its title once', () => {
+  const titles = (title: string | undefined, panels: string[]) => layoutDiagram(sanitizeDiagramSpec({ type: 'scene', title, panels: panels.map((t) => ({ title: t, parts: [{ kind: 'sun', x: 50, y: 50 }] })) })!).prims.flatMap((p) => ('text' in p && p.text ? [String(p.text)] : []));
+  assert.deepEqual(titles('Ο Ήλιος', ['Ο Ήλιος']), ['Ο Ήλιος']);
+  assert.deepEqual(titles('Μέρα', ['Πρωί', 'Βράδυ']), ['Μέρα', 'Πρωί', 'Βράδυ']);
+});

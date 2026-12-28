@@ -140,6 +140,8 @@ const VOICE_SLOW_TIMEOUT_MS = 31000;
 const VOICE_STEP_LIMIT_MS = 90000;
 /** The step limit (browser tests may shorten it to check what happens to a step that overruns). */
 const voiceStepLimitMs = () => (window as unknown as { __luminaStepLimitMs?: number }).__luminaStepLimitMs || VOICE_STEP_LIMIT_MS;
+/** How long an instrument Lumina drew with stays in sight. */
+const INSTRUMENT_SHOWN_MS = 2500;
 /** Steps that only show or say something: there is no room update to wait for. */
 const NO_ROOM_ECHO = new Set<string>(['none', 'cancel', 'undo', 'help', 'zoom', 'go_to_page', 'next_page', 'prev_page', 'lesson_clock', 'poll_results', 'convert_units', 'lesson_summary', 'calc', 'run_experiment']);
 import { TeacherMiniBoardsModal } from './MiniBoardsModal';
@@ -2815,6 +2817,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const num = (n: number) => String(n).replace('.', getLang() === 'en' ? '.' : ',');
         setInstrument(next);
         if (a.draw) {
+          // Taken out only to draw this: it goes away by itself, unless the teacher has taken hold of it.
+          if (was?.kind !== kind) window.setTimeout(() => setInstrument((now) => (now === next ? was : now)), INSTRUMENT_SHOWN_MS);
           const made = drawnWith(next, { color: voiceColor(a.color) || activeColor, width: Math.max(3, strokeWidth) });
           historyRef.current.batch(made.map((x) => x.id));
           made.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
