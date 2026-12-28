@@ -100,21 +100,24 @@ const ORDINALS: Array<[RegExp, number]> = [
 /** The ready-made picture a short request names, with only the laws it asks for. */
 export function findScene(request: string, lang: 'el' | 'en'): SceneSpec | null {
   const t = foldForMatch(request).replace(/ς/g, 'σ');
-  if (t.split(' ').length > 14) return null;
+  const words = t.split(' ').length;
+  if (words > 40) return null;
   const s: Say = (el, en) => (lang === 'el' ? el : en);
   const laws = /νομ(?:ο|ουσ|οι|ων|οσ|ου)(?!\p{L})|(?<![a-z])laws?(?![a-z])/u.test(t);
   const all = /(?:πρωτ(?:οι|ουσ) τρ|(?<!\p{L})τρεισ|(?<!\p{L})τριων|(?<![\d.])3(?!\p{L}|\d)|(?:first )?three)/u.test(t);
   const several = /νομ(?:ουσ|οι|ων)(?!\p{L})|(?<![a-z])laws(?![a-z])/u.test(t);
   const named = ORDINALS.filter(([re]) => re.test(t)).map(([, n]) => n);
+  // A long request for one law wants something of its own; a long one for the laws only spells them out.
+  if (words > 14 && !(laws && several)) return null;
   if (laws && /θερμοδυναμικ|thermodynamic/.test(t)) {
     const panels = thermo(s);
-    const wanted = all ? [1, 2, 3] : named.length && !(several && named.length === 1) ? named : several ? [0, 1, 2, 3] : [];
+    const wanted = named.length > 1 ? named : all ? [1, 2, 3] : named.length && !several ? named : several ? [0, 1, 2, 3] : [];
     if (!wanted.length) return null;
     return { type: 'scene', title: wanted.length > 1 ? s('Οι νόμοι της θερμοδυναμικής', 'The laws of thermodynamics') : undefined, panels: wanted.map((n) => panels[n]) };
   }
   if (laws && /(?:νευτων|νιουτον|newton)/.test(t) && !/βαρυτητ|παγκοσμι|ελξ|gravit|cooling|ψυξ/.test(t)) {
     const panels = newton(s);
-    const wanted = all ? [1, 2, 3] : named.length && !(several && named.length === 1) ? named.filter(Boolean) : several ? [1, 2, 3] : [];
+    const wanted = named.length > 1 ? named.filter(Boolean) : all ? [1, 2, 3] : named.length && !several ? named.filter(Boolean) : several ? [1, 2, 3] : [];
     if (!wanted.length) return null;
     return { type: 'scene', title: wanted.length > 1 ? s('Οι νόμοι του Νεύτωνα', 'Newton’s laws of motion') : undefined, panels: wanted.map((n) => panels[n - 1]) };
   }

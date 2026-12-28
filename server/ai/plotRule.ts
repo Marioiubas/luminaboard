@@ -28,6 +28,24 @@ export function graphsOnSlide(room: RoomState, pointed: { selectedIds?: string[]
   return all.sort((a, b) => rank(a) - rank(b));
 }
 
+/** «μια ευθεία που την ακουμπάει μόνο στο σημείο με x ίσο με 2»: where a line touches the curve. */
+export function touchPoint(said: string): string | null {
+  const t = foldedWithDigits(said).replace(/[.;!?]+$/, '').replace(/\s+/g, ' ').trim();
+  const m = /(?<!\p{L})(?:ακουμπ|αγγιζ|εφαπτ|touch|tangent)\p{L}*(?: .*?)? (?:στο|οταν|για|at|where|when)(?: (?:το|the|σημειο|point|οπου|where|με|with))*(?: (?:x|χι|χ))?(?: (?:ισον?|ειναι|=|equals|equal|is))?(?: (?:με|to))? (\S+(?: \S+){0,3})$/u.exec(t);
+  const at = m && spokenPoint(m[1]);
+  return at && !/oo/.test(at) ? at : null;
+}
+
+/** The AI worked such a line out by itself, and wrongly: the app draws the tangent of the curve that is there. */
+export function tangentNotGuessed(step: VoiceAction, said: string, room: RoomState): VoiceAction {
+  if (step.kind !== 'plot' || step.at || step.functions?.length !== 1 || /(?<!\p{L})(?:y|ψι|ψ)(?!\p{L})/u.test(foldedWithDigits(said))) return step;
+  const at = touchPoint(said), line = readCurve(step.functions[0]);
+  if (!at || !line || line.kind !== 'curve' || line.curve.implicit || /x\s*(?:\^|\*\*)|x\s*\*?\s*x|\/\s*\(?[^)]*x|[a-z]{2,}|\|/i.test(line.curve.expr ?? 'x^2')) return step;
+  if (!graphsOnSlide(room).some((el) => el.spec.type === 'graph' && el.spec.curves.length > 0)) return step;
+  const { functions: _guessed, ...rest } = step;
+  return { ...rest, at };
+}
+
 /** What to plot, from the words after «σχεδίασε» / "draw". Null when it is not a plot that can be read for certain. */
 export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
   let t = foldedWithDigits(said).replace(/[.;!?]+$/, '').replace(/[«»"“”]/g, '').replace(/\s+/g, ' ').trim();
@@ -38,6 +56,10 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
     const tangent = /^(?:(?:την|τη|μια|the|a) )?(?:εφαπτομενη|tangent(?: line)?)(?: (?:τησ|του|to it|to the (?:curve|graph)))?(?: γραφικησ παραστασησ| καμπυλησ)? (?:στο|στο σημειο|για|οταν|at|where|when)(?: (?:το|the point|σημειο))?(?: (?:με|with))?(?: ?(?:x|χι|χ)(?: ?0)?(?: ισον| =| is| equals)?)? (.+)$/u.exec(t);
     const at = tangent && spokenPoint(tangent[1]);
     if (at && !/oo/.test(at)) return { kind: 'plot', at };
+    if (/^(?:στο ιδιο(?: γραφημα)? |on the same (?:graph |axes )?)?(?:(?:και|also|and) )?(?:μια|την|a|the) (?:straight )?(?:ευθεια|γραμμη|line) (?:που|that|which) /u.test(t)) {
+      const touch = touchPoint(t);
+      if (touch) return { kind: 'plot', at: touch };
+    }
     if (/^(?:(?:και|also) )?(?:την |τη |the |its )?(?:παραγωγο|derivative)(?: (?:τησ|του|of it))?$/u.test(t)) return { kind: 'plot', derivative: true };
   }
   t = t.replace(HEAD, '').trim();

@@ -14,7 +14,7 @@ import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulati
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
-import { graphsOnSlide, meansExisting, plotFrom, plotRule } from './plotRule';
+import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
@@ -573,14 +573,25 @@ async function askPlanner(
 const COLOR_WORDS =
   /χρωμα|κοκκιν|μπλε|γαλαζι|πρασιν|μαυρ|πορτοκαλ|μωβ|μοβ|καφε|γκρι|κιτριν|ροζ|τονισ|εντον|σημαντικ|colou?r|\b(?:red|blue|green|black|orange|purple|brown|gr[ae]y|yellow|pink|highlight|bold|important|stand out)\b/;
 
-/** Small habits of the AI, put right: a "cancel" before the real command, a colour nobody asked for. */
+/** Words that name a place on the slide. Folded Greek, or English. */
+const PLACE_WORDS =
+  /πανω|κατω|δεξι|αριστερ|κεντρ|μεση|γωνι|διπλα|πλαι|κορυφ|στηλ|\b(?:top|bottom|left|right|cent(?:er|re)|middle|corner|above|below|under(?:neath)?|beside|next to|side|columns?)\b/;
+
+/** Small habits of the AI, put right: a "cancel" before the real command, a colour or a place nobody asked for. */
 export function tidySteps(steps: VoiceAction[], text: string): VoiceAction[] {
   // The live voice calls a tool directly and has no sentence to compare with.
   if (!text.trim()) return steps;
   // «ναι, αλλά με πέντε ερωτήσεις»: the new quiz already takes the place of what was offered.
   const real = steps.length > 1 && steps[0].kind === 'cancel' ? steps.slice(1) : steps;
-  if (COLOR_WORDS.test(foldGreek(text))) return real;
-  return real.map((s) => {
+  const said = foldGreek(text);
+  const placed = PLACE_WORDS.test(said) ? real : real.map((s) => {
+    // Without a place the board puts each line under the last one, instead of the three corners of the slide.
+    if (!s.position || s.kind === 'move_element') return s;
+    const { position: _unasked, ...rest } = s;
+    return rest;
+  });
+  if (COLOR_WORDS.test(said)) return placed;
+  return placed.map((s) => {
     if (s.kind !== 'write_on_board' || !s.color) return s;
     const { color: _unasked, ...rest } = s;
     return rest;
@@ -615,7 +626,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
-      const step = resolveVoiceStep(raw, req.room, ctx);
+      const step = tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room);
       switch (step.kind) {
         case 'pick_student':
           return pickStudents(step, req.room, req.quiz);

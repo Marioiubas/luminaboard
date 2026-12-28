@@ -1,5 +1,5 @@
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
-import { richTextToUnicode } from '../../shared/latexUnicode';
+import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
 import { toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
@@ -27,7 +27,7 @@ export function slideWords(room: RoomState, most = 1800): string {
 /** Some fields are left out for most parts, so only the first few are required. */
 const PART: JsonSchema = {
   type: 'object',
-  properties: { kind: text([...SCENE_KINDS]), x: whole, y: whole, w: whole, h: whole, x2: whole, y2: whole, text: text(), color: text(['black', 'grey', 'red', 'blue', 'green', 'orange', 'yellow', 'purple', 'cyan', 'pink', 'brown']), level: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), dashed: { type: 'boolean' } },
+  properties: { kind: text([...SCENE_KINDS]), x: whole, y: whole, w: whole, h: whole, x2: whole, y2: whole, bendX: whole, bendY: whole, text: text(), color: text(['black', 'grey', 'red', 'blue', 'green', 'orange', 'yellow', 'purple', 'cyan', 'pink', 'brown']), level: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), dashed: { type: 'boolean' } },
   required: ['kind', 'x', 'y'],
   additionalProperties: false,
 };
@@ -66,6 +66,24 @@ function readPanel(raw: unknown): unknown {
   return { ...p, parts: parts.map((q) => (q && typeof q === 'object' && typeof (q as { level?: unknown }).level === 'number' ? { ...q, level: (q as { level: number }).level / 100 } : q)) };
 }
 
+/**
+ * A sentence of the notes, cut where a formula cannot be read as plain symbols (limits of an integral,
+ * a limit, a long fraction): that formula gets a line of its own.
+ */
+export function noteSentence(content: string): Array<{ math: boolean; s: string }> {
+  const hard = (l: string) => { const u = latexToUnicode(l); return /[_^]/.test(u) || (/\\[dt]?frac/.test(l) && u.length > 16); };
+  const out: Array<{ math: boolean; s: string }> = [];
+  let words = '';
+  const flush = () => { if (/[\p{L}\p{N}]/u.test(words)) out.push({ math: false, s: words.trim() }); words = ''; };
+  for (const p of content.replace(/\$\$/g, '$').split(/(\$[^$]+\$)/)) {
+    if (!/^\$[^$]+\$$/.test(p) || !hard(p.slice(1, -1))) { words += words || !out.length ? p : p.replace(/^[\s.,;:·]+/, ''); continue; }
+    flush();
+    out.push({ math: true, s: p.slice(1, -1).trim() });
+  }
+  flush();
+  return out;
+}
+
 const NOTE_BLOCKS = ['heading', 'text', 'bullet', 'math', 'example'];
 const NOTES_FORM = fields({ title: text(), blocks: list(fields({ type: text(NOTE_BLOCKS), content: text() })), reply: text() });
 
@@ -100,9 +118,13 @@ export async function writeNotes(step: VoiceAction, room: RoomState): Promise<Vo
       blocks.push({ type: 'math', content: greek ? toGreekNotation(latex) : latex });
       continue;
     }
-    // Text on the board is plain: formulas inside a sentence are written with real symbols.
-    const words = finalSigmas(richTextToUnicode(greek ? content.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : content)).slice(0, 420);
-    blocks.push(b.type === 'example' ? { type: 'text', content: words } : { type: b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text', content: words.replace(/^[•\-–]\s+/, '') });
+    noteSentence(content).forEach((part, i) => {
+      if (part.math) return void blocks.push({ type: 'math', content: greek ? toGreekNotation(part.s) : part.s });
+      // Text on the board is plain: formulas inside a sentence are written with real symbols.
+      const words = finalSigmas(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s)).slice(0, 420);
+      const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
+      blocks.push({ type, content: b.type === 'example' ? words : words.replace(/^[•\-–]\s+/, '') });
+    });
   }
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
   const title = finalSigmas(richTextToUnicode((typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic)).slice(0, 90);

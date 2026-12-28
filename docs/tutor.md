@@ -179,8 +179,8 @@ Of the thirteenth set above, 32 mistakes were left unmarked by the checker. Aske
 |---|---|---|---|
 | Mistakes pointed at on their line | 15 of 32 | 25 of 32 | 28 of 32 |
 | Not sure, or no answer | 17 of 32 | 7 of 32 | 4 of 32 |
-| Right solutions doubted | 0 of 40 | 0 of 39 that got an answer | 0 of 14 so far |
-| Requests that failed | 4 of 72 (first ones, server waking up) | 6 of 72 | 0 of 46 |
+| Right solutions doubted | 0 of 40 | 0 of 39 that got an answer | 0 of 40 |
+| Requests that failed | 4 of 72 (first ones, server waking up) | 6 of 72 | 0 of 72 |
 
 With the checker's own 62, a student who asks for the second look can see 90 of the 100 mistakes. The set was used three times for this, though never read, and an answer can differ from one time to the next.
 

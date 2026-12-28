@@ -392,10 +392,13 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
   const clock = useClock(v, set, { max: 4 });
   const H = 360;
   const track = 130;
-  const size = (m: number) => 34 + m * 7;
+  const size = (m: number) => (m <= 6 ? 34 + m * 7 : 76 + (m - 6) * 3);
+  // Fast bodies get shorter arrows and a wider track. The measure stays while an arrow is held, or it would run from the hand.
+  const measure = useHeld(Math.min(1, 5 / Math.max(Math.abs(v.u1), Math.abs(v.u2), 1)));
   const s1 = size(v.m1);
   const s2 = size(v.m2);
-  const k = 28;
+  const k = 23 * measure.now;
+  const long = 16 * measure.now;
   const dt = clock.t - 2;
   const hit = meet && dt >= 0;
   // While its arrow is held a body stays where it was: it would move away from the hand.
@@ -409,10 +412,10 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
     <g>
       <rect x={x - s / 2} y={track - s} width={s} height={s} rx={6} fill={soft} stroke={color} strokeWidth={2.5} />
       <text x={x} y={track - s / 2} {...ft(13)} fontWeight={700} fill={color} textAnchor="middle" dominantBaseline="central">{num(m, 1)} kg</text>
-      <Arrow x={x} y={track - s - 14} dx={vel * 16} dy={0} color={color} label={hit ? answer(num(vel, 1)) : num(vel, 1)} shift={[0, still ? -22 : -13]} />
+      <Arrow x={x} y={track - s - 14} dx={vel * long} dy={0} color={color} label={hit ? answer(num(vel, 1)) : num(vel, 1)} shift={[0, still ? -22 : -13]} />
       {still && (
-        <Drag x={x + vel * 16} y={track - s - 14} step={8} label={hand.label} onPick={hand.held.hold} onDrop={hand.held.drop} onMove={(px) => hand.to(snap((px - x) / 16, -5, 5, 0.5))}>
-          <Grip x={x + vel * 16} y={track - s - 14} color={color} />
+        <Drag x={x + vel * long} y={track - s - 14} step={Math.max(8, long / 2)} label={hand.label} onPick={() => { hand.held.hold(); measure.hold(); }} onDrop={() => { hand.held.drop(); measure.drop(); }} onMove={(px) => hand.to(snap((px - x) / long, -20, 20, 0.5))}>
+          <Grip x={x + vel * long} y={track - s - 14} color={color} />
         </Drag>
       )}
     </g>
@@ -446,10 +449,10 @@ export const CollisionLab: React.FC<LabProps> = (props) => {
         <>
           <PlayBar playing={v.playing} onToggle={clock.toggle} onReset={clock.reset} t={clock.t} />
           <Choice label={tr('Kind of collision')} value={kind} options={[{ id: 'elastic', label: tr('Elastic') }, { id: 'part', label: tr('Inelastic') }, { id: 'plastic', label: tr('Stick together') }]} onChange={(x) => change({ e: x === 'elastic' ? 1 : x === 'plastic' ? 0 : 0.5 })} />
-          <Slider label={tr('Mass 1')} value={v.m1} min={0.5} max={6} step={0.5} unit="kg" onChange={(m1) => change({ m1 })} />
-          <Slider label={tr('Velocity 1')} value={v.u1} min={-5} max={5} step={0.5} unit="m/s" onChange={(u1) => change({ u1 })} />
-          <Slider label={tr('Mass 2')} value={v.m2} min={0.5} max={6} step={0.5} unit="kg" onChange={(m2) => change({ m2 })} />
-          <Slider label={tr('Velocity 2')} value={v.u2} min={-5} max={5} step={0.5} unit="m/s" onChange={(u2) => change({ u2 })} />
+          <Slider label={tr('Mass 1')} value={v.m1} min={0.5} max={10} step={0.5} unit="kg" onChange={(m1) => change({ m1 })} />
+          <Slider label={tr('Velocity 1')} value={v.u1} min={-20} max={20} step={0.5} unit="m/s" onChange={(u1) => change({ u1 })} />
+          <Slider label={tr('Mass 2')} value={v.m2} min={0.5} max={10} step={0.5} unit="kg" onChange={(m2) => change({ m2 })} />
+          <Slider label={tr('Velocity 2')} value={v.u2} min={-20} max={20} step={0.5} unit="m/s" onChange={(u2) => change({ u2 })} />
         </>
       }
       readouts={

@@ -65,7 +65,18 @@ test('a pasted exercise gives its numbers to one of ours, and says which it did 
   const half = fillIn('motion-stop', 'motion', 'el', { v0: '20' }, words);
   assert.ok('key' in half && half.check.length === 1, JSON.stringify(half));
   const far = fillIn('motion-stop', 'motion', 'el', { v0: '5000', a: '5' }, words);
-  assert.ok('say' in far && far.say.length > 10);
+  assert.ok('say' in far && far.say.startsWith('5000: '), 'it says which number is too large');
+  const parallel = fillIn('circuit-current', 'circuit', 'el', { E: '12', r: '0', r1: '6', r2: '3', parallel: 'true' }, 'Αντιστάτες 6 Ω και 3 Ω συνδέονται παράλληλα σε πηγή 12 V.');
+  assert.ok('key' in parallel && !parallel.check.length, JSON.stringify(parallel));
+  assert.match(exercise(parallel.key, 'circuit', 'el')!.text, /αμελητέα εσωτερική αντίσταση/);
+  assert.match(exercise(parallel.key, 'circuit', 'el')!.answer, /^6 /);
+  // The other body comes the opposite way: it must not turn into one at rest.
+  const towards = fillIn('crash-lost', 'collision', 'el', { m1: '2', u1: '6', m2: '4', u2: '3' }, '2 kg 6 m/s 4 kg 3 m/s');
+  assert.ok('key' in towards && !towards.check.length, JSON.stringify(towards));
+  assert.match(exercise(towards.key, 'collision', 'el')!.text, /έρχεται αντίθετα με 3 m\/s/);
+  const crash = fillIn('crash-together', 'collision', 'el', { m1: '2', u1: '6', m2: '4', u2: '0' }, 'Σώμα 2 kg με 6 m/s συγκρούεται πλαστικά με ακίνητο σώμα 4 kg.');
+  assert.ok('key' in crash, JSON.stringify(crash));
+  assert.match(exercise(crash.key, 'collision', 'el')!.answer, /^2 /);
   assert.ok('say' in fillIn('nothing', 'motion', 'el', {}, words));
   const both = fillIn('circuit-current', 'circuit', 'el', { E: '9', r: '1', r1: '3', r2: '6', parallel: 'true', extra: '4' }, '9 V 1 Ω 3 Ω 6 Ω παράλληλα');
   assert.ok('key' in both && !both.check.length, JSON.stringify(both));

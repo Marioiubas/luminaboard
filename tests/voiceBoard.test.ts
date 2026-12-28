@@ -5,15 +5,17 @@ import { layoutDiagram } from '../shared/diagram/layout';
 import { applyPlot, emptyAxes } from '../shared/diagram/plot';
 import { primBounds } from '../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
-import { SCENE_KINDS } from '../shared/diagram/scene';
+import { SCENE_KINDS, layoutScene, sanitizeScene } from '../shared/diagram/scene';
+import { noteSentence } from '../server/ai/boardWriter';
+import { latexToUnicode } from '../shared/latexUnicode';
 import { findScene } from '../shared/diagram/scenes';
 import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
 import { findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
 import { graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow } from '../client/src/utils/voiceBoard';
-import { meansExisting, plotFrom, plotRule } from '../server/ai/plotRule';
-import { interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
+import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
+import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import { applyNoteOps } from '../server/ai/liveNotesEngine';
 import { renderLiveNotesPages } from '../server/liveNotesLayout';
@@ -234,4 +236,65 @@ test('a sentence that holds an equation is written as a sentence', async () => {
   } finally {
     setJsonAIForTests(null);
   }
+});
+
+test('a line that touches the curve is its tangent, worked out by the app and not by the AI', () => {
+  const said = 'βάλε στο ίδιο και μια ευθεία που να την ακουμπάει μόνο στο σημείο με x ίσο με 2';
+  const room = roomWith([graphOn('g1', ['x^2'])]);
+  assert.deepEqual(plotRule(said, room), { kind: 'plot', at: '2' });
+  assert.equal(touchPoint('add a line that just touches it at x = -1'), '-1');
+  assert.equal(touchPoint('βάλε μια ευθεία από το 1 στο 2'), null);
+  const guess: VoiceAction = { kind: 'plot', functions: ['y = 2*x - 2'] };
+  assert.deepEqual(tangentNotGuessed(guess, said, room), { kind: 'plot', at: '2' });
+  assert.deepEqual(tangentNotGuessed(guess, said, roomWith([])), guess, 'no curve to touch');
+  assert.deepEqual(tangentNotGuessed(guess, 'σχεδίασε την ψι ίσον 2 χι μείον 2 που την ακουμπάει στο 1', room), guess, 'the line was given');
+  const other: VoiceAction = { kind: 'plot', functions: ['y = x^2'] };
+  assert.deepEqual(tangentNotGuessed(other, said, room), other);
+  // And it really touches: y = 4x - 4.
+  const graph = room.pages[0].elements[0] as DiagramElement;
+  const line = (applyPlot(graph.spec, { tangentAt: '2' }).spec as { curves: Array<{ tangent?: boolean; expr?: string }> }).curves.find((c) => c.tangent)!;
+  const [m, c] = [...line.expr!.matchAll(/\((-?[\d.]+)\)/g)].map((q) => Number(q[1]));
+  assert.ok(Math.abs(m - 4) < 1e-6 && Math.abs(c + 4) < 1e-6, line.expr);
+});
+
+test('a place nobody asked for is dropped, so that exercises go one under the other', () => {
+  const steps = (['left', 'center', 'right'] as const).map((position): VoiceAction => ({ kind: 'write_formula', latex: '\\int x\\,dx=', position }));
+  assert.ok(tidySteps(steps, 'γράψε τρία ολοκληρώματα για εξάσκηση').every((s) => !('position' in s)));
+  assert.equal(tidySteps(steps, 'γράψε τρία ολοκληρώματα δίπλα δίπλα')[0].position, 'left');
+  assert.equal(tidySteps(steps, 'write three integrals side by side')[2].position, 'right');
+  const move: VoiceAction = { kind: 'move_element', elementId: 'a', position: 'left' };
+  assert.deepEqual(tidySteps([move], 'βάλ’ το εκεί'), [move]);
+});
+
+test('a bent path is one curve, and words stand clear of the edges of boxes', () => {
+  const scene = sanitizeScene({ panels: [
+    { title: 'Φως', parts: [{ kind: 'arrow', x: 5, y: 15, bendX: 50, bendY: 20, x2: 92, y2: 55, text: 'φως' }] },
+    { title: 'Αέριο', parts: [{ kind: 'box', x: 50, y: 35, w: 34, h: 26, text: 'Αέριο' }, { kind: 'arrow', x: 15, y: 35, x2: 33, y2: 35, text: 'Q = 500 J' }, { kind: 'arrow', x: 67, y: 35, x2: 86, y2: 35, text: 'W = 200 J' }] },
+  ] })!;
+  assert.equal(scene.panels[0].parts[0].bendX, 50);
+  const prims = layoutScene(scene);
+  const path = prims.find((p) => p.t === 'poly' && p.arrow === 'end');
+  assert.ok(path && path.t === 'poly' && path.pts.length > 20);
+  const gas = prims.find((p) => p.t === 'rect' && Boolean(p.fill) && p.w === 34 * 4);
+  assert.ok(gas && gas.t === 'rect');
+  for (const l of prims) {
+    if (l.t !== 'label' || !/^[QW] =/.test(l.text)) continue;
+    const w = l.text.length * l.size * 0.5;
+    assert.ok(l.x + w / 2 <= gas.x + 4 || l.x - w / 2 >= gas.x + gas.w - 4, `${l.text} is outside the box`);
+  }
+  const half = sanitizeScene({ panels: [{ title: 'α', parts: [{ kind: 'arrow', x: 5, y: 15, bendX: 50, x2: 92, y2: 55 }] }] })!;
+  assert.ok(!('bendX' in half.panels[0].parts[0]), 'half a point is no point');
+});
+
+test('the first three laws are the ready picture however long the request, and only the laws named are drawn', () => {
+  const long = 'Οι τρεις πρώτοι νόμοι της θερμοδυναμικής: πρώτος νόμος διατήρηση της ενέργειας Q = ΔU + W, δεύτερος νόμος η θερμότητα πάει από το θερμό στο ψυχρό, τρίτος νόμος το απόλυτο μηδέν δεν φτάνεται';
+  assert.equal(findScene(long, 'el')?.panels.length, 3);
+  assert.equal(findScene('ένα παράδειγμα από την καθημερινή ζωή για τον δεύτερο νόμο της θερμοδυναμικής με ένα ψυγείο στην κουζίνα και το δωμάτιο γύρω του', 'el'), null);
+});
+
+test('in notes a formula with limits gets a line of its own, a short one stays in the sentence', () => {
+  assert.deepEqual(noteSentence('Η παράγωγος $f\'(x)$ είναι όριο: $\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$. Δείχνει τον ρυθμό μεταβολής.').map((p) => p.math), [false, true, false]);
+  assert.equal(noteSentence('Η κλίση είναι $f\'(x)$ και $\\Delta x = 8$.').length, 1);
+  assert.equal(noteSentence('$\\int_{t_1}^{t_2} v\\,dt$')[0].math, true);
+  assert.equal(latexToUnicode('\\Delta U'), 'ΔU');
 });
