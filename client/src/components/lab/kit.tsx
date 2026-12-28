@@ -194,7 +194,8 @@ export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: numbe
     return () => cancelAnimationFrame(raf);
   }, [v.playing, v.t]);
   return {
-    t: Math.min(t, max),
+    // Standing still, the time is the one that was set, at once: waiting for the effect above, a second key would start from the old time.
+    t: Math.min(v.playing ? t : v.t, max),
     toggle: () => (v.playing ? set({ playing: false, t: now.current }) : set({ playing: true, t: now.current >= max ? 0 : now.current })),
     reset: () => set({ playing: false, t: 0 }),
   };
