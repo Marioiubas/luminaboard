@@ -5,6 +5,7 @@ import type { BoardElement, DiagramElement, MathElement, RoomState, ShapeElement
 import { layoutDiagram, primBounds } from '../shared/diagram/layout';
 import { drawingWords, organise, plainForm, readInterval, readNumber, reorganise, sanitizeOrganised, splitRow, type OrganisedSpec, type PlainForm } from '../shared/diagram/organise';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
+import { exactFrom, exactRule } from '../server/ai/exactRule';
 import { organiseStep, wantsOrganised } from '../server/ai/organiseStep';
 import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
 import { slideWords } from '../server/ai/boardWriter';
@@ -238,4 +239,24 @@ test('a copy of something wide: the first moves over and the two stand side by s
   const smaller = sideBySide(drawing, [drawing], getElementBounds)!;
   const [d, e] = [...smaller.moved, ...smaller.copies].map(getElementBounds);
   assert.ok(!overlap(d, e) && d.x >= 0 && e.x + e.w <= 1600 && Math.abs(d.w / d.h - 844 / 640) < 0.02);
+});
+
+test('numbers on the number line, circles, angles and segments are drawn without the AI', () => {
+  const room = roomWith([]);
+  const points = (said: string, r = room) => { const s = exactRule(said, r)?.diagram?.spec; return s?.type === 'numberline' ? s.points.map((p) => p.at) : null; };
+  assert.deepEqual(points('βάλε στον άξονα των αριθμών το μείον δύο και το τρία'), [-2, 3]);
+  assert.deepEqual(points('σημείωσε στον άξονα των πραγματικών αριθμών τα σημεία -1, 0 και 2,5'), [-1, 0, 2.5]);
+  assert.deepEqual(points('put minus two and three on the number line'), [-2, 3]);
+  // One is there already: the new number goes on it; a new one is made only when asked.
+  const with14 = roomWith([drawn('n1', organise({ layout: 'number_line', rows: [['1'], ['4']] })!)]);
+  assert.deepEqual(points('βάλε και το πέντε στον άξονα των αριθμών', with14), [1, 4, 5]);
+  assert.equal(exactRule('βάλε και το πέντε στον άξονα των αριθμών', with14)?.elementId, 'n1');
+  assert.deepEqual(points('φτιάξε μια αριθμογραμμή με το 2', with14), [2]);
+  const drawnBy = (said: string) => { const a = exactRule(said, room); return a && [a.tool, a.units ?? a.degrees, a.draw]; };
+  assert.deepEqual(drawnBy('σχεδίασε έναν κύκλο με ακτίνα 3'), ['compass', 3, true]);
+  assert.deepEqual(drawnBy('draw a circle with radius three and a half'), ['compass', 3.5, true]);
+  assert.deepEqual(drawnBy('κάνε μια γωνία εξήντα μοιρών'), ['protractor', 60, true]);
+  assert.deepEqual(drawnBy('σχεδίασε ευθύγραμμο τμήμα μήκους πέντε'), ['ruler', 5, true]);
+  assert.equal(exactFrom('κύκλος με ακτίνα 3', room)?.units, 3);
+  for (const more of ['σχεδίασε έναν κύκλο με κέντρο Ο και ακτίνα 3', 'σχεδίασε έναν κύκλο με ακτίνα 3 και μια χορδή', 'σχεδίασε έναν κύκλο με ακτίνα 30', 'ο κύκλος με ακτίνα 3 έχει εμβαδόν 9π', 'βάλε στον άξονα των αριθμών το διάστημα από μείον δύο έως τρία', 'βάλε στον άξονα των αριθμών το χ μεγαλύτερο του 2']) assert.equal(exactRule(more, room), null, more);
 });

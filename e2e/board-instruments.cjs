@@ -4,7 +4,9 @@ const { chromium } = require('playwright');
 const { WebSocketServer } = require('ws');
 const fs = require('node:fs');
 const path = require('node:path');
-const { OUT, check, run, onExit, startServer, sleep, WebSocket } = require('./lib.cjs');
+const { OUT, check: tell, run, onExit, startServer, sleep, WebSocket } = require('./lib.cjs');
+
+const check = (name, ok, detail = '') => tell(Boolean(ok), name + (detail && !ok ? `  (${detail})` : ''));
 
 run(async () => {
   const out = process.env.E2E_OUT || path.join(OUT, 'board-instruments');
@@ -186,7 +188,7 @@ run(async () => {
   const graph = await until(async () => (await items()).find((el) => el.kind === 'diagram' && el.spec.type === 'graph'));
   check('tapping one does it', Boolean(graph));
   await until(() => ideas.count(), 15_000);
-  check('then the ideas are about the graph', /εφαπτομένη/.test(await ideas.innerText()), await ideas.innerText().catch(() => 'none'));
+  check('then the ideas are about the graph', /παράγωγό της/.test(await ideas.innerText()), await ideas.innerText().catch(() => 'none'));
   await shot('06-next-ideas');
   await ideas.getByRole('button', { name: 'Απόκρυψη των ιδεών' }).click();
   check('they can be put away', (await ideas.count()) === 0);
@@ -211,5 +213,39 @@ run(async () => {
   const two = (await items()).filter((el) => el.kind === 'diagram').sort((x, y) => x.x - y.x);
   check('a copy stands beside the first, not on it', two.length === 2 && two[0].x + two[0].width <= two[1].x && two[1].x + two[1].width <= 1600, JSON.stringify(two.map((el) => [el.x, el.y, el.width, el.height])));
   await shot('08-copy');
+
+  // ---------- the AI picks "a picture" or "a diagram": what is exact is drawn exactly, without asking it
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('σχεδίασε έναν κύκλο με ακτίνα 3', 'visualise', { text: 'κύκλος με ακτίνα 3' });
+  const round = await until(async () => (await items()).find((el) => el.kind === 'shape'));
+  check('a circle of radius 3 is three squares wide each way', Boolean(round) && near(box4(round)[2], 240, 2) && near(box4(round)[3], 240, 2), JSON.stringify(round));
+  await ask('βάλε στον άξονα των αριθμών το μείον δύο και το τρία', 'draw_diagram', { text: 'βάλε στον άξονα των αριθμών το μείον δύο και το τρία' });
+  check('the compass has gone away by itself', Boolean(await until(async () => !(await page.getByTestId('instrument-compass').count()), 6000)));
+  const onLine = await until(async () => (await items()).find((el) => el.kind === 'diagram'));
+  check('the numbers are on the number line', JSON.stringify(onLine?.spec.points?.map((q) => q.at)) === '[-2,3]', JSON.stringify(onLine?.spec));
+  await shot('08-exact');
+
+  // ---------- words and a formula on one line: drawn to the last letter
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('γράψε', 'write_on_board', { text: '$r=3$, δηλαδή η απόσταση από το κέντρο ΩΩ' });
+  await sleep(1500);
+  await shot('09-mixed-line');
+  // It ends in two letters that are the same: the last one is as wide as the one before it, in what is seen.
+  const board = await page.locator('canvas').first().boundingBox();
+  const seen = (await page.screenshot({ clip: { x: board.x, y: board.y + 10, width: board.width * 0.75, height: board.height * 0.35 } })).toString('base64');
+  const letters = await page.evaluate(async (png) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    c.getContext('2d').drawImage(img, 0, 0);
+    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    const dark = new Set();
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 110 && data[i + 1] < 110) dark.add((i / 4) % c.width);
+    const runs = [];
+    for (const x of [...dark].sort((a, b) => a - b)) { const run = runs[runs.length - 1]; if (run && x - run[1] <= 1) run[1] = x; else runs.push([x, x]); }
+    return runs.map(([a, b]) => b - a + 1);
+  }, seen);
+  check('a line of words and a formula is drawn to its last letter', letters.length > 20 && letters.at(-1) > 6 && Math.abs(letters.at(-1) - letters.at(-2)) <= 2, JSON.stringify(letters));
   check('no errors on the page', errors.length === 0, errors.join(' | '));
 });

@@ -125,6 +125,24 @@ test('what Lumina takes back herself can be done again', () => {
   assert.equal(s.ids(), 'a');
 });
 
+test('what is done right after a spoken undo is a step of its own', () => {
+  const s = new Slide();
+  s.put(box('a', 0, 0));
+  s.put(box('b', 200, 0), 1000);
+  // Lumina takes b back; a moment later the teacher drags a, then draws something.
+  s.h.undoing(s.now);
+  s.remove('b', 50);
+  s.h.batch(['a']);
+  s.put(box('a', 60, 0), 400);
+  s.apply(s.h.undo('p'));
+  assert.equal((s.items[0] as ShapeElement).x1, 0);
+  assert.equal(s.ids(), 'a');
+  s.h.undoing(s.now);
+  s.put(box('c', 500, 0), 100);
+  s.apply(s.h.undo('p'));
+  assert.equal(s.ids(), 'a', 'a new item is not an undo');
+});
+
 test('lining up: edges, even spaces, nothing on top of something else, words go along', () => {
   const word: TextElement = { id: 't', kind: 'text', x: 130, y: 120, text: 'A', color: '#000000', fontSize: 20, fontWeight: 'normal', createdAt: 1 };
   const [a, b, c] = [box('a', 100, 100), box('b', 300, 110), box('c', 700, 400)];

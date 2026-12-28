@@ -32,7 +32,7 @@ interface PageHistory {
 const MAX_STEPS = 100;
 /** Changes that arrive together are one step (a page of notes, a graph with its formula). */
 const TOGETHER_MS = 250;
-/** How long after a spoken "undo" its changes still count as that undo. */
+/** How long a spoken "undo" waits for its changes to arrive; once they have, what follows is new. */
 const UNDOING_MS = 3000;
 
 function same(a: BoardElement | undefined, b: BoardElement | undefined): boolean {
@@ -61,6 +61,7 @@ export class BoardHistory {
   batch(ids: string[]): void {
     this.batchIds = new Set(ids);
     this.batchStep = null;
+    this.undoingUntil = 0;
   }
 
   /** What changes next takes something back (Lumina's own undo): it goes to redo, not to undo. */
@@ -92,7 +93,10 @@ export class BoardHistory {
     page.last = next;
     if (!changes.length) return;
 
-    if (now < this.undoingUntil) {
+    // An item nobody has seen before is drawn now, not taken back.
+    const isNew = (c: Change) => !c.before && !page.undo.some((s) => s.changes.some((k) => k.id === c.id));
+    if (now < this.undoingUntil && !changes.every(isNew)) {
+      this.undoingUntil = Math.min(this.undoingUntil, now + TOGETHER_MS);
       const back = { at: now, changes: changes.map((c) => ({ id: c.id, before: c.after, after: c.before })) };
       const top = page.redo[page.redo.length - 1];
       if (top && now - top.at < TOGETHER_MS) this.merge(back, top, true);
@@ -154,6 +158,7 @@ export class BoardHistory {
     const page = this.page(pageId);
     const step = page?.[way].pop();
     if (!page || !step) return null;
+    this.undoingUntil = 0;
     page[way === 'undo' ? 'redo' : 'undo'].push({ ...step, at: 0 });
     const ops: HistoryOps = { put: [], remove: [] };
     for (const c of step.changes) {

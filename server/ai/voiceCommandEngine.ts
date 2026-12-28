@@ -1,3 +1,4 @@
+import { exactFrom, exactRule } from './exactRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
@@ -657,6 +658,8 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
         case 'convert_units':
           return convertUnitsStep(step, req.room);
         case 'visualise': {
+          const exact = step.text ? exactFrom(step.text, req.room) : null;
+          if (exact) return { ...exact, color: step.color };
           // «μια πίτα με τη σύσταση του αέρα» is a chart with numbers, not a picture of one.
           const chart = [step.text, steps.length < 3 ? req.text : ''].find((s) => s && wantsOrganised(s));
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
@@ -733,6 +736,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
+  const exact = exactRule(text, room);
+  if (exact) return { action: exact };
   const plotted = needsPlanner(text) || wantsOrganised(text) ? null : plotRule(text, room, pointed);
   if (plotted) return { action: plotted };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
@@ -838,6 +843,8 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     if (board) {
+      const exact = action.elementId ? null : exactFrom(said, board.room);
+      if (exact) return { ...exact, color: action.color };
       // "x squared on the existing graph" is a plot, whichever tool was picked for it.
       const plotted = wantsOrganised(said) ? null : plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
       if (plotted) return { ...plotted, elementId: action.elementId, color: action.color };

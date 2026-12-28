@@ -19,6 +19,8 @@ const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `lumina-${name}-`));
 let failed = 0;
 const cleanups = [];
 function check(ok, what) {
+  // The two the wrong way round would pass every time.
+  if (typeof what !== 'string') throw new TypeError(`check(ok, what): what is checked must be said in words, got ${typeof what} for “${ok}”`);
   console.log(`${ok ? 'PASS' : 'FAIL'} ${what}`);
   if (!ok) failed += 1;
   return Boolean(ok);
