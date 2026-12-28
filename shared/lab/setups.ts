@@ -88,6 +88,12 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Πλάγια στις 45°', 'At 45°', { v0: 20, angle: 45, h: 0 }, 'Με ποια γωνία πάει πιο μακριά;', 'Which angle takes it furthest?'),
     s('Στη Σελήνη', 'On the Moon', { v0: 10, angle: 45, h: 0, planet: 'moon' }, 'Πόσες φορές πιο μακριά από ό,τι στη Γη;', 'How many times further than on Earth?'),
   ],
+  freefall: [
+    s('Από τα 45 μέτρα', 'From 45 metres', { h: 45, v0: 0, planet: 'earth' }, 'Πόσα μέτρα πέφτει στο πρώτο, στο δεύτερο και στο τρίτο δευτερόλεπτο;', 'How many metres does it fall in the first, the second and the third second?'),
+    s('Δύο σώματα, δεκαπλάσια μάζα', 'Two bodies, ten times the mass', { h: 80, v0: 0, m: 1, twin: true, planet: 'earth' }, 'Ποιο θα φτάσει πρώτο στο έδαφος;', 'Which one reaches the ground first?'),
+    s('Προς τα πάνω από το έδαφος', 'Straight up from the ground', { h: 0, v0: 20, planet: 'earth' }, 'Πόση είναι η ταχύτητα στο ψηλότερο σημείο; Και η επιτάχυνση;', 'What is the speed at the highest point? And the acceleration?'),
+    s('Στη Σελήνη', 'On the Moon', { h: 20, v0: 0, planet: 'moon' }, 'Πόσες φορές περισσότερο χρόνο κάνει από ό,τι στη Γη;', 'How many times longer does it take than on Earth?'),
+  ],
   incline: [
     s('Μόλις πριν γλιστρήσει', 'Just before it slides', { angle: 26, mus: 0.5, muk: 0.4 }, 'Σε ποια γωνία θα ξεκινήσει;', 'At which angle will it start?'),
     s('Χωρίς τριβή', 'No friction', { angle: 30, mus: 0, muk: 0 }, 'Εξαρτάται η επιτάχυνση από τη μάζα;', 'Does the acceleration depend on the mass?'),
@@ -136,6 +142,12 @@ export const SETUPS: Record<string, Setup[]> = {
   oscillation: [
     s('Τετραπλάσια μάζα', 'Four times the mass', { D: 40, m: 4 }, 'Πόσες φορές μεγαλώνει η περίοδος;', 'How many times longer is the period?'),
     s('Με απόσβεση', 'With damping', { b: 0.4, A: 0.2 }, 'Αλλάζει το πλάτος, η περίοδος ή και τα δύο;', 'Does the amplitude change, the period, or both?'),
+  ],
+  pendulum: [
+    s('Τετραπλάσιο μήκος', 'Four times the length', { L: 4, a: 8, planet: 'earth' }, 'Πόσες φορές μεγαλώνει η περίοδος σε σχέση με το 1 m;', 'How many times longer is the period than with 1 m?'),
+    s('Άλλη μάζα', 'Another mass', { L: 1, a: 8, m: 4, planet: 'earth' }, 'Θα αλλάξει η περίοδος;', 'Will the period change?'),
+    s('Μεγάλη γωνία', 'A large angle', { L: 1, a: 70, planet: 'earth' }, 'Ισχύει ακόμη ο τύπος T = 2π√(L/g);', 'Does T = 2π√(L/g) still hold?'),
+    s('Στη Σελήνη', 'On the Moon', { L: 1, a: 8, planet: 'moon' }, 'Θα αιωρείται πιο γρήγορα ή πιο αργά;', 'Will it swing faster or slower?'),
   ],
   doppler: [
     s('Ασθενοφόρο', 'Ambulance', { f: 700, vs: 30, vo: 0 }, 'Τι αλλάζει στον ήχο όταν μας προσπερνά;', 'What changes in the sound as it passes us?'),

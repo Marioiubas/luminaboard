@@ -40,7 +40,11 @@ export function placeOf(step: VoiceAction, room: RoomState): Place {
     return chapter ? { chapter } : { reply: 'There is no more of this book on that side.' };
   }
   if (said || step.subject || step.grade) {
-    const found = findUnit(said || '', { grade: step.grade?.toUpperCase() as LykeioGrade | undefined, subject: step.subject, at: lesson, room: room.subject });
+    const find = (words: string) => findUnit(words, { grade: step.grade?.toUpperCase() as LykeioGrade | undefined, subject: step.subject, at: lesson, room: room.subject });
+    let found = find(said || '');
+    // «Θεώρημα Rolle: ορισμός, υποθέσεις και συμπέρασμα»: the topic, with what the notes should have.
+    const topic = said?.split(/\s*(?:[:;(]|\s[–—-]\s)/)[0];
+    if (!found.unit && !found.choices && topic && topic !== said) found = find(topic);
     if (found.choices) return { choices: found.choices };
     if (found.unit) return { chapter: found.unit.chapter, focus: found.unit.focus };
     return { reply: said ? 'I couldn’t find that in the school books’ contents. Say it as the book’s title has it, or its number.' : WHICH, unknown: true };

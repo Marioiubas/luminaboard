@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardElement, BoardPage, DiagramElement, RoomState, VoiceAction } from '../shared/types';
@@ -365,4 +366,24 @@ test('lines for one part of the slide are measured as one column', () => {
   assert.equal(both.h, writtenSize(long, undefined).h + writtenSize(short, undefined).h + 22);
   assert.equal(columnSize([line(long, 'right')], 'right'), null);
   assert.deepEqual(writtenSize(long, undefined).lines.length, 2);
+});
+
+test('a word put on a line of a drawing moves off it', () => {
+  const at = (withLine: boolean) => {
+    const parts = [...(withLine ? [{ kind: 'line', x: 10, y: 50, x2: 90, y2: 50 }] : []), { kind: 'text', x: 50, y: 50, text: 'νερό' }];
+    const prims = layoutScene(sanitizeScene({ panels: [{ parts }] })!);
+    const p = prims.find((q) => 'text' in q && q.text === 'νερό') as { x: number; y: number };
+    return [p.x, p.y];
+  };
+  const free = at(false), moved = at(true);
+  assert.ok(Math.abs(moved[1] - free[1]) > 8 || Math.abs(moved[0] - free[0]) > 100, `${free} → ${moved}`);
+  assert.ok(Math.hypot(moved[0] - free[0], moved[1] - free[1]) < 90, 'only a little');
+});
+
+test('the picture of a line with a formula keeps its line height: the font comes before it', () => {
+  // `font` puts line-height back to normal, and every such line stood too high on the board.
+  const drawing = readFileSync(new URL('../client/src/utils/canvasRenderer.ts', import.meta.url), 'utf8');
+  const styles = drawing.match(/style="[^"]*line-height:[^"]*"/g) ?? [];
+  assert.ok(styles.length > 0);
+  for (const s of styles) assert.ok(!/line-height:.*[;"]font:/.test(s), s);
 });

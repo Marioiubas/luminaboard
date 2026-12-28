@@ -48,6 +48,7 @@ import {
   nextLineSpot,
   findOpenSpot,
   responseToPlainText,
+  takenSpace,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
@@ -80,7 +81,7 @@ import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
 import { LABS, labById } from '@shared/lab/catalog';
-import { labIdOf, labWidget } from '@shared/lab/widget';
+import { labIdOf, labSpot, labWidget } from '@shared/lab/widget';
 import { MOST_COPIES, copyNames, copyState, lookOf, slots } from '@shared/lab/look';
 import { latexToUnicode } from '@shared/latexUnicode';
 import { STUDY_START, studySettings } from '@shared/math/ask';
@@ -851,13 +852,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     openedLabRef.current = null;
     touchLab(lab);
     const id = `lab-${Math.random().toString(36).slice(2, 10)}`;
+    const shown = describeOpenLab(lab);
     const answer = await new Promise<VoiceCommandResult | null>((resolve) => {
       const timer = window.setTimeout(() => resolve(null), VOICE_CLIENT_TIMEOUT_MS);
       labAnswersRef.current.set(id, (r) => {
         window.clearTimeout(timer);
         resolve(r);
       });
-      send({ type: 'live:command', id, text, context: { lab: describeOpenLab(lab) } });
+      send({ type: 'live:command', id, text, context: { lab: shown && { ...shown, opening: true } } });
     });
     labAnswersRef.current.delete(id);
     const set: string[] = [], missed: string[] = [];
@@ -1978,14 +1980,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!currentPage) return null;
     const there = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
     let pageId = currentPage.id;
-    if (there.some((w) => bookKeyOf(w.widgetKind))) {
-      // Over the page of the book and its notes it would hide both: it gets the next slide.
+    const live = roomStateRef.current?.pages.find((p) => p.id === pageId)?.elements ?? currentPage.elements;
+    const written = [...live, ...justAddedRef.current.filter((j) => j.pageId === pageId && Date.now() - j.at < 5000 && !live.some((el) => el.id === j.el.id)).map((j) => j.el)];
+    const spot = there.length ? undefined : labSpot(takenSpace(written));
+    if (there.some((w) => bookKeyOf(w.widgetKind)) || spot === null) {
+      // Over the page of the book, or over what is written, it would hide them: it gets the next slide.
       const info = labById(labId);
       pageId = `page-${Math.random().toString(36).slice(2, 9)}`;
       createSnapshot(currentPage.title, true);
       send({ type: 'board:smart_slides_add', pages: [{ id: pageId, title: info ? labTitle(info).slice(0, 48) : '', background: currentPage.background, elements: [], createdAt: Date.now() }] });
     }
-    const widget = labWidget(labId, pageId, pageId === currentPage.id ? there.length : 0);
+    const widget: PinnedWidget = { ...labWidget(labId, pageId, pageId === currentPage.id ? there.length : 0), ...(pageId === currentPage.id ? spot : null) };
     send({ type: 'widget:pin', widget });
     setOverheardOffer((o) => (o?.action.lab === labId ? null : o));
     // After the experiment: the server takes settings only for one it knows. Here they are kept at once.
@@ -2508,6 +2513,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const waiting = justAddedRef.current.filter((j) => j.pageId === here && !live.some((el) => el.id === j.el.id)).map((j) => j.el);
       return [...live, ...waiting, ...cardsOnSlide(roomStateRef.current?.pinnedWidgets, here)];
     };
+    /** Undo of an experiment that was opened, with the slide it was given when this one was full. */
+    const slidesBefore = new Set(pageIds);
+    const takeBack = (widget: PinnedWidget) => () => {
+      send({ type: 'widget:unpin', widgetId: widget.id });
+      if (widget.pageId !== here) removeSlidesAddedSince(slidesBefore, here);
+    };
     const center = viewCenter(canvasHandleRef.current?.getViewRect());
     /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
     const placeAt = (w: number, h: number) =>
@@ -2701,13 +2712,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'open_lab': {
         const lab = labById(a.lab || '');
-        const before = new Set(pageIds);
         const widget = lab && openLab(lab.id);
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
-        const undo = () => {
-          send({ type: 'widget:unpin', widgetId: widget.id });
-          if (widget.pageId !== here) removeSlidesAddedSince(before, here);
-        };
+        const undo = takeBack(widget);
         // One is on the board now: the card that offers another one goes.
         setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
         const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
@@ -2807,7 +2814,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (open) send({ type: 'ai:sync_state', artifactId: open.artifactId, state });
         return done(
           t('In the maths studio: {name}', { name }),
-          () => (open ? send({ type: 'ai:sync_state', artifactId: open.artifactId, state: { ...STUDY_START, ...before } }) : send({ type: 'widget:unpin', widgetId: widget.id })),
+          () => (open ? send({ type: 'ai:sync_state', artifactId: open.artifactId, state: { ...STUDY_START, ...before } }) : takeBack(widget)()),
           t('Worked out exactly, step by step. Where it is not sure, it says so.')
         );
       }
@@ -2817,7 +2824,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!widget) return info(t('Couldn’t build the simulation.'));
         return done(
           t('Built the simulation: {name}', { name: a.label || '' }),
-          () => send({ type: 'widget:unpin', widgetId: widget.id }),
+          takeBack(widget),
           t('Units and numbers are checked. Read its formulas before you rely on it.')
         );
       }

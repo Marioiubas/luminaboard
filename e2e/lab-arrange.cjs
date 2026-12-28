@@ -152,8 +152,13 @@ run(async () => {
 
   // ---- every handle in a picture moves something, with the arrow keys
   const alone = await context('');
+  // As on a busy computer: whatever the page puts off for later comes 120 ms late. A key pressed must show at once all the same.
+  await alone.addInitScript(() => {
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function late(...a) { setTimeout(() => post.apply(this, a), 120); };
+  });
   let handles = 0;
-  for (const id of ['projectile', 'incline', 'collision', 'oscillation', 'motion', 'derivative', 'integral', 'transform', 'conics', 'quadratic', 'linear-system', 'titration', 'enzyme']) {
+  for (const id of ['projectile', 'freefall', 'pendulum', 'incline', 'collision', 'oscillation', 'motion', 'derivative', 'integral', 'transform', 'conics', 'quadratic', 'linear-system', 'titration', 'enzyme']) {
     await alone.goto(`${server.url}/?view=lab&id=${id}`);
     await alone.locator('[data-lab-frame]').waitFor({ timeout: 15000 });
     await alone.waitForTimeout(150);

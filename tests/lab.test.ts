@@ -262,12 +262,12 @@ test('experiments: found by name, and every one fits a chapter of a real book', 
     ['τριγωνομετρικός κύκλος', 'unit-circle'], ['ταξινόμηση φυσαλίδας', 'sorting'], ['μετάλλαξη στο DNA', 'dna'], ['χημική ισορροπία', 'equilibrium'], ['άνοιξε το πρόγραμμα σε ΓΛΩΣΣΑ ΑΕΠΠ', 'glossa'],
     ['φτιάξε ένα κύκλωμα', 'circuit-builder'], ['κύκλωμα με αντιστάσεις', 'circuit'], ['ηλεκτρικό πεδίο', 'charges'], ['μαγνητικό πεδίο', 'magnetic'], ['ηλεκτρομαγνητική επαγωγή', 'induction'], ['φαινόμενο Doppler', 'doppler'],
     ['φωτοηλεκτρικό', 'photoelectric'], ['μηχανή carnot', 'carnot'], ['κύλιση σφαίρας', 'rolling'], ['δορυφόρος', 'orbit'], ['ευθύγραμμη κίνηση με επιτάχυνση', 'motion'], ['τριώνυμο', 'quadratic'], ['γραμμικά συστήματα', 'linear-system'],
-    ['διανύσματα', 'vectors'], ['γεωμετρική πρόοδος', 'progressions'], ['ρίξε ζάρια', 'probability'], ['τυπική απόκλιση', 'statistics'], ['δικό μου πείραμα', 'custom'], ['αλκοόλες', 'organic'], ['θερμιδομετρία', 'calorimetry'], ['ρυθμιστικό διάλυμα', 'buffer'],
+    ['διανύσματα', 'vectors'], ['γεωμετρική πρόοδος', 'progressions'], ['ρίξε ζάρια', 'probability'], ['throw a dice', 'probability'], ['εκκρεμές', 'pendulum'], ['ταλάντωση εκκρεμούς', 'pendulum'], ['ελεύθερη πτώση', 'freefall'], ['κατακόρυφη βολή', 'freefall'], ['a stone falls from 20 m', 'freefall'], ['επιτάχυνση', 'motion'], ['τυπική απόκλιση', 'statistics'], ['δικό μου πείραμα', 'custom'], ['αλκοόλες', 'organic'], ['θερμιδομετρία', 'calorimetry'], ['ρυθμιστικό διάλυμα', 'buffer'],
     ['αραίωση διαλύματος', 'solution'], ['ώσμωση', 'osmosis'], ['διασταύρωση', 'genetics'], ['ομάδες αίματος', 'genetics'], ['γενεαλογικό δέντρο', 'pedigree'], ['εμβόλιο', 'immunity'], ['εμβόλιο και αντισώματα', 'immunity'], ['θηρευτές και θηράματα', 'populations'], ['πίνακας αληθείας', 'logic'], ['δυαδικό σύστημα', 'binary'],
     ['δυαδικό δέντρο αναζήτησης', 'tree'], ['σταθερά ισορροπίας', 'equilibrium-table'], ['πίνακας ιοντισμού', 'acid-table'], ['εξουδετέρωση οξέος με βάση', 'acid-table'], ['binary search tree', 'tree'], ['δυαδική αναζήτηση', 'search'],
   ]) assert.equal(findLab(say)?.id, id, say);
   for (const l of LABS) for (const t of [l.title.el, l.title.en]) assert.equal(findLab(t)?.id, l.id, t);
-  assert.equal(findLab('τι ώρα είναι'), null);
+  for (const say of ['τι ώρα είναι', 'η τιμή πέφτει στα 20 ευρώ', 'η πτώση της Κωνσταντινούπολης', 'πέφτει η θερμοκρασία μετά από δύο μέτρα']) assert.equal(findLab(say), null, say);
   const used = new Set<string>();
   for (const s of LYKEIO.subjects) for (const id of s.books) for (const c of LYKEIO.books[id].chapters ?? []) {
     for (const l of labsForChapter(s.grade, s.area, [c[0], ...(c[2] ?? []).map((x) => x[0])])) used.add(l.id);

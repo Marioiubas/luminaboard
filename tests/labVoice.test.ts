@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { changedNumber, describeLab, fitNumber, pickName, readLabVoice, sameWord, unitFits, type LabVoice } from '../shared/lab/voice';
 import type { RoomState } from '../shared/types';
 import { sanitizeVoiceStep } from '../shared/voiceTools';
-import { labRule } from '../server/ai/labRules';
+import { labSpot } from '../shared/lab/widget';
+import { choiceNotSetup, labRule, openingSteps } from '../server/ai/labRules';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
 
@@ -179,4 +180,31 @@ test('the board picks the right kind of setting, and says what it did', async ()
   assert.equal(gas.value(1), 600);
   assert.ok('done' in far && /600/.test(far.done) && /100/.test(far.done), JSON.stringify(far));
   assert.ok('info' in (await setOnLab(gas.handle, { kind: 'set_parameter', param: 'θερμοκρασία', value: 9000 })), 'nothing changed, so nothing is claimed');
+});
+
+test('what is said while an experiment opens sets it, and only what is left goes to the AI', () => {
+  const set = (said: string, lab: LabVoice) => { const r = openingSteps(said, lab); return [r.steps.map((s) => [s.param, s.value ?? s.option]), r.left]; };
+  const slope: LabVoice = { ...base, title: 'Κεκλιμένο επίπεδο', settings: [n('Μάζα', 2, 0.5, 10, 'kg', 0.5), n('Γωνία', 20, 5, 60, '°'), n('Οριακή στατική τριβή μₛ', 0.5, 0, 1.2, '', 0.05), n('Τριβή ολίσθησης μ', 0.3, 0, 1.2, '', 0.05)] };
+  assert.deepEqual(set('ένα σώμα που γλιστράει, 35 μοίρες, 4 κιλά και χωρίς τριβή', slope)[0], [['Γωνία', 35], ['Μάζα', 4], ['Οριακή στατική τριβή μₛ', 0], ['Τριβή ολίσθησης μ', 0]]);
+  assert.deepEqual(set('από ύψος 60 μέτρα στη Σελήνη', shot), [[['Ύψος', 60], [undefined, 'Σελήνη · g=1,6']], []]);
+  assert.deepEqual(set('γωνία 30 μοίρες και κάτι όμορφο', shot), [[['Γωνία', 30]], ['κάτι όμορφο']]);
+  assert.equal(readLabVoice({ ...shot, opening: true })?.opening, true);
+  assert.equal(readLabVoice({ ...shot, opening: 'yes' })?.opening, undefined);
+});
+
+test('a choice with the name of a ready set-up changes only the choice: the numbers stay', () => {
+  const lab = { ...crash, setups: ['Πλαστική κρούση'] };
+  const setup = [{ kind: 'run_experiment' as const, act: 'setup', option: 'Πλαστική κρούση' }] as Parameters<typeof choiceNotSetup>[0];
+  assert.deepEqual(choiceNotSetup(setup, 'τώρα κάν’ την πλαστική', lab), [set('Είδος κρούσης', { option: 'Πλαστική' })]);
+  assert.deepEqual(choiceNotSetup(setup, 'βάλε τη διάταξη με την πλαστική', lab), setup, 'the set-up itself was asked for');
+  assert.deepEqual(labRule('τώρα κάν’ την πλαστική', crash), set('Είδος κρούσης', { option: 'Πλαστική' }));
+});
+
+test('an experiment gets free room on the slide, or none', () => {
+  const over = (p: { x: number; y: number }, o: { x: number; y: number; w: number; h: number }) => o.x < p.x + 1040 && p.x < o.x + o.w && o.y < p.y + 660 && p.y < o.y + o.h;
+  assert.ok(labSpot([]));
+  const left = { x: 60, y: 90, w: 420, h: 500 }, right = { x: 1150, y: 90, w: 400, h: 500 };
+  assert.ok(!over(labSpot([left])!, left));
+  assert.ok(!over(labSpot([right])!, right));
+  assert.equal(labSpot([{ x: 60, y: 60, w: 1300, h: 700 }]), null);
 });

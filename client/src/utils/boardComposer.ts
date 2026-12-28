@@ -27,7 +27,7 @@ function intersects(a: SelectionRect, b: SelectionRect): boolean {
 const PAPER = (el: BoardElement) => el.kind === 'image' && el.width * el.height > BOARD_WIDTH * BOARD_HEIGHT * 0.45;
 
 /** What is on the slide, with a little air around each item. Full-slide imported images count as paper, not content. */
-function takenSpace(elements: BoardElement[]): SelectionRect[] {
+export function takenSpace(elements: BoardElement[]): SelectionRect[] {
   return elements.filter((el) => !PAPER(el)).map((el) => {
     const b = getElementBounds(el);
     return { x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 };

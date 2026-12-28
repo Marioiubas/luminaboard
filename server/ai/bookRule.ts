@@ -69,16 +69,31 @@ export function notesRule(text: string): VoiceAction | null {
   return { kind: 'write_notes', text: topic.slice(0, 300), ...(m[2] ? { length: 'short' as const } : {}) };
 }
 
+/** «… και πρότεινε κάτι διαδραστικό», "… and bring an experiment for it": the experiment of the unit just named. */
+const AND_LAB = /[\s,]+(?:(?:και|and)\s+)?(?:(?:then|also|μετα|υστερα|επισησ)\s+)?(?:(?:να\s+)?(?:προτεινε|προτεινεισ|βρεσ|βρεισ|φερε|φερεισ|βαλε|βαλεισ|δειξε|δειξεισ|ανοιξε|ανοιξεισ|δωσε)|suggest|recommend|propose|find|bring|show|pull|open|put|give)(?:\s+(?:μασ|μου|τουσ|us|me|them|up|in|out))?\s+(?:κατι (?:διαδραστικο|να πειραξουμε|απο το εργαστηριο)|something (?:interactive|hands.?on|from the lab)|(?:(?:ενα|καποιο|και|το|an?|some|the)\s+)?(?:(?:σχετικο|καλο|καταλληλο|διαδραστικο|αντιστοιχο|interactive|matching|related|good|suitable|fitting)\s+)?(?:πειραμα|προσομοιωση|experiment|simulation))(?:\s+(?:για αυτο|γι αυτο|γι' αυτο|για αυτη|για την ενοτητα|που ταιριαζει|σχετικο|απο το εργαστηριο|for it|for that|for this|with it|to go with it|that fits(?: it)?|that goes with it|from the lab|on it|about it))?[\s.!;?]*$/;
+
+/** «άνοιξε το κεφάλαιο για … και πρότεινε κάτι διαδραστικό»: the unit first, then an experiment that belongs to it. */
+export function bookThenLab(text: string): VoiceAction[] | null {
+  const at = AND_LAB.exec(foldGreek(text));
+  const book = at && at.index > 0 ? bookRule(text.slice(0, at.index)) : null;
+  return book && book.part !== 'close' ? [book, { kind: 'open_lab', lab: 'for_unit' }] : null;
+}
+
 /** Where the settings begin in «το κεκλιμένο επίπεδο με γωνία 30 μοίρες», "… with no friction on the Moon". */
-const DETAIL = /[\s,]+(?:(?:και\s+)?(?:με|οπου|που (?:να )?(?:εχει|εχουν|ειναι))\s+(?=(?!τισ |τουσ |την |τον |το |τα )[^,]*(?:\d|μηδεν|(?<!\p{L})(?:ενα|δυο|τρια|τεσσερα|πεντε|εξι|εφτα|επτα|οχτω|οκτω|εννια|δεκα|εικοσι|τριαντα|σαραντα|πενηντα|εξηντα|εβδομηντα|ογδοντα|ενενηντα|εκατο|μιση)(?!\p{L})|ελαστικ|μεγιστ|ελαχιστ|ιδι[αεο]))|(?=χωρισ\s)|(?=απο υψοσ \d)|(?=στη σεληνη|στον αρη|στον δια|στη γη)|(?:where|with)\s+(?=(?!the )[^,]*(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|ninety|hundred|equal|elastic|maximum|minimum)\b|no ))|(?=without\s)|(?=on the moon|on mars|on jupiter|on earth))/u;
+const DETAIL = /[\s,]+(?:(?:και\s+)?(?:με|οπου|που (?:να )?(?:εχει|εχουν|ειναι))\s+(?=(?!τισ |τουσ |την |τον |το |τα )[^,]*(?:\d|μηδεν|(?<!\p{L})(?:ενα|δυο|τρια|τεσσερα|πεντε|εξι|εφτα|επτα|οχτω|οκτω|εννια|δεκα|εικοσι|τριαντα|σαραντα|πενηντα|εξηντα|εβδομηντα|ογδοντα|ενενηντα|εκατο|μιση)(?!\p{L})|ελαστικ|μεγιστ|ελαχιστ|ιδι[αεο]))|(?=χωρισ\s)|(?=(?:και |με )?(?:μηκουσ|μηκοσ|υψουσ|μαζασ|απο υψοσ|απο(?: τα)?) \d)|(?=στη σεληνη|στον αρη|στον δια|στη γη)|(?:where|with)\s+(?=(?!the )[^,]*(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|ninety|hundred|equal|elastic|maximum|minimum)\b|no ))|(?=(?:of|from)(?: (?:a )?(?:height|length)(?: of)?)? \d)|(?=without\s)|(?=on the moon|on mars|on jupiter|on earth))/u;
 
 /** «φέρε ένα πείραμα» with nothing named: one that belongs to the lesson's unit. */
 const ANY_LAB = /^(?:(?:σε )?παρακαλω |please )?(?:φερε|βαλε|ανοιξε|δειξε|προτεινε|bring|open|show|put|suggest)(?: (?:μου|μασ|τουσ|me|us|up))?(?: (?:ενα|καποιο|κανενα|το|an?|some|the))?(?: (?:σχετικο|καταλληλο|αλλο|related|suitable|matching|other|another))? (?:πειραμα|experiment|simulation|προσομοιωση)(?: (?:απο το εργαστηριο|from the lab))?(?: (?:για|σχετικο με|που (?:ταιριαζει|πηγαινει|εχει σχεση)(?: με| σε)?|πανω σε|for|about|that (?:fits|goes with|matches))(?: (?:αυτο|αυτα|αυτη|αυτην|εδω|εδω περα|την? ενοτητα|τη|την|το μαθημα|το κεφαλαιο|την παραγραφο|this|the (?:unit|lesson|chapter|section)|this (?:unit|lesson|chapter|section)|που κανουμε|που ειμαστε)){0,3})?(?: (?:στον πινακα|on the board))?$/;
+
+/** «ρίξε μια μπάλα από τα 45 μέτρα», "drop a stone from 80 metres": the free fall, from that height. */
+const DROP = /^(?:(?:σε )?παρακαλω |μπορεισ να (?:μασ |μου )?|please |can you |could you |let'?s |ασ )?(?:ριξε|ριξεισ|ριξουμε|ασε|αφησε|αφησεισ|αφησουμε|drop|let go(?: of)?)(?: να πεσει)? (?:(?:μια|ενα|το|τη|την|an?|the|some) )?(?:(?:μικρη|βαρια|μεταλλικη|small|heavy|metal) )?(?:μπαλα|πετρα|σωμα|σφαιρα|αντικειμενο|μηλο|κερμα|ball|stone|rock|body|object|apple|coin)(?: να πεσει)? ((?:απο|from) (?:(?:υψοσ|τα|a height of|ενα κτιριο|a building(?: of)?) )?\d+(?:[.,]\d+)? ?(?:μετρα|μετρων|m|metres?|meters?)(?![\p{L}])(?: (?:στη σεληνη|στον αρη|στη γη|on the moon|on mars|on earth))?)/u;
 
 /** An experiment to bring, with what was said about its settings: the board sets them when it is open. */
 export function labRequest(text: string): VoiceAction | null {
   const t = foldGreek(text).replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
   if (ANY_LAB.test(t)) return { kind: 'open_lab', lab: 'for_unit' };
+  const drop = /οριζοντι|πλαγια|horizontal|sideways|angle/.test(t) ? null : DROP.exec(t);
+  if (drop) return { kind: 'open_lab', lab: 'freefall', details: drop[1] };
   const named = /πειραμα|προσομοιωσ|εργαστηρι|\b(?:experiment|simulation|simulator|lab|laboratory)\b/.test(t);
   const verb = /^(?:(?:σε )?παρακαλω |μπορεισ να (?:μασ |μου )?|θελω (?:να (?:μασ |μου )?)?|please |can you |could you )?(?:φερε|φερεισ|τραβα|τραβηξε|ανοιξε|ανοιξεισ|bring|pull|open|load)(?= )/.test(t);
   const shows = verb || /^(?:(?:σε )?παρακαλω |please )?(?:δειξε|βαλε|ξεκινα|show|start|launch|put)(?= )/.test(t);

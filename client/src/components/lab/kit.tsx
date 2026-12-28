@@ -70,6 +70,14 @@ export function useLabButton(b: { name: string; off?: boolean; press: () => void
   }, [desk, id, on]);
 }
 
+/** Where an experiment with weights takes place, with the school's g. */
+export const PLANETS = [
+  { id: 'earth', g: 10, label: tr('Earth') },
+  { id: 'moon', g: 1.6, label: tr('Moon') },
+  { id: 'mars', g: 3.7, label: tr('Mars') },
+] as const;
+export type Planet = (typeof PLANETS)[number]['id'];
+
 export const C = {
   indigo: '#4f46e5',
   rose: '#e11d48',
@@ -186,7 +194,8 @@ export function useClock(v: ClockValues, set: (p: { playing?: boolean; t?: numbe
     return () => cancelAnimationFrame(raf);
   }, [v.playing, v.t]);
   return {
-    t: Math.min(t, max),
+    // Standing still, the time is the one that was set, at once: waiting for the effect above, a second key would start from the old time.
+    t: Math.min(v.playing ? t : v.t, max),
     toggle: () => (v.playing ? set({ playing: false, t: now.current }) : set({ playing: true, t: now.current >= max ? 0 : now.current })),
     reset: () => set({ playing: false, t: 0 }),
   };

@@ -388,7 +388,7 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
         const at = (a: number, k: number, b: number) => (1 - t) ** 2 * a + 2 * t * (1 - t) * k + t * t * b;
         return [Math.max(left + 3, Math.min(left + pw - 3, at(x, kx, x2))), Math.max(top, Math.min(top + ph, at(y, ky, y2)))];
       };
-      for (let i = 1; i < 16; i++) strokes.push(path(i / 16));
+      for (let i = 0; i <= 48; i++) strokes.push(path(i / 48));
       if (p.kind === 'wave') {
         const n = Math.max(2, Math.round(len / 26));
         arrows.push({ t: 'poly', pts: Array.from({ length: n * 8 + 1 }, (_, i): [number, number] => { const t = i / (n * 8); const s = Math.sin(t * n * 2 * Math.PI) * 7 * (t > 0.94 ? 0 : 1); return [x + (x2 - x) * t + nx * s, y + (y2 - y) * t + ny * s]; }), c, w: 2.5, arrow: 'end' });
@@ -448,7 +448,8 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
     const struck = (s: [number, number]) => { const b = box(s); return strokes.some(([x, y]) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2); };
     const all = [...spots, ...nudged];
     const inside = w.spots.length > 4 || w.spots.length === 1;
-    const [x, y] = (inside && clear(spots[0]) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s)) ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];
+    // A word put on a line by its own coordinates moves off it, a little.
+    const [x, y] = (inside && clear(spots[0]) && !(w.spots.length === 1 && struck(spots[0])) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s)) ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];
     taken.push(box([x, y]));
     w.lines.forEach((l, k) => placed.push({ t: 'label', x, y: y - hh + 10.5 + k * 21, text: l, size: w.size, align: 'center', base: 'middle', c: w.c, bold: w.bold }));
   }
