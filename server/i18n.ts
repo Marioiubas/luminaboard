@@ -428,6 +428,8 @@ const EL_EXACT: Record<string, string> = {
     'Δεν το βρήκα στα περιεχόμενα των σχολικών βιβλίων. Πείτε το όπως το λέει ο τίτλος του βιβλίου, ή τον αριθμό του.',
   'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.':
     'Κανένα άλλο πείραμα του εργαστηρίου δεν ανήκει σε αυτή την ενότητα. Πείτε ποιο θέλετε, ή περιγράψτε το και θα το φτιάξω.',
+  'When the unit is chosen I will suggest its experiment.':
+    'Μόλις διαλέξετε ενότητα, θα σας προτείνω το πείραμά της.',
   'Which experiment? Name it, or open a unit of the book first.':
     'Ποιο πείραμα; Πείτε το όνομά του, ή ανοίξτε πρώτα μια ενότητα του βιβλίου.',
   'Which shape?': 'Ποιο σχήμα;',

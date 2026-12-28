@@ -1,4 +1,4 @@
-import { changedNumber, foldName, nameWords, pickName, unitFits, type LabChange, type LabSetting, type LabVoice } from '../../shared/lab/voice';
+import { changedNumber, foldName, nameWords, pickName, sameWord, unitFits, type LabChange, type LabSetting, type LabVoice } from '../../shared/lab/voice';
 import type { VoiceAction } from '../../shared/types';
 import { foldedWithDigits } from './spokenNumbers';
 
@@ -134,9 +134,53 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
 
 /** Several settings in one breath, each clear by itself: «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή». Null when any of them is not. */
 export function labSteps(said: string, lab: LabVoice): VoiceAction[] | null {
-  const parts = said.split(/\s*[,;·]\s+(?:και\s+|and\s+)?|\s+(?:και|and)\s+(?:με\s+|with\s+)?/i).map((p) => p.trim()).filter(Boolean);
-  if (parts.length < 2 || parts.length > 8) return null;
-  const steps = parts.map((p) => labRule(p, lab));
-  if (steps.some((s) => s?.kind !== 'set_parameter')) return null;
-  return steps as VoiceAction[];
+  const parts = labParts(said);
+  if (parts.length > 8) return null;
+  const steps = parts.map((p) => partSteps(p, lab));
+  if (steps.some((s) => !s) || (parts.length < 2 && !BARE_PART.test(plainPart(said)) && !WITHOUT.test(plainPart(said)))) return null;
+  return steps.flat() as VoiceAction[];
+}
+
+const labParts = (said: string): string[] =>
+  said.split(/\s*[,;·]\s+(?:και\s+|and\s+)?|\s+(?:και|and)\s+(?:με\s+|with\s+)?|\s+(?=(?:χωρίς|without)\s)/i).map((p) => p.trim()).filter(Boolean);
+const WITHOUT = /^(?:χωρισ|without|with no|no|μηδενικη|μηδενικο|zero) (?:καθολου |καμια |any |the |την |τη |το )?(.+)$/;
+const BARE_PART = /^(?:(?:βαλε|βαλ|κανε|καν|make|set|put|turn) (?:το|τη|την|it|that|this) (?:(?:στισ|στουσ|στα|στο|στη|στην|to|at) )?)?([-−]?\d+(?:[.,]\d+)?) ?(\D+)$/;
+
+const plainPart = (s: string): string => foldedWithDigits(foldName(s)).replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** One of the things said about an experiment: a named setting, «χωρίς τριβή», or a number whose unit only one setting has («35 μοίρες»). */
+function partSteps(part: string, lab: LabVoice): VoiceAction[] | null {
+  const one = labRule(part, lab);
+  if (one) return one.kind === 'set_parameter' ? [one] : null;
+  const t = plainPart(part);
+  const numbers = lab.settings.filter((s) => s.kind === 'number' && s.name);
+  const none = WITHOUT.exec(t);
+  if (none) {
+    const words = nameWords(none[1]).filter((w) => w.length >= 3);
+    const hit = words.length ? numbers.filter((s) => (s.min ?? 0) <= 0 && words.every((w) => nameWords(s.name).some((n) => sameWord(n, w)))) : [];
+    return hit.length ? hit.map((s) => ({ kind: 'set_parameter' as const, param: s.name, value: 0 })) : null;
+  }
+  // «ταχύτητα 15», with other settings beside it.
+  const named = /^(?:(?:με|with|an?) )?(\D{3,}?) ([-−]?\d+(?:[.,]\d+)?)$/.exec(t);
+  if (named && !BARE_PART.test(t)) {
+    const hit = pickName(named[1], numbers.map((s) => s.name));
+    return hit && 'at' in hit ? [{ kind: 'set_parameter', param: numbers[hit.at].name, value: Number(named[2].replace('−', '-').replace(',', '.')) }] : null;
+  }
+  const bare = BARE_PART.exec(t);
+  if (bare) {
+    const fit = numbers.filter((s) => s.unit && unitFits(bare[2], s.unit));
+    if (fit.length === 1) return [{ kind: 'set_parameter', param: fit[0].name, value: Number(bare[1].replace('−', '-').replace(',', '.')) }];
+  }
+  return null;
+}
+
+/** The AI's settings for an experiment, with what was plainly said and it left out. Ready set-ups come first: they put every setting back. */
+export function withPlainSettings(steps: VoiceAction[], said: string, lab: LabVoice): VoiceAction[] {
+  const parts = labParts(said);
+  if (parts.length < 2 || !steps.every((s) => s.kind === 'set_parameter' || s.kind === 'run_experiment' || s.kind === 'none')) return steps;
+  const named = new Set(steps.map((s) => s.param && foldName(s.param)));
+  const left = parts.flatMap((p) => partSteps(p, lab) ?? []).filter((s) => !named.has(foldName(s.param ?? '')));
+  if (!left.length) return steps;
+  const first = steps.filter((s) => s.kind === 'run_experiment' && s.act === 'setup');
+  return [...first, ...steps.filter((s) => !first.includes(s)), ...left];
 }

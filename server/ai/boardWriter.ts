@@ -1,5 +1,6 @@
 import { GRADE_NAMES } from '../../shared/books';
 import type { LessonChapter } from '../../shared/books/types';
+import { findUnit } from '../../shared/books/find';
 import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
 import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
@@ -101,6 +102,8 @@ function firstThree(topic: string): boolean {
 export interface NotesUnit {
   chapter: LessonChapter;
   focus?: string;
+  /** The teacher's own words for it, which may name one thing inside the unit («θεώρημα Rolle»). */
+  about?: string;
   lines: string[];
   /** They stand next to the page itself. */
   beside?: boolean;
@@ -110,9 +113,20 @@ const unitNote = (u: NotesUnit): string =>
   [
     `These notes go with one unit of the class's school book: ${u.chapter.subject}, ${GRADE_NAMES[u.chapter.grade].el}, «${u.chapter.chapter ?? u.chapter.book}»${u.chapter.section ? `, «${u.chapter.section}»` : ''}${u.focus ? `, section «${u.focus}»` : ''}.`,
     u.lines.length ? `Its sections, in the book's order (follow them, a heading for each that matters): ${u.lines.map((l) => `«${l}»`).join('; ')}.` : '',
+    u.about ? `The teacher called it «${u.about}». If those words name one thing inside the unit (a theorem, a law, a method, a phenomenon), the notes and their title are about that one thing, and the rest of the unit comes in only where it is needed for it.` : '',
     'Teach that unit at the level of that class: only what such a class has met by then, with the names and symbols a Greek school book uses. You do not see the book: write your own words, never quote it or name its pages, examples or exercise numbers.',
     u.beside ? 'They stand in one narrow column beside the page: 7 to 9 blocks in all, short sentences, no table.' : '',
   ].filter(Boolean).join('\n');
+
+/** The class's level for a topic without a unit. A topic of another lesson is not measured against this one. */
+function levelNote(topic: string, room: RoomState): string {
+  const at = room.lesson;
+  if (!at) return '';
+  const found = findUnit(topic, { at, room: room.subject });
+  const subjects = (found.unit ? [found.unit] : found.choices ?? []).map((u) => u.chapter.subject);
+  if (subjects.length && !subjects.includes(at.subject)) return '';
+  return `The class is ${GRADE_NAMES[at.grade].el}, now at ${at.subject}, «${at.section ?? at.chapter ?? at.book}»: that is for the level only. Never write in the notes about the lesson, the unit, or whether the topic belongs to it.`;
+}
 
 export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
@@ -129,7 +143,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
-      unit ? unitNote(unit) : room.lesson ? `The class is now at: ${room.lesson.subject}, ${GRADE_NAMES[room.lesson.grade].el}, «${room.lesson.section ?? room.lesson.chapter ?? room.lesson.book}» (keep to that level when the topic belongs there).` : '',
+      unit ? unitNote(unit) : levelNote(topic, room),
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,
@@ -141,7 +155,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const written = new Set<string>();
   // A formula is written once, however many sentences lead to it.
   const formula = (latex: string) => {
-    const key = latex.replace(/\\[,;! ]|\s/g, '').replace(/\\dfrac/g, '\\frac');
+    const key = latexToUnicode(latex.replace(/\\[,;!]/g, '')).replace(/\s/g, '');
     if (written.has(key)) return;
     written.add(key);
     blocks.push({ type: 'math', content: latex });

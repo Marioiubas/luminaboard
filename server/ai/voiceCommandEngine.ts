@@ -1,5 +1,7 @@
 import type { VoiceCommandContext } from '../../shared/types';
+import { GRADE_NAMES } from '../../shared/books';
 import { labsForLesson } from '../../shared/books/labs';
+import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { exactFrom, exactRule } from './exactRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { findLab } from '../../shared/lab/catalog';
@@ -10,9 +12,9 @@ import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { repairCommand, repairNouns, soundsLikeFormula } from '../../shared/heardGreek';
 import { diagramParams } from '../../shared/diagram/params';
 import type { LabVoice } from '../../shared/lab/voice';
-import { bookRule, labRequest } from './bookRule';
-import { openBook } from './bookUnit';
-import { labRule, labSteps } from './labRules';
+import { bookRule, labRequest, notesRule } from './bookRule';
+import { openBook, placeOf } from './bookUnit';
+import { labRule, labSteps, withPlainSettings } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -626,6 +628,36 @@ export function titleOpenSlide(steps: VoiceAction[], pages: Array<{ title: strin
 }
 
 /** Resolves refs and finishes each step on the server (names, groups, tables, solutions, formulas). */
+/** «πάρε τις σημειώσεις από το βιβλίο … και βρες ένα πείραμα»: the notes are the book's unit's, and the experiment is that unit's. */
+function withBook(steps: VoiceAction[], said: string, room: RoomState): VoiceAction[] {
+  if (/(?:^|[^\p{L}])(?:βιβλι(?:ο|ου|α)|(?:text)?book)(?![\p{L}])/u.test(foldGreek(said)) && !steps.some((s) => s.kind === 'open_book')) {
+    const at = steps.findIndex((s) => s.kind === 'write_notes' && s.text);
+    if (at >= 0 && !('reply' in placeOf({ kind: 'open_book', text: steps[at].text }, room))) steps = steps.map((s, i): VoiceAction => (i === at ? { ...s, kind: 'open_book', part: 'notes' } : s));
+  }
+  if (!steps.some((s) => s.kind === 'open_book')) return steps;
+  return steps.map((s): VoiceAction => (s.kind === 'none' && s.reply === 'Which experiment?' ? { kind: 'open_lab', lab: 'for_unit' } : s));
+}
+
+/** The numbers said about an experiment reach it, also when the plan left them out. */
+function withDetails(step: VoiceAction, steps: VoiceAction[], said: string): VoiceAction {
+  if (steps.filter((s) => s.kind === 'open_lab').length > 1 || steps.some((s) => s.kind === 'set_parameter' || s.kind === 'animate_parameter')) return step;
+  const numbers = (t: string): string[] => foldedWithDigits(foldGreek(t)).match(/\d+(?:[.,]\d+)?/g) ?? [];
+  const has = numbers(step.details ?? '');
+  // Only what is said about the experiment itself, when other things were asked for too.
+  const parts = said.split(/\s*[,;·]\s+|\s+(?:και|and|then|μετά|ύστερα)\s+/i).filter(Boolean);
+  const first = parts.findIndex((p) => numbers(p).length || /(?:^|\s)(?:χωρίς|without|no)\s/i.test(p));
+  if (first < 0 || steps.length > 1 || !numbers(said).some((n) => !has.includes(n))) return step;
+  const from = said.indexOf(parts[first]);
+  return { ...step, details: said.slice(from).replace(/[.!;]+$/, '').slice(0, 240) };
+}
+
+const SIMULATED = new Set(['Φυσική', 'Χημεία', 'Βιολογία', 'Οικονομία']);
+const canSimulate = (l: LessonChapter): boolean => SIMULATED.has(l.subject) && !labsForLesson(l).length;
+const simulationFor = (l: LessonChapter, greek: boolean): string =>
+  greek
+    ? `Προσομοίωση για την ενότητα «${lessonTitle(l)}» (${l.subject}, ${GRADE_NAMES[l.grade].el}): το πιο χαρακτηριστικό φαινόμενο της ενότητας, με τα μεγέθη που αλλάζει ο καθηγητής.`
+    : `A simulation for the unit «${lessonTitle(l)}» (${l.subject}, ${GRADE_NAMES[l.grade].en}): the most typical phenomenon of the unit, with the quantities the teacher changes.`;
+
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages);
@@ -635,6 +667,12 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     if (it) return [it];
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
+  steps = withBook(steps, req.text, req.room);
+  // An experiment «for it» goes with the unit named in the same breath, not with the one before.
+  const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
+  const unit = place && 'chapter' in place ? place.chapter : undefined;
+  if (place && !unit) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab === 'for_unit' ? { kind: 'none', reply: 'When the unit is chosen I will suggest its experiment.' } : s));
+  steps = steps.map((s) => (s.kind === 'open_lab' ? withDetails(s, steps, req.text) : s));
   if (steps.some((s) => ['visualise', 'write_notes', 'open_book', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
@@ -678,7 +716,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           // Memory is about the class, never about one student.
           return { ...step, text: removeStudentNames(step.text || '', req.room.students.map((s) => s.name)) };
         default:
-          return completeFormula(step, subject, req);
+          return completeFormula(step, subject, unit && step.kind === 'open_lab' ? { ...req, room: { ...req.room, lesson: unit } } : req);
       }
     })
   );
@@ -741,7 +779,7 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
-  const book = needsPlanner(text) ? null : bookRule(text) ?? labRequest(text);
+  const book = needsPlanner(text) ? null : bookRule(text) ?? labRequest(text) ?? notesRule(text);
   if (book) return { action: book };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
   const exact = exactRule(text, room);
@@ -787,7 +825,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const subject = req.room.subject;
   if (req.book) {
     if (req.book.part === 'notes') req.onSlow?.();
-    return { steps: [await openBook({ kind: 'open_book', part: req.book.part, bookKey: req.book.key, length: req.book.length }, req.room)], source: 'rules', providerUsed: null };
+    return { steps: [await openBook({ kind: 'open_book', part: req.book.part, bookKey: req.book.key, length: req.book.length, about: req.book.about }, req.room)], source: 'rules', providerUsed: null };
   }
   const asHeard = req.text;
   const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
@@ -797,7 +835,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const settings = !instant && req.lab ? labSteps(req.text, req.lab) : null;
   if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
-    if (instant.kind === 'draw_diagram' || (instant.kind === 'open_book' && instant.part === 'notes')) req.onSlow?.();
+    if (instant.kind === 'draw_diagram' || instant.kind === 'write_notes' || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
     return { steps: [await completeFormula(instant, subject, req)], source: 'rules', providerUsed: null };
   }
 
@@ -828,7 +866,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   }
   const plan = sanitizeVoicePlan(ai.raw);
   // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
-  const steps = await finishVoiceSteps(plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(plan.steps, req.text, req.lab) : plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, looked: ai.looked.length ? ai.looked : undefined };
 }
 
@@ -856,10 +894,13 @@ function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
 
 export async function completeFormula(action: VoiceAction, subject?: string, board?: Pointed & { room: RoomState }): Promise<VoiceAction> {
   if (action.kind === 'open_book' && board) return openBook(action, board.room);
+  if (action.kind === 'write_notes' && board) return writeNotes(action, board.room);
   if (action.kind === 'open_lab' && action.lab === 'for_unit') {
     const there = new Set((board?.room.pinnedWidgets ?? []).filter((w) => w.pageId === board?.room.currentPageId).map((w) => w.widgetKind));
     const lab = labsForLesson(board?.room.lesson).find((l) => !there.has(`lab:${l.id}`));
     if (lab) return { ...action, lab: lab.id };
+    // Nothing ready for this unit: a simulation of what it teaches is made, where there is something to simulate.
+    if (board?.room.lesson && canSimulate(board.room.lesson)) return completeFormula({ kind: 'build_simulation', text: simulationFor(board.room.lesson, board.room.language !== 'en') }, subject, board);
     return { kind: 'none', reply: board?.room.lesson ? 'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.' : 'Which experiment? Name it, or open a unit of the book first.' };
   }
   if (action.kind === 'draw_diagram') {
@@ -958,7 +999,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   }
   if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
   const plan = sanitizeVoicePlan(ai.raw);
-  const steps = await finishVoiceSteps(plan.steps, req, ctx);
+  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(plan.steps, req.text, req.lab) : plan.steps, req, ctx);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee, looked: ai.looked.length ? ai.looked : undefined };
 }
 

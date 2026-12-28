@@ -201,6 +201,8 @@ board and writes notes beside it. Tool `open_book`; the common ways to say it ne
 - **The notes** (`server/ai/bookUnit.ts`, `boardWriter.ts`): Lumina's own words on the headings of the unit, at the
   level of the class. The text of the book is not read or copied (see `content-rights.md`). The page comes at once;
   the notes follow, also when the teacher has moved to another slide.
+  When one thing inside the unit was named («το θεώρημα Rolle»), the notes are about that. «Γράψε σημειώσεις για τη
+  φωτοσύνθεση», without the book, writes notes at once (`notesRule`) and leaves the lesson out when it is another subject's.
 - Next and previous unit, its exercises, notes and a quick check: buttons on the card, or by voice.
 - The unit becomes the lesson of the class (the chip at the top), which has the same two buttons.
 
@@ -208,10 +210,15 @@ board and writes notes beside it. Tool `open_book`; the common ways to say it ne
 experiment that belongs to it and is not on the board. «Ναι» or a tap brings it, on a slide of its own when the page is
 on this one. «Φέρε ένα πείραμα για αυτή την ενότητα» asks for it. In the live voice the tool's answer tells Lumina
 about it, so that she can offer it aloud.
+A unit of physics, chemistry, biology or economics with nothing ready in the laboratory gets a simulation made for it.
+In one sentence with a new unit («… σημειώσεις από το βιβλίο και ένα πείραμα») the experiment belongs to that unit, not to
+the one before.
 
 **An experiment with its details**: «φέρε το κεκλιμένο επίπεδο με γωνία 30 μοίρες και μάζα 2 κιλά» opens it and sets
 it. The details wait until the experiment has told its settings, then go through the same rules as when it is run by
-voice (or the AI, when no rule fits). What the experiment cannot do is said, not guessed.
+voice (or the AI, when no rule fits). What the experiment cannot do is said, not guessed. A setting may be said without its
+name when only one can be meant («35 μοίρες», «χωρίς τριβή»); with two masses, «4 κιλά» is not guessed. Settings said
+plainly but left out by the AI are added (`withPlainSettings`), and one that was right already counts as set.
 
 Checks: `tests/bookBoard.test.ts` and `node e2e/run.cjs book-board` (the books' site is played by the check).
 

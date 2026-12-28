@@ -116,7 +116,7 @@ export function describeOpenLab(h: LabHandle | null = labOnSlide()): LabVoice | 
   };
 }
 
-export type LabOutcome = { done: string; detail?: string; undo?: () => void } | { info: string; detail?: string };
+export type LabOutcome = { done: string; detail?: string; undo?: () => void } | { info: string; detail?: string; /** It already was what was asked. */ now?: string };
 
 const show = (c: LabSetting): string => {
   if (c.kind === 'number') return `${num(c.value as number, 3)}${c.unit ? (c.unit === '°' ? '°' : ` ${c.unit}`) : ''}`;
@@ -205,7 +205,7 @@ export async function setOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
   const now = ref.current;
   if (now.bad) return { done: tr('{what}. The experiment cannot use this text', { what: say(now) }), undo };
   // Changing one setting may have taken this control away with it (another kind of experiment).
-  if (now.value === before) return { info: note ? `${tr('It is already {what}', { what: say(now) })}. ${note}` : tr('It is already {what}', { what: say(now) }) };
+  if (now.value === before) return { info: note ? `${tr('It is already {what}', { what: say(now) })}. ${note}` : tr('It is already {what}', { what: say(now) }), ...(note ? {} : { now: say(now) }) };
   return { done: note ? `${say(now)}. ${note}` : say(now), undo };
 }
 

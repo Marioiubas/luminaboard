@@ -16,7 +16,7 @@ test('LaTeX labels become readable Unicode', () => {
     ['R = 10\\,\\Omega', 'R = 10 Ω'],
     ['h_{max}', 'hₘₐₓ'],
     ['x^2+1', 'x²+1'],
-    ['\\frac{1}{2}mυ^2', '1/2mυ²'],
+    ['\\frac{1}{2}mυ^2', '½mυ²'],
     ['\\frac{a+b}{2}', '(a+b)/2'],
     ['\\sqrt{2gh}', '√(2gh)'],
     ['\\ημ\\theta', 'ημ θ'],

@@ -57,6 +57,10 @@ function script(text: string, map: Record<string, string>, mark: string): string
   return chars.length === 1 ? `${mark}${text}` : `${mark}(${text})`;
 }
 
+const VULGAR: Record<string, string> = { '1/2': '½', '1/3': '⅓', '2/3': '⅔', '1/4': '¼', '3/4': '¾' };
+/** Something is multiplied by the fraction before it, with no sign between them. */
+const GOES_ON = /^(?:\\[,;! ]|\s)*(?:[\p{L}\d(]|\\(?!cdot|times|div|pm|mp|le(?![a-z])|ge(?![a-z])|leq|geq|ne(?![a-z])|neq|approx|to(?![a-z])|right|Right|quad|qquad|in(?![a-z])|text|mathrm|sim|implies|iff|degree|circ|end|hspace|lt|gt|equiv|left)[a-zA-Z])/u;
+
 /** LaTeX source → readable Unicode. */
 export function latexToUnicode(latex: string): string {
   const src = latex;
@@ -80,7 +84,14 @@ export function latexToUnicode(latex: string): string {
         const [b, n2] = readArg(src, n1);
         i = n2;
         const wrap = (t: string) => (/^[\w\u0370-\u03ff.,]+$/u.test(t) ? t : `(${t})`);
-        out += `${wrap(latexToUnicode(a))}/${wrap(latexToUnicode(b))}`;
+        const under = latexToUnicode(b);
+        // \frac{a}{bc} is a/(bc), and \frac{1}{2}g is ½g: «1/2g» could be read as either.
+        const several = !/\\(?:text|math)/.test(b) && /^(?!\d+(?:[.,]\d+)?$)(?![Δd∂]?\p{L}[₀-₉ₐ-ₜᵢ-ᵪⱼ⁰¹²³⁴-⁹′']*$)[^/]+$/u.test(under);
+        const down = several && !under.startsWith('(') ? `(${under})` : wrap(under);
+        const times = GOES_ON.test(src.slice(i));
+        const whole = VULGAR[`${latexToUnicode(a)}/${under}`];
+        const flat = `${wrap(latexToUnicode(a))}/${down}`;
+        out += times ? whole ?? `(${flat})` : flat;
       } else if (name === 'sqrt') {
         const [a, next] = readArg(src, i);
         i = next;

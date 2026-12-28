@@ -826,8 +826,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const choice = ask?.action.choices?.[at];
     if (!ask || !choice) return;
     setBookAsk(null);
-    const { part, length } = ask.action;
-    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length }, choice.label);
+    const { part, length, text: about } = ask.action;
+    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length, about }, choice.label);
   };
   const askFromBookCard = (widgetId: string, ask: BookAsk) => {
     const card = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
@@ -868,6 +868,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       const out = step.kind === 'set_parameter' ? await setOnLab(lab, step) : await actOnLab(lab, step);
       if ('done' in out) set.push(out.done);
+      else if (out.now) set.push(out.now);
       else missed.push(out.info);
     }
     return { set, missed: set.length || missed.length ? missed : [text] };
@@ -2703,6 +2704,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'widget:unpin', widgetId: widget.id });
           if (widget.pageId !== here) removeSlidesAddedSince(before, here);
         };
+        // One is on the board now: the card that offers another one goes.
+        setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
         const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
         const details = a.details?.trim();
         if (!details) return done(opened, undo, t('The class sees your settings as you change them.'));
@@ -2781,7 +2784,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           undos.push(() => send({ type: 'widget:unpin', widgetId: widget.id }));
         }
         // The page is up at once; its notes are written beside it while the class looks at it.
-        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length }, t('Notes on this'));
+        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length, about: book.about }, t('Notes on this'));
         offerLab(book);
         return done(
           a.part === 'exercises' ? t('Brought the exercises of the book: {name}', { name: book.label }) : t('Brought the page of the book: {name}', { name: book.label }),
