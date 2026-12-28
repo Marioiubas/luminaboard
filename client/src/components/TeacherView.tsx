@@ -252,7 +252,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     exerciseTallies,
     remoteCursors,
     lastRtcSignal,
-    voiceResult,
+    voiceResults,
     voiceProgress,
     quickTestResult,
     send,
@@ -648,6 +648,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const timer = window.setTimeout(done, ms);
       roomEchoWaitersRef.current.add(done);
     });
+  /** A slide Lumina asked for and that is not the open one yet: what is said next is meant for it. */
+  const slideComingRef = useRef<{ from: string; until: number } | null>(null);
+  const slideIsComing = () => {
+    const c = slideComingRef.current;
+    if (c && (Date.now() >= c.until || roomStateRef.current?.currentPageId !== c.from)) slideComingRef.current = null;
+    return slideComingRef.current;
+  };
+  const slideLanded = async () => {
+    for (let c = slideIsComing(); c; c = slideIsComing()) await waitForRoomEcho(Math.max(1, c.until - Date.now()));
+  };
   /** Several-step commands still running, so "stop" can end them between steps. */
   const voicePlanRunsRef = useRef(new Map<string, { stopped: boolean }>());
   /**
@@ -735,10 +745,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     );
   };
   // A picture or full notes take longer: the server says so, and the wait starts again.
+  const slowVoiceIdsRef = useRef(new Set<string>());
   useEffect(() => {
-    if (!voiceProgress || !voiceToastsRef.current.some((x) => x.id === voiceProgress.id && x.status === 'thinking')) return;
-    patchVoiceToast(voiceProgress.id, { title: tr('Preparing it…') });
-    waitForVoice(voiceProgress.id, VOICE_SLOW_TIMEOUT_MS);
+    for (const id of voiceProgress) {
+      if (slowVoiceIdsRef.current.has(id)) continue;
+      slowVoiceIdsRef.current.add(id);
+      if (!voiceToastsRef.current.some((x) => x.id === id && x.status === 'thinking')) continue;
+      patchVoiceToast(id, { title: tr('Preparing it…') });
+      waitForVoice(id, VOICE_SLOW_TIMEOUT_MS);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceProgress]);
   /** The last few lesson sentences, so Lumina can tell who a sentence without her name was for. */
@@ -1160,12 +1175,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     );
   };
   useEffect(() => {
-    if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
-    handledVoiceIdsRef.current.add(voiceResult.id);
-    const forLab = labAnswersRef.current.get(voiceResult.id);
-    if (forLab) return forLab(voiceResult);
-    const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
-    if (pendingTimer) window.clearTimeout(pendingTimer);
+    for (const result of voiceResults) {
+      if (handledVoiceIdsRef.current.has(result.id)) continue;
+      handledVoiceIdsRef.current.add(result.id);
+      const forLab = labAnswersRef.current.get(result.id);
+      if (forLab) {
+        forLab(result);
+        continue;
+      }
+      const pendingTimer = voiceTimersRef.current.get(result.id);
+      if (pendingTimer) window.clearTimeout(pendingTimer);
+      // «Νέα διαφάνεια» and the next sentence at once: done on the new slide, not on the one it leaves.
+      if (slideIsComing()) void slideLanded().then(() => carryOutRef.current?.(result));
+      else carryOutRef.current?.(result);
+    }
+  }, [voiceResults]);
+  const carryOutRef = useRef<((r: VoiceCommandResult) => void) | null>(null);
+  carryOutRef.current = (voiceResult: VoiceCommandResult) => {
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupName(k)))] : null;
     if (!voiceResult.addressee) {
       // An answer that arrives after the teacher pressed Stop, or after we gave up waiting, is
@@ -1198,7 +1224,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }
     if (voiceResult.steps && voiceResult.steps.length > 1) void runVoicePlan(voiceResult);
     else runVoiceActionRef.current?.(voiceResult);
-  }, [voiceResult]);
+  };
 
   /**
    * Phase 17: so Lumina can read the handwriting, a picture of the slide is sent once the pen has
@@ -1283,6 +1309,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     const result: VoiceCommandResult = { id, heard, action: first, steps: m.steps, source: 'ai', latencyMs: 0, providerUsed: 'gemini-live' };
     await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
+    if (slideIsComing()) await slideLanded();
     const out = m.steps.length > 1 ? await runVoicePlan(result) : await runVoiceSingle({ ...result, steps: undefined });
     const told = toRealtimeResult(out.status, out.title);
     const more = realtimeNotesRef.current.get(id);
@@ -2654,6 +2681,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const before = new Set(pageIds);
         createSnapshot(currentPage.title, true);
         send({ type: 'board:page_add', title: a.title, background: a.background || currentPage.background });
+        slideComingRef.current = { from: here, until: Date.now() + 3000 };
         return done(a.title ? t('Added slide “{title}”', { title: a.title }) : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
       }
       case 'write_on_board': {
@@ -3470,6 +3498,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const before = new Set(pageIds);
         const copyOf = currentPage;
         send({ type: 'board:page_add', title: t('{title} (copy)', { title: copyOf.title }), background: copyOf.background });
+        slideComingRef.current = { from: here, until: Date.now() + 3000 };
         patchVoiceToast(id, { status: 'thinking', title: t('Copying the slide…') });
         const started = Date.now();
         const fill = () => {

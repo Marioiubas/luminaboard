@@ -51,7 +51,7 @@ run(async () => {
   const errors = [], asked = [];
 
   /** A lesson with its teacher (by the browser's own speech, or the live voice) and a student. */
-  const lesson = async (subject, live) => {
+  const lesson = async (subject, live, slow = false) => {
     const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Μάθημα', subject, background: 'white', language: 'el' }) })).json();
     const open = async (url, teacher) => {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'el-GR', permissions: ['microphone'] });
@@ -68,6 +68,8 @@ run(async () => {
         asked.push(route.request().url());
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<body style="font:20px serif;margin:30px"><h1>Σελίδα του βιβλίου</h1><p>${new URL(route.request().url()).pathname}</p><script>try{parent.document.title='broken in'}catch(e){document.body.dataset.kept='apart'}</script></body>` });
       });
+      // A busy computer: the screen is drawn again only a little after each change (React's own scheduler).
+      if (slow) await context.addInitScript(() => { const was = MessagePort.prototype.postMessage; MessagePort.prototype.postMessage = function late(...a) { setTimeout(() => was.apply(this, a), 120); }; });
       const page = await context.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(`${server.url}${url}`);
@@ -261,6 +263,22 @@ run(async () => {
     const bar = await page.locator('[role=toolbar][aria-label="Εργαλεία του πειράματος"]').first().evaluate((b) => { const mid = [...b.querySelectorAll('button, select')].map((x) => { const r = x.getBoundingClientRect(); return r.y + r.height / 2; }); return { many: mid.length, apart: Math.round(Math.max(...mid) - Math.min(...mid)) }; });
     check(bar.many > 8 && bar.apart < 12, `the experiment's tools are in one row (${JSON.stringify(bar)})`);
     await shot(page, '5d-named');
+    await page.context().close();
+  }
+
+  // ------------------------------------------------------------------ two commands at once
+  for (const slow of [false, true]) {
+    // Both answers come before the new slide does; on a busy computer, before the screen is drawn again.
+    const { page, state } = await lesson('Χημεία', false, slow);
+    const where = slow ? ' (busy computer)' : '';
+    await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+    await until(() => page.evaluate(() => window.__listening()));
+    const first = (await state()).currentPageId;
+    await page.evaluate(() => { window.__final('Λούμινα, νέα διαφάνεια'); window.__final('Λούμινα, φέρε το πείραμα της ογκομέτρησης ισχυρού οξέος'); });
+    const acid = await until(async () => (await state()).pinnedWidgets.find((w) => w.widgetKind === 'lab:titration'));
+    const now = (await state()).currentPageId;
+    check(Boolean(acid) && now !== first && acid.pageId === now, `two commands at once: both are done, the experiment on the new slide${where}`);
+    check(Boolean(await until(async () => (await page.getByText(/^Άνοιξε το πείραμα: Ογκομέτρηση \(Οξύ: Ισχυρό/).count()) > 0)), `and its card tells the acid that was set${where}`);
     await page.context().close();
   }
 
