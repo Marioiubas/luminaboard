@@ -1458,6 +1458,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         className={`relative w-full h-full overflow-hidden select-none touch-none bg-slate-100 ${cursorClass}`}
       >
         <div
+          data-board-surface
           style={{
             position: 'absolute',
             left: stageLeft,

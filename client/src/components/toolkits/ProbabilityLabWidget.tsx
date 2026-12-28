@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Minus, Plus, RotateCcw } from 'lucide-react';
-import { t as tr, tn, decimal, locale } from '../../i18n';
+import { t as tr, tn, decimal, getLang, locale } from '../../i18n';
+
+/** What is written on the coin: H/T, or Κ/Γ for «κορόνα» and «γράμματα». */
+const coinLetter = (side: 0 | 1) => (getLang() === 'el' ? 'ΚΓ' : 'HT')[side];
 
 type Mode = 'coin' | 'd6' | 'two-dice' | 'spinner';
 
@@ -71,8 +74,8 @@ function buildOutcomes(mode: Mode, weights: number[]): Outcome[] {
   switch (mode) {
     case 'coin':
       return [
-        { short: 'H', label: tr('Heads'), color: INDIGO, prob: 0.5 },
-        { short: 'T', label: tr('Tails'), color: INDIGO, prob: 0.5 },
+        { short: coinLetter(0), label: tr('Heads'), color: INDIGO, prob: 0.5 },
+        { short: coinLetter(1), label: tr('Tails'), color: INDIGO, prob: 0.5 },
       ];
     case 'd6':
       return [1, 2, 3, 4, 5, 6].map((f) => ({ short: String(f), label: tr('Face {f}', { f }), color: INDIGO, prob: 1 / 6 }));
@@ -626,7 +629,7 @@ export const ProbabilityLabWidget: React.FC = () => {
             dim ? 'opacity-60' : ''
           }`}
         >
-          {lastTrial.outcome === 0 ? 'H' : 'T'}
+          {lastTrial.outcome === 0 ? coinLetter(0) : coinLetter(1)}
         </div>
       );
     }

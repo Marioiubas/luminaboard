@@ -16,6 +16,8 @@ import {
 } from '../../shared/types';
 import { fields, list, text, whole, yesNo } from './jsonSchema';
 import { demoOr, ownWords } from '../aiContext';
+import { translate } from '../i18n';
+import { foldGreek } from './voiceRulesEl';
 import { runConfiguredJsonAI } from './providerRunner';
 
 function makeId(prefix: string): string {
@@ -23,6 +25,10 @@ function makeId(prefix: string): string {
 }
 
 const EMPHASIS_REGEX = /\b(exam|test|midterm|final|quiz|important|crucial|remember|careful|mistake|trap|watch out|guaranteed|key takeaway|memorize|always|never forget)\b/i;
+/** The same in Greek, on text without accents (see foldGreek). */
+const EMPHASIS_EL = /εξετασ|πανελλ|πανελλαδ|διαγωνισμα|τεστ|σημαντικ|προσοχη|προσεξτε|θυμηθειτε|να θυμαστε|μην ξεχν|συχνο λαθοσ|παγιδα|οπωσδηποτε|\bsos\b/;
+const CRITICAL_EL = /εξετασ|πανελλ|διαγωνισμα|τεστ|παγιδα|\bsos\b/;
+const QUESTION_EL = /[;\u037e]\s*$|\bγιατι\b.*[;?\u037e]|δεν (το |τα |την |τον )?(καταλαβ|επιασα)|μπερδευτ|χαθηκα|μπορειτε να (το |μασ |μου )?(εξηγ|ξαναπ)/;
 const QUESTION_REGEX = /(\?|\b(why|how come|wait|what happens if|could you|can you explain|don't get|lost|confused)\b)/i;
 
 function extractBoardText(room: RoomState): string {
@@ -38,10 +44,12 @@ function extractBoardText(room: RoomState): string {
     .join('\n');
 }
 
-function buildDemoIntelligence(room: RoomState, quizResults: Record<string, QuizAggregatedResults>): ClassroomIntelligence {
+/** What the room itself shows, without the AI: only what was said, asked, pinned or answered, never a guess. */
+function whatTheRoomShows(room: RoomState, quizResults: Record<string, QuizAggregatedResults>): ClassroomIntelligence {
   const now = Date.now();
-  const currentTitle =
-    room.pages.find((p) => p.id === room.currentPageId)?.title || room.subject || 'Current Topic';
+  const greek = room.language === 'el';
+  const say = (words: string) => translate(room.language, words);
+  const currentTitle = room.pages.find((p) => p.id === room.currentPageId)?.title || room.subject;
 
   const teacherSegments = room.transcript.filter((t) => t.speaker === 'teacher');
   const studentSegments = room.transcript.filter((t) => t.speaker === 'student');
@@ -49,8 +57,8 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
   // 1. Exam signals from teacher emphasis
   const examSignals: ExamSignalItem[] = [];
   for (const seg of teacherSegments) {
-    if (EMPHASIS_REGEX.test(seg.text) || seg.tags.includes('exam_hint') || seg.tags.includes('emphasis')) {
-      const isCritical = /\b(exam|test|midterm|final|guaranteed|mistake|trap)\b/i.test(seg.text);
+    if ((greek ? EMPHASIS_EL.test(foldGreek(seg.text)) : EMPHASIS_REGEX.test(seg.text)) || seg.tags.includes('exam_hint') || seg.tags.includes('emphasis')) {
+      const isCritical = greek ? CRITICAL_EL.test(foldGreek(seg.text)) : /\b(exam|test|midterm|final|guaranteed|mistake|trap)\b/i.test(seg.text);
       examSignals.push({
         id: makeId('ex'),
         quote: seg.text,
@@ -61,24 +69,10 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
     }
   }
 
-  // Helpful baseline signal if transcript is empty yet board has content
-  if (examSignals.length === 0 && room.pages.some((p) => p.elements.length > 0)) {
-    const boardTxt = extractBoardText(room);
-    if (boardTxt) {
-      examSignals.push({
-        id: makeId('ex'),
-        quote: `Core board derivation on ${currentTitle}`,
-        concept: boardTxt.split('\n')[0].slice(0, 95),
-        importance: 'high',
-        timestamp: now,
-      });
-    }
-  }
-
   // 2. Spotted questions from audio + live Q&A
   const spottedQuestions: SpottedQuestionItem[] = [];
   for (const seg of studentSegments) {
-    if (QUESTION_REGEX.test(seg.text) || seg.tags.includes('student_question') || seg.tags.includes('confusion')) {
+    if ((greek ? QUESTION_EL.test(foldGreek(seg.text)) : QUESTION_REGEX.test(seg.text)) || seg.tags.includes('student_question') || seg.tags.includes('confusion')) {
       spottedQuestions.push({
         id: makeId('sq'),
         question: seg.text,
@@ -129,13 +123,8 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
     topic,
     confusionCount: info.confusionCount,
     resolvedCount: info.resolvedCount,
-    topMisconception:
-      info.notes[0] ||
-      'Students hesitated on connecting the formula variables to the visual diagram.',
-    clarificationNote:
-      info.resolvedCount > 0
-        ? 'Teacher walked through the confusing region and resolved pins.'
-        : 'Consider a 60-second step-by-step recap or visual simulation.',
+    topMisconception: info.notes[0] || say('No one wrote what exactly they did not understand.'),
+    clarificationNote: info.resolvedCount > 0 ? say('You marked some of these as cleared up.') : say('A short recap or a drawing may help.'),
   }));
 
   const blindSpots: BlindSpotItem[] = [];
@@ -143,11 +132,11 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
     const sampleNotes = openPins.map((p) => p.note).filter(Boolean).slice(0, 2);
     blindSpots.push({
       id: makeId('bs'),
-      title: `${openPins.length} Unresolved Board Confusion Pin${openPins.length === 1 ? '' : 's'}`,
+      title: say(`Spots on the board still unclear: ${openPins.length}`),
       detail:
         sampleNotes.length > 0
-          ? `Students tapped confusing areas noting: "${sampleNotes.join('"; "')}". Toggle Heatmap to resolve them.`
-          : `Students pinned ${openPins.length} spot(s) on "${currentTitle}" where they got lost.`,
+          ? say(`Students wrote: "${sampleNotes.join('"; "')}".`)
+          : say(`They were marked on "${currentTitle}".`),
       severity: openPins.length >= 2 ? 'high' : 'medium',
       relatedTopic: openPins[0].topic || currentTitle,
       suggestedAction: 'animation',
@@ -157,10 +146,8 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
   if (strugglingStudents.length > 0) {
     blindSpots.push({
       id: makeId('bs'),
-      title: `${strugglingStudents.length} Student${strugglingStudents.length === 1 ? '' : 's'} Signaling Pace Trouble`,
-      detail: `${strugglingStudents
-        .map((s) => `${s.name} (${s.pulse === 'lost' ? "I'm lost" : 'Slow down'})`)
-        .join(', ')} may need an example before moving to the next slide.`,
+      title: say(`Students who say they cannot keep up: ${strugglingStudents.length}`),
+      detail: say(`${strugglingStudents.map((s) => s.name).join(', ')}: an example may help before the next slide.`),
       severity: 'high',
       relatedTopic: currentTitle,
       suggestedAction: 'recap',
@@ -171,8 +158,8 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
   if (openAudioQuestions.length > 0) {
     blindSpots.push({
       id: makeId('bs'),
-      title: 'Unanswered Student Question Heard in Class',
-      detail: `AI Listener picked up: "${openAudioQuestions[openAudioQuestions.length - 1].question}".`,
+      title: say('A question heard in class has no answer yet'),
+      detail: openAudioQuestions[openAudioQuestions.length - 1].question,
       severity: 'medium',
       relatedTopic: currentTitle,
       suggestedAction: 'quiz',
@@ -188,8 +175,8 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
       if (pct < 70) {
         blindSpots.push({
           id: makeId('bs'),
-          title: `Low Quiz Mastery (${pct}%) on "${art.title}"`,
-          detail: `Average score is ${res.averageScore}/${art.questions.length}. Worth reviewing explanations together.`,
+          title: say(`Low score (${pct}%) on "${art.title}"`),
+          detail: say(`Average ${res.averageScore} out of ${art.questions.length}. Look at the explanations together.`),
           severity: 'high',
           relatedTopic: art.title,
           suggestedAction: 'dashboard',
@@ -213,7 +200,7 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
       summary:
         recentChunks.length > 0
           ? recentChunks.join(' ')
-          : `Active whiteboard coverage on ${currentTitle}.`,
+          : currentTitle,
       bullets: [
         ...recentChunks.slice(0, 3),
         ...boardLines.slice(0, 2),
@@ -230,7 +217,7 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
       backgroundNotes.push({
         id: makeId('bn'),
         topic: currentTitle,
-        summary: `Background notes synthesized from "${room.title}" board content.`,
+        summary: say('From what is written on the board.'),
         bullets: boardLines,
         timestamp: now,
         pageId: room.currentPageId,
@@ -244,9 +231,9 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
     studentClarifications.push({
       id: makeId('sc'),
       topic: resolvedPins[0].topic || currentTitle,
-      beforeConfusion: `${resolvedPins.length} board spot(s) flagged as confusing earlier`,
-      nowClear: 'Walked through on the live board and marked clarified by the teacher.',
-      examRelevance: examSignals.length > 0,
+      beforeConfusion: say(`Spots on the board that were unclear: ${resolvedPins.length}`),
+      nowClear: say('The teacher explained them and marked them as clear.'),
+      examRelevance: false,
       timestamp: now,
     });
   }
@@ -255,15 +242,15 @@ function buildDemoIntelligence(room: RoomState, quizResults: Record<string, Quiz
       id: `sc-${qa.id}`,
       topic: currentTitle,
       beforeConfusion: qa.text,
-      nowClear: 'Answered live in class — review the Catch-Up Timeline checkpoint if needed.',
-      examRelevance: true,
+      nowClear: say('Answered in class.'),
+      examRelevance: false,
       timestamp: qa.createdAt,
     });
   }
 
   return {
     updatedAt: now,
-    providerUsed: 'Smart Classroom Intelligence Engine',
+    providerUsed: say('What the class did, without AI'),
     backgroundNotes,
     examSignals: examSignals.slice(-8).reverse(),
     spottedQuestions: spottedQuestions.slice(0, 10),
@@ -346,7 +333,7 @@ Return ONLY valid JSON matching this schema:
     });
 
     if (!aiOut) {
-      return demoOr('look at how the class is doing', () => buildDemoIntelligence(room, quizResults));
+      return demoOr('look at how the class is doing', () => whatTheRoomShows(room, quizResults));
     }
 
     const raw = aiOut.raw;
@@ -416,7 +403,7 @@ Return ONLY valid JSON matching this schema:
     };
   } catch (err) {
     // What is already known about the class stays: poorer notes must not replace it.
-    return demoOr('look at how the class is doing', () => buildDemoIntelligence(room, quizResults), err);
+    return demoOr('look at how the class is doing', () => whatTheRoomShows(room, quizResults), err);
   }
 }
 
@@ -468,7 +455,7 @@ export function buildEndOfClassDigest(
     { pageTitle: string; count: number; resolvedCount: number; sampleNotes: string[] }
   >();
   for (const pin of room.confusionPins) {
-    const pageTitle = room.pages.find((p) => p.id === pin.pageId)?.title || 'Board Slide';
+    const pageTitle = room.pages.find((p) => p.id === pin.pageId)?.title || translate(room.language, 'A slide that was deleted');
     const curr = hotspotMap.get(pageTitle) || {
       pageTitle,
       count: 0,
@@ -484,24 +471,24 @@ export function buildEndOfClassDigest(
   const intelligence =
     room.intelligence.updatedAt > 0
       ? room.intelligence
-      : buildDemoIntelligence(room, quizResults);
+      : whatTheRoomShows(room, quizResults);
 
   const warmups: string[] = [];
-  if (quizBreakdown.some((q) => q.hardestQuestion && q.hardestQuestion.accuracyPct < 75)) {
-    const hardest = quizBreakdown.find((q) => q.hardestQuestion)?.hardestQuestion;
-    if (hardest) {
-      warmups.push(`5-min warm-up review on: "${hardest.prompt}" (${hardest.accuracyPct}% class accuracy).`);
-    }
+  const say = (words: string) => void warmups.push(translate(room.language, words));
+  // The question most of the class got wrong, over all the quizzes of the lesson.
+  const hardest = quizBreakdown.flatMap((q) => q.hardestQuestion ?? []).sort((a, b) => a.accuracyPct - b.accuracyPct)[0];
+  if (hardest && hardest.accuracyPct < 75) {
+    say(`5-min warm-up review on: "${hardest.prompt}" (${hardest.accuracyPct}% of the class right).`);
   }
   if (hotspotMap.size > 0) {
     const topSlide = Array.from(hotspotMap.values()).sort((a, b) => b.count - a.count)[0];
-    warmups.push(`Revisit "${topSlide.pageTitle}" where ${topSlide.count} confusion pin(s) were placed.`);
+    say(`Revisit "${topSlide.pageTitle}" (students who were lost there: ${topSlide.count}).`);
   }
   if (intelligence.examSignals.length > 0) {
-    warmups.push(`Quick recall check on emphasized exam topic: "${intelligence.examSignals[0].concept}".`);
+    say(`Quick check on what you stressed for the exam: "${intelligence.examSignals[0].concept}".`);
   }
   if (warmups.length === 0) {
-    warmups.push(`Open next lesson with a 2-question check on ${room.subject} fundamentals.`);
+    say(`Open the next lesson with two quick questions on the basics of ${room.subject}.`);
   }
 
   return {

@@ -304,7 +304,7 @@ export const ScientificCalculatorWidget: React.FC = () => {
         </div>
       );
     }
-    return <div className="text-right font-mono text-lg font-semibold text-slate-300" aria-hidden="true">0</div>;
+    return <div className="text-right font-mono text-lg font-semibold text-slate-500" aria-hidden="true">0</div>;
   })();
 
   const clearHistoryButton = (

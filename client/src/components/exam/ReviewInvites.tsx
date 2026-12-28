@@ -18,7 +18,7 @@ const asText = (notes: ReviewNote[]): string => notes.map((n) => `${examSubjectN
 
 /** The owner of the site invites teachers and sees what they said. */
 export const ReviewInvites: React.FC<{ onBack: () => void; day: (at: number) => string }> = ({ onBack, day }) => {
-  const { all, load, stopped } = useOwned<ReviewOverview>('/api/review');
+  const { all, load, stopped } = useOwned<ReviewOverview>('/api/review', tr('This page is for whoever runs the site. Invite teachers to read the exam questions of their subject, and see how many each one has approved.'));
   const [subjectId, setSubjectId] = useState('');
   const [who, setWho] = useState('');
   const [error, setError] = useState<string | null>(null);

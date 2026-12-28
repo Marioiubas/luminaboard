@@ -54,6 +54,8 @@ export const FirstRunWalkthrough: React.FC<Props> = ({
 }) => {
   const [step, setStep] = useState<StepId>('live');
   const [rect, setRect] = useState<DOMRect | null>(null);
+  /** A window is open: the card waits until it closes, so that it never covers it. */
+  const [waiting, setWaiting] = useState(false);
   const [success, setSuccess] = useState<VoiceLogEntry | null>(null);
   const commandAtStepStart = useRef<string | null>(null);
 
@@ -106,6 +108,7 @@ export const FirstRunWalkthrough: React.FC<Props> = ({
     if (!isOpen) return;
     const selector = ANCHOR[step];
     const measure = () => {
+      setWaiting(Boolean(document.querySelector('[aria-modal="true"]')));
       const el = selector ? document.querySelector(selector) : null;
       const next = el ? el.getBoundingClientRect() : null;
       setRect((prev) =>
@@ -123,7 +126,7 @@ export const FirstRunWalkthrough: React.FC<Props> = ({
     };
   }, [isOpen, step]);
 
-  if (!isOpen) return null;
+  if (!isOpen || waiting) return null;
 
   const index = STEPS.indexOf(step);
   const vw = window.innerWidth;

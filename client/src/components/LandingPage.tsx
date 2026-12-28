@@ -80,6 +80,12 @@ function tabFromUrl(): StudioTab {
   return tab && TABS.includes(tab) ? tab : 'studio';
 }
 
+/** On a phone the tabs scroll: the open one is brought into view. */
+const bringIntoView = (tab: HTMLButtonElement | null) => {
+  const row = tab?.parentElement;
+  if (row && row.scrollWidth > row.clientWidth) row.scrollTo({ left: tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2 });
+};
+
 interface LandingPageProps {
   initialRoomCode?: string;
   initialCourseCode?: string;
@@ -822,7 +828,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <nav
             aria-label={tr('Studio navigation')}
-            className="inline-flex min-w-0 overflow-x-auto items-center gap-1 rounded-xl bg-slate-100 p-1 max-md:order-last max-md:w-full"
+            className="inline-flex min-w-0 overflow-x-auto items-center gap-1 rounded-xl bg-slate-100 p-1 max-md:order-last max-md:w-full max-md:[mask-image:linear-gradient(to_right,transparent,#000_10px,#000_calc(100%-28px),transparent)]"
           >
             {[
               { id: 'studio' as StudioTab, label: tr('Studio'), shortLabel: tr('Studio'), icon: PenTool },
@@ -838,6 +844,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  ref={active ? bringIntoView : undefined}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
                   className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 2xl:px-3 text-xs font-semibold transition whitespace-nowrap ${
                     active
@@ -1124,7 +1132,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <section className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/70 p-4 shadow-surface">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                       {tr('Start Here')}
                     </span>
                     <h2 className="text-xs font-bold text-slate-900 sm:text-sm">
@@ -1164,10 +1172,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => setShowImporterModal(true)}
-                      className="shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                      data-start-board
+                      onClick={() => {
+                        setWizardPreset({ templateId: '', step: 1, mode: 'classroom' });
+                        setStudioViewMode('wizard');
+                      }}
+                      className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-700"
                     >
-                      {tr('Import PDF')}
+                      {tr('New board')}
                     </button>
                   </div>
 
@@ -1423,7 +1435,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             />
                             <div>
                               <div className="flex items-start justify-between gap-1.5">
-                                <span className="line-clamp-1 text-xs font-semibold text-slate-900 group-hover:text-indigo-700">
+                                <span className="line-clamp-2 text-xs font-semibold text-slate-900 group-hover:text-indigo-700">
                                   {tpl.title}
                                 </span>
                                 <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400 group-hover:text-indigo-600" />

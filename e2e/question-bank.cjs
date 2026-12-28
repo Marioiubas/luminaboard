@@ -43,6 +43,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await openBank();
   const dlg = p.locator('[role=dialog][aria-labelledby=question-bank-title]');
   const before = (await (await fetch(`${API}/api/question-bank`)).json()).items.length;
+  await sleep(600);
+  check(!(await p.locator('[data-testid=walkthrough]').isVisible()), 'the first-steps card does not cover the open window');
 
   // The topic survives class updates.
   const topic = dlg.locator('form input').nth(0);

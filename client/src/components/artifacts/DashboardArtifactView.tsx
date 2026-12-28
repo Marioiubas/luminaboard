@@ -23,6 +23,9 @@ import {
 import { Lightbulb, Lock, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { t } from '../../i18n';
 
+/** The names in a legend are written in ink; the mark beside each carries the colour. */
+const inInk = (name: React.ReactNode) => <span className="text-slate-700">{name}</span>;
+
 interface DashboardArtifactViewProps {
   artifact: DashboardArtifact;
   syncMode?: 'follow_teacher' | 'student_sandbox';
@@ -49,7 +52,7 @@ function renderDynamicChart(chart: DashboardChart) {
         <XAxis dataKey={chart.xKey} tick={{ fontSize: 11, fill: '#475569' }} />
         <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
         <Tooltip />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} formatter={inInk} />
         {chart.series.map((s) => (
           <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color} radius={[6, 6, 0, 0]} />
         ))}
@@ -64,7 +67,7 @@ function renderDynamicChart(chart: DashboardChart) {
         <XAxis dataKey={chart.xKey} tick={{ fontSize: 11, fill: '#475569' }} />
         <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
         <Tooltip />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} formatter={inInk} />
         {chart.series.map((s) => (
           <Area
             key={s.key}
@@ -103,7 +106,7 @@ function renderDynamicChart(chart: DashboardChart) {
     return (
       <PieChart>
         <Tooltip />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} formatter={inInk} />
         <Pie
           data={chart.data}
           dataKey={valKey}
@@ -127,7 +130,7 @@ function renderDynamicChart(chart: DashboardChart) {
       <XAxis dataKey={chart.xKey} tick={{ fontSize: 11, fill: '#475569' }} />
       <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
       <Tooltip />
-      <Legend wrapperStyle={{ fontSize: 12 }} />
+      <Legend wrapperStyle={{ fontSize: 12 }} formatter={inInk} />
       {chart.series.map((s) => (
         <Line
           key={s.key}
@@ -305,7 +308,7 @@ export const DashboardArtifactView: React.FC<DashboardArtifactViewProps> = ({
                   }}
                 />
                 <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} formatter={inInk} />
                 {artifact.formulaPlot.equations.map((eq, idx) => (
                   <Line
                     key={idx}

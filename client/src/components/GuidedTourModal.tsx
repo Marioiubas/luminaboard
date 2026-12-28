@@ -333,7 +333,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
         {tab === 'walkthrough' ? (
           <div className="p-5 space-y-4">
             {/* Step Pills */}
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {meta.steps.map((s, idx) => (
                 <button
                   key={s.title}
@@ -351,7 +351,7 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
                     )}
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] font-medium">
+                  <div className="mt-0.5 text-[11px] font-medium leading-snug">
                     {s.title.replace(/^\d+\.\s*/, '')}
                   </div>
                 </button>

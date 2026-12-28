@@ -19,7 +19,7 @@ export const CopyButton: React.FC<{ text: string; label: string; mark: string }>
 };
 
 /** What only the owner of the site may read. `stopped`: what to show instead, with the way in. */
-export function useOwned<T>(url: string): { all: T | null; load: () => Promise<void>; stopped: React.ReactNode } {
+export function useOwned<T>(url: string, about?: string): { all: T | null; load: () => Promise<void>; stopped: React.ReactNode } {
   const [all, setAll] = useState<T | null>(null);
   const [stop, setStop] = useState<{ status: number; error: string } | null>(null);
   const [account, setAccount] = useState<string | null>(null);
@@ -42,6 +42,7 @@ export function useOwned<T>(url: string): { all: T | null; load: () => Promise<v
       {!all && !stop && <p className="text-sm text-slate-600">{tr('Loading…')}</p>}
       {stop && (
         <div className="space-y-3 text-sm" data-stop={stop.status}>
+          {about && <p className="max-w-2xl text-slate-700">{about}</p>}
           <p role="alert">{stop.error}</p>
           {stop.status === 401 && <button type="button" onClick={() => setSignIn(true)} className={MAIN}>{tr('Sign In')}</button>}
           {stop.status === 0 && <button type="button" onClick={() => void load()} className={SIDE}>{tr('Try again')}</button>}

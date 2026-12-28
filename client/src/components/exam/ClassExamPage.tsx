@@ -263,6 +263,15 @@ export const ClassExamPage: React.FC<{ id: string; shareToken: string; onBack: (
         )}
       </header>
       <main className="mx-auto max-w-4xl space-y-5 px-3 py-4 sm:px-4">
+        {!about && !sheet && error && (
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm">
+            <p className="text-slate-700">{tr('Here a student writes the paper the teacher gave to the class. Each paper has its own link.')}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => window.location.reload()} className={MAIN}>{tr('Try again')}</button>
+              <button type="button" onClick={onBack} className={SIDE}>{tr('Go to the home page')}</button>
+            </div>
+          </div>
+        )}
         {!about && !error && <p className="flex items-center gap-2 py-8 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" />{tr('Loading…')}</p>}
         {about && !sheet && (
           <form className="max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5" onSubmit={(e) => { e.preventDefault(); void start(); }}>

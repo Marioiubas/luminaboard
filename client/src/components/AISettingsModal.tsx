@@ -66,7 +66,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
   const providers: Array<{ id: AIProviderMode; name: string; desc: string }> = [
     {
       id: 'auto',
-      name: 'Auto (Recommended)',
+      name: t('Auto (Recommended)'),
       desc: demoAllowed
         ? t('Uses Gemini → Claude if keys are present, else Smart Demo Engine.')
         : t('Uses Gemini → Claude, with the school’s server key or your own.'),
@@ -74,7 +74,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ settings, onSa
     { id: 'gemini', name: 'Google Gemini', desc: t('Multimodal vision + fast structured generation.') },
     { id: 'anthropic', name: 'Anthropic Claude', desc: t('High-reasoning vision + interactive HTML5 sims.') },
     ...(demoAllowed
-      ? [{ id: 'demo' as AIProviderMode, name: 'Smart Demo Engine', desc: t('Sample content for trying the app — no API key needed.') }]
+      ? [{ id: 'demo' as AIProviderMode, name: t('Smart Demo Engine'), desc: t('Sample content for trying the app — no API key needed.') }]
       : []),
   ];
 

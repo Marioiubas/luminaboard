@@ -69,6 +69,11 @@
     accent-color: var(--accent-primary);
   }
 
+  /* An icon beside a long label keeps its size when the label wraps. */
+  :where(svg.lucide) {
+    flex-shrink: 0;
+  }
+
   /* Zero-specificity accessible focus ring so explicit Tailwind focus utilities still win */
   :where(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible {
     outline: 2px solid var(--accent-primary);

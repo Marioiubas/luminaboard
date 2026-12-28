@@ -56,7 +56,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
   onSavePollToBank,
 }) => {
   const [pollQuestion, setPollQuestion] = useState('');
-  const [pollOptionsText, setPollOptionsText] = useState('Yes,No,Need an example');
+  const [pollOptionsText, setPollOptionsText] = useState(() => t('Yes,No,Need an example'));
   const [qaText, setQaText] = useState('');
   const [qaAnon, setQaAnon] = useState(false);
 
@@ -365,7 +365,7 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
 
         <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-0.5">
           {sortedQuestions.length === 0 ? (
-            <div className="text-center py-4 text-xs text-slate-400">
+            <div className="text-center py-4 text-xs text-slate-500">
               <MessageSquarePlus className="w-5 h-5 mx-auto mb-1 opacity-60" />
               {t('No questions yet.')}
             </div>

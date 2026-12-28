@@ -66,7 +66,7 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
             <>
               {turned && <Arrow x={X(now.x)} y={Y(now.y)} dx={now.vx * k} dy={0} color={C.sky} label={`${V}ₓ`} />}
               {turned && <Arrow x={X(now.x)} y={Y(now.y)} dx={0} dy={-now.vy * k} color={C.green} label={`${V}ᵧ`} />}
-              <Arrow x={X(now.x)} y={Y(now.y)} dx={now.vx * k} dy={-now.vy * k} color={C.rose} label={V} />
+              <Arrow x={X(now.x)} y={Y(now.y)} dx={now.vx * k} dy={-now.vy * k} color={C.rose} label={still ? '' : V} />
             </>
           )}
           <circle cx={X(now.x)} cy={Y(now.y)} r={9} fill={C.indigo} stroke="#fff" strokeWidth={2} />
@@ -79,6 +79,7 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
               <Drag x={grip.x} y={grip.y} step={5} label={tr('Speed and angle of the throw: move them')} onPick={fit.hold} onDrop={fit.drop} onMove={aim}>
                 <Grip x={grip.x} y={grip.y} color={C.rose} />
               </Drag>
+              {v.vectors && !fit.held && <text x={grip.x + 15} y={grip.y - 11} {...ft(14)} fontWeight={700} fill={C.rose} stroke="#fff" strokeWidth={4} paintOrder="stroke">{V}</text>}
               {fit.held && <text x={grip.x + 16} y={grip.y - 14} {...ft(13)} fontWeight={700} fill={C.rose} stroke="#fff" strokeWidth={4} paintOrder="stroke">{num(v.v0)} m/s, {num(v.angle)}°, h = {num(v.h)} m</text>}
             </>
           )}

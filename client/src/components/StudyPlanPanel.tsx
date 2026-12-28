@@ -107,7 +107,7 @@ export const StudyPlanPanel: React.FC<StudyPlanPanelProps> = ({ studySpaceId, ve
                 <li key={d.day} className="rounded-xl border border-slate-200 p-2.5" data-testid="plan-day">
                   <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-600">
                     <span>{d.day === 1 ? t('Today') : formatDate(new Date(`${d.date}T12:00:00`).getTime(), { weekday: 'long', day: 'numeric', month: 'short' })}</span>
-                    <span className="tabular-nums text-slate-400">{t('{n} min', { n: d.minutes })}</span>
+                    <span className="tabular-nums text-slate-500">{t('{n} min', { n: d.minutes })}</span>
                   </div>
                   <ul className="space-y-1">
                     {d.tasks.map((task, i) => {
@@ -116,7 +116,7 @@ export const StudyPlanPanel: React.FC<StudyPlanPanelProps> = ({ studySpaceId, ve
                         <li key={i} className="flex items-start gap-2 text-xs" title={task.why} data-testid="plan-task" data-kind={task.kind}>
                           <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
                           <span className="flex-1 text-slate-800">{task.title}</span>
-                          <span className="shrink-0 tabular-nums text-slate-400">{task.minutes}′</span>
+                          <span className="shrink-0 tabular-nums text-slate-500">{task.minutes}′</span>
                         </li>
                       );
                     })}

@@ -610,7 +610,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
           <button
             type="button"
             onClick={() => setStudentTool(lastPrivateTool)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+            className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition ${
               currentMode === 'notes'
                 ? 'bg-slate-900 text-white shadow-surface'
                 : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
@@ -624,7 +624,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
             <button
               type="button"
               onClick={() => setStudentTool('chalk-pen')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+              className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition ${
                 currentMode === 'codraw'
                   ? hasChalk
                     ? 'bg-amber-700 text-white shadow-surface'
@@ -946,7 +946,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                           key={t.id}
                           type="button"
                           onClick={() => setStudentTool(t.id)}
-                          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+                          className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition ${
                             studentTool === t.id
                               ? 'bg-slate-900 text-white shadow-surface'
                               : 'text-slate-700 hover:bg-slate-100'
@@ -957,7 +957,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         </button>
                       );
                     })}
-                    <div className="mx-1 h-5 w-px bg-slate-200" />
+                    <div className="mx-1 h-5 w-px bg-slate-200 max-sm:hidden" />
                   </>
                 ) : isPrivateTool ? (
                   <>
@@ -975,7 +975,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                           key={t.id}
                           type="button"
                           onClick={() => selectPrivateTool(t.id)}
-                          className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+                          className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition ${
                             studentTool === t.id
                               ? 'bg-slate-900 text-white shadow-surface'
                               : 'text-slate-700 hover:bg-slate-100'
@@ -989,7 +989,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
                     {(studentTool === 'student-pen' || studentTool === 'student-highlighter') && (
                       <>
-                        <div className="mx-1 h-5 w-px bg-slate-200" />
+                        <div className="mx-1 h-5 w-px bg-slate-200 max-sm:hidden" />
                         <div className="flex items-center gap-0.5" role="group" aria-label={tr('Private ink color')}>
                           {PRIVATE_INK_COLORS.map((c) => (
                             <button
@@ -1013,14 +1013,14 @@ export const StudentView: React.FC<StudentViewProps> = ({
                         </div>
                       </>
                     )}
-                    <div className="mx-1 h-5 w-px bg-slate-200" />
+                    <div className="mx-1 h-5 w-px bg-slate-200 max-sm:hidden" />
                   </>
                 ) : (
                   <>
                     <button
                       type="button"
                       onClick={() => setStudentTool(lastPrivateTool)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                     >
                       <Pen className="h-3.5 w-3.5 text-slate-600" />
                       <span>{tr('Take Notes')}</span>
@@ -1029,13 +1029,13 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setStudentTool('chalk-pen')}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
+                        className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
                       >
                         <PenTool className="h-3.5 w-3.5" />
                         <span>{hasChalk ? tr('Live Chalk') : tr('Co-Draw')}</span>
                       </button>
                     )}
-                    <div className="mx-1 h-5 w-px bg-slate-200" />
+                    <div className="mx-1 h-5 w-px bg-slate-200 max-sm:hidden" />
                   </>
                 )}
 
@@ -1047,7 +1047,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       studentTool === 'student-lost-pin' ? 'view' : 'student-lost-pin'
                     )
                   }
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition ${
                     studentTool === 'student-lost-pin'
                       ? 'bg-rose-600 text-white shadow-surface'
                       : 'text-rose-700 hover:bg-rose-50'
@@ -1070,7 +1070,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
                       ? tr('AI Tutor disabled during Exam Lock')
                       : tr('Lasso any part of the board to ask the Socratic AI Tutor')
                   }
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                  className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 max-sm:gap-1 max-sm:px-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
                     studentTool === 'student-tutor-lasso'
                       ? 'bg-emerald-700 text-white shadow-surface'
                       : 'text-emerald-800 hover:bg-emerald-50'
