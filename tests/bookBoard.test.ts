@@ -36,6 +36,8 @@ test('the unit of the book is found from what a teacher says', () => {
   assert.match(unit('δεύτερο κεφάλαιο στη χημεία της Β'), /^B 2 /);
   assert.match(unit('ηλεκτρικό πεδίο'), /^B 5 /, 'what is not taught this year comes after what is');
   assert.equal(unit('μαγνητόσφαιρες'), 'none');
+  // In no title of the book: the section that teaches it.
+  for (const said of ['the law of cosines', 'the sine rule', 'νόμος συνημιτόνων', 'τον νόμο των ημιτόνων']) assert.equal(unit(said), 'B 3.10 Επίλυση τριγώνου', said);
 });
 
 test('taught in several classes: it asks, unless the lesson already says which', () => {

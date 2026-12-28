@@ -64,6 +64,8 @@ const BARE = /(?:^| )([αβab]?)(\d+\.\d+)(?= |$)/;
 /** What other people call a unit, as its book calls it. */
 const ALSO: Array<[RegExp, string]> = [
   // The longer names first: «angular momentum» before «momentum».
+  // Both laws are in «Επίλυση τριγώνου» of the Algebra book, and in no title.
+  [/\b(?:the )?(?:law of (?:co)?sines?|(?:co)?sine (?:rule|law))\b/, 'επιλυση τριγωνου'], [/(?:^| )νομ(?:οσ|ο|ου|οι|ουσ|ων) (?:των |του )?(?:συν)?ημιτον(?:ων|ου)(?: και (?:των )?(?:συν)?ημιτονων)?(?= |$)/, ' επιλυση τριγωνου'],
   [/(?:\bthe )?\b(?:equilibrium|balance) (?:of|between|in|for) (?:the )?(?:market|supply and demand|demand and supply)\b|\b(?:market|supply(?: and)? demand|demand and supply) equilibrium\b|(?:προσφορα[σ]?(?: και)?(?: τη)? ζητηση[σ]?|ζητηση[σ]?(?: και)?(?: την?)? προσφορα[σ]?)(?: και)? ισορροπια[σ]?|\bequilibrium price\b|\b(?:the )?(?:price|market) mechanism\b/, 'προσδιορισμοσ τιμων'], [/\b(?:the )?law of (?=supply|demand)/, ''], [/(?<=\b(?:supply|demand)) curves?\b/, ''],
   [/(?:^| )(?:ισορροπια[σ]? (?:στην? |τησ |μεταξυ )?(?:αγορα[σ]?|προσφορα[σ]?(?: και)?(?: τησ?)? ζητησ\S+|ζητησ\S+(?: και)?(?: τησ)? προσφορα[σ]?)|τιμη[σ]? ισορροπιασ|μηχανισμο\S* (?:των )?τιμων)(?= |$)/, ' προσδιορισμοσ τιμων'],
   [/\b(?:mitosis|meiosis|cell division)\b/, 'κυτταρικη διαιρεση'], [/(?:^| )(?:μιτωση[σ]?|μιτωτικη(?: διαιρεση)?|μειωτικη(?: διαιρεση)?|μειωση (?:του )?κυτταρου)(?= |$)/, ' κυτταρικη διαιρεση'], [/\b(?:cell|plasma) membranes?\b/, 'πλασματικη μεμβρανη'], [/(?:^| )κυτταρικη[σ]? μεμβρανη[σ]?(?= |$)/, ' πλασματικη μεμβρανη'],
