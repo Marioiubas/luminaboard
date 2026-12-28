@@ -60,6 +60,8 @@ globalThis.fetch = async (url, init) => {
         { type: 'heading', content: h },
         { type: 'text', content: i ? 'Το ολοκλήρωμα μιας θετικής συνάρτησης από το α ως το β είναι το εμβαδόν κάτω από τη γραφική της παράσταση.' : 'Η παράγωγοσ στο $x_0$ είναι η κλίση της εφαπτομένης στο σημείο αυτό, δηλαδή ο ρυθμός μεταβολής της συνάρτησης.' },
         { type: 'math', content: i ? '\\int_a^b f(x)\\,dx = F(b) - F(a)' : "f'(x_0) = \\lim_{h \\to 0} \\frac{f(x_0+h)-f(x_0)}{h}" },
+        // As tall as a school formula gets: a fraction inside a fraction.
+        ...(i ? [] : [{ type: 'math', content: "\\frac{10\\cdot\\frac{\\sqrt{2}}{2}}{\\frac{1}{2}} = 10\\sqrt{\\frac{4}{2}}" }]),
         { type: 'bullet', content: i ? 'Παράδειγμα: το ολοκλήρωμα της 2x από το 0 ως το 3 είναι 9.' : 'Παράδειγμα: για τη x² στο 3 η παράγωγος είναι 6.' },
         { type: 'bullet', content: i ? 'Προσοχή: κάτω από τον άξονα το ολοκλήρωμα βγαίνει αρνητικό.' : 'Προσοχή: στο |x| δεν υπάρχει παράγωγος στο 0.' },
       ]),

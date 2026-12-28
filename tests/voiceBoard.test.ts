@@ -14,7 +14,7 @@ import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
 import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
-import { getElementBounds, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
+import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { newInstrument } from '../client/src/utils/instruments';
 import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
@@ -414,6 +414,23 @@ test('the first column of the notes stops above the live lesson’s panel', () =
   const first = els.filter((e) => 'x' in e && e.x === left);
   assert.ok(first.length > 3 && first.length < els.length, 'more than one column');
   assert.ok(Math.max(...first.map(bottom)) <= 805, String(Math.max(...first.map(bottom))));
+});
+
+test('a formula takes the room KaTeX draws it in', () => {
+  // Measured in Chromium on a board 1120 px wide (fontSize 28): height, width.
+  const drawn: Array<[string, number, number]> = [
+    ['F = ma', 56, 129], ['\\frac{α}{\\ημ Α} = \\frac{β}{\\ημ Β} = \\frac{γ}{\\ημ Γ} = 2R', 76, 329], ['\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R', 76, 348],
+    ['R = v_0\\sqrt{\\frac{2h}{g}}', 100, 172], ['x_{1,2} = \\frac{-3\\pm\\sqrt{\\frac{1}{4}}}{\\frac{2}{3}}', 106, 218], ['\\int_0^1 \\frac{x^2+1}{\\sqrt{x}}\\,dx', 87, 183],
+    ['\\begin{aligned} x &= 1 \\\\ y &= 2 \\\\ z &= \\frac{1}{2} \\end{aligned}', 148, 107], ['f(x) = \\begin{cases} x^2, & x \\ge 0 \\\\ -x, & x < 0 \\end{cases}', 99, 268], ['\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}', 84, 128],
+    ['P V = n R T', 56, 165], ['\\Delta x = \\frac{1}{2}\\cdot 9{,}8\\,\\text{m/s}^2\\cdot (3\\,\\text{s})^2 = 44{,}1\\,\\text{m}', 75, 405],
+  ];
+  for (const [latex, h, w] of drawn) {
+    const box = mathBoxSize({ kind: 'math', id: 'm', x: 0, y: 0, latex, fontSize: 28, color: '#000', createdAt: 0 });
+    assert.ok(box.h >= h - 2 && box.h <= h + 6, `${latex}: ${box.h} for ${h}`);
+    assert.ok(box.w >= w - 6 && box.w <= w * 1.1 + 6, `${latex}: ${box.w} for ${w}`);
+  }
+  // Not a formula at all: still a box, no error.
+  assert.ok(mathBoxSize({ kind: 'math', id: 'm', x: 0, y: 0, latex: '\\frac{', fontSize: 28, color: '#000', createdAt: 0 }).h > 40);
 });
 
 test('a line on the board does not break inside a short equation or between a number and its unit', () => {

@@ -58,7 +58,9 @@ export function toGreekNotation(latex: string): string {
       if (kinematics) s = s.replace(/(?<![\\a-zA-Z])v(?![a-zA-Z])/g, 'υ').replace(/(?<![\\a-zA-Z])a(?![a-zA-Z])/g, 'α');
       return s;
     })
-    .join('');
+    .join('')
+    // The third angle of a triangle is Γ in a Greek class: «ημ Α, ημ Β, ημ Γ».
+    .replace(/(\\(?:ημ|συν|εφ|σφ)|\\operatorname\{(?:ημ|συν|εφ|σφ)\})(\^\{?2\}?)?(\s*\{?|\\hat\{|\s*\\hat\{)C(?![a-zA-Z])/g, '$1$2$3Γ');
 }
 
 /** A label that only spells the formula out («Ολοκλήρωμα ln(x) + tan(x)») says nothing more than it: none. */

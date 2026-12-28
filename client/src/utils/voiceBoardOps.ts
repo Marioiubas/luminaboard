@@ -132,13 +132,16 @@ const MARKER: Record<string, string> = {
   white: '#fde047',
 };
 
+/** Up to here an item is one line, to be gone over with one stroke. */
+export const lineHeight = (oneFormula: boolean): number => (oneFormula ? 150 : 90);
+
 /**
  * A highlight for an item: a marker stroke through a line of text or a formula, or a frame around
- * anything taller (a diagram, a paragraph).
+ * anything taller (a diagram, a paragraph). One formula is one line, also with fractions or a name over it.
  */
-export function highlightFor(box: Box, colorName: string | undefined, id: string, now = Date.now()): BoardElement {
+export function highlightFor(box: Box, colorName: string | undefined, id: string, oneFormula = false, now = Date.now()): BoardElement {
   const marker = (colorName && MARKER[colorName]) || '#fde047';
-  if (box.h <= 90) {
+  if (box.h <= lineHeight(oneFormula)) {
     const y = Math.round(box.y + box.h / 2);
     return {
       id,
@@ -149,7 +152,7 @@ export function highlightFor(box: Box, colorName: string | undefined, id: string
         { x: Math.round(box.x + box.w + 8), y },
       ],
       color: marker,
-      width: Math.round(Math.min(80, box.h + 10)),
+      width: Math.round(Math.min(oneFormula ? 120 : 80, box.h + 10)),
       opacity: 0.4,
       createdAt: now,
     };

@@ -120,6 +120,8 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   return digits === t ? null : matchEnglish(digits, raw);
 }
 
+/** "write the title Newton's second law": the word "title" says what the words are, it is not one of them. */
+const TITLE_EN = /^(?:(?:the|a)\s+)?(?:title|heading)(?!\s+(?:of|for|in|on|at|to|is|was|should|goes|here|page|and|or)\b)[\s:,-]+(?=\S)/i;
 /** "write a definition of inertia", "write the date": Lumina has to come up with it, not copy the request. */
 const ASKS_FOR_CONTENT_EN =
   /^(?:(?:me|us|them)\s|(?:(?:the|a|an|some|two|three|four|five|\d+)\s+)?(?:\w+\s+)?(?:definitions?|examples?|list|steps|date|properties|differences|similarities|units?|pros|cons|advantages|disadvantages|summary|proof|questions?|exercises?|sentences?|explanation|conclusions?|applications?)\b)/i;
@@ -273,7 +275,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (write && wantsContentEn(write[1].trim())) return null;
   if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {
-    const text = capitalize(write[1].trim().replace(/^(?:(?:um+|uh+|er+)[\s,.…]+)+/i, '').replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, ''));
+    const text = capitalize(write[1].trim().replace(/^(?:(?:um+|uh+|er+)[\s,.…]+)+/i, '').replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, '').replace(TITLE_EN, ''));
     if (text && !/^(on|onto|to) the board$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 
@@ -368,7 +370,7 @@ export function ruleNeedsPlanner(text: string, kind: string, said?: string): boo
   // «γράψε χείσων ύψεων μηδέν…»: a formula heard wrong. Copied as it stands it would be nonsense on the board.
   if (kind === 'write_on_board' && soundsLikeFormula(text) && !isSpokenEquation(text)) return true;
   if (kind === 'write_on_board' && maybeWantsContent(said ?? '')) return true;
-  if (kind === 'write_on_board' && NAMES_A_RULE_EN.test(said ?? '') && !NOT_ITS_NAME.test((said ?? '').replace(/^the\s+/i, ''))) return true;
+  if (kind === 'write_on_board' && NAMES_A_RULE_EN.test(said ?? '') && !/\b(?:title|heading)\b/i.test(text) && !NOT_ITS_NAME.test((said ?? '').replace(/^the\s+/i, ''))) return true;
   if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
   return false;
