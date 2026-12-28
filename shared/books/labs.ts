@@ -1,4 +1,4 @@
-import { labsForChapter, type LabInfo } from '../lab/catalog';
+import { labsForSection, type LabInfo } from '../lab/catalog';
 import type { LessonChapter, LykeioArea } from './types';
 
 const AREA: Record<string, LykeioArea> = {
@@ -10,5 +10,5 @@ const AREA: Record<string, LykeioArea> = {
 /** The experiments that go with a lesson's part of the book. */
 export function labsForLesson(l: LessonChapter | null | undefined): LabInfo[] {
   const area = l && AREA[l.subject];
-  return l && area ? labsForChapter(l.grade, area, [l.chapter, l.section]) : [];
+  return l && area ? labsForSection(l.grade, area, l.chapter, l.section) : [];
 }

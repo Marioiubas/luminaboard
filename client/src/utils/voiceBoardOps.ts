@@ -143,16 +143,19 @@ export function highlightFor(box: Box, colorName: string | undefined, id: string
   const marker = (colorName && MARKER[colorName]) || '#fde047';
   if (box.h <= lineHeight(oneFormula)) {
     const y = Math.round(box.y + box.h / 2);
+    const width = Math.round(Math.min(oneFormula ? 120 : 80, box.h + 10));
+    // The marker's ends are round and reach half its width further: drawn shorter, it covers the line and no more.
+    const inset = Math.min(width / 2, box.w / 2 + 7) - 8;
     return {
       id,
       kind: 'stroke',
       tool: 'highlighter',
       points: [
-        { x: Math.round(box.x - 8), y },
-        { x: Math.round(box.x + box.w + 8), y },
+        { x: Math.round(box.x + inset), y },
+        { x: Math.round(box.x + box.w - inset), y },
       ],
       color: marker,
-      width: Math.round(Math.min(oneFormula ? 120 : 80, box.h + 10)),
+      width,
       opacity: 0.4,
       createdAt: now,
     };

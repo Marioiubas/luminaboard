@@ -49,6 +49,9 @@ const CHANGES: Array<[RegExp, LabChange]> = [
 const PICK = /^(?:βαλε|βαλ|διαλεξε|επιλεξε|κανε|καν|αλλαξε|παμε|πηγαινε|ας παμε|choose|pick|select|use|set|make|switch to|go to|put)(?: (?:το|τη|την|τον|the|it|this))? (.+)$/;
 const ON_OFF = /^(δειξε|εμφανισε|αναψε|ενεργοποιησε|show|turn on|switch on|κρυψε|σβησε|αποκρυψε|απενεργοποιησε|hide|turn off|switch off)(?: (?:μασ|us))? (.+)$/;
 
+/** «Κόψτε» on the button is «κόψε» out loud. */
+const oneWay = (s: string): string[] => nameWords(s).map((w) => w.replace(/([σψξνρλ])τε$/, '$1ε'));
+
 const act = (a: NonNullable<VoiceAction['act']>, more: Partial<VoiceAction> = {}): VoiceAction => ({ kind: 'run_experiment', act: a, ...more });
 
 /** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
@@ -96,6 +99,10 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
     }
     return null;
   };
+  // «κόψε το νήμα»: a button of this experiment, by all the words on it.
+  const pressed = lab.buttons.find((b) => { const [a, c] = [oneWay(t), oneWay(b)]; return a.length > 1 && a.length === c.length && a.every((w) => c.includes(w)); });
+  if (pressed && !now.waiting) return act('press', { option: pressed });
+
   const by = BY.exec(t);
   if (by) {
     const s = only(by[2], by[4]);

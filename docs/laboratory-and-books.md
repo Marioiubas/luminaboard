@@ -5,7 +5,7 @@ official books, so that a lesson starts from a chapter instead of an empty board
 
 ## Laboratory
 
-- 70 experiments. The list, their school years, matching chapters and the words that open them by
+- 71 experiments. The list, their school years, matching chapters and the words that open them by
   voice are in `shared/lab/catalog.ts`; the physics, maths, chemistry and biology behind them in
   `shared/lab/models.ts` and `models2.ts` (no drawing, unit-tested); the ΓΛΩΣΣΑ interpreter in `shared/lab/glossa.ts`.
 - One file per subject draws them: `client/src/components/lab/*.tsx`, on the shared kit `kit.tsx`.
@@ -110,7 +110,7 @@ description is what Lumina writes when a teacher says «φτιάξε μια πρ
 
 ### Exercises
 
-«Άσκηση» above an experiment gives an exercise with numbers of its own. 112 kinds over 55 experiments
+«Άσκηση» above an experiment gives an exercise with numbers of its own. 115 kinds over 56 experiments
 (`shared/lab/exerciseBank.ts`), and any simulation Lumina builds gets some from its own formulas.
 
 - The answer is never written down anywhere: the experiment's own functions (`models.ts`, `chem.ts` …) work it

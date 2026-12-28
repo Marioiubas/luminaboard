@@ -23,7 +23,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Ευθύγραμμη κίνηση', en: 'Motion on a line' },
     about: { el: 'Ένα αυτοκίνητο σε ευθύ δρόμο μαζί με τα διαγράμματα θέσης και ταχύτητας. Επιτάχυνση, μετατόπιση, διάστημα.', en: 'A car on a straight road next to its position and speed graphs. Acceleration, displacement, distance.' },
     fits: [{ grade: 'A', chapter: /ευθυγραμμη κινηση/ }],
-    words: /ευθυγραμμ|^(?!.*(?:πτωσ|πεφτ|fall)).*(?:επιταχυν|acceleration)|straight.line motion/,
+    words: /ευθυγραμμ|^(?!.*(?:πτωσ|πεφτ|fall|κυκλικ|κεντρομολ|circular|centripetal)).*(?:επιταχυν|acceleration)|straight.line motion/,
   },
   {
     id: 'projectile', area: 'physics',
@@ -61,10 +61,17 @@ export const LABS: LabInfo[] = [
     words: /κυκλωμα|αντιστασ|(?<![α-ω])ωμ(?![α-ω])|ρευμα|circuit|resistor|ohm/,
   },
   {
+    id: 'circular', area: 'physics',
+    title: { el: 'Ομαλή κυκλική κίνηση', en: 'Uniform circular motion' },
+    about: { el: 'Σώμα δεμένο σε νήμα που κάνει κύκλους με σταθερή ταχύτητα: περίοδος, γωνιακή ταχύτητα, κεντρομόλος δύναμη. Κόψτε το νήμα και δείτε προς τα πού φεύγει.', en: 'A body on a string going round at a steady speed: period, angular velocity, centripetal force. Cut the string and see which way it goes.' },
+    fits: [{ grade: 'B', chapter: /κεντρομολο|κυκλικη κινηση/ }],
+    words: /κυκλικη(?:σ)? κινηση|κεντρομολ|κυκλικη τροχια|circular (?:motion|path)|centripetal/,
+  },
+  {
     id: 'orbit', area: 'physics',
     title: { el: 'Δορυφόροι', en: 'Satellites' },
     about: { el: 'Εκτόξευση από διάφορα ύψη: κύκλος, έλλειψη, πτώση ή διαφυγή από τη Γη.', en: 'Thrown sideways from high above: circle, ellipse, fall or escape from the Earth.' },
-    fits: [{ grade: 'B', chapter: /κεντρομολο|κυκλικη κινηση/ }],
+    fits: [{ grade: 'B', chapter: /κεντρομολο|κυκλικη κινηση|βαρυτικο πεδιο|ταχυτητα διαφυγησ/ }],
     words: /δορυφορ|ταχυτητα διαφυγησ|satellite|orbit|escape speed/,
   },
   {
@@ -99,7 +106,7 @@ export const LABS: LabInfo[] = [
     id: 'carnot', area: 'physics',
     title: { el: 'Μηχανή Carnot', en: 'Carnot engine' },
     about: { el: 'Ο κύκλος βήμα βήμα στο διάγραμμα p–V: θερμότητες, έργο, απόδοση.', en: 'The cycle step by step on the p–V graph: heat, work, efficiency.' },
-    fits: [{ grade: 'B', chapter: /θερμικεσ μηχανεσ/ }, { grade: 'C', chapter: /θερμοδυναμικη/ }],
+    fits: [{ grade: 'B', chapter: /θερμικεσ μηχανεσ|carnot|δευτεροσ θερμοδυναμικοσ/ }, { grade: 'C', chapter: /θερμοδυναμικη/ }],
     words: /carnot|καρνο|θερμικ\S* μηχαν|heat engine/,
   },
   {
@@ -177,7 +184,7 @@ export const LABS: LabInfo[] = [
     id: 'maths-studio', area: 'maths',
     title: { el: 'Μελέτη συνάρτησης', en: 'Study of a function' },
     about: { el: 'Μονοτονία, ακρότατα, κυρτότητα, ασύμπτωτες, ανισώσεις, εφαπτομένες, εμβαδά και όρια οποιασδήποτε συνάρτησης: ακριβείς τιμές, βήμα βήμα.', en: 'Monotonicity, extrema, convexity, asymptotes, inequalities, tangents, areas and limits of any function: exact values, step by step.' },
-    fits: [{ grade: 'C', chapter: /διαφορικ|ολοκληρωτικ|οριο/ }, { grade: 'B', chapter: /πολυωνυμα -|πολυωνυμα$|εκθετικη συναρτηση|εκθετικη και|ιδιοτητεσ συναρτησεων/ }, { grade: 'A', chapter: /ανισωσεισ/ }],
+    fits: [{ grade: 'C', chapter: /διαφορικ|ολοκληρωτικ|οριο/ }, { grade: 'B', chapter: /πολυωνυμα -|πολυωνυμα$|εκθετικη συναρτηση|λογαριθμικη συναρτηση|μονοτονια|εκθετικη και|ιδιοτητεσ συναρτησεων/ }, { grade: 'A', chapter: /ανισωσεισ/ }],
     words: /μελετη (τησ |μιασ )?συναρτησ|πινακα(σ)? (προσημων|μεταβολων)|προσημο συναρτησ|μονοτονι|ακροτατ|ασυμπτωτ|κυρτοτητ|σημει(α|ο|ων) καμπησ|μαθηματικο εργαστηρι|ανισωσ|study of a function|curve sketching|sign table|monotonic|extrema|asymptote|convexity|inflection|inequalit/,
   },
   {
@@ -339,7 +346,7 @@ export const LABS: LabInfo[] = [
     id: 'titration', area: 'chemistry',
     title: { el: 'Ογκομέτρηση', en: 'Titration' },
     about: { el: 'Πρότυπο NaOH σε οξύ, σταγόνα σταγόνα: καμπύλη του pH, ισοδύναμο σημείο και δείκτες.', en: 'Standard NaOH into an acid, drop by drop: the pH curve, equivalence point and indicators.' },
-    fits: [{ grade: 'C', chapter: /οξεα|ιοντικη|ιοντων|βασεισ/ }],
+    fits: [{ grade: 'C', chapter: /οξεα|ιοντικη|ιοντων|βασεισ|ογκομετρηση/ }],
     words: /ογκομετρησ|προχοιδ|δεικτ(ησ|εσ)|\bph\b|titrat/,
   },
 
@@ -571,6 +578,12 @@ const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, 
 export function labsForChapter(grade: LykeioGrade, area: LykeioArea, chapterTitles: Array<string | undefined>): LabInfo[] {
   const text = fold(chapterTitles.filter(Boolean).join(' · '));
   return LABS.filter((l) => l.fits.some((f) => f.grade === grade && (f.area ?? l.area) === area && (!f.chapter || f.chapter.test(text))));
+}
+
+/** Experiments for one section of a chapter: those that fit its own title first, then the chapter's. */
+export function labsForSection(grade: LykeioGrade, area: LykeioArea, chapter: string | undefined, section: string | undefined): LabInfo[] {
+  const own = section ? labsForChapter(grade, area, [section]) : [];
+  return [...own, ...labsForChapter(grade, area, [chapter, section]).filter((l) => !own.includes(l))];
 }
 
 /** The experiment somebody asks for by name or topic, null when none is clearly meant. */

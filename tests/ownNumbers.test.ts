@@ -65,8 +65,10 @@ test('any number typed gives a whole exercise that says it, or a sentence about 
       made++;
       key = c.key;
       const e = exercise(key, t.lab, 'el')!, x = Number(typed.replace(',', '.'));
-      const shown = piecesOf(key, t.lab, 'el').find((q) => q.k === p.k);
-      if (shown && Math.abs(numberOf(shown.text) - x) > Math.abs(x) * 3e-4 + 1e-9) wrong.push(`${key}: ${typed} is shown as ${shown.text}`);
+      const now = piecesOf(key, t.lab, 'el'), i2 = now.findIndex((q) => q.k === p.k), shown = now[i2];
+      // «2x − 2y» with -6 in the place of the second 2 is «2x + 6y»: there the sign stands apart from the number.
+      const apart = /[+−] $/.test(now[i2 - 1]?.text ?? '');
+      if (shown && Math.abs(numberOf(shown.text) - (apart ? Math.abs(x) : x)) > Math.abs(x) * 3e-4 + 1e-9) wrong.push(`${key}: ${typed} is shown as ${shown.text}`);
       if (bad.test([e.text, e.answer, ...e.how].join('\n')) || ((e.how.join('').match(/\$/g) ?? []).length % 2) || /\d\.\d/.test(e.text)) wrong.push(`${key}: ${[e.text, e.answer, ...e.how].join('\n')}`);
       if (isGoal(t) ? markGoal(key, t.lab, 'el', e.solved).is !== 'right' || markGoal(key, t.lab, 'el', e.v).is === 'right' : markAnswer(key, t.lab, 'el', e.answer).is !== 'right') wrong.push(`${key}: marked wrongly`);
       if (exercise(key, t.lab, 'en') === null) wrong.push(`${key}: not in English`);

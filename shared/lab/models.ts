@@ -88,6 +88,24 @@ export function pendulum(L: number, angle: number, g: number, m = 1) {
   };
 }
 
+/** A body going round at a steady speed. `cut`: the moment the string is cut, after which it goes straight on. */
+export function circular(r: number, v: number, m = 1) {
+  const omega = v / r;
+  const a = (v * v) / r;
+  const round = (t: number) => ({ x: r * Math.cos(omega * t), y: r * Math.sin(omega * t), vx: -v * Math.sin(omega * t), vy: v * Math.cos(omega * t) });
+  return {
+    omega, a,
+    period: (2 * Math.PI) / omega,
+    frequency: omega / (2 * Math.PI),
+    force: m * a,
+    at(t: number, cut = Infinity) {
+      if (t <= cut) return round(t);
+      const q = round(cut);
+      return { ...q, x: q.x + q.vx * (t - cut), y: q.y + q.vy * (t - cut) };
+    },
+  };
+}
+
 /** Head-on collision; e = 1 elastic, e = 0 the bodies stay together. */
 export function collide(m1: number, u1: number, m2: number, u2: number, e: number) {
   const p = m1 * u1 + m2 * u2;

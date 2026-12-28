@@ -2,7 +2,7 @@ import { ECONOMICS } from '../sim/economics';
 import { buildSim, type SimModel } from '../sim/model';
 import { KS, REACTIONS, equilibrium, phWork } from './chem';
 import type { Find, Goal, Inside, Say, Template, V } from './exercises';
-import { circuit, collide, conic, equivalenceVolume, express, freeFall, idealGas, incline, oscillator, pendulum, projectile, reactionRate, refraction, riemann, select, sortSteps, titrationPh, waves, integral } from './models';
+import { circuit, circular, collide, conic, equivalenceVolume, express, freeFall, idealGas, incline, oscillator, pendulum, projectile, reactionRate, refraction, riemann, select, sortSteps, titrationPh, waves, integral } from './models';
 import {
   EARTH, METALS, SOLIDS, SOLUTES, buffer, calorimeter, carnot, chances, cross, dilute, doppler, field, generator, inMagneticField, linearSystem, mix, motion, orbit, organic, organicName, photoelectric,
   progression, quadratic, readNumbers, rolling, searchTree, statistics, toBase, treePath, truthTable, vectors, type Family, type SolidId,
@@ -25,6 +25,7 @@ const G: Record<string, number> = { earth: 10, moon: 1.6, mars: 3.7 };
 const shot = (v: V) => projectile({ v0: N(v.v0), angle: N(v.angle), h: N(v.h), g: G[String(v.planet)] });
 const drop = (v: V) => freeFall(N(v.h), N(v.v0), G[String(v.planet)], N(v.m));
 const swing = (v: V) => pendulum(N(v.L), N(v.a), G[String(v.planet)], N(v.m));
+const round = (v: V) => circular(N(v.r), N(v.v), N(v.m));
 const line = (v: V) => motion(N(v.x0), N(v.v0), N(v.a));
 const slopeOf = (v: V) => incline(N(v.m), N(v.angle), N(v.mus), N(v.muk));
 const loop = (v: V) => circuit(N(v.E), N(v.r), N(v.r1), N(v.r2), v.parallel === true);
@@ -398,6 +399,41 @@ const PHYSICS: Template[] = [
     value: (v) => refraction(INDEX[String(v.from)], INDEX[String(v.to)], 10).critical ?? NaN,
     ask: (v, s) => { const [a, b] = [MEDIUM[String(v.from)], MEDIUM[String(v.to)]]; return s.t(`Φως περνά από ${a[0]} (n = ${s.n(INDEX[String(v.from)])}) σε ${b[0]} (n = ${s.n(INDEX[String(v.to)])}). Πόση είναι η κρίσιμη γωνία, πάνω από την οποία γίνεται ολική ανάκλαση;`, `Light goes from ${a[1]} (n = ${s.n(INDEX[String(v.from)])}) into ${b[1]} (n = ${s.n(INDEX[String(v.to)])}). What is the critical angle, above which all of it is reflected?`); },
     how: (v, s, x) => [s.t('Στην κρίσιμη γωνία η διαθλώμενη είναι στις 90°:', 'At the critical angle the refracted ray is at 90°:'), `$${s.sin}\\theta_c = \\dfrac{n_2}{n_1} = \\dfrac{${s.m(INDEX[String(v.to)])}}{${s.m(INDEX[String(v.from)])}} = ${s.m(Math.sin(x * RAD))} \\Rightarrow \\theta_c = ${s.m(x)}^\\circ$`],
+  }),
+
+  find({
+    id: 'circle-period', lab: 'circular', unit: 's',
+    make: (r) => ({ r: r.pick([0.5, 1, 2, 3, 4, 5, 8]), v: r.pick([2, 4, 5, 8, 10]), m: 1, curve: 'x', velocity: true, force: false, cut: -1, ...still }),
+    value: (v) => round(v).period,
+    ask: (v, s) => s.t(`Σώμα κάνει ομαλή κυκλική κίνηση ακτίνας ${s.n(N(v.r))} m με ταχύτητα ${s.n(N(v.v))} m/s. Πόση είναι η περίοδος;`, `A body moves uniformly round a circle of radius ${s.n(N(v.r))} m at ${s.n(N(v.v))} m/s. What is its period?`),
+    how: (v, s, x) => [
+      s.t(`Σε μία περίοδο διανύει ολόκληρο τον κύκλο: $${s.v} = \\dfrac{2\\pi r}{T}$.`, `In one period it covers the whole circle: $${s.v} = \\dfrac{2\\pi r}{T}$.`),
+      `$T = \\dfrac{2\\pi r}{${s.v}} = \\dfrac{2\\pi \\cdot ${s.m(N(v.r))}}{${s.m(N(v.v))}} = ${s.m(x)}$ s`],
+    slips: (v, s) => [
+      { v: round(v).frequency, say: s.t('Αυτή είναι η συχνότητα.', 'That is the frequency.') },
+      { v: round(v).omega, say: s.t('Αυτή είναι η γωνιακή ταχύτητα ω. Η περίοδος είναι 2π/ω.', 'That is the angular velocity ω. The period is 2π/ω.') },
+      { v: N(v.r) / N(v.v), say: s.t('Λείπει το 2π: το μήκος του κύκλου είναι 2πr.', 'The 2π is missing: the length of the circle is 2πr.') },
+      { v: (Math.PI * N(v.r) ** 2) / N(v.v), say: s.t('Το πr² είναι το εμβαδό. Το μήκος του κύκλου είναι 2πr.', 'πr² is the area. The length of the circle is 2πr.') }],
+  }),
+  find({
+    id: 'circle-force', lab: 'circular', unit: 'N',
+    make: (r) => ({ r: r.pick([0.5, 1, 2, 4, 5, 10]), v: r.pick([2, 3, 4, 5, 6, 8, 10]), m: r.pick([0.5, 1, 2, 3, 4]), curve: 'v', velocity: true, force: true, cut: -1, ...still }),
+    value: (v) => round(v).force,
+    ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg κινείται σε οριζόντιο κύκλο ακτίνας ${s.n(N(v.r))} m με σταθερή ταχύτητα ${s.n(N(v.v))} m/s. Πόση κεντρομόλος δύναμη χρειάζεται;`, `A body of ${s.n(N(v.m))} kg goes round a horizontal circle of radius ${s.n(N(v.r))} m at a steady ${s.n(N(v.v))} m/s. How much centripetal force does it need?`),
+    how: (v, s, x) => [`$F = \\dfrac{m${s.v}^2}{r} = \\dfrac{${s.m(N(v.m))} \\cdot ${s.m(N(v.v))}^2}{${s.m(N(v.r))}} = ${s.m(x)}$ N`, s.t('Έχει φορά προς το κέντρο του κύκλου.', 'It points to the centre of the circle.')],
+    slips: (v, s) => [
+      { v: round(v).a, say: s.t('Αυτή είναι η κεντρομόλος επιτάχυνση. Μένει ο πολλαπλασιασμός με τη μάζα.', 'That is the centripetal acceleration. It is still to be multiplied by the mass.') },
+      { v: (N(v.m) * N(v.v)) / N(v.r), say: s.t('Η ταχύτητα μπαίνει στο τετράγωνο.', 'The speed is squared.') },
+      { v: N(v.m) * N(v.v) ** 2 * N(v.r), say: s.t('Η ακτίνα μπαίνει στον παρονομαστή.', 'The radius goes in the denominator.') },
+      { v: (N(v.m) * N(v.v) ** 2) / (2 * N(v.r)), say: s.t('Το 1/2 ανήκει στην κινητική ενέργεια, όχι εδώ.', 'The 1/2 belongs to the kinetic energy, not here.') }],
+  }),
+  goal({
+    id: 'circle-set', lab: 'circular', keep: ['r', 'm'],
+    make: (r) => ({ r: r.pick([1, 2, 4, 5, 8]), v: r.pick([2, 3, 4, 5, 6, 10, 12]), m: r.pick([1, 2, 4]), curve: 'v', velocity: true, force: true, cut: -1, ...still }),
+    free: (v) => ({ v: N(v.v) === 8 ? 5 : 8 }),
+    tests: (v) => [round(v).force],
+    ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg γυρίζει σε κύκλο ακτίνας ${s.n(N(v.r))} m. Ρυθμίστε την ταχύτητα ώστε η κεντρομόλος δύναμη να είναι ${s.n(round(v).force)} N.`, `A body of ${s.n(N(v.m))} kg goes round a circle of radius ${s.n(N(v.r))} m. Set the speed so that the centripetal force is ${s.n(round(v).force)} N.`),
+    how: (v, s, F) => [`$F = \\dfrac{m${s.v}^2}{r} \\Rightarrow ${s.v} = \\sqrt{\\dfrac{F r}{m}} = \\sqrt{\\dfrac{${s.m(F)} \\cdot ${s.m(N(v.r))}}{${s.m(N(v.m))}}} = ${s.m(N(v.v))}$ m/s`],
   }),
 
   find({

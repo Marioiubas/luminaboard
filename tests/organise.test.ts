@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { BoardElement, DiagramElement, MathElement, RoomState, ShapeElement, VoiceAction } from '../shared/types';
+import type { BoardElement, DiagramElement, MathElement, RoomState, ShapeElement, StrokeElement, VoiceAction } from '../shared/types';
 import { layoutDiagram, primBounds } from '../shared/diagram/layout';
 import { drawingWords, organise, plainForm, readInterval, readNumber, reorganise, sanitizeOrganised, splitRow, type OrganisedSpec, type PlainForm } from '../shared/diagram/organise';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
@@ -12,6 +12,8 @@ import { slideWords } from '../server/ai/boardWriter';
 import { translate } from '../server/i18n';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt } from '../client/src/utils/boardTools';
+import { highlightFor } from '../client/src/utils/voiceBoardOps';
+import { greekFigures } from '../shared/mathText';
 
 const text = (id: string, x: number, y: number, words = 'Κείμενο', fontSize = 28): BoardElement => ({ id, kind: 'text', x, y, text: words, color: '#000', fontSize, createdAt: 1 });
 const rect = (id: string, x: number, y: number, w: number, h: number): ShapeElement => ({ id, kind: 'shape', shapeType: 'rect', x1: x, y1: y, x2: x + w, y2: y + h, color: '#000', width: 3, createdAt: 1 });
@@ -271,4 +273,22 @@ test('numbers on the number line, circles, angles and segments are drawn without
   assert.deepEqual(drawnBy('σχεδίασε ευθύγραμμο τμήμα μήκους πέντε'), ['ruler', 5, true]);
   assert.equal(exactFrom('κύκλος με ακτίνα 3', room)?.units, 3);
   for (const more of ['σχεδίασε έναν κύκλο με κέντρο Ο και ακτίνα 3', 'σχεδίασε έναν κύκλο με ακτίνα 3 και μια χορδή', 'σχεδίασε έναν κύκλο με ακτίνα 30', 'ο κύκλος με ακτίνα 3 έχει εμβαδόν 9π', 'βάλε στον άξονα των αριθμών το διάστημα από μείον δύο έως τρία', 'βάλε στον άξονα των αριθμών το χ μεγαλύτερο του 2']) assert.equal(exactRule(more, room), null, more);
+});
+
+test('a marker covers the line and a little more, its round ends too', () => {
+  for (const [w, h, one] of [[420, 92, true], [420, 40, false], [60, 92, true], [20, 60, false]] as const) {
+    const m = highlightFor({ x: 100, y: 100, w, h }, 'yellow', 'm', one) as StrokeElement;
+    const [a, b] = m.points, end = (m.width ?? 0) / 2;
+    assert.ok(a.x <= b.x, `${w}`);
+    assert.ok(a.x - end <= 100 && b.x + end >= 100 + w, `${w}x${h} covered`);
+    if (w >= m.width!) assert.ok(a.x - end >= 90 && b.x + end <= 110 + w, `${w}x${h}: ${a.x - end} to ${b.x + end}`);
+  }
+});
+
+test('Latin letters of a figure become the Greek ones, everywhere in the notes', () => {
+  const b = (type: string, content: string) => ({ type, content });
+  const out = greekFigures([b('text', 'Τρίγωνο ABC έχει πλευρές BC = α και γωνία C.'), b('math', '\\frac{BC}{\\sin A} = \\overline{AC} \\text{ στο ABC}'), b('text', 'Το D λείπει.')]);
+  assert.deepEqual(out.map((x) => x.content), ['Τρίγωνο ΑΒΓ έχει πλευρές ΒΓ = α και γωνία Γ.', '\\frac{ΒΓ}{\\sin Α} = \\overline{ΑΓ} \\text{ στο ΑΒΓ}', 'Το D λείπει.']);
+  const same = [b('text', 'Η χωρητικότητα C και το AC ρεύμα'), b('math', 'C = \\frac{Q}{V}')];
+  assert.deepEqual(greekFigures(same), same);
 });
