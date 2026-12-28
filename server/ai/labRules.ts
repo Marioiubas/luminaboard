@@ -150,9 +150,19 @@ export function openingSteps(said: string, lab: LabVoice): { steps: VoiceAction[
     }
     const option = toOption(plainPart(part).replace(/^(?:με|with|an?|the|it is|ειναι|να ειναι) /, ''), lab);
     if (option) steps.push(option);
-    else if (!namesIt(part, lab)) left.push(part);
+    else if (namesIt(part, lab)) steps.push(...chosenIn(part, lab)); // "strong acid titration": the experiment, and one of its choices
+    else left.push(part);
   }
   return { steps, left };
+}
+/** The choices that single words of a sentence name («στη Σελήνη», «ισχυρού οξέος»). */
+function chosenIn(words: string, lab: LabVoice): VoiceAction[] {
+  const own = nameWords(lab.title), steps: VoiceAction[] = [];
+  for (const w of plainPart(words).replace(/\d\S*/g, ' ').split(' ').filter((x) => x.length > 3 && !/^(?:πειραμα|προσομοιωσ|experiment|simulation)/.test(x) && !own.some((o) => sameWord(o, x)))) {
+    const option = toOption(w, lab);
+    if (option && !steps.some((s) => s.param === option.param)) steps.push(option);
+  }
+  return steps;
 }
 const namesIt = (part: string, lab: LabVoice): boolean => {
   if (/\d/.test(plainPart(part))) return false;
@@ -175,11 +185,7 @@ function within(part: string, lab: LabVoice): VoiceAction[] | null {
     steps.push(...hit);
   }
   // «a ball at 20 m/s on the Moon»
-  for (const w of t.replace(/\d\S*/g, ' ').split(' ').filter((x) => x.length > 3)) {
-    const option = toOption(w, lab);
-    if (option && !steps.some((s) => s.param === option.param && s.option === option.option)) steps.push(option);
-  }
-  return steps;
+  return [...steps, ...chosenIn(t, lab)];
 }
 
 /** The AI took a ready set-up for a choice that has the same name («κάν' την πλαστική»): only the choice changes, the numbers stay. */

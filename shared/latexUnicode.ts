@@ -132,5 +132,19 @@ export function latexToUnicode(latex: string): string {
 export function richTextToUnicode(text: string): string {
   return (text || '')
     .replace(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$|\\\(([\s\S]+?)\\\)/g, (_m, a, b, c) => latexToUnicode(a ?? b ?? c ?? ''))
-    .replace(/\*\*([^*]+)\*\*/g, '$1');
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    // LaTeX's decimal comma written outside a formula.
+    .replace(/(\d)\{([.,])\}(?=\d)/g, '$1$2');
+}
+
+/**
+ * A text for an English class written with decimal commas (9{,}8): with points. 12{,}000 is a thousand's
+ * comma and stays; «(3,4)» and «1,2,3» are lists.
+ */
+export function pointDecimals(text: string): string {
+  if (!/\d\{,\}\d/.test(text)) return text;
+  return text
+    .replace(/(?<![\d}])([1-9]\d{0,2})\{,\}(?=\d{3}(?!\d))/g, '$1,')
+    .replace(/(\d)\{,\}(?=\d)/g, '$1.')
+    .replace(/(?<![\d,.(\[])(\d+),(?=\d{1,2}(?![\d,)\]]))/g, '$1.');
 }

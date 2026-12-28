@@ -116,6 +116,14 @@ test('an experiment is asked for with its settings, or by the unit', () => {
   for (const t of ['φέρε ένα πείραμα για αυτή την ενότητα', 'bring an experiment for this unit', 'φέρε ένα πείραμα']) assert.deepEqual(said(t), ['for_unit', undefined], t);
   assert.equal(labRequest('σχεδίασε κεκλιμένο επίπεδο με γωνία 30 μοίρες'), null);
   assert.equal(labRequest('βάλε τη γωνία 30 μοίρες'), null);
+  // «με» may bring the experiment's name, not a setting: the numbers after it are kept.
+  assert.deepEqual(said('φέρε ένα πείραμα με εκκρεμές μήκους 2 μέτρα'), ['pendulum', 'εκκρεμές μήκους 2 μέτρα']);
+  assert.deepEqual(said('φέρε ένα πείραμα με κεκλιμένο επίπεδο 30 μοιρών'), ['incline', 'κεκλιμένο επίπεδο 30 μοιρών']);
+  assert.deepEqual(said('bring an experiment with a pendulum of length 2 metres')?.[0], 'pendulum');
+  // A word beside the name may be one of its choices; the name alone brings no settings.
+  assert.deepEqual(said('φέρε το πείραμα της ογκομέτρησης ισχυρού οξέος'), ['titration', 'της ογκομέτρησης ισχυρού οξέος']);
+  assert.deepEqual(said('open the titration experiment'), ['titration', undefined]);
+  assert.deepEqual(said('φέρε το πείραμα με τις κρούσεις'), ['collision', undefined]);
 });
 
 test('several settings in one sentence, only when each of them is clear', () => {

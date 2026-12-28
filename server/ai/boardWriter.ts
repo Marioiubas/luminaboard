@@ -3,7 +3,7 @@ import type { LessonChapter } from '../../shared/books/types';
 import { findUnit } from '../../shared/books/find';
 import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
-import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
+import { latexToUnicode, pointDecimals, richTextToUnicode } from '../../shared/latexUnicode';
 import { toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
@@ -80,7 +80,14 @@ export function noteSentence(content: string): Array<{ math: boolean; s: string 
   const out: Array<{ math: boolean; s: string }> = [];
   let words = '';
   const flush = () => { if (/[\p{L}\p{N}]/u.test(words)) out.push({ math: false, s: words.trim() }); words = ''; };
-  for (const p of content.replace(/\$\$/g, '$').split(/(\$[^$]+\$)/)) {
+  for (let p of content.replace(/\$\$/g, '$').split(/(\$[^$]+\$)/)) {
+    const last = out[out.length - 1];
+    // «… = 98$ J, so»: the unit stays with its number, it does not start the next line.
+    const unit = !words && last?.math ? UNIT_AFTER.exec(p) : null;
+    if (unit) {
+      last.s += `\\ \\text{${unit[1]}}`;
+      p = p.slice(unit[0].length);
+    }
     if (!/^\$[^$]+\$$/.test(p) || !hard(p.slice(1, -1))) { words += words || !out.length ? p : p.replace(/^[\s.,;:·]+/, ''); continue; }
     flush();
     out.push({ math: true, s: p.slice(1, -1).trim() });
@@ -88,6 +95,8 @@ export function noteSentence(content: string): Array<{ math: boolean; s: string 
   flush();
   return out;
 }
+
+const UNIT_AFTER = /^\s*((?:[kmMcμn]?(?:m|g|s|N|J|W|V|A|Pa|Hz|C|T|F|L|mol)|Ω|K|rad|atm|bar|°C|€|h|min)(?:[²³]|[/·](?:s|m|kg|mol|L|h|C|K)[²³]?)*)(?=\s*(?:[.,;:)]|$))/u;
 
 const NOTE_BLOCKS = ['heading', 'text', 'bullet', 'math', 'example'];
 const NOTES_FORM = fields({ title: text(), blocks: list(fields({ type: text(NOTE_BLOCKS), content: text() })), reply: text() });
@@ -160,9 +169,11 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     written.add(key);
     blocks.push({ type: 'math', content: latex });
   };
-  for (const raw of Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : []) {
+  const given = Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : [];
+  for (const raw of given) {
     const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
-    const content = typeof b.content === 'string' ? b.content.trim() : '';
+    const said = typeof b.content === 'string' ? b.content.trim() : '';
+    const content = greek ? said : pointDecimals(said);
     if (!content) continue;
     if (b.type === 'math') {
       const latex = content.replace(/^\$+|\$+$/g, '').slice(0, 400);

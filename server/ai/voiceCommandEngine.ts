@@ -822,7 +822,8 @@ export function heardAction(text: string, alsoHeard: string[], room: RoomState, 
 /** An experiment that was just opened is set from what was said about it. Only its settings can come out of this. */
 async function setUpFromWords(req: VoiceCommandRequest, lab: LabVoice): Promise<VoicePlanResult> {
   const { steps, left } = openingSteps(req.text, lab);
-  if (!left.length) return { steps, source: 'rules', providerUsed: null };
+  // An answer always has a step: the words only named the experiment, so there is nothing to set.
+  if (!left.length) return { steps: steps.length ? steps : [{ kind: 'none' }], source: 'rules', providerUsed: null };
   const unknown = (parts: string[]): VoiceAction[] => parts.map((reply) => ({ kind: 'none', reply }));
   const ctx = buildVoiceContext(req.room, { lab });
   const ai = await askPlanner(VOICE_SYSTEM_PROMPT, [

@@ -3,6 +3,7 @@ import { isTask } from '../../shared/math/ask';
 import { readable } from '../../shared/math/study';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
+import { pointDecimals } from '../../shared/latexUnicode';
 import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT, SUMMARY_PROMPT } from '../prompts/liveLesson';
@@ -137,7 +138,7 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
   if (!ai) return { kind: 'none', reply: 'Solving step by step needs an AI key.' };
   const raw = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 1500) : '';
   if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 400)) || 'I couldn’t tell which problem you meant.' };
-  const latex = currentAIContext()?.language === 'el' ? toGreekNotation(raw) : raw;
+  const latex = currentAIContext()?.language === 'el' ? toGreekNotation(raw) : pointDecimals(raw);
   const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 60) : undefined;
   return { kind: 'write_formula', text: problem, latex, label, color: step.color, position: step.position };
 }

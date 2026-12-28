@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Camera, Check as CheckIcon, ClipboardPen, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, Undo2, Wand2, X } from 'lucide-react';
+import { Bookmark, Camera, Check as CheckIcon, ChevronDown, ClipboardPen, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import { GOAL_EXERCISES, LABS_WITH_EXERCISES } from '@shared/lab/exerciseLabs';
 import { SETUPS, type Setup } from '@shared/lab/setups';
 import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } from '@shared/lab/measure';
@@ -67,7 +67,7 @@ async function picture(svg: SVGSVGElement): Promise<Blob | null> {
 }
 
 const tool = (on: boolean) =>
-  `inline-flex h-8 flex-shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+  `inline-flex h-8 min-w-7 flex-shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
     on ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-100'
   }`;
 
@@ -431,7 +431,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
         </div>
       )}
       {!following && !(bare && klass) && (
-        <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-2 py-1">
+        <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center border-b border-slate-200 px-1 py-1">
           {!working && <button type="button" aria-expanded={panel === 'setups'} onClick={() => toggle('setups')} className={tool(panel === 'setups')}><SlidersHorizontal className="h-3.5 w-3.5" />{tr('Set-ups')}</button>}
           {uses.readings && <button type="button" onClick={() => record()} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
           {uses.readings && !lead && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
@@ -441,17 +441,20 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
             <label className={tool(rate !== 1)}>
               <Gauge className="h-3.5 w-3.5" />
               <span className="sr-only">{tr('Speed of the experiment')}</span>
-              <select value={rate} onChange={(e) => keep({ _rate: Number(e.target.value) })} className="cursor-pointer bg-transparent font-semibold focus:outline-none">
+              <select value={rate} onChange={(e) => keep({ _rate: Number(e.target.value) })} style={{ width: `${num(rate).length + 1.6}ch` }} className="cursor-pointer appearance-none bg-transparent font-semibold focus:outline-none">
                 {RATES.map((r) => <option key={r} value={r}>×{num(r)}</option>)}
               </select>
+              <ChevronDown aria-hidden className="pointer-events-none -ml-1 h-3 w-3" />
             </label>
           )}
           {!working && <button type="button" aria-expanded={panel === 'arrange'} onClick={() => toggle('arrange')} className={tool(panel === 'arrange')}><Wand2 className="h-3.5 w-3.5" />{tr('Customise')}</button>}
-          <span className="flex-1" />
+          {/* Together: on a narrow card they go to the next row as one group. */}
+          <span className="ml-auto flex">
           {!working && klass?.write && <button type="button" onClick={writeResults} aria-label={tr('Write settings and results on the board')} title={tr('Write settings and results on the board')} className={tool(false)}><ClipboardPen className="h-3.5 w-3.5" /></button>}
           {!working && <button type="button" onClick={() => toStart()} aria-label={tr('Starting settings')} title={tr('Starting settings')} className={tool(false)}><RotateCcw className="h-3.5 w-3.5" /></button>}
           <button type="button" onClick={() => void takePicture()} aria-label={tr('Save the picture')} title={tr('Save the picture')} className={tool(false)}><Camera className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => void copyLink()} aria-label={tr('Copy a link with these settings')} title={tr('Copy a link with these settings')} className={tool(false)}><Link2 className="h-3.5 w-3.5" /></button>
+          </span>
         </div>
       )}
       <p role="status" className={said ? 'border-b border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900' : 'sr-only'}>{said}</p>

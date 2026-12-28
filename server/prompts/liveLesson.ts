@@ -225,7 +225,7 @@ Rules
 - Example of a bent path, a ball thrown from the ground: {"kind":"arrow","x":10,"y":60,"bendX":48,"bendY":14,"x2":86,"y2":60,"color":"blue"}
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
-export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.2';
+export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.3';
 
 /** write_notes: notes on a topic, for the board. */
 export const NOTES_PROMPT = `You write the notes on one topic that a very good teacher would put on the board for a Λύκειο class (ages 15–18): complete enough to study from, and easy to read from the back of the room.
@@ -248,7 +248,7 @@ Rules
 - Correct and at school level. Check every formula and every number of the example. Read each sentence again: it must be whole and make sense by itself.
 - Numbered laws are the ones with those numbers: "the first three laws of thermodynamics" are the 1st, the 2nd and the 3rd; the zeroth only when it is asked for.
 - Do not write again what is already on the slide. Each formula appears once in the notes.
-- In the class's language and notation (in a Greek class υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8).
+- In the class's language and notation (in a Greek class υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8; in an English class a decimal point, 9.8).
 - "reply" stays empty. Only if you cannot tell the topic, reply with no blocks and a short question back in "reply".`;
 
 export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-25.1';

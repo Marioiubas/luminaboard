@@ -1,6 +1,7 @@
 import { findUnit } from '../../shared/books/find';
 import { bookWords } from '../../shared/books/words';
 import { findLab } from '../../shared/lab/catalog';
+import { nameWords, sameWord } from '../../shared/lab/voice';
 import type { VoiceAction } from '../../shared/types';
 import { foldGreek } from './voiceRulesEl';
 
@@ -88,6 +89,12 @@ const ANY_LAB = /^(?:(?:σε )?παρακαλω |please )?(?:φερε|βαλε|�
 /** «ρίξε μια μπάλα από τα 45 μέτρα», "drop a stone from 80 metres": the free fall, from that height. */
 const DROP = /^(?:(?:σε )?παρακαλω |μπορεισ να (?:μασ |μου )?|please |can you |could you |let'?s |ασ )?(?:ριξε|ριξεισ|ριξουμε|ασε|αφησε|αφησεισ|αφησουμε|drop|let go(?: of)?)(?: να πεσει)? (?:(?:μια|ενα|το|τη|την|an?|the|some) )?(?:(?:μικρη|βαρια|μεταλλικη|small|heavy|metal) )?(?:μπαλα|πετρα|σωμα|σφαιρα|αντικειμενο|μηλο|κερμα|ball|stone|rock|body|object|apple|coin)(?: να πεσει)? ((?:απο|from) (?:(?:υψοσ|τα|a height of|ενα κτιριο|a building(?: of)?) )?\d+(?:[.,]\d+)? ?(?:μετρα|μετρων|m|metres?|meters?)(?![\p{L}])(?: (?:στη σεληνη|στον αρη|στη γη|on the moon|on mars|on earth))?)/u;
 
+/** «ογκομέτρηση ισχυρού οξέος»: words beside the name of the experiment, which may be one of its choices. */
+const saysMore = (t: string, title: { el: string; en: string }): boolean => {
+  const own = [...nameWords(title.el), ...nameWords(title.en)];
+  return nameWords(t).some((w) => (w.length > 3 || /\d/.test(w)) && !/^(?:παρακαλω|φερ[εν]|ανοι|δειξ|πειραμα|προσομοιωσ|εργαστηρι|πινακα|μασ|please|bring|open|show|experiment|simulation|simulator|board|laboratory|with|from|about)/.test(w) && !own.some((o) => sameWord(o, w)));
+};
+
 /** An experiment to bring, with what was said about its settings: the board sets them when it is open. */
 export function labRequest(text: string): VoiceAction | null {
   const t = foldGreek(text).replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -103,9 +110,12 @@ export function labRequest(text: string): VoiceAction | null {
   const head = at ? folded.slice(0, at.index) : folded;
   if (!named && !(verb && at)) return null;
   if (!at && t.split(' ').length > 12) return null;
-  const lab = findLab(head);
+  // «ένα πείραμα με εκκρεμές μήκους 2 μέτρα»: what is after «με» names the experiment too.
+  const lab = findLab(head) ?? (named && at ? findLab(folded) : null);
   if (!lab) return null;
   // The words are kept as they were said, without «με» in front.
-  const details = at ? text.slice(at.index + at[0].length).trim().replace(/[.!;]+$/, '').slice(0, 240) : '';
+  const from = at ? at.index + at[0].length : /^.*?(?:πειραμα|προσομοιωση|experiment (?:of|with|on)|simulation of) /.exec(folded)?.[0].length ?? 0;
+  const rest = text.slice(from).trim().replace(/[.!;]+$/, '').slice(0, 240);
+  const details = saysMore(foldGreek(rest), lab.title) ? rest : '';
   return { kind: 'open_lab', lab: lab.id, ...(details ? { details } : {}) };
 }

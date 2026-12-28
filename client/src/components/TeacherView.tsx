@@ -863,7 +863,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     });
     labAnswersRef.current.delete(id);
     const set: string[] = [], missed: string[] = [];
-    for (const step of answer ? answer.steps ?? [answer.action] : []) {
+    for (const step of answer ? answer.steps ?? (answer.action ? [answer.action] : []) : []) {
       if (step.kind !== 'set_parameter' && step.kind !== 'run_experiment') {
         if (step.reply) missed.push(tr(step.reply));
         continue;
@@ -873,7 +873,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       else if (out.now) set.push(out.now);
       else missed.push(out.info);
     }
-    return { set, missed: set.length || missed.length ? missed : [text] };
+    // No answer at all: nothing was set. An answer with nothing in it: the words only named the experiment.
+    return { set, missed: answer ? missed : [text] };
   };
   /** Every final sentence goes through here: lesson speech to the notes, "Lumina, ..." to commands. */
   const handleHeard = (text: string, guesses?: string[]) => {
