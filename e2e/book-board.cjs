@@ -240,6 +240,30 @@ run(async () => {
   await say('Λούμινα, κλείσε το βιβλίο');
   check(Boolean(await until(async () => here(await state()).cards.length === 0)), '«κλείσε το βιβλίο» puts it away');
 
+  // ------------------------------------------------------------------ the name of the experiment, and a choice inside it
+  {
+    const { page, state } = await lesson('Χημεία', false); // a room of its own: a room takes 30 commands a minute
+    await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+    await until(() => page.evaluate(() => window.__listening()));
+    const say = (x) => page.evaluate((y) => window.__final(y), x);
+    const opened = async (what, kind) => {
+      await say('Λούμινα, νέα διαφάνεια');
+      await until(async () => here(await state()).cards.length === 0);
+      await say(`Λούμινα, ${what}`);
+      return until(async () => here(await state()).cards.find((w) => w.widgetKind === kind));
+    };
+    const acid = await opened('φέρε το πείραμα της ογκομέτρησης ισχυρού οξέος', 'lab:titration');
+    check(Boolean(acid) && Boolean(await until(async () => (await state()).artifactSyncStates[acid.artifactId]?.acid === 'strong')), '«ογκομέτρηση ισχυρού οξέος» opens it with the strong acid');
+    await opened('φέρε το πείραμα της ογκομέτρησης οξέος', 'lab:titration');
+    check(Boolean(await until(async () => (await page.getByText(/^Άνοιξε το πείραμα: Ογκομέτρηση$/).count()) > 0)), 'with nothing to set, the card still says it is done');
+    const meter = await opened('φέρε ένα πείραμα με εκκρεμές μήκους 2 μέτρα', 'lab:pendulum');
+    check(Boolean(meter) && Boolean(await until(async () => (await state()).artifactSyncStates[meter.artifactId]?.L === 2)), '«πείραμα με εκκρεμές μήκους 2 μέτρα» keeps the 2 metres');
+    const bar = await page.locator('[role=toolbar][aria-label="Εργαλεία του πειράματος"]').first().evaluate((b) => { const mid = [...b.querySelectorAll('button, select')].map((x) => { const r = x.getBoundingClientRect(); return r.y + r.height / 2; }); return { many: mid.length, apart: Math.round(Math.max(...mid) - Math.min(...mid)) }; });
+    check(bar.many > 8 && bar.apart < 12, `the experiment's tools are in one row (${JSON.stringify(bar)})`);
+    await shot(page, '5d-named');
+    await page.context().close();
+  }
+
   // ------------------------------------------------------------------ the live voice
   const live = await lesson('Φυσική', true);
   await live.page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();

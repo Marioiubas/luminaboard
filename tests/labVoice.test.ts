@@ -188,6 +188,12 @@ test('what is said while an experiment opens sets it, and only what is left goes
   assert.deepEqual(set('ένα σώμα που γλιστράει, 35 μοίρες, 4 κιλά και χωρίς τριβή', slope)[0], [['Γωνία', 35], ['Μάζα', 4], ['Οριακή στατική τριβή μₛ', 0], ['Τριβή ολίσθησης μ', 0]]);
   assert.deepEqual(set('από ύψος 60 μέτρα στη Σελήνη', shot), [[['Ύψος', 60], [undefined, 'Σελήνη · g=1,6']], []]);
   assert.deepEqual(set('γωνία 30 μοίρες και κάτι όμορφο', shot), [[['Γωνία', 30]], ['κάτι όμορφο']]);
+  // The name of the experiment, with one of its choices inside it.
+  const acid: LabVoice = { ...base, title: 'Titration', settings: [{ name: 'Acid', kind: 'choice', value: 'Weak (HA)', options: ['Strong (HCl)', 'Weak (HA)'] }] };
+  assert.deepEqual(set('strong acid titration', acid), [[['Acid', 'Strong (HCl)']], []]);
+  assert.deepEqual(set('titration', acid), [[], []]);
+  const oxy: LabVoice = { ...base, title: 'Ογκομέτρηση', settings: [{ name: 'Οξύ', kind: 'choice', value: 'Ασθενές (ΗΑ)', options: ['Ισχυρό (HCl)', 'Ασθενές (ΗΑ)'] }] };
+  assert.deepEqual(set('ογκομέτρηση ισχυρού οξέος', oxy), [[['Οξύ', 'Ισχυρό (HCl)']], []]);
   assert.equal(readLabVoice({ ...shot, opening: true })?.opening, true);
   assert.equal(readLabVoice({ ...shot, opening: 'yes' })?.opening, undefined);
 });

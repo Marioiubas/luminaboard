@@ -8,12 +8,13 @@ import { primBounds } from '../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
 import { SCENE_KINDS, layoutScene, sanitizeScene } from '../shared/diagram/scene';
 import { noteSentence, writeNotes } from '../server/ai/boardWriter';
-import { latexToUnicode } from '../shared/latexUnicode';
+import { latexToUnicode, pointDecimals, richTextToUnicode } from '../shared/latexUnicode';
 import { findScene } from '../shared/diagram/scenes';
 import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
-import { findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
+import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
+import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { newInstrument } from '../client/src/utils/instruments';
 import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
@@ -298,6 +299,11 @@ test('in notes a formula with limits gets a line of its own, a short one stays i
   assert.deepEqual(noteSentence('Η παράγωγος $f\'(x)$ είναι όριο: $\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$. Δείχνει τον ρυθμό μεταβολής.').map((p) => p.math), [false, true, false]);
   assert.equal(noteSentence('Η κλίση είναι $f\'(x)$ και $\\Delta x = 8$.').length, 1);
   assert.equal(noteSentence('$\\int_{t_1}^{t_2} v\\,dt$')[0].math, true);
+  // The unit stays with its formula; an ordinary short word does not go with it.
+  const sum = '$\\frac{1}{2} \\cdot 2 \\cdot 14^2 = \\frac{1}{2} \\cdot 392 = 196$';
+  const split = noteSentence(`Then ${sum} J, so the energy is kept.`);
+  assert.deepEqual([split.length, split[1].s.endsWith('= 196\\ \\text{J}'), split[2].s], [3, true, 'so the energy is kept.']);
+  assert.equal(noteSentence(`${sum} a year`)[1].s, 'a year');
   assert.equal(latexToUnicode('\\Delta U'), 'ΔU');
 });
 
@@ -386,4 +392,21 @@ test('the picture of a line with a formula keeps its line height: the font comes
   const styles = drawing.match(/style="[^"]*line-height:[^"]*"/g) ?? [];
   assert.ok(styles.length > 0);
   for (const s of styles) assert.ok(!/line-height:.*[;"]font:/.test(s), s);
+});
+
+test('decimals are written the way the class writes them, never as LaTeX source', () => {
+  assert.equal(richTextToUnicode('g = 9{,}8 m/s² και $g = 9{,}8$'), 'g = 9,8 m/s² και g = 9,8');
+  assert.equal(pointDecimals('g = 9{,}8 and h = 2,5 m, at (3,4)'), 'g = 9.8 and h = 2.5 m, at (3,4)');
+  assert.equal(pointDecimals('12{,}000 J and 0{,}125'), '12,000 J and 0.125');
+  assert.equal(pointDecimals('the points 1,2 and 3,4'), 'the points 1,2 and 3,4');
+});
+
+test('the first column of the notes stops above the live lesson’s panel', () => {
+  const blocks = Array.from({ length: 14 }, (_, i) => ({ type: 'bullet' as const, content: `Point ${i + 1}: the total energy of the body stays the same while only its weight does work, from the start to the end of the fall.` }));
+  const els = composeNotes({ title: 'Energy', blocks }, [], '#0f172a')!;
+  const bottom = (el: (typeof els)[number]) => { const b = getElementBounds(el)!; return b.y + b.h; };
+  const left = Math.min(...els.map((e) => ('x' in e ? e.x : 0)));
+  const first = els.filter((e) => 'x' in e && e.x === left);
+  assert.ok(first.length > 3 && first.length < els.length, 'more than one column');
+  assert.ok(Math.max(...first.map(bottom)) <= 805, String(Math.max(...first.map(bottom))));
 });

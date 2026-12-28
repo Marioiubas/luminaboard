@@ -260,6 +260,9 @@ export function composeResponseOnBoard(
   };
 }
 
+/** The live lesson's panel stands over the bottom left corner: the first column stops above it. */
+const UNDER_THE_PANEL = 66;
+
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
  * sizes. Null when the slide has no room for them at a size that reads well.
@@ -268,7 +271,8 @@ export function composeResponseOnBoard(
 export function composeNotes(notes: { title: string; blocks: CopilotResponse['blocks'] }, existing: BoardElement[], color: string, column?: number): BoardElement[] | null {
   const ink = color === '#ffffff' ? '#0f172a' : color;
   const sizes: Array<[number, number, number]> = column ? [24, 22, 20, 18, 16, 15].map((size) => [size, column, 1]) : existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
-  for (const [size, colW, most] of sizes) {
+  // Clear of the panel at any size first; under it only when nothing else fits.
+  for (const [size, colW, most, under] of [UNDER_THE_PANEL, 0].flatMap((u) => sizes.map((s) => [...s, u] as const))) {
     const items: LaidOutItem[] = notes.blocks.map((block) => {
       if (block.type === 'math') {
         const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.max(24, Math.round(size * 1.3)), createdAt: Date.now() }; // below 24 the page draws it larger than its measured box
@@ -283,7 +287,7 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
     const gap = Math.round(size * 0.6);
     const roomH = BOARD_HEIGHT - MARGIN * 2 - title.height - gap;
     const columns: LaidOutItem[][] = [[]];
-    let h = 0;
+    let h: number = under;
     items.forEach((item, i) => {
       const with_ = item.height + (item.keep && items[i + 1] ? items[i + 1].height + gap : 0);
       if (h + with_ > roomH && columns[columns.length - 1].length) {
