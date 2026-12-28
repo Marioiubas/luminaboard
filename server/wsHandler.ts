@@ -1,3 +1,4 @@
+import { drawingWords } from '../shared/diagram/organise';
 import { UnreadableMessage, badField } from './messageShape';
 import { classExams, questionGate } from './exam/store';
 import type { Allowed } from './exam/allowed';
@@ -1433,7 +1434,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const slideText =
             page && !current.liveNotes?.pageIds.includes(page.id)
               ? page.elements
-                  .map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? el.latex : el.kind === 'diagram' ? `[diagram] ${el.spec.title || el.spec.type}` : ''))
+                  .map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? el.latex : el.kind === 'diagram' ? `[diagram] ${drawingWords(el.spec)}` : ''))
                   .filter(Boolean)
                   .join('\n')
                   .slice(0, 2000)

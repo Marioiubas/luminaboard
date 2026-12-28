@@ -47,6 +47,8 @@ import { RecognizedInk, recognizeInkShape } from '../utils/inkRecognizer';
 import { LiveLaserState } from '../hooks/useClassroomSocket';
 import { PinnedWidgetCard } from './PinnedWidgetCard';
 import {
+  Eye,
+  EyeOff,
   ArrowUpToLine,
   CheckCircle2,
   Copy,
@@ -60,6 +62,7 @@ import {
   LineChart,
 } from 'lucide-react';
 import { t } from '../i18n';
+import { COVER_FILL, coverFor, isCover } from '../utils/boardTools';
 import { LiveDiagramControls } from './LiveDiagramControls';
 import { liveParamsOf } from '../utils/livingDiagram';
 
@@ -72,6 +75,7 @@ const SHAPE_TOOL_IDS = new Set<string>([
   'triangle',
   'diamond',
   'axes',
+  'cover',
 ]);
 const FILLABLE_SHAPES = new Set<string>(['rect', 'ellipse', 'triangle', 'diamond']);
 const SNAP_HOLD_MS = 480;
@@ -1003,7 +1007,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
       if (SHAPE_TOOL_IDS.has(activeTool)) {
         e.currentTarget.setPointerCapture(e.pointerId);
-        const shapeType = activeTool as ShapeElement['shapeType'];
+        const cover = activeTool === 'cover';
+        const shapeType = cover ? 'rect' : (activeTool as ShapeElement['shapeType']);
         drawingShapeRef.current = {
           id: makeElementId('shp'),
           kind: 'shape',
@@ -1016,6 +1021,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           width: strokeWidth,
           fillColor: fillShapes && FILLABLE_SHAPES.has(shapeType) ? hexToRgba(activeColor, 0.16) : undefined,
           createdAt: Date.now(),
+          ...(cover ? { ...coverFor({ x: pt.x, y: pt.y, w: 0, h: 0 }, 0), id: makeElementId('cover') } : {}),
         };
         drawNow();
       }
@@ -1377,6 +1383,44 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             style={{ width: drawW, height: drawH }}
             className="pointer-events-none absolute inset-0 z-20 block"
           />
+
+          {/* Covers: above formulas, cards and ink. Only the teacher can lift one. */}
+          {elements.filter(isCover).map((c) => {
+            if (selectedElement?.id === c.id && movePreview) return null;
+            const width = Math.abs(c.x2 - c.x1) * effectiveScale;
+            const height = Math.abs(c.y2 - c.y1) * effectiveScale;
+            return (
+              <div
+                key={c.id}
+                data-testid="cover"
+                style={{
+                  left: Math.min(c.x1, c.x2) * effectiveScale,
+                  top: Math.min(c.y1, c.y2) * effectiveScale,
+                  width,
+                  height,
+                  backgroundColor: COVER_FILL,
+                  backgroundImage: 'repeating-linear-gradient(135deg, rgba(100,116,139,.14) 0 10px, transparent 10px 22px)',
+                }}
+                className="pointer-events-none absolute z-[25] flex items-center justify-center rounded-lg border border-slate-400"
+              >
+                {mode === 'teacher' && onElementDelete ? (
+                  <button
+                    type="button"
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    onClick={() => onElementDelete(c.id)}
+                    title={t('Show what is under it')}
+                    aria-label={t('Show what is under it')}
+                    className="pointer-events-auto inline-flex h-8 max-w-full items-center gap-1.5 overflow-hidden rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-surface hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  >
+                    <Eye className="h-3.5 w-3.5 shrink-0" />
+                    {width > 90 && t('Show')}
+                  </button>
+                ) : (
+                  <EyeOff className="h-5 w-5 text-slate-500" aria-label={t('Covered by the teacher')} />
+                )}
+              </div>
+            );
+          })}
 
           {/* Remote Co-Draw Live Named Cursors */}
           {remoteCursors.map((cursor) => (

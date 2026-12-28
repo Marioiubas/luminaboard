@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import type { BoardElement, DiagramElement, MathElement, RoomState, ShapeElement, VoiceAction } from '../shared/types';
+import { layoutDiagram, primBounds } from '../shared/diagram/layout';
+import { drawingWords, organise, plainForm, readInterval, readNumber, reorganise, sanitizeOrganised, splitRow, type OrganisedSpec, type PlainForm } from '../shared/diagram/organise';
+import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
+import { organiseStep, wantsOrganised } from '../server/ai/organiseStep';
+import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
+import { slideWords } from '../server/ai/boardWriter';
+import { translate } from '../server/i18n';
+import { getElementBounds } from '../client/src/utils/canvasRenderer';
+import { clearOf, copiesOf, coverFor, coversToShow, isCover, partOfSlide, standOut, throwIt } from '../client/src/utils/boardTools';
+
+const text = (id: string, x: number, y: number, words = 'Κείμενο', fontSize = 28): BoardElement => ({ id, kind: 'text', x, y, text: words, color: '#000', fontSize, createdAt: 1 });
+const rect = (id: string, x: number, y: number, w: number, h: number): ShapeElement => ({ id, kind: 'shape', shapeType: 'rect', x1: x, y1: y, x2: x + w, y2: y + h, color: '#000', width: 3, createdAt: 1 });
+const drawn = (id: string, spec: OrganisedSpec): DiagramElement => {
+  const layout = layoutDiagram(spec, { lang: 'el' });
+  return { id, kind: 'diagram', x: 300, y: 200, width: layout.width, height: layout.height, style: 'clean', color: '#000', spec, layout, createdAt: 1 };
+};
+const roomWith = (elements: BoardElement[]): RoomState =>
+  ({ code: 'OR1', title: 'Μάθημα', pages: [{ id: 'p1', title: 'Διαφάνεια', background: 'white', elements, createdAt: 1 }], currentPageId: 'p1', students: [], waitingStudents: [], artifacts: [], confusionPins: [], questions: [], transcript: [], qaQuestions: [], pinnedWidgets: [], language: 'el' }) as unknown as RoomState;
+const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+const SAMPLES: PlainForm[] = [
+  { layout: 'table', title: 'Μίτωση και μείωση', columns: ['', 'Μίτωση', 'Μείωση'], rows: [['Διαιρέσεις', '1', '2'], ['Κύτταρα', '2 διπλοειδή', '4 απλοειδή'], ['Πού', 'σωματικά κύτταρα', 'γεννητικά όργανα']] },
+  { layout: 'bar_chart', title: 'Πληθυσμός', columns: ['Πόλη', 'εκατ.'], rows: [['Αθήνα', '3,1'], ['Θεσσαλονίκη', '1,0'], ['Πάτρα', '0,2']] },
+  { layout: 'line_chart', title: 'Θερμοκρασία', columns: ['Μήνας', 'Αθήνα', 'Λάρισα'], rows: [['Ιαν', '9', '5'], ['Απρ', '16', '14'], ['Ιουλ', '29', '27']], unit: '°C' },
+  { layout: 'pie_chart', title: 'Αέρας', columns: [], rows: [['Άζωτο', '78'], ['Οξυγόνο', '21'], ['Άλλα', '1']], unit: '%' },
+  { layout: 'number_line', title: '', columns: [], rows: [['(-2, 3]', 'A'], ['x > 5'], ['4']] },
+  { layout: 'timeline', title: 'Επανάσταση', columns: [], rows: [['1821', 'Αρχίζει η Επανάσταση'], ['1827', 'Ναυμαχία του Ναυαρίνου'], ['1830', 'Ανεξαρτησία']] },
+  { layout: 'concept_map', title: 'Ενέργεια', columns: [], rows: [['Κινητική', 'ταχύτητα', 'μάζα'], ['Δυναμική', 'ύψος'], ['Θερμότητα']] },
+  { layout: 'venn', title: '', columns: [], rows: [['Α', '2, 4, 6, 8'], ['Β', '3, 6, 9']] },
+];
+
+test('every layout: no words on top of words, and it can be taken apart and put together again', () => {
+  for (const form of SAMPLES) {
+    const spec = organise(form);
+    assert.ok(spec, form.layout);
+    const layout = layoutDiagram(spec!, { lang: 'el' });
+    assert.ok(layout.width > 60 && layout.width < 1500 && layout.height < 860, `${form.layout} ${layout.width}×${layout.height}`);
+    const labels = layout.prims.filter((p) => p.t === 'label').map((p) => ({ p, b: primBounds(p) }));
+    for (const [i, a] of labels.entries())
+      for (const b of labels.slice(i + 1)) {
+        const [m, n] = [a.b, b.b].map((r) => ({ x: r.minX + 1, y: r.minY + 2, w: r.maxX - r.minX - 2, h: r.maxY - r.minY - 4 }));
+        assert.ok(!overlap(m, n), `${form.layout}: ${JSON.stringify(a.p)} on ${JSON.stringify(b.p)}`);
+      }
+    assert.deepEqual(organise(plainForm(spec!)), spec, form.layout);
+    assert.ok(sanitizeDiagramSpec(JSON.parse(JSON.stringify(spec))), `${form.layout} comes back from the network`);
+  }
+});
+
+test('numbers and intervals as they are written in Greek schools', () => {
+  assert.equal(readNumber('3,5'), 3.5);
+  assert.equal(readNumber('1.000.000'), 1000000);
+  assert.equal(readNumber('45%'), 45);
+  assert.equal(readNumber('−1/2'), -0.5);
+  assert.equal(readNumber('πολλοί'), null);
+  const open = readInterval('(−2, 3]')!;
+  assert.ok(open.from?.at === -2 && open.to?.at === 3 && open.openFrom && !open.openTo);
+  assert.ok(readInterval('x > 2') && !readInterval('το x'));
+  assert.deepEqual(splitRow('α | β |γ').map((c) => c.trim()), ['α', 'β', 'γ']);
+});
+
+test('two things compared: their names stand over their own columns', () => {
+  const spec = organise({ layout: 'table', columns: ['Μίτωση', 'Μείωση'], rows: ['Διαιρέσεις | 1 | 2', 'Κύτταρα | 2 | 4'] });
+  assert.ok(spec?.type === 'table');
+  assert.deepEqual(spec.type === 'table' && spec.head, ['', 'Μίτωση', 'Μείωση']);
+});
+
+test('what cannot be drawn honestly is refused', () => {
+  assert.equal(organise({ layout: 'bar_chart', rows: [['Αθήνα', 'πολύ']] }), null);
+  assert.equal(organise({ layout: 'table', rows: [] }), null);
+  assert.equal(sanitizeOrganised({ type: 'chart', kind: 'bar', labels: ['a'], series: 'x' }, undefined), null);
+});
+
+test('one that is there gets rows, loses rows, and becomes another chart', () => {
+  const table = organise(SAMPLES[0])!;
+  const more = reorganise(table, { add: true, rows: ['Σκοπός | ανάπτυξη | αναπαραγωγή'] })!;
+  assert.equal(plainForm(more).rows.length, 4);
+  assert.equal(plainForm(reorganise(more, { remove: ['Κύτταρα'] })!).rows.length, 3);
+  assert.equal(plainForm(reorganise(organise(SAMPLES[1])!, { layout: 'pie_chart' })!).layout, 'pie_chart');
+});
+
+test('a sentence that names a layout is not taken for a graph or a table of values', () => {
+  for (const yes of ['κάνε ένα ραβδόγραμμα με τους βαθμούς', 'φτιάξε μια χρονογραμμή της επανάστασης', 'βάλε το διάστημα στον άξονα των πραγματικών αριθμών', 'κάνε έναν πίνακα που να συγκρίνει τη μίτωση με τη μείωση', 'draw a venn diagram', 'make a pie chart']) assert.ok(wantsOrganised(yes), yes);
+  for (const no of ['κάνε πίνακα τιμών για την x²', 'πίνακα προσήμων της f', 'άνοιξε τον περιοδικό πίνακα', 'σβήσε τον πίνακα', 'σχεδίασε την x²']) assert.ok(!wantsOrganised(no), no);
+});
+
+test('Lumina: a new table, more rows in the one on the slide, and a clear word when it cannot', () => {
+  const made = organiseStep({ kind: 'organise', layout: 'table', columns: ['Δεδομένα', 'Ζητούμενα'], rows: ['m = 2 kg | a', 'F = 10 N | '] }, roomWith([]));
+  assert.ok(made.diagram?.spec.type === 'table' && !made.elementId);
+  const room = roomWith([drawn('t1', organise(SAMPLES[0])!)]);
+  const added = organiseStep({ kind: 'organise', add: true, rows: ['Σκοπός | ανάπτυξη | αναπαραγωγή'] }, room);
+  assert.equal(added.elementId, 't1');
+  assert.match(JSON.stringify(added.diagram?.spec), /Διαιρέσεις.*Σκοπός/);
+  assert.equal(organiseStep({ kind: 'organise', layout: 'bar_chart', rows: ['Αθήνα | πολλοί'] }, roomWith([])).kind, 'none');
+});
+
+test('what a table says is seen by everything that reads the slide', () => {
+  const spec = organise(SAMPLES[0])!;
+  assert.match(slideWords(roomWith([drawn('t1', spec)])), /γεννητικά όργανα/);
+  assert.equal(drawingWords({ type: 'forces' }, 'δυνάμεις σε κιβώτιο'), 'δυνάμεις σε κιβώτιο');
+});
+
+test('refs: what the step before made, and several items at once', () => {
+  const room = roomWith([text('a', 100, 100, 'Τίτλος'), text('b', 100, 300, 'x = 2')]);
+  const ctx = buildVoiceContext(room);
+  const refs = [...ctx.elementRefs.entries()];
+  const refOf = (id: string) => refs.find(([, v]) => v === id)![0];
+  assert.equal(resolveVoiceStep({ kind: 'highlight_element', target: 'new', style: 'underline' } as VoiceAction, room, ctx).elementId, 'new');
+  assert.deepEqual(resolveVoiceStep({ kind: 'clear_board', keep: [refOf('b')] } as VoiceAction, room, ctx).elementIds, ['b']);
+  assert.equal(resolveVoiceStep({ kind: 'clear_board', keep: [refOf('b'), '#99'] } as VoiceAction, room, ctx).kind, 'none', 'one unknown ref: nothing is wiped');
+  assert.equal(resolveVoiceStep({ kind: 'copy_element' } as VoiceAction, room, ctx).kind, 'none');
+  assert.equal(resolveVoiceStep({ kind: 'cover', position: 'left' } as VoiceAction, room, ctx).kind, 'cover');
+});
+
+test('covers hide an item or part of the slide, and come off one by one', () => {
+  const title = text('a', 100, 60);
+  const one = coverFor(getElementBounds(title));
+  const b = getElementBounds(title);
+  assert.ok(isCover(one) && one.x1 < b.x && one.x2 > b.x + b.w && one.y2 > b.y + b.h);
+  const two = coverFor(partOfSlide('bottom-right'), 0);
+  assert.deepEqual([two.x1, two.y1, two.x2, two.y2], [800, 450, 1600, 900]);
+  assert.deepEqual(partOfSlide('left'), { x: 0, y: 0, w: 800, h: 900 });
+  const all = [two, title, one];
+  assert.deepEqual(coversToShow(all, { which: 'next' }), [one]);
+  assert.equal(coversToShow(all, { which: 'all' }).length, 2);
+  assert.deepEqual(coversToShow(all, { id: 'a', box: b }), [one]);
+  assert.deepEqual(coversToShow([title], {}), []);
+});
+
+test('a frame and a ring go round the item, a line goes under it or through it', () => {
+  const box = { x: 200, y: 200, w: 300, h: 60 };
+  const [frame, ring, under, through] = (['box', 'circle', 'underline', 'strike'] as const).map((s) => standOut(box, s, undefined) as ShapeElement);
+  assert.ok(frame.shapeType === 'rect' && frame.x1 < 200 && frame.y2 > 260 && !frame.fillColor);
+  // The corner of the box is inside the ellipse.
+  const [rx, ry] = [(ring.x2 - ring.x1) / 2, (ring.y2 - ring.y1) / 2];
+  assert.ok((150 / rx) ** 2 + (30 / ry) ** 2 < 1.35, 'close round it');
+  assert.ok(under.y1 >= 260 && under.y1 === under.y2);
+  assert.ok(through.y1 > 200 && through.y1 < 260);
+});
+
+test('copies stand beside the first, with the words inside a shape', () => {
+  const box = rect('r', 200, 300, 160, 120);
+  const inside = text('t', 240, 345, 'm');
+  const far = text('f', 900, 100, 'Άλλο');
+  const copies = copiesOf(box, [box, inside, far], 2, getElementBounds);
+  assert.equal(copies.length, 4);
+  assert.equal(new Set([...copies.map((c) => c.id), 'r', 't', 'f']).size, 7);
+  const boxes = [box, ...copies.filter((c) => c.kind === 'shape')].map(getElementBounds);
+  for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(!overlap(a, b));
+});
+
+test('something moved or made larger does not land on something else', () => {
+  const title = text('t', 60, 60, 'Νόμος του Νεύτωνα');
+  const middle = { ...text('m', 600, 420, 'Ήδη στη μέση του πίνακα') };
+  const b = getElementBounds(title);
+  const centred = { ...title, x: 800 - b.w / 2, y: 450 - b.h / 2 } as BoardElement;
+  const at = clearOf(centred, title, [title, middle], getElementBounds);
+  assert.ok(at.kind === 'text' && at.y === 60 && Math.abs(at.x + b.w / 2 - 800) < 1, 'across the middle, at its own height');
+  assert.equal(clearOf(centred, title, [title], getElementBounds), centred, 'free: exactly where it was sent');
+});
+
+test('dice, coins, draws: a few are written, many become a chart', () => {
+  const words = { dice: 'Ζάρι', heads: 'Κορώνα', tails: 'Γράμματα', sum: 'Άθροισμα', frequency: 'Συχνότητα', result: 'Αποτέλεσμα', throws: (n: number) => `${n} ρίψεις` };
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) % 100000) / 100000;
+  const two = throwIt({ chance: 'dice', count: 2 }, words, random)!;
+  assert.match(two.text!, /^[⚀-⚅] [⚀-⚅]\n[1-6] \+ [1-6] = \d+$/);
+  const many = throwIt({ chance: 'dice', times: 600 }, words, random)!;
+  assert.ok(many.spec?.type === 'chart');
+  assert.equal(plainForm(many.spec as OrganisedSpec).rows.reduce((n, r) => n + Number(r[1]), 0), 600);
+  assert.equal(throwIt({ chance: 'dice', count: 100 }, words, random)!.spec?.type, 'chart', '«ένα ζάρι εκατό φορές» heard as a hundred dice');
+  assert.equal(plainForm(throwIt({ chance: 'dice', count: 2, times: 100 }, words, random)!.spec as OrganisedSpec).rows.length, 11);
+  assert.match(throwIt({ chance: 'coin' }, words, random)!.text!, /^(Κορώνα|Γράμματα)$/);
+  const draw = throwIt({ chance: 'number', from: 1, to: 5, count: 5 }, words, random)!.text!.split(', ');
+  assert.equal(new Set(draw).size, 5, 'a draw gives each number once');
+  assert.equal(throwIt({ chance: 'choice', options: ['Α', 'Β'] }, words, random)!.text!.length, 1);
+  assert.equal(throwIt({ chance: 'choice' }, words, random), null);
+});
+
+test('every fixed reply of Lumina is said in Greek too', () => {
+  const files = ['shared/voiceTools.ts', ...['voiceContext', 'voiceCommandEngine', 'organiseStep', 'boardWriter', 'diagramEngine', 'voiceToolEngines', 'voiceRulesEl', 'formulaEngine', 'plotRule'].map((f) => `server/ai/${f}.ts`)];
+  const missing: string[] = [];
+  for (const f of files)
+    for (const m of readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').matchAll(/(?:reply|missing): '((?:[^'\\]|\\.)*)'|\|\| '((?:[^'\\]|\\.)*[.?])'/g)) {
+      const said = (m[1] ?? m[2]).replace(/\\'/g, "'");
+      if (/^[A-Z]/.test(said) && translate('el', said) === said) missing.push(`${f}: ${said}`);
+    }
+  assert.deepEqual(missing, []);
+});
+
+test('a formula keeps its place when it is changed', () => {
+  const el: MathElement = { id: 'm', kind: 'math', x: 100, y: 100, latex: 'E=mc^2', color: '#000', fontSize: 40, createdAt: 1 } as MathElement;
+  assert.ok(getElementBounds({ ...el, latex: 'E=\\frac{mc^2}{\\sqrt{1-v^2}}' }).h > getElementBounds(el).h);
+});

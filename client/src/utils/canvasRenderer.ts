@@ -433,6 +433,8 @@ export const STICKY_PAPER: Record<StickyColor, { fill: string; border: string; i
 
 export const STICKY_PADDING = 16;
 
+/** Room at the right of a typeset line, for letters that lean out of their box. */
+const RICH_MARGIN = 4;
 /** Text lines with $…$ formulas are drawn as typeset images, cached per line and style. */
 const richLines = new Map<string, { img: HTMLImageElement; w: number; h: number } | 'loading' | 'failed'>();
 
@@ -477,6 +479,17 @@ function richLineKey(line: string, item: TextElement, color: string): string {
   return `${line}\u0000${item.fontSize}\u0000${item.fontWeight || ''}\u0000${color}`;
 }
 
+/** How wide the browser really sets a line with formulas: the estimate leaves a gap, and labels end up off centre. */
+function setWidth(html: string, font: string): number {
+  const probe = document.createElement('div');
+  probe.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;width:max-content;white-space:pre;font:${font}`;
+  probe.innerHTML = html;
+  document.body.append(probe);
+  const w = probe.getBoundingClientRect().width;
+  probe.remove();
+  return w;
+}
+
 function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextElement, color: string, onLoad?: () => void): Promise<void> {
   const key = richLineKey(line, item, color);
   if (richLines.has(key)) return Promise.resolve();
@@ -489,7 +502,10 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
     .then(async (ok) => {
       if (!ok) throw new Error('unsupported');
       const html = richTextToHtml(line, { output: 'mathml' });
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)};font:${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px 'Plus Jakarta Sans','Manrope',system-ui,sans-serif">${html}</div></foreignObject></svg>`;
+      const font = `${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px 'Plus Jakarta Sans','Manrope',system-ui,sans-serif`;
+      const real = setWidth(html, font);
+      if (real > 0) size.w = Math.ceil(real) + RICH_MARGIN;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)};font:${font}">${html}</div></foreignObject></svg>`;
       const img = await loadSvg(svg);
       richLines.set(key, { img, w: size.w, h: size.h });
       onLoad?.();
@@ -500,25 +516,24 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
 }
 
 /** One diagram label: plain text, or text with $…$ typeset (falls back to plain until it is ready). */
-const diagramRichLine: RichLineDrawer = (ctx, line, x, y, fontSize, color, bold, onLoad) => {
+const diagramRichLine: RichLineDrawer = (ctx, line, place, fontSize, color, bold, onLoad) => {
   ctx.font = `${bold ? '700' : '500'} ${fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   ctx.fillStyle = color;
   ctx.textBaseline = 'middle';
+  let plain = line;
   if (lineHasMath(line)) {
     const item = { fontSize, fontWeight: bold ? 'bold' : undefined } as TextElement;
     const cached = richLines.get(richLineKey(line, item, color));
     if (cached && typeof cached === 'object') {
-      ctx.drawImage(cached.img, x, y, cached.w, cached.h);
-      // The image is padded by one font size on the right.
-      return { w: cached.w - fontSize, h: cached.h };
+      const at = place(cached.w - RICH_MARGIN, cached.h);
+      ctx.drawImage(cached.img, at.x, at.y, cached.w, cached.h);
+      return;
     }
     if (!cached && typeof document !== 'undefined') void loadRichLine(ctx, line, item, color, onLoad);
-    const plain = richTextToPlain(line);
-    ctx.fillText(plain, x, y + fontSize * 0.7);
-    return { w: ctx.measureText(plain).width, h: fontSize * 1.4 };
+    plain = richTextToPlain(line);
   }
-  ctx.fillText(line, x, y + fontSize * 0.7);
-  return { w: ctx.measureText(line).width, h: fontSize * 1.4 };
+  const at = place(ctx.measureText(plain).width, fontSize * 1.4);
+  ctx.fillText(plain, at.x, at.y + fontSize * 0.7);
 };
 
 function drawText(ctx: CanvasRenderingContext2D, item: TextElement, onLoad?: () => void): void {

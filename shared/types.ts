@@ -28,6 +28,7 @@ export type BoardTool =
   | 'highlighter'
   | 'eraser'
   | ShapeType
+  | 'cover'
   | 'text'
   | 'sticky'
   | 'laser'
@@ -80,6 +81,8 @@ export interface ShapeElement {
   color: string;
   width: number;
   fillColor?: string;
+  /** Hides what is under it until the teacher shows it. */
+  cover?: boolean;
   createdAt: number;
 }
 
@@ -2128,6 +2131,13 @@ export type VoiceActionKind =
   | 'study_function'
   | 'build_simulation'
   | 'run_experiment'
+  // The organised whiteboard
+  | 'organise'
+  | 'cover'
+  | 'uncover'
+  | 'copy_element'
+  | 'chance'
+  | 'open_tool'
   | 'none';
 
 export interface VoiceAction {
@@ -2164,6 +2174,25 @@ export interface VoiceAction {
   area?: boolean;
   find?: string[];
   remove?: string[];
+  /** organise: the layout, its column names, its rows ("cell | cell"), the unit; add = more rows to one that is there (remove takes rows out). */
+  layout?: string;
+  columns?: string[];
+  rows?: string[];
+  unit?: string;
+  add?: boolean;
+  /** clear_board: refs of what stays, or of the only things to go, and the ids they stand for. */
+  keep?: string[];
+  only?: string[];
+  elementIds?: string[];
+  /** highlight_element: how. */
+  style?: 'marker' | 'box' | 'circle' | 'underline' | 'strike';
+  /** uncover: the next cover in reading order, or all of them. */
+  which?: 'next' | 'all';
+  /** chance: what is thrown. */
+  chance?: 'dice' | 'coin' | 'number' | 'choice';
+  times?: number;
+  /** open_tool: the tool card. */
+  tool?: string;
   xMin?: number;
   xMax?: number;
   yMin?: number;

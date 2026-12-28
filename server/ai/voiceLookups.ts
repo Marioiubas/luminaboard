@@ -1,3 +1,4 @@
+import { drawingWords } from '../../shared/diagram/organise';
 import { describePlan } from '../../shared/lesson/plan';
 import type { BoardElement, QuizArtifact, QuizSubmission, RoomState } from '../../shared/types';
 import type { VoiceLookup } from '../../shared/voiceLookups';
@@ -76,7 +77,7 @@ function findSlides(input: VoiceLookupInput, query = ''): string {
   if (!words.length) return 'Say what the slide is about.';
   const scored = input.room.pages
     .map((p, i) => {
-      const text = fold([p.title, ...p.elements.map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? `${el.label || ''} ${el.latex}` : el.kind === 'diagram' ? `${el.spec.title || ''} ${el.request || ''}` : ''))].join(' '));
+      const text = fold([p.title, ...p.elements.map((el) => (el.kind === 'text' ? el.text : el.kind === 'math' ? `${el.label || ''} ${el.latex}` : el.kind === 'diagram' ? `${drawingWords(el.spec)} ${el.request || ''}` : ''))].join(' '));
       // Greek endings change («ορμή», «ορμής»): match on the start of each word.
       const score = words.reduce((n, w) => n + (text.includes(w.slice(0, Math.max(4, w.length - 2))) ? (fold(p.title).includes(w.slice(0, Math.max(4, w.length - 2))) ? 3 : 1) : 0), 0);
       return { p, i, score };

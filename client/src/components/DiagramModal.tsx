@@ -3,6 +3,7 @@ import { Loader2, PenLine, PenTool, Shapes, Sparkles, X } from 'lucide-react';
 import { getLang, t } from '../i18n';
 import type { DiagramElement, DiagramLayout, DiagramSpec, DiagramStyle } from '@shared/types';
 import { layoutDiagram } from '@shared/diagram/layout';
+import { isOrganised } from '@shared/diagram/organise';
 import { DIAGRAM_PRESETS } from '@shared/diagram/presets';
 import { drawBoardElement, preloadMathImages } from '../utils/canvasRenderer';
 import { said } from '../utils/said';
@@ -36,7 +37,7 @@ const SIZES: Array<{ label: string; value: number }> = [
 const PHYSICS = ['incline', 'floor', 'hanging', 'horizontal-launch', 'oblique-launch', 'v-t', 'series', 'parallel'];
 
 /** Draws the draft the way the board will, into a preview canvas. */
-function DiagramPreview({ draft }: { draft: DiagramDraft | null }) {
+export function DiagramPreview({ draft }: { draft: DiagramDraft | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [, setTick] = useState(0);
   const el = useMemo<DiagramElement | null>(() => {
@@ -133,6 +134,7 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
       if (!res.ok) throw new Error(data.error || t('Couldn’t draw the diagram.'));
       if (data.spec && data.layout) {
         setCurrent({ spec: data.spec, layout: data.layout, request: current ? current.request : request });
+        if (isOrganised(data.spec)) setStyle('clean');
         setDescribe('');
       } else {
         setNote(data.reply || t('Couldn’t draw the diagram.'));

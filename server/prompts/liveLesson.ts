@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-28.1';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-28.2';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -48,6 +48,7 @@ When the plan or the answer needs detail the summary does not have (who got ques
 Rules:
 - One step per thing asked, at most ${MAX_VOICE_STEPS}. "Write X in red and then make a quiz" = write_on_board {text, color:"red"} then make_quiz.
 - Point at items with their ref from the board list. "The title" is usually the top, largest text on the open slide (edit_element; rename_slide is for the slide's name in the list, or when the slide has no title text); "this" / "that" / "it" is the item marked (SELECTED) when there is one, else the item Lumina last wrote or changed (never a newer item instead), else the newest item; "the second line" counts texts from the top.
+- An item made by an earlier step of the same plan has no ref yet: «γράψε … και υπογράμμισέ το» = write_on_board, then highlight_element {target:"new", style:"underline"}.
 - To change an item already on the board use edit_element / move_element / delete_element, never write it again. "Delete it" / «σβήσ' το» removes that one item; clear_board only when the teacher says the board, the slide or everything.
 - Style words belong in the inputs, not in the text: «γράψε με κόκκινο ενέργεια» -> write_on_board {text:"Ενέργεια", color:"red"}. But when the colour is part of the meaning («το αίμα είναι κόκκινο») keep it in the text.
 - «βάλε τίτλο…», "write", "rename" are about the OPEN slide, even when another slide has that name; give slideNumber only when the teacher names another slide.
@@ -77,6 +78,8 @@ Rules:
   - an idea, a law, a process, a comparison to be seen («δείξ' το», «οπτικοποίησέ τους», "visualise them", "show me what that means") -> visualise, with the subject in words: what "them" is comes from the board («οι τρεις πρώτοι νόμοι της θερμοδυναμικής»)
   - anything on x and y axes -> plot; an exact diagram (forces, circuit, geometry, projectile, flowchart) -> draw_diagram; something that moves or is tried out -> open_lab, make_interactive or build_simulation
   - notes, a theory page, "explain it on the board", a methodology -> write_notes
+  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you. "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows
+  - «κρύψε τη λύση», «σκέπασε το δεξί μισό» -> cover; «δείξ' το», «αποκάλυψε» something covered -> uncover. "a box around it", «υπογράμμισέ το», «διάγραψέ το με μια γραμμή» -> highlight_element with style. "copy it", «άλλο ένα ίδιο δίπλα» -> copy_element. Dice, coins, a random number -> chance. «σβήσ' τα όλα εκτός από…» -> clear_board with keep. A ready tool by name (περιοδικός πίνακας, κομπιουτεράκι, μοιρογνωμόνιο) -> open_tool, never drawn by hand
   - a request with several parts -> several steps: "write the three laws and visualise them" = write_notes or write_on_board, then visualise
   Only when no tool can do any of it, return one none step that says so honestly and what you can do instead. Never pick a tool that does something else than was asked.
 - Write each thing once: what is already on the board is not written again unless the teacher asks for it again. A sentence dictated to be written is written as said, with nothing added. Leave "position" out unless the teacher names a place. An exercise the class will work out ends at "=" with nothing after it (no "?", no answer) and needs no label.
@@ -151,7 +154,7 @@ Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - Prefer writing the most likely textbook formula over asking back. Ask only when no well-known formula fits.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
-export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-27.1';
+export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-28.1';
 
 export const DIAGRAM_PROMPT = `You draw one diagram on a classroom whiteboard for a Λύκειο (ages 15–18) physics or math lesson. You do not draw: you describe the diagram as JSON and the board lays it out neatly.
 
@@ -175,13 +178,16 @@ Reply with JSON only: {"diagram":{...}} using exactly one of these types. Leave 
 5. Geometry: {"type":"geometry","title":"…","points":[{"name":"A","x":0,"y":0}],"segments":[{"from":"A","to":"B","label":"5","dashed":false,"marks":1}],"polygons":[{"points":["A","B","Γ"]}],"circles":[{"center":"O","through":"A"}],"angles":[{"at":"A","from":"B","to":"Γ","label":"$\\\\omega$","right":false}]}
    - Coordinates with y up, in sensible units; give real coordinates so lengths and angles look right (a 3-4-5 triangle: A(0,0) B(4,0) Γ(0,3)). marks = equal-length tick marks.
 6. Flowchart / algorithm: {"type":"flowchart","title":"…","nodes":[{"id":"s","text":"Αρχή","shape":"start|end|process|decision|io"}],"edges":[{"from":"s","to":"r","label":"ναι"}]}
+7. Information laid out: {"type":"organise","layout":"table|bar_chart|line_chart|pie_chart|number_line|timeline|concept_map|venn","title":"…","columns":["…"],"rows":[["cell","cell"]],"unit":"%"}
+   - table: columns are the heads, each row its cells ($…$ for formulas). Charts: ["label","number"], more numbers = more series, named in columns after the first. number_line: ["−2","A"] for a point, ["(−2, 3]"] or ["x > 2"] for an interval. timeline: ["when","what"]. concept_map: ["branch","leaf","leaf"], the title is the centre. venn: ["Α","2, 4, 6"], one row per set.
+   - Numbers for a chart only from the request, the lesson or well-known facts.
 
 Rules:
 - Labels may use $…$ LaTeX. Use the class's symbols (see the language rules): in a Greek class $\\\\vec{B}$ for weight, $\\\\vec{N}$, $\\\\vec{T}$ for friction, $\\\\vec{F}$, υ for speed, α for acceleration, ημ/συν, and points named Α, Β, Γ, Δ. Keep labels short.
 - The title is a few words in the class's language.
 - Draw what a textbook would: the standard forces only, physically correct directions and relative sizes.
 - If the teacher asks to change a diagram, you get the current one; return the whole changed diagram.
-- None of the six kinds fits (a law, a process, a cycle, living things, a comparison, an idea): reply {"picture":true} and nothing else; it is then drawn as a picture.
+- None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
 export const SCENE_PROMPT_VERSION = 'scene@2026-12-28.2';
@@ -281,7 +287,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-28.1';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-28.2';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole
@@ -309,6 +315,8 @@ How you act:
   - an idea, a law, a process, a comparison to be seen («δείξ' το», «οπτικοποίησέ τους», "visualise them", "show me what that means") -> visualise, with the subject in words: what "them" is comes from the board («οι τρεις πρώτοι νόμοι της θερμοδυναμικής»)
   - anything on x and y axes -> plot; an exact diagram (forces, circuit, geometry, projectile, flowchart) -> draw_diagram; something that moves or is tried out -> open_lab, make_interactive or build_simulation
   - notes, a theory page, "explain it on the board", a methodology -> write_notes
+  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you. "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows
+  - «κρύψε τη λύση», «σκέπασε το δεξί μισό» -> cover; «δείξ' το», «αποκάλυψε» something covered -> uncover. "a box around it", «υπογράμμισέ το», «διάγραψέ το με μια γραμμή» -> highlight_element with style. "copy it", «άλλο ένα ίδιο δίπλα» -> copy_element. Dice, coins, a random number -> chance. «σβήσ' τα όλα εκτός από…» -> clear_board with keep. A ready tool by name (περιοδικός πίνακας, κομπιουτεράκι, μοιρογνωμόνιο) -> open_tool, never drawn by hand
   - a request with several parts -> several steps: "write the three laws and visualise them" = write_notes or write_on_board, then visualise
   Only when no tool can do any of it, say so in a few words and offer what you can do.
 - Write each thing once: call a tool once per request, never repeat a call that is done or running, and do not write again what the board update already lists. A sentence dictated to be written is written as said, with nothing added. Leave "position" out unless the teacher names a place. An exercise the class will work out ends at "=" with nothing after it (no "?", no answer) and needs no label.

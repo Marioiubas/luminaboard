@@ -5,6 +5,7 @@ import { layoutDiagram } from '../../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../../shared/diagram/sanitize';
 import { findDiagramPreset, graphFromFormula } from '../../shared/diagram/presets';
 import { isTriangle, triangleSides, triangleSpec } from '../../shared/diagram/triangles';
+import { isOrganised, LAYOUTS, organise, plainForm, type LayoutName } from '../../shared/diagram/organise';
 import { foldedWithDigits } from './spokenNumbers';
 import type { DiagramLayout, DiagramSpec } from '../../shared/diagram/types';
 
@@ -31,6 +32,15 @@ export function layoutSpec(input: unknown, lang: 'el' | 'en'): { spec: DiagramSp
   if (!spec) return null;
   const layout = layoutDiagram(spec, { lang });
   return layout.prims.length ? { spec, layout } : null;
+}
+
+/** The AI's table, chart or timeline: its rows, laid out by the app. */
+function readOrganised(raw: Record<string, unknown>): DiagramSpec | null {
+  const d = (raw.diagram && typeof raw.diagram === 'object' ? raw.diagram : raw) as Record<string, unknown>;
+  if (!LAYOUTS.includes(d.layout as LayoutName)) return null;
+  const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' || typeof x === 'number').map(String) : []);
+  const rows = (Array.isArray(d.rows) ? d.rows : []).map((r) => (Array.isArray(r) ? texts(r) : String(r)));
+  return organise({ layout: d.layout as LayoutName, title: typeof d.title === 'string' ? d.title : undefined, columns: texts(d.columns), rows, unit: typeof d.unit === 'string' ? d.unit : undefined });
 }
 
 /**
@@ -62,7 +72,8 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   // A ready-made diagram answers a short, plain request at once. A request with details (numbers,
   // more objects) goes to the AI so they are drawn; the ready-made one is then only the fallback.
   const preset = previous ? null : findDiagramPreset(request);
-  const plain = !/\d/.test(request) && request.split(/\s+/).length <= 8;
+  // «επίκεντρη γωνία εξήντα μοιρών»: a number said in words is a detail too.
+  const plain = !/\d/.test(foldedWithDigits(request)) && request.split(/\s+/).length <= 8;
   const usePreset = () => {
     const out = preset ? layoutSpec(preset.spec(lang), lang) : null;
     return out ? done({ ...out, source: 'preset', providerUsed: null }) : null;
@@ -77,7 +88,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
     systemPrompt: DIAGRAM_PROMPT,
     userPrompt: [
       req.subject ? `Lesson subject: ${req.subject}` : '',
-      previous ? `Current diagram:\n${JSON.stringify(previous)}\nChange requested by the teacher: ${request}` : `Teacher's request: ${request}`,
+      previous ? `Current diagram:\n${JSON.stringify(isOrganised(previous) ? { type: 'organise', ...plainForm(previous) } : previous)}\nChange requested by the teacher: ${request}` : `Teacher's request: ${request}`,
     ]
       .filter(Boolean)
       .join('\n'),
@@ -98,7 +109,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
       providerUsed: null,
     });
   }
-  const out = layoutSpec(ai.raw, lang);
+  const out = layoutSpec(readOrganised(ai.raw) ?? ai.raw, lang);
   if (!out && !previous && ai.raw.picture === true) return done({ spec: null, layout: null, picture: true, source: 'ai', providerUsed: ai.providerUsed });
   if (!out) {
     const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';

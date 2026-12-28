@@ -12,13 +12,13 @@ import type { DiagramElement, DiagramPrim } from '@shared/types';
 export type RichLineDrawer = (
   ctx: CanvasRenderingContext2D,
   line: string,
-  x: number,
-  y: number,
+  /** Where it goes, once its real size is known. */
+  place: (w: number, h: number) => { x: number; y: number },
   fontSize: number,
   color: string,
   bold: boolean,
   onLoad?: () => void
-) => { w: number; h: number };
+) => void;
 
 const INK = '#1e293b';
 const PAPER = 'rgba(255, 255, 255, 0.96)';
@@ -133,10 +133,10 @@ function cleanShape(ctx: CanvasRenderingContext2D, p: DiagramPrim, s: number, in
     ctx.lineWidth = Math.max(1, (w ?? 2) * s);
     ctx.setLineDash(dash ? [8 * s, 6 * s] : []);
   };
-  const fill = (f: string | undefined) => {
+  const fill = (f: string | undefined, solid = 0.55) => {
     if (!f) return;
     ctx.save();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha *= solid;
     ctx.fillStyle = f;
     ctx.fill();
     ctx.restore();
@@ -168,7 +168,7 @@ function cleanShape(ctx: CanvasRenderingContext2D, p: DiagramPrim, s: number, in
       p.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));
       if (p.closed) {
         ctx.closePath();
-        fill(p.fill);
+        fill(p.fill, p.o);
       }
       ctx.stroke();
       if (p.arrow && p.pts.length > 1) {
@@ -180,14 +180,14 @@ function cleanShape(ctx: CanvasRenderingContext2D, p: DiagramPrim, s: number, in
       stroke(p.c, p.sw);
       ctx.beginPath();
       ctx.roundRect(p.x * s, p.y * s, p.w * s, p.h * s, (p.r ?? 0) * s);
-      fill(p.fill);
+      fill(p.fill, p.o);
       ctx.stroke();
       break;
     case 'ellipse':
       stroke(p.c, p.sw);
       ctx.beginPath();
       ctx.ellipse(p.cx * s, p.cy * s, p.rx * s, p.ry * s, 0, 0, Math.PI * 2);
-      fill(p.fill);
+      fill(p.fill, p.o);
       ctx.stroke();
       break;
     case 'arc':
@@ -205,9 +205,6 @@ function cleanShape(ctx: CanvasRenderingContext2D, p: DiagramPrim, s: number, in
   }
   ctx.restore();
 }
-
-/** Rough label width, matching the layout's estimate, used to align labels before they are measured. */
-const labelSizes = new Map<string, { w: number; h: number }>();
 
 export function drawDiagramElement(
   ctx: CanvasRenderingContext2D,
@@ -238,14 +235,11 @@ export function drawDiagramElement(
     if (p.t !== 'label') continue;
     const size = Math.max(8, p.size * s);
     const color = p.c || ink;
-    const key = `${p.text}|${Math.round(size)}|${p.bold ? 1 : 0}`;
-    const known = labelSizes.get(key);
-    ctx.font = `${p.bold ? '700' : '500'} ${size}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
-    const est = known || { w: ctx.measureText(p.text.replace(/\$|\\[a-zA-Z]+|[{}^_]/g, '')).width, h: size * 1.4 };
-    const x = p.x * s - (p.align === 'right' ? est.w : p.align === 'left' ? 0 : est.w / 2);
-    const y = p.y * s - (p.base === 'top' ? 0 : p.base === 'bottom' ? est.h : est.h / 2);
-    const drawn = drawRichLine(ctx, p.text, x, y, size, color, !!p.bold, onLoad);
-    if (!known || Math.abs(known.w - drawn.w) > 0.5) labelSizes.set(key, drawn);
+    const place = (w: number, h: number) => ({
+      x: p.x * s - (p.align === 'right' ? w : p.align === 'left' ? 0 : w / 2),
+      y: p.y * s - (p.base === 'top' ? 0 : p.base === 'bottom' ? h : h / 2),
+    });
+    drawRichLine(ctx, p.text, place, size, color, !!p.bold, onLoad);
   }
   ctx.restore();
 }

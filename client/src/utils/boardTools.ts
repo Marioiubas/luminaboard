@@ -1,0 +1,209 @@
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeElement, type VoiceAction } from '@shared/types';
+import { VOICE_COLOR_HEX } from '@shared/voiceTools';
+import { organise } from '@shared/diagram/organise';
+import type { DiagramSpec } from '@shared/diagram/types';
+import { highlightFor, translateElement, type Box } from './voiceBoardOps';
+import { findOpenArea, findOpenSpot } from './boardComposer';
+
+/** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
+
+const uid = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+
+// ---------------------------------------------------------------- covers
+
+export const COVER_FILL = '#e2e8f0';
+const COVER_EDGE = '#94a3b8';
+export const isCover = (el: BoardElement): el is ShapeElement => el.kind === 'shape' && el.cover === true;
+
+/** A cover over a box, a little larger than what it hides. */
+export function coverFor(box: Box, pad = 12): ShapeElement {
+  return {
+    id: uid('cover'),
+    kind: 'shape',
+    shapeType: 'rect',
+    x1: Math.round(Math.max(0, box.x - pad)),
+    y1: Math.round(Math.max(0, box.y - pad)),
+    x2: Math.round(Math.min(BOARD_WIDTH, box.x + box.w + pad)),
+    y2: Math.round(Math.min(BOARD_HEIGHT, box.y + box.h + pad)),
+    color: COVER_EDGE,
+    width: 2,
+    fillColor: COVER_FILL,
+    cover: true,
+    createdAt: Date.now(),
+  };
+}
+
+/** The half or the corner of the slide a place names; without one, all of it. */
+export function partOfSlide(position?: VoiceAction['position']): Box {
+  const [W, H] = [BOARD_WIDTH, BOARD_HEIGHT];
+  if (position === 'center') return { x: W / 4, y: H / 4, w: W / 2, h: H / 2 };
+  const has = (side: string) => Boolean(position?.split('-').includes(side));
+  const w = has('left') || has('right') ? W / 2 : W;
+  const h = has('top') || has('bottom') ? H / 2 : H;
+  return { x: has('right') ? W / 2 : 0, y: has('bottom') ? H / 2 : 0, w, h };
+}
+
+const boxOf = (s: ShapeElement): Box => ({ x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) });
+
+/** Covers to take away: the one named (or the ones over the item named), the next in reading order, or all. */
+export function coversToShow(elements: BoardElement[], ask: { id?: string; box?: Box; which?: 'next' | 'all' }): ShapeElement[] {
+  const covers = elements.filter(isCover).sort((a, b) => {
+    const [p, q] = [boxOf(a), boxOf(b)];
+    return Math.abs(p.y - q.y) < 40 ? p.x - q.x : p.y - q.y;
+  });
+  const named = covers.find((c) => c.id === ask.id);
+  if (named) return [named];
+  if (ask.box) {
+    const { x, y, w, h } = ask.box;
+    return covers.filter((c) => {
+      const b = boxOf(c);
+      return b.x < x + w && x < b.x + b.w && b.y < y + h && y < b.y + b.h;
+    });
+  }
+  return ask.which === 'next' ? covers.slice(0, 1) : covers;
+}
+
+// ---------------------------------------------------------------- making something stand out
+
+/** Marker, frame, ring, underline or a line through it. */
+export function standOut(box: Box, style: VoiceAction['style'], colorName: string | undefined): BoardElement {
+  if (!style || style === 'marker') return highlightFor(box, colorName, uid('vhl'));
+  const color = (colorName && VOICE_COLOR_HEX[colorName as keyof typeof VOICE_COLOR_HEX]) || '#dc2626';
+  const line = (x1: number, y1: number, x2: number, y2: number, shapeType: ShapeElement['shapeType']): ShapeElement => ({
+    id: uid('vhl'), kind: 'shape', shapeType, color, width: 4, createdAt: Date.now(),
+    x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2),
+  });
+  const { x, y, w, h } = box;
+  if (style === 'underline') return line(x, Math.min(BOARD_HEIGHT - 4, y + h + 4), x + w, Math.min(BOARD_HEIGHT - 4, y + h + 4), 'line');
+  if (style === 'strike') return h > 90 ? line(x, y + h, x + w, y, 'line') : line(x - 6, y + h / 2, x + w + 6, y + h / 2, 'line');
+  if (style === 'circle') {
+    // An ellipse that goes round the corners of the box, not through them.
+    const [dx, dy] = [Math.min(90, w * 0.12) + 14, Math.min(60, h * 0.2) + 12];
+    return line(x - dx, y - dy, x + w + dx, y + h + dy, 'ellipse');
+  }
+  return line(x - 12, y - 10, x + w + 12, y + h + 10, 'rect');
+}
+
+// ---------------------------------------------------------------- copies, and moving without covering others
+
+/** An item with the words written inside it: a shape's label goes where the shape goes. */
+export function withLabel(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement[] {
+  if (el.kind !== 'shape' || el.cover) return [el];
+  const b = bounds(el);
+  const inside = (o: BoardElement) => {
+    if (o.kind !== 'text' || o.boxColor) return false;
+    const t = bounds(o);
+    const [cx, cy] = [t.x + t.w / 2, t.y + t.h / 2];
+    return cx > b.x && cx < b.x + b.w && cy > b.y && cy < b.y + b.h && t.w <= b.w * 1.1;
+  };
+  return [el, ...elements.filter((o) => o.id !== el.id && inside(o))];
+}
+
+const around = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+};
+
+/** Copies of an item (and its label), each beside the one before or where the teacher said. */
+export function copiesOf(el: BoardElement, elements: BoardElement[], count: number, bounds: (el: BoardElement) => Box, at?: (w: number, h: number) => Point): BoardElement[] {
+  const group = withLabel(el, elements, bounds);
+  const out: BoardElement[] = [];
+  let from = around(group.map(bounds));
+  for (let i = 0; i < count; i++) {
+    const goal = at && !i ? at(from.w, from.h) : { x: from.x + from.w + 30, y: from.y };
+    const spot = findOpenArea([...elements, ...out], from.w, from.h, goal);
+    const first = around(group.map(bounds));
+    out.push(...group.map((g, k) => ({ ...translateElement(g, spot.x - first.x, spot.y - first.y), id: uid('copy'), createdAt: Date.now() + k })));
+    from = { ...from, x: spot.x, y: spot.y };
+  }
+  return out;
+}
+
+const hits = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** The nearest place to where an item was put that does not lie on something it did not lie on before. */
+export function clearOf(moved: BoardElement, before: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
+  const others = elements.filter((o) => o.id !== moved.id && o.kind !== 'stroke' && !isCover(o));
+  const [now, was] = [bounds(moved), bounds(before)];
+  if (!others.some((o) => hits(now, bounds(o)) && !hits(was, bounds(o)))) return moved;
+  // A line of writing sent to the middle: across the middle, at the height it has.
+  const level = { ...now, y: was.y };
+  if (!others.some((o) => hits(level, bounds(o)) && !hits(was, bounds(o)))) return translateElement(moved, 0, was.y - now.y);
+  const spot = findOpenSpot(others, now.w, now.h, { x: now.x, y: now.y });
+  return spot ? translateElement(moved, spot.x - now.x, spot.y - now.y) : moved;
+}
+
+// ---------------------------------------------------------------- chance
+
+const FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+/** Throws shown one by one; more become a chart of how often each came. */
+const SHOWN = 12;
+
+export interface Thrown {
+  /** What goes on the board as words… */
+  text?: string;
+  /** …or as a chart. */
+  spec?: DiagramSpec;
+  said: string;
+}
+
+/** Dice, coins, a number or a choice. `random` gives a number from 0 up to 1. */
+export function throwIt(
+  a: Pick<VoiceAction, 'chance' | 'count' | 'times' | 'from' | 'to' | 'options'>,
+  words: { dice: string; heads: string; tails: string; sum: string; frequency: string; result: string; throws: (n: number) => string },
+  random: () => number = Math.random
+): Thrown | null {
+  const pick = (n: number) => Math.min(n - 1, Math.floor(random() * n));
+  const times = Math.max(1, Math.min(10000, a.times ?? 1));
+  const chart = (title: string, labels: string[], counts: number[], n: number): Thrown | null => {
+    const spec = organise({ layout: 'bar_chart', title: `${title}: ${words.throws(n)}`, columns: [words.result, words.frequency], rows: labels.map((l, i) => [l, String(counts[i])]) });
+    return spec && { spec, said: labels.map((l, i) => `${l}: ${counts[i]}`).join(' · ') };
+  };
+  if (a.chance === 'dice') {
+    let dice = Math.max(1, a.count ?? 1);
+    let n = times;
+    // «ρίξε ένα ζάρι εκατό φορές», heard as a hundred dice.
+    if (dice > 6) [dice, n] = [1, Math.min(10000, dice * times)];
+    if (n === 1 || (dice === 1 && n <= SHOWN)) {
+      const got = Array.from({ length: dice * n }, () => pick(6) + 1);
+      const sum = got.reduce((s, v) => s + v, 0);
+      const said = got.length > 1 ? `${got.join(' + ')} = ${sum}` : String(got[0]);
+      return { text: `${got.map((v) => FACES[v - 1]).join(' ')}\n${n > 1 ? got.join(', ') : said}`, said: n > 1 ? got.join(', ') : said };
+    }
+    const counts = new Array(5 * dice + 1).fill(0) as number[];
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let d = 0; d < dice; d++) sum += pick(6);
+      counts[sum]++;
+    }
+    // More sums than a chart has room for: that many dice are thrown a few at a time.
+    if (counts.length > 14) return throwIt({ ...a, count: 2, times: n }, words, random);
+    return chart(dice > 1 ? words.sum : words.dice, counts.map((_, i) => String(i + dice)), counts, n);
+  }
+  if (a.chance === 'coin') {
+    const n = Math.min(10000, Math.max(1, a.count ?? 1) * times);
+    const got = Array.from({ length: n }, () => pick(2));
+    const heads = got.filter((v) => !v).length;
+    if (n > SHOWN) return chart(words.heads + ' / ' + words.tails, [words.heads, words.tails], [heads, n - heads], n);
+    const names = got.map((v) => (v ? words.tails : words.heads));
+    return { text: names.join(', ') + (n > 2 ? `\n${words.heads}: ${heads} · ${words.tails}: ${n - heads}` : ''), said: names.join(', ') };
+  }
+  if (a.chance === 'number') {
+    const low = Math.min(a.from ?? 1, a.to ?? 10);
+    const high = Math.max(a.from ?? 1, a.to ?? 10);
+    const size = high - low + 1;
+    const n = Math.min(SHOWN, a.count ?? 1);
+    const got: number[] = [];
+    // Different numbers when there are enough of them, as in a draw.
+    while (got.length < n) {
+      const v = low + pick(size);
+      if (size < n || !got.includes(v)) got.push(v);
+    }
+    return { text: got.join(', '), said: got.join(', ') };
+  }
+  const from = [...new Set((a.options ?? []).filter(Boolean))];
+  if (!from.length) return null;
+  const got = Array.from({ length: Math.min(from.length, a.count ?? 1) }, () => from.splice(pick(from.length), 1)[0]);
+  return { text: got.join(', '), said: got.join(', ') };
+}

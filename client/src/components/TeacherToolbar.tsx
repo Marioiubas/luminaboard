@@ -9,7 +9,9 @@ import {
 import {
   FlaskConical,
   BookOpen,
+  EyeOff,
   Sigma,
+  Table2,
   Camera,
   ChevronUp,
   Circle,
@@ -81,6 +83,8 @@ interface TeacherToolbarProps {
   /** Opens the LaTeX formula editor. */
   onOpenFormulaEditor?: () => void;
   onOpenDiagram?: () => void;
+  /** Opens the window for tables, charts, number lines, timelines… */
+  onOpenTable?: () => void;
   /** Opens the free-form sketch canvas beside the board. */
   onOpenSketch?: () => void;
   /** Opens AI theme grouping for the sticky notes on this slide. */
@@ -125,7 +129,7 @@ const AxesIcon: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const SHAPE_TOOLS: Array<{ id: ShapeType; label: string; icon: React.ReactNode }> = [
+const SHAPE_TOOLS: Array<{ id: ShapeType | 'cover'; label: string; icon: React.ReactNode }> = [
   { id: 'line', label: tr('Line'), icon: <Minus className="w-4 h-4" /> },
   { id: 'arrow', label: tr('Arrow'), icon: <MoveUpRight className="w-4 h-4" /> },
   { id: 'double_arrow', label: tr('Both ways'), icon: <MoveHorizontal className="w-4 h-4" /> },
@@ -134,6 +138,7 @@ const SHAPE_TOOLS: Array<{ id: ShapeType; label: string; icon: React.ReactNode }
   { id: 'ellipse', label: tr('Circle'), icon: <Circle className="w-4 h-4" /> },
   { id: 'triangle', label: tr('Triangle'), icon: <Triangle className="w-4 h-4" /> },
   { id: 'diamond', label: tr('Decision'), icon: <Diamond className="w-4 h-4" /> },
+  { id: 'cover', label: tr('Cover'), icon: <EyeOff className="w-4 h-4" /> },
 ];
 
 const STICKY_COLORS: Array<{ id: StickyColor; label: string }> = [
@@ -146,7 +151,7 @@ const STICKY_COLORS: Array<{ id: StickyColor; label: string }> = [
 
 const SHAPE_IDS = new Set<string>(SHAPE_TOOLS.map((s) => s.id));
 
-function isShapeTool(tool: BoardTool): tool is ShapeType {
+function isShapeTool(tool: BoardTool): tool is ShapeType | 'cover' {
   return SHAPE_IDS.has(tool);
 }
 
@@ -220,6 +225,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onOpenBookImporter,
   onOpenFormulaEditor,
   onOpenDiagram,
+  onOpenTable,
   onOpenSketch,
   onGroupStickies,
   hideHeatmap = false,
@@ -227,7 +233,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   const [openPopover, setOpenPopover] = useState<ToolbarPopover>(null);
-  const [lastShape, setLastShape] = useState<ShapeType>('rect');
+  const [lastShape, setLastShape] = useState<ShapeType | 'cover'>('rect');
   const [toolkitFilter, setToolkitFilter] = useState<ToolkitCategory | 'All'>('All');
 
   useEffect(() => {
@@ -765,6 +771,20 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                 >
                   <Shapes className="w-4 h-4 text-indigo-600" />
                   {tr('Diagram')}
+                </button>
+              )}
+              {onOpenTable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    onOpenTable();
+                  }}
+                  data-testid="open-table"
+                  className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <Table2 className="w-4 h-4 text-indigo-600" />
+                  {tr('Table or chart')}
                 </button>
               )}
               {onOpenSketch && (

@@ -76,3 +76,5 @@ To change a prompt:
 | `notes@2026-12-28.1` | Limits, integrals with ends and fractions get their own line; "the first three laws" are the 1st, 2nd and 3rd; every sentence read again. |
 | `scene@2026-12-28.2` | What passes by a body (light near a black hole) goes past it and out the other side, bending towards it; the undisturbed path is a straight dashed line. In a live replay the light stopped at the black hole. |
 | `notes@2026-12-28.2` | Each formula once; with several topics, a worked example for each. |
+| `voice-commands@2026-12-28.2`, `realtime@2026-12-28.2` | From 58 unseen requests on the live site: tables, charts, number lines, timelines, concept maps and Venn diagrams (`organise`), covering and showing again, copies of an item, frames and underlines, dice and coins, tool cards, "everything except…". A bar chart had come out as empty axes, a table as "I can't", "copy the shape" as a copied slide. |
+| `diagram@2026-12-28.1` | A seventh kind, `organise`: the same layouts from the Diagram window. |
