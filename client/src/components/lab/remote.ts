@@ -180,28 +180,35 @@ export async function setOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
   stopSweep();
   touchLab(h);
   let note: string | undefined;
+  let wanted: number | boolean | string = before;
+  const set = (value: number | boolean | string) => {
+    wanted = value;
+    c.set(value as never);
+  };
   if (c.kind === 'number') {
     const s = { value: c.value as number, min: c.min!, max: c.max!, step: c.step, unit: c.unit };
     const typed = a.value ?? (a.option?.trim() ? Number(a.option.replace(',', '.').replace('−', '-')) : undefined);
     const next = typeof typed === 'number' && Number.isFinite(typed) ? fitNumber(typed, s) : a.change ? changedNumber(s, a.change) : null;
     if (next === null) return { info: tr('What value should it take?'), detail: tr('{name} goes from {a} to {b}', { name: c.name, a: num(s.min, 3), b: num(s.max, 3) }) };
     if (typeof typed === 'number' && (typed > s.max || typed < s.min)) note = tr('It goes from {a} to {b}.', { a: num(s.min, 3), b: num(s.max, 3) });
-    c.set(next as never);
+    set(next);
   } else if (c.kind === 'switch') {
     const word = foldName(a.option ?? '');
-    c.set((a.enabled ?? (word ? !/^(?:off|no|false|οχι|κλειστο|κλειστη)$/.test(word) : a.value !== undefined ? a.value !== 0 : !c.value)) as never);
+    set(a.enabled ?? (word ? !/^(?:off|no|false|οχι|κλειστο|κλειστη)$/.test(word) : a.value !== undefined ? a.value !== 0 : !c.value));
   } else if (c.kind === 'choice') {
     const want = a.option?.trim() || (a.value !== undefined ? String(a.value) : a.param ?? '');
     const options = c.options ?? [];
     const exact = options.findIndex((o) => foldName(o) === foldName(want));
     const hit = exact >= 0 ? { at: exact } : pickName(want, options);
     if (!hit || !('at' in hit)) return { info: tr('Which one: {names}?', { names: options.join(', ') }) };
-    c.set(options[hit.at] as never);
+    set(options[hit.at]);
   } else {
     if (a.option === undefined && a.value === undefined) return { info: tr('What should I write there?') };
-    c.set((a.option ?? String(a.value)) as never);
+    set(a.option ?? String(a.value));
   }
   await pause(70);
+  // On a busy computer the screen follows later: told only once it shows the change.
+  for (let i = 0; i < 24 && wanted !== before && ref.current.value === before; i++) await pause(50);
   const now = ref.current;
   if (now.bad) return { done: tr('{what}. The experiment cannot use this text', { what: say(now) }), undo };
   // Changing one setting may have taken this control away with it (another kind of experiment).
@@ -278,6 +285,7 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
       stopSweep();
       play.reset();
       await pause(70);
+      for (let i = 0; i < 24 && h.desk.play.current?.playing; i++) await pause(50);
       h.desk.play.current?.toggle();
       return { done: tr('Running from the beginning'), undo };
     case 'record': {

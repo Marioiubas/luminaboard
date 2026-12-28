@@ -868,13 +868,30 @@ export function translateElement<T extends BoardElement>(el: T, dx: number, dy: 
   return { ...el, x: el.x + dx, y: el.y + dy } as T;
 }
 
+const RELATION = /^[=≈<>≤≥≠]$/u;
+const NUMBER = /^[(=≈-]?\d+(?:[.,]\d+)?$/u;
+const UNIT = /^(?:[kmMcμn]?(?:m|g|s|N|J|W|V|A|Pa|Hz|C|T|F|L|mol)|Ω|K|rad|atm|bar|°C|€|h|min)(?:[²³]|[/·](?:s|m|kg|mol|L|h|C|K)[²³]?)*[.,;:)]*$/u;
+
+/** The pieces a line may break between: «γ = 90°» and «2 m/s» stay whole when they are short. */
+function unbroken(words: string[], most: number): string[] {
+  const out: string[] = [];
+  let last = '';
+  for (const word of words) {
+    const goesOn = !!last && (RELATION.test(word) || RELATION.test(last) || (NUMBER.test(last) && UNIT.test(word)));
+    if (goesOn && out[out.length - 1].length + 1 + word.length <= most) out[out.length - 1] += ' ' + word;
+    else out.push(word);
+    last = word;
+  }
+  return out;
+}
+
 /** Approximate per-character width used to wrap AI text onto the board. */
 export function wrapTextToWidth(text: string, fontSize: number, maxWidth: number): string {
   const maxChars = Math.max(8, Math.floor(maxWidth / (fontSize * 0.52)));
   const out: string[] = [];
   for (const para of text.split('\n')) {
     let line = '';
-    for (const word of para.split(/\s+/).filter(Boolean)) {
+    for (const word of unbroken(para.split(/\s+/).filter(Boolean), Math.min(18, Math.floor(maxChars * 0.6)))) {
       if (!line) {
         line = word;
       } else if ((line + ' ' + word).length <= maxChars) {

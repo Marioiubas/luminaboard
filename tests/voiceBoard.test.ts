@@ -14,7 +14,7 @@ import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
 import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
-import { getElementBounds } from '../client/src/utils/canvasRenderer';
+import { getElementBounds, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { newInstrument } from '../client/src/utils/instruments';
 import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
@@ -414,4 +414,17 @@ test('the first column of the notes stops above the live lesson’s panel', () =
   const first = els.filter((e) => 'x' in e && e.x === left);
   assert.ok(first.length > 3 && first.length < els.length, 'more than one column');
   assert.ok(Math.max(...first.map(bottom)) <= 805, String(Math.max(...first.map(bottom))));
+});
+
+test('a line on the board does not break inside a short equation or between a number and its unit', () => {
+  // 20 characters a line at this size.
+  const lines = (s: string) => wrapTextToWidth(s, 10, 104).split('\n');
+  assert.deepEqual(lines('correction when γ = 90° holds'), ['correction when', 'γ = 90° holds']);
+  assert.deepEqual(lines('the speed of it is 2 m/s, then'), ['the speed of it is', '2 m/s, then']);
+  assert.deepEqual(lines("οπότε η ταχύτητα υ' = 2 m/s."), ['οπότε η ταχύτητα', "υ' = 2 m/s."]);
+  // A long one still breaks, and no line is wider than it was allowed to be.
+  const long = lines('c² = 7² + 5² - 2·7·5·cos 60° = 49 + 25 - 35 = 39 and so on');
+  assert.ok(long.length > 2 && long.every((l) => l.length <= 20), long.join(' | '));
+  assert.equal(long.join(' '), 'c² = 7² + 5² - 2·7·5·cos 60° = 49 + 25 - 35 = 39 and so on');
+  assert.deepEqual(lines('there were 25 students in the room'), ['there were 25', 'students in the room']);
 });
