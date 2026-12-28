@@ -105,6 +105,13 @@ const ENUM_ALIASES: Record<string, string[]> = {
   frame: ['box'],
   crossed: ['strike'],
   die: ['dice'],
+  // the class of the Λύκειο
+  α: ['a'],
+  'α΄': ['a'],
+  β: ['b'],
+  'β΄': ['b'],
+  γ: ['c'],
+  'γ΄': ['c'],
   grey: ['gray'],
   // sticky-note papers
   yellow: ['amber'],
@@ -309,10 +316,29 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing is draw_diagram or visualise, a graph is plot). lab = one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, maths-studio exact study of a function, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
+      'open a ready experiment from the laboratory on the board, with sliders the teacher moves. Only when they ask for an experiment, a simulation, the lab, or name one of these to open or show working (a still drawing is draw_diagram or visualise, a graph is plot). lab = for_unit when they want an experiment for the lesson and name none, else one of: projectile throws, incline slope and friction, circuit two resistors, gas ideal gas, collision, oscillation spring, waves travelling and standing, refraction, transform function graphs moved and stretched, unit-circle, conics, derivative tangent, integral area, atom shells and ions, balance chemical equations, rate, equilibrium, titration, enzyme, dna mutations, culture bacterial growth, selection natural selection, glossa running ΓΛΩΣΣΑ programs, sorting, search, stack and queue, motion straight line, orbit satellites, circuit-builder any circuit, charges electric field, magnetic, induction alternating voltage, carnot, doppler, rolling, photoelectric, custom their own formula with sliders, quadratic, maths-studio exact study of a function, linear-system, vectors, progressions, probability dice, statistics own data, organic, calorimetry, buffer, solution dilution, osmosis, genetics crosses, immunity vaccines, populations predators, logic truth table, binary number systems, tree binary search tree, ppf production possibilities, demand curve and shift, elasticity, production marginal product, costs marginal cost, market supply demand equilibrium, gdp, labour inflation and unemployment, studio of simulations. Nothing fits: none, and say so',
     example: 'άνοιξε το πείραμα με τις κρούσεις',
-    params: [{ name: 'lab', required: true, spec: { type: 'enum', values: LABS.map((l) => l.id) } }],
+    params: [
+      { name: 'lab', required: true, spec: { type: 'enum', values: ['for_unit', ...LABS.map((l) => l.id)] } },
+      { name: 'details', hint: 'everything they said about how it should be set, word for word («γωνία 30 μοίρες, μάζα 2 κιλά, χωρίς τριβή»)', spec: { type: 'string', max: 240 } },
+    ],
     missing: 'Which experiment?',
+  },
+  {
+    kind: 'open_book',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'bring a part of the official Λύκειο school book to the board: part = page (the book\'s own page), notes (notes that follow that unit), both, exercises (the page with its exercises), close. For "bring the page about collisions", "open chapter 5", «βασικές έννοιες συναρτήσεων, Α λυκείου», "notes from the book on derivatives", or when they name a unit to begin with. text = the unit in their words, with any chapter or section number. Leave grade out when they did not say the class: the app knows it or asks. which = next or previous unit of the same book. Never say what the book writes: you do not see it',
+    example: 'φέρε από το βιβλίο τις βασικές έννοιες των συναρτήσεων της Α λυκείου',
+    params: [
+      { name: 'text', hint: 'the unit', spec: { type: 'string', max: 200 } },
+      { name: 'grade', hint: 'class of the Λύκειο: a = Α΄ (first), b = Β΄ (second), c = Γ΄ (third)', spec: { type: 'enum', values: ['a', 'b', 'c'] } },
+      { name: 'subject', hint: 'only when they said it', spec: { type: 'string', max: 60 } },
+      { name: 'part', hint: 'default both', spec: { type: 'enum', values: ['page', 'notes', 'both', 'exercises', 'close'] } },
+      { name: 'which', spec: { type: 'enum', values: ['next', 'previous'] } },
+      { name: 'length', hint: 'of the notes: short or full', spec: { type: 'enum', values: ['short', 'full'] } },
+    ],
   },
   {
     kind: 'study_function',

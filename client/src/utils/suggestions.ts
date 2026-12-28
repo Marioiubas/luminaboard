@@ -1,4 +1,6 @@
 import type { BoardElement } from '@shared/types';
+import { labsForLesson } from '@shared/books/labs';
+import type { LessonChapter } from '@shared/books/types';
 import { isOrganised } from '@shared/diagram/organise';
 import { t } from '../i18n';
 
@@ -6,7 +8,7 @@ import { t } from '../i18n';
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const BY_SUBJECT: Array<[RegExp, () => string[]]> = [
-  [/μαθη|αλγεβρ|γεωμετρ|αναλυσ|στατιστ|math|algebra|geometry|calculus|statist/, () => [t('Lumina, draw an x and y axis'), t('Lumina, draw a circle with radius 3'), t('Lumina, write the quadratic formula')]],
+  [/μαθη|αλγεβρ|γεωμετρ|αναλυσ|στατιστ|math|algebra|geometry|calculus|statist/, () => [t('Lumina, bring the basics of functions from the book'), t('Lumina, draw an x and y axis'), t('Lumina, draw a circle with radius 3'), t('Lumina, write the quadratic formula')]],
   [/φυσικ|physic|mechanic|kinemat/, () => [t('Lumina, draw the forces on a box on an incline'), t('Lumina, open the collisions experiment'), t('Lumina, write the formula for kinetic energy')]],
   [/χημ|chem/, () => [t('Lumina, open the periodic table'), t('Lumina, draw the water molecule'), t('Lumina, balance hydrogen plus oxygen gives water')]],
   [/βιολ|biolog|cell/, () => [t('Lumina, compare mitosis and meiosis in a table'), t('Lumina, concept map about photosynthesis'), t('Lumina, show us how DNA is copied in pictures')]],
@@ -17,7 +19,9 @@ const BY_SUBJECT: Array<[RegExp, () => string[]]> = [
 ];
 
 /** What fits the slide as it is now: how to begin on an empty one, what to do next with the last item. */
-export function suggestionsFor(elements: BoardElement[], subject: string): string[] {
+export function suggestionsFor(elements: BoardElement[], subject: string, lesson?: LessonChapter | null): string[] {
+  // In a unit of the school book: its page, its experiment, notes that follow it.
+  if (lesson && !elements.length) return [t('Lumina, bring the page of the book'), ...(labsForLesson(lesson).length ? [t('Lumina, bring an experiment for this unit')] : []), t('Lumina, notes from the book')];
   if (!elements.length) {
     const s = fold(subject || '');
     return (BY_SUBJECT.find(([re]) => re.test(s))?.[1] ?? (() => [t('Lumina, new slide called Cells'), t('Lumina, bar chart: A 12, B 18, C 7'), t('Lumina, start a five minute timer')]))();

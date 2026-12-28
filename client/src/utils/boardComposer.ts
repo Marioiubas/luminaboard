@@ -263,10 +263,11 @@ export function composeResponseOnBoard(
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
  * sizes. Null when the slide has no room for them at a size that reads well.
+ * `column`: one column of this width, beside a page of the book.
  */
-export function composeNotes(notes: { title: string; blocks: CopilotResponse['blocks'] }, existing: BoardElement[], color: string): BoardElement[] | null {
+export function composeNotes(notes: { title: string; blocks: CopilotResponse['blocks'] }, existing: BoardElement[], color: string, column?: number): BoardElement[] | null {
   const ink = color === '#ffffff' ? '#0f172a' : color;
-  const sizes: Array<[number, number, number]> = existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
+  const sizes: Array<[number, number, number]> = column ? [24, 22, 20, 18, 16, 15].map((size) => [size, column, 1]) : existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
   for (const [size, colW, most] of sizes) {
     const items: LaidOutItem[] = notes.blocks.map((block) => {
       if (block.type === 'math') {
@@ -295,7 +296,7 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
     if (columns.length > most) continue;
     const totalH = title.height + gap + Math.max(...columns.map((c) => c.reduce((sum, it) => sum + it.height + gap, 0)));
     const totalW = columns.length * colW + (columns.length - 1) * 36;
-    const spot = findOpenSpot(existing, totalW, Math.min(totalH, BOARD_HEIGHT - MARGIN * 2), { x: (BOARD_WIDTH - totalW) / 2, y: MARGIN });
+    const spot = findOpenSpot(existing, totalW, Math.min(totalH, BOARD_HEIGHT - MARGIN * 2), { x: column ? MARGIN : (BOARD_WIDTH - totalW) / 2, y: MARGIN });
     if (!spot) continue;
     const out = [title.build(spot.x, spot.y)];
     columns.forEach((col, c) => {

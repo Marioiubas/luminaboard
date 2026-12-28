@@ -187,6 +187,34 @@ and the class sees it as if the teacher had moved the slider.
   book, and says what is examined only from the official decision (see `curriculum.md`).
 - Run the script again each September; a changed chapter address only affects links.
 
+### A unit on the board
+
+«Λούμινα, φέρε από το βιβλίο τις βασικές έννοιες των συναρτήσεων της Α λυκείου» puts the page of the book on the
+board and writes notes beside it. Tool `open_book`; the common ways to say it need no AI (`server/ai/bookRule.ts`).
+
+- **Finding the unit** (`shared/books/find.ts`): only among the units of our own catalogue, by its words, a class
+  («της Γ», "first year of high school"), a lesson or a number («παράγραφος 2.3»). What was not said comes from the
+  lesson that is set. Taught in several classes, it asks: a card with the places, answered by a tap or by «της Β».
+- **The page** (`client/src/components/books/BookPage.tsx`): a card of kind `book:<key>`. The key is a place in the
+  catalogue, never an address, so nobody can make the board open another site. The frame is closed
+  (`sandbox` without `allow-same-origin`) and the server's policy lets only ebooks.edu.gr in it. Students see it too.
+- **The notes** (`server/ai/bookUnit.ts`, `boardWriter.ts`): Lumina's own words on the headings of the unit, at the
+  level of the class. The text of the book is not read or copied (see `content-rights.md`). The page comes at once;
+  the notes follow, also when the teacher has moved to another slide.
+- Next and previous unit, its exercises, notes and a quick check: buttons on the card, or by voice.
+- The unit becomes the lesson of the class (the chip at the top), which has the same two buttons.
+
+**Experiments of the unit** (`shared/books/labs.ts`): when a page or its notes come up, a card offers the first
+experiment that belongs to it and is not on the board. «Ναι» or a tap brings it, on a slide of its own when the page is
+on this one. «Φέρε ένα πείραμα για αυτή την ενότητα» asks for it. In the live voice the tool's answer tells Lumina
+about it, so that she can offer it aloud.
+
+**An experiment with its details**: «φέρε το κεκλιμένο επίπεδο με γωνία 30 μοίρες και μάζα 2 κιλά» opens it and sets
+it. The details wait until the experiment has told its settings, then go through the same rules as when it is run by
+voice (or the AI, when no rule fits). What the experiment cannot do is said, not guessed.
+
+Checks: `tests/bookBoard.test.ts` and `node e2e/run.cjs book-board` (the books' site is played by the check).
+
 ## The board's small tools
 
 The calculators, unit converter, molar mass, Punnett square, periodic table, timeline and argument builder are in `client/src/components/toolkits/`. They take what a Greek class types: `2,5`, `ημ(30)`, `Η2Ο` or `Αα` in Greek letters, `480 π.Χ.`; numbers are shown with `decimal()` from `client/src/i18n`. The periodic table has all 118 elements; places, families and electrons are worked out in `client/src/utils/periodicTable.ts`. `e2e/toolkits.cjs` uses the tools in Greek (all but the JavaScript runner) and fails when an English word is left on one.

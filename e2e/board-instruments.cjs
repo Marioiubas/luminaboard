@@ -219,6 +219,16 @@ run(async () => {
   await ask('σχεδίασε έναν κύκλο με ακτίνα 3', 'visualise', { text: 'κύκλος με ακτίνα 3' });
   const round = await until(async () => (await items()).find((el) => el.kind === 'shape'));
   check('a circle of radius 3 is three squares wide each way', Boolean(round) && near(box4(round)[2], 240, 2) && near(box4(round)[3], 240, 2), JSON.stringify(round));
+  // Two more at once, while the compass is still in sight: each beside the others.
+  await ask('σχεδίασε έναν κύκλο με ακτίνα 2', 'instrument', { tool: 'compass', units: 2, draw: true });
+  await ask('κάνε μια γωνία 60 μοιρών', 'instrument', { tool: 'protractor', degrees: 60, draw: true });
+  await sleep(500);
+  const three = (await items()).filter((el) => el.kind === 'shape').map(box4).filter((q) => q[2] > 20 || q[3] > 20);
+  const [big, small, ...sides] = three;
+  const angle = [Math.min(...sides.map((q) => q[0])), Math.min(...sides.map((q) => q[1])), Math.max(...sides.map((q) => q[0] + q[2])), Math.max(...sides.map((q) => q[1] + q[3]))];
+  const apart = (p, q) => p[0] >= q[2] || q[0] >= p[2] || p[1] >= q[3] || q[1] >= p[3];
+  const ends = ([x, y, w, h]) => [x, y, x + w, y + h];
+  check('two circles and an angle stand beside each other', sides.length === 2 && near(small[2], 160, 2) && apart(ends(big), ends(small)) && apart(ends(big), angle) && apart(ends(small), angle), JSON.stringify(three));
   await ask('βάλε στον άξονα των αριθμών το μείον δύο και το τρία', 'draw_diagram', { text: 'βάλε στον άξονα των αριθμών το μείον δύο και το τρία' });
   check('the compass has gone away by itself', Boolean(await until(async () => !(await page.getByTestId('instrument-compass').count()), 6000)));
   const onLine = await until(async () => (await items()).find((el) => el.kind === 'diagram'));

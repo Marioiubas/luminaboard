@@ -162,6 +162,25 @@ async function run(lang) {
   let st = await probeState(code);
   check(P('…and both are on the board'), pageOf(st).elements.some((e) => e.text === (EL ? 'Ορμή' : 'Momentum')) && pageOf(st).elements.some((e) => e.boxColor));
 
+  // 1b. Three lines for one side of the slide: one column, in the order they were said.
+  await wait(800);
+  const stages = EL
+    ? ['Εξάτμιση: το νερό θερμαίνεται από τον ήλιο και μετατρέπεται σε υδρατμούς.', 'Συμπύκνωση: οι υδρατμοί ψύχονται και σχηματίζουν σύννεφα.', 'Βροχόπτωση: το νερό πέφτει ξανά στη γη ως βροχή ή χιόνι.', 'Και ξανά από την αρχή.']
+    : ['Evaporation: the sun warms the water and it turns into vapour in the air.', 'Condensation: the vapour cools and forms clouds.', 'Precipitation: the water falls back to the earth as rain or snow.', 'And round again.'];
+  const s1b = EL ? 'γράψε δεξιά τα τρία στάδια' : 'write the three stages on the right';
+  plan(s1b, stages.slice(0, 3).map((text) => ({ kind: 'write_on_board', text, position: 'right' })));
+  await say(s1b);
+  await untilToast(EL ? /Έγινε: 3 βήματα/ : /Done: 3 steps/, 8000);
+  // One more, in a sentence of its own: under them.
+  const s1c = EL ? 'γράψε δεξιά και το τέλος' : 'write the end on the right too';
+  plan(s1c, [{ kind: 'write_on_board', text: stages[3], position: 'right' }]);
+  await say(s1c);
+  const starts = stages.map((x) => x.split(' ')[0] + ' ' + x.split(' ')[1]);
+  const wrote = (s) => starts.map((w) => pageOf(s).elements.find((e) => e.kind === 'text' && e.text.startsWith(w)));
+  const col = wrote(await until((s) => wrote(s).every(Boolean), 6000));
+  const place = col.map((e) => (e ? [e.x, e.y] : null));
+  check(P('Lines for one side stand in one column, in order'), col.every(Boolean) && col.every((e) => e.x === col[0].x && e.x > 600) && col.every((e, i) => !i || (e.y > col[i - 1].y + 40 && e.y < col[i - 1].y + 160)), JSON.stringify(place));
+
   // 2. The server refuses step 1: the screen does not call it done, and step 2 does not run on it.
   await wait(800);
   const n0 = pageOf(st).elements.length;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AIArtifact,
@@ -19,7 +19,11 @@ import { getToolkit } from './toolkits/toolkitRegistry';
 import { CopyPlus, FastForward, GripHorizontal, ImageIcon, Layers, Maximize2, Minimize2, PinOff, SlidersHorizontal } from 'lucide-react';
 import { MOST_COPIES, lookOf } from '@shared/lab/look';
 import { labOf, startTogether } from './lab/remote';
+import { bookKeyOf } from '@shared/books/widget';
+import type { BookAsk } from './books/BookPage';
 import { t } from '../i18n';
+
+const BookPage = lazy(() => import('./books/BookPage'));
 
 interface PinnedWidgetCardProps {
   widget: PinnedWidget;
@@ -46,6 +50,8 @@ interface PinnedWidgetCardProps {
   /** Cards of the same experiment on this slide, this one too, and how to add one more beside it. */
   copies?: string[];
   onCopyLab?: () => void;
+  /** The teacher turns a page of the school book, or asks for something that goes with it. */
+  onBook?: (ask: BookAsk) => void;
 }
 
 /** Opens a pinned experiment in full view from anywhere on the screen; the card keeps its settings. */
@@ -77,6 +83,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   onWriteFromLab,
   copies = [],
   onCopyLab,
+  onBook,
 }) => {
   const dragRef = useRef<{
     kind: 'move' | 'resize';
@@ -166,7 +173,8 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       klass={{ send: role === 'student' ? onAnswerExercise : undefined, tally: exerciseTally, students: onlineStudentCount, write: role === 'teacher' ? onWriteFromLab : undefined }}
     />
   );
-  const titleText = look.title || toolkit?.title || artifact?.title || t('Pinned Widget');
+  const book = bookKeyOf(widget.widgetKind);
+  const titleText = (book && t('School book')) || look.title || toolkit?.title || artifact?.title || t('Pinned Widget');
   const headButton = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors';
   const bareLabel = look.bare ? t('Show the sliders') : t('Only the picture');
   /** Only the picture, or everything: in the header, because the tool bar goes away with the sliders. */
@@ -280,9 +288,14 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       {/* Body */}
       <div
         className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-white ${
-          isSubjectWidget ? '' : 'p-3'
+          isSubjectWidget || book ? '' : 'p-3'
         } ${look.bare ? '[container-type:size]' : ''}`}
       >
+        {book && (
+          <Suspense fallback={null}>
+            <BookPage bookKey={book} teacher={role === 'teacher'} onAsk={onBook} />
+          </Suspense>
+        )}
         {ToolkitComponent && !isLab && <ToolkitComponent />}
         {!big && labScreen}
         {big &&

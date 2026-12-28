@@ -80,3 +80,5 @@ To change a prompt:
 | `diagram@2026-12-28.1` | A seventh kind, `organise`: the same layouts from the Diagram window. |
 | `voice-commands@2026-12-28.3`, `realtime@2026-12-28.3` | Ruler, protractor and compass (`instrument`), lining up several items (`arrange`), `redo`. |
 | `diagram@2026-12-28.2` | Sets by name with all their items. The voice prompts (`.3`) also send every pie, bar or line chart to `organise`. |
+| `voice-commands@2026-12-28.4` | When to use the new `open_book` tool (a unit of the school book: its official page, notes that follow it), an experiment for the unit being taught (`open_lab` with `for_unit`), and an experiment described with its settings (`details`). |
+| `realtime@2026-12-28.4` | The same, and what to do when several classes teach the topic (ask, then call again) or when an experiment goes with the unit (offer it once). |

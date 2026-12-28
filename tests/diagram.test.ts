@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { compileExpression } from '../shared/diagram/expr';
 import { layoutDiagram, primBounds } from '../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
-import { DIAGRAM_PRESETS, findDiagramPreset, graphFromFormula } from '../shared/diagram/presets';
+import { DIAGRAM_PRESETS, findDiagramPreset, graphFromFormula, presetCovers } from '../shared/diagram/presets';
 import { matchVoiceRule } from '../server/ai/voiceCommandEngine';
 
 test('expression evaluator: school notation, no eval', () => {
@@ -160,4 +160,15 @@ test('a triangle with given sides is drawn to scale without AI', async () => {
 test('a triangle request that says more is not answered with a plain one', async () => {
   const { triangleSides } = await import('../shared/diagram/triangles');
   for (const t of ['τριγωνο με γωνιεσ 30 60 90', 'τριγωνο με πλευρεσ 3 4 5 και τον εγγεγραμμενο κυκλο', 'ισοπλευρο τριγωνο με πλευρα 5', 'τετραγωνο με πλευρα 4', 'triangle with sides 3 and 4 and angle 60']) assert.equal(triangleSides(t), null, t);
+});
+
+test('a ready-made drawing answers only when it shows everything asked for', () => {
+  const ready = (request: string) => { const p = findDiagramPreset(request); return p && presetCovers(p, request) ? p.id : null; };
+  for (const [request, id] of [
+    ['έναν κύκλο με κέντρο Ο και μια εφαπτομένη', 'tangent'], ['a circle with a tangent', 'tangent'], ['επίκεντρη γωνία', 'central-angle'],
+    ['έναν κύκλο', 'circle'], ['σώμα σε κεκλιμένο επίπεδο με τριβή', 'incline'], ['ένα κύκλωμα με μπαταρία και δύο αντιστάσεις παράλληλα', 'parallel'],
+    ['Γραφική παράσταση θέσης-χρόνου για ομαλά επιταχυνόμενη κίνηση', 'x-t'], ['the forces on a box on an incline', 'incline'],
+  ]) assert.equal(ready(request), id, request);
+  for (const request of ['έναν κύκλο με μια χορδή', 'δύο κύκλους που τέμνονται', 'κύκλο εγγεγραμμένο σε τετράγωνο', 'σώμα σε κεκλιμένο επίπεδο με τροχαλία', 'ορθογώνιο τρίγωνο με τη διάμεσο', 'κύκλωμα σε σειρά με λάμπα', 'σώμα κρεμασμένο από ελατήριο', 'διάγραμμα ροής για μέσο όρο', 'a circle with two chords'])
+    assert.equal(ready(request), null, request);
 });

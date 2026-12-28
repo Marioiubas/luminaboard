@@ -13,7 +13,8 @@ import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
 import { findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
-import { graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow } from '../client/src/utils/voiceBoard';
+import { newInstrument } from '../client/src/utils/instruments';
+import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
 import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -338,4 +339,30 @@ test('a picture of one panel says its title once', () => {
   const titles = (title: string | undefined, panels: string[]) => layoutDiagram(sanitizeDiagramSpec({ type: 'scene', title, panels: panels.map((t) => ({ title: t, parts: [{ kind: 'sun', x: 50, y: 50 }] })) })!).prims.flatMap((p) => ('text' in p && p.text ? [String(p.text)] : []));
   assert.deepEqual(titles('Ο Ήλιος', ['Ο Ήλιος']), ['Ο Ήλιος']);
   assert.deepEqual(titles('Μέρα', ['Πρωί', 'Βράδυ']), ['Μέρα', 'Πρωί', 'Βράδυ']);
+});
+
+test('what is drawn with an instrument goes beside what is there, and moves in one piece', () => {
+  const ink = { color: '#000000', width: 3 };
+  const middle = { x: 800, y: 450 };
+  const circle = drawnApart(newInstrument('compass', middle, { size: 3 }), ink, []);
+  assert.deepEqual([circle.it.x, circle.it.y], [800, 450]);
+  const box = (els: BoardElement[]) => { const b = els.map(elementBox); return { x1: Math.min(...b.map((q) => q.x)), y1: Math.min(...b.map((q) => q.y)), x2: Math.max(...b.map((q) => q.x + q.w)), y2: Math.max(...b.map((q) => q.y + q.h)) }; };
+  const taken = [...circle.made];
+  for (const [kind, ask] of [['protractor', { angle: 60 }], ['compass', { size: 2 }], ['ruler', { size: 5 }]] as const) {
+    const next = drawnApart(newInstrument(kind, middle, ask), ink, taken);
+    const [a, b] = [box(next.made), box(taken)];
+    assert.ok(next.made.every((el) => { const q = box([el]); return taken.every((t) => { const o = box([t]); return q.x1 >= o.x2 || o.x1 >= q.x2 || q.y1 >= o.y2 || o.y1 >= q.y2; }); }), `${kind} ${JSON.stringify([a, b])}`);
+    assert.ok(a.x1 >= 0 && a.y1 >= 0 && a.x2 <= 1600 && a.y2 <= 900, kind);
+    taken.push(...next.made);
+  }
+});
+
+test('lines for one part of the slide are measured as one column', () => {
+  const line = (text: string, position?: VoiceAction['position']): VoiceAction => ({ kind: 'write_on_board', text, position });
+  const [long, short] = ['Εξάτμιση: το νερό θερμαίνεται από τον ήλιο και μετατρέπεται σε υδρατμούς', 'Βροχή'];
+  const both = columnSize([line(long, 'right'), line('αλλού', 'left'), line(short, 'right')], 'right')!;
+  assert.equal(both.w, writtenSize(long, undefined).w);
+  assert.equal(both.h, writtenSize(long, undefined).h + writtenSize(short, undefined).h + 22);
+  assert.equal(columnSize([line(long, 'right')], 'right'), null);
+  assert.deepEqual(writtenSize(long, undefined).lines.length, 2);
 });

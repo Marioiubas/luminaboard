@@ -37,6 +37,8 @@ Not found there: any open licence, any commercial-use clause, any linking rule.
 
 **Reading:** link to the book or page. Do not host PDFs, copy exercises or bulk-ingest text for a commercial product without written permission.
 
+**What the board does (28 December 2026):** the card "School book" opens the official page in a frame, from its own ebooks.edu.gr address, with a link to it. The app stores only the address, keeps no copy, changes nothing in the page and reads nothing from it. The notes Lumina writes beside it follow the headings of the table of contents and are told to use her own words. Whether a paid product may show the page in a frame is not stated in the terms: ask together with the permission above.
+
 ## 3. Τράπεζα Θεμάτων
 
 **Says:** use of ΙΕΠ rights "εφόσον εξυπηρετούν αποκλειστικά εμπορικούς σκοπούς, δεν επιτρέπεται, παρά μόνο με την άδεια του φορέα μας."

@@ -131,3 +131,12 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
   }
   return null;
 }
+
+/** Several settings in one breath, each clear by itself: «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή». Null when any of them is not. */
+export function labSteps(said: string, lab: LabVoice): VoiceAction[] | null {
+  const parts = said.split(/\s*[,;·]\s+(?:και\s+|and\s+)?|\s+(?:και|and)\s+(?:με\s+|with\s+)?/i).map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.length > 8) return null;
+  const steps = parts.map((p) => labRule(p, lab));
+  if (steps.some((s) => s?.kind !== 'set_parameter')) return null;
+  return steps as VoiceAction[];
+}

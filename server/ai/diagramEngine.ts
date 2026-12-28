@@ -3,7 +3,7 @@ import { DIAGRAM_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
 import { layoutDiagram } from '../../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../../shared/diagram/sanitize';
-import { findDiagramPreset, graphFromFormula } from '../../shared/diagram/presets';
+import { findDiagramPreset, graphFromFormula, presetCovers } from '../../shared/diagram/presets';
 import { isTriangle, triangleSides, triangleSpec } from '../../shared/diagram/triangles';
 import { isOrganised, LAYOUTS, organise, plainForm, type LayoutName } from '../../shared/diagram/organise';
 import { foldedWithDigits } from './spokenNumbers';
@@ -70,10 +70,10 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
     }
   }
   // A ready-made diagram answers a short, plain request at once. A request with details (numbers,
-  // more objects) goes to the AI so they are drawn; the ready-made one is then only the fallback.
+  // anything the ready-made one doesn't show) goes to the AI so they are drawn; the ready-made one is then only the fallback.
   const preset = previous ? null : findDiagramPreset(request);
   // «επίκεντρη γωνία εξήντα μοιρών»: a number said in words is a detail too.
-  const plain = !/\d/.test(foldedWithDigits(request)) && request.split(/\s+/).length <= 8;
+  const plain = Boolean(preset) && presetCovers(preset!, request) && !/\d/.test(foldedWithDigits(request).replace(/\b2 (?=αντιστ|resist)/, ''));
   const usePreset = () => {
     const out = preset ? layoutSpec(preset.spec(lang), lang) : null;
     return out ? done({ ...out, source: 'preset', providerUsed: null }) : null;

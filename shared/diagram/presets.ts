@@ -14,6 +14,8 @@ export interface DiagramPreset {
   keys: string[][];
   /** Stems that mean the request is about something else (another graph, a circuit): no match. */
   exclude?: string[];
+  /** Stems of other things this drawing shows: naming them asks for nothing more. */
+  also?: string[];
   spec: (lang: 'el' | 'en') => DiagramSpec;
 }
 
@@ -25,6 +27,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'incline',
     name: { en: 'Block on an incline', el: 'Σώμα σε κεκλιμένο επίπεδο' },
     keys: [['κεκλιμεν'], ['incline'], ['πλαγι', 'επιπεδ'], ['ramp']],
+    also: ['δυναμ', 'κιβωτι', 'κουτι', 'τριβ', 'βαροσ', 'αξον', 'force', 'box', 'friction', 'weight', 'body', 'plane'],
     spec: (lang) => ({
       type: 'forces',
       title: lang === 'el' ? 'Σώμα σε κεκλιμένο επίπεδο' : 'Block on an incline',
@@ -44,6 +47,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'floor',
     name: { en: 'Pushed block with friction', el: 'Σώμα σε δάπεδο με τριβή' },
     keys: [['δαπεδ'], ['οριζοντι', 'επιπεδ'], ['floor'], ['τριβ', 'σωμα'], ['friction', 'block']],
+    also: ['δυναμ', 'κιβωτι', 'κουτι', 'βαροσ', 'force', 'box', 'weight', 'body', 'block', 'friction'],
     spec: (lang) => ({
       type: 'forces',
       title: lang === 'el' ? 'Σώμα σε οριζόντιο δάπεδο' : 'Block on a rough floor',
@@ -62,6 +66,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'hanging',
     name: { en: 'Body hanging from a rope', el: 'Σώμα κρεμασμένο από νήμα' },
     keys: [['κρεμ'], ['hanging'], ['hangs']],
+    also: ['δυναμ', 'σχοιν', 'σκοιν', 'βαροσ', 'τασ', 'force', 'string', 'weight', 'block', 'box'],
     spec: (lang) => ({
       type: 'forces',
       title: lang === 'el' ? 'Σώμα κρεμασμένο από νήμα' : 'Body hanging from a rope',
@@ -78,12 +83,14 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'horizontal-launch',
     name: { en: 'Horizontal launch', el: 'Οριζόντια βολή' },
     keys: [['οριζοντι', 'βολ'], ['horizontal', 'launch'], ['horizontal', 'projectile']],
+    also: ['τροχι', 'motion', 'path', 'trajector'],
     spec: (lang) => ({ type: 'projectile', title: lang === 'el' ? 'Οριζόντια βολή' : 'Horizontal launch', launch: 'horizontal', showVelocity: true, showComponents: true }),
   },
   {
     id: 'oblique-launch',
     name: { en: 'Projectile at an angle', el: 'Πλάγια βολή' },
     keys: [['πλαγι', 'βολ'], ['projectile'], ['angle', 'launch']],
+    also: ['τροχι', 'motion', 'path', 'trajector'],
     spec: (lang) => ({ type: 'projectile', title: lang === 'el' ? 'Πλάγια βολή' : 'Projectile at an angle', launch: 'angled', angle: 45, showVelocity: true, showComponents: true }),
   },
   {
@@ -97,6 +104,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
       ['position', 'time', 'accelerat'],
       ['displacement', 'time', 'accelerat'],
     ],
+    also: ['κινησ', 'motion'],
     exclude: ['ομαλη', 'σταθερη', 'uniform', 'constant', 'επιβραδυνομεν', 'decelerat'],
     spec: (lang) => ({
       type: 'graph',
@@ -109,6 +117,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   {
     id: 'v-t',
     name: { en: 'Velocity–time graph (uniform acceleration)', el: 'Διάγραμμα υ–t (ευθύγραμμη ομαλά επιταχυνόμενη)' },
+    also: ['κινησ', 'motion', 'accelerated'],
     keys: [['υ', 't'], ['v', 't'], ['ταχυτητ', 'χρον'], ['velocity', 'time'], ['επιταχυνομεν'], ['accelerated', 'motion']],
     // A request for another graph of the same motion (x–t, α–t) must not get this one.
     exclude: ['x', 's', 'α', 'θεσ', 'μετατοπισ', 'διαστημ', 'επιταχυνσ', 'position', 'displacement', 'distance', 'acceleration', 'επιβραδυνομεν', 'decelerat'],
@@ -125,6 +134,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'parabola',
     name: { en: 'Parabola y = x² − 4', el: 'Παραβολή y = x² − 4' },
     keys: [['παραβολ'], ['parabola'], ['τετραγωνικ']],
+    also: ['συναρτησ', 'function'],
     spec: () => ({
       type: 'graph',
       title: '$y = x^2 - 4$',
@@ -142,6 +152,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'sine',
     name: { en: 'Sine wave', el: 'Γραφική παράσταση ημιτόνου' },
     keys: [['ημιτον'], ['sine'], ['ημ', 'x']],
+    also: ['συναρτησ', 'κυμα', 'καμπυλ', 'function', 'curve'],
     spec: (lang) => ({
       type: 'graph',
       title: lang === 'el' ? '$y = ημx$' : '$y = \\sin x$',
@@ -155,6 +166,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'series',
     name: { en: 'Series circuit', el: 'Κύκλωμα με αντιστάτες σε σειρά' },
     keys: [['σειρα', 'κυκλωμ'], ['σειρα', 'αντιστατ'], ['series', 'circuit'], ['series', 'resistor']],
+    also: ['αντιστασ', 'δυο', 'μπαταρι', 'πηγη', 'συνδεδεμεν', 'two', 'battery'],
     spec: (lang) => ({
       type: 'circuit',
       title: lang === 'el' ? 'Αντιστάτες σε σειρά' : 'Resistors in series',
@@ -166,6 +178,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'parallel',
     name: { en: 'Parallel circuit', el: 'Κύκλωμα με αντιστάτες παράλληλα' },
     keys: [['παραλληλ', 'κυκλωμ'], ['παραλληλ', 'αντιστατ'], ['parallel', 'circuit'], ['parallel', 'resistor']],
+    also: ['αντιστασ', 'δυο', 'μπαταρι', 'πηγη', 'συνδεδεμεν', 'two', 'battery'],
     spec: (lang) => ({
       type: 'circuit',
       title: lang === 'el' ? 'Αντιστάτες παράλληλα' : 'Resistors in parallel',
@@ -178,6 +191,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     id: 'right-triangle',
     name: { en: 'Right triangle', el: 'Ορθογώνιο τρίγωνο' },
     keys: [['ορθογωνι', 'τριγων'], ['right', 'triangle'], ['πυθαγορ'], ['pythagor']],
+    also: ['θεωρημ', 'πλευρ', 'υποτεινουσ', 'καθετ', 'theorem', 'side', 'hypotenuse', 'angled'],
     spec: (lang) => ({
       type: 'geometry',
       title: lang === 'el' ? 'Ορθογώνιο τρίγωνο' : 'Right triangle',
@@ -199,10 +213,29 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     }),
   },
   {
-    id: 'circle',
+    id: 'tangent',
+    name: { en: 'Circle with a tangent', el: 'Κύκλος με εφαπτομένη' },
+    keys: [['κυκλ', 'εφαπτομεν'], ['circle', 'tangent']],
+    also: ['κεντρ', 'σημει', 'ακτιν', 'centre', 'center', 'point', 'radius'],
+    spec: (lang) => ({
+      type: 'geometry',
+      title: lang === 'el' ? 'Εφαπτομένη κύκλου' : 'Tangent to a circle',
+      points: [
+        { name: 'O', x: 0, y: 0 },
+        { name: 'A', x: 3, y: 0 },
+        { name: 'P', x: 3, y: 3.6, hidden: true },
+        { name: 'Q', x: 3, y: -3.6, hidden: true },
+      ],
+      circles: [{ center: 'O', through: 'A' }],
+      segments: [{ from: 'O', to: 'A', label: 'ρ' }, { from: 'P', to: 'Q' }],
+      angles: [{ at: 'A', from: 'O', to: 'P', right: true }],
+    }),
+  },
+  {
+    id: 'central-angle',
     name: { en: 'Circle with a central angle', el: 'Κύκλος με επίκεντρη γωνία' },
-    keys: [['κυκλ'], ['circle'], ['επικεντρ']],
-    exclude: ['κυκλωμ', 'κυκλοφορ', 'κυκλικ', 'circuit'],
+    keys: [['επικεντρ'], ['central', 'angle']],
+    also: ['κεντρ', 'ακτιν', 'τοξ', 'centre', 'center', 'radius', 'arc'],
     spec: (lang) => ({
       type: 'geometry',
       title: lang === 'el' ? 'Επίκεντρη γωνία' : 'Central angle',
@@ -217,9 +250,27 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
     }),
   },
   {
+    id: 'circle',
+    name: { en: 'Circle with its radius', el: 'Κύκλος με την ακτίνα του' },
+    keys: [['κυκλ'], ['circle']],
+    also: ['κεντρ', 'centre', 'center'],
+    exclude: ['κυκλωμ', 'κυκλοφορ', 'κυκλικ', 'circuit'],
+    spec: (lang) => ({
+      type: 'geometry',
+      title: lang === 'el' ? 'Κύκλος' : 'Circle',
+      points: [
+        { name: 'O', x: 0, y: 0 },
+        { name: 'A', x: 3, y: 0 },
+      ],
+      circles: [{ center: 'O', through: 'A' }],
+      segments: [{ from: 'O', to: 'A', label: 'ρ' }],
+    }),
+  },
+  {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },
     keys: [['διαγραμμα', 'ροησ'], ['flowchart'], ['αλγοριθμ'], ['algorithm']],
+    also: ['flow'],
     spec: (lang) => {
       const el = lang === 'el';
       return {
@@ -260,6 +311,17 @@ export function findDiagramPreset(request: string): DiagramPreset | null {
     if (preset.keys.some((group) => group.every(has))) return preset;
   }
   return null;
+}
+
+/** Words that ask for a drawing without saying what is in it. */
+const ASKING =
+  /^(?:\p{L}{1,2}|και|εν(?:α|αν|ασ|οσ)|μι(?:α|αν|ασ)|τ(?:ησ|ην|ου|ον|ων|ουσ|ισ)|στ(?:ο|η|α)ν?|για|απο|ωσ|πωσ|μου|μασ|λουμινα|παρακαλω|σχεδια\S*|σχημα\S*|σχεδιο|φτιαξ\S*|καν(?:ε|ετε)|δειξ\S*|βαλ(?:ε|τε)|ζωγραφισ\S*|γραφικ\S*|παραστασ\S*|γραφημα\S*|διαγραμμα\S*|εικονα\S*|απλ(?:ο|η|οσ|ησ|ου)|πινακα|the|an?|and|for|with|its|from|of|on|in|me|us|lumina|please|draw\S*|show|make|sketch|plot|simple|basic|diagram|graph|figure|picture|drawing|board)$/u;
+
+/** Whether the ready-made drawing shows everything the request names. «Κύκλος με χορδή» asks for more than a circle. */
+export function presetCovers(preset: DiagramPreset, request: string): boolean {
+  const known = [...preset.keys.flat(), ...(preset.also ?? []), ...foldForMatch(`${preset.name.el} ${preset.name.en}`).split(' ')].filter((k) => k.length > 2);
+  const stem = (k: string) => (k.length > 5 ? k.slice(0, -2) : k);
+  return foldForMatch(request).split(' ').filter(Boolean).every((w) => ASKING.test(w) || known.some((k) => w.startsWith(stem(k))));
 }
 
 /**
