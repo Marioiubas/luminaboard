@@ -4,6 +4,8 @@ import type { PlotChange } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec, GraphSpec } from '@shared/diagram/types';
 import { formulaKey } from '@shared/mathText';
 import { findOpenSpot } from './boardComposer';
+import { getElementBounds } from './canvasRenderer';
+import { drawnWith, type Instrument } from './instruments';
 
 /**
  * Where Lumina puts what she makes, and how a graph on the board is added to. Pure functions: the
@@ -31,6 +33,39 @@ export function placeDrawing(layout: { width: number; height: number }, taken: B
     if (at) return { x: at.x + 12, y: at.y + 12, scale };
   }
   return null;
+}
+
+/** A line of writing broken to fit the board, and the room it takes. */
+export function writtenSize(text: string, size: VoiceAction['size']): { lines: string[]; fontSize: number; w: number; h: number } {
+  const lines: string[] = [];
+  for (const word of text.trim().split(/\s+/)) {
+    const last = lines[lines.length - 1];
+    if (last && (last + ' ' + word).length <= 46) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  const fontSize = size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32;
+  return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
+}
+
+const LINE_GAP = 22;
+
+/** The room that lines written to the same part of the slide in one go take together, as one column. */
+export function columnSize(steps: VoiceAction[], position: VoiceAction['position']): { w: number; h: number } | null {
+  const lines = steps.filter((s) => s.kind === 'write_on_board' && s.position === position && s.text?.trim()).map((s) => writtenSize(s.text!, s.size));
+  if (lines.length < 2) return null;
+  return { w: Math.max(...lines.map((l) => l.w)), h: lines.reduce((sum, l) => sum + l.h, 0) + LINE_GAP * (lines.length - 1) };
+}
+
+/** What an instrument draws, beside what is on the slide already; where it stands when there is no room. */
+export function drawnApart(it: Instrument, ink: { color: string; width: number }, taken: BoardElement[]): { it: Instrument; made: BoardElement[] } {
+  const made = drawnWith(it, ink);
+  const boxes = made.map(getElementBounds);
+  const [x, y] = [Math.min(...boxes.map((b) => b.x)) - 12, Math.min(...boxes.map((b) => b.y)) - 12];
+  const [w, h] = [Math.max(...boxes.map((b) => b.x + b.w)) + 12 - x, Math.max(...boxes.map((b) => b.y + b.h)) + 12 - y];
+  const at = findOpenSpot(taken, w, h, { x, y });
+  if (!at || (Math.abs(at.x - x) < 1 && Math.abs(at.y - y) < 1)) return { it, made };
+  const moved = { ...it, x: Math.round(it.x + at.x - x), y: Math.round(it.y + at.y - y) };
+  return { it: moved, made: drawnWith(moved, ink) };
 }
 
 /** The middle of the part of the board the teacher sees. */

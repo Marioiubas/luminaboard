@@ -63,7 +63,7 @@ import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { lessonSpeech, overheardCandidate, yesOrNo } from '@shared/addressee';
 import { applyPlot } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { graphFor, newNotes, placeDrawing, plotChange, redrawn, viewCenter, writtenJustNow } from '../utils/voiceBoard';
+import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -269,6 +269,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** Undo and redo, slide by slide. */
   const historyRef = useRef(new BoardHistory());
   const [instrument, setInstrument] = useState<Instrument | null>(null);
+  /** One Lumina took out only to draw with, about to go away, and what lay there before it. */
+  const lentRef = useRef<{ it: Instrument; before: Instrument | null } | null>(null);
 
   const [activeTool, setActiveTool] = useState<BoardTool>('pen');
   const [activeColor, setActiveColor] = useState('#0f172a');
@@ -655,6 +657,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const openedArtifactTitleRef = useRef<string | undefined>(undefined);
   /** The item Lumina last added or changed, so "make it red" has a target. */
   const lastTouchedRef = useRef<{ id: string; at: number } | null>(null);
+  /** What Lumina last wrote to a named part of a slide, so the next line for it goes underneath. */
+  const wroteAtRef = useRef<{ pageId: string; position: string; ids: Set<string> } | null>(null);
+  /** The steps of the command being carried out. */
+  const planStepsRef = useRef<VoiceCommandResult['action'][]>([]);
   /** Items just sent, so that two things made at once do not get the same place. */
   const justAddedRef = useRef<Array<{ at: number; pageId: string; el: BoardElement }>>([]);
   /** …unless it is gone, or something newer was put on the slide since: then "it" is not certain. */
@@ -856,6 +862,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
    */
   const runVoicePlan = async (result: VoiceCommandResult): Promise<{ status: VoiceOutcome; title: string }> => {
     const steps = result.steps || [result.action];
+    planStepsRef.current = steps;
     const id = result.id;
     const run: { stopped: boolean; waitingOn?: number } = { stopped: false };
     voicePlanRunsRef.current.set(id, run);
@@ -922,6 +929,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (status === 'error' && !step.failed) run.stopped = true;
     }
     voicePlanRunsRef.current.delete(id);
+    planStepsRef.current = [];
     const verdict = planVerdict(outcomes, steps.length, run.stopped);
     const doneCount = verdict.done;
     const mark: Record<VoiceOutcome, string> = { done: '✓', partial: '◐', info: '•', error: '✗', cancelled: '⏹', pending: '…' };
@@ -2375,8 +2383,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const placeAt = (w: number, h: number) =>
       findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
-    const lineAt = (w: number, h: number) =>
-      a.position ? findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h)) : nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
+    const lineAt = (w: number, h: number) => {
+      if (!a.position) return nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
+      // Said for the same part of the slide: under what was written there, in line with it.
+      const there = wroteAtRef.current;
+      if (there && there.pageId === here && there.position === a.position && onSlide().some((el) => there.ids.has(el.id))) return nextLineSpot(onSlide(), w, h, (el) => there.ids.has(el.id));
+      const column = columnSize(planStepsRef.current, a.position);
+      return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h))) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h));
+    };
+    const wroteAt = (elementId: string, fits: boolean) => {
+      const same = wroteAtRef.current?.pageId === here && wroteAtRef.current.position === a.position ? wroteAtRef.current.ids : [];
+      wroteAtRef.current = a.position && fits ? { pageId: here, position: a.position, ids: new Set([...same, elementId]) } : null;
+    };
     /** Puts new items here, or on a slide of their own when this one has no room. Returns how to take them back. */
     const putNew = (elements: BoardElement[], fits: boolean, title: string): (() => void) => {
       if (fits) {
@@ -2488,16 +2506,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
-        const words = text.split(/\s+/);
-        const lines: string[] = [];
-        for (const w of words) {
-          const last = lines[lines.length - 1];
-          if (last && (last + ' ' + w).length <= 46) lines[lines.length - 1] = `${last} ${w}`;
-          else lines.push(w);
-        }
-        const fontSize = a.size === 'large' ? 48 : a.size === 'small' ? 22 : lines.length > 4 ? 26 : 32;
-        const w = Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24);
-        const h = lines.length * fontSize * 1.3 + 24;
+        const { lines, fontSize, w, h } = writtenSize(text, a.size);
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
         const at = lineAt(w, h);
@@ -2513,6 +2522,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           createdAt: Date.now(),
         };
         const undo = putNew([element], Boolean(at), text);
+        wroteAt(element.id, Boolean(at));
         return done(t('Wrote it on the board'), undo, at ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
       }
       case 'write_formula': {
@@ -2541,6 +2551,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         element.x = at?.x ?? 120;
         element.y = at?.y ?? 84;
         const undo = putNew([element], Boolean(at), a.label || t('Formula'));
+        wroteAt(element.id, Boolean(at));
         return done(
           a.label ? t('Wrote the formula: {name}', { name: a.label }) : t('Wrote the formula on the board'),
           undo,
@@ -2798,7 +2809,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'instrument': {
         const kind = a.tool as InstrumentKind;
-        const was = instrument;
+        const was = instrument && lentRef.current?.it === instrument ? lentRef.current.before : instrument;
         const back = () => setInstrument(was);
         const name = kind === 'ruler' ? t('Ruler') : kind === 'compass' ? t('Compass') : t('Protractor');
         if (a.show === false) {
@@ -2815,18 +2826,27 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (el) ({ it: next, length } = laidOn(next, el, getElementBounds(el)));
         if (el && a.degrees !== undefined && kind === 'protractor') next = withSettings(next, { angle: a.degrees });
         const num = (n: number) => String(n).replace('.', getLang() === 'en' ? '.' : ',');
-        setInstrument(next);
-        if (a.draw) {
+        const ink = { color: voiceColor(a.color) || activeColor, width: Math.max(3, strokeWidth) };
+        // One that lies on the slide draws where it lies; a new one, where there is room.
+        const lent = Boolean(a.draw) && was?.kind !== kind;
+        const drawn = !a.draw ? null : lent && !el ? drawnApart(next, ink, onSlide()) : { it: next, made: drawnWith(next, ink) };
+        if (drawn) next = drawn.it;
+        const shown = next;
+        setInstrument(shown);
+        if (drawn) {
           // Taken out only to draw this: it goes away by itself, unless the teacher has taken hold of it.
-          if (was?.kind !== kind) window.setTimeout(() => setInstrument((now) => (now === next ? was : now)), INSTRUMENT_SHOWN_MS);
-          const made = drawnWith(next, { color: voiceColor(a.color) || activeColor, width: Math.max(3, strokeWidth) });
+          if (lent) {
+            lentRef.current = { it: shown, before: was };
+            window.setTimeout(() => setInstrument((now) => (now === shown ? was : now)), INSTRUMENT_SHOWN_MS);
+          }
+          const { made } = drawn;
           historyRef.current.batch(made.map((x) => x.id));
           made.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
           const what = kind === 'compass' ? t('Circle with radius {n}', { n: num(next.size) }) : kind === 'ruler' ? t('Line with length {n}', { n: num(next.size) }) : t('Angle of {n}°', { n: next.arm });
           return done(what, () => {
             made.forEach((x) => send({ type: 'board:element_delete', pageId: here, elementId: x.id }));
             back();
-          }, t('One unit is one square of the grid.'), made[0].id);
+          }, kind === 'protractor' ? undefined : t('One unit is one square of the grid.'), made[0].id);
         }
         if (length !== undefined) return done(t('It is {n} long', { n: num(length) }), back, t('One unit is one square of the grid.'));
         return done(name, back, kind === 'ruler' ? t('Draw along its edge with the pen for a straight line.') : t('Drag its handle, then press Draw.'));
