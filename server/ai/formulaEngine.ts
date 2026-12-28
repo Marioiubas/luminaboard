@@ -16,6 +16,12 @@ export interface FormulaResult {
   latencyMs: number;
 }
 
+/** A Greek name over a formula in an English lesson: the teacher's own name for it, or none. */
+function inTheLanguage(label: string, request: string): string {
+  if (currentAIContext()?.language !== 'en' || !/[\u0370-\u03ff]{3}/.test(label)) return label;
+  return /^[\p{Script=Latin}'’ -]{3,40}$/u.test(request) && /\b(?:formula|law|rule|theorem|equation|identity)$/i.test(request) ? request[0].toUpperCase() + request.slice(1) : '';
+}
+
 /**
  * Turns a teacher's request into LaTeX for the board. Text that is already a formula is converted
  * without AI; a description or spoken math goes to the fast model.
@@ -40,10 +46,12 @@ export async function writeFormula(req: { request: string; subject?: string }): 
   };
   const common = findCommonFormula(request);
   if (common) return fromTable(common);
+  const lesson = currentAIContext()?.language;
+  const language = lesson && (lesson === 'el' ? 'Greek' : 'English');
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: FORMULA_PROMPT,
-    userPrompt: `${req.subject ? `Lesson subject: ${req.subject}\n` : ''}Teacher's request: ${request}`,
+    userPrompt: `${req.subject ? `Lesson subject: ${req.subject}\n` : ''}${language ? `Language of "label" and "reply": ${language}\n` : ''}Teacher's request: ${request}`,
     schema: fields({ latex: text(), label: text(), reply: text() }),
     maxTokens: 400,
     fast: true,
@@ -62,7 +70,7 @@ export async function writeFormula(req: { request: string; subject?: string }): 
   }
   const rawLatex = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 600) : '';
   const latex = currentAIContext()?.language === 'el' ? toGreekNotation(rawLatex) : rawLatex;
-  const label = typeof ai.raw.label === 'string' ? ai.raw.label.trim().slice(0, 60) : '';
+  const label = inTheLanguage(typeof ai.raw.label === 'string' ? ai.raw.label.trim().slice(0, 60) : '', request);
   const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';
   return {
     latex,

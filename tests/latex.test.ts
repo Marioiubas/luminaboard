@@ -10,6 +10,8 @@ import { extractJsonObject, repairLatexEscapes } from '../server/ai/jsonHelper';
 import { isEquationLike, plainToLatex } from '../shared/mathText';
 import { COMMON_FORMULAS, findCommonFormula } from '../shared/commonFormulas';
 import { writeFormula } from '../server/ai/formulaEngine';
+import { runWithAIContext } from '../server/aiContext';
+import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { RoomState } from '../shared/types';
 import { completeFormula, instantAction, matchVoiceRule, sanitizeVoiceAction } from '../server/ai/voiceCommandEngine';
 
@@ -105,6 +107,27 @@ test('a formula asked for by its name is written, not its name', () => {
   // Another formula, or one to be thought about: never a wrong one from the table.
   for (const said of ['write the quadratic equation', 'write a quadratic equation', 'write the second law of thermodynamics', 'write the intermediate value theorem', 'write the quadratic formula in red', "write Hooke's law"]) assert.notEqual(instantAction(said, room).action?.kind, 'write_formula', said);
   assert.equal(instantAction("write Hooke's law", room).action, null, 'the AI decides');
+  // "title" says what the words are; it is not one of them.
+  for (const [said, text] of [["write the title Newton's second law", "Newton's second law"], ['write a title: Waves', 'Waves'], ['write on the board the title Kinetic energy', 'Kinetic energy'], ['write titles are important', 'Titles are important']]) assert.equal(instantAction(said, room).action?.text, text, said);
+  assert.equal(instantAction('write the title of the lesson', room).action, null);
+});
+
+test('the name over a formula is in the language of the lesson', async () => {
+  let asked = '';
+  setJsonAIForTests(async (p) => {
+    asked = p.userPrompt;
+    return { raw: { latex: 'A = P(1+r)^t', label: 'Τύπος σύνθετου τόκου', reply: '' }, providerUsed: 'test' };
+  });
+  const named = (language: 'el' | 'en', request: string) => runWithAIContext({ language } as Parameters<typeof runWithAIContext>[0], () => writeFormula({ request }));
+  try {
+    assert.equal((await named('en', 'compound interest formula')).label, 'Compound interest formula');
+    assert.match(asked, /"label" and "reply": English/);
+    assert.equal((await named('en', 'how money grows in a bank each year')).label, undefined);
+    assert.equal((await named('el', 'ανατοκισμού')).label, 'Τύπος σύνθετου τόκου');
+    assert.match(asked, /"label" and "reply": Greek/);
+  } finally {
+    setJsonAIForTests(null);
+  }
 });
 
 test('"Lumina, write the formula …" in Greek and English', async () => {
@@ -144,4 +167,6 @@ test('Greek notation inside formulas', async () => {
   assert.equal(toGreekNotation('a^2 + b^2 = c^2'), 'a^2 + b^2 = c^2', 'no speed: letters stay');
   assert.equal(toGreekNotation('v = 3\\,\\text{m/s at a}'), 'υ = 3\\,\\text{m/s at a}', 'text is left alone');
   assert.equal(toGreekNotation('\\varphi = \\omega t'), '\\varphi = \\omega t');
+  assert.equal(toGreekNotation('\\frac{γ}{\\sin C} = \\cos^2 C'), '\\frac{γ}{\\ημ Γ} = \\συν^2 Γ', 'the third angle of a triangle');
+  assert.equal(toGreekNotation('\\frac{γ}{\\operatorname{ημ}C}, Q = C V'), '\\frac{γ}{\\operatorname{ημ}Γ}, Q = C V', 'a capacity stays C');
 });

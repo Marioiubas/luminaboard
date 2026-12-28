@@ -225,6 +225,18 @@ test('hiding a solution leaves the question, and nothing of the solution shows',
   // Two columns: the widest left side and the widest right side.
   assert.ok(b.w > 380, String(b.w));
   assert.equal(coverAfterFirstLine({ ...math, latex: 'x=2' } as BoardElement, b), null);
+  // The lines are not equally tall: a plain question over a solution with fractions, and the other way round.
+  const from = (latex: string) => { const el = { ...math, label: undefined, latex } as BoardElement; const box = getElementBounds(el); return (coverAfterFirstLine(el, box)!.y1 - box.y) / box.h; };
+  assert.ok(from('2x = 1 \\\\ x = \\frac{\\frac{1}{2}}{\\frac{3}{4}}') < 0.42);
+  assert.ok(from('x = \\frac{\\frac{1}{2}}{\\frac{3}{4}} \\\\ x = 1') > 0.62);
+});
+
+test('a formula with a name or fractions is gone over with the marker, several lines are framed', () => {
+  const math = (latex: string, label?: string) => ({ id: 'm', kind: 'math', x: 300, y: 200, latex, label, color: '#000000', fontSize: 36, createdAt: 1 }) as BoardElement;
+  const how = (el: BoardElement) => standOut(getElementBounds(el), 'marker', 'green', el).kind;
+  assert.equal(how(math("f'(x) = 2x", 'Παράγωγος')), 'stroke');
+  assert.equal(how(math('R = v_0\\sqrt{\\frac{2h}{g}}')), 'stroke');
+  assert.equal(how(math('\\begin{aligned} x &= 1 \\\\ y &= 2 \\\\ z &= 3 \\end{aligned}')), 'shape');
 });
 
 test('a copy of something wide: the first moves over and the two stand side by side', () => {

@@ -137,7 +137,7 @@ Rules:
 Reply with JSON only:
 {"title": "...", "questions": [{"prompt": "...", "topic": "...", "options": ["...","...","...","..."], "correctIndex": 0, "explanation": "..."}]}`;
 
-export const FORMULA_PROMPT_VERSION = 'formula@2026-12-27.1';
+export const FORMULA_PROMPT_VERSION = 'formula@2026-12-28.1';
 
 export const FORMULA_PROMPT = `You write one formula on a classroom whiteboard. The teacher's request may be:
 - a description ("the formula for the range of a horizontal launch", «ο τύπος της κινητικής ενέργειας»),

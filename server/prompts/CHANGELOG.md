@@ -83,3 +83,4 @@ To change a prompt:
 | `voice-commands@2026-12-28.4` | When to use the new `open_book` tool (a unit of the school book: its official page, notes that follow it), an experiment for the unit being taught (`open_lab` with `for_unit`), and an experiment described with its settings (`details`). |
 | `realtime@2026-12-28.4` | The same, and what to do when several classes teach the topic (ask, then call again) or when an experiment goes with the unit (offer it once). |
 | `notes@2026-12-28.3` | An English class gets a decimal point: the notes on energy had 9{,}8 in them. The server also puts right what still comes with a comma. |
+| `formula@2026-12-28.1` | The request itself now says the language of the label: the compound interest formula came back with a Greek name in an English lesson. The server also drops a Greek name there. |

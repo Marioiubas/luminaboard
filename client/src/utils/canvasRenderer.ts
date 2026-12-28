@@ -1,4 +1,5 @@
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
+import { formulaEms } from './formulaSize';
 import { escapeHtml, latexToHtml, richTextToHtml, richTextToPlain, splitRichText } from './latex';
 import {
   BOARD_HEIGHT,
@@ -794,29 +795,14 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
 /** Approximate axis-aligned bounds in board coordinates (used by Select, snapping & layout). */
 /**
  * Board size of a typeset formula, as the overlay draws it: KaTeX at 0.72 × fontSize (× 1.21 em),
- * one row per \\\\ line, taller rows for fractions and roots, plus padding and the label.
+ * plus the padding and the label, which keep their size on the screen (so they take more of a small board).
  */
 export function mathBoxSize(el: MathElement): { w: number; h: number } {
   const em = (el.fontSize || 28) * 0.72 * 1.21;
-  const rows = el.latex.split(/\\\\(?![a-zA-Z])/);
-  const visible = (row: string) =>
-    row
-      .replace(/\\(begin|end)\{[a-z*]+\}/g, '')
-      .replace(/\\t?frac/g, '')
-      .replace(/\\(operatorname|text|mathrm)\{([^}]*)\}/g, '$2')
-      .replace(/\\qquad/g, 'xxx')
-      .replace(/\\quad/g, 'xx')
-      .replace(/\\[a-zA-Z]+/g, 'x')
-      .replace(/[{}_^\s]/g, '').length;
-  // Lines aligned at "&" are columns: the widest of each, not the widest line.
-  const columns = rows.map((row) => row.split('&'));
-  const widest = Math.max(3, Array.from({ length: Math.max(...columns.map((c) => c.length)) }, (_, i) => Math.max(...columns.map((c) => visible(c[i] ?? '')))).reduce((sum, n) => sum + n, 0));
-  const fracs = (el.latex.match(/\\(?:d|t)?frac/g) || []).length;
-  // An integral or a sum stands taller than a fraction.
-  const tall = /\\(sum|int|prod)(?![a-z])/.test(el.latex) ? 2.7 : /\\(d?frac|sqrt|binom|lim)/.test(el.latex) ? 2.35 : 1.35;
+  const size = formulaEms(el.latex);
   const label = el.label ? Math.min(el.label.length * 11, 700) : 0;
-  const w = Math.min(1100, Math.max(140, widest * em * 0.7 - fracs * em * 0.3 + 32, label + 32));
-  const h = rows.length * em * tall + 22 + (el.label ? 18 : 0);
+  const w = Math.min(1100, Math.max(70, size.w * em * 1.03 + 42, label + 42));
+  const h = size.h * em + 27 + (el.label ? 26 : 0);
   return { w: Math.round(w), h: Math.round(h) };
 }
 

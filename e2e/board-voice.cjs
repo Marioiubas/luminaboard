@@ -127,6 +127,16 @@ run(async () => {
   r = await ask('γράψε σημειώσεις για παραγώγους και ολοκληρώματα', 'write_notes', { text: 'παράγωγοι και ολοκληρώματα' });
   here = await slide();
   check(r.status === 'done' && here.elements.length >= 10 && !meeting(here.elements) && !here.elements.some((e) => /σ(?![\p{L}])/u.test(e.text || '')), `full notes, laid out as one page (${here.elements.length} items) ${meeting(here.elements)}`);
+  // The formulas as the page draws them, not as the app reckons them: each box ends above what comes under it.
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('div.absolute .katex-display')].map((k) => k.closest('div.absolute')).map((b) => ({ x: b.offsetLeft, y: b.offsetTop, h: b.offsetHeight })));
+  const formulas = here.elements.filter((e) => e.kind === 'math');
+  const scale = boxes.length ? Math.max(...boxes.map((b) => b.x)) / Math.max(...formulas.map((e) => e.x)) : 0;
+  const under = formulas.map((e) => {
+    const box = boxes.find((b) => Math.abs(b.x - e.x * scale) < 3 && Math.abs(b.y - e.y * scale) < 3);
+    const next = here.elements.filter((o) => o.id !== e.id && Math.abs(o.x - e.x) < 3 && o.y > e.y).sort((a, b) => a.y - b.y)[0];
+    return { latex: e.latex.slice(0, 24), free: !box ? -999 : next ? Math.round(next.y - (box.y + box.h) / scale) : 99 };
+  });
+  check(formulas.length >= 3 && under.every((u) => u.free >= 4), `no line of the notes touches the formula above it (${JSON.stringify(under)})`);
   await shot('6-notes');
 
   // ---- exercises for the class

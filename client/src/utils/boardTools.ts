@@ -2,7 +2,8 @@ import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeEle
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { organise } from '@shared/diagram/organise';
 import type { DiagramSpec } from '@shared/diagram/types';
-import { highlightFor, translateElement, type Box } from './voiceBoardOps';
+import { firstRowShare, rowsOf } from './formulaSize';
+import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot } from './boardComposer';
 
 /** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
@@ -36,11 +37,11 @@ export function coverFor(box: Box, pad = 12): ShapeElement {
 /** The question and its solution in one item: only the lines after the first are hidden. Null when it has one line. */
 export function coverAfterFirstLine(el: BoardElement, box: Box): ShapeElement | null {
   if (el.kind !== 'math' && el.kind !== 'text') return null;
-  const rows = el.kind === 'math' ? el.latex.split(/\\\\(?![a-zA-Z])/).filter((r) => r.replace(/\\end\{[a-z*]+\}/g, '').trim()).length : el.text.split('\n').length;
+  const rows = el.kind === 'math' ? rowsOf(el.latex).length : el.text.split('\n').length;
   if (rows < 2) return null;
-  // A formula has its name above the first line, and room around the lines.
-  const [head, foot] = el.kind === 'math' ? [11 + (el.label ? 18 : 0), 11] : [0, 0];
-  const top = head + (box.h - head - foot) / rows;
+  // A formula has its name above the first line, room around the lines, and lines of different heights.
+  const [head, foot] = el.kind === 'math' ? [13 + (el.label ? 26 : 0), 13] : [0, 0];
+  const top = head + (box.h - head - foot) * (el.kind === 'math' ? firstRowShare(el.latex) : 1 / rows);
   const cover = coverFor({ ...box, y: box.y + top, h: box.h - top });
   return { ...cover, y1: Math.round(box.y + top + 3) };
 }
@@ -78,8 +79,9 @@ export function coversToShow(elements: BoardElement[], ask: { id?: string; box?:
 // ---------------------------------------------------------------- making something stand out
 
 /** Marker, frame, ring, underline or a line through it. */
-export function standOut(box: Box, style: VoiceAction['style'], colorName: string | undefined): BoardElement {
-  if (!style || style === 'marker') return highlightFor(box, colorName, uid('vhl'));
+export function standOut(box: Box, style: VoiceAction['style'], colorName: string | undefined, of?: BoardElement): BoardElement {
+  const oneFormula = of?.kind === 'math' && rowsOf(of.latex).length < 2;
+  if (!style || style === 'marker') return highlightFor(box, colorName, uid('vhl'), oneFormula);
   const color = (colorName && VOICE_COLOR_HEX[colorName as keyof typeof VOICE_COLOR_HEX]) || '#dc2626';
   const line = (x1: number, y1: number, x2: number, y2: number, shapeType: ShapeElement['shapeType']): ShapeElement => ({
     id: uid('vhl'), kind: 'shape', shapeType, color, width: 4, createdAt: Date.now(),
@@ -87,7 +89,7 @@ export function standOut(box: Box, style: VoiceAction['style'], colorName: strin
   });
   const { x, y, w, h } = box;
   if (style === 'underline') return line(x, Math.min(BOARD_HEIGHT - 4, y + h + 4), x + w, Math.min(BOARD_HEIGHT - 4, y + h + 4), 'line');
-  if (style === 'strike') return h > 90 ? line(x, y + h, x + w, y, 'line') : line(x - 6, y + h / 2, x + w + 6, y + h / 2, 'line');
+  if (style === 'strike') return h > lineHeight(oneFormula) ? line(x, y + h, x + w, y, 'line') : line(x - 6, y + h / 2, x + w + 6, y + h / 2, 'line');
   if (style === 'circle') {
     // An ellipse that goes round the corners of the box, not through them.
     const [dx, dy] = [Math.min(90, w * 0.12) + 14, Math.min(60, h * 0.2) + 12];

@@ -3377,7 +3377,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'highlight_element': {
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
-        const mark = standOut(getElementBounds(el), a.style, a.color);
+        const mark = standOut(getElementBounds(el), a.style, a.color, el);
         send({ type: 'board:element_add', pageId: here, element: mark });
         const how = { marker: t('Highlighted it'), box: t('Put a frame around it'), circle: t('Circled it'), underline: t('Underlined it'), strike: t('Crossed it out') };
         return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
