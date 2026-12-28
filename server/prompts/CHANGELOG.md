@@ -70,3 +70,7 @@ To change a prompt:
 | `voice-commands@2026-12-27.2` | An open experiment can be copied beside itself to compare two cases, the copies started together, shown as a picture only, given to each student as their own copy, and its results written on the board. |
 | `realtime@2026-12-27.2` | The same acts for the live conversation. |
 | `voice-commands@2026-12-27.3` | Exercises to work on are content too: Lumina thinks of them (one typeset formula each, or numbered problems) and leaves the answers out. The instant rule used to copy «three integrals as exercises» onto the board as it was said. |
+| `voice-commands@2026-12-28.1` | A dictated sentence is written as said (Lumina had turned «ένα σώμα πέφτει από ύψος δέκα μέτρων» into a whole exercise), and a place on the slide is given only when the teacher names one (three integrals had landed left, middle and right). "A line that touches it at 2" is `at`: Lumina had worked one out herself, and wrongly. |
+| `realtime@2026-12-28.1` | The same two rules for the live conversation. |
+| `scene@2026-12-28.1` | Curved paths, and how arrows go: out of what gives, into what takes. The first live pictures had light in loose pieces round a black hole and the work of a gas pointing into it. |
+| `notes@2026-12-28.1` | Limits, integrals with ends and fractions get their own line; "the first three laws" are the 1st, 2nd and 3rd; every sentence read again. |

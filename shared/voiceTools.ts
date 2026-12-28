@@ -107,7 +107,7 @@ const ENUM_ALIASES: Record<string, string[]> = {
 const color: VoiceToolParam = { name: 'color', spec: { type: 'enum', values: VOICE_COLORS } };
 const position: VoiceToolParam = {
   name: 'position',
-  hint: 'where on the slide',
+  hint: 'only when the teacher names a place on the slide; otherwise leave it out: lines go one under the other',
   spec: { type: 'enum', values: VOICE_POSITIONS },
 };
 const target: VoiceToolParam = {
@@ -222,7 +222,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     params: [
       { name: 'functions', hint: 'formulas in plain text: "x^2", "y=2x+1", "f(x)=ln(x)", "x^2+y^2=9", "x=2", "x^2, 0<=x<=2", "υ=5+2t"; also sqrt sin cos tan |x| e^x; a letter such as a becomes a slider', spec: { type: 'strings', max: 120, maxItems: 8 } },
       { name: 'points', hint: '"A(1, 2)", or "A: x=1" for the point of the curve there', spec: { type: 'strings', max: 40, maxItems: 10 } },
-      { name: 'at', hint: 'tangent line where x is this: "1", "π/2"', spec: { type: 'string', max: 30 } },
+      { name: 'at', hint: 'tangent line (a line that touches the curve) where x is this: "1", "π/2"; the app works out its equation', spec: { type: 'string', max: 30 } },
       { name: 'derivative', hint: 'also draw the derivative', spec: { type: 'boolean' } },
       { name: 'area', hint: 'shade under the curve, or between two curves; start and end = from which x to which x, if said', spec: { type: 'boolean' } },
       { name: 'start', spec: { type: 'string', max: 30 } },

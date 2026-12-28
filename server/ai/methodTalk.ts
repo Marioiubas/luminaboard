@@ -64,10 +64,12 @@ export async function methodTalk(o: { settings: unknown; step: number; ask: stri
   ].filter(Boolean).join('\n\n');
   const ends = Date.now() + 25_000;
   for (let i = 0; i < 2 && ends - Date.now() > 5_000; i += 1) {
-    const ai = await runConfiguredJsonAI({ memory: false, systemPrompt: METHOD_PROMPT, userPrompt: i ? `${user}\n\nYour last reply gave the answer of the step away and was not shown. Say only how to begin.` : user, schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: ends - Date.now(), signal });
+    const ai = await runConfiguredJsonAI({ memory: false, systemPrompt: METHOD_PROMPT, userPrompt: i ? `${user}\n\nYour last reply gave the answer of the step away and was not shown. Say only how to begin, in words: no value of x, not even one to try.` : user, schema: fields({ reply: text() }), maxTokens: 1500, fast: true, timeoutMs: ends - Date.now(), signal });
     if (!ai) return { problem: 'none' };
     const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 1500) : '';
     if (reply && !(o.trying && tellsStep(reply, block, letters))) return { reply };
   }
+  // Twice too much: the method of the book, in our own words, is a better answer than a refusal.
+  if (method) return { reply: `${o.lang === 'el' ? 'Ξεκινήστε από εδώ.' : 'Begin here.'} ${method.do.slice(0, 2).map((m) => m[k]).join(' ')} ${o.lang === 'el' ? 'Κάντε το πρώτο και γράψτε τι βρήκατε.' : 'Do the first one and write what you find.'}` };
   return { problem: 'told' };
 }

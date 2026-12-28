@@ -136,7 +136,7 @@ test('Lumina explains a step: no lines while somebody still tries, and a give-aw
   assert.equal(prompts.length, 2);
   assert.ok(!prompts[0].includes('OUR LINES'));
   replies = [told, told];
-  assert.deepEqual(await methodTalk({ settings: CUBE, step, ask: 'Πες μου', trying: true, lang: 'el' }), { problem: 'told' });
+  assert.deepEqual(await methodTalk({ settings: CUBE, step, ask: 'Πες μου', trying: true, lang: 'el' }).then((r) => ('reply' in r && /^Ξεκινήστε από εδώ\. /.test(r.reply) && !tellsStep(r.reply, wanted().block, {}) ? 'the method of the book' : r)), 'the method of the book');
   replies = [told];
   assert.ok('reply' in (await methodTalk({ settings: CUBE, step, ask: 'Γιατί;', trying: false, lang: 'el' })));
   assert.ok(prompts.at(-1)!.includes('OUR LINES'));

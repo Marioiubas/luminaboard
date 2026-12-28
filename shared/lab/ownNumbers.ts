@@ -209,7 +209,17 @@ export const allOf = (lab: string, lang: Lang, seed: number, state?: SyncedState
 
 /** One exercise of an experiment as a form to fill in: `{v0=14}` where a number goes, and the switches it has. */
 export interface Form { id: string; text: string; choices: Record<string, string[]> }
-const FORM_SEED = 3;
+/** A form shows every number its exercise can have: with some seeds one of them is only words («είναι ακίνητο»). */
+const FORM_SEEDS = [3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const formKeys = new Map<string, string>();
+function formKey(t: Template, lab: string, lang: Lang, state?: SyncedState): string {
+  const name = `${lab}|${t.id}|${lang}`, had = state ? undefined : formKeys.get(name);
+  if (had) return had;
+  const all = FORM_SEEDS.map((n) => ({ key: `${t.id}:${n}`, n: new Set(piecesOf(`${t.id}:${n}`, lab, lang, state).flatMap((p) => p.k ?? [])).size }));
+  const best = all.reduce((a, b) => (b.n > a.n ? b : a)).key;
+  if (!state) formKeys.set(name, best);
+  return best;
+}
 export function formsOf(lab: string, lang: Lang, state?: SyncedState): Form[] {
   return templatesOf(lab, state).map((t) => {
     const choices: Record<string, string[]> = {}, seen = sampled(t);
@@ -218,7 +228,7 @@ export function formsOf(lab: string, lang: Lang, state?: SyncedState): Form[] {
       const all = [...new Set(seen.map((v) => v[k]))];
       if (all.length > 1 && all.length <= 20) choices[k] = all.map(String);
     }
-    return { id: t.id, text: piecesOf(`${t.id}:${FORM_SEED}`, lab, lang, state).map((p) => (p.k ? `{${p.k}=${p.text}}` : p.text)).join(''), choices };
+    return { id: t.id, text: piecesOf(formKey(t, lab, lang, state), lab, lang, state).map((p) => (p.k ? `{${p.k}=${p.text}}` : p.text)).join(''), choices };
   });
 }
 
@@ -229,7 +239,7 @@ export type FilledIn = { key: string; check: string[] } | { say: string };
 export function fillIn(id: string, lab: string, lang: Lang, values: Record<string, string>, source: string, state?: SyncedState): FilledIn {
   const t = templatesOf(lab, state).find((x) => x.id === id), s = new Say(lang);
   if (!t) return { say: s.t('Η άσκηση δεν βρέθηκε.', 'The exercise was not found.') };
-  let key = `${id}:${FORM_SEED}`;
+  let key = formKey(t, lab, lang, state);
   const { choices } = formsOf(lab, lang, state).find((f) => f.id === id)!;
   const left = new Map(Object.entries(values).map(([k, v]) => [k, v.trim()]));
   let why = '';
@@ -238,13 +248,18 @@ export function fillIn(id: string, lab: string, lang: Lang, values: Record<strin
     let moved = false;
     for (const [k, v] of left) {
       if (!v || (!choices[k] && !piecesOf(key, lab, lang, state).some((p) => p.k === k))) {
-        if (round > 1 || !v) left.delete(k);
+        if (round > 1 || !v) {
+          left.delete(k);
+          // A number this text has no room for would change the exercise without a word.
+          const now = findTemplate(key, lab, state), at = now && withOwn(now.t, now.seed, now.own, lang), x = v ? typedNumber(v) : NaN;
+          if (Number.isFinite(x) && at && typeof at !== 'string' && typeof at[k] === 'number' && Math.abs(Math.abs(at[k] as number) - Math.abs(x)) > 1e-9) return { say: s.t(`Ο αριθμός ${s.n(x)} δεν έχει θέση στη δική μας άσκηση.`, `Our exercise has no place for the number ${s.n(x)}.`) };
+        }
         continue;
       }
       const f = findTemplate(key, lab, state)!;
       const c: Changed = choices[k] ? (choices[k].includes(v) ? sound(writeKey(id, f.seed, { ...f.own, [k]: v === 'true' ? '1' : v === 'false' ? '0' : v }), lab, lang, state) : { say: '' }) : changeNumber(key, lab, lang, k, v, state);
       if ('say' in c) {
-        why = c.say || why;
+        why = /δέχεται εδώ|Εδώ ταιριάζει|takes from|fits here/.test(c.say) ? `${v.replace('.', s.el ? ',' : '.')}: ${c.say}` : c.say || why;
         continue;
       }
       key = c.key;

@@ -94,6 +94,8 @@ export function latexToUnicode(latex: string): string {
         out += `${name} `;
       } else if (name in SYMBOLS) {
         out += SYMBOLS[name];
+        // The space ends the command's name: \Delta U is ΔU.
+        if (/^\p{Script=Greek}$/u.test(SYMBOLS[name])) while (src[i] === ' ') i++;
       } else {
         out += name;
       }

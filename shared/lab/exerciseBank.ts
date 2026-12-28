@@ -173,8 +173,9 @@ const PHYSICS: Template[] = [
   find({
     id: 'circuit-current', lab: 'circuit', unit: 'A',
     make: (r) => ({ E: r.pick([6, 9, 12, 18, 24]), r: r.pick([0.5, 1, 2]), r1: r.pick([4, 6, 10, 12, 20, 30]), r2: r.pick([3, 6, 12, 15, 20]), parallel: r.pick([true, false]), on: true }),
+    ranges: { r: [0, 5, 0.5] },
     value: (v) => loop(v).I,
-    ask: (v, s) => s.t(`Πηγή με ΗΕΔ ${s.n(N(v.E))} V και εσωτερική αντίσταση ${s.n(N(v.r))} Ω τροφοδοτεί δύο αντιστάτες, ${s.n(N(v.r1))} Ω και ${s.n(N(v.r2))} Ω, συνδεδεμένους ${v.parallel ? 'παράλληλα' : 'σε σειρά'}. Πόσο ρεύμα διαρρέει την πηγή;`, `A source with an EMF of ${s.n(N(v.E))} V and an internal resistance of ${s.n(N(v.r))} Ω feeds two resistors, ${s.n(N(v.r1))} Ω and ${s.n(N(v.r2))} Ω, connected in ${v.parallel ? 'parallel' : 'series'}. What current passes through the source?`),
+    ask: (v, s) => s.t(`Πηγή με ΗΕΔ ${s.n(N(v.E))} V και ${N(v.r) ? `εσωτερική αντίσταση ${s.n(N(v.r))} Ω` : 'αμελητέα εσωτερική αντίσταση'} τροφοδοτεί δύο αντιστάτες, ${s.n(N(v.r1))} Ω και ${s.n(N(v.r2))} Ω, συνδεδεμένους ${v.parallel ? 'παράλληλα' : 'σε σειρά'}. Πόσο ρεύμα διαρρέει την πηγή;`, `A source with an EMF of ${s.n(N(v.E))} V and ${N(v.r) ? `an internal resistance of ${s.n(N(v.r))} Ω` : 'negligible internal resistance'} feeds two resistors, ${s.n(N(v.r1))} Ω and ${s.n(N(v.r2))} Ω, connected in ${v.parallel ? 'parallel' : 'series'}. What current passes through the source?`),
     how: (v, s, x) => { const R = loop(v).outer; return [
       v.parallel ? `$R_{12} = \\dfrac{R_1 R_2}{R_1 + R_2} = \\dfrac{${s.m(N(v.r1))} \\cdot ${s.m(N(v.r2))}}{${s.m(N(v.r1))} + ${s.m(N(v.r2))}} = ${s.m(R)}\\ \\Omega$` : `$R_{12} = R_1 + R_2 = ${s.m(R)}\\ \\Omega$`,
       `$I = \\dfrac{E}{R_{12} + r} = \\dfrac{${s.m(N(v.E))}}{${s.m(R)} + ${s.m(N(v.r))}} = ${s.m(x)}$ A`]; },
@@ -185,8 +186,9 @@ const PHYSICS: Template[] = [
   find({
     id: 'circuit-power', lab: 'circuit', unit: 'W',
     make: (r) => ({ E: r.pick([6, 12, 18, 24]), r: r.pick([1, 2]), r1: r.pick([4, 6, 10, 12, 20]), r2: r.pick([3, 6, 12, 15]), parallel: r.pick([true, false]), on: true }),
+    ranges: { r: [0, 5, 0.5] },
     value: (v) => loop(v).p1,
-    ask: (v, s) => s.t(`Πηγή με ΗΕΔ ${s.n(N(v.E))} V και εσωτερική αντίσταση ${s.n(N(v.r))} Ω τροφοδοτεί τους R₁ = ${s.n(N(v.r1))} Ω και R₂ = ${s.n(N(v.r2))} Ω, συνδεδεμένους ${v.parallel ? 'παράλληλα' : 'σε σειρά'}. Πόση ισχύ καταναλώνει ο R₁;`, `A source with an EMF of ${s.n(N(v.E))} V and an internal resistance of ${s.n(N(v.r))} Ω feeds R₁ = ${s.n(N(v.r1))} Ω and R₂ = ${s.n(N(v.r2))} Ω in ${v.parallel ? 'parallel' : 'series'}. How much power does R₁ use?`),
+    ask: (v, s) => s.t(`Πηγή με ΗΕΔ ${s.n(N(v.E))} V και ${N(v.r) ? `εσωτερική αντίσταση ${s.n(N(v.r))} Ω` : 'αμελητέα εσωτερική αντίσταση'} τροφοδοτεί τους R₁ = ${s.n(N(v.r1))} Ω και R₂ = ${s.n(N(v.r2))} Ω, συνδεδεμένους ${v.parallel ? 'παράλληλα' : 'σε σειρά'}. Πόση ισχύ καταναλώνει ο R₁;`, `A source with an EMF of ${s.n(N(v.E))} V and ${N(v.r) ? `an internal resistance of ${s.n(N(v.r))} Ω` : 'negligible internal resistance'} feeds R₁ = ${s.n(N(v.r1))} Ω and R₂ = ${s.n(N(v.r2))} Ω in ${v.parallel ? 'parallel' : 'series'}. How much power does R₁ use?`),
     how: (v, s, x) => { const c = loop(v); return [
       `$I = \\dfrac{E}{R_{12} + r} = \\dfrac{${s.m(N(v.E))}}{${s.m(c.outer)} + ${s.m(N(v.r))}} = ${s.m(c.I)}$ A`,
       v.parallel ? s.t(`Η τάση είναι κοινή: $V = I R_{12} = ${s.m(c.V)}$ V, άρα $P_1 = \\dfrac{V^2}{R_1} = ${s.m(x)}$ W.`, `Both have the same voltage: $V = I R_{12} = ${s.m(c.V)}$ V, so $P_1 = \\dfrac{V^2}{R_1} = ${s.m(x)}$ W.`) : `$P_1 = I^2 R_1 = ${s.m(c.I)}^2 \\cdot ${s.m(N(v.r1))} = ${s.m(x)}$ W`]; },
@@ -224,9 +226,10 @@ const PHYSICS: Template[] = [
   find({
     id: 'crash-together', lab: 'collision', unit: 'm/s',
     make: (r) => ({ m1: r.int(1, 5), m2: r.int(1, 5), u1: r.int(2, 5), u2: -r.int(1, 5), e: 0, ...still }),
+    ranges: { u1: [0.5, 20, 0.5], u2: [-20, 0, 0.5] },
     value: (v) => crash(v).v1,
     fit: (v, s) => (N(v.u1) > N(v.u2) ? v : s.t('Με αυτές τις ταχύτητες τα σώματα δεν συγκρούονται.', 'With these velocities the bodies do not collide.')),
-    ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m1))} kg κινείται προς τα δεξιά με ${s.n(N(v.u1))} m/s και συγκρούεται πλαστικά με σώμα ${s.n(N(v.m2))} kg που κινείται προς τα αριστερά με ${s.n(-N(v.u2))} m/s. Ποια είναι η κοινή ταχύτητα; (θετική προς τα δεξιά)`, `A body of ${s.n(N(v.m1))} kg moves right at ${s.n(N(v.u1))} m/s, hits one of ${s.n(N(v.m2))} kg that moves left at ${s.n(-N(v.u2))} m/s, and they stick together. What is their common velocity? (positive to the right)`),
+    ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m1))} kg κινείται προς τα δεξιά με ${s.n(N(v.u1))} m/s και συγκρούεται πλαστικά με σώμα ${s.n(N(v.m2))} kg που ${N(v.u2) ? `κινείται προς τα αριστερά με ${s.n(-N(v.u2))} m/s` : 'είναι ακίνητο'}. Ποια είναι η κοινή ταχύτητα; (θετική προς τα δεξιά)`, `A body of ${s.n(N(v.m1))} kg moves right at ${s.n(N(v.u1))} m/s, hits one of ${s.n(N(v.m2))} kg that ${N(v.u2) ? `moves left at ${s.n(-N(v.u2))} m/s` : 'is at rest'}, and they stick together. What is their common velocity? (positive to the right)`),
     how: (v, s, x) => [s.t('Η ορμή διατηρείται:', 'Momentum is conserved:'), `$V = \\dfrac{m_1${s.v}_1 + m_2${s.v}_2}{m_1 + m_2} = \\dfrac{${s.m(N(v.m1))} \\cdot ${s.m(N(v.u1))} + ${s.m(N(v.m2))} \\cdot ${s.p(N(v.u2))}}{${s.m(N(v.m1) + N(v.m2))}} = ${s.m(x)}$ m/s`],
     slips: (v, s) => [{ v: crash({ ...v, u2: -N(v.u2) }).v1, say: s.t('Το δεύτερο σώμα κινείται αντίθετα: η ταχύτητά του είναι αρνητική.', 'The second body moves the other way: its velocity is negative.') }],
   }),
