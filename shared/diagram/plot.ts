@@ -224,7 +224,7 @@ export function tex(plain: string): string {
     .trim();
 }
 
-/** A worked-out number as a teacher writes it: a whole number, a fraction with a small denominator, else two decimals. */
+/** A worked-out number as a teacher writes it: a whole number, a fraction with a small denominator, else two decimals (two digits that count when it is small). */
 export function neat(v: number): { tex: string; plain: string; exact: boolean } {
   const small = Math.abs(v) < 1e-7 ? 0 : v;
   for (let q = 1; q <= 12; q++) {
@@ -233,8 +233,10 @@ export function neat(v: number): { tex: string; plain: string; exact: boolean } 
       return q === 1 ? { tex: String(p), plain: String(p), exact: true } : { tex: `${p < 0 ? '-' : ''}\\frac{${Math.abs(p)}}{${q}}`, plain: `${p}/${q}`, exact: true };
     }
   }
-  const d = String(Math.round(small * 100) / 100);
-  return { tex: d, plain: d, exact: false };
+  // A small number keeps two digits that count: 0.002, never 0.
+  const digits = Math.abs(small) < 0.1 ? Math.min(8, 1 - Math.floor(Math.log10(Math.abs(small)))) : 2;
+  const d = small.toFixed(digits).replace(/0+$/, '');
+  return { tex: d, plain: d, exact: Math.abs(Number(d) - small) < 1e-9 * Math.abs(small) };
 }
 
 /** Where a function crosses `level`, turns, …: looked for in the window, then narrowed down. */
@@ -539,11 +541,12 @@ export function applyPlot(before: GraphSpec | null, change: PlotChange, lang: 'e
     else if (x === null) trouble.push({ what, why: 'I could not read where.' });
     else {
       const h = 1e-6 * Math.max(1, Math.abs(x));
-      const [m, left, right] = [slopeOf(f)(x), (f(x) - f(x - h)) / h, (f(x + h) - f(x)) / h];
+      const tidy = (v: number) => (Math.abs(v) < 1e-9 * Math.max(1, Math.abs(f(x))) ? 0 : Number(v.toPrecision(10)));
+      const [m, left, right] = [tidy(slopeOf(f)(x)), (f(x) - f(x - h)) / h, (f(x + h) - f(x)) / h];
       if (![m, left, right].every(Number.isFinite) || Math.abs(left - right) > 1e-2 * Math.max(1, Math.abs(m))) trouble.push({ what, why: 'The function has no tangent there.' });
       else {
         nameFirst();
-        const c = f(x) - m * x;
+        const c = tidy(f(x) - m * x);
         const [sm, sc] = [neat(m), neat(c)];
         const slope = sm.plain === '0' ? '' : sm.tex === '1' ? 'x' : sm.tex === '-1' ? '-x' : `${sm.tex}x`;
         const rest = sc.plain === '0' ? '' : `${slope && !sc.tex.startsWith('-') ? ' + ' : slope ? ' - ' : ''}${slope ? sc.tex.replace(/^-/, '') : sc.tex}`;

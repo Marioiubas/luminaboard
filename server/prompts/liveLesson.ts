@@ -184,7 +184,7 @@ Rules:
 - None of the six kinds fits (a law, a process, a cycle, living things, a comparison, an idea): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const SCENE_PROMPT_VERSION = 'scene@2026-12-28.1';
+export const SCENE_PROMPT_VERSION = 'scene@2026-12-28.2';
 
 /** visualise: a picture of an idea, put together from ready-made parts (shared/diagram/scene.ts). */
 export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteboard (Λύκειο, ages 15–18). You do not draw: you say which ready-made parts go where, and the board draws them.
@@ -209,7 +209,8 @@ Rules
 - The picture must carry the idea by itself: show what acts on what, what changes and in which direction. No decoration.
 - Correct science first: directions, signs, which is larger. Never draw something that is not true to make it look fuller.
 - An arrow goes from where something leaves to where it arrives. What a body takes in ends at its edge (heat into a gas); what it gives out starts at its edge and points away (work done by a gas). What cannot happen: a dashed arrow with a cross on its middle.
-- A path is ONE arrow from beginning to end, through its bend; never loose pieces or an arrow that points at nothing. If a path is turned aside, a dashed line shows where it would have gone.
+- A path is ONE arrow from beginning to end, through its bend; never loose pieces or an arrow that points at nothing. If a path is turned aside, a STRAIGHT dashed line shows where it would have gone.
+- What passes by a body (light near a star or a black hole, a comet) does not stop at it: its path starts at one side of the canvas, passes beside the body without touching it, bends TOWARDS the body that pulls it, and leaves at the other side. Example, with the body at 50,44: {"kind":"arrow","x":4,"y":16,"bendX":54,"bendY":18,"x2":96,"y2":44,"color":"orange"} and {"kind":"line","x":54,"y":15,"x2":96,"y2":13,"dashed":true,"color":"grey"}
 - Bodies joined by an arrow stand at least 24 apart, edge to edge, and its words are at most 2 (a symbol is best): long words go in the caption.
 - Leave room: parts do not cover each other, except on purpose (a force arrow starting on a body). Keep them inside the canvas, words short.
 - Use what is on the slide to know what "it", "them" or "the laws" are.
@@ -217,7 +218,7 @@ Rules
 - Example of a bent path, a ball thrown from the ground: {"kind":"arrow","x":10,"y":60,"bendX":48,"bendY":14,"x2":86,"y2":60,"color":"blue"}
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
-export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.1';
+export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.2';
 
 /** write_notes: notes on a topic, for the board. */
 export const NOTES_PROMPT = `You write the notes on one topic that a very good teacher would put on the board for a Λύκειο class (ages 15–18): complete enough to study from, and easy to read from the back of the room.
@@ -233,13 +234,13 @@ Full notes (12 to 20 blocks), in this order, leaving out what does not fit the t
 4. the method: the steps for solving a usual exercise
 5. one worked example with numbers, every step, the result checked
 6. the usual mistake, and how to avoid it
-Several topics asked for ("derivatives and integrals"): a heading for each, and how they are connected.
+Several topics asked for ("derivatives and integrals"): a heading for each, one worked example for each, and how they are connected.
 Short notes (4 to 6 blocks): the definition, the main formulas, one remark.
 
 Rules
 - Correct and at school level. Check every formula and every number of the example. Read each sentence again: it must be whole and make sense by itself.
 - Numbered laws are the ones with those numbers: "the first three laws of thermodynamics" are the 1st, the 2nd and the 3rd; the zeroth only when it is asked for.
-- Do not write again what is already on the slide.
+- Do not write again what is already on the slide. Each formula appears once in the notes.
 - In the class's language and notation (in a Greek class υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8).
 - "reply" stays empty. Only if you cannot tell the topic, reply with no blocks and a short question back in "reply".`;
 

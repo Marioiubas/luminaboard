@@ -270,7 +270,7 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
   for (const [size, colW, most] of sizes) {
     const items: LaidOutItem[] = notes.blocks.map((block) => {
       if (block.type === 'math') {
-        const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.round(size * 1.3), createdAt: Date.now() };
+        const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.max(24, Math.round(size * 1.3)), createdAt: Date.now() }; // below 24 the page draws it larger than its measured box
         while (mathBoxSize(el).w > colW && el.fontSize > 14) el.fontSize -= 2;
         return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
       }

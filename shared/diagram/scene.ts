@@ -114,6 +114,14 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
       if (kind === 'text' && !part.text) continue;
       if ((kind === 'arrow' || kind === 'line' || kind === 'wave') && (part.x2 === undefined || part.y2 === undefined || Math.hypot(part.x2 - x, part.y2 - y) < 3)) continue;
       if (kind === 'graph' && !(part.expr && curveFunction({ expr: part.expr }, {}))) continue;
+      // The same path said twice (once solid, once dashed) would be drawn on top of itself.
+      const same = (q: ScenePart) => (['x', 'y', 'x2', 'y2', 'bendX', 'bendY'] as const).every((k) => Math.abs((q[k] ?? -9) - (part[k] ?? -9)) <= 2);
+      const twin = kind === 'arrow' || kind === 'line' ? parts.findIndex((q) => (q.kind === 'arrow' || q.kind === 'line') && same(q)) : -1;
+      if (twin >= 0) {
+        if (parts[twin].dashed && !part.dashed) parts[twin] = { ...part, text: part.text || parts[twin].text };
+        else parts[twin].text ??= part.text;
+        continue;
+      }
       parts.push(part);
     }
     if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 150), parts });
