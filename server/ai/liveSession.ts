@@ -26,6 +26,7 @@ export const SLOW_TOOL_KINDS = new Set<string>([
   'draw_diagram',
   'visualise',
   'write_notes',
+  'open_book',
   'build_simulation',
   'make_interactive',
   'lesson_handout',

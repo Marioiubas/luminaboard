@@ -1,3 +1,5 @@
+import type { VoiceCommandContext } from '../../shared/types';
+import { labsForLesson } from '../../shared/books/labs';
 import { exactFrom, exactRule } from './exactRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { findLab } from '../../shared/lab/catalog';
@@ -8,7 +10,9 @@ import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { repairCommand, repairNouns, soundsLikeFormula } from '../../shared/heardGreek';
 import { diagramParams } from '../../shared/diagram/params';
 import type { LabVoice } from '../../shared/lab/voice';
-import { labRule } from './labRules';
+import { bookRule, labRequest } from './bookRule';
+import { openBook } from './bookUnit';
+import { labRule, labSteps } from './labRules';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -293,6 +297,8 @@ export interface VoiceCommandRequest {
   touchedId?: string;
   /** The experiment open on the slide, as the teacher's screen describes it. */
   lab?: LabVoice;
+  /** A tap on a place of the school book, instead of words. */
+  book?: VoiceCommandContext['book'];
   /** Phase 17: what the handwriting on the open slide says (read from a picture). */
   handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean };
   /** Names of students who answered the quiz shown to the class. */
@@ -629,7 +635,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     if (it) return [it];
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
-  if (steps.some((s) => ['visualise', 'write_notes', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
+  if (steps.some((s) => ['visualise', 'write_notes', 'open_book', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
@@ -735,6 +741,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
+  const book = needsPlanner(text) ? null : bookRule(text) ?? labRequest(text);
+  if (book) return { action: book };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
   const exact = exactRule(text, room);
   if (exact) return { action: exact };
@@ -777,12 +785,19 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   req = { ...req, text: spokenFunctionNames(req.text) };
   if (req.overheard) return interpretOverheard(req);
   const subject = req.room.subject;
+  if (req.book) {
+    if (req.book.part === 'notes') req.onSlow?.();
+    return { steps: [await openBook({ kind: 'open_book', part: req.book.part, bookKey: req.book.key, length: req.book.length }, req.room)], source: 'rules', providerUsed: null };
+  }
   const asHeard = req.text;
   const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
+  // «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή»: several settings of the open experiment at once.
+  const settings = !instant && req.lab ? labSteps(req.text, req.lab) : null;
+  if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
-    if (instant.kind === 'draw_diagram') req.onSlow?.();
+    if (instant.kind === 'draw_diagram' || (instant.kind === 'open_book' && instant.part === 'notes')) req.onSlow?.();
     return { steps: [await completeFormula(instant, subject, req)], source: 'rules', providerUsed: null };
   }
 
@@ -840,6 +855,13 @@ function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
 }
 
 export async function completeFormula(action: VoiceAction, subject?: string, board?: Pointed & { room: RoomState }): Promise<VoiceAction> {
+  if (action.kind === 'open_book' && board) return openBook(action, board.room);
+  if (action.kind === 'open_lab' && action.lab === 'for_unit') {
+    const there = new Set((board?.room.pinnedWidgets ?? []).filter((w) => w.pageId === board?.room.currentPageId).map((w) => w.widgetKind));
+    const lab = labsForLesson(board?.room.lesson).find((l) => !there.has(`lab:${l.id}`));
+    if (lab) return { ...action, lab: lab.id };
+    return { kind: 'none', reply: board?.room.lesson ? 'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.' : 'Which experiment? Name it, or open a unit of the book first.' };
+  }
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     if (board) {

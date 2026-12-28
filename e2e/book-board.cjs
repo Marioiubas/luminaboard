@@ -1,0 +1,224 @@
+// A unit of the school book on the board: said out loud, chosen among classes, its page and notes side by
+// side, the experiment that goes with it, an experiment described with its settings, and the same through
+// the live voice. The books' site is played by this script: the checks never reach the real one.
+const { chromium } = require('playwright');
+const { WebSocketServer } = require('ws');
+const fs = require('node:fs');
+const path = require('node:path');
+const { OUT, check, run, onExit, startServer, sleep, WebSocket } = require('./lib.cjs');
+
+const FAKE_SPEECH = () => {
+  if (window !== window.top) return;
+  const recs = [];
+  class FakeRec {
+    constructor() { this.running = false; this.finals = []; recs.push(this); }
+    start() { this.running = true; setTimeout(() => this.onstart && this.onstart(), 10); }
+    stop() { this.running = false; setTimeout(() => this.onend && this.onend(), 10); }
+    abort() { this.stop(); }
+  }
+  window.webkitSpeechRecognition = FakeRec;
+  window.SpeechRecognition = FakeRec;
+  window.__listening = () => recs.some((x) => x.running);
+  window.__final = (text) => {
+    const r = recs.filter((x) => x.running).slice(-1)[0];
+    if (!r) return false;
+    r.finals.push(text);
+    r.onresult({ resultIndex: r.finals.length - 1, results: r.finals.map((t) => Object.assign([{ transcript: t }], { isFinal: true })) });
+    return true;
+  };
+};
+
+run(async () => {
+  const out = path.join(process.env.E2E_OUT || OUT, 'book-board');
+  fs.mkdirSync(out, { recursive: true });
+  const gem = { conn: null, got: [] };
+  const wss = new WebSocketServer({ port: 4476 });
+  onExit(() => wss.close());
+  wss.on('connection', (ws) => {
+    gem.conn = ws;
+    ws.on('message', (d) => gem.got.push(JSON.parse(String(d))));
+  });
+  const until = async (find, ms = 12_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) {
+      const hit = await find();
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const server = await startServer(4176, { GEMINI_LIVE_URL: 'ws://localhost:4476', GEMINI_LIVE_KEY: 'test-key', ANTHROPIC_API_KEY: 'test-key', NODE_OPTIONS: `--import ${path.join(__dirname, 'fake-ai.mjs')}`, API_RATE_LIMIT_PER_MIN: '2000', AI_RATE_LIMIT_PER_MIN: '300' });
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  onExit(() => browser.close());
+  const errors = [], asked = [];
+
+  /** A lesson with its teacher (by the browser's own speech, or the live voice) and a student. */
+  const lesson = async (subject, live) => {
+    const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Μάθημα', subject, background: 'white', language: 'el' }) })).json();
+    const open = async (url, teacher) => {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'el-GR', permissions: ['microphone'] });
+      await context.addInitScript(([c, tok, rt]) => {
+        if (window !== window.top) return; // not in the closed frame of the book
+        if (tok) sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+        localStorage.setItem('luminaboard:teacher-checklist-dismissed', '1');
+        localStorage.setItem('luminaboard:tour-seen:live-walkthrough-v1', '1');
+        localStorage.setItem('lumina.lang', 'el');
+        localStorage.setItem('lumina.realtimeAuto', rt ? '1' : '0');
+      }, [room.code, teacher ? teacherToken : '', live]);
+      if (teacher && !live) await context.addInitScript(FAKE_SPEECH);
+      await context.route('https://ebooks.edu.gr/**', (route) => {
+        asked.push(route.request().url());
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<body style="font:20px serif;margin:30px"><h1>Σελίδα του βιβλίου</h1><p>${new URL(route.request().url()).pathname}</p><script>try{parent.document.title='broken in'}catch(e){document.body.dataset.kept='apart'}</script></body>` });
+      });
+      const page = await context.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${server.url}${url}`);
+      return page;
+    };
+    const page = await open(`/?role=teacher&room=${room.code}`, true);
+    await page.waitForSelector('[aria-label="Εργαλεία πίνακα"]', { timeout: 15_000 });
+    const state = () =>
+      new Promise((resolve, reject) => {
+        const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: `probe-${Math.random().toString(36).slice(2)}`, name: 'Probe' })));
+        ws.on('message', (d) => {
+          const m = JSON.parse(String(d));
+          if (m.type === 'room:state') { ws.close(); resolve(m.room); }
+        });
+        ws.on('error', reject);
+      });
+    return { room, page, open, state };
+  };
+  const here = (s) => ({ page: s.pages.find((p) => p.id === s.currentPageId), cards: s.pinnedWidgets.filter((w) => w.pageId === s.currentPageId) });
+  const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+
+  // ------------------------------------------------------------------ spoken, without the live voice
+  const { room, page, open, state } = await lesson('Μαθηματικά', false);
+  await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+  await until(() => page.evaluate(() => window.__listening()));
+  const say = (t) => page.evaluate((x) => window.__final(x), t);
+  const card = (re) => until(async () => (await page.locator('[role="status"], [data-voice-toast], [aria-live]').allInnerTexts()).some((t) => re.test(t)) || (await page.getByText(re).count()) > 0, 15_000);
+
+  await say('Λούμινα, φέρε από το βιβλίο τις συναρτήσεις');
+  const choice = page.getByTestId('book-choice');
+  await choice.waitFor({ timeout: 8000 });
+  check((await choice.getByRole('button').count()) === 4, 'functions are taught in three classes: it asks which');
+  await sleep(500);
+  const free = await choice.getByRole('button').evaluateAll((all) => all.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
+  check(free, 'nothing covers its buttons');
+  await shot(page, '1-which-class');
+  await say('της Α');
+  await until(async () => here(await state()).cards.length);
+  let s = await state();
+  let now = here(s);
+  check(now.cards[0]?.widgetKind.startsWith('book:A-') && s.lesson?.grade === 'A', `«της Α» brings the page of that class and makes it the lesson's unit (${now.cards[0]?.widgetKind}, ${s.lesson?.chapter})`);
+  check((await choice.count()) === 0, 'the question goes away');
+  const frame = page.locator('[data-testid="book-page"] iframe');
+  await frame.waitFor();
+  const src = await frame.getAttribute('src');
+  const sandbox = await frame.getAttribute('sandbox');
+  check(/^https:\/\/ebooks\.edu\.gr\//.test(src) && !/same-origin|top-navigation/.test(sandbox), `the page comes from its official address, in a closed frame (${src})`);
+  await until(async () => /Σελίδα του βιβλίου/.test(await page.frameLocator('[data-testid="book-page"] iframe').locator('body').innerText()), 6000);
+  check((await page.frameLocator('[data-testid="book-page"] iframe').locator('body').getAttribute('data-kept')) === 'apart' && (await page.title()) !== 'broken in', 'the frame cannot reach the app');
+
+  await until(async () => here(await state()).page.elements.length > 2);
+  now = here(await state());
+  const right = Math.max(...now.page.elements.map((el) => el.x + (el.kind === 'text' ? Math.max(...el.text.split('\n').map((l) => l.length)) * el.fontSize * 0.5 : 100)));
+  check(now.page.elements.length > 2 && right <= now.cards[0].x + 10, `notes are written beside it, not under it (up to ${Math.round(right)}, the page begins at ${now.cards[0].x})`);
+  await sleep(500);
+  await shot(page, '2-page-and-notes');
+
+  // Turning the page keeps it where it is; the lesson follows.
+  const first = now.cards[0];
+  await say('Λούμινα, επόμενη ενότητα του βιβλίου');
+  await until(async () => here(await state()).cards[0]?.widgetKind !== first.widgetKind);
+  s = await state();
+  now = here(s);
+  check(now.cards.length === 1 && now.cards[0].id === first.id && now.cards[0].widgetKind !== first.widgetKind && now.cards[0].x === first.x, 'the next unit opens in the same card');
+  await page.getByRole('button', { name: 'Προηγούμενη ενότητα του βιβλίου' }).click();
+  await until(async () => here(await state()).cards[0]?.widgetKind === first.widgetKind);
+  check(here(await state()).cards[0].widgetKind === first.widgetKind, 'and the arrow goes back');
+
+  const pupil = await open(`/?room=${room.code}&role=student&name=${encodeURIComponent('Άννα')}`, false);
+  const seen = pupil.locator('[data-testid="book-page"]');
+  const joined = await until(async () => {
+    const go = pupil.getByRole('button', { name: /^(Είσοδος|Συμμετοχή|Μπείτε)/ });
+    if (await go.count()) await go.first().click().catch(() => {});
+    return seen.count();
+  }, 9000);
+  check(Boolean(joined) && (await seen.getAttribute('data-book')) === first.widgetKind.slice(5), 'a student sees the same page');
+  check((await seen.getByRole('button', { name: /ενότητα του βιβλίου/ }).count()) === 0, 'without the teacher’s arrows');
+  await shot(pupil, '3-student');
+
+  // ------------------------------------------------------------------ the experiment that goes with a unit
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  await say('Λούμινα, φέρε τη σελίδα του βιβλίου για την οριζόντια βολή');
+  await until(async () => here(await state()).cards.length === 1);
+  const offer = page.getByRole('region', { name: 'Η Λούμινα προτείνει' });
+  await offer.waitFor({ timeout: 6000 }).catch(() => {});
+  check((await offer.count()) === 1 && /βολή/i.test(await offer.innerText()), `Lumina suggests the experiment of the unit (${(await offer.count()) ? (await offer.innerText()).replace(/\s+/g, ' ') : 'nothing'})`);
+  await sleep(400);
+  await shot(page, '4-suggestion');
+  const pagesBefore = (await state()).pages.length;
+  await say('ναι');
+  await until(async () => here(await state()).cards.some((w) => w.widgetKind === 'lab:projectile'));
+  s = await state();
+  check(here(s).cards.some((w) => w.widgetKind === 'lab:projectile') && s.pages.length === pagesBefore + 1 && here(s).cards.length === 1, 'a plain «ναι» brings it, on a slide of its own so that the page stays in sight');
+  await say('Λούμινα, αναίρεση');
+  await until(async () => (await state()).pages.length === pagesBefore);
+  s = await state();
+  check(s.pages.length === pagesBefore && here(s).cards[0]?.widgetKind.startsWith('book:'), 'undo takes the experiment and its slide away');
+
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  await say('Λούμινα, φέρε το κεκλιμένο επίπεδο με γωνία 40 μοίρες και μάζα 3 κιλά');
+  const incline = await until(async () => here(await state()).cards.find((w) => w.widgetKind === 'lab:incline'));
+  const set = await until(async () => {
+    const st = (await state()).artifactSyncStates[incline.artifactId];
+    return st && Object.values(st).includes(40) && Object.values(st).includes(3) && st;
+  });
+  check(Boolean(set), `an experiment described with its settings opens set that way (${JSON.stringify(set || (await state()).artifactSyncStates[incline?.artifactId])})`);
+  check(await card(/Άνοιξε το πείραμα|Άνοιξα το πείραμα/), 'and the card says so');
+  await sleep(600);
+  await shot(page, '5-described');
+
+  // ------------------------------------------------------------------ from the lesson's chip
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  await page.getByTestId('lesson-chip').click();
+  await page.getByRole('button', { name: 'Η σελίδα του στον πίνακα' }).click();
+  check(Boolean(await until(async () => here(await state()).cards.some((w) => w.widgetKind.startsWith('book:B-')))), 'the lesson’s chapter brings its page with a tap');
+  await say('Λούμινα, κλείσε το βιβλίο');
+  check(Boolean(await until(async () => here(await state()).cards.length === 0)), '«κλείσε το βιβλίο» puts it away');
+
+  // ------------------------------------------------------------------ the live voice
+  const live = await lesson('Φυσική', true);
+  await live.page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+  await until(() => gem.got.some((m) => m.setup));
+  const send = (m) => gem.conn.send(JSON.stringify(m));
+  send({ setupComplete: {} });
+  await sleep(700);
+  let n = 0;
+  const call = async (words, name, args) => {
+    const id = `b${++n}`;
+    send({ serverContent: { inputTranscription: { text: words } } });
+    await sleep(100);
+    send({ toolCall: { functionCalls: [{ id, name, args }] } });
+    const r = await until(() => gem.got.flatMap((m) => m.toolResponse?.functionResponses || []).find((x) => x.id === id), 20_000);
+    send({ serverContent: { turnComplete: true } });
+    await sleep(200);
+    return r?.response || {};
+  };
+  let r = await call('φέρε από το βιβλίο τις κρούσεις', 'open_book', { text: 'κρούσεις', part: 'page' });
+  check(/Β΄ Λυκείου.*Γ΄ Λυκείου/.test(r.summary || ''), `she hears that two classes teach it, so she can ask (${r.summary})`);
+  r = await call('της τρίτης', 'open_book', { text: 'κρούσεις', grade: 'c', part: 'page' });
+  check(r.status === 'done' && /call confirm/.test(r.summary) && here(await live.state()).cards[0]?.widgetKind.startsWith('book:C-'), `with the class it is brought, and she may offer the experiment (${r.summary})`);
+  r = await call('ναι, φέρ’ το', 'confirm', {});
+  const lab = await until(async () => here(await live.state()).cards.find((w) => w.widgetKind.startsWith('lab:')));
+  check(r.status === 'done' && Boolean(lab), `«ναι» places it (${r.summary})`);
+  r = await call('φέρε το κεκλιμένο με γωνία 25 μοίρες', 'open_lab', { lab: 'incline', details: 'γωνία 25 μοίρες' });
+  check(r.status === 'done' && /25/.test(r.summary), `the result tells what was set (${r.summary})`);
+  await shot(live.page, '6-live');
+
+  check(asked.every((u) => u.startsWith('https://ebooks.edu.gr/')) && asked.length > 3, `${asked.length} pages asked for, all from the official site`);
+  check(errors.length === 0, `no errors on the page (${errors.join(' | ')})`);
+});

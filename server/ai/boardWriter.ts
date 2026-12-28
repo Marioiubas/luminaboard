@@ -1,3 +1,5 @@
+import { GRADE_NAMES } from '../../shared/books';
+import type { LessonChapter } from '../../shared/books/types';
 import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
 import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
@@ -95,7 +97,24 @@ function firstThree(topic: string): boolean {
   return /θερμοδυναμικ|thermodynamic/.test(t) && /πρωτ(?:οι|ουσ|ων) τρ|τρεισ πρωτ|τριων πρωτ|first (?:three|3)/.test(t) && !/μηδενικ|zeroth/.test(t);
 }
 
-export async function writeNotes(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
+/** Notes that follow a unit of the school book: its place, and the names of its sections. Never its text. */
+export interface NotesUnit {
+  chapter: LessonChapter;
+  focus?: string;
+  lines: string[];
+  /** They stand next to the page itself. */
+  beside?: boolean;
+}
+
+const unitNote = (u: NotesUnit): string =>
+  [
+    `These notes go with one unit of the class's school book: ${u.chapter.subject}, ${GRADE_NAMES[u.chapter.grade].el}, «${u.chapter.chapter ?? u.chapter.book}»${u.chapter.section ? `, «${u.chapter.section}»` : ''}${u.focus ? `, section «${u.focus}»` : ''}.`,
+    u.lines.length ? `Its sections, in the book's order (follow them, a heading for each that matters): ${u.lines.map((l) => `«${l}»`).join('; ')}.` : '',
+    'Teach that unit at the level of that class: only what such a class has met by then, with the names and symbols a Greek school book uses. You do not see the book: write your own words, never quote it or name its pages, examples or exercise numbers.',
+    u.beside ? 'They stand in one narrow column beside the page: 7 to 9 blocks in all, short sentences, no table.' : '',
+  ].filter(Boolean).join('\n');
+
+export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
@@ -110,6 +129,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState): Promise<Vo
       `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
+      unit ? unitNote(unit) : room.lesson ? `The class is now at: ${room.lesson.subject}, ${GRADE_NAMES[room.lesson.grade].el}, «${room.lesson.section ?? room.lesson.chapter ?? room.lesson.book}» (keep to that level when the topic belongs there).` : '',
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,

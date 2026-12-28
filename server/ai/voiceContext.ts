@@ -1,3 +1,6 @@
+import { GRADE_NAMES } from '../../shared/books';
+import { labsForLesson } from '../../shared/books/labs';
+import { bookKeyOf } from '../../shared/books/widget';
 import { describeOrganised, isOrganised } from '../../shared/diagram/organise';
 import { describeGraph } from '../../shared/diagram/plot';
 import { diagramParams } from '../../shared/diagram/params';
@@ -142,6 +145,11 @@ export function buildVoiceContext(
   const page = room.pages[pageIdx];
 
   lines.push(`Subject: ${room.subject || 'not set'}. Lesson language: ${room.language || 'not set'}.`);
+  if (room.lesson) {
+    const labs = labsForLesson(room.lesson).slice(0, 4);
+    const beside = room.pinnedWidgets.some((w) => w.pageId === room.currentPageId && bookKeyOf(w.widgetKind));
+    lines.push(`School book unit of this lesson: ${GRADE_NAMES[room.lesson.grade].el}, ${room.lesson.subject}, ${short([room.lesson.chapter, room.lesson.section].filter(Boolean).join(' / ') || room.lesson.book, 160)}${beside ? ' (its page is open on the slide)' : ''}.${labs.length ? ` Experiments that belong to it: ${labs.map((l) => `${l.id} (${l.title.el})`).join(', ')}.` : ''}`);
+  }
   // Render's clock is UTC; a Greek class is in Athens.
   const greek = room.language === 'el';
   lines.push(`Today: ${new Date().toLocaleDateString(greek ? 'el-GR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...(greek ? { timeZone: 'Europe/Athens' } : {}) })}.`);

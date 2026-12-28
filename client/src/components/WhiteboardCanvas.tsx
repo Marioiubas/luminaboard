@@ -45,6 +45,7 @@ import {
 } from '../utils/canvasRenderer';
 import { RecognizedInk, recognizeInkShape } from '../utils/inkRecognizer';
 import { LiveLaserState } from '../hooks/useClassroomSocket';
+import type { BookAsk } from './books/BookPage';
 import { PinnedWidgetCard } from './PinnedWidgetCard';
 import {
   Eye,
@@ -196,6 +197,7 @@ interface WhiteboardCanvasProps {
   onWriteFromLab?: (title: string, lines: string[]) => void;
   /** The teacher puts one more of an experiment beside it. */
   onCopyLab?: (widgetId: string) => void;
+  onBook?: (widgetId: string, ask: BookAsk) => void;
   onSubmitQuiz?: (artifactId: string, answers: number[]) => void;
   onToggleQuizReveal?: (artifactId: string, revealed: boolean) => void;
   // Confusion Heatmap
@@ -309,6 +311,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       exerciseTallies,
       onWriteFromLab,
       onCopyLab,
+      onBook,
       onSubmitQuiz,
       onToggleQuizReveal,
       confusionPins = [],
@@ -1498,6 +1501,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 onWriteFromLab={onWriteFromLab}
                 copies={widget.widgetKind?.startsWith('lab:') ? pinnedWidgets.filter((w) => w.widgetKind === widget.widgetKind).map((w) => w.id) : undefined}
                 onCopyLab={onCopyLab && (() => onCopyLab(widget.id))}
+                onBook={onBook && ((ask) => onBook(widget.id, ask))}
                 onSubmitQuiz={(ans) => art && onSubmitQuiz?.(art.id, ans)}
                 onToggleQuizReveal={(rev) => art && onToggleQuizReveal?.(art.id, rev)}
               />

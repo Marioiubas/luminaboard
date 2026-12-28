@@ -420,6 +420,16 @@ const EL_EXACT: Record<string, string> = {
   'Which background?': 'Ποιο φόντο;',
   'Which template?': 'Ποιο πρότυπο;',
   'Which experiment?': 'Ποιο πείραμα;',
+  'Which part of the book? Say the class and the topic.':
+    'Ποιο μέρος του βιβλίου; Πείτε την τάξη και το θέμα.',
+  'There is no more of this book on that side.':
+    'Το βιβλίο δεν έχει άλλη ενότητα προς τα εκεί.',
+  'I couldn’t find that in the school books’ contents. Say it as the book’s title has it, or its number.':
+    'Δεν το βρήκα στα περιεχόμενα των σχολικών βιβλίων. Πείτε το όπως το λέει ο τίτλος του βιβλίου, ή τον αριθμό του.',
+  'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.':
+    'Κανένα άλλο πείραμα του εργαστηρίου δεν ανήκει σε αυτή την ενότητα. Πείτε ποιο θέλετε, ή περιγράψτε το και θα το φτιάξω.',
+  'Which experiment? Name it, or open a unit of the book first.':
+    'Ποιο πείραμα; Πείτε το όνομά του, ή ανοίξτε πρώτα μια ενότητα του βιβλίου.',
   'Which shape?': 'Ποιο σχήμα;',
   'What should the note say?': 'Τι να γράφει το αυτοκόλλητο;',
   'Which item should I copy?': 'Ποιο στοιχείο να αντιγράψω;',

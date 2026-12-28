@@ -811,10 +811,11 @@ export function mathBoxSize(el: MathElement): { w: number; h: number } {
   const columns = rows.map((row) => row.split('&'));
   const widest = Math.max(3, Array.from({ length: Math.max(...columns.map((c) => c.length)) }, (_, i) => Math.max(...columns.map((c) => visible(c[i] ?? '')))).reduce((sum, n) => sum + n, 0));
   const fracs = (el.latex.match(/\\(?:d|t)?frac/g) || []).length;
-  const tall = /\\(d?frac|sqrt|sum|int|prod|binom|lim)/.test(el.latex);
+  // An integral or a sum stands taller than a fraction.
+  const tall = /\\(sum|int|prod)(?![a-z])/.test(el.latex) ? 2.7 : /\\(d?frac|sqrt|binom|lim)/.test(el.latex) ? 2.35 : 1.35;
   const label = el.label ? Math.min(el.label.length * 11, 700) : 0;
   const w = Math.min(1100, Math.max(140, widest * em * 0.7 - fracs * em * 0.3 + 32, label + 32));
-  const h = rows.length * em * (tall ? 2.1 : 1.35) + 22 + (el.label ? 18 : 0);
+  const h = rows.length * em * tall + 22 + (el.label ? 18 : 0);
   return { w: Math.round(w), h: Math.round(h) };
 }
 

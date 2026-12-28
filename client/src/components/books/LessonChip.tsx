@@ -1,22 +1,14 @@
 import React, { Suspense, lazy, useState } from 'react';
-import { BookOpen, ExternalLink, FlaskConical, Pencil, X } from 'lucide-react';
-import type { LessonChapter, LykeioArea } from '@shared/books/types';
-import { labsForChapter, type LabInfo } from '@shared/lab/catalog';
+import { BookOpen, ExternalLink, FlaskConical, NotebookPen, Pencil, X } from 'lucide-react';
+import { labsForLesson } from '@shared/books/labs';
+import type { LessonChapter } from '@shared/books/types';
 import { t as tr } from '../../i18n';
 import { labTitle } from '../lab';
 
 const LessonSyllabus = lazy(() => import('./LessonSyllabus'));
 const BooksBrowser = lazy(() => import('./BooksBrowser').then((m) => ({ default: m.BooksBrowser })));
 
-const AREA: Record<string, LykeioArea> = {
-  Φυσική: 'physics', Χημεία: 'chemistry', Βιολογία: 'biology', Άλγεβρα: 'maths', Γεωμετρία: 'maths', Μαθηματικά: 'maths',
-  Πληροφορική: 'informatics', 'Εφαρμογές Πληροφορικής': 'informatics', 'Αρχές της Επιστήμης των Η/Υ': 'informatics', Οικονομία: 'economics', Λατινικά: 'latin', 'Αρχαία Ελληνικά': 'ancient-greek', 'Αρχαία Ελληνική Γλώσσα και Γραμματεία': 'ancient-greek',
-};
-/** The experiments that go with a lesson's chapter. */
-export function labsForLesson(l: LessonChapter | null | undefined): LabInfo[] {
-  const area = l && AREA[l.subject];
-  return l && area ? labsForChapter(l.grade, area, [l.chapter, l.section]) : [];
-}
+export { labsForLesson };
 
 export const Sheet: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => {
   React.useEffect(() => {
@@ -38,7 +30,7 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
 };
 
 /** In a lesson's header: the chapter of the book, its page on the official site, and its experiments. */
-export const LessonChip: React.FC<{ lesson?: LessonChapter | null; onChange?: (l: LessonChapter | null) => void; onOpenLab?: (id: string) => void }> = ({ lesson, onChange, onOpenLab }) => {
+export const LessonChip: React.FC<{ lesson?: LessonChapter | null; onChange?: (l: LessonChapter | null) => void; onOpenLab?: (id: string) => void; onBoard?: (part: 'page' | 'notes') => void }> = ({ lesson, onChange, onOpenLab, onBoard }) => {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   if (!lesson && !onChange) return null;
@@ -68,6 +60,12 @@ export const LessonChip: React.FC<{ lesson?: LessonChapter | null; onChange?: (l
             </div>
             <Suspense fallback={null}><LessonSyllabus lesson={lesson} /></Suspense>
             <a href={lesson.url} target="_blank" rel="noopener noreferrer" className={row}><ExternalLink className="h-3.5 w-3.5 text-indigo-600" />{tr('Open it in the school book')}</a>
+            {onBoard && (
+              <>
+                <button type="button" className={row} onClick={() => { setOpen(false); onBoard('page'); }}><BookOpen className="h-3.5 w-3.5 text-indigo-600" />{tr('Its page on the board')}</button>
+                <button type="button" className={row} onClick={() => { setOpen(false); onBoard('notes'); }}><NotebookPen className="h-3.5 w-3.5 text-indigo-600" />{tr('Notes on the board')}</button>
+              </>
+            )}
             {labs.map((l) => (
               <button key={l.id} type="button" className={row} onClick={() => { setOpen(false); onOpenLab?.(l.id); }}><FlaskConical className="h-3.5 w-3.5 text-emerald-700" />{tr('Experiment: {name}', { name: labTitle(l) })}</button>
             ))}

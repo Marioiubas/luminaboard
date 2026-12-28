@@ -41,6 +41,7 @@ import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
 import { RealtimeSession, readToolResult } from './ai/liveSession';
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
+import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
 import { finishVoiceSteps } from './ai/voiceCommandEngine';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
@@ -274,6 +275,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         : undefined,
       touchedId: typeof ctx.touchedId === 'string' ? ctx.touchedId.slice(0, 80) : undefined,
       lab: readLabVoice(ctx.lab),
+      book: readBookTap(ctx.book),
       quizSubmitters:
         shown?.kind === 'quiz'
           ? Object.values(roomManager.getQuizSubmissions(roomCode, shown.id)).map((sub) => sub.studentName)

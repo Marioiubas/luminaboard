@@ -30,6 +30,7 @@ import {
   SyncedState,
   TeacherPreferences,
   TimelineSnapshot,
+  VoiceCommandContext,
   VoiceCommandResult,
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -61,6 +62,9 @@ import { useRealtimeLumina } from '../hooks/useRealtimeLumina';
 import type { RealtimeServerMessage, RealtimeToolResult } from '@shared/realtime';
 import { hasWakePhrase, splitWakePhrase } from '../utils/wakePhrase';
 import { lessonSpeech, overheardCandidate, yesOrNo } from '@shared/addressee';
+import { answersChoice } from '@shared/books/words';
+import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
+import type { BookAsk } from './books/BookPage';
 import { applyPlot } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
 import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
@@ -69,7 +73,7 @@ import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
 import { formatNumber, getLang, t, tn } from '../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { FollowAlongOffer, recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
+import { BookChoice, FollowAlongOffer, recentToasts, VoiceCommandToasts, VoiceToast, VoiceToastStatus } from './VoiceCommandToasts';
 import { VoiceCheatSheet, VoiceLogEntry } from './VoiceCheatSheet';
 import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
@@ -789,6 +793,85 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     else cancelVoiceToast(pending.id);
     return true;
   };
+  /** «της Β» / «το δεύτερο» picks one of the places of the book on the card. */
+  const answerBookAsk = (clean: string): boolean => {
+    const choices = bookAskRef.current?.action.choices;
+    const at = choices ? answersChoice(clean, choices) : null;
+    if (at === null) return false;
+    setLastHeard(clean);
+    pickBookPlace(at);
+    return true;
+  };
+  /** A plain «ναι» soon after an experiment was suggested brings it; «όχι» puts the card away. */
+  const answerOffer = (clean: string): boolean => {
+    const offer = overheardOfferRef.current;
+    if (offer?.action.kind !== 'open_lab') return false;
+    const answer = Date.now() - lastOfferAtRef.current < 15000 ? yesOrNo(clean) : null;
+    if (!answer) return false;
+    setLastHeard(clean);
+    if (answer === 'yes') placeOverheardOffer();
+    else setOverheardOffer(null);
+    return true;
+  };
+  /** A tap instead of words: something of the school book, prepared by the server like a spoken request. */
+  const askBook = (book: NonNullable<VoiceCommandContext['book']>, heard: string) => {
+    const id = `vc-${Math.random().toString(36).slice(2, 10)}`;
+    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
+    setVoiceLog((prev) => [...prev.slice(-11), { id, heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
+    send({ type: 'live:command', id, text: heard, context: { book } });
+    waitForVoice(id, VOICE_CLIENT_TIMEOUT_MS);
+  };
+  const pickBookPlace = (at: number) => {
+    const ask = bookAskRef.current;
+    const choice = ask?.action.choices?.[at];
+    if (!ask || !choice) return;
+    setBookAsk(null);
+    const { part, length } = ask.action;
+    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length }, choice.label);
+  };
+  const askFromBookCard = (widgetId: string, ask: BookAsk) => {
+    const card = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
+    if (!card) return;
+    if ('turnTo' in ask) {
+      send({ type: 'widget:pin', widget: { ...card, widgetKind: `book:${ask.turnTo}` } });
+      if (ask.lesson) send({ type: 'room:set_lesson', lesson: ask.lesson });
+    } else if ('notes' in ask) askBook({ key: ask.notes, part: 'notes' }, tr('Notes on this'));
+    else if ('lab' in ask) openLab(ask.lab);
+    else runQuickCheck(ask.quiz);
+  };
+  /**
+   * Sets an experiment that was just opened from what was said about it («γωνία 30 μοίρες, χωρίς τριβή»).
+   * The server reads the words against the experiment's own settings, as if they were said now.
+   */
+  const labAnswersRef = useRef(new Map<string, (r: VoiceCommandResult) => void>());
+  const setUpLab = async (widgetId: string, said: string): Promise<{ set: string[]; missed: string[] }> => {
+    const text = said.replace(/^(?:με|with|όπου|where)\s+/i, '');
+    const lab = await labReady(widgetId, 9000);
+    if (!lab) return { set: [], missed: [text] };
+    openedLabRef.current = null;
+    touchLab(lab);
+    const id = `lab-${Math.random().toString(36).slice(2, 10)}`;
+    const answer = await new Promise<VoiceCommandResult | null>((resolve) => {
+      const timer = window.setTimeout(() => resolve(null), VOICE_CLIENT_TIMEOUT_MS);
+      labAnswersRef.current.set(id, (r) => {
+        window.clearTimeout(timer);
+        resolve(r);
+      });
+      send({ type: 'live:command', id, text, context: { lab: describeOpenLab(lab) } });
+    });
+    labAnswersRef.current.delete(id);
+    const set: string[] = [], missed: string[] = [];
+    for (const step of answer ? answer.steps ?? [answer.action] : []) {
+      if (step.kind !== 'set_parameter' && step.kind !== 'run_experiment') {
+        if (step.reply) missed.push(tr(step.reply));
+        continue;
+      }
+      const out = step.kind === 'set_parameter' ? await setOnLab(lab, step) : await actOnLab(lab, step);
+      if ('done' in out) set.push(out.done);
+      else missed.push(out.info);
+    }
+    return { set, missed: set.length || missed.length ? missed : [text] };
+  };
   /** Every final sentence goes through here: lesson speech to the notes, "Lumina, ..." to commands. */
   const handleHeard = (text: string, guesses?: string[]) => {
     const clean = text.trim();
@@ -798,10 +881,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (commandArmedUntilRef.current > Date.now()) {
         setCommandArmedUntil(0);
         setLastHeard(clean);
-        sendVoiceCommand(clean, guesses);
+        if (!answerBookAsk(clean)) sendVoiceCommand(clean, guesses);
         return;
       }
-      if (answerPendingConfirm(clean)) return;
+      if (answerPendingConfirm(clean) || answerBookAsk(clean) || answerOffer(clean)) return;
       let held = false;
       if (listenAllRef.current) {
         const students = (roomStateRef.current?.students || []).map((st) => st.name);
@@ -823,6 +906,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       return;
     }
     if (split.before) pushTeacherSpeech(split.before);
+    if (split.command && answerBookAsk(split.command)) {
+      setCommandArmedUntil(0);
+      return;
+    }
     if (split.command) {
       setCommandArmedUntil(0);
       setLastHeard(tr('Lumina, {command}', { command: split.command }));
@@ -969,9 +1056,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const OVERHEARD_ASK = 0.45;
   /** A formula or graph Lumina offers while the teacher explains (follow-along); never placed by itself. */
   const [overheardOffer, setOverheardOffer] = useState<{ id: string; heard: string; action: VoiceCommandResult['action'] } | null>(null);
+  const overheardOfferRef = useRef(overheardOffer);
+  overheardOfferRef.current = overheardOffer;
+  /** Several places of the school book fit what was said: the teacher taps one, or says its class. */
+  const [bookAsk, setBookAsk] = useState<{ id: string; heard: string; action: VoiceCommandResult['action']; at: number } | null>(null);
+  const bookAskRef = useRef(bookAsk);
+  bookAskRef.current = bookAsk;
+  useEffect(() => {
+    if (!bookAsk) return;
+    const timer = window.setTimeout(() => setBookAsk(null), 60000);
+    return () => clearTimeout(timer);
+  }, [bookAsk]);
+  /** More for the live voice than the card's title says, by card. */
+  const realtimeNotesRef = useRef(new Map<string, string>());
   useEffect(() => {
     if (!overheardOffer) return;
-    const timer = window.setTimeout(() => setOverheardOffer(null), 20000);
+    // An experiment that goes with the unit waits longer than something said in passing.
+    const timer = window.setTimeout(() => setOverheardOffer(null), overheardOffer.action.kind === 'open_lab' ? 45000 : 20000);
     return () => clearTimeout(timer);
   }, [overheardOffer]);
   const runVoiceResult = (r: VoiceCommandResult) => {
@@ -1000,7 +1101,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     return { status: 'error', title: failedTitle };
   };
   const placeOverheardOffer = () => {
-    const offer = overheardOffer;
+    const offer = overheardOfferRef.current;
     if (!offer) return;
     setOverheardOffer(null);
     const id = `${offer.id}-offer`;
@@ -1057,6 +1158,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   useEffect(() => {
     if (!voiceResult || handledVoiceIdsRef.current.has(voiceResult.id)) return;
     handledVoiceIdsRef.current.add(voiceResult.id);
+    const forLab = labAnswersRef.current.get(voiceResult.id);
+    if (forLab) return forLab(voiceResult);
     const pendingTimer = voiceTimersRef.current.get(voiceResult.id);
     if (pendingTimer) window.clearTimeout(pendingTimer);
     const looked = voiceResult.looked?.length ? [...new Set(voiceResult.looked.map((k) => lookupName(k)))] : null;
@@ -1145,6 +1248,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           stopVoiceCommand('*');
           return reply({ status: 'done', summary: 'Stopped what was running.' });
         }
+        if (overheardOfferRef.current) {
+          if (first.kind === 'cancel') {
+            setOverheardOffer(null);
+            return reply({ status: 'done', summary: 'Put the suggestion away.' });
+          }
+          const offered = overheardOfferRef.current.action;
+          placeOverheardOffer();
+          return reply({ status: 'done', summary: `Placed on the board: ${offered.label || offered.text || offered.kind}` });
+        }
         return reply({ status: 'failed', summary: 'Nothing is waiting for an answer.' });
       }
       if (first.kind === 'cancel') {
@@ -1168,7 +1280,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const result: VoiceCommandResult = { id, heard, action: first, steps: m.steps, source: 'ai', latencyMs: 0, providerUsed: 'gemini-live' };
     await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
     const out = m.steps.length > 1 ? await runVoicePlan(result) : await runVoiceSingle({ ...result, steps: undefined });
-    reply(toRealtimeResult(out.status, out.title));
+    const told = toRealtimeResult(out.status, out.title);
+    const more = realtimeNotesRef.current.get(id);
+    realtimeNotesRef.current.delete(id);
+    reply(more ? { ...told, summary: `${told.summary} ${more}`.slice(0, 600) } : told);
   };
   /** The words Lumina last acted on in the live voice session. */
   const realtimeActedRef = useRef<{ at: number; heard: string } | null>(null);
@@ -1860,8 +1975,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** Puts an experiment on this slide; the class sees the teacher's settings. */
   const openLab = (labId: string, syncedState?: SyncedState): PinnedWidget | null => {
     if (!currentPage) return null;
-    const widget = labWidget(labId, currentPage.id, (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id).length);
+    const there = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
+    let pageId = currentPage.id;
+    if (there.some((w) => bookKeyOf(w.widgetKind))) {
+      // Over the page of the book and its notes it would hide both: it gets the next slide.
+      const info = labById(labId);
+      pageId = `page-${Math.random().toString(36).slice(2, 9)}`;
+      createSnapshot(currentPage.title, true);
+      send({ type: 'board:smart_slides_add', pages: [{ id: pageId, title: info ? labTitle(info).slice(0, 48) : '', background: currentPage.background, elements: [], createdAt: Date.now() }] });
+    }
+    const widget = labWidget(labId, pageId, pageId === currentPage.id ? there.length : 0);
     send({ type: 'widget:pin', widget });
+    setOverheardOffer((o) => (o?.action.lab === labId ? null : o));
     // After the experiment: the server takes settings only for one it knows. Here they are kept at once.
     if (syncedState) send({ type: 'ai:sync_state', artifactId: widget.artifactId, state: syncedState });
     openedLabRef.current = widget.id;
@@ -2442,6 +2567,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         patchVoiceToast(id, { status: 'error', title: t('That did not work on this experiment') });
       }
     };
+    /** After a unit of the book is opened: the experiment that goes with it is offered, never opened by itself. */
+    const offerLab = (book: NonNullable<typeof a.book>) => {
+      const there = new Set((roomStateRef.current?.pinnedWidgets || []).map((w) => labIdOf(w.widgetKind)));
+      const lab = book.labs.map((x) => labById(x)).find((l) => l && !there.has(l.id));
+      if (!lab) return;
+      const label = labTitle(lab);
+      lastOfferAtRef.current = Date.now();
+      setOverheardOffer({ id: `${id}-lab`, heard: book.title, action: { kind: 'open_lab', lab: lab.id, label } });
+      realtimeNotesRef.current.set(id, `An experiment of the laboratory goes with this unit: ${label}. A card on the screen offers it. Ask in a few words if they want it on the board; on yes call confirm.`);
+    };
     const tell = (out: LabOutcome) => ('done' in out ? done(out.done, out.undo, out.detail) : info(out.info, out.detail));
     /** A number on a live diagram: set it, or sweep it. */
     const onDiagram = () => {
@@ -2561,12 +2696,97 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'open_lab': {
         const lab = labById(a.lab || '');
+        const before = new Set(pageIds);
         const widget = lab && openLab(lab.id);
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
+        const undo = () => {
+          send({ type: 'widget:unpin', widgetId: widget.id });
+          if (widget.pageId !== here) removeSlidesAddedSince(before, here);
+        };
+        const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
+        const details = a.details?.trim();
+        if (!details) return done(opened, undo, t('The class sees your settings as you change them.'));
+        // «… με γωνία 30 μοίρες και μάζα 2 κιλά»: set as soon as it is open, and told honestly.
+        return void setUpLab(widget.id, details).then(({ set, missed }) =>
+          done(
+            set.length ? `${opened} (${set.join(', ')})` : opened,
+            undo,
+            missed.length ? t('Not set: {what}. Change it with its sliders, or say it again.', { what: missed.join(' ') }) : t('The class sees your settings as you change them.')
+          )
+        );
+      }
+      case 'open_book': {
+        const cards = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && bookKeyOf(w.widgetKind));
+        if (a.part === 'close') {
+          if (!cards.length) return info(t('No page of the book is open on this slide'));
+          cards.forEach((w) => send({ type: 'widget:unpin', widgetId: w.id }));
+          return done(t('Put the book away'), () => cards.forEach((widget) => send({ type: 'widget:pin', widget })));
+        }
+        if (a.choices?.length) {
+          setBookAsk({ id, heard: result.heard, action: a, at: Date.now() });
+          return info(`${t('Which one do you mean?')} ${a.choices.map((c) => c.label).join(' / ')}`);
+        }
+        if (!a.book) return info(t('Which part of the book? Say the class and the topic.'));
+        const { book } = a;
+        setBookAsk(null);
+        const undos: Array<() => void> = [];
+        const was = roomStateRef.current?.lesson ?? null;
+        if (was?.url !== book.lesson.url || was?.section !== book.lesson.section || was?.chapter !== book.lesson.chapter) {
+          send({ type: 'room:set_lesson', lesson: book.lesson });
+          undos.push(() => send({ type: 'room:set_lesson', lesson: was }));
+        }
+        const before = new Set(pageIds);
+        const undoAll = () => [...undos].reverse().forEach((u) => u());
+        /** A slide of its own for what has no room here. */
+        const newSlide = (elements: BoardElement[]) => {
+          const page = { id: `page-${Math.random().toString(36).slice(2, 9)}`, title: book.title.slice(0, 48), background: currentPage.background, elements, createdAt: Date.now() };
+          createSnapshot(currentPage.title, true);
+          send({ type: 'board:smart_slides_add', pages: [page] });
+          undos.push(() => removeSlidesAddedSince(before, here));
+          return page.id;
+        };
+        const taken = onSlide();
+        if (a.part === 'notes') {
+          if (!a.notes) return info(t('Notes about what?'));
+          const ink = voiceColor(a.color) || activeColor;
+          // Next to its page, also when the teacher moved to another slide while they were written.
+          const card = (roomStateRef.current?.pinnedWidgets || []).filter((w) => bookKeyOf(w.widgetKind) === book.key).sort((x, y) => Number(y.pageId === here) - Number(x.pageId === here))[0];
+          const elsewhere = card && card.pageId !== here ? roomStateRef.current?.pages.find((p) => p.id === card.pageId) : undefined;
+          const there = elsewhere ? [...elsewhere.elements, ...cardsOnSlide(roomStateRef.current?.pinnedWidgets, elsewhere.id)] : taken;
+          const fresh = newNotes(a.notes.blocks, there);
+          const notes = { title: a.notes.title, blocks: fresh.length ? fresh : a.notes.blocks };
+          const placed = (card && composeNotes(notes, there, ink, 760)) || composeNotes(notes, there, ink);
+          if (placed && elsewhere) {
+            placed.forEach((element) => send({ type: 'board:element_add', pageId: elsewhere.id, element }));
+            undos.push(() => placed.forEach((el) => send({ type: 'board:element_delete', pageId: elsewhere.id, elementId: el.id })));
+          } else if (placed) undos.push(putNew(placed, true, ''));
+          else newSlide(composeNotes(notes, [], ink) ?? composeNotes({ ...notes, blocks: notes.blocks.slice(0, 14) }, [], ink) ?? []);
+          if (!card) offerLab(book);
+          return done(t('Wrote notes on the unit: {name}', { name: book.label }), undoAll, [placed ? '' : ON_NEW, t('The notes are Lumina’s own words, not the book’s. Read them before the class copies them.')].filter(Boolean).join(' '));
+        }
+        const wantsNotes = a.part === 'both';
+        const open = cards[cards.length - 1];
+        const full = findOpenSpot(taken, BOOK_SIZE.width, BOOK_SIZE.height);
+        const small = full ? null : findOpenSpot(taken, 620, 640);
+        let onNew = false;
+        if (open && !(wantsNotes && taken.length > cards.length)) {
+          // The book is already open here: it turns to the new page, where it stands.
+          send({ type: 'widget:pin', widget: { ...open, widgetKind: `book:${book.key}` } });
+          undos.push(() => send({ type: 'widget:pin', widget: open }));
+        } else {
+          onNew = taken.length > 0 && (wantsNotes || !(full || small));
+          const draft = bookWidget(book.key, here, onNew || !taken.length ? undefined : full ?? { ...small!, width: 620, height: 640 });
+          const widget = { ...draft, pageId: onNew ? newSlide([]) : here };
+          send({ type: 'widget:pin', widget });
+          undos.push(() => send({ type: 'widget:unpin', widgetId: widget.id }));
+        }
+        // The page is up at once; its notes are written beside it while the class looks at it.
+        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length }, t('Notes on this'));
+        offerLab(book);
         return done(
-          t('Opened the experiment: {name}', { name: labTitle(lab) }),
-          () => send({ type: 'widget:unpin', widgetId: widget.id }),
-          t('The class sees your settings as you change them.')
+          a.part === 'exercises' ? t('Brought the exercises of the book: {name}', { name: book.label }) : t('Brought the page of the book: {name}', { name: book.label }),
+          undoAll,
+          [onNew ? ON_NEW : '', book.exercisesAtEnd ? t('Its exercises are at the end of the chapter.') : '', wantsNotes ? t('I am writing the notes beside it.') : ''].filter(Boolean).join(' ') || undefined
         );
       }
       case 'study_function': {
@@ -3149,7 +3369,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'uncover': {
         const el = a.elementId ? findElement(a.elementId) : undefined;
-        const covers = coversToShow(onSlide(), { id: el?.id, box: el && getElementBounds(el), which: a.which });
+        const covers = coversToShow(onSlide(), { id: el?.id, box: el && getElementBounds(el), which: a.which === 'all' ? 'all' : a.which === 'next' ? 'next' : undefined });
         if (!covers.length) return info(t('Nothing is covered on this slide'));
         covers.forEach((c) => send({ type: 'board:element_delete', pageId: here, elementId: c.id }));
         return done(t('Uncovered it'), () => covers.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
@@ -3475,6 +3695,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           patchVoiceToast(id, { status: 'info' });
           return;
         }
+        if (!pending && overheardOfferRef.current) {
+          if (a.kind === 'confirm') placeOverheardOffer();
+          else setOverheardOffer(null);
+          return;
+        }
         if (!pending) {
           setVoiceToasts((prev) => [
             ...recentToasts(prev),
@@ -3595,7 +3820,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               {tr('Demo')}
             </span>
           )}
-          <LessonChip lesson={roomState.lesson} onChange={(lesson) => send({ type: 'room:set_lesson', lesson })} onOpenLab={openLab} />
+          <LessonChip lesson={roomState.lesson} onChange={(lesson) => send({ type: 'room:set_lesson', lesson })} onOpenLab={openLab} onBoard={(part) => askBook({ part }, part === 'page' ? tr('Its page on the board') : tr('Notes on the board'))} />
           <span
             title={connected ? tr('Connected · {sessionModeLabel}', { sessionModeLabel }) : tr('Reconnecting')}
             className={`inline-flex h-6 flex-shrink-0 items-center gap-1.5 rounded-full border px-2 font-mono text-xs font-medium tabular-nums ${
@@ -4436,6 +4661,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               exerciseTallies={exerciseTallies}
               onWriteFromLab={writeFromLab}
               onCopyLab={(id) => void copyLab(id)}
+              onBook={askFromBookCard}
               onSyncStateChange={(artifactId, state) =>
                 send({ type: 'ai:sync_state', artifactId, state })
               }
@@ -4566,7 +4792,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
           {showIdeas && !voiceToasts.length && !walkthroughOpen && !sketchOpen && !overheardOffer && (liveOn || currentPage.elements.length === 0) && !cardOnSlide && (
             <SuggestionBar
-              say={suggestionsFor(currentPage.elements, roomState.subject).slice(0, liveOn ? 2 : 3)}
+              say={suggestionsFor(currentPage.elements, roomState.subject, roomState.lesson).slice(0, liveOn ? 2 : 3)}
               besidePanel={liveOn}
               onSay={(sentence) => handleHeard(sentence)}
               onMore={() => setCheatSheetOpen(true)}
@@ -4583,8 +4809,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             />
           )}
 
+          {bookAsk?.action.choices && <BookChoice choices={bookAsk.action.choices} onPick={pickBookPlace} onDismiss={() => setBookAsk(null)} />}
+
           <VoiceCommandToasts
-            toasts={voiceToasts}
+            toasts={bookAsk ? voiceToasts.filter((x) => x.id !== bookAsk.id) : voiceToasts}
             onUndo={undoVoiceToast}
             onConfirm={confirmVoiceToast}
             onDismiss={cancelVoiceToast}

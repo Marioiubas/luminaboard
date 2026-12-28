@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Check, Loader2, Send, Sparkles, Undo2, X } from 'lucide-react';
 import { t as tr } from '../i18n';
 import { latexToHtml, richTextToHtml } from '../utils/latex';
 import type { VoiceAction } from '@shared/types';
@@ -149,6 +149,7 @@ export const FollowAlongOffer: React.FC<{ heard: string; action: VoiceAction; on
   onDismiss,
 }) => {
   const isFormula = action.kind === 'write_formula' && action.latex;
+  const isLab = action.kind === 'open_lab';
   return (
     <div
       role="region"
@@ -163,11 +164,11 @@ export const FollowAlongOffer: React.FC<{ heard: string; action: VoiceAction; on
             <div className="mt-1 overflow-x-auto text-base text-slate-900" dangerouslySetInnerHTML={{ __html: latexToHtml(action.latex || '', { display: true }) }} />
           ) : (
             <p className="mt-0.5 text-sm font-semibold leading-snug text-slate-900">
-              {action.kind === 'draw_diagram' ? tr('Graph: {what}', { what: action.label || action.text || '' }) : action.label || action.text}
+              {isLab ? tr('Experiment: {name}', { name: action.label || '' }) : action.kind === 'draw_diagram' ? tr('Graph: {what}', { what: action.label || action.text || '' }) : action.label || action.text}
             </p>
           )}
           <p className="mt-1 truncate text-[11px] text-slate-500" title={heard}>
-            {tr('From: “{heard}”', { heard })}
+            {isLab ? tr('Goes with: {unit}', { unit: heard }) : tr('From: “{heard}”', { heard })}
           </p>
         </div>
         <button
@@ -189,3 +190,22 @@ export const FollowAlongOffer: React.FC<{ heard: string; action: VoiceAction; on
     </div>
   );
 };
+
+/** «Συναρτήσεις» are taught in three classes: the teacher taps the one meant, or says it («της Β»). */
+export const BookChoice: React.FC<{ choices: NonNullable<VoiceAction['choices']>; onPick: (at: number) => void; onDismiss: () => void }> = ({ choices, onPick, onDismiss }) => (
+  <div role="region" aria-label={tr('Which one do you mean?')} data-testid="book-choice" className="pointer-events-auto fixed bottom-24 left-1/2 z-[65] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 rounded-xl border border-violet-200 bg-white/95 p-3 shadow-lg backdrop-blur">
+    <div className="flex items-start gap-2">
+      <BookOpen className="mt-0.5 h-4 w-4 flex-shrink-0 text-violet-600" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-slate-900">{tr('Which one do you mean?')}</p>
+        <p className="text-xs text-slate-500">{tr('Tap it, or just say the class.')}</p>
+      </div>
+      <button type="button" onClick={onDismiss} aria-label={tr('Dismiss')} className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>
+    </div>
+    <div className="mt-2 flex flex-col gap-1.5">
+      {choices.map((c, i) => (
+        <button key={c.key} type="button" onClick={() => onPick(i)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-medium leading-snug text-slate-800 hover:border-violet-300 hover:bg-violet-50">{c.label}</button>
+      ))}
+    </div>
+  </div>
+);

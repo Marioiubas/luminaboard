@@ -458,6 +458,7 @@ export type SyncedState = Record<string, number | boolean | string>;
 
 export type SubjectWidgetKind =
   | `lab:${string}`
+  | `book:${string}`
   | 'code_sandbox'
   | 'periodic_table'
   | 'protractor'
@@ -2128,6 +2129,7 @@ export type VoiceActionKind =
   | 'lesson_summary'
   // The laboratory
   | 'open_lab'
+  | 'open_book'
   | 'study_function'
   | 'build_simulation'
   | 'run_experiment'
@@ -2156,8 +2158,17 @@ export interface VoiceAction {
   /** write_formula: the formula as bare KaTeX LaTeX, and a short name for it. */
   latex?: string;
   label?: string;
-  /** open_lab: the experiment. */
+  /** open_lab: the experiment (`for_unit` = one that belongs to the lesson's unit), and what was said about its settings. */
   lab?: string;
+  details?: string;
+  /** open_book: class and subject as said, what to bring, and what the server found (text = the unit in the teacher's words). */
+  grade?: 'a' | 'b' | 'c';
+  subject?: string;
+  part?: 'page' | 'notes' | 'both' | 'exercises' | 'close';
+  book?: { key: string; title: string; label: string; lesson: LessonChapter; labs: string[]; exercisesAtEnd?: boolean };
+  /** open_book: the place of the book that was tapped or picked. */
+  bookKey?: string;
+  choices?: Array<{ key: string; label: string; grade: LessonChapter['grade']; subject: string }>;
   /** study_function: what to find, the second formula (area), the ends, where x is or goes, a given slope or point ("0, -1"). The formula is in `expr`. */
   task?: 'study' | 'signs' | 'tangent' | 'area' | 'limit';
   expr2?: string;
@@ -2189,8 +2200,8 @@ export interface VoiceAction {
   elementIds?: string[];
   /** highlight_element: how. */
   style?: 'marker' | 'box' | 'circle' | 'underline' | 'strike';
-  /** uncover: the next cover in reading order, or all of them. */
-  which?: 'next' | 'all';
+  /** uncover: the next cover in reading order, or all of them. open_book: the part of the book after this one, or before it. */
+  which?: 'next' | 'all' | 'previous';
   /** chance: what is thrown. */
   chance?: 'dice' | 'coin' | 'number' | 'choice';
   times?: number;
@@ -2306,6 +2317,8 @@ export interface VoiceCommandContext {
   touchedId?: string;
   /** The experiment open on the slide: its settings, buttons and results. */
   lab?: LabVoice;
+  /** A tap instead of words: this place of the school book (else the lesson's), and what to bring of it. */
+  book?: { key?: string; part: 'page' | 'notes' | 'both' | 'exercises'; length?: 'short' | 'full' };
 }
 
 export interface VoiceCommandResult {

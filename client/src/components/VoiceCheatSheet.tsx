@@ -55,8 +55,18 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     ],
   },
   {
+    title: t('School books'),
+    examples: [
+      { say: t('Lumina, bring the basics of functions from the book'), does: t('The class can be left out: Lumina asks, and “the second year” is enough'), tryable: true },
+      { say: t('Lumina, next unit of the book'), does: t('Also “the previous one”, “its exercises”, “close the book”'), tryable: true },
+      { say: t('Lumina, notes from the book'), does: t('In her own words, following the unit; the page itself is the official one'), tryable: true },
+      { say: t('Lumina, bring an experiment for this unit'), does: t('One of the laboratory that belongs to the unit of the lesson'), tryable: true },
+    ],
+  },
+  {
     title: t('Experiments'),
     examples: [
+      { say: t('Lumina, bring the inclined plane with angle 30 degrees and mass 2 kilos'), does: t('It opens already set the way you describe it'), tryable: true },
       { say: t('Lumina, open the collisions experiment'), does: t('Any experiment of the laboratory, on this slide'), tryable: true },
       { say: t('Lumina, set the angle to 30 degrees'), does: t('Any slider or choice of the open experiment, by its name') },
       { say: t('Lumina, start the experiment'), does: t('Also pause, from the beginning, slower') },
