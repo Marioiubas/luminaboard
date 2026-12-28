@@ -183,7 +183,8 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     noteSentence(content).forEach((part, i) => {
       if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
-      const words = finalSigmas(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s)).slice(0, 420);
+      // Without the arrow over a vector: many fonts draw it as a box, and the formula beside it shows it.
+      const words = finalSigmas(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s)).replace(/\u20D7/g, '').slice(0, 420);
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
       blocks.push({ type, content: b.type === 'example' ? words : words.replace(/^[•\-–]\s+/, '') });
     });

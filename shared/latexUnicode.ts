@@ -102,11 +102,12 @@ export function latexToUnicode(latex: string): string {
         i = next;
         out += name.startsWith('text') || name === 'operatorname' ? a : latexToUnicode(a);
       } else if (FUNCTIONS.has(name)) {
-        out += `${name} `;
+        // 2ab\cos\gamma is «2ab cos γ», not «2abcos γ».
+        out += `${/[\p{L}\p{N}⁰¹²³⁴-⁹₀-₉)]$/u.test(out) ? ' ' : ''}${name} `;
       } else if (name in SYMBOLS) {
         out += SYMBOLS[name];
-        // The space ends the command's name: \Delta U is ΔU.
-        if (/^\p{Script=Greek}$/u.test(SYMBOLS[name])) while (src[i] === ' ') i++;
+        // The space ends the command's name: \Delta U is ΔU. Before a sign it stays: \gamma = 60 is «γ = 60».
+        if (/^\p{Script=Greek}$/u.test(SYMBOLS[name]) && /^ +[\p{L}\p{N}\\(]/u.test(src.slice(i)) && !/^ +\\(?:cdot|times|div|pm|mp|leq?|geq?|neq?|approx|to|rightarrow|Rightarrow|in|equiv|sim)(?![A-Za-z])/.test(src.slice(i))) while (src[i] === ' ') i++;
       } else {
         out += name;
       }
@@ -125,7 +126,7 @@ export function latexToUnicode(latex: string): string {
       i++;
     }
   }
-  return out.replace(/ {2,}/g, ' ').trim();
+  return out.replace(/ *· */g, '·').replace(/ {2,}/g, ' ').trim();
 }
 
 /** Rich text with $…$ math (as used on the board) → plain Unicode text. */
