@@ -15,7 +15,7 @@ interface Props {
 /** What to ask Lumina for right now, under the slide: said aloud, or tapped. */
 export const SuggestionBar: React.FC<Props> = ({ say, besidePanel, onSay, onMore, onHide }) => (
   <div
-    className={`pointer-events-none absolute bottom-[76px] right-3 z-30 hidden justify-center lg:flex ${besidePanel ? 'left-[444px]' : 'left-3'}`}
+    className={`pointer-events-none absolute bottom-[76px] max-xl:bottom-[116px] right-3 z-30 hidden justify-center lg:flex ${besidePanel ? 'left-[444px]' : 'left-3'}`}
   >
     <div
       role="group"

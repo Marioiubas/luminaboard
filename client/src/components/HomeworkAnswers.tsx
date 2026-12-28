@@ -84,7 +84,7 @@ export const HomeworkAnswers: React.FC<HomeworkAnswersProps> = ({ roomCode, home
                   {i + 1}. {renderRichMathText(q.prompt)}
                 </div>
                 <div className="mt-1 whitespace-pre-wrap rounded-md bg-slate-50 px-2 py-1.5 text-slate-900">
-                  {said === undefined || said === '' ? <span className="text-slate-400">{t('No answer')}</span> : String(said)}
+                  {said === undefined || said === '' ? <span className="text-slate-500">{t('No answer')}</span> : String(said)}
                 </div>
                 {(q.answer || q.sampleAnswer) && (
                   <div className="mt-1 text-slate-500">

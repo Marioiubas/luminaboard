@@ -723,11 +723,11 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
             )}
             {onPinSubjectToolkit && (
               <>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className={`${sectionLabel} flex items-center gap-1.5`}>
                     <LayoutGrid className="h-3.5 w-3.5" />{' '}{tr('Lesson Toolkits')}
                   </div>
-                  <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label={tr('Toolkit subject')}>
+                  <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label={tr('Toolkit subject')}>
                     {(['All', ...TOOLKIT_CATEGORIES] as const).map((cat) => (
                       <button
                         key={cat}
@@ -735,7 +735,7 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                         role="tab"
                         aria-selected={toolkitFilter === cat}
                         onClick={() => setToolkitFilter(cat)}
-                        className={`h-6 rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                        className={`h-6 shrink-0 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                           toolkitFilter === cat ? 'bg-white text-slate-900 shadow-surface' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
@@ -925,9 +925,11 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
           aria-pressed={showHeatmap}
           className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             showHeatmap
-              ? 'border-rose-600 bg-rose-600 text-white'
+              ? unresolvedPinCount > 0
+                ? 'border-rose-600 bg-rose-600 text-white'
+                : 'border-rose-200 bg-rose-50 text-rose-700'
               : unresolvedPinCount > 0
-              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              ? 'border-rose-200 bg-white text-rose-700'
               : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           }`}
         >

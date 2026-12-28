@@ -73,7 +73,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({ roomCode, roomTitl
 
         <div className="p-6 flex flex-col items-center text-center space-y-5">
           <div>
-            <div className="text-xs font-bold uppercase tracking-widest text-slate-400">
+            <div className="text-xs font-bold uppercase tracking-widest text-slate-500">
               {t('Classroom Join Code')}
             </div>
             <div className="mt-1 font-mono text-5xl font-extrabold tracking-[0.22em] text-indigo-700 select-all">

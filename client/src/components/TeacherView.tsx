@@ -86,7 +86,7 @@ import { latexToUnicode } from '@shared/latexUnicode';
 import { STUDY_START, studySettings } from '@shared/math/ask';
 import type { HomeworkWish } from './exam/ClassExamsModal';
 import { actOnLab, describeOpenLab, labHasSetting, labOf, labOnSlide, labReady, labWidgetId, setOnLab, startTogether, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
-import { openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
+import { TOOL_SCALE, openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
 import { labAbout, labTitle } from './lab';
 import { LabGallery } from './lab/LabGallery';
@@ -336,7 +336,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showAudioBar, setShowAudioBar] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   // On a phone the panel covers the board, so it starts closed.
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [showTourModal, setShowTourModal] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showLabs, setShowLabs] = useState(false);
@@ -826,8 +826,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const choice = ask?.action.choices?.[at];
     if (!ask || !choice) return;
     setBookAsk(null);
-    const { part, length } = ask.action;
-    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length }, choice.label);
+    const { part, length, text: about } = ask.action;
+    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length, about }, choice.label);
   };
   const askFromBookCard = (widgetId: string, ask: BookAsk) => {
     const card = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
@@ -868,6 +868,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       const out = step.kind === 'set_parameter' ? await setOnLab(lab, step) : await actOnLab(lab, step);
       if ('done' in out) set.push(out.done);
+      else if (out.now) set.push(out.now);
       else missed.push(out.info);
     }
     return { set, missed: set.length || missed.length ? missed : [text] };
@@ -2027,7 +2028,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   const pinSubjectToolkit = (kind: SubjectWidgetKind): string | undefined => {
     if (!currentPage) return undefined;
-    const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
+    const usual = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
+    // On a small screen the board is drawn small: a bigger card keeps the tool readable.
+    const drawn = (document.querySelector('[data-board-surface]')?.getBoundingClientRect().width || 0) / BOARD_WIDTH;
+    const grow = drawn > 0 ? Math.max(1, Math.min(TOOL_SCALE / drawn, 1500 / usual.width, 820 / usual.height)) : 1;
+    const size = { width: Math.round(usual.width * grow), height: Math.round(usual.height * grow) };
     const otherWidgets = (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
     // Stagger new toolkits so they don't stack exactly on top of each other
     const offset = (otherWidgets.length % 4) * 36;
@@ -2703,6 +2708,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'widget:unpin', widgetId: widget.id });
           if (widget.pageId !== here) removeSlidesAddedSince(before, here);
         };
+        // One is on the board now: the card that offers another one goes.
+        setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
         const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
         const details = a.details?.trim();
         if (!details) return done(opened, undo, t('The class sees your settings as you change them.'));
@@ -2781,7 +2788,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           undos.push(() => send({ type: 'widget:unpin', widgetId: widget.id }));
         }
         // The page is up at once; its notes are written beside it while the class looks at it.
-        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length }, t('Notes on this'));
+        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length, about: book.about }, t('Notes on this'));
         offerLab(book);
         return done(
           a.part === 'exercises' ? t('Brought the exercises of the book: {name}', { name: book.label }) : t('Brought the page of the book: {name}', { name: book.label }),
@@ -3788,9 +3795,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       )}
 
       {/* Slim h-12 Single-Row Unified Studio Header */}
-      <header className="relative z-50 flex-shrink-0 border-b border-slate-200 bg-white px-3 flex items-center justify-between gap-3 whitespace-nowrap max-md:flex-wrap max-md:gap-y-2 max-md:py-2 md:h-12">
+      <header className="relative z-50 flex-shrink-0 border-b border-slate-200 bg-white px-3 flex items-center justify-between gap-3 whitespace-nowrap max-lg:flex-wrap max-lg:gap-y-2 max-lg:py-2 lg:h-12">
         {/* Left: Back + Identity + Live Timer */}
-        <div className="flex items-center gap-2 min-w-0 max-w-[45%] md:max-w-[30%]">
+        <div className="flex min-w-0 items-center gap-2 max-lg:flex-1 lg:max-w-[30%]">
           <button
             type="button"
             onClick={onExit}
@@ -3808,7 +3815,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           </span>
           <h1
             title={`${roomState.title} — ${roomState.subject} (${sessionModeLabel})`}
-            className="text-sm font-semibold text-slate-900 truncate"
+            className="min-w-[3.5rem] truncate text-sm font-semibold text-slate-900"
           >
             {roomState.title}
           </h1>
@@ -3840,7 +3847,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         </div>
 
         {/* Center: Docked Slide Switcher (Multi-tab >=xl, Compact Dropdown <xl or >4 slides) */}
-        <div className="relative flex items-center justify-center min-w-0 max-w-[50%] md:max-w-[38%]">
+        <div className="relative flex items-center justify-center min-w-0 max-w-[50%] lg:max-w-[38%]">
           {roomState.pages.length <= 4 && (
             <div className="hidden xl:flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5 max-w-full overflow-x-auto custom-scrollbar">
               {roomState.pages.map((p, idx) => (
@@ -3892,7 +3899,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 <span className="font-mono tabular-nums text-indigo-600">
                   {currentPageIndex + 1}/{roomState.pages.length}
                 </span>
-                <span className="max-w-[110px] truncate">{currentPage.title}</span>
+                <span className="max-w-[110px] truncate max-md:sr-only">{currentPage.title}</span>
                 <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               <button
@@ -3914,7 +3921,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               </button>
 
               {openHeaderMenu === 'slides' && (
-                <div className="absolute top-full left-1/2 -translate-x-1/2 max-md:left-auto max-md:right-0 max-md:translate-x-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1">
+                <div className="absolute top-full left-1/2 -translate-x-1/2 max-lg:left-auto max-lg:right-0 max-lg:translate-x-0 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 shadow-float z-50 space-y-1">
                   <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     {tr('Slides (')}{roomState.pages.length})
                   </div>
@@ -3941,7 +3948,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         </div>
 
         {/* Right: 5 Grouped Controls (Room Code, Co-Draw, Class, Controls, Studio Panel) */}
-        <div className="flex items-center gap-1.5 flex-shrink-0 max-md:w-full max-md:justify-between max-md:gap-1">
+        <div className="flex items-center gap-1.5 flex-shrink-0 max-lg:w-full max-lg:justify-end max-md:justify-between max-md:gap-1">
           <LanguageSwitcher
             compact
             className="max-md:hidden"
@@ -3987,7 +3994,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             ) : (
               <Radio className="w-3.5 h-3.5" />
             )}
-            <span className="max-md:sr-only">{liveOn ? tr('Live') : tr('Live lesson')}</span>
+            <span className="max-[1160px]:sr-only">{liveOn ? tr('Live') : tr('Live lesson')}</span>
           </button>
 
           {/* 2. Co-Draw Toggle */}
@@ -4002,7 +4009,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             title={tr('Allow simultaneous drawing & live named cursors')}
           >
             <PenTool className="w-3.5 h-3.5" />
-            <span className="max-md:sr-only">{tr('Co-Draw')}</span>
+            <span className="max-[1160px]:sr-only">{tr('Co-Draw')}</span>
           </button>
 
           {/* 3. Class Activities & Exports Popover */}
@@ -4020,7 +4027,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               title={tr('Mini-Boards, Books/PDF Import, Starter Decks, Recaps & Exports')}
             >
               <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
-              <span className="max-md:sr-only">{tr('Class')}</span>
+              <span className="max-[1160px]:sr-only">{tr('Class')}</span>
               {miniBoardCount > 0 && (
                 <span className="rounded-full bg-amber-700 px-1.5 text-[11px] font-mono tabular-nums text-white">
                   {miniBoardCount}
@@ -4040,7 +4047,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowMiniBoards(true);
                   }}
-                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <LayoutGrid className="w-4 h-4 text-amber-700" />
@@ -4058,7 +4065,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowBookImporter(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <BookOpen className="w-4 h-4 text-indigo-600" />
                   {tr('Import Books, PDFs & arXiv')}
@@ -4069,7 +4076,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowQuestionBank(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
                 >
                   <Sparkles className="w-4 h-4 text-emerald-700" />
                   {tr('Exit Ticket & Question Bank')}
@@ -4108,7 +4115,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowRecapModal(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
                 >
                   <Award className="w-4 h-4" />
                   {tr('Parent Recap & Homework')}
@@ -4120,7 +4127,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowExams(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <AlarmClock className="w-4 h-4" />
                   {tr('Class papers')}
@@ -4131,7 +4138,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowDigest(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <FileBarChart2 className="w-4 h-4 text-indigo-600" />
                   {tr('Class Insights Digest')}
@@ -4142,7 +4149,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowLearning(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                   data-testid="open-class-learning"
                 >
                   <Brain className="w-4 h-4 text-violet-600" />
@@ -4154,7 +4161,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowReplay(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                   data-testid="open-lesson-replay"
                 >
                   <Film className="w-4 h-4 text-sky-600" />
@@ -4166,7 +4173,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowStudyPack(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <BookOpen className="w-4 h-4 text-emerald-700" />
                   {tr('Export Study Pack')}
@@ -4177,7 +4184,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowHandout(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <FileText className="w-4 h-4 text-emerald-700" />
                   {tr('Lesson Handout (Print / PDF)')}
@@ -4188,7 +4195,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowMemory(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <Brain className="w-4 h-4 text-indigo-600" />
                   {tr('School memory')}
@@ -4199,7 +4206,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowLibrary(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <FileText className="w-4 h-4 text-indigo-600" />
                   {tr('My files')}
@@ -4210,7 +4217,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowPlan(true);
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <ListChecks className="w-4 h-4 text-indigo-600" />
                   {tr('Lesson plan')}
@@ -4223,7 +4230,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                       setOpenHeaderMenu(null);
                       setReporting(true);
                     }}
-                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                    className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                   >
                     <ClipboardCheck className="w-4 h-4 text-indigo-600" />
                     {tr('Report this lesson')}
@@ -4235,7 +4242,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setGroupsFor({});
                   }}
-                  className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <Users className="w-4 h-4 text-indigo-600" />
                   {tr('Groups')}
@@ -4259,7 +4266,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               title={tr('Room security, voice bar, screen capture & AI configuration')}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="max-md:sr-only">{tr('Controls')}</span>
+              <span className="max-[1160px]:sr-only">{tr('Controls')}</span>
               <ChevronDown className="w-3 h-3 text-slate-500 max-md:hidden" />
             </button>
 
@@ -4274,7 +4281,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     send({ type: 'room:lock', locked: !roomState.locked });
                     setOpenHeaderMenu(null);
                   }}
-                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     {roomState.locked ? (
@@ -4301,7 +4308,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     send({ type: 'room:exam_lock', active: !roomState.examLockActive });
                     setOpenHeaderMenu(null);
                   }}
-                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <ShieldAlert
@@ -4332,7 +4339,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setShowAudioBar((s) => !s);
                     setOpenHeaderMenu(null);
                   }}
-                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <Radio className="w-4 h-4 text-emerald-700" />
@@ -4350,7 +4357,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                       stopScreenShare();
                       setOpenHeaderMenu(null);
                     }}
-                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                    className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
                   >
                     <StopCircle className="w-4 h-4" />
                     {tr('Stop Screen Capture')}
@@ -4362,7 +4369,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                       void startScreenShare();
                       setOpenHeaderMenu(null);
                     }}
-                    className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                    className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                   >
                     <MonitorUp className="w-4 h-4 text-indigo-600" />
                     {tr('Capture Screen / Window')}
@@ -4375,7 +4382,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                     setOpenHeaderMenu(null);
                     setShowAISettings(true);
                   }}
-                  className="flex h-8 w-full items-center justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="flex min-h-8 w-full items-center text-left justify-between rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <span className="flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-indigo-600" />
@@ -5068,13 +5075,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                         setSidebarOpen(true);
                         setSidebarTab('copilot');
                       }}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-xs font-semibold text-violet-800 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                      className="flex w-full flex-col gap-0.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-xs font-semibold text-violet-800 transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                     >
                       <span className="flex items-center gap-1.5">
                         <Bot className="h-3.5 w-3.5" />
                         {tr('Ask the Teaching Copilot')}
                       </span>
-                      <span className="text-[11px] font-medium text-violet-700">{tr('Explain · Solve · Slides')}</span>
+                      <span className="pl-5 text-[11px] font-medium text-violet-700">{tr('Explain · Solve · Slides')}</span>
                     </button>
                     {aiError && !lassoState && (
                       <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">

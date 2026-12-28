@@ -166,7 +166,7 @@ const School: React.FC<{ link: string; onBack: () => void }> = ({ link, onBack }
 
 /** The owner of the site: the schools, and what came out of each. */
 const Owner: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const { all, load, stopped } = useOwned<PilotOverview>('/api/pilot');
+  const { all, load, stopped } = useOwned<PilotOverview>('/api/pilot', tr('This page is for whoever runs the site. Add the schools that try it, set what counts as a good result, and see how each trial goes: only counts, never names of students.'));
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState('4');
   const [goals, setGoals] = useState<Record<string, string>>(() => Object.fromEntries(MEASURES.map((m) => [m, String(RULES[m].target)])));

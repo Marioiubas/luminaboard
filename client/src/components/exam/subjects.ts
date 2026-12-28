@@ -17,6 +17,15 @@ export const examGroups = <T extends { id: string }>(rows: T[]): Array<{ title: 
   { title: tr('National exams'), rows: rows.filter((r) => isNational(r.id)) },
   { title: tr('Exams inside the school'), rows: rows.filter((r) => !isNational(r.id)) },
 ].filter((g) => g.rows.length);
+/** The exams inside the school, class by class; there the button need not repeat the class. */
+export const examRowsByClass = <T extends { id: string }>(rows: T[]): Array<{ title: string; rows: Array<T & { name: string }> }> => [
+  { title: tr('National exams'), rows: rows.filter((r) => isNational(r.id)).map((r) => ({ ...r, name: examSubjectName(r.id) })) },
+  ...(['A', 'B', 'C'] as const).map((grade) => {
+    const name = GRADE_NAMES[grade][getLang() === 'el' ? 'el' : 'en'];
+    const here = rows.filter((r) => !isNational(r.id) && subjectById(r.id)?.grade === grade);
+    return { title: tr('Exams inside the school, {name}', { name }), rows: here.map((r) => ({ ...r, name: examSubjectName(r.id).replace(`, ${name}`, '') })) };
+  }),
+].filter((g) => g.rows.length);
 /** One Θέμα of the paper, or all of it; anything else is practice on a section. */
 export const isPart = (scope: string): boolean => /^[Α-Δ1-4]$/.test(scope);
 export const isPaper = (scope: string): boolean => scope === 'full' || isPart(scope);

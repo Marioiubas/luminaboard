@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AIArtifact,
@@ -24,6 +24,11 @@ import type { BookAsk } from './books/BookPage';
 import { t } from '../i18n';
 
 const BookPage = lazy(() => import('./books/BookPage'));
+
+/** The usual size of the board on a laptop, for which the tools are laid out. */
+export const TOOL_SCALE = 0.7;
+/** Narrower than this (pixels), the keys and sliders of a card are too small for a finger. */
+const TOUCHABLE = 240;
 
 interface PinnedWidgetCardProps {
   widget: PinnedWidget;
@@ -139,12 +144,24 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
   const ToolkitComponent = toolkit?.Component;
   const accentDotClass = toolkit?.accentDot || 'bg-indigo-600';
   const isLab = Boolean(widget.widgetKind?.startsWith('lab:'));
+  const cardWidth = widget.width * scale;
+  const isTool = Boolean(toolkit) && !isLab;
+  // A tool drawn narrower than it was made for is shown smaller, not squeezed. On a phone the card is only a picture of it: a tap opens it.
+  const toolZoom = isTool && toolkit ? Math.min(1, cardWidth / (toolkit.defaultSize.width * TOOL_SCALE)) : 1;
+  const tooSmall = (isTool || isLab) && cardWidth < TOUCHABLE;
+  // The tool keeps what was typed in it when it moves between the card and the full view.
+  const [toolHost] = useState(() => {
+    const el = document.createElement('div');
+    el.className = 'h-full';
+    return el;
+  });
+  const placeTool = useCallback((slot: HTMLDivElement | null) => void slot?.appendChild(toolHost), [toolHost]);
   // An experiment: the teacher's settings go to the class; a student follows them, or plays alone.
   const following = isLab && role === 'student' && syncMode === 'follow_teacher';
   const mine = useRef<SyncedState | undefined>(undefined);
   const [big, setBig] = useState(false);
   useEffect(() => {
-    if (!isLab) return;
+    if (!isLab && !isTool) return;
     const open = (e: Event) => (e as CustomEvent<string>).detail === widget.id && setBig(true);
     const shrink = (e: Event) => (e as CustomEvent<string>).detail === widget.id && setBig(false);
     window.addEventListener(OPEN_LAB, open);
@@ -153,7 +170,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
       window.removeEventListener(OPEN_LAB, open);
       window.removeEventListener(CLOSE_LAB, shrink);
     };
-  }, [isLab, widget.id]);
+  }, [isLab, isTool, widget.id]);
   useEffect(() => {
     if (!big) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setBig(false);
@@ -239,7 +256,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
             </button>
           )}
           {bareButton}
-          {isLab && (
+          {(isLab || isTool) && (
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
@@ -296,8 +313,23 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
             <BookPage bookKey={book} teacher={role === 'teacher'} onAsk={onBook} />
           </Suspense>
         )}
-        {ToolkitComponent && !isLab && <ToolkitComponent />}
+        {isTool && ToolkitComponent && createPortal(<ToolkitComponent />, toolHost)}
+        {isTool && !big && <div ref={placeTool} className="h-full" style={{ zoom: toolZoom }} {...(tooSmall ? { inert: '' } : {})} />}
         {!big && labScreen}
+        {tooSmall && !big && (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setBig(true)}
+            aria-label={t('Open {name}', { name: titleText })}
+            className="absolute inset-x-0 bottom-0 top-10 flex items-end justify-center bg-white/40 p-1.5"
+          >
+            <span className="inline-flex max-w-full items-center gap-1 rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white shadow-float">
+              <Maximize2 className="h-3 w-3" />
+              {t('Open')}
+            </span>
+          </button>
+        )}
         {big &&
           createPortal(
             <div role="dialog" data-widget-id={widget.id} aria-modal="true" aria-label={titleText} onPointerDown={(e) => e.stopPropagation()} className="fixed inset-0 z-[70] flex flex-col bg-white">
@@ -311,7 +343,7 @@ export const PinnedWidgetCard: React.FC<PinnedWidgetCardProps> = ({
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto max-w-5xl">{labScreen}</div>
+                {isTool ? <div ref={placeTool} className="mx-auto h-full max-w-3xl" /> : <div className="mx-auto max-w-5xl">{labScreen}</div>}
               </div>
             </div>,
             document.body

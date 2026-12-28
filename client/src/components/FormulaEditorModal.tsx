@@ -235,7 +235,7 @@ export const FormulaEditorModal: React.FC<Props> = ({ initial, subject, roomCode
                 <div dangerouslySetInnerHTML={{ __html: preview }} />
               </div>
             ) : (
-              <span className="text-sm text-slate-400">{t('The formula appears here as you type.')}</span>
+              <span className="text-sm text-slate-500">{t('The formula appears here as you type.')}</span>
             )}
           </div>
 
@@ -340,7 +340,7 @@ export const FormulaEditorModal: React.FC<Props> = ({ initial, subject, roomCode
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
-          <span className="mr-auto text-[11px] text-slate-400">{t('Ctrl+Enter to place it')}</span>
+          <span className="mr-auto text-[11px] text-slate-500">{t('Ctrl+Enter to place it')}</span>
           <button type="button" onClick={onClose} className="h-9 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100">
             {t('Cancel')}
           </button>

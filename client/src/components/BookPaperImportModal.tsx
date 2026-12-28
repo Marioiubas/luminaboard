@@ -31,6 +31,10 @@ import { t, tx } from '../i18n';
 import { said } from '../utils/said';
 import { Dialog } from './Dialog';
 
+const PAPERS = ['cornell', 'split', 'dots', 'grid', 'white'] as const;
+const paperName = (paper: BoardBackground): string =>
+  ({ cornell: t('Cornell Note Layout'), split: t('Split Compare Canvas'), dots: t('Dotted Grid'), grid: t('Math Graph Paper'), white: t('Clean White') } as Partial<Record<BoardBackground, string>>)[paper] ?? paper;
+
 export interface SmartSourceImportResult {
   source: ImportedSource;
   pages: BoardPage[];
@@ -620,7 +624,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
             <button
               type="button"
               onClick={() => setOptionsExpanded((v) => !v)}
-              className="flex h-10 w-full items-center justify-between px-4 text-xs font-semibold text-slate-700 transition hover:text-slate-900"
+              className="flex min-h-10 w-full items-center justify-between gap-3 px-4 py-2 text-left text-xs font-semibold text-slate-700 transition hover:text-slate-900"
             >
               <span className="inline-flex items-center gap-2">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
@@ -629,10 +633,10 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5 text-slate-500">
-                <span className="font-normal">
+                <span className="text-right font-normal">
                   {isVisualPdfOnly
-                    ? background
-                    : `${subject} • ${background}${includeQuiz ? ' • +Quiz' : ''}`}
+                    ? paperName(background)
+                    : [subject, paperName(background), includeQuiz ? t('with a quiz') : ''].filter(Boolean).join(' · ')}
                 </span>
                 {optionsExpanded ? (
                   <ChevronUp className="h-4 w-4" />
@@ -672,11 +676,7 @@ export const BookPaperImportModal: React.FC<BookPaperImportModalProps> = ({
                     onChange={(e) => setBackground(e.target.value as BoardBackground)}
                     className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 outline-none focus:border-indigo-600"
                   >
-                    <option value="cornell">{t('Cornell Note Layout')}</option>
-                    <option value="split">{t('Split Compare Canvas')}</option>
-                    <option value="dots">{t('Dotted Grid')}</option>
-                    <option value="grid">{t('Math Graph Paper')}</option>
-                    <option value="white">{t('Clean White')}</option>
+                    {PAPERS.map((p) => <option key={p} value={p}>{paperName(p)}</option>)}
                   </select>
                 </div>
 

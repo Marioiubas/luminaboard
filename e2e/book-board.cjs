@@ -181,6 +181,20 @@ run(async () => {
   await sleep(600);
   await shot(page, '5-described');
 
+  // Said loosely while it is open: numbers whose unit only one setting has, and «χωρίς τριβή».
+  await say('Λούμινα, κάν’ το 25 μοίρες, 5 κιλά και χωρίς τριβή');
+  const loose = await until(async () => {
+    const st = (await state()).artifactSyncStates[incline.artifactId];
+    return st && st.angle === 25 && Object.values(st).includes(5) && st.mus === 0 && st.muk === 0 && st;
+  });
+  check(Boolean(loose), `settings are understood without their names (${JSON.stringify(loose || (await state()).artifactSyncStates[incline.artifactId])})`);
+  await say('Λούμινα, νέα διαφάνεια');
+  await until(async () => here(await state()).cards.length === 0);
+  await say('Λούμινα, φέρε το πείραμα της οριζόντιας βολής με ταχύτητα 15 και ύψος 20 μέτρα');
+  await until(async () => here(await state()).cards.some((w) => w.widgetKind === 'lab:projectile'));
+  check(await card(/Άνοιξε το πείραμα: .*\(.*15 m\/s.*20 m/), 'the card tells every setting, also one that was so already');
+  check((await page.getByText(/Δεν ρυθμίστηκε/).count()) === 0, 'and none of them as something that failed');
+
   // ------------------------------------------------------------------ from the lesson's chip
   await say('Λούμινα, νέα διαφάνεια');
   await until(async () => here(await state()).cards.length === 0);

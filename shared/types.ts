@@ -2165,7 +2165,9 @@ export interface VoiceAction {
   grade?: 'a' | 'b' | 'c';
   subject?: string;
   part?: 'page' | 'notes' | 'both' | 'exercises' | 'close';
-  book?: { key: string; title: string; label: string; lesson: LessonChapter; labs: string[]; exercisesAtEnd?: boolean };
+  book?: { key: string; title: string; label: string; lesson: LessonChapter; labs: string[]; exercisesAtEnd?: boolean; about?: string };
+  /** open_book: the teacher's own words for it, when the place is known by its key. */
+  about?: string;
   /** open_book: the place of the book that was tapped or picked. */
   bookKey?: string;
   choices?: Array<{ key: string; label: string; grade: LessonChapter['grade']; subject: string }>;
@@ -2318,7 +2320,7 @@ export interface VoiceCommandContext {
   /** The experiment open on the slide: its settings, buttons and results. */
   lab?: LabVoice;
   /** A tap instead of words: this place of the school book (else the lesson's), and what to bring of it. */
-  book?: { key?: string; part: 'page' | 'notes' | 'both' | 'exercises'; length?: 'short' | 'full' };
+  book?: { key?: string; part: 'page' | 'notes' | 'both' | 'exercises'; length?: 'short' | 'full'; about?: string };
 }
 
 export interface VoiceCommandResult {

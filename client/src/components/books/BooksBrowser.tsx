@@ -136,16 +136,20 @@ const ChapterRow: React.FC<{
   return (
     <li>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 py-2">
-        <button type="button" disabled={!sections.length} aria-expanded={open} onClick={onToggle} className="flex min-w-0 flex-1 basis-64 items-start gap-1.5 rounded-lg px-1 py-1 text-left disabled:cursor-default">
+        <div className="min-w-0 flex-1 basis-64">
+          <button type="button" disabled={!sections.length} aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-1.5 rounded-lg px-1 py-1 text-left disabled:cursor-default">
           <ChevronRight className={`mt-0.5 h-4 w-4 flex-shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''} ${sections.length ? '' : 'invisible'}`} />
           <span>
             <span className="text-sm font-medium text-slate-900">{title}</span>
             {inside && <span className="block text-xs text-slate-500">{inside}…</span>}
           </span>
         </button>
-        <span className="flex flex-wrap items-center gap-1.5">{mark}{labs}</span>
-        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={tr('Read “{title}” online', { title })} title={tr('Read online')} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></a>
-        {actions}
+          <span className="flex flex-wrap items-center gap-1.5 pl-7 empty:hidden">{mark}{labs}</span>
+        </div>
+        <span className="ml-auto flex flex-shrink-0 items-center gap-1.5">
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label={tr('Read “{title}” online', { title })} title={tr('Read online')} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-indigo-700"><ExternalLink className="h-4 w-4" /></a>
+          {actions}
+        </span>
         {words}
       </div>
       {open && <ul className="border-t border-slate-100 bg-slate-50/60 py-1 pl-8 pr-2">{children}</ul>}

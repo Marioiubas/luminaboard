@@ -11,7 +11,7 @@ import { EssayRemarks } from './EssayText';
 import { ItemResult, SectionTable, num } from './ExamMarks';
 import { ScopeOptions, firstScope, hasWhole, partMarks } from './ScopeOptions';
 import { MAIN, SIDE, api, clock } from './examApi';
-import { examGroups, examOf, examSubjectName as subjectName, isPaper, isPart, onceEach } from './subjects';
+import { examOf, examRowsByClass, examSubjectName as subjectName, isPaper, isPart, onceEach } from './subjects';
 import { clearLog, dropSitting, loadLog, loadSitting, saveLog, saveSitting, type Sitting } from './examStore';
 
 type Section = ExamPlace & { questions: number };
@@ -51,13 +51,13 @@ const Setup: React.FC<{ rows: SubjectRow[]; subject: string; onSubject: (id: str
       </div>
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="space-y-3" role="radiogroup" aria-label={tr('Subject')}>
-          {examGroups(rows).map((g) => (
+          {examRowsByClass(rows).map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <p className="mb-1.5 text-xs font-medium text-slate-600">{g.title}</p>
               <div className="flex flex-wrap gap-2">
                 {g.rows.map((r) => (
                   <button key={r.id} type="button" role="radio" aria-checked={r.id === row.id} data-subject={r.id} onClick={() => { onSubject(r.id); setScope(firstScope(r)); }}
-                    className={`h-10 rounded-lg border px-3.5 text-sm font-medium ${r.id === row.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{subjectName(r.id)}</button>
+                    className={`min-h-10 rounded-lg border px-3.5 py-1.5 text-left text-sm font-medium leading-snug ${r.id === row.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{r.name}</button>
                 ))}
               </div>
             </div>

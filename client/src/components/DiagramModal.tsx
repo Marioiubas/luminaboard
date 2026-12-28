@@ -77,7 +77,7 @@ export function DiagramPreview({ draft }: { draft: DiagramDraft | null }) {
     drawBoardElement(ctx, el, { onImageLoad: () => setTick((n) => n + 1) });
   });
 
-  if (!el) return <span className="text-sm text-slate-400">{t('Pick a ready-made diagram or describe one.')}</span>;
+  if (!el) return <span className="text-sm text-slate-500">{t('Pick a ready-made diagram or describe one.')}</span>;
   return <canvas ref={ref} data-testid="diagram-preview" className="h-auto max-h-[46vh] w-auto max-w-full" />;
 }
 
@@ -177,7 +177,7 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
         <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-3">
           <Shapes className="h-4 w-4 text-indigo-600" />
           <h2 className="text-sm font-bold text-slate-900">{initial ? t('Change diagram') : t('Diagram')}</h2>
-          <span className="text-xs text-slate-500">{t('Lumina lays it out neatly; you can change it in words')}</span>
+          <span className="text-xs text-slate-500 max-sm:hidden">{t('Lumina lays it out neatly; you can change it in words')}</span>
           <button type="button" onClick={onClose} aria-label={t('Close')} className="ml-auto rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
             <X className="h-4 w-4" />
           </button>
@@ -276,8 +276,8 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
           </div>
         </div>
 
-        <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3">
-          <span className="text-xs text-slate-500">{t('Double-click a diagram on the board to change it.')}</span>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+          <span className="mr-auto text-xs text-slate-500">{t('Double-click a diagram on the board to change it.')}</span>
           {onEditInSketch && (
             <button
               type="button"
@@ -285,20 +285,20 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
               disabled={!draft}
               data-testid="diagram-to-sketch"
               title={t('Break the diagram into parts you can move, recolour and draw over, in the sketch canvas.')}
-              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               <PenLine className="h-4 w-4" />
               {t('Edit freely in sketch')}
             </button>
           )}
-          <button type="button" onClick={onClose} className={`${onEditInSketch ? '' : 'ml-auto '}h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100`}>
+          <button type="button" onClick={onClose} className="h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">
             {t('Cancel')}
           </button>
           <button
             type="button"
             onClick={save}
             disabled={!draft}
-            className="h-9 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="h-9 whitespace-nowrap rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             {initial ? t('Update diagram') : t('Add to board')}
           </button>

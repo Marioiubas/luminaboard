@@ -244,7 +244,7 @@ export const ClassLearningModal: React.FC<ClassLearningModalProps> = ({ roomCode
                   )}
                 </section>
               )}
-              <p className="text-xs text-slate-400">{t('Based on {n} answers and signals. Older evidence counts less.', { n: report.evidenceCount })}</p>
+              <p className="text-xs text-slate-500">{t('Based on {n} answers and signals. Older evidence counts less.', { n: report.evidenceCount })}</p>
             </div>
           )}
         </div>

@@ -300,7 +300,7 @@ export const SystemReadinessModal: React.FC<SystemReadinessModalProps> = ({
                     {status.db.roomsCount}{' '}{t('classrooms ·')}{' '}{status.db.studySpacesCount}{' '}{t('Study Labs ·')}{' '}
                     {status.db.usersCount}{' '}{t('users')}
                   </p>
-                  <div className="truncate font-mono text-[10px] text-slate-400" title={status.db.dataDir}>
+                  <div className="truncate font-mono text-[10px] text-slate-500" title={status.db.dataDir}>
                     {status.db.dataDir}
                   </div>
                 </div>

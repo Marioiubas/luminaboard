@@ -71,7 +71,7 @@ export const TOOLKITS: ToolkitDefinition[] = [
     accentDot: 'bg-indigo-600',
     accentSoft: 'bg-indigo-50',
     icon: <Calculator className="h-4 w-4" />,
-    defaultSize: { width: 460, height: 560 },
+    defaultSize: { width: 460, height: 650 },
     Component: ScientificCalculatorWidget,
   },
   {
@@ -83,7 +83,7 @@ export const TOOLKITS: ToolkitDefinition[] = [
     accentDot: 'bg-violet-600',
     accentSoft: 'bg-violet-50',
     icon: <Dices className="h-4 w-4" />,
-    defaultSize: { width: 680, height: 520 },
+    defaultSize: { width: 680, height: 680 },
     Component: ProbabilityLabWidget,
   },
   {
@@ -119,7 +119,7 @@ export const TOOLKITS: ToolkitDefinition[] = [
     accentDot: 'bg-emerald-700',
     accentSoft: 'bg-emerald-50',
     icon: <Atom className="h-4 w-4" />,
-    defaultSize: { width: 640, height: 520 },
+    defaultSize: { width: 640, height: 640 },
     Component: MolarMassWidget,
   },
   {
@@ -131,7 +131,7 @@ export const TOOLKITS: ToolkitDefinition[] = [
     accentDot: 'bg-sky-600',
     accentSoft: 'bg-sky-50',
     icon: <Scale className="h-4 w-4" />,
-    defaultSize: { width: 520, height: 440 },
+    defaultSize: { width: 520, height: 600 },
     Component: UnitConverterWidget,
   },
   {
@@ -143,7 +143,7 @@ export const TOOLKITS: ToolkitDefinition[] = [
     accentDot: 'bg-rose-600',
     accentSoft: 'bg-rose-50',
     icon: <Dna className="h-4 w-4" />,
-    defaultSize: { width: 680, height: 560 },
+    defaultSize: { width: 680, height: 700 },
     Component: PunnettSquareWidget,
   },
   {

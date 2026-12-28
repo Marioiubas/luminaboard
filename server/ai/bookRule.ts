@@ -52,6 +52,23 @@ export function bookRule(text: string): VoiceAction | null {
   return { kind: 'open_book', part, ...(about ? { text: text.trim().replace(/[.!;]+$/, '').slice(0, 200) } : {}), ...(length ? { length } : {}) };
 }
 
+const NOTES_ON =
+  /^(?:(?:σε )?παρακαλω |μπορεισ να (?:μασ |μου )?|θελω (?:να (?:μασ |μου )?)?|please |can you |could you )?(?:γραψε|γραψεισ|κανε|κανεισ|φτιαξε|φτιαξεισ|βαλε|βαλεισ|ετοιμασε|ετοιμασεισ|δωσε|write|make|put|take|prepare|give)(?: (?:μασ|μου|τουσ|us|me|them|up|down))?(?: (?:(?:λιγεσ|μερικεσ|καποιεσ|some|a few|the)|((?:πολυ |πιο |very )?(?:αναλυτικεσ|πληρεισ|καλεσ|ωραιεσ|αναλυτικοτερεσ|full|detailed|good|proper))|(συντομεσ|μικρεσ|περιληπτικεσ|short|brief|quick)))* (?:σημειωσεισ|notes) (?:(?:για|πανω σε|πανω στ\S+|σχετικα με|στ(?:ην?|ον?|ισ|ουσ|α)|about|on|for|of) )(.+)$/;
+/** After these the request has another part, or a place on the board: the AI plans it. */
+const MORE = /(?:^| )(?:και|and|then|μετα|υστερα) (?:μετα |then )?(?:γραψε|κανε|φτιαξε|βαλε|σχεδιασε|ζωγραφισε|δειξε|φερε|ανοιξε|βρεσ|ξεκινα|write|make|draw|show|put|bring|open|find|start|add|προσθεσε)(?= )|(?:^| )(?:δεξια|αριστερα|κατω|πανω|κεντρο|right|left|bottom|top|below|under|above|middle|slide|διαφανεια)(?= |$)/;
+const IT = /^(?:αυτο|αυτα|αυτη|αυτην|αυτον|αυτεσ|εδω|(?:το|τα)$|την ενοτητα|το μαθημα|αυτην? την ενοτητα|αυτο το μαθημα|this|that|it|them|these|those|here|the (?:lesson|unit|board)|this (?:lesson|unit))(?= |$)/;
+
+/** «γράψε σημειώσεις για τη φωτοσύνθεση»: notes to be written, never these words themselves. */
+export function notesRule(text: string): VoiceAction | null {
+  if (text.includes(':')) return null;
+  const t = foldGreek(text).replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = NOTES_ON.exec(t);
+  if (!m || t.split(' ').length > 24 || BOOK.test(t) || MORE.test(m[3]) || IT.test(m[3]) || /(?:σελιδα|σελιδεσ|pages?) \d/.test(t)) return null;
+  // The topic in the words it was said in: as many words from the end.
+  const topic = text.trim().replace(/[.!;]+$/, '').split(/\s+/).slice(-m[3].split(' ').length).join(' ');
+  return { kind: 'write_notes', text: topic.slice(0, 300), ...(m[2] ? { length: 'short' as const } : {}) };
+}
+
 /** Where the settings begin in «το κεκλιμένο επίπεδο με γωνία 30 μοίρες», "… with no friction on the Moon". */
 const DETAIL = /[\s,]+(?:(?:και\s+)?(?:με|οπου|που (?:να )?(?:εχει|εχουν|ειναι))\s+(?=(?!τισ |τουσ |την |τον |το |τα )[^,]*(?:\d|μηδεν|(?<!\p{L})(?:ενα|δυο|τρια|τεσσερα|πεντε|εξι|εφτα|επτα|οχτω|οκτω|εννια|δεκα|εικοσι|τριαντα|σαραντα|πενηντα|εξηντα|εβδομηντα|ογδοντα|ενενηντα|εκατο|μιση)(?!\p{L})|ελαστικ|μεγιστ|ελαχιστ|ιδι[αεο]))|(?=χωρισ\s)|(?=απο υψοσ \d)|(?=στη σεληνη|στον αρη|στον δια|στη γη)|(?:where|with)\s+(?=(?!the )[^,]*(?:\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|ninety|hundred|equal|elastic|maximum|minimum)\b|no ))|(?=without\s)|(?=on the moon|on mars|on jupiter|on earth))/u;
 

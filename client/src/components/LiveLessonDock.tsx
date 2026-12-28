@@ -238,8 +238,8 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           )}
           <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${toneClass}`} />
         </span>
-        <span className="whitespace-nowrap text-xs font-semibold text-slate-900">{t('Live lesson')}</span>
-        <span className="min-w-0 truncate text-xs text-slate-600" role="status" aria-live="polite" title={status.text}>
+        <span className="sr-only">{t('Live lesson')}</span>
+        <span className="min-w-0 truncate text-xs font-semibold text-slate-800" role="status" aria-live="polite" title={status.text}>
           {status.text}
           {status.tone === 'busy' && liveNotes.writing && (
             <Loader2 className="ml-1 inline h-3 w-3 animate-spin text-indigo-600" />
@@ -318,14 +318,14 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
                 onClick={props.onRealtimeToggle}
                 data-testid="realtime-toggle"
                 aria-pressed={on}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold ${
+                className={`inline-flex h-7 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-semibold ${
                   on ? 'bg-violet-700 text-white hover:bg-violet-800' : 'bg-white text-violet-800 ring-1 ring-violet-300 hover:bg-violet-100'
                 }`}
               >
                 {on ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
                 {on ? t('Stop talking') : t('Talk with Lumina')}
               </button>
-              <span className="min-w-0 truncate text-[11px] text-violet-900" role="status" aria-live="polite" data-testid="realtime-state">
+              <span className="min-w-0 line-clamp-2 text-[11px] text-violet-900" role="status" aria-live="polite" data-testid="realtime-state">
                 {rt.state === 'connecting' || rt.state === 'reconnecting' ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : null}
                 {on || rt.state === 'unavailable' || rt.state === 'error' ? realtimeLabel(rt.state, rt.reason) : ''}
                 {rt.speaking ? <Sparkles className="ml-1 inline h-3 w-3 animate-pulse text-violet-600" /> : null}
@@ -448,7 +448,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               {t('Notes')}{' '}{pointCount > 0 ? `· ${pointCount}` : ''}
             </span>
             {liveNotes.lastLatencyMs !== null && !liveNotes.lastError && (
-              <span className="font-mono text-[11px] tabular-nums text-slate-400" title={t('Time from your sentence to the notes updating')}>
+              <span className="font-mono text-[11px] tabular-nums text-slate-500" title={t('Time from your sentence to the notes updating')}>
                 {(liveNotes.lastLatencyMs / 1000).toFixed(1)}s
               </span>
             )}
@@ -585,7 +585,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               ))}
             </select>
             {liveNotes.providerUsed && (
-              <span className="ml-auto truncate text-[11px] text-slate-400" title={liveNotes.providerUsed}>
+              <span className="ml-auto truncate text-[11px] text-slate-500" title={liveNotes.providerUsed}>
                 {liveNotes.providerUsed === 'Offline notes' ? t('Offline notes (no AI key)') : liveNotes.providerUsed}
               </span>
             )}

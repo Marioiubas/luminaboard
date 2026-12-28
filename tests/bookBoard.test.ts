@@ -11,7 +11,8 @@ import { instantAction } from '../server/ai/voiceCommandEngine';
 import { labSteps } from '../server/ai/labRules';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
-import { completeFormula } from '../server/ai/voiceCommandEngine';
+import { completeFormula, interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
+import { latexToUnicode } from '../shared/latexUnicode';
 import { translate } from '../server/i18n';
 import type { LabVoice } from '../shared/lab/voice';
 import type { LessonChapter } from '../shared/books/types';
@@ -34,7 +35,7 @@ test('the unit of the book is found from what a teacher says', () => {
   assert.match(unit('παράγραφος 2.3 άλγεβρα α λυκείου'), /^A Κεφάλαιο 2/);
   assert.match(unit('δεύτερο κεφάλαιο στη χημεία της Β'), /^B 2 /);
   assert.match(unit('ηλεκτρικό πεδίο'), /^B 5 /, 'what is not taught this year comes after what is');
-  assert.equal(unit('μιτώσεις'), 'none');
+  assert.equal(unit('μαγνητόσφαιρες'), 'none');
 });
 
 test('taught in several classes: it asks, unless the lesson already says which', () => {
@@ -100,7 +101,7 @@ test('spoken requests for the book need no AI', () => {
     ['κουίζ για τις συναρτήσεις της Α λυκείου', 'make_quiz'],
     ['είμαστε στη Β λυκείου σήμερα', null],
     ['τι κάνουμε στη Γ λυκείου στα μαθηματικά;', null],
-    ['γράψε σημειώσεις για παραγώγους και ολοκληρώματα', null],
+    ['γράψε σημειώσεις για παραγώγους και ολοκληρώματα', 'write_notes'],
   ] as const) assert.equal(rule(said), want, said);
   assert.equal(bookRule('άσκηση 5 σελίδα 45 στο βιβλίο'), null, 'a page number of the printed book has no address');
 });
@@ -179,4 +180,119 @@ test('Lumina knows the unit and the experiments that belong to it', async () => 
   assert.equal((await ask(room())).kind, 'none');
   assert.ok(LABS.every((l) => labById(l.id)));
   assert.equal(bookWords('της Β').grade, 'B');
+});
+
+test('topics are found by the names people use for them, in both languages', () => {
+  for (const [said, want] of [
+    ['mitosis', /^C .*Κυτταρική διαίρεση/], ['μίτωση', /^C .*Κυτταρική διαίρεση/], ['radioactivity', /^A .*Ραδιενεργός/], ["Newton's second law", /^A .*Δυναμική/], ['torque', /^C 4-3/], ['angular momentum', /^C 4-7/], ['similar triangles', /^B .*Ομοιότητα/],
+    ['asymptotes', /^C B2\.9/], ['convexity', /^C B2\.8/], ['supply and demand', /^C 5/], ['προσφορά και ζήτηση', /^C 5/], ['French revolution', /^B .*Γαλλική/], ['παγκόσμια έλξη', /^B 5-12/], ['δυναμικό', /^B .*[Δδ]υναμικού/], ['αλκάνια', /^B .*Αλκάνια/], ['πρωτεϊνοσύνθεση', /^C .*έκφραση/],
+  ] as const) assert.match(unit(said), want, said);
+});
+
+/** The planner answers with these steps; everything else is notes. */
+const planned = async (text: string, steps: unknown[], r = room(), lab?: LabVoice) => {
+  const asked: string[] = [];
+  setJsonAIForTests(async (o: { userPrompt: string }) => {
+    asked.push(o.userPrompt);
+    const raw = /Teacher said/.test(o.userPrompt) ? { steps } : { title: 'Τίτλος', blocks: [{ type: 'text', content: 'Μία πρόταση.' }], reply: '' };
+    return { raw, providerUsed: 'test' };
+  });
+  try {
+    return { steps: (await interpretVoiceCommand({ text, room: r, lab })).steps, asked };
+  } finally {
+    setJsonAIForTests(null);
+  }
+};
+
+test('notes from the book and an experiment for them in one breath: both belong to the new unit', async () => {
+  const functions = findUnit('συναρτήσεις', { grade: 'A' }).unit!.chapter;
+  const both = await planned('we are doing photosynthesis today, get the notes from the book and find me an experiment for it', [{ kind: 'write_notes', text: 'photosynthesis' }, { kind: 'open_lab', lab: 'for_unit' }], room({ lesson: functions, language: 'en' }));
+  assert.equal(both.steps[0].kind, 'open_book');
+  assert.match(both.steps[0].book!.title, /Φωτοσύνθεση/);
+  assert.equal(both.steps[1].lab, 'enzyme', 'not one for the unit of the lesson before');
+  const unknown = await planned('we are doing photosynthesis today, get the notes from the book and find me an experiment for it', [{ kind: 'write_notes', text: 'photosynthesis' }, { kind: 'open_lab', lab: 'photosynthesis' }], room({ lesson: functions, language: 'en' }));
+  assert.equal(unknown.steps[1].lab, 'enzyme', 'also when the plan named one that does not exist');
+  const unclear = await planned('πάρε από το βιβλίο τις κρούσεις και βρες ένα πείραμα', [{ kind: 'open_book', text: 'κρούσεις' }, { kind: 'open_lab', lab: 'for_unit' }], room({ lesson: functions }));
+  assert.ok(unclear.steps[0].choices!.length === 2 && unclear.steps[1].kind === 'none', 'it waits for the class to be chosen');
+  assert.match(translate('el', unclear.steps[1].reply!), /ενότητα/);
+  const free = await planned('γράψε σημειώσεις για τη φωτοσύνθεση', [{ kind: 'write_notes', text: 'φωτοσύνθεση' }], room({ lesson: functions }));
+  assert.equal(free.steps[0].kind, 'write_notes', 'without the book they are plain notes');
+  assert.ok(!free.asked.some((a) => /Notes on/.test(a) && /Άλγεβρα/.test(a)), 'and the lesson of another subject is not mentioned to their writer');
+});
+
+test('notes are about the one thing that was named inside a unit', async () => {
+  const r = await planned('θέλω τις σημειώσεις του βιβλίου για το θεώρημα Rolle', [{ kind: 'open_book', part: 'notes', text: 'θεώρημα Rolle' }]);
+  assert.ok(r.asked.some((a) => /The teacher called it «[^»]*Rolle/.test(a)));
+  const page = await openBook({ kind: 'open_book', part: 'both', text: 'θεώρημα Rolle' }, room());
+  assert.match(page.book!.about!, /Rolle/, 'the page hands it on to the notes that follow');
+  assert.deepEqual(readBookTap({ key: 'A-1.1.1.-1', part: 'notes', about: ' Rolle ' }), { key: 'A-1.1.1.-1', part: 'notes', about: 'Rolle' });
+});
+
+test('a unit with nothing ready in the laboratory gets a simulation made for it', async () => {
+  const decay = findUnit('ραδιενέργεια').unit!.chapter;
+  assert.equal(labsForLesson(decay).length, 0);
+  let request = '';
+  setJsonAIForTests(async (o: { userPrompt: string }) => { request ||= o.userPrompt; return { raw: { reply: 'Όχι' }, providerUsed: 'test' }; });
+  try {
+    await completeFormula({ kind: 'open_lab', lab: 'for_unit' }, undefined, { room: room({ lesson: decay }) });
+    assert.match(request, /Ραδιενεργός διάσπαση/);
+    request = '';
+    const history = findUnit('γαλλική επανάσταση').unit!.chapter;
+    assert.equal((await completeFormula({ kind: 'open_lab', lab: 'for_unit' }, undefined, { room: room({ lesson: history }) })).kind, 'none');
+    assert.equal(request, '', 'history has nothing to simulate');
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+const slope = (en: boolean): LabVoice => {
+  const n = (name: string, value: number, min: number, max: number, unit?: string) => ({ name, kind: 'number' as const, value, min, max, unit, step: 0.1 });
+  return {
+    title: 'x', buttons: [], setups: [en ? 'No friction' : 'Χωρίς τριβή'], results: [], measures: true, hidden: false, playing: false,
+    settings: en
+      ? [n('Mass', 2, 1, 10, 'kg'), n('Angle of the slope', 30, 0, 60, '°'), n('Static friction coefficient', 0.3, 0, 1), n('Kinetic friction coefficient', 0.2, 0, 1)]
+      : [n('Μάζα', 2, 1, 10, 'kg'), n('Γωνία', 30, 0, 60, '°'), n('Συντελεστής στατικής τριβής', 0.3, 0, 1), n('Συντελεστής τριβής ολίσθησης', 0.2, 0, 1)],
+  };
+};
+const values = (steps: Array<{ param?: string; value?: number }> | null) => steps && steps.map((s) => s.value);
+
+test('settings are understood without their names, when only one can be meant', () => {
+  assert.deepEqual(values(labSteps('make it 35 degrees, 4 kilos and no friction', slope(true))), [35, 4, 0, 0]);
+  assert.deepEqual(values(labSteps('γωνία 45 μοίρες χωρίς τριβή', slope(false))), [45, 0, 0]);
+  assert.deepEqual(values(labSteps('κάν’ το 40 μοίρες και 3 κιλά', slope(false))), [40, 3]);
+  assert.deepEqual(values(labSteps('χωρίς τριβή', slope(false))), [0, 0]);
+  assert.deepEqual(values(labSteps('γωνία 20 και μάζα 3 κιλά', slope(false))), [20, 3]);
+  assert.equal(labSteps('μάζα 3', slope(false)), null, 'alone it may be talk about «μάζα 3»');
+  const two: LabVoice = { ...slope(false), settings: [{ ...slope(false).settings[0], name: 'Μάζα 1' }, { ...slope(false).settings[0], name: 'Μάζα 2' }] };
+  assert.equal(labSteps('4 κιλά', two), null, 'two masses: it is not guessed which');
+  assert.equal(labSteps('χωρίς αέρα', slope(false)), null);
+});
+
+test('an experiment described in passing keeps all its numbers', async () => {
+  const said = 'bring me the thing with the block sliding down a slope, make it 35 degrees, 4 kilos and no friction';
+  const r = await planned(said, [{ kind: 'open_lab', lab: 'incline', details: 'no friction' }], room({ language: 'en' }));
+  assert.equal(r.steps[0].details, 'make it 35 degrees, 4 kilos and no friction');
+  const whole = await planned(said, [{ kind: 'open_lab', lab: 'incline', details: '35 degrees, 4 kilos, no friction' }], room({ language: 'en' }));
+  assert.equal(whole.steps[0].details, '35 degrees, 4 kilos, no friction');
+  // The AI set one thing of three: the others were said just as plainly.
+  const part = await planned('make it 35 degrees, 4 kilos and slippery', [{ kind: 'run_experiment', act: 'setup', option: 'No friction' }], room({ language: 'en' }), slope(true));
+  assert.deepEqual(part.steps.map((s) => s.act ?? s.value), ['setup', 35, 4]);
+});
+
+test('a fraction in a line of text says what it divides', () => {
+  assert.equal(latexToUnicode('y = \\frac{1}{2} g t^2'), 'y = ½ g t²');
+  assert.equal(latexToUnicode('\\frac{a}{b}c'), '(a/b)c');
+  assert.equal(latexToUnicode('\\frac{a}{bc}'), 'a/(bc)');
+  assert.equal(latexToUnicode('\\frac{\\Delta x}{\\Delta t}'), 'Δx/Δt');
+  assert.equal(latexToUnicode('\\frac{1}{2}\\text{ m}'), '1/2 m');
+});
+
+test('notes on a topic are written, never the words of the request', () => {
+  const said = (t: string) => { const a = instantAction(t, room()).action; return a && `${a.kind} ${a.text}${a.length ? ` (${a.length})` : ''}`; };
+  assert.equal(said('γράψε σημειώσεις για τη φωτοσύνθεση'), 'write_notes τη φωτοσύνθεση');
+  assert.equal(said('Γράψε μας μερικές αναλυτικές σημειώσεις για τα Ορισμένα Ολοκληρώματα.'), 'write_notes τα Ορισμένα Ολοκληρώματα');
+  assert.equal(said('κάνε σύντομες σημειώσεις πάνω στη μίτωση'), 'write_notes μίτωση (short)');
+  assert.equal(said('write some notes about derivatives and integrals'), 'write_notes derivatives and integrals');
+  for (const t of ['γράψε σημειώσεις για αυτό', 'write notes about this lesson', 'γράψε σημειώσεις για τη μίτωση και σχεδίασε ένα κύτταρο', 'γράψε σημειώσεις για τα οξέα δεξιά']) assert.notEqual(instantAction(t, room()).action?.kind, 'write_notes', t);
+  assert.equal(instantAction('γράψε: σημειώσεις για το σπίτι', room()).action?.kind ?? 'write_on_board', 'write_on_board');
 });

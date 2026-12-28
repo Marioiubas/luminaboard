@@ -438,12 +438,12 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 type="button"
                 disabled={loading}
                 onClick={() => ask(a.mode)}
-                className={`flex h-8 items-center gap-1.5 rounded-lg border border-white/80 bg-white/80 px-2 text-left text-[11px] font-semibold text-slate-800 shadow-surface transition-colors hover:border-indigo-200 hover:bg-white disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                className={`flex min-h-8 items-center gap-1.5 rounded-lg border border-white/80 bg-white/80 px-2 text-left text-[11px] font-semibold text-slate-800 shadow-surface transition-colors hover:border-indigo-200 hover:bg-white disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   thread.length === 0 ? '' : 'flex-shrink-0 whitespace-nowrap'
                 }`}
               >
                 <span className="text-indigo-600">{a.icon}</span>
-                <span className={thread.length === 0 ? 'truncate' : ''}>{a.label}</span>
+                <span className={thread.length === 0 ? 'min-w-0 py-1 leading-tight' : ''}>{a.label}</span>
               </button>
             ))}
           </div>

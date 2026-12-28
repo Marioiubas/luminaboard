@@ -148,8 +148,8 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 <Flame className="h-4 w-4" />
               </span>
               <div>
-                <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.streakDays}{t('d Streak')}
+                <div className="text-base font-bold leading-tight tabular-nums text-slate-900">
+                  {tn(masteryStats.streakDays, '{n} day in a row', '{n} days in a row')}
                 </div>
                 <div className="text-[11px] font-medium text-amber-900">{t('Daily active recall')}</div>
               </div>
@@ -160,8 +160,8 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 <Layers className="h-4 w-4" />
               </span>
               <div>
-                <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.dueFlashcardCount}{' '}{t('Due')}
+                <div className="text-base font-bold leading-tight tabular-nums text-slate-900">
+                  {masteryStats.dueFlashcardCount}
                 </div>
                 <div className="text-[11px] font-medium text-indigo-800">
                   {t('Flashcards ready to flip')}
@@ -174,8 +174,8 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 <CheckCircle2 className="h-4 w-4" />
               </span>
               <div>
-                <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.totalMasteredGaps}{' '}{t('Covered')}
+                <div className="text-base font-bold leading-tight tabular-nums text-slate-900">
+                  {masteryStats.totalMasteredGaps}
                 </div>
                 <div className="text-[11px] font-medium text-emerald-800">{t('Gaps mastered')}</div>
               </div>
@@ -186,8 +186,8 @@ export const StudyLabHubView: React.FC<StudyLabHubViewProps> = ({ onOpenStudySpa
                 <Award className="h-4 w-4 text-emerald-700" />
               </span>
               <div>
-                <div className="font-mono text-base font-bold tabular-nums text-slate-900">
-                  {masteryStats.avgReadinessPct}{t('% Avg')}
+                <div className="text-base font-bold leading-tight tabular-nums text-slate-900">
+                  {masteryStats.avgReadinessPct}%
                 </div>
                 <div className="text-[11px] font-medium text-slate-600">{t('Exam readiness')}</div>
               </div>

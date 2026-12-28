@@ -62,8 +62,8 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
   return (
     <Dialog onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-6">
       <div className="w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
-          <div className="flex items-center gap-3">
+        <div className="relative flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 py-4 pl-6 pr-16">
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
             <span className="p-2.5 rounded-2xl bg-indigo-600 text-white">
               <BarChart3 className="w-5 h-5" />
             </span>
@@ -88,7 +88,7 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
             <button aria-label={t('Close')}
               type="button"
               onClick={onClose}
-              className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-800"
+              className="absolute right-4 top-4 rounded-xl p-2 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
             >
               <X className="w-5 h-5" />
             </button>
@@ -190,6 +190,9 @@ export const InsightsDigestModal: React.FC<InsightsDigestModalProps> = ({ roomCo
                     <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
                     {t('Emphasized Concepts & Blind Spots')}
                   </div>
+                  {!digest.intelligence.blindSpots.length && !digest.intelligence.examSignals.length && (
+                    <p className="text-xs text-slate-500">{t('Nothing stood out in what was said. Turn on Listening to hear more next time.')}</p>
+                  )}
                   {digest.intelligence.blindSpots.map((bs) => (
                     <div key={bs.id} className="rounded-xl bg-amber-50/70 border border-amber-100 p-2.5 text-xs">
                       <div className="font-bold text-slate-900 flex items-center gap-1">

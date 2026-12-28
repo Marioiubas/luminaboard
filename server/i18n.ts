@@ -10,6 +10,15 @@ import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 
 /** Exact messages. */
 const EL_EXACT: Record<string, string> = {
+  'No one wrote what exactly they did not understand.': 'Κανείς δεν έγραψε τι ακριβώς δεν κατάλαβε.',
+  'You marked some of these as cleared up.': 'Κάποια τα σημειώσατε ήδη ως λυμένα.',
+  'A short recap or a drawing may help.': 'Ίσως βοηθήσει μια σύντομη επανάληψη ή ένα σχήμα.',
+  'A question heard in class has no answer yet': 'Μια ερώτηση που ακούστηκε στην τάξη δεν έχει απαντηθεί',
+  'From what is written on the board.': 'Από όσα είναι γραμμένα στον πίνακα.',
+  'The teacher explained them and marked them as clear.': 'Ο εκπαιδευτικός τα εξήγησε και τα σημείωσε ως λυμένα.',
+  'Answered in class.': 'Απαντήθηκε στην τάξη.',
+  'What the class did, without AI': 'Όσα έγιναν στην τάξη, χωρίς AI',
+  'A slide that was deleted': 'Διαφάνεια που διαγράφηκε',
   // Our own words where the AI's answer left something out (ownWords in aiContext.ts)
   'Formula': 'Τύπος',
   'Theme': 'Θέμα',
@@ -428,6 +437,8 @@ const EL_EXACT: Record<string, string> = {
     'Δεν το βρήκα στα περιεχόμενα των σχολικών βιβλίων. Πείτε το όπως το λέει ο τίτλος του βιβλίου, ή τον αριθμό του.',
   'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.':
     'Κανένα άλλο πείραμα του εργαστηρίου δεν ανήκει σε αυτή την ενότητα. Πείτε ποιο θέλετε, ή περιγράψτε το και θα το φτιάξω.',
+  'When the unit is chosen I will suggest its experiment.':
+    'Μόλις διαλέξετε ενότητα, θα σας προτείνω το πείραμά της.',
   'Which experiment? Name it, or open a unit of the book first.':
     'Ποιο πείραμα; Πείτε το όνομά του, ή ανοίξτε πρώτα μια ενότητα του βιβλίου.',
   'Which shape?': 'Ποιο σχήμα;',
@@ -450,6 +461,18 @@ const EL_EXACT: Record<string, string> = {
 
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */
 const EL_TEMPLATES: Array<[string, string]> = [
+  ['Spots on the board still unclear: {n}', 'Σημεία του πίνακα που μένουν ασαφή: {n}'],
+  ['Students wrote: "{notes}".', 'Οι μαθητές έγραψαν: «{notes}».'],
+  ['They were marked on "{slide}".', 'Σημειώθηκαν στη διαφάνεια «{slide}».'],
+  ['Students who say they cannot keep up: {n}', 'Μαθητές που λένε ότι δεν προλαβαίνουν: {n}'],
+  ['{names}: an example may help before the next slide.', '{names}: ίσως βοηθήσει ένα παράδειγμα πριν από την επόμενη διαφάνεια.'],
+  ['Low score ({pct}%) on "{quiz}"', 'Χαμηλή επίδοση ({pct}%) στο «{quiz}»'],
+  ['Average {n} out of {all}. Look at the explanations together.', 'Μέσος όρος {n} στα {all}. Δείτε μαζί τις εξηγήσεις.'],
+  ['Spots on the board that were unclear: {n}', 'Σημεία του πίνακα που ήταν ασαφή: {n}'],
+  ['5-min warm-up review on: "{q}" ({n}% of the class right).', 'Πέντε λεπτά επανάληψη στο: «{q}» (το βρήκε το {n}% της τάξης).'],
+  ['Revisit "{slide}" (students who were lost there: {n}).', 'Ξαναδείτε τη διαφάνεια «{slide}» (μαθητές που χάθηκαν εκεί: {n}).'],
+  ['Quick check on what you stressed for the exam: "{what}".', 'Γρήγορος έλεγχος σε αυτό που τονίσατε για τις εξετάσεις: «{what}».'],
+  ['Open the next lesson with two quick questions on the basics of {subject}.', 'Αρχίστε το επόμενο μάθημα με δύο γρήγορες ερωτήσεις στα βασικά: {subject}.'],
   ['I did the first {n} steps. Say the rest again.', 'Έκανα τα πρώτα {n} βήματα. Πες ξανά τα υπόλοιπα.'],
   ['I couldn’t read the function “{f}”.', 'Δεν κατάλαβα τη συνάρτηση «{f}».'],
   ['I couldn’t read “{f}”.', 'Δεν κατάλαβα το «{f}».'],

@@ -66,6 +66,7 @@ const SCRIPTS = {
   'board-voice': { seconds: 40, own: true },
   'board-layouts': { seconds: 40, own: true },
   'board-instruments': { seconds: 40, own: true },
+  'small-screens': { seconds: 40, own: true },
   'book-board': { seconds: 45, own: true },
   'lab-board': { seconds: 25, own: true },
   'lab-arrange': { seconds: 30, own: true },

@@ -138,7 +138,7 @@ export const SketchPanel = forwardRef<SketchPanelHandle, Props>(function SketchP
         </button>
 
         <form
-          className="flex min-w-[200px] flex-1 items-center gap-1"
+          className="flex min-w-[200px] flex-1 items-center gap-1 max-sm:order-2"
           onSubmit={(e) => {
             e.preventDefault();
             void askLumina();
@@ -168,17 +168,17 @@ export const SketchPanel = forwardRef<SketchPanelHandle, Props>(function SketchP
           type="button"
           onClick={() => void place()}
           disabled={placing || !ready}
-          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-lg border max-sm:order-3 border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-sm font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           data-testid="sketch-place"
           title={t('Put a picture of this sketch on the board. Double-click the picture later to edit it.')}
         >
           {placing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-          {editingImage ? t('Update on board') : t('Place on board')}
+          <span className="max-sm:sr-only">{editingImage ? t('Update on board') : t('Place on board')}</span>
         </button>
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
+          className="max-sm:hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
           title={expanded ? t('Shrink') : t('Full width')}
           aria-label={expanded ? t('Shrink') : t('Full width')}
         >
@@ -187,7 +187,7 @@ export const SketchPanel = forwardRef<SketchPanelHandle, Props>(function SketchP
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200"
+          className="rounded-lg p-1.5 max-sm:ml-auto text-slate-500 hover:bg-slate-200"
           title={t('Close sketch (the drawing is kept)')}
           aria-label={t('Close sketch')}
           data-testid="sketch-close"
