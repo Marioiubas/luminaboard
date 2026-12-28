@@ -417,6 +417,23 @@ const EL_EXACT: Record<string, string> = {
   'There is nothing to sum up yet: turn on Live lesson so I can hear the lesson.':
     'Δεν υπάρχει ακόμα κάτι για σύνοψη: ενεργοποιήστε το Ζωντανό μάθημα για να ακούω το μάθημα.',
   'There is too little to sum up yet.': 'Είναι ακόμα πολύ λίγα για σύνοψη.',
+  'Which background?': 'Ποιο φόντο;',
+  'Which template?': 'Ποιο πρότυπο;',
+  'Which experiment?': 'Ποιο πείραμα;',
+  'Which shape?': 'Ποιο σχήμα;',
+  'What should the note say?': 'Τι να γράφει το αυτοκόλλητο;',
+  'Which item should I copy?': 'Ποιο στοιχείο να αντιγράψω;',
+  'What should I throw: dice, a coin, or a number?': 'Τι να ρίξω: ζάρια, νόμισμα ή έναν αριθμό;',
+  'Which tool should I open?': 'Ποιο εργαλείο να ανοίξω;',
+  'What should the poll ask?': 'Τι να ρωτά η ψηφοφορία;',
+  'What should the students do?': 'Τι να κάνουν οι μαθητές;',
+  'What should I do with the plan?': 'Τι να κάνω με το σχέδιο;',
+  'I can’t do that from the board yet.': 'Αυτό δεν μπορώ να το κάνω ακόμη στον πίνακα.',
+  'I need a bit more detail for that.': 'Χρειάζομαι λίγες ακόμη λεπτομέρειες.',
+  'I didn’t catch a command.': 'Δεν κατάλαβα κάποια εντολή.',
+  'I couldn’t tell which table or chart to change.': 'Δεν κατάλαβα ποιον πίνακα ή ποιο γράφημα να αλλάξω.',
+  'What should go in it?': 'Τι να γράψω μέσα;',
+  'I couldn’t lay that out. A chart needs a number for every label.': 'Δεν μπόρεσα να το στήσω. Ένα γράφημα θέλει έναν αριθμό για κάθε όνομα.',
 };
 
 /** Messages with numbers or names in them: {x} matches any text and is carried over. */

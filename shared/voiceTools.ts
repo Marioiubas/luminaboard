@@ -1,3 +1,4 @@
+import { LAYOUTS } from './diagram/organise';
 import { LABS } from './lab/catalog';
 import { LAB_ACTS, LAB_CHANGES } from './lab/voice';
 import type { VoiceAction, VoiceActionKind } from './types';
@@ -83,6 +84,8 @@ export const VOICE_TEMPLATES = [
   'calc-integrals',
   'humanities-argument',
 ] as const;
+/** The tool cards that can be opened on the slide. */
+export const TOOL_CARDS = ['periodic_table', 'molar_mass', 'scientific_calculator', 'graphing_calculator', 'unit_converter', 'probability_lab', 'protractor', 'punnett_square', 'code_sandbox', 'timeline', 'argument_builder'] as const;
 export const VOICE_STICKY_COLORS = ['amber', 'sky', 'emerald', 'rose', 'violet'] as const;
 
 const ENUM_ALIASES: Record<string, string[]> = {
@@ -93,6 +96,10 @@ const ENUM_ALIASES: Record<string, string[]> = {
   box: ['rect'],
   middle: ['center'],
   centre: ['center'],
+  highlight: ['marker'],
+  frame: ['box'],
+  crossed: ['strike'],
+  die: ['dice'],
   grey: ['gray'],
   // sticky-note papers
   yellow: ['amber'],
@@ -113,7 +120,7 @@ const position: VoiceToolParam = {
 const target: VoiceToolParam = {
   name: 'target',
   required: true,
-  hint: 'item ref from the board list, like "#3"',
+  hint: 'item ref from the board list, like "#3"; "new" = what the step before it in this plan makes',
   spec: { type: 'string', max: 8 },
 };
 const studentName: VoiceToolParam = { name: 'studentName', required: true, hint: 'closest name from the class list', spec: { type: 'string', max: 80 } };
@@ -239,6 +246,24 @@ export const VOICE_TOOLS: VoiceTool[] = [
     ],
   },
   {
+    kind: 'organise',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'put information in a neat layout: a table with your words (comparison, two columns «Δεδομένα / Ζητούμενα», conjugation, truth table), a bar, line or pie chart of given numbers, a number line with points and intervals, a timeline, a concept map, a Venn diagram. You write the contents. Also changes one that is there: target + add:true with the new rows only, or remove. rows, one string each, cells separated by " | ": table "cell | cell | cell" under columns; charts "label | number" (several numbers = several series, named in columns after the first); number_line "−2", "3 | A" or an interval "(−2, 3]", "x > 2"; timeline "1821 | what happened"; concept_map "branch | leaf | leaf" with title = the centre; venn "Α | 2, 4, 6". Numbers for a chart only from the teacher, the board or well-known facts. Formulas in cells in $…$. A table of values of a function is make_table',
+    example: 'κάνε έναν πίνακα που να συγκρίνει τη μίτωση με τη μείωση',
+    params: [
+      { name: 'layout', spec: { type: 'enum', values: LAYOUTS } },
+      { name: 'title', spec: { type: 'string', max: 90 } },
+      { name: 'columns', spec: { type: 'strings', max: 60, maxItems: 8 } },
+      { name: 'rows', spec: { type: 'strings', max: 400, maxItems: 14 } },
+      { name: 'unit', hint: 'charts: %, €, °C…', spec: { type: 'string', max: 20 } },
+      { name: 'target', hint: 'only to change that one', spec: { type: 'string', max: 8 } },
+      { name: 'add', hint: 'true: these rows are added to what is there', spec: { type: 'boolean' } },
+      { name: 'remove', hint: 'rows to take out, by their first cell', spec: { type: 'strings', max: 80, maxItems: 14 } },
+    ],
+  },
+  {
     kind: 'draw_diagram',
     group: 'board',
     risk: 'safe',
@@ -345,16 +370,16 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'edit_element',
     group: 'board',
     risk: 'safe',
-    does: 'change an item already on the slide: its words (text), colour, or size (bigger/smaller/large/small)',
+    does: 'change an item already on the slide: its words (text), a formula (latex = the whole new formula, bare KaTeX), colour, or size (bigger/smaller/large/small)',
     example: 'κάνε τον τίτλο κόκκινο και μεγαλύτερο',
-    params: [target, { name: 'text', spec: { type: 'string', max: 400 } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
+    params: [target, { name: 'text', spec: { type: 'string', max: 400 } }, { name: 'latex', hint: 'for a formula', spec: { type: 'string', max: 600 } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
     missing: 'Which item should I change?',
   },
   {
     kind: 'move_element',
     group: 'board',
     risk: 'safe',
-    does: 'move an item on the slide to another place',
+    does: 'move an item on the slide to another place (a title to be centred: top)',
     example: 'μετακίνησε το σχήμα δεξιά',
     params: [target, { ...position, required: true }],
     missing: 'Which item, and where to?',
@@ -372,8 +397,62 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'clear_board',
     group: 'board',
     risk: 'destructive',
-    does: 'wipe everything off the open slide',
-    example: 'σβήσε τον πίνακα',
+    does: 'wipe everything off the open slide; with keep, everything but those items; with only, just those (several at once)',
+    example: 'σβήσ\' τα όλα εκτός από την εξίσωση',
+    params: [
+      { name: 'keep', hint: 'refs that stay', spec: { type: 'strings', max: 8, maxItems: 40 } },
+      { name: 'only', hint: 'refs to remove, when it is not everything', spec: { type: 'strings', max: 8, maxItems: 40 } },
+    ],
+  },
+  {
+    kind: 'copy_element',
+    group: 'board',
+    risk: 'safe',
+    does: 'make one or more copies of an item on the slide, beside it or in a named place (not the whole slide: that is duplicate_slide)',
+    example: 'κάνε ένα αντίγραφο του σχήματος δίπλα',
+    params: [target, { name: 'count', hint: 'how many copies, default 1', spec: { type: 'number', min: 1, max: 12, integer: true } }, position],
+    missing: 'Which item should I copy?',
+  },
+  {
+    kind: 'cover',
+    group: 'board',
+    risk: 'safe',
+    does: 'hide something on the slide under a cover until the teacher wants it seen: an item (target), or a part of the slide (position: left, right, top, bottom half or a corner; neither = the whole slide)',
+    example: 'κρύψε τη λύση',
+    params: [{ ...target, required: false }, { name: 'position', hint: 'the half or corner to cover', spec: { type: 'enum', values: VOICE_POSITIONS } }],
+  },
+  {
+    kind: 'uncover',
+    group: 'board',
+    risk: 'safe',
+    does: 'show again what a cover hides: that one (target = the ref of the cover or of what is under it), the next one in reading order (which:"next"), or all of them (which:"all", the default)',
+    example: 'αποκάλυψε τη λύση',
+    params: [{ ...target, required: false }, { name: 'which', spec: { type: 'enum', values: ['next', 'all'] } }],
+  },
+  {
+    kind: 'chance',
+    group: 'board',
+    risk: 'safe',
+    does: 'throw dice, flip coins, or pick at random and show what came: chance = dice (count dice thrown together, times = how often), coin (count flips), number (from–to), choice (one of options). More than 12 throws come as a bar chart of how often each came',
+    example: 'ρίξε δύο ζάρια',
+    params: [
+      { name: 'chance', required: true, spec: { type: 'enum', values: ['dice', 'coin', 'number', 'choice'] } },
+      { name: 'count', spec: { type: 'number', min: 1, max: 10000, integer: true } },
+      { name: 'times', spec: { type: 'number', min: 1, max: 10000, integer: true } },
+      { name: 'from', spec: { type: 'number', min: -1000000, max: 1000000, integer: true } },
+      { name: 'to', spec: { type: 'number', min: -1000000, max: 1000000, integer: true } },
+      { name: 'options', spec: { type: 'strings', max: 60, maxItems: 40 } },
+    ],
+    missing: 'What should I throw: dice, a coin, or a number?',
+  },
+  {
+    kind: 'open_tool',
+    group: 'board',
+    risk: 'safe',
+    does: 'open a ready tool card on the slide (show:false closes it): the periodic table, molar masses, calculators, unit converter, probability lab, protractor, Punnett square, code sandbox, timeline and argument builders',
+    example: 'άνοιξε τον περιοδικό πίνακα',
+    params: [{ name: 'tool', required: true, spec: { type: 'enum', values: TOOL_CARDS } }, { name: 'show', spec: { type: 'boolean' } }],
+    missing: 'Which tool should I open?',
   },
   {
     kind: 'resolve_confusion',
@@ -387,9 +466,9 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'highlight_element',
     group: 'board',
     risk: 'safe',
-    does: 'highlight an item with a marker colour behind it (to stress it, not to change it)',
+    does: 'make an item stand out, without changing it. style: marker (a colour behind it, the default), box (a frame around it), circle, underline, strike (crossed out)',
     example: 'υπογράμμισε τον τύπο',
-    params: [target, color],
+    params: [target, { name: 'style', spec: { type: 'enum', values: ['marker', 'box', 'circle', 'underline', 'strike'] } }, color],
     missing: 'Which item should I highlight?',
   },
   {

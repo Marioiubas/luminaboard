@@ -1,3 +1,4 @@
+import { organiseStep, wantsOrganised } from './organiseStep';
 import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
@@ -348,6 +349,10 @@ const CHANGED_MIND = /[\s,](?:συγγνώμη|συγνώμη|συγγνωμη|�
 export function ruleNeedsPlanner(text: string, kind: string, said?: string): boolean {
   // The rules can only copy the words, in the language they were said.
   if (/^(?:write_on_board|add_sticky|new_slide|rename_slide)$/.test(kind) && asksForTranslation(text)) return true;
+  // «σβήσ' τα όλα εκτός από την εξίσωση»
+  if (kind === 'clear_board' && /εκτοσ|(?<!\p{L})(?:πλην|κρατα|αλλα)|\b(?:except|but|keep|apart from)\b/u.test(foldGreek(text))) return true;
+  // A table, a chart, a number line…: the AI writes what goes in it, the app lays it out.
+  if (/^(?:draw_diagram|write_on_board|make_table)$/.test(kind) && wantsOrganised(text)) return true;
   if (/^(?:write_on_board|write_formula|draw_diagram|new_slide|make_quiz)$/.test(kind) && (AND_MORE.test(text) || CHANGED_MIND.test(text))) return true;
   // «γράψε χείσων ύψεων μηδέν…»: a formula heard wrong. Copied as it stands it would be nonsense on the board.
   if (kind === 'write_on_board' && soundsLikeFormula(text) && !isSpokenEquation(text)) return true;
@@ -634,6 +639,10 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return makeGroups(step, req.room);
         case 'make_table':
           return makeTable(step, req.room);
+        case 'organise':
+          return organiseStep(step, req.room, req.touchedId);
+        case 'edit_element':
+          return editFormula(step, req.room);
         case 'study_function':
           return studyFunction(step);
         case 'solve_steps':
@@ -720,7 +729,7 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
   if (asksToDeleteIt(text)) return { action: deleteIt(text, room, pointed), backup: { kind: 'undo' } };
-  const plotted = needsPlanner(text) ? null : plotRule(text, room, pointed);
+  const plotted = needsPlanner(text) || wantsOrganised(text) ? null : plotRule(text, room, pointed);
   if (plotted) return { action: plotted };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind, ruled.text)) return { action: null, backup: ruled };
@@ -812,12 +821,21 @@ export function showsCollision(text: string): boolean {
   return /συγκρου(?:ονται|ομεν)|που (?:πεφτουν η μια|χτυπ(?:ουν|ιουνται))|collid|crash(?:ing)? into|bump(?:ing)? into/.test(t) && !/διαγραμμα|γραφ|δυναμ|βελ(?:οσ|ος|η)|diagram|graph|force|arrow|plot/.test(t);
 }
 
+/** «άλλαξε το πέντε σε επτά στην εξίσωση»: a formula is changed as a formula, also when only words came. */
+function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
+  const el = room.pages.flatMap((p) => p.elements).find((e) => e.id === step.elementId);
+  if (el?.kind === 'text' && step.latex && !step.text) return { ...step, text: `$${step.latex}$`, latex: undefined };
+  if (el?.kind !== 'math') return step;
+  const latex = step.latex ? blankAnswer(step.latex) : step.text ? blankAnswer(/\\[a-z]/i.test(step.text) ? step.text.replace(/^\$+|\$+$/g, '') : plainToLatex(step.text)) : undefined;
+  return { ...step, text: undefined, latex: latex && room.language !== 'en' ? toGreekNotation(latex) : latex };
+}
+
 export async function completeFormula(action: VoiceAction, subject?: string, board?: Pointed & { room: RoomState }): Promise<VoiceAction> {
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     if (board) {
       // "x squared on the existing graph" is a plot, whichever tool was picked for it.
-      const plotted = plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
+      const plotted = wantsOrganised(said) ? null : plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
       if (plotted) return { ...plotted, elementId: action.elementId, color: action.color };
       if (findScene(said, 'en')) return visualise({ ...action, kind: 'visualise' }, board.room);
       // Something else on the drawing that is already there: that one is changed, not a new one made.
@@ -838,8 +856,8 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
       const lab = result.source === 'ai' && result.providerUsed ? findLab(action.text || '') : null;
       if (lab) return { kind: 'open_lab', lab: lab.id };
     }
-    // Not one of the exact kinds of drawing: a picture of the idea.
-    if (result.picture && board) return visualise({ ...action, kind: 'visualise' }, board.room);
+    // Not one of the exact kinds of drawing, or the AI had no way to do it with them: a picture of the idea.
+    if ((result.picture || (!result.spec && result.source === 'ai' && result.providerUsed)) && board) return visualise({ ...action, kind: 'visualise' }, board.room);
     if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
     return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
   }

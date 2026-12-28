@@ -1,3 +1,4 @@
+import { describeOrganised, isOrganised } from '../../shared/diagram/organise';
 import { describeGraph } from '../../shared/diagram/plot';
 import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
@@ -86,9 +87,9 @@ export function describeElement(el: BoardElement): string {
     case 'text':
       return el.boxColor
         ? `sticky note (${el.boxColor}) "${short(el.text, 60)}"`
-        : `text "${short(el.text, 70)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
+        : `text "${short(el.text, 160)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
     case 'math':
-      return `formula ${el.label ? `"${short(el.label, 40)}" ` : ''}$${short(el.latex, 60)}$ ${colorName(el.color)}`;
+      return `formula ${el.label ? `"${short(el.label, 40)}" ` : ''}$${short(el.latex, 240)}$ ${colorName(el.color)}`;
     case 'diagram': {
       const params = diagramParams(el.spec);
       if (el.spec.type === 'graph') {
@@ -96,10 +97,11 @@ export function describeElement(el: BoardElement): string {
         return `graph "${short(el.spec.title || el.request || 'graph', 40)}" (${short(describeGraph(el.spec), 180)}${set})`;
       }
       const live = params.length ? `, settable: ${params.map((p) => `${p.name}=${Number(p.value.toFixed(2))}${p.unit && p.unit !== '°' ? ` ${p.unit}` : p.unit || ''}`).join(', ')}` : '';
+      if (isOrganised(el.spec)) return `${short(el.spec.title || '', 60)} [${short(describeOrganised(el.spec), 500)}]`.trim();
       return `diagram "${short(el.spec.title || el.request || el.spec.type, 50)}" (${el.spec.type}${live})`;
     }
     case 'shape':
-      return `shape ${el.shapeType} ${colorName(el.color)}`;
+      return el.cover ? 'cover (hides what is under it)' : `shape ${el.shapeType} ${colorName(el.color)}`;
     case 'image':
       return el.sketch ? `sketch "${short(el.label || 'sketch', 40)}"` : `image "${short(el.label || 'picture', 40)}"`;
     case 'stroke':
@@ -299,7 +301,8 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
  */
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
   const needsElement =
-    ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element'].includes(step.kind) ||
+    ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element', 'copy_element'].includes(step.kind) ||
+    ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise') && Boolean(step.target)) ||
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
     // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
     ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && /^#?\d+$/.test(step.target?.trim() ?? ''));
@@ -308,6 +311,17 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
     const id = ctx.elementRefs.get(step.target.trim().replace(/^(?!#)/, '#'));
     const drawing = room.pages.flatMap((p) => p.elements).find((el) => el.id === id && el.kind === 'diagram');
     return { ...step, target: undefined, elementId: drawing?.id };
+  }
+  if (step.kind === 'clear_board' && (step.keep || step.only)) {
+    const refs = (step.keep || step.only)!;
+    const ids = refs.map((r) => ctx.elementRefs.get(r.trim().replace(/^(?!#)/, '#')));
+    // One that is not understood could be lost with the rest: nothing is wiped.
+    if (ids.some((id) => !id)) return { kind: 'none', reply: 'I couldn’t tell which item on the slide you meant.' };
+    return { ...step, elementIds: ids as string[] };
+  }
+  // «γράψε το … και υπογράμμισέ το»: what the step before makes has no ref yet; the screen knows it.
+  if (needsElement && /^#?(?:new|last|it)$/i.test(step.target?.trim() ?? '')) {
+    if (step.kind !== 'connect_elements') return { ...step, elementId: 'new' };
   }
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');

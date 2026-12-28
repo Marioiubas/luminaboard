@@ -199,7 +199,10 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { connectArrow, highlightFor, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { clearOf, copiesOf, coverFor, coversToShow, partOfSlide, standOut, throwIt, withLabel } from '../utils/boardTools';
+import { isOrganised } from '@shared/diagram/organise';
+import { OrganiseModal } from './OrganiseModal';
 import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
 import { lookupName } from '../utils/lookupNames';
 import { putGroupsOnBoard } from './groups/board';
@@ -295,7 +298,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [showBookImporter, setShowBookImporter] = useState(false);
   /** Formula editor: `null` closed, `'new'` for a new formula, or the math element being edited. */
   const [formulaEditing, setFormulaEditing] = useState<'new' | MathElement | null>(null);
-  const [diagramEditing, setDiagramEditing] = useState<'new' | DiagramElement | null>(null);
+  const [diagramEditing, setDiagramEditing] = useState<'new' | 'table' | DiagramElement | null>(null);
   /** The sketch canvas beside the board (Excalidraw). Its drawing is kept on the server. */
   const [sketchOpen, setSketchOpen] = useState(false);
   const [sketchLive, setSketchLive] = useState(true);
@@ -1604,8 +1607,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   const saveDiagram = (draft: DiagramDraft) => {
     if (!currentPage) return;
-    const editing = diagramEditing && diagramEditing !== 'new' ? diagramEditing : null;
-    send({ type: 'board:element_add', pageId: currentPage.id, element: diagramFromDraft(draft, editing) });
+    const editing = diagramEditing && typeof diagramEditing === 'object' ? diagramEditing : null;
+    let element = diagramFromDraft(draft, editing);
+    if (!editing) {
+      // Beside what is there, in the part of the slide the teacher sees; ready to be moved or opened again.
+      const middle = viewCenter(canvasHandleRef.current?.getViewRect());
+      const at = findOpenSpot(currentPage.elements, element.width, element.height, { x: middle.x - element.width / 2, y: middle.y - element.height / 2 });
+      if (at) element = { ...element, ...at };
+      setActiveTool('select');
+    }
+    send({ type: 'board:element_add', pageId: currentPage.id, element });
     setDiagramEditing(null);
   };
 
@@ -1839,8 +1850,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
   };
 
-  const pinSubjectToolkit = (kind: SubjectWidgetKind) => {
-    if (!currentPage) return;
+  const pinSubjectToolkit = (kind: SubjectWidgetKind): string | undefined => {
+    if (!currentPage) return undefined;
     const size = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
     const otherWidgets = (roomState?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
     // Stagger new toolkits so they don't stack exactly on top of each other
@@ -1857,6 +1868,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     send({ type: 'widget:pin', widget });
     setOpenHeaderMenu(null);
+    return widget.id;
   };
 
   // Teaching Copilot → board
@@ -2300,7 +2312,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       voiceConfirmRef.current.set(id, run);
       patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label, cancelNote: t('Cancelled. Nothing was changed.') });
     };
-    const findElement = (elementId?: string) => currentPage.elements.find((el) => el.id === elementId);
+    /** "new": what the step before this one put on the slide. */
+    const findElement = (elementId?: string) =>
+      elementId === 'new' ? onSlide().find((el) => el.id === lastTouchedRef.current?.id) : currentPage.elements.find((el) => el.id === elementId);
     /** What is on this slide now: items, pinned cards, and what was added a moment ago and is not back from the server yet. */
     const onSlide = (): BoardElement[] => {
       const live = roomStateRef.current?.pages.find((p) => p.id === here)?.elements ?? currentPage.elements;
@@ -2335,7 +2349,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const ON_NEW = t('This slide had no room, so it is on a new one.');
     /** A drawing in the middle of what the teacher sees, as large as reads well. */
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
-      const style = spec.type === 'graph' || spec.type === 'scene' ? 'clean' : 'sketch';
+      const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) ? 'clean' : 'sketch';
       const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 };
       const wanted = a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
       const here_ = placeDrawing(layout, onSlide(), wanted);
@@ -2558,6 +2572,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(t('Wrote notes: {name}', { name: notes.title }), undo, placed ? t('Written by AI. Read them before the class copies them.') : `${ON_NEW} ${t('Written by AI. Read them before the class copies them.')}`);
       }
       case 'visualise':
+      case 'organise':
       case 'draw_diagram': {
         if (!a.diagram) return info(t('What should I draw?'), t('Say for example “Lumina, draw the forces on a box on an incline”.'));
         const { spec, layout } = a.diagram;
@@ -2576,7 +2591,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           return done(name ? t('Changed the drawing: {name}', { name }) : t('Changed the drawing'), () => send({ type: 'board:element_add', pageId: here, element: old }), undefined, old.id);
         }
         const { element, undo, fits } = putDrawing(spec, layout, a.text);
-        return done(name ? t('Drew it: {name}', { name }) : t('Drew the diagram on the board'), undo, fits ? t('Double-click it to change it in words.') : ON_NEW, element.id);
+        return done(name ? t('Drew it: {name}', { name }) : t('Drew the diagram on the board'), undo, fits ? (isOrganised(spec) ? t('Double-click it to change what it says.') : t('Double-click it to change it in words.')) : ON_NEW, element.id);
       }
       case 'make_quiz': {
         const count = a.questionCount || teacherPrefs?.quizLength || 5;
@@ -2721,6 +2736,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'clear_board': {
         const kept = currentPage.elements;
         if (!kept.length) return info(t('The board is already empty'));
+        if (a.elementIds) {
+          const named = new Set(a.elementIds);
+          const going = kept.filter((el) => named.has(el.id) === Boolean(a.only));
+          if (!going.length) return info(t('Nothing to change'));
+          return askFirst(tn(going.length, 'Remove {n} item from this slide?', 'Remove {n} items from this slide?'), t('Remove'), () => {
+            createSnapshot(`${currentPage.title} • Pre-clear`, true);
+            going.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));
+            done(tn(going.length, 'Removed {n} item', 'Removed {n} items'), () => going.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+          });
+        }
         return askFirst(t('Clear everything on this slide?'), t('Clear'), () => {
           createSnapshot(`${currentPage.title} • Pre-clear`, true);
           send({ type: 'board:clear', pageId: here });
@@ -2810,22 +2835,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
         let next: BoardElement = el;
-        if (a.text) {
+        if (a.latex && next.kind === 'math') {
+          next = { ...next, latex: a.latex };
+        } else if (a.text) {
           const reworded = retextElement(next, a.text);
           if (!reworded) return info(t('Only text and sticky notes can be reworded'), t('Say “Lumina, delete it” and write it again.'));
           next = reworded;
         }
         if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
         if (next === el) return info(t('Nothing to change'));
+        if (a.size) next = clearOf(next, el, onSlide(), getElementBounds);
         send({ type: 'board:element_add', pageId: here, element: next });
         return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
       case 'move_element': {
         const el = findElement(a.elementId);
         if (!el || !a.position) return info(t('That item is no longer on the slide'));
-        const moved = moveToRegion(el, getElementBounds(el), a.position);
-        send({ type: 'board:element_add', pageId: here, element: moved });
-        return done(t('Moved it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
+        // What is written inside a shape goes with it.
+        const group = withLabel(el, onSlide(), getElementBounds);
+        const moved = clearOf(moveToRegion(el, getElementBounds(el), a.position), el, onSlide().filter((o) => !group.some((g) => g.id === o.id)), getElementBounds);
+        const [from, to] = [getElementBounds(el), getElementBounds(moved)];
+        [moved, ...group.slice(1).map((g) => translateElement(g, to.x - from.x, to.y - from.y))].forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(t('Moved it'), () => group.forEach((element) => send({ type: 'board:element_add', pageId: here, element })), undefined, el.id);
       }
       case 'delete_element': {
         const el = findElement(a.elementId);
@@ -2965,9 +2996,77 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'highlight_element': {
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
-        const mark = highlightFor(getElementBounds(el), a.color, `vhl-${Math.random().toString(36).slice(2, 9)}`);
+        const mark = standOut(getElementBounds(el), a.style, a.color);
         send({ type: 'board:element_add', pageId: here, element: mark });
-        return done(t('Highlighted it'), () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
+        const how = { marker: t('Highlighted it'), box: t('Put a frame around it'), circle: t('Circled it'), underline: t('Underlined it'), strike: t('Crossed it out') };
+        return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
+      }
+      case 'copy_element': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        const copies = copiesOf(el, onSlide(), a.count ?? 1, getElementBounds, a.position && ((w, h) => regionPoint(a.position!, w, h)));
+        const undo = putNew(copies, true, '');
+        return done(t('Copied it'), undo, undefined, copies[0].id);
+      }
+      case 'cover': {
+        const el = a.elementId ? findElement(a.elementId) : undefined;
+        if (a.elementId && !el) return info(t('That item is no longer on the slide'));
+        const cover = el ? coverFor(getElementBounds(el)) : coverFor(partOfSlide(a.position), 0);
+        const undo = putNew([cover], true, '');
+        return done(t('Covered it'), undo, t('Say “Lumina, show it” or press Show on the cover.'));
+      }
+      case 'uncover': {
+        const el = a.elementId ? findElement(a.elementId) : undefined;
+        const covers = coversToShow(onSlide(), { id: el?.id, box: el && getElementBounds(el), which: a.which });
+        if (!covers.length) return info(t('Nothing is covered on this slide'));
+        covers.forEach((c) => send({ type: 'board:element_delete', pageId: here, elementId: c.id }));
+        return done(t('Uncovered it'), () => covers.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+      }
+      case 'chance': {
+        const thrown = throwIt(a, {
+          dice: t('Dice'),
+          heads: t('Heads'),
+          tails: t('Tails'),
+          sum: t('Sum of the dice'),
+          frequency: t('Frequency'),
+          result: t('Result'),
+          throws: (n) => tn(n, '{n} throw', '{n} throws'),
+        });
+        if (!thrown) return info(t('What should I choose from?'));
+        if (thrown.spec) {
+          const spec = thrown.spec;
+          const { undo, element, fits } = putDrawing(spec, layoutDiagram(spec, { lang }));
+          return done(t('Here is what came'), undo, fits ? thrown.said : ON_NEW, element.id);
+        }
+        const lines = thrown.text!.split('\n');
+        const fontSize = 56;
+        const w = Math.max(...lines.map((l) => l.length)) * fontSize * 0.6 + 24;
+        const at = placeAt(w, lines.length * fontSize * 1.3 + 24);
+        const element: TextElement = {
+          id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'text',
+          x: at.x,
+          y: at.y,
+          text: thrown.text!,
+          color: voiceColor(a.color) || activeColor,
+          fontSize,
+          fontWeight: 'bold',
+          createdAt: Date.now(),
+        };
+        return done(t('Here is what came'), putNew([element], true, ''), thrown.said, element.id);
+      }
+      case 'open_tool': {
+        const kit = getToolkit(a.tool as SubjectWidgetKind);
+        if (!kit) return info(t('Which tool should I open?'));
+        const there = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && w.widgetKind === kit.kind);
+        if (a.show === false) {
+          if (!there.length) return info(t('It is not open on this slide'));
+          there.forEach((w) => send({ type: 'widget:unpin', widgetId: w.id }));
+          return done(t('Closed: {name}', { name: kit.title }), () => there.forEach((widget) => send({ type: 'widget:pin', widget })));
+        }
+        if (there.length) return info(t('It is already open on this slide'));
+        const widgetId = pinSubjectToolkit(kit.kind);
+        return done(t('Opened: {name}', { name: kit.title }), () => widgetId && send({ type: 'widget:unpin', widgetId }));
       }
       case 'connect_elements': {
         const from = findElement(a.elementId);
@@ -4379,6 +4478,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onOpenBookImporter={() => setShowBookImporter(true)}
               onOpenFormulaEditor={() => setFormulaEditing('new')}
               onOpenDiagram={() => setDiagramEditing('new')}
+              onOpenTable={() => setDiagramEditing('table')}
               onOpenSketch={() => (sketchOpen ? undefined : openSketch())}
               onGroupStickies={openStickyGrouping}
             />
@@ -5029,7 +5129,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         />
       )}
 
-      {diagramEditing !== null && (
+      {diagramEditing !== null && (diagramEditing === 'table' || (diagramEditing !== 'new' && isOrganised(diagramEditing.spec))) && (
+        <OrganiseModal
+          initial={diagramEditing === 'table' ? undefined : diagramEditing}
+          subject={roomState.subject}
+          roomCode={roomCode}
+          onSave={saveDiagram}
+          onClose={() => setDiagramEditing(null)}
+        />
+      )}
+      {diagramEditing !== null && diagramEditing !== 'table' && (diagramEditing === 'new' || !isOrganised(diagramEditing.spec)) && (
         <DiagramModal
           initial={diagramEditing === 'new' ? undefined : diagramEditing}
           subject={roomState.subject}

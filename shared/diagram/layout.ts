@@ -1,3 +1,4 @@
+import { isOrganised, layoutOrganised } from './organise';
 import { layoutScene } from './scene';
 import { compileExpression } from './expr';
 import { graphParamValues } from './params';
@@ -1081,9 +1082,9 @@ export function layoutDiagram(spec: DiagramSpec, opts: { lang?: 'el' | 'en' } = 
       prims = layoutScene(spec);
       break;
     default:
-      prims = [];
+      prims = isOrganised(spec) ? layoutOrganised(spec, greek ? 'el' : 'en') : [];
   }
   // The built-in labels use the Greek υ; an English class writes v.
-  if (!greek) for (const q of prims) if (q.t === 'label') q.text = q.text.replace(/υ/g, 'v');
+  if (!greek && !isOrganised(spec)) for (const q of prims) if (q.t === 'label') q.text = q.text.replace(/υ/g, 'v');
   return finish(prims, spec.title);
 }

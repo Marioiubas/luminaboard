@@ -1,3 +1,4 @@
+import { sanitizeOrganised } from './organise';
 import { sanitizeScene } from './scene';
 import type {
   CircuitPart,
@@ -269,6 +270,6 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
     case 'scene':
       return sanitizeScene(o, title);
     default:
-      return null;
+      return sanitizeOrganised(o, title);
   }
 }

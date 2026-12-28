@@ -1,3 +1,4 @@
+import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
 import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
 import { toGreekNotation } from '../../shared/mathText';
@@ -21,7 +22,7 @@ const greekClass = (room: RoomState, said: string) => (currentAIContext()?.langu
 /** The words and formulas on the open slide, for "visualise them" and so nothing is written twice. */
 export function slideWords(room: RoomState, most = 1800): string {
   const page = room.pages.find((p) => p.id === room.currentPageId);
-  const words = (el: BoardElement): string => (el.kind === 'text' ? el.text.replace(/\s+/g, ' ') : el.kind === 'math' ? `$${el.latex}$` : el.kind === 'diagram' ? `(a drawing: ${el.spec.title || el.request || el.spec.type})` : '');
+  const words = (el: BoardElement): string => (el.kind === 'text' ? el.text.replace(/\s+/g, ' ') : el.kind === 'math' ? `$${el.latex}$` : el.kind === 'diagram' ? `(a drawing: ${drawingWords(el.spec, el.request)})` : '');
   return (page?.elements || []).map(words).filter(Boolean).join('\n').slice(0, most);
 }
 

@@ -1,3 +1,4 @@
+import type { OrganisedSpec } from './organise';
 import type { SceneSpec } from './scene';
 
 /**
@@ -171,16 +172,16 @@ export interface FlowchartSpec {
   edges: Array<{ from: string; to: string; label?: string }>;
 }
 
-export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec;
+export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec | OrganisedSpec;
 export type DiagramType = DiagramSpec['type'];
-export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene'];
+export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene', 'table', 'chart', 'numberline', 'timeline', 'mindmap', 'venn'];
 
-/** Drawing primitives, in the diagram's own coordinates (y down). `c` = colour (default: the ink). */
+/** Drawing primitives, in the diagram's own coordinates (y down). `c` = colour (default: the ink), `o` = how solid a fill is (0.55 unless given). */
 export type DiagramPrim =
   | { t: 'line'; x1: number; y1: number; x2: number; y2: number; arrow?: 'end' | 'start' | 'both'; dash?: boolean; w?: number; c?: string }
-  | { t: 'poly'; pts: Array<[number, number]>; closed?: boolean; fill?: string; dash?: boolean; w?: number; c?: string; arrow?: 'end' }
-  | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; fill?: string; c?: string; sw?: number }
-  | { t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill?: string; c?: string; sw?: number }
+  | { t: 'poly'; pts: Array<[number, number]>; closed?: boolean; fill?: string; dash?: boolean; w?: number; c?: string; arrow?: 'end'; o?: number }
+  | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number; fill?: string; c?: string; sw?: number; o?: number }
+  | { t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill?: string; c?: string; sw?: number; o?: number }
   | { t: 'arc'; cx: number; cy: number; r: number; a0: number; a1: number; c?: string; w?: number }
   | { t: 'dot'; x: number; y: number; r: number; c?: string }
   | {
