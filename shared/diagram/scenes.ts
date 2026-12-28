@@ -97,8 +97,8 @@ const ORDINALS: Array<[RegExp, number]> = [
   [/(?<![\p{L}\d])(?:τριτο(?:σ|υ|ν)?|3οσ?|3ου|third|3rd)(?![\p{L}\d])/u, 3],
 ];
 
-/** The ready-made picture a short request names, with only the laws it asks for. */
-export function findScene(request: string, lang: 'el' | 'en'): SceneSpec | null {
+/** The ready-made picture a short request names, with only the laws it asks for (`slide`: what is written on the slide). */
+export function findScene(request: string, lang: 'el' | 'en', slide = ''): SceneSpec | null {
   const t = foldForMatch(request).replace(/ς/g, 'σ');
   const words = t.split(' ').length;
   if (words > 40) return null;
@@ -112,6 +112,9 @@ export function findScene(request: string, lang: 'el' | 'en'): SceneSpec | null 
   if (laws && /θερμοδυναμικ|thermodynamic/.test(t)) {
     const panels = thermo(s);
     const wanted = named.length > 1 ? named : all ? [1, 2, 3] : named.length && !several ? named : several ? [0, 1, 2, 3] : [];
+    // «Show them» about notes with all four laws: a picture that stops at the second leaves one out.
+    const last = wanted.join() === '0,1,2' && /θερμοδυναμικ|thermodynamic/.test(foldForMatch(slide)) && ORDINALS[3][0].test(foldForMatch(slide).replace(/ς/g, 'σ'));
+    if (last) wanted.push(3);
     if (!wanted.length) return null;
     return { type: 'scene', title: wanted.length > 1 ? s('Οι νόμοι της θερμοδυναμικής', 'The laws of thermodynamics') : undefined, panels: wanted.map((n) => panels[n]) };
   }

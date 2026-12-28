@@ -2,6 +2,7 @@ import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../s
 import { latexToUnicode, richTextToUnicode } from '../../shared/latexUnicode';
 import { toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
+import { foldForMatch } from '../../shared/commonFormulas';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
 import { findScene } from '../../shared/diagram/scenes';
 import { NOTES_PROMPT, SCENE_PROMPT } from '../prompts/liveLesson';
@@ -38,7 +39,7 @@ export async function visualise(step: VoiceAction, room: RoomState): Promise<Voi
   if (!what) return { kind: 'none', reply: 'What should I show?' };
   const greek = greekClass(room, what);
   const lang = greek ? 'el' : 'en';
-  const ready = findScene(what, lang);
+  const ready = findScene(what, lang, slideWords(room));
   const made = (raw: unknown): VoiceAction | null => {
     const out = layoutSpec(raw, lang);
     return out && { ...step, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };
@@ -87,6 +88,12 @@ export function noteSentence(content: string): Array<{ math: boolean; s: string 
 const NOTE_BLOCKS = ['heading', 'text', 'bullet', 'math', 'example'];
 const NOTES_FORM = fields({ title: text(), blocks: list(fields({ type: text(NOTE_BLOCKS), content: text() })), reply: text() });
 
+/** «The first three laws of thermodynamics»: the count leaves the zeroth out. */
+function firstThree(topic: string): boolean {
+  const t = foldForMatch(topic).replace(/ς/g, 'σ');
+  return /θερμοδυναμικ|thermodynamic/.test(t) && /πρωτ(?:οι|ουσ|ων) τρ|τρεισ πρωτ|τριων πρωτ|first (?:three|3)/.test(t) && !/μηδενικ|zeroth/.test(t);
+}
+
 export async function writeNotes(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
@@ -102,6 +109,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState): Promise<Vo
       `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
+      firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,
     fast: true,
@@ -109,17 +117,25 @@ export async function writeNotes(step: VoiceAction, room: RoomState): Promise<Vo
   });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   const blocks: CopilotBlock[] = [];
+  const written = new Set<string>();
+  // A formula is written once, however many sentences lead to it.
+  const formula = (latex: string) => {
+    const key = latex.replace(/\\[,;! ]|\s/g, '').replace(/\\dfrac/g, '\\frac');
+    if (written.has(key)) return;
+    written.add(key);
+    blocks.push({ type: 'math', content: latex });
+  };
   for (const raw of Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : []) {
     const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
     const content = typeof b.content === 'string' ? b.content.trim() : '';
     if (!content) continue;
     if (b.type === 'math') {
       const latex = content.replace(/^\$+|\$+$/g, '').slice(0, 400);
-      blocks.push({ type: 'math', content: greek ? toGreekNotation(latex) : latex });
+      formula(greek ? toGreekNotation(latex) : latex);
       continue;
     }
     noteSentence(content).forEach((part, i) => {
-      if (part.math) return void blocks.push({ type: 'math', content: greek ? toGreekNotation(part.s) : part.s });
+      if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
       const words = finalSigmas(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s)).slice(0, 420);
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';

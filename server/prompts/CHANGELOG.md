@@ -74,3 +74,5 @@ To change a prompt:
 | `realtime@2026-12-28.1` | The same two rules for the live conversation. |
 | `scene@2026-12-28.1` | Curved paths, and how arrows go: out of what gives, into what takes. The first live pictures had light in loose pieces round a black hole and the work of a gas pointing into it. |
 | `notes@2026-12-28.1` | Limits, integrals with ends and fractions get their own line; "the first three laws" are the 1st, 2nd and 3rd; every sentence read again. |
+| `scene@2026-12-28.2` | What passes by a body (light near a black hole) goes past it and out the other side, bending towards it; the undisturbed path is a straight dashed line. In a live replay the light stopped at the black hole. |
+| `notes@2026-12-28.2` | Each formula once; with several topics, a worked example for each. |

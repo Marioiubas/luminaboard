@@ -6,7 +6,7 @@ import { applyPlot, emptyAxes } from '../shared/diagram/plot';
 import { primBounds } from '../shared/diagram/layout';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
 import { SCENE_KINDS, layoutScene, sanitizeScene } from '../shared/diagram/scene';
-import { noteSentence } from '../server/ai/boardWriter';
+import { noteSentence, writeNotes } from '../server/ai/boardWriter';
 import { latexToUnicode } from '../shared/latexUnicode';
 import { findScene } from '../shared/diagram/scenes';
 import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
@@ -297,4 +297,39 @@ test('in notes a formula with limits gets a line of its own, a short one stays i
   assert.equal(noteSentence('Η κλίση είναι $f\'(x)$ και $\\Delta x = 8$.').length, 1);
   assert.equal(noteSentence('$\\int_{t_1}^{t_2} v\\,dt$')[0].math, true);
   assert.equal(latexToUnicode('\\Delta U'), 'ΔU');
+});
+
+test('notes: a formula is written once, and the first three laws leave the zeroth out', async () => {
+  let asked = '';
+  setJsonAIForTests(async (p) => {
+    asked = p.userPrompt;
+    return { raw: { title: 'Νόμοι', blocks: [{ type: 'text', content: 'Ορισμός: $\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$' }, { type: 'math', content: '\\lim_{h \\to 0} \\dfrac{f(x+h) - f(x)}{h}' }, { type: 'math', content: '(x^2)\' = 2x' }], reply: '' }, providerUsed: 'test' };
+  });
+  try {
+    const step = await writeNotes({ kind: 'write_notes', text: 'οι τρεις πρώτοι νόμοι της θερμοδυναμικής' }, roomWith([]));
+    assert.equal(step.notes!.blocks.filter((b) => b.type === 'math').length, 2);
+    assert.match(asked, /zeroth law out/);
+    await writeNotes({ kind: 'write_notes', text: 'ο μηδενικός και οι τρεις πρώτοι νόμοι της θερμοδυναμικής' }, roomWith([]));
+    assert.doesNotMatch(asked, /zeroth law out/);
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+test('a picture of the laws on the slide does not stop at the second when the third is written there', () => {
+  const said = 'ο μηδενικός, ο πρώτος και ο δεύτερος νόμος της θερμοδυναμικής';
+  assert.equal(findScene(said, 'el')!.panels.length, 3);
+  assert.equal(findScene(said, 'el', 'Οι νόμοι της θερμοδυναμικής\n• Τρίτος νόμος: η εντροπία τείνει σε σταθερή τιμή')!.panels.length, 4);
+});
+
+test('a path said twice, solid and dashed, is drawn once', () => {
+  const path = { x: 5, y: 20, bendX: 40, bendY: 10, x2: 80, y2: 40 };
+  const spec = sanitizeScene({ panels: [{ parts: [{ kind: 'line', ...path, dashed: true, text: 'φως' }, { kind: 'arrow', ...path, color: 'orange' }, { kind: 'line', x: 5, y: 20, x2: 95, y2: 20, dashed: true }] }] })!;
+  assert.deepEqual(spec.panels[0].parts.map((p) => [p.kind, p.text]), [['arrow', 'φως'], ['line', undefined]]);
+});
+
+test('a very flat tangent keeps its slope, and round numbers come out round', () => {
+  const tangent = (f: string, at: string) => (applyPlot(emptyAxes(), { functions: [f], tangentAt: at }, 'en').spec as { curves: Array<{ tangent?: boolean; expr?: string; label?: string }> }).curves.find((c) => c.tangent)!;
+  assert.equal(tangent('x^2/1000', '1').label, '$y = 0.002x - 0.001$');
+  assert.equal(tangent('x^2', '2').expr, '(4)*x+(-4)');
 });
