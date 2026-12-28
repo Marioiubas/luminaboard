@@ -103,6 +103,42 @@ export const COMMON_FORMULAS: CommonFormula[] = [
     keys: ['pythagor', 'πυθαγορειο', 'πυθαγορειου'],
   },
   {
+    id: 'law-of-cosines',
+    name: { en: 'Law of cosines', el: 'Νόμος των συνημιτόνων' },
+    latex: { en: 'c^2 = a^2 + b^2 - 2ab\\cos C', el: 'α^2 = β^2 + γ^2 - 2βγ\\,\\συν Α' },
+    keys: ['law of cosines', 'cosines', 'cosine rule', 'cosine law', 'συνημιτονων'],
+  },
+  {
+    id: 'law-of-sines',
+    name: { en: 'Law of sines', el: 'Νόμος των ημιτόνων' },
+    latex: { en: '\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R', el: '\\frac{α}{\\ημ Α} = \\frac{β}{\\ημ Β} = \\frac{γ}{\\ημ Γ} = 2R' },
+    keys: ['law of sines', 'sines', 'sine rule', 'sine law', 'ημιτονων'],
+  },
+  {
+    id: 'distance',
+    name: { en: 'Distance between two points', el: 'Απόσταση δύο σημείων' },
+    latex: { en: 'd = \\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}', el: '(ΑΒ) = \\sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}' },
+    keys: ['distance formula', 'distance between two points', 'αποσταση δυο σημειων', 'αποστασησ δυο σημειων'],
+  },
+  {
+    id: 'ideal-gas',
+    name: { en: 'Ideal gas law', el: 'Καταστατική εξίσωση των αερίων' },
+    latex: { en: 'P V = n R T', el: 'P V = n R T' },
+    keys: ['ideal gas', 'ideal gases', 'καταστατικη', 'καταστατικησ', 'ιδανικων αεριων'],
+  },
+  {
+    id: 'snell',
+    name: { en: 'Snell’s law', el: 'Νόμος του Snell' },
+    latex: { en: 'n_1\\sin\\theta_1 = n_2\\sin\\theta_2', el: 'n_1\\,\\ημ θ_1 = n_2\\,\\ημ θ_2' },
+    keys: ['snell', 'σνελ'],
+  },
+  {
+    id: 'wave-equation',
+    name: { en: 'Wave equation', el: 'Θεμελιώδης εξίσωση της κυματικής' },
+    latex: { en: 'v = \\lambda f', el: 'υ = λ f' },
+    keys: ['wave equation', 'κυματικησ'],
+  },
+  {
     id: 'trig-identity',
     name: { en: 'Trigonometric identity', el: 'Τριγωνομετρική ταυτότητα' },
     latex: { en: '\\sin^2 x + \\cos^2 x = 1', el: '\\ημ^2 x + \\συν^2 x = 1' },

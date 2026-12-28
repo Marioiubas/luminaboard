@@ -10,7 +10,8 @@ import { extractJsonObject, repairLatexEscapes } from '../server/ai/jsonHelper';
 import { isEquationLike, plainToLatex } from '../shared/mathText';
 import { COMMON_FORMULAS, findCommonFormula } from '../shared/commonFormulas';
 import { writeFormula } from '../server/ai/formulaEngine';
-import { completeFormula, matchVoiceRule, sanitizeVoiceAction } from '../server/ai/voiceCommandEngine';
+import type { RoomState } from '../shared/types';
+import { completeFormula, instantAction, matchVoiceRule, sanitizeVoiceAction } from '../server/ai/voiceCommandEngine';
 
 test('Greek math macros, decimal comma and Unicode indices become KaTeX', () => {
   assert.equal(prepareLatex('\\ημ x'), '\\operatorname{ημ} x');
@@ -84,6 +85,26 @@ test('formula engine answers typed math and common formulas without AI', async (
   assert.equal(greek.label, 'Ορμή');
   const empty = await writeFormula({ request: '  ' });
   assert.equal(empty.latex, '');
+});
+
+test('a formula asked for by its name is written, not its name', () => {
+  const room = { language: 'en', subject: 'Maths', pages: [{ id: 'a', elements: [] }], currentPageId: 'a', pinnedWidgets: [], artifactSyncStates: {}, artifacts: [] } as unknown as RoomState;
+  const formula: Array<[string, string]> = [
+    ['write the quadratic formula', 'quadratic'], ['write down the quadratic formula on the board', 'quadratic'], ['put the quadratic formula on the board', 'quadratic'],
+    ['write the pythagorean theorem', 'pythagoras'], ["write Newton's second law", 'newton-2'], ["write Ohm's law", 'ohm'], ['write the law of cosines', 'law-of-cosines'], ['write the law of sines', 'law-of-sines'],
+    ['γράψε το πυθαγόρειο θεώρημα', 'pythagoras'], ['γράψε στον πίνακα τον νόμο των συνημιτόνων', 'law-of-cosines'], ['γράψε τον νόμο των ημιτόνων', 'law-of-sines'], ['γράψε την καταστατική εξίσωση', 'ideal-gas'],
+  ];
+  for (const [said, id] of formula) {
+    const a = instantAction(said, room).action;
+    assert.equal(a?.kind, 'write_formula', said);
+    assert.equal(findCommonFormula(a!.text!)?.id, id, said);
+  }
+  assert.equal(instantAction('write the compound interest formula', room).action?.kind, 'write_formula', 'one that is not in the table');
+  // Words to copy: a title, homework, a sentence about the formula.
+  for (const said of ['write today we learn the quadratic formula', "write homework: learn Ohm's law", "write the title Newton's second law", 'write Kinetic energy', 'γράψε νόμος του Ωμ', 'γράψε τίτλο νόμος του Ωμ']) assert.equal(instantAction(said, room).action?.kind, 'write_on_board', said);
+  // Another formula, or one to be thought about: never a wrong one from the table.
+  for (const said of ['write the quadratic equation', 'write a quadratic equation', 'write the second law of thermodynamics', 'write the intermediate value theorem', 'write the quadratic formula in red', "write Hooke's law"]) assert.notEqual(instantAction(said, room).action?.kind, 'write_formula', said);
+  assert.equal(instantAction("write Hooke's law", room).action, null, 'the AI decides');
 });
 
 test('"Lumina, write the formula …" in Greek and English', async () => {

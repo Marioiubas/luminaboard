@@ -1,3 +1,4 @@
+import { findCommonFormula } from '../../shared/commonFormulas';
 import type { VoiceCommandContext } from '../../shared/types';
 import { GRADE_NAMES } from '../../shared/books';
 import { labsForLesson } from '../../shared/books/labs';
@@ -367,10 +368,39 @@ export function ruleNeedsPlanner(text: string, kind: string, said?: string): boo
   // «γράψε χείσων ύψεων μηδέν…»: a formula heard wrong. Copied as it stands it would be nonsense on the board.
   if (kind === 'write_on_board' && soundsLikeFormula(text) && !isSpokenEquation(text)) return true;
   if (kind === 'write_on_board' && maybeWantsContent(said ?? '')) return true;
+  if (kind === 'write_on_board' && NAMES_A_RULE_EN.test(said ?? '') && !NOT_ITS_NAME.test((said ?? '').replace(/^the\s+/i, ''))) return true;
   if (kind === 'write_on_board' || kind === 'write_formula') return STYLE_WORDS.test(text);
   if (kind === 'draw_diagram') return PLAIN_SHAPE.test(text) && !DIAGRAM_WORDS.test(text);
   return false;
 }
+
+/** Said in front of the formula's name, it is a sentence to copy or another thing, not a formula to write. */
+const NOT_ITS_NAME = /^(?:today|tomorrow|homework|remember|learn|study|use|know|how|why|we|you|i|this|that|a|an|another|same|new|next|last|title|heading)\b/i;
+/**
+ * "write the quadratic formula", «γράψε το πυθαγόρειο θεώρημα»: the formula itself is asked for, not its name.
+ * In Greek only with the article: «γράψε νόμος του Ωμ» is a title. Null when it is anything else.
+ */
+export function namedFormula(text: string): VoiceAction | null {
+  if (STYLE_WORDS.test(text)) return null;
+  const said = text.trim().replace(/[\s.!;]+$/, '');
+  if (hasGreek(said)) {
+    // foldGreek keeps the length, so the name can be cut from the words as they were said.
+    const t = foldGreek(said);
+    const m = /^(?:γραψε|γραψτε|βαλε|δειξε|δωσε)(?: (?:μου|μασ|τουσ))?(?: στον? πινακα)? (?:τον|την|τη|το) (?=\S)/.exec(t);
+    const end = t.replace(/ στον? πινακα$/, '').length;
+    if (!m || !/(?:^| )(?:τυπο|νομο|θεωρημα|εξισωση|ταυτοτητα)(?= |$)/.test(t.slice(m[0].length, end))) return null;
+    const name = said.slice(m[0].length, end);
+    return findCommonFormula(name) ? { kind: 'write_formula', text: name } : null;
+  }
+  const m = /^(?:please\s+)?(?:write|put|show|give|display)(?:\s+(?:down|up))?(?:\s+(?:me|us|them))?(?:\s+on\s+the\s+board)?[\s:,-]+(?:the\s+)?(.+?)(?:\s+(?:up\s+)?on\s+the\s+board)?(?:\s+please)?$/i.exec(said);
+  const name = m?.[1] ?? '';
+  // "the quadratic equation" is ax² + bx + c = 0, not the formula for its roots.
+  if (!name || NOT_ITS_NAME.test(name) || /\bquadratic equation\b/i.test(name) || !/\b(?:formula|equation|law|theorem|rule|identity)\b/i.test(name)) return null;
+  if (findCommonFormula(name)) return { kind: 'write_formula', text: name };
+  return /^(?:[\p{L}'’-]+\s+){1,4}formula$/iu.test(name) ? { kind: 'write_formula', text: name } : null;
+}
+/** "write Hooke's law", "write the quadratic equation": a name of a rule. The AI decides; without it the words are copied. */
+const NAMES_A_RULE_EN = /^(?:the\s+)?(?:[\p{L}'’-]+\s+){1,4}(?:equation|law|theorem|rule|identity)$/iu;
 
 export function needsPlanner(text: string): boolean {
   // «κάνε ένα κουίζ και στείλ' το στα κινητά» is one thing: where the quiz goes is part of it.
@@ -786,6 +816,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (exact) return { action: exact };
   const plotted = needsPlanner(text) || wantsOrganised(text) ? null : plotRule(text, room, pointed);
   if (plotted) return { action: plotted };
+  const formula = needsPlanner(text) ? null : namedFormula(text);
+  if (formula) return { action: formula };
   const ruled = needsPlanner(text) ? null : matchVoiceRule(text);
   if (ruled && ruleNeedsPlanner(text, ruled.kind, ruled.text)) return { action: null, backup: ruled };
   return { action: ruled };

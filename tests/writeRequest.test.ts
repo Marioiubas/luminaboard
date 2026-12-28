@@ -116,7 +116,7 @@ const COPY_IT = [
   'write chapter three the French Revolution',
   'write well done everyone',
   'write the answer goes here',
-  'write Newton\'s second law',
+  'write the title Newton\'s second law',
   'write important',
   'write some students are missing',
   'write a function has one output',

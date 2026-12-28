@@ -395,10 +395,14 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               }`}
               aria-hidden="true"
             />
-            <span className="truncate">
-              <span className="text-slate-500">{t('Last command:')}</span>{' '}
-              {props.lastCommand.heard ? t('“{text}”', { text: props.lastCommand.heard }) + ' → ' : ''}
-              <span className="font-medium text-slate-800">{props.lastCommand.title}</span>
+            {/* What came of it matters more than the words: those are the first to be cut short. */}
+            <span className="flex min-w-0 flex-1 gap-1">
+              <span className="min-w-0 truncate" title={props.lastCommand.heard || undefined}>
+                <span className="text-slate-500">{t('Last command:')}</span>
+                {props.lastCommand.heard ? ' ' + t('“{text}”', { text: props.lastCommand.heard }) : ''}
+              </span>
+              {props.lastCommand.heard ? <span aria-hidden="true">→</span> : null}
+              <span className="max-w-[60%] shrink-0 truncate font-medium text-slate-800" title={props.lastCommand.title}>{props.lastCommand.title}</span>
             </span>
           </p>
         )}
