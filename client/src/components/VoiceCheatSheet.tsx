@@ -39,8 +39,11 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },
       { say: t('Lumina, two copies of the shape next to it'), does: t('Copies any item with what is written in it') },
       { say: t('Lumina, throw a die a hundred times'), does: t('Also coins, a random number or “choose one of these”; many throws become a chart'), tryable: true },
-      { say: t('Lumina, open the periodic table'), does: t('Any tool card: unit converter, calculators, Punnett square, protractor'), tryable: true },
+      { say: t('Lumina, open the periodic table'), does: t('Any tool card: unit converter, calculators, Punnett square'), tryable: true },
       { say: t('Lumina, wipe everything except the equation'), does: t('Or name only what should go') },
+      { say: t('Lumina, a ruler'), does: t('Also a protractor or a compass. Draw along the ruler’s edge with the pen'), tryable: true },
+      { say: t('Lumina, draw a circle with radius 3'), does: t('Or “a 40 degree angle”, “a line 5 long”; one unit is one square of the grid'), tryable: true },
+      { say: t('Lumina, line up the shapes in a row'), does: t('The ones you selected, or all of them') },
       { say: t('Lumina, tidy up the board'), does: t('Lines everything up, nothing overlapping'), tryable: true },
       { say: t('Lumina, give me the red pen'), does: t('Switches your pen, highlighter or eraser') },
       { say: t('Lumina, how much is 9.81 times 2.5 squared?'), does: t('Worked out exactly, never guessed') },
@@ -93,7 +96,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     title: t('Fixing things'),
     examples: [
       { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
-      { say: t('Lumina, undo'), does: t('Takes back the last voice action'), tryable: true },
+      { say: t('Lumina, undo'), does: t('Takes back the last voice action; “do it again” brings it back'), tryable: true },
       { say: t('Lumina, clear the board'), does: t('Wipes this slide (undo brings it back)') },
       { say: t('Lumina, who hasn’t voted yet?'), does: t('Answers from the board and the class, on screen') },
       { say: t('Lumina, who got question 2 wrong?'), does: t('Looks up quiz results, mini-boards, attendance, what you said') },
@@ -139,10 +142,13 @@ interface Props {
   log?: VoiceLogEntry[];
   /** False when the browser can't hear (the teacher types commands instead). */
   canListen?: boolean;
+  /** The ideas under the slide, on or off. */
+  ideas?: boolean;
+  onIdeas?: (on: boolean) => void;
 }
 
 /** "What can I say?": every voice command with an example, plus what Lumina did with the last few. */
-export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log = [], canListen = true }) => {
+export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log = [], canListen = true, ideas, onIdeas }) => {
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -200,6 +206,13 @@ export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log =
               ))}
             </ul>
           </section>
+        )}
+
+        {onIdeas && (
+          <label className="mb-3 flex cursor-pointer items-center gap-2 text-[12px] text-slate-700">
+            <input type="checkbox" checked={Boolean(ideas)} onChange={(e) => onIdeas(e.target.checked)} className="h-4 w-4 accent-violet-700" />
+            {t('Show ideas under the slide')}
+          </label>
         )}
 
         <ul aria-label={t('Things you can say')} className="space-y-3">

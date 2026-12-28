@@ -41,6 +41,9 @@ import {
   Triangle,
   Type,
   Undo2,
+  Redo2,
+  Ruler,
+  DraftingCompass,
   Wand2,
   Crosshair,
 } from 'lucide-react';
@@ -48,6 +51,7 @@ import { PrismCard } from './fx/PrismCard';
 import { STICKY_PAPER } from '../utils/canvasRenderer';
 import { TOOLKIT_CATEGORIES, TOOLKITS, ToolkitCategory } from './toolkits/toolkitRegistry';
 import { t as tr } from '../i18n';
+import type { InstrumentKind } from '@shared/voiceTools';
 
 interface TeacherToolbarProps {
   activeTool: BoardTool;
@@ -74,6 +78,11 @@ interface TeacherToolbarProps {
   onToggleDrawOverWidgets: () => void;
   onImportFiles: (files: FileList) => void;
   onUndo: () => void;
+  onRedo?: () => void;
+  canRedo?: boolean;
+  /** The ruler, protractor or compass that is out, and picking one (again: put away). */
+  instrument?: InstrumentKind | null;
+  onPickInstrument?: (kind: InstrumentKind) => void;
   onClear: () => void;
   onManualSnapshot?: () => void;
   onPinSubjectToolkit?: (kind: SubjectWidgetKind) => void;
@@ -139,6 +148,18 @@ const SHAPE_TOOLS: Array<{ id: ShapeType | 'cover'; label: string; icon: React.R
   { id: 'triangle', label: tr('Triangle'), icon: <Triangle className="w-4 h-4" /> },
   { id: 'diamond', label: tr('Decision'), icon: <Diamond className="w-4 h-4" /> },
   { id: 'cover', label: tr('Cover'), icon: <EyeOff className="w-4 h-4" /> },
+];
+
+const ProtractorIcon: React.FC<{ className?: string }> = ({ className }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M2 18a10 10 0 0 1 20 0z" />
+    <path d="M12 18l5-6M12 8v2M5.5 12l1.4 1.2" />
+  </svg>
+);
+const INSTRUMENT_BUTTONS: Array<{ kind: InstrumentKind; label: string; icon: React.ReactNode }> = [
+  { kind: 'ruler', label: tr('Ruler'), icon: <Ruler className="h-4 w-4" /> },
+  { kind: 'protractor', label: tr('Protractor'), icon: <ProtractorIcon className="h-4 w-4" /> },
+  { kind: 'compass', label: tr('Compass'), icon: <DraftingCompass className="h-4 w-4" /> },
 ];
 
 const STICKY_COLORS: Array<{ id: StickyColor; label: string }> = [
@@ -218,6 +239,10 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
   onToggleDrawOverWidgets,
   onImportFiles,
   onUndo,
+  onRedo,
+  canRedo,
+  instrument,
+  onPickInstrument,
   onClear,
   onManualSnapshot,
   onPinSubjectToolkit,
@@ -379,6 +404,30 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
                   </button>
                 ))}
               </div>
+              {onPickInstrument && <>
+              <div className={`${sectionLabel} flex items-center gap-1.5 border-t border-slate-200 px-0.5 pt-2`}>
+                <Ruler className="h-3.5 w-3.5" />{' '}{tr('Measure and draw')}
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {INSTRUMENT_BUTTONS.map(({ kind, label, icon }) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => {
+                      onPickInstrument(kind);
+                      setOpenPopover(null);
+                    }}
+                    aria-pressed={instrument === kind}
+                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      instrument === kind ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {icon}
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+              </>}
               {onToggleFillShapes && (
                 <div className="border-t border-slate-200 pt-1.5">
                   <ToggleRow
@@ -911,12 +960,22 @@ export const TeacherToolbar: React.FC<TeacherToolbarProps> = ({
       <button
         type="button"
         onClick={onUndo}
-        title={tr('Undo last item (Cmd/Ctrl+Z)')}
+        title={tr('Undo last change (Cmd/Ctrl+Z)')}
         aria-label={tr('Undo')}
         className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
       >
         <Undo2 className="w-4 h-4" />
       </button>
+      {onRedo && <button
+        type="button"
+        onClick={onRedo}
+        disabled={!canRedo}
+        title={tr('Redo (Cmd/Ctrl+Shift+Z)')}
+        aria-label={tr('Redo')}
+        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:pointer-events-none disabled:opacity-35"
+      >
+        <Redo2 className="w-4 h-4" />
+      </button>}
 
       <div className="md:relative">
         <button

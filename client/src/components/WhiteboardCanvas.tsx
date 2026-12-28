@@ -60,9 +60,19 @@ import {
   ZoomIn,
   ZoomOut,
   LineChart,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
+  AlignCenterHorizontal,
+  AlignHorizontalSpaceAround,
+  AlignVerticalSpaceAround,
 } from 'lucide-react';
-import { t } from '../i18n';
-import { COVER_FILL, coverFor, isCover } from '../utils/boardTools';
+import { t, tn } from '../i18n';
+import type { ArrangeHow } from '@shared/voiceTools';
+import { COVER_FILL, coverFor, isCover, withLabel } from '../utils/boardTools';
+import { arrangeItems, insideFrame } from '../utils/arrange';
+import { onEdge, type Instrument } from '../utils/instruments';
+import { InstrumentLayer } from './InstrumentLayer';
 import { LiveDiagramControls } from './LiveDiagramControls';
 import { liveParamsOf } from '../utils/livingDiagram';
 
@@ -79,6 +89,16 @@ const SHAPE_TOOL_IDS = new Set<string>([
 ]);
 const FILLABLE_SHAPES = new Set<string>(['rect', 'ellipse', 'triangle', 'diamond']);
 const SNAP_HOLD_MS = 480;
+/** What was copied with Ctrl/Cmd+C, to be pasted on any slide of this lesson. */
+let clipboard: BoardElement[] = [];
+const ARRANGE_BUTTONS: Array<{ how: ArrangeHow; label: string; Icon: typeof AlignStartVertical }> = [
+  { how: 'left', label: t('Line up on the left'), Icon: AlignStartVertical },
+  { how: 'center', label: t('Line up in the middle, one under the other'), Icon: AlignCenterVertical },
+  { how: 'right', label: t('Line up on the right'), Icon: AlignEndVertical },
+  { how: 'middle', label: t('Line up side by side'), Icon: AlignCenterHorizontal },
+  { how: 'row', label: t('Even spaces, in a row'), Icon: AlignHorizontalSpaceAround },
+  { how: 'column', label: t('Even spaces, in a column'), Icon: AlignVerticalSpaceAround },
+];
 
 function makeElementId(prefix: string): string {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
@@ -113,6 +133,8 @@ export interface CaptureResult {
 export interface WhiteboardCanvasHandle {
   /** The element the teacher has selected, if any ("Lumina, make this red"). */
   getSelectedId: () => string | null;
+  /** Everything selected: one item or several. */
+  getSelectedIds: () => string[];
   captureCompositePng: (rect?: SelectionRect, maxWidth?: number) => CaptureResult;
   /** The part of the board the teacher can see, in board coordinates. */
   getViewRect: () => SelectionRect;
@@ -139,6 +161,8 @@ export type CanvasActiveTool =
 
 interface WhiteboardCanvasProps {
   mode: 'teacher' | 'student';
+  /** Height kept free under the slide for the toolbar (screen pixels). */
+  floor?: number;
   background: BoardBackground;
   elements: BoardElement[];
   liveStrokes?: Record<string, StrokeElement>;
@@ -185,6 +209,11 @@ interface WhiteboardCanvasProps {
   onStrokeEnd?: (stroke: StrokeElement) => void;
   onElementAdd?: (element: BoardElement) => void;
   onElementDelete?: (elementId: string) => void;
+  /** Several items are about to change together: one undo takes them all back. */
+  onBatch?: (elementIds: string[]) => void;
+  /** Ruler, protractor or compass on top of the teacher's board. */
+  instrument?: Instrument | null;
+  onInstrumentChange?: (next: Instrument | null) => void;
   /** Double-clicking a formula with the Select tool opens it in the formula editor. */
   onEditMath?: (element: MathElement) => void;
   /** Draw the graph of a selected «y = …» formula, linked to it. */
@@ -250,6 +279,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
   function WhiteboardCanvas(props, ref) {
     const {
       mode,
+      floor = 0,
       background,
       elements,
       liveStrokes = {},
@@ -290,6 +320,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onStrokeEnd,
       onElementAdd,
       onElementDelete,
+      onBatch,
+      instrument,
+      onInstrumentChange,
       onEditMath,
       onEditDiagram,
       onPlotMath,
@@ -339,9 +372,16 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
     const erasingRef = useRef(false);
 
     // Select & move tool
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [movePreview, setMovePreview] = useState<{ id: string; dx: number; dy: number } | null>(null);
-    const moveDragRef = useRef<{ id: string; start: Point } | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+    const setSelectedId = useCallback((id: string | null) => setSelectedIds(id ? [id] : []), []);
+    const [movePreview, setMovePreview] = useState<{ ids: string[]; dx: number; dy: number } | null>(null);
+    const moveDragRef = useRef<{ ids: string[]; start: Point } | null>(null);
+    /** The frame drawn on an empty part of the board to select what it touches. */
+    const frameStartRef = useRef<Point | null>(null);
+    const [frame, setFrame] = useState<SelectionRect | null>(null);
+    /** The pen follows the ruler's edge during this stroke. */
+    const rulerStrokeRef = useRef(false);
 
     // Inline text / sticky-note editor
     const [textDraft, setTextDraft] = useState<TextDraft | null>(null);
@@ -399,12 +439,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       return () => obs.disconnect();
     }, []);
 
-    const fitScale = Math.min(boxSize.width / BOARD_WIDTH, boxSize.height / BOARD_HEIGHT);
+    const fitScale = Math.min(boxSize.width / BOARD_WIDTH, Math.max(120, boxSize.height - floor) / BOARD_HEIGHT);
     const effectiveScale = fitScale * zoom;
     const drawW = BOARD_WIDTH * effectiveScale;
     const drawH = BOARD_HEIGHT * effectiveScale;
     const baseOffsetX = (boxSize.width - BOARD_WIDTH * fitScale) / 2;
-    const baseOffsetY = (boxSize.height - BOARD_HEIGHT * fitScale) / 2;
+    const spareY = boxSize.height - floor - BOARD_HEIGHT * fitScale;
+    // With a toolbar below, the slide sits high (just under the zoom buttons): what opens below it then hides less.
+    const baseOffsetY = floor ? Math.max(0, Math.min(56, spareY / 2)) : spareY / 2;
     const stageLeft = baseOffsetX + pan.x;
     const stageTop = baseOffsetY + pan.y;
 
@@ -429,7 +471,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       if (editingTextId) list = list.filter((el) => el.id !== editingTextId);
       if (!movePreview) return list;
       return list.map((el) =>
-        el.id === movePreview.id ? translateElement(el, movePreview.dx, movePreview.dy) : el
+        movePreview.ids.includes(el.id) ? translateElement(el, movePreview.dx, movePreview.dy) : el
       );
     }, [elements, movePreview, editingTextId]);
 
@@ -579,6 +621,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         getViewRect,
         getView: () => ({ zoom, pan }),
         getSelectedId: () => selectedId,
+        getSelectedIds: () => selectedIds,
         setView: (view: { zoom: number; pan: Point }) => {
           setZoom(Math.max(0.5, Math.min(2.5, view.zoom)));
           setPan(view.pan);
@@ -595,7 +638,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           });
         },
       }),
-      [captureCompositePng, getViewRect, zoom, pan, boxSize, baseOffsetX, baseOffsetY, fitScale, selectedId]
+      [captureCompositePng, getViewRect, zoom, pan, boxSize, baseOffsetX, baseOffsetY, fitScale, selectedId, selectedIds]
     );
 
     useEffect(() => {
@@ -666,38 +709,62 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         setSelectedId(null);
         setMovePreview(null);
         moveDragRef.current = null;
+        frameStartRef.current = null;
+        setFrame(null);
       }
-    }, [activeTool]);
+    }, [activeTool, setSelectedId]);
 
     useEffect(() => {
-      if (selectedId && !elements.some((el) => el.id === selectedId)) {
-        setSelectedId(null);
-      }
-    }, [elements, selectedId]);
+      const there = selectedIds.filter((id) => elements.some((el) => el.id === id));
+      if (there.length !== selectedIds.length) setSelectedIds(there);
+    }, [elements, selectedIds]);
 
     const selectedElement = useMemo(
       () => (selectedId ? renderElements.find((el) => el.id === selectedId) || null : null),
       [renderElements, selectedId]
     );
 
+    const chosen = useMemo(() => renderElements.filter((el) => selectedIds.includes(el.id)), [renderElements, selectedIds]);
+    /** These items, with the words written inside the shapes among them. */
+    const withWords = useCallback(
+      (ids: string[]) => [...new Set(elements.filter((el) => ids.includes(el.id)).flatMap((el) => withLabel(el, elements, getElementBounds).map((x) => x.id)))],
+      [elements]
+    );
+    /** Puts several changed or new items on the board as one step. */
+    const putAll = useCallback(
+      (items: BoardElement[]) => {
+        if (!items.length || !onElementAdd) return;
+        onBatch?.(items.map((el) => el.id));
+        items.forEach((el) => onElementAdd(el));
+      },
+      [onElementAdd, onBatch]
+    );
+    const placeCopies = useCallback(
+      (items: BoardElement[]) => {
+        const now = Date.now();
+        const copies = items.map((el, i) => ({ ...translateElement(el, 28, 28), id: makeElementId(el.kind.slice(0, 3)), createdAt: now + i }));
+        putAll(copies);
+        setSelectedIds(copies.map((el) => el.id));
+        return copies;
+      },
+      [putAll]
+    );
     const duplicateSelected = useCallback(() => {
-      if (!selectedElement || !onElementAdd) return;
-      const copy = translateElement(selectedElement, 28, 28);
-      const next = { ...copy, id: makeElementId(selectedElement.kind.slice(0, 3)), createdAt: Date.now() };
-      onElementAdd(next);
-      setSelectedId(next.id);
-    }, [selectedElement, onElementAdd]);
+      placeCopies(elements.filter((el) => withWords(selectedIds).includes(el.id)));
+    }, [placeCopies, elements, withWords, selectedIds]);
 
     const deleteSelected = useCallback(() => {
-      if (!selectedId) return;
-      onElementDelete?.(selectedId);
-      setSelectedId(null);
-    }, [selectedId, onElementDelete]);
+      if (!selectedIds.length) return;
+      onBatch?.(selectedIds);
+      selectedIds.forEach((id) => onElementDelete?.(id));
+      setSelectedIds([]);
+    }, [selectedIds, onElementDelete, onBatch]);
 
     const recolorSelected = useCallback(() => {
-      if (!selectedElement || !onElementAdd || selectedElement.kind === 'image') return;
-      onElementAdd({ ...selectedElement, color: activeColor });
-    }, [selectedElement, onElementAdd, activeColor]);
+      putAll(chosen.flatMap((el) => (el.kind === 'image' || isCover(el) ? [] : [{ ...el, color: activeColor }])));
+    }, [chosen, putAll, activeColor]);
+
+    const arrangeSelected = (how: ArrangeHow) => putAll(arrangeItems(chosen, elements, how, getElementBounds));
 
     const bringSelectedToFront = useCallback(() => {
       if (!selectedElement || !onElementAdd || !onElementDelete) return;
@@ -712,7 +779,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     // Keyboard control of the selected element (Delete, Cmd/Ctrl+D, arrows, Enter, Escape)
     useEffect(() => {
-      if (mode !== 'teacher' || activeTool !== 'select' || !selectedElement) return;
+      if (mode !== 'teacher' || activeTool !== 'select') return;
       const onKey = (ev: KeyboardEvent) => {
         const target = ev.target as HTMLElement | null;
         if (
@@ -721,6 +788,26 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         ) {
           return;
         }
+        // A window over the board has the keys to itself.
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        if (ev.metaKey || ev.ctrlKey) {
+          const key = ev.key.toLowerCase();
+          if (key === 'a' && elements.length) {
+            ev.preventDefault();
+            setSelectedIds(elements.map((el) => el.id));
+            return;
+          }
+          if (key === 'c' && chosen.length && !window.getSelection()?.toString()) {
+            clipboard = elements.filter((el) => withWords(selectedIds).includes(el.id));
+            return;
+          }
+          if (key === 'v' && clipboard.length) {
+            ev.preventDefault();
+            clipboard = placeCopies(clipboard);
+            return;
+          }
+        }
+        if (!chosen.length) return;
         if (ev.key === 'Delete' || ev.key === 'Backspace') {
           ev.preventDefault();
           deleteSelected();
@@ -729,7 +816,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           duplicateSelected();
         } else if (ev.key === 'Escape') {
           setSelectedId(null);
-        } else if (ev.key === 'Enter' && selectedElement.kind === 'text') {
+        } else if (ev.key === 'Enter' && selectedElement?.kind === 'text') {
           ev.preventDefault();
           openTextEditor(selectedElement);
         } else if (ev.key.startsWith('Arrow') && onElementAdd) {
@@ -737,7 +824,8 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           const step = ev.shiftKey ? 16 : 3;
           const dx = ev.key === 'ArrowLeft' ? -step : ev.key === 'ArrowRight' ? step : 0;
           const dy = ev.key === 'ArrowUp' ? -step : ev.key === 'ArrowDown' ? step : 0;
-          onElementAdd(translateElement(selectedElement, dx, dy));
+          const moving = withWords(selectedIds);
+          putAll(elements.filter((el) => moving.includes(el.id)).map((el) => translateElement(el, dx, dy)));
         }
       };
       window.addEventListener('keydown', onKey);
@@ -750,6 +838,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       duplicateSelected,
       openTextEditor,
       onElementAdd,
+      chosen,
+      elements,
+      placeCopies,
+      putAll,
+      selectedIds,
+      setSelectedId,
+      withWords,
     ]);
 
     const clearSnapTimer = () => {
@@ -929,14 +1024,23 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         const hit =
           reversed.find((el) => el.kind !== 'image' && hitTestElement(el, pt, 10)) ||
           reversed.find((el) => el.kind === 'image' && hitTestElement(el, pt, 0));
+        const more = e.shiftKey || e.ctrlKey || e.metaKey;
+        e.currentTarget.setPointerCapture(e.pointerId);
         if (!hit) {
-          setSelectedId(null);
+          if (!more) setSelectedId(null);
+          frameStartRef.current = pt;
           return;
         }
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setSelectedId(hit.id);
-        moveDragRef.current = { id: hit.id, start: pt };
-        setMovePreview({ id: hit.id, dx: 0, dy: 0 });
+        if (more) {
+          setSelectedIds((ids) => (ids.includes(hit.id) ? ids.filter((id) => id !== hit.id) : [...ids, hit.id]));
+          return;
+        }
+        // Dragging one of several selected items takes them all along.
+        const going = selectedIds.includes(hit.id) ? selectedIds : [hit.id];
+        setSelectedIds(going);
+        const ids = withWords(going);
+        moveDragRef.current = { ids, start: pt };
+        setMovePreview({ ids, dx: 0, dy: 0 });
         return;
       }
 
@@ -983,11 +1087,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       if (activeTool === 'pen' || activeTool === 'highlighter') {
         e.currentTarget.setPointerCapture(e.pointerId);
         const isHl = activeTool === 'highlighter';
+        const edge = onEdge(instrument, pt);
+        rulerStrokeRef.current = Boolean(edge);
         const stroke: StrokeElement = {
           id: `str-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'stroke',
           tool: isHl ? 'highlighter' : 'pen',
-          points: [pt],
+          points: [edge ?? pt],
           pressures: [pressure],
           color: activeColor,
           width: isHl ? Math.max(20, strokeWidth * 5) : strokeWidth,
@@ -1061,8 +1167,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       }
 
       if (moveDragRef.current) {
-        const { id, start } = moveDragRef.current;
-        setMovePreview({ id, dx: pt.x - start.x, dy: pt.y - start.y });
+        const { ids, start } = moveDragRef.current;
+        setMovePreview({ ids, dx: pt.x - start.x, dy: pt.y - start.y });
+        return;
+      }
+
+      if (frameStartRef.current) {
+        const s = frameStartRef.current;
+        setFrame({ x: Math.min(s.x, pt.x), y: Math.min(s.y, pt.y), w: Math.abs(pt.x - s.x), h: Math.abs(pt.y - s.y) });
         return;
       }
 
@@ -1082,6 +1194,16 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           w: Math.abs(pt.x - s.x),
           h: Math.abs(pt.y - s.y),
         });
+        return;
+      }
+
+      if (drawingStrokeRef.current && rulerStrokeRef.current) {
+        // Along the ruler: one straight line from where it began to where the pen is now.
+        const on = onEdge(instrument, pt, true) ?? pt;
+        const stroke = drawingStrokeRef.current;
+        stroke.points = [stroke.points[0], on];
+        stroke.pressures = [0.5, 0.5];
+        drawNow();
         return;
       }
 
@@ -1155,16 +1277,25 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       }
 
       if (moveDragRef.current) {
-        const { id, start } = moveDragRef.current;
+        const { ids, start } = moveDragRef.current;
         moveDragRef.current = null;
         const end = toBoardPoint(e.clientX, e.clientY);
         const dx = end.x - start.x;
         const dy = end.y - start.y;
-        const original = elements.find((el) => el.id === id);
-        if (original && Math.hypot(dx, dy) > 1.5) {
-          onElementAdd?.(translateElement(original, Math.round(dx), Math.round(dy)));
+        if (Math.hypot(dx, dy) > 1.5) {
+          putAll(elements.filter((el) => ids.includes(el.id)).map((el) => translateElement(el, Math.round(dx), Math.round(dy))));
         }
         setMovePreview(null);
+        return;
+      }
+
+      if (frameStartRef.current) {
+        frameStartRef.current = null;
+        if (frame && (frame.w > 6 || frame.h > 6)) {
+          const inFrame = insideFrame(elements, frame, getElementBounds);
+          setSelectedIds((ids) => (e.shiftKey ? [...new Set([...ids, ...inFrame])] : inFrame));
+        }
+        setFrame(null);
         return;
       }
 
@@ -1220,6 +1351,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           onStrokePoint?.(finished.id, pendingPointsRef.current);
         }
         pendingPointsRef.current = [];
+        rulerStrokeRef.current = false;
         const isPrivate = activeTool === 'student-pen' || activeTool === 'student-highlighter';
         if (isPrivate) {
           onPrivateStrokeAdd?.(finished);
@@ -1663,6 +1795,73 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             );
           })()}
 
+          {/* Several items selected: a frame round each, and what can be done with all of them */}
+          {mode === 'teacher' && activeTool === 'select' && chosen.length > 1 && !textDraft && (() => {
+            const boxes = chosen.map((el) => ({ id: el.id, ...getElementBounds(el) }));
+            const left = Math.min(...boxes.map((b) => b.x)) * effectiveScale;
+            const top = Math.min(...boxes.map((b) => b.y)) * effectiveScale;
+            const bottom = Math.max(...boxes.map((b) => b.y + b.h)) * effectiveScale;
+            const moving = Boolean(movePreview?.dx || movePreview?.dy);
+            const btn = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+            return (
+              <>
+                {boxes.map((b) => (
+                  <div
+                    key={b.id}
+                    data-testid="chosen"
+                    style={{ left: (b.x - 5) * effectiveScale, top: (b.y - 5) * effectiveScale, width: (b.w + 10) * effectiveScale, height: (b.h + 10) * effectiveScale }}
+                    className="pointer-events-none absolute z-30 rounded-lg border-2 border-dashed border-indigo-500 bg-indigo-500/5"
+                  />
+                ))}
+                {!moving && (
+                  <div
+                    style={{ left: Math.max(4, Math.min(drawW - 420, left)), top: Math.max(4, top > 52 ? top - 50 : Math.min(drawH - 44, bottom + 10)) }}
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    role="toolbar"
+                    aria-label={t('Selected items actions')}
+                    className="absolute z-40 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-float backdrop-blur-md"
+                  >
+                    <span className="whitespace-nowrap px-1.5 text-xs font-semibold text-slate-700">{tn(chosen.length, '{n} item', '{n} items')}</span>
+                    <button type="button" onClick={duplicateSelected} className={btn} title={t('Duplicate (Ctrl/Cmd+D)')} aria-label={t('Duplicate')}>
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" onClick={recolorSelected} className={btn} title={t('Apply current ink colour')} aria-label={t('Apply current ink colour')}>
+                      <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
+                    </button>
+                    <span className="mx-0.5 h-5 w-px bg-slate-200" />
+                    {ARRANGE_BUTTONS.map(({ how, label, Icon }) => (
+                      <button key={how} type="button" onClick={() => arrangeSelected(how)} className={btn} title={label} aria-label={label}>
+                        <Icon className="h-4 w-4" />
+                      </button>
+                    ))}
+                    <span className="mx-0.5 h-5 w-px bg-slate-200" />
+                    <button type="button" onClick={deleteSelected} className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500" title={t('Delete (Del)')} aria-label={t('Delete')}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+          {frame && (
+            <div
+              data-testid="select-frame"
+              style={{ left: frame.x * effectiveScale, top: frame.y * effectiveScale, width: frame.w * effectiveScale, height: frame.h * effectiveScale }}
+              className="pointer-events-none absolute z-30 border-2 border-indigo-500 bg-indigo-500/10"
+            />
+          )}
+
+          {mode === 'teacher' && instrument && onInstrumentChange && (
+            <InstrumentLayer
+              instrument={instrument}
+              scale={effectiveScale}
+              ink={{ color: activeColor, width: strokeWidth }}
+              toBoard={toBoardPoint}
+              onChange={onInstrumentChange}
+              onDraw={putAll}
+            />
+          )}
+
           {/* Inline Text Box & Sticky Note editor */}
           {textDraft && (
             <div
@@ -1847,9 +2046,9 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             {t('Drag around any equation, diagram, or region for Classroom AI or Math Beautify')}
           </div>
         )}
-        {mode === 'teacher' && activeTool === 'select' && !selectedElement && (
+        {mode === 'teacher' && activeTool === 'select' && !selectedIds.length && !frame && (
           <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-float">
-            {t('Click anything to move it · Double-click text to edit · Del removes · Ctrl/Cmd+D duplicates')}
+            {t('Click an item to move it, or draw a frame round several · Double-click to edit · Del removes')}
           </div>
         )}
         {mode === 'teacher' && activeTool === 'sticky' && !textDraft && (

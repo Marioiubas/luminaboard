@@ -142,6 +142,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
 
   if (/^(erase|clear|wipe|delete) (everything|it all|all of it)( (on|from) (the|this) (board|slide|page))?$/.test(t)) return { kind: 'clear_board' };
   if (/^(undo|undo that|take that back|go back one step|scratch that)$/.test(t)) return { kind: 'undo' };
+  if (/^(redo|redo (it|that)|do it again|put it back|bring it back)$/.test(t)) return { kind: 'redo' };
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
   if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
   if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom)$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
@@ -655,8 +656,11 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return giveHint(step, subject);
         case 'convert_units':
           return convertUnitsStep(step, req.room);
-        case 'visualise':
-          return visualise(step, req.room);
+        case 'visualise': {
+          // «μια πίτα με τη σύσταση του αέρα» is a chart with numbers, not a picture of one.
+          const chart = [step.text, steps.length < 3 ? req.text : ''].find((s) => s && wantsOrganised(s));
+          return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
+        }
         case 'write_notes':
           return writeNotes(step, req.room);
         case 'lesson_summary':
@@ -837,7 +841,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
       // "x squared on the existing graph" is a plot, whichever tool was picked for it.
       const plotted = wantsOrganised(said) ? null : plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
       if (plotted) return { ...plotted, elementId: action.elementId, color: action.color };
-      if (findScene(said, 'en')) return visualise({ ...action, kind: 'visualise' }, board.room);
+      if (!wantsOrganised(said) && findScene(said, 'en')) return visualise({ ...action, kind: 'visualise' }, board.room);
       // Something else on the drawing that is already there: that one is changed, not a new one made.
       const existing = action.elementId ?? (meansExisting(said) ? graphsOnSlide(board.room, board).pop()?.id : undefined);
       const before = existing ? board.room.pages.flatMap((p) => p.elements).find((el) => el.id === existing) : undefined;

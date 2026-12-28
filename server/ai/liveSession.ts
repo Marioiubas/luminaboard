@@ -47,6 +47,7 @@ export const INSTANT_TOOL_KINDS = new Set<string>([
   'cancel',
   'confirm',
   'undo',
+  'redo',
   'zoom_view',
   'pause_listening',
   'pause_timer',

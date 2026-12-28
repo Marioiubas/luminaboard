@@ -347,7 +347,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
       {/* What Lumina heard */}
       <div className="px-3 pb-2 pt-1.5">
         {/* Folded with the typing box open, the box takes this line's place to keep the dock short. */}
-        {!(typing && !expanded) && (commandText !== null ? (
+        {!(typing && !expanded) && !(!expanded && props.realtime?.state === 'live' && commandText === null) && (commandText !== null ? (
           <div
             role="status"
             className="flex min-h-[32px] items-start gap-2 rounded-lg bg-violet-50 px-2.5 py-1.5 text-xs ring-1 ring-violet-200"

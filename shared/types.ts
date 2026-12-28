@@ -2138,6 +2138,9 @@ export type VoiceActionKind =
   | 'copy_element'
   | 'chance'
   | 'open_tool'
+  | 'redo'
+  | 'arrange'
+  | 'instrument'
   | 'none';
 
 export interface VoiceAction {
@@ -2180,7 +2183,7 @@ export interface VoiceAction {
   rows?: string[];
   unit?: string;
   add?: boolean;
-  /** clear_board: refs of what stays, or of the only things to go, and the ids they stand for. */
+  /** clear_board: refs of what stays, or of the only things to go, and the ids they stand for; arrange: the items to line up. */
   keep?: string[];
   only?: string[];
   elementIds?: string[];
@@ -2191,8 +2194,15 @@ export interface VoiceAction {
   /** chance: what is thrown. */
   chance?: 'dice' | 'coin' | 'number' | 'choice';
   times?: number;
-  /** open_tool: the tool card. */
+  /** open_tool: the tool card; instrument: ruler, protractor or compass, how it is turned and set, and whether it draws. */
   tool?: string;
+  /** cover: only the lines after the first. */
+  solution?: boolean;
+  degrees?: number;
+  units?: number;
+  draw?: boolean;
+  /** arrange: how the items are lined up. */
+  how?: string;
   xMin?: number;
   xMax?: number;
   yMin?: number;

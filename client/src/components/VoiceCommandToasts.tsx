@@ -60,7 +60,9 @@ const ICON: Record<VoiceToastStatus, React.ReactNode> = {
 
 /** Feedback for "Lumina, ..." commands: what was heard, what happened, and Undo or Confirm. */
 export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm, onDismiss }) => {
-  const shown = toasts.filter((t) => !t.step || t.status === 'confirm' || t.status === 'error');
+  // One finished card at a time, so that they do not pile up over the slide; what waits or went wrong stays.
+  const newest = toasts.filter((t) => !t.step).slice(-1)[0]?.id;
+  const shown = toasts.filter((t) => (t.step ? t.status === 'confirm' || t.status === 'error' : t.id === newest || !(t.status === 'done' || t.status === 'info')));
   if (shown.length === 0) return null;
   return (
     <div
