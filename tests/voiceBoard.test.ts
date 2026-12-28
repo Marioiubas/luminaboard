@@ -311,11 +311,12 @@ test('notes: a formula is written once, and the first three laws leave the zerot
   let asked = '';
   setJsonAIForTests(async (p) => {
     asked = p.userPrompt;
-    return { raw: { title: 'Νόμοι', blocks: [{ type: 'text', content: 'Ορισμός: $\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$' }, { type: 'math', content: '\\lim_{h \\to 0} \\dfrac{f(x+h) - f(x)}{h}' }, { type: 'math', content: '(x^2)\' = 2x' }], reply: '' }, providerUsed: 'test' };
+    return { raw: { title: 'Νόμοι', blocks: [{ type: 'text', content: 'Ορισμός: $\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}$' }, { type: 'math', content: '\\lim_{h \\to 0} \\dfrac{f(x+h) - f(x)}{h}' }, { type: 'math', content: '(x^2)\' = 2x' }, { type: 'text', content: 'Η ορμή $\\vec{p}$ ενός σώματος.' }], reply: '' }, providerUsed: 'test' };
   });
   try {
     const step = await writeNotes({ kind: 'write_notes', text: 'οι τρεις πρώτοι νόμοι της θερμοδυναμικής' }, roomWith([]));
     assert.equal(step.notes!.blocks.filter((b) => b.type === 'math').length, 2);
+    assert.equal(step.notes!.blocks.at(-1)!.content, 'Η ορμή p ενός σώματος.');
     assert.match(asked, /zeroth law out/);
     await writeNotes({ kind: 'write_notes', text: 'ο μηδενικός και οι τρεις πρώτοι νόμοι της θερμοδυναμικής' }, roomWith([]));
     assert.doesNotMatch(asked, /zeroth law out/);
@@ -398,6 +399,10 @@ test('decimals are written the way the class writes them, never as LaTeX source'
   assert.equal(richTextToUnicode('g = 9{,}8 m/s² και $g = 9{,}8$'), 'g = 9,8 m/s² και g = 9,8');
   assert.equal(pointDecimals('g = 9{,}8 and h = 2,5 m, at (3,4)'), 'g = 9.8 and h = 2.5 m, at (3,4)');
   assert.equal(pointDecimals('12{,}000 J and 0{,}125'), '12,000 J and 0.125');
+  assert.equal(latexToUnicode('c^2 = a^2 + b^2 - 2ab\\cos\\gamma'), 'c² = a² + b² - 2ab cos γ');
+  assert.equal(latexToUnicode('\\gamma = 60^\\circ'), 'γ = 60°');
+  assert.equal(latexToUnicode('\\Delta U = 2\\cdot 3 \\cdot \\cos \\theta'), 'ΔU = 2·3·cos θ');
+  assert.equal(latexToUnicode('\\lambda \\cdot f'), 'λ·f');
   assert.equal(pointDecimals('the points 1,2 and 3,4'), 'the points 1,2 and 3,4');
 });
 
