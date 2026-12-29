@@ -14,6 +14,7 @@ import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt } from '../client/src/utils/boardTools';
 import { highlightFor } from '../client/src/utils/voiceBoardOps';
 import { greekFigures } from '../shared/mathText';
+import { readingOrder } from '../shared/readingOrder';
 
 const text = (id: string, x: number, y: number, words = 'Κείμενο', fontSize = 28): BoardElement => ({ id, kind: 'text', x, y, text: words, color: '#000', fontSize, createdAt: 1 });
 const rect = (id: string, x: number, y: number, w: number, h: number): ShapeElement => ({ id, kind: 'shape', shapeType: 'rect', x1: x, y1: y, x2: x + w, y2: y + h, color: '#000', width: 3, createdAt: 1 });
@@ -291,4 +292,24 @@ test('Latin letters of a figure become the Greek ones, everywhere in the notes',
   assert.deepEqual(out.map((x) => x.content), ['Τρίγωνο ΑΒΓ έχει πλευρές ΒΓ = α και γωνία Γ.', '\\frac{ΒΓ}{\\sin Α} = \\overline{ΑΓ} \\text{ στο ΑΒΓ}', 'Το D λείπει.']);
   const same = [b('text', 'Η χωρητικότητα C και το AC ρεύμα'), b('math', 'C = \\frac{Q}{V}')];
   assert.deepEqual(greekFigures(same), same);
+});
+
+test('the sides of a Greek triangle are α, β, γ', () => {
+  const b = (type: string, content: string) => ({ type, content });
+  const out = greekFigures([b('text', 'Σε κάθε τρίγωνο ΑΒΓ, όπου a, b, c οι πλευρές.'), b('math', 'a^2 = b^2 + c^2 - 2bc\\,\\operatorname{συν}A'), b('math', '\\operatorname{συν}A = \\frac{b^2 + c^2 - a^2}{2bc}'), b('text', 'Δίνονται b = 6 m, c = 8 m: a² = 52')]);
+  assert.deepEqual(out.map((x) => x.content), ['Σε κάθε τρίγωνο ΑΒΓ, όπου α, β, γ οι πλευρές.', 'α^2 = β^2 + γ^2 - 2βγ\\,\\operatorname{συν}A', '\\operatorname{συν}A = \\frac{β^2 + γ^2 - α^2}{2βγ}', 'Δίνονται β = 6 m, γ = 8 m: α² = 52']);
+  // An equation's coefficients, and notes where α is already an angle, stay as they are.
+  const equation = [b('text', 'Η εξίσωση β΄ βαθμού'), b('math', 'ax^2 + bx + c = 0')];
+  assert.deepEqual(greekFigures(equation), equation);
+  const angle = [b('text', 'Τρίγωνο ΑΒΓ με γωνία α'), b('math', 'a + b > c')];
+  assert.deepEqual(greekFigures(angle), angle);
+});
+
+test('a slide in columns is read column by column, a table or loose items by rows', () => {
+  const at = (id: string, x: number, y: number, kind = 'text') => ({ el: { kind, id }, box: { x, y, w: 300, h: 40 } });
+  const ids = (list: Array<{ el: { id: string } }>) => list.map((x) => x.el.id).join('');
+  // The title stands over the first column, and the second column starts higher than the first formula.
+  assert.equal(ids(readingOrder([at('d', 555, 85, 'math'), at('a', 29, 36), at('c', 29, 605, 'math'), at('b', 29, 127), at('e', 555, 167), at('p', 1100, 90, 'image'), at('f', 1080, 85), at('g', 1080, 200)])), 'abcdefpg');
+  assert.equal(ids(readingOrder([at('a', 40, 100), at('b', 500, 100), at('c', 40, 200), at('d', 500, 200), at('e', 40, 300), at('f', 500, 302)])), 'abcdef');
+  assert.equal(ids(readingOrder([at('b', 700, 110), at('a', 40, 100), at('c', 300, 400)])), 'abc');
 });

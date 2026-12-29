@@ -1,5 +1,6 @@
 import { BOARD_HEIGHT, BOARD_WIDTH } from '@shared/types';
 import type { BoardElement, Point, ShapeElement, ShapeType, VoiceAction } from '@shared/types';
+import { readingOrder } from '@shared/readingOrder';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 
 /**
@@ -202,9 +203,7 @@ export function connectArrow(from: Box, to: Box, color: string, id: string, now 
  * Handwriting stays where it is. Returns only the items that moved.
  */
 export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>): BoardElement[] {
-  const sorted = items
-    .filter((x) => x.el.kind !== 'stroke')
-    .sort((a, b) => (Math.abs(a.box.y - b.box.y) < 40 ? a.box.x - b.box.x : a.box.y - b.box.y));
+  const sorted = readingOrder(items.filter((x) => x.el.kind !== 'stroke'));
   const gap = 28;
   let x = MARGIN;
   let y = MARGIN;

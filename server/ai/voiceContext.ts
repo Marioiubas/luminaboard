@@ -5,6 +5,7 @@ import { describeOrganised, isOrganised } from '../../shared/diagram/organise';
 import { describeGraph } from '../../shared/diagram/plot';
 import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
+import { readingOrder } from '../../shared/readingOrder';
 import { describeLab, type LabVoice } from '../../shared/lab/voice';
 import { VOICE_COLOR_HEX } from '../../shared/voiceTools';
 
@@ -156,14 +157,13 @@ export function buildVoiceContext(
   lines.push(`Slides (${room.pages.length}, open = ${pageIdx + 1}): ${room.pages.slice(0, 40).map((p, i) => `${i + 1}. ${short(p.title, 40)}`).join(' | ')}`);
   if (page) {
     lines.push(`Open slide background: ${page.background}.`);
-    // Reading order: rows top to bottom, then left to right. Handwriting is summarised, not listed
+    // In reading order. Handwriting is summarised, not listed
     // stroke by stroke.
     const boxed = page.elements
       .map((el) => ({ el, box: elementBox(el) }))
       .filter((x): x is { el: BoardElement; box: NonNullable<ReturnType<typeof elementBox>> } => Boolean(x.box));
-    const items = boxed.filter((x) => x.el.kind !== 'stroke');
+    const items = readingOrder(boxed.filter((x) => x.el.kind !== 'stroke'));
     const strokes = boxed.length - items.length;
-    items.sort((a, b) => (Math.abs(a.box.y - b.box.y) < 40 ? a.box.x - b.box.x : a.box.y - b.box.y));
     // Handwriting is placed, not just counted: "the pen work at top-left" then has a meaning.
     const inkAt = new Map<string, number>();
     boxed.filter((x) => x.el.kind === 'stroke').forEach((x) => inkAt.set(placeName(x.box), (inkAt.get(placeName(x.box)) || 0) + 1));

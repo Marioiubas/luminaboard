@@ -65,9 +65,28 @@ export function toGreekNotation(latex: string): string {
 
 /**
  * A figure named with Latin letters in Greek notes: «τρίγωνο ABC» is ΑΒΓ, and then BC is ΒΓ and the angle C is Γ
- * everywhere in them. Notes without such a figure stay as they are (C may be a capacity or carbon).
+ * everywhere in them. Its sides a, b, c are then α, β, γ. Notes without such a figure stay as they are (C may be a capacity or carbon).
  */
 export function greekFigures<T extends { type: string; content: string }>(blocks: T[]): T[] {
+  return greekSides(greekCorners(blocks));
+}
+
+/** Changes the letters of a formula, never the names of its commands. */
+const outsideCommands = (latex: string, change: (s: string) => string): string =>
+  latex.split(/(\\text\{[^}]*\}|\\[a-zA-Z]+)/).map((p) => (p.startsWith('\\') && !p.startsWith('\\text{') ? p : change(p))).join('');
+
+function greekSides<T extends { type: string; content: string }>(blocks: T[]): T[] {
+  const all = blocks.map((b) => b.content).join('\n');
+  if (!/(?<![\p{L}\d])[AΑ][BΒ][CΓ](?![\p{L}\d])/u.test(all) || /(?<![\p{L}\\])[αβγ](?!\p{L})|\\(?:alpha|beta|gamma)(?![a-z])/u.test(all)) return blocks;
+  const sides = /(?<!\p{L})[abc]{1,3}(?!\p{L})/gu;
+  const used = blocks.filter((b) => b.type === 'math').flatMap((b) => b.content.replace(/\\text\{[^}]*\}|\\[a-zA-Z]+/g, ' ').match(sides) ?? []).join('');
+  if (new Set(used).size < 3) return blocks;
+  const letter: Record<string, string> = { a: 'α', b: 'β', c: 'γ' };
+  const swap = (s: string) => s.replace(sides, (w) => [...w].map((c) => letter[c]).join(''));
+  return blocks.map((b) => ({ ...b, content: b.type === 'math' ? outsideCommands(b.content, swap) : swap(b.content) }));
+}
+
+function greekCorners<T extends { type: string; content: string }>(blocks: T[]): T[] {
   if (!blocks.some((b) => /(?<![\p{L}\d])ABCD?(?![\p{L}\d])/u.test(b.content))) return blocks;
   const four = blocks.some((b) => /(?<![\p{L}\d])ABCD(?![\p{L}\d])/u.test(b.content));
   const run = four ? /(?<![\p{L}\d\\])[A-D]{1,4}(?![\p{L}\d])/gu : /(?<![\p{L}\d\\])[A-C]{1,3}(?![\p{L}\d])/gu;
@@ -75,7 +94,7 @@ export function greekFigures<T extends { type: string; content: string }>(blocks
   return blocks.map((b) => ({
     ...b,
     content: b.type === 'math'
-      ? b.content.split(/(\\text\{[^}]*\}|\\[a-zA-Z]+)/).map((p) => (p.startsWith('\\') && !p.startsWith('\\text{') ? p : p.replace(run, (w) => [...w].map((c) => letter[c]).join('')))).join('')
+      ? outsideCommands(b.content, (p) => p.replace(run, (w) => [...w].map((c) => letter[c]).join('')))
       : b.content.replace(run, (w) => [...w].map((c) => letter[c]).join('')),
   }));
 }

@@ -3,7 +3,7 @@ import type { LessonChapter } from '../../shared/books/types';
 import { findUnit } from '../../shared/books/find';
 import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
-import { latexToUnicode, pointDecimals, richTextToUnicode } from '../../shared/latexUnicode';
+import { latexToUnicode, plainSubscripts, pointDecimals, richTextToUnicode } from '../../shared/latexUnicode';
 import { greekFigures, toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
@@ -76,7 +76,7 @@ function readPanel(raw: unknown): unknown {
  * a limit, a long fraction): that formula gets a line of its own.
  */
 export function noteSentence(content: string): Array<{ math: boolean; s: string }> {
-  const hard = (l: string) => { const u = latexToUnicode(l); return /[_^]/.test(u) || (/\\[dt]?frac/.test(l) && u.length > 16); };
+  const hard = (l: string) => { const u = plainSubscripts(latexToUnicode(l)); return /[_^]/.test(u) || (/\\[dt]?frac/.test(l) && u.length > 16); };
   const out: Array<{ math: boolean; s: string }> = [];
   let words = '';
   const flush = () => { if (/[\p{L}\p{N}]/u.test(words)) out.push({ math: false, s: words.trim() }); words = ''; };
@@ -93,6 +93,28 @@ export function noteSentence(content: string): Array<{ math: boolean; s: string 
     out.push({ math: true, s: p.slice(1, -1).trim() });
   }
   flush();
+  return out;
+}
+
+const onceKey = (latex: string): string => latexToUnicode(latex.replace(/\\[,;!]/g, '')).replace(/\s/g, '');
+
+/**
+ * A formula that is already in the notes is not given a second line. When the sentence goes on after it, it is
+ * said inside the sentence, which would otherwise lose a word.
+ */
+function keepSentences(parts: ReturnType<typeof noteSentence>, written: Set<string>): ReturnType<typeof noteSentence> {
+  const out: ReturnType<typeof noteSentence> = [];
+  let joined = false;
+  parts.forEach((p, i) => {
+    const before = out[out.length - 1];
+    if (p.math && before && !before.math && parts[i + 1] && !parts[i + 1].math && (written.has(onceKey(p.s)) || written.has(onceKey(toGreekNotation(p.s))))) {
+      before.s += ` $${p.s}$`;
+      joined = true;
+    } else if (joined) {
+      before.s += ` ${p.s}`;
+      joined = false;
+    } else out.push({ ...p });
+  });
   return out;
 }
 
@@ -164,7 +186,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const written = new Set<string>();
   // A formula is written once, however many sentences lead to it.
   const formula = (latex: string) => {
-    const key = latexToUnicode(latex.replace(/\\[,;!]/g, '')).replace(/\s/g, '');
+    const key = onceKey(latex);
     if (written.has(key)) return;
     written.add(key);
     blocks.push({ type: 'math', content: latex });
@@ -180,11 +202,11 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       formula(greek ? toGreekNotation(latex) : latex);
       continue;
     }
-    noteSentence(content).forEach((part, i) => {
+    keepSentences(noteSentence(content), written).forEach((part, i) => {
       if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
       // Without the arrow over a vector: many fonts draw it as a box, and the formula beside it shows it.
-      const words = finalSigmas(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s)).replace(/\u20D7/g, '').slice(0, 420);
+      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '').slice(0, 420);
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
       blocks.push({ type, content: b.type === 'example' ? words : words.replace(/^[•\-–]\s+/, '') });
     });
