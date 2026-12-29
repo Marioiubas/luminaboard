@@ -93,13 +93,22 @@ export function columnBeside(elements: BoardElement[], w: number, h: number): Po
   return null;
 }
 
+/** The lines the words come in: their own, and «1) … 2) …» each on a line of its own. */
+export function paragraphs(text: string): string[] {
+  const own = text.trim().split(/\s*\n\s*/).filter(Boolean);
+  if (own.length > 1) return own;
+  const marks = [...(own[0] ?? '').matchAll(/(?<=^|[^=+*/^<>≈−-]\s)(\d{1,2})[).](?=\s+\p{L})/gu)];
+  if (marks.length < 2 || marks.some((m, i) => Number(m[1]) !== i + 1)) return own;
+  const cuts = [0, ...marks.map((m) => m.index!).filter((i) => i > 0), own[0].length];
+  return cuts.slice(0, -1).map((c, i) => own[0].slice(c, cuts[i + 1]).trim());
+}
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
-  for (const word of text.trim().split(/\s+/)) {
+  for (const part of paragraphs(text)) part.split(/\s+/).forEach((word, i) => {
     const last = lines[lines.length - 1];
-    if (last && (last + ' ' + word).length <= long) lines[lines.length - 1] = `${last} ${word}`;
+    if (i && (last + ' ' + word).length <= long) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
-  }
+  });
   const fontSize = small ?? (size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32);
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }
@@ -115,6 +124,8 @@ const isTelling = (s: VoiceAction): boolean => !s.failed && !s.elementId && !s.p
  */
 export function wordsFirst(steps: VoiceAction[], heard = ''): VoiceAction[] {
   if (/(?:κατω|below|beneath|under)/u.test(heard.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()) || steps.some((s) => s.elementId === 'new')) return steps;
+  // «… και γράψε δίπλα …» with no other place said: beside it is this column, wherever the AI put the words.
+  if (asksBeside(heard) && !/(?:πανω|αριστερ|δεξι|κεντρο)|\b(?:above|left|right|top|bottom|cent(?:er|re))\b/u.test(heard.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase())) steps = steps.map((s) => (s.position && !s.elementId ? { ...s, position: undefined } : s));
   const at = steps.findIndex((s, i) => isDrawing(s) && steps[i + 1] && isTelling(steps[i + 1]));
   return at < 0 ? steps : [...steps.slice(0, at), steps[at + 1], steps[at], ...steps.slice(at + 2)];
 }

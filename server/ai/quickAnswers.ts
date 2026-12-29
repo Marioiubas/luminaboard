@@ -27,9 +27,9 @@ const BOARD = /(?: (?:στον|στο) πινακα| στη διαφανεια| 
 const w = (s: string) => new RegExp(`(?<![\\p{L}\\d])(?:${s})(?![\\p{L}\\d])`, 'gu');
 const THE = '(?:(?:ο|η|το|τον|την|τη|τησ|του|των|τα|τισ|οι|the|a|an) )?';
 
-interface Heard { t: string; raw: string; write: boolean; el: boolean }
+export interface Heard { t: string; raw: string; write: boolean; el: boolean }
 /** «Μέσος όρος: … = 13» said, or the same line typeset. */
-const give = (h: Heard, latex: string, label?: string, after = ''): VoiceAction =>
+export const give = (h: Heard, latex: string, label?: string, after = ''): VoiceAction =>
   h.write ? { kind: 'write_formula', text: h.raw.slice(0, 200), latex, ...(label ? { label } : {}) } : { kind: 'answer', reply: `${label ? `${label}: ` : ''}${latexToUnicode(latex)}${after}` };
 const shown = (n: number, el: boolean) => formatNumber(n, el).latex;
 
@@ -55,7 +55,7 @@ function units(h: Heard, room: Room): VoiceAction | null {
 
 // ---------------------------------------------------------------- statistics
 
-type Stat = 'mean' | 'median' | 'mode' | 'range' | 'sd' | 'variance' | 'sum' | 'sort';
+export type Stat = 'mean' | 'median' | 'mode' | 'range' | 'sd' | 'variance' | 'sum' | 'sort';
 const STATS: Array<[Stat, RegExp]> = [
   ['mean', w('μεσο(?:σ|υ)? ορο(?:σ|υ)?|μεση(?:σ)? τιμη(?:σ)?|αριθμητικο(?:σ)? μεσο(?:σ)?|mean|average')],
   ['median', w('διαμεσο(?:σ|υ)?|median')],
@@ -72,17 +72,23 @@ function statistics(h: Heard): VoiceAction | null {
   if (list.length < (stat === 'sum' ? 3 : 2) || list.length > 40) return null;
   const known = w('αριθμ(?:ων|ουσ|οι)|τιμ(?:ων|εσ)|βαθμ(?:ων|ουσ|οι)|παρατηρησ(?:εων|εισ)|δεδομεν(?:ων|α)|numbers?|values?|marks|grades|data|set|ειναι|ποια|ποιοσ|ποιο|what|is|s|τι|write|find|βρεσ|υπολογισε|calculate|work|out|γραψε|πεσ|give|tell|show|δωσε|δειξε|μου|μασ|me|us|lumina|λουμινα|board|παρακαλω|please');
   if (leaves(rest, re, known).length) return null;
+  return statFor(h, stat, list);
+}
+/** One statistic of these numbers, with how it comes out. */
+export function statFor(h: Heard, stat: Stat, list: number[]): VoiceAction | null {
   const { el } = h, n = list.length, f = (x: number) => shown(x, el), sum = list.reduce((a, b) => a + b, 0), mean = sum / n;
+  // Too many to write one by one: their sum.
+  const many = n > 12;
   const plus = (xs: string[]) => xs.join(' + '), signed = (x: number) => (x < 0 ? `(${f(x)})` : f(x));
   const sorted = [...list].sort((a, b) => a - b), row = sorted.map(f).join(',\\ ');
   const about = (x: number) => (Math.abs(x * 100 - Math.round(x * 100)) < 1e-9 ? `= ${f(x)}` : `\\approx ${f(Math.round(x * 100) / 100)}`);
   switch (stat) {
-    case 'sum': return give(h, `${plus(list.map(signed))} = ${f(sum)}`, el ? 'Άθροισμα' : 'Sum');
-    case 'mean': return give(h, `\\bar{x} = \\frac{${plus(list.map(signed))}}{${n}} ${about(mean)}`.replace(/^\\bar\{x\}/, h.write ? '\\bar{x}' : 'x̄'), el ? 'Μέση τιμή' : 'Mean');
+    case 'sum': return give(h, many ? `\\Sigma = ${f(sum)}` : `${plus(list.map(signed))} = ${f(sum)}`, el ? 'Άθροισμα' : 'Sum');
+    case 'mean': return give(h, `\\bar{x} = \\frac{${many ? f(sum) : plus(list.map(signed))}}{${n}} ${about(mean)}`.replace(/^\\bar\{x\}/, h.write ? '\\bar{x}' : 'x̄'), el ? 'Μέση τιμή' : 'Mean');
     case 'range': return give(h, `R = ${signed(sorted[n - 1])} - ${signed(sorted[0])} = ${f(sorted[n - 1] - sorted[0])}`, el ? 'Εύρος' : 'Range');
     case 'median': {
       const [a, b] = [sorted[Math.ceil(n / 2) - 1], sorted[Math.floor(n / 2)]], m = (a + b) / 2;
-      return give(h, `${row}\\quad \\delta = ${n % 2 ? f(m) : `\\frac{${f(a)} + ${signed(b)}}{2} = ${f(m)}`}`.replace('\\delta', el ? '\\delta' : 'M'), el ? 'Διάμεσος' : 'Median');
+      return give(h, `${many ? '' : `${row}${h.write ? '\\quad ' : ';\\ '}`}\\delta = ${n % 2 ? f(m) : `\\frac{${f(a)} + ${signed(b)}}{2} = ${f(m)}`}`.replace('\\delta', el ? '\\delta' : 'M'), el ? 'Διάμεσος' : 'Median');
     }
     case 'mode': {
       const times = new Map<number, number>();
@@ -101,6 +107,12 @@ function statistics(h: Heard): VoiceAction | null {
       return h.write ? give(h, `\\begin{aligned} ${sq.replace('=', '&=').replace(/^s\^2 \\approx/, 's^2 &\\approx')} \\\\ s &= \\sqrt{s^2} ${about(Math.sqrt(v))} \\end{aligned}`, label) : { kind: 'answer', reply: `${label}: s ${latexToUnicode(about(Math.sqrt(v)))}${how}` };
     }
   }
+}
+
+/** The words of a sentence, and whether they are to be written. */
+export function heard(raw: string, room: Room): Heard {
+  const el = (currentAIContext()?.language ?? room.language) !== 'en', all = clean(raw).replace(PLEASE, ''), bare = all.replace(BOARD, '');
+  return { t: bare, raw: raw.trim(), write: BOARD.test(all) || WRITE.test(bare), el };
 }
 
 const FREQUENCIES = /^(?:κανε|φτιαξε|γραψε|δειξε|βαλε|βρεσ|σχεδιασε|make|write|show|draw|create)(?: (?:μου|μασ|me|us))? (?:εναν? |τον |a |the )?(?:πινακα (?:των )?(?:κατανομησ )?συχνοτητων|frequency (?:distribution )?table)(?= |$)/;

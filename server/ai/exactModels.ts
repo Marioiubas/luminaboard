@@ -15,6 +15,8 @@ const RISES = 'αυξηση(?:σ)?|αυξησε|αυξανεται|αυξανε�
 const PLATES = '(?:επιπεδο(?:σ|υ)? )?πυκνωτ(?:ησ|η)|(?:επιπεδο(?:σ|υ)? )?πυκνωτησ|(?:(?:a )?parallel[- ]plate )?capacitor';
 const HELIX = '(?:διπλη(?:σ)? )?ελικα(?:σ)?|(?:double )?helix', DNA = 'dna|ντι εν ει';
 
+const WATER = '(?:κυκλ(?:οσ?|ου) (?:του )?(?:νερου|υδατοσ)|υδρολογικ(?:οσ?|ου) κυκλ(?:οσ?|ου)|(?:water|hydrologic(?:al)?) cycle|cycle of (?:the )?water)', CARBON = '(?:κυκλ(?:οσ?|ου) (?:του )?ανθρακα|carbon cycle|cycle of carbon)', NITROGEN = '(?:κυκλ(?:οσ?|ου) (?:του )?αζωτου|nitrogen cycle|cycle of nitrogen)';
+
 /** Words that belong to each picture and change nothing in it. */
 const AROUND: Record<ModelKind, RegExp> = {
   eye: w('ανατομια|δομη|τομη|μερη|μερων|τμηματα|εσωτερικο|του|ανθρωπου|πωσ|βλεπει|βλεπουμε|εστιαζει|φωσ|ακτινεσ|εικονα|anatomy|structure|parts?|section|cross|inside|how|sees?|focus(?:es)?|labelled|labeled|person|εχει|ονομασε|ονομασια|name|αντικειμενο|object|μακρινο|distant|far|κοντινο|κοντα|near|ονοματα|names'),
@@ -22,7 +24,8 @@ const AROUND: Record<ModelKind, RegExp> = {
   standing: w('χορδη(?:σ)?|string|σχοινι|rope|σταθερα|ακρα|ακλονητα|fixed|ends|both|τα|δυο|δεσμο(?:ι|υσ)|κοιλι(?:εσ|α|ασ)|nodes?|antinodes?|loops?|του|πανω|σωστα'),
   market: w('καμπυλ(?:η|εσ|ησ|ων)|curves?|διαγραμμα|graph|αγορα(?:σ)?|market|νομο(?:σ|υ)|law|μετατοπιση|shift|σημειο|point|τιμη(?:σ)?|ποσοτητα(?:σ)?|price|quantity|οταν|when|if|αν|αγαθο(?:υ)?|goods?|τι|γινεται|συμβαινει|αν|what|happens|καθωσ'),
   capacitor: w('οπλισμ(?:οι|ουσ|ων)|πλακ(?:εσ|ων)|plates?|ηλεκτρικο(?:υ)?|πεδιο(?:υ)?|ομογενεσ|ομογενουσ|electric|uniform|field|γραμμεσ|lines|δυναμικεσ|φορτια|φορτισμενο(?:σ|υ)?|charged|charges|between|αναμεσα|μεταξυ|πηγη|μπαταρια|συνδεδεμενο(?:σ|υ)?|battery|connected'),
-  dna: w('μοριο(?:υ)?|molecule|δομη(?:σ)?|structure|(?:αζωτουχεσ |nitrogenous )?(?:βασ(?:εισ|εων)|bases?)|ονομασε|σημειωσε|γραψε|label(?:led)?|name|μερη|parts|names|ονοματα|ζευγη|pairs|αλυσιδ(?:εσ|ων)|κλωνουσ|strands?|συμπληρωματικ(?:εσ|ων)|complementary|μοντελο|model|watson|crick|δεσμ(?:ουσ|οι) υδρογονου|hydrogen bonds'),
+  dna: w('μοριο(?:υ)?|molecule|δομη(?:σ)?|structure|(?:αζωτουχεσ |nitrogenous )?(?:βασ(?:εισ|εων)|bases?)|ονομασε|σημειωσε|γραψε|label(?:led|s)?|name|μερη|parts|names|ονοματα|ζευγη|pairs|αλυσιδ(?:εσ|ων)|κλωνουσ|strands?|συμπληρωματικ(?:εσ|ων)|complementary|μοντελο|model|watson|crick|δεσμ(?:ουσ|οι) υδρογονου|hydrogen bonds'),
+  water: w('φυση|nature|διαγραμμα|βροχη|rain|σταδια|stages|steps|βηματα|ονοματα|names|label(?:led|s)?'), carbon: w('φυση|nature|διαγραμμα|διοξειδιο(?:υ)?|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'), nitrogen: w('φυση|nature|διαγραμμα|εδαφοσ|soil|βακτηρια|bacteria|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'),
 };
 
 /** What each measure is called when its number is said: «τάση 12 βολτ», «με 3 κοιλίες», «αντικείμενο στα 30 εκατοστά». */
@@ -41,9 +44,13 @@ const SAID: Record<ModelKind, Array<{ key: 'a' | 'b' | 'c'; re: RegExp; to?: (n:
     { key: 'c', re: new RegExp(`(?:(?:εμβαδο(?:ν|υ)?|επιφανεια(?:σ)?|area)(?: (?:των )?(?:οπλισμων|πλακων))?${LINK} )?${NUM} ?(?:(?:τετραγωνικα )?εκατοστα(?: τετραγωνικα)?|cm ?(?:2|²|squared))`, 'u') },
   ],
   dna: [{ key: 'a', re: new RegExp(`${NUM} (?:ζευγη|(?:base )?pairs)(?: (?:αζωτουχων )?βασεων)?`, 'u') }],
+  water: [], carbon: [], nitrogen: [],
 };
 
 const which = (t: string): ModelKind | null => {
+  if (has(t, WATER)) return 'water';
+  if (has(t, CARBON)) return 'carbon';
+  if (has(t, NITROGEN)) return 'nitrogen';
   if (has(t, STANDING)) return 'standing';
   if (has(t, DNA) && !has(t, 'rna|αντιγραφη|μεταγραφη|replication|transcription')) return 'dna';
   if (has(t, 'διπλη(?:σ)? ελικα(?:σ)?|double helix')) return 'dna';
@@ -55,7 +62,7 @@ const which = (t: string): ModelKind | null => {
   if (has(t, `(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ|στην|of the|in the))? (?:αγορα(?:σ)?|market)|market equilibrium`)) return 'market';
   return has(t, EYE) || has(t, SHORT) || has(t, LONG) ? 'eye' : null;
 };
-const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}` };
+const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, water: WATER, carbon: CARBON, nitrogen: NITROGEN };
 
 /** The numbers and states said about a picture, on top of what it has; null when a word of it is not understood. */
 function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {

@@ -52,7 +52,7 @@ test('each step is checked against its tool', () => {
   assert.equal(sanitizeVoiceStep({ kind: 'edit_element', color: 'red' }).kind, 'none', 'needs a target');
   assert.deepEqual(sanitizeVoiceStep({ tool: 'set_codraw', args: { enabled: 'true' } }), { kind: 'set_codraw', enabled: true });
   assert.deepEqual(sanitizeVoiceStep({ kind: 'reveal_answers' }), { kind: 'reveal_answers', show: true });
-  assert.equal(sanitizeVoiceStep({ kind: 'write_on_board', text: 'x'.repeat(900) }).text?.length, 400);
+  assert.equal(sanitizeVoiceStep({ kind: 'write_on_board', text: 'x'.repeat(900) }).text?.length, 700);
 });
 
 test('a plan keeps every step it was given, marks parts it cannot do, and says when it was cut short', () => {

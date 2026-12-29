@@ -16,6 +16,7 @@ const NAMES: Array<[FigureKind, string]> = [
   ['pyramid', '(?:κανονικησ? )?(?:τετραγωνικησ? )?πυραμιδασ?(?: με τετραγωνη βαση)?|(?:regular )?(?:square )?pyramid(?: with a square base)?'],
   ['parallelogram', '(?:πλαγι(?:ο|ου) )?παραλληλογραμμ(?:ο|ου)|parallelogram'], ['rhombus', 'ρομβ(?:οσ?|ου)|rhombus'],
   ['trapezium', '(?:ισοσκελ(?:εσ|ουσ) )?τραπεζι(?:ο|ου)|(?:isosceles )?trape(?:zium|zoid)'],
+  ['disc', 'κυκλικ(?:οσ?|ου) δισκ(?:οσ?|ου)|circular dis[ck]'],
   ['sector', '(?:κυκλικ(?:οσ?|ου) )?τομε(?:ασ?|α)|(?:circular )?sector|sector of a circle'],
 ];
 /** An everyday word when it stands alone: it is a plain shape then, or a rectangle nobody measured. */
@@ -35,7 +36,7 @@ const CALLED: Record<FigureKind, string[]> = {
   parallelogram: ['βαση|base', 'πλαγια(?: πλευρα)?|slanted side', SAID.angle], rhombus: [SAID.side, SAID.angle],
   trapezium: ['(?:τη )?(?:μεγαλη βαση|(?:long(?:er)?|larger?|big) base)', '(?:τη )?(?:μικρη βαση|(?:short(?:er)?|small(?:er)?) base)', SAID.height],
   polygon: ['πλευρεσ|sides', SAID.radius], circles: ['', '', '(?:διακεντρο(?:σ|υ)?|αποσταση(?: (?:των )?κεντρων)?|distance(?: between (?:the )?cent(?:er|re)s)?|δ|d)'],
-  sector: [SAID.radius, SAID.angle], chord: [SAID.radius, '(?:μηκοσ )?χορδη(?:σ)?|chord(?: length)?|length|μηκοσ'], inscribed: ['(?:εγγεγραμμενη )?γωνια|(?:inscribed )?angle'], parallels: [SAID.angle],
+  disc: [SAID.radius], sector: [SAID.radius, SAID.angle], chord: [SAID.radius, '(?:μηκοσ )?χορδη(?:σ)?|chord(?: length)?|length|μηκοσ'], inscribed: ['(?:εγγεγραμμενη )?γωνια|(?:inscribed )?angle'], parallels: [SAID.angle],
   lines: [SAID.angle], strip: ['(?:την? |η )?(?:αποσταση|distance|δ|d)(?: (?:μεταξυ τουσ|between them))?'], angle: [SAID.angle],
   'line-circle': [SAID.radius, '(?:την? |η )?(?:αποσταση|distance|δ|d)(?: (?:απο το κεντρο|from the cent(?:er|re)))?'], tangents: [SAID.radius, '(?:την? |η )?(?:αποσταση|distance|ορ|op)(?: (?:απο το κεντρο|from the cent(?:er|re)))?'],
   thales: ['αβ|ab', 'βγ|bc', 'δε|de'], similar: ['α|a', 'β|b', 'γ|c', '(?:τον? |ο )?(?:λογο(?:σ)?(?: ομοιοτητασ?)?|ratio|scale factor|λ|k)'],
@@ -67,7 +68,7 @@ function measured(kind: FigureKind, said: string): { spec: FigureSpec; rest: str
     const m = take(`(?:${called})${IS} ?=? ?${NUM}${UNIT}`) ?? (kind === 'polygon' && keys[i] === 'n' ? take(`${NUM} (?:${called})`) : MEASURES[kind].of[i].unit ? take(`(?:${called} )?${NUM} ?(?:μοιρ(?:εσ|ων|α)|°|degrees?)`) : null);
     if (m) { any = true; o[keys[i]] = Number(m[1]); }
   });
-  const across = ['cylinder', 'cone', 'sphere', 'sector', 'chord'].includes(kind) && o.a === undefined ? take(`(?:διαμετρο(?:σ|υ)?|diameter)(?: (?:βασησ))?${IS} ${NUM}${UNIT}`) : null;
+  const across = ['cylinder', 'cone', 'sphere', 'disc', 'sector', 'chord'].includes(kind) && o.a === undefined ? take(`(?:διαμετρο(?:σ|υ)?|diameter)(?: (?:βασησ))?${IS} ${NUM}${UNIT}`) : null;
   if (across) { any = true; o.a = Number(across[1]) / 2; if (kind === 'chord') o.b = Number(across[1]); }
   if (kind === 'polygon' && o.a === undefined) { const m = take(`(?:${SAID.side})${IS} ${NUM}${UNIT}`); if (m) { any = true; o.side = Number(m[1]); } }
   if (slant) {

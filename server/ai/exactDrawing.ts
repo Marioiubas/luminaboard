@@ -207,11 +207,16 @@ export const asksExactDrawing = (raw: string) => {
   if (spec?.type === 'model' && (spec.kind === 'standing' || spec.kind === 'market' || spec.kind === 'dna') && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return null;
   return spec && (!/γραψ|write/.test(verb) || (spec.type === 'molecule' && MOLECULE_SAID.test(t))) ? spec : null;
 };
+const MEASURED = 'όγκο|ογκο|εμβαδόν?|εμβαδον?|επιφάνεια|επιφανεια|μήκος|μηκος|περίμετρο|περιμετρο|περιφέρεια|περιφερεια|length|volume|area|surface(?: area)?|perimeter|circumference';
 /** «Σχεδίασε έναν κύλινδρο και γράψε τον όγκο του»: the volume stands beside the drawing already, so the first half is the whole of it. */
 export function drawnWithItsMeasure(raw: string): string | null {
-  const m = /^(.+?),?\s+(?:και|and)\s+(?:γράψε|γραψε|βρες|υπολόγισε|υπολογισε|δείξε|δειξε|write|find|calculate|work out|show)\s+(?:(?:μου|δίπλα|διπλα|me|beside it|next to it)\s+)?(?:(?:τον|το|την|τη|its|their|the)\s+)?(όγκο|ογκο|εμβαδόν?|εμβαδον?|επιφάνεια|επιφανεια|μήκος|μηκος|length|volume|area|surface(?: area)?)(?:\s+(?:του|της|τους|of it|of them))?(?:\s+(?:δίπλα|διπλα|beside it|next to it))?\s*[.!]?$/iu.exec(raw.trim());
-  const spec = m && asksExactDrawing(m[1]);
-  return spec?.type === 'figure' && figureNumbers(spec)[/γκο|vol/i.test(m![2]) ? 'volume' : /κος|len/i.test(m![2]) ? 'tangent' : 'area'] !== undefined ? m![1] : null;
+  const m = new RegExp(String.raw`^(.+?),?\s+(?:και|and)\s+(?:γράψε|γραψε|βρες|υπολόγισε|υπολογισε|δείξε|δειξε|write|find|calculate|work out|show)\s+(?:(?:μου|δίπλα|διπλα|me|beside it|next to it)\s+)?(?:(?:τον|το|την|τη|its|their|the)\s+)?(${MEASURED})(?:\s+(?:του|της|τους))?(?:\s+(?:και|and)\s+(?:(?:τον|το|την|τη|its|their|the)\s+)?(${MEASURED}))?(?:\s+(?:του κύκλου|του|της|τους|of it|of them))?(?:\s+(?:δίπλα|διπλα|beside it|next to it))?\s*[.!]?$`, 'iu').exec(raw.trim());
+  // A circle with a measure is the disc: «κύκλο ακτίνας 4», "a circle of radius 4".
+  const first = m?.[1].replace(/(?<=^\S+\s+(?:(?:μου|μας)\s+)?(?:[έε]ναν?\s+)?)κ[υύ]κλο(?=\s*$|\s+(?:με\s+)?ακτ[ιί]να)/iu, 'κυκλικό δίσκο').replace(/(?<=^\S+\s+(?:me\s+)?(?:a\s+)?)circle(?=\s*$|\s+(?:with|of)\s+(?:a\s+)?radius)/i, 'circular disc');
+  const spec = first && asksExactDrawing(first);
+  if (!spec || spec.type !== 'figure') return null;
+  const n = figureNumbers(spec), told = (what: string) => (/γκο|vol/i.test(what) ? ['volume'] : /^(?:περ|circum)/i.test(what) ? ['perimeter', 'around'] : /κος|len/i.test(what) ? ['tangent', 'arc', 'around'] : ['area']).some((k) => n[k] !== undefined);
+  return [m![2], m![3]].every((what) => !what || told(what)) ? first! : null;
 }
 const MOLECULE_SAID = /συντακτικ|structural|ηλεκτρονιακ|lewis|αναλυτικ/;
 

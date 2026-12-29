@@ -5686,4 +5686,10 @@ export const el: Record<string, string> = {
   'The bases, their bonds and the two ends, with a slider for the number of base pairs': 'Οι βάσεις, οι δεσμοί τους και τα δύο άκρα, με ρυθμιστή για το πλήθος των ζευγών',
   'Lumina, write the algebraic identities': 'Λούμινα, γράψε τις αξιοσημείωτες ταυτότητες',
   'Also the trigonometric ones, the rules of differentiation, the basic integrals, the laws of logarithms or powers, the arithmetic sequence': 'Και τις τριγωνομετρικές, τους κανόνες παραγώγισης, τα βασικά ολοκληρώματα, τις ιδιότητες των λογαρίθμων ή των δυνάμεων, τους τύπους της αριθμητικής προόδου',
+  'Lumina, which value is the most common?': 'Λούμινα, ποια τιμή είναι η πιο συχνή;',
+  'About a histogram, a box plot, a frequency table or a chart on the slide. Also “the mean”, “how many are above 15?”, “explain the histogram”': 'Για ιστόγραμμα, θηκόγραμμα, πίνακα συχνοτήτων ή διάγραμμα της διαφάνειας. Και «η μέση τιμή», «πόσοι είναι πάνω από 15;», «εξήγησε το ιστόγραμμα»',
+  'Lumina, draw the water cycle': 'Λούμινα, σχεδίασε τον κύκλο του νερού',
+  'Also the carbon cycle and the nitrogen cycle, with every stage named': 'Και τον κύκλο του άνθρακα και του αζώτου, με το όνομα κάθε σταδίου',
+  'Lumina, draw a circle with radius 4 and find its area': 'Λούμινα, σχεδίασε έναν κύκλο με ακτίνα 4 και βρες το εμβαδόν του',
+  'With its circumference and area, and a slider for the radius': 'Με το μήκος και το εμβαδόν του, και ρυθμιστή για την ακτίνα',
 };

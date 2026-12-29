@@ -189,12 +189,12 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   if (!Number.isFinite(a)) return { kind: 'none', reply: 'That doesn’t give a number (a division by zero?).' };
   const el = greek(room);
   const value = formatNumber(a, el);
-  const shown = expr.replace(/\*/g, ' · ').replace(/\s+/g, ' ').trim();
+  const shown = expr.replace(/(?<![A-Za-z])pi(?![A-Za-z])/gi, '\u03c0').replace(/\*/g, ' · ').replace(/\s+/g, ' ').trim();
   const shownText = el ? shown.replace(/(\d)\.(\d)/g, '$1,$2') : shown;
   const label = (step.label || '').trim().slice(0, 40);
   const unit = (step.unit || '').replace(/[^\p{L}\d/^·*²³⁻¹°%€-]/gu, '').slice(0, 14);
   if (step.onBoard) {
-    const left = plainToLatex(expr.replace(/\*/g, '·'));
+    const left = plainToLatex(expr.replace(/\*/g, '·').replace(/(?<![A-Za-z])pi(?![A-Za-z])/gi, '\u03c0'));
     // «S» goes in front of its sum, not over it in small print.
     const symbol = /^Δ?\p{L}(?:_\{?[\p{L}\d]{1,4}\}?)?$/u.test(label);
     return {

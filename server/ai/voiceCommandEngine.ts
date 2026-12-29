@@ -6,6 +6,7 @@ import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { exactFrom, exactRule } from './exactRule';
 import { tintRule } from './tintRule';
 import { chartSaid } from './chartSaid';
+import { askedNumbers, explainStats, wantsWords } from './askedNumbers';
 import { quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
@@ -790,7 +791,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
         case 'solve_steps':
           return solveSteps(step, subject);
         case 'calculate':
-          return calculate(step, req.room);
+          return calculate(unitSaid(step, req), req.room);
         case 'similar_exercise':
           return similarExercise(step, subject);
         case 'give_hint':
@@ -816,11 +817,25 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
       }
     })
   );
-  const out = withResult(done.flat(), steps);
+  const out = countedWords(withResult(done.flat(), steps), req);
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
   return out;
+}
+
+/** «Κάνε ιστόγραμμα … και σχολίασέ το»: the remarks come from the numbers of the drawing, not from the AI's guess at them. */
+function countedWords(steps: VoiceAction[], req: Pick<VoiceCommandRequest, 'text' | 'room'>): VoiceAction[] {
+  const drawn = steps.map((s) => s.diagram?.spec).find((s) => s?.type === 'stats');
+  if (drawn?.type !== 'stats' || !wantsWords(req.text)) return steps;
+  const at = steps.findIndex((s) => (s.kind === 'write_on_board' && (s.text ?? '').length > 40) || s.kind === 'write_notes' || (s.kind === 'answer' && s.reply)), words = explainStats(drawn, (currentAIContext()?.language ?? req.room.language) !== 'en');
+  return at < 0 ? [...steps, { kind: 'write_on_board', text: words }] : steps.map((s, i): VoiceAction => (i !== at ? s : s.kind === 'answer' ? { ...s, reply: words } : { kind: 'write_on_board', text: words, color: s.color }));
+}
+/** «Κύκλος ακτίνας 4, βρες το εμβαδόν»: nobody said metres, so the result has none. */
+function unitSaid(step: VoiceAction, req: Pick<VoiceCommandRequest, 'text' | 'room'>): VoiceAction {
+  if (!/^(?:[cmk]?m|μ|εκ)[²³]?(?:\^[23])?$/.test((step.unit ?? '').trim())) return step;
+  const page = req.room.pages.find((p) => p.id === req.room.currentPageId), there = `${req.text} ${(page?.elements ?? []).map((e) => ('text' in e ? e.text : 'latex' in e ? e.latex : e.kind === 'diagram' ? JSON.stringify(e.spec) : '')).join(' ')}`;
+  return /μ[έε]τρ|εκατοστ|π[όο]ντ|χιλιοστ|χιλι[όο]μ|\d\s*(?:[cmk]?m|μ|εκ)(?!\p{L})|(?<!\p{L})[cmk]m(?!\p{L})|met(?:er|re)|\b(?:feet|miles?|km)\b/iu.test(there) ? step : { ...step, unit: undefined };
 }
 
 /** The AI's "who was this for" answer, checked. Unknown means "not for Lumina". */
@@ -869,6 +884,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (measured) return { action: { kind: 'draw_diagram', text: measured } };
   const charted = pointed.lab ? null : chartSaid(text, room);
   if (charted) return { action: charted };
+  // «Ποια τιμή είναι η πιο συχνή;», about the numbers of a drawing on the slide.
+  const asked = needsPlanner(text) || pointed.lab ? null : askedNumbers(text, room, pointed.touchedId);
+  if (asked) return { action: asked };
   const answered = answeredQuestion(text, room);
   if (answered) return { action: answered };
   if (pointed.lab && !needsPlanner(text)) {
