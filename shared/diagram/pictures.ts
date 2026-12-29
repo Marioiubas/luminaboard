@@ -1,9 +1,13 @@
 import type { DiagramPrim } from './types';
+import { SKY, describeSky, drawSky, type SkyKind } from './sky';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, line, say } from './exactKit';
 
 /** Pictures of the biology and earth science of school, with every part named: the systems of the body, the cell, the nerve cell, a volcano. */
-export const PICTURES = ['digestive', 'circulation', 'respiratory', 'neuron', 'animalcell', 'plantcell', 'volcano'] as const;
+export const PICTURES = ['digestive', 'circulation', 'respiratory', 'neuron', 'animalcell', 'plantcell', 'volcano', ...SKY] as const;
 export type PictureKind = (typeof PICTURES)[number];
+
+type OwnKind = Exclude<PictureKind, SkyKind>;
+const isSky = (kind: PictureKind): kind is SkyKind => (SKY as readonly string[]).includes(kind);
 
 type Point = [number, number];
 type Poly = Extract<DiagramPrim, { t: 'poly' }>;
@@ -174,11 +178,12 @@ function volcano(el: boolean): DiagramPrim[] {
   return d;
 }
 
+const drawOwn: Record<OwnKind, (el: boolean) => DiagramPrim[]> = { digestive, circulation, respiratory, neuron, animalcell, plantcell, volcano };
 // Organs lie one over another: their colours are solid, or the one behind shows through.
-export const drawPicture = (kind: PictureKind, el: boolean): DiagramPrim[] => ({ digestive, circulation, respiratory, neuron, animalcell, plantcell, volcano })[kind](el).map((p) => ('fill' in p && p.fill ? { ...p, o: 1 } : p));
+export const drawPicture = (kind: PictureKind, el: boolean): DiagramPrim[] => isSky(kind) ? drawSky(kind, el) : drawOwn[kind](el).map((p) => ('fill' in p && p.fill ? { ...p, o: 1 } : p));
 
 /** In words, for the AI that answers questions about the slide. */
-export const describePicture = (kind: PictureKind): string => ({
+export const describePicture = (kind: PictureKind): string => isSky(kind) ? describeSky(kind) : ({
   digestive: 'mouth, oesophagus, stomach, liver, gall bladder, pancreas, small intestine, large intestine, appendix, anus, each with what it does',
   circulation: 'heart with right atrium, right ventricle (blue), left atrium, left ventricle (red); pulmonary artery to the lungs, pulmonary veins back, aorta to the body, venae cavae back',
   respiratory: 'nasal cavity, larynx, trachea, bronchi, bronchioles, right lung with three lobes, left with two, diaphragm, enlarged alveoli with O₂ to blood and CO₂ to air',

@@ -321,6 +321,12 @@ async function until(pred, ms = 8000) {
   const sixty = await drawn('model');
   check('its angle changed, still on the slide', Boolean(sixty?.spec.a === 60 && sixty.y + sixty.height <= 900), JSON.stringify([sixty?.spec, sixty?.y, sixty?.height]));
   await teacher.screenshot({ path: path.join(OUT, 'inclined-plane.png') });
+  // The sky: the planets named, then their names hidden to ask the class.
+  await ask('m8d', 'new_slide', {});
+  await ask('m8e', 'draw_diagram', { text: 'το ηλιακό σύστημα' });
+  const sky = await drawn('model');
+  check('the solar system, every planet named', Boolean(sky?.spec.kind === 'solar' && ['Ερμής', 'Αφροδίτη', 'Γη', 'Άρης', 'Δίας', 'Κρόνος', 'Ουρανός', 'Ποσειδώνας'].every((n) => sky.layout.prims.some((p) => p.text === n))), JSON.stringify(sky?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'solar-system.png') });
   await ask('m9', 'new_slide', {});
   await ask('m10', 'write_formula', { text: 'αξιοσημείωτες ταυτότητες' });
   check('the identities, from the app’s own list', Boolean(page0(await state(code)).elements.find((e) => e.kind === 'math' && e.latex.includes('aligned') && e.label === 'Αξιοσημείωτες ταυτότητες')));

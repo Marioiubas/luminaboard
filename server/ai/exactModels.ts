@@ -26,6 +26,11 @@ const NAMED = 'του|ανθρωπου|ανθρωπινο(?:υ)?|human|ανατ�
 const SLOPE = 'κεκλιμεν(?:ο|ου)(?: επιπεδ(?:ο|ου))?|πλαγι(?:ο|ου) επιπεδ(?:ο|ου)|inclined? planes?|inclines?|sloping planes?|ramps?|(?:on|down) an? slope';
 const RUBS = 'τριβ(?:η|ησ|εσ)(?: ολισθησησ)?|(?:kinetic |sliding )?friction', SMOOTH = `λει(?:ο|ου|α)|smooth|frictionless|(?:χωρισ|διχωσ|καμια|without|no) (?:${RUBS})|αμελητεα (?:${RUBS})|negligible friction`, OFF = 'βγαλε|αφαιρεσε|σβησε|remove|take (?:out|away|off)|drop', ROUGH = `${RUBS}|τραχ(?:υ|ια|εοσ)|rough`;
 
+const SUN = '(?:ηλι(?:οσ|ο|ου)|sun)', MOON = '(?:σεληνη(?:σ)?|φεγγαρι(?:ου)?|moon)', EARTH = '(?:γη(?:σ)?|earth)', PLANETS = '(?:πλανητ(?:εσ|ων|ουσ)|planets)';
+const SOLAR = `ηλιακ(?:ο|ου) ${SYSTEM}|πλανητικ(?:ο|ου) ${SYSTEM}|solar system|${PLANETS}`, SEASONS = '(?:οι |τισ |των )?(?:4 |τεσσερισ )?εποχ(?:εσ|ων)(?: (?:του )?(?:χρονου|ετουσ))?|(?:the )?(?:4 |four )?seasons(?: of the year)?';
+const PHASES = `φασ(?:εισ|εων)(?: (?:τησ |του |of the |of )?${MOON})?|phases(?: (?:of the |of )?${MOON})?|${MOON} phases`, ECLIPSE = '(?:εκλειψ(?:η|ησ|εισ)|eclipses?)', OF_SUN = `${SUN}|ηλιακ(?:η|ησ)|solar`, OF_MOON = `${MOON}|σεληνιακ(?:η|ησ)|lunar`;
+const INSIDE = 'στρωμα(?:τα|των)?|στοιβαδεσ|εσωτερικο(?:υ)?|δομη(?:σ)?|τομη|φλοιο(?:σ|υ)?|μανδυα(?:σ)?|πυρηνα(?:σ)?|layers?|inside|interior|structure|crust|mantle|core|cross section', LAYERS = `(?:${INSIDE}) (?:τησ |of (?:the )?)?${EARTH}|${EARTH}(?:'?s)? (?:${INSIDE})`;
+
 /** Words that belong to each picture and change nothing in it. */
 const AROUND: Record<ModelKind, RegExp> = {
   eye: w('ανατομια|δομη|τομη|μερη|μερων|τμηματα|εσωτερικο|του|ανθρωπου|πωσ|βλεπει|βλεπουμε|εστιαζει|φωσ|ακτινεσ|εικονα|anatomy|structure|parts?|section|cross|inside|how|sees?|focus(?:es)?|labelled|labeled|person|εχει|ονομασε|ονομασια|name|αντικειμενο|object|μακρινο|distant|far|κοντινο|κοντα|near|ονοματα|names'),
@@ -37,6 +42,9 @@ const AROUND: Record<ModelKind, RegExp> = {
   slope: w('σωμα(?:τοσ)?|κιβωτιο(?:υ)?|κουτι(?:ου)?|κυβο(?:σ|υ)?|block|box|body|crate|object|mass|μαζα(?:σ)?|δυναμ(?:εισ|εων|η)|forces?|διανυσματα|vectors?|βελη|arrows?|βαρ(?:οσ|ουσ)|βαρυτητα(?:σ)?|weight|gravity|καθετη(?:σ)?|αντιδραση(?:σ)?|δαπεδου|επιπεδο(?:υ)?|normal|reaction|ασκουνται|δεχεται|ενεργουν|acting|act|πανω|ολ(?:εσ|α|ων)|all|every|συνιστωσ(?:εσ|ων|α)|components?|αναλυ(?:σε|ση|σησ|μενο|μενη|μενεσ|εται|ε)|resolved|resolution|parallel|perpendicular|παραλληλη|ελευθερου|free|διαγραμμα|αξον(?:εσ|ων)|axes|γωνια(?:σ)?|κλιση(?:σ)?|angle|degrees?|γλιστρα(?:ει)?|ολισθαινει|κατεβαινει|slid(?:es|ing)|down|προσθεσε|add|ονοματα|ετικετεσ|label(?:led|s)?|names|τιμεσ|values|numbers|αριθμουσ|b|w|n|t|f|m|g|x|y|bx|by|wx|wy|φ|θ|μ|υ|β'),
   digestive: w(`${NAMED}|πεψη(?:σ)?|digestion`), circulation: w(`${NAMED}|καρδια(?:σ)?|heart|αιμα(?:τοσ)?|blood|κοιλοτητεσ|κολπ(?:ουσ|οι)|κοιλι(?:εσ|ων)|chambers?|atria|ventricles?|4|τεσσερισ|four|μεγαλη|μικρη|στο|στην|in|double|αγγεια|vessels`), respiratory: w(`${NAMED}|αναπνοη(?:σ)?|breathing|κυψελιδεσ|alveoli|βρογχ(?:ουσ|οι)|bronchi|διαφραγμα|diaphragm`),
   neuron: w(`${NAMED}|δενδριτεσ|dendrites|νευραξονα(?:σ)?|axon|μυελινη|myelin|νευρικη(?:σ)?|ωση(?:σ)?|impulse`), animalcell: w(NAMED), plantcell: w(NAMED), volcano: w(`${NAMED}|εκρηξη(?:σ)?|eruption|μαγμα|magma|λαβα|lava|κρατηρα(?:σ)?|crater|ενεργο(?:υ)?|active|εσωτερικο|inside|που|εκρηγνυται|erupts?|erupting`),
+  solar: w(`${NAMED}|ηλιοσ|ηλιο|sun|γυρω|around|απο|τροχι(?:εσ|ων)|orbits?|σειρα|order|αποστασεισ|distances?|8|οκτω|οχτω|eight|μασ|our|πλανητεσ|πλανητων|planets`), seasons: w(`${NAMED}|γη(?:σ)?|earth|ηλιο(?:σ|υ)?|sun|γυρω|around|απο|αλλαζουν|change|γινονται|happen|δημιουργουνται|γιατι|why|εχουμε|we|have|do|αξονα(?:σ)?|axis|κλιση|tilt|τροχια|orbit|περιφορα|ηλιοστασια|ισημεριεσ|solstices|equinoxes`),
+  moonphases: w(`${NAMED}|γη(?:σ)?|earth|γυρω|around|απο|ολεσ|8|οκτω|eight`), suneclipse: w(`${NAMED}|γινεται|happens|ολικη(?:σ)?|total|${SUN}|${MOON}|${EARTH}|σκια|παρασκια|umbra|penumbra|occurs`), mooneclipse: w(`${NAMED}|γινεται|happens|ολικη(?:σ)?|total|${SUN}|${MOON}|${EARTH}|σκια|παρασκια|umbra|penumbra|occurs`),
+  earthlayers: w(`${NAMED}|${INSIDE}|στο|in|with|με|πλανητη|planet`),
   water: w('φυση|nature|διαγραμμα|βροχη|rain|σταδια|stages|steps|βηματα|ονοματα|names|label(?:led|s)?'), carbon: w('φυση|nature|διαγραμμα|διοξειδιο(?:υ)?|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'), nitrogen: w('φυση|nature|διαγραμμα|εδαφοσ|soil|βακτηρια|bacteria|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'),
 };
 
@@ -62,7 +70,7 @@ const SAID: Record<ModelKind, Array<{ key: 'a' | 'b' | 'c'; re: RegExp; to?: (n:
     { key: 'b', re: new RegExp(`(?:(?:μαζα(?:σ)?|mass|m)(?:${LINK} | ?= ?))?${NUM} ?(?:κιλ(?:α|ων|ο|ου)|χιλιογραμμ(?:α|ων|ο)|kg|kilos?|kilograms?)`, 'u') },
     { key: 'b', re: new RegExp(`(?:βαρ(?:οσ|ουσ)|weight)(?:${LINK} | ?= ?)${NUM} ?(?:n|νιουτον|newtons?)`, 'u'), to: (n) => n / 10 },
   ],
-  water: [], carbon: [], nitrogen: [], digestive: [], circulation: [], respiratory: [], neuron: [], animalcell: [], plantcell: [], volcano: [],
+  water: [], carbon: [], nitrogen: [], digestive: [], circulation: [], respiratory: [], neuron: [], animalcell: [], plantcell: [], volcano: [], solar: [], seasons: [], moonphases: [], suneclipse: [], mooneclipse: [], earthlayers: [],
 };
 
 const which = (t: string): ModelKind | null => {
@@ -79,6 +87,12 @@ const which = (t: string): ModelKind | null => {
   // «Το κύτταρο» with nothing else said is the animal one of the book; «κύτταρο μπαταρίας» has a word left over.
   if (has(t, CELL)) return 'animalcell';
   if (has(t, VOLCANO)) return 'volcano';
+  // «Έκλειψη Ηλίου» or of the Moon: which one has to be said.
+  if (has(t, ECLIPSE)) { const e = new RegExp(`(?:${OF_SUN}) ${ECLIPSE}|${ECLIPSE} (?:του |of the )?(?:${SUN})`, 'u'), m = new RegExp(`(?:${OF_MOON}) ${ECLIPSE}|${ECLIPSE} (?:τησ |του |of the )?(?:${MOON})`, 'u'); return e.test(t) === m.test(t) ? null : e.test(t) ? 'suneclipse' : 'mooneclipse'; }
+  if (has(t, PHASES) && has(t, MOON)) return 'moonphases';
+  if (has(t, LAYERS)) return 'earthlayers';
+  if (has(t, SEASONS) && !has(t, 'μουσικη|vivaldi|βιβαλντι')) return 'seasons';
+  if (has(t, SOLAR)) return 'solar';
   if (has(t, STANDING)) return 'standing';
   if (has(t, DNA) && !has(t, 'rna|αντιγραφη|μεταγραφη|replication|transcription')) return 'dna';
   if (has(t, 'διπλη(?:σ)? ελικα(?:σ)?|double helix')) return 'dna';
@@ -90,7 +104,7 @@ const which = (t: string): ModelKind | null => {
   if (has(t, `(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ|στην|of the|in the))? (?:αγορα(?:σ)?|market)|market equilibrium`)) return 'market';
   return has(t, EYE) || has(t, SHORT) || has(t, LONG) ? 'eye' : null;
 };
-const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, slope: SLOPE, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: `${ANIMAL}|${CELL}`, plantcell: PLANT, volcano: VOLCANO };
+const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, slope: SLOPE, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: `${ANIMAL}|${CELL}`, plantcell: PLANT, volcano: VOLCANO, solar: SOLAR, seasons: SEASONS, moonphases: PHASES, suneclipse: `${ECLIPSE}|${OF_SUN}`, mooneclipse: `${ECLIPSE}|${OF_MOON}`, earthlayers: LAYERS };
 
 /** The numbers and states said about a picture, on top of what it has; null when a word of it is not understood. */
 function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {
@@ -110,6 +124,8 @@ function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {
     if (has(t, 'κοντινο|near') && next.a === s.a) next.a = 25;
     if (has(t, 'μακρινο|distant|far') && next.a === s.a) next.a = KNOBS.eye.of[0].most;
   }
+  // «Οι 4 εποχές», «οι 8 φάσεις», "the 8 planets": what the picture has anyway.
+  if (s.kind === 'seasons') t = t.replace(w('4'), ' '); else if (s.kind === 'solar' || s.kind === 'moonphases') t = t.replace(w('8'), ' ');
   if (s.kind === 'slope') {
     const off = has(t, OFF) && has(t, RUBS);
     if (off || has(t, SMOOTH)) next.c = 0;

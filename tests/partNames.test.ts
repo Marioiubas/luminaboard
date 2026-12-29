@@ -19,7 +19,7 @@ const draw = (say: string, lang: 'el' | 'en' = 'el', hide = false): DiagramEleme
   return el;
 };
 const room = (...elements: unknown[]) => ({ language: 'el', code: 'T', title: '', polls: [], questions: [], currentPageId: 'p', students: [], artifacts: [], snapshots: [], pages: [{ id: 'p', title: 't', background: 'plain', elements, createdAt: 1 }] }) as unknown as RoomState;
-const DRAWINGS = ['σχεδίασε το πεπτικό σύστημα', 'σχεδίασε το αναπνευστικό σύστημα', 'σχεδίασε την ανθρώπινη καρδιά', 'σχεδίασε έναν νευρώνα', 'σχεδίασε το φυτικό κύτταρο', 'σχεδίασε το ζωικό κύτταρο', 'σχεδίασε ένα ηφαίστειο', 'σχεδίασε τον κύκλο του νερού', 'σχεδίασε τον κύκλο του άνθρακα', 'σχεδίασε το ανθρώπινο μάτι'];
+const DRAWINGS = ['σχεδίασε το πεπτικό σύστημα', 'σχεδίασε το αναπνευστικό σύστημα', 'σχεδίασε την ανθρώπινη καρδιά', 'σχεδίασε έναν νευρώνα', 'σχεδίασε το φυτικό κύτταρο', 'σχεδίασε το ζωικό κύτταρο', 'σχεδίασε ένα ηφαίστειο', 'σχεδίασε τον κύκλο του νερού', 'σχεδίασε τον κύκλο του άνθρακα', 'σχεδίασε το ανθρώπινο μάτι', 'σχεδίασε το ηλιακό σύστημα', 'σχεδίασε τις φάσεις της σελήνης'];
 
 test('a drawing knows the parts it names, once each', () => {
   for (const say of DRAWINGS) {

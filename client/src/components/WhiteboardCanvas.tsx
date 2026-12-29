@@ -56,6 +56,8 @@ import {
   Flame,
   Maximize2,
   Paintbrush,
+  List as ListIcon,
+  ListOrdered,
   Pin,
   Trash2,
   ZoomIn,
@@ -70,7 +72,8 @@ import {
 } from 'lucide-react';
 import { t, tn } from '../i18n';
 import type { ArrangeHow } from '@shared/voiceTools';
-import { COVER_FILL, coverFor, isCover, withLabel } from '../utils/boardTools';
+import { COVER_FILL, coverFor, fittedText, isCover, withLabel } from '../utils/boardTools';
+import { arrangeLines, pointsIn } from '@shared/textLines';
 import { arrangeItems, insideFrame } from '../utils/arrange';
 import { onEdge, type Instrument } from '../utils/instruments';
 import { InstrumentLayer } from './InstrumentLayer';
@@ -1776,6 +1779,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                         <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
                       </button>
                     )}
+                    {selectedElement.kind === 'text' && onElementAdd && pointsIn(selectedElement.text) > 1 && ([['number', ListOrdered, t('Number the lines')], ['bullets', ListIcon, t('Bullets')]] as const).map(([how, Icon, label]) => {
+                      // Pressed again, the numbers go.
+                      const next = arrangeLines(selectedElement.text, how) ?? arrangeLines(selectedElement.text, 'plain');
+                      return next && (
+                        <button key={how} type="button" data-testid={`lines-${how}`} onClick={() => onElementAdd(fittedText({ ...selectedElement, text: next }))} className={actionBtn} title={label} aria-label={label}>
+                          <Icon className="h-4 w-4" />
+                        </button>
+                      );
+                    })}
                     {selectedElement.kind === 'math' && onPlotMath && /^\s*(y|f\s*\(\s*x\s*\))\s*=/.test(selectedElement.latex) && (
                       <button type="button" data-testid="plot-math" onClick={() => onPlotMath(selectedElement)} className={actionBtn} title={t('Plot this formula')} aria-label={t('Plot this formula')}>
                         <LineChart className="h-3.5 w-3.5" />

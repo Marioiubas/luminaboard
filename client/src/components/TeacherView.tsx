@@ -218,7 +218,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -231,6 +231,7 @@ import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
 import { textWithWord, wordPlaces } from '@shared/boardWords';
+import { arrangeLines, rowSaid, textToArrange, type LineAct } from '@shared/textLines';
 import { seenLength } from '@shared/diagram/bounds';
 import { MOST_TEAMS, newTeams, oneMoreTeam, teamSaid } from '@shared/scoreboard';
 import { ScoreboardWidget } from './ScoreboardWidget';
@@ -3612,6 +3613,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         const undo = putNew(copies, true, '');
         return done(t('Copied it'), undo, undefined, copies[0].id);
+      }
+      case 'text_lines': {
+        const act = a.how as LineAct, named = a.elementId ? findElement(a.elementId) : undefined;
+        if (a.elementId && !named) return info(t('That item is no longer on the slide'));
+        const el = named?.kind === 'text' ? named : textToArrange(onSlide(), act, [...(canvasHandleRef.current?.getSelectedIds?.() ?? []), lastTouchedRef.current?.id]);
+        if (!el) return info(t('There is no text with lines on this slide'));
+        if (act === 'cover' || act === 'mark') {
+          const row = rowSaid(el.text, a.line);
+          if (!row) return info(t('That text has no such line'));
+          const box = linesBox(el, row.from, row.to);
+          if (act === 'cover') return done(t('Covered it'), putNew([coverFor(box, 3)], true, ''), t('Say “Lumina, show it” or press Show on the cover.'));
+          const line = row.from === row.to ? el.text.split('\n')[row.from] : '';
+          const mark = markedOn(markWord({ ...box, h: box.h - el.fontSize * 0.22 }, a.style, a.color), el.id, a.style, line && !line.includes('$') ? line : undefined);
+          send({ type: 'board:element_add', pageId: here, element: mark });
+          return done(t('Marked the line'), () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }), undefined, el.id);
+        }
+        const text = arrangeLines(el.text, act, { line: a.line, text: a.text, lang });
+        if (!text) return info(act === 'remove' ? t('That text has no such line') : t('Nothing to change'));
+        const next = clearOf(fittedText({ ...el, text }), el, onSlide(), getElementBounds);
+        send({ type: 'board:element_add', pageId: here, element: next });
+        const did: Partial<Record<LineAct, string>> = { number: t('Numbered the lines'), bullets: t('Put a bullet on each line'), plain: t('Took the numbers or bullets off'), sort: t('Put them in alphabetical order'), shuffle: t('Mixed up the lines'), reverse: t('Turned the order round'), add: t('Added the line'), remove: t('Removed the line') };
+        return done(did[act] ?? t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
       case 'cover': {
         const el = a.elementId ? findElement(a.elementId) : undefined;
