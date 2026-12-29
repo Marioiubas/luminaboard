@@ -34,8 +34,8 @@ export const describeMirror = (s: MirrorSpec): string => {
 };
 
 export const mirrorParams = (s: MirrorSpec): DiagramParam[] => [
-  ...(s.kind === 'plane' ? [] : [{ name: 'f', label: 'f', value: s.f, min: 1, max: s.f <= 30 ? 30 : 100, step: 1, unit: 'cm' }]),
-  { name: 'p', label: 'p', value: s.p, min: 1, max: s.p <= 60 ? 60 : 200, step: 1, unit: 'cm' },
+  ...(s.kind === 'plane' ? [] : [{ name: 'f', label: 'f', value: s.f, min: 1, max: s.f <= 30 ? 30 : 100, step: 1, unit: 'cm', most: 100 }]),
+  { name: 'p', label: 'p', value: s.p, min: 1, max: s.p <= 60 ? 60 : 200, step: 1, unit: 'cm', most: 200 },
 ];
 
 export function layoutMirror(s: MirrorSpec, lang: Lang): DiagramPrim[] {

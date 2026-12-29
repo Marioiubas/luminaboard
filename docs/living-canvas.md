@@ -52,6 +52,9 @@ Every word of the request must be understood; one that asks for something else s
 - **Voice.** Two new tools, in both the spoken-command path and the realtime (Gemini Live) path:
   - `set_parameter` — “βάλε το a ίσο με 3”, “γωνία 60 μοίρες”, “στη Σελήνη” (g = 1,62).
   - `animate_parameter` — “δείξε τι γίνεται καθώς το a πάει από −2 σε 2”.
+  Plain ones are done at once, without the AI (`server/ai/drawingRules.ts`): «διπλασίασε την ταχύτητα»,
+  «αύξησε τη γωνία κατά 10», «μείωσε την ακτίνα στο μισό», «δείξε τι γίνεται όσο πλησιάζει το αντικείμενο».
+  A number that is said may go past the end of the slider, as far as the drawing can; past that, Lumina says so.
   Greek names resolve: γωνία/θ → angle, ταχύτητα → v0, ύψος → height, βαρύτητα → g.
   Each change is one undo step. If no diagram on the slide has that number, nothing changes and
   Lumina is told so.

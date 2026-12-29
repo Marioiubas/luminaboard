@@ -22,7 +22,7 @@ export const fieldTitle = (s: FieldSpec, lang: Lang) => {
   return s.q1 * s.q2 < 0 ? (el ? 'Πεδίο δύο ετερώνυμων φορτίων' : 'Field of two opposite charges') : el ? 'Πεδίο δύο ομώνυμων φορτίων' : 'Field of two like charges';
 };
 export const describeField = (s: FieldSpec) => `electric field lines of ${s.q2 === undefined ? `a charge q1 = ${s.q1} μC` : `two charges, q1 = ${s.q1} μC on the left and q2 = ${s.q2} μC on the right`}`;
-const slider = (name: string, label: string, value: number): DiagramParam => { const m = Math.max(5, Math.ceil(Math.abs(value))); return { name, label, value, min: -m, max: m, step: 1, unit: 'μC' }; };
+const slider = (name: string, label: string, value: number): DiagramParam => { const m = Math.max(5, Math.ceil(Math.abs(value))); return { name, label, value, min: -m, max: m, step: 1, unit: 'μC', least: -20, most: 20 }; };
 export const fieldParams = (s: FieldSpec): DiagramParam[] => [slider('q1', 'q₁', s.q1), ...(s.q2 === undefined ? [] : [slider('q2', 'q₂', s.q2)])];
 
 /** The charges of the drawing, where they stand; y is down, as on the board. */

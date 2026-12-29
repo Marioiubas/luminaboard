@@ -99,7 +99,7 @@ export function setDiagramParam(spec: DiagramSpec, name: string, value: number):
   if (!Number.isFinite(value)) return null;
   const param = diagramParams(spec).find((p) => p.name === name);
   if (!param) return null;
-  const v = Math.min(param.max, Math.max(param.min, value));
+  const v = Math.min(param.most ?? param.max, Math.max(param.least ?? param.min, value));
   if (spec.type === 'projectile') {
     const next: ProjectileSpec = { ...spec, [name]: v };
     // Any number makes the drawing quantitative; fill in the rest so it stays consistent.

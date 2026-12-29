@@ -239,6 +239,9 @@ async function until(pred, ms = 8000) {
   await ask('h1', 'new_slide', {});
   await ask('h2', 'draw_diagram', { text: 'τη διάθλαση του φωτός από τον αέρα στο νερό' });
   const water = await drawn('refraction');
+  await ask('h2b', 'set_parameter', { param: 'angle', change: 'double' });
+  const steep = await drawn('refraction');
+  check('«double it» without a number, held at the end of what the drawing can show', steep?.spec.angle === 85, JSON.stringify(steep?.spec));
   check('light refracted from air into water, at 32,1 degrees', Boolean(water && JSON.stringify(water.layout.prims).includes('32{,}1')));
   await teacher.screenshot({ path: path.join(OUT, 'refraction.png') });
   await ask('h3', 'new_slide', {});

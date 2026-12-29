@@ -28,6 +28,7 @@ import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } f
 import { findScene } from '../../shared/diagram/scenes';
 import { asksExactDrawing, changesExactDrawing, exactDrawing } from './exactDrawing';
 import { addsToTriangle } from './exactTriangle';
+import { drawingRule } from './drawingRules';
 import { isExact } from '../../shared/diagram/exact';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
@@ -845,6 +846,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
   // «κάνε το χλώριο», with the atom of calcium on the slide: that drawing is changed. Beside an experiment the AI sees both.
   if (drawn && isExact(drawn.spec) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
+  // «διπλασίασε την ταχύτητα», «δείξε τι γίνεται όσο μεγαλώνει η γωνία»: a number of a drawing on the slide.
+  const moved = needsPlanner(text) || pointed.lab ? null : drawingRule(text, graphsOnSlide(room, pointed));
+  if (moved) return { action: moved };
   const tinted = tintRule(text, room, pointed.touchedId);
   if (tinted) return { action: tinted };
   const restyled = restyleIt(text, room, pointed);

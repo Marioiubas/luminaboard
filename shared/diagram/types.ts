@@ -79,6 +79,9 @@ export interface DiagramParam {
   max: number;
   step: number;
   unit?: string;
+  /** How far a number that is said may go, past the ends of the slider. */
+  least?: number;
+  most?: number;
 }
 
 export interface GraphSpec {

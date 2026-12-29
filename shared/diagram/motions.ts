@@ -40,9 +40,9 @@ const r2 = (n: number) => String(Math.round(n * 100) / 100);
 export const describeCircular = (s: CircularSpec) => { const n = circularNumbers(s); return `uniform circular motion, r = ${r2(s.r)} m, v = ${r2(s.v)} m/s, centripetal acceleration ${r2(n.a)} m/s², period ${r2(n.T)} s${s.m ? `, m = ${r2(s.m)} kg, centripetal force ${r2(n.F)} N` : ''}`; };
 export const describePulley = (s: PulleySpec) => { const n = pulleyNumbers(s); return `${s.kind === 'table' ? 'body 1 on a smooth table, body 2 hanging' : 'two hanging bodies'} over a pulley, m1 = ${r2(s.m1)} kg, m2 = ${r2(s.m2)} kg, acceleration ${r2(Math.abs(n.a))} m/s², tension ${r2(n.T)} N, g = ${G}`; };
 
-const slider = (name: string, label: string, value: number, unit: string): DiagramParam => { const max = value <= 10 ? 10 : value <= 50 ? 50 : value <= 100 ? 100 : 1000; return { name, label, value, min: value < 0.5 ? value : 0.5, max, step: max <= 10 ? 0.5 : 1, unit }; };
+const slider = (name: string, label: string, value: number, unit: string, most = 1000): DiagramParam => { const max = value <= 10 ? 10 : value <= 50 ? 50 : value <= 100 ? 100 : 1000; return { name, label, value, min: value < 0.5 ? value : 0.5, max, step: max <= 10 ? 0.5 : 1, unit, least: 0.1, most }; };
 export const circularParams = (s: CircularSpec): DiagramParam[] => [slider('r', 'r', s.r, 'm'), slider('v', 'υ', s.v, 'm/s'), ...(s.m ? [slider('m', 'm', s.m, 'kg')] : [])];
-export const pulleyParams = (s: PulleySpec): DiagramParam[] => [slider('m1', 'm₁', s.m1, 'kg'), slider('m2', 'm₂', s.m2, 'kg')];
+export const pulleyParams = (s: PulleySpec): DiagramParam[] => [slider('m1', 'm₁', s.m1, 'kg', 100), slider('m2', 'm₂', s.m2, 'kg', 100)];
 
 export function layoutCircular(s: CircularSpec, lang: Lang): DiagramPrim[] {
   const el = lang === 'el';

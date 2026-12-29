@@ -80,6 +80,7 @@ import { FirstRunWalkthrough, walkthroughSeen } from './FirstRunWalkthrough';
 import { AILassoPopover } from './AILassoPopover';
 import { CopilotPanel, CopilotPendingRequest } from './CopilotPanel';
 import { GenerateButton } from './fx/GenerateButton';
+import { changedNumber } from '@shared/lab/voice';
 import { LABS, labById } from '@shared/lab/catalog';
 import { labIdOf, labSpot, labWidget } from '@shared/lab/widget';
 import { MOST_COPIES, copyNames, copyState, lookOf, slots } from '@shared/lab/look';
@@ -2642,12 +2643,17 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const before = el;
       const restore = () => send({ type: 'board:element_add', pageId: here, element: before });
       if (a.kind === 'set_parameter') {
-        if (typeof a.value !== 'number') return info(t('What value should it take?'));
-        const next = withDiagramParam(el, name, a.value);
+        // «διπλασίασέ την» comes as a change, without its number.
+        const wanted = a.change ? changedNumber(param, a.change) : a.value;
+        if (typeof wanted !== 'number') return info(t('What value should it take?'));
+        const next = withDiagramParam(el, name, wanted);
         if (!next) return info(t('That number cannot be changed'));
         send({ type: 'board:element_add', pageId: here, element: next });
         const now = liveParamsOf(next).find((p) => p.name === name)!;
-        return done(t('Set {what}', { what: formatParam(now, getLang() === 'en' ? 'en' : 'el') }), restore);
+        const lang = getLang() === 'en' ? 'en' : 'el';
+        // It says so when the drawing does not go that far.
+        const short = Math.abs(now.value - wanted) > Math.max(0.51 * now.step, 1e-6);
+        return done(t('Set {what}', { what: formatParam(now, lang) }), restore, short ? t('This drawing cannot go to {n}', { n: String(Math.round(wanted * 100) / 100).replace('.', lang === 'en' ? '.' : ',') }) : undefined);
       }
       const from = typeof a.from === 'number' ? a.from : param.min;
       const to = typeof a.to === 'number' ? a.to : param.max;

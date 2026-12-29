@@ -32,7 +32,7 @@ export const describeLens = (s: LensSpec): string => {
 
 export const lensParams = (s: LensSpec): DiagramParam[] => {
   const top = s.p <= 60 && s.f <= 30 ? [30, 60] : [100, 200];
-  return [{ name: 'f', label: 'f', value: s.f, min: 1, max: top[0], step: 1, unit: 'cm' }, { name: 'p', label: 'p', value: s.p, min: 1, max: top[1], step: 1, unit: 'cm' }];
+  return [{ name: 'f', label: 'f', value: s.f, min: 1, max: top[0], step: 1, unit: 'cm', most: 100 }, { name: 'p', label: 'p', value: s.p, min: 1, max: top[1], step: 1, unit: 'cm', most: 200 }];
 };
 
 export function layoutLens(s: LensSpec, lang: Lang): DiagramPrim[] {
