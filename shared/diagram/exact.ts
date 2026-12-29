@@ -1,6 +1,8 @@
 import type { DiagramParam, DiagramPrim } from './types';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, number, rad, say, short, texWidth, type Label, type Lang } from './exactKit';
 import { conicParams, conicTitle, describeConic, layoutConic, sanitizeConic, setConicParam, type ConicSpec } from './conics';
+import { describeField, fieldParams, fieldTitle, layoutField, sanitizeField, type FieldSpec } from './fieldLines';
+import { describeRefraction, layoutRefraction, refractionParams, refractionTitle, sanitizeRefraction, type RefractionSpec } from './refraction';
 import { describeMirror, layoutMirror, mirrorParams, mirrorTitle, sanitizeMirror, type MirrorSpec } from './mirror';
 import { circularParams, circularTitle, describeCircular, describePulley, layoutCircular, layoutPulley, pulleyParams, pulleyTitle, sanitizeCircular, sanitizePulley, type CircularSpec, type PulleySpec } from './motions';
 import { describeTriangle, layoutTriangle, sanitizeTriangle, setTriangleParam, triangleParams, triangleTitle, type TriangleSpec } from './triangleLines';
@@ -10,7 +12,7 @@ import { describeTree, layoutTree, sanitizeTree, setTreeParam, treeParams, treeT
 /**
  * Drawings that have one right form, worked out here and never by the AI: an atom with its shells, a
  * molecule from its name, two vectors with their sum (or one with its components), the
- * trigonometric circle, the conics, a lens or mirror with its rays, a tree of probabilities, a triangle with its circles and lines, a body on a circle and two bodies on a pulley. What can be a number is a slider, so the class sees what follows from it.
+ * trigonometric circle, the conics, a lens or mirror with its rays, a tree of probabilities, a triangle with its circles and lines, a body on a circle, two bodies on a pulley, light that is refracted and the field of charges. What can be a number is a slider, so the class sees what follows from it.
  */
 
 export interface AtomSpec {
@@ -55,8 +57,8 @@ export interface MoleculeSpec {
   full?: boolean;
 }
 
-export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec | ConicSpec | LensSpec | ChanceTreeSpec | TriangleSpec | MirrorSpec | CircularSpec | PulleySpec;
-export const EXACT_TYPES = ['atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley'] as const satisfies ReadonlyArray<ExactSpec['type']>;
+export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec | ConicSpec | LensSpec | ChanceTreeSpec | TriangleSpec | MirrorSpec | CircularSpec | PulleySpec | RefractionSpec | FieldSpec;
+export const EXACT_TYPES = ['atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field'] as const satisfies ReadonlyArray<ExactSpec['type']>;
 export const isExact = (s: { type: string }): s is ExactSpec => (EXACT_TYPES as readonly string[]).includes(s.type);
 
 type Obj = Record<string, unknown>;
@@ -208,6 +210,8 @@ export function sanitizeExact(o: Obj, title?: string): ExactSpec | null {
     case 'mirror': return sanitizeMirror(o, title);
     case 'circular': return sanitizeCircular(o, title);
     case 'pulley': return sanitizePulley(o, title);
+    case 'refraction': return sanitizeRefraction(o, title);
+    case 'field': return sanitizeField(o, title);
     case 'molecule': {
       const full = o.full === true ? { full: true } : {};
       if (typeof o.small === 'string' && Object.hasOwn(SMALL_MOLECULES, o.small)) return { type: 'molecule', ...named, small: o.small };
@@ -248,6 +252,8 @@ export function exactTitle(spec: ExactSpec, lang: Lang): string {
     case 'mirror': return mirrorTitle(spec, lang);
     case 'circular': return circularTitle(spec, lang);
     case 'pulley': return pulleyTitle(spec, lang);
+    case 'refraction': return refractionTitle(spec, lang);
+    case 'field': return fieldTitle(spec, lang);
     case 'molecule':
       return spec.small ? s(SMALL_MOLECULES[spec.small].el, SMALL_MOLECULES[spec.small].en) : moleculeName(spec.chain!, lang);
   }
@@ -271,6 +277,8 @@ export function exactParams(spec: ExactSpec): DiagramParam[] {
   if (spec.type === 'mirror') return mirrorParams(spec);
   if (spec.type === 'circular') return circularParams(spec);
   if (spec.type === 'pulley') return pulleyParams(spec);
+  if (spec.type === 'refraction') return refractionParams(spec);
+  if (spec.type === 'field') return fieldParams(spec);
   if (spec.type !== 'vectors') return [];
   const unit = UNIT[spec.of] || undefined;
   const top = (n: number) => (n <= 10 ? 10 : n <= 20 ? 20 : n <= 50 ? 50 : n <= 100 ? 100 : 1000);
@@ -286,7 +294,7 @@ export function setExactParam(spec: ExactSpec, name: string, value: number): Exa
   if (spec.type === 'lens' && (name === 'f' || name === 'p')) return { ...spec, [name]: value };
   if (spec.type === 'tree') return setTreeParam(spec, name, value);
   if (spec.type === 'triangle') return setTriangleParam(spec, name, value);
-  if ((spec.type === 'mirror' || spec.type === 'circular' || spec.type === 'pulley') && exactParams(spec).some((p) => p.name === name)) return { ...spec, [name]: value };
+  if ((spec.type === 'mirror' || spec.type === 'circular' || spec.type === 'pulley' || spec.type === 'refraction' || spec.type === 'field') && exactParams(spec).some((p) => p.name === name)) return { ...spec, [name]: value };
   if (spec.type === 'vectors' && (name === 'a' || name === 'angle' || (name === 'b' && spec.mode === 'sum'))) return { ...spec, [name]: value };
   return null;
 }
@@ -306,6 +314,8 @@ export function describeExact(spec: ExactSpec): string {
   if (spec.type === 'mirror') return describeMirror(spec);
   if (spec.type === 'circular') return describeCircular(spec);
   if (spec.type === 'pulley') return describePulley(spec);
+  if (spec.type === 'refraction') return describeRefraction(spec);
+  if (spec.type === 'field') return describeField(spec);
   return spec.small ?? chainFormula(spec.chain!).replace(/[_{}]/g, '');
 }
 
@@ -325,6 +335,8 @@ export function layoutExact(spec: ExactSpec, lang: Lang): DiagramPrim[] {
     case 'mirror': return layoutMirror(spec, lang);
     case 'circular': return layoutCircular(spec, lang);
     case 'pulley': return layoutPulley(spec, lang);
+    case 'refraction': return layoutRefraction(spec, lang);
+    case 'field': return layoutField(spec, lang);
     case 'molecule': return spec.small ? layoutSmall(spec.small) : layoutChain(spec.chain!, spec.full ?? spec.chain!.n === 1);
   }
 }

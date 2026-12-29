@@ -289,6 +289,8 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'concave-mirror', name: { en: 'Concave mirror', el: 'Κοίλο κάτοπτρο' }, keys: [], spec: () => ({ type: 'mirror', kind: 'concave', f: 10, p: 30 }) },
   { id: 'circular', name: { en: 'Circular motion: velocity and acceleration', el: 'Κυκλική κίνηση: ταχύτητα και επιτάχυνση' }, keys: [], spec: () => ({ type: 'circular', r: 2, v: 4 }) },
   { id: 'pulley', name: { en: 'Two bodies on a pulley', el: 'Δύο σώματα σε τροχαλία' }, keys: [], spec: () => ({ type: 'pulley', kind: 'hanging', m1: 3, m2: 2 }) },
+  { id: 'refraction', name: { en: 'Refraction: from air to water', el: 'Διάθλαση: από τον αέρα στο νερό' }, keys: [], spec: () => ({ type: 'refraction', n1: 1, n2: 1.33, angle: 45 }) },
+  { id: 'field-lines', name: { en: 'Field lines of two opposite charges', el: 'Δυναμικές γραμμές δύο ετερώνυμων φορτίων' }, keys: [], spec: () => ({ type: 'field', q1: 1, q2: -1 }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },

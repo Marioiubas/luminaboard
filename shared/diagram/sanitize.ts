@@ -281,6 +281,8 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
     case 'mirror':
     case 'circular':
     case 'pulley':
+    case 'refraction':
+    case 'field':
       return sanitizeExact(o, title);
     default:
       return sanitizeOrganised(o, title);

@@ -85,6 +85,8 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
   if (spec.type === 'triangle') return ({ α: 'a', a: 'a', αλφα: 'a', βγ: 'a', bc: 'a', β: 'b', b: 'b', βητα: 'b', αγ: 'b', γα: 'b', ca: 'b', ac: 'b', γ: 'c', c: 'c', γαμμα: 'c', γαμα: 'c', αβ: 'c', ab: 'c' } as Record<string, string>)[s.replace(/^(?:(?:η |την |the )?(?:πλευρα|side) )/, '')] ?? null;
   if (spec.type === 'circular') return /^(?:ακτινα|radius)/.test(s) ? 'r' : /^(?:ταχυτητα|speed|velocity|υ$|v$)/.test(s) ? 'v' : /^(?:μαζα|mass)/.test(s) && spec.m ? 'm' : null;
   if (spec.type === 'pulley') return /^(?:m_?1|m₁|(?:η |την |the )?(?:πρωτη|first) (?:μαζα|mass))/.test(s) ? 'm1' : /^(?:m_?2|m₂|(?:η |την |the )?(?:δευτερη|second) (?:μαζα|mass))/.test(s) ? 'm2' : null;
+  if (spec.type === 'refraction') return /^(?:γωνια|angle|θ)/.test(s) ? 'angle' : /^(?:n_?1|n₁)/.test(s) ? 'n1' : /^(?:n_?2|n₂|(?:refractive )?index|δεικτης|δεικτησ)/.test(s) ? 'n2' : null;
+  if (spec.type === 'field') return /^(?:q_?1|q₁|(?:το |the )?(?:πρωτο|αριστερο|first|left)|φορτιο$|charge$)/.test(s) ? 'q1' : /^(?:q_?2|q₂|(?:το |the )?(?:δευτερο|δεξι|second|right))/.test(s) && spec.q2 !== undefined ? 'q2' : null;
   // On a circle and a parabola «a» has another name.
   if (spec.type === 'conic' && /^(?:ακτινα|radius|r$|ρ$|παραμετροσ|παραμετρος|parameter|p$)/.test(s)) return 'a';
   if (spec.type === 'tree') return params.find((p) => (p.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4) === s.slice(0, 4))?.name ?? null;

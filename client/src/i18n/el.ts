@@ -5657,4 +5657,8 @@ export const el: Record<string, string> = {
   'Also the circumscribed circle, medians, altitudes, bisectors. Then “show the altitudes too”, “make it equilateral”': 'Και τον περιγεγραμμένο κύκλο, τις διαμέσους, τα ύψη, τις διχοτόμους. Μετά: «δείξε και τα ύψη», «κάνε το ισόπλευρο»',
   'Lumina, draw a pulley with masses of 3 and 5 kilos': 'Λούμινα, σχεδίασε μια τροχαλία με μάζες 3 και 5 κιλά',
   'The forces, the acceleration and the tension. Also “uniform circular motion with radius 2 and speed 4”': 'Οι δυνάμεις, η επιτάχυνση και η τάση. Και «ομαλή κυκλική κίνηση με ακτίνα 2 και ταχύτητα 4»',
+  'Lumina, draw the refraction of light from air to water': 'Λούμινα, σχεδίασε τη διάθλαση του φωτός από τον αέρα στο νερό',
+  'The angles from Snell’s law. Then “make it glass”, “from water to air”, or “total reflection”': 'Οι γωνίες από τον νόμο του Snell. Μετά «βάλε γυαλί», «κάνε το από το νερό στον αέρα» ή «ολική ανάκλαση»',
+  'Lumina, draw the field lines of two opposite charges': 'Λούμινα, σχεδίασε τις δυναμικές γραμμές δύο αντίθετων φορτίων',
+  'Also of one charge or two like ones, with a slider for each. Then “make them like charges”': 'Και ενός φορτίου ή δύο ομώνυμων, με έναν ρυθμιστή για το καθένα. Μετά «κάνε τα ομώνυμα»',
 };

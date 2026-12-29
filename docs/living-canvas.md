@@ -32,6 +32,8 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Plane, concave or convex mirror with its rays and the image | «ένα κερί μπροστά σε επίπεδο καθρέφτη», «κοίλο κάτοπτρο με εστιακή απόσταση 10» | `f`, `p` |
 | Uniform circular motion: velocity and acceleration, or force when a mass is said | «ομαλή κυκλική κίνηση με ακτίνα 2 και ταχύτητα 4» | `r`, `v`, `m` |
 | Two bodies on a pulley, or one on a smooth table, with forces, acceleration and tension (g = 10) | «τροχαλία με μάζες 3 και 5 κιλά» | `m1`, `m2` |
+| Light from one material to another: refraction, or total reflection past the critical angle | «διάθλαση από τον αέρα στο νερό», «ολική ανάκλαση στο γυαλί» | `angle`, `n1`, `n2` |
+| Electric field lines of one charge or two, traced from the law of Coulomb | «δυναμικές γραμμές δύο αντίθετων φορτίων» | `q1`, `q2` |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
 επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to
