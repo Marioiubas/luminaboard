@@ -20,7 +20,7 @@ test('LaTeX labels become readable Unicode', () => {
     ['\\frac{a+b}{2}', '(a+b)/2'],
     ['\\sqrt{2gh}', '√(2gh)'],
     ['\\ημ\\theta', 'ημ θ'],
-    ['E_{\\kappa}', 'E_κ'],
+    ['E_{\\kappa}', 'Eₖ'],
     ['\\text{m/s}', 'm/s'],
   ];
   for (const [src, want] of cases) assert.equal(latexToUnicode(src), want, src);

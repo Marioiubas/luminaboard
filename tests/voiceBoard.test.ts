@@ -307,6 +307,24 @@ test('in notes a formula with limits gets a line of its own, a short one stays i
   assert.equal(latexToUnicode('\\Delta U'), 'ΔU');
 });
 
+test('notes: a symbol stays in its sentence, and a sentence keeps the formula it goes on from', async () => {
+  assert.deepEqual(noteSentence('Η κεντρομόλος επιτάχυνση $a_\\kappa$ δείχνει προς το κέντρο.').map((p) => p.math), [false]);
+  assert.deepEqual(noteSentence('Η συνισταμένη $F_{ολ}$ είναι μηδέν.').map((p) => p.math), [false]);
+  assert.equal(noteSentence('Είναι $x^{ν-1}$ εδώ').length, 3);
+  setJsonAIForTests(async () => ({ raw: { title: 'Κύκλος', blocks: [
+    { type: 'text', content: 'Η επιτάχυνση $a_\\kappa$ και η $F_{ολ}$ δείχνουν προς το κέντρο.' },
+    { type: 'math', content: 'x^{ν-1} = 2' },
+    { type: 'text', content: 'Έλεγχος: η $x^{ν-1} = 2$ έχει μία λύση.' },
+    { type: 'text', content: 'Ξανά: $x^{ν-1} = 2$' },
+  ] } }) as never);
+  try {
+    const step = await writeNotes({ kind: 'write_notes', text: 'κυκλική κίνηση' }, roomWith([]));
+    assert.deepEqual(step.notes!.blocks.map((b) => `${b.type}: ${b.content}`), ['text: Η επιτάχυνση aₖ και η Fολ δείχνουν προς το κέντρο.', 'math: x^{ν-1} = 2', 'text: Έλεγχος: η x^(ν-1) = 2 έχει μία λύση.', 'text: Ξανά:']);
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
 test('notes: a formula is written once, and the first three laws leave the zeroth out', async () => {
   let asked = '';
   setJsonAIForTests(async (p) => {
@@ -408,6 +426,7 @@ test('decimals are written the way the class writes them, never as LaTeX source'
 
 test('the first column of the notes stops above the live lesson’s panel', () => {
   let lowest = 0;
+  let three = 0;
   for (let n = 18; n <= 40; n++) {
     // Lines of one and two rows and formulas, in other proportions each time: some of them fill the column to its end.
     const blocks = Array.from({ length: n }, (_, i) => (i % 5 === 4 ? { type: 'math' as const, content: 'E = \\frac{1}{2}mv^2 + mgh' } : { type: 'bullet' as const, content: `Point ${i + 1}: the energy stays the same${i % 3 ? '' : ' while only its weight does work, from the start to the end of the fall'}.` }));
@@ -416,9 +435,13 @@ test('the first column of the notes stops above the live lesson’s panel', () =
     const left = Math.min(...els.map((e) => ('x' in e ? e.x : 0)));
     const first = els.filter((e) => 'x' in e && e.x === left);
     assert.ok(first.length > 3 && first.length < els.length, `${n}: more than one column`);
-    lowest = Math.max(lowest, ...first.map(bottom));
+    // With three columns the middle one starts over the panel too.
+    const behind = els.filter((e) => 'x' in e && e.x < 620);
+    three += Number(behind.length > first.length);
+    lowest = Math.max(lowest, ...behind.map(bottom));
   }
   assert.ok(lowest <= 780 && lowest > 740, String(lowest));
+  assert.ok(three > 0, 'three columns among them');
 });
 
 test('a formula takes the room KaTeX draws it in', () => {

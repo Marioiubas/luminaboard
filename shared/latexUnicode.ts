@@ -30,7 +30,7 @@ const SUB: Record<string, string> = {
   '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉',
   '+': '₊', '-': '₋', '−': '₋', '=': '₌', '(': '₍', ')': '₎', a: 'ₐ', e: 'ₑ', o: 'ₒ', x: 'ₓ', h: 'ₕ',
   k: 'ₖ', l: 'ₗ', m: 'ₘ', n: 'ₙ', p: 'ₚ', s: 'ₛ', t: 'ₜ', i: 'ᵢ', r: 'ᵣ', u: 'ᵤ', v: 'ᵥ', j: 'ⱼ',
-  β: 'ᵦ', γ: 'ᵧ', ρ: 'ᵨ', φ: 'ᵩ', χ: 'ᵪ',
+  β: 'ᵦ', γ: 'ᵧ', ρ: 'ᵨ', φ: 'ᵩ', χ: 'ᵪ', κ: 'ₖ',
 };
 
 /** Reads a {group} or one token starting at i. Returns [content, nextIndex]. */
@@ -128,6 +128,9 @@ export function latexToUnicode(latex: string): string {
   }
   return out.replace(/ *· */g, '·').replace(/ {2,}/g, ' ').trim();
 }
+
+/** «F_(ολ)» is typed «Fολ»: a subscript in letters that Unicode has no small form for. */
+export const plainSubscripts = (text: string): string => text.replace(/(?<=\p{L})(?<!log|lim|Σ)_(?:(\p{L})(?![\p{L}^])|\((\p{L}{2,8})\))/gu, (_m, one?: string, more?: string) => one ?? more ?? '');
 
 /** Rich text with $…$ math (as used on the board) → plain Unicode text. */
 export function richTextToUnicode(text: string): string {

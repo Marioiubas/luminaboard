@@ -260,8 +260,9 @@ export function composeResponseOnBoard(
   };
 }
 
-/** The live lesson's panel stands over the bottom left corner: the first column stops above it. */
+/** The live lesson's panel stands over the bottom left corner: a column that starts there stops above it. */
 const UNDER_THE_PANEL = 92;
+const PANEL_RIGHT = 620;
 
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
@@ -292,7 +293,8 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
       const with_ = item.height + (item.keep && items[i + 1] ? items[i + 1].height + gap : 0);
       if (h + with_ > roomH && columns[columns.length - 1].length) {
         columns.push([]);
-        h = 0;
+        const x = (BOARD_WIDTH - most * (colW + 36) + 36) / 2 + (columns.length - 1) * (colW + 36);
+        h = x < PANEL_RIGHT ? under : 0;
       }
       columns[columns.length - 1].push(item);
       h += item.height + gap;
