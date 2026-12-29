@@ -239,6 +239,9 @@ async function until(pred, ms = 8000) {
   await ask('h1', 'new_slide', {});
   await ask('h2', 'draw_diagram', { text: 'τη διάθλαση του φωτός από τον αέρα στο νερό' });
   const water = await drawn('refraction');
+  await ask('h2b', 'set_parameter', { param: 'angle', change: 'double' });
+  const steep = await drawn('refraction');
+  check('«double it» without a number, held at the end of what the drawing can show', steep?.spec.angle === 85, JSON.stringify(steep?.spec));
   check('light refracted from air into water, at 32,1 degrees', Boolean(water && JSON.stringify(water.layout.prims).includes('32{,}1')));
   await teacher.screenshot({ path: path.join(OUT, 'refraction.png') });
   await ask('h3', 'new_slide', {});
@@ -246,6 +249,21 @@ async function until(pred, ms = 8000) {
   const lines = await drawn('field');
   check('the field lines of two opposite charges, with their arrows', Boolean(lines && lines.spec.q2 === -1 && lines.layout.prims.filter((p) => p.t === 'poly' && p.arrow).length > 8));
   await teacher.screenshot({ path: path.join(OUT, 'field.png') });
+
+  // Figures of geometry; a number changed in words, without the AI.
+  await ask('i1', 'new_slide', {});
+  await ask('i2', 'draw_diagram', { text: 'έναν κύλινδρο με ακτίνα 3 και ύψος 5' });
+  const solid = await drawn('figure');
+  check('a cylinder with its volume, 45π', Boolean(solid && solid.spec.kind === 'cylinder' && JSON.stringify(solid.layout.prims).includes('45\\\\pi')), JSON.stringify(solid?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'cylinder.png') });
+  await ask('i3', 'new_slide', {});
+  await ask('i4', 'draw_diagram', { text: 'δύο κύκλους που τέμνονται' });
+  const crossing = await drawn('figure');
+  await teacher.screenshot({ path: path.join(OUT, 'circles.png') });
+  check('its condition is typeset, not shown as code', Boolean(crossing && !crossing.layout.prims.some((p) => p.t === 'label' && / \$(?!.*\$)/.test(p.text))));
+  await ask('i5', 'set_parameter', { param: 'διάκεντρος', value: 7 });
+  const touching = await drawn('figure');
+  check('two circles that cross, and then touch', Boolean(crossing?.spec.c === 4 && touching?.spec.c === 7 && JSON.stringify(touching.layout.prims).includes('Εφάπτονται εξωτερικά')), JSON.stringify([crossing?.spec, touching?.spec]));
 
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });

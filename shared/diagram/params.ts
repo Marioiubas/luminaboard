@@ -1,3 +1,4 @@
+import { figureParamNamed } from './figures';
 import { exactParams, isExact, setExactParam } from './exact';
 import type { DiagramParam, DiagramSpec, GraphSpec, ProjectileSpec } from './types';
 
@@ -87,6 +88,7 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
   if (spec.type === 'pulley') return /^(?:m_?1|m₁|(?:η |την |the )?(?:πρωτη|first) (?:μαζα|mass))/.test(s) ? 'm1' : /^(?:m_?2|m₂|(?:η |την |the )?(?:δευτερη|second) (?:μαζα|mass))/.test(s) ? 'm2' : null;
   if (spec.type === 'refraction') return /^(?:γωνια|angle|θ)/.test(s) ? 'angle' : /^(?:n_?1|n₁)/.test(s) ? 'n1' : /^(?:n_?2|n₂|(?:refractive )?index|δεικτης|δεικτησ)/.test(s) ? 'n2' : null;
   if (spec.type === 'field') return /^(?:q_?1|q₁|(?:το |the )?(?:πρωτο|αριστερο|first|left)|φορτιο$|charge$)/.test(s) ? 'q1' : /^(?:q_?2|q₂|(?:το |the )?(?:δευτερο|δεξι|second|right))/.test(s) && spec.q2 !== undefined ? 'q2' : null;
+  if (spec.type === 'figure') return figureParamNamed(spec, s);
   // On a circle and a parabola «a» has another name.
   if (spec.type === 'conic' && /^(?:ακτινα|radius|r$|ρ$|παραμετροσ|παραμετρος|parameter|p$)/.test(s)) return 'a';
   if (spec.type === 'tree') return params.find((p) => (p.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4) === s.slice(0, 4))?.name ?? null;
@@ -99,7 +101,7 @@ export function setDiagramParam(spec: DiagramSpec, name: string, value: number):
   if (!Number.isFinite(value)) return null;
   const param = diagramParams(spec).find((p) => p.name === name);
   if (!param) return null;
-  const v = Math.min(param.max, Math.max(param.min, value));
+  const v = Math.min(param.most ?? param.max, Math.max(param.least ?? param.min, value));
   if (spec.type === 'projectile') {
     const next: ProjectileSpec = { ...spec, [name]: v };
     // Any number makes the drawing quantitative; fill in the rest so it stays consistent.

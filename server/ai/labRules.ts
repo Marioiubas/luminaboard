@@ -36,11 +36,13 @@ const SET = '(?:βαλε|βαλτε|κανε|αλλαξε|ρυθμισε|θεσ�
 const TO = '(?:στισ|στουσ|στο|στη|στην|στον|στα|σε|ισο με|ιση με|ισα με|ισον|να ειναι|να γινει|ωσ|μεχρι|to be|equal to|to|at|as|=)';
 const NUMBER = '([-−]?\\d+(?:[.,]\\d+)?)';
 /** «βάλε τη γωνία στις 30 μοίρες», "set the angle to 30 degrees", and just «γωνία 30 μοίρες». */
-const SET_NUMBER = new RegExp(`^(?:(${SET})(?: μου| μασ)? )?(.+?)(?: (${TO}))? (μειον |minus )?${NUMBER} ?(\\D*)$`, 'u');
-const BY = new RegExp(`^(αυξησε|μεγαλωσε|ανεβασε|μειωσε|μικρυνε|κατεβασε|χαμηλωσε|increase|raise|decrease|reduce|lower) (.+?) (?:κατα|by) ${NUMBER} ?(\\D*)$`, 'u');
-const CHANGES: Array<[RegExp, LabChange]> = [
+export const SET_NUMBER = new RegExp(`^(?:(${SET})(?: μου| μασ)? )?(.+?)(?: (${TO}))? (μειον |minus )?${NUMBER} ?(\\D*)$`, 'u');
+export const BY = new RegExp(`^(αυξησε|μεγαλωσε|ανεβασε|μειωσε|μικρυνε|κατεβασε|χαμηλωσε|increase|raise|decrease|reduce|lower) (.+?) (?:κατα|by) ${NUMBER} ?(\\D*)$`, 'u');
+export const CHANGES: Array<[RegExp, LabChange]> = [
   [/^(?:βαλε|κανε|παμε|πηγαινε|ανεβασε|set|put|turn) (.+?) (?:στο|στη|στην|to|to the|at the|at) (?:μεγιστο|μεγιστη|τερμα|maximum|max|highest)$/, 'max'],
   [/^(?:βαλε|κανε|παμε|πηγαινε|κατεβασε|set|put|turn) (.+?) (?:στο|στη|στην|to|to the|at the|at) (?:ελαχιστο|ελαχιστη|minimum|min|lowest)$/, 'min'],
+  [/^(?:μειωσε|κατεβασε|κανε|κοψε) (.+?) (?:στο μισο|στα μισα|μιση|μισο)$|^(?:reduce|cut|make|lower) (.+?) (?:by half|in half|to half|half as (?:big|large|much))$/, 'half'],
+  [/^(?:αυξησε|ανεβασε|κανε) (.+?) (?:στο διπλασιο|διπλασι(?:α|ο|ουσ))$|^(?:make) (.+?) (?:twice as (?:big|large|much|fast)|double)$/, 'double'],
   [/^(?:διπλασιασε|double) (.+)$/, 'double'],
   [/^(?:υποδιπλασιασε|halve) (.+)$/, 'half'],
   [/^(?:αυξησε|μεγαλωσε|ανεβασε|increase|raise)(?: λιγο)? (.+?)(?: λιγο| a (?:bit|little))?$/, 'more'],
@@ -54,16 +56,20 @@ const oneWay = (s: string): string[] => nameWords(s).map((w) => w.replace(/([σ�
 
 const act = (a: NonNullable<VoiceAction['act']>, more: Partial<VoiceAction> = {}): VoiceAction => ({ kind: 'run_experiment', act: a, ...more });
 
-/** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
-export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; waiting?: boolean } = {}): VoiceAction | null {
+/** A command without its polite words, with numbers in digits. */
+export const plainSaid = (said: string): string =>
   // «τοις εκατό» is a sign, not the number 100.
-  const t = foldedWithDigits(foldName(said).replace(/ (?:τοισ εκατο|επι τοισ εκατο|per ?cent)(?![α-ωa-z])/g, '%'))
+  foldedWithDigits(foldName(said).replace(/ (?:τοισ εκατο|επι τοισ εκατο|per ?cent)(?![α-ωa-z])/g, '%'))
     .replace(/(\d),(?=\d)/g, '$1.')
     .replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(?:(?:τωρα|λοιπον|ωραια|now|ok|okay) )?(?:(?:σε )?παρακαλω|μπορεισ να|please|can you|could you|τωρα|now) /, '')
     .replace(/ (?:(?:σε )?παρακαλω|τωρα|please|now)$/, '');
+
+/** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
+export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; waiting?: boolean } = {}): VoiceAction | null {
+  const t = plainSaid(said);
   if (!t || t.split(' ').length > 12) return null;
 
   if (COPY.test(t)) return act('copy_beside');
@@ -121,7 +127,7 @@ export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; wait
   }
   for (const [re, change] of CHANGES) {
     const m = re.exec(t);
-    const s = m && only(m[1]);
+    const s = m && only(m[1] ?? m[2]);
     if (s) return { kind: 'set_parameter', param: s.name, change, value: changedNumber(s as Parameters<typeof changedNumber>[0], change) };
   }
   const flip = ON_OFF.exec(t);

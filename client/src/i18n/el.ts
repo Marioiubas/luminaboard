@@ -5661,4 +5661,11 @@ export const el: Record<string, string> = {
   'The angles from Snell’s law. Then “make it glass”, “from water to air”, or “total reflection”': 'Οι γωνίες από τον νόμο του Snell. Μετά «βάλε γυαλί», «κάνε το από το νερό στον αέρα» ή «ολική ανάκλαση»',
   'Lumina, draw the field lines of two opposite charges': 'Λούμινα, σχεδίασε τις δυναμικές γραμμές δύο αντίθετων φορτίων',
   'Also of one charge or two like ones, with a slider for each. Then “make them like charges”': 'Και ενός φορτίου ή δύο ομώνυμων, με έναν ρυθμιστή για το καθένα. Μετά «κάνε τα ομώνυμα»',
+  'This drawing cannot go to {n}': 'Αυτό το σχέδιο δεν φτάνει στο {n}',
+  'Lumina, double the speed': 'Λούμινα, διπλασίασε την ταχύτητα',
+  'Changes a number of the live drawing on the slide. Also “increase the angle by 10”, “cut the radius in half”, “show what happens as the object moves closer”': 'Αλλάζει έναν αριθμό του ζωντανού σχεδίου στη διαφάνεια. Και «αύξησε τη γωνία κατά 10», «μείωσε την ακτίνα στο μισό», «δείξε τι γίνεται όσο πλησιάζει το αντικείμενο»',
+  'Lumina, draw a cylinder with radius 3 and height 5': 'Λούμινα, σχεδίασε έναν κύλινδρο με ακτίνα 3 και ύψος 5',
+  'Also a cone, sphere, cube, box or pyramid, with areas, volume and sliders. Then “double the radius”': 'Και κώνο, σφαίρα, κύβο, παραλληλεπίπεδο ή πυραμίδα, με εμβαδά, όγκο και ρυθμιστές. Μετά «διπλασίασε την ακτίνα»',
+  'Lumina, draw two intersecting circles': 'Λούμινα, σχεδίασε δύο κύκλους που τέμνονται',
+  'Also a parallelogram with its diagonals, a regular hexagon, an inscribed angle, parallel lines with a transversal': 'Και παραλληλόγραμμο με τις διαγωνίους του, κανονικό εξάγωνο, εγγεγραμμένη γωνία, παράλληλες ευθείες με τέμνουσα',
 };
