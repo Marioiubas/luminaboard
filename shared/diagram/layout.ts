@@ -162,7 +162,15 @@ function layoutForces(spec: ForcesSpec): DiagramPrim[] {
     p.push({ t: 'line', x1: ox, y1: oy, x2, y2, arrow: 'end', w: 3.5, c: color });
     // Along the rope the usual spot is on the rope itself, so put the label beside the tip.
     if (spec.hanging && dy < -0.9) p.push(label(x2 + 14, y2 + 14, f.label, { c: color, align: 'left' }));
-    else p.push(labelBeyond(x2, y2, dx, dy, f.label, 14, { c: color }));
+    else {
+      // Past the tip runs the slope, the floor or an axis: the name goes beside the tip, not on that line.
+      const along = (a: number) => Math.abs(Math.sin(rad(angle - a))) < 0.05;
+      const onLine = (f.from === 'surface' && (surface === 'incline' || surface === 'floor') && along(slope)) || (spec.axes && (along(slope) || along(slope + 90)));
+      // A short arrow ends inside the body or at its edge: the name stands past that edge.
+      const at = Math.max(len, (f.from === 'surface' && !along(slope) ? 2 * half : half) + 20);
+      if (onLine) p.push(labelBeyond(ox + dx * at, oy + dy * at, ...dirVec(along(slope) ? slope + 90 : slope + 180), f.label, 10, { c: color }));
+      else p.push(labelBeyond(x2, y2, dx, dy, f.label, 14, { c: color }));
+    }
   });
 
   // Motion

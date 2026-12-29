@@ -88,3 +88,4 @@ To change a prompt:
 | `scene@2026-12-29.1` | A `pivot` part for levers and seesaws: the AI drew a lever with nothing for it to turn on. A lever in balance is also drawn ready-made, with its arms to scale. |
 | `diagram@2026-12-29.1` | The class language is said, with the English symbols: an English lesson got a Greek title and B for the weight. People and everyday things go to the picture, not to a force diagram. |
 | `scene@2026-12-29.2` | Everyday things are drawn with the nearest parts: "a house with a tree" came back empty. |
+| `scene@2026-12-29.3` | A part has every field of one of four forms: the one form with optional fields was refused as too complex, so replies were held to nothing. Who pulls stands in front of the body, who pushes behind it. |
