@@ -38,7 +38,7 @@ const options = (s: JsonSchema): number => ('anyOf' in s ? s.anyOf.reduce((n, x)
 const ANSWER = 'Η τεχνολογία βοηθά τους νέους να μαθαίνουν, όμως πολλές ώρες στην οθόνη τους απομακρύνουν από τους φίλους τους και από το διάβασμα κάθε μέρα.';
 /** A whole question, longer than 160 characters: it used to stop in the middle of a word. */
 const ASKS_BACK = 'Δεν είμαι βέβαιη ποιον τύπο εννοείτε. Μπορείτε να μου πείτε το θέμα ή το μέγεθος (π.χ. ηλεκτρική αντίσταση, ισχύ, νόμο του Ohm), ώστε να γράψω τον σωστό τύπο στον πίνακα;';
-const step = { kind: 'solve_steps', text: '2x^2 - 5x + 3 = 0' } as unknown as VoiceAction;
+const step = { kind: 'solve_steps', text: 'Ένα κεφάλαιο διπλασιάζεται κάθε χρόνο. Σε πόσα χρόνια οκταπλασιάζεται;' } as unknown as VoiceAction;
 const intelligence: ClassroomIntelligence = {
   updatedAt: 1, providerUsed: 'test', spottedQuestions: [], blindSpots: [], topicConfusion: [],
   examSignals: [{ id: 'ex1', quote: 'Πέφτει στο διαγώνισμα', concept: 'Νόμος του Ohm', importance: 'critical', timestamp: 7 }, { id: 'ex2', quote: 'Προσέξτε', concept: 'Ισχύς', importance: 'high', timestamp: 8 }],

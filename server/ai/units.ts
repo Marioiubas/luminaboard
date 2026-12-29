@@ -34,24 +34,29 @@ function key(name: string): string {
 // length
 def('length', 'm', 1, ['metre', 'meter', 'metres', 'meters', 'μετρο', 'μετρα']);
 def('length', 'km', 1e3, ['kilometre', 'kilometer', 'kilometres', 'kilometers', 'χιλιομετρο', 'χιλιομετρα', 'χλμ']);
-def('length', 'cm', 1e-2, ['centimetre', 'centimeter', 'centimetres', 'centimeters', 'εκατοστο', 'εκατοστα', 'εκ']);
-def('length', 'mm', 1e-3, ['millimetre', 'millimeter', 'millimetres', 'millimeters', 'χιλιοστο', 'χιλιοστα']);
+def('length', 'cm', 1e-2, ['centimetre', 'centimeter', 'centimetres', 'centimeters', 'εκατοστο', 'εκατοστα', 'εκ', 'εκατοστομετρο', 'εκατοστομετρα', 'ποντοι', 'ποντουσ']);
+def('length', 'dm', 1e-1, ['decimetre', 'decimeter', 'δεκατομετρο', 'δεκατομετρα', 'δεκατο του μετρου']);
+def('length', 'mi', 1609.344, ['mile', 'miles', 'μιλι', 'μιλια']);
+def('length', 'in', 0.0254, ['inch', 'inches', 'ιντσα', 'ιντσεσ']);
+def('length', 'ft', 0.3048, ['foot', 'feet', 'ποδι', 'ποδια']);
+def('length', 'mm', 1e-3, ['millimetre', 'millimeter', 'millimetres', 'millimeters', 'χιλιοστο', 'χιλιοστα', 'χιλιοστομετρο', 'χιλιοστομετρα']);
 def('length', 'μm', 1e-6, ['micrometre', 'micrometer', 'micron', 'μικρομετρο']);
 def('length', 'nm', 1e-9, ['nanometre', 'nanometer', 'νανομετρο', 'νανομετρα']);
 // time
 def('time', 's', 1, ['sec', 'second', 'seconds', 'δευτερολεπτο', 'δευτερολεπτα', 'δευτ']);
 def('time', 'ms', 1e-3, ['millisecond', 'milliseconds', 'χιλιοστο του δευτερολεπτου']);
 def('time', 'min', 60, ['minute', 'minutes', 'λεπτο', 'λεπτα']);
-def('time', 'h', 3600, ['hr', 'hour', 'hours', 'ωρα', 'ωρεσ']);
+def('time', 'h', 3600, ['hr', 'hour', 'hours', 'ωρα', 'ωρεσ', 'ωρασ']);
+def('time', 'd', 86400, ['day', 'days', 'ημερα', 'ημερεσ', 'μερα', 'μερεσ']);
 // speed
-def('speed', 'm/s', 1, ['metres per second', 'meters per second', 'μετρα ανα δευτερολεπτο', 'μετρα το δευτερολεπτο']);
-def('speed', 'km/h', 1000 / 3600, ['kmh', 'kph', 'km/hr', 'kilometres per hour', 'kilometers per hour', 'χιλιομετρα την ωρα', 'χιλιομετρα ανα ωρα', 'χλμ/ωρα', 'χλμ/h']);
+def('speed', 'm/s', 1, ['metres per second', 'meters per second', 'μετρα ανα δευτερολεπτο', 'μετρα το δευτερολεπτο', 'μετρα στο δευτερολεπτο']);
+def('speed', 'km/h', 1000 / 3600, ['kmh', 'kph', 'km/hr', 'kilometres per hour', 'kilometers per hour', 'χιλιομετρα την ωρα', 'χιλιομετρα ανα ωρα', 'χιλιομετρα στην ωρα', 'χλμ την ωρα', 'χλμ/ωρα', 'χλμ/h']);
 def('speed', 'cm/s', 1e-2, ['εκατοστα ανα δευτερολεπτο']);
 // mass
 def('mass', 'kg', 1, ['kilogram', 'kilograms', 'κιλο', 'κιλα', 'χιλιογραμμο', 'χιλιογραμμα']);
 def('mass', 'g', 1e-3, ['gram', 'grams', 'γραμμαριο', 'γραμμαρια', 'γρ']);
 def('mass', 'mg', 1e-6, ['milligram', 'milligrams', 'χιλιοστογραμμο']);
-def('mass', 't', 1e3, ['tonne', 'tonnes', 'ton', 'τονοσ', 'τονοι']);
+def('mass', 't', 1e3, ['tonne', 'tonnes', 'ton', 'τονοσ', 'τονοι', 'τονουσ', 'τονο']);
 // energy
 def('energy', 'J', 1, ['joule', 'joules', 'τζαουλ']);
 def('energy', 'kJ', 1e3, ['kilojoule', 'kilojoules', 'κιλοτζαουλ']);
@@ -75,10 +80,12 @@ def('pressure', 'mmHg', 133.322, ['torr', 'χιλιοστα υδραργυρου
 // volume
 def('volume', 'm³', 1, ['m3', 'cubic metre', 'cubic meter', 'κυβικο μετρο', 'κυβικα μετρα']);
 def('volume', 'L', 1e-3, ['l', 'litre', 'liter', 'litres', 'liters', 'λιτρο', 'λιτρα']);
-def('volume', 'mL', 1e-6, ['ml', 'millilitre', 'milliliter', 'millilitres', 'milliliters', 'cm3', 'cm³', 'κυβικο εκατοστο', 'κυβικα εκατοστα']);
+def('volume', 'mL', 1e-6, ['ml', 'millilitre', 'milliliter', 'millilitres', 'milliliters', 'cm3', 'cm³', 'κυβικο εκατοστο', 'κυβικα εκατοστα', 'χιλιοστολιτρο', 'χιλιοστολιτρα']);
 // area
 def('area', 'm²', 1, ['m2', 'square metre', 'square meter', 'τετραγωνικο μετρο', 'τετραγωνικα μετρα']);
 def('area', 'cm²', 1e-4, ['cm2', 'square centimetre', 'τετραγωνικο εκατοστο', 'τετραγωνικα εκατοστα']);
+def('area', 'στρ.', 1e3, ['στρεμμα', 'στρεμματα']);
+def('area', 'ha', 1e4, ['hectare', 'hectares', 'εκταριο', 'εκταρια']);
 def('area', 'km²', 1e6, ['km2', 'square kilometre', 'τετραγωνικο χιλιομετρο', 'τετραγωνικα χιλιομετρα']);
 // angle
 def('angle', 'rad', 1, ['radian', 'radians', 'ακτινιο', 'ακτινια']);
@@ -92,9 +99,9 @@ def('frequency', 'Hz', 1, ['hertz', 'χερτζ']);
 def('frequency', 'kHz', 1e3, ['kilohertz', 'κιλοχερτζ']);
 def('frequency', 'MHz', 1e6, ['megahertz', 'μεγκαχερτζ']);
 // temperature: K = value * factor + offset
-def('temperature', 'K', 1, ['kelvin', 'κελβιν'], 0);
-def('temperature', '°C', 1, ['celsius', 'βαθμοι', 'βαθμοι κελσιου', 'βαθμουσ κελσιου', 'κελσιου', 'κελσιουσ'], 273.15);
-def('temperature', '°F', 5 / 9, ['f', 'fahrenheit', 'φαρεναιτ'], 273.15 - (32 * 5) / 9);
+def('temperature', 'K', 1, ['kelvin', 'kelvins', 'βαθμοι κελβιν', 'βαθμουσ κελβιν', 'κελβιν'], 0);
+def('temperature', '°C', 1, ['celsius', 'degrees celsius', 'βαθμοι', 'βαθμουσ', 'βαθμοι κελσιου', 'βαθμουσ κελσιου', 'κελσιου', 'κελσιουσ'], 273.15);
+def('temperature', '°F', 5 / 9, ['f', 'fahrenheit', 'degrees fahrenheit', 'φαρεναιτ', 'βαθμοι φαρεναιτ', 'βαθμουσ φαρεναιτ'], 273.15 - (32 * 5) / 9);
 
 export function findUnit(name: string | undefined): Unit | null {
   if (!name) return null;

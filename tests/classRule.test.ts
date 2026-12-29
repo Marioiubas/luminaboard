@@ -43,5 +43,7 @@ test('inequalities and studies said in English go straight to the studio', () =>
   assert.deepEqual(at('study x^3 - 3x'), { kind: 'study_function', task: 'study', expr: 'x^3-3x' });
   assert.deepEqual(at('find the domain of sqrt(x-2)'), { kind: 'study_function', task: 'study', expr: 'sqrt(x-2)' });
   assert.deepEqual(at('βρες το πεδίο ορισμού της ln x'), { kind: 'study_function', task: 'study', expr: 'ln(x)' });
-  for (const said of ['study the French revolution', 'solve x^2 - 9 = 0']) assert.equal(at(said), null, said);
+  assert.equal(at('study the French revolution'), null);
+  // An equation is no study: its solution is written, worked out by the app itself.
+  assert.equal((at('solve x^2 - 9 = 0') as { kind: string } | null)?.kind, 'write_formula');
 });

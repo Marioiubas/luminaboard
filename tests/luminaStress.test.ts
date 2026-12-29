@@ -198,7 +198,7 @@ test('«σβήσε το» removes the selection, else what Lumina last touched, 
     // Not certain which one: the AI plans it.
     for (const unsure of [{}, { touchedId: 'gone' }, { ...touched, selectedIds: ['st-shape', 'st-title'] }]) assert.equal(instantAction(said, room, unsure).action, null, said);
   }
-  for (const said of ['σβήσε το σχήμα', 'σβήσε τον πίνακα', 'σβήσε τα όλα', 'σβήσε το τελευταίο', 'σβήσε το και γράψε Ορμή', 'delete the title', 'clear the board', 'delete it all', 'delete everything']) assert.equal(asksToDeleteIt(said), false, said);
+  for (const said of ['σβήσε το σχήμα', 'σβήσε τον πίνακα', 'σβήσε τα όλα', 'σβήσε την τελευταία διαφάνεια', 'σβήσε το και γράψε Ορμή', 'delete the title', 'clear the board', 'delete it all', 'delete everything']) assert.equal(asksToDeleteIt(said), false, said);
   for (const said of ['σβήσε τον πίνακα', 'σβήσε τα όλα', 'delete it all', 'clear the board', 'clear everything']) assert.equal(instantAction(said, room, touched).action?.kind, 'clear_board', said);
   for (const said of ['αναίρεση', 'πάρ’ το πίσω', 'undo that', 'scratch that']) assert.equal(instantAction(said, room, touched).action?.kind, 'undo', said);
   assert.equal(deleteIt('σβήσε το σχήμα', room, touched), null);

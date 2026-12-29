@@ -301,6 +301,11 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'thales', name: { en: 'Theorem of Thales', el: 'Θεώρημα του Θαλή' }, keys: [], spec: () => ({ type: 'figure', kind: 'thales', a: 4, b: 6, c: 5 }) },
   { id: 'similar-triangles', name: { en: 'Similar triangles', el: 'Όμοια τρίγωνα' }, keys: [], spec: () => ({ type: 'figure', kind: 'similar', a: 5, b: 4, c: 3, k: 1.5 }) },
   { id: 'two-sets', name: { en: 'Two events: the addition law', el: 'Δύο ενδεχόμενα: ο προσθετικός νόμος' }, keys: [], spec: () => ({ type: 'figure', kind: 'sets', part: 'union', a: 0.5, b: 0.4, c: 0.2 }) },
+  { id: 'eye', name: { en: 'The human eye', el: 'Το ανθρώπινο μάτι' }, keys: [], spec: () => ({ type: 'model', kind: 'eye' }) },
+  { id: 'prism', name: { en: 'White light through a prism', el: 'Πρίσμα και λευκό φως' }, keys: [], spec: () => ({ type: 'model', kind: 'prism' }) },
+  { id: 'standing-wave', name: { en: 'Standing wave on a string', el: 'Στάσιμο κύμα σε χορδή' }, keys: [], spec: () => ({ type: 'model', kind: 'standing' }) },
+  { id: 'supply-demand', name: { en: 'Supply and demand', el: 'Ζήτηση και προσφορά' }, keys: [], spec: () => ({ type: 'model', kind: 'market' }) },
+  { id: 'capacitor', name: { en: 'Parallel-plate capacitor', el: 'Επίπεδος πυκνωτής' }, keys: [], spec: () => ({ type: 'model', kind: 'capacitor' }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },

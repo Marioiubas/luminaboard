@@ -5672,4 +5672,12 @@ export const el: Record<string, string> = {
   "Also perpendicular lines, the bisector of an angle, the theorem of Thales, similar triangles with ratio 2": "Επίσης κάθετες ευθείες, τη διχοτόμο μιας γωνίας, το θεώρημα του Θαλή, όμοια τρίγωνα με λόγο 2",
   "Lumina, show the union of two sets": "Λούμινα, δείξε την ένωση δύο συνόλων",
   "Then “show the intersection”, “show the complement of A”. Also “the addition law of probability”, with sliders": "Μετά «δείξε την τομή», «δείξε το συμπλήρωμα του Α». Επίσης «δείξε τον προσθετικό νόμο των πιθανοτήτων», με ρυθμιστές",
+  'Lumina, draw the human eye': 'Λούμινα, σχεδίασε το ανθρώπινο μάτι',
+  'Also a short-sighted eye, or “put the object at 30 centimetres”: the lens gets rounder': 'Και με μυωπία, ή «βάλε το αντικείμενο στα 30 εκατοστά»: ο φακός κυρτώνει',
+  'Lumina, draw a standing wave with 4 loops': 'Λούμινα, σχεδίασε ένα στάσιμο κύμα με 4 κοιλίες',
+  'Also a prism with white light, a capacitor with 12 volts, supply and demand. Then “increase the demand”': 'Και πρίσμα με λευκό φως, πυκνωτή με τάση 12 βολτ, ζήτηση και προσφορά. Μετά «αύξησε τη ζήτηση»',
+  'Lumina, solve x² − 5x + 6 = 0': 'Λούμινα, λύσε την x² − 5x + 6 = 0',
+  'Worked out exactly, at once. Also a system, a derivative, an integral, “factor x² − 9”': 'Λύνεται αμέσως και με ακρίβεια. Και σύστημα, παράγωγος, ολοκλήρωμα, «παραγοντοποίησε το x² − 9»',
+  'Lumina, convert 72 km/h to m/s': 'Λούμινα, μετέτρεψε 72 km/h σε m/s',
+  'Also “the average of 12, 15 and 18”, “is 97 prime?”, “the molar mass of water”, “today’s date”': 'Και «ο μέσος όρος των 12, 15 και 18», «είναι πρώτος το 97;», «η μοριακή μάζα του νερού», «η ημερομηνία»',
 };

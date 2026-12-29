@@ -5,6 +5,8 @@ import { labsForLesson } from '../../shared/books/labs';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { exactFrom, exactRule } from './exactRule';
 import { tintRule } from './tintRule';
+import { chartSaid } from './chartSaid';
+import { quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { studyRule } from './spokenFormula';
@@ -28,7 +30,7 @@ import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
-import { asksExactDrawing, changesExactDrawing, exactDrawing } from './exactDrawing';
+import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing } from './exactDrawing';
 import { addsToTriangle } from './exactTriangle';
 import { drawingRule } from './drawingRules';
 import { isExact } from '../../shared/diagram/exact';
@@ -351,6 +353,13 @@ const MULTI_STEP =
   /(?:^|[\s,])(?:και (?:μετά|ύστερα|έπειτα|μετα|υστερα|επειτα)|μετά από αυτό|έπειτα|and then|then|after that|afterwards)\s/i;
 const AND_VERB =
   /(?:,|\s)(?:και|and)\s+(?:κάνε|κανε|φτιάξε|φτιαξε|γράψε|γραψε|βάλε|βαλε|δείξε|δειξε|στείλε|στειλε|σβήσε|σβησε|πήγαινε|πηγαινε|άνοιξε|ανοιξε|κλείσε|κλεισε|σχεδίασε|σχεδιασε|πρόσθεσε|προσθεσε|μετακίνησε|μετακινησε|make|write|draw|send|show|go|add|start|open|close|put|clear|move|delete)(?=[\s,.!?]|$)/i;
+/**
+ * «Σχεδίασε την καρδιά και εξήγησε την κυκλοφορία»: the second half is work of its own, not a part of the drawing. After «γράψε …» the
+ * same words are what is written: «γράψε διαβάστε και λύστε τις ασκήσεις».
+ */
+const AND_TELL =
+  /(?:,|\s)(?:και|and)\s+(?:(?:μετά|μετα|ύστερα|υστερα|then)\s+)?(?:εξήγησ[εέ]|εξηγησε|εξηγήστε|πες|περίγραψε|περιγραψε|λύσε|λυσε|βρες|υπολόγισε|υπολογισε|explain|describe|tell|solve|find|calculate)(?=[\s,.!?]|$)/i;
+const COPIES = /^\s*(?:(?:lumina|λούμινα|λουμινα|παρακαλώ|please)[,\s]+)*(?:γράψ|γραψ|σημείωσ|σημειωσ|write|note|βάλε|βαλε|put|στείλ|στειλ|send|πες|tell)/i;
 /** Colour, place or size words: a plain "write …" rule would write them as text. */
 const STYLE_WORDS =
   /(?:κόκκιν|κοκκιν|μπλε|πράσιν|πρασιν|μαύρ|μαυρ|πορτοκαλ|μωβ|καφέ|καφε|γκρι|άσπρ|ασπρ|λευκ|πάνω|πανω|κάτω|κατω|δεξιά|δεξια|αριστερά|αριστερα|στο κέντρο|στη μέση|μεγάλ|μεγαλ|μικρ|\bred\b|\bblue\b|\bgreen\b|\bblack\b|\borange\b|\bpurple\b|\bbig(?:ger)?\b|\blarge\b|\bsmall(?:er)?\b|top|bottom|\bleft\b|\bright\b|\bcent(?:er|re)\b)/i;
@@ -420,7 +429,7 @@ export function needsPlanner(text: string): boolean {
     const { rest, delivery } = hasGreek(text) ? splitDeliveryEl(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim()) : splitDelivery(normalizeCommand(text));
     if (delivery) return MULTI_STEP.test(rest) || AND_VERB.test(rest);
   }
-  return MULTI_STEP.test(text) || AND_VERB.test(text);
+  return MULTI_STEP.test(text) || AND_VERB.test(text) || (AND_TELL.test(text) && !COPIES.test(text));
 }
 
 export interface VoicePlanResult {
@@ -538,9 +547,11 @@ const DELETE_IT_EL = new RegExp(
   '^(?:(?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:τε|ε)? ?(?:το|τη|την|τον|αυτο|αυτη|αυτην|αυτον)|πετα(?:ξε)? ?(?:το|τη|την|τον)|(?:να )?(?:το|τη|την|τον) (?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:εισ|ετε))' +
     '(?: εδω)?(?: απο (?:εδω|εκει|τον πινακα|τη διαφανεια|την διαφανεια))?(?: τωρα)?$'
 );
+const DELETE_LAST = /^(?:σβησε|διαγραψε|βγαλε|αφαιρεσε|delete|erase|remove) (?:το τελευταιο|the last (?:one|thing|item))(?: (?:που|that) (?:εγραψεσ|εβαλεσ|σχεδιασεσ|εκανεσ|you (?:wrote|drew|added|put|did)))?$/;
 const DELETE_IT_EN = /^(?:delete|erase|remove|clear|wipe|get rid of) (?:it|this|that)(?: one)?(?: (?:from|off) (?:here|the (?:board|slide|page|screen)))?(?: now)?$/;
 /** «σβήσε το», "delete it": nothing but a pronoun to remove. «σβήσε το σχήμα» and «σβήσε τον πίνακα» are not. */
 export function asksToDeleteIt(text: string): boolean {
+  if (DELETE_LAST.test(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim())) return true;
   return hasGreek(text) ? DELETE_IT_EL.test(normalizeGreekCommand(text)) : DELETE_IT_EN.test(normalizeCommand(text).replace(/ now$/, ''));
 }
 
@@ -551,7 +562,9 @@ export function asksToDeleteIt(text: string): boolean {
  */
 export function deleteIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
   if (!asksToDeleteIt(text)) return null;
-  const id = pointedElement(room, pointed)?.id;
+  // «Το τελευταίο» is what came last on the slide, whatever is selected.
+  const last = DELETE_LAST.test(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim());
+  const id = last ? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id : pointedElement(room, pointed)?.id;
   return id ? { kind: 'delete_element', elementId: id } : null;
 }
 const DELETE_IT_NOTE = 'This asks to remove one item ("it"), never the whole board: delete_element with its ref (or undo, when the last thing Lumina did was not an item on the board). Not clear_board. When you can\'t tell which item, ask which one.';
@@ -691,7 +704,7 @@ export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[
   if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
   // Someone doing something is a picture, whatever experiment the rest of the words name («a man pulling a suitcase with friction»).
   if (SOMEONE.test(t)) return steps.map((s): VoiceAction => ((s.kind === 'open_lab' && s.lab !== 'for_unit') || (s.kind === 'draw_diagram' && !s.target && someoneDoing(said)) ? { kind: 'visualise', text: said.slice(0, 300) } : s));
-  return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said)) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
+  return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said) || asksExactDrawing(said.split(CLAUSE)[0])) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 
 /** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
@@ -847,8 +860,12 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const timer = adjustTimer(text, room);
   if (timer) return { action: timer };
-  const everyday = needsPlanner(text) ? null : classRule(text, room);
+  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
+  const measured = drawnWithItsMeasure(text);
+  if (measured) return { action: { kind: 'draw_diagram', text: measured } };
+  const charted = pointed.lab ? null : chartSaid(text, room);
+  if (charted) return { action: charted };
   const answered = answeredQuestion(text, room);
   if (answered) return { action: answered };
   if (pointed.lab && !needsPlanner(text)) {
@@ -862,6 +879,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const drawn = needsPlanner(text) || pointed.lab ? undefined : graphsOnSlide(room, pointed).pop();
   // «σχεδίασε τα ύψη του τριγώνου», with a triangle on the slide: in that one.
   if (drawn && addsToTriangle(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
+  // «δείξε το συμπλήρωμα του Α», "a short-sighted eye": in the two sets, or the eye, that are there. «Σχεδίασε …» makes a new one.
+  if (!needsPlanner(text) && drawn && isExact(drawn.spec) && (drawn.spec.type === 'model' || (drawn.spec.type === 'figure' && drawn.spec.kind === 'sets')) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   // An atom, a molecule, two vectors, the trigonometric circle: drawn exactly, also where an experiment has the same name.
   if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
   // «κάνε το χλώριο», with the atom of calcium on the slide: that drawing is changed. Beside an experiment the AI sees both.
