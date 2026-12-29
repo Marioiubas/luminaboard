@@ -8,6 +8,7 @@ import { greekFigures, toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
+import { rightForces } from '../../shared/diagram/sceneForces';
 import { findScene } from '../../shared/diagram/scenes';
 import { NOTES_PROMPT, SCENE_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
@@ -51,7 +52,8 @@ export async function visualise(step: VoiceAction, room: RoomState): Promise<Voi
   const lang = greek ? 'el' : 'en';
   const ready = findScene(what, lang, slideWords(room));
   const made = (raw: unknown): VoiceAction | null => {
-    const out = layoutSpec(raw, lang);
+    const scene = layoutSpec(raw, lang);
+    const out = !ready && scene?.spec.type === 'scene' ? layoutSpec(rightForces(scene.spec, what), lang) : scene;
     return out && { ...step, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };
   };
   if (ready) return made(ready)!;

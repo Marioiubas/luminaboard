@@ -1,5 +1,5 @@
 import { constant } from './plot';
-import { curveFunction, labelWidth, primBounds } from './layout';
+import { curveFunction, labelWidth, primBounds, shiftPrim } from './layout';
 import type { DiagramPrim } from './types';
 
 /**
@@ -124,7 +124,7 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
       }
       parts.push(part);
     }
-    if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 150), parts });
+    if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 190), parts });
   }
   return panels.length ? { type: 'scene', title: title ?? text(o.title, 70), panels } : null;
 }
@@ -142,7 +142,7 @@ function wrap(s: string, size: number, width: number): string[] {
 }
 
 /** Default width and height of a part, in panel units. */
-const SIZE: Partial<Record<SceneKind, [number, number]>> = {
+export const SIZE: Partial<Record<SceneKind, [number, number]>> = {
   box: [26, 14], circle: [14, 14], graph: [56, 46], bars: [44, 34], gas: [30, 28], liquid: [30, 28], solid: [30, 28], beaker: [22, 26], piston: [26, 40],
   flame: [10, 14], ice: [13, 11], drop: [7, 10], thermometer: [6, 32], spring: [30, 8], weight: [12, 12], pivot: [12, 11], cart: [22, 12], gear: [18, 18], pulley: [12, 12],
   magnet: [26, 9], battery: [18, 9], lamp: [10, 15], charge: [9, 9], sun: [18, 18], planet: [20, 20], cloud: [24, 13], mountain: [40, 22], plant: [14, 24],
@@ -354,17 +354,35 @@ export function layoutScene(spec: SceneSpec): DiagramPrim[] {
     const headH = Math.max(...heads.map((l) => l.length)) * 26 + (heads.some((l) => l.length) ? 14 : 6);
     const feet = panels.map((p) => (p.caption ? wrap(p.caption, SMALL, pw - 28) : []));
     const footH = Math.max(...feet.map((l) => l.length)) * 23 + (feet.some((l) => l.length) ? 16 : 6);
+    const inside = panels.map((panel, i) => layoutPanel(panel, i * (pw + GAP), top + headH));
+    const [dx, dy] = toMiddle(inside.map((prims, i) => within(prims, i * (pw + GAP), top + headH)), pw, ph);
     panels.forEach((panel, i) => {
       const left = i * (pw + GAP);
       out.push({ t: 'rect', x: left, y: top, w: pw, h: headH + ph + footH, r: 14, fill: '#ffffff', c: '#cbd5e1', sw: 2 });
       heads[i].forEach((l, k) => out.push({ t: 'label', x: left + pw / 2, y: top + 24 + k * 26, text: l, size: 20, align: 'center', base: 'middle', c: '#312e81', bold: true }));
-      out.push(...layoutPanel(panel, left, top + headH));
+      out.push(...inside[i].map((p) => shiftPrim(p, dx, dy)));
       feet[i].forEach((l, k) => out.push({ t: 'label', x: left + pw / 2, y: top + headH + ph + 16 + k * 23, text: l, size: SMALL, align: 'center', base: 'middle', c: '#1e293b' }));
     });
     top += headH + ph + footH + GAP;
   }
   return out;
 }
+
+/** What a panel's drawing takes up, from the panel's own corner. */
+function within(prims: DiagramPrim[], left: number, top: number): Box {
+  const all = prims.map(primBounds);
+  return { x1: Math.min(...all.map((b) => b.x1)) - left, y1: Math.min(...all.map((b) => b.y1)) - top, x2: Math.max(...all.map((b) => b.x2)) - left, y2: Math.max(...all.map((b) => b.y2)) - top };
+}
+
+/** Parts huddled at one side of an empty panel come to its middle: the panels of a row all by the same step, so «before» and «after» still compare. */
+function toMiddle(taken: Box[], pw: number, ph: number): [number, number] {
+  const all = { x1: Math.min(...taken.map((b) => b.x1)), y1: Math.min(...taken.map((b) => b.y1)), x2: Math.max(...taken.map((b) => b.x2)), y2: Math.max(...taken.map((b) => b.y2)) };
+  const step = (a: number, b: number, size: number) => { const d = (size - a - b) / 2; return Number.isFinite(d) && Math.abs(d) > 12 ? d : 0; };
+  return [step(all.x1, all.x2, pw), step(all.y1, all.y2, ph)];
+}
+
+/** What other parts stand in: drawn first, so that its water does not run across the words on a body. */
+const HOLDS: SceneKind[] = ['beaker', 'liquid', 'gas', 'solid', 'piston'];
 
 function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[] {
   const [pw, ph] = [PANEL_W * U, PANEL_H * U];
@@ -376,7 +394,7 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
   /** Boxes and circles may hold words; words across their edge cannot be read. */
   const frames: Box[] = [];
   const strokes: Array<[number, number]> = [];
-  for (const p of panel.parts) {
+  for (const p of [...panel.parts.filter((q) => HOLDS.includes(q.kind)), ...panel.parts.filter((q) => !HOLDS.includes(q.kind))]) {
     const c = p.color ? COLORS[p.color] : COLOR_OF[p.kind] ?? INK;
     const [x, y] = [left + p.x * U, top + p.y * U];
     if (p.kind === 'arrow' || p.kind === 'line' || p.kind === 'wave') {
