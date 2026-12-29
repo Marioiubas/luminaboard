@@ -167,6 +167,16 @@ run(async () => {
   const first = els.find((e) => /Το σώμα/.test(e.text || ''));
   check(answer && (!first || answer.y > first.y), `the answer is not written over what came before it (${JSON.stringify(answer && [answer.x, answer.y, answer.fontSize])})`);
   await shot('5-answer');
+  // A tall sum over the graph: the answer about the graph stands beside the graph, not beside the sum.
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('γράψε το διάστημα', 'write_formula', { text: 's', latex: '\\begin{aligned} s &= \\int_0^3 (4+2t)\\,dt \\\\ &= \\left[4t + t^2\\right]_0^3 \\\\ &= (4 \\cdot 3 + 3^2) - (0) \\\\ &= 12 + 9 \\\\ &= 21\\,\\text{m} \\end{aligned}', label: 'Λύση' });
+  await ask('σχεδίασε την y = x² - 4x + 3', 'plot', { functions: ['x^2-4*x+3'] });
+  await ask('γράψε από κάτω ποια είναι τα σημεία τομής με τον άξονα x', 'write_on_board', { text: 'Σημεία τομής με τον άξονα x: A(1, 0) και B(3, 0)' });
+  els = await items();
+  const graph = els.find((e) => e.kind === 'diagram');
+  const beside = els.find((e) => /Σημεία τομής/.test(e.text || ''));
+  check(graph && beside && beside.y >= graph.y - 5, `the answer is level with the graph or under it (${JSON.stringify([graph && [graph.x, graph.y, graph.width, graph.height], beside && [beside.x, beside.y, beside.fontSize]])})`);
+  await shot('5-beside');
 
   // ---- a formula changed where it stands
   await ask('νέα διαφάνεια', 'new_slide', {});

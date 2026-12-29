@@ -66,6 +66,16 @@ export function underSpot(elements: BoardElement[], over: BoardElement, w: numbe
   return at && at.y >= b.y + b.h && at.y < y + 60 ? at : null;
 }
 
+/** No room under a drawing: right beside it, where it still reads as belonging to it. */
+export function besideSpot(elements: BoardElement[], over: BoardElement, w: number, h: number): Point | null {
+  if (over.kind === 'text' || over.kind === 'math') return null;
+  const b = getElementBounds(over);
+  const x = b.x + b.w + 24;
+  if (h > b.h || x + w > BOARD_WIDTH - 24) return null;
+  const at = findOpenSpot(elements, w, h, { x, y: b.y + (b.h - h) / 2 }, true);
+  return at && at.x >= b.x + b.w && at.x < x + 60 && at.y >= b.y && at.y + h <= b.y + b.h ? at : null;
+}
+
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
   for (const word of text.trim().split(/\s+/)) {

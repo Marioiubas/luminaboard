@@ -3,6 +3,8 @@ import test from 'node:test';
 import type { BoardElement, RoomState } from '../shared/types';
 import { runWithAIContext } from '../server/aiContext';
 import { visualise } from '../server/ai/boardWriter';
+import { besideSpot } from '../client/src/utils/voiceBoard';
+import { layoutDiagram } from '../shared/diagram/layout';
 import { askedPoints, drawDiagram } from '../server/ai/diagramEngine';
 import { plotRule } from '../server/ai/plotRule';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -29,6 +31,8 @@ test('a drawing that comes back empty is asked for once more; a question is pass
     const why = await draw({ ...empty, reply: 'Which house?' }, house);
     assert.deepEqual([why.kind, why.reply, asked], ['none', 'Which house?', 1]);
     assert.deepEqual([(await draw(empty)).reply, asked], ['I couldn’t tell what to draw.', 2]);
+    // One picture without the list of panels around it, as an example of the prompt showed it.
+    assert.deepEqual([(await draw({ title: house.title, caption: '', parts: house.panels[0].parts })).kind, asked], ['visualise', 1]);
   } finally {
     setJsonAIForTests(null);
   }
@@ -78,4 +82,28 @@ test('the next line never goes back above the last one', () => {
   const narrow = nextLineSpot(slide, 400, 90, written)!;
   assert.ok(narrow.y >= 254 || narrow.x > 1000, JSON.stringify(narrow));
   assert.equal(nextLineSpot(slide, 1000, 55, written), null, 'too wide for what is left: a slide of its own');
+});
+
+test('no room under a drawing: the answer goes beside it, not beside what is above it', () => {
+  const sum: BoardElement = { id: 'vmath-1', kind: 'math', x: 634, y: 84, latex: 's = 12 + 9', color: '#000', fontSize: 36, createdAt: 1 };
+  const graph = { id: 'g1', kind: 'shape', shapeType: 'rect', x1: 500, y1: 435, x2: 1125, y2: 880, color: '#000', width: 3, createdAt: 2 } as BoardElement;
+  const at = besideSpot([sum, graph], graph, 380, 80);
+  assert.ok(at && at.x >= 1125 && at.y >= 435 && at.y + 80 <= 880, JSON.stringify(at));
+  assert.equal(besideSpot([sum, graph], graph, 480, 80), null, 'it would leave the board');
+  assert.equal(besideSpot([sum, graph], sum, 200, 40), null, 'only for a drawing');
+});
+
+test('the name of a force is not written on the slope or on an axis', () => {
+  for (const axes of [true, false]) {
+    const { prims } = layoutDiagram({ type: 'forces', surface: 'incline', angle: 30, body: 'box', axes, forces: [{ label: 'N', dir: 'normal', from: 'surface' }, { label: 'f', dir: 'along_up', from: 'surface', size: 0.45 }, { label: 'W', dir: 'down' }] }, { lang: 'en' });
+    const lines = prims.flatMap((q) => (q.t === 'line' && q.dash ? [[q.x1, q.y1, q.x2, q.y2]] : q.t === 'poly' && q.closed && q.pts.length === 3 ? [[...q.pts[0], ...q.pts[2]]] : []));
+    assert.equal(lines.length, axes ? 3 : 1);
+    for (const name of ['N', 'f', 'W']) {
+      const l = prims.find((q) => q.t === 'label' && q.text === name) as { x: number; y: number };
+      for (const [x1, y1, x2, y2] of lines) {
+        const far = Math.abs((x2 - x1) * (y1 - l.y) - (x1 - l.x) * (y2 - y1)) / Math.hypot(x2 - x1, y2 - y1);
+        assert.ok(far > 12, `${name}: ${far.toFixed(1)} from a line`);
+      }
+    }
+  }
 });

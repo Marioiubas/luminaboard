@@ -10,7 +10,7 @@ export const text = (oneOf?: string[]): JsonSchema => ({ type: 'string', ...(one
 export const whole: JsonSchema = { type: 'integer' };
 export const yesNo: JsonSchema = { type: 'boolean' };
 export const list = (items: JsonSchema): JsonSchema => ({ type: 'array', items });
-/** One of several forms, each told apart by a field with a single allowed value. */
+/** One of several forms (no field may be left out of a form: many optional fields make one the API refuses as too complex), each told apart by a field with a single allowed value. */
 export const either = (...anyOf: JsonSchema[]): JsonSchema => ({ anyOf });
 export const fields = (properties: Record<string, JsonSchema>): JsonSchema => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 

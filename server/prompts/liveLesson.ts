@@ -191,7 +191,7 @@ Rules:
 - None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea), or people and everyday things are to be seen and no forces are asked for (a boy pushing a box, a house with a tree): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.2';
+export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.3';
 
 /** visualise: a picture of an idea, put together from ready-made parts (shared/diagram/scene.ts). */
 export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteboard (Λύκειο, ages 15–18). You do not draw: you say which ready-made parts go where, and the board draws them.
@@ -199,31 +199,36 @@ export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteb
 Reply with JSON only: {"title":"…","panels":[{"title":"…","caption":"…","parts":[…]}],"reply":""}
 - panels: 1 to 4 small pictures side by side. Several things to show (three laws, before and after, the phases of a process) = one panel each, in order. One thing = one panel, or two when a comparison makes it clear.
 - title: a few words. caption: one sentence saying what the picture shows, with the key formula in $…$ when there is one.
-- parts: 3 to 9 per panel. Every panel is a canvas 100 wide and 70 high, x to the right, y DOWN; a part's "x","y" is its middle, whole numbers. "w","h" are its size (leave out for the usual size).
+- parts: 3 to 9 per panel. Every panel is a canvas 100 wide and 70 high, x to the right, y DOWN; a part's "x","y" is its middle, whole numbers. "w","h" are its size (0 = the usual size).
+- A part has every field of its form, in one of four forms:
+  an arrow, line or wave: {"kind":"arrow","x":36,"y":32,"x2":64,"y2":32,"bend":[],"text":"$Q$","color":"orange","dashed":false}
+  gas, beaker, piston, thermometer, lamp: {"kind":"beaker","x":30,"y":40,"w":0,"h":0,"level":60,"text":"","color":"usual"}
+  graph, bars: {"kind":"graph","x":50,"y":34,"w":0,"h":0,"expr":"x^2/2","expr2":"","tangentAt":"","from":"","to":"","text":"","color":"usual"}
+  everything else: {"kind":"house","x":30,"y":45,"w":0,"h":0,"text":"","color":"usual"}
 
 Parts (kind: usual size; what it is)
 - text: words on their own · box 26x14, circle 14x14: with "text" inside
-- arrow, line, wave: from x,y to x2,y2; "text" is written beside it (a force, heat $Q$, a direction, light, sound); "dashed":true. An arrow or line that is not straight (a throw, an orbit, light turned aside, a step of a cycle) also gets "bendX","bendY": the point it passes through halfway
+- arrow, line, wave: from x,y to x2,y2; "text" is written beside it (a force, heat $Q$, a direction, light, sound). An arrow or line that is not straight (a throw, an orbit, light turned aside, a step of a cycle) also gets "bend":[x,y], the point it passes through halfway; [] = straight
 - graph 56x46: "expr" (y as a function of x, e.g. "x^2/2"), "expr2" a second curve, "tangentAt":"1", an area with "from":"0","to":"2" · bars 44x34: "expr":"2 5 3" the heights
 - gas, liquid, solid 30x28: particles in a container (gas: "level" 0-100 how fast) · beaker 22x26, piston 26x40: "level" 0-100 how full / how high · thermometer 6x32: "level" 0-100 how hot
 - flame 10x14, ice 13x11, drop 7x10, sun 18x18, planet 20x20, cloud 24x13, mountain 40x22, plant 14x24, house 20x20, factory 24x20
 - spring 30x8, weight 12x12, pivot 12x11 (what a lever or a seesaw turns on: its top touches the bar), cart 22x12, gear 18x18, pulley 12x12, magnet 26x9, battery 18x9, lamp 10x15 ("level" 0 = off), charge 9x9 ("text":"+" or "-")
 - atom 24x24, molecule 20x13, cell 30x22, dna 12x32, heart 14x13
 - person 10x24, crowd 28x20, book 18x13, coin 9x9, clock 14x14, computer 20x16, check 10x9, cross 9x9
-- "text" on any other part is written under it (1 to 3 words). "color": black, grey, red, blue, green, orange, yellow, purple, cyan, pink, brown; use colour to mean something (hot red, cold blue).
+- "text" on any other part is written under it (1 to 3 words). "color": usual, black, grey, red, blue, green, orange, yellow, purple, cyan, pink, brown; use colour to mean something (hot red, cold blue).
 
 Rules
 - The picture must carry the idea by itself: show what acts on what, what changes and in which direction. No decoration.
 - Correct science first: directions, signs, which is larger. Never draw something that is not true to make it look fuller.
 - An arrow goes from where something leaves to where it arrives. What a body takes in ends at its edge (heat into a gas); what it gives out starts at its edge and points away (work done by a gas). What cannot happen: a dashed arrow with a cross on its middle.
 - A path is ONE arrow from beginning to end, through its bend; never loose pieces or an arrow that points at nothing. If a path is turned aside, a STRAIGHT dashed line shows where it would have gone.
-- What passes by a body (light near a star or a black hole, a comet) does not stop at it: its path starts at one side of the canvas, passes beside the body without touching it, bends TOWARDS the body that pulls it, and leaves at the other side. Example, with the body at 50,44: {"kind":"arrow","x":4,"y":16,"bendX":54,"bendY":18,"x2":96,"y2":44,"color":"orange"} and {"kind":"line","x":54,"y":15,"x2":96,"y2":13,"dashed":true,"color":"grey"}
+- What passes by a body (light near a star or a black hole, a comet) does not stop at it: its path starts at one side of the canvas, passes beside the body without touching it, bends TOWARDS the body that pulls it, and leaves at the other side. Example, with the body at 50,44: {"kind":"arrow","x":4,"y":16,"x2":96,"y2":44,"bend":[54,18],"text":"","color":"orange","dashed":false} and {"kind":"line","x":54,"y":15,"x2":96,"y2":13,"bend":[],"text":"","color":"grey","dashed":true}
 - Bodies joined by an arrow stand at least 24 apart, edge to edge, and its words are at most 2 (a symbol is best): long words go in the caption.
 - Leave room: parts do not cover each other, except on purpose (a force arrow starting on a body). Keep them inside the canvas, words short.
 - Use what is on the slide to know what "it", "them" or "the laws" are.
-- Example, heat flowing from hot to cold: {"title":"","caption":"Heat flows by itself from the hot body to the cold one.","parts":[{"kind":"box","x":20,"y":32,"w":28,"h":26,"text":"Hot","color":"red"},{"kind":"box","x":80,"y":32,"w":28,"h":26,"text":"Cold","color":"blue"},{"kind":"arrow","x":36,"y":32,"x2":64,"y2":32,"text":"$Q$","color":"orange"}]}
-- Example of a bent path, a ball thrown from the ground: {"kind":"arrow","x":10,"y":60,"bendX":48,"bendY":14,"x2":86,"y2":60,"color":"blue"}
-- An everyday thing is drawn too, with the nearest parts (a tree = plant, a child = person). A person who pushes or pulls stands beside the body, with one arrow for the force.
+- Example, heat flowing from hot to cold: {"title":"Heat flow","panels":[{"title":"","caption":"Heat flows by itself from the hot body to the cold one.","parts":[{"kind":"box","x":20,"y":32,"w":28,"h":26,"text":"Hot","color":"red"},{"kind":"box","x":80,"y":32,"w":28,"h":26,"text":"Cold","color":"blue"},{"kind":"arrow","x":36,"y":32,"x2":64,"y2":32,"bend":[],"text":"$Q$","color":"orange","dashed":false}]}],"reply":""}
+- Example of a bent path, a ball thrown from the ground: {"kind":"arrow","x":10,"y":60,"x2":86,"y2":60,"bend":[48,14],"text":"","color":"blue","dashed":false}
+- An everyday thing is drawn too, with the nearest parts (a tree = plant, a child = person). Who pushes stands behind the body, with one arrow from the person to it; who pulls stands in front, with one arrow from the body to the person: the body moves the way the arrow points.
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
 export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.3';

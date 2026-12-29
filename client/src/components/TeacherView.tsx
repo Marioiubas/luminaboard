@@ -68,7 +68,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2552,11 +2552,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const placeAt = (w: number, h: number) =>
       findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
-    const lineAt = (w: number, h: number, tightly = false) => {
+    const lineAt = (w: number, h: number, only?: 'under' | 'beside') => {
       const over = overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
       const under = over && underSpot(onSlide(), over, w, h);
-      if (under) return under;
-      if (over && tightly) return null;
+      if (under && only !== 'beside') return under;
+      const beside = over && only !== 'under' && besideSpot(onSlide(), over, w, h);
+      if (beside) return beside;
+      if (over && only) return null;
       if (!a.position) return nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
       // Said for the same part of the slide: under what was written there, in line with it.
       const there = wroteAtRef.current;
@@ -2697,7 +2699,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
-        const placed = [true, false].flatMap((tightly) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, tightly) }))).find((s) => s.at);
+        const placed = (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
         const { lines, fontSize } = placed ?? ways[0];
         const at = placed?.at ?? null;
         const element: TextElement = {

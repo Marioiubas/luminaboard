@@ -65,6 +65,9 @@ export function cachedSystem(systemPrompt: string, fast?: boolean): string | Arr
   ];
 }
 
+/** Forms the API refused as too complex since the server started. */
+const tooComplex = new WeakSet<object>();
+
 export async function generateWithAnthropic(params: {
   apiKey: string;
   model: string;
@@ -107,7 +110,7 @@ export async function generateWithAnthropic(params: {
   // A model that thinks gets room for both; what it does not use costs nothing.
   const thinks = holdsTo(model) && (extra.thinking as { type?: string } | undefined)?.type !== 'disabled';
   const effectiveMaxTokens = thinks ? 16384 : maxTokens <= 512 ? maxTokens : Math.min(16384, Math.ceil(maxTokens * 1.35));
-  const schema = params.schema && holdsTo(model) ? params.schema : undefined;
+  const schema = params.schema && holdsTo(model) && !tooComplex.has(params.schema) ? params.schema : undefined;
 
   const response = await askProvider<{
     error?: { message?: string };
@@ -151,7 +154,9 @@ export async function generateWithAnthropic(params: {
 
   // Refused for the sake of the schema: the prompt asks for JSON too, so it is asked for as before.
   if (schema && response.status === 400 && /output_config|schema|format/i.test(data.error?.message ?? '')) {
-    console.error(`[ai] The schema was refused, asking without it. ${data.error?.message}`);
+    // A form that is too complex stays so: the next calls do not wait to hear it again.
+    if (/too complex/i.test(data.error?.message ?? '')) tooComplex.add(schema);
+    console.error(`[ai] The schema was refused, asking without it. ${data.error?.message} (${'properties' in schema ? Object.keys(schema.properties).join(', ') : 'list'})`);
     return generateWithAnthropic({ ...params, schema: undefined });
   }
   if (!response.ok) {

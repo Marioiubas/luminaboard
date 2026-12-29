@@ -19,6 +19,7 @@ import { askSocraticTutor } from '../server/ai/tutorEngine';
 import { giveHint, lessonSummary, similarExercise, solveSteps } from '../server/ai/voiceToolEngines';
 import type { ClassroomIntelligence, RoomState, StudySpace, VoiceAction } from '../shared/types';
 import { essayRemarks } from '../server/ai/essayEngine';
+import { visualise } from '../server/ai/boardWriter';
 import { writeFormula } from '../server/ai/formulaEngine';
 import { readHandwriting } from '../server/ai/handwritingReader';
 import type { JsonSchema } from '../server/ai/jsonSchema';
@@ -31,6 +32,8 @@ afterEach(() => setJsonAIForTests(null));
 const names = (s: JsonSchema): string[] => ('anyOf' in s ? s.anyOf.flatMap(names) : s.type === 'array' ? names(s.items) : s.type === 'object' ? Object.entries(s.properties).flatMap(([k, v]) => [k, ...names(v)]) : []);
 /** Every object lists all its fields as required and allows no other: the API refuses it otherwise. */
 const whole = (s: JsonSchema): boolean => ('anyOf' in s ? s.anyOf.every(whole) : s.type === 'array' ? whole(s.items) : s.type !== 'object' || (s.additionalProperties === false && s.required.join() === Object.keys(s.properties).join() && Object.values(s.properties).every(whole)));
+
+const options = (s: JsonSchema): number => ('anyOf' in s ? s.anyOf.reduce((n, x) => n + options(x), 0) : s.type === 'array' ? options(s.items) : s.type === 'object' ? Object.values(s.properties).reduce((n, x) => n + options(x), Object.keys(s.properties).length - s.required.length) : 0);
 
 const ANSWER = 'Η τεχνολογία βοηθά τους νέους να μαθαίνουν, όμως πολλές ώρες στην οθόνη τους απομακρύνουν από τους φίλους τους και από το διάβασμα κάθε μέρα.';
 /** A whole question, longer than 160 characters: it used to stop in the middle of a word. */
@@ -65,6 +68,15 @@ const FORMS: Array<[string, () => Promise<unknown>, Record<string, unknown>, (ou
   ['page', () => readPhoto(Buffer.from('x'), 'page'), { lines: [] }, (o) => assert.deepEqual(o, [])],
   ['handwriting', () => readHandwriting('ROOM', 'p1', 'k1', 'data:image/png;base64,eA=='), { items: [{ where: 'top-left', text: '$F = m\\cdot a$' }] }, (o) => assert.deepEqual(o.items, [{ where: 'top-left', text: '$F = m\\cdot a$' }])],
   ['formula', () => writeFormula({ request: 'ο τύπος που δίνει το μήκος του τόξου μιας καμπύλης' }), { latex: '\\ell = \\alpha R', label: 'Μήκος τόξου', reply: '' }, (o) => assert.deepEqual([o.latex, o.label, o.reply, o.source], ['\\ell = \\alpha R', 'Μήκος τόξου', undefined, 'ai'])],
+  ['picture', () => visualise({ kind: 'visualise', text: 'ένας άνθρωπος που τραβάει ένα έλκηθρο' }, room), { title: 'Έλκηθρο', panels: [{ title: '', caption: 'Ο άνθρωπος τραβάει το έλκηθρο.', parts: [
+    { kind: 'cart', x: 30, y: 50, w: 0, h: 0, text: '', color: 'usual' }, { kind: 'person', x: 75, y: 44, w: 12, h: 0, text: '', color: 'blue' },
+    { kind: 'arrow', x: 42, y: 48, x2: 66, y2: 44, bend: [54, 40], text: '$F$', color: 'red', dashed: false }, { kind: 'thermometer', x: 90, y: 20, w: 0, h: 0, level: 40, text: '', color: 'usual' },
+    { kind: 'graph', x: 50, y: 20, w: 40, h: 30, expr: 'x^2', expr2: '', tangentAt: '', from: '', to: '', text: '', color: 'usual' },
+  ] }], reply: '' }, (o) => {
+    const [cart, person, arrow, warm, graph] = o.diagram.spec.panels[0].parts;
+    assert.deepEqual([cart.w, cart.color, person.w, person.h, person.color], [undefined, undefined, 12, undefined, 'blue'], '0 and usual say nothing');
+    assert.deepEqual([arrow.bendX, arrow.bendY, warm.level, graph.w, graph.tangentAt, graph.from], [54, 40, 0.4, 40, undefined, undefined]);
+  }],
   ['formula not known', () => writeFormula({ request: 'ο τύπος που δίνει το μήκος του τόξου μιας καμπύλης' }), { latex: '', label: '', reply: ASKS_BACK }, (o) => assert.deepEqual([o.latex, o.reply], ['', ASKS_BACK])],
   ['quick test', () => generateQuickTest({ notes: 'Η ορμή είναι p = m·υ.', slideText: '', transcript: '', questionCount: 1 } as Parameters<typeof generateQuickTest>[0]), { title: 'Ορμή', questions: [{ prompt: 'Τι είναι η ορμή;', topic: 'Ορμή', options: ['mυ', 'ma', 'mg', 'Fs'], correctIndex: 0, explanation: 'p = m·υ' }] }, (o) => { const q = o.questions[0]; assert.equal(q.options[q.correctIndex], 'mυ'); }],
   ['essay', () => essayRemarks({ ask: 'Πώς επηρεάζει η τεχνολογία τους νέους;', criteria: ['Θέση'], answer: ANSWER }), { remarks: [{ criterion: 'quality', kind: 'fix', quote: 'πολλές ώρες στην οθόνη', note: 'Πόσες ώρες εννοείτε; Δώστε ένα παράδειγμα.' }] }, (o) => assert.equal(o.length, 1)],
@@ -104,7 +116,8 @@ for (const [name, ask, raw, check] of FORMS) {
     setJsonAIForTests((p) => { asked = p; return { raw, providerUsed: 'test' }; });
     check(await ask());
     assert.ok(asked?.schema && whole(asked.schema));
-    const inPrompt = new Set([...asked.systemPrompt.matchAll(/"([a-zA-Z]+)"\s*:/g)].map((m) => m[1]));
+    assert.ok(options(asked.schema) === 0, 'optional fields make a form too complex for the API');
+    const inPrompt = new Set([...asked.systemPrompt.matchAll(/"([a-zA-Z][a-zA-Z0-9]*)"\s*:/g)].map((m) => m[1]));
     assert.deepEqual([...inPrompt].sort(), [...new Set(names(asked.schema))].sort());
     const filled = (r: unknown): string[] => (Array.isArray(r) ? r.flatMap(filled) : r && typeof r === 'object' ? Object.entries(r).flatMap(([k, v]) => [k, ...filled(v)]) : []);
     assert.ok(filled(raw).every((k) => inPrompt.has(k)));

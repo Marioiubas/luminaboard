@@ -12,7 +12,7 @@ import { findScene } from '../../shared/diagram/scenes';
 import { NOTES_PROMPT, SCENE_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
-import { fields, list, text, whole, type JsonSchema } from './jsonSchema';
+import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 
 /**
@@ -29,13 +29,19 @@ export function slideWords(room: RoomState, most = 1800): string {
   return (page?.elements || []).map(words).filter(Boolean).join('\n').slice(0, most);
 }
 
-/** Some fields are left out for most parts, so only the first few are required. */
-const PART: JsonSchema = {
-  type: 'object',
-  properties: { kind: text([...SCENE_KINDS]), x: whole, y: whole, w: whole, h: whole, x2: whole, y2: whole, bendX: whole, bendY: whole, text: text(), color: text(['black', 'grey', 'red', 'blue', 'green', 'orange', 'yellow', 'purple', 'cyan', 'pink', 'brown']), level: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), dashed: { type: 'boolean' } },
-  required: ['kind', 'x', 'y'],
-  additionalProperties: false,
-};
+/**
+ * A part in one of four forms, every field filled in. One form with fifteen optional fields was refused as
+ * too complex, every time: the reply was then held to nothing, and now and then nothing could be drawn from it.
+ */
+const PLACE = { x: whole, y: whole };
+const LOOK = { text: text(), color: text(['usual', 'black', 'grey', 'red', 'blue', 'green', 'orange', 'yellow', 'purple', 'cyan', 'pink', 'brown']) };
+const LINES = ['arrow', 'line', 'wave'], LEVELS = ['gas', 'beaker', 'piston', 'thermometer', 'lamp'], CURVES = ['graph', 'bars'];
+const PART = either(
+  fields({ kind: text(LINES), ...PLACE, x2: whole, y2: whole, bend: list(whole), ...LOOK, dashed: yesNo }),
+  fields({ kind: text(LEVELS), ...PLACE, w: whole, h: whole, level: whole, ...LOOK }),
+  fields({ kind: text(CURVES), ...PLACE, w: whole, h: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), ...LOOK }),
+  fields({ kind: text(SCENE_KINDS.filter((k) => ![...LINES, ...LEVELS, ...CURVES].includes(k))), ...PLACE, w: whole, h: whole, ...LOOK }),
+);
 const SCENE_FORM = fields({ title: text(), panels: list(fields({ title: text(), caption: text(), parts: list(PART) })), reply: text() });
 
 export async function visualise(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
@@ -59,25 +65,41 @@ export async function visualise(step: VoiceAction, room: RoomState): Promise<Voi
     timeoutMs: 24000,
   });
   const read = (raw: Record<string, unknown>) => {
-    const panels = Array.isArray(raw.panels) ? raw.panels : [];
-    return { drawn: panels.length ? made({ ...raw, panels: panels.map(readPanel), type: 'scene' }) : null, reply: typeof raw.reply === 'string' ? raw.reply.trim().slice(0, 300) : '' };
+    const panels = panelsOf(raw);
+    return { drawn: panels.length ? made({ ...raw, panels, type: 'scene' }) : null, reply: typeof raw.reply === 'string' ? raw.reply.trim().slice(0, 300) : '' };
   };
   const ai = await ask('');
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   let { drawn, reply } = read(ai.raw);
   // Now and then the form comes back empty, with no question either: the same request is drawn the second time.
   if (!drawn && !reply) {
+    // Its shape only, never what was said.
+    console.warn(`[visualise] nothing to draw in the reply: ${Object.keys(ai.raw).join(', ') || 'empty'}, ${panelsOf(ai.raw).length} panels`);
     const again = await ask('Your last answer had no parts in it. Draw it now, with the nearest parts there are.');
     if (again) ({ drawn, reply } = read(again.raw));
   }
   return drawn ?? { kind: 'none', reply: reply || 'I couldn’t tell what to draw.' };
 }
 
-/** The form has whole numbers only: how full or fast a part is comes as a percentage. */
+/** The panels of a reply; a single picture whose parts come without a panel around them is one too. */
+export function panelsOf(raw: Record<string, unknown>): unknown[] {
+  if (Array.isArray(raw.panels) && raw.panels.length) return raw.panels.map(readPanel);
+  return Array.isArray(raw.parts) && raw.parts.length ? [readPanel({ caption: raw.caption, parts: raw.parts })] : [];
+}
+
+/** The form has whole numbers only (a level is a percentage) and no field left out: 0 is the usual size. */
 function readPanel(raw: unknown): unknown {
   const p = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const parts = Array.isArray(p.parts) ? p.parts : [];
-  return { ...p, parts: parts.map((q) => (q && typeof q === 'object' && typeof (q as { level?: unknown }).level === 'number' ? { ...q, level: (q as { level: number }).level / 100 } : q)) };
+  const parts = (Array.isArray(p.parts) ? p.parts : []).map((part) => {
+    if (!part || typeof part !== 'object') return part;
+    const { w, h, level, bend, ...q } = part as Record<string, unknown>;
+    if (Number(w) > 0) q.w = w;
+    if (Number(h) > 0) q.h = h;
+    if (typeof level === 'number') q.level = level / 100;
+    if (Array.isArray(bend) && bend.length === 2) [q.bendX, q.bendY] = bend;
+    return q;
+  });
+  return { ...p, parts };
 }
 
 /**
