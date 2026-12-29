@@ -6,7 +6,9 @@ import type { RoomState, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
 import { elementIn } from './exactDrawing';
 import { solveBare, solveExactly, type Solved, type SolveTask } from './exactSolve';
-import { clean, leaves } from './exactWords';
+import { clean, leaves, numbersOf } from './exactWords';
+import { sheetSaid } from './formulaSheets';
+import { organiseStep } from './organiseStep';
 import { spokenFormula, spokenPoint } from './spokenFormula';
 import { foldedWithDigits } from './spokenNumbers';
 import { convertUnits, findUnit } from './units';
@@ -63,11 +65,6 @@ const STATS: Array<[Stat, RegExp]> = [
   ['variance', w('διακυμανση(?:σ)?|διασπορα(?:σ)?|variance')],
   ['sum', w('αθροισμα|sum')],
 ];
-/** The numbers of a list and what is left of the words. «3,9,4,1,7» without blanks is a list too. */
-function numbersOf(raw: string): { list: number[]; rest: string } {
-  const t = clean(raw.replace(/(?<![\d,])\d+(?:,\d+){2,}(?![\d,])/g, (s) => s.replace(/,/g, ' ; '))).replace(/(?<!\p{L})(?:μειον|πλην|minus) (?=\d)/gu, '-').replace(w('ενα|one'), '1');
-  return { list: (t.match(/(?<![\p{L}\d.])-?\d+(?:\.\d+)?(?![\p{L}\d])/gu) ?? []).map(Number), rest: t.replace(/(?<![\p{L}\d.])-?\d+(?:\.\d+)?(?![\p{L}\d])/gu, ' ') };
-}
 function statistics(h: Heard): VoiceAction | null {
   const what = STATS.filter(([, re]) => { re.lastIndex = 0; return re.test(h.t); });
   if (what.length !== 1) return null;
@@ -104,6 +101,21 @@ function statistics(h: Heard): VoiceAction | null {
       return h.write ? give(h, `\\begin{aligned} ${sq.replace('=', '&=').replace(/^s\^2 \\approx/, 's^2 &\\approx')} \\\\ s &= \\sqrt{s^2} ${about(Math.sqrt(v))} \\end{aligned}`, label) : { kind: 'answer', reply: `${label}: s ${latexToUnicode(about(Math.sqrt(v)))}${how}` };
     }
   }
+}
+
+const FREQUENCIES = /^(?:κανε|φτιαξε|γραψε|δειξε|βαλε|βρεσ|σχεδιασε|make|write|show|draw|create)(?: (?:μου|μασ|me|us))? (?:εναν? |τον |a |the )?(?:πινακα (?:των )?(?:κατανομησ )?συχνοτητων|frequency (?:distribution )?table)(?= |$)/;
+/** «Κάνε πίνακα συχνοτήτων για 12, 15, 15, 18, 20»: values, frequencies, relative and cumulative ones. */
+function frequencies(raw: string, room: Room, el: boolean): VoiceAction | null {
+  const said = clean(raw).replace(PLEASE, ''), m = FREQUENCIES.exec(said);
+  if (!m) return null;
+  const { list, rest } = numbersOf(raw), known = w('αριθμ(?:ων|ουσ)|μαθητ(?:ων|εσ)|ταξησ|τμηματοσ|students|class|τιμ(?:ων|εσ)|βαθμ(?:ων|ουσ|οι)|παρατηρησ(?:εων|εισ)|δεδομεν(?:ων|α)|numbers?|values?|marks|grades|data|κανε|φτιαξε|γραψε|δειξε|βρεσ|σχεδιασε|make|write|draw|create|lumina|λουμινα|πινακα|των|κατανομησ|συχνοτητων|frequency|distribution|table');
+  if (list.length < 3 || list.length > 60 || leaves(rest, known).length) return null;
+  const values = [...new Set(list)].sort((a, b) => a - b), n = list.length, f = (x: number) => String(Math.round(x * 100) / 100).replace('.', el ? ',' : '.');
+  if (values.length > 12) return null;
+  let sum = 0;
+  const rows = values.map((v) => { const k = list.filter((x) => x === v).length; sum += k; return `${f(v)} | ${k} | ${f((100 * k) / n)} | ${sum}`; });
+  const step = organiseStep({ kind: 'organise', layout: 'table', title: el ? 'Πίνακας συχνοτήτων' : 'Frequency table', columns: el ? ['Τιμή xᵢ', 'Συχνότητα νᵢ', 'Σχετική fᵢ %', 'Αθροιστική Νᵢ'] : ['Value x', 'Frequency', 'Relative %', 'Cumulative'], rows: [...rows, `${el ? 'Σύνολο' : 'Total'} | ${n} | 100 | –`] }, room as RoomState);
+  return step.kind === 'organise' ? step : null;
 }
 
 // ---------------------------------------------------------------- whole numbers
@@ -339,6 +351,10 @@ export function quickAnswer(raw: string, room: Room): VoiceAction | null {
   if (tool) return tool;
   const found = units(whole_, room) ?? units(h, room) ?? statistics(h) ?? whole(whole_) ?? whole(h) ?? chemistry(h);
   if (found) return found;
+  const table = frequencies(raw, room, el);
+  if (table) return table;
+  const sheet = sheetSaid(raw, el);
+  if (sheet) return { kind: 'write_formula', text: raw.trim().slice(0, 200), ...sheet };
   const solved = solveSaid(raw, el);
   return solved ? { kind: 'write_formula', text: raw.trim().slice(0, 200), latex: solved.latex, label: solved.label } : null;
 }

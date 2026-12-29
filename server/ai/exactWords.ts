@@ -9,4 +9,12 @@ export const FILLER = new Set(('ο η το τον τη την του τησ τα
   'the a an of for in on at with and to its by board slide here now please picture drawing diagram two their showing κατα').split(' '));
 export const leaves = (t: string, ...known: RegExp[]) => known.reduce((s, re) => s.replace(re, ' '), t).split(/\s+/).filter((w) => w && !FILLER.has(w));
 
-export const clean = (raw: string) => foldedWithDigits(raw).replace(/(\d),(?=\d)/g, '$1.').replace(/[;!?«»"“”():]+|\.(?!\d)/g, ' ').replace(/(?<!\d),|,(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+/** «κάν’ το», «βάλ’ τον», as people say them: «κάνε το», «βάλε τον». */
+const inFull = (raw: string) => raw.replace(/(?<!\p{L})(κ[αά]ν|β[αά]λ|φ[εέ]ρ|φτι[αά]ξ|δε[ιί]ξ|γρ[αά]ψ|σβ[ηή]σ)['’](?=\s)/giu, '$1ε');
+export const clean = (raw: string) => foldedWithDigits(inFull(raw)).replace(/(\d),(?=\d)/g, '$1.').replace(/[;!?«»"“”():]+|\.(?!\d)/g, ' ').replace(/(?<!\d),|,(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** The numbers of a list and what is left of the words. «3,9,4,1,7» without blanks is a list too. */
+export function numbersOf(raw: string): { list: number[]; rest: string } {
+  const t = clean(raw.replace(/(?<![\d,])\d+(?:,\d+){2,}(?![\d,])/g, (s) => s.replace(/,/g, ' ; '))).replace(/(?<!\p{L})(?:μειον|πλην|minus) (?=\d)/gu, '-').replace(/(?<![\p{L}\d])(?:ενα|one)(?![\p{L}\d])/gu, '1');
+  return { list: (t.match(/(?<![\p{L}\d.])-?\d+(?:\.\d+)?(?![\p{L}\d])/gu) ?? []).map(Number), rest: t.replace(/(?<![\p{L}\d.])-?\d+(?:\.\d+)?(?![\p{L}\d])/gu, ' ') };
+}

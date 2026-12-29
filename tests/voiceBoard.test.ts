@@ -15,8 +15,9 @@ import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
 import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
 import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
+import { restyleElement } from '../client/src/utils/voiceBoardOps';
 import { newInstrument } from '../client/src/utils/instruments';
-import { columnSize, drawnApart, graphFor, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, underSpot, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
+import { columnNotes, columnSize, drawingToCome, drawnApart, graphFor, leftColumn, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
 import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -547,4 +548,47 @@ test('a line on the board does not break inside a short equation or between a nu
   assert.ok(long.length > 2 && long.every((l) => l.length <= 20), long.join(' | '));
   assert.equal(long.join(' '), 'c² = 7² + 5² - 2·7·5·cos 60° = 49 + 25 - 35 = 39 and so on');
   assert.deepEqual(lines('there were 25 students in the room'), ['there were 25', 'students in the room']);
+});
+
+test('«σχεδίασε … και εξήγησε …»: the words go first, at the left, and the drawing takes the rest of the same slide', () => {
+  const draw = { kind: 'draw_diagram', text: 'το μάτι' } as VoiceAction, notes = { kind: 'write_notes', text: 'πώς βλέπει' } as VoiceAction;
+  const long = { kind: 'write_on_board', text: 'Το λευκό φως αναλύεται στο πρίσμα, γιατί ο δείκτης διάθλασης του γυαλιού είναι διαφορετικός για κάθε χρώμα. '.repeat(3) } as VoiceAction;
+  const short = { kind: 'write_on_board', text: 'Ανάλυση του φωτός' } as VoiceAction;
+  assert.deepEqual(wordsFirst([draw, notes]), [notes, draw]);
+  assert.deepEqual(wordsFirst([draw, long]), [long, draw]);
+  // A title, words with a place of their own, words said for under it, and a later step about «it» keep the order.
+  assert.deepEqual(wordsFirst([draw, short]), [draw, short]);
+  assert.deepEqual(wordsFirst([draw, { ...long, position: 'top' }]), [draw, { ...long, position: 'top' }]);
+  assert.deepEqual(wordsFirst([draw, long], 'σχεδίασε το πρίσμα και γράψε από κάτω τι κάνει'), [draw, long]);
+  const about = { kind: 'edit_element', elementId: 'new', color: 'red' } as VoiceAction;
+  assert.deepEqual(wordsFirst([draw, long, about]), [draw, long, about]);
+  assert.equal(drawingToCome([long, draw], long), true);
+  assert.equal(drawingToCome([draw, long], long), false);
+
+  const text = (s: { lines: string[]; fontSize: number; at: { x: number; y: number } }): BoardElement => ({ id: 'vtx-a', kind: 'text', x: s.at.x, y: s.at.y, text: s.lines.join('\n'), fontSize: s.fontSize, color: '#000', fontWeight: 'normal', createdAt: 1 });
+  const column = leftColumn([], long.text!, undefined)!;
+  const side = getElementBounds(text(column));
+  assert.ok(side.x + side.w < 760 && side.y + side.h < 780, JSON.stringify(side));
+  const at = placeDrawing({ width: 640, height: 520 }, [text(column)], { x: 800, y: 450 })!;
+  assert.ok(at && at.x > side.x + side.w && at.scale >= 1, JSON.stringify(at));
+  assert.equal(leftColumn([], 'λέξη '.repeat(600), undefined), null);
+
+  const blocks = Array.from({ length: 9 }, (_, i) => (i % 4 === 3 ? { type: 'math' as const, content: '\\frac{1}{f} = \\frac{1}{p} + \\frac{1}{q}' } : { type: 'bullet' as const, content: `Σημείο ${i + 1}: ο φακός του ματιού γίνεται πιο κυρτός για τα κοντινά.` }));
+  const page = columnNotes({ title: 'Πώς βλέπει το μάτι', blocks }, [], '#0f172a')!;
+  assert.ok(page && placeDrawing({ width: 640, height: 520 }, page, { x: 800, y: 450 }), 'room for the drawing beside the notes');
+  // As one page of notes they would leave none.
+  assert.equal(placeDrawing({ width: 640, height: 520 }, composeNotes({ title: 'Πώς βλέπει το μάτι', blocks: [...blocks, ...blocks] }, [], '#0f172a')!, { x: 800, y: 450 }), null);
+});
+
+test('a drawing made bigger stays on the slide and clear of the live panel', () => {
+  const layout = { width: 600, height: 500, prims: [] };
+  let el = { id: 'd', kind: 'diagram', x: 300, y: 300, width: 600, height: 500, layout, spec: { type: 'graph' }, style: 'clean', createdAt: 1 } as unknown as DiagramElement;
+  for (let i = 0; i < 5; i++) {
+    el = restyleElement(el, getElementBounds(el), { size: 'bigger' });
+    assert.ok(el.x >= 24 && el.y >= 24 && el.x + el.width <= 1576 && el.y + el.height <= 777, JSON.stringify([el.x, el.y, el.width, el.height]));
+    assert.ok(Math.abs(el.width / el.height - 1.2) < 0.01);
+  }
+  assert.ok(el.height > 730);
+  const right = restyleElement({ ...el, x: 1000, y: 300, width: 400, height: 400 }, { x: 1000, y: 300, w: 400, h: 400 }, { size: 'bigger' });
+  assert.ok(right.x >= 620 && right.width === 540 && right.y + right.height <= 876);
 });

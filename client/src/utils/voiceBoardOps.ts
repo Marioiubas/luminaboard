@@ -2,6 +2,7 @@ import { BOARD_HEIGHT, BOARD_WIDTH } from '@shared/types';
 import type { BoardElement, Point, ShapeElement, ShapeType, VoiceAction } from '@shared/types';
 import { readingOrder } from '@shared/readingOrder';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
+import { PANEL_RIGHT } from './boardComposer';
 
 /**
  * Board edits Lumina makes by voice: where "top right" is, and how to move, recolour, resize or
@@ -44,6 +45,9 @@ export function moveToRegion<T extends BoardElement>(el: T, box: Box, position: 
   return translateElement(el, at.x - box.x, at.y - box.y);
 }
 
+/** Where the live panel begins, at the left of the slide. */
+const LOWEST = 776;
+
 const SIZE_FACTOR: Record<NonNullable<VoiceAction['size']>, number> = {
   bigger: 1.35,
   smaller: 1 / 1.35,
@@ -75,9 +79,13 @@ export function restyleElement<T extends BoardElement>(el: T, box: Box, opts: { 
     const b = scaleAround(next.x2, next.y2);
     next = { ...next, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   } else if (next.kind === 'image' || next.kind === 'diagram') {
-    const w = Math.round(next.width * f);
-    const h = Math.round(next.height * f);
-    next = { ...next, width: w, height: h, x: Math.round(cx - w / 2), y: Math.round(cy - h / 2) };
+    // Never larger than the slide, nor with its last lines behind the live panel at the bottom left.
+    const most = Math.max(1, Math.min((BOARD_WIDTH - 60) / next.width, (LOWEST - 24) / next.height));
+    const w = Math.round(next.width * Math.min(f, most));
+    const h = Math.round(next.height * Math.min(f, most));
+    const x = Math.round(Math.max(24, Math.min(BOARD_WIDTH - 24 - w, cx - w / 2)));
+    const lowest = x < PANEL_RIGHT ? (f > 1 ? LOWEST : Math.max(LOWEST, box.y + box.h)) : BOARD_HEIGHT - 24;
+    next = { ...next, width: w, height: h, x, y: Math.round(Math.max(24, Math.min(lowest - h, cy - h / 2))) };
   } else if (next.kind === 'stroke') {
     next = { ...next, points: next.points.map((p) => scaleAround(p.x, p.y)), width: Math.max(1, next.width * f) };
   }

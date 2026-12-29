@@ -290,6 +290,33 @@ async function until(pred, ms = 8000) {
   check('demand rises: the new price and quantity, 25 and 70', Boolean(market?.spec.a === 120 && JSON.stringify(market.layout.prims).includes('P_E = 25') && JSON.stringify(market.layout.prims).includes('Q_E = 70')), JSON.stringify(market?.spec));
   await teacher.screenshot({ path: path.join(OUT, 'market.png') });
 
+  // Numbers that were said: a box plot, turned into a histogram; and the double helix.
+  await ask('m1', 'new_slide', {});
+  await ask('m2', 'draw_diagram', { text: 'θηκόγραμμα των 8, 10, 11, 12, 13, 14, 14, 15, 15, 16, 17, 19' });
+  const boxed = await drawn('stats');
+  check('the box plot, with its quartiles', Boolean(boxed?.spec.kind === 'box' && JSON.stringify(boxed.layout.prims).includes('Q_1 = 11{,}5') && JSON.stringify(boxed.layout.prims).includes('Q_3 = 15{,}5')), JSON.stringify(boxed?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'box.png') });
+  await ask('m3', 'new_slide', {});
+  await ask('m4', 'draw_diagram', { text: 'ιστόγραμμα των 8, 10, 11, 12, 13, 14, 14, 15, 15, 16, 17, 19' });
+  await ask('m5', 'set_parameter', { param: 'πλάτος', value: 4 });
+  const histo = await drawn('stats');
+  check('the histogram, its classes made wider', Boolean(histo?.spec.kind === 'histogram' && histo.spec.c === 4 && histo.layout.prims.filter((p) => p.t === 'rect').length === 3), JSON.stringify(histo?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'histogram.png') });
+  await ask('m6', 'new_slide', {});
+  await ask('m7', 'draw_diagram', { text: 'τη διπλή έλικα του DNA' });
+  const helix = await drawn('model');
+  check('the double helix, with 31 hydrogen bonds in 12 pairs', Boolean(helix?.spec.kind === 'dna' && JSON.stringify(helix.layout.prims).includes('31 δεσμοί')), JSON.stringify(helix?.spec));
+  // What is said about it goes beside it, on the same slide: it makes room.
+  const wasOn = page0(await state(code)).id;
+  await ask('m8', 'write_on_board', { text: 'Το DNA αποτελείται από δύο πολυνουκλεοτιδικές αλυσίδες που σχηματίζουν δεξιόστροφη διπλή έλικα. Κάθε βάση ζευγαρώνει με τη συμπληρωματική της: η αδενίνη με τη θυμίνη και η γουανίνη με την κυτοσίνη. Οι δύο αλυσίδες είναι αντιπαράλληλες, γι’ αυτό το ένα άκρο λέγεται 5΄ και το άλλο 3΄.' });
+  const after = page0(await state(code)), said = after.elements.find((e) => e.kind === 'text'), moved = after.elements.find((e) => e.kind === 'diagram');
+  check('the words about a drawing stand beside it, on its slide', Boolean(after.id === wasOn && said && moved && said.x < 60 && moved.x >= 744 && moved.x + moved.width <= 1580), JSON.stringify([after.id === wasOn, said?.x, moved?.x, moved?.width]));
+  await teacher.screenshot({ path: path.join(OUT, 'dna.png') });
+  await ask('m9', 'new_slide', {});
+  await ask('m10', 'write_formula', { text: 'αξιοσημείωτες ταυτότητες' });
+  check('the identities, from the app’s own list', Boolean(page0(await state(code)).elements.find((e) => e.kind === 'math' && e.latex.includes('aligned') && e.label === 'Αξιοσημείωτες ταυτότητες')));
+  await teacher.screenshot({ path: path.join(OUT, 'identities.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

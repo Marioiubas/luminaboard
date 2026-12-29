@@ -3,7 +3,7 @@ import { layoutDiagram } from '@shared/diagram/layout';
 import type { PlotChange } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec, GraphSpec } from '@shared/diagram/types';
 import { formulaKey } from '@shared/mathText';
-import { findOpenSpot, PANEL_RIGHT } from './boardComposer';
+import { composeNotes, findOpenSpot, PANEL_RIGHT } from './boardComposer';
 import { getElementBounds } from './canvasRenderer';
 import { drawnWith, type Instrument } from './instruments';
 
@@ -102,6 +102,50 @@ export function writtenSize(text: string, size: VoiceAction['size'], long = 46, 
   }
   const fontSize = small ?? (size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32);
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
+}
+
+/** Words long enough to need a side of the slide of their own. */
+const LONG = 90;
+const isDrawing = (s: VoiceAction): boolean => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.failed && !s.elementId && !s.position;
+const isTelling = (s: VoiceAction): boolean => !s.failed && !s.elementId && !s.position && (s.kind === 'write_notes' || (s.kind === 'write_on_board' && (s.text ?? '').trim().length > LONG));
+
+/**
+ * «Σχεδίασε το μάτι και εξήγησε πώς βλέπει»: a drawing takes the middle of the slide and leaves no room for the words. They
+ * are written first, in a column at the left, and the drawing takes the rest, so that both are on the same slide.
+ */
+export function wordsFirst(steps: VoiceAction[], heard = ''): VoiceAction[] {
+  if (/(?:κατω|below|beneath|under)/u.test(heard.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()) || steps.some((s) => s.elementId === 'new')) return steps;
+  const at = steps.findIndex((s, i) => isDrawing(s) && steps[i + 1] && isTelling(steps[i + 1]));
+  return at < 0 ? steps : [...steps.slice(0, at), steps[at + 1], steps[at], ...steps.slice(at + 2)];
+}
+/** Whether the drawing these words go with is the next step. */
+export const drawingToCome = (steps: VoiceAction[], step: VoiceAction): boolean => { const i = steps.indexOf(step); return i >= 0 && isTelling(step) && Boolean(steps[i + 1] && isDrawing(steps[i + 1])); };
+
+/** Words in a column at the left of the slide, clear of the live panel. Null: too many of them, or no room there. */
+export function leftColumn(elements: BoardElement[], text: string, size: VoiceAction['size']): { lines: string[]; fontSize: number; at: Point } | null {
+  for (const s of [writtenSize(text, size, 40, 30), writtenSize(text, size, 46, 26), writtenSize(text, size, 54, 22)]) {
+    const at = s.h <= 690 ? findOpenSpot(elements, s.w, s.h, { x: 40, y: Math.max(60, 400 - s.h / 2) }, true) : null;
+    if (at && at.x <= 60) return { lines: s.lines, fontSize: s.fontSize, at };
+  }
+  return null;
+}
+/** The same for a page of notes: one column, never in letters too small for the last desk. */
+export const COLUMN = 640;
+export function columnNotes(notes: Parameters<typeof composeNotes>[0], existing: BoardElement[], color: string): BoardElement[] | null {
+  const made = composeNotes(notes, existing, color, COLUMN);
+  return made && made.every((el) => el.kind !== 'text' || (el.fontSize >= 18 && el.x <= 60)) ? made : null;
+}
+
+/** Where the drawing begins when words have the left of the slide. */
+const RIGHT_SIDE = 744;
+/** The same drawing moved to the right, a little smaller if it must be, to leave the left of the slide for words about it. Null: it would get too small, or something else is there. */
+export function setAside(el: DiagramElement, elements: BoardElement[]): DiagramElement | null {
+  const room = BOARD_WIDTH - 24 - RIGHT_SIDE, f = Math.min(1, room / el.width, 800 / el.height);
+  if (f < 0.6 && el.layout.width * LEAST > room) return null;
+  const [width, height] = [Math.round(el.width * f), Math.round(el.height * f)];
+  const y = Math.round(Math.max(24, Math.min(BOARD_HEIGHT - 24 - height, el.y + (el.height - height) / 2)));
+  const at = findOpenSpot(elements.filter((o) => o.id !== el.id), width, height, { x: RIGHT_SIDE + (room - width) / 2, y });
+  return at && at.x >= RIGHT_SIDE ? { ...el, width, height, x: Math.round(at.x), y: Math.round(at.y) } : null;
 }
 
 const LINE_GAP = 22;

@@ -5680,4 +5680,10 @@ export const el: Record<string, string> = {
   'Worked out exactly, at once. Also a system, a derivative, an integral, “factor x² − 9”': 'Λύνεται αμέσως και με ακρίβεια. Και σύστημα, παράγωγος, ολοκλήρωμα, «παραγοντοποίησε το x² − 9»',
   'Lumina, convert 72 km/h to m/s': 'Λούμινα, μετέτρεψε 72 km/h σε m/s',
   'Also “the average of 12, 15 and 18”, “is 97 prime?”, “the molar mass of water”, “today’s date”': 'Και «ο μέσος όρος των 12, 15 και 18», «είναι πρώτος το 97;», «η μοριακή μάζα του νερού», «η ημερομηνία»',
+  'Lumina, draw a histogram of the marks 12, 15, 15, 18, 20, 9, 14': 'Λούμινα, σχεδίασε ιστόγραμμα των βαθμών 12, 15, 15, 18, 20, 9, 14',
+  'Also “a box plot” or “a frequency table” of any numbers. Then “add 17”, “make the class width 3”': 'Και «θηκόγραμμα» ή «πίνακα συχνοτήτων» για όποιους αριθμούς θέλετε. Μετά «πρόσθεσε το 17», «κάνε το πλάτος 3»',
+  'Lumina, draw the DNA double helix': 'Λούμινα, σχεδίασε τη διπλή έλικα του DNA',
+  'The bases, their bonds and the two ends, with a slider for the number of base pairs': 'Οι βάσεις, οι δεσμοί τους και τα δύο άκρα, με ρυθμιστή για το πλήθος των ζευγών',
+  'Lumina, write the algebraic identities': 'Λούμινα, γράψε τις αξιοσημείωτες ταυτότητες',
+  'Also the trigonometric ones, the rules of differentiation, the basic integrals, the laws of logarithms or powers, the arithmetic sequence': 'Και τις τριγωνομετρικές, τους κανόνες παραγώγισης, τα βασικά ολοκληρώματα, τις ιδιότητες των λογαρίθμων ή των δυνάμεων, τους τύπους της αριθμητικής προόδου',
 };

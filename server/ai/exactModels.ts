@@ -13,6 +13,7 @@ const STANDING = 'στασιμ(?:ο|ου|α) κυμα(?:τοσ|τα)?|standing w
 const DEMAND = 'ζητηση(?:σ)?|demand', SUPPLY = 'προσφορα(?:σ)?|supply', BALANCE = '(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ |στην |of the |in the )?(?:αγορα(?:σ)?|market))?';
 const RISES = 'αυξηση(?:σ)?|αυξησε|αυξανεται|αυξανει|αυξηθηκε|αυξηθει|ανεβασε|μεγαλωσε|increases?|increased|rises?|rising|raise|higher|more', FALLS = 'μειωση(?:σ)?|μειωσε|μειωνεται|μειωνει|μειωθηκε|μειωθει|κατεβασε|μικρυνε|decreases?|decreased|falls?|falling|lower|less|drop';
 const PLATES = '(?:επιπεδο(?:σ|υ)? )?πυκνωτ(?:ησ|η)|(?:επιπεδο(?:σ|υ)? )?πυκνωτησ|(?:(?:a )?parallel[- ]plate )?capacitor';
+const HELIX = '(?:διπλη(?:σ)? )?ελικα(?:σ)?|(?:double )?helix', DNA = 'dna|ντι εν ει';
 
 /** Words that belong to each picture and change nothing in it. */
 const AROUND: Record<ModelKind, RegExp> = {
@@ -21,6 +22,7 @@ const AROUND: Record<ModelKind, RegExp> = {
   standing: w('χορδη(?:σ)?|string|σχοινι|rope|σταθερα|ακρα|ακλονητα|fixed|ends|both|τα|δυο|δεσμο(?:ι|υσ)|κοιλι(?:εσ|α|ασ)|nodes?|antinodes?|loops?|του|πανω|σωστα'),
   market: w('καμπυλ(?:η|εσ|ησ|ων)|curves?|διαγραμμα|graph|αγορα(?:σ)?|market|νομο(?:σ|υ)|law|μετατοπιση|shift|σημειο|point|τιμη(?:σ)?|ποσοτητα(?:σ)?|price|quantity|οταν|when|if|αν|αγαθο(?:υ)?|goods?|τι|γινεται|συμβαινει|αν|what|happens|καθωσ'),
   capacitor: w('οπλισμ(?:οι|ουσ|ων)|πλακ(?:εσ|ων)|plates?|ηλεκτρικο(?:υ)?|πεδιο(?:υ)?|ομογενεσ|ομογενουσ|electric|uniform|field|γραμμεσ|lines|δυναμικεσ|φορτια|φορτισμενο(?:σ|υ)?|charged|charges|between|αναμεσα|μεταξυ|πηγη|μπαταρια|συνδεδεμενο(?:σ|υ)?|battery|connected'),
+  dna: w('μοριο(?:υ)?|molecule|δομη(?:σ)?|structure|(?:αζωτουχεσ |nitrogenous )?(?:βασ(?:εισ|εων)|bases?)|ονομασε|σημειωσε|γραψε|label(?:led)?|name|μερη|parts|names|ονοματα|ζευγη|pairs|αλυσιδ(?:εσ|ων)|κλωνουσ|strands?|συμπληρωματικ(?:εσ|ων)|complementary|μοντελο|model|watson|crick|δεσμ(?:ουσ|οι) υδρογονου|hydrogen bonds'),
 };
 
 /** What each measure is called when its number is said: «τάση 12 βολτ», «με 3 κοιλίες», «αντικείμενο στα 30 εκατοστά». */
@@ -38,10 +40,13 @@ const SAID: Record<ModelKind, Array<{ key: 'a' | 'b' | 'c'; re: RegExp; to?: (n:
     { key: 'b', re: new RegExp(`(?:(?:(?:αποσταση|distance|gap)(?: (?:των )?(?:οπλισμων|πλακων))?${LINK}|που απεχουν) )?${NUM} ?(χιλιοστ(?:α|ων)|mm|millimet(?:er|re)s?|εκατοστ(?:α|ων)|cm)(?! ?(?:τετραγωνικ|2|²|squared))(?: apart)?`, 'u'), to: (n, u) => (/^(?:εκατ|cm)/.test(u) ? n * 10 : n) },
     { key: 'c', re: new RegExp(`(?:(?:εμβαδο(?:ν|υ)?|επιφανεια(?:σ)?|area)(?: (?:των )?(?:οπλισμων|πλακων))?${LINK} )?${NUM} ?(?:(?:τετραγωνικα )?εκατοστα(?: τετραγωνικα)?|cm ?(?:2|²|squared))`, 'u') },
   ],
+  dna: [{ key: 'a', re: new RegExp(`${NUM} (?:ζευγη|(?:base )?pairs)(?: (?:αζωτουχων )?βασεων)?`, 'u') }],
 };
 
 const which = (t: string): ModelKind | null => {
   if (has(t, STANDING)) return 'standing';
+  if (has(t, DNA) && !has(t, 'rna|αντιγραφη|μεταγραφη|replication|transcription')) return 'dna';
+  if (has(t, 'διπλη(?:σ)? ελικα(?:σ)?|double helix')) return 'dna';
   if (has(t, PRISM) && (has(t, SPECTRUM) || has(t, SPLITS))) return 'prism';
   if (has(t, SPLITS) && has(t, '(?:λευκο(?:υ)? φω(?:σ|τοσ)|white light)')) return 'prism';
   if (has(t, PLATES)) return 'capacitor';
@@ -50,7 +55,7 @@ const which = (t: string): ModelKind | null => {
   if (has(t, `(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ|στην|of the|in the))? (?:αγορα(?:σ)?|market)|market equilibrium`)) return 'market';
   return has(t, EYE) || has(t, SHORT) || has(t, LONG) ? 'eye' : null;
 };
-const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES };
+const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}` };
 
 /** The numbers and states said about a picture, on top of what it has; null when a word of it is not understood. */
 function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {

@@ -1,5 +1,6 @@
 import { figureParamNamed } from './figures';
 import { modelParamNamed } from './models';
+import { statsParamNamed } from './stats';
 import { exactParams, isExact, setExactParam } from './exact';
 import type { DiagramParam, DiagramSpec, GraphSpec, ProjectileSpec } from './types';
 
@@ -91,6 +92,7 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
   if (spec.type === 'field') return /^(?:q_?1|q₁|(?:το |the )?(?:πρωτο|αριστερο|first|left)|φορτιο$|charge$)/.test(s) ? 'q1' : /^(?:q_?2|q₂|(?:το |the )?(?:δευτερο|δεξι|second|right))/.test(s) && spec.q2 !== undefined ? 'q2' : null;
   if (spec.type === 'figure') return figureParamNamed(spec, s);
   if (spec.type === 'model') return modelParamNamed(spec, s);
+  if (spec.type === 'stats') return statsParamNamed(spec, s);
   // On a circle and a parabola «a» has another name.
   if (spec.type === 'conic' && /^(?:ακτινα|radius|r$|ρ$|παραμετροσ|παραμετρος|parameter|p$)/.test(s)) return 'a';
   if (spec.type === 'tree') return params.find((p) => (p.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4) === s.slice(0, 4))?.name ?? null;

@@ -1,8 +1,8 @@
 import type { DiagramParam, DiagramPrim } from './types';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, plain, rad, say, type Lang } from './exactKit';
 
-/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor. */
-export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor'] as const;
+/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix. */
+export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna'] as const;
 export type ModelKind = (typeof MODELS)[number];
 type Key = 'a' | 'b' | 'c';
 export interface ModelSpec {
@@ -37,6 +37,7 @@ export const KNOBS: Record<ModelKind, { el: string; en: string; of: Knob[] }> = 
     { key: 'b', label: 'ℓ', or: 4, least: 1, most: 10, step: 0.5, unit: 'mm', called: /^(?:αποσταση(?: (?:των )?(?:οπλισμων|πλακων))?|distance|gap|l|ℓ)$/ },
     { key: 'c', label: 'A', or: 100, least: 20, most: 200, step: 10, unit: 'cm²', called: /^(?:εμβαδον?(?: (?:των )?(?:οπλισμων|πλακων))?|επιφανεια|area|a|α)$/ },
   ] },
+  dna: { el: 'Η διπλή έλικα του DNA', en: 'The DNA double helix', of: [{ key: 'a', label: 'bp', or: 12, least: 6, most: 20, step: 1, called: /^(?:ζευγη(?: (?:των )?βασεων)?|βασεισ|αριθμοσ(?: ζευγων)?|(?:base )?pairs|bases|bp)$/ }] },
 };
 
 export function sanitizeModel(o: Record<string, unknown>, title?: string): ModelSpec | null {
@@ -44,7 +45,7 @@ export function sanitizeModel(o: Record<string, unknown>, title?: string): Model
   const kind = o.kind as ModelKind, s: ModelSpec = { type: 'model', ...(title ? { title } : {}), kind };
   for (const k of KNOBS[kind].of) {
     const v = o[k.key], n = typeof v === 'number' && Number.isFinite(v) ? Math.min(k.most, Math.max(k.least, v)) : k.or;
-    s[k.key] = kind === 'standing' && k.key === 'a' ? Math.round(n) : n;
+    s[k.key] = (kind === 'standing' || kind === 'dna') && k.key === 'a' ? Math.round(n) : n;
   }
   return s;
 }
@@ -84,7 +85,11 @@ export function describeModel(s: ModelSpec): string {
     case 'eye': { const e = eyeSees(s); return `${head}; ${r(e.power)} dioptres, image ${e.meets === 'on' ? 'on the retina' : e.meets === 'front' ? 'in front of the retina' : 'behind the retina'}`; }
     case 'prism': return `${head}; red turned by ${r(throughPrism(s.a!, COLOURS[0][1])!.turned)}°, violet by ${r(throughPrism(s.a!, COLOURS[6][1])?.turned ?? 0)}°`;
     case 'standing': return `${head}; wavelength ${r((2 * s.b!) / s.a!)} m, ${s.a! + 1} nodes`;
-    case 'market': { const e = balancePoint(s); return `${head}; balance at price ${r(e.P)}, quantity ${r(e.Q)}`; }
+    case 'market': {
+      const e = balancePoint(s), way = (d: number) => (d > 0 ? 'rose' : 'fell'), moved = [s.a !== 100 && `demand ${way(s.a! - 100)}`, s.b !== 20 && `supply ${way(s.b! - 20)}`].filter(Boolean).join(' and ');
+      return `${KNOBS.market.en}: demand Q = ${r(s.a!)} - 2P, supply Q = ${r(s.b!)} + 2P; balance at price ${r(e.P)}, quantity ${r(e.Q)}${moved ? `. What happened: ${moved}, so the price went from 20 to ${r(e.P)} and the quantity from 60 to ${r(e.Q)}` : ''}`;
+    }
+    case 'dna': return `${s.a} base pairs, ${hydrogenBonds(s.a!)} hydrogen bonds, one turn every 10 pairs (3.4 nm); strands antiparallel, A with T, G with C`;
     default: { const n = capacitorNumbers(s); return `${head}; E = ${r(n.E)} V/m, C = ${r(n.C * 1e12)} pF`; }
   }
 }
@@ -261,6 +266,46 @@ function capacitor(s: ModelSpec, el: boolean, lang: Lang): DiagramPrim[] {
   return d;
 }
 
+/** One strand, read 5′ to 3′; the other follows from it. */
+const STRAND = 'ATGCCGTAACGGTCATTGCA', PAIR: Record<string, string> = { A: 'T', T: 'A', G: 'C', C: 'G' }, BASE: Record<string, string> = { A: '#15803d', T: '#b91c1c', G: '#b45309', C: '#1d4ed8' };
+export const hydrogenBonds = (pairs: number): number => [...STRAND.slice(0, pairs)].reduce((n, x) => n + (x === 'A' || x === 'T' ? 2 : 3), 0);
+function dna(s: ModelSpec, el: boolean, lang: Lang): DiagramPrim[] {
+  const d: DiagramPrim[] = [], n = s.a!, P = 45, A = 104, from = -0.6, to = n - 0.4, turn = (i: number) => (i * Math.PI) / 5;
+  const top = '#1e40af', low = '#7c3aed';
+  /** The part of a strand between two half turns; `up` = 1 for the first one, −1 for the other. */
+  const piece = (a: number, b: number, up: number): Array<[number, number]> => { const k = Math.max(2, Math.ceil((b - a) * 8)); return Array.from({ length: k + 1 }, (_, j): [number, number] => { const i = a + ((b - a) * j) / k; return [i * P, -up * A * Math.cos(turn(i))]; }); };
+  const cuts = [from, ...Array.from({ length: 5 }, (_, j) => j * 5).filter((i) => i > from && i < to), to], front: DiagramPrim[] = [];
+  for (let j = 0; j + 1 < cuts.length; j++) for (const [up, c] of [[1, top], [-1, low]] as const) {
+    const pts = piece(cuts[j], cuts[j + 1], up), near = Math.sin(turn((cuts[j] + cuts[j + 1]) / 2)) * up > 0;
+    if (!near) { d.push({ t: 'poly', pts, w: 7, c }); continue; }
+    // A gap in the strand behind, only where the two cross.
+    const cross = Math.floor(cuts[j] / 5 + 1e-9) * 5 + 2.5;
+    if (cross > cuts[j] && cross < cuts[j + 1]) front.push({ t: 'poly', pts: piece(cross - 0.22, cross + 0.22, up), w: 15, c: '#ffffff' });
+    front.push({ t: 'poly', pts, w: 7, c });
+  }
+  for (let i = 0; i < n; i++) {
+    const x = i * P, y = -A * Math.cos(turn(i)), side = Math.sign(y), base = STRAND[i], other = PAIR[base], bonds = base === 'A' || base === 'T' ? [-3.5, 3.5] : [-5.5, 0, 5.5];
+    for (const [b, end] of [[base, y], [other, -y]] as const) {
+      const start = Math.sign(end) * 7;
+      d.push(line(x, end, x, start, { w: 17, c: BASE[b] }), say(x, start + Math.sign(end) * 12, b, { size: 14, c: '#ffffff', bold: true }));
+    }
+    for (const dx of bonds) d.push(line(x + dx, -6 * side, x + dx, 6 * side, { w: 1.5, c: SLATE }));
+  }
+  d.push(...front);
+  const ends = (i: number, up: number): [number, number] => [i * P, -up * A * Math.cos(turn(i))];
+  for (const [i, up, text, c] of [[from, 1, '5′', top], [to, 1, '3′', top], [from, -1, '3′', low], [to, -1, '5′', low]] as const) { const [x, y] = ends(i, up); d.push(say(x + (i === from ? -20 : 20), y, text, { size: 19, c, bold: true })); }
+  names(d, 2.5 * P, -A - 40, el ? 'σκελετός: δεοξυριβόζη και φωσφορικές ομάδες' : 'backbone: deoxyribose and phosphate groups', [0.4 * P, -A - 3]);
+  names(d, 5.7 * P, A + 40, el ? 'δεσμοί υδρογόνου' : 'hydrogen bonds', [5 * P + 9, 4]);
+  const mid = ((n - 1) * P) / 2;
+  let y = A + 76;
+  if (n > 10) { d.push(line(0, y, 10 * P, y, { w: 1.6, c: PURPLE, arrow: 'both' }), say(5 * P, y + 17, el ? 'μία στροφή: 10 ζεύγη, $3{,}4\\,\\mathrm{nm}$' : 'one turn: 10 pairs, $3.4\\,\\mathrm{nm}$', { size: 16, c: PURPLE })); y += 50; }
+  const tell = (text: string, c = SLATE) => { d.push(say(mid, y, text, { size: 18, c })); y += 29; };
+  tell(el ? `${n} ζεύγη βάσεων, μήκος $${equals(0.34 * n, lang).replace(/^(?:=|\\approx) ?/, '')}\\,\\mathrm{nm}$, ${hydrogenBonds(n)} δεσμοί υδρογόνου` : `${n} base pairs, length $${equals(0.34 * n, lang).replace(/^(?:=|\\approx) ?/, '')}\\,\\mathrm{nm}$, ${hydrogenBonds(n)} hydrogen bonds`);
+  tell(el ? 'A με T: 2 δεσμοί υδρογόνου, G με C: 3' : 'A with T: 2 hydrogen bonds, G with C: 3', GREEN);
+  tell(el ? 'Οι δύο αλυσίδες είναι συμπληρωματικές και αντιπαράλληλες' : 'The two strands are complementary and antiparallel');
+  return d;
+}
+
 export function layoutModel(s: ModelSpec, lang: Lang): DiagramPrim[] {
-  return { eye, prism, standing, market, capacitor }[s.kind](s, lang === 'el', lang);
+  return { eye, prism, standing, market, capacitor, dna }[s.kind](s, lang === 'el', lang);
 }
