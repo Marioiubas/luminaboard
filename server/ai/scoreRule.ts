@@ -29,6 +29,18 @@ const LEAD = /^(?:(δωσ(?:ε|εισ|τε)|βαλ(?:ε|εισ|τε)|προσθ�
 const EVERY = /^(?:σε |στ\p{L}+ |απο |to |for |from )?(?:(?:ολ(?:εσ|ουσ|α|οι)|καθε|ολεσ τισ|all|every|each|both|(?:και )?(?:οι |στισ |τισ |στουσ |τουσ )?(?:2|δυο))(?: (?:τισ|τουσ|οι|the|of the))?(?: (?:ομαδ(?:εσ|α)|teams?|groups?))?|everyone|everybody)$/u;
 /** A number after the team; «team a» is a team, not one point. */
 const LAST = '(\\d+|εναν?|one)';
+/** «Οι Αετοί παίρνουν 2 πόντους και οι Λέοντες 1», "the Lions get 2 points and the Eagles lose one": every team said, or nothing. */
+function eachGets(t: string, teams: Team[]): VoiceAction | null {
+  let sign = 0;
+  const read = t.split(/ (?:και|κι|and|αλλα|but|ενω|while) /).map((p) => {
+    const m = /^(.+?) (?:(παιρνει|παιρνουν|κερδιζει|κερδιζουν|κερδισ(?:ε|αν)|πηρ(?:ε|αν)|gets?|got|earns?|earned|wins?|won|scores?|scored)|(χανει|χανουν|εχασ(?:ε|αν)|loses?|lost))(?= |$)(.*)$/u.exec(p), rest = m ? m[4] : p;
+    if (m) sign = m[2] ? 1 : -1;
+    const n = new RegExp(`^${m ? '' : '(.+?)'} ${N}(?: (?:ακομα|ακομη|more|extra))?(?: ${POINTS})?$`).exec(rest);
+    return sign && n ? { at: teamSaid(teams, (m ? m[1] : n[1]).replace(/^(?:η|οι|the) /, '')), n: sign * count(m ? n[1] : n[2]) } : null;
+  });
+  if (read.length < 2 || read.some((x) => !x || x.at < 0 || !x.n || Math.abs(x.n) > 1000) || new Set(read.map((x) => x!.at)).size < read.length) return null;
+  return { kind: 'scoreboard', scoreAct: 'add', teams: read.map((x) => teams[x!.at].name), scores: read.map((x) => x!.n) };
+}
 function several(t: string, teams: Team[]): VoiceAction | null | undefined {
   const lead = LEAD.exec(t), rest = lead ? t.slice(lead[0].length) : t, sign = lead?.[2] ? -1 : 1;
   if (!new RegExp(POINTS).test(rest)) return undefined;
@@ -37,7 +49,7 @@ function several(t: string, teams: Team[]): VoiceAction | null | undefined {
   if (all && EVERY.test(all[2])) return { kind: 'scoreboard', scoreAct: 'add', teams: teams.map((x) => x.name), scores: teams.map(() => sign * count(all[1] ?? all[3])) };
   const parts = bare(rest).split(/ (?:και|κι|and|αλλα) |\s*,\s*/).filter(Boolean);
   if (parts.length < 2) return undefined;
-  if (!lead) return null;
+  if (!lead) return eachGets(t, teams);
   const read = parts.map((p) => { const m = new RegExp(`^(?:${N}(?: |$))?(.*?)(?: ${LAST})?$`).exec(p)!; return { n: m[1] ?? m[3], at: teamSaid(teams, m[2].replace(/^(?:στ\p{L}+|για|σε|απο|to|for|from) (?:(?:την?|τουσ|τισ|the) )?/u, '')) }; });
   if (read.some((x) => x.at < 0) || new Set(read.map((x) => x.at)).size < read.length) return null;
   // «Δύο στους Αετούς και στους Λέοντες», "teams A and B two points": the number said counts for those without one.

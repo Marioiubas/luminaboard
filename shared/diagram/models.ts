@@ -1,10 +1,11 @@
 import type { DiagramParam, DiagramPrim } from './types';
 import { CYCLES, describeCycle, drawCycle, type CycleKind } from './cycles';
+import { describeSlope, drawSlope } from './slope';
 import { PICTURES, describePicture, drawPicture, type PictureKind } from './pictures';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, plain, rad, say, type Lang } from './exactKit';
 
-/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix, the cycles of water, carbon and nitrogen. */
-export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', ...CYCLES, ...PICTURES] as const;
+/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix, a body on an inclined plane, the cycles of water, carbon and nitrogen. */
+export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', 'slope', ...CYCLES, ...PICTURES] as const;
 export type ModelKind = (typeof MODELS)[number];
 type Key = 'a' | 'b' | 'c';
 export interface ModelSpec {
@@ -40,6 +41,11 @@ export const KNOBS: Record<ModelKind, { el: string; en: string; of: Knob[] }> = 
     { key: 'c', label: 'A', or: 100, least: 20, most: 200, step: 10, unit: 'cm²', called: /^(?:εμβαδον?(?: (?:των )?(?:οπλισμων|πλακων))?|επιφανεια|area|a|α)$/ },
   ] },
   dna: { el: 'Η διπλή έλικα του DNA', en: 'The DNA double helix', of: [{ key: 'a', label: 'bp', or: 12, least: 6, most: 20, step: 1, called: /^(?:ζευγη(?: (?:των )?βασεων)?|βασεισ|αριθμοσ(?: ζευγων)?|(?:base )?pairs|bases|bp)$/ }] },
+  slope: { el: 'Σώμα σε κεκλιμένο επίπεδο', en: 'A body on an inclined plane', of: [
+    { key: 'a', label: 'φ', or: 30, least: 5, most: 60, step: 1, unit: '°', called: /^(?:γωνια(?: κλισησ)?|κλιση|angle|slope|incline|φ|θ)$/ },
+    { key: 'b', label: 'm', or: 2, least: 0.5, most: 20, step: 0.5, unit: 'kg', called: /^(?:μαζα(?: (?:του )?σωματοσ)?|mass|m)$/ },
+    { key: 'c', label: 'μ', or: 0, least: 0, most: 1, step: 0.05, called: /^(?:(?:συντελεστησ )?τριβη(?:σ)?|συντελεστησ|(?:coefficient of )?friction|coefficient|mu|μ)$/ },
+  ] },
   water: { el: 'Ο κύκλος του νερού', en: 'The water cycle', of: [] },
   carbon: { el: 'Ο κύκλος του άνθρακα', en: 'The carbon cycle', of: [] },
   nitrogen: { el: 'Ο κύκλος του αζώτου', en: 'The nitrogen cycle', of: [] },
@@ -105,6 +111,7 @@ export function describeModel(s: ModelSpec): string {
       return `${KNOBS.market.en}: demand Q = ${r(s.a!)} - 2P, supply Q = ${r(s.b!)} + 2P; balance at price ${r(e.P)}, quantity ${r(e.Q)}${moved ? `. What happened: ${moved}, so the price went from 20 to ${r(e.P)} and the quantity from 60 to ${r(e.Q)}` : ''}`;
     }
     case 'dna': return `${s.a} base pairs, ${hydrogenBonds(s.a!)} hydrogen bonds, one turn every 10 pairs (3.4 nm); strands antiparallel, A with T, G with C`;
+    case 'slope': return `${head}; ${describeSlope(s)}`;
     case 'water': case 'carbon': case 'nitrogen': return `${KNOBS[s.kind].en}: ${describeCycle(s.kind)}`;
     default: { const n = capacitorNumbers(s); return `${head}; E = ${r(n.E)} V/m, C = ${r(n.C * 1e12)} pF`; }
   }
@@ -325,5 +332,5 @@ function dna(s: ModelSpec, el: boolean, lang: Lang): DiagramPrim[] {
 export function layoutModel(s: ModelSpec, lang: Lang): DiagramPrim[] {
   if (isCycle(s.kind)) return drawCycle(s.kind, lang === 'el');
   if (isPicture(s.kind)) return drawPicture(s.kind, lang === 'el');
-  return { eye, prism, standing, market, capacitor, dna }[s.kind](s, lang === 'el', lang);
+  return { eye, prism, standing, market, capacitor, dna, slope: drawSlope }[s.kind](s, lang === 'el', lang);
 }

@@ -45,6 +45,7 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Standing wave on a string, with nodes, antinodes and λ/2 | «στάσιμο κύμα με 3 κοιλίες» | `a` (loops), `b` (length), `c` (phase) |
 | Supply and demand with the equilibrium, and what a shift does to price and quantity | «τις καμπύλες ζήτησης και προσφοράς», «την αύξηση της ζήτησης» | `a`, `b` |
 | Parallel-plate capacitor with its field, capacitance and charge | «πυκνωτή με τάση 12 βολτ και απόσταση 2 χιλιοστά» | `a`, `b`, `c` |
+| Body on an inclined plane: forces, components of the weight, friction, acceleration or rest | «σώμα σε κεκλιμένο επίπεδο 30 μοιρών με τριβή 0,2» | `a` (angle), `b` (mass), `c` (coefficient of friction) |
 | DNA double helix: complementary bases, their hydrogen bonds, 5′ and 3′ ends, length | «τη διπλή έλικα του DNA» | `a` (base pairs) |
 | The cycles of water, carbon and nitrogen in nature, every stage named | «τον κύκλο του νερού», «τον κύκλο του αζώτου» | none |
 | The digestive, circulatory and respiratory systems, a nerve cell, an animal and a plant cell, a volcano, every part named | «το πεπτικό σύστημα», «την ανθρώπινη καρδιά», «το φυτικό κύτταρο» | none |

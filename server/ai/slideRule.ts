@@ -54,6 +54,8 @@ const RENAME = /^(?:(?:μετονομασε|ονομασε)(?: (?:μου|μασ)
 
 const COLORS: Array<[RegExp, string]> = [[/^(?:κοκκιν\S*|red)$/, 'red'], [/^(?:μπλε|γαλαζι\S*|blue)$/, 'blue'], [/^(?:πρασιν\S*|green)$/, 'green'], [/^(?:πορτοκαλ\S*|orange)$/, 'orange'], [/^(?:μωβ|μοβ|purple)$/, 'purple'], [/^(?:καφε|brown)$/, 'brown'], [/^(?:μαυρ\S*|black)$/, 'black']];
 const COLOR = '(?:\\s+(?:με|σε|in|with)\\s+(?:χρωμα\\s+|a\\s+)?(\\p{L}+)(?:\\s+(?:χρωμα|μαρκαδορο|colou?r|pen|marker))?)?';
+/** «Κάνε τη λέξη όριο κόκκινη», "make the word limit red": a text has one colour, so the word is marked with that one. */
+const TINTED = 'κοκκιν\\S*|red|μπλε|γαλαζι\\S*|blue|πρασιν\\S*|green|πορτοκαλ\\S*|orange|μωβ|μοβ|purple|καφε|brown';
 const WORD = '(?:(?:την?\\s+|τισ\\s+|the\\s+)?(?:λεξη|λεξεισ|φραση|ορο|word|words|phrase|term)\\s+[«"“\']?(.+?)[»"”\']?|(?:το\\s+|την?\\s+|the\\s+)?[«"“](.+?)[»"”])';
 /** «Άλλαξε τη λέξη όριο σε παράγωγο», «σβήσε τη λέξη όριο»: the line is written again, with that word changed. */
 const REPLACE = new RegExp(`^(?:αλλαξ(?:ε|εισ|τε)|αντικαταστησ(?:ε|εισ|τε)|αντικατεστησε|διορθωσ(?:ε|εισ|τε)|replace|change|correct)\\s+${WORD}\\s+(?:σε|με|to|with|by|into)\\s+(?:τη\\s+λεξη\\s+|the\\s+word\\s+)?[«"“']?(.+?)[»"”']?$`, 'du');
@@ -101,6 +103,11 @@ export function wordRule(raw: string, room: Pick<RoomState, 'pages' | 'currentPa
   if (folded.length !== said.length) return null;
   const changed = rewordRule(said, folded, room, selected) ?? unmarkRule(said, folded, room);
   if (changed) return changed;
+  const tint = new RegExp(`^(?:καν(?:ε|εισ|τε)|βαψ(?:ε|εισ|τε)|χρωματισ(?:ε|εισ|τε)|make|colou?r|paint|turn)\\s+${WORD}\\s+(${TINTED})$`, 'du').exec(folded) as (RegExpExecArray & { indices: Array<[number, number] | undefined> }) | null;
+  if (tint) {
+    const word = said.slice(...(tint.indices[1] ?? tint.indices[2])!).trim(), page = room.pages.find((p) => p.id === room.currentPageId), el = page && word.split(/\s+/).length < 7 ? textWithWord(page.elements, word, selected) : null;
+    return el ? { kind: 'highlight_element', elementId: el.id, text: word, style: 'marker', color: COLORS.find(([re]) => re.test(tint[3]))![1] } : null;
+  }
   for (const [style, verb] of MARKS) {
     const m = new RegExp(`^${verb}\\s+${WORD}${COLOR}$`, 'du').exec(folded) as (RegExpExecArray & { indices: Array<[number, number] | undefined> }) | null;
     if (!m) continue;

@@ -312,6 +312,15 @@ async function until(pred, ms = 8000) {
   const after = page0(await state(code)), said = after.elements.find((e) => e.kind === 'text'), moved = after.elements.find((e) => e.kind === 'diagram');
   check('the words about a drawing stand beside it, on its slide', Boolean(after.id === wasOn && said && moved && said.x < 60 && moved.x >= 744 && moved.x + moved.width <= 1580), JSON.stringify([after.id === wasOn, said?.x, moved?.x, moved?.width]));
   await teacher.screenshot({ path: path.join(OUT, 'dna.png') });
+  // An inclined plane, its friction taken away in words.
+  await ask('m8a', 'new_slide', {});
+  await ask('m8b', 'draw_diagram', { text: 'ένα κιβώτιο 5 κιλών σε κεκλιμένο επίπεδο 37 μοιρών με συντελεστή τριβής 0,2' });
+  const plane = await drawn('model');
+  check('a body on an inclined plane, with its acceleration', Boolean(plane?.spec.kind === 'slope' && plane.spec.a === 37 && plane.spec.b === 5 && plane.spec.c === 0.2 && JSON.stringify(plane.layout.prims).includes('4{,}42')), JSON.stringify(plane?.spec));
+  await ask('m8c', 'set_parameter', { param: 'γωνία', value: 60 });
+  const sixty = await drawn('model');
+  check('its angle changed, still on the slide', Boolean(sixty?.spec.a === 60 && sixty.y + sixty.height <= 900), JSON.stringify([sixty?.spec, sixty?.y, sixty?.height]));
+  await teacher.screenshot({ path: path.join(OUT, 'inclined-plane.png') });
   await ask('m9', 'new_slide', {});
   await ask('m10', 'write_formula', { text: 'αξιοσημείωτες ταυτότητες' });
   check('the identities, from the app’s own list', Boolean(page0(await state(code)).elements.find((e) => e.kind === 'math' && e.latex.includes('aligned') && e.label === 'Αξιοσημείωτες ταυτότητες')));

@@ -150,6 +150,8 @@ const wantsContentEl = (body: string) => !HOMEWORK_EL.test(body) && [TO_BE_DONE_
 export const maybeWantsContentEl = (said: string) => {
   const body = foldGreek(said);
   if (/^(?:τα (?:φωνηεντα|συμφωνα)|το (?:σημερινο )?προγραμμα)$/.test(body)) return true;
+  // «Γράψε για τους πλανήτες»: about them, not these words.
+  if (/^(?:για|σχετικα με|αναφορικα με) \S/.test(body) && !HOMEWORK_EL.test(body) && !/^για (?:αυριο|σημερα|το σπιτι|την? (?:δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη))/.test(body)) return true;
   // «ποια είναι τα σημεία τομής»: the answer may be wanted, not the question.
   if (/^(?:τι|ποι(?:οσ|α|ο|οι|εσ|ουσ|ον|αν)|που|ποτε|γιατι|πωσ|ποσ(?:ο|α|οσ|η|οι|εσ))\s/.test(body)) return true;
   return !HOMEWORK_EL.test(body) && A_THING_EL.test(body) && !A_SENTENCE_EL.test(body);
