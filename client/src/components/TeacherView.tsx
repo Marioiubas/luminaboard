@@ -210,7 +210,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, partAt, spotInPart, splitParts, voiceColor, voiceShape } from '../utils/voiceBoardOps';
 import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
@@ -2561,6 +2561,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
     let besideNext = false;
+    const divided = a.position ? partAt(onSlide(), a.position) : null;
     const lineAt = (w: number, h: number, only?: 'under' | 'beside') => {
       const over = overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
       const under = over && underSpot(onSlide(), over, w, h);
@@ -2576,6 +2577,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const at = there ? nextLineSpot(onSlide(), w, h, (el) => first.ids.has(el.id)) : columnBeside(onSlide(), w, h);
         if (at) { besideNext = true; return at; }
       }
+      const inPart = divided && spotInPart(divided, onSlide().map(getElementBounds), w, h);
+      if (inPart) return inPart;
       if (!a.position) return nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
       // Said for the same part of the slide: under what was written there, in line with it.
       const there = wroteAtRef.current;
@@ -2761,6 +2764,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
+        // In a part of a divided slide, lines as long as the part is wide.
+        if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
         const joined = a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
         const placed = joined ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
@@ -3153,6 +3158,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'redo':
         return redoBoard() ? done(t('Did it again'), undoBoard) : info(t('There is nothing to do again on this slide'));
+      case 'split_board': {
+        const { lines, titles } = splitParts(a.how, a.count || (a.how === 'grid' ? 4 : a.columns?.length || 2), a.columns ?? [], onSlide().map(getElementBounds), '#334155');
+        const added: BoardElement[] = [...lines, ...titles];
+        added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        return done(t('Divided the slide'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), t('Say “write on the left …” to fill a part.'));
+      }
       case 'arrange': {
         const all = onSlide();
         const picked = a.elementIds?.length ? a.elementIds : canvasHandleRef.current?.getSelectedIds?.() ?? [];

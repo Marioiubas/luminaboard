@@ -265,7 +265,10 @@ function venn(title: string | undefined, rows: string[][]): VennSpec | null {
 export function organise(form: { layout: LayoutName; title?: string; columns?: string[]; rows?: Array<string | string[]>; unit?: string; tint?: Tint[] }): OrganisedSpec | null {
   const title = clean(form.title, 70) || undefined;
   const named = (form.columns ?? []).map((c) => clean(c, 60)).slice(0, MOST_COLUMNS + 1);
-  const rows = (form.rows ?? []).map((r) => (Array.isArray(r) ? r.map((c) => clean(c)) : splitRow(r))).filter((r) => r.some(Boolean)).slice(0, 40);
+  const all = (form.rows ?? []).map((r) => (Array.isArray(r) ? r.map((c) => clean(c)) : splitRow(r)));
+  // A table to be filled in by hand has empty rows on purpose; once something is in it, those without a word go.
+  const blank = form.layout === 'table' && all.length > 0 && all.every((r) => r.length > 1 && !r.some(Boolean));
+  const rows = (blank ? all : all.filter((r) => r.some(Boolean))).slice(0, 40);
   // One name fewer than the cells: the names are of what is compared, and the first column has none.
   const columns = form.layout === 'table' && named.length > 1 && rows.length && rows.every((r) => r.length === named.length + 1) ? ['', ...named] : named;
   switch (form.layout) {
@@ -532,7 +535,9 @@ function drawTable(spec: TableSpec): DiagramPrim[] {
   const size = spec.rows.length > 9 || n > 6 ? 18 : 21;
   const all = [...(spec.head.length ? [spec.head] : []), ...spec.rows];
   const PAD = 14;
-  const natural = Array.from({ length: n }, (_, i) => Math.max(70, ...all.map((r) => width(r[i] ?? '', size) * (r === spec.head ? 1.08 : 1) + PAD * 2)));
+  // Two or three empty columns to fill in by hand are given room to write.
+  const roomy = spec.rows.every((r) => r.every((c) => !c));
+  const natural = Array.from({ length: n }, (_, i) => Math.max(roomy && spec.rows.length ? Math.min(210, 1120 / n) : 70, ...all.map((r) => width(r[i] ?? '', size) * (r === spec.head ? 1.08 : 1) + PAD * 2)));
   // Wide columns give way first, down to what fits on the board.
   const most = 1160;
   let cap = Math.max(...natural);
@@ -540,8 +545,6 @@ function drawTable(spec: TableSpec): DiagramPrim[] {
   cap = Math.min(cap, Math.max(340, most / n));
   const widths = natural.map((w) => Math.min(w, cap));
   const xs = widths.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w], [0]);
-  // Two or three empty columns to fill in by hand are given room to write.
-  const roomy = spec.rows.every((r) => r.every((c) => !c));
   const cells = all.map((r) => Array.from({ length: n }, (_, i) => wrap(r[i] ?? '', size, widths[i] - PAD * 2 + 4)));
   const heights = cells.map((r) => Math.max(roomy ? 64 : 40, Math.max(...r.map((c) => heightOf(c, size))) + 16));
   const ys = heights.reduce<number[]>((a, h) => [...a, a[a.length - 1] + h], [0]);

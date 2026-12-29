@@ -7,6 +7,8 @@ import { exactFrom, exactRule } from './exactRule';
 import { tintRule } from './tintRule';
 import { chartSaid } from './chartSaid';
 import { askedNumbers, explainStats, wantsWords } from './askedNumbers';
+import { boardLayoutRule } from './boardLayoutRule';
+import { placedWriting } from './placedWriting';
 import { quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { oneText } from './oneText';
@@ -147,7 +149,7 @@ const ASKS_FOR_CONTENT_EN =
 const SO_MANY_EN =
   /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
 /** "a poem about the sea", "some notes on enzymes", "the meaning of entropy": a thing named and nothing said about it. */
-const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s)/i;
+const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
 /** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
 const A_SENTENCE_EN = /\b(?:is|are|was|were|has|have|had|can|can[’']?t|must|will|won[’']?t|does|do|don[’']?t|goes|means|equals|starts?|ends?)\b/i;
 /** What they are for, or that the answers stay out: said about something Lumina makes. */
@@ -877,6 +879,10 @@ export function spokenFunctionNames(text: string): string {
  */
 export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
   const asSaid = instantRule(text, room, pointed);
+  // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
+  if (asSaid.action && asSaid.action.kind !== 'write_on_board') return asSaid;
+  const placed = pointed.lab ? null : placedWriting(text), there = placed && instantRule(placed.plain, room, pointed).action;
+  if (there && !there.position && (there.kind === 'write_formula' || (there.kind === 'write_on_board' && (!placed.atEnd || (there.text ?? '').split(/\s+/).length <= 3)))) return { action: { ...there, position: placed.position } };
   if (asSaid.action || asSaid.backup) return asSaid;
   // «Θέλω να μου σχεδιάσεις …» is «σχεδίασε μου …».
   const plain = plainCommand(text);
@@ -894,7 +900,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
   if (named) return { action: named };
-  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? quickAnswer(text, room);
+  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
   if (measured) return { action: { kind: 'draw_diagram', text: measured } };
@@ -1130,13 +1136,13 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'write_on_board' && action.text) action = { ...action, text: finalSigmas(action.text) };
   // A sentence that has an equation in it («1ος νόμος: Q = ΔU + W») stays a sentence.
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text) && !/(?<![\\\p{L}])\p{L}{5,}/u.test(action.text)) {
-    return { kind: 'write_formula', text: action.text, latex: blankAnswer(plainToLatex(action.text)) };
+    return { ...action, kind: 'write_formula', latex: blankAnswer(plainToLatex(action.text)) };
   }
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said. Words the formula writer can't read are asked about, not written.
   if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {
     const result = await writeFormula({ request: action.text, subject });
-    if (result.latex) return { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label };
+    if (result.latex) return { ...action, kind: 'write_formula', latex: result.latex, label: result.label };
     return result.providerUsed && result.reply ? { kind: 'none', reply: result.reply } : action;
   }
   // «Οι αξιοσημείωτες ταυτότητες», «οι κανόνες παραγώγισης»: the app has these lists.

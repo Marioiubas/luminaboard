@@ -1,5 +1,5 @@
 import { BOARD_HEIGHT, BOARD_WIDTH } from '@shared/types';
-import type { BoardElement, Point, ShapeElement, ShapeType, VoiceAction } from '@shared/types';
+import type { BoardElement, Point, ShapeElement, ShapeType, TextElement, VoiceAction } from '@shared/types';
 import { readingOrder } from '@shared/readingOrder';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { PANEL_RIGHT } from './boardComposer';
@@ -125,6 +125,47 @@ export function voiceShape(opts: {
     width: 4,
     createdAt: Date.now(),
   };
+}
+
+/** Lines that divide the slide into equal parts, and the parts themselves. What stands at the top, across a line, stays above it. */
+export function splitParts(how: string | undefined, count: number, headings: string[], taken: Array<{ x: number; y: number; w: number; h: number }>, color: string): { lines: ShapeElement[]; titles: TextElement[] } {
+  const [n, M] = [how === 'grid' ? 4 : Math.min(4, Math.max(2, count)), 36], [cols, rows] = how === 'grid' ? [2, 2] : how === 'rows' ? [1, n] : [n, 1];
+  const cut = Array.from({ length: cols - 1 }, (_, i) => (BOARD_WIDTH * (i + 1)) / cols);
+  // A slide title over the whole width is not cut in two.
+  const title = taken.filter((b) => b.y < 90 && b.h < 130 && (headings.length || cut.some((x) => b.x < x && b.x + b.w > x)));
+  const top = Math.min(200, Math.max(M, ...title.map((b) => b.y + b.h + 16))), bottom = BOARD_HEIGHT - M, high = (bottom - top) / rows;
+  const stamp = () => Math.random().toString(36).slice(2, 9);
+  const line = (x1: number, y1: number, x2: number, y2: number): ShapeElement => ({ id: `vsh-${stamp()}`, kind: 'shape', shapeType: 'line', x1: Math.round(x1), y1: Math.round(y1), x2: Math.round(x2), y2: Math.round(y2), color, width: 3, createdAt: Date.now() });
+  const lines = [...cut.map((x) => line(x, top, x, bottom)), ...Array.from({ length: rows - 1 }, (_, i) => line(M, top + high * (i + 1), BOARD_WIDTH - M, top + high * (i + 1)))];
+  const titles = headings.slice(0, n).map((text, i): TextElement => {
+    const [c, r, wide] = [i % cols, Math.floor(i / cols), BOARD_WIDTH / cols], size = Math.min(32, Math.floor((wide - 60) / (text.length * 0.58)));
+    return { id: `vtx-${stamp()}`, kind: 'text', x: Math.round(wide * c + (wide - text.length * size * 0.56) / 2), y: Math.round(top + high * r + (r ? 14 : 4)), text, color, fontSize: size, fontWeight: 'bold', createdAt: Date.now() };
+  });
+  return { lines, titles };
+}
+
+/** The part of a divided slide that a place names («αριστερά», "top right"): its box, inside its lines. Null: no line divides it that way. */
+export function partAt(elements: BoardElement[], position: NonNullable<VoiceAction['position']>): Box | null {
+  const lines = elements.filter((el): el is ShapeElement => el.kind === 'shape' && el.shapeType === 'line' && !el.cover);
+  const xs = lines.filter((l) => Math.abs(l.x1 - l.x2) < 6 && Math.abs(l.y1 - l.y2) > 500).map((l) => l.x1).sort((a, b) => a - b);
+  const ys = lines.filter((l) => Math.abs(l.y1 - l.y2) < 6 && Math.abs(l.x1 - l.x2) > 1000).map((l) => l.y1).sort((a, b) => a - b);
+  const [across, down] = [/left/.test(position) ? 0 : /right/.test(position) ? 2 : 1, /top/.test(position) ? 0 : /bottom/.test(position) ? 2 : 1];
+  if (!(xs.length && across !== 1) && !(ys.length && down !== 1) && !(position === 'center' && (xs.length === 2 || ys.length === 2))) return null;
+  const cut = (at: number[], which: number, end: number): [number, number] => {
+    const all = [0, ...at, end], i = which === 0 ? 0 : which === 2 ? all.length - 2 : at.length === 2 ? 1 : -1;
+    // A side alone, in four parts: the upper one.
+    return i >= 0 ? [all[i], all[i + 1]] : at.length ? [0, all[1]] : [0, end];
+  };
+  const [x1, x2] = cut(xs, across, BOARD_WIDTH), [y1, y2] = cut(ys, down, BOARD_HEIGHT);
+  return { x: x1 + 32, y: y1 + 28, w: x2 - x1 - 56, h: y2 - y1 - 48 };
+}
+
+/** Where the next line goes in that part: under what is in it already. Null when it has no room left. */
+export function spotInPart(part: Box, taken: Box[], w: number, h: number): Point | null {
+  const inside = taken.filter((b) => b.h < BOARD_HEIGHT * 0.7 && b.w < BOARD_WIDTH * 0.95 && b.x < part.x + part.w && b.x + b.w > part.x && b.y < part.y + part.h && b.y + b.h > part.y);
+  // The left foot of the slide is under the lesson panel.
+  const end = part.x < PANEL_RIGHT ? Math.min(part.y + part.h, 770) : part.y + part.h, y = Math.max(part.y, ...inside.map((b) => b.y + b.h + 18));
+  return w <= part.w && y + h <= end ? { x: Math.round(part.x), y: Math.round(y) } : null;
 }
 
 // ---------- Phase 13 board tools ----------

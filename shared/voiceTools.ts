@@ -510,6 +510,18 @@ export const VOICE_TOOLS: VoiceTool[] = [
     missing: 'How should I line them up?',
   },
   {
+    kind: 'split_board',
+    group: 'board',
+    risk: 'safe',
+    does: 'divide the slide into parts with straight lines: columns (side by side), rows (one under the other) or grid (four parts), with a heading over each part when the teacher names them. Then write in a part with position',
+    example: 'χώρισε τον πίνακα στα δύο με τίτλους Θεωρία και Ασκήσεις',
+    params: [
+      { name: 'how', spec: { type: 'enum', values: ['columns', 'rows', 'grid'] } },
+      { name: 'count', hint: 'how many parts, default 2', spec: { type: 'number', min: 2, max: 4, integer: true } },
+      { name: 'columns', hint: 'the heading of each part', spec: { type: 'strings', max: 40, maxItems: 4 } },
+    ],
+  },
+  {
     kind: 'instrument',
     group: 'board',
     risk: 'safe',
@@ -568,7 +580,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'solve an equation or short problem and write the worked solution step by step on the board. text = the problem itself, copied from the board or the teacher\'s words (with the numbers), not "the equation"',
+      'solve an equation or short problem and write the worked solution step by step on the board. Also for what the app works out exactly: a number in another base, a truth table, the first terms of a sequence, distance / midpoint / line through two points, moles and grams, the pH of a strong acid or base, an oxidation number, a combustion or neutralisation, kinetic energy. text = the problem itself, copied from the board or the teacher\'s words (with the numbers), not "the equation"',
     example: 'λύσε την εξίσωση βήμα βήμα',
     params: [{ name: 'text', required: true, spec: { type: 'string', max: 400 } }],
     missing: 'Which problem should I solve?',

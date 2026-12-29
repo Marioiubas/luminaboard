@@ -257,5 +257,26 @@ run(async () => {
     return runs.map(([a, b]) => b - a + 1);
   }, seen);
   check('a line of words and a formula is drawn to its last letter', letters.length > 20 && letters.at(-1) > 6 && Math.abs(letters.at(-1) - letters.at(-2)) <= 2, JSON.stringify(letters));
+
+  // ---------- the slide in parts, each filled from its top
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('χώρισε τον πίνακα στα δύο με τίτλους Θεωρία και Ασκήσεις', 'split_board', { how: 'columns', count: 2, columns: ['Θεωρία', 'Ασκήσεις'] });
+  await sleep(300);
+  const parts = await items();
+  const [cut, heads] = [parts.filter((el) => el.kind === 'shape'), parts.filter((el) => el.kind === 'text')];
+  check('the board is divided in the middle, with a heading over each part', cut.length === 1 && cut[0].x1 === 800 && cut[0].x2 === 800 && heads.length === 2 && heads[0].x < 800 && heads[1].x > 800, JSON.stringify(parts));
+  await ask('γράψε δεξιά', 'write_on_board', { text: 'Να βρεθεί η παράγωγος της συνάρτησης στο σημείο που η γραφική της παράσταση τέμνει τον άξονα', position: 'right' });
+  await ask('γράψε δεξιά', 'write_on_board', { text: 'Δεύτερη άσκηση', position: 'right' });
+  await ask('γράψε αριστερά', 'write_formula', { text: 'παράγωγος', latex: "f'(x) = \\lim_{h \\to 0} \\frac{f(x+h)-f(x)}{h}", position: 'left' });
+  await sleep(500);
+  const filled = (await items()).filter((el) => !parts.some((p) => p.id === el.id));
+  await shot('10-parts');
+  const [long, second, formula] = filled;
+  const wide = (el) => Math.max(...el.text.split('\n').map((l) => l.length)) * el.fontSize * 0.56;
+  check('what is written on the right starts under its heading and stays in its part', filled.length === 3 && long.x > 800 && long.x + wide(long) < 1600 && long.y > heads[1].y + 30 && long.y < 200, JSON.stringify(filled));
+  check('the next line goes under it, and the left part is filled on its own', second?.x === long?.x && second.y > long.y + 30 && formula?.x < 200 && formula.y < 200, JSON.stringify(filled));
+  await ask('αναίρεση', 'undo', {});
+  await sleep(300);
+  check('undo takes back only the last thing', (await items()).length === parts.length + 2, String((await items()).length));
   check('no errors on the page', errors.length === 0, errors.join(' | '));
 });
