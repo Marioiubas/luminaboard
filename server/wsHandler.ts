@@ -425,6 +425,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     let studentMsg: ServerWSMessage | null | undefined;
     const personal = isPersonalMessage(msg.type);
     const lite = msg.type === 'board:page_sync' ? toPagesLite(msg.pages, msg.page.id, msg.currentPageId, known) : undefined;
+    let studentLite: ServerWSMessage | undefined;
     const encoded = new Map<string, string>();
     for (const sock of sockets) {
       if (sock !== excludeWs && sock.readyState === WebSocket.OPEN) {
@@ -437,7 +438,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         }
         if (!out) continue;
         const useLite = lite !== undefined && litePages.has(sock);
-        if (useLite) out = lite;
+        if (useLite) out = isStudent ? (studentLite ??= studentSafeMessage(lite, room)!) : lite;
         const lang = socketLang.get(sock) ?? roomLang;
         const key = `${isStudent ? 's' : 't'}:${lang === 'el' ? 'el' : ''}${useLite ? ':lite' : ''}`;
         const mine = personal && isStudent;

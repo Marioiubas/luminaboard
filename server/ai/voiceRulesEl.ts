@@ -335,7 +335,8 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     if (/^(?:ασ ?το|ασε(?: το)?|ακυρο|τιποτα|δεν πειραζει|ξεχνα το)(?![\p{L}])/u.test(body)) return { kind: 'cancel' };
     if (wantsContentEl(body)) return null;
     const text = capitalizeProse(raw.slice(write[0].length).trim().replace(/^(?:(?:ε{2,}|εμ+|μμ+|ε)[\s,.…]+)+/i, '').replace(/^["“«]|["”»]$/g, '').replace(/^(?:ότι|πως)\s+/i, '').replace(/^(?:(?:ένα|έναν|τον|το)\s+)?(?:τίτλος|τίτλο|τιτλο|επικεφαλίδα)[\s:,-]+/i, ''));
-    if (text && !/^(στον|στο) πίνακα$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
+    // «γράψε πιο καθαρά» is how, not what.
+    if (text && !/^(στον|στο) πίνακα$|^(?:λίγο |κάπως )?πιο \S+[;.!]?$/iu.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 
   return null;

@@ -1,5 +1,8 @@
+import { shownPrims } from '../shared/diagram/names';
 import type {
   AIArtifact,
+  BoardElement,
+  BoardPage,
   QuizAggregatedResults,
   QuizArtifact,
   RoomState,
@@ -27,11 +30,23 @@ export function artifactForStudents(artifact: AIArtifact): AIArtifact {
   return artifact;
 }
 
+/** A drawing whose names are hidden goes out as it is shown, with numbers where the names were. */
+export function elementForStudents(el: BoardElement): BoardElement {
+  if (el.kind !== 'diagram' || !el.names?.hidden.length) return el;
+  const { names: _names, request: _request, ...rest } = el;
+  // The description has the names of a drawing the AI made; what is on the screen comes from the layout.
+  const spec = el.spec.type === 'model' ? el.spec : { type: 'geometry' as const, points: [], ...(el.spec.title ? { title: el.spec.title } : {}) };
+  return { ...rest, spec: spec as typeof el.spec, layout: { ...el.layout, prims: shownPrims(el) } };
+}
+const pageForStudents = (page: BoardPage): BoardPage => (page.elements.some((el) => el.kind === 'diagram' && el.names?.hidden.length) ? { ...page, elements: page.elements.map(elementForStudents) } : page);
+
 const idOf = (room: RoomState | undefined, me: string) => room?.students?.find((s) => s.clientId === me)?.studentId;
 
 export function roomForStudents(room: RoomState, me = ''): RoomState {
   return {
     ...room,
+    pages: (room.pages || []).map(pageForStudents),
+    snapshots: (room.snapshots || []).map((s) => ({ ...s, elements: s.elements.map(elementForStudents) })),
     artifacts: room.artifacts.map(artifactForStudents),
     miniBoards: ownMiniBoard(room.miniBoards, me),
     questions: questionsForStudent(room.questions, me),
@@ -120,6 +135,16 @@ export function studentSafeMessage(msg: ServerWSMessage, room: RoomState | undef
         room: roomForStudents(msg.room, me),
         quizResults: quizResultsForStudents(msg.room, msg.quizResults),
       };
+    case 'board:element_add':
+      return { ...msg, element: elementForStudents(msg.element) };
+    case 'board:page_sync':
+      return { ...msg, page: pageForStudents(msg.page), pages: msg.pages.map(pageForStudents) };
+    case 'board:page_upsert':
+      return { ...msg, page: pageForStudents(msg.page) };
+    case 'board:pages_lite':
+      return { ...msg, pages: msg.pages.map((p) => ('ref' in p ? p : { ...p, elements: p.elements.map((el) => ('ref' in el ? el : elementForStudents(el))) })) };
+    case 'snapshot:added':
+      return { ...msg, snapshot: { ...msg.snapshot, elements: msg.snapshot.elements.map(elementForStudents) } };
     case 'ai:artifact_published':
       return { ...msg, artifact: artifactForStudents(msg.artifact) };
     case 'quiz:results':

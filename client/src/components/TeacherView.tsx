@@ -3,6 +3,7 @@ import { OfflineChanges } from './OfflineChanges';
 import { graphFromLatex } from '@shared/diagram/presets';
 import { layoutDiagram } from '@shared/diagram/layout';
 import { liveParamsOf, pickLiveDiagram, sweepDiagramParam, withDiagramParam } from '../utils/livingDiagram';
+import { changeNames, partsOf } from '@shared/diagram/names';
 import { formatParam } from '@shared/diagram/params';
 import {
   AIAction,
@@ -2640,7 +2641,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const wanted = a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
       const here_ = placeDrawing(layout, onSlide(), wanted);
       const at = here_ ?? placeDrawing(layout, [], middle)!;
-      const element = { ...diagramFromDraft({ spec, layout, style, scale: at.scale, request }, null), x: at.x, y: at.y };
+      const made = { ...diagramFromDraft({ spec, layout, style, scale: at.scale, request }, null), x: at.x, y: at.y };
+      // «Χωρίς ονόματα», «με κενά»: numbers in their place.
+      const blank = a.naming === 'hide' ? changeNames(made, 'hide') : null;
+      const element = blank?.ok ? { ...made, names: blank.names } : made;
       return { element, undo: putNew([element], Boolean(here_), richTextToUnicode(spec.title || '') || request || t('Drawing')), fits: Boolean(here_) };
     };
     /** The graph a plot or a change is about. */
@@ -3731,6 +3735,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           tell(await actOnLab(lab, a));
         });
         return;
+      case 'name_parts': {
+        const drawings = onSlide().filter((e): e is DiagramElement => e.kind === 'diagram' && partsOf(e.spec, e.layout).length > 1);
+        const picked = findElement(a.elementId) ?? findElement(canvasHandleRef.current?.getSelectedId?.() ?? undefined);
+        const el = drawings.find((e) => e.id === picked?.id) ?? [...drawings].reverse().find((e) => a.naming === 'hide' || a.naming === 'point' || e.names?.hidden.length) ?? drawings[drawings.length - 1];
+        if (!el) return info(t('No drawing on this slide has names to hide'), t('Say for example “Lumina, draw the plant cell”.'));
+        const out = changeNames(el, a.naming || 'hide', a.text, a.option);
+        const part = out.part && `${out.part.n}: ${out.part.name}`;
+        if (!out.ok) {
+          if (out.why === 'wrong') return info(t('Number {n} is not that one', { n: out.part!.n }), t('Its name stays hidden: ask the class again.'));
+          if (out.why === 'nothing_hidden') return info(t('That name is already showing'));
+          if (out.why === 'same') return info(t('Nothing to change'));
+          return info(t('That part is not on the drawing'), t('Say its name as it is written, or its number.'));
+        }
+        send({ type: 'board:element_add', pageId: here, element: { ...el, names: out.names } });
+        const back = () => send({ type: 'board:element_add', pageId: here, element: el });
+        const left = out.left === 0 ? t('Every name is showing') : out.left === 1 ? t('One more to find') : t('{n} more to find', { n: out.left });
+        if (a.naming === 'hide' && !out.part) return done(t('Hid the names: ask the class what each number is'), back, t('Tap a number to show its name, or say “show number 3”.'), el.id);
+        if (a.naming === 'hide') return done(t('Hid that name'), back, undefined, el.id);
+        if (a.naming === 'all') return done(t('Every name is showing'), back, undefined, el.id);
+        if (a.naming === 'point') return done(t('Here it is'), back, out.part && out.names?.hidden.includes(out.part.name) ? undefined : out.part?.name, el.id);
+        return done(a.naming === 'check' ? t('Right! {part}', { part: part! }) : part!, back, left, el.id);
+      }
       case 'set_parameter':
       case 'animate_parameter': {
         const diagram = pickLiveDiagram(currentPage.elements, { id: a.elementId, selectedId: canvasHandleRef.current?.getSelectedId?.(), param: a.param });

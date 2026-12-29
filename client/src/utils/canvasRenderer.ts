@@ -1,3 +1,4 @@
+import { shownPrims } from '@shared/diagram/names';
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { formulaEms } from './formulaSize';
 import { escapeHtml, latexToHtml, richTextToPlain, splitRichText } from './latex';
@@ -938,7 +939,7 @@ export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect
       });
     } else if (el.kind === 'diagram') {
       const b = diagramBounds(el);
-      const words = el.layout.prims.flatMap((p) => (p.t === 'label' ? [richTextToPlain(p.text)] : []));
+      const words = shownPrims(el).flatMap((p) => (p.t === 'label' ? [richTextToPlain(p.text)] : []));
       texts.push({ x: b.x, y: b.y, text: words.join(' · '), approxW: b.w, approxH: b.h });
     } else if (el.kind === 'math') {
       texts.push({

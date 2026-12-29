@@ -348,6 +348,60 @@ async function until(pred, ms = 8000) {
   check('three short remarks stay on the slide of the drawing, none on it', Boolean(told.id === bodyOn && notes.length === 3 && pic && notes.every((n) => n.x + (n.width || 0) <= pic.x + 4 || n.y >= pic.y + pic.height - 4)), JSON.stringify([told.id === bodyOn, notes.map((n) => [n.x, n.y, n.width, n.fontSize, n.text]), pic && [pic.x, pic.y, pic.width, pic.height]]));
   await teacher.screenshot({ path: path.join(OUT, 'remarks.png') });
 
+  // The names become numbers, for the class too; one is shown by its number, one by a tap, and an answer is checked.
+  await ask('q1', 'new_slide', {});
+  await ask('q2', 'draw_diagram', { text: 'το φυτικό κύτταρο' });
+  const asker = await browser.newContext({ viewport: { width: 1200, height: 800 } }), pupil = await asker.newPage(), sent = [];
+  pupil.on('websocket', (ws) => ws.on('framereceived', (f) => sent.push(String(f.payload))));
+  await pupil.goto(`${BASE}/?role=student&room=${code}&name=Nikos`);
+  await wait(2500);
+  sent.length = 0;
+  await ask('q3', 'name_parts', { naming: 'hide' });
+  await wait(700);
+  const quiz = await drawn('model'), heard = sent.join('\n');
+  check('every name hidden behind a number', quiz?.names?.hidden.length >= 8, JSON.stringify(quiz?.names));
+  check('the class is sent the numbers, not one hidden name', heard.includes('"t":"label"') && !quiz.names.hidden.some((n) => heard.includes(n)), quiz?.names?.hidden.filter((n) => heard.includes(n)).join(' | '));
+  await teacher.screenshot({ path: path.join(OUT, 'names-hidden.png') });
+  await pupil.screenshot({ path: path.join(OUT, 'names-hidden-student.png') });
+  const [first, second] = quiz.names.hidden;
+  await ask('q4', 'name_parts', { naming: 'check', text: '1', option: second });
+  check('a wrong answer shows nothing', (await drawn('model')).names.hidden.length === quiz.names.hidden.length);
+  await ask('q5', 'name_parts', { naming: 'check', text: '1', option: first });
+  const right = await drawn('model');
+  check('a right answer is shown, with a ring round the part', !right.names.hidden.includes(first) && right.names.lit === first && right.names.hidden.length === quiz.names.hidden.length - 1, JSON.stringify(right.names));
+  await teacher.screenshot({ path: path.join(OUT, 'names-right.png') });
+  // The panel of the drawing and a tap on a number on the board itself.
+  const at = await teacher.evaluate(() => { const c = [...document.querySelectorAll('canvas')].map((x) => x.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return { x: c.x, y: c.y, s: c.width / 1600 }; });
+  await teacher.keyboard.press('Escape');
+  await teacher.keyboard.press('v');
+  await teacher.mouse.click(at.x + (right.x + right.width / 2) * at.s, at.y + (right.y + 12) * at.s);
+  await wait(500);
+  await teacher.screenshot({ path: path.join(OUT, 'names-panel.png') });
+  const namesPanel = teacher.locator('[data-testid="part-names"]');
+  check('the panel has a button for every hidden number', (await namesPanel.locator('button.rounded-full').count()) === right.names.hidden.length, String(await namesPanel.count()));
+  const covered = await teacher.evaluate(({ boxes, at }) => { const p = document.querySelector('[data-testid="live-diagram-controls"]').getBoundingClientRect(); return boxes.filter((b) => { const x = at.x + b.x * at.s, y = at.y + b.y * at.s; return x > p.left && x < p.right && y > p.top && y < p.bottom; }).length; }, {
+    at,
+    boxes: right.layout.prims.filter((p) => p.t === 'label' && right.names.hidden.includes(p.text)).map((p) => ({ x: right.x + (p.x * right.width) / right.layout.width, y: right.y + (p.y * right.width) / right.layout.width })),
+  });
+  check('the panel stands on none of the numbers', covered === 0, String(covered));
+  await namesPanel.locator('button.rounded-full').first().click();
+  await wait(500);
+  const byHand = await drawn('model');
+  check('the panel shows a name', byHand.names.hidden.length === right.names.hidden.length - 1, JSON.stringify(byHand.names));
+  // The number of the vacuole, on the board itself: right of the cell, so its label starts at x.
+  const target = right.layout.prims.find((p) => p.t === 'label' && /χυμοτόπιο/.test(p.text) && right.names.hidden.includes(p.text));
+  await teacher.mouse.click(at.x + (right.x + ((target.x + 10) * right.width) / right.layout.width) * at.s, at.y + (right.y + (target.y * right.width) / right.layout.width) * at.s);
+  await wait(500);
+  const tapped = await drawn('model');
+  check('a tap on a number of the board shows its name', !tapped.names.hidden.includes(target.text) && tapped.names.hidden.length === byHand.names.hidden.length - 1, JSON.stringify([target.text, tapped.names]));
+  await teacher.screenshot({ path: path.join(OUT, 'names-tapped.png') });
+  await ask('q6', 'name_parts', { naming: 'all' });
+  check('and all of them come back', !((await drawn('model')).names?.hidden.length));
+  await ask('q7', 'new_slide', {});
+  await ask('q8', 'draw_diagram', { text: 'το αναπνευστικό σύστημα χωρίς ονόματα' });
+  check('asked for without names, it comes with numbers', (await drawn('model'))?.names?.hidden.length >= 8, JSON.stringify((await drawn('model'))?.names));
+  await asker.close();
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

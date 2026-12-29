@@ -1,5 +1,6 @@
 import { LAYOUTS } from './diagram/organise';
 import { LABS } from './lab/catalog';
+import { NAME_ACTS } from './diagram/names';
 import { LAB_ACTS, LAB_CHANGES } from './lab/voice';
 import type { VoiceAction, VoiceActionKind } from './types';
 
@@ -589,6 +590,21 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'βάλε ένα τικ δίπλα στη λύση',
     params: [target, { name: 'mark', spec: { type: 'enum', values: ['tick', 'cross', 'question', 'star'] } }],
     missing: 'Which item should I mark?',
+  },
+  {
+    kind: 'name_parts',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'the names written on a drawing (organs, cell parts, forces, stages of a cycle): naming = hide (each becomes a numbered blank, to ask the class; with text only that one), reveal (text = the part or its number), next (the next hidden one), all (show every name again), point (a ring round the part in text: "where is the nucleus", "circle the liver"), check (text = the number, option = the answer a student gave: "is number 3 the nucleus?"; a right answer is revealed). Never say a hidden name yourself. A new drawing wanted without names: say «χωρίς ονόματα» in the text of draw_diagram',
+    example: 'κρύψε τα ονόματα για να ρωτήσω την τάξη',
+    params: [
+      { ...target, required: false },
+      { name: 'naming', required: true, spec: { type: 'enum', values: NAME_ACTS } },
+      { name: 'text', hint: 'the part or its number', spec: { type: 'string', max: 80 } },
+      { name: 'option', hint: 'check: the answer given', spec: { type: 'string', max: 120 } },
+    ],
+    missing: 'Which part of the drawing do you mean?',
   },
   {
     kind: 'set_parameter',
