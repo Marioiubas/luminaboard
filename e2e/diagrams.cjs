@@ -80,7 +80,7 @@ const FAKE_SPEECH = () => {
   check('layout lays out a valid spec', good.layout && good.layout.prims.length > 5);
   const ai = await (await fetch(`${API}/api/ai/diagram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumina-Lang': 'el' }, body: JSON.stringify({ request: 'γραφική παράσταση της y = x^2 - 1' }) })).json();
   check('formula plot without AI', ai.source === 'preset' && ai.spec?.type === 'graph', ai.source);
-  const noai = await (await fetch(`${API}/api/ai/diagram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumina-Lang': 'el' }, body: JSON.stringify({ request: 'τροχαλία με δύο μάζες και νήμα' }) })).json();
+  const noai = await (await fetch(`${API}/api/ai/diagram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Lumina-Lang': 'el' }, body: JSON.stringify({ request: 'τροχαλία με τριβή και δύο μάζες' }) })).json();
   check('no-AI request gets a Greek note', !noai.spec && /κλειδί AI/.test(noai.reply || ''), noai.reply);
 
   const browser = await chromium.launch();
@@ -167,7 +167,7 @@ const FAKE_SPEECH = () => {
   check('voice: «κάνε τη γραφική παράσταση της y = x² - 4», beside the drawing that is there', /Σχεδίασα: y/.test(txt) && !/δεν είχε χώρο/.test(txt), txt);
   await wait(1200);
   await teacher.screenshot({ path: path.join(OUT, '05-voice-graph.png') });
-  await say('Λούμινα, σχεδίασε μια τροχαλία με δύο μάζες');
+  await say('Λούμινα, σχεδίασε μια τροχαλία με τριβή και δύο μάζες');
   txt = await waitToast(/κλειδί AI/);
   check('voice without AI: friendly Greek note', /κλειδί AI/.test(txt), txt);
 

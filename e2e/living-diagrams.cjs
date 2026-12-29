@@ -218,6 +218,34 @@ async function until(pred, ms = 8000) {
   const tree = await drawn('tree');
   check('the tree of two balls without replacement', Boolean(tree && !tree.spec.back && JSON.stringify(tree.layout.prims).includes('frac{3}{10}')));
   await teacher.screenshot({ path: path.join(OUT, 'tree.png') });
+  // A triangle, and then more lines on the same one; a mirror; two bodies on a pulley.
+  await ask('g1', 'new_slide', {});
+  await ask('g2', 'draw_diagram', { text: 'τον εγγεγραμμένο κύκλο ενός τριγώνου με πλευρές 5, 6, 7' });
+  await ask('g3', 'draw_diagram', { text: 'τις διαμέσους του τριγώνου' });
+  const triangle = await drawn('triangle');
+  check('a triangle with its circle, and the medians added to that one', Boolean(triangle && triangle.spec.a === 7 && triangle.spec.show.join() === 'incircle,medians'));
+  await teacher.screenshot({ path: path.join(OUT, 'triangle.png') });
+  await ask('g4', 'new_slide', {});
+  await ask('g5', 'draw_diagram', { text: 'κοίλο κάτοπτρο με εστιακή απόσταση 10 και αντικείμενο στα 30' });
+  const mirror = await drawn('mirror');
+  check('the concave mirror, with its image at 15 cm', Boolean(mirror && JSON.stringify(mirror.layout.prims).includes('q = 15')));
+  await teacher.screenshot({ path: path.join(OUT, 'mirror.png') });
+  await ask('g6', 'new_slide', {});
+  await ask('g7', 'draw_diagram', { text: 'μια τροχαλία με μάζες 3 και 5 κιλά' });
+  const pulley = await drawn('pulley');
+  check('two bodies on a pulley, with the acceleration', Boolean(pulley && pulley.spec.m2 === 5 && JSON.stringify(pulley.layout.prims).includes('2{,}5')));
+  await teacher.screenshot({ path: path.join(OUT, 'pulley.png') });
+  // Light into water, and then into glass; the field of two charges.
+  await ask('h1', 'new_slide', {});
+  await ask('h2', 'draw_diagram', { text: 'τη διάθλαση του φωτός από τον αέρα στο νερό' });
+  const water = await drawn('refraction');
+  check('light refracted from air into water, at 32,1 degrees', Boolean(water && JSON.stringify(water.layout.prims).includes('32{,}1')));
+  await teacher.screenshot({ path: path.join(OUT, 'refraction.png') });
+  await ask('h3', 'new_slide', {});
+  await ask('h4', 'draw_diagram', { text: 'τις δυναμικές γραμμές δύο αντίθετων φορτίων' });
+  const lines = await drawn('field');
+  check('the field lines of two opposite charges, with their arrows', Boolean(lines && lines.spec.q2 === -1 && lines.layout.prims.filter((p) => p.t === 'poly' && p.arrow).length > 8));
+  await teacher.screenshot({ path: path.join(OUT, 'field.png') });
 
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });

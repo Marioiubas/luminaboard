@@ -175,7 +175,7 @@ export interface FlowchartSpec {
 
 export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec | OrganisedSpec | ExactSpec;
 export type DiagramType = DiagramSpec['type'];
-export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene', 'table', 'chart', 'numberline', 'timeline', 'mindmap', 'venn', 'atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree'];
+export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene', 'table', 'chart', 'numberline', 'timeline', 'mindmap', 'venn', 'atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field'];
 
 /** Drawing primitives, in the diagram's own coordinates (y down). `c` = colour (default: the ink), `o` = how solid a fill is (0.55 unless given). */
 export type DiagramPrim =

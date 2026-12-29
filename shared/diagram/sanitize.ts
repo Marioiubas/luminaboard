@@ -277,6 +277,12 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
     case 'conic':
     case 'lens':
     case 'tree':
+    case 'triangle':
+    case 'mirror':
+    case 'circular':
+    case 'pulley':
+    case 'refraction':
+    case 'field':
       return sanitizeExact(o, title);
     default:
       return sanitizeOrganised(o, title);

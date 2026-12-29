@@ -27,6 +27,7 @@ import { visualise, writeNotes } from './boardWriter';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
 import { asksExactDrawing, changesExactDrawing, exactDrawing } from './exactDrawing';
+import { addsToTriangle } from './exactTriangle';
 import { isExact } from '../../shared/diagram/exact';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
@@ -837,10 +838,12 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const step = labRule(text, pointed.lab, { busy: shown?.kind === 'quiz' || Boolean(room.activePoll), waiting: Boolean(pointed.pendingConfirmation) });
     if (step && !(diagram && step.kind === 'set_parameter')) return { action: step };
   }
+  const drawn = needsPlanner(text) || pointed.lab ? undefined : graphsOnSlide(room, pointed).pop();
+  // «σχεδίασε τα ύψη του τριγώνου», with a triangle on the slide: in that one.
+  if (drawn && addsToTriangle(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   // An atom, a molecule, two vectors, the trigonometric circle: drawn exactly, also where an experiment has the same name.
   if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
   // «κάνε το χλώριο», with the atom of calcium on the slide: that drawing is changed. Beside an experiment the AI sees both.
-  const drawn = needsPlanner(text) || pointed.lab ? undefined : graphsOnSlide(room, pointed).pop();
   if (drawn && isExact(drawn.spec) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   const tinted = tintRule(text, room, pointed.touchedId);
   if (tinted) return { action: tinted };
@@ -1001,6 +1004,9 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     if (board) {
+      // «τα ύψη του τριγώνου», with a triangle on the slide: in that one, whichever words the tool was given.
+      const last = action.elementId ? undefined : graphsOnSlide(board.room, board).pop();
+      if (last && addsToTriangle(last.spec, said, true)) action = { ...action, elementId: last.id };
       const known = !action.elementId && exactDrawing(said);
       if (known) {
         const { spec, layout } = await drawDiagram({ request: said, subject });

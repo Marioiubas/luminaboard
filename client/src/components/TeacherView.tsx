@@ -99,7 +99,7 @@ import { BookPaperImportModal, SmartSourceImportResult } from './BookPaperImport
 import { FormulaDraft, FormulaEditorModal } from './FormulaEditorModal';
 import { DiagramDraft, DiagramModal } from './DiagramModal';
 import { SketchPanel, SketchPanelHandle } from './sketch/SketchPanel';
-import { richTextToPlain } from '../utils/latex';
+import { richTextToUnicode } from '../../../shared/latexUnicode';
 import { ClassTimerWidget } from './ClassTimerWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandItem, CommandPaletteModal } from './CommandPaletteModal';
@@ -2597,7 +2597,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const here_ = placeDrawing(layout, onSlide(), wanted);
       const at = here_ ?? placeDrawing(layout, [], middle)!;
       const element = { ...diagramFromDraft({ spec, layout, style, scale: at.scale, request }, null), x: at.x, y: at.y };
-      return { element, undo: putNew([element], Boolean(here_), richTextToPlain(spec.title || '') || request || t('Drawing')), fits: Boolean(here_) };
+      return { element, undo: putNew([element], Boolean(here_), richTextToUnicode(spec.title || '') || request || t('Drawing')), fits: Boolean(here_) };
     };
     /** The graph a plot or a change is about. */
     const pointedAt = { id: a.elementId, selectedId: canvasHandleRef.current?.getSelectedId?.(), touchedId: lastTouchedRef.current?.id };
@@ -2877,10 +2877,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const color = voiceColor(a.color);
         const plotted = applyPlot(target?.spec ?? null, plotChange(a, color), lang);
         const asked = [a.functions?.length, a.points?.length, a.at, a.derivative, a.area, a.find?.length, a.remove?.length, a.xMin, a.xMax, a.yMin, a.yMax].some((v) => v !== undefined && v !== false && v !== 0);
-        const why = plotted.trouble.map((x) => `${richTextToPlain(x.what)}: ${t(x.why)}`).join(' ');
+        const why = plotted.trouble.map((x) => `${richTextToUnicode(x.what)}: ${t(x.why)}`).join(' ');
         const changed = JSON.stringify(plotted.spec) !== JSON.stringify(target?.spec ?? null);
         if (asked && plotted.trouble.length && !plotted.added.length && !plotted.removed) return info(t('I could not plot that'), why);
-        const names = plotted.added.map((x) => richTextToPlain(x)).join(', ');
+        const names = plotted.added.map((x) => richTextToUnicode(x)).join(', ');
         const title = names ? (target ? t('On the graph: {what}', { what: names }) : t('Plotted {what}', { what: names })) : plotted.removed ? t('Took it off the graph') : asked ? t('Changed the graph') : t('Drew the axes');
         if (target && asked) {
           if (!changed) return done(t('It is already on the graph'), undefined, why || undefined, target.id);
@@ -2916,13 +2916,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // With the sketch open, Lumina draws there as editable parts.
         if (sketchOpen && sketchPanelRef.current?.insertDiagram(layout)) {
           return done(
-            spec.title ? t('Drew it in the sketch: {name}', { name: richTextToPlain(spec.title) }) : t('Drew it in the sketch'),
+            spec.title ? t('Drew it in the sketch: {name}', { name: richTextToUnicode(spec.title) }) : t('Drew it in the sketch'),
             undefined,
             t('Press Ctrl+Z in the sketch to remove it.')
           );
         }
         const old = a.elementId ? onSlide().find((el): el is DiagramElement => el.kind === 'diagram' && el.id === a.elementId) : undefined;
-        const name = spec.title ? richTextToPlain(spec.title) : '';
+        const name = spec.title ? richTextToUnicode(spec.title) : '';
         if (old) {
           send({ type: 'board:element_add', pageId: here, element: redrawn(old, spec, lang, a.text) });
           return done(name ? t('Changed the drawing: {name}', { name }) : t('Changed the drawing'), () => send({ type: 'board:element_add', pageId: here, element: old }), undefined, old.id);
