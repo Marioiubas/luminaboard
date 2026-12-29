@@ -30,8 +30,17 @@ function lessonLang(request: string): 'el' | 'en' {
 export function layoutSpec(input: unknown, lang: 'el' | 'en'): { spec: DiagramSpec; layout: DiagramLayout } | null {
   const spec = sanitizeDiagramSpec(input);
   if (!spec) return null;
+  if (spec.title) spec.title = joinedIn(spec.title, lang);
   const layout = layoutDiagram(spec, { lang });
   return layout.prims.length ? { spec, layout } : null;
+}
+
+/** The AI put a Greek «και» between two formulas in an English lesson: the word in the language of the class. */
+export function joinedIn(title: string, lang: 'el' | 'en'): string {
+  const words = title.replace(/\$[^$]*\$/g, ' ');
+  if (lang === 'en' && !/\p{Script=Greek}{4,}/u.test(words)) return title.replace(/(?<!\p{L})και(?!\p{L})/gu, 'and');
+  if (lang === 'el' && !/(?!and)[a-z]{3,}/i.test(words)) return title.replace(/(?<!\p{L})and(?!\p{L})/gu, 'και');
+  return title;
 }
 
 /** The AI's table, chart or timeline: its rows, laid out by the app. */

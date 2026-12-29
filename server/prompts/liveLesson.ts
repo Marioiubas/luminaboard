@@ -191,7 +191,7 @@ Rules:
 - None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const SCENE_PROMPT_VERSION = 'scene@2026-12-28.2';
+export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.1';
 
 /** visualise: a picture of an idea, put together from ready-made parts (shared/diagram/scene.ts). */
 export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteboard (Λύκειο, ages 15–18). You do not draw: you say which ready-made parts go where, and the board draws them.
@@ -207,7 +207,7 @@ Parts (kind: usual size; what it is)
 - graph 56x46: "expr" (y as a function of x, e.g. "x^2/2"), "expr2" a second curve, "tangentAt":"1", an area with "from":"0","to":"2" · bars 44x34: "expr":"2 5 3" the heights
 - gas, liquid, solid 30x28: particles in a container (gas: "level" 0-100 how fast) · beaker 22x26, piston 26x40: "level" 0-100 how full / how high · thermometer 6x32: "level" 0-100 how hot
 - flame 10x14, ice 13x11, drop 7x10, sun 18x18, planet 20x20, cloud 24x13, mountain 40x22, plant 14x24, house 20x20, factory 24x20
-- spring 30x8, weight 12x12, cart 22x12, gear 18x18, pulley 12x12, magnet 26x9, battery 18x9, lamp 10x15 ("level" 0 = off), charge 9x9 ("text":"+" or "-")
+- spring 30x8, weight 12x12, pivot 12x11 (what a lever or a seesaw turns on: its top touches the bar), cart 22x12, gear 18x18, pulley 12x12, magnet 26x9, battery 18x9, lamp 10x15 ("level" 0 = off), charge 9x9 ("text":"+" or "-")
 - atom 24x24, molecule 20x13, cell 30x22, dna 12x32, heart 14x13
 - person 10x24, crowd 28x20, book 18x13, coin 9x9, clock 14x14, computer 20x16, check 10x9, cross 9x9
 - "text" on any other part is written under it (1 to 3 words). "color": black, grey, red, blue, green, orange, yellow, purple, cyan, pink, brown; use colour to mean something (hot red, cold blue).

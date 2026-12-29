@@ -166,6 +166,8 @@ export function prettyPowers(s: string): string {
     .replace(/\^\(?(-?\d{1,2})\)?/g, (_, n: string) => n.split('').map((c) => SUPERSCRIPT[c] || c).join(''));
 }
 
+const unitLatex = (unit: string) => `\\mathrm{${unit.replace(/[·*]/g, ' \\cdot ').replace(/%/g, '\\%').replace(/\^(-?\d+)/g, '^{$1}')}}`;
+
 /** calculate: the server works the number out (the model never does arithmetic itself). */
 export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   const expr = (step.expr || '').trim().replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-');
@@ -185,20 +187,23 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   const shown = expr.replace(/\*/g, ' · ').replace(/\s+/g, ' ').trim();
   const shownText = el ? shown.replace(/(\d)\.(\d)/g, '$1,$2') : shown;
   const label = (step.label || '').trim().slice(0, 40);
+  const unit = (step.unit || '').replace(/[^\p{L}\d/^·*²³⁻¹°%€-]/gu, '').slice(0, 14);
   if (step.onBoard) {
     const left = plainToLatex(expr.replace(/\*/g, '·'));
+    // «S» goes in front of its sum, not over it in small print.
+    const symbol = /^Δ?\p{L}(?:_\{?[\p{L}\d]{1,4}\}?)?$/u.test(label);
     return {
       kind: 'write_formula',
       text: expr,
-      latex: `${el ? left.replace(/(\d)\.(\d)/g, '$1{,}$2') : left} = ${value.latex}`,
-      label: label || undefined,
+      latex: `${symbol ? `${plainToLatex(label)} = ` : ''}${el ? left.replace(/(\d)\.(\d)/g, '$1{,}$2') : left} = ${value.latex}${unit ? `\\,${unitLatex(unit)}` : ''}`,
+      label: symbol ? undefined : label || undefined,
       color: step.color,
       position: step.position,
     };
   }
   // Only a worded label ("Δύναμη", "Force") goes in front; a label that just repeats the sum is dropped.
   const named = /\p{L}{2,}/u.test(label) ? `${label}: ` : '';
-  return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} = ${value.text}` };
+  return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} = ${value.text}${unit ? ` ${prettyPowers(unit)}` : ''}` };
 }
 
 async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string): Promise<VoiceAction> {

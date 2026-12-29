@@ -140,6 +140,22 @@ run(async () => {
   check(rolls && rolls.spec.series[0].values.reduce((a, b) => a + b, 0) === 1000, 'a thousand throws as a chart of six bars');
   await shot('4-items');
 
+  // ---- a lever to scale, then a full slide: the next line goes where it can be read
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  r = await ask('σχεδίασε έναν μοχλό σε ισορροπία', 'draw_diagram', { text: 'μοχλός σε ισορροπία με φορτίο 20 N και δύναμη 5 N' });
+  els = await items();
+  check(els[0]?.spec.type === 'scene' && els[0].spec.panels[0].parts.some((p) => p.kind === 'pivot'), `the lever turns on a pivot (${r.summary})`);
+  await shot('5-lever');
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('γράψε την ταχύτητα', 'write_on_board', { text: 'Ταχύτητα: υ(t) = 4 + 2t (m/s)' });
+  await ask('γράψε το διάστημα', 'write_formula', { text: 'S', latex: 'S = \\int_{0}^{3} (4 + 2t)\\,dt', label: 'Διάστημα' });
+  await ask('υπολόγισέ το', 'calculate', { expr: '4*3+3^2', label: 'S', unit: 'm', onBoard: true });
+  await ask('σχεδίασε την y = x² - 4x + 3', 'plot', { functions: ['x^2-4*x+3'] });
+  r = await ask('γράψε από κάτω ποια είναι τα σημεία τομής με τον άξονα x', 'write_on_board', { text: 'Σημεία τομής με τον άξονα x: x = 1 και x = 3' });
+  const last = (await items()).find((e) => /Σημεία τομής/.test(e.text || ''));
+  check(last && !(last.x < 620 && last.y + last.fontSize * 1.3 > 780), `the line is not behind the live panel (${JSON.stringify(last && [last.x, last.y])})`);
+  await shot('5-full-slide');
+
   // ---- a formula changed where it stands
   await ask('νέα διαφάνεια', 'new_slide', {});
   await ask('γράψε τον τύπο E = mc²', 'write_formula', { text: 'E=mc^2', latex: 'E=mc^2' });

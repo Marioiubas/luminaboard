@@ -683,7 +683,8 @@ export function withResult(steps: VoiceAction[], planned: VoiceAction[]): VoiceA
   if (steps.length !== 2 || planned[0]?.kind !== 'calculate' || steps[0].kind !== 'answer' || steps[1].kind !== 'write_on_board') return steps;
   const value = /= ([^=]+)$/.exec(steps[0].reply ?? '')?.[1].trim();
   const text = (steps[1].text ?? '').trim();
-  if (!value || text.includes(value) || /(?:_{2,}|\.{3}|…|;|\?)$/.test(text)) return steps;
+  const number = value?.split(' ')[0];
+  if (!value || !number || text.includes(number) || /(?:_{2,}|\.{3}|…|;|\?)$/.test(text)) return steps;
   if (/[:=]$/.test(text)) return [{ ...steps[1], text: `${text} ${value}` }];
   return /=/.test(text) ? [{ ...steps[1], text: `${text} = ${value}` }] : steps;
 }

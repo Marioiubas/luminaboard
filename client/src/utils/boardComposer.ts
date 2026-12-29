@@ -70,9 +70,9 @@ export function findOpenArea(elements: BoardElement[], w: number, h: number, pre
 }
 
 /** Like findOpenArea, but returns null instead of overlapping existing work. */
-export function findOpenSpot(elements: BoardElement[], w: number, h: number, preferred?: Point): Point | null {
+export function findOpenSpot(elements: BoardElement[], w: number, h: number, preferred?: Point, seen = false): Point | null {
   if (w > BOARD_WIDTH - MARGIN || h > BOARD_HEIGHT - MARGIN) return null;
-  const taken = takenSpace(elements);
+  const taken = seen ? [...takenSpace(elements), UNDER_PANEL] : takenSpace(elements);
   const free = (x: number, y: number) => !taken.some((o) => intersects({ x, y, w, h }, o));
   const goal = inBoard(w, h, preferred ?? middle(w, h));
   if (free(goal.x, goal.y)) return goal;
@@ -107,12 +107,13 @@ export function findOpenSpot(elements: BoardElement[], w: number, h: number, pre
  */
 export function nextLineSpot(elements: BoardElement[], w: number, h: number, isWritten: (el: BoardElement) => boolean): Point | null {
   const last = elements.filter((el) => (el.kind === 'text' || el.kind === 'math') && isWritten(el)).reduce<BoardElement | null>((m, el) => (!m || el.createdAt >= m.createdAt ? el : m), null);
-  if (!last) return findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 });
+  if (!last) return findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 }, true);
   const b = getElementBounds(last);
   const under = { x: b.x, y: b.y + b.h + 22 };
   // The column is full: the next one starts at the top again, beside it.
-  if (under.y + h > BOARD_HEIGHT - MARGIN / 2) return findOpenSpot(elements, w, h, { x: b.x + b.w + 48, y: 84 });
-  return findOpenSpot(elements, w, h, under);
+  const hidden = under.y + h > UNDER_PANEL.y && under.x < PANEL_RIGHT;
+  if (hidden || under.y + h > BOARD_HEIGHT - MARGIN / 2) return findOpenSpot(elements, w, h, { x: b.x + b.w + 48, y: 84 }, true);
+  return findOpenSpot(elements, w, h, under, true);
 }
 
 interface LaidOutItem {
@@ -263,6 +264,8 @@ export function composeResponseOnBoard(
 /** The live lesson's panel stands over the bottom left corner: a column that starts there stops above it. */
 const UNDER_THE_PANEL = 92;
 export const PANEL_RIGHT = 620;
+/** The corner behind that panel: words put there cannot be read (`findOpenSpot` with `seen` keeps off it). */
+const UNDER_PANEL = { x: 0, y: 780, w: PANEL_RIGHT, h: BOARD_HEIGHT - 780 };
 
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula

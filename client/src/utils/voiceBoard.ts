@@ -62,7 +62,7 @@ export function underSpot(elements: BoardElement[], over: BoardElement, w: numbe
   const x = over.kind === 'text' || over.kind === 'math' ? b.x : b.x + (b.w - w) / 2;
   if (y + h > 780 && w > BOARD_WIDTH - 24 - PANEL_RIGHT) return null;
   const clear = y + h > 780 ? Math.max(x, PANEL_RIGHT) : x;
-  const at = findOpenSpot(elements, w, h, { x: Math.max(24, Math.min(BOARD_WIDTH - 24 - w, clear)), y });
+  const at = findOpenSpot(elements, w, h, { x: Math.max(24, Math.min(BOARD_WIDTH - 24 - w, clear)), y }, true);
   return at && at.y >= b.y + b.h && at.y < y + 60 ? at : null;
 }
 

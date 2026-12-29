@@ -19,7 +19,7 @@ const SMALL = 17;
 export const SCENE_KINDS = [
   'text', 'arrow', 'line', 'box', 'circle', 'wave', 'graph', 'bars',
   'gas', 'liquid', 'solid', 'beaker', 'piston', 'flame', 'ice', 'drop', 'thermometer',
-  'spring', 'weight', 'cart', 'gear', 'pulley', 'magnet', 'battery', 'lamp', 'charge',
+  'spring', 'weight', 'pivot', 'cart', 'gear', 'pulley', 'magnet', 'battery', 'lamp', 'charge',
   'sun', 'planet', 'cloud', 'mountain', 'plant', 'house', 'factory',
   'atom', 'molecule', 'cell', 'dna', 'heart', 'person', 'crowd', 'book', 'coin', 'clock', 'computer', 'check', 'cross',
 ] as const;
@@ -144,7 +144,7 @@ function wrap(s: string, size: number, width: number): string[] {
 /** Default width and height of a part, in panel units. */
 const SIZE: Partial<Record<SceneKind, [number, number]>> = {
   box: [26, 14], circle: [14, 14], graph: [56, 46], bars: [44, 34], gas: [30, 28], liquid: [30, 28], solid: [30, 28], beaker: [22, 26], piston: [26, 40],
-  flame: [10, 14], ice: [13, 11], drop: [7, 10], thermometer: [6, 32], spring: [30, 8], weight: [12, 12], cart: [22, 12], gear: [18, 18], pulley: [12, 12],
+  flame: [10, 14], ice: [13, 11], drop: [7, 10], thermometer: [6, 32], spring: [30, 8], weight: [12, 12], pivot: [12, 11], cart: [22, 12], gear: [18, 18], pulley: [12, 12],
   magnet: [26, 9], battery: [18, 9], lamp: [10, 15], charge: [9, 9], sun: [18, 18], planet: [20, 20], cloud: [24, 13], mountain: [40, 22], plant: [14, 24],
   house: [20, 20], factory: [24, 20], atom: [24, 24], molecule: [20, 13], cell: [30, 22], dna: [12, 32], heart: [14, 13], person: [10, 24], crowd: [28, 20],
   book: [18, 13], coin: [9, 9], clock: [14, 14], computer: [20, 16], check: [10, 9], cross: [9, 9],
@@ -222,6 +222,8 @@ function draw(p: ScenePart, cx: number, cy: number, w: number, h: number): Diagr
       return [poly([[0, 0.5], [0.1, 0.5], ...Array.from({ length: 10 }, (_, i) => [0.14 + i * 0.08, i % 2 ? 1 : 0]), [0.9, 0.5], [1, 0.5]])];
     case 'weight':
       return [poly([[0.18, 0.28], [0.82, 0.28], [1, 1], [0, 1]], { closed: true, fill: pale }), oval(0.5, 0.14, 0.13, 0.13, { fill: '#ffffff' })];
+    case 'pivot':
+      return [poly([[0.5, 0], [1, 1], [0, 1]], { closed: true, fill: pale }), line(-0.25, 1, 1.25, 1, { c: INK })];
     case 'cart':
       return [rect(0, 0, 1, 0.68), oval(0.22, 0.84, 0.09, 0.16, { c: INK, fill: '#94a3b8' }), oval(0.78, 0.84, 0.09, 0.16, { c: INK, fill: '#94a3b8' })];
     case 'gear':
