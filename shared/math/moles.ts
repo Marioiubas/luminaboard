@@ -10,7 +10,7 @@ import type { Say } from './lines';
  */
 const SMALL: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '-' };
 /** Rounded, as the exam papers give them. */
-const AR: Record<string, number> = { H: 1, He: 4, Li: 7, Be: 9, B: 11, C: 12, N: 14, O: 16, F: 19, Ne: 20, Na: 23, Mg: 24, Al: 27, Si: 28, P: 31, S: 32, Cl: 35.5, Ar: 40, K: 39, Ca: 40, Cr: 52, Mn: 55, Fe: 56, Co: 59, Ni: 58.7, Cu: 63.5, Zn: 65, Br: 80, Ag: 108, Cd: 112.4, Sn: 118.7, I: 127, Ba: 137, Pt: 195, Au: 197, Hg: 200.6, Pb: 207, A: NaN };
+export const AR: Record<string, number> = { H: 1, He: 4, Li: 7, Be: 9, B: 11, C: 12, N: 14, O: 16, F: 19, Ne: 20, Na: 23, Mg: 24, Al: 27, Si: 28, P: 31, S: 32, Cl: 35.5, Ar: 40, K: 39, Ca: 40, Cr: 52, Mn: 55, Fe: 56, Co: 59, Ni: 58.7, Cu: 63.5, Zn: 65, Br: 80, Ag: 108, Cd: 112.4, Sn: 118.7, I: 127, Ba: 137, Pt: 195, Au: 197, Hg: 200.6, Pb: 207, A: NaN };
 const LOOK: Record<string, string> = { Η: 'H', Ο: 'O', Ν: 'N', Κ: 'K', Α: 'A', Β: 'B', Ι: 'I', Ρ: 'P', Μ: 'M', Τ: 'T', Ζ: 'Z' };
 /** Charges become letters of the name, so that Fe²⁺ and Fe³⁺ are two things: Feᵖᵖ, MnO4ⁿ. */
 const charge = (d: string, sign: string) => (sign === '+' ? 'ᵖ' : 'ⁿ').repeat(Number(d || 1));

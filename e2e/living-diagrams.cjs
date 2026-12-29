@@ -277,6 +277,19 @@ async function until(pred, ms = 8000) {
   check('two events: P(A) is moved, and the union follows', Boolean(sets?.spec.a === 0.6 && JSON.stringify(sets.layout.prims).includes('0{,}8$')), JSON.stringify(sets?.spec));
   await teacher.screenshot({ path: path.join(OUT, 'sets.png') });
 
+  // The eye: brought near, its lens gets rounder; made too long, it is short-sighted.
+  await ask('k1', 'new_slide', {});
+  await ask('k2', 'draw_diagram', { text: 'το ανθρώπινο μάτι' });
+  await ask('k3', 'set_parameter', { param: 'αντικείμενο', value: 25 });
+  const eye = await drawn('model');
+  check('the eye looks at something near, and still sees it sharply', Boolean(eye?.spec.a === 25 && JSON.stringify(eye.layout.prims).includes('62{,}8') && JSON.stringify(eye.layout.prims).includes('βλέπει καθαρά')), JSON.stringify(eye?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'eye.png') });
+  await ask('k4', 'new_slide', {});
+  await ask('k5', 'draw_diagram', { text: 'την αύξηση της ζήτησης' });
+  const market = await drawn('model');
+  check('demand rises: the new price and quantity, 25 and 70', Boolean(market?.spec.a === 120 && JSON.stringify(market.layout.prims).includes('P_E = 25') && JSON.stringify(market.layout.prims).includes('Q_E = 70')), JSON.stringify(market?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'market.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

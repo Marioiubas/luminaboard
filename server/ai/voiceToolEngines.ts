@@ -8,6 +8,7 @@ import { pointDecimals } from '../../shared/latexUnicode';
 import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT, SUMMARY_PROMPT } from '../prompts/liveLesson';
+import { solveProblem } from './quickAnswers';
 import { convertUnits } from './units';
 import { currentAIContext } from '../aiContext';
 import type { VoiceQuizData } from './voiceLookups';
@@ -127,6 +128,9 @@ export function studyFunction(step: VoiceAction): VoiceAction {
 export async function solveSteps(step: VoiceAction, subject?: string): Promise<VoiceAction> {
   const problem = (step.text || '').trim().slice(0, 400);
   if (!problem) return { kind: 'none', reply: 'Which problem should I solve?' };
+  // What the app can work out and prove by itself needs no AI: an equation, a system, a derivative, an integral.
+  const known = solveProblem(problem, greek());
+  if (known) return { kind: 'write_formula', text: problem, ...known, color: step.color, position: step.position };
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: SOLVE_PROMPT,

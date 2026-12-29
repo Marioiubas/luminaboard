@@ -40,6 +40,11 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Two lines that cross or are perpendicular, two parallel lines, the bisector of an angle | «δύο κάθετες ευθείες», «τη διχοτόμο μιας γωνίας» | `angle`; `a` |
 | Line and circle in every position; the tangents from a point; Thales; similar triangles | «ευθεία που εφάπτεται σε κύκλο», «όμοια τρίγωνα με λόγο 2» | `a`, `b`, `c`; `k` |
 | Two sets with a part coloured, or with their probabilities | «την ένωση δύο συνόλων», «τον προσθετικό νόμο των πιθανοτήτων» | none; `a`, `b`, `c` |
+| The eye: where the rays meet, how round the lens is, short and long sight with the glasses for them | «το ανθρώπινο μάτι», «ένα μάτι με μυωπία» | `a` (distance), `b` (length of the eye) |
+| White light through a prism of 60°, seven colours each with its own refractive index | «την ανάλυση του λευκού φωτός από πρίσμα» | `a` (angle) |
+| Standing wave on a string, with nodes, antinodes and λ/2 | «στάσιμο κύμα με 3 κοιλίες» | `a` (loops), `b` (length), `c` (phase) |
+| Supply and demand with the equilibrium, and what a shift does to price and quantity | «τις καμπύλες ζήτησης και προσφοράς», «την αύξηση της ζήτησης» | `a`, `b` |
+| Parallel-plate capacitor with its field, capacitance and charge | «πυκνωτή με τάση 12 βολτ και απόσταση 2 χιλιοστά» | `a`, `b`, `c` |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
 επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to

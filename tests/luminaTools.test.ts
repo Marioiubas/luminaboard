@@ -232,7 +232,7 @@ test('heard without the name: no look-up unless it was for Lumina', async () => 
 test('remember never stores a student name; solve_steps becomes a formula', async () => {
   setJsonAIForTests(async (p) => {
     if (p.systemPrompt.includes('You write the worked solution')) return { raw: { latex: 'x^2-5x+6&=0 \\\\ (x-2)(x-3)&=0 \\\\ x=2 &\\text{ ή } x=3', label: 'Λύση' }, providerUsed: 'test' };
-    return { raw: { steps: [{ kind: 'remember', text: 'Η Ελένη δυσκολεύεται με την κλίση' }, { kind: 'solve_steps', text: 'x^2 - 5x + 6 = 0' }] }, providerUsed: 'test' };
+    return { raw: { steps: [{ kind: 'remember', text: 'Η Ελένη δυσκολεύεται με την κλίση' }, { kind: 'solve_steps', text: 'Δύο αριθμοί έχουν άθροισμα 5 και γινόμενο 6. Ποιοι είναι;' }] }, providerUsed: 'test' };
   });
   try {
     const res = await interpretVoiceCommand({ text: 'θυμήσου ότι δυσκολεύονται και λύσε την εξίσωση', room: room() });

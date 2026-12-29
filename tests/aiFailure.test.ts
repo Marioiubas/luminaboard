@@ -56,6 +56,8 @@ test('every message of the server has its Greek', () => {
     const look = (e?: ts.Expression): void => {
       if (!e) return;
       if (ts.isParenthesizedExpression(e)) return look(e.expression);
+      // `el ? 'Ναι' : 'Yes'`: its Greek stands beside it.
+      if (ts.isConditionalExpression(e) && e.condition.getText() === 'el' && /[α-ω]/.test(e.whenTrue.getText()) && !/[α-ω]/.test(e.whenFalse.getText())) return;
       if (ts.isConditionalExpression(e)) { look(e.whenTrue); return look(e.whenFalse); }
       if (ts.isBinaryExpression(e)) { look(e.left); return look(e.right); }
       const text = ts.isStringLiteralLike(e) ? e.text : ts.isTemplateExpression(e) ? e.head.text + e.templateSpans.map((s) => `7${s.literal.text}`).join('') : '';

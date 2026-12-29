@@ -62,7 +62,9 @@ run(async () => {
   const frame = (p, i = 0) => p.locator('[data-lab-frame]').nth(i);
   const angle = (p, i = 0) => frame(p, i).locator('[data-setting="Γωνία"] input[type=range]').inputValue();
   const drag = async (p, handle, dx, dy) => {
-    const b = await handle.locator('[data-grip] circle').nth(1).boundingBox();
+    let b = await handle.locator('[data-grip] circle').nth(1).boundingBox();
+    // A card that was just opened may still be finding its place.
+    for (let was = null, n = 0; n < 40 && !(was && b && was.x === b.x && was.y === b.y); n += 1) { was = b; await p.waitForTimeout(120); b = await handle.locator('[data-grip] circle').nth(1).boundingBox(); }
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await p.mouse.down();
     await p.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy, { steps: 8 });
