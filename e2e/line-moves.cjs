@@ -97,6 +97,32 @@ run(async () => {
   check('each with its words beside it, all in letters of one size', told.length === 3 && new Set(told.map((m) => m.x)).size === 1 && new Set(told.map((m) => m.fontSize)).size === 1 && told.every((w, i) => w.x > math[i].x + 150 && Math.abs(w.y - math[i].y) < 80), JSON.stringify(told));
   await sleep(600);
   await page.screenshot({ path: path.join(out, '03-rows.png') });
+  // The notes of a slide together, and one with a formula in it.
+  await say('νέα διαφάνεια με τίτλο Χαρτάκια');
+  for (const w of ['κεράσι', 'αχλάδι', 'μήλο']) await say(`βάλε ένα αυτοκόλλητο που λέει ${w}`);
+  const words = async () => (await items()).filter((el) => el.boxColor).sort((a, b) => a.y - b.y || a.x - b.x).map((el) => el.text).join();
+  await say('βάλε τα αυτοκόλλητα σε αλφαβητική σειρά');
+  check('the notes stand in one row, in order', await until(async () => (await words()) === 'Αχλάδι,Κεράσι,Μήλο' && new Set((await items()).map((el) => el.y)).size === 1), JSON.stringify(await items()));
+  await say('ανακάτεψε τα αυτοκόλλητα');
+  check('mixed up', await until(async () => (await words()) !== 'Αχλάδι,Κεράσι,Μήλο'), await words());
+  await say('κάνε τα αυτοκόλλητα πράσινα');
+  check('all of them green', await until(async () => (await items()).every((el) => el.boxColor === 'emerald')));
+  await say('διάλεξε ένα αυτοκόλλητο στην τύχη');
+  check('one is picked', await until(async () => (await items()).filter((el) => el.markOf).length === 1));
+  await page.screenshot({ path: path.join(out, '05-notes.png') });
+  await say('αναίρεση');
+  await say('κάνε τα αυτοκόλλητα λίστα');
+  check('one list instead of the notes', await until(async () => { const e = await items(); return e.length === 1 && !e[0].boxColor && e[0].text.split('\n').length === 3; }), JSON.stringify(await items()));
+  await say('αναίρεση');
+  check('and the notes are back', await until(async () => (await items()).filter((el) => el.boxColor).length === 3), JSON.stringify(await items()));
+  await say('βάλε ένα αυτοκόλλητο με το κείμενο Ορμή είναι το γινόμενο της μάζας ενός σώματος επί την ταχύτητά του και έχει μονάδα');
+  check('long words are broken into lines', await until(async () => (await items()).some((el) => el.boxColor && el.text.split('\n').length >= 4)), JSON.stringify(await items()));
+  // Only the drawing came from the AI: the explanation that was asked for is written all the same.
+  await say('σχεδίασε την τροχαλία με τριβή και δύο μάζες που γυρίζει και εξήγησε τις δυνάμεις');
+  const both = await until(async () => { const e = await items(); return e.some((el) => el.kind === 'diagram') && e.some((el) => el.kind === 'text' && !el.boxColor) && e; }, 15000);
+  check('a drawing and its explanation, on a slide with room for them', Boolean(both) && !both.some((el) => el.boxColor), JSON.stringify(both ?? await items()).slice(0, 500));
+  await sleep(500);
+  await page.screenshot({ path: path.join(out, '06-explained.png') });
   // Thin lines: the button on a cover is no taller than the cover.
   await say('νέα διαφάνεια με τίτλο Μικρά');
   probe.send(JSON.stringify({ type: 'board:element_add', pageId: (await slide()).id, element: { id: 'small-1', kind: 'text', x: 200, y: 160, text: 'πρώτη γραμμή\nδεύτερη γραμμή\nτρίτη γραμμή', color: '#0f172a', fontSize: 26, createdAt: Date.now() } }));

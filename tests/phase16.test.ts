@@ -34,12 +34,14 @@ test('stopping a command stops the AI call it is waiting on', async () => {
   );
   try {
     const ctl = new AbortController();
-    const started = Date.now();
+    // From the moment it is stopped: the first command of a process also loads the rules, which takes a while on a busy machine.
+    let stopped = Infinity;
     const pending = withAbortSignal(ctl.signal, () => interpretVoiceCommand({ text: ASK, room: room() }));
-    setTimeout(() => ctl.abort(new DOMException('Cancelled', 'AbortError')), 30);
+    setTimeout(() => { stopped = Date.now(); ctl.abort(new DOMException('Cancelled', 'AbortError')); }, 30);
     await assert.rejects(pending, (err: unknown) => isAbortError(err));
     assert.ok(sawSignal, 'the AI call was given the command’s signal');
-    assert.ok(Date.now() - started < 1000, 'it stopped at once, not when the provider gave up');
+    assert.ok(Number.isFinite(stopped), 'it was waiting until then');
+    assert.ok(Date.now() - stopped < 1000, 'it stopped at once, not when the provider gave up');
   } finally {
     setJsonAIForTests(null);
   }

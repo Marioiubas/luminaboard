@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrangeLines, pointsIn, rowsOf } from '../shared/textLines';
 import { instantAction } from '../server/ai/voiceCommandEngine';
-import { asColumns, asStickies, coversOfLines, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
+import { asColumns, asStickies, coversOfLines, coversOn, notesInRows, notesOn, stickyText, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { formulaRows } from '../client/src/utils/voiceBoard';
 import type { RoomState, TextElement, VoiceAction } from '../shared/types';
@@ -118,6 +118,24 @@ test('a sticky note gets the words that were said, and never its own name', () =
   for (const [s, want] of [['γράψε σε αυτοκόλλητο Καλημέρα', { text: 'Καλημέρα' }], ['πρόσθεσε ένα κίτρινο αυτοκόλλητο που λέει Άσκηση 3', { text: 'Άσκηση 3', stickyColor: 'amber' }], ['γράψε προσοχή σε ένα αυτοκόλλητο', { text: 'Προσοχή' }], ['add a sticky note saying Homework page 12', { text: 'Homework page 12' }], ['write Remember units on a pink sticky note', { text: 'Remember units', stickyColor: 'rose' }]] as const) assert.deepEqual(said(s, []), { kind: 'add_sticky', ...want }, s);
   // What to write has to be found first, or no words were said.
   for (const s of ['βάλε ένα αυτοκόλλητο με τον ορισμό της ορμής', 'write three examples of verbs on a sticky note', 'βάλε ένα αυτοκόλλητο', 'γράψε με αυτοκόλλητα τις ιδέες', 'γράψε το σε ένα αυτοκόλλητο']) assert.equal(said(s, []), null, s);
+});
+
+test('all the sticky notes of a slide together', () => {
+  const some = [text('a', 'μήλο')];
+  for (const [s, want] of [['ανακάτεψε τα αυτοκόλλητα', { how: 'shuffle' }], ['shuffle the sticky notes', { how: 'shuffle' }], ['τακτοποίησε τα αυτοκόλλητα', { how: 'tidy' }], ['line up the sticky notes', { how: 'tidy' }], ['βάλε τα αυτοκόλλητα σε αλφαβητική σειρά', { how: 'sort' }], ['κάνε τα αυτοκόλλητα πράσινα', { how: 'color', stickyColor: 'emerald' }], ['make the sticky notes pink', { how: 'color', stickyColor: 'rose' }], ['κάνε τα αυτοκόλλητα λίστα', { how: 'list' }], ['turn the sticky notes into a list', { how: 'list' }], ['διάλεξε ένα αυτοκόλλητο στην τύχη', { how: 'pick' }], ['σβήσε όλα τα αυτοκόλλητα', { how: 'remove' }], ['delete all sticky notes', { how: 'remove' }]] as const) assert.deepEqual(said(s, some), { kind: 'sticky_notes', ...want }, s);
+  assert.equal(said('ομαδοποίησε τα αυτοκόλλητα', some)?.kind, 'group_stickies');
+  for (const s of ['σβήσε το αυτοκόλλητο με το μήλο', 'κάνε τη λίστα αυτοκόλλητα', 'σβήσε τα αυτοκόλλητα με λάθη']) assert.notEqual(said(s, some)?.kind, 'sticky_notes', s);
+  const notes = Array.from({ length: 9 }, (_, i) => ({ ...text(`n${i}`, i % 2 ? 'ένα\nδύο\nτρία' : `σημείο ${i}`), boxColor: 'amber' as const, fontSize: 22, x: 60 + i * 11, y: 300 })), head = { ...text('h', 'Τίτλος'), x: 100, y: 60 };
+  const rows = notesInRows(notes, [head, ...notes])!, at = rows.map(getElementBounds), h = getElementBounds(head);
+  assert.deepEqual(rows.map((n) => n.id), notes.map((n) => n.id)); assert.deepEqual(notesOn([head, ...rows].reverse()).map((n) => n.id), notes.map((n) => n.id), 'read row by row');
+  at.forEach((a, i) => { assert.ok(a.x >= 0 && a.x + a.w <= 1600 && a.y + a.h <= 900 && a.y > h.y + h.h); at.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)); });
+  assert.equal(stickyText('Ορμή: το γινόμενο της μάζας επί την ταχύτητα, $\\vec{p} = m \\cdot \\vec{v}$. Μονάδα: kg·m/s').split('\n').filter((l) => (l.match(/\$/g) ?? []).length % 2).length, 0, 'no formula is cut'); assert.ok(stickyText('Ορμή: το γινόμενο της μάζας ενός σώματος επί την ταχύτητά του').split('\n').every((l) => l.length <= 25));
+});
+
+test('wide points are broken again to stand in two columns, and the covers of a text are known', () => {
+  const wide = { ...text('a', `Steps:\n${Array.from({ length: 5 }, (_, i) => `${i + 1}. Observe a phenomenon carefully and ask one good question about it`).join('\n')}`), x: 60, y: 60, fontSize: 32 }, two = asColumns(wide, [wide]);
+  assert.ok(Array.isArray(two)); const [l, r] = two.map(getElementBounds); assert.ok(l.x + l.w <= r.x && r.x + r.w <= 1600 && l.y + l.h <= 900); assert.match(two[1].text, /^4\. /);
+  const lids = coversOfLines(wide); assert.equal(coversOn(wide, [wide, ...lids, { ...lids[0], id: 'far', y1: 700, y2: 740 }]).length, 5);
 });
 
 test('formulas with their words stand in rows', () => {

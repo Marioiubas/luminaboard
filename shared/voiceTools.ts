@@ -1,5 +1,5 @@
 import { LAYOUTS } from './diagram/organise';
-import { LINE_ACTS } from './textLines';
+import { LINE_ACTS, NOTE_ACTS } from './textLines';
 import { LABS } from './lab/catalog';
 import { NAME_ACTS } from './diagram/names';
 import { LAB_ACTS, LAB_CHANGES } from './lab/voice';
@@ -539,6 +539,18 @@ export const VOICE_TOOLS: VoiceTool[] = [
       { name: 'style', hint: 'for mark', spec: { type: 'enum', values: ['marker', 'box', 'circle', 'underline', 'strike'] } },
     ],
     missing: 'What should I do with the lines?',
+  },
+  {
+    kind: 'sticky_notes',
+    group: 'board',
+    risk: 'safe',
+    does: 'work on all the sticky notes of the slide together: shuffle (mix them up), tidy (even rows), sort (alphabetically), color (stickyColor), list (one text with a line for each), pick (one at random), remove. By theme is group_stickies; one new note is add_sticky; the lines of a text into notes is text_lines',
+    example: 'ανακάτεψε τα αυτοκόλλητα',
+    params: [
+      { name: 'how', required: true, spec: { type: 'enum', values: NOTE_ACTS } },
+      { name: 'stickyColor', hint: 'for color', spec: { type: 'enum', values: VOICE_STICKY_COLORS } },
+    ],
+    missing: 'What should I do with the sticky notes?',
   },
   {
     kind: 'split_board',

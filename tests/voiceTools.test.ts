@@ -23,7 +23,7 @@ const ALL_KINDS: Record<VoiceActionKind, true> = {
   calculate: true, similar_exercise: true, give_hint: true, message_student: true, clear_signals: true, zoom_view: true, mark_element: true,
   convert_units: true, lesson_summary: true,
   set_parameter: true, animate_parameter: true, name_parts: true,
-  organise: true, cover: true, uncover: true, copy_element: true, chance: true, open_tool: true, redo: true, arrange: true, text_lines: true, split_board: true, move_slide: true, scoreboard: true, instrument: true,
+  organise: true, cover: true, uncover: true, copy_element: true, chance: true, open_tool: true, redo: true, arrange: true, text_lines: true, sticky_notes: true, split_board: true, move_slide: true, scoreboard: true, instrument: true,
 };
 
 test('the tool list covers every action exactly once', () => {

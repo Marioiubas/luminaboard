@@ -72,6 +72,7 @@ globalThis.fetch = async (url, init) => {
     raw = { title: 'Ο κύκλος του νερού', reply: '', panels: [{ title: 'Εξάτμιση', caption: 'Ο ήλιος ζεσταίνει τη θάλασσα', parts: [{ kind: 'sun', x: 20, y: 15 }, { kind: 'beaker', x: 55, y: 50, level: 60 }] }, { title: 'Βροχή', caption: 'Τα σύννεφα δίνουν πίσω το νερό', parts: [{ kind: 'cloud', x: 50, y: 20 }] }] };
     console.log('fake AI: picture');
   }
+  if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
   if (/τρεις τύπους τριγωνομετρίας/.test(asked)) {
     const pair = (latex, label, text) => [{ kind: 'write_formula', latex, label }, { kind: 'write_on_board', text }];
     raw = { steps: [{ kind: 'new_slide', title: 'Τύποι' }, { kind: 'write_on_board', text: 'Βασικοί τύποι τριγωνομετρίας', size: 'large' },

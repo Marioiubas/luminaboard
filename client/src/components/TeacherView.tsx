@@ -219,7 +219,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -232,7 +232,7 @@ import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
 import { textWithWord, wordPlaces } from '@shared/boardWords';
-import { arrangeLines, pointsIn, rowSaid, textToArrange, type LineAct } from '@shared/textLines';
+import { arrangeLines, pointsIn, rowSaid, textToArrange, type LineAct, type NoteAct } from '@shared/textLines';
 import { seenLength } from '@shared/diagram/bounds';
 import { MOST_TEAMS, newTeams, oneMoreTeam, teamSaid } from '@shared/scoreboard';
 import { ScoreboardWidget } from './ScoreboardWidget';
@@ -3402,15 +3402,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const text = (a.text || '').trim();
         if (!text) return info(t('What should the note say?'));
         const paper = a.stickyColor && STICKY_PAPER[a.stickyColor] ? a.stickyColor : stickyColor;
-        const w = Math.min(320, Math.max(160, text.length * 22 * 0.56 + 32));
-        const h = Math.max(110, Math.ceil((text.length * 22 * 0.56) / (w - 32)) * 30 + 40);
-        const at = placeAt(w, h);
+        // Long words, or a formula among them: broken like the notes a list becomes.
+        const wrapped = stickyText(text), size = getElementBounds({ id: '', kind: 'text', x: 0, y: 0, text: wrapped, color: '#000', fontSize: 22, boxColor: paper, createdAt: 0 });
+        const at = placeAt(size.w + 16, size.h + 16);
         const element: TextElement = {
           id: `vstk-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
           x: at.x,
           y: at.y,
-          text,
+          text: wrapped,
           color: STICKY_PAPER[paper].ink,
           fontSize: 22,
           fontWeight: 'normal',
@@ -3630,6 +3630,38 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const undo = putNew(copies, true, '');
         return done(t('Copied it'), undo, undefined, copies[0].id);
       }
+      case 'sticky_notes': {
+        const act = a.how as NoteAct, there = onSlide(), notes = notesOn(there), put = (els: BoardElement[]) => els.forEach((element) => send({ type: 'board:element_add', pageId: here, element })), drop = (els: BoardElement[]) => els.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));
+        if (!notes.length) return info(t('There are no sticky notes on this slide'));
+        if (act === 'remove') { drop(notes); return done(tn(notes.length, 'Took off {n} sticky note', 'Took off {n} sticky notes'), () => put(notes)); }
+        if (act === 'color') {
+          const paper = a.stickyColor && STICKY_PAPER[a.stickyColor] ? a.stickyColor : null;
+          if (!paper) return info(t('Which colour?'));
+          put(notes.map((n) => ({ ...n, boxColor: paper, color: STICKY_PAPER[paper].ink })));
+          return done(t('Changed the colour of the sticky notes'), () => put(notes));
+        }
+        if (act === 'pick') {
+          // One that was picked before is not picked again, until all of them have been.
+          const marked = there.filter((el) => el.kind === 'shape' && el.markOf && notes.some((n) => n.id === el.markOf!.id)), left = notes.filter((n) => !marked.some((m) => m.kind === 'shape' && m.markOf!.id === n.id)), from = left.length ? left : notes;
+          const one = from[Math.floor(Math.random() * from.length)], ring = markedOn(standOut(getElementBounds(one), 'box', a.color), one.id, 'box');
+          if (!left.length) drop(marked);
+          put([ring]);
+          return done(t('Picked a sticky note'), () => { drop([ring]); if (!left.length) put(marked); }, one.text.replace(/\s*\n\s*/g, ' '), one.id);
+        }
+        if (act === 'list') {
+          const text = notes.map((n) => `• ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n'), rest = there.filter((el) => !notes.some((n) => n.id === el.id)), size = writtenSize(text, undefined, 60, notes.length > 10 ? 26 : 32), at = findOpenSpot(rest, size.w, size.h, { x: (BOARD_WIDTH - size.w) / 2, y: getElementBounds(notes[0]).y }, true) ?? findOpenArea(rest, size.w, size.h);
+          const list: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: at.x, y: at.y, text: size.lines.join('\n'), color: activeColor, fontSize: size.fontSize, createdAt: Date.now() };
+          drop(notes);
+          put([list]);
+          return done(t('Made one list of the sticky notes'), () => { drop([list]); put(notes); }, undefined, list.id);
+        }
+        const byName = (els: TextElement[]) => [...els].sort((x, y) => x.text.localeCompare(y.text, lang, { numeric: true, sensitivity: 'base' }));
+        const mixed = (els: TextElement[]) => { const m = [...els]; for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; } return m.every((n, i) => n === els[i]) ? [...m.slice(1), m[0]] : m; };
+        const next = notesInRows(act === 'sort' ? byName(notes) : act === 'shuffle' ? mixed(notes) : notes, there.filter((el) => !isMark(el)));
+        if (!next) return info(t('There is no room for the sticky notes in rows here'));
+        put(next);
+        return done(act === 'sort' ? t('Put the sticky notes in alphabetical order') : act === 'shuffle' ? t('Mixed up the sticky notes') : t('Put the sticky notes in rows'), () => put(notes));
+      }
       case 'text_lines': {
         const act = a.how as LineAct, named = a.elementId ? findElement(a.elementId) : undefined;
         if (a.elementId && !named) return info(t('That item is no longer on the slide'));
@@ -3659,16 +3691,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (act === 'columns') {
           const two = asColumns(el, onSlide());
           if (typeof two === 'string') return info(two === 'short' ? t('Two columns need four lines or more') : t('There is no room for two columns here'));
+          const lids = coversOn(el, onSlide());
+          lids.forEach((c) => send({ type: 'board:element_delete', pageId: here, elementId: c.id }));
           two.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-          return done(t('Put the list in two columns'), () => { send({ type: 'board:element_delete', pageId: here, elementId: two[1].id }); send({ type: 'board:element_add', pageId: here, element: el }); }, undefined, el.id);
+          return done(t('Put the list in two columns'), () => { lids.forEach((element) => send({ type: 'board:element_add', pageId: here, element })); send({ type: 'board:element_delete', pageId: here, elementId: two[1].id }); send({ type: 'board:element_add', pageId: here, element: el }); }, undefined, el.id);
         }
         if (act === 'stickies') {
           if (pointsIn(el.text) > 15) return info(t('Too many lines for sticky notes: 15 at the most'));
-          const { head, notes } = asStickies(el, onSlide(), stickyColor);
+          const { head, notes } = asStickies(el, onSlide(), stickyColor), lids = coversOn(el, onSlide());
+          lids.forEach((c) => send({ type: 'board:element_delete', pageId: here, elementId: c.id }));
           if (head) send({ type: 'board:element_add', pageId: here, element: head });
           else send({ type: 'board:element_delete', pageId: here, elementId: el.id });
           notes.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-          return done(tn(notes.length, 'Made {n} sticky note', 'Made {n} sticky notes'), () => { notes.forEach((n) => send({ type: 'board:element_delete', pageId: here, elementId: n.id })); send({ type: 'board:element_add', pageId: here, element: el }); }, t('Drag them to sort or match them.'));
+          return done(tn(notes.length, 'Made {n} sticky note', 'Made {n} sticky notes'), () => { notes.forEach((n) => send({ type: 'board:element_delete', pageId: here, elementId: n.id })); [el, ...lids].forEach((element) => send({ type: 'board:element_add', pageId: here, element })); }, t('Drag them to sort or match them.'));
         }
         const text = arrangeLines(el.text, act, { line: a.line, to: a.to, text: a.text, lang });
         if (!text) return info(act === 'remove' || ((act === 'move' || act === 'swap') && a.line !== a.to) ? t('That text has no such line') : t('Nothing to change'));
