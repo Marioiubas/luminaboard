@@ -1,4 +1,5 @@
 import { isOrganised, layoutOrganised } from './organise';
+import { exactTitle, isExact, layoutExact } from './exact';
 import { layoutScene } from './scene';
 import { compileExpression } from './expr';
 import { graphParamValues } from './params';
@@ -38,8 +39,10 @@ const dirVec = (deg: number): [number, number] => [Math.cos(rad(deg)), -Math.sin
 
 /** Rough label width, for layout only. */
 export function labelWidth(text: string, size: number): number {
-  const plain = text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\[a-zA-Z]+|[{}^_\\]/g, '').padEnd(1, 'x'));
-  return Math.max(size * 0.6, plain.length * size * 0.56);
+  const plain = text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\approx/g, '==').replace(/\\[a-zA-Z]+|[{}^_\\]/g, '').padEnd(1, 'x'));
+  // Upright capitals of a chemical formula are wider than the rest.
+  const wide = (text.match(/\\mathrm\{[^$]*\}/g) ?? []).join('').replace(/\\mathrm/g, '').match(/[A-Z]/g)?.length ?? 0;
+  return Math.max(size * 0.6, (plain.length * 0.56 + wide * 0.2) * size);
 }
 
 function label(x: number, y: number, text: string, opts: Partial<Extract<DiagramPrim, { t: 'label' }>> = {}): DiagramPrim {
@@ -1069,6 +1072,11 @@ function roundPrim(prim: DiagramPrim): DiagramPrim {
 
 export function layoutDiagram(spec: DiagramSpec, opts: { lang?: 'el' | 'en' } = {}): DiagramLayout {
   greek = opts.lang !== 'en';
+  if (isExact(spec)) {
+    const drawn = layoutExact(spec, greek ? 'el' : 'en');
+    if (!greek) for (const q of drawn) if (q.t === 'label') q.text = q.text.replace(/υ/g, 'v');
+    return finish(drawn, exactTitle(spec, greek ? 'el' : 'en'));
+  }
   let prims: DiagramPrim[];
   switch (spec.type) {
     case 'forces':

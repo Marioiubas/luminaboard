@@ -5641,4 +5641,8 @@ export const el: Record<string, string> = {
   "The speed stays the same but its direction changes all the time. Twice the speed needs four times the force.": "Το μέτρο της ταχύτητας μένει ίδιο, η κατεύθυνσή της όμως αλλάζει συνεχώς. Διπλάσια ταχύτητα χρειάζεται τετραπλάσια δύναμη.",
   "At the same speed, twice the radius needs half the force.": "Με την ίδια ταχύτητα, σε διπλάσια ακτίνα αρκεί η μισή δύναμη.",
   "Seen from the side, the body goes back and forth, once in every period.": "Από το πλάι το σώμα φαίνεται να πηγαινοέρχεται, μία φορά σε κάθε περίοδο.",
+  'Lumina, draw the sodium atom': 'Λούμινα, σχεδίασε το άτομο του νατρίου',
+  'Or an ion, “the 2-propanol molecule”, “the water molecule”. Exact, with a slider for the atomic number': 'Ή ένα ιόν, «το μόριο της 2-προπανόλης», «το μόριο του νερού». Με ακρίβεια και με ρυθμιστή για τον ατομικό αριθμό',
+  'Lumina, draw the resultant of a 3 newton and a 4 newton force at right angles': 'Λούμινα, σχεδίασε τη συνισταμένη δύο κάθετων δυνάμεων 3 και 4 νιούτον',
+  'Also “the components of a force” and “the unit circle at 150 degrees”, with sliders to change them': 'Και «τις συνιστώσες μιας δύναμης» ή «τον τριγωνομετρικό κύκλο στις 150 μοίρες», με ρυθμιστές για να τα αλλάζετε',
 };

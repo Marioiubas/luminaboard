@@ -1,3 +1,4 @@
+import type { ExactSpec } from './exact';
 import type { OrganisedSpec } from './organise';
 import type { SceneSpec } from './scene';
 
@@ -172,9 +173,9 @@ export interface FlowchartSpec {
   edges: Array<{ from: string; to: string; label?: string }>;
 }
 
-export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec | OrganisedSpec;
+export type DiagramSpec = ForcesSpec | GraphSpec | ProjectileSpec | CircuitSpec | GeometrySpec | FlowchartSpec | SceneSpec | OrganisedSpec | ExactSpec;
 export type DiagramType = DiagramSpec['type'];
-export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene', 'table', 'chart', 'numberline', 'timeline', 'mindmap', 'venn'];
+export const DIAGRAM_TYPES: DiagramType[] = ['forces', 'graph', 'projectile', 'circuit', 'geometry', 'flowchart', 'scene', 'table', 'chart', 'numberline', 'timeline', 'mindmap', 'venn', 'atom', 'vectors', 'unitcircle', 'molecule'];
 
 /** Drawing primitives, in the diagram's own coordinates (y down). `c` = colour (default: the ink), `o` = how solid a fill is (0.55 unless given). */
 export type DiagramPrim =

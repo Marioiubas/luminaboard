@@ -70,7 +70,7 @@ const SCRIPTS = {
   'book-board': { seconds: 45, own: true },
   'lab-board': { seconds: 25, own: true },
   'lab-arrange': { seconds: 30, own: true },
-  'living-diagrams': { seconds: 13 },
+  'living-diagrams': { seconds: 20 },
   diagrams: { seconds: 20 },
   sketch: { seconds: 70 },
   learning: { seconds: 10 },

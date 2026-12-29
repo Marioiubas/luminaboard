@@ -159,3 +159,28 @@ test('someone doing something is drawn, also when the words name an experiment',
   const lab = [{ kind: 'open_lab' as const, lab: 'friction' }];
   assert.deepEqual(drawnNotOpened(lab, 'open the experiment where a man pulls a box'), lab);
 });
+
+test('the words of every arrow of a cycle stand beside it: on no arrow, on no box, on no other words', () => {
+  const cycles = [
+    [['Evaporator (inside)', 'cold refrigerant gas'], ['Compressor', 'hot high-pressure gas'], ['Condenser (outside)', 'liquid refrigerant'], ['Expansion valve', 'cold low-pressure liquid']],
+    [['Δεξιός κόλπος', 'αίμα φτωχό σε $O_2$'], ['Δεξιά κοιλία', 'προς πνεύμονες'], ['Πνεύμονες', 'αίμα πλούσιο σε $O_2$'], ['Αριστερός κόλπος', 'αίμα πλούσιο σε $O_2$']],
+    [['Atmosphere', 'CO₂ taken in'], ['Plants', 'photosynthesis'], ['Animals', 'respiration gives CO₂'], ['Soil', 'decomposition'], ['Ocean', 'dissolved CO₂']],
+    [['Θάλασσα και λίμνες', 'εξάτμιση'], ['Ατμόσφαιρα: νέφη', 'συμπύκνωση'], ['Βροχή και χιόνι', 'νερό στο έδαφος'], ['Έδαφος', 'διήθηση και απορροή'], ['Ποτάμια και υπόγεια νερά', 'επιστροφή'], ['Επιστροφή στη θάλασσα', 'ξανά εξάτμιση']],
+  ];
+  for (const steps of cycles) {
+    const spec = sanitizeScene({ panels: [{ parts: [{ kind: 'cycle', steps: steps.map(([text, then]) => ({ text, then, color: 'blue' })) }] }] })!;
+    const prims = layoutScene(spec);
+    const words = prims.flatMap((p) => (p.t === 'label' ? [{ text: p.text, ...primBounds(p) }] : []));
+    const boxes = prims.flatMap((p) => (p.t === 'rect' ? [primBounds(p)] : [])).slice(1);
+    for (const p of prims) if (p.t === 'line') for (let i = 0; i <= 30; i++) {
+      const [x, y] = [p.x1 + ((p.x2 - p.x1) * i) / 30, p.y1 + ((p.y2 - p.y1) * i) / 30];
+      for (const w of words) assert.ok(!(x > w.x1 + 1 && x < w.x2 - 1 && y > w.y1 + 3 && y < w.y2 - 3), `${w.text} on an arrow of ${steps[0][0]}`);
+    }
+    for (const [text, then] of steps) for (const piece of [text, then]) assert.ok(piece.split(' ').every((w) => words.some((l) => l.text.includes(w))), piece);
+    for (const w of words) for (const b of boxes) {
+      const over = Math.min(w.x2, b.x2) - Math.max(w.x1, b.x1), tall = Math.min(w.y2, b.y2) - Math.max(w.y1, b.y1);
+      const mid = (w.y1 + w.y2) / 2;
+      if (over > 6 && tall > 4) assert.ok(mid > b.y1 && mid < b.y2 && w.x1 > b.x1 - 6 && w.x2 < b.x2 + 6, `${w.text} across a box`);
+    }
+  }
+});

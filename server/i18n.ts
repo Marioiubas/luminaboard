@@ -270,6 +270,7 @@ const EL_EXACT: Record<string, string> = {
 
   // Diagrams
   'What should I draw?': 'Τι να σχεδιάσω;',
+  'I can’t change this drawing that way. Move its sliders, or ask for the new one by its name.': 'Δεν μπορώ να αλλάξω έτσι αυτό το σχέδιο. Μετακινήστε τους ρυθμιστές του ή ζητήστε το νέο με το όνομά του.',
   'Changing a diagram in words needs an AI key.': 'Για να αλλάξει ένα διάγραμμα με λόγια χρειάζεται κλειδί AI.',
   'Drawing that needs an AI key. Pick one of the ready-made diagrams instead.':
     'Για αυτό το σχέδιο χρειάζεται κλειδί AI. Διαλέξτε ένα από τα έτοιμα διαγράμματα.',

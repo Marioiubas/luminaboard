@@ -215,6 +215,7 @@ import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
 import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
+import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
 import { addMemoryNote, deleteMemoryNote } from '../utils/memoryApi';
 import { lookupName } from '../utils/lookupNames';
@@ -2590,7 +2591,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const ON_NEW = t('This slide had no room, so it is on a new one.');
     /** A drawing in the middle of what the teacher sees, as large as reads well. */
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
-      const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) ? 'clean' : 'sketch';
+      const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) || isExact(spec) ? 'clean' : 'sketch';
       const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 };
       const wanted = a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
       const here_ = placeDrawing(layout, onSlide(), wanted);

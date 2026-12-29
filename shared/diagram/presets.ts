@@ -266,6 +266,14 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
       segments: [{ from: 'O', to: 'A', label: 'ρ' }],
     }),
   },
+  // Drawn exactly from their name or numbers (exact.ts); these are the examples of the Diagram window, so they need no key words.
+  { id: 'atom', name: { en: 'Sodium atom', el: 'Άτομο νατρίου' }, keys: [], spec: () => ({ type: 'atom', atoms: [{ z: 11 }] }) },
+  { id: 'ions', name: { en: 'Sodium and chloride ions', el: 'Ιόντα νατρίου και χλωρίου' }, keys: [], spec: () => ({ type: 'atom', atoms: [{ z: 11, charge: 1 }, { z: 17, charge: -1 }] }) },
+  { id: 'water', name: { en: 'Water molecule', el: 'Μόριο νερού' }, keys: [], spec: () => ({ type: 'molecule', small: 'H2O' }) },
+  { id: 'propanol', name: { en: '2-Propanol', el: '2-Προπανόλη' }, keys: [], spec: () => ({ type: 'molecule', chain: { n: 3, bonds: [1, 1], groups: [{ at: 2, group: 'OH' }] } }) },
+  { id: 'resultant', name: { en: 'Resultant of two forces', el: 'Συνισταμένη δύο δυνάμεων' }, keys: [], spec: () => ({ type: 'vectors', mode: 'sum', of: 'force', a: 3, b: 4, angle: 60 }) },
+  { id: 'components', name: { en: 'Components of a force', el: 'Συνιστώσες δύναμης' }, keys: [], spec: () => ({ type: 'vectors', mode: 'parts', of: 'force', a: 10, b: 0, angle: 30 }) },
+  { id: 'unit-circle', name: { en: 'Unit circle', el: 'Τριγωνομετρικός κύκλος' }, keys: [], spec: () => ({ type: 'unitcircle', angle: 60 }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },
