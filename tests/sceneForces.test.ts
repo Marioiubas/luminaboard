@@ -189,3 +189,11 @@ test('the words of every arrow of a cycle stand beside it: on no arrow, on no bo
     }
   }
 });
+
+test('a formula is never cut in two, whatever the words around it', () => {
+  const caption = 'A circle with centre $C$ and radius $r = 3$ meets the axis where $(x - 1)^2 = 5$, so for $y$ zero $x = 1 \\pm \\sqrt{5}$ there.';
+  for (let words = 0; words < 8; words++) {
+    const spec = sanitizeScene({ panels: [{ caption: `${'so '.repeat(words)}${caption}`, parts: [{ kind: 'circle', x: 50, y: 40, w: 30, h: 30 }] }] })!;
+    for (const p of layoutScene(spec, 'en')) if (p.t === 'label') assert.equal((p.text.match(/\$/g) ?? []).length % 2, 0, p.text);
+  }
+});

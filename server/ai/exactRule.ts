@@ -30,6 +30,19 @@ function onTheLine(t: string): number[] | null {
   return sign > 0 && out.length && out.length <= 12 ? [...new Set(out)] : null;
 }
 
+/** «έναν άξονα αριθμών από το μείον 5 μέχρι το 5» → [-5, 5]; with no numbers at all, from -5 to 5. */
+function emptyLine(t: string): [number, number] | null {
+  // «έναν άξονα από το −3 ως το 3» has its two ends: no other axis is meant.
+  t = t.replace(/(?<= )αξονα (?=απο )/, 'αξονα αριθμων ');
+  if (!LINE.test(t) || !/^(?:(?:μπορεισ να |θελω να |can you |please )?(?:σχεδιασε(?:ισ)?|φτιαξε(?:ισ)?|κανε(?:ισ)?|ζωγραφισε|βαλε(?:ισ)?|δειξε|draw|make|show|put) )/.test(t)) return null;
+  const rest = t.replace(VERB, '').replace(LINE, ' ').replace(/(?:μειον|πλην|minus|negative|[−-]) ?(?=\d|ενα(?= |$)|one(?= |$))/g, '-').replace(/\s+/g, ' ').trim();
+  if (!rest) return [-5, 5];
+  const m = rest.match(/^(?:απο|from) (?:το )?(-?(?:\d+(?:\.\d+)?|ενα|one)) (?:μεχρι|εωσ|ωσ|στο|to|up to|until)(?: και)?(?: το)? (-?(?:\d+(?:\.\d+)?|ενα|one))$/);
+  if (!m) return null;
+  const [a, b] = [m[1], m[2]].map((s) => Number(s.replace(/ενα|one/, '1')));
+  return a < b && b - a <= 1000 ? [a, b] : null;
+}
+
 const N = '(\\d+(?:\\.\\d+)?|ενα|one)';
 const UNIT = '(?: (?:μοναδεσ|μοναδων|μοναδα|τετραγωνακια|τετραγωνα|units?|squares))?';
 const SHAPES: Array<[RegExp, (n: number) => VoiceAction | null]> = [
@@ -48,6 +61,11 @@ export function exactRule(raw: string, room: RoomState): VoiceAction | null {
     // «βάλε και το πέντε στον άξονα» with one on the slide: it goes on that one.
     const there = /(?:φτιαξ|σχεδιασ|ζωγραφ|καν|draw|make|plot)/.test(t.split(' ').slice(0, 3).join(' ')) ? undefined : (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((el) => el.kind === 'diagram' && el.spec.type === 'numberline').pop();
     const step = organiseStep({ kind: 'organise', ...(there ? { elementId: there.id, add: true } : { layout: 'number_line' }), rows: numbers.map((n) => String(n).replace('-', '−').replace('.', room.language === 'en' ? '.' : ',')) }, room);
+    return step.kind === 'organise' ? step : null;
+  }
+  const ends = emptyLine(t);
+  if (ends) {
+    const step = organiseStep({ kind: 'organise', layout: 'number_line', columns: ends.map(String), rows: [] }, room);
     return step.kind === 'organise' ? step : null;
   }
   if (!VERB.test(t)) return null;

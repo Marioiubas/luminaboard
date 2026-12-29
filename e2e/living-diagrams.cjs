@@ -201,6 +201,24 @@ async function until(pred, ms = 8000) {
   check('two forces with their resultant, and the trigonometric circle, beside it', Boolean(forces && JSON.stringify(forces.layout.prims).includes('= 5') && circle && circle.spec.angle === 150));
   await teacher.screenshot({ path: path.join(OUT, 'exact.png') });
 
+  // A conic, a lens and a tree of probabilities, each on a slide of its own, and the lens changed in words.
+  const ask = async (id, name, args) => { say({ toolCall: { functionCalls: [{ id, name, args }] } }); const r = await response(id); await wait(700); return r; };
+  await ask('e1', 'new_slide', {});
+  await ask('e2', 'draw_diagram', { text: 'τον κύκλο με κέντρο (1,2) και ακτίνα 3' });
+  const conic = await drawn('conic');
+  check('the circle with its centre, and its equation under it', Boolean(conic && conic.spec.x === 1 && conic.spec.y === 2 && conic.spec.a === 3 && JSON.stringify(conic.layout.prims).includes('(x - 1)^2 + (y - 2)^2 = 9')));
+  await teacher.screenshot({ path: path.join(OUT, 'conic.png') });
+  await ask('e3', 'new_slide', {});
+  await ask('e4', 'draw_diagram', { text: 'συγκλίνοντα φακό με εστιακή απόσταση 10 cm και αντικείμενο στα 30 cm' });
+  const lens = await drawn('lens');
+  check('the lens, with its image at 15 cm', Boolean(lens && lens.spec.p === 30 && JSON.stringify(lens.layout.prims).includes('q = 15')));
+  await teacher.screenshot({ path: path.join(OUT, 'lens.png') });
+  await ask('e5', 'new_slide', {});
+  await ask('e6', 'draw_diagram', { text: 'το δέντρο πιθανοτήτων για κουτί με 3 κόκκινες και 2 μπλε μπάλες χωρίς επανατοποθέτηση' });
+  const tree = await drawn('tree');
+  check('the tree of two balls without replacement', Boolean(tree && !tree.spec.back && JSON.stringify(tree.layout.prims).includes('frac{3}{10}')));
+  await teacher.screenshot({ path: path.join(OUT, 'tree.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

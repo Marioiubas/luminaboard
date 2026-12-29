@@ -5645,4 +5645,10 @@ export const el: Record<string, string> = {
   'Or an ion, “the 2-propanol molecule”, “the water molecule”. Exact, with a slider for the atomic number': 'Ή ένα ιόν, «το μόριο της 2-προπανόλης», «το μόριο του νερού». Με ακρίβεια και με ρυθμιστή για τον ατομικό αριθμό',
   'Lumina, draw the resultant of a 3 newton and a 4 newton force at right angles': 'Λούμινα, σχεδίασε τη συνισταμένη δύο κάθετων δυνάμεων 3 και 4 νιούτον',
   'Also “the components of a force” and “the unit circle at 150 degrees”, with sliders to change them': 'Και «τις συνιστώσες μιας δύναμης» ή «τον τριγωνομετρικό κύκλο στις 150 μοίρες», με ρυθμιστές για να τα αλλάζετε',
+  'Lumina, draw the circle with centre (1,2) and radius 3': 'Λούμινα, σχεδίασε τον κύκλο με κέντρο (1,2) και ακτίνα 3',
+  'Also an ellipse, a parabola or a hyperbola from its equation, with foci and sliders. Then “make the radius 5”': 'Και έλλειψη, παραβολή ή υπερβολή από την εξίσωσή της, με εστίες και ρυθμιστές. Μετά: «κάνε την ακτίνα 5»',
+  'Lumina, draw a converging lens with the object at 30 centimetres': 'Λούμινα, σχεδίασε έναν συγκλίνοντα φακό με το αντικείμενο στα 30 εκατοστά',
+  'The rays and the image, worked out exactly. Then “put the object at the focus”': 'Οι ακτίνες και το είδωλο, υπολογισμένα με ακρίβεια. Μετά: «βάλε το αντικείμενο στην εστία»',
+  'Lumina, draw the probability tree for two coin tosses': 'Λούμινα, σχεδίασε το δέντρο πιθανοτήτων για δύο ρίψεις νομίσματος',
+  'Also “for a box with 3 red and 2 blue balls, without replacement”, with every probability as a fraction': 'Και «για κουτί με 3 κόκκινες και 2 μπλε μπάλες, χωρίς επανατοποθέτηση», με κάθε πιθανότητα σε κλάσμα',
 };

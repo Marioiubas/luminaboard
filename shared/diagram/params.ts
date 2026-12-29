@@ -77,8 +77,13 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
     z: /^(z|ατομικ|πρωτονι|atomic|proton)/,
     a: /^(?:f_?1|υ_?1|v_?1|α$|πρωτη|first|δυναμη$|force$|(?:το )?μετρο|size)/,
     b: /^(?:f_?2|υ_?2|v_?2|β$|δευτερη|second)/,
+    f: /^(?:εστιακη|focal)/,
+    p: /^(?:αποσταση|αντικειμενο|object|distance)/,
     g: /^(g|βαρυτητα|επιταχυνση βαρυτητας|gravity)/,
   };
+  // On a circle and a parabola «a» has another name.
+  if (spec.type === 'conic' && /^(?:ακτινα|radius|r$|ρ$|παραμετροσ|παραμετρος|parameter|p$)/.test(s)) return 'a';
+  if (spec.type === 'tree') return params.find((p) => (p.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4) === s.slice(0, 4))?.name ?? null;
   for (const p of params) if (aliases[p.name]?.test(s)) return p.name;
   return null;
 }

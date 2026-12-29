@@ -1,9 +1,13 @@
 import type { DiagramParam, DiagramPrim } from './types';
+import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, number, rad, say, short, texWidth, type Label, type Lang } from './exactKit';
+import { conicParams, conicTitle, describeConic, layoutConic, sanitizeConic, setConicParam, type ConicSpec } from './conics';
+import { describeLens, layoutLens, lensParams, lensTitle, sanitizeLens, type LensSpec } from './lens';
+import { describeTree, layoutTree, sanitizeTree, setTreeParam, treeParams, treeTitle, type ChanceTreeSpec } from './chanceTree';
 
 /**
  * Drawings that have one right form, worked out here and never by the AI: an atom with its shells, a
- * molecule from its name, two vectors with their sum (or one with its components) and the
- * trigonometric circle. What can be a number is a slider, so the class sees what follows from it.
+ * molecule from its name, two vectors with their sum (or one with its components), the
+ * trigonometric circle, the conics, a lens with its rays and a tree of probabilities. What can be a number is a slider, so the class sees what follows from it.
  */
 
 export interface AtomSpec {
@@ -48,10 +52,10 @@ export interface MoleculeSpec {
   full?: boolean;
 }
 
-export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec;
-export const isExact = (s: { type: string }): s is ExactSpec => s.type === 'atom' || s.type === 'vectors' || s.type === 'unitcircle' || s.type === 'molecule';
+export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec | ConicSpec | LensSpec | ChanceTreeSpec;
+export const EXACT_TYPES = ['atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree'] as const satisfies ReadonlyArray<ExactSpec['type']>;
+export const isExact = (s: { type: string }): s is ExactSpec => (EXACT_TYPES as readonly string[]).includes(s.type);
 
-type Lang = 'el' | 'en';
 type Obj = Record<string, unknown>;
 
 // ---------------------------------------------------------------- elements
@@ -174,8 +178,6 @@ export function chainFormula(c: Chain): string {
 
 // ---------------------------------------------------------------- checking what comes in
 
-const number = (v: unknown, min: number, max: number, or: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : or);
-
 export function sanitizeExact(o: Obj, title?: string): ExactSpec | null {
   const named = title ? { title } : {};
   switch (o.type) {
@@ -196,6 +198,9 @@ export function sanitizeExact(o: Obj, title?: string): ExactSpec | null {
       };
     case 'unitcircle':
       return { type: 'unitcircle', ...named, angle: number(o.angle, 0, 360, 60) };
+    case 'conic': return sanitizeConic(o, title);
+    case 'lens': return sanitizeLens(o, title);
+    case 'tree': return sanitizeTree(o, title);
     case 'molecule': {
       const full = o.full === true ? { full: true } : {};
       if (typeof o.small === 'string' && Object.hasOwn(SMALL_MOLECULES, o.small)) return { type: 'molecule', ...named, small: o.small };
@@ -229,6 +234,9 @@ export function exactTitle(spec: ExactSpec, lang: Lang): string {
       return spec.mode === 'parts' ? s('Ανάλυση σε συνιστώσες', 'Components of a vector') : spec.of === 'force' ? s('Συνισταμένη δύο δυνάμεων', 'Resultant of two forces') : s('Άθροισμα δύο διανυσμάτων', 'Sum of two vectors');
     case 'unitcircle':
       return s('Τριγωνομετρικός κύκλος', 'Unit circle');
+    case 'conic': return conicTitle(spec, lang);
+    case 'lens': return lensTitle(spec, lang);
+    case 'tree': return treeTitle(spec, lang);
     case 'molecule':
       return spec.small ? s(SMALL_MOLECULES[spec.small].el, SMALL_MOLECULES[spec.small].en) : moleculeName(spec.chain!, lang);
   }
@@ -245,6 +253,9 @@ export const plainTitle = (spec: ExactSpec, lang: Lang): string => exactTitle(sp
 export function exactParams(spec: ExactSpec): DiagramParam[] {
   if (spec.type === 'atom') return spec.atoms.length === 1 && !spec.atoms[0].charge ? [{ name: 'z', label: 'Z', value: spec.atoms[0].z, min: 1, max: 36, step: 1 }] : [];
   if (spec.type === 'unitcircle') return [{ name: 'angle', label: 'θ', value: spec.angle, min: 0, max: 360, step: 1, unit: '°' }];
+  if (spec.type === 'conic') return conicParams(spec);
+  if (spec.type === 'lens') return lensParams(spec);
+  if (spec.type === 'tree') return treeParams(spec);
   if (spec.type !== 'vectors') return [];
   const unit = UNIT[spec.of] || undefined;
   const top = (n: number) => (n <= 10 ? 10 : n <= 20 ? 20 : n <= 50 ? 50 : n <= 100 ? 100 : 1000);
@@ -256,6 +267,9 @@ export function exactParams(spec: ExactSpec): DiagramParam[] {
 export function setExactParam(spec: ExactSpec, name: string, value: number): ExactSpec | null {
   if (spec.type === 'atom' && name === 'z') return { ...spec, atoms: [{ z: Math.round(value) }] };
   if (spec.type === 'unitcircle' && name === 'angle') return { ...spec, angle: value };
+  if (spec.type === 'conic') return setConicParam(spec, name, value);
+  if (spec.type === 'lens' && (name === 'f' || name === 'p')) return { ...spec, [name]: value };
+  if (spec.type === 'tree') return setTreeParam(spec, name, value);
   if (spec.type === 'vectors' && (name === 'a' || name === 'angle' || (name === 'b' && spec.mode === 'sum'))) return { ...spec, [name]: value };
   return null;
 }
@@ -268,28 +282,24 @@ export function describeExact(spec: ExactSpec): string {
     return spec.mode === 'parts' ? `size ${spec.a}, angle ${spec.angle}°, components ${short(v.x)} and ${short(v.y)}` : `sizes ${spec.a} and ${spec.b}, angle ${spec.angle}°, resultant ${short(v.size)}`;
   }
   if (spec.type === 'unitcircle') return `angle ${short(spec.angle)}°`;
+  if (spec.type === 'conic') return describeConic(spec);
+  if (spec.type === 'lens') return describeLens(spec);
+  if (spec.type === 'tree') return describeTree(spec);
   return spec.small ?? chainFormula(spec.chain!).replace(/[_{}]/g, '');
 }
 
 // ---------------------------------------------------------------- drawing
 
-const BLUE = '#2563eb', RED = '#dc2626', GREEN = '#16a34a', ORANGE = '#ea580c', PURPLE = '#7c3aed', GREY = '#94a3b8', SLATE = '#475569';
 const LETTER = { force: 'F', velocity: 'υ', vector: 'α' } as const;
 const UNIT = { force: 'N', velocity: 'm/s', vector: '' } as const;
-/** About how wide a formula comes out, so that nothing is written over an arrow. */
-const texWidth = (tex: string, size: number) => tex.replace(/\\(?:mathrm|vec|,)|[{}$^_ ]/g, '').replace(/\\approx|=/g, '====').replace(/\\/g, '').length * size * 0.57 + 10;
-const rad = (deg: number) => (deg * Math.PI) / 180;
-const short = (n: number) => String(Math.round(n * 100) / 100 || 0);
-
-type Label = Extract<DiagramPrim, { t: 'label' }>;
-const say = (x: number, y: number, text: string, more: Partial<Label> = {}): DiagramPrim => ({ t: 'label', x, y, text, size: 20, align: 'center', base: 'middle', ...more });
-const line = (x1: number, y1: number, x2: number, y2: number, more: Partial<Extract<DiagramPrim, { t: 'line' }>> = {}): DiagramPrim => ({ t: 'line', x1, y1, x2, y2, w: 2.5, ...more });
-
 export function layoutExact(spec: ExactSpec, lang: Lang): DiagramPrim[] {
   switch (spec.type) {
     case 'atom': return layoutAtoms(spec, lang);
     case 'vectors': return layoutVectors(spec, lang);
     case 'unitcircle': return layoutUnitCircle(spec, lang);
+    case 'conic': return layoutConic(spec, lang);
+    case 'lens': return layoutLens(spec, lang);
+    case 'tree': return layoutTree(spec, lang);
     case 'molecule': return spec.small ? layoutSmall(spec.small) : layoutChain(spec.chain!, spec.full ?? spec.chain!.n === 1);
   }
 }
@@ -341,12 +351,6 @@ export function vectorNumbers(spec: VectorsSpec): { x: number; y: number; size: 
   const size = Math.hypot(x, y);
   return { x, y, size: size < 1e-9 * (spec.a + spec.b) ? 0 : size, angle: (Math.atan2(y, x) * 180) / Math.PI };
 }
-
-/** The number with at most two decimals, and = or ≈ in front of it, as it is. */
-const equals = (n: number, lang: Lang, digits = 2): string => {
-  const k = 10 ** digits, r = Math.round(n * k) / k || 0;
-  return `${Math.abs(n - r) < 1e-9 ? '=' : '\\approx'} ${String(r).replace('.', lang === 'el' ? '{,}' : '.')}`;
-};
 
 function layoutVectors(spec: VectorsSpec, lang: Lang): DiagramPrim[] {
   const p: DiagramPrim[] = [];

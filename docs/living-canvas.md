@@ -14,8 +14,9 @@ height `h_max`, launch height, and the launch speed and angle, using a Greek dec
 
 ## Exact drawings (29 December)
 
-Four kinds of drawing are worked out by the app from their name or numbers, never by the AI
-(`shared/diagram/exact.ts`; the words are read in `server/ai/exactDrawing.ts`):
+These kinds of drawing are worked out by the app from their name or numbers, never by the AI
+(`shared/diagram/exact.ts`, `conics.ts`, `lens.ts`, `chanceTree.ts`; the words are read in
+`server/ai/exactDrawing.ts` and `exactReaders.ts`):
 
 | Drawing | Say | Sliders |
 | --- | --- | --- |
@@ -23,6 +24,13 @@ Four kinds of drawing are worked out by the app from their name or numbers, neve
 | Molecule from its name (chains up to 8 carbons, or a small molecule with its electron pairs) | «τον συντακτικό τύπο της 2-προπανόλης», "a water molecule" | none |
 | Two vectors with their sum, or one with its components, to scale | «τη συνισταμένη δύο κάθετων δυνάμεων 3 και 4 νιούτον» | `a`, `b`, `angle` |
 | Trigonometric circle with the exact values | «τον τριγωνομετρικό κύκλο στις 150 μοίρες» | `angle` |
+| Circle, ellipse, parabola, hyperbola on axes, with foci, directrix or asymptotes and the equation | «τον κύκλο με κέντρο (1,2) και ακτίνα 3», «την έλλειψη x²/25 + y²/9 = 1» | `x`, `y`, `a`, `b` |
+| Thin lens with its two principal rays and the image | «συγκλίνοντα φακό με εστιακή απόσταση 10 και αντικείμενο στα 30» | `f`, `p` |
+| Tree of probabilities: coin, children, balls with or without replacement | «το δέντρο πιθανοτήτων για δύο ρίψεις νομίσματος» | `n1`, `n2`, `n3` (balls) |
+
+With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
+επανατοποθέτηση» changes that drawing. An empty number line («έναν άξονα αριθμών από το −5 μέχρι το 5»)
+is also drawn at once.
 
 Every word of the request must be understood; one that asks for something else sends the whole sentence to the AI.
 
