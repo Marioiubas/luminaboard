@@ -273,6 +273,8 @@ export const VOICE_TOOLS: VoiceTool[] = [
       { name: 'target', hint: 'only to change that one', spec: { type: 'string', max: 8 } },
       { name: 'add', hint: 'true: these rows are added to what is there', spec: { type: 'boolean' } },
       { name: 'remove', hint: 'rows to take out, by their first cell', spec: { type: 'strings', max: 80, maxItems: 14 } },
+      { name: 'cells', hint: 'to colour one row or column of a table, with color (white = plain again): "column 1", "row last", "column Βάσεις"; row 1 is the top one', spec: { type: 'string', max: 60 } },
+      color,
     ],
   },
   {

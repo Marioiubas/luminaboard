@@ -84,3 +84,4 @@ To change a prompt:
 | `realtime@2026-12-28.4` | The same, and what to do when several classes teach the topic (ask, then call again) or when an experiment goes with the unit (offer it once). |
 | `notes@2026-12-28.3` | An English class gets a decimal point: the notes on energy had 9{,}8 in them. The server also puts right what still comes with a comma. |
 | `formula@2026-12-28.1` | The request itself now says the language of the label: the compound interest formula came back with a Greek name in an English lesson. The server also drops a Greek name there. |
+| `voice-commands@2026-12-29.1`, `realtime@2026-12-29.1` | One row or column of a table in a colour is `organise` with `cells`: on the live site `edit_element` coloured only the title and said it was done. |

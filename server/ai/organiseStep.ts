@@ -1,5 +1,5 @@
 import type { DiagramElement, RoomState, VoiceAction } from '../../shared/types';
-import { isOrganised, organise, reorganise, type LayoutName } from '../../shared/diagram/organise';
+import { isOrganised, organise, reorganise, tintTable, type LayoutName } from '../../shared/diagram/organise';
 import { layoutSpec } from './diagramEngine';
 import { foldGreek } from './voiceRulesEl';
 
@@ -28,10 +28,14 @@ function meant(room: RoomState, id: string | undefined, touchedId: string | unde
 export function organiseStep(step: VoiceAction, room: RoomState, touchedId?: string): VoiceAction {
   const lang = room.language === 'en' ? 'en' : 'el';
   const change = { title: step.title, columns: step.columns, rows: step.rows, unit: step.unit, layout: step.layout as LayoutName | undefined, add: step.add, remove: step.remove };
-  const old = step.elementId || step.add || step.remove?.length ? meant(room, step.elementId, touchedId) : undefined;
-  if (!old && (step.remove?.length || step.elementId)) return { kind: 'none', reply: 'I couldn’t tell which table or chart to change.' };
+  const old = step.elementId || step.add || step.remove?.length || (step.cells && !step.rows?.length) ? meant(room, step.elementId, touchedId) : undefined;
+  if (!old && (step.remove?.length || step.elementId || (step.cells && !step.rows?.length))) return { kind: 'none', reply: 'I couldn’t tell which table or chart to change.' };
   if (!step.rows?.length && !old) return { kind: 'none', reply: 'What should go in it?' };
-  const spec = old && isOrganised(old.spec) ? reorganise(old.spec, change) : organise({ ...change, layout: change.layout ?? 'table' });
+  let spec = old && isOrganised(old.spec) ? reorganise(old.spec, change) : organise({ ...change, layout: change.layout ?? 'table' });
+  if (step.cells) {
+    spec = spec?.type === 'table' ? tintTable(spec, step.cells, step.color ?? 'yellow') : null;
+    if (!spec) return { kind: 'none', reply: 'Which row or column should I colour?' };
+  }
   const out = spec && layoutSpec(spec, lang);
   if (!out) return { kind: 'none', reply: 'I couldn’t lay that out. A chart needs a number for every label.' };
   return { ...step, elementId: old?.id, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };

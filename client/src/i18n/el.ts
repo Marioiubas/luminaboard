@@ -5458,7 +5458,7 @@ export const el: Record<string, string> = {
   'Show what is under it': 'Εμφάνιση του περιεχομένου',
   'Covered by the teacher': 'Καλυμμένο από τον εκπαιδευτικό',
   'Lumina, compare mitosis and meiosis in a table': 'Λούμινα, σύγκρινε τη μίτωση με τη μείωση σε έναν πίνακα',
-  'Then: “add a row about where it happens”': 'Μετά: «πρόσθεσε μια γραμμή για το πού γίνεται»',
+  'Then: “add a row about where it happens”, “colour the first column green”': 'Μετά: «πρόσθεσε μια γραμμή για το πού γίνεται», «χρωμάτισε πράσινη την πρώτη στήλη»',
   'Lumina, bar chart: A 12, B 18, C 7': 'Λούμινα, ραβδόγραμμα: Α 12, Β 18, Γ 7',
   'Also a pie or line chart, a timeline, a number line, a concept map, sets': 'Επίσης πίτα, γραμμές, χρονογραμμή, άξονας αριθμών, εννοιολογικός χάρτης, σύνολα',
   'Lumina, hide the solution': 'Λούμινα, κρύψε τη λύση',
