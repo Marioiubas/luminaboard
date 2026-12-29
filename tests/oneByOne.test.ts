@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
+import { ownLetters, finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { oneText } from '../server/ai/oneText';
 import { toEnglishNotation } from '../shared/mathText';
@@ -46,6 +46,8 @@ test('steps written one by one after a new slide are one text', () => {
 
 test('an English lesson gets English formulas, and notes about the body that is drawn', () => {
   for (const [a, b] of [['B_x = B\\,\\eta\\mu\\varphi', 'W_x = W\\,\\sin \\varphi'], ['B_y = B\\,\\sigma\\upsilon\\nu\\varphi', 'W_y = W\\,\\cos \\varphi'], ['y = 2\\operatorname{ημ}x', 'y = 2\\sin x'], ['F = B I L\\sin\\theta', 'F = B I L\\sin\\theta'], ['\\mu\\eta', '\\mu\\eta']]) assert.equal(toEnglishNotation(a), b);
+  const slope = { kind: 'draw_diagram', diagram: { spec: { type: 'model', kind: 'slope' } } } as unknown as VoiceAction, words = { kind: 'write_on_board', text: 'The weight B acts down. B_x = B·sin 30°. Friction T opposes: T = μN. But The Body' } as VoiceAction;
+  assert.equal(ownLetters([slope, words], true)[1].text, 'The weight W acts down. W_x = W·sin 30°. Friction f opposes: f = μN. But The Body'); assert.equal(ownLetters([slope, words], false)[1], words); assert.equal(ownLetters([words], true)[0], words);
   const shown = whatItShows([{ kind: 'draw_diagram', text: 'an inclined plane with friction at 30 degrees' }], false);
   assert.match(shown!, /φ = 30.*m = 2 kg.*weight 20 N.*W_x/); assert.equal(whatItShows([{ kind: 'draw_diagram', text: 'a cat' }], false), undefined);
 });

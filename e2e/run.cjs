@@ -68,6 +68,7 @@ const SCRIPTS = {
   'board-instruments': { seconds: 40, own: true },
   'slides-score': { seconds: 40, own: true },
   'text-lines': { seconds: 20, own: true },
+  'line-moves': { seconds: 25, own: true },
   'small-screens': { seconds: 40, own: true },
   'book-board': { seconds: 45, own: true },
   'lab-board': { seconds: 25, own: true },

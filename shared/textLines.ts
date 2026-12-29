@@ -5,7 +5,7 @@ import type { BoardElement, TextElement } from './types';
  * taken out, covered or marked. A text is kept with the breaks it was written with, so a long line may take
  * two or three of them: what follows a break only because the line was full belongs to the same line.
  */
-export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'show', 'mark'] as const;
+export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'show', 'mark', 'move', 'swap', 'columns', 'stickies'] as const;
 export type LineAct = (typeof LINE_ACTS)[number];
 
 /** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */
@@ -58,7 +58,7 @@ function listOf(text: string): List {
   }
   return joined.length > 2 && /:$/.test(joined[0]) ? { head: bare[0], items: bare.slice(1), marker } : { head: [], items: bare, marker };
 }
-const written = ({ head, items, marker }: List) => [...head, ...items.flatMap(([a, ...rest], i) => [`${marker === 'number' ? `${i + 1}. ` : marker === 'bullets' ? '• ' : ''}${a}`, ...rest])].join('\n');
+const written = ({ head, items, marker }: List, from = 1) => [...head, ...items.flatMap(([a, ...rest], i) => [`${marker === 'number' ? `${i + from}. ` : marker === 'bullets' ? '• ' : ''}${a}`, ...rest])].join('\n');
 
 /** The points of a text, each in one piece and without its number. */
 export const pointsOf = (text: string): string[] => listOf(text).items.map((i) => i.join(' ').replace(/\s+/g, ' ').trim());
@@ -70,7 +70,7 @@ export const pointsIn = (text: string) => listOf(text).items.length;
 const capitals = (s: string) => s.split(/(\$[^$]*\$)/).map((p, i) => (i % 2 ? p : p.toLocaleUpperCase('el'))).join('');
 
 /** The text after one act; null when there is nothing to do (one line to sort, a line that is not there). `line` counts from 1, −1 is the last. */
-export function arrangeLines(text: string, act: LineAct, more: { line?: number; text?: string; lang?: 'el' | 'en'; chance?: () => number } = {}): string | null {
+export function arrangeLines(text: string, act: LineAct, more: { line?: number; to?: number; text?: string; lang?: 'el' | 'en'; chance?: () => number } = {}): string | null {
   const list = listOf(text), chance = more.chance ?? Math.random;
   const out = ((): string | null => {
     switch (act) {
@@ -105,6 +105,18 @@ export function arrangeLines(text: string, act: LineAct, more: { line?: number; 
         const now = listOf(left);
         return list.marker === 'number' && now.marker === 'number' ? written(now) : left;
       }
+      case 'move':
+      case 'swap': {
+        let from = itemSaid(text, more.line), to = itemSaid(text, more.to);
+        const items = [...list.items], point = (n?: number) => (n === undefined || Math.abs(n) > items.length ? -1 : n < 0 ? items.length + n : n - 1);
+        // To the top is under the heading; when the heading itself would be moved, it was not counted.
+        if (from < 0 || (act === 'swap' && to < 0)) [from, to] = [point(more.line), point(more.to)];
+        else if (to < 0 && more.to === 1) to = 0;
+        if (from < 0 || to < 0 || from === to) return null;
+        if (act === 'swap') [items[from], items[to]] = [items[to], items[from]];
+        else items.splice(to, 0, ...items.splice(from, 1));
+        return written({ ...list, items });
+      }
       default: return null;
     }
   })();
@@ -116,6 +128,22 @@ export function rowSaid(text: string, line?: number): Row | undefined {
   const all = rowsOf(text), first = all.findIndex((r) => /\d/.test(r.marker)), rows = first > 0 ? all.slice(first) : all;
   return line === undefined ? undefined : line < 0 ? rows[rows.length + line] : rows[line - 1];
 }
+
+/** Which of the points «the second line» is; −1 when it is none of them (a heading, or not there). */
+function itemSaid(text: string, line?: number): number {
+  const row = rowSaid(text, line), rows = rowsToCover(text);
+  return row && rows.length === listOf(text).items.length ? rows.findIndex((r) => r.from === row.from) : -1;
+}
+
+/** A long list in two halves, to stand side by side; the numbers go on in the second. The heading stays over the first. */
+export function inColumns(text: string): { head: number; left: string; right: string } | null {
+  const list = listOf(text), half = Math.ceil(list.items.length / 2);
+  if (list.items.length < 4) return null;
+  return { head: list.head.length, left: written({ ...list, items: list.items.slice(0, half) }), right: written({ ...list, head: [], items: list.items.slice(half) }, half + 1) };
+}
+
+/** What stands over the points, if anything. */
+export const headingOf = (text: string): string => listOf(text).head.join('\n');
 
 /** The lines a cover goes over, each with its own: all the points when none is said (their heading stays), else `count` of them from `line` on. */
 export function rowsToCover(text: string, line?: number, count = 1): Row[] {

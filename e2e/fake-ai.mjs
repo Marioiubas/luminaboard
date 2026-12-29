@@ -72,6 +72,14 @@ globalThis.fetch = async (url, init) => {
     raw = { title: 'Ο κύκλος του νερού', reply: '', panels: [{ title: 'Εξάτμιση', caption: 'Ο ήλιος ζεσταίνει τη θάλασσα', parts: [{ kind: 'sun', x: 20, y: 15 }, { kind: 'beaker', x: 55, y: 50, level: 60 }] }, { title: 'Βροχή', caption: 'Τα σύννεφα δίνουν πίσω το νερό', parts: [{ kind: 'cloud', x: 50, y: 20 }] }] };
     console.log('fake AI: picture');
   }
+  if (/τρεις τύπους τριγωνομετρίας/.test(asked)) {
+    const pair = (latex, label, text) => [{ kind: 'write_formula', latex, label }, { kind: 'write_on_board', text }];
+    raw = { steps: [{ kind: 'new_slide', title: 'Τύποι' }, { kind: 'write_on_board', text: 'Βασικοί τύποι τριγωνομετρίας', size: 'large' },
+      ...pair('\\sin^2\\theta + \\cos^2\\theta = 1', 'Βασική ταυτότητα', 'Για κάθε γωνία θ το άθροισμα των τετραγώνων του ημιτόνου και του συνημιτόνου είναι 1, από το πυθαγόρειο θεώρημα στον τριγωνομετρικό κύκλο.'),
+      ...pair('\\tan\\theta = \\frac{\\sin\\theta}{\\cos\\theta}', 'Εφαπτομένη', 'Η εφαπτομένη είναι ο λόγος του ημιτόνου προς το συνημίτονο, όταν το συνημίτονο δεν είναι μηδέν.'),
+      ...pair('\\sin 2\\theta = 2\\sin\\theta\\cos\\theta', 'Διπλάσια γωνία', 'Από το ημίτονο του αθροίσματος, με τις δύο γωνίες ίσες.')] };
+    console.log('fake AI: formulas');
+  }
   if (/New words from the teacher:/.test(asked)) {
     const said = asked.split('New words from the teacher: "')[1].split('"\n')[0];
     raw = { ops: [{ op: 'add_section', heading: 'Από το μάθημα' }, { op: 'add_point', section: 1, text: said }] };

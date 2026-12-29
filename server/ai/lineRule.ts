@@ -31,6 +31,14 @@ const NEXT_ONE = new RegExp(`^(?:${OPEN} (?:το |τη |την |the )?(?:επο�
 const ALL_OF_THEM = new RegExp(`^${OPEN} (?:τα ολα|ολα|ολεσ|τα παντα|ολεσ τισ (?:γραμμεσ|λεξεισ|απαντησεισ)|ολα τα (?:κενα|σημεια|βηματα)|them all|all of them|all|everything|all the (?:lines|words|answers|points|steps|blanks))$`);
 /** «Διάλεξε μια γραμμή στην τύχη»: whose turn, which question. */
 const ANY_ONE = /^(?:(?:διαλεξε|επιλεξε|βγαλε|pick|choose|select)(?: (?:μου|μασ))? (?:τυχαια )?(?:μια|ενα|1|a|one)(?: (?:random|τυχαια|τυχαιο))? (?:γραμμη|στοιχειο|σημειο|line|item|point)(?: (?:απο (?:τη )?λιστα|απο το κειμενο|(?:from|of|in) the (?:list|text)))?(?: (?:στην τυχη|τυχαια|at random|randomly))?)$/;
+const NTH_LINE = `(?:την? |το |the |στην? |με την? |with the )?(?:${NTH}(?: (?:γραμμη|σειρα|σημειο|βημα|line|item|point|step))?|(?:line|item|point|step|γραμμη|σημειο|βημα) (\\d{1,2}))`;
+const WHERE = '(?:(?:στην |στο |to the |to |at the |as the |ωσ )?(?:(πρωτη|πρωτο|αρχη|κορυφη|πανω πανω|πανω μερος|top|first|beginning|start|first place)|(τελευταια|τελευταιο|τελοσ|κατω κατω|bottom|last|end|last place)|(?:θεση |line |position |place |number )?(\\d{1,2})(?:η|ο|st|nd|rd|th)?(?: (?:θεση|γραμμη|place|line|position))?|(μια θεση πανω|1 θεση πανω|πιο πανω|πανω|up)|(μια θεση κατω|1 θεση κατω|πιο κατω|κατω|down)))';
+const MOVE_LINE = new RegExp(`^(?:βαλε|πηγαινε|μετακινησε|μεταφερε|ανεβασε|κατεβασε|φερε|κανε|move|put|bring|make|send) ${NTH_LINE} ${WHERE}$`);
+const SWAP_LINES = new RegExp(`^(?:αντιμεταθεσε|ανταλλαξε|αλλαξε (?:τη )?θεση(?: σε)?|αλλαξε|swap|switch|exchange) (?:μεταξυ τουσ )?(?:τισ γραμμεσ |lines |items |points |steps )?${NTH_LINE} (?:και|με|and|with) ${NTH_LINE}(?: (?:γραμμη|lines|μεταξυ τουσ))?$`);
+const COLUMNS = new RegExp(`^(?:χωρισε|βαλε|κανε|γραψε|μοιρασε|split|put|arrange|make|break|divide|divide up) ${IT} (?:σε |in |into |in to )2 (?:στηλεσ|columns)$`);
+const STICKIES = new RegExp(`^(?:κανε|βαλε|γραψε|μετατρεψε|φτιαξε|turn|make|put|convert|write) (?:${LINES}|καθε (?:γραμμη|σημειο|λεξη|στοιχειο)) (?:σε |in |into |on |onto |to )?(?:(?:ενα |a |its own |δικο τησ |δικο του |ξεχωριστο |ξεχωριστα |separate )*)(?:αυτοκολλητ[οα](?: χαρτακι(?:α)?)?|χαρτακι(?:α)?|sticky(?: notes?)?|stickies|sticky-notes?|post-?its?)$`);
+/** Four groups of one ordinal: Greek, English, a number after it, a number before it. */
+const nth = (m: Array<string | undefined>): number => (m[0] ? (m[0] === 'τελευται' ? -1 : m[0] === 'προτελευται' ? -2 : ORDER.indexOf(m[0]) + 1) : m[1] ? (m[1] === 'last' ? -1 : ENGLISH.indexOf(m[1]) + 1) : Number(m[2] ?? m[3]));
 const ADDED = /^(?:προσθεσ(?:ε|τε)|βαλε|γραψε|add)\s+(?:(?:μου|μασ)\s+)?(?:(?:μια|αλλη\s+μια|ακομα\s+μια|ακομη\s+μια|a|another|one\s+more)\s+)(?:νεα\s+|new\s+)?(?:γραμμη|line)(?:\s+(?:στο\s+τελοσ|απο\s+κατω|στη\s+λιστα|at\s+the\s+end|below|to\s+the\s+list))?(?:\s*:\s*|\s+(?:που\s+(?:να\s+)?λεει|με\s+το\s+κειμενο|saying|that\s+says|with\s+the\s+text)\s*:?\s*)(\S.*)$/;
 
 export function lineRule(raw: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Array<string | undefined> = []): VoiceAction | null {
@@ -56,6 +64,18 @@ export function lineRule(raw: string, room: Pick<RoomState, 'pages' | 'currentPa
     return n > 0 ? on('cover', { line: last ? -n : 1, count: n }) : null;
   }
   if (COVER_ALL.test(t)) return on('cover');
+  if (COLUMNS.test(t)) return on('columns');
+  if (STICKIES.test(t)) return on('stickies');
+  // A slide has its place too: only what says «line» in it, or a list to work on.
+  const saysLine = /(?:γραμμ|σειρα|σημειο|βημα|\b(?:lines?|items?|points?|steps?)\b)/.test(t) && !/(?:διαφανει|σελιδ|slide|page)/.test(t);
+  const swapped = !drawn && saysLine ? SWAP_LINES.exec(t) : null;
+  if (swapped) { const [a, b] = [nth(swapped.slice(1, 5)), nth(swapped.slice(5, 9))]; return a && b ? on('swap', { line: a, to: b }) : null; }
+  const moved = !drawn && saysLine ? MOVE_LINE.exec(t) : null;
+  if (moved) {
+    const line = nth(moved.slice(1, 5)), [first, last, place, up, down] = moved.slice(5);
+    const to = first ? 1 : last ? -1 : place ? Number(place) : up ? line - 1 : down ? line + 1 : 0;
+    return line && to ? on('move', { line, to }) : null;
+  }
   const one = ONE.exec(t);
   if (one && !drawn) {
     const line = one[2] ? (one[2] === 'τελευται' ? -1 : one[2] === 'προτελευται' ? -2 : ORDER.indexOf(one[2]) + 1) : one[3] ? (one[3] === 'last' ? -1 : ENGLISH.indexOf(one[3]) + 1) : Number(one[4] ?? one[5]), verb = one[1];

@@ -127,6 +127,38 @@ export function writtenSize(text: string, size: VoiceAction['size'], long = 46, 
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }
 
+/** A formula and what it says, several times over: where each stands. */
+export interface Rows { formulas: Map<VoiceAction, Point>; words: Map<VoiceAction, { at: Point; lines: string[]; fontSize: number }> }
+/**
+ * «Γράψε τρεις τύπους και εξήγησε τον καθένα»: the formulas one under the other at the left, each with its words beside it,
+ * like the rows of a table. Null when the plan writes something else too, or when they do not fit like this.
+ */
+export function formulaRows(steps: VoiceAction[], sizeOf: (s: VoiceAction) => { w: number; h: number }): Rows | null {
+  const plain = (s?: VoiceAction) => Boolean(s && !s.failed && !s.elementId && !s.position), formula = (s?: VoiceAction) => plain(s) && s!.kind === 'write_formula' && Boolean(s!.latex), words = (s?: VoiceAction) => plain(s) && s!.kind === 'write_on_board' && Boolean(s!.text?.trim());
+  const from = steps.findIndex(formula), pairs: Array<[VoiceAction, VoiceAction]> = [];
+  let i = from;
+  for (; i >= 0 && formula(steps[i]) && words(steps[i + 1]); i += 2) pairs.push([steps[i], steps[i + 1]]);
+  const head = words(steps[from - 1]) ? steps[from - 1] : undefined, others = steps.filter((s) => s !== head && !pairs.some((p) => p.includes(s)));
+  if (pairs.length < 2 || others.some((s) => isDrawing(s) || /^(?:write_|add_|make_table|open_lab|open_book)/.test(s.kind)) || (head && head.text!.length > 90)) return null;
+  const sizes = pairs.map(([f]) => sizeOf(f)), left = 60, x = left + Math.max(...sizes.map((s) => s.w)) + 44, room = BOARD_WIDTH - 40 - x;
+  if (room < 480) return null;
+  for (const px of [32, 28, 24]) {
+    const told = pairs.map(([, s]) => writtenSize(s.text!, s.size, Math.min(64, Math.floor((room - 24) / (px * 0.56))), px)), title = head ? writtenSize(head.text!, 'large', 54, 40) : null;
+    const tall = told.map((s, n) => Math.max(s.h, sizes[n].h)), all = tall.reduce((a, b) => a + b, 0), top = title ? 48 + title.h + 12 : 72, gap = Math.min(44, (770 - top - all) / (pairs.length - 1));
+    if (gap < 16) continue;
+    const rows: Rows = { formulas: new Map(), words: new Map() };
+    if (head && title) rows.words.set(head, { at: { x: left, y: 48 }, lines: title.lines, fontSize: title.fontSize });
+    let y = top;
+    pairs.forEach(([f, s], n) => {
+      rows.formulas.set(f, { x: left, y: Math.round(y + (tall[n] - sizes[n].h) / 2) });
+      rows.words.set(s, { at: { x, y: Math.round(y + (tall[n] - told[n].h) / 2 + 12) }, lines: told[n].lines, fontSize: px });
+      y += tall[n] + gap;
+    });
+    return rows;
+  }
+  return null;
+}
+
 /** Words long enough to need a side of the slide of their own. */
 const LONG = 90;
 const isDrawing = (s: VoiceAction): boolean => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.failed && !s.elementId && !s.position;

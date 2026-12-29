@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrangeLines, pointsIn, rowsOf } from '../shared/textLines';
 import { instantAction } from '../server/ai/voiceCommandEngine';
-import { coversOfLines, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
+import { asColumns, asStickies, coversOfLines, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
+import { formulaRows } from '../client/src/utils/voiceBoard';
 import type { RoomState, TextElement, VoiceAction } from '../shared/types';
 
 const LIST = 'μήλο\nαχλάδι\nκεράσι';
@@ -92,6 +93,41 @@ test('the points of a list are covered one by one, and shown again in order', ()
   for (const s of ['διάλεξε μια γραμμή στην τύχη', 'pick a random line', 'choose one item from the list at random']) assert.deepEqual(said(s, [list]), { kind: 'chance', chance: 'choice', options: ['μήλο', 'αχλάδι που είναι πιο μακρύ', 'κεράσι'] }, s);
   assert.equal(said('επόμενη διαφάνεια', [list, lid])?.kind, 'next_slide');
   assert.deepEqual(said('plot e to the x')?.functions, ['y = e^x']); assert.deepEqual(said('plot a x plus b')?.functions, ['y = ax+b']);
+});
+
+test('lines change places, stand in two columns, and become sticky notes', () => {
+  const list = 'Φρούτα:\nμήλο\nαχλάδι\nκεράσι\nσύκο', numbered = 'Βήματα:\n1. α\n2. β\n3. γ';
+  assert.equal(arrangeLines(numbered, 'move', { line: -1, to: 1 }), 'Βήματα:\n1. γ\n2. α\n3. β'); assert.equal(arrangeLines(numbered, 'swap', { line: 1, to: 3 }), 'Βήματα:\n1. γ\n2. β\n3. α');
+  assert.equal(arrangeLines(list, 'move', { line: -1, to: 1 }), 'Φρούτα:\nσύκο\nμήλο\nαχλάδι\nκεράσι', 'to the top is under the heading');
+  assert.equal(arrangeLines(list, 'swap', { line: 1, to: 2 }), 'Φρούτα:\nαχλάδι\nμήλο\nκεράσι\nσύκο', 'the heading is not a line to swap');
+  for (const [line, to] of [[9, 1], [1, 9], [2, 2]]) assert.equal(arrangeLines(numbered, 'move', { line, to }), null);
+  const two = asColumns({ ...text('a', 'Βήματα:\n1. α\n2. β\n3. γ\n4. δ\n5. ε'), x: 1400 }, []);
+  assert.ok(Array.isArray(two)); assert.deepEqual(two.map((c) => c.text), ['Βήματα:\n1. α\n2. β\n3. γ', '4. δ\n5. ε']);
+  const [l, r] = two.map(getElementBounds); assert.ok(r.x > l.x + l.w && r.x + r.w <= 1600 && r.y > l.y, 'side by side, inside the slide, under the heading');
+  assert.equal(asColumns(text('a', 'α\nβ\nγ'), []), 'short'); assert.equal(asColumns(text('a', 'α\nβ\nγ\nδ'), [text('b', 'εδώ γράφει κάτι άλλο')]), 'full');
+  for (const n of [2, 5, 9, 15]) {
+    const { head, notes } = asStickies(text('a', `Τίτλος:\n${Array.from({ length: n }, (_, i) => `${i + 1}. σημείο με λίγα λόγια ${i}`).join('\n')}`), [], 'sky'), at = notes.map(getElementBounds);
+    assert.equal(notes.length, n); assert.equal(head?.text, 'Τίτλος:'); assert.ok(notes.every((s) => s.boxColor === 'sky' && s.text.startsWith('σημείο')));
+    at.forEach((a, i) => { assert.ok(a.x >= 0 && a.x + a.w <= 1600 && a.y + a.h <= 900, `${n}: inside`); at.slice(i + 1).forEach((b) => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${n}: apart`)); });
+  }
+  for (const [s, want] of [['βάλε την τρίτη γραμμή πρώτη', { how: 'move', line: 3, to: 1 }], ['move the last line to the top', { how: 'move', line: -1, to: 1 }], ['move line 3 up', { how: 'move', line: 3, to: 2 }], ['put the second line last', { how: 'move', line: 2, to: -1 }], ['αντάλλαξε την πρώτη και την τρίτη γραμμή', { how: 'swap', line: 1, to: 3 }], ['swap lines 1 and 3', { how: 'swap', line: 1, to: 3 }], ['χώρισε τη λίστα σε δύο στήλες', { how: 'columns' }], ['put the list in two columns', { how: 'columns' }], ['κάνε κάθε γραμμή αυτοκόλλητο', { how: 'stickies' }], ['turn each line into a sticky note', { how: 'stickies' }]] as const) assert.deepEqual(said(s, [text('a', list)]), { kind: 'text_lines', elementId: 'a', ...want }, s);
+  assert.equal(said('χώρισε τον πίνακα σε δύο στήλες', [text('a', list)])?.kind, 'split_board'); assert.equal(said('swap slides 1 and 2', [text('a', list)])?.how, undefined);
+});
+
+test('a sticky note gets the words that were said, and never its own name', () => {
+  for (const [s, want] of [['γράψε σε αυτοκόλλητο Καλημέρα', { text: 'Καλημέρα' }], ['πρόσθεσε ένα κίτρινο αυτοκόλλητο που λέει Άσκηση 3', { text: 'Άσκηση 3', stickyColor: 'amber' }], ['γράψε προσοχή σε ένα αυτοκόλλητο', { text: 'Προσοχή' }], ['add a sticky note saying Homework page 12', { text: 'Homework page 12' }], ['write Remember units on a pink sticky note', { text: 'Remember units', stickyColor: 'rose' }]] as const) assert.deepEqual(said(s, []), { kind: 'add_sticky', ...want }, s);
+  // What to write has to be found first, or no words were said.
+  for (const s of ['βάλε ένα αυτοκόλλητο με τον ορισμό της ορμής', 'write three examples of verbs on a sticky note', 'βάλε ένα αυτοκόλλητο', 'γράψε με αυτοκόλλητα τις ιδέες', 'γράψε το σε ένα αυτοκόλλητο']) assert.equal(said(s, []), null, s);
+});
+
+test('formulas with their words stand in rows', () => {
+  const f = (latex: string): VoiceAction => ({ kind: 'write_formula', latex }), w = (t: string): VoiceAction => ({ kind: 'write_on_board', text: t }), size = () => ({ w: 260, h: 90 }), long = 'Η εφαπτομένη μιας γωνίας είναι ο λόγος του ημιτόνου προς το συνημίτονό της. '.repeat(2);
+  const steps = [{ kind: 'new_slide' } as VoiceAction, w('Τύποι'), f('a'), w(long), f('b'), w('Λίγα λόγια.'), f('c'), w(long)], rows = formulaRows(steps, size);
+  assert.ok(rows); assert.equal(rows.formulas.size, 3); assert.equal(rows.words.size, 4);
+  const at = [2, 4, 6].map((i) => [rows.formulas.get(steps[i])!, rows.words.get(steps[i + 1])!] as const);
+  for (const [i, [m, t]] of at.entries()) { assert.ok(t.at.x > m.x + 260); if (i) assert.ok(m.y > at[i - 1][0].y + 90 && t.at.y > at[i - 1][1].at.y + at[i - 1][1].lines.length * at[i - 1][1].fontSize * 1.3); assert.ok(m.y + 90 <= 780); }
+  assert.equal(formulaRows([f('a'), w('x')], size), null, 'one is no table'); assert.equal(formulaRows([...steps, { kind: 'draw_diagram', text: 'x' }], size), null); assert.equal(formulaRows([f('a'), f('b'), w('x')], size), null);
+  assert.equal(formulaRows([f('a'), w(long.repeat(6)), f('b'), w(long.repeat(6))], size), null, 'too much for one slide');
 });
 
 test('where one line stands on the board, and a list that grew too long', () => {

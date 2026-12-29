@@ -1560,6 +1560,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     onPointerDown={(ev) => ev.stopPropagation()}
                     onClick={() => onElementDelete(c.id)}
                     title={t('Show what is under it')}
+                    style={height < 38 ? { height: Math.max(16, height - 6), paddingTop: 0, paddingBottom: 0, fontSize: 11, lineHeight: 1 } : undefined}
                     aria-label={t('Show what is under it')}
                     className="pointer-events-auto inline-flex h-8 max-w-full items-center gap-1.5 overflow-hidden rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-surface hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                   >

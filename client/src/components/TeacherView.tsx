@@ -32,6 +32,7 @@ import {
   TeacherPreferences,
   TimelineSnapshot,
   VoiceCommandContext,
+  VoiceAction,
   VoiceCommandResult,
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -69,7 +70,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -218,7 +219,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -231,7 +232,7 @@ import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
 import { textWithWord, wordPlaces } from '@shared/boardWords';
-import { arrangeLines, rowSaid, textToArrange, type LineAct } from '@shared/textLines';
+import { arrangeLines, pointsIn, rowSaid, textToArrange, type LineAct } from '@shared/textLines';
 import { seenLength } from '@shared/diagram/bounds';
 import { MOST_TEAMS, newTeams, oneMoreTeam, teamSaid } from '@shared/scoreboard';
 import { ScoreboardWidget } from './ScoreboardWidget';
@@ -692,6 +693,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** The item Lumina last added or changed, so "make it red" has a target. */
   const lastTouchedRef = useRef<{ id: string; at: number } | null>(null);
   /** What Lumina last wrote to a named part of a slide, so the next line for it goes underneath. */
+  /** The plan whose formulas stand in rows with their words, and where each goes. */
+  const rowsRef = useRef<{ steps: VoiceAction[]; pageId: string; rows: Rows | null } | null>(null);
   const wroteAtRef = useRef<{ pageId: string; position: string; ids: Set<string> } | null>(null);
   /** The steps of the command being carried out. */
   /** The lines written at the side of a drawing for the last command, so that the next one goes under them. */
@@ -2605,6 +2608,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const column = columnSize(planStepsRef.current, a.position);
       return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h), true)) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h), true);
     };
+    /** The rows of this plan, when it started on an empty slide. */
+    const inRows = (): Rows | null => {
+      const steps = planStepsRef.current;
+      if (rowsRef.current?.steps !== steps || rowsRef.current.pageId !== here) rowsRef.current = { steps, pageId: here, rows: steps.length > 3 && !onSlide().length ? formulaRows(steps, (s) => mathBoxSize({ id: '', kind: 'math', x: 0, y: 0, latex: (s.latex || '').trim(), label: s.label, color: '', fontSize: 36, createdAt: 0 })) : null };
+      return rowsRef.current.rows;
+    };
     const wroteAt = (elementId: string, fits: boolean) => {
       if (besideNext) {
         const same = besideRef.current?.pageId === here && besideRef.current.heard === (result.heard || '') ? besideRef.current.ids : [];
@@ -2771,6 +2780,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
         // The drawing it goes with comes next: the words keep to the left, on a new slide when this one has no room for both.
+        const row = inRows()?.words.get(a);
+        if (row) {
+          const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: row.at.x, y: row.at.y, text: row.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: row.fontSize, fontWeight: 'normal', createdAt: Date.now() };
+          return done(t('Wrote it on the board'), putNew([element], true, text), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+        }
         const column = drawingToCome(planStepsRef.current, a) ? leftColumn(onSlide(), text, a.size) ?? leftColumn([], text, a.size) : null;
         if (column) {
           const fits = Boolean(leftColumn(onSlide(), text, a.size));
@@ -2783,6 +2797,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
+        // A list alone on its slide is read from the last desk.
+        if (!a.size && !a.position && ways[0].lines.length > 4 && ways[0].lines.length < 11 && onSlide().length < 2) ways.unshift(writtenSize(text, undefined, 46, 32));
         // In a part of a divided slide, lines as long as the part is wide.
         if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
@@ -2835,7 +2851,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           element.fontSize -= 2;
           size = mathBoxSize(element);
         }
-        const at = lineAt(size.w, size.h);
+        const at = inRows()?.formulas.get(a) ?? lineAt(size.w, size.h);
         element.x = at?.x ?? 120;
         element.y = at?.y ?? 84;
         const undo = putNew([element], Boolean(at), a.label || t('Formula'));
@@ -3640,11 +3656,25 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'board:element_add', pageId: here, element: mark });
           return done(t('Marked the line'), () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }), undefined, el.id);
         }
-        const text = arrangeLines(el.text, act, { line: a.line, text: a.text, lang });
-        if (!text) return info(act === 'remove' ? t('That text has no such line') : t('Nothing to change'));
+        if (act === 'columns') {
+          const two = asColumns(el, onSlide());
+          if (typeof two === 'string') return info(two === 'short' ? t('Two columns need four lines or more') : t('There is no room for two columns here'));
+          two.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+          return done(t('Put the list in two columns'), () => { send({ type: 'board:element_delete', pageId: here, elementId: two[1].id }); send({ type: 'board:element_add', pageId: here, element: el }); }, undefined, el.id);
+        }
+        if (act === 'stickies') {
+          if (pointsIn(el.text) > 15) return info(t('Too many lines for sticky notes: 15 at the most'));
+          const { head, notes } = asStickies(el, onSlide(), stickyColor);
+          if (head) send({ type: 'board:element_add', pageId: here, element: head });
+          else send({ type: 'board:element_delete', pageId: here, elementId: el.id });
+          notes.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+          return done(tn(notes.length, 'Made {n} sticky note', 'Made {n} sticky notes'), () => { notes.forEach((n) => send({ type: 'board:element_delete', pageId: here, elementId: n.id })); send({ type: 'board:element_add', pageId: here, element: el }); }, t('Drag them to sort or match them.'));
+        }
+        const text = arrangeLines(el.text, act, { line: a.line, to: a.to, text: a.text, lang });
+        if (!text) return info(act === 'remove' || ((act === 'move' || act === 'swap') && a.line !== a.to) ? t('That text has no such line') : t('Nothing to change'));
         const next = clearOf(fittedText({ ...el, text }), el, onSlide(), getElementBounds);
         send({ type: 'board:element_add', pageId: here, element: next });
-        const did: Partial<Record<LineAct, string>> = { number: t('Numbered the lines'), bullets: t('Put a bullet on each line'), plain: t('Took the numbers or bullets off'), sort: t('Put them in alphabetical order'), shuffle: t('Mixed up the lines'), reverse: t('Turned the order round'), add: t('Added the line'), remove: t('Removed the line') };
+        const did: Partial<Record<LineAct, string>> = { number: t('Numbered the lines'), bullets: t('Put a bullet on each line'), plain: t('Took the numbers or bullets off'), sort: t('Put them in alphabetical order'), shuffle: t('Mixed up the lines'), reverse: t('Turned the order round'), add: t('Added the line'), remove: t('Removed the line'), move: t('Moved the line'), swap: t('Swapped the two lines') };
         return done(did[act] ?? t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
       case 'cover': {
