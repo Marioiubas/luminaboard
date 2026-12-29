@@ -5,7 +5,9 @@ import { labsForLesson } from '../../shared/books/labs';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { exactFrom, exactRule } from './exactRule';
 import { tintRule } from './tintRule';
+import { classRule } from './classRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
+import { studyRule } from './spokenFormula';
 import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
@@ -117,6 +119,9 @@ export function matchVoiceRule(raw: string): VoiceAction | null {
   const plan = planRule(raw);
   if (plan !== undefined) return plan;
   if (hasGreek(raw)) return matchGreekVoiceRule(raw);
+  // "Solve x^2 - 9 > 0", "study x^3 - 3x": before the signs are taken out of the words.
+  const study = studyRule(raw);
+  if (study) return study;
   const t = normalizeCommand(raw);
   const said = matchEnglish(t, raw);
   if (said) return said;
@@ -720,6 +725,18 @@ const simulationFor = (l: LessonChapter, greek: boolean): string =>
     ? `Προσομοίωση για την ενότητα «${lessonTitle(l)}» (${l.subject}, ${GRADE_NAMES[l.grade].el}): το πιο χαρακτηριστικό φαινόμενο της ενότητας, με τα μεγέθη που αλλάζει ο καθηγητής.`
     : `A simulation for the unit «${lessonTitle(l)}» (${l.subject}, ${GRADE_NAMES[l.grade].en}): the most typical phenomenon of the unit, with the quantities the teacher changes.`;
 
+const CLAUSE = /(?:,\s*|\s+)(?:και|and)\s+(?=(?:(?:μετά|μετα|ύστερα|υστερα|έπειτα|επειτα|then)\s+)?(?:γράψ|γραψ|εξήγησ|εξηγησ|πες|πρότειν|προτειν|κάνε ένα κουίζ|κανε ενα κουιζ|βάλε χρονόμετρο|βαλε χρονομετρο|write|explain|tell|suggest|start a timer|set a timer|make a quiz))/iu;
+/**
+ * «Σχεδίασε την ομαλή κυκλική κίνηση και γράψε δίπλα τους τύπους»: the AI tells the drawing tool more than was said, and what
+ * the app draws exactly is not recognised any more. When the teacher's own words for the one drawing are enough, those are used.
+ */
+export function drawnAsSaid(steps: VoiceAction[], text: string): VoiceAction[] {
+  const drawings = steps.filter((s) => (s.kind === 'draw_diagram' && !s.elementId && !s.target) || s.kind === 'visualise');
+  if (drawings.length !== 1 || steps.length < 2 || exactDrawing(drawings[0].text || '')) return steps;
+  const said = text.split(CLAUSE)[0];
+  return said !== text && asksExactDrawing(said) ? steps.map((s): VoiceAction => (s === drawings[0] ? { ...s, kind: 'draw_diagram', text: said } : s)) : steps;
+}
+
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages);
@@ -730,6 +747,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
   steps = drawnNotOpened(withBook(steps, req.text, req.room), req.text);
+  steps = drawnAsSaid(steps, req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;
@@ -829,6 +847,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const timer = adjustTimer(text, room);
   if (timer) return { action: timer };
+  const everyday = needsPlanner(text) ? null : classRule(text, room);
+  if (everyday) return { action: everyday };
   const answered = answeredQuestion(text, room);
   if (answered) return { action: answered };
   if (pointed.lab && !needsPlanner(text)) {

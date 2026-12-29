@@ -33,7 +33,7 @@ const LINES: Array<[TriangleLines, string]> = [
   ['medians', 'διαμεσ(?:οι|ουσ|ων|εσ)|medians|centroid|βαρυκεντρο(?:υ)?'], ['altitudes', 'υψη|υψων|altitudes|heights|orthocent(?:re|er)|ορθοκεντρο(?:υ)?'], ['bisectors', 'διχοτομ(?:οι|ουσ|ων)|(?:angle )?bisectors'],
   ['median', 'διαμεσ(?:οσ?|ου)(?: αδ| ad| μ_?α)?|median'], ['altitude', 'υψ(?:οσ|ουσ)(?: αδ| ad| υ_?α)?|altitude|height'], ['bisector', 'διχοτομ(?:οσ?|ου)(?: αδ| ad)?|(?:angle )?bisector'],
 ];
-const WORDS = w('αβγ|abc|πλευρ(?:εσ|α|ασ|ων)|sides?|γωνι(?:α|ασ|εσ|ων)|angles?|κορυφη(?:σ)?(?: α)?|vertex(?: a)?|τρεισ|3|three|all|ολα|ολεσ|ολουσ|σημειο|σημεια|point|τομη(?:σ)?|τεμνονται|intersection|meet|where|οπου|κεντρο|centre|center|ακτινα|radius|μαζι|together|circle|κυκλο|μεσα|inside|cm|εκατοστα|μηκη|lengths?|ενωνεται|τουσ|του');
+const WORDS = w('αβγ|abc|πλευρ(?:εσ|α|ασ|ων)|sides?|γωνι(?:α|ασ|εσ|ων)|angles?|κορυφη(?:σ)?(?: α)?|vertex(?: a)?|τρεισ|3|three|all|ολα|ολεσ|ολουσ|σημειο|σημεια|point|τομη(?:σ)?|τεμνονται|intersection|meet|where|οπου|κεντρο|centre|center|ακτινα|radius|μαζι|together|circle|κυκλο|μεσα|inside|υποτεινουσα(?:σ|ν)?|hypotenuse|ορθη(?:σ|ν)?|right|στο α|at a|ad|αδ|βαση(?:σ|ν)?|base|προσ|onto|from|down|drawn|dropped|αντιστοιχει|αντιστοιχο|φερουμε|αγεται|corner|foot|perpendicular|opposite|απεναντι|cm|εκατοστα|μηκη|lengths?|ενωνεται|τουσ|του');
 
 const tidy = (said: string) => ` ${foldedWithDigits(said)} `.replace(/\d+(?:\.\d+)?(?: ?[,–-] ?\d+(?:\.\d+)?){2,}/g, (m) => m.replace(/[,–-]/g, ' ')).replace(/(\d),(?=\d)/g, '$1.')
   .replace(/[;!?«»"“”():,]+|\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();

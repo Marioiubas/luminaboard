@@ -1,5 +1,6 @@
 import { findUnit } from '../../shared/books/find';
 import { bookWords } from '../../shared/books/words';
+import { labsForLesson } from '../../shared/books/labs';
 import { findLab } from '../../shared/lab/catalog';
 import { nameWords, sameWord } from '../../shared/lab/voice';
 import type { VoiceAction } from '../../shared/types';
@@ -62,7 +63,8 @@ const IT = /^(?:αυτο|αυτα|αυτη|αυτην|αυτον|αυτεσ|εδ
 /** «γράψε σημειώσεις για τη φωτοσύνθεση»: notes to be written, never these words themselves. */
 export function notesRule(text: string): VoiceAction | null {
   if (text.includes(':')) return null;
-  const t = foldGreek(text).replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+  // «Ohm's» is one word, as it is in the words that were said.
+  const t = foldGreek(text).replace(/(?<=\p{L})['’](?=\p{L})/gu, '').replace(/[!;'’«»"]+|[.,](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
   const m = NOTES_ON.exec(t);
   if (!m || t.split(' ').length > 24 || BOOK.test(t) || MORE.test(m[3]) || IT.test(m[3]) || /(?:σελιδα|σελιδεσ|pages?) \d/.test(t)) return null;
   // The topic in the words it was said in: as many words from the end.
@@ -71,13 +73,33 @@ export function notesRule(text: string): VoiceAction | null {
 }
 
 /** «… και πρότεινε κάτι διαδραστικό», "… and bring an experiment for it": the experiment of the unit just named. */
-const AND_LAB = /[\s,]+(?:(?:και|and)\s+)?(?:(?:then|also|μετα|υστερα|επισησ)\s+)?(?:(?:να\s+)?(?:προτεινε|προτεινεισ|βρεσ|βρεισ|φερε|φερεισ|βαλε|βαλεισ|δειξε|δειξεισ|ανοιξε|ανοιξεισ|δωσε)|suggest|recommend|propose|find|bring|show|pull|open|put|give)(?:\s+(?:μασ|μου|τουσ|us|me|them|up|in|out))?\s+(?:κατι (?:διαδραστικο|να πειραξουμε|απο το εργαστηριο)|something (?:interactive|hands.?on|from the lab)|(?:(?:ενα|καποιο|και|το|an?|some|the)\s+)?(?:(?:σχετικο|καλο|καταλληλο|διαδραστικο|αντιστοιχο|interactive|matching|related|good|suitable|fitting)\s+)?(?:πειραμα|προσομοιωση|experiment|simulation))(?:\s+(?:για αυτο|γι αυτο|γι' αυτο|για αυτη|για την ενοτητα|που ταιριαζει|σχετικο|απο το εργαστηριο|for it|for that|for this|with it|to go with it|that fits(?: it)?|that goes with it|from the lab|on it|about it))?[\s.!;?]*$/;
+const AND_LAB = /[\s,]+(?:(?:και|and)\s+)?(?:(?:then|also|μετα|υστερα|επισησ)\s+)?(?:(?:να\s+)?(?:προτεινε|προτεινεισ|βρεσ|βρεισ|φερε|φερεισ|βαλε|βαλεισ|δειξε|δειξεισ|ανοιξε|ανοιξεισ|δωσε)|suggest|recommend|propose|find|bring|show|pull|open|put|give)(?:\s+(?:μασ|μου|τουσ|us|me|them|up|in|out))?\s+(?:κατι (?:διαδραστικο|να πειραξουμε|απο το εργαστηριο)|something (?:interactive|hands.?on|from the lab)|(?:(?:ενα|μια|καποιο|καποια|και|το|την?|an?|some|the)\s+)?(?:(?:σχετικο|καλο|καταλληλο|διαδραστικο|αντιστοιχο|interactive|matching|related|good|suitable|fitting)\s+)?(?:πειραμα(?:τα)?|προσομοιωση|experiments?|simulation))(?:\s+(?:για αυτο|γι αυτο|γι' αυτο|για αυτη|για την ενοτητα|που ταιριαζει|σχετικο|απο το εργαστηριο|for it|for that|for this|with it|to go with it|that fits(?: it)?|that goes with it|from the lab|on it|about it))?[\s.!;?]*$/;
+
+/** «… και ένα πείραμα», «… μαζί με το πείραμα», "… with an experiment": the same, with no verb of its own. */
+const WITH_LAB = /[\s,]+(?:και|and|plus|(?:μαζι )?με|(?:along |together )?with)\s+(?:ενα|μια|καποιο|καποια|το|την?|και το|an?|some|the)\s+(?:(?:σχετικο|αντιστοιχο|διαδραστικο|related|matching|interactive)\s+)?(?:πειραμα|προσομοιωση|experiment|simulation)(?:\s+(?:του|τησ|για αυτο|for it|to go with it|απο το εργαστηριο|from the lab))?[\s.!;?]*$/;
+/** «φέρε πείραμα και σημειώσεις για την ταλάντωση» */
+const LAB_FIRST = /^((?:(?:σε )?παρακαλω |please )?(?:φερε|βαλε|ανοιξε|bring|open|put|show)(?: (?:μασ|μου|us|me))?)\s+(?:ενα |το |an? |the )?(?:πειραμα|experiment|simulation|προσομοιωση)\s+(?:και|and)\s+(?=(?:\S+ )?(?:σημειωσεισ|notes)\s)/;
+const BRINGS = /^((?:(?:σε )?παρακαλω |please |can you |could you |μπορεισ να (?:μασ |μου )?)?)(?:φερε|φερεισ|δειξε|ανοιξε|bring|show|get|pull|open)(?= )/;
+
+/** Notes on a topic and the experiment that shows it. When the laboratory has none for certain, the AI plans both. */
+function notesThenLab(head: string): VoiceAction[] | null {
+  const verb = BRINGS.exec(foldGreek(head));
+  const notes = notesRule(verb ? `${head.slice(0, verb[1].length)}${/[a-z]$/.test(verb[0]) ? 'write' : 'γράψε'}${head.slice(verb[0].length)}` : head);
+  if (!notes?.text) return null;
+  const lab = findLab(notes.text)?.id ?? labsForLesson(findUnit(notes.text).unit?.chapter)[0]?.id;
+  return lab ? [notes, { kind: 'open_lab', lab }] : null;
+}
 
 /** «άνοιξε το κεφάλαιο για … και πρότεινε κάτι διαδραστικό»: the unit first, then an experiment that belongs to it. */
 export function bookThenLab(text: string): VoiceAction[] | null {
-  const at = AND_LAB.exec(foldGreek(text));
-  const book = at && at.index > 0 ? bookRule(text.slice(0, at.index)) : null;
-  return book && book.part !== 'close' ? [book, { kind: 'open_lab', lab: 'for_unit' }] : null;
+  const folded = foldGreek(text);
+  const first = LAB_FIRST.exec(folded);
+  if (first) return notesThenLab(`${text.slice(0, first[1].length)} ${text.slice(first[0].length)}`);
+  const at = AND_LAB.exec(folded) ?? WITH_LAB.exec(folded);
+  const head = at && at.index > 0 ? text.slice(0, at.index) : '';
+  const book = head ? bookRule(head) : null;
+  if (book) return book.part !== 'close' ? [book, { kind: 'open_lab', lab: 'for_unit' }] : null;
+  return head ? notesThenLab(head) : null;
 }
 
 /** Where the settings begin in «το κεκλιμένο επίπεδο με γωνία 30 μοίρες», "… with no friction on the Moon". */
@@ -104,7 +126,8 @@ export function labRequest(text: string): VoiceAction | null {
   const named = /πειραμα|προσομοιωσ|εργαστηρι|\b(?:experiment|simulation|simulator|lab|laboratory)\b/.test(t);
   const verb = /^(?:(?:σε )?παρακαλω |μπορεισ να (?:μασ |μου )?|θελω (?:να (?:μασ |μου )?)?|please |can you |could you )?(?:φερε|φερεισ|τραβα|τραβηξε|ανοιξε|ανοιξεισ|bring|pull|open|load)(?= )/.test(t);
   const shows = verb || /^(?:(?:σε )?παρακαλω |please )?(?:δειξε|βαλε|ξεκινα|show|start|launch|put)(?= )/.test(t);
-  if (!shows || t.split(' ').length > 34) return null;
+  // «φέρε σημειώσεις για … και ένα πείραμα» asks for two things: never only the experiment.
+  if (!shows || NOTES.test(t) || t.split(' ').length > 34) return null;
   const folded = foldGreek(text);
   const at = DETAIL.exec(folded);
   const head = at ? folded.slice(0, at.index) : folded;

@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.6';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.7';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -297,7 +297,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.6';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.7';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

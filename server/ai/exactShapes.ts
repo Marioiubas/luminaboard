@@ -1,4 +1,4 @@
-import { HAS_DIAGONALS, MEASURES, circlesMeet, sanitizeFigure, type FigureKind, type FigureSpec } from '../../shared/diagram/figures';
+import { HAS_DIAGONALS, MEASURES, circlesMeet, lineMeets, sanitizeFigure, type FigureKind, type FigureSpec, type SetPart } from '../../shared/diagram/figures';
 import { clean, leaves } from './exactWords';
 
 /** «Σχεδίασε έναν κύλινδρο με ακτίνα 3 και ύψος 5», «δύο κύκλους που τέμνονται», "a regular hexagon with side 4": read for certain or not at all. */
@@ -36,10 +36,14 @@ const CALLED: Record<FigureKind, string[]> = {
   trapezium: ['(?:τη )?(?:μεγαλη βαση|(?:long(?:er)?|larger?|big) base)', '(?:τη )?(?:μικρη βαση|(?:short(?:er)?|small(?:er)?) base)', SAID.height],
   polygon: ['πλευρεσ|sides', SAID.radius], circles: ['', '', '(?:διακεντρο(?:σ|υ)?|αποσταση(?: (?:των )?κεντρων)?|distance(?: between (?:the )?cent(?:er|re)s)?|δ|d)'],
   sector: [SAID.radius, SAID.angle], chord: [SAID.radius, '(?:μηκοσ )?χορδη(?:σ)?|chord(?: length)?|length|μηκοσ'], inscribed: ['(?:εγγεγραμμενη )?γωνια|(?:inscribed )?angle'], parallels: [SAID.angle],
+  lines: [SAID.angle], strip: ['(?:την? |η )?(?:αποσταση|distance|δ|d)(?: (?:μεταξυ τουσ|between them))?'], angle: [SAID.angle],
+  'line-circle': [SAID.radius, '(?:την? |η )?(?:αποσταση|distance|δ|d)(?: (?:απο το κεντρο|from the cent(?:er|re)))?'], tangents: [SAID.radius, '(?:την? |η )?(?:αποσταση|distance|ορ|op)(?: (?:απο το κεντρο|from the cent(?:er|re)))?'],
+  thales: ['αβ|ab', 'βγ|bc', 'δε|de'], similar: ['α|a', 'β|b', 'γ|c', '(?:τον? |ο )?(?:λογο(?:σ)?(?: ομοιοτητασ?)?|ratio|scale factor|λ|k)'],
+  sets: ['p ?[αa]|(?:πιθανοτητα |probability )(?:του |of )?[αa]', 'p ?[βb]|(?:πιθανοτητα |probability )(?:του |of )?[βb]', 'p ?(?:α τομη β|a and b|[αa] ?∩ ?[βb])|(?:τησ |την? |the )?(?:τομη(?:σ)?|intersection)'],
 };
 const MANY: Partial<Record<FigureKind, { called: string; n: number }>> = {
   box: { called: 'διαστασεισ|πλευρεσ|ακμεσ|dimensions|sides|edges', n: 3 }, rectangle: { called: 'διαστασεισ|πλευρεσ|dimensions|sides', n: 2 }, parallelogram: { called: 'πλευρεσ|sides', n: 2 },
-  trapezium: { called: 'βασεισ|bases', n: 2 }, circles: { called: 'ακτινεσ|radii|radiuses', n: 2 },
+  trapezium: { called: 'βασεισ|bases', n: 2 }, circles: { called: 'ακτινεσ|radii|radiuses', n: 2 }, similar: { called: 'πλευρεσ|sides', n: 3 },
 };
 const AND = '(?: ?(?:και|επι|and|by|x|×|χ|επι)? ?)';
 const DIAGONALS = '(?:τισ |the |its )?(?:διαγωνι(?:ουσ|οι|εσ|ο|οσ|ων)|diagonals?)(?: του| τουσ)?';
@@ -47,7 +51,7 @@ const DIAGONALS = '(?:τισ |the |its )?(?:διαγωνι(?:ουσ|οι|εσ|ο
 const EXTRA = w('στερεο|solid|γεωμετρικο|γεωμετρια|3d|τρισδιαστατ(?:ο|οσ|η)|με|στο χωρο|κανονικ(?:ο|ου)|regular|μετρα|μετρησεισ|figure|shape');
 
 /** The measures named in the words, taken out of them; null for one that no figure like this could have. */
-function measured(kind: FigureKind, said: string): { spec: FigureSpec; rest: string; any: boolean; given: Array<'a' | 'b' | 'c' | 'angle' | 'n'> } | null {
+function measured(kind: FigureKind, said: string): { spec: FigureSpec; rest: string; any: boolean; given: Array<'a' | 'b' | 'c' | 'angle' | 'n' | 'k'> } | null {
   let t = said, any = false;
   const keys = MEASURES[kind].of.map((m) => m.key), o: Record<string, unknown> = { kind };
   const take = (source: string) => { const m = w(source).exec(t); if (m) t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`; return m; };
@@ -112,13 +116,90 @@ const PARALLEL = '(?:(?:δυο|2|two) )?(?:παραλληλ(?:εσ|ουσ|οι|�
 const CROSSED = '(?:που )?(?:(?:τισ |the )?(?:τεμνονται|τεμνει|κοβονται|τεμνομενεσ|cut|crossed|intersected)(?: (?:απο|by))?(?: (?:μια|a|an))? ?(?:τριτη|αλλη|πλαγια|third|another)?(?: ευθεια| line)?)|(?:μια |a )?(?:τεμνουσα|transversal|secant)|by a transversal';
 const EIGHT = '(?:τισ |the )?(?:(?:οκτω|οχτω|8|eight) )?(?:γωνιεσ|angles)(?: (?:που )?(?:σχηματιζονται|σχηματιζουν|τουσ|τησ))?|εντοσ εναλλαξ|εντοσ (?:και )?επι τα αυτα|εντοσ εκτοσ επι τα αυτα|alternate|corresponding|interior';
 
+const LINES = '(?:(?:δυο|2|two) )?(?:ευθειεσ|ευθειων|lines)';
+const UPRIGHT = 'καθετεσ|καθετων|perpendicular(?: to each other)?|(?:που (?:ειναι )?)?καθετεσ μεταξυ τουσ';
+const CROSSING = '(?:που |that )?(?:τεμνομενεσ|τεμνομενων|τεμνονται|intersect(?:ing)?|cross(?:ing)?|meet)(?: (?:καθετα|at a point|σε ενα σημειο|each other))?';
+const OPPOSITE = '(?:τισ |the )?(?:κατακορυφην(?: γωνι(?:εσ|ων))?|(?:vertically )?opposite angles|vertical angles)';
+/** Two lines that cross, are perpendicular or parallel; the bisector of an angle. */
+function linesFrom(t: string): FigureSpec | null {
+  const opposite = has(t, OPPOSITE), upright = has(t, UPRIGHT) || has(t, 'τεμνονται καθετα');
+  if (opposite || (has(t, LINES) && (upright || has(t, CROSSING)) && !has(t, 'παραλληλ[εο][σιυ]+|παραλληλων|parallel|κυκλ[ο-ω]+|circles?'))) {
+    const m = measured('lines', t.replace(w(OPPOSITE), ' ').replace(w(CROSSING), ' ').replace(w(UPRIGHT), ' ').replace(w(LINES), ' '));
+    return m && !(upright && m.any) && !leaves(m.rest, EXTRA, w('μεταξυ|τουσ|other|each')).length ? { ...m.spec, ...(upright ? { angle: 90 } : {}) } : null;
+  }
+  if (has(t, PARALLEL)) {
+    const m = measured('strip', t.replace(w(PARALLEL), ' '));
+    return m && !leaves(m.rest, EXTRA, w('μεταξυ|τουσ')).length ? m.spec : null;
+  }
+  const bisector = '(?:την? |η |the |its |a )?(?:διχοτομοσ?|διχοτομου|(?:angle )?bisector)(?: τησ)?';
+  if (has(t, bisector) && has(t, 'γωνιασ?|angle') && !has(t, 'τριγων(?:ο|ου)|triangle')) {
+    const m = measured('angle', t.replace(w(bisector), ' '));
+    return m && !leaves(m.rest, EXTRA, w('(?:μιασ |τησ |an |the )?(?:γωνι(?:α|ασ)|angle)|οξειασ?')).length ? m.spec : null;
+  }
+  return null;
+}
+
+const TOUCHES = '(?:που |that |which |is )*(?:εφαπτεται|εφαπτομενη(?:σ)?(?: ευθεια)?|ακουμπα(?:ει)?|touch(?:es|ing)?|tangent(?: line)?)';
+const CUTS = '(?:που |that |which )*(?:τεμνει|τεμνουσα|κοβει|cuts?|cutting|intersects?|crosses|secant(?: line)?)(?: (?:σε 2 σημεια|σε δυο σημεια|(?:at|in) (?:2|two) points))?';
+const MISSES = '(?:που |that |which )*(?:δεν (?:τεμνει|εχει κοινα σημεια|ακουμπα(?:ει)?)|(?:does not|doesn t) (?:meet|cut|touch|intersect)|εξω απο|outside)';
+const TWO_TANGENTS = '(?:τα |the )?(?:(?:δυο|2|two) )?(?:εφαπτομενα τμηματα|εφαπτομενεσ|tangent segments|tangents|tangent lines)';
+const ONE_CIRCLE = '(?:εναν? |τον |του |στον |a |the |to )*(?:κυκλ(?:οσ?|ου)|circle)';
+/** A line and a circle, and the tangents from a point. */
+function tangentFrom(t: string): FigureSpec | null {
+  if (!has(t, ONE_CIRCLE)) return null;
+  if (has(t, TWO_TANGENTS)) {
+    const m = measured('tangents', t.replace(w(TWO_TANGENTS), ' ').replace(w('(?:απο |from )?(?:ενα |το |an? |the )?(?:εξωτερικο |external |outside |same |ιδιο )?(?:σημειο|point)(?: (?:εκτοσ|εξω απο|outside)(?: (?:αυτου|it))?)?'), ' ').replace(w(ONE_CIRCLE), ' '));
+    // From inside the circle there is none.
+    return m && !(m.given.includes('b') && m.given.includes('a') && Number(new RegExp(`(?:αποσταση|distance)[^\\d]*(\\d+(?:\\.\\d+)?)`).exec(t)?.[1] ?? Infinity) <= m.spec.a!) && !leaves(m.rest, EXTRA).length ? m.spec : null;
+  }
+  const line = '(?:μια |την? |η |a |the )?(?:ευθεια|line)', meet = has(t, MISSES) ? 'apart' : has(t, TOUCHES) ? 'touch' : has(t, CUTS) ? 'cut' : null;
+  if (!meet && !has(t, line)) return null;
+  const m = measured('line-circle', t.replace(w(MISSES), ' ').replace(w(TOUCHES), ' ').replace(w(CUTS), ' ').replace(w(line), ' ').replace(w(ONE_CIRCLE), ' '));
+  if (!m || (!meet && !m.given.includes('b')) || leaves(m.rest, EXTRA, w('(?:σε |στο |at )?(?:ενα |a |one )?(?:σημειο|point)(?: (?:του|τησ|of it))?|(?:την? |η |the )?ακτινα|radius|its|στο σημειο επαφησ')).length) return null;
+  const s = { ...m.spec };
+  if (meet && !m.given.includes('b')) s.b = meet === 'touch' ? s.a! : meet === 'cut' ? s.a! * 0.6 : s.a! * 1.4;
+  return !meet || lineMeets(s) === meet ? s : null;
+}
+
+const PARTS: Array<[SetPart, string]> = [
+  ['neither', '(?:το )?(?:συμπληρωμα|complement) (?:τησ ενωσησ|of (?:the |their )?union)|(?:σε |in )?(?:κανενα απο τα (?:δυο|2)|neither(?: of (?:the )?(?:two|2))?)|(?:ουτε (?:στο )?[αa] ουτε (?:στο )?[βb]|neither a nor b)'],
+  ['one', '(?:τη |την |η |the )?(?:συμμετρικη διαφορα|symmetric difference)|(?:μονο (?:στο |το )?ενα(?: απο τα (?:δυο|2))?|exactly one(?: of (?:the )?(?:two|2))?)'],
+  ['union', '(?:την |τη |η |the |their )?(?:ενωση|ενωσησ|union)'], ['both', '(?:την |τη |η |τησ |the |their )?(?:τομη(?:σ)?|intersection)'],
+  ['second', '(?:τη |την |η |the )?(?:διαφορα|difference)? ?(?:[βb] ?(?:-|−|μειον|πλην|minus) ?[αa])'], ['first', '(?:τη |την |η |the |their )?(?:(?:διαφορα|difference)(?: [αa] ?(?:-|−|μειον|πλην|minus) ?[βb])?|[αa] ?(?:-|−|μειον|πλην|minus) ?[βb])'],
+  ['not', '(?:το |the )?(?:συμπληρωμα|complement)(?: (?:του|of) [αa])?|(?:το )?(?:συμπληρωματικο|αντιθετο)(?: ενδεχομενο)?(?: (?:του|of) [αa])?'],
+];
+const TWO_SETS = '(?:(?:δυο|2|two|των|τα|of|the) )*(?:συνολ(?:α|ων|ου|ο)|ενδεχομεν(?:α|ων|ου)|sets?|events?)', VENN = '(?:ενα |a |το |του )?(?:διαγραμμα(?:τοσ)? (?:του )?(?:venn|βεν|βενν)|venn(?: diagram)?|βεν)', LETTERS = '(?:το |του |στο |των )?[αa] (?:και|με|and|with)(?: (?:το|του))? [βb]|[αa](?: ?[,∪∩]| ενωση| τομη| union| intersection)? ?[βb]|[αa] ?(?:-|−|μειον|πλην|minus) ?[βb]|[βb] ?(?:-|−|μειον|πλην|minus) ?[αa]';
+const LAW = '(?:τον |ο |the )?(?:προσθετικ(?:οσ?|ου) νομοσ?|addition (?:law|rule)|νομο τησ προσθεσησ)(?: (?:των |of )?(?:πιθανοτητων|probabilit(?:y|ies)))?';
+function setsFrom(t: string): FigureSpec | null {
+  if (has(t, LAW)) return leaves(t.replace(w(LAW), ' '), EXTRA, w(TWO_SETS), w(VENN)).length ? null : sanitizeFigure({ kind: 'sets', part: 'union', a: 0.5, b: 0.4, c: 0.2 });
+  const venn = has(t, VENN);
+  if (!venn && !has(t, `${TWO_SETS}|${LETTERS}`) && !has(t, '(?:συμπληρωμα|complement) (?:του|of) [αa]')) return null;
+  // «Η τομή δύο συνόλων» has no number: a probability is said as one, or is less than 1.
+  const m = /πιθανοτ|probab|0\.\d|(?<!\p{L})p ?[αaβb](?!\p{L})/u.test(t) ? measured('sets', t) : { rest: t, any: false, given: [], spec: { type: 'figure', kind: 'sets' } as FigureSpec };
+  // Three sets, or what is in them, is the AI's.
+  if (!m || has(t, 'τρια|(?<!\\.)3|three')) return null;
+  const rest = m.any ? m.rest : t, found = PARTS.find(([, source]) => has(rest, source));
+  if (!found && !venn && !m.any) return null;
+  if (leaves((found ? rest.replace(w(found[1]), ' ') : rest).replace(w(VENN), ' ').replace(w(LETTERS), ' ').replace(w(TWO_SETS), ' '), EXTRA, w('[αaβb]|πιθανοτητ(?:α|εσ|ων)|probabilit(?:y|ies)|κενο|empty|blank')).length) return null;
+  return sanitizeFigure({ kind: 'sets', ...(found ? { part: found[0] } : {}), ...(m.any ? Object.fromEntries(m.given.map((k) => [k, m.spec[k]])) : {}) });
+}
+
+const THALES = '(?:το |the )?(?:θεωρημα (?:του )?θαλη|thales(?: theorem| s theorem)?|(?:theorem of|intercept) (?:thales|theorem))', SIMILAR = '(?:(?:δυο|2|two) )?(?:ομοια τριγωνα|ομοιων τριγωνων|similar triangles|τριγωνα ομοια|(?:την )?ομοιοτητα (?:δυο |2 )?τριγωνων)';
+
 export function figureFrom(t: string): FigureSpec | null {
+  for (const [kind, source] of [['thales', THALES], ['similar', SIMILAR]] as const) {
+    if (!has(t, source)) continue;
+    const m = measured(kind, t.replace(w(source), ' '));
+    return m && !leaves(m.rest, EXTRA).length ? m.spec : null;
+  }
   const circles = circlesFrom(t);
   if (circles) return circles;
   if (has(t, PARALLEL) && has(t, CROSSED)) {
     const m = measured('parallels', t.replace(w(PARALLEL), ' ').replace(w(CROSSED), ' '));
     return m && !leaves(m.rest, EXTRA, w(EIGHT), w('μεταξυ|τουσ')).length ? m.spec : null;
   }
+  const lines = linesFrom(t) ?? tangentFrom(t) ?? setsFrom(t);
+  if (lines) return lines;
   if (has(t, 'εγγεγραμμενη(?:σ)?|inscribed angle') && has(t, 'γωνιασ?|angle') && !has(t, 'τριγων(?:ο|ου)|triangle')) {
     const m = measured('inscribed', t);
     return m && !leaves(m.rest, EXTRA, w('εγγεγραμμενη(?:σ)?|inscribed|(?:την? |η )?(?:αντιστοιχη )?επικεντρη(?:σ)?|central|corresponding|γωνι(?:α|ασ|εσ)|angles?|κυκλ(?:ο|ου)|circle')).length ? m.spec : null;
@@ -157,6 +238,15 @@ export function changedFigure(previous: FigureSpec, said: string): FigureSpec | 
   let t = clean(said);
   const s: FigureSpec = { ...previous };
   if (previous.kind === 'circles') { const meet = MEET.find(([, source]) => has(t, source)); if (meet) { t = t.replace(w(meet[1]), ' '); if (s.a === s.b && ['same', 'inside', 'touch-in'].includes(meet[0])) s.b = s.a! / 2; s.c = apart(meet[0], s.a!, s.b!); } }
+  if (previous.kind === 'line-circle') {
+    const meet = has(t, MISSES) ? 'apart' : has(t, `${TOUCHES}|εφαπτομενη`) ? 'touch' : has(t, CUTS) ? 'cut' : null;
+    if (meet) { s.b = meet === 'touch' ? s.a! : meet === 'cut' ? s.a! * 0.6 : s.a! * 1.4; t = t.replace(w(MISSES), ' ').replace(w(TOUCHES), ' ').replace(w(CUTS), ' ').replace(w('(?:την? |η |the )?(?:ευθεια|line)|(?:τον |the )?(?:κυκλο|circle)|να'), ' '); }
+  }
+  if (previous.kind === 'lines' && has(t, UPRIGHT)) { s.angle = 90; t = t.replace(w(UPRIGHT), ' ').replace(w(`(?:τισ |the )?${LINES}`), ' '); }
+  if (previous.kind === 'sets') {
+    const part = PARTS.find(([, source]) => has(t, source));
+    if (part && !/\d/.test(t)) { s.part = part[0]; t = t.replace(w(part[1]), ' ').replace(w(LETTERS), ' ').replace(w(TWO_SETS), ' ').replace(w('(?:του |of )?[αaβb]|τουσ|their'), ' '); }
+  }
   if (HAS_DIAGONALS.has(previous.kind) && has(t, DIAGONALS)) {
     if (has(t, 'χωρισ|βγαλε|σβησε|κρυψε|without|hide|remove')) { delete s.diagonals; t = t.replace(w('χωρισ|βγαλε|σβησε|κρυψε|without|hide|remove'), ' '); } else s.diagonals = true;
     t = t.replace(w(DIAGONALS), ' ');

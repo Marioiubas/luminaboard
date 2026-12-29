@@ -37,6 +37,9 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Solids: cylinder, cone, sphere, cube, box, square pyramid, with areas and volume | «κύλινδρο με ακτίνα 3 και ύψος 5», «κώνο με ακτίνα 3 και γενέτειρα 5» | `a`, `b`, `c` (radius, height, edges) |
 | Quadrilaterals with height, area and, when asked, diagonals; regular polygon in its circle | «παραλληλόγραμμο με τις διαγωνίους του», «κανονικό εξάγωνο» | `a`, `b`, `c`, `angle`; `n`, `a` |
 | Two circles in every position; chord, sector, inscribed angle; parallel lines and a transversal | «δύο κύκλους που τέμνονται», «εγγεγραμμένη γωνία 35 μοιρών» | `a`, `b`, `c`; `angle` |
+| Two lines that cross or are perpendicular, two parallel lines, the bisector of an angle | «δύο κάθετες ευθείες», «τη διχοτόμο μιας γωνίας» | `angle`; `a` |
+| Line and circle in every position; the tangents from a point; Thales; similar triangles | «ευθεία που εφάπτεται σε κύκλο», «όμοια τρίγωνα με λόγο 2» | `a`, `b`, `c`; `k` |
+| Two sets with a part coloured, or with their probabilities | «την ένωση δύο συνόλων», «τον προσθετικό νόμο των πιθανοτήτων» | none; `a`, `b`, `c` |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
 επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to

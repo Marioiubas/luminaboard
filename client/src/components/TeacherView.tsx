@@ -66,9 +66,9 @@ import { lessonSpeech, overheardCandidate, yesOrNo } from '@shared/addressee';
 import { answersChoice } from '@shared/books/words';
 import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
-import { applyPlot } from '@shared/diagram/plot';
+import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -677,6 +677,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** What Lumina last wrote to a named part of a slide, so the next line for it goes underneath. */
   const wroteAtRef = useRef<{ pageId: string; position: string; ids: Set<string> } | null>(null);
   /** The steps of the command being carried out. */
+  /** The lines written at the side of a drawing for the last command, so that the next one goes under them. */
+  const besideRef = useRef<{ pageId: string; heard: string; ids: Set<string> } | null>(null);
   const planStepsRef = useRef<VoiceCommandResult['action'][]>([]);
   /** Items just sent, so that two things made at once do not get the same place. */
   const justAddedRef = useRef<Array<{ at: number; pageId: string; el: BoardElement }>>([]);
@@ -2554,6 +2556,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const placeAt = (w: number, h: number) =>
       findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
+    let besideNext = false;
     const lineAt = (w: number, h: number, only?: 'under' | 'beside') => {
       const over = overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
       const under = over && underSpot(onSlide(), over, w, h);
@@ -2561,6 +2564,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const beside = over && only !== 'under' && besideSpot(onSlide(), over, w, h);
       if (beside) return beside;
       if (over && only) return null;
+      // Lines that go with a drawing stand at its side, one under the other: said so, or drawn and written in one breath.
+      const steps = planStepsRef.current, writes = steps.filter((s) => s.kind === 'write_formula' || s.kind === 'write_on_board').length;
+      const saidBeside = asksBeside(result.heard || '');
+      if (!over && (saidBeside || (!a.position && writes > 1 && steps.some((s) => s.kind === 'draw_diagram' || s.kind === 'plot' || s.kind === 'visualise')))) {
+        const first = besideRef.current, there = first?.pageId === here && first.heard === (result.heard || '') && onSlide().some((el) => first.ids.has(el.id));
+        const at = there ? nextLineSpot(onSlide(), w, h, (el) => first.ids.has(el.id)) : columnBeside(onSlide(), w, h);
+        if (at) { besideNext = true; return at; }
+      }
       if (!a.position) return nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
       // Said for the same part of the slide: under what was written there, in line with it.
       const there = wroteAtRef.current;
@@ -2569,6 +2580,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h), true)) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h), true);
     };
     const wroteAt = (elementId: string, fits: boolean) => {
+      if (besideNext) {
+        const same = besideRef.current?.pageId === here && besideRef.current.heard === (result.heard || '') ? besideRef.current.ids : [];
+        besideRef.current = { pageId: here, heard: result.heard || '', ids: new Set([...same, elementId]) };
+      }
       const same = wroteAtRef.current?.pageId === here && wroteAtRef.current.position === a.position ? wroteAtRef.current.ids : [];
       wroteAtRef.current = a.position && fits ? { pageId: here, position: a.position, ids: new Set([...same, elementId]) } : null;
     };
@@ -2886,7 +2901,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const why = plotted.trouble.map((x) => `${richTextToUnicode(x.what)}: ${t(x.why)}`).join(' ');
         const changed = JSON.stringify(plotted.spec) !== JSON.stringify(target?.spec ?? null);
         if (asked && plotted.trouble.length && !plotted.added.length && !plotted.removed) return info(t('I could not plot that'), why);
-        const names = plotted.added.map((x) => richTextToUnicode(x)).join(', ');
+        // «x^2-5x+6» as the class writes it: x²-5x+6.
+        const written = (x: string) => richTextToUnicode(/\^/.test(x) && !/[$\\]/.test(x) ? `$${tex(x)}$` : x);
+        const names = plotted.added.map(written).join(', ');
         const title = names ? (target ? t('On the graph: {what}', { what: names }) : t('Plotted {what}', { what: names })) : plotted.removed ? t('Took it off the graph') : asked ? t('Changed the graph') : t('Drew the axes');
         if (target && asked) {
           if (!changed) return done(t('It is already on the graph'), undefined, why || undefined, target.id);
@@ -2899,7 +2916,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (sketchOpen && sketchPanelRef.current?.insertDiagram(layout)) {
           return done(t('Drew it in the sketch: {name}', { name: names || t('Drawing') }), undefined, why || t('Press Ctrl+Z in the sketch to remove it.'));
         }
-        const { element, undo, fits } = putDrawing(plotted.spec, layout, a.functions?.join(', '));
+        const { element, undo, fits } = putDrawing(plotted.spec, layout, a.functions?.map(written).join(', '));
         return done(title, undo, [why, fits ? '' : ON_NEW].filter(Boolean).join(' ') || undefined, element.id);
       }
       case 'write_notes': {

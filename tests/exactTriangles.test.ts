@@ -167,3 +167,10 @@ test('sliders: each has a range that keeps the drawing possible, and a name to s
 test('a message names a formula the way it is written', () => {
   assert.equal(richTextToUnicode('Atwood: $m_1 > m_2$'), 'Atwood: m₁ > m₂');
 });
+
+test('the height to the hypotenuse, in the words teachers use', () => {
+  for (const said of ['σχεδίασε ορθογώνιο τρίγωνο με το ύψος του προς την υποτείνουσα', 'σχεδίασε ορθογώνιο τρίγωνο ΑΒΓ με ορθή γωνία στο Α και ύψος ΑΔ', 'draw a right triangle with the altitude to the hypotenuse', 'draw a right triangle ABC with the right angle at A and altitude AD to the hypotenuse', 'draw a right-angled triangle with height drawn from the right angle to the hypotenuse'])
+    assert.deepEqual(asksExactDrawing(said), { type: 'triangle', a: 5, b: 4, c: 3, show: ['altitude'] }, said);
+  // Other letters than the drawing's own would not match its labels.
+  for (const said of ['draw a right triangle with legs a and b, hypotenuse c and the height h', 'draw a right triangle with the right angle at C and its height']) assert.equal(asksExactDrawing(said), null, said);
+});

@@ -221,5 +221,16 @@ run(async () => {
   await box.getByRole('button', { name: 'Ενημέρωση' }).click();
   check(await until(async () => { const e = await items(); return e.length === 1 && e[0].id === chart.id && /50/.test(cells(e[0])); }), 'and is updated in place');
   await shot('7-by-hand');
+  // ---- formulas asked for beside a drawing: a column at its side
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  const both = 'σχεδίασε την ομαλή κυκλική κίνηση και γράψε δίπλα τους τύπους';
+  await ask(both, 'draw_diagram', { text: 'ομαλή κυκλική κίνηση' });
+  await ask(both, 'write_formula', { latex: 'v = \\frac{2\\pi r}{T}', label: 'Ταχύτητα' });
+  await ask(both, 'write_formula', { latex: 'a = \\frac{v^2}{r}', label: 'Κεντρομόλος επιτάχυνση' });
+  els = await items();
+  const drawn = els.find((e) => e.kind === 'diagram'), [one, two] = els.filter((e) => e.kind === 'math');
+  await shot('8-formulas-beside');
+  check(drawn && one && two && one.x >= drawn.x + drawn.width && one.y >= drawn.y - 20 && one.y < drawn.y + drawn.height, `the formula stands beside the drawing (${JSON.stringify([drawn && [drawn.x, drawn.y, drawn.width, drawn.height], one && [one.x, one.y]])})`);
+  check(two && Math.abs(two.x - one.x) < 2 && two.y > one.y, `and the next one under it (${JSON.stringify(two && [two.x, two.y])})`);
   check(errors.length === 0, `no page errors ${errors.join(' | ')}`);
 });

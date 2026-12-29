@@ -5668,4 +5668,8 @@ export const el: Record<string, string> = {
   'Also a cone, sphere, cube, box or pyramid, with areas, volume and sliders. Then “double the radius”': 'Και κώνο, σφαίρα, κύβο, παραλληλεπίπεδο ή πυραμίδα, με εμβαδά, όγκο και ρυθμιστές. Μετά «διπλασίασε την ακτίνα»',
   'Lumina, draw two intersecting circles': 'Λούμινα, σχεδίασε δύο κύκλους που τέμνονται',
   'Also a parallelogram with its diagonals, a regular hexagon, an inscribed angle, parallel lines with a transversal': 'Και παραλληλόγραμμο με τις διαγωνίους του, κανονικό εξάγωνο, εγγεγραμμένη γωνία, παράλληλες ευθείες με τέμνουσα',
+  "Lumina, draw the tangents from a point to a circle": "Λούμινα, σχεδίασε τα εφαπτόμενα τμήματα από σημείο σε κύκλο",
+  "Also perpendicular lines, the bisector of an angle, the theorem of Thales, similar triangles with ratio 2": "Επίσης κάθετες ευθείες, τη διχοτόμο μιας γωνίας, το θεώρημα του Θαλή, όμοια τρίγωνα με λόγο 2",
+  "Lumina, show the union of two sets": "Λούμινα, δείξε την ένωση δύο συνόλων",
+  "Then “show the intersection”, “show the complement of A”. Also “the addition law of probability”, with sliders": "Μετά «δείξε την τομή», «δείξε το συμπλήρωμα του Α». Επίσης «δείξε τον προσθετικό νόμο των πιθανοτήτων», με ρυθμιστές",
 };

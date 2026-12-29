@@ -418,7 +418,9 @@ function layoutGraph(spec: GraphSpec): DiagramPrim[] {
     places.forEach((place, n) => {
       const b = primBounds(place);
       let cost = Math.min(n * 0.02, 2);
-      for (const w of words) if (overlap(b, w)) cost += 80;
+      // A name pressed against the numbers of an axis reads as one of them.
+      const wide = { x1: b.x1 - 7, x2: b.x2 + 7, y1: b.y1 + 3, y2: b.y2 - 3 };
+      for (const w of words) cost += overlap(b, w) ? 80 : overlap(wide, w) ? 12 : 0;
       for (const [x, y, weight] of marks) if (x > b.x1 - 1 && x < b.x2 + 1 && y > b.y1 + 2 && y < b.y2 - 2) cost += weight;
       if (b.y1 < T - 34 || b.y2 > T + H + 40 || b.x1 < 0) cost += 60;
       if (cost < least) [least, best] = [cost, place];

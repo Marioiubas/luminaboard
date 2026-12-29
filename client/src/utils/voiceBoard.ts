@@ -76,6 +76,23 @@ export function besideSpot(elements: BoardElement[], over: BoardElement, w: numb
   return at && at.x >= b.x + b.w && at.x < x + 60 && at.y >= b.y && at.y + h <= b.y + b.h ? at : null;
 }
 
+/** «Γράψε δίπλα τους τύπους», "write the formula next to it". */
+export const asksBeside = (heard: string): boolean =>
+  /(?<!\p{L})(?:διπλα|στο πλαι)(?!\p{L})|\b(?:beside|next to|alongside)\b/u.test(heard.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
+
+/** The first of the lines that go with a drawing: at its side, level with its top, the others under it. Null: no drawing, or no room there. */
+export function columnBeside(elements: BoardElement[], w: number, h: number): Point | null {
+  const drawing = elements.filter((el) => el.kind === 'diagram' || el.kind === 'image').pop();
+  if (!drawing) return null;
+  const b = getElementBounds(drawing), y = Math.max(40, b.y);
+  for (const x of [b.x + b.w + 40, b.x - 40 - w]) {
+    if (x < 24 || x + w > BOARD_WIDTH - 24) continue;
+    const at = findOpenSpot(elements, w, h, { x, y }, true);
+    if (at && Math.abs(at.x - x) < 80 && at.y >= y - 1 && at.y < b.y + b.h) return at;
+  }
+  return null;
+}
+
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
   for (const word of text.trim().split(/\s+/)) {

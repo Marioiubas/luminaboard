@@ -1,6 +1,7 @@
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { isTask } from '../../shared/math/ask';
 import { readable } from '../../shared/math/study';
+import { latexToUnicode } from '../../shared/latexUnicode';
 import { compileExpression } from '../../shared/diagram/expr';
 import { plainToLatex, toGreekNotation } from '../../shared/mathText';
 import { pointDecimals } from '../../shared/latexUnicode';
@@ -106,7 +107,7 @@ export function makeTable(step: VoiceAction, room?: RoomState): VoiceAction {
     kind: 'write_formula',
     text: expr,
     latex,
-    label: `${el ? 'Πίνακας τιμών' : 'Table of values'}: f(x) = ${shown}`,
+    label: `${el ? 'Πίνακας τιμών' : 'Table of values'}: f(x) = ${latexToUnicode(shown)}`,
     color: step.color,
     position: step.position,
   };

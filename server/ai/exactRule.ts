@@ -48,6 +48,7 @@ const UNIT = '(?: (?:μοναδεσ|μοναδων|μοναδα|τετραγων
 const SHAPES: Array<[RegExp, (n: number) => VoiceAction | null]> = [
   [new RegExp(`^(?:εναν? |a )?(?:κυκλοσ?|circle) (?:με |of |with )?(?:a )?(?:ακτινα|ακτινασ|radius)(?: ισο?ν?| ιση με| of| =)? ?${N}${UNIT}$`), (n) => (n >= 0.5 && n <= 10 ? { kind: 'instrument', tool: 'compass', units: n, draw: true } : null)],
   [new RegExp(`^(?:μια |an? )?(?:γωνια|angle) (?:με |of |with )?${N} (?:μοιρεσ|μοιρων|degrees)$`), (n) => (n > 0 && n <= 180 ? { kind: 'instrument', tool: 'protractor', degrees: n, draw: true } : null)],
+  [new RegExp(`^(?:μια |an? )?${N}[ -](?:degrees?|μοιρων) (?:angle|γωνια)$`), (n) => (n > 0 && n <= 180 ? { kind: 'instrument', tool: 'protractor', degrees: n, draw: true } : null)],
   [new RegExp(`^(?:μια |ενα |a )?(?:(?:ευθυγραμμο )?τμημα|γραμμη|(?:line )?segment|line) (?:με |of |with )?(?:a )?(?:μηκοσ|μηκουσ|length)(?: of)? ${N}${UNIT}$`), (n) => (n >= 0.5 && n <= 36 ? { kind: 'instrument', tool: 'ruler', units: n, draw: true } : null)],
 ];
 
