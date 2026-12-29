@@ -232,7 +232,8 @@ function angles(h: Heard, asked: boolean): VoiceAction | null {
   if (![0, 30, 45, 60, 90].includes(base)) return null;
   const minus = f === 'sin' ? at > 180 : f === 'cos' ? at > 90 && at < 270 : (at > 90 && at < 180) || at > 270;
   const angle = (d: number) => (rad ? piOf(d) : `${d}^\\circ`), left = `${name(f, h.el)} ${deg < 0 ? `(${angle(deg)})` : angle(deg)}`, v = VALUES[f][base];
-  if (v === undefined) return h.write ? give(h, `${left}\\ \\text{${h.el ? 'δεν ορίζεται' : 'is not defined'}}`) : { kind: 'answer', reply: f === 'tan' ? (h.el ? 'Η εφαπτομένη δεν ορίζεται σε αυτή τη γωνία.' : 'The tangent is not defined at this angle.') : h.el ? 'Η συνεφαπτομένη δεν ορίζεται σε αυτή τη γωνία.' : 'The cotangent is not defined at this angle.' };
+  const { el } = h;
+  if (v === undefined) return h.write ? give(h, `${left}\\ \\text{${h.el ? 'δεν ορίζεται' : 'is not defined'}}`) : { kind: 'answer', reply: f === 'tan' ? (el ? 'Η εφαπτομένη δεν ορίζεται σε αυτή τη γωνία.' : 'The tangent is not defined at this angle.') : el ? 'Η συνεφαπτομένη δεν ορίζεται σε αυτή τη γωνία.' : 'The cotangent is not defined at this angle.' };
   const sign = minus && v !== '0' ? '-' : '', by = deg === base || base === 0 || base === 90 ? '' : ` = ${sign}${name(f, h.el)} ${angle(base)}`;
   return give(h, `${left}${by} = ${sign}${v}`);
 }
