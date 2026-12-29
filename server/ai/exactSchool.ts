@@ -167,6 +167,26 @@ const FIRST = new RegExp(`^${DO}(?:τα |τουσ |τισ |the )?(?:πρωτ(?:�
 const FIBONACCI = new RegExp(`^${DO}(?:την |τη |the )?(?:ακολουθια (?:του )?(?:fibonacci|φιμπονατσι)|fibonacci (?:sequence|numbers))$`);
 const TERMS = /^(?:ορουσ|terms)(?: (?:τησ ακολουθιασ|of the sequence|τησ|of))? (?:με (?:γενικο )?(?:τυπο|ορο) |with (?:general )?term )?(?:(?:α|a|u)_?(?:ν|n)? ?(?:=|ισον|ισο με) ?)?(.+)$/;
 const PROGRESSION = new RegExp(`^${DO}(?:την |τη |μια |an? |the )?(?:(αριθμητικη|arithmetic)|(?:γεωμετρικη|geometric)) (?:προοδο|ακολουθια|progression|sequence|series) (?:με|with) (?:πρωτο ορο|first term)(?: ισο με| ισον| το)? (-?\\d+) (?:και|and)?(?: με| with)? ?(?:(διαφορα|(?:common )?difference)|(?:λογο|(?:common )?ratio))(?: ισο με| ισον| το| of)? (-?\\d+)$`);
+const PAIRS = (s: string, row: number) => [...s].reduce<string[][]>((rows, c, i) => { if (i % row) rows[rows.length - 1].push(c); else rows.push([c]); return rows; }, []).map((r) => r.map((c) => `${c} ${c === 'Σ' ? 'σ/ς' : c.toLowerCase()}`).join(' · ')).join('\n');
+const LISTS: Array<[RegExp, (el: boolean) => string]> = [
+  [/^(?:το )?(?:ελληνικο )?αλφαβητο$|^(?:τα )?γραμματα του (?:ελληνικου )?αλφαβητου$|^(?:the )?greek alphabet$/, () => PAIRS('ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ', 6)],
+  [/^(?:το )?(?:αγγλικο|λατινικο) αλφαβητο$|^(?:the )?(?:english |latin )?alphabet$|^(?:the )?letters of the (?:english )?alphabet$/, () => PAIRS('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 7)],
+  [/^(?:τισ )?(?:μερεσ|ημερεσ) τησ (?:ε)?βδομαδασ$|^(?:the )?days of the week$/, (el) => (el ? 'Δευτέρα, Τρίτη, Τετάρτη, Πέμπτη, Παρασκευή, Σάββατο, Κυριακή' : 'Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday')],
+  [/^(?:τουσ )?μηνεσ(?: του (?:χρονου|ετουσ))?$|^(?:the )?months(?: of the year)?$/, (el) => (el ? 'Ιανουάριος, Φεβρουάριος, Μάρτιος, Απρίλιος, Μάιος, Ιούνιος, Ιούλιος, Αύγουστος, Σεπτέμβριος, Οκτώβριος, Νοέμβριος, Δεκέμβριος' : 'January, February, March, April, May, June, July, August, September, October, November, December')],
+];
+const COUNTING = /^(?:τουσ |the )?(?:(αρτιουσ|ζυγουσ|even)|(περιττουσ|μονουσ|odd))? ?(?:φυσικουσ |ακεραιουσ |natural |whole )?(?:αριθμουσ|numbers)? ?(?:απο|from) (?:το )?(-?\d{1,4}) (?:μεχρι|εωσ|ωσ|στο|to|up to)(?: και)?(?: το)? (-?\d{1,4})$/;
+/** «Γράψε το αλφάβητο», «τους αριθμούς από το 1 μέχρι το 10»: the thing itself, not its name. */
+function lists(h: Heard): VoiceAction | null {
+  const said = /^(?:γραψε|γραψτε|write|list)(?: (?:μου|μασ|τουσ|me|us))? (.+?)(?: (?:στον πινακα|on the board))?$/.exec(h.t)?.[1];
+  if (!said) return null;
+  for (const [re, of] of LISTS) if (re.test(said)) return { kind: 'write_on_board', text: of(h.el) };
+  const m = COUNTING.exec(said);
+  if (!m || !/αριθμουσ|numbers|αρτιουσ|ζυγουσ|περιττουσ|μονουσ|even|odd/.test(said)) return null;
+  const [a, b] = [Number(m[3]), Number(m[4])];
+  if (a >= b || b - a > 100) return null;
+  const xs = Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((n) => (m[1] ? n % 2 === 0 : m[2] ? n % 2 !== 0 : true));
+  return xs.length < 2 || xs.length > 50 ? null : { kind: 'write_on_board', text: xs.join(', ') };
+}
 function sequences(h: Heard): VoiceAction | null {
   const { el } = h, line = (xs: string[], label: string) => (xs.join('').length > 160 ? null : give({ ...h, write: true }, `${xs.join(',\\ ')},\\ \\ldots`, label));
   if (FIBONACCI.test(h.t)) return line(THINGS.find(([, , [, en]]) => en.startsWith('Fib'))![1](12, null!), el ? 'Ακολουθία Fibonacci' : 'Fibonacci sequence');
@@ -389,5 +409,5 @@ function mechanics(h: Heard): VoiceAction | null {
 
 /** The words after «βρες», «ποιο είναι» (h), and the whole sentence (all). */
 export function schoolAnswer(h: Heard, all: Heard, room: Pick<RoomState, 'language'>): VoiceAction | null {
-  return bases(h) ?? bases(all) ?? scientific(all) ?? scientific(h) ?? rounded(all) ?? truthTable(all, room) ?? sequences(all) ?? points(h) ?? amounts(all) ?? amounts(h) ?? acidity(h) ?? oxidation(h) ?? reactions(all) ?? mechanics(h);
+  return bases(h) ?? bases(all) ?? scientific(all) ?? scientific(h) ?? rounded(all) ?? truthTable(all, room) ?? lists(all) ?? sequences(all) ?? points(h) ?? amounts(all) ?? amounts(h) ?? acidity(h) ?? oxidation(h) ?? reactions(all) ?? mechanics(h);
 }

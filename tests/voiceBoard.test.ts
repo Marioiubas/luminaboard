@@ -17,6 +17,8 @@ import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/bo
 import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { restyleElement } from '../client/src/utils/voiceBoardOps';
 import { newInstrument } from '../client/src/utils/instruments';
+import { typedIndices } from '../shared/mathText';
+import { wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { columnNotes, columnSize, drawingToCome, drawnApart, graphFor, leftColumn, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, remarksBeside, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
 import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
@@ -613,4 +615,29 @@ test('remarks said one by one about a drawing are one column beside it, in order
   assert.deepEqual(all.before.map((e) => e.text.replace(/\n/g, ' ')), said);
   // Something of the teacher's stands there: nothing is moved.
   assert.equal(remarksBeside(drawing, before, { text: 'Και κάτι ακόμη για το έντερο.' }, [drawing, ...before.map((r) => r.el), { id: 't', kind: 'text', x: 60, y: 300, text: 'Δικό μου κείμενο\nσε τρεις\nγραμμές', fontSize: 90, color: '#000', fontWeight: 'normal', createdAt: 1 } as BoardElement]), null);
+});
+
+test('a formula inside the words is as wide as it looks: the drawing still fits beside the explanation', () => {
+  const formula = '$w_x = w\\cdot\\eta\\mu 30^\\circ = m\\cdot g\\cdot \\text{ημ}30^\\circ$';
+  const text = `Δυνάμεις στο κεκλιμένο επίπεδο:\nΒάρος w: κατακόρυφα προς τα κάτω, το μέτρο του είναι m·g.\n${formula}\nΚάθετη δύναμη N: ισορροπεί τη συνιστώσα $w_y$.\nΤριβή T: αντιτίθεται στην κίνηση, παράλληλα στο επίπεδο.`;
+  const col = leftColumn([], text, undefined)!;
+  assert.ok(col && col.lines.includes(formula));
+  const words = { id: 'vtx-1', kind: 'text' as const, ...col.at, text: col.lines.join('\n'), color: '#000', fontSize: col.fontSize, fontWeight: 'normal' as const, createdAt: 1 };
+  const at = placeDrawing({ width: 568, height: 493 }, [words], { x: 800, y: 450 });
+  assert.ok(at && at.scale > 1.1 && at.x > 600, JSON.stringify(at));
+  // A formula is never cut in two lines.
+  assert.ok(wrapTextToWidth('Η δύναμη στο επίπεδο είναι $F = m\\cdot a = 2\\cdot 3 = 6$ και έχει φορά προς τα κάτω', 28, 500).split('\n').every((l) => (l.match(/\$/g) ?? []).length % 2 === 0));
+});
+
+test('an index typed in a sentence is set as an index', () => {
+  assert.equal(typedIndices('ισορροπεί τη w_y, άρα N = w_y.'), 'ισορροπεί τη $w_{y}$, άρα N = $w_{y}$.');
+  assert.equal(typedIndices('Είναι $w_y$ και F_{ολ} = 0'), 'Είναι $w_y$ και $F_{ολ}$ = 0');
+  for (const s of ['a_1 <- 5', 'my_file.txt', 'Απάντηση: ____', 'snake_case']) assert.equal(typedIndices(s), s);
+});
+
+test('a drawing under a few words does not end behind the live panel', () => {
+  const words = { id: 'w', kind: 'text' as const, x: 40, y: 110, text: 'Ο φακός συγκεντρώνει τις ακτίνες.\nΤο είδωλο είναι πραγματικό.\nΚαι ανεστραμμένο.', color: '#000', fontSize: 28, fontWeight: 'normal' as const, createdAt: 1 };
+  const size = { width: 620, height: 456 }, at = placeDrawing(size, [words], { x: 800, y: 450 })!;
+  assert.ok(at.x >= 620 || at.y + size.height * at.scale <= 800, JSON.stringify(at));
+  assert.ok(at.scale > 0.9);
 });

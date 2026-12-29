@@ -231,6 +231,7 @@ import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
 import { textWithWord, wordPlaces } from '@shared/boardWords';
+import { seenLength } from '@shared/diagram/bounds';
 import { MOST_TEAMS, newTeams, oneMoreTeam, teamSaid } from '@shared/scoreboard';
 import { ScoreboardWidget } from './ScoreboardWidget';
 import { said } from '../utils/said';
@@ -2475,7 +2476,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     }, []));
     let lines = wrap(64), fontSize = 24;
     if (lines.length > 14) { lines = wrap(110); fontSize = Math.max(9, Math.min(18, Math.floor(820 / (lines.length * 1.3)))); }
-    const w = Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24, h = lines.length * fontSize * 1.3 + 24;
+    const w = Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24, h = lines.length * fontSize * 1.3 + 24;
     const put = (pageId: string, at: { x: number; y: number }) =>
       send({ type: 'board:element_add', pageId, element: { id: `txt-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', ...at, text: lines.join('\n'), color: activeColor, fontSize, fontWeight: 'normal', createdAt: Date.now() } });
     // A slide that is a picture is full, although one may write on it.
@@ -3196,6 +3197,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return info(t('Nothing is open'));
       }
       case 'undo': {
+        if ((a.count ?? 1) > 1) {
+          // Several steps: the slide's own history, which holds Lumina's changes and the teacher's alike.
+          let back = 0;
+          while (back < a.count! && historyRef.current.canUndo(currentPage?.id ?? '')) { undoBoard(); back += 1; }
+          if (!back) return info(t('There is nothing to take back on this slide'));
+          lastVoiceUndoIdRef.current = null;
+          return done(tn(back, 'Took back {n} step', 'Took back {n} steps'));
+        }
         const lastId = lastVoiceUndoIdRef.current;
         const undo = lastId ? voiceUndoRef.current.get(lastId) : undefined;
         if (lastId && undo) {

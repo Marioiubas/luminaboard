@@ -2,9 +2,14 @@ import type { DiagramPrim } from './types';
 
 /** How much room each part of a drawing takes. On its own, so that the drawings and the layout can both use it. */
 
+const asSeen = (text: string): string => text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\approx/g, '==').replace(/\\(?:mathrm|text|frac|vec|hat|overline|left|right|circ)(?![a-zA-Z])|\\[,;!: ]/g, '').replace(/\\[a-zA-Z]+ ?/g, 'x').replace(/[{}^_\\]/g, '').padEnd(1, 'x'));
+
+/** How many letters wide a line looks: a formula counts as it is drawn, not as it is typed. */
+export const seenLength = (line: string): number => (line.includes('$') ? asSeen(line).length : line.length);
+
 /** Rough label width, for layout only. */
 export function labelWidth(text: string, size: number): number {
-  const plain = text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\approx/g, '==').replace(/\\(?:mathrm|text|frac|vec|hat|overline|left|right|circ)(?![a-zA-Z])|\\[,;!: ]/g, '').replace(/\\[a-zA-Z]+ ?/g, 'x').replace(/[{}^_\\]/g, '').padEnd(1, 'x'));
+  const plain = asSeen(text);
   // Upright capitals of a chemical formula are wider than the rest.
   const wide = (text.match(/\\mathrm\{[^$]*\}/g) ?? []).join('').replace(/\\mathrm/g, '').match(/[A-Z]/g)?.length ?? 0;
   return Math.max(size * 0.6, (plain.length * 0.56 + wide * 0.2) * size);

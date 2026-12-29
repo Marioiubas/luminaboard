@@ -48,7 +48,7 @@ import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
 import { say } from '../../shared/sim/spec';
-import { isEquationLike, plainToLatex, toGreekNotation } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, toGreekNotation, typedIndices } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups';
@@ -152,7 +152,7 @@ const ASKS_FOR_CONTENT_EN =
 const SO_MANY_EN =
   /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
 /** "a poem about the sea", "some notes on enzymes", "the meaning of entropy": a thing named and nothing said about it. */
-const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
+const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+s|answer|solution|time|formula|definition|conclusion|summary|proof|example)$|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
 /** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
 const A_SENTENCE_EN = /\b(?:is|are|was|were|has|have|had|can|can[’']?t|must|will|won[’']?t|does|do|don[’']?t|goes|means|equals|starts?|ends?)\b/i;
 /** What they are for, or that the answers stay out: said about something Lumina makes. */
@@ -544,13 +544,15 @@ const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
 export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
   const t = foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
   const m =
-    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)$/.exec(t) ||
-    /^(?:make|turn|colou?r) (?:it|this|that) (?:a (?:bit|little) )?(\S+)$/.exec(t);
+    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)$/.exec(t) ||
+    /^(?:make|turn|colou?r) (?:it|this|that|the (?:text|letters|writing|font)) (?:a (?:bit|little) )?(\S+)$/.exec(t);
   if (!m) return null;
   const color = IT_COLORS.find(([re]) => re.test(m[1]))?.[1];
   const size = /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(m[1]) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(m[1]) ? 'smaller' : undefined;
   if (!color && !size) return null;
-  const el = pointedElement(room, pointed);
+  // «Κάνε τα γράμματα πιο μεγάλα» with one text on the slide needs no pointing.
+  const texts = /γραμματα|κειμενο|γραμματοσειρα|\bthe (?:text|letters|writing|font)\b/.test(t) ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text') : [];
+  const el = pointedElement(room, pointed) ?? (texts.length === 1 && !pointed.selectedIds?.length ? texts[0] : undefined);
   // Pictures and diagrams have no single colour to change.
   if (!el || (color && (el.kind === 'image' || el.kind === 'diagram'))) return null;
   return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : { size }) };
@@ -598,6 +600,10 @@ export function claimsUndoneWork(said: string, steps: VoiceAction[]): boolean {
 export function asksForDefinition(text: string): boolean {
   return /^(?:\S+ ){0,4}ορισμο(?:υσ)?(?: |$)|\bdefin(?:e|ition)\b/.test(foldGreek(text));
 }
+/** «Σχεδίασε … και εξήγησε …»: the notes share the slide with the drawing, so they are short unless a full page was asked for. */
+export const besideDrawing = (step: VoiceAction, steps: VoiceAction[], said: string): VoiceAction =>
+  steps.some((s) => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.elementId) && !/αναλυτικ|λεπτομερ|πληρεισ|ολοκληρη|\b(?:detail\w*|full|complete|thorough\w*|in depth)\b/.test(foldGreek(said)) ? { ...step, length: 'short' } : step;
+
 const DEFINITION_NOTE = 'This asks for a definition: write_on_board with one full sentence in words saying what it is (its formula may follow in the same text), not write_formula.';
 
 const LANGUAGE_NAME =
@@ -817,7 +823,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
-          return writeNotes(step, req.room);
+          return writeNotes(besideDrawing(step, steps, req.text), req.room);
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':
@@ -1148,6 +1154,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text) && !/(?<![\\\p{L}])\p{L}{5,}/u.test(action.text)) {
     return { ...action, kind: 'write_formula', latex: blankAnswer(plainToLatex(action.text)) };
   }
+  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: typedIndices(action.text) };
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said. Words the formula writer can't read are asked about, not written.
   if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {
