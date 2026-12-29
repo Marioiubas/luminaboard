@@ -261,7 +261,7 @@ export function composeResponseOnBoard(
 }
 
 /** The live lesson's panel stands over the bottom left corner: the first column stops above it. */
-const UNDER_THE_PANEL = 66;
+const UNDER_THE_PANEL = 92;
 
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula

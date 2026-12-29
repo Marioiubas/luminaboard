@@ -4,7 +4,7 @@ import { findUnit } from '../../shared/books/find';
 import { drawingWords } from '../../shared/diagram/organise';
 import type { BoardElement, CopilotBlock, RoomState, VoiceAction } from '../../shared/types';
 import { latexToUnicode, pointDecimals, richTextToUnicode } from '../../shared/latexUnicode';
-import { toGreekNotation } from '../../shared/mathText';
+import { greekFigures, toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
@@ -191,5 +191,5 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   }
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
   const title = finalSigmas(richTextToUnicode((typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic)).slice(0, 90);
-  return { ...step, label: title, notes: { title, blocks } };
+  return { ...step, label: title, notes: { title, blocks: greek ? greekFigures(blocks) : blocks } };
 }

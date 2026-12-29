@@ -112,6 +112,14 @@ test('what is not certain is left for the AI, and other commands stay as they we
   assert.equal(instantAction('βάλε τη γωνία στις 30 μοίρες και ξεκίνα το πείραμα', room, { lab: shot }).action, null, 'two things: the AI plans both');
 });
 
+test('a button of the experiment is pressed by its own words, said in the singular too', () => {
+  const lab = { ...shot, buttons: ['Κόψτε το νήμα', 'Προσθέστε φορτίο'] };
+  assert.deepEqual(labRule('κόψε το νήμα', lab), { kind: 'run_experiment', act: 'press', option: 'Κόψτε το νήμα' });
+  assert.equal(labRule('πρόσθεσε φορτίο', lab)?.option, 'Προσθέστε φορτίο');
+  assert.equal(labRule('cut the string', { ...shot, buttons: ['Cut the string'] })?.option, 'Cut the string');
+  for (const t of ['το νήμα', 'κόψε το σχοινί', 'κόψε το νήμα στη μέση']) assert.equal(labRule(t, lab), null, t);
+});
+
 test('names, numbers and units', () => {
   assert.ok(sameWord('γωνια', 'γωνιασ') && sameWord('ταχυτητα', 'ταχυτητεσ') && !sameWord('μαζα', 'μαθημα') && !sameWord('m1', 'm2'));
   assert.deepEqual(pickName('μάζα', ['Μάζα 1', 'Μάζα 2']), { many: [0, 1] });

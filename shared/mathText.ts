@@ -63,6 +63,23 @@ export function toGreekNotation(latex: string): string {
     .replace(/(\\(?:ημ|συν|εφ|σφ)|\\operatorname\{(?:ημ|συν|εφ|σφ)\})(\^\{?2\}?)?(\s*\{?|\\hat\{|\s*\\hat\{)C(?![a-zA-Z])/g, '$1$2$3Γ');
 }
 
+/**
+ * A figure named with Latin letters in Greek notes: «τρίγωνο ABC» is ΑΒΓ, and then BC is ΒΓ and the angle C is Γ
+ * everywhere in them. Notes without such a figure stay as they are (C may be a capacity or carbon).
+ */
+export function greekFigures<T extends { type: string; content: string }>(blocks: T[]): T[] {
+  if (!blocks.some((b) => /(?<![\p{L}\d])ABCD?(?![\p{L}\d])/u.test(b.content))) return blocks;
+  const four = blocks.some((b) => /(?<![\p{L}\d])ABCD(?![\p{L}\d])/u.test(b.content));
+  const run = four ? /(?<![\p{L}\d\\])[A-D]{1,4}(?![\p{L}\d])/gu : /(?<![\p{L}\d\\])[A-C]{1,3}(?![\p{L}\d])/gu;
+  const letter: Record<string, string> = { A: 'Α', B: 'Β', C: 'Γ', D: 'Δ' };
+  return blocks.map((b) => ({
+    ...b,
+    content: b.type === 'math'
+      ? b.content.split(/(\\text\{[^}]*\}|\\[a-zA-Z]+)/).map((p) => (p.startsWith('\\') && !p.startsWith('\\text{') ? p : p.replace(run, (w) => [...w].map((c) => letter[c]).join('')))).join('')
+      : b.content.replace(run, (w) => [...w].map((c) => letter[c]).join('')),
+  }));
+}
+
 /** A label that only spells the formula out («Ολοκλήρωμα ln(x) + tan(x)») says nothing more than it: none. */
 export function formulaLabel(label: string | undefined): string | undefined {
   const l = label?.trim();

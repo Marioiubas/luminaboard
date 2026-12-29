@@ -22,6 +22,7 @@ const informatics2 = () => import('./informatics2');
 const build = () => import('./build');
 const economics = () => import('./economics');
 const latin = () => import('./latin');
+const circular = () => import('./circular');
 const greek = () => import('./greek');
 const solver = () => import('./solver');
 const studio = () => import('./studio');
@@ -33,6 +34,7 @@ const SCREENS: Record<string, React.LazyExoticComponent<React.FC<LabProps>>> = {
   projectile: one(physics, (m) => m.ProjectileLab),
   freefall: one(gravity, (m) => m.FreeFallLab),
   pendulum: one(gravity, (m) => m.PendulumLab),
+  circular: one(circular, (m) => m.CircularLab),
   incline: one(physics, (m) => m.InclineLab),
   circuit: one(physics, (m) => m.CircuitLab),
   gas: one(physics, (m) => m.GasLab),

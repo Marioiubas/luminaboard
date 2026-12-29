@@ -407,13 +407,18 @@ test('decimals are written the way the class writes them, never as LaTeX source'
 });
 
 test('the first column of the notes stops above the live lesson’s panel', () => {
-  const blocks = Array.from({ length: 14 }, (_, i) => ({ type: 'bullet' as const, content: `Point ${i + 1}: the total energy of the body stays the same while only its weight does work, from the start to the end of the fall.` }));
-  const els = composeNotes({ title: 'Energy', blocks }, [], '#0f172a')!;
-  const bottom = (el: (typeof els)[number]) => { const b = getElementBounds(el)!; return b.y + b.h; };
-  const left = Math.min(...els.map((e) => ('x' in e ? e.x : 0)));
-  const first = els.filter((e) => 'x' in e && e.x === left);
-  assert.ok(first.length > 3 && first.length < els.length, 'more than one column');
-  assert.ok(Math.max(...first.map(bottom)) <= 805, String(Math.max(...first.map(bottom))));
+  let lowest = 0;
+  for (let n = 18; n <= 40; n++) {
+    // Lines of one and two rows and formulas, in other proportions each time: some of them fill the column to its end.
+    const blocks = Array.from({ length: n }, (_, i) => (i % 5 === 4 ? { type: 'math' as const, content: 'E = \\frac{1}{2}mv^2 + mgh' } : { type: 'bullet' as const, content: `Point ${i + 1}: the energy stays the same${i % 3 ? '' : ' while only its weight does work, from the start to the end of the fall'}.` }));
+    const els = composeNotes({ title: 'Energy', blocks }, [], '#0f172a')!;
+    const bottom = (el: (typeof els)[number]) => { const b = getElementBounds(el)!; return b.y + b.h; };
+    const left = Math.min(...els.map((e) => ('x' in e ? e.x : 0)));
+    const first = els.filter((e) => 'x' in e && e.x === left);
+    assert.ok(first.length > 3 && first.length < els.length, `${n}: more than one column`);
+    lowest = Math.max(lowest, ...first.map(bottom));
+  }
+  assert.ok(lowest <= 780 && lowest > 740, String(lowest));
 });
 
 test('a formula takes the room KaTeX draws it in', () => {

@@ -1,7 +1,7 @@
 import { STUDY_START } from '../shared/math/ask';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { freeFall, pendulum } from '../shared/lab/models';
+import { circular, freeFall, pendulum } from '../shared/lab/models';
 import { readFileSync } from 'node:fs';
 import * as M from '../shared/lab/models2';
 import { LABS } from '../shared/lab/catalog';
@@ -263,6 +263,23 @@ test('your own experiment: which letters become sliders', () => {
   const p = readParams('a,2,0,5;b,9,0,5;xx,1,0,2;c,1,3,2;d,a,0,1');
   assert.deepEqual(p, [{ name: 'a', value: 2, min: 0, max: 5 }, { name: 'b', value: 5, min: 0, max: 5 }]);
   assert.deepEqual(readParams(writeParams(p)), p);
+});
+
+test('uniform circular motion: known values, and straight on along the tangent once the string is cut', () => {
+  const p = circular(4, 8, 2);
+  assert.deepEqual([p.omega, p.a, p.force], [2, 16, 32]);
+  near(p.period, Math.PI);
+  near(p.period * p.frequency, 1);
+  for (const t of [0, 0.3, 1.7, 9]) {
+    const q = p.at(t);
+    near(Math.hypot(q.x, q.y), 4);
+    near(Math.hypot(q.vx, q.vy), 8);
+    near(q.x * q.vx + q.y * q.vy, 0);
+  }
+  const cut = p.at(0.3), later = p.at(1.3, 0.3);
+  near(later.x - cut.x, cut.vx);
+  near(later.y - cut.y, cut.vy);
+  assert.ok(Math.hypot(later.x, later.y) > 8.9);
 });
 
 test('free fall and the pendulum: known values, energy kept, the exact period', () => {

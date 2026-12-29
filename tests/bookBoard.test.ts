@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answersChoice, bookWords } from '../shared/books/words';
 import { besideUnit, bookKey, chapterOfKey, exercisesOf, findUnit, linesOf } from '../shared/books/find';
-import { LABS, labById } from '../shared/lab/catalog';
+import { LABS, findLab, labById } from '../shared/lab/catalog';
+import { LYKEIO } from '../shared/books';
 import { labsForLesson } from '../shared/books/labs';
 import { bookKeyOf, bookWidget } from '../shared/books/widget';
 import { bookRule, bookThenLab, labRequest } from '../server/ai/bookRule';
@@ -319,6 +320,24 @@ test('the market is economics, not chemistry or physics; a colon starts what is 
   assert.equal(unit('χημική ισορροπία').length > 4 && (findUnit('χημική ισορροπία', {}).unit?.area ?? findUnit('χημική ισορροπία', {}).choices?.[0].area), 'chemistry');
   const rolle = placeOf({ kind: 'write_notes', text: 'Θεώρημα Rolle: ορισμός, υποθέσεις και συμπέρασμα' }, room({ subject: 'Μαθηματικά' }));
   assert.ok('chapter' in rolle && rolle.chapter?.grade === 'C', JSON.stringify(rolle));
+});
+
+test('the first experiment of a section is its own, not the chapter’s', () => {
+  const first = (grade: 'A' | 'B' | 'C', subject: string, title: RegExp) => {
+    for (const s of LYKEIO.subjects.filter((x) => x.grade === grade)) for (const id of s.books) for (const c of LYKEIO.books[id].chapters ?? []) for (const x of c[2] ?? [])
+      if (title.test(x[0])) return labsForLesson({ grade, subject, book: '', chapter: c[0], section: x[0] } as never)[0]?.id;
+    return 'no such section';
+  };
+  const wanted: Array<['A' | 'B' | 'C', string, RegExp, string]> = [
+    ['B', 'Φυσική', /^1\.1 Οριζόντια βολή/, 'projectile'], ['B', 'Φυσική', /Ομαλή κυκλική κίνηση/, 'circular'], ['B', 'Φυσική', /Κεντρομόλος δύναμη/, 'circular'], ['B', 'Φυσική', /ΘΕΡΜΙΚΕΣ ΜΗΧΑΝΕΣ/, 'carnot'],
+    ['B', 'Φυσική', /TOY CARNOT/, 'carnot'], ['B', 'Φυσική', /ΤΑΧΥΤΗΤΑ ΔΙΑΦΥΓΗΣ/, 'orbit'], ['C', 'Φυσική', /ΦΑΙΝΟΜΕΝΟ DOPPLER/, 'doppler'], ['A', 'Χημεία', /Συγκέντρωση διαλύματος/, 'solution'],
+    ['A', 'Χημεία', /Στοιχειομετρικοί υπολογισμοί/, 'balance'], ['C', 'Χημεία', /Ρυθμιστικά διαλύματα/, 'buffer'], ['C', 'Χημεία', /Δείκτες - Ογκομέτρηση/, 'titration'], ['B', 'Άλγεβρα', /Μονοτονία/, 'maths-studio'],
+  ];
+  for (const [grade, subject, title, lab] of wanted) assert.equal(first(grade, subject, title), lab, String(title));
+  const said = (t: string) => { const a = labRequest(t); return a && [a.lab, a.details]; };
+  assert.deepEqual(said('φέρε πείραμα για την κυκλική κίνηση με ακτίνα 2 μέτρα'), ['circular', 'ακτίνα 2 μέτρα']);
+  assert.equal(findLab('κεντρομόλος επιτάχυνση')?.id, 'circular');
+  assert.equal(findLab('πείραμα με επιτάχυνση')?.id, 'motion');
 });
 
 test('dropping a ball and a pendulum are experiments of their own', () => {

@@ -108,6 +108,11 @@ export const SETUPS: Record<string, Setup[]> = {
     s('Δύο πηγές (Kirchhoff)', 'Two sources (Kirchhoff)', { parts: 'b 1,3 1,2 12 1;w 1,2 1,1 0;r 1,1 2,1 4;w 2,1 3,1 0;r 3,1 3,2 6;a 3,2 3,3 0;w 3,1 4,1 0;r 4,1 5,1 2;w 5,1 5,2 0;b 5,3 5,2 6 1;w 5,3 4,3 0;w 4,3 3,3 0;w 3,3 2,3 0;w 2,3 1,3 0' }, 'Προς τα πού κινείται το ρεύμα στη δεύτερη πηγή;', 'Which way does the current go through the second source?'),
     s('Άδειος πίνακας', 'Empty board', { parts: '' }),
   ],
+  circular: [
+    s('Διπλάσια ταχύτητα', 'Twice the speed', { r: 4, v: 16, m: 1, curve: 'v' }, 'Πόσες φορές μεγαλύτερη γίνεται η κεντρομόλος δύναμη σε σχέση με τα 8 m/s;', 'How many times larger is the centripetal force than at 8 m/s?'),
+    s('Διπλάσια ακτίνα', 'Twice the radius', { r: 8, v: 8, m: 1, curve: 'r' }, 'Με την ίδια ταχύτητα, θα χρειάζεται μεγαλύτερη ή μικρότερη δύναμη από ό,τι στα 4 m;', 'At the same speed, does it need more or less force than at 4 m?'),
+    s('Κόβεται το νήμα', 'The string breaks', { r: 4, v: 8, m: 1 }, 'Προς τα πού θα φύγει το σώμα μόλις κοπεί το νήμα;', 'Which way does the body go once the string is cut?'),
+  ],
   orbit: [
     s('Διεθνής Διαστημικός Σταθμός', 'International Space Station', { h: 400, v: 7.7 }, 'Σε πόσα λεπτά κάνει έναν γύρο της Γης;', 'How many minutes for one turn round the Earth?'),
     s('Γεωστατικός δορυφόρος', 'Geostationary satellite', { h: 35800, v: 3.07 }, 'Γιατί φαίνεται ακίνητος στον ουρανό;', 'Why does it seem to stand still in the sky?'),
