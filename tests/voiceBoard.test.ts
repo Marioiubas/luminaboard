@@ -16,7 +16,7 @@ import { lessonSpeech } from '../shared/addressee';
 import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
 import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { newInstrument } from '../client/src/utils/instruments';
-import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, redrawn, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
+import { columnSize, drawnApart, graphFor, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, underSpot, viewCenter, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
 import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -89,6 +89,64 @@ test('spoken plots are read at once, in both languages', () => {
   for (const other of ['σχεδίασε ένα τρίγωνο', 'draw a circle', 'σχεδίασε την χι τετράγωνο και την χι στον κύβο', 'βάλε χρονόμετρο 5 λεπτά', 'draw forces on a box', 'κάνε το α 3']) assert.equal(read(other), null, other);
   assert.equal(plotFrom('την παράγωγό της', false), null, 'nothing to take the derivative of');
   assert.ok(meansExisting('βάλε ένα σημείο στο ίδιο γράφημα') && !meansExisting('σχεδίασε σε νέο γράφημα το x'));
+});
+
+test('a line said with its equation goes on the graph, however it is said', () => {
+  const room = roomWith([graphOn('g1', ['x^2-4*x+3'])]);
+  const read = (s: string) => plotRule(s, room)?.functions?.[0].replace(/ /g, '');
+  for (const [said, want] of [
+    ['add the line y equals x minus 1 to the same graph', 'y=x-1'],
+    ['add the graph of y equals 2x plus 1', 'y=2x+1'],
+    ['add the function f of x equals x cubed to the same axes', 'y=x^3'],
+    ['add y equals negative x plus 4 to it', 'y=-x+4'],
+    ['draw the line x equals 2 on the same graph', 'x=2'],
+    ['πρόσθεσε στο γράφημα την y ίσον 2 χ συν 1', 'y=2x+1'],
+    ['σχεδίασε στους ίδιους άξονες την παραβολή ψ ίσον χ τετράγωνο', 'y=x^2'],
+    ['πρόσθεσε την ευθεία χ ίσον 2', 'x=2'],
+  ]) assert.equal(read(said), want, said);
+  assert.equal(read('βάλε χ ίσον 2'), undefined, 'may be a place on the graph');
+});
+
+test('points that are marked already are found again, not denied', () => {
+  const once = applyPlot(null, { functions: ['x^2-4x+3', 'x-1'], find: ['intersections'] }, 'en');
+  assert.deepEqual(once.added.slice(-2), ['(1, 0)', '(4, 3)']);
+  const twice = applyPlot(once.spec, { find: ['intersections'] }, 'en');
+  assert.deepEqual([twice.added, twice.trouble, twice.spec.points?.length], [['(1, 0)', '(4, 3)'], [], 2]);
+  assert.equal(applyPlot(null, { functions: ['x^2+1'], find: ['roots'] }, 'en').trouble.length, 1, 'none is still said when there is none');
+});
+
+test('«γράψε από κάτω» goes under the drawing, clear of the live panel', () => {
+  const layout = layoutDiagram(applyPlot(null, { functions: ['4+2*x'] }, 'el').spec, { lang: 'el' });
+  const at = placeDrawing(layout, [], { x: 800, y: 450 })!;
+  const graph = { ...graphOn('g1', ['x']), x: at.x, y: at.y, width: layout.width * at.scale, height: layout.height * at.scale } as DiagramElement;
+  const note = textAt('t1', 40, 40);
+  assert.equal(overWhich('γράψε από κάτω πόσο είναι το διάστημα', [note, graph])?.id, 'g1');
+  assert.equal(overWhich('γράψε από κάτω πόσο είναι το διάστημα', [note, graph], 't1')?.id, 't1', 'the one last touched');
+  assert.equal(overWhich('write the answer below the graph', [graph, note])?.id, 'g1');
+  assert.equal(overWhich('γράψε τον τύπο της ορμής', [note, graph]), undefined);
+  const { w, h } = writtenSize('Διάστημα στα πρώτα 3 δευτερόλεπτα: Δx = [4t + t²]₀³ = 12 + 9 = 21 m', undefined, 66, 24);
+  const spot = underSpot([note, graph], graph, w, h);
+  assert.ok(spot && spot.y >= graph.y + graph.height && spot.y + h <= 900 && spot.x >= 600, JSON.stringify([spot, graph.y + graph.height, w, h]));
+});
+
+test('where it goes is not part of what is written', async () => {
+  const room = roomWith([graphOn('g1', ['x'])]);
+  for (const [said, want] of [
+    ['γράψε από κάτω εμβαδόν ίσον 21 μέτρα', 'Εμβαδόν ίσον 21 μέτρα'],
+    ['γράψε κάτω από το γράφημα η κλίση είναι σταθερή', 'Η κλίση είναι σταθερή'],
+    ['write below the graph the slope is constant', 'The slope is constant'],
+    ['write below zero degrees water freezes', 'Below zero degrees water freezes'],
+  ]) {
+    const { steps } = await interpretVoiceCommand({ text: said, room, language: /^\w/.test(said) ? 'en' : 'el' } as never);
+    assert.deepEqual([steps[0].kind, steps[0].text], ['write_on_board', want], said);
+  }
+});
+
+test('only the unit’s own name is not a setting that was missed', () => {
+  const unit = 'για τον νόμο ταχύτητας τον μηχανισμό αντίδρασης της ενότητας 3.3';
+  assert.ok(onlyNamesUnit(unit, 'βάλε και ένα πείραμα που να ταιριάζει'));
+  assert.ok(!onlyNamesUnit(unit, 'βάλε ένα πείραμα για τον νόμο ταχύτητας'));
+  assert.ok(!onlyNamesUnit('με μάζα 2 kg', 'άνοιξε το με αυτά τα νούμερα'), 'a value is never passed over in silence');
 });
 
 test('the engine: a plot needs no AI, and a change goes to the drawing that is there', async () => {

@@ -155,6 +155,8 @@ test('a ring round a formula in notes stays between the lines over and under it'
   const [rx, ry] = [(ring.x2 - ring.x1) / 2, (ring.y2 - ring.y1) / 2];
   assert.ok(((box.w / 2 - 10) / rx) ** 2 + ((box.h / 2 - 10) / ry) ** 2 <= 1.02);
   // With room around it the ring is as wide as before.
+  const edge = standOut({ x: 30, y: 200, w: 180, h: 60 }, 'circle', 'red', formula, []) as ShapeElement;
+  assert.ok(Math.min(edge.x1, edge.x2) >= 0, 'a ring near the edge is whole');
   assert.deepEqual({ ...standOut(box, 'circle', 'red', formula, []), id: '', createdAt: 0 }, { ...standOut(box, 'circle', 'red', formula), id: '', createdAt: 0 });
 });
 

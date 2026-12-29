@@ -99,7 +99,7 @@ export function standOut(box: Box, style: VoiceAction['style'], colorName: strin
       dy = Math.max(2, free - 3);
       dx = Math.max(dx, (w / 2 - 10) / Math.sqrt(1 - ((h / 2 - 10) / (h / 2 + dy)) ** 2) - w / 2);
     }
-    return line(x - dx, y - dy, x + w + dx, y + h + dy, 'ellipse');
+    return line(Math.max(4, x - dx), y - dy, Math.min(BOARD_WIDTH - 4, x + w + dx), y + h + dy, 'ellipse');
   }
   return line(x - 12, y - 10, x + w + 12, y + h + 10, 'rect');
 }

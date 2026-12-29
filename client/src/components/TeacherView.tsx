@@ -68,7 +68,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2552,7 +2552,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const placeAt = (w: number, h: number) =>
       findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
-    const lineAt = (w: number, h: number) => {
+    const lineAt = (w: number, h: number, tightly = false) => {
+      const over = overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
+      const under = over && underSpot(onSlide(), over, w, h);
+      if (under) return under;
+      if (over && tightly) return null;
       if (!a.position) return nextLineSpot(onSlide(), w, h, (el) => /^v(?:tx|math)-/.test(el.id));
       // Said for the same part of the slide: under what was written there, in line with it.
       const there = wroteAtRef.current;
@@ -2686,10 +2690,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
-        const { lines, fontSize, w, h } = writtenSize(text, a.size);
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
-        const at = lineAt(w, h);
+        // In longer lines, then smaller, before it goes to a slide of its own.
+        const ways = [writtenSize(text, a.size), writtenSize(text, a.size, 80), writtenSize(text, a.size, 66, 24)];
+        const placed = [true, false].flatMap((tightly) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, tightly) }))).find((s) => s.at);
+        const { lines, fontSize } = placed ?? ways[0];
+        const at = placed?.at ?? null;
         const element: TextElement = {
           id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
@@ -2750,13 +2757,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const details = a.details?.trim();
         if (!details) return done(opened, undo, t('The class sees your settings as you change them.'));
         // «… με γωνία 30 μοίρες και μάζα 2 κιλά»: set as soon as it is open, and told honestly.
-        return void setUpLab(widget.id, details).then(({ set, missed }) =>
+        return void setUpLab(widget.id, details).then(({ set, missed: left }) => {
+          // The unit's own name, added by the AI and never said, is nothing the teacher misses.
+          const missed = onlyNamesUnit(details, result.heard || '') ? [] : left;
           done(
             set.length ? `${opened} (${set.join(', ')})` : opened,
             undo,
             missed.length ? t('Not set: {what}. Change it with its sliders, or say it again.', { what: missed.join(' ') }) : t('The class sees your settings as you change them.')
-          )
-        );
+          );
+        });
       }
       case 'open_book': {
         const cards = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && bookKeyOf(w.widgetKind));

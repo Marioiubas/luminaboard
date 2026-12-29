@@ -262,7 +262,7 @@ export function composeResponseOnBoard(
 
 /** The live lesson's panel stands over the bottom left corner: a column that starts there stops above it. */
 const UNDER_THE_PANEL = 92;
-const PANEL_RIGHT = 620;
+export const PANEL_RIGHT = 620;
 
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
@@ -285,7 +285,8 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
       return { ...textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW }), keep };
     });
     const titleSize = size + 10;
-    const title = textItem(notes.title, { fontSize: titleSize, bold: true, color: ink, maxWidth: colW });
+    // The columns start under the title, so on an empty slide it may go past its own column.
+    const title = textItem(notes.title, { fontSize: titleSize, bold: true, color: ink, maxWidth: column || existing.length ? colW : (BOARD_WIDTH + colW) / 2 - MARGIN });
     const gap = Math.round(size * 0.6);
     const roomH = BOARD_HEIGHT - MARGIN * 2 - title.height - gap;
     const columns: LaidOutItem[][] = [[]];
