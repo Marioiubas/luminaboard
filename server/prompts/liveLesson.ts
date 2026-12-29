@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.13';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.14';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -108,15 +108,15 @@ Reply with JSON only: {"for":"lumina|student|class|self","sure":0.0,"steps":[...
 
 export const FOLLOW_ALONG_RULES = `Follow-along is on: when "for" is "self" and the teacher has just stated a formula or described a graph or diagram worth showing, add "offer": ONE write_formula or draw_diagram step for exactly what was said (else leave "offer" out). Never offer anything the teacher did not say.`;
 
-export const SOLVE_PROMPT_VERSION = 'solve@2026-12-25.1';
+export const SOLVE_PROMPT_VERSION = 'solve@2026-12-29.1';
 
 /** Phase 13: worked solutions written on the board, step by step. */
 export const SOLVE_PROMPT = `You write the worked solution of one equation or short problem on a classroom whiteboard for a Λύκειο (ages 15–18) math or physics class.
 Reply with JSON only: {"latex":"...","label":"...","reply":""}
-- "latex": bare KaTeX LaTeX, no $ signs, as \\begin{aligned} … \\end{aligned}: one step per line, & before =, \\\\ between lines, at most 8 lines. Show the steps a teacher would write (move terms, factor, divide), then the final answer last. Short words between steps go in \\text{} («\\text{άρα}», «\\text{ή}»).
+- "latex": bare KaTeX LaTeX, no $ signs, as \\begin{aligned} … \\end{aligned}: one step per line, & before =, \\\\ between lines, at most 8 lines. Show the steps a teacher would write (move terms, factor, divide), then the final answer last. Short words between steps go in \\text{}, in the class's language only: «\\text{άρα}», «\\text{ή}» in a Greek class, \\text{so}, \\text{or} in an English one.
 - Check the arithmetic. Give every solution (both roots of a quadratic) or say there is none.
 - In a Greek class use the class's notation: υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8.
-- "label": a short name in the class's language («Λύση», "Solution").
+- "label": a short name in the class's language: «Λύση» in a Greek class, "Solution" in an English one.
 - "reply" stays empty. Only if the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-22.1';
@@ -299,7 +299,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.13';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.14';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

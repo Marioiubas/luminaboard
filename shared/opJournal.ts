@@ -42,6 +42,7 @@ export const JOURNALED_TYPES = new Set<string>([
   'board:clear',
   'board:background',
   'board:page_rename',
+  'board:page_move',
   'board:page_add',
   'board:page_delete',
   'board:page_switch',

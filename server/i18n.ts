@@ -355,6 +355,8 @@ const EL_EXACT: Record<string, string> = {
 
   // Voice replies
   'Say a command after “Lumina”.': 'Πείτε μια εντολή μετά το «Λούμινα».',
+  'Where should the slide go?': 'Πού να πάει η διαφάνεια;',
+  'What should I do with the scoreboard?': 'Τι να κάνω με τη βαθμολογία;',
   'Which slide number?': 'Ποιος αριθμός διαφάνειας;',
   'What should I write?': 'Τι να γράψω;',
   'How long should the timer run?': 'Για πόση ώρα να μετρήσει το χρονόμετρο;',

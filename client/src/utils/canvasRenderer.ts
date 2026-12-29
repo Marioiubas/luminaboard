@@ -1,4 +1,5 @@
 import { shownPrims } from '@shared/diagram/names';
+import { wordPlaces } from '@shared/boardWords';
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { formulaEms } from './formulaSize';
 import { escapeHtml, latexToHtml, richTextToPlain, splitRichText } from './latex';
@@ -837,6 +838,19 @@ export function mathBoxSize(el: MathElement): { w: number; h: number } {
   const w = Math.min(1100, Math.max(70, size.w * em * 1.03 + 42, label + 42));
   const h = size.h * em + 27 + (el.label ? 26 : 0);
   return { w: Math.round(w), h: Math.round(h) };
+}
+
+/** Where one word of a text really is, measured in the letters it is drawn with. */
+export function wordBoxes(el: TextElement, said: string): SelectionRect[] {
+  const ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!ctx) return [];
+  ctx.font = `${el.fontWeight === 'bold' ? '700' : '500'} ${el.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
+  const lines = el.text.split('\n'), pad = el.boxColor ? STICKY_PADDING : 0, step = el.fontSize * 1.32;
+  const wide = (s: string) => (lineHasMath(s) ? richLineSize(ctx, s, el.fontSize).w - el.fontSize : ctx.measureText(s).width);
+  return wordPlaces(el.text, said).map((p) => {
+    const x = wide(lines[p.line].slice(0, p.start));
+    return { x: el.x + pad + x, y: el.y + pad + p.line * step, w: wide(lines[p.line].slice(0, p.end)) - x, h: el.fontSize * 1.1 };
+  });
 }
 
 export function getElementBounds(el: BoardElement): SelectionRect {

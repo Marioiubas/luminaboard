@@ -232,6 +232,7 @@ export function buildVoiceContext(
     const left = room.classTimer.endsAt ? Math.max(0, Math.round((room.classTimer.endsAt - Date.now()) / 1000)) : room.classTimer.remainingSeconds;
     lines.push(`Timer: ${room.classTimer.running ? 'running' : 'paused'}, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left.`);
   }
+  if (room.scoreboard) lines.push(`Scoreboard: ${room.scoreboard.teams.map((t) => `${t.name} ${t.points}`).join(', ')}.`);
   if (room.activePoll) {
     const p = room.activePoll;
     const notVoted = online.filter((s) => !p.votedClientIds.includes(s.clientId)).map((s) => s.name);
@@ -335,6 +336,8 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
   if (needsElement && /^#?(?:new|last|it)$/i.test(step.target?.trim() ?? '')) {
     if (step.kind !== 'connect_elements') return { ...step, elementId: 'new' };
   }
+  // One word is found by itself; the item it is in may not be named.
+  if (step.kind === 'highlight_element' && step.text && !ctx.elementRefs.has((step.target || '').trim().replace(/^(?!#)/, '#'))) return { ...step, target: undefined, elementId: undefined };
   if (needsElement) {
     const ref = (step.target || '').trim().replace(/^(?!#)/, '#');
     const id = ctx.elementRefs.get(ref);

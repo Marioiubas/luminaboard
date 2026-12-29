@@ -185,6 +185,9 @@ import {
   FileText,
   HelpCircle,
   LayoutGrid,
+  ArrowDown,
+  ArrowUp,
+  Trophy,
   Loader2,
   Lock,
   MonitorUp,
@@ -215,7 +218,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, markWord, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -226,7 +229,10 @@ import { PlanStrip } from './plan/PlanStrip';
 import { planByVoice } from './plan/voice';
 import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
-import { getElementBounds, STICKY_PAPER } from '../utils/canvasRenderer';
+import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
+import { textWithWord } from '@shared/boardWords';
+import { newTeams, teamSaid } from '@shared/scoreboard';
+import { ScoreboardWidget } from './ScoreboardWidget';
 import { said } from '../utils/said';
 
 interface TeacherViewProps {
@@ -2449,6 +2455,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setOpenHeaderMenu(null);
   };
 
+  const movePage = (pageId: string, toIndex: number) => send({ type: 'board:page_move', pageId, toIndex });
+  const toggleScoreboard = () => send({ type: 'score:set', teams: roomState.scoreboard ? null : newTeams(roomState.groups?.groups.length ?? 2, undefined, getLang()) });
+
   /** Text on the board as text: on this slide where there is room, otherwise on one of its own. */
   const putText = (text: string) => {
     if (!currentPage) return;
@@ -3094,6 +3103,26 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const left = prev.endsAt ? Math.max(1, Math.round((prev.endsAt - Date.now()) / 1000)) : prev.remainingSeconds;
         return done(t('Stopped the timer'), () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
       }
+      case 'scoreboard': {
+        const old = roomState.scoreboard, lang = getLang();
+        const back = () => send({ type: 'score:set', teams: old?.teams ?? null });
+        if (a.scoreAct === 'stop' || a.scoreAct === 'reset') {
+          if (!old) return info(t('There is no scoreboard'));
+          send({ type: 'score:set', teams: a.scoreAct === 'stop' ? null : old.teams.map((x) => ({ ...x, points: 0 })) });
+          return done(a.scoreAct === 'stop' ? t('Closed the scoreboard') : t('All points are zero'), back, a.scoreAct === 'stop' ? old.teams.map((x) => `${x.name} ${x.points}`).join(' · ') : undefined);
+        }
+        if (a.scoreAct === 'add') {
+          const teams = old?.teams ?? newTeams(2, undefined, lang), at = teamSaid(teams, a.team || ''), points = a.score || 1;
+          if (at < 0) return info(t('Which team?'), teams.map((x) => x.name).join(', '));
+          if (old) send({ type: 'score:add', team: at, points });
+          else send({ type: 'score:set', teams: teams.map((x, i) => (i === at ? { ...x, points } : x)) });
+          return done(t('{team}: {points}', { team: teams[at].name, points: String(teams[at].points + points).replace('-', '−') }), () => (old ? send({ type: 'score:add', team: at, points: -points }) : back()), `${points > 0 ? '+' : '−'}${Math.abs(points)}`);
+        }
+        const teams = newTeams(a.count ?? roomState.groups?.groups.length ?? 2, a.teams, lang);
+        if (old && old.teams.some((x) => x.points) && !a.teams && !a.count) return info(t('The scoreboard is already open'), old.teams.map((x) => `${x.name} ${x.points}`).join(' · '));
+        send({ type: 'score:set', teams });
+        return done(t('Started a scoreboard'), back, teams.map((x) => x.name).join(', '));
+      }
       case 'spotlight_student': {
         const match = findMiniBoardStudent(a.studentName || '');
         if (!match) {
@@ -3247,6 +3276,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const old = page.title;
         send({ type: 'board:page_rename', pageId: page.id, title: a.title });
         return done(t('Renamed the slide to “{title}”', { title: a.title }), () => send({ type: 'board:page_rename', pageId: page.id, title: old }));
+      }
+      case 'move_slide': {
+        const from = slideAt(a.slideNumber), page = roomState.pages[from], last = pageIds.length - 1;
+        if (!page) return info(t('There is no slide {n}', { n: a.slideNumber ?? '' }));
+        const other = a.toSlide === undefined ? -1 : slideAt(a.toSlide);
+        if (['before', 'after', 'at'].includes(a.place ?? '') && !roomState.pages[other]) return info(a.toSlide === undefined ? t('Next to which slide?') : t('There is no slide {n}', { n: a.toSlide }));
+        // Its own place empties first: what stands after it moves up by one.
+        const beside = other - (from < other ? 1 : 0);
+        const to = a.place === 'first' ? 0 : a.place === 'last' ? last : a.place === 'before' ? beside : a.place === 'after' ? (other === from ? from : beside + 1) : a.place === 'at' ? other : a.place === 'earlier' ? from - 1 : a.place === 'later' ? from + 1 : from;
+        const where = Math.max(0, Math.min(last, to));
+        if (where === from) return info(t('The slide is already there'), t('Slide {n}: {title}', { n: from + 1, title: page.title }));
+        movePage(page.id, where);
+        return done(t('“{title}” is now slide {n}', { title: page.title, n: where + 1 }), () => movePage(page.id, from));
       }
       case 'delete_slide': {
         const idx = slideAt(a.slideNumber);
@@ -3481,11 +3523,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       // ---------- Lumina ----------
       // ---------- Phase 13 tools ----------
       case 'highlight_element': {
-        const el = findElement(a.elementId);
+        const named = findElement(a.elementId), how = { marker: t('Highlighted it'), box: t('Put a frame around it'), circle: t('Circled it'), underline: t('Underlined it'), strike: t('Crossed it out') };
+        if (a.text) {
+          const [text] = named?.kind === 'text' ? [named] : [textWithWord(onSlide(), a.text)];
+          const found = text && (wordBoxes(text, a.text)[0] ?? null), other = found ? null : textWithWord(onSlide(), a.text);
+          const [on, at] = found ? [text!, found] : [other, other && wordBoxes(other, a.text)[0]];
+          // Not in the words of the slide: the item it was said to be in, or nothing.
+          if (on && at) {
+            const mark = markWord(at, a.style, a.color);
+            send({ type: 'board:element_add', pageId: here, element: mark });
+            return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }), t('“{word}”', { word: a.text }));
+          }
+          if (!named || named.kind === 'text') return info(t('I can’t find “{word}” on this slide', { word: a.text }));
+        }
+        const el = named;
         if (!el) return info(t('That item is no longer on the slide'));
         const mark = standOut(getElementBounds(el), a.style, a.color, el, onSlide().filter((x) => x.id !== el.id && (x.kind === 'text' || x.kind === 'math')).map(getElementBounds));
         send({ type: 'board:element_add', pageId: here, element: mark });
-        const how = { marker: t('Highlighted it'), box: t('Put a frame around it'), circle: t('Circled it'), underline: t('Underlined it'), strike: t('Crossed it out') };
         return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
       }
       case 'copy_element': {
@@ -4094,19 +4148,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   </div>
                   <div className="max-h-64 space-y-0.5 overflow-y-auto custom-scrollbar">
                     {roomState.pages.map((p, idx) => (
-                      <button
+                      <div
                         key={p.id}
-                        type="button"
-                        onClick={() => switchToPage(p.id)}
-                        className={`flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs transition-colors ${
+                        className={`flex h-8 items-center rounded-lg text-xs transition-colors ${
                           p.id === currentPage.id
                             ? 'bg-indigo-50 font-semibold text-indigo-700'
                             : 'font-medium text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        <span className="font-mono tabular-nums text-slate-500">{idx + 1}.</span>
-                        <span className="truncate">{p.title}</span>
-                      </button>
+                        <button type="button" onClick={() => switchToPage(p.id)} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg pl-2.5 text-left">
+                          <span className="font-mono tabular-nums text-slate-500">{idx + 1}.</span>
+                          <span className="truncate">{p.title}</span>
+                        </button>
+                        {roomState.pages.length > 1 && ([[-1, ArrowUp], [1, ArrowDown]] as const).map(([by, Icon]) => (
+                          <button
+                            key={by}
+                            type="button"
+                            disabled={idx + by < 0 || idx + by >= roomState.pages.length}
+                            onClick={() => movePage(p.id, idx + by)}
+                            title={by < 0 ? t('Move slide {n} earlier', { n: idx + 1 }) : t('Move slide {n} later', { n: idx + 1 })}
+                            aria-label={by < 0 ? t('Move slide {n} earlier', { n: idx + 1 }) : t('Move slide {n} later', { n: idx + 1 })}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30"
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </button>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -4298,6 +4365,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 >
                   <AlarmClock className="w-4 h-4" />
                   {tr('Class papers')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenHeaderMenu(null);
+                    toggleScoreboard();
+                  }}
+                  className="flex min-h-8 w-full items-center text-left gap-2 rounded-lg px-2.5 font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+                  data-testid="toggle-scoreboard"
+                >
+                  <Trophy className="w-4 h-4 text-amber-700" />
+                  {roomState.scoreboard ? tr('Close the scoreboard') : tr('Team scoreboard')}
                 </button>
                 <button
                   type="button"
@@ -4748,6 +4827,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 onClear={() => send({ type: 'timer:clear' })}
               />
             </div>
+          )}
+
+          {roomState.scoreboard && (
+            <MovablePanel storageKey="lumina.scoreboardSpot" home="right-3 top-16 lg:top-14">
+              <ScoreboardWidget
+                board={roomState.scoreboard}
+                onPoints={(team, points) => send({ type: 'score:add', team, points })}
+                onTeams={(teams) => send({ type: 'score:set', teams })}
+              />
+            </MovablePanel>
           )}
 
           {importingFiles && (
