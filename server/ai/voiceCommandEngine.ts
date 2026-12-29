@@ -39,7 +39,7 @@ import { partsRule } from './partsRule';
 import { plainCommand, questionToWrite } from './politeRequest';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
-import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing, wantsNoNames } from './exactDrawing';
+import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing, mentionsNames, wantsNoNames } from './exactDrawing';
 import { sheetNamed } from './formulaSheets';
 import { addsToTriangle } from './exactTriangle';
 import { drawingRule } from './drawingRules';
@@ -48,7 +48,7 @@ import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
 import { say } from '../../shared/sim/spec';
-import { isEquationLike, plainToLatex, toGreekNotation, typedIndices } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, separateFormulas, toGreekNotation, typedIndices } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups';
@@ -152,7 +152,7 @@ const ASKS_FOR_CONTENT_EN =
 const SO_MANY_EN =
   /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
 /** "a poem about the sea", "some notes on enzymes", "the meaning of entropy": a thing named and nothing said about it. */
-const A_THING_EN = /^(?:(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+s|answer|solution|time|formula|definition|conclusion|summary|proof|example)$|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
+const A_THING_EN = /^(?:about\s+\S|(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+s|answer|solution|time|formula|definition|conclusion|summary|proof|example)$|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
 /** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
 const A_SENTENCE_EN = /\b(?:is|are|was|were|has|have|had|can|can[’']?t|must|will|won[’']?t|does|do|don[’']?t|goes|means|equals|starts?|ends?)\b/i;
 /** What they are for, or that the answers stay out: said about something Lumina makes. */
@@ -771,6 +771,17 @@ export function drawnAsSaid(steps: VoiceAction[], text: string): VoiceAction[] {
   return said !== text && asksExactDrawing(said) ? steps.map((s): VoiceAction => (s === drawings[0] ? { ...s, kind: 'draw_diagram', text: said } : s)) : steps;
 }
 
+/** The explanation beside an inclined plane speaks of friction: then the drawing has it too, unless a smooth one was asked for. */
+function sameFriction(steps: VoiceAction[], text: string): VoiceAction[] {
+  const smooth = /λει(?:ο|ου)(?!\p{L})|smooth|frictionless|(?:χωρισ|διχωσ|no|without) (?:τριβ|friction)/u;
+  const words = steps.filter((s) => s.kind === 'write_on_board').map((s) => foldGreek(s.text ?? '')).join(' ');
+  if (!/τριβ|friction/.test(words) || smooth.test(words) || smooth.test(foldGreek(text))) return steps;
+  return steps.map((s): VoiceAction => {
+    const spec = s.kind === 'draw_diagram' && !s.elementId && !s.target ? exactDrawing(s.text || '') : null;
+    return spec?.type === 'model' && spec.kind === 'slope' && !spec.c && !smooth.test(foldGreek(s.text!)) ? { ...s, text: `${s.text!.replace(/[.!\s]+$/, '')} ${/[α-ω]/i.test(s.text!) ? 'με τριβή' : 'with friction'}` } : s;
+  });
+}
+
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages);
@@ -781,7 +792,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
   steps = drawnNotOpened(withBook(steps, req.text, req.room), req.text);
-  steps = drawnAsSaid(steps, req.text);
+  steps = sameFriction(drawnAsSaid(steps, req.text), req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;
@@ -835,7 +846,9 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     })
   );
   const page = req.room.pages.find((p) => p.id === req.room.currentPageId);
-  const out = oneText(countedWords(withResult(done.flat(), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
+  // Names are hidden to quiz the class, only when the teacher says so: the AI once asked for a drawing «με κενά» on its own.
+  const shown = req.text && !mentionsNames(req.text) ? done.flat().map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || s.naming !== 'hide') return s; const { naming: _, ...rest } = s; return rest; }) : done.flat();
+  const out = oneText(countedWords(withResult(shown, steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
@@ -1154,7 +1167,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text) && !/(?<![\\\p{L}])\p{L}{5,}/u.test(action.text)) {
     return { ...action, kind: 'write_formula', latex: blankAnswer(plainToLatex(action.text)) };
   }
-  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: typedIndices(action.text) };
+  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: separateFormulas(typedIndices(action.text)) };
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said. Words the formula writer can't read are asked about, not written.
   if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {

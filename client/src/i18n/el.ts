@@ -5696,6 +5696,8 @@ export const el: Record<string, string> = {
   'Also “the average of 12, 15 and 18”, “is 97 prime?”, “the molar mass of water”, “today’s date”': 'Και «ο μέσος όρος των 12, 15 και 18», «είναι πρώτος το 97;», «η μοριακή μάζα του νερού», «η ημερομηνία»',
   'Lumina, draw a histogram of the marks 12, 15, 15, 18, 20, 9, 14': 'Λούμινα, σχεδίασε ιστόγραμμα των βαθμών 12, 15, 15, 18, 20, 9, 14',
   'Also “a box plot” or “a frequency table” of any numbers. Then “add 17”, “make the class width 3”': 'Και «θηκόγραμμα» ή «πίνακα συχνοτήτων» για όποιους αριθμούς θέλετε. Μετά «πρόσθεσε το 17», «κάνε το πλάτος 3»',
+  'Lumina, draw a body on an inclined plane of 30 degrees': 'Λούμινα, σχεδίασε σώμα σε κεκλιμένο επίπεδο 30 μοιρών',
+  'Its forces, the components of the weight and the acceleration, with sliders. Then “add friction 0.4”, “make the angle 45”': 'Οι δυνάμεις, οι συνιστώσες του βάρους και η επιτάχυνση, με ρυθμιστές. Μετά «πρόσθεσε τριβή 0,4», «κάνε τη γωνία 45»',
   'Lumina, draw the DNA double helix': 'Λούμινα, σχεδίασε τη διπλή έλικα του DNA',
   'The bases, their bonds and the two ends, with a slider for the number of base pairs': 'Οι βάσεις, οι δεσμοί τους και τα δύο άκρα, με ρυθμιστή για το πλήθος των ζευγών',
   'Lumina, write the algebraic identities': 'Λούμινα, γράψε τις αξιοσημείωτες ταυτότητες',

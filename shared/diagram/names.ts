@@ -29,6 +29,8 @@ export interface NamesState {
   lit?: string;
 }
 
+/** Its names are the forces, as in a drawing of forces. */
+const isSlope = (spec: DiagramSpec) => spec.type === 'model' && spec.kind === 'slope';
 /** Symbols are names in these; in the others only words are. */
 const SYMBOLS = new Set<DiagramSpec['type']>(['forces', 'circuit']);
 const WORDS = new Set<DiagramSpec['type']>(['model', 'scene']);
@@ -41,6 +43,7 @@ export const plainName = (text: string): string =>
     .replace(/\\(?:vec|hat|mathrm|text|overline)(?![a-zA-Z])/g, '')
     .replace(/\\(varphi|phi)(?![a-zA-Z])/g, 'φ')
     .replace(/\\(upsilon)(?![a-zA-Z])/g, 'υ')
+    .replace(/\\(alpha|theta|mu)(?![a-zA-Z])/g, (_, n: string) => ({ alpha: 'α', theta: 'θ', mu: 'μ' })[n]!)
     .replace(/\\([a-zA-Z]+) ?/g, '$1')
     .replace(/[{}]/g, '')
     .replace(/\s+/g, ' ')
@@ -60,7 +63,7 @@ function sameWord(a: string, b: string): boolean {
 const union = (a: Box, b: Box): Box => ({ x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1), x2: Math.max(a.x2, b.x2), y2: Math.max(a.y2, b.y2) });
 
 export function partsOf(spec: DiagramSpec, layout: DiagramLayout): DrawingPart[] {
-  const symbols = SYMBOLS.has(spec.type);
+  const symbols = SYMBOLS.has(spec.type) || isSlope(spec);
   if (!symbols && !WORDS.has(spec.type)) return [];
   if (spec.type === 'model' && NOT_THESE.has(spec.kind)) return [];
   const prims = layout.prims;
@@ -82,7 +85,7 @@ export function partsOf(spec: DiagramSpec, layout: DiagramLayout): DrawingPart[]
     const first = g[0].p;
     const lines = g.filter(({ p }, k) => k === 0 || (p.size === first.size && Boolean(p.bold) === Boolean(first.bold) && (p.c ?? '') === (first.c ?? ''))).map(({ p }) => p.text);
     const name = plainName(lines.join(' '));
-    if (symbols ? !name || /^[xy+−-]$/.test(name) || /[=≈]/.test(name) || name.length > 30 : lines.some((t) => /[$=→]/.test(t)) || name.length > 34 || !/\p{L}{3}/u.test(name)) return [];
+    if (symbols ? !name || /^[xy+−-]$/.test(name) || /[=≈]/.test(name) || (name === 'm' && isSlope(spec)) || name.length > 30 : lines.some((t) => /[$=→]/.test(t)) || name.length > 34 || !/\p{L}{3}/u.test(name)) return [];
     const box = g.map(({ p }) => primBounds(p)).reduce(union);
     const near = (x: number, y: number) => x > box.x1 - 14 && x < box.x2 + 14 && y > box.y1 - 14 && y < box.y2 + 14;
     const lead = prims.find((p) => p.t === 'line' && !p.arrow && (p.w ?? 2) < 2 && near(p.x1, p.y1) && !near(p.x2, p.y2)) as Extract<DiagramPrim, { t: 'line' }> | undefined;
@@ -140,6 +143,8 @@ export function shownPrims(el: { spec: DiagramSpec; layout: DiagramLayout; names
   const secret = hidden.flatMap((p) => wordsOf(p.name)), titles = Math.min(...layout.prims.flatMap((p) => (p.t === 'label' ? [p.y] : [])));
   // A sentence under the drawing, or a name written a second time, would give the answer away.
   layout.prims.forEach((p, i) => {
+    // The lines of numbers under the plane have the colour of each force.
+    if (hidden.length && isSlope(el.spec) && p.t === 'label' && /=/.test(p.text) && !/^\$\\varphi = /.test(p.text)) gone.add(i);
     if (p.t === 'label' && !kept.has(i) && !(p.size >= 24 && p.y === titles) && wordsOf(p.text).some((w) => secret.some((s) => sameWord(w, s)))) gone.add(i);
   });
   const out: DiagramPrim[] = [];

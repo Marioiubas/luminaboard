@@ -307,6 +307,7 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'supply-demand', name: { en: 'Supply and demand', el: 'Ζήτηση και προσφορά' }, keys: [], spec: () => ({ type: 'model', kind: 'market' }) },
   { id: 'capacitor', name: { en: 'Parallel-plate capacitor', el: 'Επίπεδος πυκνωτής' }, keys: [], spec: () => ({ type: 'model', kind: 'capacitor' }) },
   { id: 'dna', name: { en: 'The DNA double helix', el: 'Η διπλή έλικα του DNA' }, keys: [], spec: () => ({ type: 'model', kind: 'dna' }) },
+  { id: 'slope', name: { en: 'Inclined plane with sliders', el: 'Κεκλιμένο επίπεδο με ρυθμιστές' }, keys: [], spec: () => ({ type: 'model', kind: 'slope', c: 0.2 }) },
   { id: 'water-cycle', name: { en: 'The water cycle', el: 'Ο κύκλος του νερού' }, keys: [], spec: () => ({ type: 'model', kind: 'water' }) },
   { id: 'carbon-cycle', name: { en: 'The carbon cycle', el: 'Ο κύκλος του άνθρακα' }, keys: [], spec: () => ({ type: 'model', kind: 'carbon' }) },
   { id: 'nitrogen-cycle', name: { en: 'The nitrogen cycle', el: 'Ο κύκλος του αζώτου' }, keys: [], spec: () => ({ type: 'model', kind: 'nitrogen' }) },

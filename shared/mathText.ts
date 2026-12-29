@@ -45,6 +45,22 @@ export function typedIndices(text: string): string {
   return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`))).join('');
 }
 
+/** «$a = 1, \quad b = 2$»: two formulas set as one can't be broken into lines, so each gets its own dollar signs. */
+export function separateFormulas(text: string): string {
+  return text.replace(/\$([^$\n]+)\$/g, (all, body: string) => {
+    if (!/\\q?quad(?![a-zA-Z])/.test(body) || /\\begin|\\left/.test(body)) return all;
+    const parts = [''];
+    let depth = 0;
+    for (const bit of body.split(/(\\q?quad(?![a-zA-Z])|\\[{}]|[{}])/)) {
+      if (bit === '{') depth++;
+      if (bit === '}') depth--;
+      if (depth === 0 && /^\\q?quad$/.test(bit)) parts.push(''); else parts[parts.length - 1] += bit;
+    }
+    const own = parts.map((p) => p.replace(/^(?:\s|\\[ ,;:](?! ?$))+|(?:\s|\\[ ,;:])+$/g, '')).filter(Boolean);
+    return depth || own.length < 2 ? all : own.map((p) => `$${p}$`).join(' ');
+  });
+}
+
 /**
  * Greek school notation for a formula in a Greek lesson: ημ/συν/εφ/σφ for the trig functions and,
  * in kinematics (a formula with a speed in it), υ for speed and α for acceleration. Letters inside

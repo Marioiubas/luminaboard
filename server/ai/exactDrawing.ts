@@ -216,6 +216,7 @@ export const asksExactDrawing = (raw: string) => {
   // «Δείξε την κυκλική κίνηση» may as well be the experiment, where it moves; one that names its vectors is the drawing.
   if (spec?.type === 'circular' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/ταχυτητ|επιταχυνσ|δυναμ|κεντρομολ|διανυσμ|velocity|acceleration|force|centripetal|vector/.test(t)) return null;
   if (spec?.type === 'refraction' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/\d|αερ|νερ|γυαλ|διαμαντ|λαδι|air|water|glass|diamond|oil/.test(t)) return null;
+  if (spec?.type === 'model' && spec.kind === 'slope' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/δυναμ|βαρ(?:οσ|ουσ)|συνιστωσ|force|weight|component/.test(t)) return null;
   // These two are experiments too: only a word for drawing makes them a drawing.
   if (spec?.type === 'model' && (spec.kind === 'standing' || spec.kind === 'market' || spec.kind === 'dna') && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return null;
   return spec && (!/γραψ|write/.test(verb) || (spec.type === 'molecule' && MOLECULE_SAID.test(t))) ? spec : null;
@@ -265,12 +266,15 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
   return previous.type === 'vectors' && angle <= (previous.mode === 'parts' ? 90 : 180) ? { ...previous, angle } : null;
 }
 
+/** Any word about names, blanks or numbers: only then may a drawing come without its names. */
+export const mentionsNames = (text: string): boolean => /ονομ|ετικετ|κενα|κρυ[βμφψ]|συμπληρ|αριθμ|κουιζ|label|names?(?!\p{L})|blank|hid|fill|number|quiz/u.test(foldGreek(text));
+
 const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats']);
 
 /** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
 export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {
   const t = clean(raw).replace(/^(?:(?:lumina|λουμινα|παρακαλω|please|τωρα|now|και|and) )+/, '');
-  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? 'αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|' : previous.type === 'stats' ? 'προσθεσε|βγαλε|αφαιρεσε|σβησε|διωξε|add|remove|delete|drop|take out|include|' : ''}` : '';
+  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? `αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|${previous.kind === 'slope' ? 'προσθεσε|βγαλε|αφαιρεσε|add|remove|take out|' : ''}` : previous.type === 'stats' ? 'προσθεσε|βγαλε|αφαιρεσε|σβησε|διωξε|add|remove|delete|drop|take out|include|' : ''}` : '';
   if (!new RegExp(`^(?:(?:μπορεισ να|can you) )?(?:${moves}κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) `).test(t)) return false;
   return changedDrawing(previous, raw)?.type === previous.type;
 };

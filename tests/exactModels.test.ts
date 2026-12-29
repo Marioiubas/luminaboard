@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { slopeNumbers } from '../shared/diagram/slope';
+import { changeNames, partsOf, shownPrims } from '../shared/diagram/names';
 import { FAR, KNOBS, MODELS, balancePoint, capacitorNumbers, eyeSees, throughPrism, type ModelKind, type ModelSpec } from '../shared/diagram/models';
 import { layoutDiagram, primBounds } from '../shared/diagram/layout';
 import { diagramParams, resolveParamName, setDiagramParam } from '../shared/diagram/params';
@@ -85,4 +87,38 @@ test('one on the slide is changed in words and with its sliders', () => {
   assert.match(words(setDiagramParam(eye, 'a', 25) as unknown as ModelSpec), /βλέπει καθαρά/);
   assert.match(words(model('eye', { b: 18.5 })), /Μυωπία[^"]*αποκλίνοντα/);
   assert.match(words(model('market', { a: 120 })), /η τιμή ανεβαίνει, η ποσότητα αυξάνεται/);
+});
+
+test('a body on an inclined plane: its numbers, what is said of it, its hidden names', () => {
+  const free = slopeNumbers({ a: 30, b: 2, c: 0 });
+  near(free.along, 10); near(free.into, 17.3205); near(free.a, 5); assert.equal(free.T, 0);
+  // Friction that holds is only as large as it has to be.
+  const held = slopeNumbers({ a: 30, b: 2, c: 0.7 });
+  assert.equal(held.slides, false); near(held.T, 10); near(held.most, 12.1244); assert.equal(held.a, 0);
+  const rubbed = slopeNumbers({ a: 30, b: 2, c: 0.2 });
+  near(rubbed.T, 3.4641); near(rubbed.a, 3.2679);
+  for (const [s, want] of [
+    ['σχεδίασε σώμα σε κεκλιμένο επίπεδο', { a: 30, b: 2, c: 0 }], ['σχεδίασε ένα κιβώτιο 5 κιλών σε κεκλιμένο επίπεδο 37 μοιρών με συντελεστή τριβής 0,2', { a: 37, b: 5, c: 0.2 }],
+    ['σχεδίασε κεκλιμένο επίπεδο με τριβή και ανάλυσε το βάρος σε συνιστώσες', { c: 0.2 }], ['ζωγράφισε τις δυνάμεις σε σώμα πάνω σε λείο κεκλιμένο επίπεδο', { c: 0 }],
+    ['draw a 3 kg block on a 25 degree incline with friction', { a: 25, b: 3, c: 0.2 }], ['draw a box on a frictionless ramp at 40 degrees', { a: 40, c: 0 }],
+  ] as const) { const spec = asksExactDrawing(s) as unknown as Record<string, unknown>; for (const [k, v] of Object.entries({ type: 'model', kind: 'slope', ...want })) assert.equal(spec?.[k], v, `${s}: ${JSON.stringify(spec)}`); }
+  // More than this drawing has, or the experiment.
+  for (const s of ['σχεδίασε κεκλιμένο επίπεδο με ελατήριο', 'σχεδίασε δύο σώματα σε κεκλιμένο επίπεδο', 'draw a block pulled up an inclined plane by a rope', 'δείξε το κεκλιμένο επίπεδο', 'draw a ramp for wheelchairs']) assert.equal(asksExactDrawing(s), null, s);
+  const change = (more: Partial<ModelSpec>, s: string) => { const old = model('slope', more) as never; assert.ok(changesExactDrawing(old, s), s); return changedDrawing(old, s) as unknown as ModelSpec; };
+  assert.deepEqual([change({}, 'πρόσθεσε τριβή').c, change({}, 'βάλε τριβή 0,4').c, change({ c: 0.3 }, 'βγάλε την τριβή').c, change({ c: 0.3 }, 'make it smooth').c, change({}, 'κάνε τη γωνία 45').a, change({}, 'άλλαξε τη μάζα σε 5 κιλά').b], [0.2, 0.4, 0, 0, 45, 5]);
+  assert.equal(changesExactDrawing(model('slope') as never, 'πρόσθεσε μια δύναμη F'), false);
+  // The forces are its names; hidden, the lines of numbers go too.
+  const spec = model('slope', { c: 0.2 }) as unknown as DiagramSpec, layout = layoutDiagram(spec, { lang: 'el' });
+  assert.deepEqual(partsOf(spec, layout).map((p) => p.name).filter((n) => n !== 'α').sort(), ['B', 'B_x', 'B_y', 'N', 'T']);
+  const hidden = changeNames({ spec, layout }, 'hide');
+  assert.ok(hidden.ok && hidden.names);
+  const words = shownPrims({ spec, layout, names: hidden.ok ? hidden.names : undefined }).flatMap((p) => (p.t === 'label' ? [p.text] : []));
+  assert.ok(!words.some((w) => /B|N|T/.test(w)), String(words)); assert.ok(words.some((w) => w.includes('30^')));
+});
+
+test('on an inclined plane no two labels meet, at any angle, mass and friction', () => {
+  for (const lang of ['el', 'en'] as const) for (let a = 5; a <= 60; a += 1) for (const c of [0, 0.05, 0.2, 0.5, 1]) for (const b of [0.5, 20]) {
+    const labels = layoutDiagram(model('slope', { a, b, c }) as unknown as DiagramSpec, { lang }).prims.filter((p) => p.t === 'label').map((p) => ({ p, box: primBounds(p) }));
+    labels.forEach(({ p, box }, i) => labels.slice(i + 1).forEach((o) => assert.ok(box.x2 <= o.box.x1 - 8 || o.box.x2 <= box.x1 - 8 || box.y2 <= o.box.y1 + 3 || o.box.y2 <= box.y1 + 3, `${lang} φ=${a} μ=${c} m=${b}: ${(p as { text: string }).text} on ${(o.p as { text: string }).text}`)));
+  }
 });

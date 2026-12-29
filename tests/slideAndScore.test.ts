@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { besideDrawing, instantAction } from '../server/ai/voiceCommandEngine';
+import { besideDrawing, finishVoiceSteps, instantAction } from '../server/ai/voiceCommandEngine';
+import { buildVoiceContext } from '../server/ai/voiceContext';
+import { separateFormulas } from '../shared/mathText';
 import { textWithWord, wordPlaces } from '../shared/boardWords';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
 import { marksThatFollow } from '../client/src/utils/boardTools';
@@ -142,6 +144,7 @@ test('notes that share the slide with a drawing are short, unless a full page wa
 test('lists are written out, not named; several steps are taken back at once', () => {
   const room = { ...stressRoom(), scoreboard: undefined };
   const said = (t: string) => instantAction(t, room, {}).action as { kind?: string; text?: string; count?: number } | null;
+  const english = (t: string) => instantAction(t, { ...room, language: 'en' }, {}).action as { text?: string } | null;
   assert.match(said('γράψε το αλφάβητο')?.text ?? '', /^Α α · Β β[^]*Σ σ\/ς[^]*Ω ω$/);
   assert.match(said('write the english alphabet')?.text ?? '', /^A a · B b[^]*Z z$/);
   assert.equal(said('γράψε τους αριθμούς από το 1 μέχρι το 10')?.text, '1, 2, 3, 4, 5, 6, 7, 8, 9, 10');
@@ -150,6 +153,31 @@ test('lists are written out, not named; several steps are taken back at once', (
   assert.deepEqual([said('undo twice'), said('αναίρεσε τα δύο τελευταία'), said('αναίρεσε τις τελευταίες 3 αλλαγές')].map((a) => [a?.kind, a?.count]), [['undo', 2], ['undo', 2], ['undo', 3]]);
   assert.equal(said('αναίρεσε το')?.count, undefined);
   // What names a thing to be written goes to the AI; words to be copied are copied.
-  for (const t of ['write the planets', 'write the answer', 'γράψε τα φωνήεντα']) assert.ok(!said(t)?.kind, t);
+  for (const t of ['write the answer', 'γράψε για τους πλανήτες', 'write about the planets', 'γράψε τα σύμφωνα']) assert.ok(!said(t)?.kind, t);
+  assert.equal(said('γράψε τους πλανήτες')?.text, 'Ερμής, Αφροδίτη, Γη, Άρης, Δίας, Κρόνος, Ουρανός, Ποσειδώνας'); assert.match(english('write the planets in order from the sun')?.text ?? '', /^Mercury.*Neptune$/);
+  assert.match(said('γράψε τα φωνήεντα')?.text ?? '', /^Α α · Ε ε[^]*Ω ω$/); assert.match(said('γράψε τα ευγενή αέρια')?.text ?? '', /\(He\).*\(Rn\)$/); assert.equal(english('write the four seasons')?.text, 'Spring, Summer, Autumn, Winter');
+  assert.equal(said('γράψε για αύριο ασκήσεις 1 έως 3')?.text, 'Για αύριο ασκήσεις 1 έως 3');
   assert.equal(said('write Break time')?.text, 'Break time');
+});
+
+test('points of several teams in a sentence of its own; one word in a colour; names hidden only when asked', async () => {
+  const board = { scoreboard: { teams: [{ name: 'Αετοί', points: 0 }, { name: 'Λέοντες', points: 0 }] } };
+  assert.deepEqual(said('οι Αετοί παίρνουν 2 πόντους και οι Λέοντες 1', board), { kind: 'scoreboard', scoreAct: 'add', teams: ['Αετοί', 'Λέοντες'], scores: [2, 1] });
+  assert.deepEqual(said('οι Αετοί κέρδισαν 3 πόντους και οι Λέοντες έχασαν έναν', board), { kind: 'scoreboard', scoreAct: 'add', teams: ['Αετοί', 'Λέοντες'], scores: [3, -1] });
+  for (const s of ['ο Νίκος παίρνει 2 πόντους και η Μαρία 1', 'οι Αετοί παίρνουν 2 πόντους και γράψε μπράβο']) assert.notEqual(said(s, board)?.kind, 'scoreboard', s);
+  const page = { pages: [{ id: 'p', title: 't', background: 'plain', createdAt: 1, elements: [{ id: 'x1', kind: 'text', x: 0, y: 0, text: 'Το όριο μιας συνάρτησης', color: '#000', fontSize: 30, createdAt: 1 }] }], currentPageId: 'p' } as object;
+  assert.deepEqual(said('κάνε τη λέξη όριο κόκκινη', page), { kind: 'highlight_element', elementId: 'x1', text: 'όριο', style: 'marker', color: 'red' });
+  assert.notEqual(said('κάνε τη λέξη όριο μεγάλη', page)?.kind, 'highlight_element');
+  // The AI wrote «χωρίς ονόματα» on its own: the teacher never said it.
+  const room = stressRoom(), run = (text: string, drawing: string, words = 'Το βάρος αναλύεται σε δύο συνιστώσες.') => finishVoiceSteps([{ kind: 'draw_diagram', text: drawing }, { kind: 'write_on_board', text: words }], { room, text } as never, buildVoiceContext(room, {}));
+  assert.equal((await run('σχεδίασε κεκλιμένο επίπεδο και εξήγησε τις δυνάμεις', 'σώμα σε κεκλιμένο επίπεδο χωρίς ονόματα'))[0].naming, undefined);
+  assert.equal((await run('σχεδίασε κεκλιμένο επίπεδο χωρίς ονόματα και εξήγησέ το', 'σώμα σε κεκλιμένο επίπεδο χωρίς ονόματα'))[0].naming, 'hide');
+  // Words that speak of friction go with a drawing that has it, unless a smooth plane was asked for.
+  assert.match((await run('σχεδίασε κεκλιμένο επίπεδο και εξήγησε τις δυνάμεις', 'σώμα σε κεκλιμένο επίπεδο', 'Η τριβή αντιστέκεται στην κίνηση.'))[0].text!, /με τριβή$/);
+  assert.doesNotMatch((await run('σχεδίασε λείο κεκλιμένο επίπεδο και εξήγησε τις δυνάμεις', 'σώμα σε κεκλιμένο επίπεδο', 'Δεν υπάρχει τριβή.'))[0].text!, /με τριβή$/);
+});
+
+test('two formulas set as one get a line each', () => {
+  assert.equal(separateFormulas('Είναι $a = 1,\\quad b = 2$.'), 'Είναι $a = 1,$ $b = 2$.');
+  for (const s of ['$\\frac{a\\quad b}{c}$', '$x = 1$', '$\\begin{cases} a & \\quad b \\end{cases}$']) assert.equal(separateFormulas(s), s);
 });
