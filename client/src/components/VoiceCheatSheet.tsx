@@ -33,7 +33,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, solve the equation step by step'), does: t('Writes the worked solution of what is on the board') },
       { say: t('Lumina, table of values for x squared from −2 to 2'), does: t('Computes the values exactly'), tryable: true },
       { say: t('Lumina, highlight the formula'), does: t('Marks it, or “connect the formula to the graph with an arrow”') },
-      { say: t('Lumina, compare mitosis and meiosis in a table'), does: t('Then: “add a row about where it happens”'), tryable: true },
+      { say: t('Lumina, compare mitosis and meiosis in a table'), does: t('Then: “add a row about where it happens”, “colour the first column green”'), tryable: true },
       { say: t('Lumina, bar chart: A 12, B 18, C 7'), does: t('Also a pie or line chart, a timeline, a number line, a concept map, sets'), tryable: true },
       { say: t('Lumina, hide the solution'), does: t('Covers it for everyone; “show it” or “show the next one” uncovers') },
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },

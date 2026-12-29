@@ -4,6 +4,7 @@ import { GRADE_NAMES } from '../../shared/books';
 import { labsForLesson } from '../../shared/books/labs';
 import { lessonTitle, type LessonChapter } from '../../shared/books/types';
 import { exactFrom, exactRule } from './exactRule';
+import { tintRule } from './tintRule';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
@@ -140,7 +141,7 @@ const MORE_OF_IT_EN = /^(?:another|one more|something (?:about|on|for|like|simil
 const HOMEWORK_EN = /^(?:homework\b|(?:exercises?|questions?|problems?)\s+\d)|\bpages?\s+\d/i;
 const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && [ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
-const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : !HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body));
+const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
 function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
@@ -670,6 +671,23 @@ function withBook(steps: VoiceAction[], said: string, room: RoomState): VoiceAct
   return steps.map((s): VoiceAction => (s.kind === 'none' && s.reply === 'Which experiment?' ? { kind: 'open_lab', lab: 'for_unit' } : s));
 }
 
+/** "draw a lever in balance" is no experiment about balancing equations: one that the words do not name is drawn. */
+export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[] {
+  const t = foldGreek(said);
+  if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
+  return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && findLab(said)?.id !== s.lab ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
+}
+
+/** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
+export function withResult(steps: VoiceAction[], planned: VoiceAction[]): VoiceAction[] {
+  if (steps.length !== 2 || planned[0]?.kind !== 'calculate' || steps[0].kind !== 'answer' || steps[1].kind !== 'write_on_board') return steps;
+  const value = /= ([^=]+)$/.exec(steps[0].reply ?? '')?.[1].trim();
+  const text = (steps[1].text ?? '').trim();
+  if (!value || text.includes(value) || /(?:_{2,}|\.{3}|…|;|\?)$/.test(text)) return steps;
+  if (/[:=]$/.test(text)) return [{ ...steps[1], text: `${text} ${value}` }];
+  return /=/.test(text) ? [{ ...steps[1], text: `${text} = ${value}` }] : steps;
+}
+
 /** The numbers said about an experiment reach it, also when the plan left them out. */
 function withDetails(step: VoiceAction, steps: VoiceAction[], said: string): VoiceAction {
   if (steps.filter((s) => s.kind === 'open_lab').length > 1 || steps.some((s) => s.kind === 'set_parameter' || s.kind === 'animate_parameter')) return step;
@@ -699,7 +717,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     if (it) return [it];
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
-  steps = withBook(steps, req.text, req.room);
+  steps = drawnNotOpened(withBook(steps, req.text, req.room), req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;
@@ -752,7 +770,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
       }
     })
   );
-  const out = done.flat();
+  const out = withResult(done.flat(), steps);
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
@@ -809,6 +827,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const step = labRule(text, pointed.lab, { busy: shown?.kind === 'quiz' || Boolean(room.activePoll), waiting: Boolean(pointed.pendingConfirmation) });
     if (step && !(diagram && step.kind === 'set_parameter')) return { action: step };
   }
+  const tinted = tintRule(text, room, pointed.touchedId);
+  if (tinted) return { action: tinted };
   const restyled = restyleIt(text, room, pointed);
   if (restyled) return { action: restyled };
   const book = needsPlanner(text) ? null : bookRule(text) ?? labRequest(text) ?? notesRule(text);

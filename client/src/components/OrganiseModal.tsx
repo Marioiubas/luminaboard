@@ -3,7 +3,7 @@ import { ArrowLeftRight, BarChart3, CalendarDays, Circle, LineChart, Loader2, Ne
 import { getLang, t } from '../i18n';
 import type { DiagramElement, DiagramLayout, DiagramSpec } from '@shared/types';
 import { layoutDiagram } from '@shared/diagram/layout';
-import { isOrganised, MOST_COLUMNS, MOST_ROWS, organise, plainForm, readInterval, readNumber, type LayoutName, type PlainForm } from '@shared/diagram/organise';
+import { isOrganised, MOST_COLUMNS, MOST_ROWS, organise, tintWithout, plainForm, readInterval, readNumber, type LayoutName, type PlainForm } from '@shared/diagram/organise';
 import { DiagramPreview, type DiagramDraft } from './DiagramModal';
 import { said } from '../utils/said';
 
@@ -106,7 +106,8 @@ export function OrganiseModal({ initial, subject, roomCode, onSave, onClose }: P
   const cols = widthOf(form);
   const addRow = () => form.rows.length < MOST_ROWS && change({ rows: [...form.rows, Array.from({ length: cols }, () => '')] });
   const addColumn = () => cols < MOST_COLUMNS && change({ columns: HEADS[form.layout] ? [] : [...form.columns, ''], rows: form.rows.map((r) => [...r, '']) });
-  const dropColumn = (c: number) => change({ columns: form.columns.filter((_, i) => i !== c), rows: form.rows.map((r) => r.filter((_, i) => i !== c)) });
+  const dropColumn = (c: number) => change({ columns: form.columns.filter((_, i) => i !== c), rows: form.rows.map((r) => r.filter((_, i) => i !== c)), tint: tintWithout(form.tint, 'col', c) });
+  const dropRow = (r: number) => change({ rows: form.rows.filter((_, i) => i !== r), tint: tintWithout(form.tint, 'row', r + (form.columns.some((c) => c.trim()) ? 1 : 0)) });
 
   /** Cells copied from a spreadsheet land in as many cells here. */
   const paste = (e: React.ClipboardEvent, r: number, c: number) => {
@@ -306,7 +307,7 @@ export function OrganiseModal({ initial, subject, roomCode, onSave, onClose }: P
                         ))}
                         <td className="w-7 p-0 text-center">
                           {form.rows.length > 1 && (
-                            <button type="button" onClick={() => change({ rows: form.rows.filter((_, i) => i !== r) })} aria-label={t('Remove row {n}', { n: r + 1 })} className="rounded p-1 text-slate-500 hover:bg-white">
+                            <button type="button" onClick={() => dropRow(r)} aria-label={t('Remove row {n}', { n: r + 1 })} className="rounded p-1 text-slate-500 hover:bg-white">
                               <X className="h-3.5 w-3.5" />
                             </button>
                           )}

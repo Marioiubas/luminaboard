@@ -83,6 +83,11 @@ run(async () => {
   els = await items();
   check(els.length === 1 && /Διαιρέσεις/.test(cells(els[0])) && /αναπαραγωγή/.test(cells(els[0])), `«πρόσθεσε γραμμή» changes that table (${r.summary})`);
   await shot('1-table');
+  r = await ask('χρωμάτισε πράσινη την πρώτη στήλη', 'organise', { cells: 'column 1', color: 'green' });
+  await ask('και κόκκινη τη γραμμή με τα κύτταρα', 'organise', { target: 'it', cells: 'row Κύτταρα', color: 'red' });
+  els = await items();
+  check(r.status === 'done' && els.length === 1 && JSON.stringify(els[0].spec.tint) === JSON.stringify([{ col: 0, color: 'green' }, { row: 2, color: 'red' }]) && /αναπαραγωγή/.test(cells(els[0])), `a column and a row of that table take their colours (${r.summary})`);
+  await shot('1-table-coloured');
 
   // ---- covered, shown to the class only when the teacher wants
   r = await ask('κρύψε τον πίνακα', 'cover', { target: 'it' });

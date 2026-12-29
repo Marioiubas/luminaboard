@@ -454,6 +454,7 @@ const EL_EXACT: Record<string, string> = {
   'I can’t do that from the board yet.': 'Αυτό δεν μπορώ να το κάνω ακόμη στον πίνακα.',
   'I need a bit more detail for that.': 'Χρειάζομαι λίγες ακόμη λεπτομέρειες.',
   'I didn’t catch a command.': 'Δεν κατάλαβα κάποια εντολή.',
+  'Which row or column should I colour?': 'Ποια γραμμή ή στήλη να χρωματίσω;',
   'I couldn’t tell which table or chart to change.': 'Δεν κατάλαβα ποιον πίνακα ή ποιο γράφημα να αλλάξω.',
   'What should go in it?': 'Τι να γράψω μέσα;',
   'I couldn’t lay that out. A chart needs a number for every label.': 'Δεν μπόρεσα να το στήσω. Ένα γράφημα θέλει έναν αριθμό για κάθε όνομα.',

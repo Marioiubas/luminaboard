@@ -291,7 +291,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Ισοστάθμιση αντιδράσεων', en: 'Balancing equations' },
     about: { el: 'Βάλτε συντελεστές ώσπου τα άτομα να είναι ίσα και στα δύο μέλη.', en: 'Set the coefficients until the atoms are equal on both sides.' },
     fits: [{ grade: 'A', chapter: /χημικεσ αντιδρασεισ|αντιδρασ|στοιχειομετρι/ }],
-    words: /ισοσταθμ|συντελεστ|balanc/,
+    words: /ισοσταθμ|στοιχειομετρικ\S* συντελεστ|συντελεστ\S* (?:τησ |μιασ |στην |στη )?(?:χημικ|αντιδρασ)|balanc\w* (?:(?:the|an?|chemical|some) )*(?:equation|reaction)/,
   },
   {
     id: 'calorimetry', area: 'chemistry',

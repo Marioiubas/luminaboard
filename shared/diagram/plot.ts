@@ -494,7 +494,8 @@ export function applyPlot(before: GraphSpec | null, change: PlotChange, lang: 'e
       focus = at;
       given.push(at);
       if (change.color) spec.curves[at] = { ...spec.curves[at], color: change.color };
-      added.push(said.trim());
+      // Named only to say which one: what is new on the graph is told instead.
+      if (change.color || !(change.find?.length || change.points?.length || change.tangentAt || change.area || change.derivative)) added.push(said.trim());
       continue;
     }
     if (spec.curves.length >= MAX_CURVES) {

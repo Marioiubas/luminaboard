@@ -95,9 +95,10 @@ export function standOut(box: Box, style: VoiceAction['style'], colorName: strin
     let [dx, dy] = [Math.min(90, w * 0.12) + 14, Math.min(60, h * 0.2) + 12];
     // A formula among lines of notes: the ring stays between the lines. The formula stands a little inside its card.
     const free = Math.min(...others.filter((o) => o.x < x + w && o.x + o.w > x).map((o) => (o.y >= y + h ? o.y - y - h : o.y + o.h <= y ? y - o.y - o.h : Infinity)));
-    if (of?.kind === 'math' && free < dy + 3) {
+    if ((of?.kind === 'math' || of?.kind === 'text') && free < dy + 3) {
+      const inset = of.kind === 'math' ? 10 : 5;
       dy = Math.max(2, free - 3);
-      dx = Math.max(dx, (w / 2 - 10) / Math.sqrt(1 - ((h / 2 - 10) / (h / 2 + dy)) ** 2) - w / 2);
+      dx = Math.max(dx, (w / 2 - inset) / Math.sqrt(1 - (Math.max(0, h / 2 - inset) / (h / 2 + dy)) ** 2) - w / 2);
     }
     return line(Math.max(4, x - dx), y - dy, Math.min(BOARD_WIDTH - 4, x + w + dx), y + h + dy, 'ellipse');
   }

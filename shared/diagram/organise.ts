@@ -8,7 +8,11 @@ import type { DiagramPrim } from './types';
  * what Lumina writes, what the editor on the teacher's screen shows and what the board summary reads.
  */
 
-export interface TableSpec { type: 'table'; title?: string; head: string[]; rows: string[][] }
+/** One row or column of a table in a colour. Rows are counted as they are seen: 0 is the top one, names of the columns included. */
+export interface Tint { row?: number; col?: number; color: string }
+export interface TableSpec { type: 'table'; title?: string; head: string[]; rows: string[][]; tint?: Tint[] }
+/** Light enough for dark words to read well on them. */
+export const CELL_TINTS: Record<string, string> = { red: '#fecaca', blue: '#bfdbfe', green: '#bbf7d0', orange: '#fed7aa', purple: '#ddd6fe', brown: '#ecd9c0', gray: '#e2e8f0', black: '#cbd5e1', yellow: '#fef08a' };
 export interface ChartSpec {
   type: 'chart';
   title?: string;
@@ -54,7 +58,7 @@ export const MOST_COLUMNS = 8;
 const CELL = 140;
 
 /** What the plain form holds: a table's cells, a chart's numbers, a line's intervals… */
-export interface PlainForm { layout: LayoutName; title?: string; columns: string[]; rows: string[][]; unit?: string }
+export interface PlainForm { layout: LayoutName; title?: string; columns: string[]; rows: string[][]; unit?: string; tint?: Tint[] }
 
 // ---------------------------------------------------------------- reading the plain form
 
@@ -258,7 +262,7 @@ function venn(title: string | undefined, rows: string[][]): VennSpec | null {
 }
 
 /** The spec for what was written in the plain form, or null when there is nothing to draw. */
-export function organise(form: { layout: LayoutName; title?: string; columns?: string[]; rows?: Array<string | string[]>; unit?: string }): OrganisedSpec | null {
+export function organise(form: { layout: LayoutName; title?: string; columns?: string[]; rows?: Array<string | string[]>; unit?: string; tint?: Tint[] }): OrganisedSpec | null {
   const title = clean(form.title, 70) || undefined;
   const named = (form.columns ?? []).map((c) => clean(c, 60)).slice(0, MOST_COLUMNS + 1);
   const rows = (form.rows ?? []).map((r) => (Array.isArray(r) ? r.map((c) => clean(c)) : splitRow(r))).filter((r) => r.some(Boolean)).slice(0, 40);
@@ -270,7 +274,8 @@ export function organise(form: { layout: LayoutName; title?: string; columns?: s
       const width = Math.min(MOST_COLUMNS, Math.max(columns.length, ...cut.map((r) => r.length), 0));
       if (!width || (!cut.length && !columns.length)) return null;
       const wide = (r: string[]) => Array.from({ length: width }, (_, i) => r[i] ?? '');
-      return { type: 'table', title, head: columns.length ? wide(columns) : [], rows: cut.map(wide) };
+      const tint = (form.tint ?? []).filter((q) => q.color in CELL_TINTS && (q.col === undefined ? q.row! < cut.length + (columns.length ? 1 : 0) : q.col < width)).slice(-12);
+      return { type: 'table', title, head: columns.length ? wide(columns) : [], rows: cut.map(wide), ...(tint.length ? { tint } : {}) };
     }
     case 'bar_chart':
     case 'line_chart':
@@ -313,7 +318,7 @@ export function plainForm(spec: OrganisedSpec): PlainForm {
   const title = spec.title;
   switch (spec.type) {
     case 'table':
-      return { layout: 'table', title, columns: spec.head, rows: spec.rows };
+      return { layout: 'table', title, columns: spec.head, rows: spec.rows, ...(spec.tint ? { tint: spec.tint } : {}) };
     case 'chart':
       return {
         layout: spec.kind === 'bar' ? 'bar_chart' : spec.kind === 'line' ? 'line_chart' : 'pie_chart',
@@ -360,7 +365,36 @@ export function reorganise(spec: OrganisedSpec, change: { title?: string; column
     ? [...kept.map((r) => (twoUp && fresh.find((f) => named(f) && named(f) === named(r))) || r), ...fresh.filter((f) => !twoUp || !named(f) || !kept.some((r) => named(r) === named(f)))]
     : fresh;
   const grown = now.layout === 'number_line' && change.add && !change.columns ? [] : now.columns;
-  return organise({ layout: change.layout ?? now.layout, title: change.title ?? now.title, columns: change.columns ?? grown, rows, unit: change.unit ?? now.unit });
+  return organise({ layout: change.layout ?? now.layout, title: change.title ?? now.title, columns: change.columns ?? grown,
+    rows, unit: change.unit ?? now.unit,
+    // A colour stays where it was put; when rows go or all of them are new, only those of columns still fit.
+    tint: change.columns ? undefined : now.tint?.filter((q) => q.col !== undefined || (!gone.length && (change.add || !change.rows))) });
+}
+
+/** The colours after one row (counted from the top one) or column is taken out: those past it move up with their cells. */
+export const tintWithout = (tint: Tint[] | undefined, side: 'row' | 'col', gone: number): Tint[] | undefined =>
+  tint?.flatMap((q) => { const at = q[side]; return at === gone ? [] : [at !== undefined && at > gone ? { ...q, [side]: at - 1 } : q]; });
+
+/** «column 2», «row last», «column Βάσεις»: that part of the table in a colour, or plain again (white). Null when there is no such part. */
+export function tintTable(spec: TableSpec, cells: string, color: string): TableSpec | null {
+  const m = /^\s*(col(?:umn)?|row|στήλη|στηλη|γραμμή|γραμμη)\s+(.+?)\s*$/iu.exec(cells);
+  if (!m) return null;
+  const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const col = /^(?:col|στ)/i.test(m[1]);
+  const all = [...(spec.head.length ? [spec.head] : []), ...spec.rows];
+  const names = (col ? all[0] ?? [] : all.map((r) => r[0] ?? '')).map(fold);
+  const said = fold(m[2]);
+  let at = said === 'last' ? names.length - 1 : names.indexOf(said);
+  if (at < 0 && /^\d+$/.test(said)) at = Number(said) - 1;
+  if (at < 0 && said.length > 3) {
+    // «τη στήλη των βάσεων» for «Βάσεις»: by how the word starts, when only one does.
+    const like = names.flatMap((n, i) => (n.split(' ').some((w) => w.length > 3 && w.slice(0, 4) === said.replace(/^.* /, '').slice(0, 4)) ? [i] : []));
+    if (like.length === 1) at = like[0];
+  }
+  if (at < 0 || at >= names.length) return null;
+  const { tint = [], ...rest } = spec;
+  const next = [...tint.filter((q) => (col ? q.col : q.row) !== at), ...(color in CELL_TINTS ? [col ? { col: at, color } : { row: at, color }] : [])];
+  return { ...rest, ...(next.length ? { tint: next } : {}) };
 }
 
 /** One line for Lumina's summary of the board. */
@@ -384,7 +418,12 @@ const words = (v: unknown, most: number, max = CELL) => list(v).slice(0, most).m
 export function sanitizeOrganised(o: Record<string, unknown>, title: string | undefined): OrganisedSpec | null {
   switch (o.type) {
     case 'table':
-      return organise({ layout: 'table', title, columns: words(o.head, MOST_COLUMNS, 60), rows: list(o.rows).slice(0, MOST_ROWS).map((r) => words(r, MOST_COLUMNS)) });
+      return organise({ layout: 'table', title, columns: words(o.head, MOST_COLUMNS, 60), rows: list(o.rows).slice(0, MOST_ROWS).map((r) => words(r, MOST_COLUMNS)),
+        tint: list(o.tint).slice(0, 12).flatMap((q): Tint[] => {
+          const { row, col, color } = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
+          const index = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+          return typeof color !== 'string' ? [] : index(col) ? [{ col, color }] : index(row) ? [{ row, color }] : [];
+        }) });
     case 'chart': {
       const kind = o.kind === 'line' || o.kind === 'pie' ? o.kind : 'bar';
       const labels = words(o.labels, 40);
@@ -508,6 +547,12 @@ function drawTable(spec: TableSpec): DiagramPrim[] {
   const ys = heights.reduce<number[]>((a, h) => [...a, a[a.length - 1] + h], [0]);
   const [W, H] = [xs[n], ys[all.length]];
   if (spec.head.length) p.push({ t: 'rect', x: 0, y: 0, w: W, h: heights[0], fill: '#dbeafe', c: '#dbeafe', sw: 1, o: 1 });
+  for (const q of spec.tint ?? []) {
+    const c = CELL_TINTS[q.color];
+    if (!c) continue;
+    if (q.col !== undefined && q.col < n) p.push({ t: 'rect', x: xs[q.col], y: 0, w: widths[q.col], h: H, fill: c, c, sw: 1, o: 1 });
+    else if (q.row !== undefined && q.row < all.length) p.push({ t: 'rect', x: 0, y: ys[q.row], w: W, h: heights[q.row], fill: c, c, sw: 1, o: 1 });
+  }
   for (let i = 1; i < all.length; i++) p.push({ t: 'line', x1: 0, y1: ys[i], x2: W, y2: ys[i], w: i === 1 && spec.head.length ? 2.5 : 1.5, c: i === 1 && spec.head.length ? '#257de0' : LINE });
   for (let i = 1; i < n; i++) p.push({ t: 'line', x1: xs[i], y1: 0, x2: xs[i], y2: H, w: 1.5, c: LINE });
   p.push({ t: 'rect', x: 0, y: 0, w: W, h: H, c: SOFT, sw: 2 });

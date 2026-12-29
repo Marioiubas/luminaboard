@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-28.4';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.1';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -79,7 +79,7 @@ Rules:
   - anything on x and y axes -> plot; an exact diagram (forces, circuit, geometry, projectile, flowchart) -> draw_diagram; something that moves or is tried out -> open_lab, make_interactive or build_simulation
   - a unit of the school book («βασικές έννοιες συναρτήσεων της Α λυκείου», "bring the page about collisions", «πάμε στο κεφάλαιο 5», "notes from the book") -> open_book, one step, with grade only if they said the class; the book's notes come with it, so no write_notes as well. An experiment for the unit being taught («φέρε ένα πείραμα γι' αυτό») -> open_lab with one of the experiments listed for the unit, else lab:for_unit. An experiment described with its settings («κεκλιμένο επίπεδο με γωνία 30 μοίρες και μάζα 2 κιλά») -> open_lab with details, not separate set_parameter steps; when no ready experiment shows what they describe -> build_simulation with the whole description
   - notes, a theory page, "explain it on the board", a methodology -> write_notes
-  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you, title included (one step, never a picture: «πίτα με τη σύσταση του αέρα» = layout pie_chart with the known shares). "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows
+  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you, title included (one step, never a picture: «πίτα με τη σύσταση του αέρα» = layout pie_chart with the known shares). "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows; one row or column in a colour = organise with its target, cells and color, not edit_element
   - «κρύψε τη λύση», «σκέπασε το δεξί μισό» -> cover; «δείξ' το», «αποκάλυψε» something covered -> uncover. "a box around it", «υπογράμμισέ το», «διάγραψέ το με μια γραμμή» -> highlight_element with style. "copy it", «άλλο ένα ίδιο δίπλα» -> copy_element. Dice, coins, a random number -> chance. «σβήσ' τα όλα εκτός από…» -> clear_board with keep. A ready tool by name (περιοδικός πίνακας, κομπιουτεράκι) -> open_tool, never drawn by hand. «χάρακας», «μοιρογνωμόνιο», «διαβήτης» -> instrument; "a circle of radius 3", «γωνία 40 μοιρών», «ευθύγραμμο τμήμα μήκους 5» -> instrument with draw; "how long is this line" -> instrument ruler with its target. «στοίχισέ τα», «βάλ' τα σε μια σειρά» -> arrange (tidy_board only for the whole slide)
   - a request with several parts -> several steps: "write the three laws and visualise them" = write_notes or write_on_board, then visualise
   Only when no tool can do any of it, return one none step that says so honestly and what you can do instead. Never pick a tool that does something else than was asked.
@@ -288,7 +288,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-28.4';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.1';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole
@@ -317,7 +317,7 @@ How you act:
   - anything on x and y axes -> plot; an exact diagram (forces, circuit, geometry, projectile, flowchart) -> draw_diagram; something that moves or is tried out -> open_lab, make_interactive or build_simulation
   - a unit of the school book («βασικές έννοιες συναρτήσεων της Α λυκείου», "bring the page about collisions", «πάμε στο κεφάλαιο 5», "notes from the book") -> open_book, one step, with grade only if they said the class; the book's notes come with it, so no write_notes as well. An experiment for the unit being taught («φέρε ένα πείραμα γι' αυτό») -> open_lab with one of the experiments listed for the unit, else lab:for_unit. An experiment described with its settings («κεκλιμένο επίπεδο με γωνία 30 μοίρες και μάζα 2 κιλά») -> open_lab with details, not separate set_parameter steps; when no ready experiment shows what they describe -> build_simulation with the whole description
   - notes, a theory page, "explain it on the board", a methodology -> write_notes
-  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you, title included (one step, never a picture: «πίτα με τη σύσταση του αέρα» = layout pie_chart with the known shares). "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows
+  - a table with words, a comparison, «δεδομένα αριστερά, ζητούμενα δεξιά», a bar / line / pie chart, a number line, a timeline, a concept map, a Venn diagram -> organise, with the contents written by you, title included (one step, never a picture: «πίτα με τη σύσταση του αέρα» = layout pie_chart with the known shares). "add a row", «πρόσθεσε το…» on one that is there = organise with its target, add:true and only the new rows; one row or column in a colour = organise with its target, cells and color, not edit_element
   - «κρύψε τη λύση», «σκέπασε το δεξί μισό» -> cover; «δείξ' το», «αποκάλυψε» something covered -> uncover. "a box around it", «υπογράμμισέ το», «διάγραψέ το με μια γραμμή» -> highlight_element with style. "copy it", «άλλο ένα ίδιο δίπλα» -> copy_element. Dice, coins, a random number -> chance. «σβήσ' τα όλα εκτός από…» -> clear_board with keep. A ready tool by name (περιοδικός πίνακας, κομπιουτεράκι) -> open_tool, never drawn by hand. «χάρακας», «μοιρογνωμόνιο», «διαβήτης» -> instrument; "a circle of radius 3", «γωνία 40 μοιρών», «ευθύγραμμο τμήμα μήκους 5» -> instrument with draw; "how long is this line" -> instrument ruler with its target. «στοίχισέ τα», «βάλ' τα σε μια σειρά» -> arrange (tidy_board only for the whole slide)
   - a request with several parts -> several steps: "write the three laws and visualise them" = write_notes or write_on_board, then visualise
   Only when no tool can do any of it, say so in a few words and offer what you can do.

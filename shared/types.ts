@@ -2193,6 +2193,8 @@ export interface VoiceAction {
   /** organise: the layout, its column names, its rows ("cell | cell"), the unit; add = more rows to one that is there (remove takes rows out). */
   layout?: string;
   columns?: string[];
+  /** organise: one row or column of the table to colour ("column 2", "row last", "column Βάσεις"). */
+  cells?: string;
   rows?: string[];
   unit?: string;
   add?: boolean;
