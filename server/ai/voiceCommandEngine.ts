@@ -26,6 +26,7 @@ import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
+import { asksExactDrawing, exactDrawing } from './exactDrawing';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
@@ -678,8 +679,10 @@ export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[
   const t = foldGreek(said);
   if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
   // Someone doing something is a picture, whatever experiment the rest of the words name («a man pulling a suitcase with friction»).
-  if (SOMEONE.test(t)) return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' ? { kind: 'visualise', text: said.slice(0, 300) } : s));
-  return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && findLab(said)?.id !== s.lab ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
+  // The forces on them stay a diagram: a body and its arrows.
+  const forces = /δυναμ|forces?\b/.test(t);
+  if (SOMEONE.test(t)) return steps.map((s): VoiceAction => ((s.kind === 'open_lab' && s.lab !== 'for_unit') || (s.kind === 'draw_diagram' && !s.target && !forces) ? { kind: 'visualise', text: said.slice(0, 300) } : s));
+  return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said)) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 
 /** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
@@ -832,6 +835,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const step = labRule(text, pointed.lab, { busy: shown?.kind === 'quiz' || Boolean(room.activePoll), waiting: Boolean(pointed.pendingConfirmation) });
     if (step && !(diagram && step.kind === 'set_parameter')) return { action: step };
   }
+  // An atom, a molecule, two vectors, the trigonometric circle: drawn exactly, also where an experiment has the same name.
+  if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
   const tinted = tintRule(text, room, pointed.touchedId);
   if (tinted) return { action: tinted };
   const restyled = restyleIt(text, room, pointed);
@@ -991,6 +996,11 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     if (board) {
+      const known = !action.elementId && exactDrawing(said);
+      if (known) {
+        const { spec, layout } = await drawDiagram({ request: said, subject });
+        if (spec && layout) return { ...action, label: spec.title, diagram: { spec, layout } };
+      }
       const exact = action.elementId ? null : exactFrom(said, board.room);
       if (exact) return { ...exact, color: action.color };
       // "x squared on the existing graph" is a plot, whichever tool was picked for it.

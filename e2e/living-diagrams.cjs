@@ -160,6 +160,47 @@ async function until(pred, ms = 8000) {
   check('an unknown number is reported honestly (nothing changed)', r3 && /Δεν υπάρχει/.test(r3.response.summary), r3 && `${r3.response.status}: ${r3.response.summary}`);
   await teacher.screenshot({ path: path.join(OUT, 'voice.png') });
 
+  // Drawings worked out by the app: an atom by voice, its slider makes another element, and it is changed by voice too.
+  say({ toolCall: { functionCalls: [{ id: 'p1', name: 'new_slide', args: {} }] } });
+  await response('p1');
+  await wait(600);
+  say({ toolCall: { functionCalls: [{ id: 'd1', name: 'draw_diagram', args: { text: 'το άτομο του νατρίου' } }] } });
+  const rd = await response('d1');
+  await wait(900);
+  const drawn = async (type) => page0(await state(code)).elements.find((e) => e.kind === 'diagram' && e.spec.type === type);
+  let atom = await drawn('atom');
+  check('«το άτομο του νατρίου» is drawn exactly, without the AI', Boolean(rd && rd.response.status === 'done' && atom && atom.spec.atoms[0].z === 11 && atom.style === 'clean' && /Νάτριο ₁₁Na/.test(rd.response.summary)), rd && `${rd.response.status}: ${rd.response.summary}`);
+  await teacher.screenshot({ path: path.join(OUT, 'atom.png') });
+  if (atom) {
+    await teacher.keyboard.press('v');
+    await teacher.mouse.click(box.x + (atom.x + atom.width / 2) * sx, box.y + (atom.y + atom.height / 2) * sx);
+    await wait(500);
+    const z = teacher.locator('[data-testid="live-diagram-controls"] input[data-param="z"]');
+    check('the selected atom shows a slider for its atomic number', (await z.count()) === 1);
+    if (await z.count()) await z.evaluate((el) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '17');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await wait(800);
+    atom = await drawn('atom');
+    const names = JSON.stringify(atom.layout.prims);
+    check('…moving it to 17 makes it chlorine, name and all', atom.spec.atoms[0].z === 17 && names.includes('Χλώριο') && !names.includes('Νάτριο') && names.includes('M(7)'));
+    await teacher.screenshot({ path: path.join(OUT, 'atom-slider.png') });
+    say({ toolCall: { functionCalls: [{ id: 's2', name: 'set_parameter', args: { param: 'ατομικός αριθμός', value: 20 } }] } });
+    const rs = await response('s2');
+    await wait(500);
+    atom = await drawn('atom');
+    check('…and by voice to calcium', rs && rs.response.status === 'done' && atom.spec.atoms[0].z === 20, rs && `${rs.response.status}: ${rs.response.summary}`);
+    await teacher.keyboard.press('Escape');
+  }
+  say({ toolCall: { functionCalls: [{ id: 'd2', name: 'draw_diagram', args: { text: 'τη συνισταμένη δύο κάθετων δυνάμεων 3 και 4 νιούτον' } }, { id: 'd3', name: 'draw_diagram', args: { text: 'τον τριγωνομετρικό κύκλο στις 150 μοίρες' } }] } });
+  await response('d2');
+  await response('d3');
+  await wait(900);
+  const [forces, circle] = [await drawn('vectors'), await drawn('unitcircle')];
+  check('two forces with their resultant, and the trigonometric circle, beside it', Boolean(forces && JSON.stringify(forces.layout.prims).includes('= 5') && circle && circle.spec.angle === 150));
+  await teacher.screenshot({ path: path.join(OUT, 'exact.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

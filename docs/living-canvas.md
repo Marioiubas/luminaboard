@@ -12,6 +12,20 @@ Diagrams on the board are no longer pictures: they carry numbers you can change 
 A projectile with `v0` is drawn **to scale** and labelled with real numbers: range `R`, maximum
 height `h_max`, launch height, and the launch speed and angle, using a Greek decimal comma (`R = 40,8 m`).
 
+## Exact drawings (29 December)
+
+Four kinds of drawing are worked out by the app from their name or numbers, never by the AI
+(`shared/diagram/exact.ts`; the words are read in `server/ai/exactDrawing.ts`):
+
+| Drawing | Say | Sliders |
+| --- | --- | --- |
+| Atom or ion, Z 1–36, with its shells | «σχεδίασε το άτομο του νατρίου», "draw a chloride ion" | `z` |
+| Molecule from its name (chains up to 8 carbons, or a small molecule with its electron pairs) | «τον συντακτικό τύπο της 2-προπανόλης», "a water molecule" | none |
+| Two vectors with their sum, or one with its components, to scale | «τη συνισταμένη δύο κάθετων δυνάμεων 3 και 4 νιούτον» | `a`, `b`, `angle` |
+| Trigonometric circle with the exact values | «τον τριγωνομετρικό κύκλο στις 150 μοίρες» | `angle` |
+
+Every word of the request must be understood; one that asks for something else sends the whole sentence to the AI.
+
 ## Ways to change them
 
 - **Sliders.** Select a live diagram and a small panel appears under it with one slider per number,

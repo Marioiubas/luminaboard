@@ -4,6 +4,7 @@ import { getLang, t } from '../i18n';
 import type { DiagramElement, DiagramLayout, DiagramSpec, DiagramStyle } from '@shared/types';
 import { layoutDiagram } from '@shared/diagram/layout';
 import { isOrganised } from '@shared/diagram/organise';
+import { isExact } from '@shared/diagram/exact';
 import { DIAGRAM_PRESETS } from '@shared/diagram/presets';
 import { drawBoardElement, preloadMathImages } from '../utils/canvasRenderer';
 import { said } from '../utils/said';
@@ -34,7 +35,8 @@ const SIZES: Array<{ label: string; value: number }> = [
   { label: 'L', value: 1.3 },
 ];
 
-const PHYSICS = ['incline', 'floor', 'hanging', 'horizontal-launch', 'oblique-launch', 'v-t', 'series', 'parallel'];
+const PHYSICS = ['incline', 'floor', 'hanging', 'horizontal-launch', 'oblique-launch', 'v-t', 'series', 'parallel', 'resultant', 'components'];
+const CHEMISTRY = ['atom', 'ions', 'water', 'propanol'];
 
 /** Draws the draft the way the board will, into a preview canvas. */
 export function DiagramPreview({ draft }: { draft: DiagramDraft | null }) {
@@ -270,8 +272,12 @@ export function DiagramModal({ initial, subject, roomCode, onSave, onEditInSketc
               {PHYSICS.map(chip)}
             </div>
             <div className="flex flex-wrap gap-1.5">
+              <span className="mr-1 self-center text-xs font-semibold text-slate-600">{t('Chemistry')}</span>
+              {CHEMISTRY.map(chip)}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               <span className="mr-1 self-center text-xs font-semibold text-slate-600">{t('Math')}</span>
-              {DIAGRAM_PRESETS.filter((p) => !PHYSICS.includes(p.id)).map((p) => chip(p.id))}
+              {DIAGRAM_PRESETS.filter((p) => !PHYSICS.includes(p.id) && !CHEMISTRY.includes(p.id)).map((p) => chip(p.id))}
             </div>
           </div>
         </div>

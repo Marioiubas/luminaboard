@@ -9,7 +9,9 @@ import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
 import { rightForces } from '../../shared/diagram/sceneForces';
+import { plainTitle } from '../../shared/diagram/exact';
 import { findScene } from '../../shared/diagram/scenes';
+import { exactDrawing } from './exactDrawing';
 import { NOTES_PROMPT, SCENE_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
@@ -51,7 +53,8 @@ export async function visualise(step: VoiceAction, room: RoomState): Promise<Voi
   if (!what) return { kind: 'none', reply: 'What should I show?' };
   const greek = greekClass(room, what);
   const lang = greek ? 'el' : 'en';
-  const ready = findScene(what, lang, slideWords(room));
+  const exact = exactDrawing(what);
+  const ready = exact ? { ...exact, title: plainTitle(exact, lang) } : findScene(what, lang, slideWords(room));
   const made = (raw: unknown): VoiceAction | null => {
     const scene = layoutSpec(raw, lang);
     const out = !ready && scene?.spec.type === 'scene' ? layoutSpec(rightForces(scene.spec, what), lang) : scene;

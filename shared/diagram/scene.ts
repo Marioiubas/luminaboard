@@ -113,7 +113,8 @@ function ring(steps: unknown): ScenePart[] {
   const arrows = said.map((s, i): ScenePart => {
     const [ax, ay] = places[i], [bx, by] = places[(i + 1) % n];
     const color = s.color ?? 'grey';
-    if (ax === bx) { const d = Math.sign(by - ay); return { kind: 'arrow', x: ax, y: ay + d * (h / 2 + 1), x2: bx, y2: by - d * (h / 2 + 1), text: s.then, color }; }
+    // Nearer the outer side of the boxes: the words of both columns share the room between them.
+    if (ax === bx) { const d = Math.sign(by - ay), at = ax < 50 ? ax - 8 : ax + 8; return { kind: 'arrow', x: at, y: ay + d * (h / 2 + 1), x2: at, y2: by - d * (h / 2 + 1), text: s.then, color }; }
     const d = Math.sign(bx - ax);
     if (ay === by) return { kind: 'arrow', x: ax + d * (w / 2 + 1), y: ay, x2: bx - d * (w / 2 + 1), y2: by, text: s.then, color };
     // Between the step in the middle and a column: from side to top, or from top to side.
@@ -474,7 +475,7 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
   const shapes: DiagramPrim[] = [];
   const arrows: DiagramPrim[] = [];
   /** Words, with the places they may go: the first one free of other words is taken. */
-  const words: Array<{ lines: string[]; size: number; c: string; bold: boolean; /** What they name. */ home: [number, number]; spots: Array<[number, number]> }> = [];
+  const words: Array<{ lines: string[]; size: number; c: string; bold: boolean; /** What they name. */ home: [number, number]; spots: Array<[number, number]>; /** The same words in narrower lines, for where these have no free place. */ narrower?: Array<{ lines: string[]; size: number; spots: Array<[number, number]> }> }> = [];
   const pictures: Box[] = [];
   /** Boxes and circles may hold words; words across their edge cannot be read. */
   const frames: Box[] = [];
@@ -501,15 +502,18 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
       } else if (bent) arrows.push({ t: 'poly', pts: Array.from({ length: 33 }, (_, i) => path(i / 32)), c, w: p.kind === 'arrow' ? 3.5 : 2.5, dash: p.dashed, arrow: p.kind === 'arrow' ? 'end' : undefined });
       else arrows.push({ t: 'line', x1: x, y1: y, x2, y2, arrow: p.kind === 'arrow' ? 'end' : undefined, dash: p.dashed, c, w: p.kind === 'arrow' ? 3.5 : 2.5 });
       if (p.text) {
-        const size = SMALL;
         const [mx, my] = path(0.5);
-        const lines = wrap(p.text, size, 150);
-        const [ww, hh] = [Math.max(...lines.map((l) => labelWidth(l, size))) / 2, (lines.length * 21) / 2];
-        const off = 9 + Math.abs(nx) * ww + Math.abs(ny) * hh;
         // Above the arrow, or on the outer side of a bend.
         const out = bent ? (bent.x - (x + x2) / 2) * nx + (bent.y - (y + y2) / 2) * ny : 0;
         const side = Math.abs(out) > 1 ? Math.sign(out) : ny > 0 || (ny === 0 && nx < 0) ? -1 : 1;
-        words.push({ lines, size, c, bold: true, home: [mx, my], spots: [[mx + nx * off * side, my + ny * off * side], [mx - nx * off * side, my - ny * off * side], [x2 + ((x2 - x) / len) * (ww + 10), y2 + ((y2 - y) / len) * (hh + 10)]] });
+        const beside = (size: number, room: number) => {
+          const lines = wrap(p.text!, size, room);
+          const [ww, hh] = [Math.max(...lines.map((l) => labelWidth(l, size))) / 2, (lines.length * 21) / 2];
+          const off = 9 + Math.abs(nx) * ww + Math.abs(ny) * hh;
+          const spots: Array<[number, number]> = [[mx + nx * off * side, my + ny * off * side], [mx - nx * off * side, my - ny * off * side], [x2 + ((x2 - x) / len) * (ww + 10), y2 + ((y2 - y) / len) * (hh + 10)]];
+          return { lines, size, spots };
+        };
+        words.push({ ...beside(SMALL, 150), c, bold: true, home: [mx, my], narrower: [beside(SMALL, 104), beside(SMALL - 2, 130), beside(SMALL - 2, 92), beside(SMALL - 3, 84)] });
       }
       continue;
     }
@@ -535,7 +539,7 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
   }
   const taken: Box[] = [...shapes, ...arrows].filter((q) => q.t === 'label').map(primBounds);
   const placed: DiagramPrim[] = [];
-  for (const w of words) {
+  const place = (w: (typeof words)[number], last: boolean): boolean => {
     const ww = Math.max(...w.lines.map((l) => labelWidth(l, w.size))) / 2 + 2;
     const hh = (w.lines.length * 21) / 2;
     const keep = ([x, y]: [number, number]): [number, number] => [Math.max(left + ww + 4, Math.min(left + pw - ww - 4, x)), Math.max(top + hh, Math.min(top + ph - hh, y))];
@@ -554,9 +558,14 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
     const all = [...spots, ...nudged.sort((a, b) => away(a) - away(b))];
     const inside = w.spots.length > 4 || w.spots.length === 1;
     // A word put on a line by its own coordinates moves off it, a little.
-    const [x, y] = (inside && clear(spots[0]) && !(w.spots.length === 1 && struck(spots[0])) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s)) ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];
+    const found = (inside && clear(spots[0]) && !(w.spots.length === 1 && struck(spots[0])) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s));
+    // Narrower lines beside the arrow before words that lie on it or wander off.
+    if (!last && (!found || away(found) > 16)) return false;
+    const [x, y] = found ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];
     taken.push(box([x, y]));
     w.lines.forEach((l, k) => placed.push({ t: 'label', x, y: y - hh + 10.5 + k * 21, text: l, size: w.size, align: 'center', base: 'middle', c: w.c, bold: w.bold }));
-  }
+    return true;
+  };
+  for (const w of words) if (![w, ...(w.narrower ?? []).map((n) => ({ ...w, ...n }))].some((v) => place(v, !w.narrower))) place(w, true);
   return [...shapes, ...arrows, ...placed];
 }

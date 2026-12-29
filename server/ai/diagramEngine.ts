@@ -1,3 +1,5 @@
+import { plainTitle, isExact } from '../../shared/diagram/exact';
+import { changedDrawing, exactDrawing } from './exactDrawing';
 import { runConfiguredJsonAI } from './providerRunner';
 import { DIAGRAM_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
@@ -81,6 +83,14 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   if (!request) return done({ spec: null, layout: null, reply: 'What should I draw?', source: 'ai', providerUsed: null });
 
   const previous = req.previous ? sanitizeDiagramSpec(req.previous) : null;
+  const exact = previous ? (isExact(previous) ? changedDrawing(previous, request) : null) : exactDrawing(request);
+  if (previous && isExact(previous) && !exact) {
+    return done({ spec: null, layout: null, reply: 'I can’t change this drawing that way. Move its sliders, or ask for the new one by its name.', source: 'preset', providerUsed: null });
+  }
+  if (exact) {
+    const drawn = layoutSpec({ ...exact, title: plainTitle(exact, lang) }, lang);
+    if (drawn) return done({ ...drawn, source: 'preset', providerUsed: null });
+  }
   if (!previous) {
     // Three given sides have one right drawing: worked out here, not left to the AI.
     const sides = triangleSides(foldedWithDigits(request));

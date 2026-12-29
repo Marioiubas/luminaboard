@@ -25,6 +25,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
       { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide'), tryable: true },
       { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words'), tryable: true },
+      { say: t('Lumina, draw the sodium atom'), does: t('Or an ion, “the 2-propanol molecule”, “the water molecule”. Exact, with a slider for the atomic number'), tryable: true },
+      { say: t('Lumina, draw the resultant of a 3 newton and a 4 newton force at right angles'), does: t('Also “the components of a force” and “the unit circle at 150 degrees”, with sliders to change them'), tryable: true },
       { say: t('Lumina, draw an x and y axis'), does: t('Then: “x squared on it”, “its derivative”, “the tangent at 1”, “where do they meet?”'), tryable: true },
       { say: t('Lumina, show us the three laws of thermodynamics in pictures'), does: t('Pictures for any topic, or for what is written on the slide: “visualise them”') },
       { say: t('Lumina, write notes about derivatives'), does: t('Definition, formulas, example and what to watch out for. Say “short” for fewer') },

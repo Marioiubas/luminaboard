@@ -1,3 +1,4 @@
+import { exactParams, isExact, setExactParam } from './exact';
 import type { DiagramParam, DiagramSpec, GraphSpec, ProjectileSpec } from './types';
 
 /**
@@ -53,6 +54,7 @@ function graphParams(spec: GraphSpec): DiagramParam[] {
 export function diagramParams(spec: DiagramSpec): DiagramParam[] {
   if (spec.type === 'graph') return graphParams(spec);
   if (spec.type === 'projectile') return projectileParams(spec);
+  if (isExact(spec)) return exactParams(spec);
   return [];
 }
 
@@ -69,9 +71,12 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
   const direct = params.find((p) => p.name === s || (p.label || '').toLowerCase() === s);
   if (direct) return direct.name;
   const aliases: Record<string, RegExp> = {
-    angle: /^(θ|theta|γωνια|angle)/,
+    angle: /^(θ|φ|theta|phi|γωνια|angle)/,
     v0: /^(υ0|υ₀|v0|v₀|u0|ταχυτητα|αρχικη ταχυτητα|speed|velocity|initial)/,
     height: /^(h|υψος|height|ύψος)/,
+    z: /^(z|ατομικ|πρωτονι|atomic|proton)/,
+    a: /^(?:f_?1|υ_?1|v_?1|α$|πρωτη|first|δυναμη$|force$|(?:το )?μετρο|size)/,
+    b: /^(?:f_?2|υ_?2|v_?2|β$|δευτερη|second)/,
     g: /^(g|βαρυτητα|επιταχυνση βαρυτητας|gravity)/,
   };
   for (const p of params) if (aliases[p.name]?.test(s)) return p.name;
@@ -92,6 +97,7 @@ export function setDiagramParam(spec: DiagramSpec, name: string, value: number):
     next.g ??= PROJECTILE_DEFAULT.g;
     return next;
   }
+  if (isExact(spec)) return setExactParam(spec, name, v);
   if (spec.type === 'graph') {
     const params = graphParams(spec).map((p) => (p.name === name ? { ...p, value: v } : p));
     return { ...spec, params };
