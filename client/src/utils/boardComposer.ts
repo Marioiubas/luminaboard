@@ -70,9 +70,9 @@ export function findOpenArea(elements: BoardElement[], w: number, h: number, pre
 }
 
 /** Like findOpenArea, but returns null instead of overlapping existing work. */
-export function findOpenSpot(elements: BoardElement[], w: number, h: number, preferred?: Point, seen = false): Point | null {
+export function findOpenSpot(elements: BoardElement[], w: number, h: number, preferred?: Point, seen = false, avoid: Array<{ x: number; y: number; w: number; h: number }> = []): Point | null {
   if (w > BOARD_WIDTH - MARGIN || h > BOARD_HEIGHT - MARGIN) return null;
-  const taken = seen ? [...takenSpace(elements), UNDER_PANEL] : takenSpace(elements);
+  const taken = [...takenSpace(elements), ...(seen ? [UNDER_PANEL] : []), ...avoid];
   const free = (x: number, y: number) => !taken.some((o) => intersects({ x, y, w, h }, o));
   const goal = inBoard(w, h, preferred ?? middle(w, h));
   if (free(goal.x, goal.y)) return goal;
@@ -110,10 +110,12 @@ export function nextLineSpot(elements: BoardElement[], w: number, h: number, isW
   if (!last) return findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 }, true);
   const b = getElementBounds(last);
   const under = { x: b.x, y: b.y + b.h + 22 };
+  // Never back above it: the answer would stand over its question. Beside it is a new column.
+  const above = [{ x: 0, y: 0, w: b.x + b.w, h: b.y }];
   // The column is full: the next one starts at the top again, beside it.
   const hidden = under.y + h > UNDER_PANEL.y && under.x < PANEL_RIGHT;
-  if (hidden || under.y + h > BOARD_HEIGHT - MARGIN / 2) return findOpenSpot(elements, w, h, { x: b.x + b.w + 48, y: 84 }, true);
-  return findOpenSpot(elements, w, h, under, true);
+  if (hidden || under.y + h > BOARD_HEIGHT - MARGIN / 2) return findOpenSpot(elements, w, h, { x: b.x + b.w + 48, y: 84 }, true, above);
+  return findOpenSpot(elements, w, h, under, true, above);
 }
 
 interface LaidOutItem {

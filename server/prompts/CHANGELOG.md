@@ -86,3 +86,5 @@ To change a prompt:
 | `formula@2026-12-28.1` | The request itself now says the language of the label: the compound interest formula came back with a Greek name in an English lesson. The server also drops a Greek name there. |
 | `voice-commands@2026-12-29.1`, `realtime@2026-12-29.1` | One row or column of a table in a colour is `organise` with `cells`: on the live site `edit_element` coloured only the title and said it was done. |
 | `scene@2026-12-29.1` | A `pivot` part for levers and seesaws: the AI drew a lever with nothing for it to turn on. A lever in balance is also drawn ready-made, with its arms to scale. |
+| `diagram@2026-12-29.1` | The class language is said, with the English symbols: an English lesson got a Greek title and B for the weight. People and everyday things go to the picture, not to a force diagram. |
+| `scene@2026-12-29.2` | Everyday things are drawn with the nearest parts: "a house with a tree" came back empty. |

@@ -84,9 +84,10 @@ test('spoken plots are read at once, in both languages', () => {
   assert.deepEqual(read('σχεδίασε την χι τετράγωνο στους ίδιους άξονες')?.functions, ['y = x^2']);
   assert.deepEqual(read('σχεδίασε ημίτονο χι πάνω στο γράφημα που έφτιαξες')?.functions, ['y = sin(x)']);
   assert.equal(read('draw x squared in a new graph')?.fresh, true);
+  assert.deepEqual(read('σχεδίασε την χι τετράγωνο και την χι στον κύβο')?.functions, ['y = x^2', 'y = x^3']);
   assert.equal(read('σχεδίασε την εφαπτομένη στο ένα')?.at, '1');
   assert.equal(read('σχεδίασε την παράγωγό της')?.derivative, true);
-  for (const other of ['σχεδίασε ένα τρίγωνο', 'draw a circle', 'σχεδίασε την χι τετράγωνο και την χι στον κύβο', 'βάλε χρονόμετρο 5 λεπτά', 'draw forces on a box', 'κάνε το α 3']) assert.equal(read(other), null, other);
+  for (const other of ['σχεδίασε ένα τρίγωνο', 'draw a circle', 'βάλε χρονόμετρο 5 λεπτά', 'draw forces on a box', 'κάνε το α 3']) assert.equal(read(other), null, other);
   assert.equal(plotFrom('την παράγωγό της', false), null, 'nothing to take the derivative of');
   assert.ok(meansExisting('βάλε ένα σημείο στο ίδιο γράφημα') && !meansExisting('σχεδίασε σε νέο γράφημα το x'));
 });

@@ -68,7 +68,13 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
   t = t.replace(LEADING, '');
   const line = /^(?:(?:και|also|την|τη|μια|the|a|κατακορυφη|vertical) )*(?:ευθεια|line) /u.test(t);
   t = t.replace(HEAD, '').trim();
-  // «και» between two functions is not a plus, and «με» starts a condition: both are for the AI.
+  // "x squared and 2x": two curves, when each side can be read for certain by itself.
+  const sides = t.split(/, | (?:και|and) /u).map((p) => p.replace(/^(?:και|and) /u, '').trim());
+  if (sides.length > 1 && sides.length <= 4) {
+    const each = sides.map((p) => (/^(?:(?:την|τη|the) )?(?:x|χι|χ)$/u.test(p) ? { functions: ['y = x'] } : plotFrom(p)));
+    return each.every((p) => p?.functions?.length === 1) ? { kind: 'plot', functions: each.flatMap((p) => p!.functions!), ...(fresh ? { fresh: true } : {}) } : null;
+  }
+  // «με» starts a condition: that is for the AI.
   if (!t || /(?<!\p{L})(?:και|and|με|with|where|οπου|απο|from|για|for|which|που|that)(?!\p{L})/u.test(t)) return null;
   const named = /^(?:y|ψι|ψ|f|g|εφ|φ)(?!\p{L}{2})/u.test(t);
   const expr = spokenFormula(t.replace(/(?<!\p{L})(?:ψι|ψ)(?!\p{L})/gu, 'y'));
