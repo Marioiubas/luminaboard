@@ -101,6 +101,22 @@ run(async () => {
   await page.getByTestId('lines-bullets').click();
   check('pressed again, they go', await until(async () => (await list()) === 'Φρούτα:\nαχλάδι\nμήλο\nσύκο\nπορτοκάλι'), await list());
   await page.keyboard.press('Escape');
+  // One by one: covered with the button, shown by voice from the top down; then two words as blanks.
+  const covers = async () => (await slide()).elements.filter((el) => el.cover).sort((a, b) => a.y1 - b.y1);
+  await page.mouse.click(canvas.x + (260 / 1600) * canvas.width, canvas.y + (185 / 900) * canvas.height);
+  await page.getByTestId('lines-cover').click({ timeout: 5000 });
+  const lids = await until(async () => { const c = await covers(); return c.length === 4 && c; });
+  check('every point has its own cover, the heading none', Boolean(lids) && lids[0].y1 > 160 + 50, JSON.stringify(await covers()));
+  await page.screenshot({ path: path.join(out, '03-covered.png') });
+  await say('δείξε το επόμενο');
+  check('the first of them is shown first', await until(async () => { const c = await covers(); return c.length === 3 && c[0].id === lids?.[1].id; }), JSON.stringify(await covers()));
+  await say('δείξε την τρίτη γραμμή');
+  check('the one that was asked for, and no other', await until(async () => { const c = await covers(); return c.length === 2 && !c.some((b) => b.id === lids?.[1].id); }), JSON.stringify(await covers()));
+  await say('δείξε όλες τις γραμμές');
+  check('then all the others', await until(async () => (await covers()).length === 0));
+  await say('κρύψε τις λέξεις μήλο και πορτοκάλι');
+  check('two words are blanks now', await until(async () => { const c = await covers(); return c.length === 2 && c.every((b) => b.y2 - b.y1 < 62); }), JSON.stringify(await covers()));
+  await page.screenshot({ path: path.join(out, '04-blanks.png') });
   probe.close();
   check('no page errors', errors.length === 0, errors.join(' | '));
 });

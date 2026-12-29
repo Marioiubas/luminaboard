@@ -196,7 +196,7 @@ function levelNote(topic: string, room: RoomState): string {
   return `The class is ${GRADE_NAMES[at.grade].el}, now at ${at.subject}, «${at.section ?? at.chapter ?? at.book}»: that is for the level only. Never write in the notes about the lesson, the unit, or whether the topic belongs to it.`;
 }
 
-export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit): Promise<VoiceAction> {
+export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit, drawing?: string): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
@@ -212,6 +212,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
+      drawing ? `A drawing stands beside the notes. It shows: ${drawing}. Any example in the notes is this very one: the same numbers and letters, no others.` : '',
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,

@@ -218,7 +218,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -3619,11 +3619,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (a.elementId && !named) return info(t('That item is no longer on the slide'));
         const el = named?.kind === 'text' ? named : textToArrange(onSlide(), act, [...(canvasHandleRef.current?.getSelectedIds?.() ?? []), lastTouchedRef.current?.id]);
         if (!el) return info(t('There is no text with lines on this slide'));
-        if (act === 'cover' || act === 'mark') {
+        if (act === 'cover' || act === 'mark' || act === 'show') {
+          if (act === 'cover') {
+            const covers = coversOfLines(el, a.line, a.count);
+            if (!covers.length) return info(t('That text has no such line'));
+            return done(covers.length > 1 ? tn(covers.length, 'Covered {n} line', 'Covered {n} lines') : t('Covered it'), putNew(covers, true, ''), covers.length > 1 ? t('Say “Lumina, show the next one”, or press Show on each cover.') : t('Say “Lumina, show it” or press Show on the cover.'));
+          }
           const row = rowSaid(el.text, a.line);
           if (!row) return info(t('That text has no such line'));
           const box = linesBox(el, row.from, row.to);
-          if (act === 'cover') return done(t('Covered it'), putNew([coverFor(box, 3)], true, ''), t('Say “Lumina, show it” or press Show on the cover.'));
+          if (act === 'show') {
+            // The covers of the lines above and below touch this one.
+            const lids = coversToShow(onSlide(), { box: { ...box, y: box.y + box.h * 0.3, h: box.h * 0.4 } });
+            if (!lids.length) return info(t('Nothing is covered there'));
+            lids.forEach((c) => send({ type: 'board:element_delete', pageId: here, elementId: c.id }));
+            return done(t('Uncovered it'), () => lids.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+          }
           const line = row.from === row.to ? el.text.split('\n')[row.from] : '';
           const mark = markedOn(markWord({ ...box, h: box.h - el.fontSize * 0.22 }, a.style, a.color), el.id, a.style, line && !line.includes('$') ? line : undefined);
           send({ type: 'board:element_add', pageId: here, element: mark });
@@ -3638,6 +3649,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'cover': {
         const el = a.elementId ? findElement(a.elementId) : undefined;
+        if (a.text) {
+          const texts = onSlide(), blanks = a.text.split(/\s*,\s*/).filter(Boolean).flatMap((word) => {
+            const inText = el?.kind === 'text' && wordPlaces(el.text, word).length ? el : textWithWord(texts, word);
+            return inText ? wordBoxes(inText, word).map((box) => coverFor(box, 3)) : [];
+          });
+          if (!blanks.length) return info(t('I can’t find “{word}” on this slide', { word: a.text }));
+          return done(tn(blanks.length, 'Hid {n} word', 'Hid {n} words'), putNew(blanks, true, ''), t('Say “Lumina, show the next one”, or press Show on each cover.'));
+        }
         if (a.elementId && !el) return info(t('That item is no longer on the slide'));
         const solution = a.solution || /λυση|solution|answer|απαντηση/.test((result.heard || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
         const cover = el ? (solution && coverAfterFirstLine(el, getElementBounds(el))) || coverFor(getElementBounds(el)) : coverFor(partOfSlide(a.position), 0);

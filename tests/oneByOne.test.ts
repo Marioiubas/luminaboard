@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
+import { buildVoiceContext } from '../server/ai/voiceContext';
+import { oneText } from '../server/ai/oneText';
+import { toEnglishNotation } from '../shared/mathText';
+import { arrangeLines } from '../shared/textLines';
+import type { RoomState, VoiceAction } from '../shared/types';
+import { stressRoom } from './benchmarks/stressIntents';
+
+const room = (language = 'el') => ({ language, code: 'T', title: '', polls: [], questions: [], currentPageId: 'p', students: [], artifacts: [], snapshots: [], pages: [{ id: 'p', title: 't', background: 'plain', elements: [], createdAt: 1 }] }) as unknown as RoomState;
+const kinds = (s: string) => oneByOne(s, room())?.map((a) => a.kind);
+
+test('several requests the app knows are done one by one, without the AI', async () => {
+  for (const [s, want] of [
+    ['νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές του χρόνου', ['new_slide', 'draw_diagram']], ['new slide titled Space and draw the solar system', ['new_slide', 'draw_diagram']],
+    ['γράψε Ορμή και ξεκίνα χρονόμετρο 5 λεπτά', ['write_on_board', 'start_timer']], ['start a 5 minute timer and open the periodic table', ['start_timer', 'open_tool']],
+    ['νέα διαφάνεια με τίτλο Χρώμα και Φως, γράψε Ανάκλαση και ξεκίνα χρονόμετρο 2 λεπτά', ['new_slide', 'write_on_board', 'start_timer']],
+  ] as const) assert.deepEqual(kinds(s), want, s);
+  assert.equal(oneByOne('νέα διαφάνεια με τίτλο Χρώμα και Φως και γράψε Ανάκλαση', room())?.[0].title, 'Χρώμα και Φως', 'the title keeps its own «και»');
+  const plan = await interpretVoiceCommand({ text: 'νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές του χρόνου', room: room() } as never);
+  assert.equal(plan.source, 'rules'); assert.equal(plan.steps[1].diagram?.spec.type, 'model');
+});
+
+test('one part the app does not know, or one about the part before, and the AI plans it all', () => {
+  for (const s of ['γράψε τους πλανήτες και δίπλα σχεδίασε το ηλιακό σύστημα', 'γράψε x=2 και κύκλωσέ το', 'νέα διαφάνεια με τίτλο Βήματα και γράψε τα πέντε βήματα για τη μελέτη μιας συνάρτησης', 'σχεδίασε έναν κύκλο και γράψε το εμβαδόν του', 'write bring a pen and write your name', 'draw the phases of the moon and explain them'])
+    assert.equal(kinds(s), undefined, s);
+});
+
+test('on a new slide the drawing is a new one, in the teacher’s words', async () => {
+  const r = stressRoom(), finish = (steps: VoiceAction[], text: string) => finishVoiceSteps(steps, { text, room: r } as never, buildVoiceContext(r, {}));
+  assert.equal(onNewSlide('new slide titled Moon and draw the phases of the moon and explain them briefly', r)?.rest, 'draw the phases of the moon and explain them briefly');
+  const drawn = r.pages.flatMap((p) => p.elements).find((e) => e.kind === 'diagram');
+  const steps = await finish([{ kind: 'new_slide', title: 'Moon' }, { kind: 'draw_diagram', text: 'moon phases', elementId: drawn?.id ?? 'd1', target: '#1' }, { kind: 'write_on_board', text: 'The Moon does not make its own light.' }], 'new slide titled Moon and draw the phases of the moon and explain them briefly');
+  const spec = steps.find((s) => s.kind === 'draw_diagram')?.diagram?.spec as { type?: string; kind?: string } | undefined;
+  assert.deepEqual([spec?.type, spec?.kind], ['model', 'moonphases'], JSON.stringify(steps).slice(0, 400));
+  const opened = await finish([{ kind: 'new_slide', title: 'Εποχές' }, { kind: 'open_lab', lab: 'tangent' }], 'νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές του χρόνου');
+  assert.deepEqual(opened.map((s) => s.kind), ['new_slide', 'draw_diagram']);
+});
+
+test('steps written one by one after a new slide are one text', () => {
+  const w = (text: string): VoiceAction => ({ kind: 'write_on_board', text });
+  assert.deepEqual(oneText([{ kind: 'new_slide', title: 'Βήματα' }, w('1. Πεδίο ορισμού'), w('2. Ρίζες'), w('3. Μονοτονία')], true), [{ kind: 'new_slide', title: 'Βήματα' }, w('1. Πεδίο ορισμού\n2. Ρίζες\n3. Μονοτονία')]);
+  assert.equal(arrangeLines('5. Ασύμπτωτες', 'add', { text: 'Γράφημα' }), '5. Ασύμπτωτες\n6. Γράφημα');
+});
+
+test('an English lesson gets English formulas, and notes about the body that is drawn', () => {
+  for (const [a, b] of [['B_x = B\\,\\eta\\mu\\varphi', 'W_x = W\\,\\sin \\varphi'], ['B_y = B\\,\\sigma\\upsilon\\nu\\varphi', 'W_y = W\\,\\cos \\varphi'], ['y = 2\\operatorname{ημ}x', 'y = 2\\sin x'], ['F = B I L\\sin\\theta', 'F = B I L\\sin\\theta'], ['\\mu\\eta', '\\mu\\eta']]) assert.equal(toEnglishNotation(a), b);
+  const shown = whatItShows([{ kind: 'draw_diagram', text: 'an inclined plane with friction at 30 degrees' }], false);
+  assert.match(shown!, /φ = 30.*m = 2 kg.*weight 20 N.*W_x/); assert.equal(whatItShows([{ kind: 'draw_diagram', text: 'a cat' }], false), undefined);
+});

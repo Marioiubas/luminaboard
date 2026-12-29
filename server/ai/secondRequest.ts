@@ -26,6 +26,14 @@ const THING = /[\s,](?:και|κι|and)\s+(?:(?:ενα|μια|εναν|αλλο 
 /** What it says about the thing itself: «κουίζ με 5 ερωτήσεις και χρονόμετρο». */
 const OF_ITS_OWN = /^(?:\S+\s+){0,4}?(?:χρονομετρ|κουιζ|τεστ|δημοσκοπ|ψηφοφορ|timer|quiz|test|poll)/u;
 
+/** Where one request may end and the next begin, as the words before and after it. The first seam comes first. */
+export function seams(text: string): Array<[string, string]> {
+  const t = foldGreek(text);
+  if (t.length !== text.length) return [];
+  const re = new RegExp(`(?:\\s*[,.·;]\\s*|\\s+)(?:(?:και|κι|and|then|μετα|υστερα|επειτα|please)\\s+)+(?=${VERB})|\\s*[,.·;]\\s*(?=${VERB})`, 'gu');
+  return [...t.matchAll(re)].map((m): [string, string] => [text.slice(0, m.index).trim(), text.slice(m.index + m[0].length).trim()]).filter(([a, b]) => a && b);
+}
+
 export function asksForMore(text: string): boolean {
   const t = foldGreek(text).replace(/[«»"“”]/g, ' ');
   return AND.test(t) || COMMA.test(t) || (THING.test(t) && !OF_ITS_OWN.test(t));

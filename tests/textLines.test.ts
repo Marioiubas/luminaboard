@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrangeLines, pointsIn, rowsOf } from '../shared/textLines';
 import { instantAction } from '../server/ai/voiceCommandEngine';
-import { fittedText, linesBox } from '../client/src/utils/boardTools';
+import { coversOfLines, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import type { RoomState, TextElement, VoiceAction } from '../shared/types';
 
@@ -75,6 +75,23 @@ test('what may be about something else stays with the AI, or with what it was', 
   for (const s of ['σβήσε τη δεύτερη γραμμή', 'hide the first line']) assert.notEqual(said(s, [text('a', LIST), { id: 'd', kind: 'diagram', x: 0, y: 0, spec: { type: 'table', head: ['α'], rows: [['β']] } }])?.kind, 'text_lines', s);
   for (const s of ['αρίθμησε τις γραμμές', 'sort the lines alphabetically']) assert.notEqual(said(s, [text('b', 'μια πρόταση')])?.kind, 'text_lines', s);
   for (const s of ['ανακάτεψε τους μαθητές', 'shuffle the students', 'γράψε το με άλλα λόγια', 'σβήσε την τελευταία διαφάνεια', 'κάνε μια λίστα με τους πλανήτες', 'χώρισε τον πίνακα σε γραμμές', 'βάλε γραμμές']) assert.notEqual(said(s)?.kind, 'text_lines', s);
+});
+
+test('the points of a list are covered one by one, and shown again in order', () => {
+  const list = text('a', 'Φρούτα:\nμήλο\nαχλάδι που είναι πιο μακρύ\nκεράσι'), covers = coversOfLines(list), lid = { id: 'c', kind: 'shape', cover: true, x1: 0, y1: 0, x2: 9, y2: 9 };
+  assert.equal(covers.length, 3, 'the heading stays'); assert.equal(new Set(covers.map((c) => c.x2 - c.x1)).size, 1, 'all as wide');
+  for (const i of [0, 1]) assert.ok(covers[i].y2 <= covers[i + 1].y1);
+  assert.deepEqual(coversOfLines(list, -2, 2).map((c) => c.y1), covers.slice(1).map((c) => c.y1)); assert.equal(coversOfLines(list, 9).length, 0);
+  // Small letters: still from the top down, whatever order they came in.
+  const small = coversOfLines({ ...list, fontSize: 22 }); assert.deepEqual(coversToShow([small[2], small[0], small[1]], { which: 'next' }), [small[0]]);
+  for (const [s, want] of [['κάλυψε τις γραμμές μία μία', {}], ['cover the lines one by one', {}], ['κάλυψε όλες τις γραμμές', {}], ['κρύψε τις δύο τελευταίες γραμμές', { line: -2, count: 2 }], ['hide the first 2 lines', { line: 1, count: 2 }]] as const) assert.deepEqual(said(s), { kind: 'text_lines', elementId: 'a', how: 'cover', ...want }, s);
+  assert.deepEqual(said('κρύψε τις λέξεις μήλο και κεράσι'), { kind: 'cover', text: 'μήλο, κεράσι' }); assert.deepEqual(said('hide the word αχλάδι'), { kind: 'cover', text: 'αχλάδι' }); assert.notEqual(said('κρύψε τη λέξη ολοκλήρωμα')?.kind, 'cover');
+  for (const [s, which] of [['δείξε το επόμενο', 'next'], ['show the next one', 'next'], ['δείξε την επόμενη γραμμή', 'next'], ['next line', 'next'], ['δείξε όλες τις γραμμές', 'all'], ['show them all', 'all']]) assert.deepEqual(said(s, [list, lid]), { kind: 'uncover', which }, s);
+  for (const s of ['show the next one', 'draw the next one', 'draw the exit']) assert.notEqual(said(s)?.kind, 'plot', s);
+  assert.deepEqual(said('δείξε τη δεύτερη γραμμή', [list, lid]), { kind: 'text_lines', elementId: 'a', how: 'show', line: 2 }); assert.notEqual(said('δείξε τη δεύτερη γραμμή', [list])?.kind, 'text_lines');
+  for (const s of ['διάλεξε μια γραμμή στην τύχη', 'pick a random line', 'choose one item from the list at random']) assert.deepEqual(said(s, [list]), { kind: 'chance', chance: 'choice', options: ['μήλο', 'αχλάδι που είναι πιο μακρύ', 'κεράσι'] }, s);
+  assert.equal(said('επόμενη διαφάνεια', [list, lid])?.kind, 'next_slide');
+  assert.deepEqual(said('plot e to the x')?.functions, ['y = e^x']); assert.deepEqual(said('plot a x plus b')?.functions, ['y = ax+b']);
 });
 
 test('where one line stands on the board, and a list that grew too long', () => {

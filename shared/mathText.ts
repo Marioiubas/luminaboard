@@ -66,6 +66,17 @@ export function separateFormulas(text: string): string {
  * in kinematics (a formula with a speed in it), υ for speed and α for acceleration. Letters inside
  * \text{} and command names are left alone.
  */
+/** In an English lesson: \\sin and \\cos where the AI wrote ημ and συν, also letter by letter (\\eta\\mu). */
+export const toEnglishNotation = (latex: string): string => {
+  const out = latex
+    .replace(/\\(?:operatorname|text|mathrm)\{\s*(ημ|συν|εφ|σφ)\s*\}|\\?(?<!\p{L})(ημ|συν|εφ|σφ)(?=[^\p{L}]|[φθωαβxΦΘ]|$)/gu, (_m, a?: string, b?: string) => `${ENGLISH_TRIG[(a ?? b)!]} `)
+    .replace(/\\eta\s*\\mu(?![a-zA-Z])/g, '\\sin ')
+    .replace(/\\sigma\s*\\upsilon\s*\\nu(?![a-zA-Z])/g, '\\cos ');
+  // «B_x = B ημφ»: the weight goes by its English letter too.
+  return (out !== latex && /B_\{?[xy]/.test(out) ? out.replace(/(?<![\\a-zA-Z])B(?![a-zA-Z])/g, 'W') : out).replace(/ {2,}/g, ' ').trim();
+};
+const ENGLISH_TRIG: Record<string, string> = { ημ: '\\sin', συν: '\\cos', εφ: '\\tan', σφ: '\\cot' };
+
 export function toGreekNotation(latex: string): string {
   const parts = latex.split(/(\\text\{[^}]*\}|\\mathrm\{[^}]*\}|\\operatorname\{[^}]*\})/);
   const kinematics = /(?<![\\a-zA-Z])v(?![a-zA-Z])/.test(parts.filter((_, i) => i % 2 === 0).join(' '));

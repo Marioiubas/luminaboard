@@ -6,6 +6,7 @@ import { firstRowShare, rowsOf } from './formulaSize';
 import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot } from './boardComposer';
 import { getElementBounds } from './canvasRenderer';
+import { rowsToCover } from '@shared/textLines';
 
 /** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
 
@@ -63,7 +64,8 @@ const boxOf = (s: ShapeElement): Box => ({ x: Math.min(s.x1, s.x2), y: Math.min(
 export function coversToShow(elements: BoardElement[], ask: { id?: string; box?: Box; which?: 'next' | 'all' }): ShapeElement[] {
   const covers = elements.filter(isCover).sort((a, b) => {
     const [p, q] = [boxOf(a), boxOf(b)];
-    return Math.abs(p.y - q.y) < 40 ? p.x - q.x : p.y - q.y;
+    // Two lines of small letters are nearer than 40: they are still two lines.
+    return Math.abs(p.y - q.y) < Math.min(40, 0.6 * Math.min(p.h, q.h)) ? p.x - q.x : p.y - q.y;
   });
   const named = covers.find((c) => c.id === ask.id);
   if (named) return [named];
@@ -119,6 +121,12 @@ export function linesBox(el: TextElement, from: number, to: number): Box {
   const lines = el.text.split('\n'), all = getElementBounds(el), upTo = (n: number) => (n > 0 ? getElementBounds({ ...el, text: lines.slice(0, n).join('\n') }).h : 0);
   const top = upTo(from), own = getElementBounds({ ...el, text: lines.slice(from, to + 1).join('\n') });
   return { x: all.x, y: all.y + top, w: own.w, h: upTo(to + 1) - top };
+}
+
+/** A cover over each of the lines: all the points of a list, or some of them. They are as wide as the widest, so that none gives itself away. */
+export function coversOfLines(el: TextElement, line?: number, count?: number): ShapeElement[] {
+  const boxes = rowsToCover(el.text, line, count).map((r) => linesBox(el, r.from, r.to)), w = Math.max(...boxes.map((b) => b.w));
+  return boxes.map((b) => coverFor({ ...b, y: b.y + 1, h: b.h - 2, w }, 0));
 }
 
 /** A text that grew past the bottom of the slide, in smaller letters. */
