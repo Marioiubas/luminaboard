@@ -1,3 +1,4 @@
+import { feetOnSides } from './feet';
 import { sanitizeOrganised } from './organise';
 import { sanitizeExact } from './exact';
 import { sanitizeScene } from './scene';
@@ -198,7 +199,7 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
         .filter(Boolean)
         .slice(0, 16) as Array<{ name: string; x: number; y: number }>;
       if (points.length < 2) return null;
-      return {
+      return feetOnSides({
         type: 'geometry',
         title,
         points,
@@ -237,7 +238,7 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
           })
           .filter(Boolean)
           .slice(0, 8) as Array<{ at: string; from: string; to: string }>,
-      };
+      });
     }
     case 'flowchart': {
       const ids = new Set<string>();

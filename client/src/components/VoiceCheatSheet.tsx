@@ -35,6 +35,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, draw the inscribed circle of a triangle'), does: t('Also the circumscribed circle, medians, altitudes, bisectors. Then “show the altitudes too”, “make it equilateral”'), tryable: true },
       { say: t('Lumina, draw a cylinder with radius 3 and height 5'), does: t('Also a cone, sphere, cube, box or pyramid, with areas, volume and sliders. Then “double the radius”'), tryable: true },
       { say: t('Lumina, draw two intersecting circles'), does: t('Also a parallelogram with its diagonals, a regular hexagon, an inscribed angle, parallel lines with a transversal'), tryable: true },
+      { say: t('Lumina, draw the tangents from a point to a circle'), does: t('Also perpendicular lines, the bisector of an angle, the theorem of Thales, similar triangles with ratio 2'), tryable: true },
+      { say: t('Lumina, show the union of two sets'), does: t('Then “show the intersection”, “show the complement of A”. Also “the addition law of probability”, with sliders'), tryable: true },
       { say: t('Lumina, draw a pulley with masses of 3 and 5 kilos'), does: t('The forces, the acceleration and the tension. Also “uniform circular motion with radius 2 and speed 4”'), tryable: true },
       { say: t('Lumina, draw the probability tree for two coin tosses'), does: t('Also “for a box with 3 red and 2 blue balls, without replacement”, with every probability as a fraction'), tryable: true },
       { say: t('Lumina, double the speed'), does: t('Changes a number of the live drawing on the slide. Also “increase the angle by 10”, “cut the radius in half”, “show what happens as the object moves closer”') },

@@ -265,6 +265,18 @@ async function until(pred, ms = 8000) {
   const touching = await drawn('figure');
   check('two circles that cross, and then touch', Boolean(crossing?.spec.c === 4 && touching?.spec.c === 7 && JSON.stringify(touching.layout.prims).includes('Εφάπτονται εξωτερικά')), JSON.stringify([crossing?.spec, touching?.spec]));
 
+  await ask('j1', 'new_slide', {});
+  await ask('j2', 'draw_diagram', { text: 'όμοια τρίγωνα με λόγο 2' });
+  const similar = await drawn('figure');
+  check('similar triangles, with the ratio of their areas', Boolean(similar?.spec.k === 2 && JSON.stringify(similar.layout.prims).includes('^2 = 4')), JSON.stringify(similar?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'similar.png') });
+  await ask('j3', 'new_slide', {});
+  await ask('j4', 'draw_diagram', { text: 'τον προσθετικό νόμο των πιθανοτήτων' });
+  await ask('j5', 'set_parameter', { param: 'P(A)', value: 0.6 });
+  const sets = await drawn('figure');
+  check('two events: P(A) is moved, and the union follows', Boolean(sets?.spec.a === 0.6 && JSON.stringify(sets.layout.prims).includes('0{,}8$')), JSON.stringify(sets?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'sets.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

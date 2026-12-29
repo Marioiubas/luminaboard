@@ -72,8 +72,10 @@ export function spokenPoint(said: string): string | null {
 const LEAD = '^(?:lumina |λουμινα )?(?:(?:σε )?παρακαλω )?';
 const DO = '(?:κανε|βρεσ|υπολογισε|φτιαξε|δειξε|ανοιξε|θελω|βγαλε)(?: μου| μασ| τουσ)?';
 const FN = '(?:τησ συναρτησησ |τησ |του |για τη συναρτηση |για την |για τη |για το )';
-const STUDY = new RegExp(`${LEAD}(?:μελετησε(?: μου| μασ)? (?:τη συναρτηση |την |τη )|${DO} (?:μια |τη |την |το |τον |ενα |εναν |τα )?(?:πληρη |αναλυτικη )?(?:μελετη|πινακα μεταβολων|μονοτονια(?: και (?:τα )?ακροτατα)?|ακροτατα|ασυμπτωτεσ|κυρτοτητα|σημεια καμπησ) ${FN})(.+)$`, 'u');
+const STUDY = new RegExp(`${LEAD}(?:μελετησε(?: μου| μασ)? (?:τη συναρτηση |την |τη )|${DO} (?:μια |τη |την |το |τον |ενα |εναν |τα )?(?:πληρη |αναλυτικη )?(?:μελετη|πεδιο ορισμου|πινακα μεταβολων|μονοτονια(?: και (?:τα )?ακροτατα)?|ακροτατα|ασυμπτωτεσ|κυρτοτητα|σημεια καμπησ) ${FN})(.+)$`, 'u');
 const SIGNS = new RegExp(`${LEAD}(?:λυσε(?: μου| μασ)? (?:την |μια )?ανισωση |${DO} (?:το |τον |τα |ενα |εναν )?(?:προσημο|πινακα προσημων|προσημα) ${FN})(.+)$`, 'u');
+const STUDY_EN = /^(?:lumina )?(?:please )?(?:study (?:the function )?|(?:find|show)(?: me| us)? the (?:domain|monotonicity|extrema|asymptotes|inflection points) of (?:the function )?)(.+)$/;
+const SIGNS_EN = /^(?:lumina )?(?:please )?(?:solve (?:the )?inequality |(?:make|draw|show|find)(?: me| us)? (?:a |the )?sign (?:table|chart)? ?(?:of|for) (?:the function )?|solve (?=.*(?:[<>]|than)))(.+)$/;
 const TANGENT = new RegExp(`${LEAD}${DO} (?:την |τη |μια )?(?:εξισωση τησ )?εφαπτομενη(?:σ)? ${FN}(.+?) (?:στο|στο σημειο|οταν|για)(?: σημειο)?(?: με)?(?: (?:x|χι|χ)(?: ?0| μηδεν)?(?: ισον| =)?)? (.+)$`, 'u');
 const AREA = new RegExp(`${LEAD}${DO} (?:το )?εμβαδον? (?:αναμεσα |μεταξυ |που περικλειεται |του χωριου )?(?:στισ |στην |των |τησ |απο τισ |απο την |αναμεσα στισ |μεταξυ των )?(.+?)(?: και (?:στην |τησ |την )?(.+?))?(?: απο (?:το )?(.+?) (?:εωσ|ωσ|μεχρι|στο)(?: το)? (.+?))?$`, 'u');
 const LIMIT = new RegExp(`${LEAD}${DO} (?:το )?οριο ${FN}(.+?) (?:οταν|καθωσ|οσο|για)(?: το)? (?:x|χι|χ) (?:τεινει |παει |πλησιαζει )?(?:στο|προσ το|στον|στην|→|->|τεινει στο)(?: το)? (.+)$`, 'u');
@@ -85,9 +87,9 @@ export function studyRule(raw: string): VoiceAction | null {
     const expr = spokenFormula(said);
     return expr && more && /x/.test(expr) && readable(expr, task) ? { kind: 'study_function', task, expr, ...more } : null;
   };
-  let m = STUDY.exec(t);
+  let m = STUDY.exec(t) ?? STUDY_EN.exec(t);
   if (m) return make('study', m[1]);
-  m = SIGNS.exec(t);
+  m = SIGNS.exec(t) ?? SIGNS_EN.exec(t);
   if (m) return make('signs', m[1]);
   m = TANGENT.exec(t);
   if (m) { const at = spokenPoint(m[2]); return make('tangent', m[1], at ? { at } : null); }

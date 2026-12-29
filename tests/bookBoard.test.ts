@@ -315,6 +315,22 @@ test('a unit and an experiment for it, asked for together', () => {
   for (const said of ['άνοιξε το κεφάλαιο για τις κρούσεις', 'write notes about supply and demand and a table', 'suggest something interactive']) assert.equal(bookThenLab(said), null, said);
 });
 
+test('notes on a topic and an experiment, asked for together, give both', () => {
+  const both = (said: string) => bookThenLab(said)?.map((a) => a.kind === 'open_lab' ? a.lab : `${a.kind} ${a.text}`) ?? null;
+  for (const [said, notes, lab] of [
+    ['φέρε σημειώσεις για τον νόμο του Ohm και πρότεινε ένα πείραμα', 'write_notes τον νόμο του Ohm', 'circuit'],
+    ['φέρε μας σημειώσεις για την ελεύθερη πτώση και ένα πείραμα', 'write_notes την ελεύθερη πτώση', 'freefall'],
+    ['φέρε σημειώσεις για το εκκρεμές μαζί με το πείραμα', 'write_notes το εκκρεμές', 'pendulum'],
+    ['φέρε πείραμα και σημειώσεις για την ταλάντωση', 'write_notes την ταλάντωση', 'oscillation'],
+    ["bring notes on Ohm's law and suggest an experiment", "write_notes Ohm's law", 'circuit'],
+    ['can you write notes on collisions and pull up an experiment', 'write_notes collisions', 'collision'],
+  ]) assert.deepEqual(both(said), [notes, lab], said);
+  // No experiment for certain, or the experiment is what the notes are about: the AI plans it.
+  for (const said of ['γράψε σημειώσεις για τον Πλάτωνα και πρότεινε ένα πείραμα', 'γράψε σημειώσεις για το πείραμα του Millikan', 'write notes about theory and the experiment']) assert.equal(both(said), null, said);
+  // Never the experiment alone.
+  for (const said of ['φέρε σημειώσεις για την κίνηση και πρότεινε πείραμα με μπάλα', 'bring notes about free fall and an experiment from 20 metres']) assert.notEqual(instantAction(said, room()).action?.kind, 'open_lab', said);
+});
+
 test('the market is economics, not chemistry or physics; a colon starts what is wanted from the unit', () => {
   for (const said of ['supply and demand equilibrium', 'market equilibrium', 'ισορροπία της αγοράς', 'supply and demand']) assert.equal(findUnit(said, {}).unit?.area, 'economics', said);
   assert.equal(unit('χημική ισορροπία').length > 4 && (findUnit('χημική ισορροπία', {}).unit?.area ?? findUnit('χημική ισορροπία', {}).choices?.[0].area), 'chemistry');

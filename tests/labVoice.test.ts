@@ -160,7 +160,11 @@ test('an open experiment never takes over an everyday command', async () => {
   const { OVERHEARD_SET } = await import('./fixtures/overheardSet');
   const room = stressRoom();
   for (const said of [...STRESS.map((c) => c.say), ...OVERHEARD_SET.map((c) => c.text)])
-    for (const lab of [shot, crash]) assert.deepEqual(instantAction(said, room, { lab }).action, instantAction(said, room, {}).action, `${lab.title}: ${said}`);
+    for (const lab of [shot, crash]) {
+      // Who is picked, and who sits with whom, is left to chance: how many is compared.
+      const plain = (a: ReturnType<typeof instantAction>['action']) => a && { ...a, names: a.names?.length, groups: a.groups?.map((g) => g.length) };
+      assert.deepEqual(plain(instantAction(said, room, { lab }).action), plain(instantAction(said, room, {}).action), `${lab.title}: ${said}`);
+    }
 });
 
 test('the board picks the right kind of setting, and says what it did', async () => {

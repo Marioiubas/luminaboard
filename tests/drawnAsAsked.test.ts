@@ -3,7 +3,8 @@ import test from 'node:test';
 import type { BoardElement, RoomState } from '../shared/types';
 import { runWithAIContext } from '../server/aiContext';
 import { visualise } from '../server/ai/boardWriter';
-import { besideSpot } from '../client/src/utils/voiceBoard';
+import { asksBeside, besideSpot, columnBeside } from '../client/src/utils/voiceBoard';
+import { drawnAsSaid } from '../server/ai/voiceCommandEngine';
 import { layoutDiagram } from '../shared/diagram/layout';
 import { askedPoints, drawDiagram } from '../server/ai/diagramEngine';
 import { plotRule } from '../server/ai/plotRule';
@@ -106,4 +107,24 @@ test('the name of a force is not written on the slope or on an axis', () => {
       }
     }
   }
+});
+
+test('formulas asked for beside a drawing form a column at its side', () => {
+  for (const said of ['γράψε δίπλα τους τύπους', 'σχεδίασε έναν κύκλο και γράψε δίπλα το εμβαδόν', 'write the formula next to it', 'put the law beside the drawing']) assert.ok(asksBeside(said), said);
+  for (const said of ['γράψε τους τύπους', 'γράψε τη διπλάσια γωνία', 'go to the next slide']) assert.ok(!asksBeside(said), said);
+  const at = (x: number, y: number, width: number, height: number) => ({ id: 'd', kind: 'image', x, y, width, height, src: '', createdAt: 1 }) as never;
+  assert.deepEqual(columnBeside([at(500, 200, 500, 400)], 300, 100), { x: 1040, y: 200 });
+  // No room at the right: the left side. None on either: nothing, and the usual place is used.
+  assert.deepEqual(columnBeside([at(900, 200, 600, 400)], 300, 100), { x: 560, y: 200 });
+  assert.equal(columnBeside([at(100, 200, 1400, 400)], 300, 100), null);
+  assert.equal(columnBeside([], 300, 100), null);
+});
+
+test('one drawing with formulas: the words that were said, when the app draws exactly that', () => {
+  const heard = 'σχεδίασε την ομαλή κυκλική κίνηση και γράψε δίπλα τους τύπους';
+  const steps = [{ kind: 'draw_diagram' as const, text: 'σώμα σε κυκλική τροχιά με κεντρομόλο δύναμη προς το κέντρο και βέλος ταχύτητας' }, { kind: 'write_formula' as const, latex: 'v' }];
+  assert.equal(drawnAsSaid(steps, heard)[0].text, 'σχεδίασε την ομαλή κυκλική κίνηση');
+  assert.deepEqual(drawnAsSaid(steps, 'σχεδίασε ένα κάστρο και γράψε δίπλα τους τύπους'), steps);
+  assert.deepEqual(drawnAsSaid(steps.slice(0, 1), heard), steps.slice(0, 1));
+  assert.deepEqual(drawnAsSaid([steps[0], steps[0], steps[1]], heard), [steps[0], steps[0], steps[1]]);
 });

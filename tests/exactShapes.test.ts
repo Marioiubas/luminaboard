@@ -25,6 +25,10 @@ test('the measures are those of the school formulas', () => {
   near(n('sector', { a: 6, angle: 60 }).arc, 6.28); near(n('sector', { a: 6, angle: 60 }).area, 18.85);
   near(n('chord', { a: 5, b: 8 }).apothem, 3);
   near(n('circles', { a: 5, b: 5, c: 6 }).chord, 8);
+  near(n('line-circle', { a: 5, b: 3 }).chord, 8); near(n('tangents', { a: 5, b: 13 }).tangent, 12); near(n('tangents', { a: 5, b: 10 }).angle, 60);
+  near(n('thales', { a: 4, b: 6, c: 5 }).ef, 7.5); near(n('similar', { a: 5, b: 4, c: 3, k: 2 }).areas, 4); near(n('angle', { angle: 70 }).half, 35);
+  const sets = n('sets', { a: 0.5, b: 0.4, c: 0.2 });
+  near(sets.union, 0.7); near(sets.neither, 0.3); near(sets.first, 0.3); near(sets.second, 0.2); near(sets.one, 0.5); near(sets.not, 0.5);
 });
 
 test('two circles: every position by the distance of the centres', () => {
@@ -47,7 +51,7 @@ test('no label lies on another or outside, and no formula is broken, whatever th
         assert.ok(l.x1 > -1 && l.y1 > -1 && l.x2 < out.width + 1 && l.y2 < out.height + 1, `${what}: «${l.text}» outside`);
         for (const [, inside] of l.text.matchAll(/\$([^$]*)\$/g)) assert.equal(inside, inside.trim(), `${what}: the board would show «${l.text}» as it is written`);
         // «\pir», «\alphah»: a letter grown onto the name of another.
-        for (const [, name] of l.text.matchAll(/\\([a-zA-Z]+)/g)) assert.ok(/^(?:rho|upsilon|alpha|beta|gamma|delta|lambda|omega|varphi|mu|pi|ell|Pi|Gamma|Lambda|varepsilon|frac|sqrt|mathrm|hat|circ|cdot|approx|tfrac)$/.test(name), `${what}: ${l.text}`);
+        for (const [, name] of l.text.matchAll(/\\([a-zA-Z]+)/g)) assert.ok(/^(?:rho|upsilon|alpha|beta|gamma|delta|lambda|omega|varphi|mu|pi|ell|Pi|Gamma|Lambda|varepsilon|frac|sqrt|mathrm|hat|circ|cdot|approx|tfrac|perp|parallel|Delta|Omega|cup|cap)$/.test(name), `${what}: ${l.text}`);
       }
       said.forEach((p, i) => said.slice(i + 1).forEach((q) => assert.ok(Math.min(p.x2, q.x2) - Math.max(p.x1, q.x1) < 3 || Math.min(p.y2, q.y2) - Math.max(p.y1, q.y1) < 3, `${what}: «${p.text}» on «${q.text}»`)));
     }
@@ -84,10 +88,31 @@ test('they are read from what is said, in Greek and English', () => {
     ['draw two circles with radii 4 and 2 that touch externally', figure('circles', { a: 4, b: 2, c: 6 })],
     ['draw two parallel lines cut by a transversal', figure('parallels')],
     ['draw an inscribed angle of 30 degrees', figure('inscribed', { angle: 30 })],
+    ['σχεδίασε δύο κάθετες ευθείες', figure('lines', { angle: 90 })],
+    ['σχεδίασε δύο τεμνόμενες ευθείες με γωνία 40 μοιρών', figure('lines', { angle: 40 })],
+    ['δείξε τις κατακορυφήν γωνίες', figure('lines')],
+    ['σχεδίασε παράλληλες ευθείες με απόσταση 3', figure('strip', { a: 3 })],
+    ['σχεδίασε μια γωνία 80 μοιρών και τη διχοτόμο της', figure('angle', { angle: 80 })],
+    ['σχεδίασε ευθεία που εφάπτεται σε κύκλο', figure('line-circle', { a: 4, b: 4 })],
+    ['σχεδίασε ευθεία που δεν τέμνει κύκλο', figure('line-circle', { a: 4, b: 4 * 1.4 })],
+    ['σχεδίασε εφαπτόμενα τμήματα σε κύκλο με ακτίνα 5 και απόσταση 13', figure('tangents', { a: 5, b: 13 })],
+    ['σχεδίασε το θεώρημα του Θαλή', figure('thales')],
+    ['σχεδίασε όμοια τρίγωνα με πλευρές 6, 8, 10 και λόγο ομοιότητας 0,5', figure('similar', { a: 6, b: 8, c: 10, k: 0.5 })],
+    ['φτιάξε διάγραμμα Venn με δύο σύνολα', figure('sets')],
+    ['δείξε την ένωση δύο συνόλων', figure('sets', { part: 'union' })],
+    ['δείξε τη διαφορά Α - Β', figure('sets', { part: 'first' })],
+    ['δείξε το συμπλήρωμα του Α', figure('sets', { part: 'not' })],
+    ['δείξε τον προσθετικό νόμο των πιθανοτήτων', figure('sets', { part: 'union', a: 0.5, b: 0.4, c: 0.2 })],
+    ['draw two lines that intersect', figure('lines')],
+    ['draw a line tangent to a circle with radius 5', figure('line-circle', { a: 5, b: 5 })],
+    ['draw the tangents from a point to a circle', figure('tangents')],
+    ['draw similar triangles with ratio 2', figure('similar', { k: 2 })],
+    ['draw the intersection of two sets', figure('sets', { part: 'both' })],
+    ['draw a venn diagram with P(A)=0.5 and P(B)=0.5', figure('sets', { a: 0.5, b: 0.5, c: 0.2 })],
   ];
   for (const [text, spec] of said) assert.deepEqual(asksExactDrawing(text), spec, text);
   // Something else, something more, or a plain shape to put anywhere.
-  for (const text of ['σχεδίασε έναν κύκλο', 'σχεδίασε ένα τετράγωνο', 'draw a square', 'σχεδίασε δύο κύκλους', 'σχεδίασε την τροφική πυραμίδα', 'σχεδίασε έναν κύλινδρο με έμβολο', 'σχεδίασε έναν κύλινδρο που κυλάει', 'σχεδίασε έναν κύλινδρο μέσα σε σφαίρα', 'σχεδίασε έναν κόκκινο κύβο', 'σχεδίασε κύκλο με χορδή 12 και ακτίνα 5', 'σχεδίασε το εξάγωνο του βενζολίου', 'σχεδίασε έναν τομέα της οικονομίας', 'σχεδίασε κώνο με ακτίνα 5 και γενέτειρα 3', 'draw a pyramid of energy'])
+  for (const text of ['φτιάξε διάγραμμα Venn με τρία σύνολα', 'φτιάξε διάγραμμα Venn για θηλαστικά και πτηνά', 'δείξε την τομή των αξόνων', 'δείξε τη διαφορά ηλεκτρικού και μαγνητικού πεδίου', 'δείξε τη διαφορά 7 - 3', 'δείξε την ένωση της Ευρώπης', 'σχεδίασε την εφαπτομένη της x² στο 1', 'σχεδίασε παράλληλη σύνδεση αντιστατών', 'σχεδίασε τη διχοτόμο της γωνίας Α του τριγώνου', 'draw a circle and a line', 'draw a venn diagram for cats and dogs', 'σχεδίασε έναν κύκλο', 'σχεδίασε ένα τετράγωνο', 'draw a square', 'σχεδίασε δύο κύκλους', 'σχεδίασε την τροφική πυραμίδα', 'σχεδίασε έναν κύλινδρο με έμβολο', 'σχεδίασε έναν κύλινδρο που κυλάει', 'σχεδίασε έναν κύλινδρο μέσα σε σφαίρα', 'σχεδίασε έναν κόκκινο κύβο', 'σχεδίασε κύκλο με χορδή 12 και ακτίνα 5', 'σχεδίασε το εξάγωνο του βενζολίου', 'σχεδίασε έναν τομέα της οικονομίας', 'σχεδίασε κώνο με ακτίνα 5 και γενέτειρα 3', 'draw a pyramid of energy'])
     assert.equal(asksExactDrawing(text), null, text);
 });
 
@@ -107,6 +132,11 @@ test('the figure that is there is changed in words, and keeps the rest', () => {
     [figure('polygon', { n: 6, a: 7 }), 'κάνε το με 8 πλευρές', figure('polygon', { n: 8, a: 7 })],
     [figure('chord', { a: 5, b: 6 }), 'κάνε την ακτίνα 8', figure('chord', { a: 8, b: 6 })],
     [figure('polygon', { n: 6, a: 7 }), 'κάνε την πλευρά 4', figure('polygon', { n: 6, a: 4 })],
+    [figure('sets', { part: 'union' }), 'δείξε την τομή', figure('sets', { part: 'both' })],
+    [figure('sets', { part: 'union', a: 0.5, b: 0.4, c: 0.2 }), 'δείξε το συμπλήρωμα του Α', figure('sets', { part: 'not', a: 0.5, b: 0.4, c: 0.2 })],
+    [figure('lines'), 'κάνε τις κάθετες', figure('lines', { angle: 90 })],
+    [figure('line-circle', { a: 5, b: 2 }), 'κάνε την εφαπτομένη', figure('line-circle', { a: 5, b: 5 })],
+    [figure('similar', { a: 6 }), 'κάνε τον λόγο 2', figure('similar', { a: 6, k: 2 })],
     [figure('polygon'), 'κάνε το κόκκινο', null], [figure('cube'), 'κάνε το μεγαλύτερο', null], [figure('sphere'), 'σβήσε το', null],
   ];
   for (const [from, text, to] of changes) assert.deepEqual(changesExactDrawing(from, text) ? changedDrawing(from, text) : null, to, text);
@@ -126,4 +156,21 @@ test('sliders: names to say, and values that keep the figure possible', () => {
   assert.ok(diagramParams(figure('cylinder', { a: 40 }))[0].max >= 40);
   assert.equal(sanitizeDiagramSpec({ type: 'figure', kind: 'torus' }), null);
   assert.deepEqual(sanitizeDiagramSpec({ type: 'figure', kind: 'cone', a: -3, b: 'x' }), figure('cone', { a: 0.1, b: 4 }));
+});
+
+test('a number never goes where the figure cannot follow', () => {
+  const p = (s: FigureSpec, name: string) => diagramParams(s).find((x) => x.name === name)!;
+  // P(A∩B) is at most the smaller of the two, and at least what does not fit in 1.
+  const sets = figure('sets', { a: 0.9, b: 0.4, c: 0.9 });
+  assert.equal(sets.c, 0.4);
+  assert.deepEqual([p(sets, 'c').min, p(sets, 'c').max], [0.3, 0.4]);
+  assert.equal((setDiagramParam(sets, 'b', 1) as FigureSpec).b, 0.5);
+  assert.deepEqual(diagramParams(figure('sets')), []);
+  // The point stays outside the circle, and three sides always close.
+  assert.ok(figure('tangents', { a: 5, b: 2 }).b! > 5);
+  assert.ok((setDiagramParam(figure('tangents', { a: 3, b: 5 }), 'a', 9) as FigureSpec).b! > 9);
+  const wide = setDiagramParam(figure('similar', { a: 5, b: 4, c: 3 }), 'a', 10) as FigureSpec;
+  assert.ok(wide.a! < wide.b! + wide.c!);
+  // The parts of two sets always make the whole.
+  for (const a of [0, 0.3, 0.8, 1]) for (const b of [0, 0.5, 1]) { const n = figureNumbers(figure('sets', { a, b, c: 0.1 })); near(n.first + n.both + n.second + n.neither, 1); assert.ok(Object.values(n).every((v) => v > -1e-9), JSON.stringify([a, b, n])); }
 });
