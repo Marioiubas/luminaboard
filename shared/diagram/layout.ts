@@ -177,11 +177,14 @@ function layoutForces(spec: ForcesSpec): DiagramPrim[] {
   if (spec.motion && spec.motion !== 'none') {
     const angle = forceAngle(spec.motion as ForceDirection, slope);
     const [dx, dy] = dirVec(angle);
-    const [px, py] = dirVec(slope + 90);
-    const off = half + 58;
+    // Up or down, the velocity stands beside the body: above or under it, it would lie on the weight.
+    const upright = Math.abs(Math.sin(rad(angle - slope))) > 0.7;
+    const [px, py] = dirVec(upright ? slope : slope + 90);
+    const off = half + (upright ? 34 : 58);
     // Above the body, starting past its edge so it clears forces drawn from the centre.
-    const mx = cx + px * off + dx * (half + 16);
-    const my = cy + py * off + dy * (half + 16);
+    const ahead = upright ? -40 : half + 16;
+    const mx = cx + px * off + dx * ahead;
+    const my = cy + py * off + dy * ahead;
     p.push({ t: 'line', x1: mx, y1: my, x2: mx + dx * 80, y2: my + dy * 80, arrow: 'end', w: 2, c: '#0f172a' });
     p.push(labelBeyond(mx + dx * 80, my + dy * 80, dx, dy, spec.motionLabel || '$\\vec{υ}$', 10, { size: SMALL }));
   }

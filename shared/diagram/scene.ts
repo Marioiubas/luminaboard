@@ -86,17 +86,56 @@ const number = (v: unknown, lo: number, hi: number): number | undefined => {
   return typeof n === 'number' && Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : undefined;
 };
 
+/**
+ * A process that comes back to its start (a refrigerator, water, blood): the AI names the steps and what
+ * passes from each to the next, and where they stand is worked out here. Asked to place the boxes and the
+ * arrows itself, it left arrows that ended in nothing.
+ */
+function ring(steps: unknown): ScenePart[] {
+  const said = (Array.isArray(steps) ? steps : []).map((s) => (s && typeof s === 'object' ? (s as Record<string, unknown>) : {}))
+    .map((s) => ({ text: text(s.text, 40), then: text(s.then, 26), color: typeof s.color === 'string' && s.color in COLORS ? s.color : undefined }))
+    .filter((s) => s.text).slice(0, 8);
+  const n = said.length;
+  if (n < 3) return [];
+  // Two columns, with one more step at the top in the middle when their number is odd; clockwise.
+  const rows = Math.floor(n / 2), odd = n % 2;
+  const h = rows > 2 && n > 6 ? 12 : 14;
+  const first = odd ? (rows === 1 ? 56 : h / 2 + (rows > 2 ? 19 : 27)) : rows === 2 ? 14 : h / 2 + 1;
+  const last = rows === 2 && !odd ? 56 : PANEL_H - h / 2 - 1;
+  const y = (row: number) => (rows === 1 ? first : first + ((last - first) * row) / (rows - 1));
+  const places: Array<[number, number]> = [
+    ...(odd ? [[50, h / 2 + 1] as [number, number]] : [[18, y(0)] as [number, number]]),
+    ...Array.from({ length: rows }, (_, i): [number, number] => [82, y(i)]),
+    ...Array.from({ length: odd ? rows : rows - 1 }, (_, i): [number, number] => [18, y(rows - 1 - i)]),
+  ];
+  const w = 30;
+  const boxes = said.map((s, i): ScenePart => ({ kind: 'box', x: places[i][0], y: places[i][1], w, h, text: s.text, color: s.color }));
+  const arrows = said.map((s, i): ScenePart => {
+    const [ax, ay] = places[i], [bx, by] = places[(i + 1) % n];
+    const color = s.color ?? 'grey';
+    if (ax === bx) { const d = Math.sign(by - ay); return { kind: 'arrow', x: ax, y: ay + d * (h / 2 + 1), x2: bx, y2: by - d * (h / 2 + 1), text: s.then, color }; }
+    const d = Math.sign(bx - ax);
+    if (ay === by) return { kind: 'arrow', x: ax + d * (w / 2 + 1), y: ay, x2: bx - d * (w / 2 + 1), y2: by, text: s.then, color };
+    // Between the step in the middle and a column: from side to top, or from top to side.
+    return ay < by ? { kind: 'arrow', x: ax + d * (w / 2 + 1), y: ay + 2, x2: bx, y2: by - h / 2 - 1, text: s.then, color } : { kind: 'arrow', x: ax, y: ay - h / 2 - 1, x2: bx - d * (w / 2 + 1), y2: by + 2, text: s.then, color };
+  });
+  return [...boxes, ...arrows];
+}
+
 export function sanitizeScene(o: Record<string, unknown>, title?: string): SceneSpec | null {
   const panels: ScenePanel[] = [];
   for (const raw of Array.isArray(o.panels) ? o.panels.slice(0, 4) : []) {
     const p = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const parts: ScenePart[] = [];
-    for (const item of Array.isArray(p.parts) ? p.parts.slice(0, 16) : []) {
-      const q = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const items = (Array.isArray(p.parts) ? p.parts : []).map((item) => (item && typeof item === 'object' ? item : {}) as Record<string, unknown>);
+    const cycle = items.map((q) => (q.kind === 'cycle' ? ring(q.steps) : [])).find((r) => r.length) ?? [];
+    for (const q of items.slice(0, 16)) {
       const kind = SCENE_KINDS.find((k) => k === q.kind);
       const x = number(q.x, 0, PANEL_W);
       const y = number(q.y, 0, PANEL_H);
       if (!kind || x === undefined || y === undefined) continue;
+      // Beside a cycle there is room in the middle only.
+      if (cycle.length && (q.x2 !== undefined || Math.abs(x - 50) > 14 || Math.abs(y - PANEL_H / 2) > 12)) continue;
       const part: ScenePart = {
         kind, x, y,
         w: number(q.w, 4, PANEL_W), h: number(q.h, 4, PANEL_H),
@@ -124,6 +163,7 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
       }
       parts.push(part);
     }
+    parts.push(...cycle);
     if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 190), parts });
   }
   return panels.length ? { type: 'scene', title: title ?? text(o.title, 70), panels } : null;
@@ -384,8 +424,53 @@ function toMiddle(taken: Box[], pw: number, ph: number): [number, number] {
 /** What other parts stand in: drawn first, so that its water does not run across the words on a body. */
 const HOLDS: SceneKind[] = ['beaker', 'liquid', 'gas', 'solid', 'piston'];
 
+const LINE = 21;
+/** Width and height of a part, in pixels. */
+const sizeOf = (p: ScenePart): [number, number] => {
+  const [dw, dh] = SIZE[p.kind] ?? [14, 14];
+  return [Math.min(PANEL_W * U - 8, (p.w ?? (p.h ? (p.h * dw) / dh : dw)) * U), Math.min(PANEL_H * U - 4, (p.h ?? (p.w ? (p.w * dh) / dw : dh)) * U)];
+};
+const holdsWords = (p: ScenePart) => (p.kind === 'box' || p.kind === 'circle') && !!p.text;
+
+/** A box that is a little small for its words grows where there is room, or has them a little smaller: words under a box read as if it were empty. */
+function fitWords(p: ScenePart, all: ScenePart[]): { w: number; h: number; size: number } {
+  const [w, h] = sizeOf(p);
+  const fits = (bw: number, bh: number, size: number) => { const l = wrap(p.text!, size, bw - 10); return Math.max(...l.map((s) => labelWidth(s, size))) <= bw - 8 && l.length * LINE <= bh; };
+  const others = all.filter((q) => q !== p && q.x2 === undefined && q.kind !== 'text').map((q) => { const [a, b] = sizeOf(q); return { x1: q.x * U - a / 2, y1: q.y * U - b / 2, x2: q.x * U + a / 2, y2: q.y * U + b / 2 }; });
+  const box = (bw: number, bh: number): Box => ({ x1: p.x * U - bw / 2, y1: p.y * U - bh / 2, x2: p.x * U + bw / 2, y2: p.y * U + bh / 2 });
+  for (const size of [SMALL, SMALL - 2]) {
+    if (fits(w, h, size)) return { w, h, size };
+    const longest = Math.max(...wrap(p.text!, size, 1).map((s) => labelWidth(s, size)));
+    for (const bw of [Math.max(w, longest + 12), Math.max(w, labelWidth(p.text!, size) + 12)]) {
+      const bh = Math.max(h, wrap(p.text!, size, bw - 10).length * LINE + 6);
+      if (bw > w * 1.6 || bh > h * 1.6 || !fits(bw, bh, size)) continue;
+      if (others.every((o) => meets(box(w, h), o) || !meets(box(bw, bh), o))) return { w: bw, h: bh, size };
+    }
+  }
+  return { w, h, size: SMALL };
+}
+
+/** An arrow that begins or ends inside a box with words does so at its edge: it does not run through them. */
+function atEdges(p: ScenePart, boxes: Box[]): ScenePart {
+  if (p.kind !== 'arrow' || p.bendX !== undefined) return p;
+  let [x, y, x2, y2] = [p.x * U, p.y * U, p.x2! * U, p.y2! * U];
+  const holds = (b: Box, a: number, c: number) => a > b.x1 + 1 && a < b.x2 - 1 && c > b.y1 + 1 && c < b.y2 - 1;
+  for (const b of boxes) {
+    const [from, to] = [holds(b, x, y), holds(b, x2, y2)];
+    if (from === to) continue;
+    const [ix, iy, ox, oy] = from ? [x, y, x2, y2] : [x2, y2, x, y];
+    const t = Math.min(ox > ix ? (b.x2 - ix) / (ox - ix) : ox < ix ? (b.x1 - ix) / (ox - ix) : 1, oy > iy ? (b.y2 - iy) / (oy - iy) : oy < iy ? (b.y1 - iy) / (oy - iy) : 1);
+    const edge = [ix + (ox - ix) * t, iy + (oy - iy) * t];
+    if (Math.hypot(ox - edge[0], oy - edge[1]) < 22) continue;
+    if (from) [x, y] = edge; else [x2, y2] = edge;
+  }
+  return { ...p, x: x / U, y: y / U, x2: x2 / U, y2: y2 / U };
+}
+
 function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[] {
   const [pw, ph] = [PANEL_W * U, PANEL_H * U];
+  const fit = new Map(panel.parts.filter(holdsWords).map((p) => [p, fitWords(p, panel.parts)]));
+  const worded = [...fit].map(([p, f]): Box => ({ x1: p.x * U - f.w / 2, y1: p.y * U - f.h / 2, x2: p.x * U + f.w / 2, y2: p.y * U + f.h / 2 }));
   const shapes: DiagramPrim[] = [];
   const arrows: DiagramPrim[] = [];
   /** Words, with the places they may go: the first one free of other words is taken. */
@@ -394,7 +479,8 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
   /** Boxes and circles may hold words; words across their edge cannot be read. */
   const frames: Box[] = [];
   const strokes: Array<[number, number]> = [];
-  for (const p of [...panel.parts.filter((q) => HOLDS.includes(q.kind)), ...panel.parts.filter((q) => !HOLDS.includes(q.kind))]) {
+  for (const part of [...panel.parts.filter((q) => HOLDS.includes(q.kind)), ...panel.parts.filter((q) => !HOLDS.includes(q.kind))]) {
+    const p = atEdges(part, worded);
     const c = p.color ? COLORS[p.color] : COLOR_OF[p.kind] ?? INK;
     const [x, y] = [left + p.x * U, top + p.y * U];
     if (p.kind === 'arrow' || p.kind === 'line' || p.kind === 'wave') {
@@ -432,15 +518,12 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
       words.push({ lines, size: SMALL + 1, c, bold: true, home: [x, y], spots: [[x, y]] });
       continue;
     }
-    const [dw, dh] = SIZE[p.kind] ?? [14, 14];
-    const w = Math.min(pw - 8, (p.w ?? (p.h ? (p.h * dw) / dh : dw)) * U);
-    const h = Math.min(ph - 4, (p.h ?? (p.w ? (p.w * dh) / dw : dh)) * U);
+    const { w, h, size } = fit.get(part) ?? { w: sizeOf(p)[0], h: sizeOf(p)[1], size: SMALL };
     const cx = Math.max(left + w / 2 + 4, Math.min(left + pw - w / 2 - 4, x));
     const cy = Math.max(top + h / 2, Math.min(top + ph - h / 2, y));
     shapes.push(...draw(p, cx, cy, w, h));
     (p.kind === 'box' || p.kind === 'circle' ? frames : pictures).push({ x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 });
     if (!p.text || (p.kind === 'charge' && /^[+\-−–]$/.test(p.text))) continue;
-    const size = SMALL;
     const room = p.kind === 'box' || p.kind === 'circle' ? w - 10 : Math.max(w + 40, 110);
     const lines = wrap(p.text, size, room);
     const hh = (lines.length * 21) / 2;
@@ -458,15 +541,17 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
     const keep = ([x, y]: [number, number]): [number, number] => [Math.max(left + ww + 4, Math.min(left + pw - ww - 4, x)), Math.max(top + hh, Math.min(top + ph - hh, y))];
     const box = ([x, y]: [number, number]): Box => ({ x1: x - ww, y1: y - hh, x2: x + ww, y2: y + hh });
     const spots = w.spots.map(keep);
-    const aside = [14, -14, 28, -28].flatMap((d) => spots.map(([x, y]): [number, number] => keep([x + d, y])));
-    const nudged = [...aside, ...[24, -24, 46, -46, 70, -70, 95, -95].flatMap((d) => spots.map(([x, y]): [number, number] => keep([x, y + d])))];
+    const aside = [0, 14, -14, 28, -28].flatMap((dx) => [0, 12, -12, 24, -24].flatMap((dy) => spots.map(([x, y]): [number, number] => keep([x + dx, y + dy]))));
+    const nudged = [...aside, ...[46, -46, 70, -70, 95, -95].flatMap((d) => spots.map(([x, y]): [number, number] => keep([x, y + d])))];
     const clear = (s: [number, number]) => !taken.some((o) => meets(box(s), o));
     const hides = (s: [number, number]) => pictures.some((o) => meets(box(s), { x1: o.x1 + 3, y1: o.y1 + 3, x2: o.x2 - 3, y2: o.y2 - 3 }));
     // Words of something outside a box stay out of it; words of something inside stay clear of its edge.
     const from = w.home;
     const across = (s: [number, number]) => frames.some((o) => { const b = box(s); const within = from[0] > o.x1 && from[0] < o.x2 && from[1] > o.y1 && from[1] < o.y2; return meets(b, o) && !(within && b.x1 > o.x1 && b.x2 < o.x2 && b.y1 > o.y1 && b.y2 < o.y2); });
     const struck = (s: [number, number]) => { const b = box(s); return strokes.some(([x, y]) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2); };
-    const all = [...spots, ...nudged];
+    // The nearest free place first: a word that wanders off is read with the next arrow.
+    const away = (s: [number, number]) => Math.hypot(Math.max(0, Math.abs(s[0] - from[0]) - ww), Math.max(0, Math.abs(s[1] - from[1]) - hh));
+    const all = [...spots, ...nudged.sort((a, b) => away(a) - away(b))];
     const inside = w.spots.length > 4 || w.spots.length === 1;
     // A word put on a line by its own coordinates moves off it, a little.
     const [x, y] = (inside && clear(spots[0]) && !(w.spots.length === 1 && struck(spots[0])) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s)) ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];

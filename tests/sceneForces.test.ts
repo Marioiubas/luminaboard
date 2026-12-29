@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layoutScene, sanitizeScene, type ScenePart } from '../shared/diagram/scene';
 import { rightForces } from '../shared/diagram/sceneForces';
-import { primBounds } from '../shared/diagram/layout';
+import { layoutDiagram, primBounds } from '../shared/diagram/layout';
+import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
+import { drawnNotOpened } from '../server/ai/voiceCommandEngine';
 
 /** The pictures the live AI drew on 29 December, and what the physics says about them. */
 const arrow = (x: number, y: number, x2: number, y2: number, text = '') => ({ kind: 'arrow', x, y, x2, y2, text });
@@ -77,4 +79,83 @@ test('a small drawing stands in the middle of its panel, and water does not cros
   const float = layoutScene(sanitizeScene({ panels: [{ parts: [{ kind: 'box', x: 50, y: 37, w: 18, h: 12, text: 'Σώμα' }, { kind: 'beaker', x: 50, y: 44, w: 60, h: 40, level: 0.6 }] }] })!);
   const body = float.findIndex((p) => p.t === 'rect' && Math.round(p.w) === 72);
   assert.ok(body > 1 && float.slice(body + 1).every((p) => p.t === 'label'), 'the body is drawn after the water');
+});
+
+test('in Greek T is friction, also when no word says so', () => {
+  const parts = put('σχεδίασε έναν άνθρωπο που τραβάει ένα έλκηθρο', 'Ο άνθρωπος τραβάει το έλκηθρο με δύναμη $\\vec{F}$.', [
+    { kind: 'person', x: 78, y: 41 }, { kind: 'cart', x: 32, y: 45 }, arrow(45, 34, 71, 34, '$\\vec{F}$'), arrow(45, 56, 62, 56, '$\\vec{T}$'),
+  ]);
+  const [F, T] = [at(parts, '$\\vec{F}$'), at(parts, '$\\vec{T}$')];
+  assert.ok(F.x2! > F.x && T.x2! < T.x && T.x <= 21, JSON.stringify({ F, T }));
+  assert.ok(F.y >= 45 - 6, 'the pull takes hold of the sledge, not of the air above it');
+  const rope = at(put('a man pulls a crate with a rope', '', [{ kind: 'person', x: 78, y: 41 }, { kind: 'box', x: 32, y: 45 }, arrow(46, 45, 71, 41, '$T$')]), '$T$');
+  assert.ok(rope.x2! > rope.x, 'in English it is the tension of a rope');
+});
+
+const ring = (n: number, more: unknown[] = []) => sanitizeScene({ panels: [{ parts: [{ kind: 'cycle', steps: Array.from({ length: n }, (_, i) => ({ text: `Step ${i + 1}`, then: `w${i + 1}`, color: 'blue' })) }, ...more] }] })!;
+
+test('a cycle is placed by the app: every step in a box, every arrow from one box to the next, all the way round', () => {
+  for (let n = 3; n <= 8; n++) {
+    const { parts } = ring(n).panels[0];
+    const boxes = parts.filter((p) => p.kind === 'box'), arrows = parts.filter((p) => p.kind === 'arrow');
+    assert.deepEqual([boxes.length, arrows.length], [n, n]);
+    const off = (b: ScenePart, x: number, y: number) => Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w! / 2), Math.max(0, Math.abs(y - b.y) - b.h! / 2));
+    arrows.forEach((a, i) => {
+      assert.ok(off(boxes[i], a.x, a.y) <= 1.5 && off(boxes[(i + 1) % n], a.x2!, a.y2!) <= 1.5, `${n} steps, arrow ${i + 1}`);
+      assert.ok(Math.hypot(a.x2! - a.x, a.y2! - a.y) >= 4);
+    });
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= 30 || Math.abs(a.y - b.y) >= 16, `${n} steps: boxes apart`);
+    // Clockwise.
+    assert.ok(boxes.reduce((s, b, i) => s + b.x * boxes[(i + 1) % n].y - boxes[(i + 1) % n].x * b.y, 0) > 0);
+    const words = layoutScene(ring(n)).filter((p) => p.t === 'label').map(primBounds);
+    for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) assert.ok(a.x2 <= b.x1 || b.x2 <= a.x1 || a.y2 <= b.y1 || b.y2 <= a.y1, `${n} steps: words apart`);
+  }
+});
+
+test('beside a cycle only what stands in its middle stays; two steps are no cycle', () => {
+  const kept = ring(4, [{ kind: 'sun', x: 50, y: 35 }, { kind: 'box', x: 20, y: 20, text: 'loose' }, arrow(10, 10, 40, 40)]).panels[0].parts;
+  assert.deepEqual([kept.filter((p) => p.kind === 'sun').length, kept.length], [1, 9]);
+  assert.equal(sanitizeScene({ panels: [{ parts: [{ kind: 'cycle', steps: [{ text: 'a' }, { text: 'b' }] }] }] }), null);
+});
+
+test('the word of an arrow stays with its own arrow', () => {
+  const names = ['photosynthesis', 'food', 'death', 'burial', 'burning'];
+  const spec = sanitizeScene({ panels: [{ parts: [{ kind: 'cycle', steps: ['CO2 in the air', 'Plants', 'Animals', 'Remains', 'Fossil fuels'].map((text, i) => ({ text, then: names[i], color: 'green' })) }] }] })!;
+  const prims = layoutScene(spec);
+  const lines = prims.filter((p) => p.t === 'line') as Array<{ x1: number; y1: number; x2: number; y2: number }>;
+  names.forEach((name, i) => {
+    const b = primBounds(prims.find((p) => p.t === 'label' && p.text === name)!);
+    const gaps = lines.map((l) => Math.min(...Array.from({ length: 21 }, (_, k) => { const x = l.x1 + ((l.x2 - l.x1) * k) / 20, y = l.y1 + ((l.y2 - l.y1) * k) / 20; return Math.hypot(Math.max(0, b.x1 - x, x - b.x2), Math.max(0, b.y1 - y, y - b.y2)); })));
+    assert.equal(gaps.indexOf(Math.min(...gaps)), i, `${name}: ${gaps.map(Math.round)}`);
+  });
+});
+
+test('words fit their box, and an arrow does not run through them', () => {
+  const inside = (parts: unknown[], word: string) => {
+    const prims = layoutScene(sanitizeScene({ panels: [{ parts }] })!);
+    const boxes = prims.filter((p) => p.t === 'rect').slice(1).map(primBounds);
+    const label = primBounds(prims.find((p) => p.t === 'label' && p.text.includes(word))!);
+    return boxes.some((b) => label.x1 >= b.x1 - 1 && label.x2 <= b.x2 + 1 && label.y1 >= b.y1 - 2 && label.y2 <= b.y2 + 2);
+  };
+  assert.ok(inside([{ kind: 'box', x: 70, y: 36, w: 21, h: 12, text: 'Compressor' }], 'Compressor'));
+  assert.ok(inside([{ kind: 'box', x: 30, y: 30, w: 22, h: 12, text: 'Δεξιός κόλπος' }, { kind: 'box', x: 30, y: 45, w: 22, h: 10, text: 'Δεξιά κοιλία' }], 'κοιλία'));
+  const ship = layoutScene(sanitizeScene({ panels: [{ parts: [{ kind: 'box', x: 50, y: 30, w: 50, h: 14, text: 'Πλοίο' }, arrow(50, 30, 50, 8, '$F_A$'), arrow(50, 30, 50, 60, '$W$')] }] })!);
+  const box = primBounds(ship.filter((p) => p.t === 'rect')[1]);
+  const [up, down] = ship.filter((p) => p.t === 'line') as Array<{ y1: number }>;
+  assert.ok(up.y1 <= box.y1 + 1 && down.y1 >= box.y2 - 1, JSON.stringify({ box, up, down }));
+});
+
+test('a falling body has its velocity beside it, not on its weight', () => {
+  const make = (motion: string) => layoutDiagram(sanitizeDiagramSpec({ type: 'forces', body: 'ball', motion, forces: [{ dir: 'up', label: '$F$' }, { dir: 'down', label: '$B$' }] })!, { lang: 'el' });
+  for (const motion of ['down', 'up']) {
+    const lines = make(motion).prims.filter((p) => p.t === 'line' && p.arrow) as Array<{ x1: number; x2: number }>;
+    const v = lines[lines.length - 1], ball = primBounds(make(motion).prims.find((p) => p.t === 'ellipse')!);
+    assert.ok(v.x1 === v.x2 && v.x1 > ball.x2 + 20, `${motion}: ${JSON.stringify({ v, ball })}`);
+  }
+});
+
+test('someone doing something is drawn, also when the words name an experiment', () => {
+  for (const said of ['draw a man pulling a suitcase with friction', 'σχεδίασε έναν άνθρωπο που σπρώχνει ένα κιβώτιο με τριβή']) assert.deepEqual(drawnNotOpened([{ kind: 'open_lab', lab: 'friction' }], said), [{ kind: 'visualise', text: said }]);
+  const lab = [{ kind: 'open_lab' as const, lab: 'friction' }];
+  assert.deepEqual(drawnNotOpened(lab, 'open the experiment where a man pulls a box'), lab);
 });
