@@ -118,7 +118,7 @@ run(async () => {
   const drawn = (await state()).pages.flatMap((p) => p.elements).find((e) => e.spec?.type === 'scene');
   check(r.status === 'done' && drawn?.spec.panels.length === 3 && !meeting(here.elements), `«visualise them»: a picture for each law (${r.summary}) ${meeting(here.elements)}`);
   await shot('4-pictures');
-  r = await ask('δείξε μας τον κύκλο του νερού', 'visualise', { text: 'ο κύκλος του νερού' });
+  r = await ask('δείξε μας τι παθαίνει το νερό στη φύση', 'visualise', { text: 'τι παθαίνει το νερό στη φύση' });
   check(r.status === 'done' && !meeting((await slide()).elements), `something with no ready picture is put together (${r.summary}) ${meeting((await slide()).elements)}`);
   await shot('5-water');
 

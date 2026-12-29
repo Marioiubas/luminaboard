@@ -185,7 +185,7 @@ test('the laws of thermodynamics are shown without AI; anything else is put toge
       asked = p.userPrompt;
       return { raw: { title: 'Ο κύκλος του νερού', panels: [{ title: 'Εξάτμιση', caption: '', parts: [{ kind: 'sun', x: 20, y: 15 }, { kind: 'cloud', x: 70, y: 15 }, { kind: 'beaker', x: 50, y: 55, level: 50 }, { kind: 'dragon', x: 1, y: 1 }] }], reply: '' }, providerUsed: 'test' };
     }
-    return { raw: { steps: [{ kind: 'visualise', text: p.userPrompt.includes('οπτικοποίησέ τους') ? 'οι τρεις πρώτοι νόμοι της θερμοδυναμικής' : 'ο κύκλος του νερού' }] }, providerUsed: 'test' };
+    return { raw: { steps: [{ kind: 'visualise', text: p.userPrompt.includes('οπτικοποίησέ τους') ? 'οι τρεις πρώτοι νόμοι της θερμοδυναμικής' : 'τι παθαίνει το νερό στη φύση' }] }, providerUsed: 'test' };
   });
   try {
     const them = await interpretVoiceCommand({ text: 'οπτικοποίησέ τους', room, onSlow: () => slow++ });

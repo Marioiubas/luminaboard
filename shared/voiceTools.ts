@@ -209,7 +209,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     does: 'write words on the slide, cleaned of filler ("write that the mitochondria makes ATP" -> "The mitochondria makes ATP")',
     example: 'γράψε στον πίνακα ο νόμος του Νεύτωνα',
     params: [
-      { name: 'text', required: true, spec: { type: 'string', max: 400 } },
+      { name: 'text', required: true, spec: { type: 'string', max: 700 } },
       color,
       { name: 'size', spec: { type: 'enum', values: ['small', 'normal', 'large'] } },
       position,
@@ -282,7 +282,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'draw a diagram from a description, laid out neatly: forces, projectile, circuit, geometric figure, flowchart, an atom or ion with its shells, a molecule from its name, two vectors with their resultant or one with its components, the trigonometric circle at an angle, a circle / ellipse / parabola / hyperbola from its equation or numbers with its foci, a lens or a plane / concave / convex mirror with its rays and image, a tree of probabilities, a triangle with its inscribed or circumscribed circle, medians, altitudes or bisectors, uniform circular motion with its vectors, two bodies on a pulley with their forces, light refracted or totally reflected between two materials, the electric field lines of one or two charges, a solid (cylinder, cone, sphere, cube, box, pyramid), a quadrilateral with its diagonals, a regular polygon, two circles, a chord or sector, an inscribed angle, parallel lines with a transversal, two crossing, perpendicular or parallel lines, the bisector of an angle, a line and a circle (tangent, secant), the tangents from a point, the theorem of Thales, similar triangles, two sets A and B with a part coloured (union, intersection, difference, complement) or with their probabilities, the human eye (also short- or long-sighted), white light through a prism, a standing wave, supply and demand with a shift of either, a parallel-plate capacitor, the DNA double helix with its bases, a box plot or a histogram of a list of numbers (all the numbers go in text), a graph without a formula (x–t / υ–t from words, a demand curve, "a graph for derivatives"), or a change to a diagram on the slide. A function with a known formula is plot. text = the teacher\'s request in their words, plus only what they point at on the board; do not add details they did not ask for. target = the ref of the diagram to change or add to, when they mean one that is there',
+      'draw a diagram from a description, laid out neatly: forces, projectile, circuit, geometric figure, flowchart, an atom or ion with its shells, a molecule from its name, two vectors with their resultant or one with its components, the trigonometric circle at an angle, a circle / ellipse / parabola / hyperbola from its equation or numbers with its foci, a lens or a plane / concave / convex mirror with its rays and image, a tree of probabilities, a triangle with its inscribed or circumscribed circle, medians, altitudes or bisectors, uniform circular motion with its vectors, two bodies on a pulley with their forces, light refracted or totally reflected between two materials, the electric field lines of one or two charges, a solid (cylinder, cone, sphere, cube, box, pyramid), a quadrilateral with its diagonals, a regular polygon, two circles, a chord or sector, an inscribed angle, parallel lines with a transversal, two crossing, perpendicular or parallel lines, the bisector of an angle, a line and a circle (tangent, secant), the tangents from a point, the theorem of Thales, similar triangles, two sets A and B with a part coloured (union, intersection, difference, complement) or with their probabilities, the human eye (also short- or long-sighted), white light through a prism, a standing wave, supply and demand with a shift of either, a parallel-plate capacitor, the DNA double helix with its bases, the cycle of water, carbon or nitrogen in nature, a circle with its circumference and area ("circular disc of radius 4"), a box plot or a histogram of a list of numbers (all the numbers go in text), a graph without a formula (x–t / υ–t from words, a demand curve, "a graph for derivatives"), or a change to a diagram on the slide. A function with a known formula is plot. text = the teacher\'s request in their words, plus only what they point at on the board; do not add details they did not ask for. target = the ref of the diagram to change or add to, when they mean one that is there',
     example: 'σχεδίασε τις δυνάμεις σε ένα κιβώτιο σε κεκλιμένο επίπεδο',
     params: [
       { name: 'text', required: true, spec: { type: 'string', max: 300 } },
@@ -1017,13 +1017,15 @@ export function describeVoiceTools(): string {
   return lines.join('\n');
 }
 
-/** Something Lumina says is never cut in the middle of a word. */
+/** Something Lumina says or writes is never cut in the middle of a word. */
 function cutAtWord(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max - 1);
   const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('; '), head.lastIndexOf('! '));
   if (sentence > max * 0.5) return head.slice(0, sentence + 1);
-  return `${head.slice(0, Math.max(head.lastIndexOf(' '), 1)).replace(/[\s,.;:]+$/, '')}…`;
+  // One endless word has no better place.
+  if (head.lastIndexOf(' ') < max * 0.5) return `${head}…`;
+  return `${head.slice(0, head.lastIndexOf(' ')).replace(/[\s,.;:]+$/, '')}…`;
 }
 
 /**
@@ -1043,7 +1045,7 @@ export function sanitizeVoiceStep(input: unknown): VoiceAction {
     const s = p.spec;
     let value: unknown;
     if (s.type === 'string') {
-      if (typeof v === 'string' && v.trim()) value = p.name === 'reply' ? cutAtWord(v.trim(), s.max) : v.trim().slice(0, s.max);
+      if (typeof v === 'string' && v.trim()) value = p.name === 'reply' || kind === 'write_on_board' ? cutAtWord(v.trim(), s.max) : v.trim().slice(0, s.max);
       else if (typeof v === 'number') value = String(v);
     } else if (s.type === 'number') {
       const n = typeof v === 'string' ? Number(v) : v;

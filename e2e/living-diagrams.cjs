@@ -317,6 +317,23 @@ async function until(pred, ms = 8000) {
   check('the identities, from the app’s own list', Boolean(page0(await state(code)).elements.find((e) => e.kind === 'math' && e.latex.includes('aligned') && e.label === 'Αξιοσημείωτες ταυτότητες')));
   await teacher.screenshot({ path: path.join(OUT, 'identities.png') });
 
+  // The cycles of nature, their bent arrows with a head; words in numbered steps, each on its own line and none cut.
+  await ask('w1', 'new_slide', {});
+  await ask('w2', 'draw_diagram', { text: 'τον κύκλο του νερού' });
+  const cycle = await drawn('model');
+  check('the water cycle, every stage named', Boolean(cycle?.spec.kind === 'water' && ['εξάτμιση', 'συμπύκνωση', 'διαπνοή', 'διήθηση', 'απορροή'].every((x) => JSON.stringify(cycle.layout.prims).includes(x))), JSON.stringify(cycle?.spec));
+  const STAGES = '1) Εξάτμιση: ο ήλιος θερμαίνει τη θάλασσα και το νερό γίνεται υδρατμός. 2) Συμπύκνωση: οι υδρατμοί ψύχονται ψηλά και γίνονται σταγονίδια, τα σύννεφα. 3) Βροχή και χιόνι: οι σταγόνες μεγαλώνουν και πέφτουν στο έδαφος. 4) Απορροή: το νερό κυλά με τα ποτάμια πίσω στη θάλασσα. 5) Διήθηση: ένα μέρος του περνά στο έδαφος και γίνεται υπόγειο νερό. 6) Διαπνοή: τα φυτά δίνουν και αυτά υδρατμούς στην ατμόσφαιρα από τα φύλλα τους, όλο τον χρόνο.';
+  await ask('w3', 'write_on_board', { text: STAGES });
+  const staged = page0(await state(code)).elements.find((e) => e.kind === 'text'), wrote = staged?.text.split('\n') ?? [];
+  check('its stages beside it: six numbered lines, whole to the last word', Boolean(staged && staged.x < 60 && wrote.filter((l) => /^\d\) /.test(l)).length === 6 && staged.text.endsWith('χρόνο.')), JSON.stringify([STAGES.length, staged?.x, wrote]));
+  await teacher.screenshot({ path: path.join(OUT, 'water.png') });
+  await ask('w4', 'new_slide', {});
+  await ask('w5', 'draw_diagram', { text: 'κυκλικό δίσκο ακτίνας 4' });
+  await ask('w6', 'set_parameter', { param: 'ακτίνα', value: 5 });
+  const disc = await drawn('figure');
+  check('the circle with its area, for the new radius', Boolean(disc?.spec.kind === 'disc' && JSON.stringify(disc.layout.prims).includes('25\\\\pi')), JSON.stringify(disc?.layout.prims.filter((p) => p.t === 'label').map((p) => p.text)));
+  await teacher.screenshot({ path: path.join(OUT, 'disc.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

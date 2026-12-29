@@ -2,7 +2,7 @@ import type { DiagramParam, DiagramPrim } from './types';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, beside, equals, line, plain, rad, say, valued, type Lang } from './exactKit';
 
 /** The figures of school geometry with their measures: solids, quadrilaterals, regular polygons, two circles, parts of a circle, lines and their angles, tangents, similar triangles, two sets. */
-export const FIGURES = ['cylinder', 'cone', 'sphere', 'cube', 'box', 'pyramid', 'square', 'rectangle', 'parallelogram', 'rhombus', 'trapezium', 'polygon', 'circles', 'sector', 'chord', 'inscribed', 'parallels', 'lines', 'strip', 'angle', 'line-circle', 'tangents', 'thales', 'similar', 'sets'] as const;
+export const FIGURES = ['cylinder', 'cone', 'sphere', 'cube', 'box', 'pyramid', 'square', 'rectangle', 'parallelogram', 'rhombus', 'trapezium', 'polygon', 'circles', 'disc', 'sector', 'chord', 'inscribed', 'parallels', 'lines', 'strip', 'angle', 'line-circle', 'tangents', 'thales', 'similar', 'sets'] as const;
 export type FigureKind = (typeof FIGURES)[number];
 type Key = 'a' | 'b' | 'c' | 'angle' | 'n' | 'k';
 /** What is coloured of two sets: A∪B, A∩B, A−B, B−A, their symmetric difference, A′, (A∪B)′. */
@@ -44,6 +44,7 @@ export const MEASURES: Record<FigureKind, { el: string; en: string; of: Measure[
   trapezium: { el: 'Ισοσκελές τραπέζιο', en: 'Isosceles trapezium', of: [length('a', 'Β', 8, /^(?:(?:μεγαλη )?βαση|(?:long |larger? )?base|b)$/), length('b', 'β', 4, /^(?:μικρη βαση|(?:short|small)(?:er)? base)$/), length('c', 'υ', 4, HEIGHT)] },
   polygon: { el: 'Κανονικό πολύγωνο', en: 'Regular polygon', of: [{ key: 'n', label: 'ν', or: 6, min: 3, max: 12, step: 1, least: 3, most: 20, called: /^(?:(?:πληθο[σς] )?πλευρων|πλευρε[σς]|sides|number of sides|ν|n)$/ }, length('a', 'R', 4, /^(?:ακτινασ?|radius|r|ρ)$/)] },
   circles: { el: 'Δύο κύκλοι', en: 'Two circles', of: [length('a', 'R', 4, /^(?:(?:μεγαλη|πρωτη) ακτινα|(?:large|first|bigger) radius|r)$/), length('b', 'ρ', 3, /^(?:(?:μικρη|δευτερη) ακτινα|(?:small|second|smaller) radius|ρ)$/), { ...length('c', 'δ', 5, /^(?:διακεντρο[σς]?|αποσταση(?: των)?(?: κεντρων)?|distance|κυκλοι|κυκλουσ|circles|δ|d)$/, 20), min: 0, least: 0 }] },
+  disc: { el: 'Κύκλος', en: 'Circle', of: [length('a', 'R', 4, /^(?:ακτινασ?|radius|r|ρ)$/)] },
   sector: { el: 'Κυκλικός τομέας', en: 'Circular sector', of: [length('a', 'R', 6, /^(?:ακτινασ?|radius|r|ρ)$/), degrees('μ', 60, 5, 355, ANGLE)] },
   chord: { el: 'Χορδή και απόστημα', en: 'Chord of a circle', of: [length('a', 'R', 5, /^(?:ακτινασ?|radius|r|ρ)$/), length('b', 'ΑΒ', 8, /^(?:χορδη[σς]?|chord|αβ|ab|λ)$/, 20)] },
   inscribed: { el: 'Εγγεγραμμένη και επίκεντρη γωνία', en: 'Inscribed and central angle', of: [degrees('φ', 40, 10, 90, /^(?:(?:εγγεγραμμενη )?γωνια|(?:inscribed )?angle|φ)$/)] },
@@ -150,6 +151,7 @@ export function figureNumbers(s: FigureSpec): Record<string, number> {
     case 'trapezium': return { middle: (a + b) / 2, leg: Math.hypot((a - b) / 2, c), area: ((a + b) * c) / 2 };
     case 'polygon': { const half = Math.PI / n; return { central: 360 / n, inner: 180 - 360 / n, side: 2 * a * Math.sin(half), apothem: a * Math.cos(half), area: n * a * a * Math.sin(half) * Math.cos(half) }; }
     case 'circles': { const x = c ? (c * c + a * a - b * b) / (2 * c) : 0; return circlesMeet(s) === 'cut' ? { chord: 2 * Math.sqrt(a * a - x * x) } : {}; }
+    case 'disc': return { around: 2 * Math.PI * a, area: Math.PI * a * a };
     case 'sector': return { arc: (Math.PI * a * angle) / 180, area: (Math.PI * a * a * angle) / 360 };
     case 'chord': return { apothem: Math.sqrt(Math.max(0, a * a - (b * b) / 4)) };
     case 'inscribed': return { central: 2 * angle };
@@ -330,6 +332,15 @@ export function layoutFigure(s: FigureSpec, lang: Lang): DiagramPrim[] {
         inside: `${tr('Ο ένας μέσα στον άλλον', 'One inside the other')}: $${del} < |R-${rho}|$`, 'touch-in': `${tr('Εφάπτονται εσωτερικά', 'They touch from inside')}: $${del} = |R-${rho}|$`,
         cut: `${tr('Τέμνονται σε δύο σημεία', 'They cross at two points')}: $|R-${rho}| < ${del} < R+${rho}$`, 'touch-out': `${tr('Εφάπτονται εξωτερικά', 'They touch from outside')}: $${del} = R+${rho}$`, apart: `${tr('Ο ένας έξω από τον άλλον', 'Apart')}: $${del} > R+${rho}$`,
       }[meet]);
+      break;
+    }
+    case 'disc': {
+      const R = 150 * grown;
+      d.push({ t: 'ellipse', cx: 0, cy: 0, rx: R, ry: R, sw: 3.5, c: ORANGE, fill: VEIL }, line(-R, 0, 0, 0, { dash: true, c: GREY, w: 2 }), line(0, 0, R, 0, { c: BLUE, w: 3 }), dot([0, 0]), dot([R, 0]));
+      beside(d, 0, 0, 'O', 90, {}, 6);
+      beside(d, R / 2, 0, name('R', a), 90, { c: BLUE, size: 18 }, 6);
+      beside(d, -R / 2, 0, `$${tr('\\delta', 'd')} = ${plain(2 * a, lang)}$`, -90, { c: SLATE, size: 17 }, 6);
+      facts.push(`$${tr('L', 'C')} = 2\\pi R ${withPi(N.around)}$${tr(' (μήκος του κύκλου)', ' (circumference)')}`, `$${tr('E', 'A')} = \\pi R^2 ${withPi(N.area)}$${tr(' (εμβαδόν)', ' (area)')}`);
       break;
     }
     case 'sector': {

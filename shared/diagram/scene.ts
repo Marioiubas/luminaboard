@@ -545,8 +545,10 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
     const fitsInside = (p.kind === 'box' || p.kind === 'circle') && hh * 2 <= h && ww * 2 <= w;
     words.push({ lines, size, c: p.color || fitsInside ? c : INK, bold: true, home: [cx, cy], spots: [...(fitsInside ? [[cx, cy] as [number, number]] : []), under, over, [cx + w / 2 + ww + 6, cy], [cx - w / 2 - ww - 6, cy]] });
   }
-  const taken: Box[] = [...shapes, ...arrows].filter((q) => q.t === 'label').map(primBounds);
-  const placed: DiagramPrim[] = [];
+  const taken: Box[] = [...shapes, ...arrows].filter((q) => q.t === 'label').map(primBounds), before = taken.length;
+  let placed: DiagramPrim[] = [];
+  /** Words that found no free place, in the order they were tried. */
+  let bad: Array<(typeof words)[number]> = [], cost = 0;
   const place = (w: (typeof words)[number], last: boolean): boolean => {
     const ww = Math.max(...w.lines.map((l) => labelWidth(l, w.size))) / 2 + 2;
     const hh = (w.lines.length * 21) / 2;
@@ -569,11 +571,28 @@ function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[
     const found = (inside && clear(spots[0]) && !(w.spots.length === 1 && struck(spots[0])) ? spots[0] : undefined) ?? all.find((s) => clear(s) && !hides(s) && !across(s) && !struck(s));
     // Narrower lines beside the arrow before words that lie on it or wander off.
     if (!last && (!found || away(found) > 16)) return false;
-    const [x, y] = found ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0];
+    const at = found ?? all.find((s) => clear(s) && !hides(s) && !across(s)) ?? all.find((s) => clear(s) && !hides(s)) ?? all.find(clear) ?? spots[0], [x, y] = at;
+    if (!found) cost += clear(at) ? (hides(at) || across(at) ? 2 : 1) : 5;
     taken.push(box([x, y]));
     w.lines.forEach((l, k) => placed.push({ t: 'label', x, y: y - hh + 10.5 + k * 21, text: l, size: w.size, align: 'center', base: 'middle', c: w.c, bold: w.bold }));
     return true;
   };
-  for (const w of words) if (![w, ...(w.narrower ?? []).map((n) => ({ ...w, ...n }))].some((v) => place(v, !w.narrower))) place(w, true);
-  return [...shapes, ...arrows, ...placed];
+  const attempt = (order: typeof words) => {
+    taken.length = before; placed = []; bad = []; cost = 0;
+    for (const w of order) {
+      const so = cost;
+      if (![w, ...(w.narrower ?? []).map((n) => ({ ...w, ...n }))].some((v) => place(v, !w.narrower))) place(w, true);
+      if (cost > so) bad.push(w);
+    }
+    return { placed, cost, bad };
+  };
+  // Where the first come leave no place for the rest, those without one go first.
+  let best = attempt(words), order = words;
+  for (let i = 0, last = best; i < 6 && best.cost && last.bad.length; i++) {
+    const first = last.bad;
+    order = [...first, ...order.filter((w) => !first.includes(w))];
+    last = attempt(order);
+    if (last.cost < best.cost) best = last;
+  }
+  return [...shapes, ...arrows, ...best.placed];
 }
