@@ -9,6 +9,8 @@ const MOST = 700;
 const bare = (latex: string) => latex.replace(/\\(?:displaystyle|,|;|!| )|[\s{}$]/g, '');
 
 export function oneText(steps: VoiceAction[], drawingThere: boolean): VoiceAction[] {
+  // «Νέα διαφάνεια με τίτλο … και γράψε τα βήματα»: the slide first, then its words.
+  if (steps.length > 2 && steps[0].kind === 'new_slide') return [steps[0], ...oneText(steps.slice(1), false)];
   if (steps.some((s) => !DRAWS.has(s.kind) && s.kind !== 'write_on_board' && s.kind !== 'write_formula' && s.kind !== 'answer')) return steps;
   const drawing = drawingThere || steps.some((s) => DRAWS.has(s.kind));
   let words = steps.filter((s) => s.kind === 'write_on_board' && s.text?.trim() && !s.elementId && !s.failed);

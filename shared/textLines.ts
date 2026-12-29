@@ -5,7 +5,7 @@ import type { BoardElement, TextElement } from './types';
  * taken out, covered or marked. A text is kept with the breaks it was written with, so a long line may take
  * two or three of them: what follows a break only because the line was full belongs to the same line.
  */
-export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'mark'] as const;
+export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'show', 'mark'] as const;
 export type LineAct = (typeof LINE_ACTS)[number];
 
 /** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */
@@ -16,7 +16,7 @@ const seen = (s: string) => s.replace(/\$/g, '').replace(/\\[a-zA-Z]+|[{}]/g, ''
 
 /** Was this line broken only because there was no more room? */
 function goesOn(line: string, next: string, widest: number): boolean {
-  if (widest < 24 || /[.;:!?·]$/.test(line.trim())) return false;
+  if (widest < 32 || /[.;:!?·]$/.test(line.trim())) return false;
   const first = next.trim().split(/\s+/)[0];
   if (seen(line) + 1 + seen(first) <= widest - 2) return false;
   return /^[\p{Ll}\d(=+$]/u.test(next.trim()) || /[,–-]$/.test(line.trim());
@@ -60,6 +60,9 @@ function listOf(text: string): List {
 }
 const written = ({ head, items, marker }: List) => [...head, ...items.flatMap(([a, ...rest], i) => [`${marker === 'number' ? `${i + 1}. ` : marker === 'bullets' ? '• ' : ''}${a}`, ...rest])].join('\n');
 
+/** The points of a text, each in one piece and without its number. */
+export const pointsOf = (text: string): string[] => listOf(text).items.map((i) => i.join(' ').replace(/\s+/g, ' ').trim());
+
 /** How many points can be numbered or put in another order. */
 export const pointsIn = (text: string) => listOf(text).items.length;
 
@@ -92,7 +95,7 @@ export function arrangeLines(text: string, act: LineAct, more: { line?: number; 
         const said = more.text?.trim();
         if (!said) return null;
         const lines = text.replace(/\s+$/, '');
-        return `${lines}\n${list.marker === 'number' ? `${list.items.length + 1}. ` : list.marker === 'bullets' ? '• ' : ''}${said}`;
+        return `${lines}\n${list.marker === 'number' ? `${Number(/\d+/.exec(rowsOf(text).filter((r) => /\d/.test(r.marker)).pop()!.marker)![0]) + 1}. ` : list.marker === 'bullets' ? '• ' : ''}${said}`;
       }
       case 'remove': {
         const row = rowSaid(text, more.line);
@@ -114,9 +117,17 @@ export function rowSaid(text: string, line?: number): Row | undefined {
   return line === undefined ? undefined : line < 0 ? rows[rows.length + line] : rows[line - 1];
 }
 
+/** The lines a cover goes over, each with its own: all the points when none is said (their heading stays), else `count` of them from `line` on. */
+export function rowsToCover(text: string, line?: number, count = 1): Row[] {
+  if (line !== undefined) return Array.from({ length: Math.max(1, count) }, (_, i) => rowSaid(text, line + i)).filter((r, i): r is Row => Boolean(r) && (line > 0 || line + i < 0));
+  const all = rowsOf(text), first = all.findIndex((r) => r.marker);
+  if (first > 0) return all.slice(first);
+  return all.length > 2 && /:\s*$/.test(text.split('\n')[all[0].to]) ? all.slice(1) : all;
+}
+
 /** The text that is meant when none is named: the one pointed at, else the newest with lines to work on. */
 export function textToArrange(elements: BoardElement[], act: LineAct, pointed: Array<string | undefined> = []): TextElement | null {
-  const fits = (el: BoardElement): el is TextElement => el.kind === 'text' && (act === 'capitals' || act === 'add' || (act === 'remove' || act === 'cover' || act === 'mark' ? rowsOf(el.text).length : pointsIn(el.text)) >= 2);
+  const fits = (el: BoardElement): el is TextElement => el.kind === 'text' && (act === 'capitals' || act === 'add' || (act === 'remove' || act === 'cover' || act === 'show' || act === 'mark' ? rowsOf(el.text).length : pointsIn(el.text)) >= 2);
   const at = pointed.map((id) => elements.find((e) => e.id === id)).find((e): e is TextElement => Boolean(e && fits(e)));
   if (at) return at;
   const all = elements.filter(fits), lists = act === 'add' ? all.filter((e) => rowsOf(e.text).length >= 2) : all;

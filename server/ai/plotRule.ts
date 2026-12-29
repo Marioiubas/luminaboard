@@ -65,6 +65,8 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
     }
     if (/^(?:(?:και|also) )?(?:την |τη |the |its )?(?:παραγωγο|derivative)(?: (?:τησ|του|of it))?$/u.test(t)) return { kind: 'plot', derivative: true };
   }
+  // «a x plus b»: the letter a, not the article.
+  if (/ (?:plus|minus|\+|-) (?:b|c)(?! ?\p{L})/u.test(t)) t = t.replace(/(?<!\p{L})a x(?!\p{L})/u, 'ax');
   t = t.replace(LEADING, '');
   const line = /^(?:(?:και|also|την|τη|μια|the|a|κατακορυφη|vertical) )*(?:ευθεια|line) /u.test(t);
   t = t.replace(HEAD, '').trim();
@@ -78,6 +80,8 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
   if (!t || /(?<!\p{L})(?:και|and|με|with|where|οπου|απο|from|για|for|which|που|that)(?!\p{L})/u.test(t)) return null;
   const named = /^(?:y|ψι|ψ|f|g|εφ|φ)(?!\p{L}{2})/u.test(t);
   const expr = spokenFormula(t.replace(/(?<!\p{L})(?:ψι|ψ)(?!\p{L})/gu, 'y'));
+  // «Show the next one», "draw the exit": an x inside a word is not the variable.
+  if (expr && (expr.match(/[a-z]{3,}/gi) ?? []).some((w) => !/^(?:(?:arc)?(?:sin|cos|tan|cot)h?|exp|sqrt|cbrt|abs|log|ln|sec|csc|pi|frac|cdot|left|right|[a-e]x|x+)+$/i.test(w))) return null;
   if (!expr || /[<>]/.test(expr) || !/x/.test(expr) || (expr === 'x' && !named)) return null;
   const read = readCurve(expr);
   // «την ευθεία χ ίσον 2»: a vertical line. Without the word, x = 2 may be a place on the graph.

@@ -68,6 +68,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, compare mitosis and meiosis in a table'), does: t('Then: “add a row about where it happens”, “colour the first column green”'), tryable: true },
       { say: t('Lumina, bar chart: A 12, B 18, C 7'), does: t('Also a pie or line chart, a timeline, a number line, a concept map, sets'), tryable: true },
       { say: t('Lumina, hide the solution'), does: t('Covers it for everyone; “show it” or “show the next one” uncovers') },
+      { say: t('Lumina, cover the lines one by one'), does: t('Each line gets its own cover; “show the next one” uncovers them in order. Or “hide the words limit and continuity” for blanks to fill') },
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },
       { say: t('Lumina, underline the word limit in red'), does: t('Only that word of what is written. Also “circle the word …”, “remove the underline”, “change the word … to …”') },
       { say: t('Lumina, number the lines'), does: t('Of the list on the slide. Also “sort them alphabetically”, “shuffle the lines”, “delete the second line”, “cover the last line”, “add a line: …”') },

@@ -108,6 +108,13 @@ export function wordRule(raw: string, room: Pick<RoomState, 'pages' | 'currentPa
     const word = said.slice(...(tint.indices[1] ?? tint.indices[2])!).trim(), page = room.pages.find((p) => p.id === room.currentPageId), el = page && word.split(/\s+/).length < 7 ? textWithWord(page.elements, word, selected) : null;
     return el ? { kind: 'highlight_element', elementId: el.id, text: word, style: 'marker', color: COLORS.find(([re]) => re.test(tint[3]))![1] } : null;
   }
+  // «Κρύψε τις λέξεις όριο και συνέχεια»: blanks for the class to fill, each under its own cover.
+  const blank = /^(?:κρυψ(?:ε|εισ|τε)|καλυψ(?:ε|εισ|τε)|σκεπασ(?:ε|εισ|τε)|hide|cover|blank\s+out)\s+(?:τη\s+λεξη|την\s+λεξη|τισ\s+λεξεισ|τη\s+φραση|the\s+(?:words?|phrase))\s+(\S.*)$/.exec(folded);
+  if (blank) {
+    const words = said.slice(said.length - blank[1].length).replace(/[«»"“”]/g, '').split(/\s*,\s*(?:και\s+|and\s+)?|\s+(?:και|and)\s+/iu).map((w) => w.trim()).filter(Boolean);
+    const page = room.pages.find((p) => p.id === room.currentPageId);
+    return page && words.length && words.length < 9 && words.every((w) => w.split(/\s+/).length < 6 && textWithWord(page.elements, w, selected)) ? { kind: 'cover', text: words.join(', ') } : null;
+  }
   for (const [style, verb] of MARKS) {
     const m = new RegExp(`^${verb}\\s+${WORD}${COLOR}$`, 'du').exec(folded) as (RegExpExecArray & { indices: Array<[number, number] | undefined> }) | null;
     if (!m) continue;

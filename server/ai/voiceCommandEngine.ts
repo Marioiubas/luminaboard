@@ -31,7 +31,7 @@ import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } fr
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { asksForMore } from './secondRequest';
+import { asksForMore, seams } from './secondRequest';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -45,11 +45,12 @@ import { sheetNamed } from './formulaSheets';
 import { addsToTriangle } from './exactTriangle';
 import { drawingRule } from './drawingRules';
 import { isExact } from '../../shared/diagram/exact';
+import { describeModel } from '../../shared/diagram/models';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
 import { say } from '../../shared/sim/spec';
-import { isEquationLike, plainToLatex, separateFormulas, toGreekNotation, typedIndices } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, separateFormulas, toEnglishNotation, toGreekNotation, typedIndices } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups';
@@ -605,6 +606,47 @@ export function asksForDefinition(text: string): boolean {
 export const besideDrawing = (step: VoiceAction, steps: VoiceAction[], said: string): VoiceAction =>
   steps.some((s) => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.elementId) && !/αναλυτικ|λεπτομερ|πληρεισ|ολοκληρη|\b(?:detail\w*|full|complete|thorough\w*|in depth)\b/.test(foldGreek(said)) ? { ...step, length: 'short' } : step;
 
+/** What the exact drawing of the same plan has in it, so that the words beside it speak of the same body, not of one with other numbers. */
+export function whatItShows(steps: VoiceAction[], el: boolean): string | undefined {
+  const spec = steps.map((s) => (s.kind === 'draw_diagram' && !s.elementId && s.text ? exactDrawing(s.text) : null)).find((d) => d?.type === 'model');
+  if (spec?.type !== 'model') return undefined;
+  const letters = spec.kind === 'slope' ? (el ? '; letters: φ, B, B_x, B_y, N, T for the friction' : '; letters: φ, W, W_x, W_y, N, f for the friction') : '';
+  return `${describeModel(spec)}${letters}`;
+}
+
+/** «Νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές»: what is asked for on the new slide. */
+export function onNewSlide(text: string, room: RoomState): { slide: VoiceAction; rest: string } | null {
+  for (const [head, rest] of seams(text)) {
+    const slide = instantAction(head, room).action;
+    if (slide?.kind === 'new_slide') return { slide, rest };
+  }
+  return null;
+}
+
+/** What needs nothing that is already on the slide, and nothing from the request before it. */
+const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 'start_timer', 'go_to_slide', 'set_background', 'open_tool', 'organise', 'write_on_board', 'write_formula', 'split_board', 'instrument']);
+/**
+ * Several requests in one sentence, each of which the app understands by itself: done in their order, at once, without the AI
+ * (which once opened an experiment for «νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές»). One it does not know → all to the AI.
+ */
+export function oneByOne(text: string, room: RoomState, parts = 4): VoiceAction[] | null {
+  if (parts < 2) return null;
+  const alone = (said: string, r: RoomState): VoiceAction | null => { const a = instantAction(said, r).action; return a && ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target ? a : null; };
+  for (const [head, rest] of seams(text)) {
+    const first = alone(head, room);
+    if (!first) continue;
+    const next = first.kind === 'new_slide' ? { ...room, pages: room.pages.map((p) => (p.id === room.currentPageId ? { ...p, elements: [] } : p)) } : room;
+    const one = alone(rest, next), others = one ? [one] : oneByOne(rest, next, parts - 1);
+    if (!others) continue;
+    const all = [first, ...others];
+    // Words that go with a drawing are placed by the plan as one explanation; two texts may be one dictated sentence.
+    if (all.filter((s) => s.kind === 'write_on_board').length > 1) return null;
+    if (all.some((s) => s.kind === 'draw_diagram' || s.kind === 'organise') && all.some((s) => s.kind === 'write_on_board' || s.kind === 'write_formula')) return null;
+    return all;
+  }
+  return null;
+}
+
 const DEFINITION_NOTE = 'This asks for a definition: write_on_board with one full sentence in words saying what it is (its formula may follow in the same text), not write_formula.';
 
 const LANGUAGE_NAME =
@@ -792,8 +834,11 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
     if (it) return [it];
     steps = steps.map((s): VoiceAction => (s.kind === 'clear_board' ? { kind: 'none', reply: 'Which item should I remove?' } : s));
   }
-  steps = drawnNotOpened(withBook(steps, req.text, req.room), req.text);
-  steps = sameFriction(drawnAsSaid(steps, req.text), req.text);
+  const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
+  // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
+  if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
+  steps = drawnNotOpened(withBook(steps, req.text, req.room), asked);
+  steps = sameFriction(drawnAsSaid(steps, asked), req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;
@@ -835,7 +880,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
-          return writeNotes(besideDrawing(step, steps, req.text), req.room);
+          return writeNotes(besideDrawing(step, steps, req.text), req.room, undefined, whatItShows(steps, req.room.language !== 'en'));
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':
@@ -1053,6 +1098,12 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: [await completeFormula(instant, subject, req)], source: 'rules', providerUsed: null };
   }
 
+  const several = req.lab ? null : oneByOne(req.text, req.room);
+  if (several) {
+    if (several.some((s) => s.kind === 'draw_diagram')) req.onSlow?.();
+    return { steps: await Promise.all(several.map((s) => completeFormula(s, subject, req))), source: 'rules', providerUsed: null };
+  }
+
   const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const userPrompt = [
     ctx.text,
@@ -1181,7 +1232,8 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (sheet) return { ...action, ...sheet };
   if (action.kind === 'write_formula' && action.latex) {
     const latex = blankAnswer(action.latex);
-    return { ...action, label: formulaLabel(action.label), latex: currentAIContext()?.language === 'el' ? toGreekNotation(latex) : latex };
+    const language = currentAIContext()?.language ?? board?.room.language;
+    return { ...action, label: formulaLabel(action.label), latex: language === 'el' ? toGreekNotation(latex) : language === 'en' ? toEnglishNotation(latex) : latex };
   }
   if (action.kind !== 'write_formula') return action;
   const request = action.text || '';
