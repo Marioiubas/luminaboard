@@ -14,6 +14,7 @@ import { runWithAIContext } from '../server/aiContext';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import type { RoomState } from '../shared/types';
 import { completeFormula, instantAction, matchVoiceRule, sanitizeVoiceAction } from '../server/ai/voiceCommandEngine';
+import { latexToUnicode } from '../shared/latexUnicode';
 
 test('Greek math macros, decimal comma and Unicode indices become KaTeX', () => {
   assert.equal(prepareLatex('\\ημ x'), '\\operatorname{ημ} x');
@@ -169,4 +170,14 @@ test('Greek notation inside formulas', async () => {
   assert.equal(toGreekNotation('\\varphi = \\omega t'), '\\varphi = \\omega t');
   assert.equal(toGreekNotation('\\frac{γ}{\\sin C} = \\cos^2 C'), '\\frac{γ}{\\ημ Γ} = \\συν^2 Γ', 'the third angle of a triangle');
   assert.equal(toGreekNotation('\\frac{γ}{\\operatorname{ημ}C}, Q = C V'), '\\frac{γ}{\\operatorname{ημ}Γ}, Q = C V', 'a capacity stays C');
+});
+
+test('a fraction of single terms has no brackets, a fraction of a sum does', () => {
+  const said = (l: string) => latexToUnicode(l);
+  assert.equal(said('E = \\frac{F}{q_0}'), 'E = F/q₀');
+  assert.equal(said('E = k\\frac{|Q|}{r^2}'), 'E = k|Q|/r²');
+  assert.equal(said('F_κ = \\frac{mυ^2}{r}'), 'Fₖ = mυ²/r');
+  assert.equal(said('\\frac{a+b}{c}'), '(a+b)/c');
+  assert.equal(said('\\frac{a}{bc}'), 'a/(bc)');
+  assert.equal(said('\\frac{x_1 x_2}{2}'), '(x₁ x₂)/2');
 });

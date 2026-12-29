@@ -145,6 +145,19 @@ test('a frame and a ring go round the item, a line goes under it or through it',
   assert.ok(through.y1 > 200 && through.y1 < 260);
 });
 
+test('a ring round a formula in notes stays between the lines over and under it', () => {
+  const formula: BoardElement = { id: 'm', kind: 'math', x: 555, y: 233, latex: 'E = \\frac{V}{d}', color: '#000', fontSize: 24, createdAt: 1 };
+  const box = getElementBounds(formula);
+  const others = [{ x: 555, y: box.y - 72, w: 400, h: 62 }, { x: 555, y: box.y + box.h + 10, w: 400, h: 26 }, { x: 29, y: box.y - 5, w: 400, h: 60 }];
+  const ring = standOut(box, 'circle', 'red', formula, others) as ShapeElement;
+  assert.ok(ring.y1 >= box.y - 10 && ring.y2 <= box.y + box.h + 10, JSON.stringify([ring.y1, ring.y2, box]));
+  // The formula itself, ten inside its card, is still in the ring.
+  const [rx, ry] = [(ring.x2 - ring.x1) / 2, (ring.y2 - ring.y1) / 2];
+  assert.ok(((box.w / 2 - 10) / rx) ** 2 + ((box.h / 2 - 10) / ry) ** 2 <= 1.02);
+  // With room around it the ring is as wide as before.
+  assert.deepEqual({ ...standOut(box, 'circle', 'red', formula, []), id: '', createdAt: 0 }, { ...standOut(box, 'circle', 'red', formula), id: '', createdAt: 0 });
+});
+
 test('copies stand beside the first, with the words inside a shape', () => {
   const box = rect('r', 200, 300, 160, 120);
   const inside = text('t', 240, 345, 'm');

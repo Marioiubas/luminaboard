@@ -83,7 +83,8 @@ export function latexToUnicode(latex: string): string {
         const [a, n1] = readArg(src, i);
         const [b, n2] = readArg(src, n1);
         i = n2;
-        const wrap = (t: string) => (/^[\w\u0370-\u03ff.,]+$/u.test(t) ? t : `(${t})`);
+        // One term needs no brackets: F/q₀, mυ²/r, |Q|/r².
+        const wrap = (t: string) => (/^(?:[\p{L}\p{N}\u20D7.,′']|⁻(?=[¹²³⁴-⁹])|\|[\p{L}\p{N}]+\|)+$/u.test(t) ? t : `(${t})`);
         const under = latexToUnicode(b);
         // \frac{a}{bc} is a/(bc), and \frac{1}{2}g is ½g: «1/2g» could be read as either.
         const several = !/\\(?:text|math)/.test(b) && /^(?!\d+(?:[.,]\d+)?$)(?![Δd∂]?\p{L}[₀-₉ₐ-ₜᵢ-ᵪⱼ⁰¹²³⁴-⁹′']*$)[^/]+$/u.test(under);

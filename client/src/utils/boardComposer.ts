@@ -117,7 +117,7 @@ export function nextLineSpot(elements: BoardElement[], w: number, h: number, isW
 
 interface LaidOutItem {
   height: number;
-  /** A heading: stays with what comes after it. */
+  /** A heading, or a line that ends in «:»: stays with what comes after it. */
   keep?: boolean;
   build: (x: number, y: number) => BoardElement;
 }
@@ -274,14 +274,15 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
   const sizes: Array<[number, number, number]> = column ? [24, 22, 20, 18, 16, 15].map((size) => [size, column, 1]) : existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
   // Clear of the panel at any size first; under it only when nothing else fits.
   for (const [size, colW, most, under] of [UNDER_THE_PANEL, 0].flatMap((u) => sizes.map((s) => [...s, u] as const))) {
-    const items: LaidOutItem[] = notes.blocks.map((block) => {
+    const items: LaidOutItem[] = notes.blocks.map((block, i) => {
       if (block.type === 'math') {
         const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.max(24, Math.round(size * 1.3)), createdAt: Date.now() }; // below 24 the page draws it larger than its measured box
         while (mathBoxSize(el).w > colW && el.fontSize > 14) el.fontSize -= 2;
         return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
       }
       if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
-      return textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW });
+      const keep = notes.blocks[i + 1]?.type === 'math' && /:\s*$/.test(block.content);
+      return { ...textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW }), keep };
     });
     const titleSize = size + 10;
     const title = textItem(notes.title, { fontSize: titleSize, bold: true, color: ink, maxWidth: colW });
@@ -290,7 +291,8 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
     const columns: LaidOutItem[][] = [[]];
     let h: number = under;
     items.forEach((item, i) => {
-      const with_ = item.height + (item.keep && items[i + 1] ? items[i + 1].height + gap : 0);
+      let with_ = item.height;
+      for (let j = i; items[j].keep && items[j + 1]; j++) with_ += items[j + 1].height + gap;
       if (h + with_ > roomH && columns[columns.length - 1].length) {
         columns.push([]);
         const x = (BOARD_WIDTH - most * (colW + 36) + 36) / 2 + (columns.length - 1) * (colW + 36);

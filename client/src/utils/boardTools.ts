@@ -79,7 +79,7 @@ export function coversToShow(elements: BoardElement[], ask: { id?: string; box?:
 // ---------------------------------------------------------------- making something stand out
 
 /** Marker, frame, ring, underline or a line through it. */
-export function standOut(box: Box, style: VoiceAction['style'], colorName: string | undefined, of?: BoardElement): BoardElement {
+export function standOut(box: Box, style: VoiceAction['style'], colorName: string | undefined, of?: BoardElement, others: Box[] = []): BoardElement {
   const oneFormula = of?.kind === 'math' && rowsOf(of.latex).length < 2;
   if (!style || style === 'marker') return highlightFor(box, colorName, uid('vhl'), oneFormula);
   const color = (colorName && VOICE_COLOR_HEX[colorName as keyof typeof VOICE_COLOR_HEX]) || '#dc2626';
@@ -92,7 +92,13 @@ export function standOut(box: Box, style: VoiceAction['style'], colorName: strin
   if (style === 'strike') return h > lineHeight(oneFormula) ? line(x, y + h, x + w, y, 'line') : line(x - 6, y + h / 2, x + w + 6, y + h / 2, 'line');
   if (style === 'circle') {
     // An ellipse that goes round the corners of the box, not through them.
-    const [dx, dy] = [Math.min(90, w * 0.12) + 14, Math.min(60, h * 0.2) + 12];
+    let [dx, dy] = [Math.min(90, w * 0.12) + 14, Math.min(60, h * 0.2) + 12];
+    // A formula among lines of notes: the ring stays between the lines. The formula stands a little inside its card.
+    const free = Math.min(...others.filter((o) => o.x < x + w && o.x + o.w > x).map((o) => (o.y >= y + h ? o.y - y - h : o.y + o.h <= y ? y - o.y - o.h : Infinity)));
+    if (of?.kind === 'math' && free < dy + 3) {
+      dy = Math.max(2, free - 3);
+      dx = Math.max(dx, (w / 2 - 10) / Math.sqrt(1 - ((h / 2 - 10) / (h / 2 + dy)) ** 2) - w / 2);
+    }
     return line(x - dx, y - dy, x + w + dx, y + h + dy, 'ellipse');
   }
   return line(x - 12, y - 10, x + w + 12, y + h + 10, 'rect');
