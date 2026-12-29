@@ -453,15 +453,13 @@ test('lines for one part of the slide are measured as one column', () => {
 });
 
 test('a word put on a line of a drawing moves off it', () => {
-  const at = (withLine: boolean) => {
-    const parts = [...(withLine ? [{ kind: 'line', x: 10, y: 50, x2: 90, y2: 50 }] : []), { kind: 'text', x: 50, y: 50, text: 'νερό' }];
-    const prims = layoutScene(sanitizeScene({ panels: [{ parts }] })!);
-    const p = prims.find((q) => 'text' in q && q.text === 'νερό') as { x: number; y: number };
-    return [p.x, p.y];
-  };
-  const free = at(false), moved = at(true);
-  assert.ok(Math.abs(moved[1] - free[1]) > 8 || Math.abs(moved[0] - free[0]) > 100, `${free} → ${moved}`);
-  assert.ok(Math.hypot(moved[0] - free[0], moved[1] - free[1]) < 90, 'only a little');
+  const parts = [{ kind: 'line', x: 10, y: 50, x2: 90, y2: 50 }, { kind: 'text', x: 50, y: 50, text: 'νερό' }];
+  const prims = layoutScene(sanitizeScene({ panels: [{ parts }] })!);
+  const word = prims.find((q) => q.t === 'label' && q.text === 'νερό') as { x: number; y: number };
+  const line = prims.find((q) => q.t === 'line') as { x1: number; y1: number; x2: number };
+  const off = Math.abs(word.y - line.y1);
+  assert.ok(off > 8, `the word is ${off} from its line`);
+  assert.ok(Math.hypot(off, word.x - (line.x1 + line.x2) / 2) < 90, 'only a little');
 });
 
 test('the picture of a line with a formula keeps its line height: the font comes before it', () => {

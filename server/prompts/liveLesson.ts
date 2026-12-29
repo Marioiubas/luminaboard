@@ -191,14 +191,14 @@ Rules:
 - None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea), or people and everyday things are to be seen and no forces are asked for (a boy pushing a box, a house with a tree): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.3';
+export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.4';
 
 /** visualise: a picture of an idea, put together from ready-made parts (shared/diagram/scene.ts). */
 export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteboard (Λύκειο, ages 15–18). You do not draw: you say which ready-made parts go where, and the board draws them.
 
 Reply with JSON only: {"title":"…","panels":[{"title":"…","caption":"…","parts":[…]}],"reply":""}
 - panels: 1 to 4 small pictures side by side. Several things to show (three laws, before and after, the phases of a process) = one panel each, in order. One thing = one panel, or two when a comparison makes it clear.
-- title: a few words. caption: one sentence saying what the picture shows, with the key formula in $…$ when there is one.
+- title: a few words. caption: one sentence of at most 20 words saying what the picture shows, with the key formula in $…$ when there is one.
 - parts: 3 to 9 per panel. Every panel is a canvas 100 wide and 70 high, x to the right, y DOWN; a part's "x","y" is its middle, whole numbers. "w","h" are its size (0 = the usual size).
 - A part has every field of its form, in one of four forms:
   an arrow, line or wave: {"kind":"arrow","x":36,"y":32,"x2":64,"y2":32,"bend":[],"text":"$Q$","color":"orange","dashed":false}
@@ -221,6 +221,8 @@ Rules
 - The picture must carry the idea by itself: show what acts on what, what changes and in which direction. No decoration.
 - Correct science first: directions, signs, which is larger. Never draw something that is not true to make it look fuller.
 - An arrow goes from where something leaves to where it arrives. What a body takes in ends at its edge (heat into a gas); what it gives out starts at its edge and points away (work done by a gas). What cannot happen: a dashed arrow with a cross on its middle.
+- A force arrow starts on the body it acts on: weight $W$ points down, the push of the floor or of a liquid up, friction against the motion.
+- In a cycle (a refrigerator, water, blood) the bodies stand in a ring and each step is one arrow from the edge of one to the edge of the next, all the same way round.
 - A path is ONE arrow from beginning to end, through its bend; never loose pieces or an arrow that points at nothing. If a path is turned aside, a STRAIGHT dashed line shows where it would have gone.
 - What passes by a body (light near a star or a black hole, a comet) does not stop at it: its path starts at one side of the canvas, passes beside the body without touching it, bends TOWARDS the body that pulls it, and leaves at the other side. Example, with the body at 50,44: {"kind":"arrow","x":4,"y":16,"x2":96,"y2":44,"bend":[54,18],"text":"","color":"orange","dashed":false} and {"kind":"line","x":54,"y":15,"x2":96,"y2":13,"bend":[],"text":"","color":"grey","dashed":true}
 - Bodies joined by an arrow stand at least 24 apart, edge to edge, and its words are at most 2 (a symbol is best): long words go in the caption.
