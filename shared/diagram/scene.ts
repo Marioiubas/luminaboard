@@ -179,7 +179,7 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
 
 function wrap(s: string, size: number, width: number): string[] {
   // A formula stays in one piece.
-  const words = s.match(/\S*\$[^$]*\$\S*|\S+/g) || [];
+  const words = s.match(/(?:[^\s$]*\$[^$]*\$)+[^\s$]*|\S+/g) || [];
   const lines: string[] = [];
   for (const w of words) {
     const last = lines[lines.length - 1];

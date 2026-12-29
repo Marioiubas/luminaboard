@@ -274,6 +274,9 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
     case 'vectors':
     case 'unitcircle':
     case 'molecule':
+    case 'conic':
+    case 'lens':
+    case 'tree':
       return sanitizeExact(o, title);
     default:
       return sanitizeOrganised(o, title);

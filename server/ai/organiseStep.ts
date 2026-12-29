@@ -30,7 +30,8 @@ export function organiseStep(step: VoiceAction, room: RoomState, touchedId?: str
   const change = { title: step.title, columns: step.columns, rows: step.rows, unit: step.unit, layout: step.layout as LayoutName | undefined, add: step.add, remove: step.remove };
   const old = step.elementId || step.add || step.remove?.length || (step.cells && !step.rows?.length) ? meant(room, step.elementId, touchedId) : undefined;
   if (!old && (step.remove?.length || step.elementId || (step.cells && !step.rows?.length))) return { kind: 'none', reply: 'I couldn’t tell which table or chart to change.' };
-  if (!step.rows?.length && !old) return { kind: 'none', reply: 'What should go in it?' };
+  // A number line may be asked for with nothing on it yet.
+  if (!step.rows?.length && !old && !(step.layout === 'number_line' && step.columns?.length === 2)) return { kind: 'none', reply: 'What should go in it?' };
   let spec = old && isOrganised(old.spec) ? reorganise(old.spec, change) : organise({ ...change, layout: change.layout ?? 'table' });
   if (step.cells) {
     spec = spec?.type === 'table' ? tintTable(spec, step.cells, step.color ?? 'yellow') : null;

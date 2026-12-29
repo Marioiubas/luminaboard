@@ -274,6 +274,13 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'resultant', name: { en: 'Resultant of two forces', el: 'Συνισταμένη δύο δυνάμεων' }, keys: [], spec: () => ({ type: 'vectors', mode: 'sum', of: 'force', a: 3, b: 4, angle: 60 }) },
   { id: 'components', name: { en: 'Components of a force', el: 'Συνιστώσες δύναμης' }, keys: [], spec: () => ({ type: 'vectors', mode: 'parts', of: 'force', a: 10, b: 0, angle: 30 }) },
   { id: 'unit-circle', name: { en: 'Unit circle', el: 'Τριγωνομετρικός κύκλος' }, keys: [], spec: () => ({ type: 'unitcircle', angle: 60 }) },
+  { id: 'conic-circle', name: { en: 'Circle with its equation', el: 'Κύκλος και η εξίσωσή του' }, keys: [], spec: () => ({ type: 'conic', kind: 'circle', a: 3, b: 0, x: 1, y: 2 }) },
+  { id: 'ellipse', name: { en: 'Ellipse', el: 'Έλλειψη' }, keys: [], spec: () => ({ type: 'conic', kind: 'ellipse', a: 5, b: 3, x: 0, y: 0 }) },
+  { id: 'parabola-focus', name: { en: 'Parabola with its focus', el: 'Παραβολή με την εστία της' }, keys: [], spec: () => ({ type: 'conic', kind: 'parabola', a: 2, b: 0, x: 0, y: 0 }) },
+  { id: 'hyperbola', name: { en: 'Hyperbola', el: 'Υπερβολή' }, keys: [], spec: () => ({ type: 'conic', kind: 'hyperbola', a: 3, b: 4, x: 0, y: 0 }) },
+  { id: 'lens', name: { en: 'Converging lens', el: 'Συγκλίνων φακός' }, keys: [], spec: () => ({ type: 'lens', kind: 'converging', f: 10, p: 15 }) },
+  { id: 'coin-tree', name: { en: 'Tree: two coin tosses', el: 'Δέντρο: δύο ρίψεις νομίσματος' }, keys: [], spec: () => ({ type: 'tree', of: 'coin', things: [{ name: 'heads', n: 1 }, { name: 'tails', n: 1 }], draws: 2, back: true }) },
+  { id: 'ball-tree', name: { en: 'Tree: two balls from a box', el: 'Δέντρο: δύο μπάλες από κουτί' }, keys: [], spec: () => ({ type: 'tree', of: 'balls', things: [{ name: 'red', n: 3 }, { name: 'blue', n: 2 }], draws: 2 }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },

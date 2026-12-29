@@ -1,20 +1,12 @@
 import { ATOMS, SMALL_FORMULAS, chainIsPossible, commonCharge, type AtomSpec, type Bond, type ExactSpec, type Group, type MoleculeSpec, type UnitCircleSpec, type VectorsSpec } from '../../shared/diagram/exact';
-import { foldedWithDigits } from './spokenNumbers';
+import { chanceTreeFrom, changedMore, conicFrom, lensFrom } from './exactReaders';
+import { VERB, clean, leaves } from './exactWords';
 
 /**
  * «Σχεδίασε το άτομο του νατρίου», «τον συντακτικό τύπο της 2-προπανόλης», "the resultant of a 3 N and
  * a 4 N force at right angles", «τον τριγωνομετρικό κύκλο στις 150 μοίρες»: read here word by word and
  * drawn by the app. One word that asks for something else, and the AI gets the sentence instead.
  */
-
-const VERB = /^(?:(?:lumina|λουμινα|παρακαλω|please|μπορεισ να|θελω να|can you|could you|(?:και|and)) )*(?:σχεδιασ(?:ε|εισ|ουμε|τε)|ζωγραφισ(?:ε|εισ|τε)|φτιαξ(?:ε|εισ|τε)|καν(?:ε|εισ|τε)|δειξ(?:ε|εισ|τε)|γραψ(?:ε|εισ|τε)|βαλ(?:ε|εισ|τε)|φερ(?:ε|εισ|τε)|draw|sketch|show|make|write|put|give)(?: (?:μου|μασ|τουσ|me|us|them))? /;
-/** Words that name no thing of their own. */
-const FILLER = new Set(('ο η το τον τη την του τησ τα τουσ των τισ οι ενα εναν ενασ μια μιασ ενοσ με σε στο στη στην στον στα στουσ στισ και για απο που να ειναι εχει εχουν ωσ ' +
-  'πινακα πινακασ διαφανεια εδω τωρα παιδια παρακαλω σχημα σχεδιο εικονα δομη παραδειγμα δυο 2 ' +
-  'the a an of for in on at with and to its by board slide here now please picture drawing diagram two their showing κατα').split(' '));
-const leaves = (t: string, ...known: RegExp[]) => known.reduce((s, re) => s.replace(re, ' '), t).split(/\s+/).filter((w) => w && !FILLER.has(w));
-
-const clean = (raw: string) => foldedWithDigits(raw).replace(/(\d),(?=\d)/g, '$1.').replace(/[;!?«»"“”():]+|\.(?!\d)/g, ' ').replace(/(?<!\d),|,(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
 
 // ---------------------------------------------------------------- atoms
 
@@ -183,8 +175,8 @@ function circleFrom(t: string): UnitCircleSpec | null {
 /** The exact drawing these words ask for, without its verb or with it; null when it is anything else. */
 export function exactDrawing(said: string): ExactSpec | null {
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
-  if (!t || t.split(' ').length > 22) return null;
-  return circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
+  if (!t || t.split(' ').length > 26) return null;
+  return conicFrom(said) ?? chanceTreeFrom(t) ?? lensFrom(t) ?? circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
 }
 
 /** «Σχεδίασε …», «γράψε τον συντακτικό τύπο …» at once: with a verb, as a whole command. */
@@ -204,6 +196,7 @@ const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κ
 export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | null {
   const again = exactDrawing(said);
   if (again) return again;
+  if (previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree') return changedMore(previous, said);
   const t = clean(said);
   const only = (rest: string, ...known: RegExp[]) => !leaves(rest, CHANGE, ...known).length;
   const has = (re: RegExp) => { re.lastIndex = 0; const ok = re.test(t); re.lastIndex = 0; return ok; };
@@ -228,6 +221,7 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
 /** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
 export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {
   const t = clean(raw).replace(/^(?:(?:lumina|λουμινα|παρακαλω|please|τωρα|now|και|and) )+/, '');
-  if (!/^(?:(?:μπορεισ να|can you) )?(?:κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) /.test(t)) return false;
+  const moves = previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree' ? 'βαλε|φερε|πηγαινε|μετακινησε|put|set|move|' : '';
+  if (!new RegExp(`^(?:(?:μπορεισ να|can you) )?(?:${moves}κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) `).test(t)) return false;
   return changedDrawing(previous, raw)?.type === previous.type;
 };
