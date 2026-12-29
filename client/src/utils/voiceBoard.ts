@@ -3,6 +3,7 @@ import { layoutDiagram } from '@shared/diagram/layout';
 import type { PlotChange } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec, GraphSpec } from '@shared/diagram/types';
 import { formulaKey } from '@shared/mathText';
+import { seenLength } from '@shared/diagram/bounds';
 import { composeNotes, findOpenSpot, PANEL_RIGHT } from './boardComposer';
 import { getElementBounds } from './canvasRenderer';
 import { drawnWith, type Instrument } from './instruments';
@@ -25,14 +26,21 @@ export interface Placed {
 /** A drawing as large as reads well, as near as possible to the middle of what is shown. Null: no room for it. */
 export function placeDrawing(layout: { width: number; height: number }, taken: BoardElement[], center: Point): Placed | null {
   const full = Math.min(MOST.scale, MOST.w / Math.max(1, layout.width), MOST.h / Math.max(1, layout.height));
+  let behind: Placed | null = null;
   for (const f of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
     const scale = full * f;
     if (scale < LEAST && f < 1) break;
     const [w, h] = [layout.width * scale + 24, layout.height * scale + 24];
-    const at = findOpenSpot(taken, w, h, { x: center.x - w / 2, y: center.y - h / 2 });
-    if (at) return { x: at.x + 12, y: at.y + 12, scale };
+    const goal = { x: center.x - w / 2, y: center.y - h / 2 };
+    const at = findOpenSpot(taken, w, h, goal);
+    if (!at) continue;
+    // Its last line would stand behind the live panel: beside the panel, or a little smaller above it.
+    const clear = at.x < PANEL_RIGHT && at.y + h > 800 ? findOpenSpot(taken, w, h, goal, true) : at;
+    if (clear) return { x: clear.x + 12, y: clear.y + 12, scale };
+    behind ??= { x: at.x + 12, y: at.y + 12, scale };
+    if (f <= 0.8) break;
   }
-  return null;
+  return behind;
 }
 
 /** A line of writing broken to fit the board, and the room it takes. */
@@ -70,10 +78,14 @@ export function underSpot(elements: BoardElement[], over: BoardElement, w: numbe
 export function besideSpot(elements: BoardElement[], over: BoardElement, w: number, h: number): Point | null {
   if (over.kind === 'text' || over.kind === 'math') return null;
   const b = getElementBounds(over);
-  const x = b.x + b.w + 24;
-  if (h > b.h || x + w > BOARD_WIDTH - 24) return null;
-  const at = findOpenSpot(elements, w, h, { x, y: b.y + (b.h - h) / 2 }, true);
-  return at && at.x >= b.x + b.w && at.x < x + 60 && at.y >= b.y && at.y + h <= b.y + b.h ? at : null;
+  if (h > b.h) return null;
+  // At its right, else at its left.
+  for (const x of [b.x + b.w + 24, b.x - w - 24]) {
+    if (x < 24 || x + w > BOARD_WIDTH - 24) continue;
+    const at = findOpenSpot(elements, w, h, { x, y: b.y + (b.h - h) / 2 }, true);
+    if (at && Math.abs(at.x - x) < 60 && (at.x >= b.x + b.w || at.x + w <= b.x) && at.y >= b.y && at.y + h <= b.y + b.h) return at;
+  }
+  return null;
 }
 
 /** «Γράψε δίπλα τους τύπους», "write the formula next to it". */
@@ -108,11 +120,11 @@ export function writtenSize(text: string, size: VoiceAction['size'], long = 46, 
   const lines: string[] = [];
   for (const part of paragraphs(text)) (part.match(WORD) ?? ['']).forEach((word, i) => {
     const last = lines[lines.length - 1];
-    if (i && (last + ' ' + word).length <= long) lines[lines.length - 1] = `${last} ${word}`;
+    if (i && seenLength(last + ' ' + word) <= long) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   });
   const fontSize = small ?? (size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32);
-  return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map((l) => l.length)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
+  return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }
 
 /** Words long enough to need a side of the slide of their own. */

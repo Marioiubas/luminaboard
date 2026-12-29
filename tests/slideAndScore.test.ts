@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { instantAction } from '../server/ai/voiceCommandEngine';
+import { besideDrawing, instantAction } from '../server/ai/voiceCommandEngine';
 import { textWithWord, wordPlaces } from '../shared/boardWords';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
 import { marksThatFollow } from '../client/src/utils/boardTools';
 import { roomManager } from '../server/roomManager';
+import { stressRoom } from './benchmarks/stressIntents';
 
 const text = (id: string, words: string, y = 0) => ({ id, kind: 'text', x: 0, y, text: words, fontSize: 28, color: '#000', createdAt: 0 });
 const room = (language: 'el' | 'en', more: object = {}) => ({
@@ -127,4 +128,28 @@ test('a mark follows its item, and only when that item changed', () => {
   assert.deepEqual(run([t, line], [{ ...t, text: 'xyz' }, line]), { put: [], remove: ['m'] }); assert.deepEqual(run([t, line], [line]).remove, ['m']);
   // Moved by hand, or on a slide where the item never was: left alone.
   assert.deepEqual(run([t, line], [t, { ...line, x1: 0 }]), { put: [], remove: [] }); assert.deepEqual(run([line], [line]), { put: [], remove: [] });
+});
+
+test('notes that share the slide with a drawing are short, unless a full page was asked for', () => {
+  const notes = { kind: 'write_notes', text: 'x' } as never, draw = { kind: 'draw_diagram', text: 'y' } as never;
+  const len = (steps: never[], said: string) => besideDrawing(notes, steps, said).length;
+  assert.equal(len([draw, notes], 'draw an inclined plane and explain the forces'), 'short');
+  assert.equal(len([draw, notes], 'σχεδίασε έναν φακό και γράψε αναλυτικές σημειώσεις'), undefined);
+  assert.equal(len([draw, notes], 'draw a lens and write detailed notes'), undefined);
+  assert.equal(len([notes], 'write notes on lenses'), undefined);
+});
+
+test('lists are written out, not named; several steps are taken back at once', () => {
+  const room = { ...stressRoom(), scoreboard: undefined };
+  const said = (t: string) => instantAction(t, room, {}).action as { kind?: string; text?: string; count?: number } | null;
+  assert.match(said('γράψε το αλφάβητο')?.text ?? '', /^Α α · Β β[^]*Σ σ\/ς[^]*Ω ω$/);
+  assert.match(said('write the english alphabet')?.text ?? '', /^A a · B b[^]*Z z$/);
+  assert.equal(said('γράψε τους αριθμούς από το 1 μέχρι το 10')?.text, '1, 2, 3, 4, 5, 6, 7, 8, 9, 10');
+  assert.equal(said('write the even numbers from 1 to 10')?.text, '2, 4, 6, 8, 10');
+  assert.match(said('γράψε τις μέρες της εβδομάδας')?.text ?? '', /Κυριακή/);
+  assert.deepEqual([said('undo twice'), said('αναίρεσε τα δύο τελευταία'), said('αναίρεσε τις τελευταίες 3 αλλαγές')].map((a) => [a?.kind, a?.count]), [['undo', 2], ['undo', 2], ['undo', 3]]);
+  assert.equal(said('αναίρεσε το')?.count, undefined);
+  // What names a thing to be written goes to the AI; words to be copied are copied.
+  for (const t of ['write the planets', 'write the answer', 'γράψε τα φωνήεντα']) assert.ok(!said(t)?.kind, t);
+  assert.equal(said('write Break time')?.text, 'Break time');
 });

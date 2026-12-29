@@ -279,7 +279,7 @@ const DATE = /^(?:την |τη |τι |ποια ειναι η |the |what is |what
 const N = '(\\d+|ενα|εναν|μια|a|an|one)', count = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : 1);
 const THROW = '(?:ριξ(?:ε|εισ|τε)|πεταξ(?:ε|τε)|στριψ(?:ε|τε)|κορωνα|roll|throw|toss|flip)(?: (?:μου|μασ|me|us))?';
 const DICE = new RegExp(`^${THROW} ${N} (?:ζαρι(?:α)?|dice|die)(?: (\\d+) (?:φορεσ|times))?$`), COIN = new RegExp(`^${THROW} ${N} (?:νομισμα(?:τα)?|κερμα(?:τα)?|coins?)(?: (\\d+) (?:φορεσ|times))?$`);
-const PICK = /^(?:(?:διαλεξε|επιλεξε|πεσ|δωσε|βγαλε|pick|choose|give|tell|generate)(?: (?:μου|μασ|me|us))? )?(?:εναν? |a |an )?(?:τυχαιο |random )?(?:αριθμο|number) (?:απο|αναμεσα στο|μεταξυ|from|between)(?: το)? (-?\d+) (?:μεχρι|εωσ|ωσ|στο|και|to|and|up to)(?: και)?(?: το)? (-?\d+)$/;
+const PICK = /^(?:(?:κληρωσε|τραβηξε|draw|διαλεξε|επιλεξε|πεσ|δωσε|βγαλε|pick|choose|give|tell|generate)(?: (?:μου|μασ|me|us))? )?(?:εναν? |a |an )?(?:τυχαιο |random )?(?:αριθμο|number) (?:απο|αναμεσα στο|μεταξυ|from|between)(?: το)? (-?\d+) (?:μεχρι|εωσ|ωσ|στο|και|to|and|up to)(?: και)?(?: το)? (-?\d+)$/;
 const OPEN = '(?:ανοιξε|δειξε|βαλε|φερε|εμφανισε|θελω|open|show|put|bring|get)(?: (?:μου|μασ|me|us))?', SHUT = '(?:κλεισε|βγαλε|μαζεψε|κρυψε|παρε|close|remove|hide|put away)(?: (?:μου|μασ))?';
 const ART = '(?:τον |την |τη |το |εναν? |μια |ενα |the |a |an )?', ON = '(?: (?:στον πινακα|εδω|on the board|here|up))?';
 const CARDS: Array<[string, NonNullable<VoiceAction['tool']>]> = [

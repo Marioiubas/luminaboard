@@ -46,12 +46,17 @@ const CLASS = '(?:την ταξη|τουσ μαθητεσ|τα παιδια|το
 const GROUPS = new RegExp(`^(?:χωρισ(?:ε|εισ|τε)|μοιρασ(?:ε|τε)|βαλε|split|divide|put)(?: ${CLASS})? (?:σε|into|in) (?:(\\d+) (?:τυχαιεσ |random )?(?:ομαδεσ|groups|teams)|(?:τυχαιεσ |random )?(?:ομαδεσ|groups|teams) (?:των|με|of) (\\d+)(?: (?:ατομων|ατομα|μαθητων|παιδιων|students))?|(ζευγαρια|ζευγη|pairs))(?: (?:στην τυχη|τυχαια|at random|randomly))?$`);
 const COPY = /^(?:αντιγραψε|αντεγραψε|διπλασιασε|κανε (?:ενα )?αντιγραφο(?: απο)?|duplicate|copy|make a copy of)(?: (?:αυτη(?:ν)? |the |this )?(?:την |τη |τησ )?(?:διαφανεια(?:σ)?|σελιδα(?:σ)?|slide|page))(?: αυτη(?:ν)?)?$/;
 
+/** «Αναίρεσε τα δύο τελευταία», "undo twice": how many steps back. */
+const BACK = /^(?:undo (?:the )?(?:last )?(\d{1,2}|twice)(?: (?:times|things|steps|changes|actions))?|(?:αναιρεσε|παρε πισω)(?: (?:τα|τισ|το))? (?:(\d{1,2}) (?:τελευται(?:α|εσ)|φορεσ|βηματα|αλλαγεσ|κινησεισ)|τελευται(?:α|εσ) (\d{1,2}))(?: (?:πραγματα|αλλαγεσ|κινησεισ|ενεργειεσ|βηματα))?(?: (?:που|that) .{1,20})?)$/;
+
 export function classRule(raw: string, room: RoomState): VoiceAction | null {
   const t = clean(raw).replace(PLEASE, '');
   const found = table(t, room) ?? timer(t);
   if (found) return found;
   const pick = PICK.exec(t);
   if (pick) { const count = pick[1] ? Number(pick[1]) : 1; return count >= 1 && count <= 10 ? pickStudents({ kind: 'pick_student', who: 'anyone', count }, room) : null; }
+  const back = BACK.exec(t);
+  if (back) { const count = back[1] === 'twice' ? 2 : Number(back[1] ?? back[2] ?? back[3]); return count >= 1 && count <= 20 ? { kind: 'undo', ...(count > 1 ? { count } : {}) } : null; }
   const groups = GROUPS.exec(t);
   if (groups) {
     const n = Number(groups[1] ?? groups[2] ?? 2);

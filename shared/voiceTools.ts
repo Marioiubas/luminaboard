@@ -508,7 +508,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     does: 'clear the "I am confused here" marks students put on this slide, after explaining',
     example: 'καθάρισε τις σημάνσεις απορίας',
   },
-  { kind: 'undo', group: 'board', risk: 'safe', does: 'take back the last thing Lumina did', example: 'αναίρεση' },
+  { kind: 'undo', group: 'board', risk: 'safe', does: 'take back the last thing Lumina did; count = how many steps back, if more than one', params: [{ name: 'count', spec: { type: 'number', min: 1, max: 20, integer: true } }], example: 'αναίρεση' },
   { kind: 'redo', group: 'board', risk: 'safe', does: 'do again what was just undone', example: 'ξανακάνε αυτό που αναίρεσες' },
   {
     kind: 'arrange',

@@ -73,7 +73,7 @@ export function scoreRule(raw: string, room: RoomState): VoiceAction | null {
   if (WHO.test(t)) {
     if (!board) return null;
     const all = board.teams.map((x) => `${x.name} ${x.points}`).join(', '), top = leaders(board.teams);
-    const say = !top.length ? (el ? 'Κανείς δεν έχει πόντους ακόμη' : 'Nobody has points yet') : top.length > 1 ? (el ? `Ισοπαλία: ${top.map((x) => x.name).join(', ')}` : `A tie: ${top.map((x) => x.name).join(', ')}`) : el ? `Προηγείται: ${top[0].name}` : `${top[0].name} is ahead`;
+    const say = !top.length ? (el ? 'Κανείς δεν έχει πόντους ακόμη' : 'Nobody has points yet') : top.length > 1 ? (el ? `Ισοπαλία: ${top.map((x) => x.name).join(', ')}` : `A tie: ${top.map((x) => x.name).join(', ')}`) : el ? `Προηγείται: ${top[0].name}` : `In the lead: ${top[0].name}`;
     return { kind: 'answer', reply: `${say}. (${all})` };
   }
   const more = board && several(t, board.teams);

@@ -1,5 +1,6 @@
 import { shownPrims } from '@shared/diagram/names';
 import { wordPlaces } from '@shared/boardWords';
+import { seenLength } from '@shared/diagram/bounds';
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { formulaEms } from './formulaSize';
 import { escapeHtml, latexToHtml, richTextToPlain, splitRichText } from './latex';
@@ -881,7 +882,7 @@ export function getElementBounds(el: BoardElement): SelectionRect {
   if (el.kind === 'math') return { x: el.x, y: el.y, ...mathBoxSize(el) };
   if (el.kind === 'diagram') return diagramBounds(el);
   const lines = el.text.split('\n');
-  const maxLen = Math.max(...lines.map((l) => l.length), 4);
+  const maxLen = Math.max(...lines.map(seenLength), 4);
   const textW = maxLen * el.fontSize * 0.56;
   const textH = lines.length * el.fontSize * 1.32;
   if (el.boxColor) {
@@ -924,10 +925,10 @@ export function wrapTextToWidth(text: string, fontSize: number, maxWidth: number
   const out: string[] = [];
   for (const para of text.split('\n')) {
     let line = '';
-    for (const word of unbroken(para.split(/\s+/).filter(Boolean), Math.min(18, Math.floor(maxChars * 0.6)))) {
+    for (const word of unbroken(para.match(/(?:\$(?!\s)[^$\n]*?(?<!\s)\$(?!\d)|\S)+/g) ?? [], Math.min(18, Math.floor(maxChars * 0.6)))) {
       if (!line) {
         line = word;
-      } else if ((line + ' ' + word).length <= maxChars) {
+      } else if (seenLength(line + ' ' + word) <= maxChars) {
         line += ' ' + word;
       } else {
         out.push(line);
@@ -948,7 +949,7 @@ export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect
         x: el.x,
         y: el.y,
         text: el.text,
-        approxW: Math.max(...lines.map((l) => l.length), 4) * el.fontSize * 0.56,
+        approxW: Math.max(...lines.map(seenLength), 4) * el.fontSize * 0.56,
         approxH: lines.length * el.fontSize * 1.32,
       });
     } else if (el.kind === 'diagram') {

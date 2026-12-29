@@ -39,6 +39,12 @@ export function plainToLatex(text: string): string {
   return s.replace(/\s{2,}/g, ' ').trim();
 }
 
+/** «άρα N = w_y»: a letter with its index typed in a sentence is set as a formula. Code («a_1 <- 5») and what is a formula already stay. */
+export function typedIndices(text: string): string {
+  if (!text.includes('_') || /<-|←|\\\(/.test(text)) return text;
+  return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`))).join('');
+}
+
 /**
  * Greek school notation for a formula in a Greek lesson: ημ/συν/εφ/σφ for the trig functions and,
  * in kinematics (a formula with a speed in it), υ for speed and α for acceleration. Letters inside

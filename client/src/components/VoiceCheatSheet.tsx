@@ -141,6 +141,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     examples: [
       { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
       { say: t('Lumina, undo'), does: t('Takes back the last voice action; “do it again” brings it back'), tryable: true },
+      { say: t('Lumina, undo the last three'), does: t('Takes several steps back at once') },
       { say: t('Lumina, clear the board'), does: t('Wipes this slide (undo brings it back)') },
       { say: t('Lumina, who hasn’t voted yet?'), does: t('Answers from the board and the class, on screen') },
       { say: t('Lumina, who got question 2 wrong?'), does: t('Looks up quiz results, mini-boards, attendance, what you said') },

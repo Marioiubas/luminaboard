@@ -129,6 +129,32 @@ run(async () => {
   await say(`άλλαξε τη λέξη ${was.line.markOf.word} σε ολοκλήρωμα`);
   check('the word is changed and its line is gone', await until(async () => { const n = (await slide()).elements; return n.some((el) => el.kind === 'text' && /ολοκλήρωμα/i.test(el.text)) && !n.some((el) => el.markOf); }), JSON.stringify((await slide()).elements));
   await page.screenshot({ path: path.join(out, '02b-followed.png') });
+
+  // ---------- lists written out; several steps back
+  await say('νέα διαφάνεια με τίτλο Λίστες');
+  await say('γράψε το αλφάβητο');
+  check('the alphabet itself is written', await until(async () => (await slide()).elements.some((el) => el.kind === 'text' && /Α α · Β β/.test(el.text) && /Ω ω/.test(el.text))), JSON.stringify((await slide()).elements));
+  await sleep(400);
+  await say('γράψε τους αριθμούς από το 1 μέχρι το 5');
+  await sleep(400);
+  await say('γράψε τις μέρες της εβδομάδας');
+  await until(async () => (await slide()).elements.length === 3);
+  await page.screenshot({ path: path.join(out, '02c-lists.png') });
+  await sleep(400);
+  await say('αναίρεσε τα δύο τελευταία');
+  check('the last two are taken back, the first stays', await until(async () => { const n = (await slide()).elements; return n.length === 1 && /Α α/.test(n[0].text ?? ''); }), JSON.stringify((await slide()).elements.map((el) => el.text)));
+
+  // ---------- a formula in the words is as wide as it looks: the drawing still fits beside them
+  await say('νέα διαφάνεια με τίτλο Φακοί');
+  const lensOn = (await slide()).id;
+  const formula = '$\\frac{1}{p} + \\frac{1}{q} = \\frac{1}{f} \\Rightarrow q = \\frac{p\\cdot f}{p - f} = \\frac{30\\cdot 10}{30 - 10} = 15\\ \\text{cm}$';
+  probe.send(JSON.stringify({ type: 'board:element_add', pageId: lensOn, element: { id: 'words-1', kind: 'text', x: 40, y: 110, text: ['Ο φακός συγκεντρώνει τις ακτίνες.', formula, 'Το είδωλο είναι πραγματικό,', 'ανεστραμμένο και μικρότερο.', '', 'Μεγέθυνση:', '$m = -\\frac{q}{p} = -0{,}5$', '', 'Αν το αντικείμενο πλησιάσει,', 'το είδωλο απομακρύνεται.'].join('\n'), color: '#1e293b', fontSize: 28, fontWeight: 'normal', createdAt: Date.now() } }));
+  await until(async () => (await slide()).elements.length === 1);
+  await sleep(400);
+  await say('σχεδίασε συγκλίνοντα φακό με εστιακή απόσταση 10 cm και αντικείμενο στα 30 cm');
+  const lens = await until(async () => (await slide()).elements.find((el) => el.kind === 'diagram'));
+  check('the drawing stands beside the words, on the same slide', Boolean(lens) && (await slide()).id === lensOn && lens.x > 560, JSON.stringify([lens?.x, lens?.y, lens?.width]));
+  await page.screenshot({ path: path.join(out, '02d-beside.png') });
   probe.close();
 
   // ---------- the scoreboard
