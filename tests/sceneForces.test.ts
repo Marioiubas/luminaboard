@@ -162,6 +162,9 @@ test('someone doing something is drawn, also when the words name an experiment',
 
 test('the words of every arrow of a cycle stand beside it: on no arrow, on no box, on no other words', () => {
   const cycles = [
+    [['Atmosphere', 'CO2 taken in by photosynthesis'], ['Plants', 'carbon passed to animals'], ['Animals', 'CO2 out by respiration'], ['Atmosphere again', 'dead matter to decomposers'], ['Soil', 'carbon into oceans, slowly'], ['Oceans', 'carbon locked as fossil fuel']],
+    ['Citrate', 'Isocitrate', 'Ketoglutarate', 'Succinate', 'Fumarate', 'Malate', 'Oxaloacetate'].map((s) => [s, 'gives off NADH and CO2']),
+    ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'].map((s) => [`Stage ${s}`, 'passes the energy on']),
     [['Evaporator (inside)', 'cold refrigerant gas'], ['Compressor', 'hot high-pressure gas'], ['Condenser (outside)', 'liquid refrigerant'], ['Expansion valve', 'cold low-pressure liquid']],
     [['Δεξιός κόλπος', 'αίμα φτωχό σε $O_2$'], ['Δεξιά κοιλία', 'προς πνεύμονες'], ['Πνεύμονες', 'αίμα πλούσιο σε $O_2$'], ['Αριστερός κόλπος', 'αίμα πλούσιο σε $O_2$']],
     [['Atmosphere', 'CO₂ taken in'], ['Plants', 'photosynthesis'], ['Animals', 'respiration gives CO₂'], ['Soil', 'decomposition'], ['Ocean', 'dissolved CO₂']],
@@ -169,8 +172,10 @@ test('the words of every arrow of a cycle stand beside it: on no arrow, on no bo
   ];
   for (const steps of cycles) {
     const spec = sanitizeScene({ panels: [{ parts: [{ kind: 'cycle', steps: steps.map(([text, then]) => ({ text, then, color: 'blue' })) }] }] })!;
+    assert.equal(JSON.stringify(sanitizeScene(JSON.parse(JSON.stringify(spec)))), JSON.stringify(spec), 'kept and read again, it is the same picture');
     const prims = layoutScene(spec);
     const words = prims.flatMap((p) => (p.t === 'label' ? [{ text: p.text, ...primBounds(p) }] : []));
+    for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) assert.ok(Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) < 4 || Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) < 6, `${a.text} on ${b.text}`);
     const boxes = prims.flatMap((p) => (p.t === 'rect' ? [primBounds(p)] : [])).slice(1);
     for (const p of prims) if (p.t === 'line') for (let i = 0; i <= 30; i++) {
       const [x, y] = [p.x1 + ((p.x2 - p.x1) * i) / 30, p.y1 + ((p.y2 - p.y1) * i) / 30];

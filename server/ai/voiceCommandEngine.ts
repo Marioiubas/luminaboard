@@ -26,7 +26,8 @@ import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
-import { asksExactDrawing, exactDrawing } from './exactDrawing';
+import { asksExactDrawing, changesExactDrawing, exactDrawing } from './exactDrawing';
+import { isExact } from '../../shared/diagram/exact';
 import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
@@ -675,13 +676,14 @@ function withBook(steps: VoiceAction[], said: string, room: RoomState): VoiceAct
 const SOMEONE = /(?<!\p{L})(?:(?:man|woman|person|people|boy|girl|child|children|kid|worker|cyclist|runner|swimmer|diver|skier|student)s?|ανθρωπ(?:οσ|ο|ου|οι|ουσ)|αντρασ?|γυναικα|παιδι(?:α)?|αγορι|κοριτσι|εργατησ?|ποδηλατησ?|δρομεασ?|κολυμβητησ?|σκιερ|μαθητησ?|μαθητρια)(?!\p{L})/u;
 
 /** "draw a lever in balance" is no experiment about balancing equations: one that the words do not name is drawn. */
+/** Someone doing something. The forces on them stay a diagram: a body and its arrows. */
+const someoneDoing = (said: string): boolean => { const t = foldGreek(said); return SOMEONE.test(t) && !/δυναμ|forces?\b/.test(t); };
+
 export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[] {
   const t = foldGreek(said);
   if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
   // Someone doing something is a picture, whatever experiment the rest of the words name («a man pulling a suitcase with friction»).
-  // The forces on them stay a diagram: a body and its arrows.
-  const forces = /δυναμ|forces?\b/.test(t);
-  if (SOMEONE.test(t)) return steps.map((s): VoiceAction => ((s.kind === 'open_lab' && s.lab !== 'for_unit') || (s.kind === 'draw_diagram' && !s.target && !forces) ? { kind: 'visualise', text: said.slice(0, 300) } : s));
+  if (SOMEONE.test(t)) return steps.map((s): VoiceAction => ((s.kind === 'open_lab' && s.lab !== 'for_unit') || (s.kind === 'draw_diagram' && !s.target && someoneDoing(said)) ? { kind: 'visualise', text: said.slice(0, 300) } : s));
   return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said)) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 
@@ -837,6 +839,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   // An atom, a molecule, two vectors, the trigonometric circle: drawn exactly, also where an experiment has the same name.
   if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
+  // «κάνε το χλώριο», with the atom of calcium on the slide: that drawing is changed. Beside an experiment the AI sees both.
+  const drawn = needsPlanner(text) || pointed.lab ? undefined : graphsOnSlide(room, pointed).pop();
+  if (drawn && isExact(drawn.spec) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   const tinted = tintRule(text, room, pointed.touchedId);
   if (tinted) return { action: tinted };
   const restyled = restyleIt(text, room, pointed);
@@ -1007,6 +1012,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
       const plotted = wantsOrganised(said) ? null : plotFrom(said, graphsOnSlide(board.room, board).some((el) => el.spec.type === 'graph'));
       if (plotted) return { ...plotted, elementId: action.elementId, color: action.color };
       if (!wantsOrganised(said) && findScene(said, 'en')) return visualise({ ...action, kind: 'visualise' }, board.room);
+      if (!action.elementId && !wantsOrganised(said) && !meansExisting(said) && someoneDoing(said)) return visualise({ ...action, kind: 'visualise' }, board.room);
       // Something else on the drawing that is already there: that one is changed, not a new one made.
       const existing = action.elementId ?? (meansExisting(said) ? graphsOnSlide(board.room, board).pop()?.id : undefined);
       const before = existing ? board.room.pages.flatMap((p) => p.elements).find((el) => el.id === existing) : undefined;

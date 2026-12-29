@@ -12,6 +12,8 @@ import type { DiagramPrim } from './types';
 /** Every panel is a canvas this size, x to the right and y down; a part's x, y is its middle. */
 export const PANEL_W = 100;
 export const PANEL_H = 70;
+/** The tallest a panel gets: a cycle of eight steps. */
+const TALLEST = 116;
 const U = 4;
 const GAP = 26;
 const SMALL = 17;
@@ -53,6 +55,8 @@ export interface ScenePart {
 export interface ScenePanel {
   title?: string;
   caption?: string;
+  /** Taller than usual, for a cycle of many steps: the words of its arrows need the room. */
+  h?: number;
   parts: ScenePart[];
 }
 export interface SceneSpec {
@@ -91,17 +95,19 @@ const number = (v: unknown, lo: number, hi: number): number | undefined => {
  * passes from each to the next, and where they stand is worked out here. Asked to place the boxes and the
  * arrows itself, it left arrows that ended in nothing.
  */
-function ring(steps: unknown): ScenePart[] {
+function ring(steps: unknown): { parts: ScenePart[]; h?: number } {
   const said = (Array.isArray(steps) ? steps : []).map((s) => (s && typeof s === 'object' ? (s as Record<string, unknown>) : {}))
-    .map((s) => ({ text: text(s.text, 40), then: text(s.then, 26), color: typeof s.color === 'string' && s.color in COLORS ? s.color : undefined }))
+    .map((s) => ({ text: text(s.text, 40), then: text(s.then, 34), color: typeof s.color === 'string' && s.color in COLORS ? s.color : undefined }))
     .filter((s) => s.text).slice(0, 8);
   const n = said.length;
-  if (n < 3) return [];
+  if (n < 3) return { parts: [] };
   // Two columns, with one more step at the top in the middle when their number is odd; clockwise.
   const rows = Math.floor(n / 2), odd = n % 2;
   const h = rows > 2 && n > 6 ? 12 : 14;
+  // Three rows or more: a panel tall enough for two or three lines of words between them.
+  const tall = rows > 2 ? Math.min(TALLEST, PANEL_H + (rows - 2) * 21 + (odd ? 8 : 0)) : PANEL_H;
   const first = odd ? (rows === 1 ? 56 : h / 2 + (rows > 2 ? 19 : 27)) : rows === 2 ? 14 : h / 2 + 1;
-  const last = rows === 2 && !odd ? 56 : PANEL_H - h / 2 - 1;
+  const last = rows === 2 && !odd ? 56 : tall - h / 2 - 1;
   const y = (row: number) => (rows === 1 ? first : first + ((last - first) * row) / (rows - 1));
   const places: Array<[number, number]> = [
     ...(odd ? [[50, h / 2 + 1] as [number, number]] : [[18, y(0)] as [number, number]]),
@@ -120,7 +126,7 @@ function ring(steps: unknown): ScenePart[] {
     // Between the step in the middle and a column: from side to top, or from top to side.
     return ay < by ? { kind: 'arrow', x: ax + d * (w / 2 + 1), y: ay + 2, x2: bx, y2: by - h / 2 - 1, text: s.then, color } : { kind: 'arrow', x: ax, y: ay - h / 2 - 1, x2: bx - d * (w / 2 + 1), y2: by + 2, text: s.then, color };
   });
-  return [...boxes, ...arrows];
+  return { parts: [...boxes, ...arrows], ...(tall > PANEL_H ? { h: tall } : {}) };
 }
 
 export function sanitizeScene(o: Record<string, unknown>, title?: string): SceneSpec | null {
@@ -129,19 +135,20 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
     const p = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const parts: ScenePart[] = [];
     const items = (Array.isArray(p.parts) ? p.parts : []).map((item) => (item && typeof item === 'object' ? item : {}) as Record<string, unknown>);
-    const cycle = items.map((q) => (q.kind === 'cycle' ? ring(q.steps) : [])).find((r) => r.length) ?? [];
+    const made: { parts: ScenePart[]; h?: number } = items.map((q) => (q.kind === 'cycle' ? ring(q.steps) : { parts: [] })).find((r) => r.parts.length) ?? { parts: [] };
+    const high = 'h' in made ? made.h : number(p.h, PANEL_H + 1, TALLEST), cycle = made.parts, floor = high ?? PANEL_H;
     for (const q of items.slice(0, 16)) {
       const kind = SCENE_KINDS.find((k) => k === q.kind);
       const x = number(q.x, 0, PANEL_W);
-      const y = number(q.y, 0, PANEL_H);
+      const y = number(q.y, 0, floor);
       if (!kind || x === undefined || y === undefined) continue;
       // Beside a cycle there is room in the middle only.
-      if (cycle.length && (q.x2 !== undefined || Math.abs(x - 50) > 14 || Math.abs(y - PANEL_H / 2) > 12)) continue;
+      if (cycle.length && (q.x2 !== undefined || Math.abs(x - 50) > 14 || Math.abs(y - floor / 2) > 12)) continue;
       const part: ScenePart = {
         kind, x, y,
         w: number(q.w, 4, PANEL_W), h: number(q.h, 4, PANEL_H),
-        x2: number(q.x2, 0, PANEL_W), y2: number(q.y2, 0, PANEL_H),
-        bendX: number(q.bendX, 0, PANEL_W), bendY: number(q.bendY, 0, PANEL_H),
+        x2: number(q.x2, 0, PANEL_W), y2: number(q.y2, 0, floor),
+        bendX: number(q.bendX, 0, PANEL_W), bendY: number(q.bendY, 0, floor),
         text: text(q.text, kind === 'text' || kind === 'box' ? 60 : 34),
         color: typeof q.color === 'string' && q.color in COLORS ? q.color : undefined,
         level: number(q.level, 0, 1),
@@ -165,7 +172,7 @@ export function sanitizeScene(o: Record<string, unknown>, title?: string): Scene
       parts.push(part);
     }
     parts.push(...cycle);
-    if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 190), parts });
+    if (parts.length) panels.push({ title: text(p.title, 44), caption: text(p.caption, 190), ...(high ? { h: high } : {}), parts });
   }
   return panels.length ? { type: 'scene', title: title ?? text(o.title, 70), panels } : null;
 }
@@ -385,7 +392,7 @@ const meets = (a: Box, b: Box) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b
 
 export function layoutScene(spec: SceneSpec): DiagramPrim[] {
   const out: DiagramPrim[] = [];
-  const [pw, ph] = [PANEL_W * U, PANEL_H * U];
+  const pw = PANEL_W * U;
   const columns = spec.panels.length === 4 ? 2 : spec.panels.length;
   let top = 0;
   for (let row = 0; row * columns < spec.panels.length; row++) {
@@ -395,6 +402,7 @@ export function layoutScene(spec: SceneSpec): DiagramPrim[] {
     const headH = Math.max(...heads.map((l) => l.length)) * 26 + (heads.some((l) => l.length) ? 14 : 6);
     const feet = panels.map((p) => (p.caption ? wrap(p.caption, SMALL, pw - 28) : []));
     const footH = Math.max(...feet.map((l) => l.length)) * 23 + (feet.some((l) => l.length) ? 16 : 6);
+    const ph = Math.max(...panels.map((p) => p.h ?? PANEL_H)) * U;
     const inside = panels.map((panel, i) => layoutPanel(panel, i * (pw + GAP), top + headH));
     const [dx, dy] = toMiddle(inside.map((prims, i) => within(prims, i * (pw + GAP), top + headH)), pw, ph);
     panels.forEach((panel, i) => {
@@ -469,7 +477,7 @@ function atEdges(p: ScenePart, boxes: Box[]): ScenePart {
 }
 
 function layoutPanel(panel: ScenePanel, left: number, top: number): DiagramPrim[] {
-  const [pw, ph] = [PANEL_W * U, PANEL_H * U];
+  const [pw, ph] = [PANEL_W * U, (panel.h ?? PANEL_H) * U];
   const fit = new Map(panel.parts.filter(holdsWords).map((p) => [p, fitWords(p, panel.parts)]));
   const worded = [...fit].map(([p, f]): Box => ({ x1: p.x * U - f.w / 2, y1: p.y * U - f.h / 2, x2: p.x * U + f.w / 2, y2: p.y * U + f.h / 2 }));
   const shapes: DiagramPrim[] = [];
