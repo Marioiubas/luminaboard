@@ -657,6 +657,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     params: [
       { name: 'expr', required: true, hint: 'numbers only, no x', spec: { type: 'string', max: 120 } },
       { name: 'label', hint: 'what it is, e.g. "E_k"', spec: { type: 'string', max: 40 } },
+      { name: 'unit', hint: 'of the result, when it has one: m, m/s^2, J', spec: { type: 'string', max: 14 } },
       { name: 'onBoard', spec: { type: 'boolean' } },
     ],
     missing: 'What should I work out?',

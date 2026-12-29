@@ -2562,7 +2562,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const there = wroteAtRef.current;
       if (there && there.pageId === here && there.position === a.position && onSlide().some((el) => there.ids.has(el.id))) return nextLineSpot(onSlide(), w, h, (el) => there.ids.has(el.id));
       const column = columnSize(planStepsRef.current, a.position);
-      return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h))) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h));
+      return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h), true)) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h), true);
     };
     const wroteAt = (elementId: string, fits: boolean) => {
       const same = wroteAtRef.current?.pageId === here && wroteAtRef.current.position === a.position ? wroteAtRef.current.ids : [];

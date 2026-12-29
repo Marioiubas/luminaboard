@@ -1,4 +1,5 @@
 import { foldForMatch } from '../commonFormulas';
+import { leverScene } from './lever';
 import type { ScenePanel, SceneSpec } from './scene';
 
 /** Ready-made pictures for ideas teachers ask for most. They draw at once, and without AI. */
@@ -103,6 +104,8 @@ export function findScene(request: string, lang: 'el' | 'en', slide = ''): Scene
   const words = t.split(' ').length;
   if (words > 40) return null;
   const s: Say = (el, en) => (lang === 'el' ? el : en);
+  const lever = words <= 24 ? leverScene(t, lang) : null;
+  if (lever) return lever;
   const laws = /νομ(?:ο|ουσ|οι|ων|οσ|ου)(?!\p{L})|(?<![a-z])laws?(?![a-z])/u.test(t);
   const all = /(?:πρωτ(?:οι|ουσ) τρ|(?<!\p{L})τρεισ|(?<!\p{L})τριων|(?<![\d.])3(?!\p{L}|\d)|(?:first )?three)/u.test(t);
   const several = /νομ(?:ουσ|οι|ων)(?!\p{L})|(?<![a-z])laws(?![a-z])/u.test(t);

@@ -93,8 +93,8 @@ test('calculate works the number out on the server', () => {
   assert.equal(calculate({ kind: 'calculate', expr: '9*10^9*1.6*10^(-19)' }, room('en')).reply?.endsWith('= 1.44 × 10^-9'), true);
   const board = calculate({ kind: 'calculate', expr: '0.5*2*3^2', label: 'E_k', onBoard: true }, room('el'));
   assert.equal(board.kind, 'write_formula');
-  assert.match(board.latex!, /= 9$/);
-  assert.equal(board.label, 'E_k');
+  assert.match(board.latex!, /^E_k = .*= 9$/);
+  assert.equal(board.label, undefined, 'the symbol stands in front of the sum');
   assert.equal(calculate({ kind: 'calculate', expr: 'x^2+1' }, room('en')).kind, 'none', 'not a function of x');
   assert.equal(calculate({ kind: 'calculate', expr: '1/0' }, room('en')).kind, 'none');
   assert.equal(calculate({ kind: 'calculate', expr: 'rm -rf' }, room('en')).kind, 'none');
