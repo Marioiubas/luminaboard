@@ -1,12 +1,12 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeElement, type TextElement, type VoiceAction } from '@shared/types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeElement, type StickyColor, type TextElement, type VoiceAction } from '@shared/types';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { organise } from '@shared/diagram/organise';
 import type { DiagramSpec } from '@shared/diagram/types';
 import { firstRowShare, rowsOf } from './formulaSize';
 import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot } from './boardComposer';
-import { getElementBounds } from './canvasRenderer';
-import { rowsToCover } from '@shared/textLines';
+import { STICKY_PAPER, getElementBounds } from './canvasRenderer';
+import { headingOf, inColumns, pointsOf, rowsToCover } from '@shared/textLines';
 
 /** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
 
@@ -127,6 +127,33 @@ export function linesBox(el: TextElement, from: number, to: number): Box {
 export function coversOfLines(el: TextElement, line?: number, count?: number): ShapeElement[] {
   const boxes = rowsToCover(el.text, line, count).map((r) => linesBox(el, r.from, r.to)), w = Math.max(...boxes.map((b) => b.w));
   return boxes.map((b) => coverFor({ ...b, y: b.y + 1, h: b.h - 2, w }, 0));
+}
+
+/** A list in two columns: the text with its first half, and a new one with the rest beside it. A string says why not. */
+export function asColumns(el: TextElement, others: BoardElement[]): [TextElement, TextElement] | 'short' | 'full' {
+  const parts = inColumns(el.text);
+  if (!parts) return 'short';
+  const left = { ...el, text: parts.left }, l = getElementBounds(left), top = parts.head ? linesBox(left, 0, parts.head - 1).h : 0;
+  const right: TextElement = { ...el, id: uid('vtx'), text: parts.right, createdAt: Date.now() }, r = getElementBounds(right), gap = 56, all = l.w + gap + r.w;
+  if (all > BOARD_WIDTH - 48) return 'full';
+  const shift = Math.min(0, BOARD_WIDTH - 24 - (l.x + all)), two: [TextElement, TextElement] = [{ ...left, x: el.x + shift }, { ...right, x: el.x + shift + l.w + gap, y: el.y + top }];
+  const taken = others.filter((o) => o.id !== el.id && !(o.kind === 'shape' && o.cover)).map(getElementBounds);
+  return two.some((t) => { const b = getElementBounds(t); return taken.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h); }) ? 'full' : two;
+}
+
+/** Every point of a list on a sticky note of its own, in rows under the heading. */
+export function asStickies(el: TextElement, others: BoardElement[], paper: StickyColor): { head: TextElement | null; notes: TextElement[] } {
+  const points = pointsOf(el.text), across = points.length <= 4 ? points.length : Math.min(5, Math.ceil(points.length / (points.length > 10 ? 3 : 2))), widest = Math.max(...points.map((p) => p.length));
+  // Single words in large letters, sentences in smaller ones; all the notes as far apart as the widest needs.
+  const fontSize = widest <= 16 ? 32 : 22, w = Math.min(300, Math.floor((BOARD_WIDTH - 120) / across) - 24, Math.max(130, Math.ceil(widest * fontSize * 0.62) + 40));
+  const heading = headingOf(el.text), head = heading ? { ...el, text: heading } : null, here = [...others.filter((o) => o.id !== el.id), ...(head ? [head] : [])], notes: TextElement[] = [];
+  const chars = Math.floor((w - 32) / (fontSize * 0.56)), lines = points.map((p) => p.split(' ').reduce<string[]>((a, word) => { const last = a[a.length - 1]; if (last !== undefined && last.length + 1 + word.length <= chars) a[a.length - 1] = `${last} ${word}`; else a.push(word); return a; }, []));
+  const h = Math.max(...lines.map((l) => l.length)) * fontSize * 1.36 + 40, left = Math.round((BOARD_WIDTH - across * (w + 24) + 24) / 2), top = head ? getElementBounds(head).y + getElementBounds(head).h + 28 : Math.max(60, Math.min(el.y, 220));
+  lines.forEach((l, i) => {
+    const at = findOpenArea([...here, ...notes], w, h, { x: left + (i % across) * (w + 24), y: top + Math.floor(i / across) * (h + 24) });
+    notes.push({ id: uid('vstk'), kind: 'text', x: at.x, y: at.y, text: l.join('\n'), color: STICKY_PAPER[paper].ink, fontSize, fontWeight: 'normal', boxColor: paper, createdAt: Date.now() + i });
+  });
+  return { head, notes };
 }
 
 /** A text that grew past the bottom of the slide, in smaller letters. */

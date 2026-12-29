@@ -32,6 +32,7 @@ import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, seams } from './secondRequest';
+import { aboutSticky, stickyRule } from './stickyRule';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -164,7 +165,9 @@ const MORE_OF_IT_EN = /^(?:another|one more|something (?:about|on|for|like|simil
 const HOMEWORK_EN = /^(?:homework\b|(?:exercises?|questions?|problems?)\s+\d)|\bpages?\s+\d/i;
 /** "… step by step", "0.75 as a fraction", "true or false with five questions": something to be done, not words to copy. */
 const TO_BE_DONE_EN = /\s(?:step by step|in detail)$|\sas an? (?:fraction|decimal|percentage)$|^true\s*(?:or|\/|-)\s*false\s+(?:with|about|on|for)\s/i;
-const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && [TO_BE_DONE_EN, ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
+/** "Remember units", "Check the steps": an order to the class, in the teacher's own words. */
+const TO_THE_CLASS_EN = /^(?:remember|check|bring|mind|revise|study|read|finish|submit|review|learn)\s/i;
+const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && !TO_THE_CLASS_EN.test(body) && [TO_BE_DONE_EN, ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
 const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
@@ -894,13 +897,23 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const page = req.room.pages.find((p) => p.id === req.room.currentPageId);
   // Names are hidden to quiz the class, only when the teacher says so: the AI once asked for a drawing «με κενά» on its own.
   const shown = req.text && !mentionsNames(req.text) ? done.flat().map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || s.naming !== 'hide') return s; const { naming: _, ...rest } = s; return rest; }) : done.flat();
-  const out = oneText(countedWords(withResult(shown, steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
+  const out = oneText(countedWords(withResult(ownLetters(shown, (currentAIContext()?.language ?? req.room.language) === 'en'), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
   return out;
 }
 
+/** The English inclined plane has W and f on it; the AI, with Greek lessons in mind, wrote B and T beside it. */
+export function ownLetters(steps: VoiceAction[], english: boolean): VoiceAction[] {
+  if (!english || !steps.some((s) => s.diagram?.spec.type === 'model' && s.diagram.spec.kind === 'slope')) return steps;
+  const said = steps.map((s) => s.text ?? '').join(' '), named = /\bf\b/.test(said);
+  const fix = (s: string) => {
+    const w = s.replace(/(?<![\p{L}\\_])B(?=_|[^\p{L}]|$)/gu, 'W');
+    return named || !/friction/i.test(said) ? w : w.replace(/(?<![\p{L}\\_])T(?=_|[^\p{L}]|$)/gu, 'f');
+  };
+  return steps.map((s) => (s.kind === 'write_on_board' && s.text ? { ...s, text: fix(s.text) } : s.kind === 'write_formula' && s.latex ? { ...s, latex: fix(s.latex) } : s));
+}
 /** «Κάνε ιστόγραμμα … και σχολίασέ το»: the remarks come from the numbers of the drawing, not from the AI's guess at them. */
 function countedWords(steps: VoiceAction[], req: Pick<VoiceCommandRequest, 'text' | 'room'>): VoiceAction[] {
   const drawn = steps.map((s) => s.diagram?.spec).find((s) => s?.type === 'stats');
@@ -975,6 +988,8 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
   if (named) return { action: named };
+  // A sticky note is another tool: its name is never written on the board as if it were the text.
+  if (aboutSticky(foldGreek(text))) { const note = asksForMore(text) ? null : stickyRule(text, (s) => maybeWantsContent(s) || (!hasGreek(s) && wantsContentEn(s))); if (note) return { action: note }; if (/^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|write)\s/.test(foldGreek(text))) return { action: null }; }
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
