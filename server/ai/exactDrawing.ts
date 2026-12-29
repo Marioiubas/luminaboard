@@ -185,7 +185,9 @@ function circleFrom(t: string): UnitCircleSpec | null {
 }
 
 /** The exact drawing these words ask for, without its verb or with it; null when it is anything else. */
-export function exactDrawing(said: string): ExactSpec | null {
+export function exactDrawing(raw: string): ExactSpec | null {
+  // «Σχεδίασε και έναν κύβο με ακμή 3 δίπλα»: a new one finds its own free place, so where it goes says nothing about it.
+  const said = raw.trim().replace(/\s+(?:δίπλα|διπλα|beside it|next to it)(?:\s+(?:του|της))?\s*[.!;?]?$/iu, '').replace(/^(\p{L}+\s+)?(?:και|also)\s+(?=(?:έναν?|μί?ια?|μια|τον|την?|το|τους|τις|τα|an?|the)\s)/iu, '$1');
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
   const numbers = statsFrom(said);
   if (numbers) return numbers;

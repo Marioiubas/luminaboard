@@ -17,10 +17,10 @@ const HELIX = '(?:διπλη(?:σ)? )?ελικα(?:σ)?|(?:double )?helix', DNA 
 
 const WATER = '(?:κυκλ(?:οσ?|ου) (?:του )?(?:νερου|υδατοσ)|υδρολογικ(?:οσ?|ου) κυκλ(?:οσ?|ου)|(?:water|hydrologic(?:al)?) cycle|cycle of (?:the )?water)', CARBON = '(?:κυκλ(?:οσ?|ου) (?:του )?ανθρακα|carbon cycle|cycle of carbon)', NITROGEN = '(?:κυκλ(?:οσ?|ου) (?:του )?αζωτου|nitrogen cycle|cycle of nitrogen)';
 
-const SYSTEM = '(?:συστημα(?:τοσ)?)', DIGESTIVE = `πεπτικ(?:ο|ου) ${SYSTEM}|πεπτικ(?:οσ|ο|ου) σωληνα(?:σ)?|(?:digestive|gastrointestinal) (?:system|tract)`;
-const CIRCULATION = `(?:κυκλοφορικ(?:ο|ου)|καρδιαγγειακ(?:ο|ου)) ${SYSTEM}|(?:(?:μεγαλη(?:σ)?|μικρη(?:σ)?|διπλη(?:σ)?)(?: και (?:την? |τησ )?(?:μεγαλη(?:σ)?|μικρη(?:σ)?))? )?κυκλοφορια(?:σ)? (?:του )?αιματοσ|(?:μεγαλη|μικρη) και (?:την? )?(?:μεγαλη|μικρη) κυκλοφορια|(?:ανθρωπινη(?:σ)?|την?|τησ) καρδια(?:σ)?|(?:human |the )heart|(?:double )?(?:blood )?circulation|(?:circulatory|cardiovascular) system`;
-const RESPIRATORY = `αναπνευστικ(?:ο|ου) ${SYSTEM}|πνευμον(?:εσ|ων|ασ)|respiratory (?:system|tract)|(?:human |the )?lungs`, NEURON = 'νευρων(?:ασ|α|εσ)|νευρικ(?:ο|ου) κυτταρ(?:ο|ου)|neurone?|nerve cell';
-const PLANT = 'φυτικ(?:ο|ου) κυτταρ(?:ο|ου)|plant cell', ANIMAL = '(?:ζωικ(?:ο|ου)|ευκαρυωτικ(?:ο|ου)) κυτταρ(?:ο|ου)|(?:animal|eukaryotic) cell', VOLCANO = 'ηφαιστει(?:ο|ου)|volcano(?:es)?';
+const SYSTEM = '(?:συστημα(?:τοσ)?)', DIGESTIVE = `πεπτικ(?:ο|ου)(?: ${SYSTEM})?|πεπτικ(?:οσ|ο|ου) σωληνα(?:σ)?|(?:digestive|gastrointestinal) (?:system|tract)`;
+const CIRCULATION = `(?:κυκλοφορικ(?:ο|ου)|καρδιαγγειακ(?:ο|ου))(?: ${SYSTEM})?|blood circulation|(?:(?:μεγαλη(?:σ)?|μικρη(?:σ)?|διπλη(?:σ)?)(?: και (?:την? |τησ )?(?:μεγαλη(?:σ)?|μικρη(?:σ)?))? )?κυκλοφορια(?:σ)? (?:του )?αιματοσ|(?:μεγαλη|μικρη) και (?:την? )?(?:μεγαλη|μικρη) κυκλοφορια|(?:ανθρωπινη(?:σ)?|την?|τησ) καρδια(?:σ)?|(?:human |the )heart|(?:double )?(?:blood )?circulation|(?:circulatory|cardiovascular) system`;
+const RESPIRATORY = `αναπνευστικ(?:ο|ου)(?: ${SYSTEM})?|πνευμον(?:εσ|ων|ασ|ια)|respiratory (?:system|tract)|(?:human |the )?lungs`, NEURON = 'νευρων(?:ασ|α|εσ)|νευρικ(?:ο|ου) κυτταρ(?:ο|ου)|neurone?|nerve cell';
+const PLANT = 'φυτικ(?:ο|ου) κυτταρ(?:ο|ου)|plant cell', ANIMAL = '(?:ζωικ(?:ο|ου)|ευκαρυωτικ(?:ο|ου)) κυτταρ(?:ο|ου)|(?:animal|eukaryotic) cell', VOLCANO = 'ηφαιστει(?:ο|ου)|volcano(?:es)?', CELL = 'κυτταρ(?:ο|ου)';
 const NAMED = 'του|ανθρωπου|ανθρωπινο(?:υ)?|human|ανατομια|δομη|μερη|τμηματα|οργανα|οργανιδια|parts?|organs?|organelles?|structure|anatomy|ονοματα|ονομασιεσ|ονομασε|names?|label(?:led|s|led)?|διαγραμμα|diagram|τομη|cross|section|πωσ|how|λειτουργει|works?|λειτουργια|δουλευει|does|it|σωμα(?:τοσ)?|body|ολα|all|βασικα|main|κυρια';
 
 /** Words that belong to each picture and change nothing in it. */
@@ -31,8 +31,8 @@ const AROUND: Record<ModelKind, RegExp> = {
   market: w('καμπυλ(?:η|εσ|ησ|ων)|curves?|διαγραμμα|graph|αγορα(?:σ)?|market|νομο(?:σ|υ)|law|μετατοπιση|shift|σημειο|point|τιμη(?:σ)?|ποσοτητα(?:σ)?|price|quantity|οταν|when|if|αν|αγαθο(?:υ)?|goods?|τι|γινεται|συμβαινει|αν|what|happens|καθωσ'),
   capacitor: w('οπλισμ(?:οι|ουσ|ων)|πλακ(?:εσ|ων)|plates?|ηλεκτρικο(?:υ)?|πεδιο(?:υ)?|ομογενεσ|ομογενουσ|electric|uniform|field|γραμμεσ|lines|δυναμικεσ|φορτια|φορτισμενο(?:σ|υ)?|charged|charges|between|αναμεσα|μεταξυ|πηγη|μπαταρια|συνδεδεμενο(?:σ|υ)?|battery|connected'),
   dna: w('μοριο(?:υ)?|molecule|δομη(?:σ)?|structure|(?:αζωτουχεσ |nitrogenous )?(?:βασ(?:εισ|εων)|bases?)|ονομασε|σημειωσε|γραψε|label(?:led|s)?|name|μερη|parts|names|ονοματα|ζευγη|pairs|αλυσιδ(?:εσ|ων)|κλωνουσ|strands?|συμπληρωματικ(?:εσ|ων)|complementary|μοντελο|model|watson|crick|δεσμ(?:ουσ|οι) υδρογονου|hydrogen bonds'),
-  digestive: w(`${NAMED}|πεψη(?:σ)?|digestion`), circulation: w(`${NAMED}|καρδια(?:σ)?|heart|αιμα(?:τοσ)?|blood|κοιλοτητεσ|κολπ(?:ουσ|οι)|κοιλι(?:εσ|ων)|chambers?|atria|ventricles?|4|τεσσερισ|four|μεγαλη|μικρη|στο|στην|in|double`), respiratory: w(`${NAMED}|αναπνοη(?:σ)?|breathing|κυψελιδεσ|alveoli|βρογχ(?:ουσ|οι)|bronchi|διαφραγμα|diaphragm`),
-  neuron: w(`${NAMED}|δενδριτεσ|dendrites|νευραξονα(?:σ)?|axon|μυελινη|myelin|νευρικη(?:σ)?|ωση(?:σ)?|impulse`), animalcell: w(NAMED), plantcell: w(NAMED), volcano: w(`${NAMED}|εκρηξη(?:σ)?|eruption|μαγμα|magma|λαβα|lava|κρατηρα(?:σ)?|crater|ενεργο(?:υ)?|active|εσωτερικο|inside`),
+  digestive: w(`${NAMED}|πεψη(?:σ)?|digestion`), circulation: w(`${NAMED}|καρδια(?:σ)?|heart|αιμα(?:τοσ)?|blood|κοιλοτητεσ|κολπ(?:ουσ|οι)|κοιλι(?:εσ|ων)|chambers?|atria|ventricles?|4|τεσσερισ|four|μεγαλη|μικρη|στο|στην|in|double|αγγεια|vessels`), respiratory: w(`${NAMED}|αναπνοη(?:σ)?|breathing|κυψελιδεσ|alveoli|βρογχ(?:ουσ|οι)|bronchi|διαφραγμα|diaphragm`),
+  neuron: w(`${NAMED}|δενδριτεσ|dendrites|νευραξονα(?:σ)?|axon|μυελινη|myelin|νευρικη(?:σ)?|ωση(?:σ)?|impulse`), animalcell: w(NAMED), plantcell: w(NAMED), volcano: w(`${NAMED}|εκρηξη(?:σ)?|eruption|μαγμα|magma|λαβα|lava|κρατηρα(?:σ)?|crater|ενεργο(?:υ)?|active|εσωτερικο|inside|που|εκρηγνυται|erupts?|erupting`),
   water: w('φυση|nature|διαγραμμα|βροχη|rain|σταδια|stages|steps|βηματα|ονοματα|names|label(?:led|s)?'), carbon: w('φυση|nature|διαγραμμα|διοξειδιο(?:υ)?|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'), nitrogen: w('φυση|nature|διαγραμμα|εδαφοσ|soil|βακτηρια|bacteria|σταδια|stages|steps|ονοματα|names|label(?:led|s)?'),
 };
 
@@ -65,6 +65,8 @@ const which = (t: string): ModelKind | null => {
   if (has(t, RESPIRATORY)) return 'respiratory';
   // Two cells side by side are another picture.
   if (has(t, PLANT) || has(t, ANIMAL)) return has(t, PLANT) && has(t, ANIMAL) ? null : has(t, PLANT) ? 'plantcell' : 'animalcell';
+  // «Το κύτταρο» with nothing else said is the animal one of the book; «κύτταρο μπαταρίας» has a word left over.
+  if (has(t, CELL)) return 'animalcell';
   if (has(t, VOLCANO)) return 'volcano';
   if (has(t, STANDING)) return 'standing';
   if (has(t, DNA) && !has(t, 'rna|αντιγραφη|μεταγραφη|replication|transcription')) return 'dna';
@@ -77,7 +79,7 @@ const which = (t: string): ModelKind | null => {
   if (has(t, `(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ|στην|of the|in the))? (?:αγορα(?:σ)?|market)|market equilibrium`)) return 'market';
   return has(t, EYE) || has(t, SHORT) || has(t, LONG) ? 'eye' : null;
 };
-const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: ANIMAL, plantcell: PLANT, volcano: VOLCANO };
+const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: `${ANIMAL}|${CELL}`, plantcell: PLANT, volcano: VOLCANO };
 
 /** The numbers and states said about a picture, on top of what it has; null when a word of it is not understood. */
 function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {
