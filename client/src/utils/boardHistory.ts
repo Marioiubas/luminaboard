@@ -110,6 +110,8 @@ export class BoardHistory {
       return;
     }
 
+    // Something new on the slide: an "undo" that changed no item here (slides put back in order) is over, and what follows is work.
+    if (changes.some((c) => c.after)) this.undoingUntil = 0;
     page.redo = [];
     const top = page.undo[page.undo.length - 1];
     const inBatch = changes.every((c) => this.batchIds.has(c.id));

@@ -1,0 +1,32 @@
+import { foldGreek } from './voiceRulesEl';
+
+/**
+ * «Γράψε Ορμή και ξεκίνα χρονόμετρο 5 λεπτά»: two requests in one breath. A rule knows one of them, and would drop the other or write it
+ * on the board as words. Here only the seam is found; the planner then does both.
+ */
+const VERBS_EL = [
+  'κανε', 'φτιαξε', 'γραψε', 'βαλε', 'δειξε', 'στειλε', 'σβησε', 'πηγαινε', 'ανοιξε', 'κλεισε', 'σχεδιασε', 'ζωγραφισε', 'προσθεσε', 'μετακινησε',
+  'ξεκινα', 'ξεκινησε', 'αρχισε', 'αρχιζε', 'σταματα', 'σταματησε', 'δωσε', 'αλλαξε', 'κυκλωσε', 'υπογραμμισε', 'μαρκαρε', 'μαρκαρισε', 'πλαισιωσε',
+  'φερε', 'καλυψε', 'κρυψε', 'ξεσκεπασε', 'αποκαλυψε', 'τρεξε', 'τυπωσε', 'εκτυπωσε', 'αφαιρεσε', 'βγαλε', 'παρε', 'χωρισε', 'αντιγραψε', 'μετονομασε', 'ρωτα', 'ρωτησε',
+  'μεγαλωσε', 'μικρυνε', 'καθαρισε', 'μηδενισε', 'κλειδωσε', 'ξεκλειδωσε', 'μοιρασε', 'στησε', 'φορτωσε', 'εξηγησε (?:το|τα|τη|την|τον|μου|μασ|τουσ)', 'εμφανισε', 'ζουμαρε', 'παγωσε', 'βρεσ (?:μου|μασ)',
+  'γραψ', 'στειλ', 'βαλ', 'σβησ', 'δειξ', 'εξηγησ',
+];
+const VERBS_EN = [
+  'make', 'write', 'draw', 'send', 'show', 'go', 'add', 'start', 'open', 'close', 'put', 'clear', 'move', 'delete', 'give', 'take', 'remove', 'hide', 'reveal', 'underline', 'highlight',
+  'erase', 'undo', 'bring', 'pull', 'stop', 'rename', 'split', 'launch', 'create', 'reset', 'unlock', 'pause', 'swap',
+  // Names of things too: "effort 8 N and load 4 N", "a circuit with a battery and switch".
+  '(?:change|load|run|copy|print|lock|circle|explain) (?:the|an?|it|its|this|that|them|my|up)', '(?:turn|switch) (?:on|off|to|the|it|back)',
+];
+const VERB = `(?:${[...VERBS_EL, ...VERBS_EN].join('|')})(?=[\\s,.!?'’]|$)`;
+const AND = new RegExp(`[\\s,]\\s*(?:και|κι|and)\\s+(?:(?:μετα|υστερα|επειτα|then|also|please)\\s+)?${VERB}`, 'u');
+/** «Γράψε Ορμή, ξεκίνα χρονόμετρο»: after a comma, when the sentence has already asked for something. */
+const COMMA = new RegExp(`(?:^|\\s)${VERB}[^,]+,\\s*(?:please\\s+|μετα\\s+)?${VERB}`, 'u');
+/** «… και ένα χρονόμετρο 5 λεπτών», "… and a poll": a thing of its own, with no verb. */
+const THING = /[\s,](?:και|κι|and)\s+(?:(?:ενα|μια|εναν|αλλο ενα|αλλη μια|an?|another|one)\s+)?(?:(?:\S+\s+){0,2}?)(?:χρονομετρο|δημοσκοπηση|ψηφοφορια|κουιζ|timer|poll|quiz)(?=[\s,.!?]|$)/u;
+/** What it says about the thing itself: «κουίζ με 5 ερωτήσεις και χρονόμετρο». */
+const OF_ITS_OWN = /^(?:\S+\s+){0,4}?(?:χρονομετρ|κουιζ|τεστ|δημοσκοπ|ψηφοφορ|timer|quiz|test|poll)/u;
+
+export function asksForMore(text: string): boolean {
+  const t = foldGreek(text).replace(/[«»"“”]/g, ' ');
+  return AND.test(t) || COMMA.test(t) || (THING.test(t) && !OF_ITS_OWN.test(t));
+}

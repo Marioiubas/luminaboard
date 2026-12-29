@@ -161,7 +161,7 @@ export const TeacherMiniBoardsModal: React.FC<TeacherMiniBoardsModalProps> = ({
                     {mb.thumbnailDataUrl ? (
                       <img
                         src={mb.thumbnailDataUrl}
-                        alt={`${mb.studentName} work`}
+                        alt={t('Mini board of {name}', { name: mb.studentName })}
                         className="h-full w-full rounded-lg border border-slate-200 bg-white object-contain"
                       />
                     ) : (
@@ -450,8 +450,8 @@ export const StudentMiniBoardModal: React.FC<StudentMiniBoardModalProps> = ({
                     setStrokeWidth(w.value);
                     setIsEraser(false);
                   }}
-                  title={`${w.label} stroke`}
-                  aria-label={`${w.label} stroke`}
+                  title={t('Line width: {width}', { width: w.label })}
+                  aria-label={t('Line width: {width}', { width: w.label })}
                   aria-pressed={!isEraser && strokeWidth === w.value}
                   className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
                     !isEraser && strokeWidth === w.value

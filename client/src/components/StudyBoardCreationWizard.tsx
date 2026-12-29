@@ -13,7 +13,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { studentCodeHere } from '../utils/studentProfiles';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { said } from '../utils/said';
 
 interface StudyBoardCreationWizardProps {
@@ -188,7 +188,7 @@ export const StudyBoardCreationWizard: React.FC<StudyBoardCreationWizardProps> =
                 {t('Create Personal Study Whiteboard')}
               </h2>
               <p className="text-[11px] text-slate-600">
-                {t('Step')}{' '}{step}{' '}{t('of 4 ·')}{' '}{remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'}{' '}{t('left to launch')}
+                {t('Step {n} of 4', { n: step })} · {tn(remainingSteps, '{n} step left', '{n} steps left')}
               </p>
             </div>
           </div>

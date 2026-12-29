@@ -16,7 +16,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 import { Dialog } from './Dialog';
 
 interface CourseAnalytics {
@@ -412,8 +412,7 @@ export const CoursesManagerView: React.FC<CoursesManagerViewProps> = ({
                   <div className="flex flex-wrap gap-2 text-xs tabular-nums">
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-700">
                       <Layers className="h-3.5 w-3.5 text-indigo-600" />
-                      {c.analytics.sessionsCount}{' '}
-                      {c.analytics.sessionsCount === 1 ? 'session' : 'sessions'}
+                      {tn(c.analytics.sessionsCount, '{n} session', '{n} sessions')}
                     </span>
                     {c.analytics.avgQuizAccuracyPct !== null && (
                       <span className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700">

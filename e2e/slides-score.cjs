@@ -88,6 +88,11 @@ run(async () => {
   await page.screenshot({ path: path.join(out, '01-list.png') });
   await page.keyboard.press('Escape');
   await page.mouse.click(700, 500);
+  const row = await titles();
+  await say(`αντάλλαξε τις διαφάνειες 1 και ${row.length}`);
+  check('two slides change places, the ones between stay', (await titles()).join() === [row.at(-1), ...row.slice(1, -1), row[0]].join(), (await titles()).join('|'));
+  await toasts.last().getByRole('button', { name: /αναίρεση/i }).click();
+  check('and back', await until(async () => (await titles()).join() === row.join()), (await titles()).join('|'));
   check('«πόσες διαφάνειες έχουμε;» is answered', (await say('πόσες διαφάνειες έχουμε')).includes(`${first.length} διαφάνειες`));
 
   // ---------- one word
@@ -107,6 +112,24 @@ run(async () => {
   await say('υπογράμμισε τη λέξη ολοκλήρωμα');
   check('a word that is not on the slide marks nothing', (await slide()).elements.length === before);
   await page.screenshot({ path: path.join(out, '02-words.png') });
+  // The line moves: what is under its word moves with it. A changed word takes its own mark away.
+  const at = async () => { const els = (await slide()).elements; return { t: els.find((el) => el.kind === 'text'), ring: els.find((el) => el.shapeType === 'ellipse'), line: els.find((el) => el.markOf?.style === 'underline') }; };
+  const was = await at();
+  const probe = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+  await new Promise((r) => probe.on('open', r));
+  probe.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: 'mover', name: 'Mover' }));
+  probe.send(JSON.stringify({ type: 'board:element_add', pageId: (await slide()).id, element: { ...was.t, x: was.t.x + 60, y: was.t.y + 200 } }));
+  const went = await until(async () => { const n = await at(); return n.ring && n.line && Math.abs(n.ring.x1 - was.ring.x1 - 60) <= 1 && Math.abs(n.line.y1 - was.line.y1 - 200) <= 1 ? n : null; });
+  check('the ring and the line go where their words went', went, JSON.stringify([was, await at()]));
+  await sleep(400);
+  await page.keyboard.press('Control+z');
+  check('one undo brings back the text and both marks', await until(async () => { const n = await at(); return n.t.y === was.t.y && n.ring?.y1 === was.ring.y1 && n.line?.y1 === was.line.y1; }), JSON.stringify([was, await at()]));
+  await say(`σβήσε τον κύκλο`);
+  check('«σβήσε τον κύκλο» takes off the ring only', await until(async () => { const n = await at(); return !n.ring && n.line && n.t; }), JSON.stringify(await at()));
+  await say(`άλλαξε τη λέξη ${was.line.markOf.word} σε ολοκλήρωμα`);
+  check('the word is changed and its line is gone', await until(async () => { const n = (await slide()).elements; return n.some((el) => el.kind === 'text' && /ολοκλήρωμα/i.test(el.text)) && !n.some((el) => el.markOf); }), JSON.stringify((await slide()).elements));
+  await page.screenshot({ path: path.join(out, '02b-followed.png') });
+  probe.close();
 
   // ---------- the scoreboard
   await say('βάλε βαθμολογία για τους Αετούς και τους Λέοντες');
@@ -118,6 +141,13 @@ run(async () => {
   await board.getByRole('button', { name: 'Ένας πόντος περισσότερος: Λέοντες' }).click();
   check('points by voice and by hand add up, for the student too', await until(async () => (await pupil.getByTestId('score-1').innerText()) === '3'), await pupil.getByTestId('score-1').innerText());
   check('«ποιος κερδίζει;» names the team', /Λέοντες 3/.test(await say('ποιος κερδίζει')));
+  await say('δώσε 2 πόντους στους Αετούς και έναν στους Λέοντες');
+  check('two teams in one breath both get their points', await until(async () => (await pupil.getByTestId('score-0').innerText()) === '2' && (await pupil.getByTestId('score-1').innerText()) === '4'), await seen.innerText());
+  await say('πρόσθεσε ομάδα Δελφίνια');
+  check('one more team', await until(async () => /Δελφίνια/.test(await seen.innerText())));
+  await say('βγάλε τα Δελφίνια από τη βαθμολογία');
+  check('and off again, the points of the others kept', await until(async () => !/Δελφίνια/.test(await seen.innerText())) && (await pupil.getByTestId('score-1').innerText()) === '4');
+  await say('πάρε έναν πόντο από τους Λέοντες');
   await board.getByRole('textbox').first().fill('Αστέρια');
   await board.getByRole('textbox').first().press('Enter');
   check('a team is renamed by typing', await until(async () => /Αστέρια/.test(await seen.innerText())));

@@ -206,7 +206,7 @@ export const ArchiveSessionsSection: React.FC<ArchiveSessionsSectionProps> = ({
               </span>
               {recaps.length > 0 && (
                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-emerald-700">
-                  {recaps.length} {recaps.length === 1 ? 'recap' : 'recaps'}
+                  {tn(recaps.length, '{n} recap', '{n} recaps')}
                 </span>
               )}
             </div>

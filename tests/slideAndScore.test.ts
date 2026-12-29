@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { textWithWord, wordPlaces } from '../shared/boardWords';
-import { cleanTeams, leaders, newTeams, teamSaid } from '../shared/scoreboard';
+import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
+import { marksThatFollow } from '../client/src/utils/boardTools';
 import { roomManager } from '../server/roomManager';
 
 const text = (id: string, words: string, y = 0) => ({ id, kind: 'text', x: 0, y, text: words, fontSize: 28, color: '#000', createdAt: 0 });
@@ -85,4 +86,45 @@ test('the server moves slides and counts points', () => {
   assert.equal(roomManager.addPoints(code, 0, 1), undefined); assert.equal(roomManager.setScoreboard(code, []), undefined);
   roomManager.setScoreboard(code, newTeams(2, undefined, 'el')); roomManager.addPoints(code, 1, 2); roomManager.addPoints(code, 1, 1); assert.equal(r.scoreboard!.teams[1].points, 3); assert.equal(roomManager.addPoints(code, 7, 1), undefined);
   assert.equal(roomManager.setScoreboard(code, null), null); assert.equal(r.scoreboard, null);
+});
+
+test('two requests in one breath are both left to the planner; one long request stays instant', () => {
+  const board = { scoreboard: { teams: [{ name: 'Αετοί', points: 0 }, { name: 'Λέοντες', points: 0 }] } };
+  for (const s of ['γράψε Διατήρηση της ορμής και ξεκίνα χρονόμετρο 5 λεπτά', 'βάλε μια νέα διαφάνεια με τίτλο Κρούσεις και εξήγησέ το', 'γράψε Ορμή, υπογράμμισε τον τίτλο', 'add a new slide about momentum and give team A a point',
+    'σχεδίασε ένα τρίγωνο με πλευρές 3, 4, 5 και ένα κουίζ', 'βρες τον αριθμό οξείδωσης του S στο H2SO4 και κρύψε το', 'write Momentum and hide it', 'γράψε το τρίτο αξίωμα και μηδένισε τη βαθμολογία', 'δώσε 2 πόντους στους Αετούς και έναν στον Νίκο']) assert.equal(said(s, board), null, s);
+  for (const s of ['γράψε διαβάστε και λύστε τις ασκήσεις', 'draw a lever in balance, load 4 N, effort 8 N', 'γράψε Έργο και ενέργεια', 'write Work and energy', 'σχεδίασε ένα κύκλωμα με μπαταρία και διακόπτη', 'write Supply and demand']) assert.ok(said(s), s);
+});
+
+test('several teams at once, and the teams themselves', () => {
+  const el = { scoreboard: { teams: [{ name: 'Αετοί', points: 0 }, { name: 'Λέοντες', points: 0 }] } }, en = { scoreboard: { teams: [{ name: 'Team A', points: 0 }, { name: 'Team B', points: 0 }] } };
+  const both = (s: string, scores: number[]) => assert.deepEqual(said(s, lang(s) === 'el' ? el : en), { kind: 'scoreboard', scoreAct: 'add', teams: lang(s) === 'el' ? ['Αετοί', 'Λέοντες'] : ['Team A', 'Team B'], scores }, s);
+  both('δώσε 2 πόντους στους Αετούς και έναν στους Λέοντες', [2, 1]); both('δώσε στους Αετούς 2 πόντους και στους Λέοντες 3', [2, 3]); both('δώσε έναν πόντο στους Αετούς και στους Λέοντες', [1, 1]);
+  both('πάρε έναν πόντο από τους Αετούς και δύο από τους Λέοντες', [-1, -2]); both('δώσε έναν πόντο σε όλες τις ομάδες', [1, 1]); both('give team A two points and team B one', [2, 1]);
+  both('give 2 points to team A and 1 point to team B', [2, 1]); both('take a point from everyone', [-1, -1]); both('give both teams a point', [1, 1]);
+  assert.deepEqual(said('πρόσθεσε ομάδα Δελφίνια', el), { kind: 'scoreboard', scoreAct: 'join', teams: ['Δελφίνια'] }); assert.deepEqual(said('add another team', en), { kind: 'scoreboard', scoreAct: 'join' });
+  assert.deepEqual(said('βγάλε τους Λέοντες από τη βαθμολογία', el), { kind: 'scoreboard', scoreAct: 'leave', team: 'Λέοντες' }); assert.deepEqual(said('rename team B to Sharks', en), { kind: 'scoreboard', scoreAct: 'rename', team: 'Team B', teams: ['Sharks'] });
+  assert.notEqual(said('σβήσε το 2', el)?.kind, 'scoreboard');
+  assert.equal(oneMoreTeam(newTeams(2, undefined, 'el'), undefined, 'el')![2].name, 'Ομάδα Γ'); assert.equal(oneMoreTeam(newTeams(6, undefined, 'en'), 'X', 'en'), null);
+});
+
+test('two slides change places', () => {
+  for (const s of ['αντάλλαξε τις διαφάνειες 1 και 3', 'άλλαξε θέση στις διαφάνειες 1 και 3', 'swap slides 1 and 3', 'swap slide 1 with slide 3', 'swap the first and third slides']) assert.deepEqual(said(s), { kind: 'move_slide', slideNumber: 1, place: 'swap', toSlide: 3 }, s);
+});
+
+test('one word is changed or taken out, and marks come off', () => {
+  assert.deepEqual(said('άλλαξε τη λέξη συνάρτησης σε ακολουθίας'), { kind: 'edit_element', elementId: 't1', text: 'Τα όρια μιας ακολουθίας\nΤο όριο υπάρχει' });
+  assert.deepEqual(said('σβήσε τη λέξη μιας'), { kind: 'edit_element', elementId: 't1', text: 'Τα όρια συνάρτησης\nΤο όριο υπάρχει' });
+  assert.equal(said('change the word limit to red'), null);
+  assert.equal(said('σβήσε την υπογράμμιση'), null);
+});
+
+test('a mark follows its item, and only when that item changed', () => {
+  const box = (e: { x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }) => (e.x1 === undefined ? { x: e.x!, y: e.y!, w: 100, h: 30 } : { x: e.x1, y: e.y1!, w: e.x2! - e.x1, h: e.y2! - e.y1! });
+  const words = (e: { x: number; y: number; text: string }, w: string) => [...e.text.matchAll(new RegExp(w, 'g'))].map((m) => ({ x: e.x + m.index * 10, y: e.y, w: w.length * 10, h: 30 }));
+  const line = { id: 'm', kind: 'shape', shapeType: 'line', x1: 80, y1: 34, x2: 110, y2: 34, color: '#123456', width: 4, createdAt: 0, markOf: { id: 't', style: 'underline', word: 'abc' } };
+  const t = text('t', 'abc abc abc'), run = (a: object[], b: object[]) => marksThatFollow(a as never, b as never, box as never, words as never) as unknown as { put: Array<typeof line>; remove: string[] };
+  assert.deepEqual(run([t, line], [{ ...t, x: 5, y: 100 }, line]).put, [{ ...line, x1: 85, x2: 115, y1: 134, y2: 134 }]);
+  assert.deepEqual(run([t, line], [{ ...t, text: 'xyz' }, line]), { put: [], remove: ['m'] }); assert.deepEqual(run([t, line], [line]).remove, ['m']);
+  // Moved by hand, or on a slide where the item never was: left alone.
+  assert.deepEqual(run([t, line], [t, { ...line, x1: 0 }]), { put: [], remove: [] }); assert.deepEqual(run([line], [line]), { put: [], remove: [] });
 });

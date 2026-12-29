@@ -203,3 +203,12 @@ test('the ruler laid on a line tells its length; settings and snapping', () => {
   assert.equal(snapSize(2.93), 3);
   assert.equal(snapSize(3.24), 3.2);
 });
+
+test('after an undo that changed no item, new work is work: it can be undone', () => {
+  const s = new Slide([box('a', 0, 0)]);
+  s.h.undoing(s.now);
+  s.put(box('b', 200, 0), 400);
+  s.put(box('b', 300, 0), 400);
+  s.apply(s.h.undo('p'));
+  assert.equal(bounds(s.items.find((x) => x.id === 'b')!).x, 200);
+});

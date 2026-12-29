@@ -69,7 +69,15 @@ export interface StrokeElement {
   color: string;
   width: number;
   opacity: number;
+  markOf?: MarkOf;
   createdAt: number;
+}
+
+/** A frame, ring, underline or marker put on another item (or on one word of it): when that item moves or changes, the mark goes with it. */
+export interface MarkOf {
+  id: string;
+  style: 'marker' | 'box' | 'circle' | 'underline' | 'strike';
+  word?: string;
 }
 
 export interface ShapeElement {
@@ -85,6 +93,7 @@ export interface ShapeElement {
   fillColor?: string;
   /** Hides what is under it until the teacher shows it. */
   cover?: boolean;
+  markOf?: MarkOf;
   createdAt: number;
 }
 
@@ -2219,15 +2228,17 @@ export interface VoiceAction {
   only?: string[];
   elementIds?: string[];
   /** move_slide: where the slide goes; before, after and at need the other slide's number. */
-  place?: 'first' | 'last' | 'before' | 'after' | 'at' | 'earlier' | 'later';
+  place?: 'first' | 'last' | 'before' | 'after' | 'at' | 'earlier' | 'later' | 'swap';
   toSlide?: number;
   /** scoreboard: what to do with it, the teams' names, and which team gets (or loses) how many points. */
-  scoreAct?: 'start' | 'add' | 'reset' | 'stop';
+  scoreAct?: 'start' | 'add' | 'join' | 'leave' | 'rename' | 'reset' | 'stop';
+  /** With `teams`: several teams at once, each with its own points. */
+  scores?: number[];
   teams?: string[];
   team?: string;
   score?: number;
-  /** highlight_element: how (text = only this word of it). */
-  style?: 'marker' | 'box' | 'circle' | 'underline' | 'strike';
+  /** highlight_element: how (text = only this word of it); none takes marks off again. */
+  style?: MarkOf['style'] | 'none';
   /** uncover: the next cover in reading order, or all of them. open_book: the part of the book after this one, or before it. */
   which?: 'next' | 'all' | 'previous';
   /** chance: what is thrown. */

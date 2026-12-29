@@ -9,7 +9,7 @@ import {
   History,
   Radio,
 } from 'lucide-react';
-import { t } from '../i18n';
+import { t, tn } from '../i18n';
 
 interface TimelineScrubberProps {
   snapshots: TimelineSnapshot[];
@@ -108,11 +108,8 @@ export const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
               </span>
             </div>
           ) : (
-            <span className="truncate text-xs font-medium text-slate-500">
-              <span className="font-mono tabular-nums font-semibold text-slate-700">
-                {snapshots.length}
-              </span>{' '}
-              {snapshots.length === 1 ? 'checkpoint' : 'checkpoints'}{' '}{t('saved')}
+            <span className="truncate text-xs font-medium tabular-nums text-slate-500 max-sm:hidden">
+              {tn(snapshots.length, '{n} saved checkpoint', '{n} saved checkpoints')}
             </span>
           )}
         </div>

@@ -67,7 +67,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, bar chart: A 12, B 18, C 7'), does: t('Also a pie or line chart, a timeline, a number line, a concept map, sets'), tryable: true },
       { say: t('Lumina, hide the solution'), does: t('Covers it for everyone; “show it” or “show the next one” uncovers') },
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },
-      { say: t('Lumina, underline the word limit in red'), does: t('Only that word of what is written. Also “circle the word …”, “put a frame around the word …”') },
+      { say: t('Lumina, underline the word limit in red'), does: t('Only that word of what is written. Also “circle the word …”, “remove the underline”, “change the word … to …”') },
       { say: t('Lumina, split the board in two with headings Theory and Exercises'), does: t('Also in three or four parts. Or “make an empty table with 3 columns and 4 rows” to fill in by hand'), tryable: true },
       { say: t('Lumina, two copies of the shape next to it'), does: t('Copies any item with what is written in it') },
       { say: t('Lumina, throw a die a hundred times'), does: t('Also coins, a random number or “choose one of these”; many throws become a chart'), tryable: true },
@@ -110,7 +110,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
   {
     title: t('Class'),
     examples: [
-      { say: t('Lumina, start a scoreboard for three teams'), does: t('The whole class sees it. Then “give 2 points to team A”, “take a point from team B”, “who is winning?”, “close the scoreboard”'), tryable: true },
+      { say: t('Lumina, start a scoreboard for three teams'), does: t('The whole class sees it. Then “give 2 points to team A”, “a point for every team”, “add a team”, “who is winning?”, “close the scoreboard”'), tryable: true },
       { say: t('Lumina, how many days until Easter?'), does: t('Also “how many weeks until 30 May?”, “what day is 25 March?”'), tryable: true },
       { say: t('Lumina, start a five minute timer'), does: t('Class timer. Also “two more minutes”, “how much time is left?”, “stop the timer”'), tryable: true },
       { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
