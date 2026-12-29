@@ -155,6 +155,18 @@ run(async () => {
   const last = (await items()).find((e) => /Σημεία τομής/.test(e.text || ''));
   check(last && !(last.x < 620 && last.y + last.fontSize * 1.3 > 780), `the line is not behind the live panel (${JSON.stringify(last && [last.x, last.y])})`);
   await shot('5-full-slide');
+  // The slide of the live test: longer lines at the top, a graph under them down to the edge.
+  await ask('νέα διαφάνεια', 'new_slide', {});
+  await ask('γράψε την ταχύτητα', 'write_on_board', { text: 'Το σώμα έχει ταχύτητα υ(t) = 4 + 2t (m/s)' });
+  await ask('γράψε τι είναι', 'write_on_board', { text: 'Το διάστημα είναι το ολοκλήρωμα της ταχύτητας:\nS = ∫₀³ υ(t) dt' });
+  await ask('γράψε το διάστημα', 'write_formula', { text: 'S', latex: 'S = \\int_0^3 (4 + 2t)\\,dt = \\left[4t + t^2\\right]_0^3 = 12 + 9 = 21\\,\\text{m}' });
+  await ask('σχεδίασε την y = x² - 4x + 3', 'plot', { functions: ['x^2-4*x+3'] });
+  await ask('γράψε από κάτω τα σημεία τομής με τον άξονα x', 'write_on_board', { text: 'Σημεία τομής με τον άξονα x: x = 1 και x = 3' });
+  els = await items();
+  const answer = els.find((e) => /Σημεία τομής/.test(e.text || ''));
+  const first = els.find((e) => /Το σώμα/.test(e.text || ''));
+  check(answer && (!first || answer.y > first.y), `the answer is not written over what came before it (${JSON.stringify(answer && [answer.x, answer.y, answer.fontSize])})`);
+  await shot('5-answer');
 
   // ---- a formula changed where it stands
   await ask('νέα διαφάνεια', 'new_slide', {});

@@ -43,6 +43,23 @@ export function joinedIn(title: string, lang: 'el' | 'en'): string {
   return title;
 }
 
+const NAMES_POINTS = /σημει|τομη|τεμν|κορυφη|(?<!τετραγωνικη )ριζ|ακροτατ|μεγιστ|ελαχιστ|εφαπτ|παραγωγ|κλιση|καμπη|μηδεν|αξον|point|intersect|meet|cross|vertex|(?<!square )root|zero|intercept|tangent|derivative|slope|gradient|max|min(?!us)|turning|inflection|mark|\(/;
+
+/**
+ * "plot x²-4x+3 and x-1": the curves only. The AI also marked points nobody asked for, one of them
+ * wrong. A graph of quantities (υ–t) keeps its points: there they are the data.
+ */
+export function askedPoints(raw: Record<string, unknown>, request: string): Record<string, unknown> {
+  const nested = raw.diagram && typeof raw.diagram === 'object';
+  const d = (nested ? raw.diagram : raw) as Record<string, unknown>;
+  if (d.type !== 'graph' || !Array.isArray(d.points) || NAMES_POINTS.test(foldedWithDigits(request))) return raw;
+  const curves = Array.isArray(d.curves) ? (d.curves as Array<Record<string, unknown> | null>) : [];
+  const axis = (d.x as { label?: unknown } | undefined)?.label;
+  if (!curves.length || !curves.every((c) => c?.expr) || (axis && !/^\$?[xχ]\$?$/i.test(String(axis).trim()))) return raw;
+  const { points: _unasked, ...rest } = d;
+  return nested ? { ...raw, diagram: rest } : rest;
+}
+
 /** The AI's table, chart or timeline: its rows, laid out by the app. */
 function readOrganised(raw: Record<string, unknown>): DiagramSpec | null {
   const d = (raw.diagram && typeof raw.diagram === 'object' ? raw.diagram : raw) as Record<string, unknown>;
@@ -97,6 +114,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
     systemPrompt: DIAGRAM_PROMPT,
     userPrompt: [
       req.subject ? `Lesson subject: ${req.subject}` : '',
+      `Class language: ${lang === 'el' ? 'Greek' : 'English'}`,
       previous ? `Current diagram:\n${JSON.stringify(isOrganised(previous) ? { type: 'organise', ...plainForm(previous) } : previous)}\nChange requested by the teacher: ${request}` : `Teacher's request: ${request}`,
     ]
       .filter(Boolean)
@@ -118,7 +136,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
       providerUsed: null,
     });
   }
-  const out = layoutSpec(readOrganised(ai.raw) ?? ai.raw, lang);
+  const out = layoutSpec(readOrganised(ai.raw) ?? (previous ? ai.raw : askedPoints(ai.raw, request)), lang);
   if (!out && !previous && ai.raw.picture === true) return done({ spec: null, layout: null, picture: true, source: 'ai', providerUsed: ai.providerUsed });
   if (!out) {
     const reply = typeof ai.raw.reply === 'string' ? ai.raw.reply.trim().slice(0, 400) : '';

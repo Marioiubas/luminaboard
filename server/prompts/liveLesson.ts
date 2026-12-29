@@ -155,7 +155,7 @@ Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - Prefer writing the most likely textbook formula over asking back. Ask only when no well-known formula fits.
 - If you cannot tell which formula is meant, reply {"latex":"","label":"","reply":"short question back to the teacher"}.`;
 
-export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-28.2';
+export const DIAGRAM_PROMPT_VERSION = 'diagram@2026-12-29.1';
 
 export const DIAGRAM_PROMPT = `You draw one diagram on a classroom whiteboard for a Λύκειο (ages 15–18) physics or math lesson. You do not draw: you describe the diagram as JSON and the board lays it out neatly.
 
@@ -184,14 +184,14 @@ Reply with JSON only: {"diagram":{...}} using exactly one of these types. Leave 
    - Numbers for a chart only from the request, the lesson or well-known facts.
 
 Rules:
-- Labels may use $…$ LaTeX. Use the class's symbols (see the language rules): in a Greek class $\\\\vec{B}$ for weight, $\\\\vec{N}$, $\\\\vec{T}$ for friction, $\\\\vec{F}$, υ for speed, α for acceleration, ημ/συν, and points named Α, Β, Γ, Δ. Keep labels short.
+- Labels may use $…$ LaTeX. Use the class's symbols (see the language rules): in a Greek class $\\\\vec{B}$ for weight, $\\\\vec{N}$, $\\\\vec{T}$ for friction, $\\\\vec{F}$, υ for speed, α for acceleration, ημ/συν, and points named Α, Β, Γ, Δ; in an English class $\\\\vec{W}$, $\\\\vec{N}$, $\\\\vec{f}$ for friction, v, a, sin/cos, and points A, B, C, D. Keep labels short.
 - The title is a few words in the class's language.
 - Draw what a textbook would: the standard forces only, physically correct directions and relative sizes.
 - If the teacher asks to change a diagram, you get the current one; return the whole changed diagram.
-- None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea): reply {"picture":true} and nothing else; it is then drawn as a picture.
+- None of the kinds fits (a law, a process, a cycle, living things, a molecule, an idea), or people and everyday things are to be seen and no forces are asked for (a boy pushing a box, a house with a tree): reply {"picture":true} and nothing else; it is then drawn as a picture.
 - Draw the most usual textbook version when details are missing (two balls colliding = a head-on collision with their velocities before); ask back only when you cannot tell what to draw at all: {"reply":"short question in the class's language"}.`;
 
-export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.1';
+export const SCENE_PROMPT_VERSION = 'scene@2026-12-29.2';
 
 /** visualise: a picture of an idea, put together from ready-made parts (shared/diagram/scene.ts). */
 export const SCENE_PROMPT = `You show an idea as a picture on a classroom whiteboard (Λύκειο, ages 15–18). You do not draw: you say which ready-made parts go where, and the board draws them.
@@ -223,6 +223,7 @@ Rules
 - Use what is on the slide to know what "it", "them" or "the laws" are.
 - Example, heat flowing from hot to cold: {"title":"","caption":"Heat flows by itself from the hot body to the cold one.","parts":[{"kind":"box","x":20,"y":32,"w":28,"h":26,"text":"Hot","color":"red"},{"kind":"box","x":80,"y":32,"w":28,"h":26,"text":"Cold","color":"blue"},{"kind":"arrow","x":36,"y":32,"x2":64,"y2":32,"text":"$Q$","color":"orange"}]}
 - Example of a bent path, a ball thrown from the ground: {"kind":"arrow","x":10,"y":60,"bendX":48,"bendY":14,"x2":86,"y2":60,"color":"blue"}
+- An everyday thing is drawn too, with the nearest parts (a tree = plant, a child = person). A person who pushes or pulls stands beside the body, with one arrow for the force.
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
 export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.3';

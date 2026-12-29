@@ -49,19 +49,28 @@ export async function visualise(step: VoiceAction, room: RoomState): Promise<Voi
     return out && { ...step, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };
   };
   if (ready) return made(ready)!;
-  const ai = await runConfiguredJsonAI({
+  const ask = (more: string) => runConfiguredJsonAI({
     memory: false,
     systemPrompt: SCENE_PROMPT,
     schema: SCENE_FORM,
-    userPrompt: [room.subject ? `Lesson subject: ${room.subject}` : '', `Class language: ${greek ? 'Greek' : 'English'}`, `On the slide now:\n${slideWords(room) || '(empty)'}`, `Show: ${what}`].filter(Boolean).join('\n'),
+    userPrompt: [room.subject ? `Lesson subject: ${room.subject}` : '', `Class language: ${greek ? 'Greek' : 'English'}`, `On the slide now:\n${slideWords(room) || '(empty)'}`, `Show: ${what}`, more].filter(Boolean).join('\n'),
     maxTokens: 3200,
     fast: true,
     timeoutMs: 24000,
   });
+  const read = (raw: Record<string, unknown>) => {
+    const panels = Array.isArray(raw.panels) ? raw.panels : [];
+    return { drawn: panels.length ? made({ ...raw, panels: panels.map(readPanel), type: 'scene' }) : null, reply: typeof raw.reply === 'string' ? raw.reply.trim().slice(0, 300) : '' };
+  };
+  const ai = await ask('');
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
-  const panels = Array.isArray(ai.raw.panels) ? ai.raw.panels : [];
-  const drawn = panels.length ? made({ ...ai.raw, panels: panels.map(readPanel), type: 'scene' }) : null;
-  return drawn ?? { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'I couldn’t tell what to draw.' };
+  let { drawn, reply } = read(ai.raw);
+  // Now and then the form comes back empty, with no question either: the same request is drawn the second time.
+  if (!drawn && !reply) {
+    const again = await ask('Your last answer had no parts in it. Draw it now, with the nearest parts there are.');
+    if (again) ({ drawn, reply } = read(again.raw));
+  }
+  return drawn ?? { kind: 'none', reply: reply || 'I couldn’t tell what to draw.' };
 }
 
 /** The form has whole numbers only: how full or fast a part is comes as a percentage. */

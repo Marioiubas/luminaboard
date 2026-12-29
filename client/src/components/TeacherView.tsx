@@ -2694,6 +2694,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
         // In longer lines, then smaller, before it goes to a slide of its own.
         const ways = [writtenSize(text, a.size), writtenSize(text, a.size, 80), writtenSize(text, a.size, 66, 24)];
+        // A short column beside a drawing, for a sentence or two.
+        const narrow = writtenSize(text, a.size, 26, 26);
+        if (narrow.lines.length <= 4) ways.push(narrow);
         const placed = [true, false].flatMap((tightly) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, tightly) }))).find((s) => s.at);
         const { lines, fontSize } = placed ?? ways[0];
         const at = placed?.at ?? null;
