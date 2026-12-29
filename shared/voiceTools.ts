@@ -1,4 +1,5 @@
 import { LAYOUTS } from './diagram/organise';
+import { LINE_ACTS } from './textLines';
 import { LABS } from './lab/catalog';
 import { NAME_ACTS } from './diagram/names';
 import { LAB_ACTS, LAB_CHANGES } from './lab/voice';
@@ -296,7 +297,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'draw a diagram from a description, laid out neatly: forces, projectile, circuit, geometric figure, flowchart, an atom or ion with its shells, a molecule from its name, two vectors with their resultant or one with its components, the trigonometric circle at an angle, a circle / ellipse / parabola / hyperbola from its equation or numbers with its foci, a lens or a plane / concave / convex mirror with its rays and image, a tree of probabilities, a triangle with its inscribed or circumscribed circle, medians, altitudes or bisectors, uniform circular motion with its vectors, two bodies on a pulley with their forces, light refracted or totally reflected between two materials, the electric field lines of one or two charges, a solid (cylinder, cone, sphere, cube, box, pyramid), a quadrilateral with its diagonals, a regular polygon, two circles, a chord or sector, an inscribed angle, parallel lines with a transversal, two crossing, perpendicular or parallel lines, the bisector of an angle, a line and a circle (tangent, secant), the tangents from a point, the theorem of Thales, similar triangles, two sets A and B with a part coloured (union, intersection, difference, complement) or with their probabilities, the human eye (also short- or long-sighted), white light through a prism, a standing wave, supply and demand with a shift of either, a parallel-plate capacitor, a body on an inclined plane with its forces, components and acceleration (say the angle, the mass and the friction when they were said), the DNA double helix with its bases, the cycle of water, carbon or nitrogen in nature, the digestive, circulatory (heart) or respiratory system, a nerve cell, an animal or a plant cell, how a volcano works, a circle with its circumference and area ("circular disc of radius 4"), a box plot or a histogram of a list of numbers (all the numbers go in text), a graph without a formula (x–t / υ–t from words, a demand curve, "a graph for derivatives"), or a change to a diagram on the slide. A function with a known formula is plot. text = the teacher\'s request in their words, plus only what they point at on the board; do not add details they did not ask for. target = the ref of the diagram to change or add to, when they mean one that is there',
+      'draw a diagram from a description, laid out neatly: forces, projectile, circuit, geometric figure, flowchart, an atom or ion with its shells, a molecule from its name, two vectors with their resultant or one with its components, the trigonometric circle at an angle, a circle / ellipse / parabola / hyperbola from its equation or numbers with its foci, a lens or a plane / concave / convex mirror with its rays and image, a tree of probabilities, a triangle with its inscribed or circumscribed circle, medians, altitudes or bisectors, uniform circular motion with its vectors, two bodies on a pulley with their forces, light refracted or totally reflected between two materials, the electric field lines of one or two charges, a solid (cylinder, cone, sphere, cube, box, pyramid), a quadrilateral with its diagonals, a regular polygon, two circles, a chord or sector, an inscribed angle, parallel lines with a transversal, two crossing, perpendicular or parallel lines, the bisector of an angle, a line and a circle (tangent, secant), the tangents from a point, the theorem of Thales, similar triangles, two sets A and B with a part coloured (union, intersection, difference, complement) or with their probabilities, the human eye (also short- or long-sighted), white light through a prism, a standing wave, supply and demand with a shift of either, a parallel-plate capacitor, a body on an inclined plane with its forces, components and acceleration (say the angle, the mass and the friction when they were said), the DNA double helix with its bases, the cycle of water, carbon or nitrogen in nature, the digestive, circulatory (heart) or respiratory system, a nerve cell, an animal or a plant cell, how a volcano works, the solar system, the seasons of the year, the phases of the moon, an eclipse of the sun or of the moon, the layers of the earth, a circle with its circumference and area ("circular disc of radius 4"), a box plot or a histogram of a list of numbers (all the numbers go in text), a graph without a formula (x–t / υ–t from words, a demand curve, "a graph for derivatives"), or a change to a diagram on the slide. A function with a known formula is plot. text = the teacher\'s request in their words, plus only what they point at on the board; do not add details they did not ask for. target = the ref of the diagram to change or add to, when they mean one that is there',
     example: 'σχεδίασε τις δυνάμεις σε ένα κιβώτιο σε κεκλιμένο επίπεδο',
     params: [
       { name: 'text', required: true, spec: { type: 'string', max: 300 } },
@@ -521,6 +522,21 @@ export const VOICE_TOOLS: VoiceTool[] = [
       { name: 'only', hint: 'refs of the items to line up', spec: { type: 'strings', max: 8, maxItems: 40 } },
     ],
     missing: 'How should I line them up?',
+  },
+  {
+    kind: 'text_lines',
+    group: 'board',
+    risk: 'safe',
+    does: 'work on the lines of a text or list already on the slide, never by writing it again: number or bullets for every line, plain takes them off, sort (alphabetically), shuffle, reverse, capitals, add one line at the end (text), or remove / cover / mark (style) one line. Without a target: what is selected, else the newest list',
+    example: 'αρίθμησε τις γραμμές',
+    params: [
+      { ...target, required: false },
+      { name: 'how', required: true, spec: { type: 'enum', values: LINE_ACTS } },
+      { name: 'line', hint: 'which line, from 1; -1 = the last. For remove, cover, mark', spec: { type: 'number', min: -40, max: 40, integer: true } },
+      { name: 'text', hint: 'for add', spec: { type: 'string', max: 300 } },
+      { name: 'style', hint: 'for mark', spec: { type: 'enum', values: ['marker', 'box', 'circle', 'underline', 'strike'] } },
+    ],
+    missing: 'What should I do with the lines?',
   },
   {
     kind: 'split_board',

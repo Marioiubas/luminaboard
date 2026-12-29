@@ -1,10 +1,11 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeElement, type VoiceAction } from '@shared/types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type Point, type ShapeElement, type TextElement, type VoiceAction } from '@shared/types';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { organise } from '@shared/diagram/organise';
 import type { DiagramSpec } from '@shared/diagram/types';
 import { firstRowShare, rowsOf } from './formulaSize';
 import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot } from './boardComposer';
+import { getElementBounds } from './canvasRenderer';
 
 /** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
 
@@ -111,6 +112,20 @@ export function markWord(box: Box, style: VoiceAction['style'], colorName: strin
   if (mark.kind !== 'shape' || (style !== 'box' && style !== 'circle')) return mark;
   const { x, y, w, h } = box, [dx, dy] = style === 'box' ? [5, 2] : [Math.min(10, 5 + w * 0.04), h * 0.24];
   return { ...mark, width: 3, x1: Math.round(Math.max(3, x - dx)), y1: Math.round(y - dy), x2: Math.round(Math.min(BOARD_WIDTH - 3, x + w + dx)), y2: Math.round(y + h + dy) };
+}
+
+/** Where some lines of a text stand: from the end of the ones before them to the end of the last of them. */
+export function linesBox(el: TextElement, from: number, to: number): Box {
+  const lines = el.text.split('\n'), all = getElementBounds(el), upTo = (n: number) => (n > 0 ? getElementBounds({ ...el, text: lines.slice(0, n).join('\n') }).h : 0);
+  const top = upTo(from), own = getElementBounds({ ...el, text: lines.slice(from, to + 1).join('\n') });
+  return { x: all.x, y: all.y + top, w: own.w, h: upTo(to + 1) - top };
+}
+
+/** A text that grew past the bottom of the slide, in smaller letters. */
+export function fittedText(el: TextElement): TextElement {
+  let next = el;
+  while (next.fontSize > 20 && getElementBounds(next).y + getElementBounds(next).h > BOARD_HEIGHT - 16) next = { ...next, fontSize: next.fontSize - 2 };
+  return next;
 }
 
 // ---------------------------------------------------------------- copies, and moving without covering others

@@ -9,6 +9,7 @@ import { chartSaid } from './chartSaid';
 import { askedNumbers, explainStats, wantsWords } from './askedNumbers';
 import { boardLayoutRule } from './boardLayoutRule';
 import { scoreRule } from './scoreRule';
+import { lineRule } from './lineRule';
 import { slideRule, wordRule } from './slideRule';
 import { placedWriting } from './placedWriting';
 import { fractionsSaid, quickAnswer } from './quickAnswers';
@@ -150,7 +151,7 @@ const ASKS_FOR_CONTENT_EN =
 
 /** "three integrals", "a few hard limits", "the first three laws of …": so many of a kind of thing, for Lumina to think of. */
 const SO_MANY_EN =
-  /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
+  /^(?:the|an?|some|several|a few|a couple of|another|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)(?: more)?|more)\s+(?:[\w-]+\s+){0,2}?(?:problems?|tasks?|integrals?|limits?|derivatives?|equations?|inequalit(?:y|ies)|functions?|sums|fractions?|laws?|principles?|postulates?|theorems?|rules?|reactions?|compounds?|elements?|lines|verbs?|words|phrases?|facts?|reasons?|causes?|effects?|ways|types|kinds|stages|phases|topics?|ideas?|tips|formula[se]?|formulae|dates|events|uses|advantages|differences|statements|names|countries|capitals|inventions|achievements)\b(?!\s*:|\s+(?:is|are|was|were|has|have|had|can|must|will|does|do)\b)/i;
 /** "a poem about the sea", "some notes on enzymes", "the meaning of entropy": a thing named and nothing said about it. */
 const A_THING_EN = /^(?:about\s+\S|(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+s|answer|solution|time|formula|definition|conclusion|summary|proof|example)$|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
 /** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
@@ -929,7 +930,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
   if (named) return { action: named };
-  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
+  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
   if (measured) return { action: { kind: 'draw_diagram', text: measured } };

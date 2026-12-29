@@ -26,6 +26,8 @@ const MAKE_IT_UP = [
   'write the same but in Greek',
   'write something about Newton',
   'write another integral',
+  'write three formulas for the inclined plane with a short explanation next to each',
+  'write 3 key dates of the French Revolution',
   'write the formula for kinetic energy',
   'write three quadratic equations without solutions',
   'write the next exercise',

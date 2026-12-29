@@ -56,6 +56,12 @@ export const KNOBS: Record<ModelKind, { el: string; en: string; of: Knob[] }> = 
   animalcell: { el: 'Το ζωικό κύτταρο', en: 'The animal cell', of: [] },
   plantcell: { el: 'Το φυτικό κύτταρο', en: 'The plant cell', of: [] },
   volcano: { el: 'Πώς λειτουργεί ένα ηφαίστειο', en: 'How a volcano works', of: [] },
+  solar: { el: 'Το ηλιακό σύστημα', en: 'The solar system', of: [] },
+  seasons: { el: 'Οι εποχές του χρόνου', en: 'The seasons of the year', of: [] },
+  moonphases: { el: 'Οι φάσεις της Σελήνης', en: 'The phases of the Moon', of: [] },
+  suneclipse: { el: 'Έκλειψη Ηλίου', en: 'Eclipse of the Sun', of: [] },
+  mooneclipse: { el: 'Έκλειψη Σελήνης', en: 'Eclipse of the Moon', of: [] },
+  earthlayers: { el: 'Το εσωτερικό της Γης', en: 'Inside the Earth', of: [] },
 };
 
 const isCycle = (kind: ModelKind): kind is CycleKind => (CYCLES as readonly string[]).includes(kind);

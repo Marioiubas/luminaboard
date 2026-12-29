@@ -1,0 +1,124 @@
+import type { BoardElement, TextElement } from './types';
+
+/**
+ * The lines of a text on the board, worked on as lines: numbered, given bullets, sorted, mixed up, one of them
+ * taken out, covered or marked. A text is kept with the breaks it was written with, so a long line may take
+ * two or three of them: what follows a break only because the line was full belongs to the same line.
+ */
+export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'mark'] as const;
+export type LineAct = (typeof LINE_ACTS)[number];
+
+/** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */
+export interface Row { from: number; to: number; marker: string }
+
+const MARKER = /^\s*(\(?\d{1,2}[.)]|[•●▪‣·]|[-–—*](?=\s+\p{L})|\(?[a-zα-ω]\))\s+(?=\S)/u;
+const seen = (s: string) => s.replace(/\$/g, '').replace(/\\[a-zA-Z]+|[{}]/g, '').length;
+
+/** Was this line broken only because there was no more room? */
+function goesOn(line: string, next: string, widest: number): boolean {
+  if (widest < 24 || /[.;:!?·]$/.test(line.trim())) return false;
+  const first = next.trim().split(/\s+/)[0];
+  if (seen(line) + 1 + seen(first) <= widest - 2) return false;
+  return /^[\p{Ll}\d(=+$]/u.test(next.trim()) || /[,–-]$/.test(line.trim());
+}
+
+export function rowsOf(text: string): Row[] {
+  const lines = text.split('\n'), widest = Math.max(0, ...lines.map(seen)), marked = lines.some((l) => MARKER.test(l)), rows: Row[] = [];
+  let started = false;
+  lines.forEach((line, i) => {
+    if (!line.trim()) return;
+    const marker = MARKER.exec(line)?.[1] ?? '', last = rows[rows.length - 1];
+    // In a list, what has no number of its own belongs to the point before it; before the first point stands a heading.
+    const more = last && !marker && (marked && started ? true : goesOn(lines[last.to], line, widest));
+    if (more) last.to = i;
+    else rows.push({ from: i, to: i, marker });
+    if (marker) started = true;
+  });
+  return rows;
+}
+
+/** «Ερμής, Αφροδίτη, Γη και Άρης»: a list written in one line. */
+function namesIn(line: string): string[] | null {
+  if (/[$([]/.test(line)) return null;
+  const parts = line.replace(/[.·]\s*$/, '').split(/\s*,\s+(?:(?:και|and|or|ή)\s+)?|\s+(?:και|and)\s+/u).map((s) => s.trim()).filter(Boolean);
+  return parts.length >= 3 && parts.every((p) => p.length <= 40) ? parts : null;
+}
+
+interface List { head: string[]; items: string[][]; marker: '' | 'number' | 'bullets' }
+function listOf(text: string): List {
+  const lines = text.split('\n'), rows = rowsOf(text), bare = rows.map((r) => lines.slice(r.from, r.to + 1).map((l, i) => (i ? l : l.replace(MARKER, ''))));
+  const first = rows.findIndex((r) => r.marker), marker = first < 0 ? '' : /\d|\)/.test(rows[first].marker) ? 'number' : 'bullets';
+  if (first >= 0) return { head: bare.slice(0, first).flat(), items: bare.slice(first), marker };
+  const joined = bare.map((b) => b.join(' ').replace(/\s+/g, ' ').trim());
+  const short = joined.length <= 2 ? namesIn(joined[joined.length - 1] ?? '') : null;
+  if (short) {
+    const titled = /^([^:]{2,60}:)\s*(.+)$/.exec(short[0]);
+    if (joined.length === 1 && titled) return { head: [titled[1]], items: [titled[2], ...short.slice(1)].map((s) => [s]), marker };
+    return { head: joined.length === 2 ? bare[0] : [], items: short.map((s) => [s]), marker };
+  }
+  return joined.length > 2 && /:$/.test(joined[0]) ? { head: bare[0], items: bare.slice(1), marker } : { head: [], items: bare, marker };
+}
+const written = ({ head, items, marker }: List) => [...head, ...items.flatMap(([a, ...rest], i) => [`${marker === 'number' ? `${i + 1}. ` : marker === 'bullets' ? '• ' : ''}${a}`, ...rest])].join('\n');
+
+/** How many points can be numbered or put in another order. */
+export const pointsIn = (text: string) => listOf(text).items.length;
+
+/** Capitals as they are written in Greek, without accents; formulas stay as they are. */
+const capitals = (s: string) => s.split(/(\$[^$]*\$)/).map((p, i) => (i % 2 ? p : p.toLocaleUpperCase('el'))).join('');
+
+/** The text after one act; null when there is nothing to do (one line to sort, a line that is not there). `line` counts from 1, −1 is the last. */
+export function arrangeLines(text: string, act: LineAct, more: { line?: number; text?: string; lang?: 'el' | 'en'; chance?: () => number } = {}): string | null {
+  const list = listOf(text), chance = more.chance ?? Math.random;
+  const out = ((): string | null => {
+    switch (act) {
+      case 'number': return list.items.length < 2 ? null : written({ ...list, marker: 'number' });
+      case 'bullets': return list.items.length < 2 ? null : written({ ...list, marker: 'bullets' });
+      case 'plain': return list.marker ? written({ ...list, marker: '' }) : null;
+      case 'capitals': return capitals(text);
+      case 'reverse': return list.items.length < 2 ? null : written({ ...list, items: [...list.items].reverse() });
+      case 'sort': {
+        const by = new Intl.Collator(more.lang === 'en' ? 'en' : 'el', { numeric: true, sensitivity: 'base' });
+        return list.items.length < 2 ? null : written({ ...list, items: [...list.items].sort((a, b) => by.compare(a.join(' '), b.join(' '))) });
+      }
+      case 'shuffle': {
+        if (list.items.length < 2) return null;
+        const items = [...list.items];
+        for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(chance() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+        // The same order again is no mixing.
+        if (items.every((x, i) => x === list.items[i])) items.push(items.shift()!);
+        return written({ ...list, items });
+      }
+      case 'add': {
+        const said = more.text?.trim();
+        if (!said) return null;
+        const lines = text.replace(/\s+$/, '');
+        return `${lines}\n${list.marker === 'number' ? `${list.items.length + 1}. ` : list.marker === 'bullets' ? '• ' : ''}${said}`;
+      }
+      case 'remove': {
+        const row = rowSaid(text, more.line);
+        if (!row || rowsOf(text).length < 2) return null;
+        const left = text.split('\n').filter((_, i) => i < row.from || i > row.to).join('\n');
+        // The numbers go on without a gap.
+        const now = listOf(left);
+        return list.marker === 'number' && now.marker === 'number' ? written(now) : left;
+      }
+      default: return null;
+    }
+  })();
+  return out === null || out === text || !out.trim() ? null : out;
+}
+
+/** The line that is meant by «the second line»: in a numbered list the one with that number, not counting its heading. */
+export function rowSaid(text: string, line?: number): Row | undefined {
+  const all = rowsOf(text), first = all.findIndex((r) => /\d/.test(r.marker)), rows = first > 0 ? all.slice(first) : all;
+  return line === undefined ? undefined : line < 0 ? rows[rows.length + line] : rows[line - 1];
+}
+
+/** The text that is meant when none is named: the one pointed at, else the newest with lines to work on. */
+export function textToArrange(elements: BoardElement[], act: LineAct, pointed: Array<string | undefined> = []): TextElement | null {
+  const fits = (el: BoardElement): el is TextElement => el.kind === 'text' && (act === 'capitals' || act === 'add' || (act === 'remove' || act === 'cover' || act === 'mark' ? rowsOf(el.text).length : pointsIn(el.text)) >= 2);
+  const at = pointed.map((id) => elements.find((e) => e.id === id)).find((e): e is TextElement => Boolean(e && fits(e)));
+  if (at) return at;
+  const all = elements.filter(fits), lists = act === 'add' ? all.filter((e) => rowsOf(e.text).length >= 2) : all;
+  return (lists.length ? lists : all).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0)).pop() ?? null;
+}

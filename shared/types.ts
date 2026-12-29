@@ -2164,6 +2164,7 @@ export type VoiceActionKind =
   | 'open_tool'
   | 'redo'
   | 'arrange'
+  | 'text_lines'
   | 'split_board'
   | 'move_slide'
   | 'scoreboard'
@@ -2251,6 +2252,8 @@ export interface VoiceAction {
   degrees?: number;
   units?: number;
   draw?: boolean;
+  /** text_lines: which line, counted from 1 with −1 the last one (how = what is done, text = the line to add). */
+  line?: number;
   /** arrange: how the items are lined up. split_board: columns, rows or grid (count = how many parts, columns = their headings). */
   how?: string;
   xMin?: number;

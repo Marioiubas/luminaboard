@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { litMoon, PLANETS } from '../shared/diagram/sky';
 import { slopeNumbers } from '../shared/diagram/slope';
 import { changeNames, partsOf, shownPrims } from '../shared/diagram/names';
 import { FAR, KNOBS, MODELS, balancePoint, capacitorNumbers, eyeSees, throughPrism, type ModelKind, type ModelSpec } from '../shared/diagram/models';
@@ -62,6 +63,9 @@ test('asked for in words', () => {
     ['ζωγράφισε τα πνευμόνια', { kind: 'respiratory' }], ['σχεδίασε και τους πνεύμονες δίπλα', { kind: 'respiratory' }], ['σχεδίασε το πεπτικό', { kind: 'digestive' }],
     ['σχεδίασε το κύτταρο', { kind: 'animalcell' }], ['σχεδίασε ένα ηφαίστειο που εκρήγνυται', { kind: 'volcano' }], ['draw blood circulation', { kind: 'circulation' }],
     ['draw a short-sighted eye', { kind: 'eye', b: 18 }],
+    ['σχεδίασε το ηλιακό σύστημα', { kind: 'solar' }], ['σχεδίασε τους 8 πλανήτες με τη σειρά', { kind: 'solar' }], ['draw the planets around the sun', { kind: 'solar' }], ['σχεδίασε τις τέσσερις εποχές', { kind: 'seasons' }], ['draw why we have seasons', { kind: 'seasons' }],
+    ['ζωγράφισε τις φάσεις του φεγγαριού', { kind: 'moonphases' }], ['draw the 8 phases of the moon', { kind: 'moonphases' }], ['σχεδίασε την ηλιακή έκλειψη', { kind: 'suneclipse' }], ['draw an eclipse of the moon', { kind: 'mooneclipse' }], ['σχεδίασε πώς γίνεται η έκλειψη σελήνης', { kind: 'mooneclipse' }],
+    ['σχεδίασε τα στρώματα της γης', { kind: 'earthlayers' }], ["draw the earth's layers", { kind: 'earthlayers' }],
     ['draw a standing wave with 4 loops', { kind: 'standing', a: 4 }],
     ['draw a parallel-plate capacitor with 12 V', { kind: 'capacitor', a: 12 }],
   ] as const) { const spec = asksExactDrawing(s) as unknown as Record<string, unknown>; for (const [k, v] of Object.entries({ type: 'model', ...want })) assert.equal(spec?.[k], v, `${s}: ${JSON.stringify(spec)}`); }
@@ -69,7 +73,7 @@ test('asked for in words', () => {
 
 test('what asks for something else is not one of them', () => {
   for (const s of ['σχεδίασε ένα πρίσμα', 'σχεδίασε την καμπύλη ζήτησης', 'σχεδίασε την εκφόρτιση πυκνωτή', 'σχεδίασε κύκλωμα με πυκνωτή και αντίσταση', 'σχεδίασε το μάτι ενός εντόμου', 'σχεδίασε στάσιμο κύμα με 12 κοιλίες', 'draw a capacitor circuit',
-    'σχεδίασε ένα κύτταρο μπαταρίας', 'σχεδίασε πεπτικό έλκος', 'σχεδίασε τη διαίρεση του κυττάρου', 'draw the lungs and the heart', 'σχεδίασε μια καρδιά', 'draw a heart', 'σχεδίασε το πεπτικό σύστημα της αγελάδας', 'σχεδίασε ένα φυτικό και ένα ζωικό κύτταρο', 'σχεδίασε ένα βακτηριακό κύτταρο', 'σχεδίασε το νευρικό σύστημα', 'draw a fuel cell', 'draw the circulation of money',
+    'σχεδίασε ένα κύτταρο μπαταρίας', 'σχεδίασε πεπτικό έλκος', 'σχεδίασε μια έκλειψη', 'σχεδίασε τις φάσεις της μίτωσης', 'draw the phases of mitosis', 'σχεδίασε τα στρώματα της ατμόσφαιρας', 'σχεδίασε έναν πλανήτη', 'draw the sun', 'σχεδίασε τη δύναμη ανάμεσα στη γη και τη σελήνη', 'σχεδίασε τη διαίρεση του κυττάρου', 'draw the lungs and the heart', 'σχεδίασε μια καρδιά', 'draw a heart', 'σχεδίασε το πεπτικό σύστημα της αγελάδας', 'σχεδίασε ένα φυτικό και ένα ζωικό κύτταρο', 'σχεδίασε ένα βακτηριακό κύτταρο', 'σχεδίασε το νευρικό σύστημα', 'draw a fuel cell', 'draw the circulation of money',
     // The laboratory has an experiment of each.
     'δείξε το στάσιμο κύμα', 'δείξε τη ζήτηση και την προσφορά', 'γράψε ζήτηση και προσφορά']) assert.notEqual((asksExactDrawing(s) as { type?: string } | null)?.type, 'model', s);
 });
@@ -121,4 +125,19 @@ test('on an inclined plane no two labels meet, at any angle, mass and friction',
     const labels = layoutDiagram(model('slope', { a, b, c }) as unknown as DiagramSpec, { lang }).prims.filter((p) => p.t === 'label').map((p) => ({ p, box: primBounds(p) }));
     labels.forEach(({ p, box }, i) => labels.slice(i + 1).forEach((o) => assert.ok(box.x2 <= o.box.x1 - 8 || o.box.x2 <= box.x1 - 8 || box.y2 <= o.box.y1 + 3 || o.box.y2 <= box.y1 + 3, `${lang} φ=${a} μ=${c} m=${b}: ${(p as { text: string }).text} on ${(o.p as { text: string }).text}`)));
   }
+});
+
+test('the sky: planets in order from the sun, and the lit side of the moon is the right one', () => {
+  assert.equal(PLANETS.length, 8);
+  for (const [i, p] of PLANETS.entries()) if (i) assert.ok(p[2] > PLANETS[i - 1][2] && p[3] - p[4] > PLANETS[i - 1][3] + PLANETS[i - 1][4], p[1]);
+  // Its lit area grows from nothing to a full disc and back; waxing, it is on the right.
+  const lit = (turn: number) => {
+    const p = litMoon(0, 0, 10, turn)[1] as { pts: Array<[number, number]> } | undefined;
+    if (!p) return { share: 0, x: 0 };
+    let a = 0, x = 0;
+    p.pts.forEach(([x1, y1], i) => { const [x2, y2] = p.pts[(i + 1) % p.pts.length], c = x1 * y2 - x2 * y1; a += c / 2; x += ((x1 + x2) * c) / 6; });
+    return { share: Math.abs(a) / (Math.PI * 100), x: x / a };
+  };
+  for (const [turn, share] of [[0, 0], [45, 0.146], [90, 0.5], [135, 0.854], [180, 1], [225, 0.854], [270, 0.5], [315, 0.146]]) assert.ok(Math.abs(lit(turn).share - share) < 0.01, `${turn}: ${lit(turn).share}`);
+  assert.ok(lit(45).x > 5 && lit(135).x > 0.5 && lit(225).x < -0.5 && lit(315).x < -5);
 });

@@ -315,7 +315,7 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
   const needsElement =
     ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element', 'copy_element'].includes(step.kind) ||
-    ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise' || step.kind === 'instrument') && Boolean(step.target)) ||
+    ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise' || step.kind === 'text_lines' || step.kind === 'instrument') && Boolean(step.target)) ||
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
     // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
     ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && /^#?\d+$/.test(step.target?.trim() ?? ''));
