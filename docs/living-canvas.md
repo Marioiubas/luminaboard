@@ -34,6 +34,9 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Two bodies on a pulley, or one on a smooth table, with forces, acceleration and tension (g = 10) | «τροχαλία με μάζες 3 και 5 κιλά» | `m1`, `m2` |
 | Light from one material to another: refraction, or total reflection past the critical angle | «διάθλαση από τον αέρα στο νερό», «ολική ανάκλαση στο γυαλί» | `angle`, `n1`, `n2` |
 | Electric field lines of one charge or two, traced from the law of Coulomb | «δυναμικές γραμμές δύο αντίθετων φορτίων» | `q1`, `q2` |
+| Solids: cylinder, cone, sphere, cube, box, square pyramid, with areas and volume | «κύλινδρο με ακτίνα 3 και ύψος 5», «κώνο με ακτίνα 3 και γενέτειρα 5» | `a`, `b`, `c` (radius, height, edges) |
+| Quadrilaterals with height, area and, when asked, diagonals; regular polygon in its circle | «παραλληλόγραμμο με τις διαγωνίους του», «κανονικό εξάγωνο» | `a`, `b`, `c`, `angle`; `n`, `a` |
+| Two circles in every position; chord, sector, inscribed angle; parallel lines and a transversal | «δύο κύκλους που τέμνονται», «εγγεγραμμένη γωνία 35 μοιρών» | `a`, `b`, `c`; `angle` |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
 επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to

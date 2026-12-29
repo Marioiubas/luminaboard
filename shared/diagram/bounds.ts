@@ -4,7 +4,7 @@ import type { DiagramPrim } from './types';
 
 /** Rough label width, for layout only. */
 export function labelWidth(text: string, size: number): number {
-  const plain = text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\approx/g, '==').replace(/\\[a-zA-Z]+|[{}^_\\]/g, '').padEnd(1, 'x'));
+  const plain = text.replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\approx/g, '==').replace(/\\(?:mathrm|text|frac|vec|hat|overline|left|right|circ)(?![a-zA-Z])|\\[,;!: ]/g, '').replace(/\\[a-zA-Z]+ ?/g, 'x').replace(/[{}^_\\]/g, '').padEnd(1, 'x'));
   // Upright capitals of a chemical formula are wider than the rest.
   const wide = (text.match(/\\mathrm\{[^$]*\}/g) ?? []).join('').replace(/\\mathrm/g, '').match(/[A-Z]/g)?.length ?? 0;
   return Math.max(size * 0.6, (plain.length * 0.56 + wide * 0.2) * size);

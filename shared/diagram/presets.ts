@@ -291,6 +291,12 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'pulley', name: { en: 'Two bodies on a pulley', el: 'Δύο σώματα σε τροχαλία' }, keys: [], spec: () => ({ type: 'pulley', kind: 'hanging', m1: 3, m2: 2 }) },
   { id: 'refraction', name: { en: 'Refraction: from air to water', el: 'Διάθλαση: από τον αέρα στο νερό' }, keys: [], spec: () => ({ type: 'refraction', n1: 1, n2: 1.33, angle: 45 }) },
   { id: 'field-lines', name: { en: 'Field lines of two opposite charges', el: 'Δυναμικές γραμμές δύο ετερώνυμων φορτίων' }, keys: [], spec: () => ({ type: 'field', q1: 1, q2: -1 }) },
+  { id: 'cylinder', name: { en: 'Cylinder with its measures', el: 'Κύλινδρος με τα μέτρα του' }, keys: [], spec: () => ({ type: 'figure', kind: 'cylinder', a: 3, b: 5 }) },
+  { id: 'pyramid', name: { en: 'Square pyramid', el: 'Τετραγωνική πυραμίδα' }, keys: [], spec: () => ({ type: 'figure', kind: 'pyramid', a: 6, b: 4 }) },
+  { id: 'hexagon', name: { en: 'Regular hexagon in a circle', el: 'Κανονικό εξάγωνο σε κύκλο' }, keys: [], spec: () => ({ type: 'figure', kind: 'polygon', n: 6, a: 4 }) },
+  { id: 'two-circles', name: { en: 'Two circles that cross', el: 'Δύο κύκλοι που τέμνονται' }, keys: [], spec: () => ({ type: 'figure', kind: 'circles', a: 4, b: 3, c: 5 }) },
+  { id: 'inscribed-angle', name: { en: 'Inscribed and central angle', el: 'Εγγεγραμμένη και επίκεντρη γωνία' }, keys: [], spec: () => ({ type: 'figure', kind: 'inscribed', angle: 40 }) },
+  { id: 'parallel-lines', name: { en: 'Parallel lines and a transversal', el: 'Παράλληλες ευθείες και τέμνουσα' }, keys: [], spec: () => ({ type: 'figure', kind: 'parallels', angle: 60 }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },

@@ -164,8 +164,8 @@ const DRAWN: Array<[string, Partial<Record<string, unknown>>]> = [
   ['draw the unit circle at 5π/6', { type: 'unitcircle', angle: 150 }],
 ];
 const OTHER = ['άνοιξε το πείραμα με το άτομο', 'σχεδίασε έναν άνθρωπο που πίνει νερό', 'δείξε μου τον κύκλο του νερού', 'σχεδίασε ένα ποτήρι νερό', 'σχεδίασε το άτομο του ουρανίου', 'γράψε σημειώσεις για το άτομο του νατρίου', 'γράψε για το μεθάνιο', 'γράψε νερό', 'write water',
-  'σχεδίασε τις δυνάμεις σε ένα κιβώτιο', 'draw the forces on a box', 'δείξε πώς καίγεται το μεθάνιο', 'σχεδίασε την καύση του προπανίου', 'draw a circle with radius 3', 'σχεδίασε ένα εξάγωνο', 'draw a hexagon', 'σχεδίασε τη συνισταμένη τριών δυνάμεων 3, 4 και 5 νιούτον',
-  'άνοιξε τον τριγωνομετρικό κύκλο', 'τι είναι το άτομο του νατρίου', 'σχεδίασε το διάγραμμα δυνάμεων', 'show the forces and their sum on the ball', 'σχεδίασε το ημίτονο', 'δείξε το οξυγόνο', 'βρες τη συνισταμένη', 'σχεδίασε ένα παραλληλόγραμμο', 'draw a parallelogram with sides 3 and 4', 'draw the components of a computer'];
+  'σχεδίασε τις δυνάμεις σε ένα κιβώτιο', 'draw the forces on a box', 'δείξε πώς καίγεται το μεθάνιο', 'σχεδίασε την καύση του προπανίου', 'draw a circle with radius 3', 'σχεδίασε ένα εξάγωνο με μέσα ένα αστέρι', 'draw a hexagon with a star inside', 'σχεδίασε τη συνισταμένη τριών δυνάμεων 3, 4 και 5 νιούτον',
+  'άνοιξε τον τριγωνομετρικό κύκλο', 'τι είναι το άτομο του νατρίου', 'σχεδίασε το διάγραμμα δυνάμεων', 'show the forces and their sum on the ball', 'σχεδίασε το ημίτονο', 'δείξε το οξυγόνο', 'βρες τη συνισταμένη', 'σχεδίασε ένα παραλληλόγραμμο με μέσα ένα δέντρο', 'draw a parallelogram with a tree inside', 'draw the components of a computer'];
 
 test('said out loud, these are drawn at once; a word that asks for something else leaves them to the AI', () => {
   const room = { pages: [{ id: 'p', elements: [] }], currentPageId: 'p', artifacts: [], students: [] } as never;

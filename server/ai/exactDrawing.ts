@@ -2,6 +2,7 @@ import { ATOMS, SMALL_FORMULAS, chainIsPossible, commonCharge, type AtomSpec, ty
 import { chanceTreeFrom, changedMore, conicFrom, lensFrom } from './exactReaders';
 import { changedPhysics, circularFrom, mirrorFrom, pulleyFrom } from './exactPhysics';
 import { changedField, fieldFrom, refractionFrom } from './exactFields';
+import { changedFigure, figureFrom } from './exactShapes';
 import { changedTriangle, triangleFrom } from './exactTriangle';
 import { VERB, clean, leaves } from './exactWords';
 
@@ -179,7 +180,7 @@ function circleFrom(t: string): UnitCircleSpec | null {
 export function exactDrawing(said: string): ExactSpec | null {
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
   if (!t || t.split(' ').length > 26) return null;
-  return triangleFrom(said) ?? conicFrom(said) ?? chanceTreeFrom(t) ?? lensFrom(t) ?? mirrorFrom(t) ?? pulleyFrom(t) ?? circularFrom(t) ?? refractionFrom(t) ?? fieldFrom(t) ?? circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
+  return triangleFrom(said) ?? conicFrom(said) ?? chanceTreeFrom(t) ?? lensFrom(t) ?? mirrorFrom(t) ?? pulleyFrom(t) ?? circularFrom(t) ?? refractionFrom(t) ?? fieldFrom(t) ?? figureFrom(t) ?? circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
 }
 
 /** «Σχεδίασε …», «γράψε τον συντακτικό τύπο …» at once: with a verb, as a whole command. */
@@ -201,12 +202,12 @@ const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κ
 /** «κάνε το χλώριο», «δείξε όλα τα άτομα», "make the angle 120 degrees": the same drawing with that changed; null when the words ask for more. */
 export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | null {
   // These keep what was not mentioned: «τα ύψη του τριγώνου» are drawn in the triangle that is there.
-  const kept = previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : null;
+  const kept = previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : previous.type === 'figure' ? changedFigure(previous, said) : null;
   if (kept) return kept;
   const again = exactDrawing(said);
   if (again) return again;
   if (previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree') return changedMore(previous, said);
-  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field') return null;
+  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure') return null;
   const t = clean(said);
   const only = (rest: string, ...known: RegExp[]) => !leaves(rest, CHANGE, ...known).length;
   const has = (re: RegExp) => { re.lastIndex = 0; const ok = re.test(t); re.lastIndex = 0; return ok; };
@@ -228,7 +229,7 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
   return previous.type === 'vectors' && angle <= (previous.mode === 'parts' ? 90 : 180) ? { ...previous, angle } : null;
 }
 
-const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field']);
+const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure']);
 
 /** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
 export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {

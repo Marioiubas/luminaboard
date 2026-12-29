@@ -10,8 +10,8 @@ import { BY, CHANGES, SET_NUMBER, plainSaid } from './labRules';
  * word of the name is one a number of this drawing goes by; the rest is left for the AI.
  */
 
-const THE = /^(?:(?:η|ο|το|τη|την|τον|τησ|του|the|its) )+/;
-const NAME = new RegExp(`^(?:(?:γωνιασ?|προσπτωσησ|εκτοξευσησ|βολησ|ταχυτητασ?|αρχικη|υψοσ|βαρυτητασ?|επιταχυνση|τησ|του|ακτινασ?|κυκλου|μαζασ?|πρωτησ?|πρωτο|πρωτου|δευτερησ?|δευτερο|δευτερου|αριστερο|δεξι|δεξιο|φορτιου?|δυναμησ?|εστιακη|αποσταση|αντικειμενου?|παραμετροσ?|πλευρασ?|δεικτησ?|διαθλασησ|ατομικοσ?|αριθμοσ?|angle|of|incidence|launch|the|initial|speed|velocity|height|gravity|radius|mass|first|second|left|right|charge|force|focal|length|object|distance|parameter|side|index|atomic|number|[a-zα-ω][₀-₉]?|[a-zα-ω]_?\\d|αβ|βγ|γα|αγ|ab|bc|ca|ac)(?: |$))+$`);
+const THE = /^(?:(?:η|ο|το|οι|τα|τισ|τουσ|τη|την|τον|τησ|του|the|its) )+/;
+const NAME = new RegExp(`^(?:(?:γωνιασ?|προσπτωσησ|εκτοξευσησ|βολησ|ταχυτητασ?|αρχικη|υψοσ|βαρυτητασ?|επιταχυνση|τησ|του|ακτινασ?|κυκλου|μαζασ?|πρωτησ?|πρωτο|πρωτου|δευτερησ?|δευτερο|δευτερου|αριστερο|δεξι|δεξιο|φορτιου?|δυναμησ?|εστιακη|αποσταση|αντικειμενου?|παραμετροσ?|πλευρασ?|δεικτησ?|διαθλασησ|ατομικοσ?|αριθμοσ?|angle|of|incidence|launch|the|initial|speed|velocity|height|gravity|radius|mass|first|second|left|right|charge|force|focal|length|object|distance|parameter|sides?|index|πλευρεσ|πλευρων|πληθοσ|διακεντροσ?|χορδησ?|βασησ?|μεγαλη|μικρη|πλαγια|μηκοσ|πλατοσ|ακμησ?|κυκλοι|κυκλουσ|κεντρων|των|base|chord|edge|width|large|small|long|short|circles|atomic|number|[a-zα-ω][₀-₉]?|[a-zα-ω]_?\\d|αβ|βγ|γα|αγ|ab|bc|ca|ac)(?: |$))+$`);
 
 /** The number of the drawing that these words name; null when they name none, or two alike. */
 function numberNamed(spec: DiagramSpec, words: string, unit = ''): DiagramParam | null {
@@ -26,8 +26,8 @@ function numberNamed(spec: DiagramSpec, words: string, unit = ''): DiagramParam 
 }
 
 const round = (n: number) => Number(n.toFixed(3));
-const UP = '(?:μεγαλωνει|αυξανεται|ανεβαινει|αλλαζει|μεταβαλλεται|μεγαλωνουμε|αυξανουμε|αλλαζουμε|απομακρυνεται)', DOWN = '(?:μικραινει|μειωνεται|κατεβαινει|μικραινουμε|μειωνουμε|πλησιαζει)';
-const UP_EN = '(?:grows|increases|changes|rises|gets (?:bigger|larger|higher)|moves (?:away|further away))', DOWN_EN = '(?:shrinks|decreases|falls|gets (?:smaller|lower)|moves (?:closer|nearer))';
+const UP = '(?:μεγαλωνουν|αυξανονται|αλλαζουν|απομακρυνονται|μεγαλωνει|αυξανεται|ανεβαινει|αλλαζει|μεταβαλλεται|μεγαλωνουμε|αυξανουμε|αλλαζουμε|απομακρυνεται)', DOWN = '(?:μικραινουν|μειωνονται|πλησιαζουν|μικραινει|μειωνεται|κατεβαινει|μικραινουμε|μειωνουμε|πλησιαζει)';
+const UP_EN = '(?:grows?|increases?|changes?|rises|gets? (?:bigger|larger|higher)|moves? (?:away|further away|apart))', DOWN_EN = '(?:shrinks?|decreases?|falls|gets? (?:smaller|lower)|moves? (?:closer|nearer|together))';
 const RANGE = '(?: (?:απο|from) ([-−]?\\d+(?:\\.\\d+)?)(?: ?[^\\d\\s]+)? (?:σε|στισ|στα|στο|εωσ|ωσ|μεχρι|to|until) ([-−]?\\d+(?:\\.\\d+)?)(?: ?[^\\d\\s]+)?)?';
 const SHOWS: RegExp[] = [
   new RegExp(`^(?:δειξε|δεσ|παμε να δουμε|ασ δουμε)(?: μασ| μου| τουσ)? (?:τι (?:γινεται|συμβαινει|αλλαζει|παθαινει)|πωσ (?:αλλαζει|επηρεαζεται|μεταβαλλεται))(?: (?:το|η|ο|τα|οι) [^\\d]{2,30}?)? (?:οταν|καθωσ|οσο|αν) (?:(${UP})|(${DOWN})) (.+?)${RANGE}$`),
