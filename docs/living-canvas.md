@@ -15,8 +15,9 @@ height `h_max`, launch height, and the launch speed and angle, using a Greek dec
 ## Exact drawings (29 December)
 
 These kinds of drawing are worked out by the app from their name or numbers, never by the AI
-(`shared/diagram/exact.ts`, `conics.ts`, `lens.ts`, `chanceTree.ts`; the words are read in
-`server/ai/exactDrawing.ts` and `exactReaders.ts`):
+(`shared/diagram/exact.ts`, `conics.ts`, `lens.ts`, `chanceTree.ts`,
+`triangleLines.ts`, `mirror.ts`, `motions.ts`; the words are read in `server/ai/exactDrawing.ts`,
+`exactReaders.ts`, `exactTriangle.ts` and `exactPhysics.ts`):
 
 | Drawing | Say | Sliders |
 | --- | --- | --- |
@@ -27,9 +28,14 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Circle, ellipse, parabola, hyperbola on axes, with foci, directrix or asymptotes and the equation | «τον κύκλο με κέντρο (1,2) και ακτίνα 3», «την έλλειψη x²/25 + y²/9 = 1» | `x`, `y`, `a`, `b` |
 | Thin lens with its two principal rays and the image | «συγκλίνοντα φακό με εστιακή απόσταση 10 και αντικείμενο στα 30» | `f`, `p` |
 | Tree of probabilities: coin, children, balls with or without replacement | «το δέντρο πιθανοτήτων για δύο ρίψεις νομίσματος» | `n1`, `n2`, `n3` (balls) |
+| Triangle with its inscribed or circumscribed circle, medians, altitudes, bisectors, perpendicular bisectors | «τον εγγεγραμμένο κύκλο ενός τριγώνου», «τρίγωνο με πλευρές 5, 6, 7 και τα ύψη του» | `a`, `b`, `c` |
+| Plane, concave or convex mirror with its rays and the image | «ένα κερί μπροστά σε επίπεδο καθρέφτη», «κοίλο κάτοπτρο με εστιακή απόσταση 10» | `f`, `p` |
+| Uniform circular motion: velocity and acceleration, or force when a mass is said | «ομαλή κυκλική κίνηση με ακτίνα 2 και ταχύτητα 4» | `r`, `v`, `m` |
+| Two bodies on a pulley, or one on a smooth table, with forces, acceleration and tension (g = 10) | «τροχαλία με μάζες 3 και 5 κιλά» | `m1`, `m2` |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
-επανατοποθέτηση» changes that drawing. An empty number line («έναν άξονα αριθμών από το −5 μέχρι το 5»)
+επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to
+one drawn plain by its sides; «μόνο τα ύψη» and «βγάλε τις διαμέσους» take lines away. An empty number line («έναν άξονα αριθμών από το −5 μέχρι το 5»)
 is also drawn at once.
 
 Every word of the request must be understood; one that asks for something else sends the whole sentence to the AI.

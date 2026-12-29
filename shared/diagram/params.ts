@@ -81,6 +81,10 @@ export function resolveParamName(spec: DiagramSpec, said: string): string | null
     p: /^(?:αποσταση|αντικειμενο|object|distance)/,
     g: /^(g|βαρυτητα|επιταχυνση βαρυτητας|gravity)/,
   };
+  // On these the letters are other things: the sides of a triangle, a speed, a mass.
+  if (spec.type === 'triangle') return ({ α: 'a', a: 'a', αλφα: 'a', βγ: 'a', bc: 'a', β: 'b', b: 'b', βητα: 'b', αγ: 'b', γα: 'b', ca: 'b', ac: 'b', γ: 'c', c: 'c', γαμμα: 'c', γαμα: 'c', αβ: 'c', ab: 'c' } as Record<string, string>)[s.replace(/^(?:(?:η |την |the )?(?:πλευρα|side) )/, '')] ?? null;
+  if (spec.type === 'circular') return /^(?:ακτινα|radius)/.test(s) ? 'r' : /^(?:ταχυτητα|speed|velocity|υ$|v$)/.test(s) ? 'v' : /^(?:μαζα|mass)/.test(s) && spec.m ? 'm' : null;
+  if (spec.type === 'pulley') return /^(?:m_?1|m₁|(?:η |την |the )?(?:πρωτη|first) (?:μαζα|mass))/.test(s) ? 'm1' : /^(?:m_?2|m₂|(?:η |την |the )?(?:δευτερη|second) (?:μαζα|mass))/.test(s) ? 'm2' : null;
   // On a circle and a parabola «a» has another name.
   if (spec.type === 'conic' && /^(?:ακτινα|radius|r$|ρ$|παραμετροσ|παραμετρος|parameter|p$)/.test(s)) return 'a';
   if (spec.type === 'tree') return params.find((p) => (p.label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 4) === s.slice(0, 4))?.name ?? null;

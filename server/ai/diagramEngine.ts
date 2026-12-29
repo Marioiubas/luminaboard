@@ -1,5 +1,6 @@
 import { plainTitle, isExact } from '../../shared/diagram/exact';
 import { changedDrawing, exactDrawing } from './exactDrawing';
+import { addsToTriangle, sidesThatNeverClose } from './exactTriangle';
 import { runConfiguredJsonAI } from './providerRunner';
 import { DIAGRAM_PROMPT } from '../prompts/liveLesson';
 import { currentAIContext } from '../aiContext';
@@ -83,7 +84,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   if (!request) return done({ spec: null, layout: null, reply: 'What should I draw?', source: 'ai', providerUsed: null });
 
   const previous = req.previous ? sanitizeDiagramSpec(req.previous) : null;
-  const exact = previous ? (isExact(previous) ? changedDrawing(previous, request) : null) : exactDrawing(request);
+  const exact = previous ? (isExact(previous) ? changedDrawing(previous, request) : addsToTriangle(previous, request)) : exactDrawing(request);
   if (previous && isExact(previous) && !exact) {
     return done({ spec: null, layout: null, reply: 'I can’t change this drawing that way. Move its sliders, or ask for the new one by its name.', source: 'preset', providerUsed: null });
   }
@@ -93,7 +94,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   }
   if (!previous) {
     // Three given sides have one right drawing: worked out here, not left to the AI.
-    const sides = triangleSides(foldedWithDigits(request));
+    const sides = triangleSides(foldedWithDigits(request)) ?? sidesThatNeverClose(request);
     if (sides && !isTriangle(sides)) {
       return done({ spec: null, layout: null, reply: `No triangle has sides ${sides.join(', ')}: two sides together must be longer than the third.`, source: 'preset', providerUsed: null });
     }

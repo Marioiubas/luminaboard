@@ -144,12 +144,12 @@ export function conicFrom(raw: string): ConicSpec | null {
 // ---------------------------------------------------------------- the lens
 
 const CM = '(?: ?(?:cm|εκατοστ(?:α|ο|ων)|ποντουσ|ποντοι|centimet(?:re|er)s?))?';
-const FOCAL = new RegExp(`(?<!\\p{L})(?:εστιακη(?:σ)? αποσταση(?:σ)?|focal length|f) ?(?:=|ισον|ιση με|of|is)? ?(\\d+(?:\\.\\d+)?)${CM}(?![\\p{L}\\d])`, 'u');
-const OBJECT = new RegExp(`(?<!\\p{L})(?:(?:το |ενα |the |an )?(?:αντικειμενο|object)(?: (?:σε|στα|στο|to|να ειναι|ειναι|at|is|placed|that|απεχει|αποσταση(?: απο το φακο)?|distance|a|of))*|p ?=?) ?(\\d+(?:\\.\\d+)?)${CM}(?: (?:απο (?:τον|το) φακο|μακρια|away|from (?:the|it)(?: lens)?|in front of (?:the|it)(?: lens)?|μπροστα(?: (?:απο|στον) (?:τον |το )?φακο)?))?(?![\\p{L}\\d])`, 'u');
+export const FOCAL = new RegExp(`(?<!\\p{L})(?:εστιακη(?:σ)? αποσταση(?:σ)?|focal length|f) ?(?:=|ισον|ιση με|of|is)? ?(\\d+(?:\\.\\d+)?)${CM}(?![\\p{L}\\d])`, 'u');
+export const OBJECT = new RegExp(`(?<!\\p{L})(?:(?:το |ενα |the |an )?(?:αντικειμενο|object)(?: (?:σε|στα|στο|to|να ειναι|ειναι|at|is|placed|that|απεχει|αποσταση(?: απο το φακο)?|distance|a|of))*|p ?=?) ?(\\d+(?:\\.\\d+)?)${CM}(?: (?:απο (?:τον|το) φακο|μακρια|away|from (?:the|it)(?: lens)?|in front of (?:the|it)(?: lens)?|μπροστα(?: (?:απο|στον) (?:τον |το )?φακο)?))?(?![\\p{L}\\d])`, 'u');
 const LENS = 'φακ(?:οσ?|ου)|lens';
-const RAYS = w('πορεια|ακτιν(?:ων|εσ)|φωτ(?:οσ|εινεσ)|ειδωλ(?:ο|ου)|αντικειμεν(?:ο|ου)|σχηματιζει|σχηματιζεται|σχηματισμο(?:σ|υ)?|δημιουργει|πωσ|λεπτο(?:σ|υ)?|κυρι(?:εσ|ων)|rays?|light|image|object|forms?|forming|formation|makes?|making|how|thin|principal|through|optics|οπτικη(?:σ)?|αποσταση|cm|makes|its|has|εχει|glass|ray|περνανε|περνουν|διερχονται|αναμεσα|between|εστια(?:σ)?|εστιασ|focus|focal point|κοντα|closer|than|μεσα|inside|πιο|απ');
+export const RAYS = w('πορεια|ακτιν(?:ων|εσ)|φωτ(?:οσ|εινεσ)|ειδωλ(?:ο|ου)|αντικειμεν(?:ο|ου)|σχηματιζει|σχηματιζεται|σχηματισμο(?:σ|υ)?|δημιουργει|πωσ|λεπτο(?:σ|υ)?|κυρι(?:εσ|ων)|rays?|light|image|object|forms?|forming|formation|makes?|making|how|thin|principal|through|optics|οπτικη(?:σ)?|αποσταση|cm|makes|its|has|εχει|glass|ray|περνανε|περνουν|διερχονται|αναμεσα|between|εστια(?:σ)?|εστιασ|focus|focal point|κοντα|closer|than|μεσα|inside|πιο|απ');
 /** «πιο κοντά από την εστία», "inside the focal length". */
-const WITHIN = '(?:πιο κοντα|μεσα|αναμεσα)[^,]* εστια(?:σ)?|(?:closer|nearer) than the (?:focus|focal point)|(?:inside|within) the focal length|between the focus and';
+export const WITHIN = '(?:πιο κοντα|μεσα|αναμεσα)[^,]* εστια(?:σ)?|(?:closer|nearer) than the (?:focus|focal point)|(?:inside|within) the focal length|between the focus and';
 
 export function lensFrom(t: string): LensSpec | null {
   if (!has(t, LENS)) return null;

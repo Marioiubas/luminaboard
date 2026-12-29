@@ -5651,4 +5651,10 @@ export const el: Record<string, string> = {
   'The rays and the image, worked out exactly. Then “put the object at the focus”': 'Οι ακτίνες και το είδωλο, υπολογισμένα με ακρίβεια. Μετά: «βάλε το αντικείμενο στην εστία»',
   'Lumina, draw the probability tree for two coin tosses': 'Λούμινα, σχεδίασε το δέντρο πιθανοτήτων για δύο ρίψεις νομίσματος',
   'Also “for a box with 3 red and 2 blue balls, without replacement”, with every probability as a fraction': 'Και «για κουτί με 3 κόκκινες και 2 μπλε μπάλες, χωρίς επανατοποθέτηση», με κάθε πιθανότητα σε κλάσμα',
+  'Lumina, draw a candle in front of a plane mirror': 'Λούμινα, σχεδίασε ένα κερί μπροστά σε επίπεδο καθρέφτη',
+  'Also a concave or convex mirror with its focal length. Then “make it convex”, “move the object to 15”': 'Και κοίλο ή κυρτό κάτοπτρο με την εστιακή του απόσταση. Μετά: «κάνε το κυρτό», «βάλε το αντικείμενο στα 15»',
+  'Lumina, draw the inscribed circle of a triangle': 'Λούμινα, σχεδίασε τον εγγεγραμμένο κύκλο ενός τριγώνου',
+  'Also the circumscribed circle, medians, altitudes, bisectors. Then “show the altitudes too”, “make it equilateral”': 'Και τον περιγεγραμμένο κύκλο, τις διαμέσους, τα ύψη, τις διχοτόμους. Μετά: «δείξε και τα ύψη», «κάνε το ισόπλευρο»',
+  'Lumina, draw a pulley with masses of 3 and 5 kilos': 'Λούμινα, σχεδίασε μια τροχαλία με μάζες 3 και 5 κιλά',
+  'The forces, the acceleration and the tension. Also “uniform circular motion with radius 2 and speed 4”': 'Οι δυνάμεις, η επιτάχυνση και η τάση. Και «ομαλή κυκλική κίνηση με ακτίνα 2 και ταχύτητα 4»',
 };
