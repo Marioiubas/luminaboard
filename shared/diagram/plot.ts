@@ -582,12 +582,15 @@ export function applyPlot(before: GraphSpec | null, change: PlotChange, lang: 'e
   }
 
   const functionsHere = () => spec.curves.map((c, i) => ({ c, i, f: c.implicit ? null : curveFunction(c, values) })).filter((q): q is { c: GraphCurve; i: number; f: (x: number) => number } => Boolean(q.f));
+  let hits: string[] = [];
   const mark = (x: number, y: number) => {
     const about = neat(x).exact && neat(y).exact ? '' : '\\approx ';
-    if (y >= spec.y.min - 1e-9 && y <= spec.y.max + 1e-9) addPoint({ x, y: Math.abs(y) < 1e-9 ? 0 : y, label: `$${about}${pair(x, y, '\\ ')}$`, guides: false });
+    if (y < spec.y.min - 1e-9 || y > spec.y.max + 1e-9) return;
+    hits.push(pair(x, Math.abs(y) < 1e-9 ? 0 : y));
+    addPoint({ x, y: Math.abs(y) < 1e-9 ? 0 : y, label: `$${about}${pair(x, y, '\\ ')}$`, guides: false });
   };
   for (const what of change.find || []) {
-    const had = spec.points?.length || 0;
+    hits = [];
     const of = target();
     const f = of && curveFunction(of.c, values);
     if (what === 'intersections') {
@@ -607,7 +610,8 @@ export function applyPlot(before: GraphSpec | null, change: PlotChange, lang: 'e
       });
       for (const x of xs.slice(0, 8)) mark(x, what === 'roots' ? 0 : f(x));
     }
-    if ((spec.points?.length || 0) > had) added.push(...(spec.points || []).slice(had).map((q) => pair(q.x, q.y)));
+    // Points that were marked before are found too: «none» would be wrong.
+    if (hits.length) added.push(...new Set(hits));
     else if (!f && what !== 'intersections') trouble.push({ what, why: 'There is no function on the graph for this.' });
     else trouble.push({ what, why: 'There is none in this window.' });
   }

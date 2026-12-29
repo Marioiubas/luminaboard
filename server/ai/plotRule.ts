@@ -9,8 +9,11 @@ import { spokenFormula, spokenPoint } from './spokenFormula';
  */
 
 const VERB = /^(?:(?:lumina|λουμινα) )?(?:(?:σε )?παρακαλω |please |(?:can|could) you (?:please )?|μπορεισ να )?(?:σχεδιασε|σχεδιασεισ|ζωγραφισε|κανε|κανεισ|φτιαξε|φτιαξεισ|βαλε|βαλεισ|δειξε|προσθεσε|προσθεσεισ|draw|plot|graph|sketch|add|put|show|make)(?: μου| μασ| τουσ| me| us)?(?: (?:στον πινακα|on the board))? /u;
-const ON_IT = '(?:πανω )?(?:στουσ|στον|στο|στα|στη|στην|σε|on|onto|to|in|into|over)(?: (?:αυτουσ|αυτον|αυτο|αυτα|ιδιουσ|ιδιο|ιδια|υπαρχον|υπαρχοντεσ|the|that|this|those|these|same|existing|current|previous|first|x|y|χι|ψι|και|and|τουσ|το|τα|ηδη|προηγουμενο|προηγουμενουσ|πρωτο|ενα))* (?:αξονεσ|αξονα|γραφημα|διαγραμμα|γραφικη παρασταση|συστημα(?: αξονων| συντεταγμενων)?|graph|axes|axis|plot|diagram|coordinate system|one)(?: (?:που|that|which|you|i|we) .*)?';
-const TAIL = new RegExp(`[ ,]*(?:${ON_IT}|(?:πανω )?(?:σε αυτ(?:ο|ουσ|α)|εκει|ακριβωσ εκει|on (?:it|them|there)|there|as well|too|επισησ)|in the same (?:axes|graph))$`, 'u');
+const PLACE = '(?:πανω )?(?:στουσ|στον|στο|στα|στη|στην|σε|on|onto|to|in|into|over)(?: (?:αυτουσ|αυτον|αυτο|αυτα|ιδιουσ|ιδιο|ιδια|υπαρχον|υπαρχοντεσ|the|that|this|those|these|same|existing|current|previous|first|x|y|χι|ψι|και|and|τουσ|το|τα|ηδη|προηγουμενο|προηγουμενουσ|πρωτο|ενα))* (?:αξονεσ|αξονα|γραφημα|διαγραμμα|γραφικη παρασταση|συστημα(?: αξονων| συντεταγμενων)?|graph|axes|axis|plot|diagram|coordinate system|one)';
+const ON_IT = `${PLACE}(?: (?:που|that|which|you|i|we) .*)?`;
+/** «στο ίδιο γράφημα την …», said first. */
+const LEADING = new RegExp(`^(?:(?:και|also) )?${PLACE} (?:και |also )?(?=(?:την|τη|το|μια|ενα|the|a|an|y|f|ψι|ψ) )`, 'u');
+const TAIL = new RegExp(`[ ,]*(?:${ON_IT}|(?:πανω )?(?:σε αυτ(?:ο|ουσ|α)|εκει|ακριβωσ εκει|(?:on|to) (?:it|them|there)|there|as well|too|επισησ)|in the same (?:axes|graph))$`, 'u');
 const HEAD = /^(?:(?:και|also|now|τωρα|επισησ) )*(?:(?:τη|την|το|τον|τισ|τα|μια|ενα|εναν|the|a|an) )?(?:(?:γραφικη παρασταση|γραφημα|καμπυλη|παραβολη|ευθεια|graph|curve|plot|line|parabola)(?: (?:τησ|του|of|for|με εξισωση|with equation))?(?: the)? )?(?:(?:συναρτηση(?:σ)?|function|εξισωση(?:σ)?|equation) )?(?:(?:την|τη|το) )?/u;
 const AXES = /^(?:(?:τουσ|ενα|εναν|τον|το|μια|the|a|an|some|empty|blank|κενουσ|αδειουσ|new|νεουσ|just|μονο) )*(?:(?:x|χι|χ)(?: ?(?:και|and|,|-)? ?)(?:y|ψι|ψ|υψιλον)[ -]*)?(?:(?:ορθοκανονικο|ορθογωνιο|καρτεσιανο|cartesian) )*(?:αξονεσ|αξονα|συστημα(?: συντεταγμενων| αξονων)|axes|axis|coordinate (?:system|axes|plane))(?: (?:(?:των |του |με |with |for )?(?:x|χι|χ)(?: ?(?:και|and|,|-) ?)(?:των |του )?(?:y|ψι|ψ|υψιλον)|συντεταγμενων))?$/u;
 const FRESH = /(?<!\p{L})(?:νεο|νεουσ|καινουργιο|καινουργιουσ|ξεχωριστ\p{L}*|αλλο|αλλουσ|new|separate|another) (?:γραφημα|αξονεσ|διαγραμμα|συστημα|graph|axes|plot)|separately|ξεχωριστα/u;
@@ -62,6 +65,8 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
     }
     if (/^(?:(?:και|also) )?(?:την |τη |the |its )?(?:παραγωγο|derivative)(?: (?:τησ|του|of it))?$/u.test(t)) return { kind: 'plot', derivative: true };
   }
+  t = t.replace(LEADING, '');
+  const line = /^(?:(?:και|also|την|τη|μια|the|a|κατακορυφη|vertical) )*(?:ευθεια|line) /u.test(t);
   t = t.replace(HEAD, '').trim();
   // «και» between two functions is not a plus, and «με» starts a condition: both are for the AI.
   if (!t || /(?<!\p{L})(?:και|and|με|with|where|οπου|απο|from|για|for|which|που|that)(?!\p{L})/u.test(t)) return null;
@@ -69,8 +74,12 @@ export function plotFrom(said: string, hasGraph = false): VoiceAction | null {
   const expr = spokenFormula(t.replace(/(?<!\p{L})(?:ψι|ψ)(?!\p{L})/gu, 'y'));
   if (!expr || /[<>]/.test(expr) || !/x/.test(expr) || (expr === 'x' && !named)) return null;
   const read = readCurve(expr);
+  // «την ευθεία χ ίσον 2»: a vertical line. Without the word, x = 2 may be a place on the graph.
+  if (read?.kind === 'line' && line) return { kind: 'plot', functions: [expr], ...(fresh ? { fresh: true } : {}) };
   if (!read || read.kind !== 'curve') return null;
-  return { kind: 'plot', functions: [read.curve.implicit ? expr : `y = ${expr}`], ...(fresh ? { fresh: true } : {}) };
+  const drawn = read.curve.implicit ? expr : `y = ${expr.replace(/^y=/, '')}`;
+  if (!readCurve(drawn)) return null;
+  return { kind: 'plot', functions: [drawn], ...(fresh ? { fresh: true } : {}) };
 }
 
 export function plotRule(raw: string, room: RoomState, pointed: { selectedIds?: string[]; touchedId?: string } = {}): VoiceAction | null {

@@ -271,7 +271,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   }
 
   const write = raw.trim().match(/^(?:please\s+)?(?:write|put|add)\s+(?:this\s+|that\s+)?(?:on|onto|to)\s+the\s+board[\s:,-]+(.+)$/i)
-    || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?[\s:,-]+(.+)$/i);
+    || raw.trim().match(/^(?:please\s+)?write(?:\s+down)?(?:\s+(?:(?:below|beneath|underneath|under)\s+(?:it|this|that|the\s+(?:graph|drawing|diagram|figure|plot))|(?:below|underneath)(?!\s+(?:zero|average|the)\b)))?[\s:,-]+(.+)$/i);
   if (write && wantsContentEn(write[1].trim())) return null;
   if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {

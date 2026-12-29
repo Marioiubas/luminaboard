@@ -22,7 +22,7 @@ const FUNCTIONS: Array<[RegExp, string]> = [
 export function spokenFormula(said: string): string | null {
   let s = ` ${foldedWithDigits(said)} `.replace(/[«»"“”?;!]/g, ' ').replace(/\.(?=\s)/g, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/−/g, '-');
   // «εφ του χι ίσον», "f(x) =": the name of the function, not a part of it.
-  s = s.replace(/^\s*(?:τη |την |το |τησ |του |η )?(?:συναρτηση(?:σ)? )?(?:(?:εφ|φ|f|g|τζι|ζε) ?(?:του |οφ |of |\()?\s*(?:χι|χ|x)\s*\)?|y|ψι|ψ)\s*(?:ειναι |ισον |ισουται με |=)\s*/u, ' ');
+  s = s.replace(/^\s*(?:τη |την |το |τησ |του |η )?(?:συναρτηση(?:σ)? )?(?:(?:εφ|φ|f|g|τζι|ζε) ?(?:του |οφ |of |\()?\s*(?:χι|χ|x)\s*\)?|y|ψι|ψ)\s*(?:ειναι |ισον |ισουται με |is equal to |equals |equal to |is |=)\s*/u, ' ');
   s = s.replace(/(?<!\p{L})(?:χι|χ|ξι|εξ|ικσ)(?!\p{L})/gu, 'x').replace(w('πι (δευτερα|τριτα|τεταρτα|εκτα)'), (_m, d) => `π/${{ δευτερα: 2, τριτα: 3, τεταρτα: 4, εκτα: 6 }[d as 'εκτα']}`).replace(w('ε|εψιλον|ιψιλον|εκθετικη'), 'e').replace(w('πι'), 'π').replace(w('ενα|ενασ|μια|one'), '1').replace(w('μισο'), '0.5');
   let words = false;
   const turn = (re: RegExp, to: string | ((...a: string[]) => string)) => {
@@ -40,7 +40,7 @@ export function spokenFormula(said: string): string | null {
   turn(w('(?:ειναι )?μεγαλυτερο(?: απο| του)?|greater than'), '>');
   turn(w('(?:ειναι )?μικροτερο(?: απο| του)?|less than'), '<');
   turn(w('ισον(?: με)?|ισουται με|ισο με|equals'), '=');
-  turn(w('μειον|πλην|minus'), '-');
+  turn(w('μειον|πλην|minus|negative'), '-');
   turn(w('επι|φορεσ|times'), '*');
   const over = w('δια|προσ|διαιρεμενο (?:με|δια)|over|divided by');
   const root = / sqrt /.test(s);

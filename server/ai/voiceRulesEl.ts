@@ -325,7 +325,7 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
   // "Γράψε στον πίνακα: ..." / "Γράψε ...": the text keeps its accents.
   const write =
     folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?(?:γραψε|βαλε|προσθεσε)\s+(?:αυτο\s+|το\s+)?(?:στον|στο|στη|στην)\s+(?:πινακα|διαφανεια)[\s:,-]+/) ||
-    folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?γραψε(?:\s+(?:κατω|στον πινακα))?[\s:,-]+/);
+    folded.match(/^\s*(?:(?:σε )?παρακαλω\s+)?γραψε(?:\s+(?:(?:απο\s+)?κατω(?:\s+απο\s+(?:αυτο|(?:το\s+)?(?:γραφημα|σχημα|διαγραμμα|σχεδιο)))?|στον πινακα))?[\s:,-]+/);
   // "Γράψε στον πίνακα πόσο κάνει …" is a sum (calculate), and a hint / similar exercise is its own tool: leave those to the planner.
   if (write && /^\s*(?:ποσο\s+(?:κανει|ειναι|βγαινει)|υπολογισε|το\s+αποτελεσμα|μια\s+(?:υποδειξη|παρομοια)|παρομοια\s+ασκηση|υποδειξη)/.test(folded.slice(write[0].length))) return null;
   if (write) {
