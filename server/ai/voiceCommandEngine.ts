@@ -671,10 +671,14 @@ function withBook(steps: VoiceAction[], said: string, room: RoomState): VoiceAct
   return steps.map((s): VoiceAction => (s.kind === 'none' && s.reply === 'Which experiment?' ? { kind: 'open_lab', lab: 'for_unit' } : s));
 }
 
+const SOMEONE = /(?<!\p{L})(?:(?:man|woman|person|people|boy|girl|child|children|kid|worker|cyclist|runner|swimmer|diver|skier|student)s?|ανθρωπ(?:οσ|ο|ου|οι|ουσ)|αντρασ?|γυναικα|παιδι(?:α)?|αγορι|κοριτσι|εργατησ?|ποδηλατησ?|δρομεασ?|κολυμβητησ?|σκιερ|μαθητησ?|μαθητρια)(?!\p{L})/u;
+
 /** "draw a lever in balance" is no experiment about balancing equations: one that the words do not name is drawn. */
 export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[] {
   const t = foldGreek(said);
   if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
+  // Someone doing something is a picture, whatever experiment the rest of the words name («a man pulling a suitcase with friction»).
+  if (SOMEONE.test(t)) return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' ? { kind: 'visualise', text: said.slice(0, 300) } : s));
   return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && findLab(said)?.id !== s.lab ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 

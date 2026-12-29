@@ -71,6 +71,7 @@ const FORMS: Array<[string, () => Promise<unknown>, Record<string, unknown>, (ou
   ['picture', () => visualise({ kind: 'visualise', text: 'ένας άνθρωπος που τραβάει ένα έλκηθρο' }, room), { title: 'Έλκηθρο', panels: [{ title: '', caption: 'Ο άνθρωπος τραβάει το έλκηθρο.', parts: [
     { kind: 'cart', x: 30, y: 50, w: 0, h: 0, text: '', color: 'usual' }, { kind: 'person', x: 75, y: 44, w: 12, h: 0, text: '', color: 'blue' },
     { kind: 'arrow', x: 42, y: 48, x2: 66, y2: 44, bend: [54, 40], text: '$F$', color: 'red', dashed: false }, { kind: 'thermometer', x: 90, y: 20, w: 0, h: 0, level: 40, text: '', color: 'usual' },
+    { kind: 'cycle', steps: [] },
     { kind: 'graph', x: 50, y: 20, w: 40, h: 30, expr: 'x^2', expr2: '', tangentAt: '', from: '', to: '', text: '', color: 'usual' },
   ] }], reply: '' }, (o) => {
     const [cart, person, arrow, warm, graph] = o.diagram.spec.panels[0].parts;

@@ -63,12 +63,15 @@ function rightPanel(panel: ScenePanel, request: string): ScenePanel {
   if (WEIGHT.test(all) && !NO_WEIGHT.test(all)) for (const a of arrows) if (named(a, /^(?:[WwBβ](?:_?.{1,5})?|m_?\w?g|F_?g|g)$/, /^(?:weight|gravity|βαροσ|βαρυτητα)/)) upright(a, bodies, 1);
   if (LIFT.test(all)) for (const a of arrows) if (named(a, /^(?:A|Α|F_?(?:b|B|A|Α|ά|α|άν|αν|άνωσης|buoy))$/, /^(?:buoyan|upthrust|ανωση|lift)/)) upright(a, bodies, -1);
 
-  const rubs = (a: Arrow) => FRICTION.test(all) && named(a, /^(?:f(?:_?.{1,4})?|F_?(?:f|fr|τρ|T|τ)|[TΤ](?:_?.{1,4})?)$/, /friction|τριβη/);
+  // In Greek $T$ is friction, also when no word says so, once another force does the pulling.
+  const greekT = (a: Arrow) => /^[TΤ]$/.test(symbol(a)) && /\p{Script=Greek}{3}/u.test(all) && arrows.some((b) => b !== a && /^F/.test(symbol(b)));
+  const friction = FRICTION.test(all) || arrows.some(greekT);
+  const rubs = (a: Arrow) => friction && (greekT(a) || named(a, /^(?:f(?:_?.{1,4})?|F_?(?:f|fr|τρ|T|τ)|[TΤ](?:_?.{1,4})?)$/, /friction|τριβη/));
   const moves = (a: Arrow) => named(a, /^(?:v|u|υ|V)(?:_?.{1,3})?$/, /^(?:motion|movement|velocity|speed|κινηση|ταχυτητα|φορα)/);
   const force = (a: Arrow) => !rubs(a) && named(a, /^(?:F|P|T|Τ)(?:_?.{1,4})?$/, /^(?:force|push|pull|tension|δυναμη|ταση|ωθηση|ελξη)/);
   putInPlace(parts, arrows, said, { rubs, moves, force });
 
-  if (FRICTION.test(all) && !CARRIES.test(all)) {
+  if (friction && !CARRIES.test(all)) {
     const other = arrows.filter((a) => !rubs(a));
     for (const a of arrows.filter(rubs)) {
       const [dx, dy] = [a.x2 - a.x, a.y2 - a.y];
@@ -143,7 +146,9 @@ function putInPlace(parts: ScenePart[], arrows: Arrow[], said: string, is: Recor
   const dir = Math.sign(to.x - from.x);
   acts.forEach((a, i) => {
     if (!swap && !between(a) && Math.sign(a.x2 - a.x) === dir && gap(body, a.x, a.y) < 6) return;
-    const [atBody, atPerson] = heights[i];
+    // It takes hold of the body itself, not of the air above it.
+    const [near, atPerson] = heights[i];
+    const atBody = Math.max(body.y - sizeOf(body)[1] * 0.4, Math.min(body.y + sizeOf(body)[1] * 0.4, near));
     const start = from.x + dir * (sizeOf(from)[0] / 2 + (from === person ? 2 : 0));
     const end = to.x - dir * (sizeOf(to)[0] / 2 + (to === person ? 2 : 0));
     if ((end - start) * dir < 6) return;

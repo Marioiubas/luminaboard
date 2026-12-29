@@ -31,7 +31,7 @@ export function slideWords(room: RoomState, most = 1800): string {
 }
 
 /**
- * A part in one of four forms, every field filled in. One form with fifteen optional fields was refused as
+ * A part in one of five forms, every field filled in. One form with fifteen optional fields was refused as
  * too complex, every time: the reply was then held to nothing, and now and then nothing could be drawn from it.
  */
 const PLACE = { x: whole, y: whole };
@@ -39,6 +39,7 @@ const LOOK = { text: text(), color: text(['usual', 'black', 'grey', 'red', 'blue
 const LINES = ['arrow', 'line', 'wave'], LEVELS = ['gas', 'beaker', 'piston', 'thermometer', 'lamp'], CURVES = ['graph', 'bars'];
 const PART = either(
   fields({ kind: text(LINES), ...PLACE, x2: whole, y2: whole, bend: list(whole), ...LOOK, dashed: yesNo }),
+  fields({ kind: text(['cycle']), steps: list(fields({ text: text(), then: text(), color: LOOK.color })) }),
   fields({ kind: text(LEVELS), ...PLACE, w: whole, h: whole, level: whole, ...LOOK }),
   fields({ kind: text(CURVES), ...PLACE, w: whole, h: whole, expr: text(), expr2: text(), tangentAt: text(), from: text(), to: text(), ...LOOK }),
   fields({ kind: text(SCENE_KINDS.filter((k) => ![...LINES, ...LEVELS, ...CURVES].includes(k))), ...PLACE, w: whole, h: whole, ...LOOK }),
