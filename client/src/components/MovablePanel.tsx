@@ -8,7 +8,7 @@ const EDGE = 12;
  * Until then it sits at the bottom left: slides begin at the top left, so that is where it hides least.
  * The place is kept from its lower left corner, so opening it grows it upwards.
  */
-export const MovablePanel: React.FC<{ storageKey: string; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>> = ({ storageKey, children, ...rest }) => {
+export const MovablePanel: React.FC<{ storageKey: string; /** Where it sits until it is dragged. */ home?: string; children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>> = ({ storageKey, home = 'left-3 top-3 lg:bottom-[76px] lg:top-auto', children, ...rest }) => {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   const [spot, setSpot] = useState<Spot | null>(() => {
@@ -46,7 +46,7 @@ export const MovablePanel: React.FC<{ storageKey: string; children: React.ReactN
     <div
       {...rest}
       ref={box}
-      className={`absolute z-40 max-h-[calc(100%-24px)] ${spot ? '' : 'left-3 top-3 lg:bottom-[76px] lg:top-auto'}`}
+      className={`absolute z-40 max-h-[calc(100%-24px)] ${spot ? '' : home}`}
       style={spot ? { left: spot.x, bottom: spot.y } : undefined}
       onPointerDown={(e) => {
         const el = box.current;

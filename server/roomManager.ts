@@ -42,6 +42,7 @@ import { buildTemplatePage } from './templates';
 import { localizeTemplatePage } from './templatesEl';
 import { emptyLiveNotesState } from './ai/liveNotesEngine';
 import { applyRetention as applyRetentionRules } from './retention';
+import { cleanTeams, type Scoreboard } from '../shared/scoreboard';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_SNAPSHOTS = 40;
@@ -112,6 +113,7 @@ function normalizeHydratedState(state: RoomState): RoomState {
     miniBoards: state.miniBoards || {},
     audioParticipants: [],
     classTimer: state.classTimer ?? null,
+    scoreboard: state.scoreboard ?? null,
   };
 }
 
@@ -813,6 +815,17 @@ class RoomManager {
     this.scheduleSave(code);
     const current = room.pages.find((p) => p.id === room.currentPageId) || room.pages[0];
     return { current, all: room.pages };
+  }
+
+  /** The slide that is open stays open, wherever it goes. */
+  movePage(code: string, pageId: string, toIndex: number): { current: BoardPage; all: BoardPage[] } | undefined {
+    const room = this.getRoom(code);
+    const from = room?.pages.findIndex((p) => p.id === pageId) ?? -1;
+    if (!room || from < 0) return undefined;
+    const [page] = room.pages.splice(from, 1);
+    room.pages.splice(Math.max(0, Math.min(room.pages.length, Math.round(toIndex))), 0, page);
+    this.scheduleSave(code);
+    return { current: room.pages.find((p) => p.id === room.currentPageId) || room.pages[0], all: room.pages };
   }
 
   switchPage(code: string, pageId: string): BoardPage | undefined {
@@ -1799,6 +1812,22 @@ class RoomManager {
     }
     this.scheduleSave(code);
     return room.classTimer;
+  }
+
+  setScoreboard(code: string, teams: unknown): Scoreboard | null | undefined {
+    const room = this.getRoom(code), clean = teams == null ? null : cleanTeams(teams);
+    if (!room || (teams != null && !clean)) return undefined;
+    room.scoreboard = clean && { teams: clean };
+    this.scheduleSave(code);
+    return room.scoreboard;
+  }
+
+  addPoints(code: string, team: number, points: number): Scoreboard | undefined {
+    const room = this.getRoom(code), at = room?.scoreboard?.teams[team];
+    if (!room?.scoreboard || !at) return undefined;
+    room.scoreboard = { teams: cleanTeams(room.scoreboard.teams.map((t, i) => (i === team ? { ...t, points: t.points + points } : t)))! };
+    this.scheduleSave(code);
+    return room.scoreboard;
   }
 
   clearClassTimer(code: string): boolean {

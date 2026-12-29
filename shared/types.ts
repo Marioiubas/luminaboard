@@ -1,4 +1,5 @@
 import type { ClassGroups, GroupRequest } from './learning/groups';
+import type { Scoreboard, Team } from './scoreboard';
 import type { LessonPlan } from './lesson/plan';
 import type { LibraryRef } from './library';
 import type { LessonChapter } from './books/types';
@@ -898,6 +899,8 @@ export interface RoomState {
   miniBoards: Record<string, StudentMiniBoard>;
   audioParticipants: Array<{ clientId: string; name: string; muted: boolean }>;
   classTimer?: ClassTimerState | null;
+  /** The points of the teams; none while there is no scoreboard. */
+  scoreboard?: Scoreboard | null;
   /** Phase 34: the groups working now. A student's copy holds only their own. */
   groups?: ClassGroups | null;
   /** Phase 34: the plan of this lesson. Never sent to students. */
@@ -1035,6 +1038,8 @@ export type ClientWSMessage =
       pageId: string;
       title: string;
     }
+  /** To this place among the slides, counted from 0. */
+  | { type: 'board:page_move'; pageId: string; toIndex: number }
   | {
       type: 'board:page_add';
       title?: string;
@@ -1326,6 +1331,9 @@ export type ClientWSMessage =
   | {
       type: 'timer:clear';
     }
+  /** The whole scoreboard (null: none), or points for one team, so that two presses at once both count. */
+  | { type: 'score:set'; teams: Team[] | null }
+  | { type: 'score:add'; team: number; points: number }
   | { type: 'groups:give'; groups: GroupRequest[] }
   | { type: 'groups:move'; clientId: string; no: number | null }
   | { type: 'groups:end' }
@@ -1590,6 +1598,7 @@ export type ServerWSMessage =
       type: 'timer:updated';
       classTimer: ClassTimerState | null;
     }
+  | { type: 'score:updated'; scoreboard: Scoreboard | null }
   | { type: 'plan:updated'; plan: LessonPlan | null }
   | { type: 'groups:updated'; groups: ClassGroups | null; };
 
@@ -2147,6 +2156,8 @@ export type VoiceActionKind =
   | 'redo'
   | 'arrange'
   | 'split_board'
+  | 'move_slide'
+  | 'scoreboard'
   | 'instrument'
   | 'none';
 
@@ -2207,7 +2218,15 @@ export interface VoiceAction {
   keep?: string[];
   only?: string[];
   elementIds?: string[];
-  /** highlight_element: how. */
+  /** move_slide: where the slide goes; before, after and at need the other slide's number. */
+  place?: 'first' | 'last' | 'before' | 'after' | 'at' | 'earlier' | 'later';
+  toSlide?: number;
+  /** scoreboard: what to do with it, the teams' names, and which team gets (or loses) how many points. */
+  scoreAct?: 'start' | 'add' | 'reset' | 'stop';
+  teams?: string[];
+  team?: string;
+  score?: number;
+  /** highlight_element: how (text = only this word of it). */
   style?: 'marker' | 'box' | 'circle' | 'underline' | 'strike';
   /** uncover: the next cover in reading order, or all of them. open_book: the part of the book after this one, or before it. */
   which?: 'next' | 'all' | 'previous';

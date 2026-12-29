@@ -22,6 +22,7 @@ import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { AIListenerPanel } from './AIListenerPanel';
 import { AudioConsentBanner, AudioRoomBar } from './AudioRoomBar';
 import { ClassTimerWidget } from './ClassTimerWidget';
+import { ScoreboardWidget } from './ScoreboardWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
 import { CommandPaletteModal } from './CommandPaletteModal';
 import { GuidedTourModal } from './GuidedTourModal';
@@ -771,6 +772,12 @@ export const StudentView: React.FC<StudentViewProps> = ({
             )}
 
             <MyGroupCard groups={roomState.groups} />
+
+            {roomState.scoreboard && (
+              <div className="pointer-events-none absolute right-3 top-14 z-30">
+                <ScoreboardWidget board={roomState.scoreboard} />
+              </div>
+            )}
 
             {/* Non-Intrusive First-Visit Guidance Pill */}
             {!studentTipDismissed && !roomState.classTimer && !roomState.groups && (

@@ -17,6 +17,21 @@ const ENGLISH = /^(?:(?:lumina|please|ok|okay|so|now)[, ]+)*(?:(?:can|could|woul
 const TELL = /^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:πεσ|πειτε|tell)(?: (?:μου|μασ|me|us))? (?=(?:ποσ|ποι|τι |αν |what|how|which|is ))/u;
 const question = (text: string): string => { const folded = foldGreek(text), m = folded.length === text.length ? TELL.exec(folded) : null; return m ? text.slice(m[0].length) : text; };
 
+/** «…, γράψ' το στον πίνακα», "…, and write it on the board", after a question: the question, to be written. */
+const THEN_WRITE = /\s*[,.;?]?\s*(?:(?:και|and|then|μετα)\s+)?(?:(?:γραψε|γραψ['’]?|βαλε|βαλ['’]?|σημειωσε)\s*(?:μου\s+|μασ\s+)?(?:το|τα|την|τη|αυτο)?(?:\s+(?:αποτελεσμα|απαντηση))?(?:\s+(?:στον|στο)\s+πινακα|\s+στη\s+διαφανεια)?|(?:write|put)\s+(?:it|that|this|the\s+(?:answer|result))(?:\s+(?:up|down))?(?:\s+on\s+(?:the\s+)?(?:board|slide))?)\s*(?:please|παρακαλω)?[.!]?$/u;
+const QUESTION = /^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:ποσ|ποι|τι |ποτε |σε ποσ|βρεσ|βρειτε|υπολογισ|μετατρεψ|λυσε|what|how|when|which|find|calculate|compute|work out|solve|convert)/u;
+/** «Γράψε στον πίνακα πόσο κάνει …»: the board is where, not what. */
+const BOARD_FIRST = /^((?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|βαλε|σημειωσε|write|put)(?:\s+(?:μου|μασ|τουσ|me|us))?)\s+(?:(?:στον\s+πινακα|στη\s+διαφανεια|on\s+(?:the\s+)?(?:board|slide))\s*[:,]?\s+(?=(?:ποσ|ποι|τι |what|how|which))|(?=(?:ποσο\s+(?:κανει|ειναι|ισουται)|how\s+much\s+is|what\s+is)\s.*\d))/u;
+export function questionToWrite(text: string): string | null {
+  const said = text.trim(), folded = foldGreek(said);
+  if (folded.length !== said.length) return null;
+  const board = BOARD_FIRST.exec(folded);
+  const there = /[α-ω]/.test(folded) ? ' στον πίνακα' : ' on the board';
+  if (board) return said.slice(board[0].length).replace(/[.;?!\s]+$/, '') + there;
+  const tail = QUESTION.test(folded) ? THEN_WRITE.exec(folded) : null, start = tail && said.slice(0, tail.index).replace(/^(?:(?:λούμινα|lumina|παρακαλώ|please)[, ]+)+/i, '');
+  return start && /\S\s+\S/.test(start) ? start + there : null;
+}
+
 export function plainCommand(text: string): string | null {
   const said = text.trim(), folded = foldGreek(said);
   // Folding keeps the length, so what follows the verb is taken as it was said.

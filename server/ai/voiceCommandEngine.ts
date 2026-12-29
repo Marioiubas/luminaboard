@@ -8,8 +8,10 @@ import { tintRule } from './tintRule';
 import { chartSaid } from './chartSaid';
 import { askedNumbers, explainStats, wantsWords } from './askedNumbers';
 import { boardLayoutRule } from './boardLayoutRule';
+import { scoreRule } from './scoreRule';
+import { slideRule, wordRule } from './slideRule';
 import { placedWriting } from './placedWriting';
-import { quickAnswer } from './quickAnswers';
+import { fractionsSaid, quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { oneText } from './oneText';
 import { organiseStep, wantsOrganised } from './organiseStep';
@@ -33,7 +35,7 @@ import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
 import { partsRule } from './partsRule';
-import { plainCommand } from './politeRequest';
+import { plainCommand, questionToWrite } from './politeRequest';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
 import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing, wantsNoNames } from './exactDrawing';
@@ -157,7 +159,9 @@ const TO_WORK_ON_EN = /\b(?:for (?:practice|exercise|homework)|as (?:an )?exerci
 const MORE_OF_IT_EN = /^(?:another|one more|something (?:about|on|for|like|similar)|the same\b)/i;
 /** "exercises 3 and 4 page 45": homework, copied as it is said. */
 const HOMEWORK_EN = /^(?:homework\b|(?:exercises?|questions?|problems?)\s+\d)|\bpages?\s+\d/i;
-const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && [ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
+/** "… step by step", "0.75 as a fraction", "true or false with five questions": something to be done, not words to copy. */
+const TO_BE_DONE_EN = /\s(?:step by step|in detail)$|\sas an? (?:fraction|decimal|percentage)$|^true\s*(?:or|\/|-)\s*false\s+(?:with|about|on|for)\s/i;
+const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && [TO_BE_DONE_EN, ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
 const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
@@ -878,6 +882,9 @@ export function spokenFunctionNames(text: string): string {
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
  */
 export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
+  // «Πόσο είναι το 200 στο δυαδικό, γράψ' το στον πίνακα»: the question, answered in writing.
+  const toWrite = pointed.lab ? null : questionToWrite(text), written = toWrite && instantRule(toWrite, room, pointed).action;
+  if (written && (written.kind === 'write_formula' || written.kind === 'organise' || (written.kind === 'write_on_board' && !foldGreek(text).includes(foldGreek(written.text ?? ''))))) return { action: written };
   const asSaid = instantRule(text, room, pointed);
   // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
   if (asSaid.action && asSaid.action.kind !== 'write_on_board') return asSaid;
@@ -890,6 +897,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
 }
 
 function instantRule(text: string, room: RoomState, pointed: Pointed): { action: VoiceAction | null; backup?: VoiceAction } {
+  const fractions = needsPlanner(text) ? null : fractionsSaid(text, room);
+  if (fractions) return { action: fractions };
   const sum = spokenArithmetic(text);
   if (sum) {
     const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, room);
@@ -900,7 +909,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
   if (named) return { action: named };
-  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
+  const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
   if (measured) return { action: { kind: 'draw_diagram', text: measured } };

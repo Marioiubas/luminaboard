@@ -835,6 +835,12 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           }
           break;
         }
+        case 'board:page_move': {
+          if (!isTeacher) return;
+          const pages = roomManager.movePage(roomCode, msg.pageId, msg.toIndex);
+          if (pages) broadcastToRoom(roomCode, { type: 'board:page_sync', page: pages.current, currentPageId: pages.current.id, pages: pages.all });
+          break;
+        }
         case 'board:background': {
           if (!isTeacher) return;
           const page = roomManager.setBackground(roomCode, msg.pageId, msg.background);
@@ -1772,6 +1778,13 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           if (classTimer !== undefined) {
             broadcastToRoom(roomCode, { type: 'timer:updated', classTimer });
           }
+          break;
+        }
+        case 'score:set':
+        case 'score:add': {
+          if (!isTeacher) return;
+          const scoreboard = msg.type === 'score:set' ? roomManager.setScoreboard(roomCode, msg.teams) : roomManager.addPoints(roomCode, msg.team, msg.points);
+          if (scoreboard !== undefined) broadcastToRoom(roomCode, { type: 'score:updated', scoreboard });
           break;
         }
         case 'timer:toggle': {

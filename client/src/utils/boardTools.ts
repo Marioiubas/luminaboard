@@ -105,6 +105,14 @@ export function standOut(box: Box, style: VoiceAction['style'], colorName: strin
   return line(x - 12, y - 10, x + w + 12, y + h + 10, 'rect');
 }
 
+/** The same for one word of a line: it stays off the words beside it and the lines over and under it. */
+export function markWord(box: Box, style: VoiceAction['style'], colorName: string | undefined): BoardElement {
+  const mark = standOut(box, style, colorName);
+  if (mark.kind !== 'shape' || (style !== 'box' && style !== 'circle')) return mark;
+  const { x, y, w, h } = box, [dx, dy] = style === 'box' ? [5, 2] : [Math.min(10, 5 + w * 0.04), h * 0.24];
+  return { ...mark, width: 3, x1: Math.round(Math.max(3, x - dx)), y1: Math.round(y - dy), x2: Math.round(Math.min(BOARD_WIDTH - 3, x + w + dx)), y2: Math.round(y + h + dy) };
+}
+
 // ---------------------------------------------------------------- copies, and moving without covering others
 
 /** An item with the words written inside it: a shape's label goes where the shape goes. */

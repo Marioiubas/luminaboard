@@ -733,6 +733,10 @@ export function useClassroomSocket({
             setRoomState((prev) => (prev ? { ...prev, classTimer: msg.classTimer } : prev));
             break;
 
+          case 'score:updated':
+            setRoomState((prev) => (prev ? { ...prev, scoreboard: msg.scoreboard } : prev));
+            break;
+
           case 'plan:updated':
             setRoomState((prev) => (prev ? { ...prev, lessonPlan: msg.plan } : prev));
             break;

@@ -9,6 +9,8 @@ import { solveBare, solveExactly, type Solved, type SolveTask } from './exactSol
 import { clean, leaves, numbersOf } from './exactWords';
 import { sheetSaid } from './formulaSheets';
 import { schoolAnswer } from './exactSchool';
+import { dateAnswer } from './exactDates';
+import { everydayAnswer, fractionSum } from './exactEveryday';
 import { organiseStep } from './organiseStep';
 import { spokenFormula, spokenPoint } from './spokenFormula';
 import { foldedWithDigits } from './spokenNumbers';
@@ -352,6 +354,13 @@ export function solveSaid(raw: string, el: boolean): Solved | null {
 /** For the solving tool of the plan: the problem as the AI wrote it down, when it is one of these. */
 export const solveProblem = (problem: string, el: boolean): Solved | null => solveBare(problem, el) ?? solveSaid(problem, el);
 
+/** «Πόσο κάνει 1/3 + 1/4», «2/3 δια 4/5»: a fraction, before it is worked out as a number. */
+export function fractionsSaid(raw: string, room: Room): VoiceAction | null {
+  if (raw.length > 120) return null;
+  const all = clean(raw).replace(PLEASE, ''), onBoard = BOARD.test(all), bare = all.replace(BOARD, ''), write = onBoard || WRITE.test(bare), t = bare.replace(WRITE, '').replace(ASK, '');
+  return fractionSum({ t, raw: raw.trim(), write, el: (currentAIContext()?.language ?? room.language) !== 'en' }, !WRITE.test(bare) || ASK.test(bare.replace(WRITE, '')));
+}
+
 export function quickAnswer(raw: string, room: Room): VoiceAction | null {
   if (raw.length > 240) return null;
   const el = (currentAIContext()?.language ?? room.language) !== 'en';
@@ -363,6 +372,8 @@ export function quickAnswer(raw: string, room: Room): VoiceAction | null {
   if (DATE.test(t)) { const D = capital(todaySaid(el)); return write ? { kind: 'write_on_board', text: D } : { kind: 'answer', reply: D }; }
   const tool = tools(whole_);
   if (tool) return tool;
+  const everyday = dateAnswer(h, whole_) ?? everydayAnswer(h, whole_, ASK.test(`${bare.replace(WRITE, '')} `));
+  if (everyday) return everyday;
   const found = units(whole_, room) ?? units(h, room) ?? statistics(h) ?? whole(whole_) ?? whole(h) ?? chemistry(h) ?? schoolAnswer(h, whole_, room);
   if (found) return found;
   const table = frequencies(raw, room, el);

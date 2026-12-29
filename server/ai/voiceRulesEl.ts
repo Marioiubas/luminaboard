@@ -143,7 +143,9 @@ const TO_WORK_ON_EL =
 const MORE_OF_IT_EL = /^(?:αλλ(?:ο|η|ον) (?:ενα|μια|εναν|τοσ|τετοι)|ακομα? (?:ενα|μια|εναν|δυο|τρια)|κατι (?:για|σχετικ|σαν|παρομοιο)|το ιδιο|τα ιδια)/u;
 /** «ασκήσεις 3 και 4 σελίδα 45»: homework, copied as it is said. */
 const HOMEWORK_EL = /^(?:ασκησ(?:η|εισ)|ερωτησ(?:η|εισ)|προβλημα(?:τα)?)\s+\d|(?:^|\s)σελιδ(?:α|εσ)\s+\d/u;
-const wantsContentEl = (body: string) => !HOMEWORK_EL.test(body) && [ASKS_FOR_CONTENT_EL, SO_MANY_EL, TO_WORK_ON_EL, MORE_OF_IT_EL].some((r) => r.test(body));
+/** «… αναλυτικά», «… βήμα βήμα», «0,75 σαν κλάσμα», «Σωστό ή Λάθος με πέντε ερωτήσεις»: something to be done, not words to copy. */
+const TO_BE_DONE_EL = /\s(?:αναλυτικα|βημα (?:προσ )?βημα)$|\s(?:σαν|ωσ|σε)\s+(?:κλασμα|δεκαδικο|ποσοστο)$|^σωστο\s*(?:η|\/|-)\s*λαθοσ\s+(?:με|για|σε|πανω)\s/u;
+const wantsContentEl = (body: string) => !HOMEWORK_EL.test(body) && [TO_BE_DONE_EL, ASKS_FOR_CONTENT_EL, SO_MANY_EL, TO_WORK_ON_EL, MORE_OF_IT_EL].some((r) => r.test(body));
 /** Probably a request, but «ένα σώμα πέφτει από ψηλά» is not: the AI decides, and without it the words are copied. */
 export const maybeWantsContentEl = (said: string) => {
   const body = foldGreek(said);

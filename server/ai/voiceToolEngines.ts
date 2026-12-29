@@ -140,7 +140,7 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: SOLVE_PROMPT,
-    userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Problem: ${problem}`,
+    userPrompt: `Class language: ${greek() ? 'Greek' : 'English'}\n${subject ? `Lesson subject: ${subject}\n` : ''}Problem: ${problem}`,
     maxTokens: 900,
     schema: fields({ latex: text(), label: text(), reply: text() }),
     fast: true,
@@ -194,7 +194,9 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > 1e-12) return { kind: 'none', reply: 'Give me numbers to work out, not a function of x.' };
   if (!Number.isFinite(a)) return { kind: 'none', reply: 'That doesn’t give a number (a division by zero?).' };
   const el = greek(room);
-  const value = formatNumber(a, el);
+  const value = formatNumber(a, el), abs = Math.abs(a), kept = abs !== 0 && (abs >= 1e7 || abs < 1e-3) ? 3 : 6;
+  // 10/3 is not 3,33333: a result that had to be rounded says so.
+  const same = Math.abs(Number(a.toPrecision(kept)) - a) <= 1e-12 * abs;
   const shown = expr.replace(/(?<![A-Za-z])pi(?![A-Za-z])/gi, '\u03c0').replace(/\*/g, ' · ').replace(/\s+/g, ' ').trim();
   const shownText = el ? shown.replace(/(\d)\.(\d)/g, '$1,$2') : shown;
   const label = (step.label || '').trim().slice(0, 40);
@@ -206,7 +208,7 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
     return {
       kind: 'write_formula',
       text: expr,
-      latex: `${symbol ? `${plainToLatex(label)} = ` : ''}${el ? left.replace(/(\d)\.(\d)/g, '$1{,}$2') : left} = ${value.latex}${unit ? `\\,${unitLatex(unit)}` : ''}`,
+      latex: `${symbol ? `${plainToLatex(label)} = ` : ''}${el ? left.replace(/(\d)\.(\d)/g, '$1{,}$2') : left} ${same ? '=' : '\\approx'} ${value.latex}${unit ? `\\,${unitLatex(unit)}` : ''}`,
       label: symbol ? undefined : label || undefined,
       color: step.color,
       position: step.position,
@@ -214,7 +216,7 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   }
   // Only a worded label ("Δύναμη", "Force") goes in front; a label that just repeats the sum is dropped.
   const named = /\p{L}{2,}/u.test(label) ? `${label}: ` : '';
-  return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} = ${value.text}${unit ? ` ${prettyPowers(unit)}` : ''}` };
+  return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} ${same ? '=' : '≈'} ${value.text}${unit ? ` ${prettyPowers(unit)}` : ''}` };
 }
 
 async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string): Promise<VoiceAction> {

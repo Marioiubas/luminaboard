@@ -58,6 +58,7 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'board:clear': { pageId: id },
   'board:background': { pageId: id, background: text },
   'board:page_rename': { pageId: id, title: text },
+  'board:page_move': { pageId: id, toIndex: num },
   'board:page_add': { title: opt(text), background: opt(text) },
   'board:page_switch': { pageId: id },
   'board:page_delete': { pageId: id },
@@ -115,6 +116,8 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'lesson:quiz': { part: id },
   'timer:set': { label: text, durationSeconds: num },
   'timer:toggle': { running: bool },
+  'score:set': { teams: opt(list(obj({ name: text, points: num }))) },
+  'score:add': { team: num, points: num },
   'class:announce': { text },
   'class:message_student': { clientId: id, text },
 };
