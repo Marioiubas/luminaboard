@@ -7,8 +7,8 @@ import { DIAGRAM_PRESETS } from '../shared/diagram/presets';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
 import type { DiagramPrim } from '../shared/diagram/types';
 import { drawDiagram } from '../server/ai/diagramEngine';
-import { asksExactDrawing, chainFrom, changedDrawing, exactDrawing } from '../server/ai/exactDrawing';
-import { drawnNotOpened, instantAction } from '../server/ai/voiceCommandEngine';
+import { asksExactDrawing, changesExactDrawing, chainFrom, changedDrawing, exactDrawing } from '../server/ai/exactDrawing';
+import { completeFormula, drawnNotOpened, instantAction } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 
 const labels = (prims: DiagramPrim[]) => prims.flatMap((p) => (p.t === 'label' ? [p] : []));
@@ -216,4 +216,37 @@ test('"draw a man pulling a suitcase" is a picture of him also when a diagram wa
   const said = 'draw a man pulling a suitcase with friction';
   assert.deepEqual(drawnNotOpened(plan, said), [{ kind: 'visualise', text: said }]);
   assert.deepEqual(drawnNotOpened(plan, 'draw the forces on a man in a lift'), plan);
+});
+
+test('with an exact drawing on the slide, a few words change it at once; other words do not touch it', async () => {
+  const on = (spec: ExactSpec) => ({ pages: [{ id: 'p', elements: [{ id: 'd', kind: 'diagram', x: 0, y: 0, width: 9, height: 9, spec, layout: layoutDiagram(spec, { lang: 'el' }) }] }], currentPageId: 'p', artifacts: [], students: [], language: 'el' }) as never;
+  const ca: ExactSpec = { type: 'atom', atoms: [{ z: 20 }] };
+  const sum: ExactSpec = { type: 'vectors', mode: 'sum', of: 'force', a: 6, b: 8, angle: 90 };
+  for (const [spec, said, after] of [
+    [ca, 'κάνε το χλώριο', { type: 'atom', atoms: [{ z: 17 }] }], [ca, 'άλλαξέ το σε νάτριο', { type: 'atom', atoms: [{ z: 11 }] }], [ca, 'κάνε το ιόν', { type: 'atom', atoms: [{ z: 20, charge: 2 }] }],
+    [ca, 'change it to iron', { type: 'atom', atoms: [{ z: 26 }] }], [sum, 'κάνε τη γωνία 120 μοίρες', { ...sum, angle: 120 }], [{ type: 'unitcircle', angle: 210 }, 'make the angle 45 degrees', { type: 'unitcircle', angle: 45 }],
+  ] as Array<[ExactSpec, string, unknown]>) {
+    const room = on(spec);
+    const { action } = instantAction(said, room);
+    assert.deepEqual([action?.kind, action?.elementId], ['draw_diagram', 'd'], said);
+    const done = await completeFormula(action!, undefined, { room });
+    const { title: _title, ...rest } = done.diagram!.spec as { title?: string };
+    assert.deepEqual(rest, after, said);
+  }
+  for (const said of ['κάνε το κόκκινο', 'κάνε το μεγαλύτερο', 'σβήσε το χλώριο', 'γράψε χλώριο', 'κάνε ένα κουίζ για το χλώριο', 'σχεδίασε το άτομο του χλωρίου', 'show the periodic table', 'make a table']) {
+    assert.equal(changesExactDrawing(ca, said), false, said);
+    assert.notEqual(instantAction(said, on(ca)).action?.elementId, 'd', said);
+  }
+});
+
+test('someone doing something is drawn as a picture whichever way the request came, never answered with an experiment', async () => {
+  const room = { pages: [{ id: 'p', elements: [] }], currentPageId: 'p', artifacts: [], students: [], language: 'en' } as never;
+  let prompts = '';
+  setJsonAIForTests(async (r) => { prompts += r.userPrompt; return { raw: { title: 'Suitcase', panels: [{ title: '', caption: '', parts: [{ kind: 'person', x: 30, y: 40, w: 0, h: 0, text: 'Man', color: 'usual' }, { kind: 'box', x: 60, y: 46, w: 0, h: 0, text: 'Suitcase', color: 'usual' }] }], reply: '' }, providerUsed: 'anthropic' } as never; });
+  try {
+    const { action } = instantAction('draw a man pulling a suitcase with friction', room);
+    const done = await completeFormula(action!, undefined, { room });
+    assert.equal(done.diagram?.spec.type, 'scene');
+    assert.match(prompts, /Show: a man pulling a suitcase with friction/);
+  } finally { setJsonAIForTests(null); }
 });

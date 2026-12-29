@@ -198,7 +198,7 @@ export const asksExactDrawing = (raw: string) => {
 };
 const MOLECULE_SAID = /συντακτικ|structural|ηλεκτρονιακ|lewis|αναλυτικ/;
 
-const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κανε|κανεισ|βαλε|δειξε|γραψε|θελω|αντι|τωρα|αυτο|αυτα|γινει|γωνια|μοιρεσ|change|turn|make|set|put|show|it|this|now|instead|into|angle|degrees|as|ατομο|atom)(?!\p{L})/gu;
+const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κανε|κανεισ|βαλε|δειξε|γραψε|θελω|αντι|τωρα|αυτο|αυτα|γινει|γωνια|μοιρεσ|change|turn|make|set|put|show|it|this|now|instead|into|angle|degrees|as|to|αλλαγη|στοιχειο|σχεδιο|element|ατομο|atom)(?!\p{L})/gu;
 
 /** «κάνε το χλώριο», «δείξε όλα τα άτομα», "make the angle 120 degrees": the same drawing with that changed; null when the words ask for more. */
 export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | null {
@@ -224,3 +224,10 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
   if (previous.type === 'unitcircle') return { ...previous, angle: angle % 360 };
   return previous.type === 'vectors' && angle <= (previous.mode === 'parts' ? 90 : 180) ? { ...previous, angle } : null;
 }
+
+/** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
+export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {
+  const t = clean(raw).replace(/^(?:(?:lumina|λουμινα|παρακαλω|please|τωρα|now|και|and) )+/, '');
+  if (!/^(?:(?:μπορεισ να|can you) )?(?:κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) /.test(t)) return false;
+  return changedDrawing(previous, raw)?.type === previous.type;
+};
