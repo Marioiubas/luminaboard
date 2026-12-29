@@ -61,9 +61,19 @@ const VULGAR: Record<string, string> = { '1/2': '½', '1/3': '⅓', '2/3': '⅔'
 /** Something is multiplied by the fraction before it, with no sign between them. */
 const GOES_ON = /^(?:\\[,;! ]|\s)*(?:[\p{L}\d(]|\\(?!cdot|times|div|pm|mp|le(?![a-z])|ge(?![a-z])|leq|geq|ne(?![a-z])|neq|approx|to(?![a-z])|right|Right|quad|qquad|in(?![a-z])|text|mathrm|sim|implies|iff|degree|circ|end|hspace|lt|gt|equiv|left)[a-zA-Z])/u;
 
+/** A system, an aligned derivation or a matrix, on one line: «x + y = 5, x − y = 1», «(1  2; 3  4)». */
+const oneLine = (latex: string): string =>
+  latex.replace(/(?:\\left\s*\\?[{[(|.]\s*)?\\begin\s*\{([a-zA-Z]+)\*?\}(?:\s*\{[lcr|\s@]*\})?([\s\S]*?)\\end\s*\{\1\*?\}(?:\s*\\right\s*\\?[}\])|.])?/g, (_all, kind: string, body: string) => {
+    const rows = body.split(/\\\\(?:\s*\[[^\]]*\])?/).map((r) => r.trim()).filter(Boolean);
+    const [open, close] = kind === 'vmatrix' ? ['|', '|'] : kind === 'bmatrix' ? ['[', ']'] : ['(', ')'];
+    if (/matrix$/.test(kind)) return `${open}${rows.map((r) => r.split('&').map((c) => c.trim()).join('\\quad ')).join('; ')}${close}`;
+    // Two columns of a function in branches: «x² if x ≥ 0; −x if x < 0» keeps its branches apart.
+    return kind === 'cases' && rows.every((r) => /[^\s&]\s*&\s*(?!=)[^\s&]/.test(r)) ? rows.map((r) => r.split('&').map((c) => c.trim().replace(/,$/, '')).join(', ')).join('; ') : rows.map((r) => r.replace(/\s*&\s*/g, ' ').replace(/,$/, '')).join(', ');
+  });
+
 /** LaTeX source → readable Unicode. */
 export function latexToUnicode(latex: string): string {
-  const src = latex;
+  const src = latex.includes('\\begin') ? oneLine(latex) : latex;
   let out = '';
   let i = 0;
   while (i < src.length) {

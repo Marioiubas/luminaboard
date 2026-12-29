@@ -4,6 +4,7 @@ import type { LibraryRef } from './library';
 import type { LessonChapter } from './books/types';
 import type { PagesLiteMessage } from './pageSync';
 import type { LabAct, LabChange, LabVoice } from './lab/voice';
+import type { NamesAct, NamesState } from './diagram/names';
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
 import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
 export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
@@ -143,6 +144,8 @@ export interface DiagramElement {
   layout: DiagramLayout;
   /** What the teacher asked for, shown when editing. */
   request?: string;
+  /** Names hidden to ask the class, and the part being pointed at. */
+  names?: NamesState;
   createdAt: number;
 }
 
@@ -2121,6 +2124,7 @@ export type VoiceActionKind =
   | 'clear_signals'
   | 'zoom_view'
   | 'mark_element'
+  | 'name_parts'
   // Phase 23: living diagrams
   | 'set_parameter'
   | 'animate_parameter'
@@ -2299,6 +2303,8 @@ export interface VoiceAction {
   change?: LabChange;
   /** run_experiment: what to do with the experiment on the slide. */
   act?: LabAct;
+  /** name_parts: what to do with the names on a drawing (text = the part or its number, option = the answer to check). */
+  naming?: NamesAct;
   /** convert_units: the number and the two units, as said ("72", "km/h", "m/s"). */
   value?: number;
   fromUnit?: string;

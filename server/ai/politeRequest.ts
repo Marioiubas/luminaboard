@@ -1,0 +1,27 @@
+import { foldGreek } from './voiceRulesEl';
+
+/**
+ * «Θέλω να μου σχεδιάσεις …», «μπορείς να μας πεις …;», "I'd like you to draw …": the same command, said
+ * politely. Returned as the plain command («σχεδίασε …»), or null when it is not one of these. Only verbs
+ * that are commands to a board: «θέλω να μου εξηγήσεις», «μπορείς να καθίσεις;» stay as they are.
+ */
+const VERBS: Record<string, string> = {
+  σχεδιασεισ: 'σχεδίασε', ζωγραφισεισ: 'ζωγράφισε', φτιαξεισ: 'φτιάξε', κανεισ: 'κάνε', γραψεισ: 'γράψε', βαλεισ: 'βάλε', δειξεισ: 'δείξε', φερεισ: 'φέρε',
+  προσθεσεισ: 'πρόσθεσε', κρυψεισ: 'κρύψε', αποκαλυψεισ: 'αποκάλυψε', κυκλωσεισ: 'κύκλωσε', λυσεισ: 'λύσε', υπολογισεισ: 'υπολόγισε', μετατρεψεισ: 'μετάτρεψε', βρεισ: 'βρες', πεισ: 'πες',
+  ανοιξεισ: 'άνοιξε', κλεισεισ: 'κλείσε', αλλαξεισ: 'άλλαξε', διπλασιασεισ: 'διπλασίασε', αυξησεισ: 'αύξησε', μειωσεισ: 'μείωσε', ξεκινησεισ: 'ξεκίνα', σταματησεισ: 'σταμάτα', σβησεισ: 'σβήσε', βγαλεισ: 'βγάλε', πασ: 'πήγαινε', γυρισεισ: 'γύρνα', προχωρησεισ: 'προχώρα',
+};
+const GREEK = new RegExp(`^(?:(?:λουμινα|παρακαλω|ωραια|λοιπον|και|τωρα)[, ]+)*(?:(?:θα )?(?:ηθελα|θελω|μπορεισ|μπορουσεσ|θα μπορουσεσ)|γινεται)(?: (?:τωρα|παρακαλω|λιγο|σε παρακαλω))? να (?:(μου|μασ|τουσ) )?((?:το|τη|την|τον|τα|τισ) )?(${Object.keys(VERBS).join('|')})(?![\\p{L}])`, 'u');
+const ENGLISH = /^(?:(?:lumina|please|ok|okay|so|now)[, ]+)*(?:(?:can|could|would) you(?: please)?|i(?:'d|’d| would) like you to|i want you to|i need you to)\s+(?:please\s+)?(?=(?:draw|sketch|make|show|write|put|add|hide|reveal|circle|solve|calculate|convert|find|tell|open|close|change|double|increase|decrease|start|stop|set|bring|give)\s)/i;
+
+/** «Πες μου πόσο κάνει …», "tell us what … is": the question itself. */
+const TELL = /^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:πεσ|πειτε|tell)(?: (?:μου|μασ|me|us))? (?=(?:ποσ|ποι|τι |αν |what|how|which|is ))/u;
+const question = (text: string): string => { const folded = foldGreek(text), m = folded.length === text.length ? TELL.exec(folded) : null; return m ? text.slice(m[0].length) : text; };
+
+export function plainCommand(text: string): string | null {
+  const said = text.trim(), folded = foldGreek(said);
+  // Folding keeps the length, so what follows the verb is taken as it was said.
+  const m = folded.length === said.length ? GREEK.exec(folded) : null;
+  if (m) return question([VERBS[m[3]], m[2]?.trim() && said.slice(folded.indexOf(m[2], m[0].length - m[3].length - m[2].length), m[0].length - m[3].length).trim(), !m[2] && m[1] && { μου: 'μου', μασ: 'μας', τουσ: 'τους' }[m[1]]].filter(Boolean).join(' ') + said.slice(m[0].length));
+  const e = ENGLISH.exec(said), plain = question(e ? said.slice(e[0].length) : said);
+  return plain === said ? null : plain;
+}

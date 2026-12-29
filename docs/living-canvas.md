@@ -80,6 +80,18 @@ Every word of the request must be understood; one that asks for something else s
   Each change is one undo step. If no diagram on the slide has that number, nothing changes and
   Lumina is told so.
 
+## Asking the class what each part is
+
+A drawing that names its parts (body systems, cells, the eye, a volcano, the cycles of nature, forces, a circuit)
+can hide the names: each becomes a number on the board.
+
+- **By hand.** Select the drawing and press *Hide the names*. A tap on a number, on the board or in the panel,
+  shows that name; *Show every name* brings them all back; *Point at a part* puts a ring round one.
+- **By voice**, at once: «κρύψε τα ονόματα», «κρύψε το συκώτι», «δείξε το 3», «το επόμενο», «πού είναι το
+  στομάχι;», «το 5 είναι το συκώτι» (shown if it is right; if not, only “not that one”), «δείξε όλα τα ονόματα».
+- **The class gets numbers too.** The names that are hidden are not sent to the students' screens at all, and
+  Lumina is told never to say them. A caption that would give a hidden name away is hidden with it.
+
 Lumina's board summary lists each diagram's live numbers (`settable: a=1, v0=20 m/s`), so it knows
 what it can move.
 
@@ -120,5 +132,7 @@ is made of simple parts, so it shows an idea, not a realistic scene.
 - `shared/diagram/layout.ts` — `projectileNumbers` and the to-scale projectile layout.
 - `shared/diagram/presets.ts` — `graphFromLatex` turns a board formula into a graph.
 - `client/src/utils/livingDiagram.ts` — relayout in place, pick the target diagram, eased sweeps.
-- `client/src/components/LiveDiagramControls.tsx` — the slider panel.
+- `client/src/components/LiveDiagramControls.tsx` — the slider panel, and the buttons for the names.
+- `shared/diagram/names.ts` — the parts a drawing names, read from its layout; hiding, showing, pointing, checking.
+  `server/ai/partsRule.ts` — the same by voice, at once.
 - Tests: `tests/phase23.test.ts`; browser check `p23-living` (plot, sliders, linked edit, voice set/sweep).

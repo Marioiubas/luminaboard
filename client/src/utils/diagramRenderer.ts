@@ -1,3 +1,4 @@
+import { shownPrims } from '@shared/diagram/names';
 import rough from 'roughjs';
 import type { Drawable, Options } from 'roughjs/bin/core';
 import type { RoughGenerator } from 'roughjs/bin/generator';
@@ -60,7 +61,7 @@ function arcPts(cx: number, cy: number, r: number, a0: number, a1: number): Arra
 
 /** The shapes of a diagram as roughjs drawables in local, scaled coordinates (cached per element). */
 function sketchDrawables(el: DiagramElement, s: number): Array<{ d: Drawable; arrowFill?: string }> {
-  const key = `${el.width}|${el.height}|${el.color}|${el.layout.prims.length}|${el.spec.title || ''}|${JSON.stringify(el.spec).length}`;
+  const key = `${el.width}|${el.height}|${el.color}|${el.layout.prims.length}|${el.spec.title || ''}|${JSON.stringify(el.spec).length}|${JSON.stringify(el.names ?? 0)}`;
   const hit = drawableCache.get(el.id);
   if (hit && hit.key === key) return hit.items;
   generator ??= rough.generator();
@@ -84,7 +85,7 @@ function sketchDrawables(el: DiagramElement, s: number): Array<{ d: Drawable; ar
     const pts = arrowHeadPts(x1 * s, y1 * s, x2 * s, y2 * s, head);
     items.push({ d: g.polygon(pts, { ...base(c, w), roughness: 0.5, fill: c || ink, fillStyle: 'solid' }) });
   };
-  for (const p of el.layout.prims) {
+  for (const p of shownPrims(el)) {
     switch (p.t) {
       case 'line': {
         const dash = p.dash ? { strokeLineDash: [8 * s, 6 * s] } : {};
@@ -214,6 +215,7 @@ export function drawDiagramElement(
 ): void {
   const s = diagramScale(el);
   const ink = el.color || INK;
+  const prims = shownPrims(el);
   ctx.save();
   // A sheet of paper behind the diagram keeps its colours readable on any board background.
   ctx.fillStyle = PAPER;
@@ -229,9 +231,9 @@ export function drawDiagramElement(
     // RoughCanvas draws through canvas.getContext('2d'), the same context, so our transform applies.
     for (const item of sketchDrawables(el, s)) rc.draw(item.d);
   } else {
-    for (const p of el.layout.prims) cleanShape(ctx, p, s, ink);
+    for (const p of prims) cleanShape(ctx, p, s, ink);
   }
-  for (const p of el.layout.prims) {
+  for (const p of prims) {
     if (p.t !== 'label') continue;
     const size = Math.max(8, p.size * s);
     const color = p.c || ink;

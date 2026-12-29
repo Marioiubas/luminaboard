@@ -1,3 +1,4 @@
+import { foldGreek } from './voiceRulesEl';
 import { figureNumbers } from '../../shared/diagram/figures';
 import { ATOMS, SMALL_FORMULAS, chainIsPossible, commonCharge, type AtomSpec, type Bond, type ExactSpec, type Group, type MoleculeSpec, type UnitCircleSpec, type VectorsSpec } from '../../shared/diagram/exact';
 import { chanceTreeFrom, changedMore, conicFrom, lensFrom } from './exactReaders';
@@ -184,10 +185,20 @@ function circleFrom(t: string): UnitCircleSpec | null {
   return { type: 'unitcircle', angle: Math.round(angle * 10) / 10 };
 }
 
+const WHO = '(?: (?:για )?(?:να )?(?:τα |τισ |το )?(?:συμπληρωσουν|συμπληρωνουν|συμπληρωσει|γραψουν|βρουν)?(?: (?:τα παιδια|οι μαθητεσ|η ταξη|αυτοι))?| for (?:the )?(?:class|students|kids|them)(?: to (?:fill in|complete|label))?| to (?:fill in|label))?';
+const NO_NAMES = new RegExp(
+  `(?<!\\p{L})(?:και )?(?:(?:χωρισ|διχωσ) (?:τα |τισ )?(?:ονοματα|ονομασιεσ|ετικετεσ)|με (?:τα |τισ )?(?:ονοματα |ετικετεσ )?(?:κρυμμεν(?:α|εσ)|κρυφ(?:α|εσ))(?: (?:τα |τισ )?(?:ονοματα|ετικετεσ|ονομασιεσ))?|με αριθμουσ αντι για (?:τα )?ονοματα|με κενα (?:για τα ονοματα|στα ονοματα|αντι για (?:τα )?ονοματα|για)|(?:with no|without(?: the| any)?) (?:names|labels)|with (?:the )?(?:names|labels) hidden|with hidden (?:names|labels)|with blanks|with numbers instead of (?:the )?(?:names|labels))${WHO}(?!\\p{L})|(?<!\\p{L})unlabell?ed(?!\\p{L})`,
+  'u'
+);
+/** «… χωρίς ονόματα», «με κενά για να συμπληρώσουν», "without labels": the drawing comes with numbers in the place of its names. */
+export const wantsNoNames = (text: string): boolean => NO_NAMES.test(foldGreek(text));
+/** What is to be drawn, without those words. Folding keeps the length. */
+const nameless = (text: string): string => { const folded = foldGreek(text), m = folded.length === text.length ? NO_NAMES.exec(folded) : null; return m ? `${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').trim() : text; };
+
 /** The exact drawing these words ask for, without its verb or with it; null when it is anything else. */
 export function exactDrawing(raw: string): ExactSpec | null {
   // «Σχεδίασε και έναν κύβο με ακμή 3 δίπλα»: a new one finds its own free place, so where it goes says nothing about it.
-  const said = raw.trim().replace(/\s+(?:δίπλα|διπλα|beside it|next to it)(?:\s+(?:του|της))?\s*[.!;?]?$/iu, '').replace(/^(\p{L}+\s+)?(?:και|also)\s+(?=(?:έναν?|μί?ια?|μια|τον|την?|το|τους|τις|τα|an?|the)\s)/iu, '$1');
+  const said = nameless(raw).trim().replace(/\s+(?:δίπλα|διπλα|beside it|next to it)(?:\s+(?:του|της))?\s*[.!;?]?$/iu, '').replace(/^(\p{L}+\s+)?(?:και|also)\s+(?=(?:έναν?|μί?ια?|μια|τον|την?|το|τους|τις|τα|an?|the)\s)/iu, '$1');
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
   const numbers = statsFrom(said);
   if (numbers) return numbers;

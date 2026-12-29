@@ -381,6 +381,7 @@ const EL_EXACT: Record<string, string> = {
   'A hint for which problem?': 'Υπόδειξη για ποιο πρόβλημα;',
   'This needs an AI key.': 'Αυτό χρειάζεται κλειδί AI.',
   'Which item should I mark?': 'Ποιο στοιχείο να σημειώσω;',
+  'Which part of the drawing do you mean?': 'Ποιο μέρος του σχεδίου εννοείτε;',
   'Solving step by step needs an AI key.': 'Η λύση βήμα βήμα χρειάζεται κλειδί AI.',
   'I couldn’t tell which problem you meant.': 'Δεν κατάλαβα ποιο πρόβλημα εννοείτε.',
   'I couldn’t tell which two items to connect.': 'Δεν κατάλαβα ποια δύο στοιχεία να ενώσω.',

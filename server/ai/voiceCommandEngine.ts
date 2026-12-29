@@ -30,9 +30,11 @@ import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulati
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { visualise, writeNotes } from './boardWriter';
+import { partsRule } from './partsRule';
+import { plainCommand } from './politeRequest';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
-import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing } from './exactDrawing';
+import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing, wantsNoNames } from './exactDrawing';
 import { sheetNamed } from './formulaSheets';
 import { addsToTriangle } from './exactTriangle';
 import { drawingRule } from './drawingRules';
@@ -291,7 +293,8 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (write && /^(?:how much is|what(?:'s| is)\s+\d|the (?:result|answer) (?:of|to)|work out|calculate|a hint|a similar)\b/i.test(write[1].trim())) return null;
   if (write) {
     const text = capitalize(write[1].trim().replace(/^(?:(?:um+|uh+|er+)[\s,.…]+)+/i, '').replace(/^["“]|["”]$/g, '').replace(/^that\s+/i, '').replace(TITLE_EN, ''));
-    if (text && !/^(on|onto|to) the board$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
+    // "write more clearly", "write bigger" is how, not what.
+    if (text && !/^(on|onto|to) the board$|^(?:a (?:bit|little) )?(?:more \w+ly|bigger|larger|smaller|neater|slower|faster)$/i.test(text)) return { kind: 'write_on_board', text: text.slice(0, 400) };
   }
 
   return null;
@@ -873,6 +876,14 @@ export function spokenFunctionNames(text: string): string {
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
  */
 export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
+  const asSaid = instantRule(text, room, pointed);
+  if (asSaid.action || asSaid.backup) return asSaid;
+  // «Θέλω να μου σχεδιάσεις …» is «σχεδίασε μου …».
+  const plain = plainCommand(text);
+  return plain ? instantRule(plain, room, pointed) : asSaid;
+}
+
+function instantRule(text: string, room: RoomState, pointed: Pointed): { action: VoiceAction | null; backup?: VoiceAction } {
   const sum = spokenArithmetic(text);
   if (sum) {
     const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, room);
@@ -880,6 +891,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const timer = adjustTimer(text, room);
   if (timer) return { action: timer };
+  // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
+  const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
+  if (named) return { action: named };
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
@@ -1076,7 +1090,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
       const known = !action.elementId && exactDrawing(said);
       if (known) {
         const { spec, layout } = await drawDiagram({ request: said, subject });
-        if (spec && layout) return { ...action, label: spec.title, diagram: { spec, layout } };
+        if (spec && layout) return { ...action, label: spec.title, diagram: { spec, layout }, ...(wantsNoNames(said) ? { naming: 'hide' as const } : {}) };
       }
       const exact = action.elementId ? null : exactFrom(said, board.room);
       if (exact) return { ...exact, color: action.color };
@@ -1106,7 +1120,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
     // Not one of the exact kinds of drawing, or the AI had no way to do it with them: a picture of the idea.
     if ((result.picture || (!result.spec && result.source === 'ai' && result.providerUsed)) && board) return visualise({ ...action, kind: 'visualise' }, board.room);
     if (!result.spec || !result.layout) return { kind: 'none', reply: result.reply || 'I couldn’t tell what to draw.' };
-    return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout } };
+    return { ...action, label: result.spec.title, diagram: { spec: result.spec, layout: result.layout }, ...(wantsNoNames(action.text || '') ? { naming: 'hide' as const } : {}) };
   }
   if (action.kind === 'build_simulation') {
     const { spec, reply } = await writeSimulation({ request: action.text || '' });

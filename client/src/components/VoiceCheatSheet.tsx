@@ -43,6 +43,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, which value is the most common?'), does: t('About a histogram, a box plot, a frequency table or a chart on the slide. Also “the mean”, “how many are above 15?”, “explain the histogram”') },
       { say: t('Lumina, draw the water cycle'), does: t('Also the carbon cycle and the nitrogen cycle, with every stage named'), tryable: true },
       { say: t('Lumina, draw the digestive system'), does: t('Also the human heart, the lungs, a nerve cell, an animal or plant cell, a volcano, with every part named'), tryable: true },
+      { say: t('Lumina, hide the names'), does: t('The names of the drawing become numbers, to ask the class. Then “show number 3”, “the next one”, “number 5 is the liver”, “where is the stomach?”, “show all the names”') },
       { say: t('Lumina, draw a circle with radius 4 and find its area'), does: t('With its circumference and area, and a slider for the radius'), tryable: true },
       { say: t('Lumina, draw the DNA double helix'), does: t('The bases, their bonds and the two ends, with a slider for the number of base pairs'), tryable: true },
       { say: t('Lumina, draw a pulley with masses of 3 and 5 kilos'), does: t('The forces, the acceleration and the tension. Also “uniform circular motion with radius 2 and speed 4”'), tryable: true },

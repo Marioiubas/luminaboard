@@ -74,8 +74,10 @@ import { COVER_FILL, coverFor, isCover, withLabel } from '../utils/boardTools';
 import { arrangeItems, insideFrame } from '../utils/arrange';
 import { onEdge, type Instrument } from '../utils/instruments';
 import { InstrumentLayer } from './InstrumentLayer';
-import { LiveDiagramControls } from './LiveDiagramControls';
-import { liveParamsOf } from '../utils/livingDiagram';
+import { chipAt, changeNames } from '@shared/diagram/names';
+import { PANEL_RIGHT } from '../utils/boardComposer';
+import { controlsHeight, controlsPlace, LiveDiagramControls } from './LiveDiagramControls';
+import { diagramScale } from '../utils/diagramRenderer';
 
 const SHAPE_TOOL_IDS = new Set<string>([
   'line',
@@ -1028,6 +1030,15 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
           reversed.find((el) => el.kind !== 'image' && hitTestElement(el, pt, 10)) ||
           reversed.find((el) => el.kind === 'image' && hitTestElement(el, pt, 0));
         const more = e.shiftKey || e.ctrlKey || e.metaKey;
+        // A tap on the number of a hidden name shows the name.
+        if (hit?.kind === 'diagram' && hit.names?.hidden.length && !more && onElementAdd) {
+          const s = diagramScale(hit), part = chipAt(hit, (pt.x - hit.x) / s, (pt.y - hit.y) / s);
+          const out = part && changeNames(hit, 'reveal', String(part.n));
+          if (out && out.ok) {
+            onElementAdd({ ...hit, names: out.names });
+            return;
+          }
+        }
         e.currentTarget.setPointerCapture(e.pointerId);
         if (!hit) {
           if (!more) setSelectedId(null);
@@ -1785,12 +1796,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     </button>
                   </div>
                 )}
-                {selectedElement.kind === 'diagram' && onElementAdd && liveParamsOf(selectedElement).length > 0 && !movePreview?.dx && !movePreview?.dy && (
+                {selectedElement.kind === 'diagram' && onElementAdd && controlsHeight(selectedElement) > 0 && !movePreview?.dx && !movePreview?.dy && (
                   <div
-                    style={{
-                      left: Math.max(4, Math.min(drawW - 264, left)),
-                      top: barTop > top ? Math.max(4, top - 8 - 40 * liveParamsOf(selectedElement).length - 36) : top + height + 8,
-                    }}
+                    style={controlsPlace(selectedElement, { x: left, y: top, w: width, h: height }, { w: drawW, h: drawH }, [
+                      { x: left, y: barTop, w: 200, h: 42 },
+                      // The live lesson's own panel, at the bottom left.
+                      { x: 0, y: 780 * effectiveScale, w: PANEL_RIGHT * effectiveScale, h: 120 * effectiveScale },
+                    ])}
                     className="absolute z-40"
                   >
                     <LiveDiagramControls element={selectedElement} onChange={(next) => onElementAdd(next)} />
