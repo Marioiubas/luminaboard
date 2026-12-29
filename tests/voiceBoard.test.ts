@@ -424,6 +424,24 @@ test('decimals are written the way the class writes them, never as LaTeX source'
   assert.equal(pointDecimals('the points 1,2 and 3,4'), 'the points 1,2 and 3,4');
 });
 
+test('a line that ends in «:» is never left at the foot of a column without its formula', () => {
+  let columns = 0;
+  for (let n = 8; n <= 30; n++) {
+    const blocks = Array.from({ length: n }, (_, i) => [
+      { type: 'heading' as const, content: `Βήμα ${i}` },
+      { type: (i % 2 ? 'bullet' : 'text') as 'bullet' | 'text', content: 'Από τον τύπο βρίσκουμε το συνημίτονο μιας γωνίας:' },
+      { type: 'math' as const, content: 'x = \\frac{a}{b}' },
+    ]).flat().slice(0, n);
+    const els = composeNotes({ title: 'Σημειώσεις', blocks }, [], '#0f172a')!.slice(1) as Array<BoardElement & { x: number; y: number }>;
+    columns = Math.max(columns, new Set(els.map((e) => e.x)).size);
+    els.forEach((e, i) => {
+      const next = els[i + 1];
+      if (next?.kind === 'math') assert.equal(next.x, e.x, `${n} blocks: the formula is in the next column`);
+    });
+  }
+  assert.ok(columns > 1, 'some of them have columns');
+});
+
 test('the first column of the notes stops above the live lesson’s panel', () => {
   let lowest = 0;
   let three = 0;

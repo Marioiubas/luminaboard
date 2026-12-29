@@ -3,13 +3,14 @@
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
+const WebSocket = require('ws');
 const { OUT, check: tell, run, onExit, startServer } = require('./lib.cjs');
 
 const check = (name, ok, detail = '') => tell(Boolean(ok), name + (detail && !ok ? `  (${detail})` : ''));
 
 /** Buttons and titles of the header whose middle, or either end, is under something else. */
 const hidden = () =>
-  [...document.querySelectorAll('header button, header h1')]
+  [...document.querySelectorAll('header button, header h1, [data-testid="lesson-clock"]')]
     .filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 1)
     .flatMap((e) => {
       const r = e.getBoundingClientRect();
@@ -87,6 +88,41 @@ run(async () => {
     await page.screenshot({ path: path.join(out, `board-${w}.png`) });
     check(`${name}: no errors`, errors.length === 0, errors.join(' | '));
     await page.context().close();
+  }
+
+  // The header with everything in it: a chapter of the book, a long title, and more and more slides.
+  {
+    const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Επανάληψη στις συναρτήσεις και στις ευθείες', subject: 'Μαθηματικά', language: 'el' }) })).json();
+    const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+    await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); });
+    const tell = (m) => ws.send(JSON.stringify(m));
+    tell({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: 'header-probe', name: 'Probe' });
+    const { subjectId, bookId, chapter } = require('../shared/books/lykeio.json').subjects.filter((s) => s.books.length).map((s) => ({ subjectId: s.id, bookId: s.books[0], chapter: undefined }))[0];
+    tell({ type: 'room:set_lesson', lesson: { subjectId, bookId, chapter } });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'el-GR', reducedMotion: 'reduce' });
+    await ctx.addInitScript(([code, token]) => {
+      sessionStorage.setItem(`luminaboard:teacher-token:${code}`, token);
+      localStorage.setItem('lumina.lang', 'el');
+      localStorage.setItem('luminaboard:tour-seen:live-walkthrough-v1', '1');
+    }, [room.code, teacherToken]);
+    const page = await ctx.newPage();
+    await page.goto(`${server.url}/?role=teacher&room=${room.code}`);
+    await page.waitForSelector('[data-testid="lesson-clock"]');
+    for (let slides = 1; slides <= 5; slides++) {
+      if (slides > 1) tell({ type: 'board:page_add', background: 'plain' });
+      await page.waitForTimeout(300);
+      for (const width of [1024, 1160, 1280, 1366, 1440, 1536, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(80);
+        const under = await page.evaluate(hidden);
+        const cut = await page.evaluate(() => [...document.querySelectorAll('header button[title^="1. "]')].filter((b) => b.clientWidth && b.clientWidth < 64).length);
+        check(`${width}px, ${slides} slides: a tab has room for the title of its slide`, cut === 0);
+        if (under.length || slides === 3 || slides === 4) await page.screenshot({ path: path.join(out, `header-${width}-${slides}.png`), clip: { x: 0, y: 0, width, height: 60 } });
+        check(`${width}px, ${slides} slides: all of the header can be seen`, under.length === 0, under.join(' | '));
+      }
+    }
+    ws.close();
+    await ctx.close();
   }
 
   // From the first page: a teacher starts a board, and the open tab can be seen on a phone.
