@@ -2146,6 +2146,7 @@ export type VoiceActionKind =
   | 'open_tool'
   | 'redo'
   | 'arrange'
+  | 'split_board'
   | 'instrument'
   | 'none';
 
@@ -2220,7 +2221,7 @@ export interface VoiceAction {
   degrees?: number;
   units?: number;
   draw?: boolean;
-  /** arrange: how the items are lined up. */
+  /** arrange: how the items are lined up. split_board: columns, rows or grid (count = how many parts, columns = their headings). */
   how?: string;
   xMin?: number;
   xMax?: number;

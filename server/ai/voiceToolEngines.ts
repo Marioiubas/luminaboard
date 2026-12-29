@@ -8,7 +8,7 @@ import { pointDecimals } from '../../shared/latexUnicode';
 import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { EXERCISE_PROMPT, HINT_PROMPT, SOLVE_PROMPT, SUMMARY_PROMPT } from '../prompts/liveLesson';
-import { solveProblem } from './quickAnswers';
+import { quickAnswer, solveProblem } from './quickAnswers';
 import { convertUnits } from './units';
 import { currentAIContext } from '../aiContext';
 import type { VoiceQuizData } from './voiceLookups';
@@ -131,6 +131,12 @@ export async function solveSteps(step: VoiceAction, subject?: string): Promise<V
   // What the app can work out and prove by itself needs no AI: an equation, a system, a derivative, an integral.
   const known = solveProblem(problem, greek());
   if (known) return { kind: 'write_formula', text: problem, ...known, color: step.color, position: step.position };
+  // Nor do 25 in binary, a truth table, the line through two points, moles, a pH.
+  const lang = { language: greek() ? 'el' : 'en' } as const;
+  for (const said of [`${greek() ? 'γράψε' : 'write'} ${problem}`, problem]) {
+    const exact = quickAnswer(said, lang);
+    if (exact?.kind === 'write_formula' || exact?.kind === 'organise') return { ...exact, color: step.color, position: step.position };
+  }
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: SOLVE_PROMPT,

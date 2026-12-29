@@ -181,3 +181,27 @@ test('a fraction of single terms has no brackets, a fraction of a sum does', () 
   assert.equal(said('\\frac{a}{bc}'), 'a/(bc)');
   assert.equal(said('\\frac{x_1 x_2}{2}'), '(x₁ x₂)/2');
 });
+
+test('no command of school maths is read out as its English name inside a sentence', () => {
+  const same: Record<string, string> = {
+    'P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}': 'P(A | B) = P(A ∩ B)/P(B)',
+    '\\frac{1}{x(x+1)}': '1/(x(x+1))',
+    'x \\notin A \\implies x \\in B': 'x ∉ A ⇒ x ∈ B',
+    'A \\subseteq B \\iff A \\cup B = B': 'A ⊆ B ⇔ A ∪ B = B',
+    'A \\not\\subset B': 'A ⊄ B',
+    '\\sqrt[3]{x+1}': '∛(x+1)',
+    '\\sqrt[3]{8} = 2': '∛8 = 2',
+    '\\overset{\\frown}{AB}': 'A\u0361B',
+    '\\widehat{ABC} = 60^\\circ': 'AB\u0302C = 60°',
+    '\\bar{x} = 5': 'x\u0304 = 5',
+    '\\overline{AB}': 'AB',
+    '\\lim_{x \\to 0} f(x)': 'lim (x → 0) f(x)',
+    '\\left.\\frac{a}{b}\\right|_{x=1}': 'a/b|ₓ₌₁',
+    '\\ce{2H2 + O2 -> 2H2O}': '2H₂ + O₂ → 2H₂O',
+    'N_2 + 3H_2 \\rightleftharpoons 2NH_3': 'N₂ + 3H₂ ⇌ 2NH₃',
+    '\\boxed{x = 2}': 'x = 2',
+    '\\binom{5}{2} = 10': 'C(5, 2) = 10',
+  };
+  for (const [latex, wanted] of Object.entries(same)) assert.equal(latexToUnicode(latex), wanted, latex);
+  for (const name of 'mid forall exists land lor lnot ll gg lt gt prime prod mapsto Leftarrow uparrow langle rangle vert hbar therefore because propto cong bullet setminus big Bigl'.split(' ')) assert.doesNotMatch(latexToUnicode(`a \\${name} b`), new RegExp(name), name);
+});

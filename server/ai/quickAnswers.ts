@@ -8,6 +8,7 @@ import { elementIn } from './exactDrawing';
 import { solveBare, solveExactly, type Solved, type SolveTask } from './exactSolve';
 import { clean, leaves, numbersOf } from './exactWords';
 import { sheetSaid } from './formulaSheets';
+import { schoolAnswer } from './exactSchool';
 import { organiseStep } from './organiseStep';
 import { spokenFormula, spokenPoint } from './spokenFormula';
 import { foldedWithDigits } from './spokenNumbers';
@@ -186,12 +187,13 @@ const COMPOUNDS: Array<[string, string]> = [
   ['υδροξειδι(?:ο|ου) του καλιου|potassium hydroxide', 'KOH'], ['υδροξειδι(?:ο|ου) του ασβεστιου|calcium hydroxide', 'Ca(OH)2'], ['χλωριουχ(?:ο|ου) νατρι(?:ο|ου)|αλατι(?:ου)?|sodium chloride|(?:table )?salt', 'NaCl'],
   ['χλωριουχ(?:ο|ου) καλι(?:ο|ου)|potassium chloride', 'KCl'], ['ανθρακικ(?:ο|ου) ασβεστι(?:ο|ου)|calcium carbonate', 'CaCO3'], ['ανθρακικ(?:ο|ου) νατρι(?:ο|ου)|sodium carbonate', 'Na2CO3'], ['οξειδι(?:ο|ου) του ασβεστιου|calcium oxide', 'CaO'],
   ['οξειδι(?:ο|ου) του μαγνησιου|magnesium oxide', 'MgO'], ['θειικ(?:οσ|ου) χαλκ(?:οσ|ου)|copper sul(?:f|ph)ate', 'CuSO4'], ['υπερμαγγανικ(?:ο|ου) καλι(?:ο|ου)|potassium permanganate', 'KMnO4'], ['αμμωνι(?:α|ασ)|ammonia', 'NH3'],
+  ['ethane', 'C2H6'], ['propane', 'C3H8'], ['butane', 'C4H10'], ['ethene|ethylene', 'C2H4'], ['propene', 'C3H6'], ['ethyne|acetylene', 'C2H2'], ['methanol', 'CH3OH'], ['benzene', 'C6H6'], ['octane', 'C8H18'],
   ['μεθανι(?:ο|ου)|methane', 'CH4'], ['γλυκοζη(?:σ)?|glucose', 'C6H12O6'], ['αιθανολη(?:σ)?|ethanol', 'C2H5OH'], ['υπεροξειδι(?:ο|ου) του υδρογονου|οξυζενε|hydrogen peroxide', 'H2O2'], ['διοξειδι(?:ο|ου) του θειου|sul(?:f|ph)ur dioxide', 'SO2'], ['οζοντοσ|οζον|ozone', 'O3'],
 ];
 const PAIRS: Record<number, string> = { 1: 'H2', 7: 'N2', 8: 'O2', 9: 'F2', 17: 'Cl2', 35: 'Br2' };
 const mathrm = (f: string) => `\\mathrm{${f.replace(/(\d+)/g, '_{$1}')}}`;
 const FORMULA = /(?<![\p{L}\d])(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?![\p{L}\d])/u;
-function compoundIn(h: Heard, said: string): string | null {
+export function compoundIn(h: Heard, said: string): string | null {
   const typedHere = [...h.raw.replace(/[₀-₉]/g, (c) => c.normalize('NFKC')).matchAll(new RegExp(FORMULA.source, 'gu'))].filter((m) => atoms(m[0]));
   for (const f of typedHere.slice(-1)) {
     // The brackets of Ca(OH)₂ are gone from the folded words.
@@ -361,7 +363,7 @@ export function quickAnswer(raw: string, room: Room): VoiceAction | null {
   if (DATE.test(t)) { const D = capital(todaySaid(el)); return write ? { kind: 'write_on_board', text: D } : { kind: 'answer', reply: D }; }
   const tool = tools(whole_);
   if (tool) return tool;
-  const found = units(whole_, room) ?? units(h, room) ?? statistics(h) ?? whole(whole_) ?? whole(h) ?? chemistry(h);
+  const found = units(whole_, room) ?? units(h, room) ?? statistics(h) ?? whole(whole_) ?? whole(h) ?? chemistry(h) ?? schoolAnswer(h, whole_, room);
   if (found) return found;
   const table = frequencies(raw, room, el);
   if (table) return table;

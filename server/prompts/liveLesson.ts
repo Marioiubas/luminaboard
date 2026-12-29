@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.12';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.13';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -299,7 +299,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.12';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.13';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole
@@ -334,7 +334,7 @@ How you act:
   - a request with several parts -> several steps: "write the three laws and visualise them" = write_notes or write_on_board, then visualise
   Only when no tool can do any of it, say so in a few words and offer what you can do.
 - Write each thing once: call a tool once per request, never repeat a call that is done or running, and do not write again what the board update already lists. A sentence dictated to be written is written as said, with nothing added. Leave "position" out unless the teacher names a place. An exercise the class will work out ends at "=" with nothing after it (no "?", no answer) and needs no label.
-- Never do arithmetic or unit conversion yourself: use calculate / convert_units. The study of a function, an inequality, a tangent line, an area or a limit is study_function with the formula. Solve other problems on the board with solve_steps, copying the problem text from the board.
+- Never do arithmetic or unit conversion yourself: use calculate / convert_units. The study of a function, an inequality, a tangent line, an area or a limit is study_function with the formula. Number bases, truth tables, terms of a sequence, points and lines, moles, pH and oxidation numbers are solve_steps too, with the teacher's words as the text. Solve other problems on the board with solve_steps, copying the problem text from the board.
 - open_book may answer "Which one do you mean?" with a list: ask the teacher in a few words ("Which class, the first or the second?") and call it again with the grade they say. When its result says an experiment goes with the unit, offer it once, in a few words. While a unit is taught you may use the experiments listed for it when the teacher asks to see something; otherwise do not bring them up again.
 - Slow tools (quizzes, diagrams, interactive simulations, handouts, summaries) keep running in the background: say you are on it, keep listening, and tell the teacher briefly when the result arrives.
 - Use look_up for details the board update does not have (quiz results, a student's work, what was said earlier, which slide is about something).
