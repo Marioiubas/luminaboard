@@ -1,9 +1,10 @@
 import type { DiagramParam, DiagramPrim } from './types';
 import { CYCLES, describeCycle, drawCycle, type CycleKind } from './cycles';
+import { PICTURES, describePicture, drawPicture, type PictureKind } from './pictures';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, plain, rad, say, type Lang } from './exactKit';
 
 /** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix, the cycles of water, carbon and nitrogen. */
-export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', ...CYCLES] as const;
+export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', ...CYCLES, ...PICTURES] as const;
 export type ModelKind = (typeof MODELS)[number];
 type Key = 'a' | 'b' | 'c';
 export interface ModelSpec {
@@ -42,9 +43,17 @@ export const KNOBS: Record<ModelKind, { el: string; en: string; of: Knob[] }> = 
   water: { el: 'Ο κύκλος του νερού', en: 'The water cycle', of: [] },
   carbon: { el: 'Ο κύκλος του άνθρακα', en: 'The carbon cycle', of: [] },
   nitrogen: { el: 'Ο κύκλος του αζώτου', en: 'The nitrogen cycle', of: [] },
+  digestive: { el: 'Το πεπτικό σύστημα', en: 'The digestive system', of: [] },
+  circulation: { el: 'Η καρδιά και η κυκλοφορία του αίματος', en: 'The heart and the circulation of the blood', of: [] },
+  respiratory: { el: 'Το αναπνευστικό σύστημα', en: 'The respiratory system', of: [] },
+  neuron: { el: 'Ο νευρώνας', en: 'The nerve cell', of: [] },
+  animalcell: { el: 'Το ζωικό κύτταρο', en: 'The animal cell', of: [] },
+  plantcell: { el: 'Το φυτικό κύτταρο', en: 'The plant cell', of: [] },
+  volcano: { el: 'Πώς λειτουργεί ένα ηφαίστειο', en: 'How a volcano works', of: [] },
 };
 
 const isCycle = (kind: ModelKind): kind is CycleKind => (CYCLES as readonly string[]).includes(kind);
+const isPicture = (kind: ModelKind): kind is PictureKind => (PICTURES as readonly string[]).includes(kind);
 export function sanitizeModel(o: Record<string, unknown>, title?: string): ModelSpec | null {
   if (!MODELS.includes(o.kind as ModelKind)) return null;
   const kind = o.kind as ModelKind, s: ModelSpec = { type: 'model', ...(title ? { title } : {}), kind };
@@ -85,6 +94,7 @@ export const balancePoint = (s: ModelSpec) => ({ P: (s.a! - s.b!) / 4, Q: (s.a! 
 export const capacitorNumbers = (s: ModelSpec) => { const C = (8.854e-12 * s.c! * 1e-4) / (s.b! * 1e-3); return { E: s.a! / (s.b! * 1e-3), C, Q: C * s.a! }; };
 
 export function describeModel(s: ModelSpec): string {
+  if (isPicture(s.kind)) return `${KNOBS[s.kind].en}: ${describePicture(s.kind)}`;
   const r = (v: number) => String(Math.round(v * 100) / 100), head = `${KNOBS[s.kind].en}: ${KNOBS[s.kind].of.map((k) => `${k.label} = ${r(s[k.key]!)}${k.unit ? ` ${k.unit}` : ''}`).join(', ')}`;
   switch (s.kind) {
     case 'eye': { const e = eyeSees(s); return `${head}; ${r(e.power)} dioptres, image ${e.meets === 'on' ? 'on the retina' : e.meets === 'front' ? 'in front of the retina' : 'behind the retina'}`; }
@@ -314,5 +324,6 @@ function dna(s: ModelSpec, el: boolean, lang: Lang): DiagramPrim[] {
 
 export function layoutModel(s: ModelSpec, lang: Lang): DiagramPrim[] {
   if (isCycle(s.kind)) return drawCycle(s.kind, lang === 'el');
+  if (isPicture(s.kind)) return drawPicture(s.kind, lang === 'el');
   return { eye, prism, standing, market, capacitor, dna }[s.kind](s, lang === 'el', lang);
 }

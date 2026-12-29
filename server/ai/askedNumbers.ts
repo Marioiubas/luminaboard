@@ -154,7 +154,7 @@ export function askedNumbers(raw: string, room: RoomState, touchedId?: string, a
   const top = on.of === 'data' && on.stats?.kind === 'histogram' ? /^(?:σε )?(?:ποια|which|what) (?:κλαση|class) (?:εχει|has|had|ειχε) (?:τουσ |τισ |τα |τη |την |the )?(περισσοτερ\S+|μεγαλυτερη|most|highest|λιγοτερ\S+|fewest|lowest)(?: (?:μαθητεσ|τιμεσ|παιδια|συχνοτητα|students|values|marks|frequency))?$/.exec(t) : null;
   if (top && on.of === 'data') {
     const all = classesOf(on.stats!), k = (/^(?:λιγ|few|low)/.test(top[1]) ? Math.min : Math.max)(...all.map((c) => c.n)), g = (x: number) => formatNumber(x, h.el).text;
-    const line = `${list(all.filter((c) => c.n === k).map((c) => `${g(c.from)}–${g(c.to)}`), h.el)}: ${k} ${h.el ? 'από' : 'out of'} ${on.data.length}`;
+    const even = all.every((c) => c.n === k), line = even ? (h.el ? `Όλες οι κλάσεις έχουν το ίδιο πλήθος: ${k}` : `Every class has the same number: ${k}`) : `${list(all.filter((c) => c.n === k).map((c) => `${g(c.from)}–${g(c.to)}`), h.el)}: ${k} ${h.el ? 'από' : 'out of'} ${on.data.length}`;
     return h.write ? { kind: 'write_on_board', text: line } : { kind: 'answer', reply: line };
   }
   const what = STAT.find(([, s]) => has(t, s));

@@ -9,6 +9,7 @@ import { chartSaid } from './chartSaid';
 import { askedNumbers, explainStats, wantsWords } from './askedNumbers';
 import { quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
+import { oneText } from './oneText';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { studyRule } from './spokenFormula';
 import { findLab } from '../../shared/lab/catalog';
@@ -817,7 +818,8 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
       }
     })
   );
-  const out = countedWords(withResult(done.flat(), steps), req);
+  const page = req.room.pages.find((p) => p.id === req.room.currentPageId);
+  const out = oneText(countedWords(withResult(done.flat(), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));

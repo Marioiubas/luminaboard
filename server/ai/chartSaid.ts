@@ -5,6 +5,14 @@ import { foldGreek } from './voiceRulesEl';
 /** «Κάνε ένα ραβδόγραμμα με 5 κόκκινα, 8 μπλε και 3 πράσινα», "a pie chart: walking 12, bus 8": when every name has its number, nothing is left for an AI to decide. */
 const CHART = /^(?:(?:lumina|λουμινα|παρακαλω|please)[, ]+)?(?:(?:κανε|φτιαξε|σχεδιασε|βαλε|δειξε|ζωγραφισε|make|draw|create|show|add)(?: (?:μου|μασ|me|us))? )(?:ενα |μια |το |a |an |the )?(ραβδογραμμα|διαγραμμα με ραβδουσ|πιτα|κυκλικο διαγραμμα|bar chart|bar graph|pie chart)(?: (?:για|of|for|about|with) ([^:\d]{2,40})(?=:))?(?::| (?:με|with|of|for|για)|,)? (?=\S)/;
 
+/** «τον πληθυσμό» → «πληθυσμός», «τον αριθμό μαθητών» → «αριθμός μαθητών»; what has no certain form gives no title. */
+function asName(about: string): string {
+  const m = /^(?:τον|τους)\s+(\S+)(.*)$/iu.exec(about);
+  if (!m) return about;
+  const sure = /^τον/iu.test(about) && /[οό]$/u.test(m[1]) && !/^\s+\S*(?:[οό]|η|ή)(?:\s|$)/u.test(m[2]);
+  return sure ? `${m[1]}ς${m[2]}` : '';
+}
+
 export function chartSaid(raw: string, room: RoomState): VoiceAction | null {
   const text = raw.trim().replace(/[.!;?\s]+$/, ''), folded = foldGreek(text);
   // Folding keeps the length, so the names can be taken as they were said.
@@ -24,7 +32,7 @@ export function chartSaid(raw: string, room: RoomState): VoiceAction | null {
   if (pie && (!sum || (rows[0].percent && sum > 100.5))) return null;
   const about = m[2] ? text.slice(m.index + m[0].indexOf(m[2]), m.index + m[0].indexOf(m[2]) + m[2].length).trim() : '';
   // «για τις πωλήσεις» reads the same as a title; «για τον πληθυσμό» would not.
-  const named = /^(?:το|τα|τη|την|τις|the)\s+(.+)$/iu.exec(about)?.[1] ?? (/^(?:τον|τους)\s/iu.test(about) ? '' : about);
+  const named = /^(?:το|τα|τη|την|τις|the|an?)\s+(.+)$/iu.exec(about)?.[1] ?? asName(about);
   const step = organiseStep({ kind: 'organise', layout: pie ? 'pie_chart' : 'bar_chart', ...(named ? { title: named.charAt(0).toUpperCase() + named.slice(1) } : {}), rows: rows.map((r) => `${r.name.charAt(0).toUpperCase() + r.name.slice(1)} | ${r.value}`), ...(rows[0].percent ? { unit: '%' } : {}) }, room);
   return step.kind === 'organise' ? step : null;
 }

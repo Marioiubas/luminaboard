@@ -1,0 +1,36 @@
+import type { VoiceAction } from '../../shared/types';
+
+/**
+ * One explanation is one text. The AI often writes it as four or five separate remarks: each then looks for a place of its own,
+ * around a drawing or on a new slide away from it, and a formula already in the words stands beside them once more.
+ */
+const DRAWS = new Set<VoiceAction['kind']>(['draw_diagram', 'visualise', 'organise', 'study_function']);
+const MOST = 700;
+const bare = (latex: string) => latex.replace(/\\(?:displaystyle|,|;|!| )|[\s{}$]/g, '');
+
+export function oneText(steps: VoiceAction[], drawingThere: boolean): VoiceAction[] {
+  if (steps.some((s) => !DRAWS.has(s.kind) && s.kind !== 'write_on_board' && s.kind !== 'write_formula' && s.kind !== 'answer')) return steps;
+  const drawing = drawingThere || steps.some((s) => DRAWS.has(s.kind));
+  let words = steps.filter((s) => s.kind === 'write_on_board' && s.text?.trim() && !s.elementId && !s.failed);
+  // Without a drawing only a numbered list is certainly one thing; its heading may stand larger above it.
+  if (!drawing) {
+    if (words.filter((s) => /^\s*(?:\d{1,2}|[α-ωa-z])\s*[.)]/iu.test(s.text!)).length < 2) return steps;
+    if (words[0].size !== words[1].size) words = words.slice(1);
+  }
+  if (words.length < 2 || words.some((s) => s.position !== words[0].position || s.color !== words[0].color || (!drawing && s.size !== words[0].size))) return steps;
+  const from = steps.indexOf(words[0]), said = bare(words.map((s) => s.text).join(' '));
+  const taken = new Set<VoiceAction>(words), lines: string[] = [];
+  for (const s of steps.slice(from)) {
+    if (words.includes(s)) lines.push(s.text!.trim());
+    else if (s.kind === 'write_formula' && s.latex && !s.teacherNote && !s.elementId && !/\\begin|\\\\|\n/.test(s.latex)) {
+      taken.add(s);
+      if (!said.includes(bare(s.latex))) lines.push(`$${s.latex.trim()}$`);
+    }
+  }
+  const text = lines.join('\n');
+  if (text.length > MOST) return steps;
+  // Beside a drawing of the same plan the words come right after it; otherwise where they began.
+  const drawn = steps.findIndex((s) => DRAWS.has(s.kind)), last = steps.indexOf(words[words.length - 1]), { size: _own, ...first } = words[0];
+  const one: VoiceAction = { ...(drawing ? first : words[0]), text }, at = drawn >= 0 && drawn < last ? drawn : -1;
+  return steps.flatMap((s, i) => [...(at < 0 && s === words[0] ? [one] : []), ...(taken.has(s) ? [] : [s]), ...(i === at ? [one] : [])]);
+}
