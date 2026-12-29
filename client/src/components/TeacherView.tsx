@@ -68,7 +68,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, setAside, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -680,6 +680,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** The lines written at the side of a drawing for the last command, so that the next one goes under them. */
   const besideRef = useRef<{ pageId: string; heard: string; ids: Set<string> } | null>(null);
   const planStepsRef = useRef<VoiceCommandResult['action'][]>([]);
+  /** What Lumina wrote as separate remarks: as said, and as it stands on the board, so that one the teacher changed is left alone. */
+  const remarksRef = useRef<Array<Remark & { id: string; pageId: string; wrote: string; at: number }>>([]);
   /** Items just sent, so that two things made at once do not get the same place. */
   const justAddedRef = useRef<Array<{ at: number; pageId: string; el: BoardElement }>>([]);
   /** …unless it is gone, or something newer was put on the slide since: then "it" is not certain. */
@@ -2616,6 +2618,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       send({ type: 'board:element_add', pageId: here, element: moved });
       return { made, back: () => send({ type: 'board:element_add', pageId: here, element: last }) };
     };
+    /** Another remark about a drawing just made: all of them in one column at its side. */
+    const amongRemarks = (next: Remark): { made: { lines: string[]; fontSize: number; at: { x: number; y: number } }; back: () => void } | null => {
+      const there = onSlide(), now = Date.now();
+      const said = remarksRef.current.filter((r) => r.pageId === here && now - r.at < 90_000).flatMap((r) => { const el = there.find((e): e is TextElement => e.id === r.id && e.kind === 'text' && e.text === r.wrote); return el ? [{ ...r, el }] : []; });
+      const drawings = there.filter((el): el is DiagramElement => el.kind === 'diagram');
+      const drawing = drawings.length === 1 && said.length && said.every((r) => r.el.createdAt >= drawings[0].createdAt) && said[0].el.createdAt - drawings[0].createdAt < 90_000 ? drawings[0] : null;
+      const all = drawing && remarksBeside(drawing, said, next, there);
+      if (!drawing || !all) return null;
+      const was: BoardElement[] = [drawing, ...said.map((r) => r.el)], is: BoardElement[] = [all.drawing, ...all.before];
+      justAddedRef.current = justAddedRef.current.filter((j) => !was.some((el) => el.id === j.el.id));
+      for (const element of is) { justAddedRef.current.push({ at: now, pageId: here, el: element }); send({ type: 'board:element_add', pageId: here, element }); }
+      const keep = (els: TextElement[]) => { for (const el of els) { const r = remarksRef.current.find((x) => x.id === el.id); if (r) r.wrote = el.text; } };
+      keep(all.before);
+      return { made: all.next, back: () => { justAddedRef.current = justAddedRef.current.filter((j) => !is.includes(j.el)); was.forEach((element) => send({ type: 'board:element_add', pageId: here, element })); keep(said.map((r) => r.el)); } };
+    };
     /** A drawing in the middle of what the teacher sees, as large as reads well. */
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
       const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) || isExact(spec) ? 'clean' : 'sketch';
@@ -2740,11 +2757,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
-        const placed = (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
-        const aside = placed || a.position || text.length < 90 ? null : besideDrawing((there) => leftColumn(there, text, a.size));
+        const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
+        const joined = a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
+        const placed = joined ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
+        const aside = joined ?? (placed || a.position || text.length < 30 ? null : besideDrawing((there) => leftColumn(there, text, a.size)));
         if (aside) {
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: aside.made.at.x, y: aside.made.at.y, text: aside.made.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: aside.made.fontSize, fontWeight: 'normal', createdAt: Date.now() };
           const undo = putNew([element], true, text);
+          remark(element);
           return done(t('Wrote it on the board'), () => { undo(); aside.back(); }, text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
         }
         const { lines, fontSize } = placed ?? ways[0];
@@ -2762,6 +2782,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         };
         const undo = putNew([element], Boolean(at), text);
         wroteAt(element.id, Boolean(at));
+        if (at) remark(element);
         return done(t('Wrote it on the board'), undo, at ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
       }
       case 'write_formula': {

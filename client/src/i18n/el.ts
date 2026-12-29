@@ -5690,6 +5690,8 @@ export const el: Record<string, string> = {
   'About a histogram, a box plot, a frequency table or a chart on the slide. Also “the mean”, “how many are above 15?”, “explain the histogram”': 'Για ιστόγραμμα, θηκόγραμμα, πίνακα συχνοτήτων ή διάγραμμα της διαφάνειας. Και «η μέση τιμή», «πόσοι είναι πάνω από 15;», «εξήγησε το ιστόγραμμα»',
   'Lumina, draw the water cycle': 'Λούμινα, σχεδίασε τον κύκλο του νερού',
   'Also the carbon cycle and the nitrogen cycle, with every stage named': 'Και τον κύκλο του άνθρακα και του αζώτου, με το όνομα κάθε σταδίου',
+  'Lumina, draw the digestive system': 'Λούμινα, σχεδίασε το πεπτικό σύστημα',
+  'Also the human heart, the lungs, a nerve cell, an animal or plant cell, a volcano, with every part named': 'Και την ανθρώπινη καρδιά, τους πνεύμονες, έναν νευρώνα, ένα ζωικό ή φυτικό κύτταρο, ένα ηφαίστειο, με το όνομα κάθε μέρους',
   'Lumina, draw a circle with radius 4 and find its area': 'Λούμινα, σχεδίασε έναν κύκλο με ακτίνα 4 και βρες το εμβαδόν του',
   'With its circumference and area, and a slider for the radius': 'Με το μήκος και το εμβαδόν του, και ρυθμιστή για την ακτίνα',
 };

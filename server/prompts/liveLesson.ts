@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.10';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-29.11';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -234,7 +234,7 @@ Rules
 - An everyday thing is drawn too, with the nearest parts (a tree = plant, a child = person). Who pushes stands behind the body, with one arrow from the person to it; who pulls stands in front, with one arrow from the body to the person: the body moves the way the arrow points.
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
-export const NOTES_PROMPT_VERSION = 'notes@2026-12-28.3';
+export const NOTES_PROMPT_VERSION = 'notes@2026-12-29.1';
 
 /** write_notes: notes on a topic, for the board. */
 export const NOTES_PROMPT = `You write the notes on one topic that a very good teacher would put on the board for a Λύκειο class (ages 15–18): complete enough to study from, and easy to read from the back of the room.
@@ -256,6 +256,7 @@ Short notes (4 to 6 blocks): the definition, the main formulas, one remark.
 Rules
 - Correct and at school level. Check every formula and every number of the example. Read each sentence again: it must be whole and make sense by itself.
 - Numbered laws are the ones with those numbers: "the first three laws of thermodynamics" are the 1st, the 2nd and the 3rd; the zeroth only when it is asked for.
+- The notes are about the topic only: never a word about the notes themselves, the class, or which subject or book the topic belongs to.
 - Do not write again what is already on the slide. Each formula appears once in the notes.
 - In the class's language and notation (in a Greek class υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8; in an English class a decimal point, 9.8).
 - "reply" stays empty. Only if you cannot tell the topic, reply with no blocks and a short question back in "reply".`;
@@ -297,7 +298,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.10';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-29.11';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

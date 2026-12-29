@@ -52,6 +52,13 @@ test('asked for in words', () => {
     ['σχεδίασε την αύξηση της ζήτησης', { kind: 'market', a: 120, b: 20 }],
     ['σχεδίασε τι γίνεται όταν αυξάνεται η ζήτηση και μειώνεται η προσφορά', { kind: 'market', a: 120, b: 0 }],
     ['σχεδίασε πυκνωτή με τάση 12 βολτ και απόσταση 2 χιλιοστά', { kind: 'capacitor', a: 12, b: 2 }],
+    ['σχεδίασε το πεπτικό σύστημα του ανθρώπου με ονόματα', { kind: 'digestive' }],
+    ['σχεδίασε την ανθρώπινη καρδιά', { kind: 'circulation' }], ['σχεδίασε την καρδιά', { kind: 'circulation' }], ['σχεδίασε τη μεγάλη και τη μικρή κυκλοφορία', { kind: 'circulation' }],
+    ['δείξε μου το αναπνευστικό σύστημα', { kind: 'respiratory' }], ['ζωγράφισε ένα νευρικό κύτταρο', { kind: 'neuron' }],
+    ['σχεδίασε ένα ζωικό κύτταρο', { kind: 'animalcell' }], ['σχεδίασε ένα φυτικό κύτταρο με όλα τα οργανίδια', { kind: 'plantcell' }], ['σχεδίασε πώς λειτουργεί ένα ηφαίστειο', { kind: 'volcano' }],
+    ['draw the heart and label the chambers', { kind: 'circulation' }], ['draw a labelled plant cell', { kind: 'plantcell' }], ['draw how a volcano works with labels', { kind: 'volcano' }],
+    ['ζωγράφισε τα πνευμόνια', { kind: 'respiratory' }], ['σχεδίασε και τους πνεύμονες δίπλα', { kind: 'respiratory' }], ['σχεδίασε το πεπτικό', { kind: 'digestive' }],
+    ['σχεδίασε το κύτταρο', { kind: 'animalcell' }], ['σχεδίασε ένα ηφαίστειο που εκρήγνυται', { kind: 'volcano' }], ['draw blood circulation', { kind: 'circulation' }],
     ['draw a short-sighted eye', { kind: 'eye', b: 18 }],
     ['draw a standing wave with 4 loops', { kind: 'standing', a: 4 }],
     ['draw a parallel-plate capacitor with 12 V', { kind: 'capacitor', a: 12 }],
@@ -60,6 +67,7 @@ test('asked for in words', () => {
 
 test('what asks for something else is not one of them', () => {
   for (const s of ['σχεδίασε ένα πρίσμα', 'σχεδίασε την καμπύλη ζήτησης', 'σχεδίασε την εκφόρτιση πυκνωτή', 'σχεδίασε κύκλωμα με πυκνωτή και αντίσταση', 'σχεδίασε το μάτι ενός εντόμου', 'σχεδίασε στάσιμο κύμα με 12 κοιλίες', 'draw a capacitor circuit',
+    'σχεδίασε ένα κύτταρο μπαταρίας', 'σχεδίασε πεπτικό έλκος', 'σχεδίασε τη διαίρεση του κυττάρου', 'draw the lungs and the heart', 'σχεδίασε μια καρδιά', 'draw a heart', 'σχεδίασε το πεπτικό σύστημα της αγελάδας', 'σχεδίασε ένα φυτικό και ένα ζωικό κύτταρο', 'σχεδίασε ένα βακτηριακό κύτταρο', 'σχεδίασε το νευρικό σύστημα', 'draw a fuel cell', 'draw the circulation of money',
     // The laboratory has an experiment of each.
     'δείξε το στάσιμο κύμα', 'δείξε τη ζήτηση και την προσφορά', 'γράψε ζήτηση και προσφορά']) assert.notEqual((asksExactDrawing(s) as { type?: string } | null)?.type, 'model', s);
 });

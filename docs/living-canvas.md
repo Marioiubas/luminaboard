@@ -47,6 +47,7 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Parallel-plate capacitor with its field, capacitance and charge | «πυκνωτή με τάση 12 βολτ και απόσταση 2 χιλιοστά» | `a`, `b`, `c` |
 | DNA double helix: complementary bases, their hydrogen bonds, 5′ and 3′ ends, length | «τη διπλή έλικα του DNA» | `a` (base pairs) |
 | The cycles of water, carbon and nitrogen in nature, every stage named | «τον κύκλο του νερού», «τον κύκλο του αζώτου» | none |
+| The digestive, circulatory and respiratory systems, a nerve cell, an animal and a plant cell, a volcano, every part named | «το πεπτικό σύστημα», «την ανθρώπινη καρδιά», «το φυτικό κύτταρο» | none |
 | Circle with its circumference and area | «κύκλο ακτίνας 4 και βρες το εμβαδόν του», «κυκλικό δίσκο» | `a` (radius) |
 | Box plot of a list of numbers, with quartiles, median, range | «θηκόγραμμα των 3, 5, 7, 8, 12» | none; «πρόσθεσε το 25», «βγάλε το 12» |
 | Histogram of a list of numbers, in classes of equal width | «ιστόγραμμα των βαθμών 12, 15, 15, 18, 20» | `c` (class width) |

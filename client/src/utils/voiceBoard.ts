@@ -1,4 +1,4 @@
-import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type CopilotBlock, type DiagramElement, type Point, type VoiceAction } from '@shared/types';
+import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type CopilotBlock, type DiagramElement, TextElement, type Point, type VoiceAction } from '@shared/types';
 import { layoutDiagram } from '@shared/diagram/layout';
 import type { PlotChange } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec, GraphSpec } from '@shared/diagram/types';
@@ -102,9 +102,11 @@ export function paragraphs(text: string): string[] {
   const cuts = [0, ...marks.map((m) => m.index!).filter((i) => i > 0), own[0].length];
   return cuts.slice(0, -1).map((c, i) => own[0].slice(c, cuts[i + 1]).trim());
 }
+/** A word; a formula with spaces in it is one, or its two halves stand on two lines with their dollar signs. */
+const WORD = /(?:\$[^$\n]*\$|\S)+/g;
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
-  for (const part of paragraphs(text)) part.split(/\s+/).forEach((word, i) => {
+  for (const part of paragraphs(text)) (part.match(WORD) ?? ['']).forEach((word, i) => {
     const last = lines[lines.length - 1];
     if (i && (last + ' ' + word).length <= long) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
@@ -160,6 +162,28 @@ export function setAside(el: DiagramElement, elements: BoardElement[]): DiagramE
 }
 
 const LINE_GAP = 22;
+
+/** A remark as it was said: on the board it is cut into lines, which a narrower column cuts elsewhere. */
+export interface Remark { text: string; size?: VoiceAction['size'] }
+/**
+ * Remarks said one by one about a drawing made a moment ago: together they are one column at its left, in the order they were
+ * said. Each on its own, they took what was free over and under the drawing, and the third went to another slide. Null: no room.
+ */
+export function remarksBeside(drawing: DiagramElement, before: Array<Remark & { el: TextElement }>, next: Remark, elements: BoardElement[]): { drawing: DiagramElement; before: TextElement[]; next: { lines: string[]; fontSize: number; at: Point } } | null {
+  const mine = new Set(before.map((r) => r.el.id)), others = elements.filter((o) => o.id !== drawing.id && !mine.has(o.id));
+  const moved = setAside(drawing, [...others, drawing]);
+  if (!moved) return null;
+  for (const [long, small] of [[40, 30], [46, 26], [54, 22]]) {
+    const made = [...before, next].map((r) => writtenSize(r.text, r.size, long, r.size === 'large' ? Math.min(40, small + 8) : small));
+    const w = Math.max(...made.map((m) => m.w)), h = made.reduce((sum, m) => sum + m.h, 0) + LINE_GAP * (made.length - 1);
+    const at = h <= 690 && w <= RIGHT_SIDE - 50 ? findOpenSpot([...others, moved], w, h, { x: 40, y: Math.max(60, 400 - h / 2) }, true) : null;
+    if (!at || at.x > 60) continue;
+    let y = at.y;
+    const placed = made.map((m) => { const spot = { lines: m.lines, fontSize: m.fontSize, at: { x: at.x, y: Math.round(y) } }; y += m.h + LINE_GAP; return spot; });
+    return { drawing: moved, before: before.map((r, i) => ({ ...r.el, text: placed[i].lines.join('\n'), fontSize: placed[i].fontSize, x: placed[i].at.x, y: placed[i].at.y })), next: placed[placed.length - 1] };
+  }
+  return null;
+}
 
 /** The room that lines written to the same part of the slide in one go take together, as one column. */
 export function columnSize(steps: VoiceAction[], position: VoiceAction['position']): { w: number; h: number } | null {

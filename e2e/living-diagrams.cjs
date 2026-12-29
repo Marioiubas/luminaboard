@@ -334,6 +334,20 @@ async function until(pred, ms = 8000) {
   check('the circle with its area, for the new radius', Boolean(disc?.spec.kind === 'disc' && JSON.stringify(disc.layout.prims).includes('25\\\\pi')), JSON.stringify(disc?.layout.prims.filter((p) => p.t === 'label').map((p) => p.text)));
   await teacher.screenshot({ path: path.join(OUT, 'disc.png') });
 
+  // A system of the body, every part named; short remarks about it, said one by one, stay with it. A formula in a line keeps the line's letters.
+  await ask('b1', 'new_slide', {});
+  await ask('b2', 'draw_diagram', { text: 'το πεπτικό σύστημα του ανθρώπου με ονόματα' });
+  const body = await drawn('model'), bodyOn = page0(await state(code)).id;
+  check('the digestive system, every part named', Boolean(body?.spec.kind === 'digestive' && ['Στόμα', 'Οισοφάγος', 'Στομάχι', 'Συκώτι', 'Πάγκρεας', 'Λεπτό έντερο', 'Παχύ έντερο'].every((x) => JSON.stringify(body.layout.prims).includes(x))), JSON.stringify(body?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'body.png') });
+  await ask('b3', 'write_on_board', { text: 'Η πέψη ξεκινά στο στόμα με την αμυλάση.' });
+  await ask('b4', 'write_on_board', { text: 'Στο στομάχι το οξύ έχει $pH = 2$ και η πεψίνη διασπά πρωτεΐνες.' });
+  await ask('b5', 'write_on_board', { text: 'Στο λεπτό έντερο γίνεται η απορρόφηση.' });
+  await wait(900);
+  const told = page0(await state(code)), notes = told.elements.filter((e) => e.kind === 'text'), pic = told.elements.find((e) => e.kind === 'diagram');
+  check('three short remarks stay on the slide of the drawing, none on it', Boolean(told.id === bodyOn && notes.length === 3 && pic && notes.every((n) => n.x + (n.width || 0) <= pic.x + 4 || n.y >= pic.y + pic.height - 4)), JSON.stringify([told.id === bodyOn, notes.map((n) => [n.x, n.y, n.width, n.fontSize, n.text]), pic && [pic.x, pic.y, pic.width, pic.height]]));
+  await teacher.screenshot({ path: path.join(OUT, 'remarks.png') });
+
   // A student sees the live graph.
   const sctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const student = await sctx.newPage();

@@ -1,6 +1,6 @@
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { formulaEms } from './formulaSize';
-import { escapeHtml, latexToHtml, richTextToHtml, richTextToPlain, splitRichText } from './latex';
+import { escapeHtml, latexToHtml, richTextToPlain, splitRichText } from './latex';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
@@ -436,8 +436,9 @@ export const STICKY_PADDING = 16;
 
 /** Room at the right of a typeset line, for letters that lean out of their box. */
 const RICH_MARGIN = 4;
-/** Text lines with $…$ formulas are drawn as typeset images, cached per line and style. */
-const richLines = new Map<string, { img: HTMLImageElement; w: number; h: number } | 'loading' | 'failed'>();
+/** The $…$ formulas of a text line are drawn as typeset images, cached per line and style. */
+interface RichFormula { img: HTMLImageElement; w: number; h: number; base: number }
+const richLines = new Map<string, { formulas: RichFormula[]; h: number } | 'loading' | 'failed'>();
 
 function lineHasMath(line: string): boolean {
   return line.includes('$') || line.includes('\\(') ? splitRichText(line).some((seg) => seg.kind === 'math') : false;
@@ -468,27 +469,64 @@ function drawRichLine(
 ): void {
   const cached = richLines.get(richLineKey(line, item, color));
   if (cached && typeof cached === 'object') {
-    // Centre the image on the text line it replaces.
-    ctx.drawImage(cached.img, x, y - (cached.h - item.fontSize * 1.32) / 2, cached.w, cached.h);
+    setRichLine(ctx, line, cached.formulas, x, y);
     return;
   }
   ctx.fillText(richTextToPlain(line), x, y);
   if (!cached && typeof document !== 'undefined') void loadRichLine(ctx, line, item, color, onLoad);
 }
 
+/**
+ * The words in the board's own letters and only the formulas as pictures, all on one baseline: a whole line as a picture came
+ * out in another typeface, heavier than the lines around it. Sets it at x, y in the canvas's present font; null y only measures.
+ */
+function setRichLine(ctx: CanvasRenderingContext2D, line: string, formulas: RichFormula[], x: number, y: number | null): number {
+  const font = ctx.font, from = ctx.textBaseline;
+  const up = ctx.measureText('x').fontBoundingBoxAscent;
+  ctx.textBaseline = 'alphabetic';
+  // How far the line's baseline lies below the y that the present setting means.
+  const base = (y ?? 0) + ctx.measureText('x').fontBoundingBoxAscent - up;
+  let at = x, k = 0;
+  for (const seg of splitRichText(line)) {
+    if (seg.kind === 'math') {
+      const f = formulas[k++];
+      if (y !== null) ctx.drawImage(f.img, at, base - f.base, f.w, f.h);
+      at += f.w - RICH_MARGIN;
+      continue;
+    }
+    if (seg.kind === 'bold') ctx.font = font.replace(/^(?:(?:\d+|bold|normal)\s+)?/, '700 ');
+    if (y !== null) ctx.fillText(seg.text, at, base);
+    at += ctx.measureText(seg.text).width;
+    ctx.font = font;
+  }
+  ctx.textBaseline = from;
+  return at - x;
+}
+
 function richLineKey(line: string, item: TextElement, color: string): string {
   return `${line}\u0000${item.fontSize}\u0000${item.fontWeight || ''}\u0000${color}`;
 }
 
-/** How wide the browser really sets a line with formulas: the estimate leaves a gap, and labels end up off centre. */
-function setWidth(html: string, font: string): number {
+/** How wide the browser really sets a formula, and where its baseline is: the estimate leaves a gap, and labels end up off centre. */
+function setSize(html: string, font: string, height: number): { w: number; base: number } {
   const probe = document.createElement('div');
-  probe.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;width:max-content;white-space:pre;font:${font}`;
-  probe.innerHTML = html;
+  probe.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;width:max-content;white-space:pre;font:${font};line-height:${height}px`;
+  probe.innerHTML = `${html}<span style="display:inline-block;width:0;height:0"></span>`;
+  // The page's stylesheet sets formulas a fifth larger; the picture does not have it.
+  probe.querySelectorAll<HTMLElement>('.katex').forEach((el) => { el.style.font = 'inherit'; });
   document.body.append(probe);
-  const w = probe.getBoundingClientRect().width;
+  const box = probe.getBoundingClientRect();
+  const base = probe.lastElementChild!.getBoundingClientRect().bottom - box.top;
   probe.remove();
-  return w;
+  return { w: box.width, base };
+}
+
+async function setFormula(seg: { latex: string; display: boolean }, font: string, fontSize: number, h: number, color: string): Promise<RichFormula> {
+  const html = latexToHtml(seg.latex, { display: seg.display, output: 'mathml' }), real = setSize(html, font, h);
+  const w = (real.w > 0 ? Math.ceil(real.w) : seg.latex.length * fontSize * 0.6) + RICH_MARGIN;
+  // `font` sets the line's height back to its own: it comes before it, or the formula sits at the top of the picture.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${h}px;font:${font};line-height:${h}px;white-space:pre;color:${escapeHtml(color)}">${html}</div></foreignObject></svg>`;
+  return { img: await loadSvg(svg), w, h, base: real.base };
 }
 
 function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextElement, color: string, onLoad?: () => void): Promise<void> {
@@ -502,16 +540,10 @@ function loadRichLine(ctx: CanvasRenderingContext2D, line: string, item: TextEle
   return canExportMathImages()
     .then(async (ok) => {
       if (!ok) throw new Error('unsupported');
-      const html = richTextToHtml(line, { output: 'mathml' });
-      // A picture made from SVG cannot use the page's web fonts: measured in one, set in another, a
-      // long line lost its last letters.
+      // A picture made from SVG cannot use the page's web fonts, so it is measured in the letters it will be set in.
       const font = `${item.fontWeight === 'bold' ? 700 : 500} ${item.fontSize}px system-ui,sans-serif`;
-      const real = setWidth(html, font);
-      if (real > 0) size.w = Math.ceil(real) + RICH_MARGIN;
-      // `font` sets the line's height back to its own: it comes before it, or the words sit at the top of the picture.
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="height:${size.h}px;font:${font};line-height:${size.h}px;white-space:pre;color:${escapeHtml(color)}">${html}</div></foreignObject></svg>`;
-      const img = await loadSvg(svg);
-      richLines.set(key, { img, w: size.w, h: size.h });
+      const formulas = await Promise.all(splitRichText(line).flatMap((seg) => (seg.kind === 'math' ? [setFormula(seg, font, item.fontSize, size.h, color)] : [])));
+      richLines.set(key, { formulas, h: size.h });
       onLoad?.();
     })
     .catch(() => {
@@ -529,8 +561,8 @@ const diagramRichLine: RichLineDrawer = (ctx, line, place, fontSize, color, bold
     const item = { fontSize, fontWeight: bold ? 'bold' : undefined } as TextElement;
     const cached = richLines.get(richLineKey(line, item, color));
     if (cached && typeof cached === 'object') {
-      const at = place(cached.w - RICH_MARGIN, cached.h);
-      ctx.drawImage(cached.img, at.x, at.y, cached.w, cached.h);
+      const at = place(setRichLine(ctx, line, cached.formulas, 0, null), cached.h);
+      setRichLine(ctx, line, cached.formulas, at.x, at.y + cached.h / 2);
       return;
     }
     if (!cached && typeof document !== 'undefined') void loadRichLine(ctx, line, item, color, onLoad);

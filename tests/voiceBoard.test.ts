@@ -17,7 +17,7 @@ import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/bo
 import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { restyleElement } from '../client/src/utils/voiceBoardOps';
 import { newInstrument } from '../client/src/utils/instruments';
-import { columnNotes, columnSize, drawingToCome, drawnApart, graphFor, leftColumn, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
+import { columnNotes, columnSize, drawingToCome, drawnApart, graphFor, leftColumn, newNotes, onlyNamesUnit, overWhich, placeDrawing, redrawn, remarksBeside, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../client/src/utils/voiceBoard';
 import { meansExisting, plotFrom, plotRule, tangentNotGuessed, touchPoint } from '../server/ai/plotRule';
 import { interpretVoiceCommand, tidySteps } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -591,4 +591,26 @@ test('a drawing made bigger stays on the slide and clear of the live panel', () 
   assert.ok(el.height > 730);
   const right = restyleElement({ ...el, x: 1000, y: 300, width: 400, height: 400 }, { x: 1000, y: 300, w: 400, h: 400 }, { size: 'bigger' });
   assert.ok(right.x >= 620 && right.width === 540 && right.y + right.height <= 876);
+});
+
+test('a formula with spaces in it is never cut in two', () => {
+  for (const long of [12, 20, 26, 40, 46]) {
+    const { lines } = writtenSize('Στο στομάχι το οξύ έχει $pH = 2$ και η εξίσωση είναι $x^2 - 5x + 6 = 0$ με δύο ρίζες.', undefined, long);
+    for (const l of lines) assert.equal((l.match(/\$/g) ?? []).length % 2, 0, l);
+    assert.equal(lines.join(' '), 'Στο στομάχι το οξύ έχει $pH = 2$ και η εξίσωση είναι $x^2 - 5x + 6 = 0$ με δύο ρίζες.');
+  }
+});
+
+test('remarks said one by one about a drawing are one column beside it, in order', () => {
+  const drawing = { id: 'd', kind: 'diagram', x: 330, y: 116, width: 940, height: 670, layout: { width: 700, height: 500, prims: [] }, spec: { type: 'model', kind: 'digestive' }, style: 'clean', color: '#000', createdAt: 1 } as unknown as Parameters<typeof remarksBeside>[0];
+  const el = (id: string, text: string, y: number) => ({ id, kind: 'text', x: 200, y, text, fontSize: 32, color: '#000', fontWeight: 'normal', createdAt: 2 }) as Extract<BoardElement, { kind: 'text' }>;
+  const said = ['Η πέψη ξεκινά στο στόμα με την αμυλάση.', 'Στο στομάχι το οξύ έχει $pH = 2$ και η πεψίνη διασπά πρωτεΐνες.'];
+  const before = said.map((text, i) => ({ text, el: el(`r${i}`, text, i ? 820 : 20) }));
+  const all = remarksBeside(drawing, before, { text: 'Στο λεπτό έντερο γίνεται η απορρόφηση.' }, [drawing, ...before.map((r) => r.el)])!;
+  assert.ok(all && all.drawing.x >= 744 && all.drawing.x + all.drawing.width <= 1600);
+  const boxes = [...all.before, el('n', all.next.lines.join('\n'), all.next.at.y)].map((e, i) => getElementBounds(i === 2 ? { ...e, x: all.next.at.x, fontSize: all.next.fontSize } : e));
+  boxes.forEach((b, i) => { assert.ok(b.x <= 60 && b.x + b.w < 760 && b.y + b.h < 780, JSON.stringify(b)); if (i) assert.ok(b.y >= boxes[i - 1].y + boxes[i - 1].h, `${i}: ${JSON.stringify(boxes)}`); });
+  assert.deepEqual(all.before.map((e) => e.text.replace(/\n/g, ' ')), said);
+  // Something of the teacher's stands there: nothing is moved.
+  assert.equal(remarksBeside(drawing, before, { text: 'Και κάτι ακόμη για το έντερο.' }, [drawing, ...before.map((r) => r.el), { id: 't', kind: 'text', x: 60, y: 300, text: 'Δικό μου κείμενο\nσε τρεις\nγραμμές', fontSize: 90, color: '#000', fontWeight: 'normal', createdAt: 1 } as BoardElement]), null);
 });
