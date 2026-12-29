@@ -103,7 +103,7 @@ export function describeElement(el: BoardElement): string {
       }
       const live = params.length ? `, settable: ${params.map((p) => `${p.name}=${Number(p.value.toFixed(2))}${p.unit && p.unit !== '°' ? ` ${p.unit}` : p.unit || ''}`).join(', ')}` : '';
       if (isOrganised(el.spec)) return `${short(el.spec.title || '', 60)} [${short(describeOrganised(el.spec), 500)}]`.trim();
-      if (isExact(el.spec)) return `drawing "${short(plainTitle(el.spec, 'en'), 60)}" (${short(describeExact(el.spec), 200)}${live})`;
+      if (isExact(el.spec)) return `drawing "${short(plainTitle(el.spec, 'en'), 60)}" (${short(describeExact(el.spec), 330)}${live})`;
       return `diagram "${short(el.spec.title || el.request || el.spec.type, 50)}" (${el.spec.type}${live})`;
     }
     case 'shape':

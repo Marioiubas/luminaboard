@@ -68,7 +68,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnSize, drawnApart, graphFor, newNotes, placeDrawing, plotChange, redrawn, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, setAside, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -971,7 +971,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
    * plan until it is answered, and one Undo takes back the whole sentence.
    */
   const runVoicePlan = async (result: VoiceCommandResult): Promise<{ status: VoiceOutcome; title: string }> => {
-    const steps = result.steps || [result.action];
+    const steps = wordsFirst(result.steps || [result.action], result.heard);
     planStepsRef.current = steps;
     const id = result.id;
     const run: { stopped: boolean; waitingOn?: number } = { stopped: false };
@@ -1031,6 +1031,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const settledBy = Date.now() + 3000;
         const landed = () =>
           roomStateRef.current !== before &&
+          !slideIsComing() &&
           (!SWITCHES_SLIDE.has(step.kind) || roomStateRef.current?.currentPageId !== before?.currentPageId);
         while (!landed() && Date.now() < settledBy && !run.stopped) await waitForRoomEcho(settledBy - Date.now());
       }
@@ -2602,9 +2603,19 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const before = new Set(pageIds);
       createSnapshot(currentPage.title, true);
       send({ type: 'board:smart_slides_add', pages: [{ id: `page-${Math.random().toString(36).slice(2, 9)}`, title: title.slice(0, 48), background: currentPage.background, elements, createdAt: Date.now() }] });
+      slideComingRef.current = { from: here, until: Date.now() + 3000 };
       return () => removeSlidesAddedSince(before, here);
     };
     const ON_NEW = t('This slide had no room, so it is on a new one.');
+    /** Words about the drawing made a moment ago, and no room for them: it moves to the right and they stand at its left. */
+    const besideDrawing = <T,>(write: (there: BoardElement[]) => T | null): { made: T; back: () => void } | null => {
+      const there = onSlide(), last = there.find((el): el is DiagramElement => el.kind === 'diagram' && el.id === lastTouchedRef.current?.id && Date.now() - el.createdAt < 90_000);
+      const moved = last && setAside(last, there), made = moved && write(there.map((el) => (el.id === moved.id ? moved : el)));
+      if (!last || !moved || !made) return null;
+      justAddedRef.current = justAddedRef.current.filter((j) => j.el.id !== last.id);
+      send({ type: 'board:element_add', pageId: here, element: moved });
+      return { made, back: () => send({ type: 'board:element_add', pageId: here, element: last }) };
+    };
     /** A drawing in the middle of what the teacher sees, as large as reads well. */
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
       const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) || isExact(spec) ? 'clean' : 'sketch';
@@ -2716,12 +2727,26 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const text = (a.text || '').trim();
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
+        // The drawing it goes with comes next: the words keep to the left, on a new slide when this one has no room for both.
+        const column = drawingToCome(planStepsRef.current, a) ? leftColumn(onSlide(), text, a.size) ?? leftColumn([], text, a.size) : null;
+        if (column) {
+          const fits = Boolean(leftColumn(onSlide(), text, a.size));
+          const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: column.at.x, y: column.at.y, text: column.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: column.fontSize, fontWeight: 'normal', createdAt: Date.now() };
+          const undo = putNew([element], fits, text);
+          return done(t('Wrote it on the board'), undo, fits ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
+        }
         // In longer lines, then smaller, before it goes to a slide of its own.
         const ways = [writtenSize(text, a.size), writtenSize(text, a.size, 80), writtenSize(text, a.size, 66, 24)];
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
         const placed = (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
+        const aside = placed || a.position || text.length < 90 ? null : besideDrawing((there) => leftColumn(there, text, a.size));
+        if (aside) {
+          const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: aside.made.at.x, y: aside.made.at.y, text: aside.made.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: aside.made.fontSize, fontWeight: 'normal', createdAt: Date.now() };
+          const undo = putNew([element], true, text);
+          return done(t('Wrote it on the board'), () => { undo(); aside.back(); }, text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+        }
         const { lines, fontSize } = placed ?? ways[0];
         const at = placed?.at ?? null;
         const element: TextElement = {
@@ -2925,8 +2950,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const blocks = newNotes(a.notes.blocks, taken);
         const notes = { title: a.notes.title, blocks: blocks.length ? blocks : a.notes.blocks };
         const ink = voiceColor(a.color) || activeColor;
-        const placed = composeNotes(notes, taken, ink);
-        const elements = placed ?? composeNotes(notes, [], ink) ?? composeNotes({ ...notes, blocks: notes.blocks.slice(0, 14) }, [], ink) ?? [];
+        // The drawing they go with comes next: one column at the left leaves it the rest of the slide.
+        const beside = drawingToCome(planStepsRef.current, a), own = beside ? columnNotes(notes, [], ink) : null;
+        const placed = (own && columnNotes(notes, taken, ink)) ?? (own ? null : composeNotes(notes, taken, ink));
+        const aside = placed || beside ? null : besideDrawing((there) => columnNotes(notes, there, ink));
+        if (aside) {
+          const undo = putNew(aside.made, true, notes.title);
+          return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); aside.back(); }, t('Written by AI. Read them before the class copies them.'));
+        }
+        const elements = placed ?? own ?? composeNotes(notes, [], ink) ?? composeNotes({ ...notes, blocks: notes.blocks.slice(0, 14) }, [], ink) ?? [];
         if (!elements.length) return info(t('Notes about what?'));
         const undo = putNew(elements, Boolean(placed), notes.title);
         return done(t('Wrote notes: {name}', { name: notes.title }), undo, placed ? t('Written by AI. Read them before the class copies them.') : `${ON_NEW} ${t('Written by AI. Read them before the class copies them.')}`);

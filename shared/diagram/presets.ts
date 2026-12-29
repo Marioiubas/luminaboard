@@ -306,6 +306,9 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'standing-wave', name: { en: 'Standing wave on a string', el: 'Στάσιμο κύμα σε χορδή' }, keys: [], spec: () => ({ type: 'model', kind: 'standing' }) },
   { id: 'supply-demand', name: { en: 'Supply and demand', el: 'Ζήτηση και προσφορά' }, keys: [], spec: () => ({ type: 'model', kind: 'market' }) },
   { id: 'capacitor', name: { en: 'Parallel-plate capacitor', el: 'Επίπεδος πυκνωτής' }, keys: [], spec: () => ({ type: 'model', kind: 'capacitor' }) },
+  { id: 'dna', name: { en: 'The DNA double helix', el: 'Η διπλή έλικα του DNA' }, keys: [], spec: () => ({ type: 'model', kind: 'dna' }) },
+  { id: 'box-plot', name: { en: 'Box plot', el: 'Θηκόγραμμα' }, keys: [], spec: () => ({ type: 'stats', kind: 'box', data: [8, 10, 11, 12, 14, 15, 15, 17, 19] }) },
+  { id: 'histogram', name: { en: 'Histogram', el: 'Ιστόγραμμα' }, keys: [], spec: () => ({ type: 'stats', kind: 'histogram', data: [8, 10, 11, 12, 13, 14, 14, 15, 15, 16, 17, 19] }) },
   {
     id: 'flow-sign',
     name: { en: 'Flowchart: is a number positive?', el: 'Διάγραμμα ροής: θετικός αριθμός;' },

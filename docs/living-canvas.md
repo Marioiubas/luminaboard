@@ -45,6 +45,9 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Standing wave on a string, with nodes, antinodes and λ/2 | «στάσιμο κύμα με 3 κοιλίες» | `a` (loops), `b` (length), `c` (phase) |
 | Supply and demand with the equilibrium, and what a shift does to price and quantity | «τις καμπύλες ζήτησης και προσφοράς», «την αύξηση της ζήτησης» | `a`, `b` |
 | Parallel-plate capacitor with its field, capacitance and charge | «πυκνωτή με τάση 12 βολτ και απόσταση 2 χιλιοστά» | `a`, `b`, `c` |
+| DNA double helix: complementary bases, their hydrogen bonds, 5′ and 3′ ends, length | «τη διπλή έλικα του DNA» | `a` (base pairs) |
+| Box plot of a list of numbers, with quartiles, median, range | «θηκόγραμμα των 3, 5, 7, 8, 12» | none; «πρόσθεσε το 25», «βγάλε το 12» |
+| Histogram of a list of numbers, in classes of equal width | «ιστόγραμμα των βαθμών 12, 15, 15, 18, 20» | `c` (class width) |
 
 With one of these on the slide, «κάνε την ακτίνα 5», «βάλε το αντικείμενο στην εστία» or «κάνε το με
 επανατοποθέτηση» changes that drawing. «Δείξε και τα ύψη» adds lines to the triangle that is there, also to

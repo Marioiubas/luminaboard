@@ -31,6 +31,7 @@ import { visualise, writeNotes } from './boardWriter';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
 import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing } from './exactDrawing';
+import { sheetNamed } from './formulaSheets';
 import { addsToTriangle } from './exactTriangle';
 import { drawingRule } from './drawingRules';
 import { isExact } from '../../shared/diagram/exact';
@@ -704,6 +705,8 @@ export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[
   if (!/^(?:(?:lumina|λουμινα|σε|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*)(?= )/.test(t) || /πειραμα|προσομοιωσ|εργαστηρι|experiment|simulation|\blab\b/.test(t)) return steps;
   // Someone doing something is a picture, whatever experiment the rest of the words name («a man pulling a suitcase with friction»).
   if (SOMEONE.test(t)) return steps.map((s): VoiceAction => ((s.kind === 'open_lab' && s.lab !== 'for_unit') || (s.kind === 'draw_diagram' && !s.target && someoneDoing(said)) ? { kind: 'visualise', text: said.slice(0, 300) } : s));
+  // «… and label its parts»: names on a picture, not an experiment.
+  if (/(?<!\p{L})(?:label|name the|ονομασε|σημειωσε τα (?:μερη|ονοματα))(?!\p{L})/u.test(t)) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
   return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said) || asksExactDrawing(said.split(CLAUSE)[0])) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 
@@ -1102,6 +1105,9 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
     if (result.latex) return { kind: 'write_formula', text: action.text, latex: result.latex, label: result.label };
     return result.providerUsed && result.reply ? { kind: 'none', reply: result.reply } : action;
   }
+  // «Οι αξιοσημείωτες ταυτότητες», «οι κανόνες παραγώγισης»: the app has these lists.
+  const sheet = action.kind === 'write_formula' && !action.latex && action.text ? sheetNamed(action.text, (currentAIContext()?.language ?? board?.room.language) !== 'en') : null;
+  if (sheet) return { ...action, ...sheet };
   if (action.kind === 'write_formula' && action.latex) {
     const latex = blankAnswer(action.latex);
     return { ...action, label: formulaLabel(action.label), latex: currentAIContext()?.language === 'el' ? toGreekNotation(latex) : latex };

@@ -5,6 +5,7 @@ import { changedPhysics, circularFrom, mirrorFrom, pulleyFrom } from './exactPhy
 import { changedField, fieldFrom, refractionFrom } from './exactFields';
 import { changedFigure, figureFrom } from './exactShapes';
 import { changedModel, modelFrom } from './exactModels';
+import { changedStats, statsFrom } from './exactStats';
 import { changedTriangle, triangleFrom } from './exactTriangle';
 import { VERB, clean, leaves } from './exactWords';
 
@@ -186,6 +187,8 @@ function circleFrom(t: string): UnitCircleSpec | null {
 /** The exact drawing these words ask for, without its verb or with it; null when it is anything else. */
 export function exactDrawing(said: string): ExactSpec | null {
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
+  const numbers = statsFrom(said);
+  if (numbers) return numbers;
   if (!t || t.split(' ').length > 26) return null;
   return triangleFrom(said) ?? conicFrom(said) ?? chanceTreeFrom(t) ?? lensFrom(t) ?? mirrorFrom(t) ?? pulleyFrom(t) ?? circularFrom(t) ?? refractionFrom(t) ?? fieldFrom(t) ?? modelFrom(t) ?? figureFrom(t) ?? circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
 }
@@ -201,7 +204,7 @@ export const asksExactDrawing = (raw: string) => {
   if (spec?.type === 'circular' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/ταχυτητ|επιταχυνσ|δυναμ|κεντρομολ|διανυσμ|velocity|acceleration|force|centripetal|vector/.test(t)) return null;
   if (spec?.type === 'refraction' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/\d|αερ|νερ|γυαλ|διαμαντ|λαδι|air|water|glass|diamond|oil/.test(t)) return null;
   // These two are experiments too: only a word for drawing makes them a drawing.
-  if (spec?.type === 'model' && (spec.kind === 'standing' || spec.kind === 'market') && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return null;
+  if (spec?.type === 'model' && (spec.kind === 'standing' || spec.kind === 'market' || spec.kind === 'dna') && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return null;
   return spec && (!/γραψ|write/.test(verb) || (spec.type === 'molecule' && MOLECULE_SAID.test(t))) ? spec : null;
 };
 /** «Σχεδίασε έναν κύλινδρο και γράψε τον όγκο του»: the volume stands beside the drawing already, so the first half is the whole of it. */
@@ -217,12 +220,12 @@ const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κ
 /** «κάνε το χλώριο», «δείξε όλα τα άτομα», "make the angle 120 degrees": the same drawing with that changed; null when the words ask for more. */
 export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | null {
   // These keep what was not mentioned: «τα ύψη του τριγώνου» are drawn in the triangle that is there.
-  const kept = previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : previous.type === 'figure' ? changedFigure(previous, said) : previous.type === 'model' ? changedModel(previous, said) : null;
+  const kept = previous.type === 'stats' ? changedStats(previous, said) : previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : previous.type === 'figure' ? changedFigure(previous, said) : previous.type === 'model' ? changedModel(previous, said) : null;
   if (kept) return kept;
   const again = exactDrawing(said);
   if (again) return again;
   if (previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree') return changedMore(previous, said);
-  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model') return null;
+  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model' || previous.type === 'stats') return null;
   const t = clean(said);
   const only = (rest: string, ...known: RegExp[]) => !leaves(rest, CHANGE, ...known).length;
   const has = (re: RegExp) => { re.lastIndex = 0; const ok = re.test(t); re.lastIndex = 0; return ok; };
@@ -244,12 +247,12 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
   return previous.type === 'vectors' && angle <= (previous.mode === 'parts' ? 90 : 180) ? { ...previous, angle } : null;
 }
 
-const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model']);
+const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats']);
 
 /** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
 export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {
   const t = clean(raw).replace(/^(?:(?:lumina|λουμινα|παρακαλω|please|τωρα|now|και|and) )+/, '');
-  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? 'αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|' : ''}` : '';
+  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? 'αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|' : previous.type === 'stats' ? 'προσθεσε|βγαλε|αφαιρεσε|σβησε|διωξε|add|remove|delete|drop|take out|include|' : ''}` : '';
   if (!new RegExp(`^(?:(?:μπορεισ να|can you) )?(?:${moves}κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) `).test(t)) return false;
   return changedDrawing(previous, raw)?.type === previous.type;
 };
