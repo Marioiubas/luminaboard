@@ -218,7 +218,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, markWord, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -230,8 +230,8 @@ import { planByVoice } from './plan/voice';
 import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
 import { getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
-import { textWithWord } from '@shared/boardWords';
-import { newTeams, teamSaid } from '@shared/scoreboard';
+import { textWithWord, wordPlaces } from '@shared/boardWords';
+import { MOST_TEAMS, newTeams, oneMoreTeam, teamSaid } from '@shared/scoreboard';
 import { ScoreboardWidget } from './ScoreboardWidget';
 import { said } from '../utils/said';
 
@@ -282,6 +282,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const canvasHandleRef = useRef<WhiteboardCanvasHandle>(null);
   /** Undo and redo, slide by slide. */
   const historyRef = useRef(new BoardHistory());
+  const marksSeenRef = useRef(new Map<string, BoardElement[]>());
   const [instrument, setInstrument] = useState<Instrument | null>(null);
   /** One Lumina took out only to draw with, about to go away, and what lay there before it. */
   const lentRef = useRef<{ it: Instrument; before: Instrument | null } | null>(null);
@@ -387,6 +388,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!currentPage) return;
     historyRef.current.see(currentPage.id, currentPage.elements);
     setCanRedo(historyRef.current.canRedo(currentPage.id));
+    // An underlined word that moved takes its line with it.
+    const before = marksSeenRef.current.get(currentPage.id);
+    marksSeenRef.current.set(currentPage.id, currentPage.elements);
+    if (!before || before === currentPage.elements) return;
+    const { put, remove } = marksThatFollow(before, currentPage.elements, getElementBounds, (el, word) => (el.kind === 'text' ? wordBoxes(el, word) : []));
+    remove.forEach((elementId) => send({ type: 'board:element_delete', pageId: currentPage.id, elementId }));
+    put.forEach((element) => send({ type: 'board:element_add', pageId: currentPage.id, element }));
   }, [currentPage]);
   const applyHistory = (pageId: string, ops: HistoryOps | null) => {
     if (!ops) return false;
@@ -3111,6 +3119,23 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'score:set', teams: a.scoreAct === 'stop' ? null : old.teams.map((x) => ({ ...x, points: 0 })) });
           return done(a.scoreAct === 'stop' ? t('Closed the scoreboard') : t('All points are zero'), back, a.scoreAct === 'stop' ? old.teams.map((x) => `${x.name} ${x.points}`).join(' · ') : undefined);
         }
+        if (a.scoreAct === 'join' || a.scoreAct === 'leave' || a.scoreAct === 'rename') {
+          if (!old) return info(t('There is no scoreboard'));
+          const at = a.scoreAct === 'join' ? -1 : teamSaid(old.teams, a.team || ''), name = a.teams?.[0]?.trim();
+          if (a.scoreAct !== 'join' && at < 0) return info(t('Which team?'), old.teams.map((x) => x.name).join(', '));
+          if (a.scoreAct === 'rename' && !name) return info(t('What should the team be called?'));
+          if (a.scoreAct === 'leave' && old.teams.length <= 2) return info(t('A scoreboard needs at least two teams'));
+          const teams = a.scoreAct === 'join' ? oneMoreTeam(old.teams, name, lang) : a.scoreAct === 'leave' ? old.teams.filter((_, i) => i !== at) : old.teams.map((x, i) => (i === at ? { ...x, name: name! } : x));
+          if (!teams) return info(t('The scoreboard is full'), t('Up to {n} teams', { n: MOST_TEAMS }));
+          send({ type: 'score:set', teams });
+          return done(a.scoreAct === 'join' ? t('Added {team}', { team: teams[teams.length - 1].name }) : a.scoreAct === 'leave' ? t('{team} left the scoreboard', { team: old.teams[at].name }) : t('{team} is now called {name}', { team: old.teams[at].name, name: name! }), back);
+        }
+        if (a.scoreAct === 'add' && old && a.teams?.length && a.scores?.length === a.teams.length) {
+          const given = a.teams.map((x, i) => ({ at: teamSaid(old.teams, x), points: a.scores![i] }));
+          if (given.some((g) => g.at < 0)) return info(t('Which team?'), old.teams.map((x) => x.name).join(', '));
+          given.forEach((g) => send({ type: 'score:add', team: g.at, points: g.points }));
+          return done(given.map((g) => t('{team}: {points}', { team: old.teams[g.at].name, points: String(old.teams[g.at].points + g.points).replace('-', '−') })).join(' · '), () => given.forEach((g) => send({ type: 'score:add', team: g.at, points: -g.points })), given.map((g) => `${g.points > 0 ? '+' : '−'}${Math.abs(g.points)}`).join(' · '));
+        }
         if (a.scoreAct === 'add') {
           const teams = old?.teams ?? newTeams(2, undefined, lang), at = teamSaid(teams, a.team || ''), points = a.score || 1;
           if (at < 0) return info(t('Which team?'), teams.map((x) => x.name).join(', '));
@@ -3282,6 +3307,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!page) return info(t('There is no slide {n}', { n: a.slideNumber ?? '' }));
         const other = a.toSlide === undefined ? -1 : slideAt(a.toSlide);
         if (['before', 'after', 'at'].includes(a.place ?? '') && !roomState.pages[other]) return info(a.toSlide === undefined ? t('Next to which slide?') : t('There is no slide {n}', { n: a.toSlide }));
+        if (a.place === 'swap') {
+          const with2 = roomState.pages[other];
+          if (!with2) return info(a.toSlide === undefined ? t('With which slide?') : t('There is no slide {n}', { n: a.toSlide }));
+          if (other === from) return info(t('The slide is already there'), t('Slide {n}: {title}', { n: from + 1, title: page.title }));
+          const [low, high, x, y] = from < other ? [from, other, page.id, with2.id] : [other, from, with2.id, page.id];
+          const swap = (a1: string, b1: string) => { movePage(a1, high); movePage(b1, low); };
+          swap(x, y);
+          return done(t('Slides {a} and {b} changed places', { a: low + 1, b: high + 1 }), () => swap(y, x));
+        }
         // Its own place empties first: what stands after it moves up by one.
         const beside = other - (from < other ? 1 : 0);
         const to = a.place === 'first' ? 0 : a.place === 'last' ? last : a.place === 'before' ? beside : a.place === 'after' ? (other === from ? from : beside + 1) : a.place === 'at' ? other : a.place === 'earlier' ? from - 1 : a.place === 'later' ? from + 1 : from;
@@ -3523,6 +3557,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       // ---------- Lumina ----------
       // ---------- Phase 13 tools ----------
       case 'highlight_element': {
+        if (a.style === 'none') {
+          const marks = onSlide().filter(isMark), of = (el: BoardElement) => (el.kind === 'shape' || el.kind === 'stroke' ? el.markOf : undefined);
+          const gone = a.elementIds ? marks.filter((m) => a.elementIds!.includes(m.id)) : a.text ? marks.filter((m) => of(m)?.word && wordPlaces(of(m)!.word!, a.text!).length > 0) : a.elementId ? marks.filter((m) => m.id === a.elementId || of(m)?.id === a.elementId) : marks;
+          if (!gone.length) return info(t('There is no such mark on the slide'));
+          historyRef.current.batch(gone.map((m) => m.id));
+          gone.forEach((m) => send({ type: 'board:element_delete', pageId: here, elementId: m.id }));
+          return done(tn(gone.length, 'Took off {n} mark', 'Took off {n} marks'), () => gone.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+        }
         const named = findElement(a.elementId), how = { marker: t('Highlighted it'), box: t('Put a frame around it'), circle: t('Circled it'), underline: t('Underlined it'), strike: t('Crossed it out') };
         if (a.text) {
           const [text] = named?.kind === 'text' ? [named] : [textWithWord(onSlide(), a.text)];
@@ -3530,7 +3572,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const [on, at] = found ? [text!, found] : [other, other && wordBoxes(other, a.text)[0]];
           // Not in the words of the slide: the item it was said to be in, or nothing.
           if (on && at) {
-            const mark = markWord(at, a.style, a.color);
+            const mark = markedOn(markWord(at, a.style, a.color), on.id, a.style, a.text);
             send({ type: 'board:element_add', pageId: here, element: mark });
             return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }), t('“{word}”', { word: a.text }));
           }
@@ -3538,7 +3580,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         const el = named;
         if (!el) return info(t('That item is no longer on the slide'));
-        const mark = standOut(getElementBounds(el), a.style, a.color, el, onSlide().filter((x) => x.id !== el.id && (x.kind === 'text' || x.kind === 'math')).map(getElementBounds));
+        const mark = markedOn(standOut(getElementBounds(el), a.style, a.color, el, onSlide().filter((x) => x.id !== el.id && (x.kind === 'text' || x.kind === 'math')).map(getElementBounds)), el.id, a.style);
         send({ type: 'board:element_add', pageId: here, element: mark });
         return done(how[a.style ?? 'marker'], () => send({ type: 'board:element_delete', pageId: here, elementId: mark.id }));
       }
@@ -3669,7 +3711,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             return;
           }
           const stamp = Math.random().toString(36).slice(2, 7);
-          copyOf.elements.forEach((el) => send({ type: 'board:element_add', pageId: fresh.id, element: { ...el, id: `${el.id}-c${stamp}` } }));
+          copyOf.elements.forEach((el) => send({ type: 'board:element_add', pageId: fresh.id, element: { ...el, id: `${el.id}-c${stamp}`, ...((el.kind === 'shape' || el.kind === 'stroke') && el.markOf ? { markOf: { ...el.markOf, id: `${el.markOf.id}-c${stamp}` } } : {}) } }));
           done(t('Copied the slide'), () => removeSlidesAddedSince(before, here));
         };
         fill();

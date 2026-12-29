@@ -115,6 +115,38 @@ export function markWord(box: Box, style: VoiceAction['style'], colorName: strin
 
 // ---------------------------------------------------------------- copies, and moving without covering others
 
+/** A mark that knows what it was put on. */
+export const markedOn = (mark: BoardElement, id: string, style: VoiceAction['style'], word?: string): BoardElement =>
+  mark.kind === 'shape' || mark.kind === 'stroke' ? { ...mark, markOf: { id, style: !style || style === 'none' ? 'marker' : style, ...(word ? { word } : {}) } } : mark;
+
+/** The marks Lumina put on the slide; older lessons have them without what they are on. */
+export const isMark = (el: BoardElement) => (el.kind === 'shape' || el.kind === 'stroke') && (Boolean(el.markOf) || el.id.startsWith('vhl'));
+
+/**
+ * After a change on the slide: the underline of a word goes where the word went, and is taken off when the word is gone. Only marks whose
+ * item changed since `before` are touched, so a mark the teacher moved by hand stays where it was put.
+ */
+export function marksThatFollow(before: BoardElement[], now: BoardElement[], bounds: (el: BoardElement) => Box, words: (el: BoardElement, word: string) => Box[]): { put: BoardElement[]; remove: string[] } {
+  const [was, is] = [new Map(before.map((el) => [el.id, el])), new Map(now.map((el) => [el.id, el]))], out = { put: [] as BoardElement[], remove: [] as string[] };
+  for (const mark of now) {
+    if ((mark.kind !== 'shape' && mark.kind !== 'stroke') || !mark.markOf) continue;
+    const { id, style, word } = mark.markOf, [old, on] = [was.get(id), is.get(id)];
+    // Not on this slide before either (a copied slide): nothing is known about it.
+    if (!old || old === on || (on && JSON.stringify(old) === JSON.stringify(on))) continue;
+    // The word stands twice in the line: the one that was marked, by its order.
+    const nth = on && word ? nearest(words(old, word), mark, bounds) : 0, box = on && (word ? words(on, word)[nth] ?? words(on, word)[0] : bounds(on));
+    if (!on || !box) { out.remove.push(mark.id); continue; }
+    const fresh = word ? markWord(box, style, undefined) : standOut(box, style, undefined, on, now.filter((x) => x.id !== id && (x.kind === 'text' || x.kind === 'math')).map(bounds));
+    const next = mark.kind === 'shape' && fresh.kind === 'shape' ? { ...mark, x1: fresh.x1, y1: fresh.y1, x2: fresh.x2, y2: fresh.y2 } : mark.kind === 'stroke' && fresh.kind === 'stroke' ? { ...mark, points: fresh.points, width: fresh.width } : mark;
+    if (JSON.stringify(next) !== JSON.stringify(mark)) out.put.push(next);
+  }
+  return out;
+}
+const nearest = (boxes: Box[], mark: BoardElement, bounds: (el: BoardElement) => Box): number => {
+  const m = bounds(mark), far = (b: Box) => Math.abs(b.x + b.w / 2 - m.x - m.w / 2) + 2 * Math.abs(b.y + b.h / 2 - m.y - m.h / 2);
+  return boxes.length < 2 ? 0 : boxes.map(far).reduce((best, d, i, all) => (d < all[best] ? i : best), 0);
+};
+
 /** An item with the words written inside it: a shape's label goes where the shape goes. */
 export function withLabel(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement[] {
   if (el.kind !== 'shape' || el.cover) return [el];

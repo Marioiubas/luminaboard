@@ -19,6 +19,13 @@ export function newTeams(count: number, names: string[] | undefined, lang: 'el' 
   return Array.from({ length: n }, (_, i) => ({ name: said.length >= 2 ? said[i].slice(0, 24) : `${lang === 'el' ? 'Ομάδα' : 'Team'} ${LETTERS[lang][i]}`, points: 0 }));
 }
 
+/** One more team at the end: with the name said, or the first letter not in use. */
+export function oneMoreTeam(teams: Team[], name: string | undefined, lang: 'el' | 'en'): Team[] | null {
+  if (teams.length >= MOST_TEAMS) return null;
+  const free = LETTERS[lang].map((l) => `${lang === 'el' ? 'Ομάδα' : 'Team'} ${l}`).find((n, i) => i >= teams.length && !teams.some((t) => t.name === n)) ?? String(teams.length + 1);
+  return [...teams, { name: name?.trim().slice(0, 24) || free, points: 0 }];
+}
+
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[«»"“”'΄’.,!;?]/g, ' ').replace(/\s+/g, ' ').trim();
 /** Greek and Latin letters that look or sound the same, the way a letter is heard. */
 const SAME: Record<string, string> = { a: '1', α: '1', αλφα: '1', b: '2', β: '2', βητα: '2', c: '3', γ: '3', γαμα: '3', γαμμα: '3', d: '4', δ: '4', δελτα: '4', e: '5', ε: '5', εψιλον: '5', f: '6', στ: '6', πρωτη: '1', δευτερη: '2', τριτη: '3', τεταρτη: '4', πεμπτη: '5', εκτη: '6', first: '1', second: '2', third: '3', fourth: '4', fifth: '5', sixth: '6', one: '1', two: '2', three: '3', four: '4' };

@@ -296,6 +296,8 @@ const METALS = ['Li', 'Na', 'K', 'Mg', 'Ca', 'Ba', 'Al'];
 const GROUPS: Array<[RegExp, string, number]> = [[/SO4/, 'S', 6], [/NO3/, 'N', 5], [/CO3/, 'C', 4], [/PO4/, 'P', 5]];
 function oxidation(h: Heard): VoiceAction | null {
   const m = /^(?:τον |ο |the )?(?:αριθμο(?:σ|ν)? οξειδωσησ|α ?ο|oxidation (?:number|state)) (?:του |τησ |of )?(.+?) (?:στο|στη|στην|στον|στα|σε|μεσα στο|in|on)(?: ιον| the)? (.+)$/.exec(h.t);
+  // «… και έναν κύκλο»: one more thing is asked.
+  if (m && / (?:και|and) /.test(` ${m[2]} `)) return null;
   if (!m) return null;
   const typedAs = [...h.raw.replace(/[₀-₉]/g, (c) => c.normalize('NFKC')).matchAll(/(?<![\p{L}\d])((?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+)(?:\^?\(?(\d?)([+\-−⁺⁻])\)?)?(?![\p{L}\d])/gu)].filter((x) => atoms(x[1]));
   const last = typedAs[typedAs.length - 1], named = last && (typedAs.length > 1 || !/^[A-Z][a-z]?$/.test(last[1])) ? last : null;

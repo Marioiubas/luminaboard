@@ -30,6 +30,7 @@ import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } fr
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
+import { asksForMore } from './secondRequest';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -441,7 +442,7 @@ export function needsPlanner(text: string): boolean {
     const { rest, delivery } = hasGreek(text) ? splitDeliveryEl(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim()) : splitDelivery(normalizeCommand(text));
     if (delivery) return MULTI_STEP.test(rest) || AND_VERB.test(rest);
   }
-  return MULTI_STEP.test(text) || AND_VERB.test(text) || (AND_TELL.test(text) && !COPIES.test(text));
+  return MULTI_STEP.test(text) || AND_VERB.test(text) || asksForMore(text) || (AND_TELL.test(text) && !COPIES.test(text));
 }
 
 export interface VoicePlanResult {

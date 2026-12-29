@@ -20,7 +20,7 @@ import {
   Users,
   Video,
 } from 'lucide-react';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 
 interface LiveBoardCreationWizardProps {
   templates: TemplateMetadata[];
@@ -259,7 +259,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
             <div>
               <h2 className="text-sm font-bold text-slate-900">{tr('Launch New Live Whiteboard')}</h2>
               <p className="text-[11px] text-slate-600">
-                {tr('Step')}{' '}{step}{' '}{tr('of 4 ·')}{' '}{remainingSteps} {remainingSteps === 1 ? 'step' : 'steps'}{' '}{tr('remaining')}
+                {tr('Step {n} of 4', { n: step })} · {tn(remainingSteps, '{n} step left', '{n} steps left')}
               </p>
             </div>
           </div>

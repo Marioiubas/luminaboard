@@ -1,4 +1,4 @@
-import { leaders, teamSaid } from '../../shared/scoreboard';
+import { leaders, teamSaid, type Team } from '../../shared/scoreboard';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { clean } from './exactWords';
 import { foldGreek } from './voiceRulesEl';
@@ -24,6 +24,43 @@ const WHO = /^(?:ποι(?:οσ|α|οι)(?: ομαδα)? (?:κερδιζει|κε
 /** «για τους Αετούς»: on the board they are «Αετοί». */
 const named = (s: string) => s.replace(/ούς$/u, 'οί').replace(/ους$/u, 'οι');
 const count = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : 1);
+/** «Δώσε 2 πόντους στους Αετούς και έναν στους Λέοντες», "a point for every team": all of it, or nothing. */
+const LEAD = /^(?:(δωσ(?:ε|εισ|τε)|βαλ(?:ε|εισ|τε)|προσθεσε|give|add|award)|(αφαιρεσ(?:ε|τε)|σβησε|βγαλ(?:ε|τε)|παρ(?:ε|τε)|κοψε|take|remove|subtract|deduct)) (?:απο |from )?/;
+const EVERY = /^(?:σε |στ\p{L}+ |απο |to |for |from )?(?:(?:ολ(?:εσ|ουσ|α|οι)|καθε|ολεσ τισ|all|every|each|both|(?:και )?(?:οι |στισ |τισ |στουσ |τουσ )?(?:2|δυο))(?: (?:τισ|τουσ|οι|the|of the))?(?: (?:ομαδ(?:εσ|α)|teams?|groups?))?|everyone|everybody)$/u;
+/** A number after the team; «team a» is a team, not one point. */
+const LAST = '(\\d+|εναν?|one)';
+function several(t: string, teams: Team[]): VoiceAction | null | undefined {
+  const lead = LEAD.exec(t), rest = lead ? t.slice(lead[0].length) : t, sign = lead?.[2] ? -1 : 1;
+  if (!new RegExp(POINTS).test(rest)) return undefined;
+  const bare = (s: string) => s.replace(new RegExp(`(?:^| )${POINTS}(?= |$)`, 'gu'), ' ').replace(/(?:^| )(?:ακομα|ακομη|more|extra|πισω|away)(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const all = new RegExp(`^(?:${N} )?(.+?)(?: (\\d+|εναν?|one|an?))?$`).exec(bare(rest));
+  if (all && EVERY.test(all[2])) return { kind: 'scoreboard', scoreAct: 'add', teams: teams.map((x) => x.name), scores: teams.map(() => sign * count(all[1] ?? all[3])) };
+  const parts = bare(rest).split(/ (?:και|κι|and|αλλα) |\s*,\s*/).filter(Boolean);
+  if (parts.length < 2) return undefined;
+  if (!lead) return null;
+  const read = parts.map((p) => { const m = new RegExp(`^(?:${N}(?: |$))?(.*?)(?: ${LAST})?$`).exec(p)!; return { n: m[1] ?? m[3], at: teamSaid(teams, m[2].replace(/^(?:στ\p{L}+|για|σε|απο|to|for|from) (?:(?:την?|τουσ|τισ|the) )?/u, '')) }; });
+  if (read.some((x) => x.at < 0) || new Set(read.map((x) => x.at)).size < read.length) return null;
+  // «Δύο στους Αετούς και στους Λέοντες», "teams A and B two points": the number said counts for those without one.
+  const scores = read.map((x, i) => sign * count(x.n ?? [...read.slice(0, i)].reverse().find((y) => y.n)?.n ?? read.slice(i).find((y) => y.n)?.n));
+  return scores.some((x) => !x || Math.abs(x) > 1000) ? null : { kind: 'scoreboard', scoreAct: 'add', teams: read.map((x) => teams[x.at].name), scores };
+}
+
+/** The teams themselves, while the board is open: one more, one less, another name. */
+const JOIN = /^(?:προσθεσε|βαλε|φτιαξε|add|create|make)\s+(?:(?:αλλη\s+)?(?:μια|ακομα\s+μια|ακομη\s+μια|μια\s+ακομα|μια\s+ακομη|αλλη)\s+|(?:one\s+more|another|an?(?:\s+new)?|the)\s+|την?\s+)?(?:νεα\s+)?(?:ομαδα|team)(?:\s+(?:με\s+(?:το\s+)?ονομα|που\s+λεγεται|called|named))?(?:\s+[«"“']?(?!στη|στον|to |on )(.+?)[»"”']?)?(?:\s+(?:στη\s+βαθμολογια|στον\s+πινακα|στο\s+σκορ|(?:to|on)\s+the\s+(?:score\s?board|board|score)))?$/du;
+const LEAVE = /^(?:βγαλε|σβησε|αφαιρεσε|διαγραψε|remove|delete|drop) (?:την? |τουσ |τισ |τα |το |the )?(.+?)(?: (?:απο (?:τη βαθμολογια|τον πινακα|το σκορ)|(?:from|off) the (?:score ?board|board|score)))?$/;
+const CALL = /^(?:μετονομασε|ονομασε|βαφτισε|αλλαξε\s+(?:το\s+)?ονομα\s+(?:σ?τησ?ν?|σ?τουσ?)|rename|call|change\s+the\s+name\s+of)\s+(?:την?\s+|τουσ\s+|the\s+)?(.+?)\s+(?:σε|ωσ|to|as)\s+[«"“']?(.+?)[»"”']?$/du;
+const tidyName = (s: string) => named(s.replace(/^(?:τους|τις|την|τη|τα|the)\s+/i, '').trim()).slice(0, 24);
+function teamsRule(raw: string, t: string, teams: Team[]): VoiceAction | null {
+  const said = raw.trim().replace(/^(?:(?:λούμινα|lumina|παρακαλώ|please)[, ]+)+/i, '').replace(/[.!;?\s]+$/, ''), folded = foldGreek(said);
+  type M = RegExpExecArray & { indices: Array<[number, number] | undefined> };
+  const join = JOIN.exec(folded) as M | null, call = CALL.exec(folded) as M | null, leave = LEAVE.exec(t);
+  if (join) { const name = join.indices[1] ? tidyName(said.slice(...join.indices[1])) : ''; return / (?:και|and) /.test(foldGreek(name)) ? null : { kind: 'scoreboard', scoreAct: 'join', ...(name ? { teams: [name] } : {}) }; }
+  if (call && teamSaid(teams, call[1]) >= 0) return { kind: 'scoreboard', scoreAct: 'rename', team: teams[teamSaid(teams, call[1])].name, teams: [tidyName(said.slice(...call.indices[2]!))] };
+  // «Σβήσε το 2»: something on the slide, not team 2.
+  if (leave && (/^(?:ομαδα|team) /.test(leave[1]) || leave[1].length > 3) && teamSaid(teams, leave[1]) >= 0) return { kind: 'scoreboard', scoreAct: 'leave', team: teams[teamSaid(teams, leave[1])].name };
+  return null;
+}
+
 export function scoreRule(raw: string, room: RoomState): VoiceAction | null {
   const t = clean(raw).replace(PLEASE, ''), board = room.scoreboard, el = room.language !== 'en';
   const start = START.exec(t);
@@ -39,6 +76,10 @@ export function scoreRule(raw: string, room: RoomState): VoiceAction | null {
     const say = !top.length ? (el ? 'Κανείς δεν έχει πόντους ακόμη' : 'Nobody has points yet') : top.length > 1 ? (el ? `Ισοπαλία: ${top.map((x) => x.name).join(', ')}` : `A tie: ${top.map((x) => x.name).join(', ')}`) : el ? `Προηγείται: ${top[0].name}` : `${top[0].name} is ahead`;
     return { kind: 'answer', reply: `${say}. (${all})` };
   }
+  const more = board && several(t, board.teams);
+  if (more !== undefined && board) return more ?? null;
+  const change = board && teamsRule(raw, t, board.teams);
+  if (change) return change;
   const give = GIVE.exec(t), take = TAKE.exec(t), en = GIVE_EN.exec(t), one = board ? ONE.exec(t) : null, bare = board ? BARE.exec(t) : null, gets = board ? GETS.exec(t) : null, has = board ? HAS.exec(t) : null;
   if (board && has) { const at = board.teams[teamSaid(board.teams, has[1])]; return at ? { kind: 'answer', reply: `${at.name}: ${at.points}` } : null; }
   const [team, points] = give ? [give[2], count(give[1])] : take ? [take[2], -count(take[1])] : en ? [en[1], count(en[2])] : one ? [one[4], count(one[1] ?? one[2] ?? one[3])] : bare ? [bare[2], count(bare[1])] : gets ? [gets[1], gets[2] ? -count(gets[3]) : count(gets[3])] : [];

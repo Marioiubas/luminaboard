@@ -200,7 +200,7 @@ export const StudyFlashcardTrainerModal: React.FC<StudyFlashcardTrainerModalProp
                 {t('Active-Recall Flashcards Studio')}
               </h2>
               <p className="text-xs text-slate-600">
-                {tx('{title} · Press {space} to flip · {part} to rate confidence', { title: space.title, space: <kbd className="font-mono font-semibold">Space</kbd>, part: <kbd className="font-mono font-semibold">1–4</kbd> })}
+                {tx('{title} · Press {space} to flip · {part} to rate confidence', { title: space.title, space: <kbd className="font-mono font-semibold">{t('Space')}</kbd>, part: <kbd className="font-mono font-semibold">1–4</kbd> })}
               </p>
             </div>
           </div>

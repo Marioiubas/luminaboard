@@ -747,7 +747,7 @@ export const GraphingCalculatorWidget: React.FC = () => {
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: rows[i].color }}
                       />
-                      f{i + 1} = {y === null ? 'undefined' : formatReadout(y, view.sy)}
+                      f{i + 1} = {y === null ? t('not defined') : formatReadout(y, view.sy)}
                     </span>
                   ) : null
                 )}
