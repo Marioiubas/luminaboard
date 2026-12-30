@@ -46,7 +46,7 @@ function download(name: string, blob: Blob) {
 }
 
 /** The picture of the experiment as a PNG, twice its drawn size. */
-async function picture(svg: SVGSVGElement): Promise<Blob | null> {
+async function picture(svg: SVGSVGElement): Promise<HTMLCanvasElement | null> {
   const box = svg.viewBox.baseVal;
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
@@ -64,7 +64,7 @@ async function picture(svg: SVGSVGElement): Promise<Blob | null> {
   g.fillStyle = '#fff';
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return new Promise((done) => canvas.toBlob(done, 'image/png'));
+  return canvas;
 }
 
 const tool = (on: boolean) =>
@@ -376,9 +376,12 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
     if (s) klass?.write?.(s.title, s.lines);
     setSaid(s ? tr('Written on the board.') : tr('There is nothing to write yet.'));
   };
-  const takePicture = async () => {
+  const drawn = async () => {
     const svg = root.current?.querySelector<SVGSVGElement>('[data-lab-frame] svg[role=img]');
-    const png = svg && (await picture(svg).catch(() => null));
+    return svg ? picture(svg).catch(() => null) : null;
+  };
+  const takePicture = async () => {
+    const canvas = await drawn(), png = canvas && (await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png')));
     if (!png) return setSaid(tr('The picture could not be made.'));
     download(`${title}.png`, png);
     setSaid(tr('The picture was saved to your downloads.'));
@@ -453,6 +456,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
     startingSettings: () => toStart(),
     setups: () => [...ready.map((s) => ({ name: s[lang], use: () => apply({ ...s.v }, s.ask?.[lang]) })), ...saved.map((s) => ({ name: s.name, use: () => apply({ ...s.v }) }))],
     record,
+    picture: async () => { const c = await drawn(); return c && { dataUrl: c.toDataURL('image/png'), width: c.width / 2, height: c.height / 2 }; },
   };
   const handle = useRef<LabHandle | null>(null);
   useEffect(() => {
@@ -470,6 +474,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
       startingSettings: () => live.current.startingSettings(),
       setups: () => live.current.setups(),
       record: () => live.current.record(),
+      picture: () => live.current.picture(),
     };
     handle.current = h;
     touchLab(h);

@@ -110,6 +110,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, open the collisions experiment'), does: t('Any experiment of the laboratory, on this slide'), tryable: true },
       { say: t('Lumina, set the angle to 30 degrees'), does: t('Any slider or choice of the open experiment, by its name') },
       { say: t('Lumina, how does the range depend on the angle?'), does: t('The experiment measures by itself and draws the graph; also “measure the range for angles from 10 to 80”') },
+      { say: t('Lumina, make a table of values for the experiment'), does: t('It measures by itself, with a graph; then “write the measurements on the board”') },
+      { say: t('Lumina, put a picture of the experiment on the board'), does: t('As it is now, with its settings, to compare it after you change it') },
       { say: t('Lumina, give us a challenge'), does: t('A result the class must reach with the sliders; also “set a target of 40 metres for the range”') },
       { say: t('Lumina, write the formulas of the experiment'), does: t('Its own formulas, beside it; also “write an exercise about the experiment”') },
       { say: t('Lumina, put the experiment and the book side by side'), does: t('Also “move the experiment to a new slide”, “make it bigger”, “bring back the experiment”') },

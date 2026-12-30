@@ -94,19 +94,25 @@ const KEEP_AND = new RegExp(`^(?:κρατα|κρατησε|ασε|αφησε|kee
 const TAKE_OFF = /^(?:take|throw) (.+?) (?:off|away|out)(?: (?:the |this )?(?:board|slide|whiteboard|screen))?$/;
 const GOES = new RegExp(`(?:^|\\s)(?:(?!παρε )${OFF}|take|throw)(?: (?:μου|μασ))? ${ART}(?:(πειραμα(?:τα)?|προσομοιωση|experiments?|simulations?)|(βιβλιο|σελιδα του βιβλιου|(?:text)?book))(?![\\p{L}])`, 'u');
 
+/** «Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια», and where there is one. */
+export function noneHere(is: (w: PinnedWidget) => boolean, lab: boolean, room: RoomState): VoiceAction {
+  const el = room.language !== 'en';
+  const there = room.pages.findIndex((p) => (room.pinnedWidgets ?? []).some((w) => w.pageId === p.id && is(w))) + 1;
+  const none = lab ? (el ? 'Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.' : 'There is no experiment on this slide.') : el ? 'Δεν υπάρχει σελίδα του βιβλίου σε αυτή τη διαφάνεια.' : 'There is no page of the book on this slide.';
+  return { kind: 'none', reply: there ? `${none} ${el ? `Υπάρχει στη διαφάνεια ${there}.` : `There is one on slide ${there}.`}` : none };
+}
+
 /**
  * An experiment (or a page of the book) that is to go but does not lie on this slide: said so. The AI once took
  * the title of the notes away instead, and called it done. Null: it is here, or the writing may be meant.
  */
 export function notOnSlide(said: string, room: RoomState): VoiceAction | null {
-  const m = GOES.exec(plainSaid(said)), el = room.language !== 'en';
+  const m = GOES.exec(plainSaid(said));
   if (!m) return null;
   const is = (w: PinnedWidget) => Boolean(m[1] ? labIdOf(w.widgetKind) : bookKeyOf(w.widgetKind)), word = m[1] ? /πειραμα|προσομοιωσ|experiment|simulation/ : /βιβλι|book/;
   const page = room.pages.find((p) => p.id === room.currentPageId);
   if (cardsHere(room).some(is) || page?.elements.some((e) => 'text' in e && typeof e.text === 'string' && word.test(foldGreek(e.text)))) return null;
-  const there = room.pages.findIndex((p) => (room.pinnedWidgets ?? []).some((w) => w.pageId === p.id && is(w))) + 1;
-  const none = m[1] ? (el ? 'Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.' : 'There is no experiment on this slide.') : el ? 'Δεν υπάρχει σελίδα του βιβλίου σε αυτή τη διαφάνεια.' : 'There is no page of the book on this slide.';
-  return { kind: 'none', reply: there ? `${none} ${el ? `Υπάρχει στη διαφάνεια ${there}.` : `There is one on slide ${there}.`}` : none };
+  return noneHere(is, Boolean(m[1]), room);
 }
 
 /** `labTitle`: the experiment the teacher touched last (its title), or the id of the card Lumina put last. */

@@ -54,7 +54,7 @@ import {
   responseToPlainText,
   takenSpace,
 } from '../utils/boardComposer';
-import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
+import { SelectionRect, mathBoxSize, wrapTextToWidth } from '../utils/canvasRenderer';
 import { aboutTheCard, besideACard, around, besideOrAboutIt, underColumn, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
@@ -92,7 +92,7 @@ import { MOST_COPIES, copyNames, copyState, lookOf, slots } from '@shared/lab/lo
 import { latexToUnicode } from '@shared/latexUnicode';
 import { STUDY_START, studySettings } from '@shared/math/ask';
 import type { HomeworkWish } from './exam/ClassExamsModal';
-import { actOnLab, describeOpenLab, labHasSetting, labOf, labOnSlide, labReady, labWidgetId, setOnLab, startTogether, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
+import { actOnLab, describeOpenLab, labHasSetting, labOf, labOnSlide, labReady, labWidgetId, measuredTable, setOnLab, startTogether, stopSweep, sweepOnLab, touchLab, type LabHandle, type LabOutcome } from './lab/remote';
 import { TOOL_SCALE, openPinnedLab, shrinkPinnedLab } from './PinnedWidgetCard';
 import { LessonChip, Sheet, labsForLesson } from './books/LessonChip';
 import { labAbout, labTitle } from './lab';
@@ -2684,7 +2684,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const divided = a.position ? partAt(onSlide(), a.position) : null;
     /** «… δίπλα στο πείραμα»: at its side, where the card gives way when it fills the slide. */
     const giveWay: Array<{ ids: string[]; at: { x: number; y: number }; go: () => void; back: () => void }> = [];
-    const nearCard = (a.position ? besideACard : aboutTheCard)(result.heard || '');
+    const nearCard = a.kind === 'run_experiment' || (a.position ? besideACard : aboutTheCard)(result.heard || '');
     const byTheCard = (w: number, h: number): { x: number; y: number } | null => {
       const cards = nearCard ? cardsOf(here).map((k) => k.widget) : [];
       if (cards.length !== 1) return null;
@@ -3170,10 +3170,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const ink = voiceColor(a.color) || activeColor;
         // The drawing they go with comes next: one column at the left leaves it the rest of the slide.
         const beside = drawingToCome(planStepsRef.current, a), own = beside ? columnNotes(notes, [], ink) : null;
+        const about = beside || !besideOrAboutIt(result.heard || '') ? [] : cardsOf(here).map((k) => k.widget);
+        // Something about it is there already: under that, in line with it, before any loose place of the slide.
+        if (about.length === 1 && currentPage.elements.length) {
+          for (const [width, largest] of [[640, 24], [640, 20], [540, 20], [460, 20], [460, 18]]) {
+            const more = columnNotes(notes, [], ink, width, largest), box = more && around(more, getElementBounds), room = box && byTheCard(box.w, box.h);
+            if (!more || !box || !room) continue;
+            const undo = putNew(more.map((el) => translateElement(el, room.x - box.x, room.y - box.y)), true, notes.title);
+            return done(t('Wrote notes: {name}', { name: notes.title }), undo, t('Written by AI. Read them before the class copies them.'));
+          }
+        }
         const placed = (own && columnNotes(notes, taken, ink)) ?? (own ? null : composeNotes(notes, taken, ink));
         const aside = placed || beside ? null : besideDrawing((there) => columnNotes(notes, there, ink));
         // «… δίπλα στο πείραμα»: the card gives them the left of the slide.
-        const cards = placed || beside || aside || !besideOrAboutIt(result.heard || '') ? [] : cardsOf(here).map((k) => k.widget);
+        const cards = placed || aside ? [] : about;
         const column = cards.length === 1 && !currentPage.elements.length ? columnNotes(notes, [], ink) : null, shared = column && sharedSpace(cards, column, getElementBounds);
         if (column && shared) {
           const { id: cardId, x, y, width, height } = cards[0];
@@ -3181,13 +3191,6 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'widget:update', widgetId: cardId, patch: shared.cards[0].box });
           const undo = putNew(shared.moved.length ? shared.moved : column, true, notes.title);
           return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, t('Written by AI. Read them before the class copies them.'));
-        }
-        // Something about it is there already: under that, when both fit.
-        const more = cards.length === 1 && currentPage.elements.length ? columnNotes(notes, [], ink) : null;
-        const box = more && around(more, getElementBounds), room = box && byTheCard(box.w, box.h);
-        if (more && box && room) {
-          const undo = putNew(more.map((el) => translateElement(el, room.x - box.x, room.y - box.y)), true, notes.title);
-          return done(t('Wrote notes: {name}', { name: notes.title }), undo, t('Written by AI. Read them before the class copies them.'));
         }
         if (aside) {
           const undo = putNew(aside.made, true, notes.title);
@@ -4217,7 +4220,37 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             const group = labCards.filter((w) => w.widgetKind === widget.widgetKind).map((w) => w.id);
             return (await startTogether(group)) ? done(t('Running from the beginning')) : info(t('This experiment has nothing to start'));
           }
-          if (a.act === 'write_results') {
+          if (a.act === 'picture_on_board') {
+            const shot = await lab.picture();
+            if (!shot) return info(t('The picture could not be made.'));
+            const settings = lab.summary()?.lines[0]?.slice(0, 160) ?? '';
+            const make = (width: number) => {
+              const height = Math.round((width * shot.height) / shot.width), lines = wrapTextToWidth(settings, 20, width);
+              const image: ImageElement = { id: `vpic-${Math.random().toString(36).slice(2, 9)}`, kind: 'image', x: 0, y: 0, width, height, dataUrl: shot.dataUrl, label: lab.title, createdAt: Date.now() };
+              const caption: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: 0, y: height + 10, text: lines, color: activeColor, fontSize: 20, createdAt: Date.now() + 1 };
+              return settings ? [image, caption] : [image];
+            };
+            for (const width of [560, 480, 400, 320]) {
+              const made = make(width), size = around(made, getElementBounds), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 });
+              if (!at) continue;
+              const undo = putNew(made.map((el) => translateElement(el, at.x - size.x, at.y - size.y)), true, lab.title);
+              return done(t('A picture of it is on the board'), undo, t('Change the experiment now and compare.'), made[0].id);
+            }
+            return done(t('A picture of it is on the board'), putNew(make(720).map((el) => translateElement(el, 120, 84)), false, lab.title), ON_NEW);
+          }
+          const measured = a.act === 'write_measurements' ? measuredTable(lab) : null;
+          if (measured) {
+            const table: MathElement = { id: `vmath-${Math.random().toString(36).slice(2, 9)}`, kind: 'math', x: 0, y: 0, latex: measured, label: t('Measurements: {name}', { name: lab.title }), color: activeColor, fontSize: 28, createdAt: Date.now() };
+            const wide = () => mathBoxSize(table).w > 620;
+            while (wide() && table.fontSize > 20) table.fontSize -= 2;
+            // Still too wide to read beside it: the columns of the graph are enough.
+            for (let most = 5; wide() && most > 1; most--) table.latex = measuredTable(lab, most) ?? table.latex;
+            const size = mathBoxSize(table), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 });
+            const undo = putNew([{ ...table, x: at?.x ?? 120, y: at?.y ?? 84 }], Boolean(at), lab.title);
+            return done(t('Written on the board.'), undo, at ? undefined : ON_NEW, table.id);
+          }
+          // Nothing was recorded: what it shows now.
+          if (a.act === 'write_results' || a.act === 'write_measurements') {
             const text = lab.summary();
             if (!text) return info(t('There is nothing to write yet.'));
             const undo = writeFromLab(text.title, text.lines);

@@ -342,6 +342,53 @@ run(async () => {
     await page.context().close();
   }
 
+  // ------------------------------------------------------------------ what is measured on the experiment itself
+  {
+    const { page, state } = await lesson('Φυσική', false);
+    await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+    await until(() => page.evaluate(() => window.__listening()));
+    const say = (x) => page.evaluate((y) => window.__final(y), `Λούμινα, ${x}`);
+    const items = async () => here(await state()).page.elements;
+    const clear = (s) => { const c = s.cards[0]; return Boolean(c) && s.page.elements.every((e) => e.x + (e.width || 0) <= c.x || e.x >= c.x + c.width || e.y >= c.y + c.height); };
+    await say('άνοιξε το πείραμα με τις βολές');
+    await page.locator('[data-lab-frame] svg[role=img]').first().waitFor();
+    await sleep(800);
+    await say('ποιο είναι το βεληνεκές');
+    check(Boolean(await until(async () => (await page.getByText(/Βεληνεκές: \d/).count()) > 0)), 'a value on its screen is told');
+    await say('φτιάξε έναν πίνακα τιμών για το πείραμα');
+    const table = await until(async () => ((await page.locator('[data-lab-table] tbody tr').count()) >= 5 ? page.locator('[data-lab-table]') : null), 25_000);
+    check(Boolean(table) && (await items()).length === 0, 'a table of values for the experiment: measured on it, no made-up function on the slide');
+    await sleep(2500);
+    await shot(page, '5j-measured');
+    await say('γράψε τις μετρήσεις στον πίνακα');
+    const written = await until(async () => { const e = await items(); return e.length === 1 ? e[0] : null; });
+    check(written?.kind === 'math' && /array/.test(written.latex) && (written.latex.match(/\\\\/g) || []).length >= 5 && clear(here(await state())), 'the measurements are written beside it, a row for each');
+    await sleep(700);
+    await shot(page, '5k-measurements-written');
+    const apartOnScreen = await page.evaluate(() => {
+      const a = document.querySelector('.katex-display').closest('.shadow-surface').getBoundingClientRect(), b = document.querySelector('[data-widget-id]').getBoundingClientRect();
+      return Math.round(b.left - a.right);
+    });
+    check(apartOnScreen >= 0, `as wide on the screen as it was counted: nothing slips under the experiment (${apartOnScreen} px)`);
+    await say('αναίρεση');
+    await until(async () => (await items()).length === 0);
+    await say('βάλε μια εικόνα του πειράματος στον πίνακα');
+    const pic = await until(async () => { const e = await items(); return e.length === 2 ? e.find((x) => x.kind === 'image') : null; });
+    check(Boolean(pic) && pic.dataUrl.startsWith('data:image/png') && pic.width >= 320 && clear(here(await state())), 'a picture of the experiment with its settings under it, beside it');
+    await sleep(700);
+    await shot(page, '5l-picture');
+    await say('αναίρεση');
+    check(Boolean(await until(async () => (await items()).length === 0)), 'one step back takes the picture and its settings away');
+    await say('γράψε τους τύπους του πειράματος');
+    await until(async () => (await items()).length === 1);
+    await say('γράψε ένα λυμένο πρόβλημα για το πείραμα');
+    const solved = await until(async () => { const e = await items(); return e.length >= 5 ? e : null; });
+    await sleep(700);
+    await shot(page, '5m-solved');
+    check(Boolean(solved) && Math.max(...solved.map((e) => e.x)) - Math.min(...solved.map((e) => e.x)) < 40 && clear(here(await state())), `an exercise in several parts stands under the formulas, in line with them (${JSON.stringify((solved || []).map((e) => Math.round(e.x)))})`);
+    await page.context().close();
+  }
+
   // ------------------------------------------------------------------ two commands at once
   for (const slow of [false, true]) {
     // Both answers come before the new slide does; on a busy computer, before the screen is drawn again.

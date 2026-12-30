@@ -76,7 +76,7 @@ function runWidth(latex: string): number {
 }
 
 function widthOf(latex: string): number {
-  const inside = latex.replace(/\\(?:begin|end)\{[a-z]+\*?\}/g, '');
+  const inside = latex.replace(/\\begin\{array\}\s*\{[^}]*\}|\\hline(?![a-zA-Z])|\\(?:begin|end)\{[a-z]+\*?\}/g, '');
   const rows = inside.split(/\\\\(?![a-zA-Z])/).map((row) => row.split('&').map(runWidth));
   // Lines aligned at "&" are columns: the widest of each, not the widest line.
   const columns = Math.max(...rows.map((r) => r.length));

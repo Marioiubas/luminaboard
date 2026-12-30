@@ -68,6 +68,12 @@ globalThis.fetch = async (url, init) => {
     ] };
     // A full page on this topic is as long as the real AI makes it: too long for a column beside a card.
     if (/Length: full/.test(asked) && /[Ββ]ολές/.test(asked)) raw.blocks.push(...raw.blocks.map((b) => ({ ...b, content: b.type === 'math' ? b.content.replace(/x/g, 't') : `Και ακόμη: ${b.content}` })));
+    // An exercise in several parts: a heading, words and formulas.
+    if (/Λυμένο πρόβλημα στις βολές/.test(asked)) raw = { title: 'Λυμένο πρόβλημα', reply: '', blocks: [
+      { type: 'text', content: 'Σώμα βάλλεται με ταχύτητα 20 m/s και γωνία 45°. Πόσο μακριά φτάνει;' },
+      { type: 'math', content: 's = \\frac{v_0^2 \\sin 2\\theta}{g}' },
+      { type: 'text', content: 'Με g = 10 m/s² βγαίνει 40 m.' },
+    ] };
     console.log('fake AI: notes');
   }
   if (/ready-made parts/.test(system)) {
@@ -76,6 +82,7 @@ globalThis.fetch = async (url, init) => {
   }
   if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
   if (/γράψε δύο ερωτήσεις για το πείραμα/.test(asked)) raw = { steps: [1, 2].map((n) => ({ kind: 'write_on_board', text: `Ερώτηση ${n}: Πώς αλλάζει το βεληνεκές όταν διπλασιάζεται η αρχική ταχύτητα και το ύψος μένει ίδιο;` })) };
+  if (/γράψε ένα λυμένο πρόβλημα για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_notes', text: 'Λυμένο πρόβλημα στις βολές' }] };
   if (/γράψε μια άσκηση για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Άσκηση: Σώμα βάλλεται οριζόντια με ταχύτητα 15 m/s από ύψος 20 m. Να βρείτε πού και πότε φτάνει στο έδαφος, και με πόση κινητική ενέργεια (m v^2/2) αν έχει μάζα 2 kg.' }, { kind: 'write_formula', latex: '\\dots' }] };
   if (/επίπεδο 40 μοιρών με σώμα 5 κιλών/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Δυνάμεις στο σώμα: το βάρος B (κατακόρυφα προς τα κάτω), η κάθετη αντίδραση N (κάθετα στο επίπεδο), η τριβή T (παράλληλα στο επίπεδο, αντίθετα στην κίνηση)' }, { kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 40 μοιρών με σώμα 5 κιλών και τριβή 0,3' },
     { kind: 'write_formula', latex: 'B_x = B\\cdot \\operatorname{ημ}40^\\circ,\\quad B_y = B\\cdot \\operatorname{συν}40^\\circ', label: 'Συνιστώσες του βάρους' }, { kind: 'write_formula', latex: 'N = B_y = m\\,g\\cdot \\operatorname{συν}40^\\circ', label: 'Κάθετη αντίδραση' }, { kind: 'write_formula', latex: 'T = \\mu N = 0{,}3\\cdot N', label: 'Τριβή ολίσθησης' }] };

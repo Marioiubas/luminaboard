@@ -190,8 +190,8 @@ export function leftColumn(elements: BoardElement[], text: string, size: VoiceAc
 }
 /** The same for a page of notes: one column, never in letters too small for the last desk. */
 export const COLUMN = 640;
-export function columnNotes(notes: Parameters<typeof composeNotes>[0], existing: BoardElement[], color: string): BoardElement[] | null {
-  const made = composeNotes(notes, existing, color, COLUMN);
+export function columnNotes(notes: Parameters<typeof composeNotes>[0], existing: BoardElement[], color: string, width = COLUMN, largest?: number): BoardElement[] | null {
+  const made = composeNotes(notes, existing, color, width, largest);
   return made && made.every((el) => el.kind !== 'text' || (el.fontSize >= 18 && el.x <= 60)) ? made : null;
 }
 

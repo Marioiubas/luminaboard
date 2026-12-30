@@ -5,6 +5,7 @@ import { labIdOf } from '../../shared/lab/widget';
 import type { DiagramElement, RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere, notOnSlide } from './cardRule';
 import { plainSaid } from './labRules';
+import { openLab } from './labWords';
 import { foldGreek } from './voiceRulesEl';
 
 /**
@@ -19,11 +20,6 @@ const ASKED = new RegExp(`^(?:γραψε|γραψεισ|κανε|φτιαξε|β
 
 const NAMES_IT = new RegExp(`^(?:${EXPERIMENT}|${IT})$`);
 
-/** The experiment meant when none is named: the one used last, or the last one put on the slide. */
-function openLab(room: RoomState, labTitle?: string): { el: string; en: string } | undefined {
-  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')?.title).filter((t) => t !== undefined);
-  return labs.find((t) => t.el === labTitle || t.en === labTitle) ?? labs.pop();
-}
 const say = (title: { el: string; en: string }, room: RoomState): string => (room.language === 'en' ? title.en : title.el);
 
 /** «Γράψε το συμπέρασμα (του πειράματος)», "write a conclusion from the experiment": a few sentences, no notes. */

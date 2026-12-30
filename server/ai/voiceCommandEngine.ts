@@ -30,6 +30,7 @@ import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
 import { ofTheExperiment, stepWithoutPlace, withoutCardPlace } from './besideCard';
+import { aboutOpenLab, madeUpTable, ofOpenLab } from './labWords';
 import { experimentShown, namedTopic, notesHere } from './notesHere';
 import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
@@ -893,7 +894,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
-      const step = tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room);
+      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab?.title);
       // «Πέτα το πείραμα» where there is none: never something else instead.
       const absent = step.kind === 'delete_element' && step.elementId ? notOnSlide(req.text, req.room) : null;
       if (absent) return absent;
@@ -903,7 +904,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
         case 'make_groups':
           return makeGroups(step, req.room);
         case 'make_table':
-          return makeTable(step, req.room);
+          return madeUpTable(step, req.text) ? { kind: 'run_experiment', act: 'show_measurements' } : makeTable(step, req.room);
         case 'organise':
           return organiseStep(step, req.room, req.touchedId);
         case 'edit_element':
@@ -1058,6 +1059,8 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (shut) return { action: { kind: 'delete_element', elementId: shut.id } };
   const position = asksForMore(text) ? null : placeOfIt(text), it = position && (pointedElement(room, pointed) ?? pointedCard(room, pointed));
   if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
+  const ofLab = asksForMore(text) || needsPlanner(text) ? null : ofOpenLab(text, room, pointed.lab);
+  if (ofLab) return { action: ofLab };
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const notesOnIt = asksForMore(text) ? null : notesHere(text, room, pointed.lab?.title);
@@ -1192,7 +1195,8 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     req.onSlow?.();
     return { steps: await finishVoiceSteps(both, req, buildVoiceContext(req.room, { lab: req.lab })), source: 'rules', providerUsed: null };
   }
-  const { action: instant, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
+  const { action: known, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
+  const instant = known && aboutOpenLab(known, req.room, req.lab?.title);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
   // «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή»: several settings of the open experiment at once.

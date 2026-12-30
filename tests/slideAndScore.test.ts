@@ -218,7 +218,10 @@ test('the conclusion of the open experiment is a few sentences in one text, not 
     say([{ type: 'heading', content: 'Συμπέρασμα' }, { type: 'text', content: 'Συμπέρασμα: Η περίοδος εξαρτάται από το μήκος. Για L = 1,5 m είναι 2,4 s.' }, { type: 'text', content: 'Η μάζα δεν την αλλάζει. Αυτό δεν χωράει.' }]);
     const { steps } = await interpretVoiceCommand({ text: 'γράψε το συμπέρασμα του πειράματος', room: at('el') });
     assert.deepEqual(steps.map((s) => [s.kind, s.text]), [['write_on_board', 'Συμπέρασμα: Η περίοδος εξαρτάται από το μήκος. Για L = 1,5 m είναι 2,4 s. Η μάζα δεν την αλλάζει.']]);
-    assert.match(asked, /two or three short sentences/);
+    assert.match(asked, /at most 35 words/);
+    const long = 'Το βεληνεκές εξαρτάται από τη γωνία και από την αρχική ταχύτητα με την οποία φεύγει το σώμα από το έδαφος κάθε φορά. ';
+    say([{ type: 'text', content: long + long + long }]);
+    assert.equal((await interpretVoiceCommand({ text: 'γράψε το συμπέρασμα του πειράματος', room: at('el') })).steps[0].text, `Συμπέρασμα: ${long}${long}`.trim());
     say([{ type: 'text', content: 'The period depends on L^2 only, 2.4 s here.' }]);
     assert.equal((await interpretVoiceCommand({ text: 'write the conclusion of the experiment', room: at('en') })).steps[0].text, 'Conclusion: The period depends on L² only, 2.4 s here.');
   } finally { setJsonAIForTests(null); }
