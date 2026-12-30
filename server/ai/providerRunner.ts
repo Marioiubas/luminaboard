@@ -39,6 +39,8 @@ export async function runConfiguredJsonAI(params: {
   imageBase64?: string;
   maxTokens?: number;
   fast?: boolean;
+  /** Not `fast`: the model thinks first, at low effort. */
+  brief?: boolean;
   timeoutMs?: number;
   /** Stops the call early (the command was cancelled). The current abort scope is used when not given. */
   signal?: AbortSignal;
@@ -114,6 +116,7 @@ export async function runConfiguredJsonAI(params: {
       imageBase64: params.imageBase64,
       maxTokens,
       fast: params.fast,
+      brief: params.brief,
       signal,
       schema: params.schema,
     }));

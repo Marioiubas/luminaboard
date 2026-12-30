@@ -61,8 +61,16 @@ export const LAB_FORMULAS: Record<string, Line[]> = {
 };
 
 /** One formula of the experiment, or all of them in even rows. Null: this experiment has none. */
+/** The same for the ready simulations of the studio (`shared/sim/examples.ts`), with the letters on their sliders. */
+export const STUDIO_FORMULAS: Record<string, Line[]> = {
+  damped: [both("F_{\\text{αντ}} &= -b v", 'F_d &= -b v'), 'x &\\approx A_0 e^{-bt/2m} \\cos \\omega t', 'E &= \\tfrac{1}{2} k x^2 + \\tfrac{1}{2} m v^2'],
+  drag: [both('m g - c v^2 &= m \\alpha', 'm g - c v^2 &= m a'), both('v_{\\text{ορ}} &= \\sqrt{\\frac{m g}{c}} \\quad (\\alpha = 0)', 'v_t &= \\sqrt{\\frac{m g}{c}} \\quad (a = 0)')],
+  cooling: [both('\\theta &= \\theta_{\\text{δωμ}} + (\\theta_0 - \\theta_{\\text{δωμ}})\\, e^{-t/\\tau}', 'T &= T_a + (T_0 - T_a)\\, e^{-t/\\tau}'), both('t_{1/2} &= \\tau \\ln 2', 't_{1/2} &= \\tau \\ln 2')],
+  capacitor: ['V_C &= E \\left( 1 - e^{-t/RC} \\right)', 'i &= \\frac{E}{R}\\, e^{-t/RC}', 'q &= C V_C'],
+};
+
 export function formulasOf(labId: string, el: boolean, all: boolean): string | null {
-  const lines = (Object.hasOwn(LAB_FORMULAS, labId) ? LAB_FORMULAS[labId] : []).map((l) => (typeof l === 'string' ? l : el ? l.el : l.en));
+  const lines = (labId.startsWith('studio:') ? STUDIO_FORMULAS[labId.slice(7)] ?? [] : Object.hasOwn(LAB_FORMULAS, labId) ? LAB_FORMULAS[labId] : []).map((l) => (typeof l === 'string' ? l : el ? l.el : l.en));
   if (!lines.length) return null;
   return all && lines.length > 1 ? `\\begin{aligned} ${lines.join(' \\\\ ')} \\end{aligned}` : lines[0].replace('&', '');
 }

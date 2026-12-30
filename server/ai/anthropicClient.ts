@@ -21,6 +21,10 @@ export function fastRequestOptions(model: string): Record<string, unknown> {
   return {};
 }
 
+/** Thinks first, but not for long: a teacher waits for it in front of the class. The default effort took too long half of the time. */
+export const briefThinking = (model: string): Record<string, unknown> =>
+  /(?:haiku-5|opus-5|sonnet-5|fable|mythos|opus-4-[78])/i.test(model) ? { output_config: { effort: 'low' } } : {};
+
 /** Models whose replies the API can hold to a JSON schema (4.5 and later). */
 const holdsTo = (model: string): boolean => /(?:opus|sonnet|haiku)-(?:4-[5-9]|[5-9])|fable|mythos/i.test(model);
 
@@ -77,6 +81,8 @@ export async function generateWithAnthropic(params: {
   maxTokens?: number;
   /** Lowest-latency settings for small, frequent calls (live notes, voice commands). */
   fast?: boolean;
+  /** Not `fast`: it thinks, at low effort. */
+  brief?: boolean;
   timeoutMs?: number;
   /** Ends the request (cancelled command); combined with timeoutMs when both are given. */
   signal?: AbortSignal;
@@ -105,7 +111,7 @@ export async function generateWithAnthropic(params: {
     });
   }
   content.push({ type: 'text', text: userPrompt });
-  const extra = fast ? fastRequestOptions(model) : {};
+  const extra = fast ? fastRequestOptions(model) : params.brief ? briefThinking(model) : {};
   // Thinking counts towards the limit too: a practice test in Greek was cut off in the middle, every time.
   // A model that thinks gets room for both; what it does not use costs nothing.
   const thinks = holdsTo(model) && (extra.thinking as { type?: string } | undefined)?.type !== 'disabled';

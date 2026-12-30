@@ -29,7 +29,7 @@ import type { LabVoice } from '../../shared/lab/voice';
 import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
-import { ofTheExperiment, stepWithoutPlace, withoutCardPlace } from './besideCard';
+import { ofTheExperiment, stepWithoutPlace, withoutAside, withoutCardPlace } from './besideCard';
 import { aboutOpenLab, madeUpTable, ofOpenLab, onItsSimulation } from './labWords';
 import { labIdOf } from '../../shared/lab/widget';
 import { experimentShown, namedTopic, notesHere } from './notesHere';
@@ -1031,10 +1031,12 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
     return { action: sent?.kind === 'move_to_slide' ? sent : null };
   }
-  const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room);
+  const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room) ?? withoutAside(text);
   if (bare) return instantAction(bare, room, pointed);
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
+  // «Γράψε δίπλα στον κύκλο ακτίνα»: where the place ends and the text begins, the AI sees on the slide.
+  if (asSaid.action?.kind === 'write_on_board' && !text.includes(':') && /^(?:διπλα (?:στ|σε |απο )|(?:κατω|πανω) απο |(?:next to|below|above|under|beside) (?:the|this) )/.test(foldGreek(asSaid.action.text ?? ''))) return { action: null };
   // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
   if (asSaid.action && asSaid.action.kind !== 'write_on_board') return asSaid;
   const placed = pointed.lab ? null : placedWriting(text), there = placed && instantRule(placed.plain, room, pointed).action;

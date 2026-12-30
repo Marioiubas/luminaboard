@@ -129,10 +129,11 @@ test('a harder one about the experiment does not depend on the plan of the AI', 
   for (const [t, lab] of [['γράψε μια δύσκολη άσκηση στα ολοκληρώματα', 'incline'], ['γράψε μια δύσκολη άσκηση για το πείραμα και σχεδίασε το σχήμα', 'incline'], ['γράψε μια δύσκολη άσκηση για το πείραμα', null]] as const) assert.notEqual(instantAction(t, at('el', lab), {}).action?.kind, 'write_notes', t);
   const prompts: string[] = [];
   let slow = 0, fails = 0;
-  setJsonAIForTests(async (o: { userPrompt?: string; fast?: boolean }) => {
+  setJsonAIForTests(async (o: { userPrompt?: string; fast?: boolean; brief?: boolean }) => {
     prompts.push(`${o.fast} ${o.userPrompt}`);
+    assert.equal(o.brief, !o.fast);
     if (fails-- > 0) throw new Error('timeout');
-    return { raw: { title: 'x', reply: '', blocks: [{ type: 'text', content: `Σώμα 4 kg με σφάλμα 10^{-5} m. ${'Δίνονται πολλά στοιχεία. '.repeat(22)}Πόση είναι η επιτάχυνσή του;` }] } } as never;
+    return { raw: { title: 'x', reply: '', blocks: [{ type: 'heading', content: 'Άσκηση' }, { type: 'text', content: `Σώμα 4 kg με σφάλμα 10^{-5} m. ${'Δίνονται πολλά στοιχεία. '.repeat(22)}Πόση είναι η επιτάχυνσή του;` }] } } as never;
   });
   const say = () => runWithAIContext({ language: 'el' } as never, () => interpretVoiceCommand({ text: 'γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα', room: at('el'), onSlow: () => { slow++; } } as never));
   try {
@@ -156,6 +157,10 @@ test('an experiment that is a simulation of the studio opens on that one', async
   }
   const [plain] = (await interpretVoiceCommand({ text: 'άνοιξε το στούντιο προσομοιώσεων', room: at('el', null) } as never)).steps;
   assert.deepEqual([plain.lab, plain.simulation], ['studio', undefined]);
+  // What is made about it is about that simulation, not about "the studio".
+  const [opened] = (await interpretVoiceCommand({ text: 'άνοιξε το πείραμα για την πτώση με αντίσταση αέρα', room: at('el', null) } as never)).steps;
+  const room = { ...(at('el', 'studio') as object), artifactSyncStates: { 'lab:studio': { spec: opened.simulation } } } as never;
+  assert.equal(instantAction('γράψε μια δύσκολη άσκηση για το πείραμα', room, {}).action?.text, 'Πτώση με αντίσταση του αέρα');
 });
 
 test('a sum of the AI that is wrong is not written on the board', async () => {

@@ -1,7 +1,6 @@
 import { besideOrAboutIt } from '../../shared/boardWords';
-import { labById } from '../../shared/lab/catalog';
+import { cardLab } from './cardTitle';
 import type { LabVoice } from '../../shared/lab/voice';
-import { labIdOf } from '../../shared/lab/widget';
 import type { DiagramElement, RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere, notOnSlide } from './cardRule';
 import { plainSaid } from './labRules';
@@ -48,7 +47,8 @@ export const namedTopic = (step: VoiceAction, room: RoomState, labTitle?: string
 
 /** What the experiment beside the notes is set to, so that their example has the same numbers. */
 export function experimentShown(lab: LabVoice | undefined, room: RoomState, said: string): string | undefined {
-  if (!lab || !besideOrAboutIt(said) || !cardsHere(room).some((w) => { const t = labById(labIdOf(w.widgetKind) ?? '')?.title; return t && (t.el === lab.title || t.en === lab.title); })) return undefined;
+  const card = lab && besideOrAboutIt(said) ? cardsHere(room).map((w) => cardLab(w, room)).find((x) => x?.called(lab.title)) : undefined;
+  if (!lab || !card) return undefined;
   const set = lab.settings.filter((s) => s.name && s.kind !== 'text').slice(0, 10).map((s) => `${s.name} = ${typeof s.value === 'boolean' ? (s.value ? 'on' : 'off') : s.value}${s.unit ? ` ${s.unit}` : ''}`);
-  return `the experiment “${lab.title}”${set.length ? `, set to: ${set.join(', ')}` : ''}`;
+  return `the experiment “${say(card.shown, room)}”${set.length ? `, set to: ${set.join(', ')}` : ''}`;
 }

@@ -75,7 +75,7 @@ globalThis.fetch = async (url, init) => {
       { type: 'text', content: 'Με g = 10 m/s² βγαίνει 40 m.' },
     ] };
     // A harder exercise about the experiment: the first answer has a wrong sum, the second is right.
-    if (/Exercise on the experiment:/.test(asked)) raw = { title: 'x', reply: '', blocks: [
+    if (/Exercise on the experiment:/.test(asked)) raw = { title: 'x', reply: '', blocks: [{ type: 'heading', content: 'Άσκηση' },
       { type: 'text', content: 'Σώμα 4 kg σύρεται σε οριζόντιο επίπεδο με δύναμη 30 N, ενώ η τριβή είναι 10 N. Ξεκινά από την ηρεμία. Πόση ταχύτητα έχει μετά από 2 s;' },
       { type: 'heading', content: 'Λύση' },
       { type: 'text', content: 'Πρώτα η επιτάχυνση, από τον δεύτερο νόμο του Νεύτωνα.' },

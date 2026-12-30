@@ -179,5 +179,13 @@ run(async () => {
   await say('σχεδίασε το πείραμα');
   check('its picture beside it', await until(async () => (await items()).some((e) => e.kind === 'image')));
   await shot('6-air');
+  await say('αναίρεση');
+  await until(async () => (await items()).length === 0);
+  await say('γράψε τους τύπους του πειράματος');
+  check('its formulas are those of this simulation, with its own letters', await until(async () => (await items()).some((e) => /c υ\^2/.test(e.latex || ''))), JSON.stringify((await items()).map((e) => e.latex)));
+  await say('γράψε δίπλα Προσοχή');
+  check('"beside" is where, not a word of the text', await until(async () => (await items()).some((e) => e.text === 'Προσοχή')), JSON.stringify((await items()).map((e) => e.text)));
+  check('and nothing over anything', (await overlaps()) === 0 && (await cards()).length === 1);
+  await shot('7-beside');
   check('no page errors', errors.length === 0, errors.join(' | '));
 });

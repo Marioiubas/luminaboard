@@ -1,5 +1,6 @@
 import { bookKeyOf } from '../../shared/books/widget';
 import { findLab, labById } from '../../shared/lab/catalog';
+import { cardLab } from './cardTitle';
 import { labIdOf } from '../../shared/lab/widget';
 import type { PinnedWidget, RoomState, VoiceAction } from '../../shared/types';
 import { foldGreek } from './voiceRulesEl';
@@ -149,8 +150,8 @@ export function cardRule(said: string, room: RoomState, labTitle?: string): Voic
 
 /** What a card is, for the AI's list of what lies on the slide. */
 export function describeCard(w: PinnedWidget, room: RoomState): string {
-  const lab = labById(labIdOf(w.widgetKind) ?? '');
-  if (lab) return `card: experiment “${room.language === 'el' ? lab.title.el : lab.title.en}”`;
+  const lab = cardLab(w, room);
+  if (lab) return `card: experiment “${room.language === 'el' ? lab.shown.el : lab.shown.en}”`;
   if (bookKeyOf(w.widgetKind)) return 'card: page of the school book';
   const made = room.artifacts.find((a) => a.id === w.artifactId);
   if (made) return `card: ${made.kind} “${made.title.replace(/\s+/g, ' ').slice(0, 60)}”`;

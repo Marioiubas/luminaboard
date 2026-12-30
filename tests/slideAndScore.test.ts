@@ -4,9 +4,11 @@ import { besideDrawing, finishVoiceSteps, instantAction, tidySteps } from '../se
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { separateFormulas, toEnglishNotation, toGreekNotation, typedPowers } from '../shared/mathText';
 import { LABS } from '../shared/lab/catalog';
-import { formulasOf, LAB_FORMULAS } from '../shared/lab/formulas';
+import { formulasOf, LAB_FORMULAS, STUDIO_FORMULAS } from '../shared/lab/formulas';
+import { SIM_EXAMPLES } from '../shared/sim/examples';
+import { say } from '../shared/sim/spec';
 import { latexError } from '../client/src/utils/latex';
-import { textWithWord, withoutBeside, wordPlaces } from '../shared/boardWords';
+import { justBeside, textWithWord, withoutBeside, wordPlaces } from '../shared/boardWords';
 import { richTextToUnicode } from '../shared/latexUnicode';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
 import { marksThatFollow } from '../client/src/utils/boardTools';
@@ -205,6 +207,25 @@ test('the formulas of the open experiment come from our list, one or all; every 
     if (!el) assert.doesNotMatch(shown, /[\u0370-\u03ff]/, id);
   }
   assert.equal(formulasOf('constructor', true, true), null);
+  // The studio: those of the simulation that runs in it.
+  for (const [key, spec] of Object.entries(SIM_EXAMPLES)) {
+    const room = { ...at('el', ['lab:studio']), artifactSyncStates: { 'lab:studio': { spec: JSON.stringify(spec) } } } as never;
+    const a = instantAction('γράψε τους τύπους του πειράματος', room, { lab: { title: 'Στούντιο προσομοιώσεων', settings: [], buttons: [], setups: [], results: [] } } as never).action;
+    if (!STUDIO_FORMULAS[key]) assert.equal(a, null, key);
+    else assert.deepEqual([a?.kind, a?.label], ['write_formula', say(spec.title, 'el')], key);
+    for (const el of [true, false]) { const latex = formulasOf(`studio:${key}`, el, true); if (latex) assert.equal(latexError(el ? toGreekNotation(latex) : toEnglishNotation(latex)), null, key); }
+    assert.equal(notesHere('γράψε σημειώσεις για το πείραμα', room)?.text, say(spec.title, 'el'));
+  }
+});
+
+test('«δίπλα» without saying beside what is a place, not a word of the text', () => {
+  const at = (language: string) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: [{ id: 'w', pageId: 'p', artifactId: 'lab:pendulum', widgetKind: 'lab:pendulum' }] }) as never;
+  for (const [t, l, text] of [['γράψε δίπλα Προσοχή', 'el', 'Προσοχή'], ['γράψε Προσοχή δίπλα', 'el', 'Προσοχή'], ['write Newton next to it', 'en', 'Newton'], ['γράψε το βιβλίο είναι δίπλα', 'el', 'Το βιβλίο είναι δίπλα'], ['γράψε: δίπλα στο ποτάμι', 'el', 'Δίπλα στο ποτάμι'], ['γράψε δίπλα τον τύπο της ορμής', 'el', 'τύπο της ορμής']] as const) assert.equal(instantAction(t, at(l), {}).action?.text, text, t);
+  // A question is answered, by the AI.
+  for (const [t, l] of [['γράψε δίπλα γιατί σταθεροποιείται η ταχύτητα', 'el'], ['write next to it why the speed becomes constant', 'en'], ['γράψε δίπλα τι παρατηρούμε', 'el'], ['γράψε δίπλα στον κύκλο ακτίνα', 'el']] as const) assert.equal(instantAction(t, at(l), {}).action, null, t);
+  assert.match(instantAction('γράψε δίπλα τους τύπους', at('el'), {}).action?.latex ?? '', /T &= /);
+  for (const t of ['Λούμινα, γράψε δίπλα γιατί πέφτει', 'γράψε κάτι δίπλα.', 'write a note next to it']) assert.ok(justBeside(t), t);
+  for (const t of ['γράψε κάτι δίπλα στον κύκλο', 'write next to the circle', 'γράψε κάτι']) assert.ok(!justBeside(t), t);
 });
 
 test('the conclusion of the open experiment is a few sentences in one text, not notes', async () => {

@@ -30,6 +30,8 @@ export function textWithWord(elements: BoardElement[], said: string, pointed: st
 
 /** «… και βάλε δίπλα το πείραμα», "notes next to it": both are wanted on the same slide. */
 export const saysBeside = (said: string): boolean => /(?<!\p{L})(?:δίπλα|διπλα|πλάι|πλαι)(?!\p{L})|\b(?:beside|next to|alongside|side by side)\b/iu.test(said);
+/** «Γράψε δίπλα …»: beside what is there, without saying what. */
+export const justBeside = (said: string): boolean => /^\P{L}*(?:(?:λο[υύ]μινα|lumina)\P{L}+)?\p{L}+ (?:(?:μου|μας|τους|me|us|down) )?(?:(?:ακριβώς|από|right|just) )?(?:(?:στο )?(?:δίπλα|διπλα|πλάι|πλαι)(?!\p{L})(?! (?:στ|σε |από |απο |με ))|(?:next to|beside|alongside) (?:it|this|that)\b)|(?<!\p{L})(?:δίπλα|διπλα|στο πλάι|στο πλαι)\P{L}*$|\b(?:next to|beside|alongside) (?:it|this|that)\W*$/iu.test(said);
 /** Notes that belong beside the open experiment: «… δίπλα …», or about that experiment. */
 export const besideOrAboutIt = (said: string): boolean => saysBeside(said) || /πε[ιί]ρ[αά]μα|προσομο[ιί]ωσ|\b(?:experiment|simulation)\b/iu.test(said);
 /** What the notes are about, without where they go: «το εκκρεμές δίπλα στο πείραμα» → «το εκκρεμές». */

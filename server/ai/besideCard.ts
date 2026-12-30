@@ -1,5 +1,5 @@
 import { bookKeyOf } from '../../shared/books/widget';
-import { labById } from '../../shared/lab/catalog';
+import { cardLab } from './cardTitle';
 import { formulasOf } from '../../shared/lab/formulas';
 import { labIdOf } from '../../shared/lab/widget';
 import type { RoomState, VoiceAction } from '../../shared/types';
@@ -34,6 +34,23 @@ export function stepWithoutPlace(step: VoiceAction, room: RoomState): VoiceActio
   return rest ? { ...step, text: rest.slice('write '.length) } : step;
 }
 
+/**
+ * «Γράψε δίπλα γιατί σταθεροποιείται η ταχύτητα», "write next to it that …": beside what, is not said. The place is no part of
+ * the text. «Γράψε το βιβλίο είναι δίπλα» is dictated.
+ */
+const ASIDE = '(?:(?:ακριβωσ |απο |εκει |right |just )?(?:διπλα|στο πλαι|πλαι)(?: (?:του|τησ|σ αυτο|σε αυτο|σε αυτη(?:ν)?)(?= ))?|(?:right |just )?(?:next to|beside|alongside) (?:it|this|that)|to the side|at the side|on the side)';
+const FIRST = new RegExp(`^((?:(?:λουμινα|lumina)[, ]+)?(?:γραψε|γραψεισ|σημειωσε|σχεδιασε|ζωγραφισε|write|note|draw|sketch)(?: (?:μου|μασ|τουσ|me|us|down))?) ${ASIDE}[:,]? +(?!(?:στο|στη|στην|στον|στα|στισ|στουσ|σε|απο|με|of)(?!\\p{L}))(?=\\S)`, 'u');
+const LAST = new RegExp(`^(?:(?:λουμινα|lumina)[, ]+)?(?:γραψε|γραψεισ|σημειωσε|write)(?: (?:μου|μασ|τουσ|me|us|down))? .*\\S,? ${ASIDE}[.!]?$`, 'u');
+export function withoutAside(text: string): string | null {
+  const said = text.trim(), folded = foldGreek(said);
+  if (folded.length !== said.length) return null;
+  const first = FIRST.exec(folded);
+  if (first) return `${said.slice(0, first[1].length)} ${said.slice(first[0].length)}`;
+  if (!LAST.test(folded) || said.includes(':')) return null;
+  const at = new RegExp(`,? ${ASIDE}[.!]?$`, 'u').exec(folded)!.index, start = folded.slice(0, at);
+  return /(?:ειναι|ηταν|βρισκ(?:εται|ονται)|μπαιν(?:ει|ουν)|μεν(?:ει|ουν)|παει|και| is| are| was| stands?| sits?| goes?| stays?| and)$/.test(start) ? null : said.slice(0, at);
+}
+
 const NAME = /^(?:γραψε|γραψεισ|βαλε|write|put)(?: (?:μασ|μου|us|me|down))? (?:(?:ωσ|για|as) )?(?:το ονομα|τον τιτλο|the (?:name|title)) (?:του πειραματοσ|αυτου του πειραματοσ|of (?:the|this) experiment)(?: (?:στον πινακα|on the board))?$/;
 /** Words that speak of the experiment without naming it: no name of a formula, and nothing to write as it stands. */
 const OF_IT = /(?<!\p{L})(?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|(?:of|for|about|behind|from) (?:the|this) experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that)(?!\p{L}))/u;
@@ -48,12 +65,12 @@ const FORMULAS = /^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|sh
 export function ofTheExperiment(text: string, room: RoomState, labTitle?: string): { action: VoiceAction | null } | null {
   const t = foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (text.includes(':') || !/^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show) /.test(t)) return null;
-  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')).filter((x) => x !== undefined);
-  const lab = labs.find((x) => x.title.el === labTitle || x.title.en === labTitle) ?? labs.pop();
+  const labs = cardsHere(room).map((w) => cardLab(w, room)).filter((x) => x !== undefined);
+  const lab = labs.find((x) => x.called(labTitle)) ?? labs.pop();
   if (!lab) return null;
-  const title = room.language === 'en' ? lab.title.en : lab.title.el, formulas = FORMULAS.exec(t);
+  const title = room.language === 'en' ? lab.shown.en : lab.shown.el, formulas = FORMULAS.exec(t);
   if (NAME.test(t)) return { action: { kind: 'write_on_board', text: title } };
-  const latex = formulas && formulasOf(lab.id, room.language !== 'en', Boolean(formulas[1]));
+  const latex = formulas && formulasOf(lab.example ? `studio:${lab.example}` : lab.id, room.language !== 'en', Boolean(formulas[1]));
   if (latex) return { action: { kind: 'write_formula', latex, label: title } };
   return OF_IT.test(t) && /^(?:γραψε|γραψεισ|write)/.test(t) ? { action: null } : null;
 }
