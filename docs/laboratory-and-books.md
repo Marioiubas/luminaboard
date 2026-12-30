@@ -197,7 +197,9 @@ says so, and which slide has one; nothing else is removed in its place (`notOnSl
 stands beside it: the card gives way when it fills the slide (`roomBeside`), and those words are never part of what is
 written (`server/ai/besideCard.ts`). Notes with no topic, or "about the experiment", are about the open one and use the
 numbers it shows (`server/ai/notesHere.ts`). «Γράψε τους τύπους του πειράματος» writes the experiment's own formulas, from
-`shared/lab/formulas.ts` (a new experiment with formulas needs a line there); what is written *about* it stands beside it too. Checks: `tests/cards.test.ts`,
+`shared/lab/formulas.ts` (a new experiment with formulas needs a line there); what is written *about* it stands beside it too,
+in one column (`underColumn`, and `roomBeside` when the column or the card has to move). Its conclusion is two or three
+sentences in one text, not notes. Checks: `tests/cards.test.ts`,
 `tests/labExplore.test.ts` and `node e2e/run.cjs cards`.
 
 ## School books

@@ -5,7 +5,7 @@ import { stressRoom } from './benchmarks/stressIntents';
 import { extractJsonObject } from '../server/ai/jsonHelper';
 import { bookThenLab } from '../server/ai/bookRule';
 import { notOnSlide } from '../server/ai/cardRule';
-import { besideACard, roomBeside, saysBeside, sharedSpace } from '../client/src/utils/sideBySide';
+import { aboutTheCard, besideACard, roomBeside, saysBeside, sharedSpace, underColumn } from '../client/src/utils/sideBySide';
 import { cardSized } from '../client/src/utils/boardComposer';
 import { roomManager } from '../server/roomManager';
 import type { BoardElement, PinnedWidget, RoomState } from '../shared/types';
@@ -91,6 +91,18 @@ test('cards and writing share the slide without lying on each other', () => {
   const under = roomBeside({ ...full, ...first.box }, text, 250, 60, box)!, last = Math.max(...text.map((el) => box(el).y + box(el).h));
   assert.ok(under.at.y >= last && under.at.x + 250 < under.box.x, JSON.stringify(under));
   assert.equal(roomBeside(full, [], 1000, 60, box), null);
+  // Begun half way down, a column goes up when the next item needs the room; when even that is not enough, nothing moves.
+  const el = (id: string, y: number) => ({ id, kind: 'shape', shapeType: 'rect', x1: 24, y1: y, x2: 324, y2: y + 100, color: '', width: 2, createdAt: 0 }) as never;
+  const card = { ...full, ...first.box }, low = [el('a', 400), el('b', 520)];
+  const raised = roomBeside(card, low, 300, 200, box)!, top = raised.moved.find((e) => e.id === 'a')!, second = raised.moved.find((e) => e.id === 'b')!;
+  assert.ok(box(top).y >= 36 && box(top).y < 390 && raised.at.y >= box(second).y + box(second).h && raised.at.y + 200 <= 780, JSON.stringify(raised));
+  assert.equal(roomBeside(card, low, 300, 560, box), null);
+  // In line with the column while there is room; full, or no column at all, are told apart.
+  assert.equal(underColumn(card, low, 250, 60, box)?.valueOf() && (underColumn(card, low, 250, 60, box) as { x: number }).x, Math.round(box(low[0]).x));
+  assert.equal(underColumn(card, low, 250, 300, box), null);
+  assert.equal(underColumn(card, [], 250, 60, box), false);
+  assert.equal(underColumn({ ...card, x: 100 }, low, 50, 60, box), false);
+  for (const [t, yes] of [['γράψε μια άσκηση για το πείραμα', true], ['γράψε το συμπέρασμα', true], ['write two questions about this experiment', true], ['γράψε τη λέξη άσκηση', false], ['write the date', false]] as const) assert.equal(aboutTheCard(t), yes, t);
   for (const [t, yes] of [['γράψε Άσκηση 1 δίπλα στο πείραμα', true], ['write it next to the book', true], ['γράψε Άσκηση 1 δίπλα', false], ['γράψε για το πείραμα', false]] as const) assert.equal(besideACard(t), yes, t);
   // However often it is asked, a card stays on the slide and can be read.
   let big = w('a', 300), small = w('a', 300);

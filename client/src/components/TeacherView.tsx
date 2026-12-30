@@ -55,7 +55,7 @@ import {
   takenSpace,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
-import { aboutTheCard, besideACard, besideOrAboutIt, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
+import { aboutTheCard, besideACard, around, besideOrAboutIt, underColumn, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -927,7 +927,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (!ask || !choice) return;
     setBookAsk(null);
     const { part, length, text: about } = ask.action;
-    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length, about }, choice.label);
+    askBook({ key: choice.key, part: part && part !== 'close' ? part : 'both', length: length === 'short' ? length : undefined, about }, choice.label);
   };
   const askFromBookCard = (widgetId: string, ask: BookAsk) => {
     const card = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
@@ -2688,10 +2688,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const byTheCard = (w: number, h: number): { x: number; y: number } | null => {
       const cards = nearCard ? cardsOf(here).map((k) => k.widget) : [];
       if (cards.length !== 1) return null;
+      const under = underColumn(cards[0], onSlide().filter((el) => el.id !== cards[0].id), w, h, getElementBounds);
+      if (under) return under;
       const free = besideSpot(onSlide(), cardsOnSlide(cards, here)[0], w, h);
-      if (free) return free;
+      // In a column that is full, making room comes before a loose place next to it.
+      if (free && under === false) return free;
       const { id: cardId, x, y, width, height } = cards[0], written = onSlide().filter((el) => el.id !== cardId), made = roomBeside(cards[0], written, w, h, getElementBounds);
-      if (!made) return null;
+      if (!made) return free;
       const move = (els: BoardElement[]) => els.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
       giveWay.push({
         ids: [cardId, ...made.moved.map((el) => el.id)],
@@ -2746,7 +2749,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     /** Puts new items here, or on a slide of their own when this one has no room. Returns how to take them back. */
     const putNew = (elements: BoardElement[], fits: boolean, title: string): (() => void) => {
       if (fits) {
-        const box = elements.length === 1 ? getElementBounds(elements[0]) : null;
+        const box = elements.length ? around(elements, getElementBounds) : null;
         const give = box && giveWay.find((g) => Math.abs(g.at.x - box.x) < 16 && Math.abs(g.at.y - box.y) < 16);
         // One step for undo, however many items it takes.
         const ids = [...elements.map((el) => el.id), ...movedWith.splice(0), ...(give?.ids ?? [])];
@@ -3100,7 +3103,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           undos.push(() => send({ type: 'widget:unpin', widgetId: widget.id }));
         }
         // The page is up at once; its notes are written beside it while the class looks at it.
-        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length, about: book.about }, t('Notes on this'));
+        if (wantsNotes) askBook({ key: book.key, part: 'notes', length: a.length === 'short' ? 'short' : undefined, about: book.about }, t('Notes on this'));
         offerLab(book);
         return done(
           a.part === 'exercises' ? t('Brought the exercises of the book: {name}', { name: book.label }) : t('Brought the page of the book: {name}', { name: book.label }),
@@ -3178,6 +3181,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           send({ type: 'widget:update', widgetId: cardId, patch: shared.cards[0].box });
           const undo = putNew(shared.moved.length ? shared.moved : column, true, notes.title);
           return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, t('Written by AI. Read them before the class copies them.'));
+        }
+        // Something about it is there already: under that, when both fit.
+        const more = cards.length === 1 && currentPage.elements.length ? columnNotes(notes, [], ink) : null;
+        const box = more && around(more, getElementBounds), room = box && byTheCard(box.w, box.h);
+        if (more && box && room) {
+          const undo = putNew(more.map((el) => translateElement(el, room.x - box.x, room.y - box.y)), true, notes.title);
+          return done(t('Wrote notes: {name}', { name: notes.title }), undo, t('Written by AI. Read them before the class copies them.'));
         }
         if (aside) {
           const undo = putNew(aside.made, true, notes.title);
