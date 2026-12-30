@@ -219,7 +219,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -3633,7 +3633,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'sticky_notes': {
         const act = a.how as NoteAct, there = onSlide(), notes = notesOn(there), put = (els: BoardElement[]) => els.forEach((element) => send({ type: 'board:element_add', pageId: here, element })), drop = (els: BoardElement[]) => els.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));
         if (!notes.length) return info(t('There are no sticky notes on this slide'));
-        if (act === 'remove') { drop(notes); return done(tn(notes.length, 'Took off {n} sticky note', 'Took off {n} sticky notes'), () => put(notes)); }
+        const lids = notes.flatMap((n) => lidsOf(n, there));
+        if (act === 'count') return info(tn(notes.length, 'There is {n} sticky note on this slide', 'There are {n} sticky notes on this slide'));
+        if (act === 'cover') {
+          const hide = notes.filter((n) => !lidsOf(n, there).length).map((n) => coverFor(getElementBounds(n), 4));
+          if (!hide.length) return info(t('The sticky notes are covered already'));
+          put(hide);
+          return done(t('Covered the sticky notes'), () => drop(hide), t('Say “Lumina, show the next one”, or press Show on each cover.'));
+        }
+        if (act === 'show') {
+          if (!lids.length) return info(t('Nothing is covered there'));
+          drop(lids);
+          return done(t('Uncovered it'), () => put(lids));
+        }
+        if (act === 'remove') { drop([...notes, ...lids]); return done(tn(notes.length, 'Took off {n} sticky note', 'Took off {n} sticky notes'), () => put([...notes, ...lids])); }
         if (act === 'color') {
           const paper = a.stickyColor && STICKY_PAPER[a.stickyColor] ? a.stickyColor : null;
           if (!paper) return info(t('Which colour?'));
@@ -3649,21 +3662,21 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           return done(t('Picked a sticky note'), () => { drop([ring]); if (!left.length) put(marked); }, one.text.replace(/\s*\n\s*/g, ' '), one.id);
         }
         if (act === 'list') {
-          const text = notes.map((n) => `• ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n'), rest = there.filter((el) => !notes.some((n) => n.id === el.id || (el.kind === 'shape' && el.markOf?.id === n.id))), top = Math.min(...notes.map((n) => getElementBounds(n).y));
+          const text = notes.map((n) => `• ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n'), rest = there.filter((el) => !lids.some((l) => l.id === el.id) && !notes.some((n) => n.id === el.id || (el.kind === 'shape' && el.markOf?.id === n.id))), top = Math.min(...notes.map((n) => getElementBounds(n).y));
           // As large as it can be clear of the live panel.
           const sizes = (notes.length > 10 ? [26, 22] : [32, 26, 22]).map((s) => writtenSize(text, undefined, 60, s)), clear = sizes.map((s) => ({ size: s, at: findOpenSpot(rest, s.w, s.h, { x: (BOARD_WIDTH - s.w) / 2, y: top }, true) })).find((o) => o.at);
           const size = clear?.size ?? sizes[0], at = clear?.at ?? findOpenArea(rest, size.w, size.h);
           const list: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: at.x, y: at.y, text: size.lines.join('\n'), color: activeColor, fontSize: size.fontSize, createdAt: Date.now() };
-          drop(notes);
+          drop([...notes, ...lids]);
           put([list]);
-          return done(t('Made one list of the sticky notes'), () => { drop([list]); put(notes); }, undefined, list.id);
+          return done(t('Made one list of the sticky notes'), () => { drop([list]); put([...notes, ...lids]); }, undefined, list.id);
         }
         const byName = (els: TextElement[]) => [...els].sort((x, y) => x.text.localeCompare(y.text, lang, { numeric: true, sensitivity: 'base' }));
         const mixed = (els: TextElement[]) => { const m = [...els]; for (let i = m.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [m[i], m[j]] = [m[j], m[i]]; } return m.every((n, i) => n === els[i]) ? [...m.slice(1), m[0]] : m; };
-        const next = notesInRows(act === 'sort' ? byName(notes) : act === 'shuffle' ? mixed(notes) : notes, there.filter((el) => !isMark(el)));
+        const next = notesInRows(act === 'sort' ? byName(notes) : act === 'shuffle' ? mixed(notes) : notes, there.filter((el) => !isMark(el) && !lids.some((l) => l.id === el.id)));
         if (!next) return info(t('There is no room for the sticky notes in rows here'));
-        put(next);
-        return done(act === 'sort' ? t('Put the sticky notes in alphabetical order') : act === 'shuffle' ? t('Mixed up the sticky notes') : t('Put the sticky notes in rows'), () => put(notes));
+        put([...next, ...lidsMoved(notes, next, there)]);
+        return done(act === 'sort' ? t('Put the sticky notes in alphabetical order') : act === 'shuffle' ? t('Mixed up the sticky notes') : t('Put the sticky notes in rows'), () => put([...notes, ...lids]));
       }
       case 'text_lines': {
         const act = a.how as LineAct, named = a.elementId ? findElement(a.elementId) : undefined;

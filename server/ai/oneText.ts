@@ -10,6 +10,9 @@ const MOST = 700;
 const STEP = /^\s*(?:step|βήμα)\s+(\d{1,2})\s*[.:)–-]\s*(?=\S)/iu;
 const bare = (latex: string) => latex.replace(/\\(?:displaystyle|,|;|!| )|[\s{}$]/g, '');
 
+/** A formula that can stand inside a text. */
+const joins = (s: VoiceAction) => s.kind === 'write_formula' && Boolean(s.latex) && !s.teacherNote && !s.elementId && !/\\begin|\\\\|\n/.test(s.latex!);
+
 export function oneText(steps: VoiceAction[], drawingThere: boolean): VoiceAction[] {
   // «Νέα διαφάνεια με τίτλο … και γράψε τα βήματα»: the slide first, then its words.
   if (steps.length > 2 && steps[0].kind === 'new_slide') return [steps[0], ...oneText(steps.slice(1), false)];
@@ -21,14 +24,16 @@ export function oneText(steps: VoiceAction[], drawingThere: boolean): VoiceActio
     if (words.filter((s) => STEP.test(s.text!) || /^\s*(?:\d{1,2}|[α-ωa-z])\s*[.)]/iu.test(s.text!)).length < 2) return steps;
     if (words[0].size !== words[1].size) words = words.slice(1);
   }
-  if (words.length < 2 || words.some((s) => s.position !== words[0].position || s.color !== words[0].color || (!drawing && s.size !== words[0].size))) return steps;
+  // One text and then its formulas, with a drawing: the boxes stood over and under the text, and the first was read before it.
+  const boxes = steps.filter((s) => s.kind === 'write_formula'), after = words.length === 1 && boxes.length > 1 && steps.some((s) => DRAWS.has(s.kind)) && boxes.every((s) => joins(s) && steps.indexOf(s) > steps.indexOf(words[0]));
+  if ((words.length < 2 && !after) || words.some((s) => s.position !== words[0].position || s.color !== words[0].color || (!drawing && s.size !== words[0].size))) return steps;
   const from = steps.indexOf(words[0]), said = bare(words.map((s) => s.text).join(' '));
   const taken = new Set<VoiceAction>(words), lines: string[] = [];
   for (const s of steps.slice(from)) {
     if (words.includes(s)) lines.push(drawing ? s.text!.trim() : s.text!.trim().replace(STEP, '$1. '));
-    else if (s.kind === 'write_formula' && s.latex && !s.teacherNote && !s.elementId && !/\\begin|\\\\|\n/.test(s.latex)) {
+    else if (joins(s)) {
       taken.add(s);
-      if (!said.includes(bare(s.latex))) lines.push(`$${s.latex.trim()}$`);
+      if (!said.includes(bare(s.latex!))) lines.push(`${after && s.label ? `${s.label.trim().replace(/[:.]$/, '')}: ` : ''}$${s.latex!.trim()}$`);
     }
   }
   const text = lines.join('\n');

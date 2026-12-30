@@ -107,6 +107,17 @@ run(async () => {
   check('mixed up', await until(async () => (await words()) !== 'Αχλάδι,Κεράσι,Μήλο'), await words());
   await say('κάνε τα αυτοκόλλητα πράσινα');
   check('all of them green', await until(async () => (await items()).every((el) => el.boxColor === 'emerald')));
+  await say('κάλυψε τα αυτοκόλλητα');
+  const lids = async () => (await items()).filter((el) => el.cover), over = async () => { const e = await items(), n = e.filter((el) => el.boxColor); return (await lids()).every((l) => n.some((m) => l.x1 <= m.x && l.y1 <= m.y && l.x2 > m.x && l.y2 > m.y)); };
+  check('each note has its own cover', await until(async () => (await lids()).length === 3 && (await over())), JSON.stringify(await items()));
+  const stood = JSON.stringify((await lids()).map((l) => [l.id, l.x1]));
+  await say('ανακάτεψε τα αυτοκόλλητα');
+  check('the covers go with the notes', await until(async () => JSON.stringify((await lids()).map((l) => [l.id, l.x1])) !== stood && (await lids()).length === 3 && (await over())), JSON.stringify(await items()));
+  await page.screenshot({ path: path.join(out, '07-covered.png') });
+  const count = await say('πόσα αυτοκόλλητα έχουμε');
+  check('how many there are', /Υπάρχουν 3 αυτοκόλλητα/.test(count), count);
+  await say('δείξε τα αυτοκόλλητα');
+  check('all of them can be read again', await until(async () => (await lids()).length === 0 && (await items()).length === 3), JSON.stringify(await items()));
   await say('διάλεξε ένα αυτοκόλλητο στην τύχη');
   check('one is picked', await until(async () => (await items()).filter((el) => el.markOf).length === 1));
   await page.screenshot({ path: path.join(out, '05-notes.png') });
@@ -123,6 +134,13 @@ run(async () => {
   check('a drawing and its explanation, on a slide with room for them', Boolean(both) && !both.some((el) => el.boxColor), JSON.stringify(both ?? await items()).slice(0, 500));
   await sleep(500);
   await page.screenshot({ path: path.join(out, '06-explained.png') });
+  // The explanation is read before its formulas.
+  await say('νέα διαφάνεια με τίτλο Επίπεδο');
+  await say('σχεδίασε κεκλιμένο επίπεδο 40 μοιρών με σώμα 5 κιλών και τριβή 0,3 και εξήγησε τις δυνάμεις');
+  const plane = await until(async () => { const e = await items(); return e.some((el) => el.kind === 'diagram') && e.some((el) => el.kind === 'text') && e; }, 15000);
+  await sleep(500);
+  check('the drawing, and one text with its formulas after the words', (await items()).length === 2 && /^Δυνάμεις[\s\S]*Συνιστώσες[\s\S]*αντίδραση: ?\n?\$N[\s\S]*Τριβή/.test((await items()).find((el) => el.kind === 'text')?.text ?? ''), JSON.stringify(plane));
+  await page.screenshot({ path: path.join(out, '08-plane.png') });
   // Thin lines: the button on a cover is no taller than the cover.
   await say('νέα διαφάνεια με τίτλο Μικρά');
   probe.send(JSON.stringify({ type: 'board:element_add', pageId: (await slide()).id, element: { id: 'small-1', kind: 'text', x: 200, y: 160, text: 'πρώτη γραμμή\nδεύτερη γραμμή\nτρίτη γραμμή', color: '#0f172a', fontSize: 26, createdAt: Date.now() } }));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrangeLines, pointsIn, rowsOf } from '../shared/textLines';
 import { instantAction } from '../server/ai/voiceCommandEngine';
-import { asColumns, asStickies, coversOfLines, coversOn, notesInRows, notesOn, stickyText, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
+import { coverFor, lidsMoved, lidsOf, asColumns, asStickies, coversOfLines, coversOn, notesInRows, notesOn, stickyText, coversToShow, fittedText, linesBox } from '../client/src/utils/boardTools';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { formulaRows } from '../client/src/utils/voiceBoard';
 import type { RoomState, TextElement, VoiceAction } from '../shared/types';
@@ -126,6 +126,19 @@ test('«Βήμα 1:» is a number like «1.»', () => {
   assert.equal(arrangeLines(steps, 'swap', { line: 1, to: 3 })!.split('\n')[0], '1. Check.');
   assert.equal(arrangeLines('Βήμα 1: άλφα\nΒήμα 2: βήτα', 'reverse'), '1. βήτα\n2. άλφα');
   assert.equal(pointsIn('Step 4: Calculate the two values of x, one with + and one with −.'), 1, 'one step is not a list of names');
+});
+
+test('sticky notes are covered, counted, and their covers go with them', () => {
+  const some = [text('a', 'μήλο')], how = (s: string) => { const a = said(s, some); return a?.kind === 'sticky_notes' ? a.how : a?.kind ?? null; };
+  for (const [s, want] of [['κάλυψε τα αυτοκόλλητα', 'cover'], ['κρύψε όλα τα αυτοκόλλητα', 'cover'], ['cover the sticky notes', 'cover'], ['hide the sticky notes one by one', 'cover'], ['δείξε τα αυτοκόλλητα', 'show'], ['uncover all the sticky notes', 'show'],
+    ['πόσα αυτοκόλλητα έχουμε;', 'count'], ['πόσα αυτοκόλλητα υπάρχουν στον πίνακα', 'count'], ['how many sticky notes are there on the board?', 'count'], ['count the sticky notes', 'count']] as const) assert.equal(how(s), want, s);
+  for (const s of ['πόσα αυτοκόλλητα έχουν λάθος', 'κρύψε το αυτοκόλλητο με το μήλο', 'show the sticky notes with a mistake']) assert.ok(!['cover', 'show', 'count'].includes(String(how(s))), s);
+  assert.equal(getElementBounds({ ...text('s', 'ω'), boxColor: 'amber', fontSize: 22 }).w, 22 * 4 + 32, 'as wide as its paper is drawn');
+  const notes = ['ένα', 'δύο\nγραμμές', 'τρία'].map((s, i) => ({ ...text(`n${i}`, s), boxColor: 'amber' as const, fontSize: 22, x: 100 + i * 300, y: 300 }));
+  const lids = notes.slice(0, 2).map((n) => coverFor(getElementBounds(n), 4)), all = [...notes, ...lids], next = notesInRows([notes[2], notes[1], notes[0]], [])!;
+  assert.deepEqual(notes.map((n) => lidsOf(n, all).length), [1, 1, 0]);
+  const moved = lidsMoved(notes, next, all); assert.equal(moved.length, 2);
+  for (const [i, lid] of lids.entries()) { const m = moved.find((l) => l.id === lid.id)!, b = getElementBounds(next.find((n) => n.id === `n${i}`)!); assert.ok(m.x1 <= b.x && m.y1 <= b.y && m.x2 >= b.x + b.w && m.y2 >= b.y + b.h); }
 });
 
 test('all the sticky notes of a slide together', () => {

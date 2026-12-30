@@ -886,7 +886,8 @@ export function getElementBounds(el: BoardElement): SelectionRect {
   const textW = maxLen * el.fontSize * 0.56;
   const textH = lines.length * el.fontSize * 1.32;
   if (el.boxColor) {
-    return { x: el.x, y: el.y, w: textW + STICKY_PADDING * 2, h: textH + STICKY_PADDING * 2 };
+    // The paper of a short word is drawn no narrower than this.
+    return { x: el.x, y: el.y, w: Math.max(textW, el.fontSize * 4) + STICKY_PADDING * 2, h: textH + STICKY_PADDING * 2 };
   }
   return { x: el.x, y: el.y, w: textW, h: textH };
 }
