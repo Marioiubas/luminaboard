@@ -261,6 +261,8 @@ const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, sca
       return el.latex;
     }
   }, [el.latex]);
+  // The frame and the name shrink with a small board (a phone): at their full size one formula covered the next.
+  const k = Math.min(1, scale / 0.7);
 
   return (
     <div
@@ -268,12 +270,14 @@ const MathOverlayNode: React.FC<{ el: MathElement; scale: number }> = ({ el, sca
         left: el.x * scale,
         top: el.y * scale,
         color: el.color || '#1e1b4b',
-        fontSize: Math.max(12, el.fontSize * scale * 0.72),
+        // As large as the layout counts on (mathBoxSize): a higher floor pushed small formulas over what stands next to them.
+        fontSize: Math.max(5, el.fontSize * scale * 0.72),
+        padding: `${8 * k}px ${14 * k}px`,
       }}
-      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 px-3.5 py-2 shadow-surface w-max [&_.katex-display]:my-0"
+      className="pointer-events-none absolute z-[15] rounded-xl border border-indigo-200 bg-white/95 shadow-surface w-max [&_.katex-display]:my-0"
     >
       {el.label && (
-        <div className="mb-0.5 whitespace-nowrap text-[11px] font-semibold tracking-wide text-indigo-600">
+        <div className="whitespace-nowrap font-semibold tracking-wide text-indigo-600" style={{ fontSize: Math.max(5, 11 * k), lineHeight: 1.5, marginBottom: 2 * k }}>
           {el.label}
         </div>
       )}

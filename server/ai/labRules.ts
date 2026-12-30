@@ -31,7 +31,7 @@ const BARE = new RegExp(`^(?:(?:δειξε|αφησε|ασε|κρατα)(?: μα
 const CONTROLS_BACK = new RegExp(`^(?:δειξε|εμφανισε|φερε|show|bring back)(?: μασ| μου| ξανα| παλι)* ${CONTROLS}(?: ξανα| παλι| again)?$`);
 const OWN = /^(?:(?:ασε|αφησε)(?: τουσ| τα)? (?:μαθητεσ|παιδια) να (?:το )?(?:δοκιμασουν|πειραματιστουν|αλλαξουν|παιξουν|δουλεψουν)(?: (?:το πειραμα|μονοι τουσ|μονα τουσ|με το πειραμα))*|(?:ο )?καθε μαθητησ (?:μονοσ του|στο δικο του|το δικο του(?: πειραμα| αντιγραφο)?)|let (?:the |my )?students (?:try|change|explore) (?:it|the experiment)(?: (?:on their own|themselves|by themselves))?|(?:each|every) student on their own)$/;
 const FOLLOW = /^(?:(?:οι μαθητεσ|τα παιδια) να (?:με )?ακολουθουν(?: εμενα| ξανα| παλι)*|(?:the )?students (?:should )?follow me(?: again)?|make (?:the )?students follow me(?: again)?)$/;
-const WRITE = new RegExp(`^(?:(?:γραψε|βαλε|περασε)(?: μασ| μου)? ${RESULTS} (?:στον|πανω στον) πινακα|(?:write|put) ${RESULTS} on the (?:board|whiteboard))$`);
+const WRITE = new RegExp(`^(?:(?:γραψε|βαλε|περασε)(?: μασ| μου)? ${RESULTS} (?:στον|πανω στον) πινακα|(?:write|put) ${RESULTS} on the (?:board|whiteboard)|(?:γραψε|write)(?: μασ| μου| us)? (?:(?:ολα )?τα |τισ |the )?(?:αποτελεσματα|δεδομενα|τιμεσ|results|data|values|readings) (?:του πειραματοσ|απο το πειραμα|(?:of|from) (?:the|this) experiment)(?: (?:στον πινακα|on the board))?)$`);
 
 const SET = '(?:βαλε|βαλτε|κανε|αλλαξε|ρυθμισε|θεσε|ορισε|πηγαινε|παμε|ανεβασε|κατεβασε|αυξησε|μειωσε|set|make|put|change|turn|move|raise|lower|increase|decrease|bring)';
 const TO = '(?:στισ|στουσ|στο|στη|στην|στον|στα|σε|ισο με|ιση με|ισα με|ισον|να ειναι|να γινει|ωσ|μεχρι|to be|equal to|to|at|as|=)';

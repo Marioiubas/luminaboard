@@ -181,6 +181,10 @@ and the class sees it as if the teacher had moved the slider.
 - **Series** (tool bar, or «πώς εξαρτάται το βεληνεκές από τη γωνία;», «μέτρησε το βεληνεκές για γωνίες από 10 έως 80»): one
   setting takes several values, each a row of the table, with the graph of the result asked for. The setting goes back to
   where it was. With no setting named, the first one that some result depends on (`seriesOnLab` in `lab/remote.ts`).
+- **"Of the experiment"** (`server/ai/labWords.ts`): «φτιάξε έναν πίνακα τιμών για το πείραμα» shows the table and graph of the
+  experiment, measuring first when nothing was recorded; «γράψε τις μετρήσεις στον πίνακα» writes that table beside it;
+  «βάλε μια εικόνα του πειράματος» keeps a picture with its settings, to compare after a change. A quiz, a drawing or a slide
+  title "of the experiment" gets the experiment's own name.
 - **Target** («βάλε μας μια πρόκληση», «βάλε στόχο βεληνεκές 40 μέτρα»): a result the class reaches with the sliders; the
   bar says what to do (grow, get smaller, very close, reached). A random one is a value the experiment itself showed on the
   way, so it can always be reached; never a setting repeated, next to nothing, or reached already (`shared/lab/explore.ts`).

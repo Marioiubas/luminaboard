@@ -208,7 +208,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     userPrompt: [
       room.subject ? `Lesson subject: ${room.subject}` : '',
       `Class language: ${greek ? 'Greek' : 'English'}`,
-      conclusion ? 'Length: one text block of two or three short sentences, no heading, no list, no formula block. Only the conclusion of the experiment: what it shows and why.' : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
+      conclusion ? 'Length: one text block of two short sentences, at most 35 words in all, no heading, no list, no formula. Only the conclusion of the experiment: what it shows and why. Do not speak of the slide, the drawing or the simulation.' : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
@@ -233,7 +233,9 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   if (conclusion) {
     const said = given.map((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { content?: unknown }).content === 'string' ? (b as { content: string }).content.trim() : '')).filter(Boolean).join(' ');
     // No more than three sentences, whole ones.
-    const text = (said.replace(/^(?:συμπέρασμα|conclusion)\s*[:.–-]\s*/iu, '').match(/.+?(?:[.!;?](?=\s|$)|$)/gsu) ?? []).slice(0, 3).join('').trim();
+    const sentences = (said.replace(/^(?:συμπέρασμα|conclusion)\s*[:.–-]\s*/iu, '').match(/.+?(?:[.!;?](?=\s|$)|$)/gsu) ?? []).slice(0, 3);
+    while (sentences.length > 1 && sentences.join('').split(/\s+/).length > 45) sentences.pop();
+    const text = sentences.join('').trim();
     if (text) return { kind: 'write_on_board', text: `${greek ? 'Συμπέρασμα' : 'Conclusion'}: ${finalSigmas(greek ? text : pointDecimals(text))}` };
   }
   for (const raw of given) {

@@ -51,6 +51,8 @@ export interface LabHandle {
   setups: () => Array<{ name: string; use: () => void }>;
   /** The number of the new row, or null when the table is full. */
   record: () => number | null;
+  /** Its drawing as it is now, in its own size. Null: it has none, or the browser cannot make it. */
+  picture: () => Promise<{ dataUrl: string; width: number; height: number } | null>;
 }
 
 const handles = new Map<LabHandle, number>();
@@ -289,6 +291,33 @@ async function tellingSlider(h: LabHandle, refs: Array<{ current: LabControl }>,
   return refs[0];
 }
 
+/** What was measured, as rows for the board: what changed from one row to the next, at most `most` columns, those of the graph first. Null: nothing recorded. */
+export function measuredTable(h: LabHandle, most = 6): string | null {
+  const { _rows, _axes } = h.snapshot(), table = readTable(_rows), graph = typeof _axes === 'string' ? _axes.split('\n') : [];
+  const all = columns(table, comma()), told = all.filter((c) => !c.same && c.texts.some(Boolean)), cols = [...(told.length ? told : all)].sort((a, b) => Number(graph.includes(b.name)) - Number(graph.includes(a.name))).slice(0, most);
+  if (!table.rows.length || !cols.length) return null;
+  const words = (s: string) => `\\text{${s.replace(/[\\{}$%#&_^~]/g, ' ').replace(/\s+/g, ' ').trim()}}`;
+  const head = cols.map((c) => words(c.unit ? `${c.name} (${c.unit})` : c.name)).join(' & ');
+  // The unit stands in the heading, once.
+  const cell = (c: (typeof cols)[number], i: number) => words(c.unit && c.values[i] !== null ? c.texts[i].slice(0, c.texts[i].length - c.unit.length) : c.texts[i]);
+  return `\\begin{array}{${cols.map(() => 'c').join('|')}} ${head} \\\\ \\hline ${table.rows.slice(0, 12).map((_, i) => cols.map((c) => cell(c, i)).join(' & ')).join(' \\\\ ')} \\end{array}`;
+}
+
+/** The table and the graph of what was recorded; with nothing recorded, the experiment measures first. */
+async function measurementsOf(h: LabHandle): Promise<LabOutcome> {
+  const { rows, hidden, measures } = h.bench();
+  if (!measures) return { info: tr('This experiment has no measurements') };
+  if (rows < 2 || hidden) return seriesOnLab(h, { kind: 'run_experiment' });
+  if (!h.snapshot()._axes) {
+    const cols = columns(readTable(h.snapshot()._rows), comma()).filter((c) => c.numeric && !c.same), results = resultsOf(h).map((r) => r.name);
+    const y = cols.find((c) => results.includes(c.name)), x = cols.find((c) => c !== y && !results.includes(c.name));
+    if (x && y) h.keep({ _axes: `${x.name}\n${y.name}` });
+    await pause(80);
+  }
+  showPart(h, h.root()?.querySelector('[data-lab-table]'));
+  return { done: tr('Your measurements are under the experiment'), detail: tr('Say “measure …” for new ones, or “write the measurements on the board”.') };
+}
+
 /** The experiment measures by itself: one setting takes several values, each a row of the table, with the graph beside it. */
 export async function seriesOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome> {
   if (busy) return { info: tr('It is already running') };
@@ -478,6 +507,8 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
       h.keep({ _rate: rate });
       return { done: tr('Speed of the experiment: ×{n}', { n: num(rate) }), undo: undoTools };
     }
+    case 'show_measurements':
+      return measurementsOf(h);
     case 'measure_series':
       return seriesOnLab(h, a);
     case 'challenge':

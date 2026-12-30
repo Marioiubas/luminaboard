@@ -4,6 +4,10 @@ import { nearGoal, pickGoal, readGoal, seriesValues, writeGoal, type Try } from 
 import { columns } from '../shared/lab/measure';
 import { copyState } from '../shared/lab/look';
 import { labRule } from '../server/ai/labRules';
+import { aboutOpenLab } from '../server/ai/labWords';
+import { finishVoiceSteps, instantAction } from '../server/ai/voiceCommandEngine';
+import { buildVoiceContext } from '../server/ai/voiceContext';
+import { stressRoom } from './benchmarks/stressIntents';
 import type { LabVoice } from '../shared/lab/voice';
 
 test('a series takes values the slider can show, with the ends that were asked', () => {
@@ -65,4 +69,32 @@ test('series and targets by voice', () => {
   // What this experiment does not show, or cannot measure, is no series.
   for (const text of ['πώς εξαρτάται η θερμοκρασία από τη γωνία', 'ποιος είναι ο στόχος του μαθήματος']) assert.equal(labRule(text, lab(true)), null, text);
   assert.equal(labRule('βάλε μας μια πρόκληση', lab(true, { measures: false })), null);
+});
+
+test('a table, a graph, a picture or a quiz "of the experiment" is of the one that is open', async () => {
+  const at = (language: string, cards = ['lab:projectile']) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: cards.map((k) => ({ id: k, pageId: 'p', artifactId: k, widgetKind: k })) }) as never;
+  const lab = (more: Partial<LabVoice> = {}): LabVoice => ({ title: 'Βολές', playing: false, measures: true, hidden: false, buttons: [], setups: [], settings: [{ kind: 'number', name: 'Γωνία', value: 45, min: 0, max: 90, step: 1, unit: '°' }], results: [['Βεληνεκές', '40 m'], ['Μέγιστο ύψος', '10 m']], ...more } as LabVoice);
+  const done = (t: string, language: string, cards?: string[], open?: LabVoice) => instantAction(t, at(language, cards), { lab: open }).action;
+  for (const [t, language, act] of [
+    ['φτιάξε έναν πίνακα τιμών για το πείραμα', 'el', 'show_measurements'], ['κάνε μια γραφική παράσταση για το πείραμα', 'el', 'show_measurements'], ['φτιάξε ένα γράφημα από τις μετρήσεις', 'el', 'show_measurements'],
+    ['γράψε τις μετρήσεις στον πίνακα', 'el', 'write_measurements'], ['βάλε μια εικόνα του πειράματος στον πίνακα', 'el', 'picture_on_board'],
+    ['make a table of values for the experiment', 'en', 'show_measurements'], ['graph the results of the experiment', 'en', 'show_measurements'], ['write the measurements of the experiment', 'en', 'write_measurements'], ['take a picture of the experiment', 'en', 'picture_on_board'],
+  ] as const) for (const open of [undefined, lab()]) assert.deepEqual(done(t, language, undefined, open), { kind: 'run_experiment', act }, t);
+  // Other tables and graphs stay what they were; with no experiment here these words are about something else.
+  for (const [t, language] of [['φτιάξε πίνακα τιμών για την y = x²', 'el'], ['κάνε τη γραφική παράσταση της x²', 'el'], ['make a table of values for y = 2x + 1', 'en']] as const) assert.notEqual(done(t, language, undefined, undefined)?.kind, 'run_experiment', t);
+  assert.notEqual(done('φτιάξε ένα γράφημα από τις μετρήσεις', 'el', [])?.kind, 'run_experiment');
+  // A value on the screen is read out; hidden, it is not.
+  assert.equal(done('ποιο είναι το βεληνεκές', 'el', undefined, lab())?.reply, 'Βεληνεκές: 40 m');
+  assert.equal(done('διάβασε τα αποτελέσματα', 'el', undefined, lab())?.reply, 'Βεληνεκές: 40 m. Μέγιστο ύψος: 10 m');
+  assert.doesNotMatch(done('ποιο είναι το βεληνεκές', 'el', undefined, lab({ hidden: true, results: [] }))?.reply ?? '', /40/);
+  const named = (step: Parameters<typeof aboutOpenLab>[0], language = 'el', cards?: string[]) => aboutOpenLab(step, at(language, cards));
+  assert.equal(named({ kind: 'make_quiz', topic: 'πείραμα' }).topic, 'Βολές');
+  assert.equal(named({ kind: 'make_quiz', topic: 'the experiment' }, 'en').topic, 'Projectiles');
+  assert.equal(named({ kind: 'draw_diagram', text: 'τη διάταξη του πειράματος' }).text, 'τη διάταξη του πειράματος «Βολές»');
+  assert.equal(named({ kind: 'draw_diagram', text: 'το πείραμα του Μίλικαν' }).text, 'το πείραμα του Μίλικαν');
+  assert.equal(named({ kind: 'draw_diagram', text: 'το πείραμα' }, 'el', []).kind, 'none');
+  // The AI made up a function for it.
+  const steps = await finishVoiceSteps([{ kind: 'make_table', expr: 'sqrt(x)' }], { text: 'θέλω έναν πίνακα με τιμές για το πείραμα', room: at('el') }, buildVoiceContext(at('el'), {}));
+  assert.deepEqual(steps, [{ kind: 'run_experiment', act: 'show_measurements' }]);
+  assert.equal((await finishVoiceSteps([{ kind: 'make_table', expr: 'x^2' }], { text: 'πίνακα τιμών της x² για το πείραμα', room: at('el') }, buildVoiceContext(at('el'), {})))[0].kind, 'write_formula');
 });
