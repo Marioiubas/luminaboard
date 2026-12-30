@@ -3,9 +3,11 @@ import { pickName, type LabVoice } from '../../shared/lab/voice';
 import { labIdOf } from '../../shared/lab/widget';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere, noneHere } from './cardRule';
-import { exerciseAsked, isExerciseAct, writeExercise } from './labExercise';
+import { exerciseAsked, exerciseWished, isExerciseAct, writeExercise } from './labExercise';
 import { plainSaid } from './labRules';
 import { foldGreek } from './voiceRulesEl';
+import { exampleNamed } from '../../shared/sim/examples';
+import { say } from '../../shared/sim/spec';
 
 /**
  * «Κάνε ένα κουίζ για το πείραμα», "draw the experiment": the words point at the experiment that is open. A quiz about the
@@ -35,6 +37,13 @@ const IT = /^(?:το |του |στο |αυτο το |αυτου του |the |thi
 const NAME_OF_IT = /^(?:το ονομα|τον τιτλο|ο τιτλοσ|τιτλοσ|ονομα|the (?:name|title)|name|title) (?:του|αυτου του|of (?:the|this)) (?:πειραματοσ|experiment)$/;
 /** Inside a sentence: «τη διάταξη του πειράματος». Not «το πείραμα του Μίλικαν», "the experiment with the two carts". */
 const IN_TEXT = /(?<!\p{L})(?:πειραμα(?:τοσ)?|experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that|που|«|“|"))/u;
+
+/** «Άνοιξε το πείραμα για την πτώση με αντίσταση αέρα»: the studio opens on that simulation, not on its first one. */
+export function onItsSimulation(step: VoiceAction, said: string, room: RoomState): VoiceAction {
+  if (step.kind !== 'open_lab' || step.lab !== 'studio' || step.simulation) return step;
+  const spec = exampleNamed(foldGreek(said));
+  return spec ? { ...step, simulation: JSON.stringify(spec), label: say(spec.title, room.language === 'en' ? 'en' : 'el'), details: undefined } : step;
+}
 
 /** The step with the experiment's own name where it was only pointed at. */
 export function aboutOpenLab(step: VoiceAction, room: RoomState, open?: Pick<LabVoice, 'title' | 'now'>, said = ''): VoiceAction {
@@ -82,6 +91,8 @@ export function ofOpenLab(said: string, room: RoomState, lab?: LabVoice): VoiceA
   if (!t || said.includes(':') || t.split(' ').length > 14) return null;
   const task = exerciseAsked(said, room, lab?.title);
   if (task) return task;
+  const wished = exerciseWished(said, room, lab?.title);
+  if (wished) return wished;
   const here = Boolean(lab ?? openLab(room)), named = /πειραμα|experiment|simulation/.test(t);
   // Without an experiment on the slide «γράφημα από τις τιμές» is about something else; the board says when none is open.
   if (!here && !named) return null;

@@ -116,6 +116,48 @@ test('a wish the experiment’s own list cannot promise is not dropped', () => {
   assert.deepEqual([made.kind, made.length, made.text, made.topic, made.notes], ['write_notes', 'solved', TITLE, wish[0], undefined]);
 });
 
+test('a harder one about the experiment does not depend on the plan of the AI', async () => {
+  for (const [t, language, length, n] of [
+    ['γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα', 'el', 'solved'], ['γράψε δύο δύσκολες ασκήσεις για το πείραμα', 'el', 'exercise', 2], ['γράψε μια δύσκολη άσκηση για το πείραμα και λύσε την', 'el', 'solved'],
+    ['φτιάξε μας ένα πρόβλημα για το πείραμα όπου το σώμα ανεβαίνει', 'el', 'exercise'], ['γράψε μια δύσκολη άσκηση για το πείραμα χωρίς λύση', 'el', 'exercise'],
+    ['write a harder solved exercise about the experiment with two bodies', 'en', 'solved'], ['give us three challenging problems about the experiment', 'en', 'exercise', 3],
+  ] as const) {
+    const a = instantAction(t, at(language), {}).action;
+    assert.deepEqual([a?.kind, a?.length, a?.questionCount, a?.topic], ['write_notes', length, n, t], t);
+  }
+  // Another topic, a second request, no experiment: planned.
+  for (const [t, lab] of [['γράψε μια δύσκολη άσκηση στα ολοκληρώματα', 'incline'], ['γράψε μια δύσκολη άσκηση για το πείραμα και σχεδίασε το σχήμα', 'incline'], ['γράψε μια δύσκολη άσκηση για το πείραμα', null]] as const) assert.notEqual(instantAction(t, at('el', lab), {}).action?.kind, 'write_notes', t);
+  const prompts: string[] = [];
+  let slow = 0, fails = 0;
+  setJsonAIForTests(async (o: { userPrompt?: string; fast?: boolean }) => {
+    prompts.push(`${o.fast} ${o.userPrompt}`);
+    if (fails-- > 0) throw new Error('timeout');
+    return { raw: { title: 'x', reply: '', blocks: [{ type: 'text', content: `Σώμα 4 kg με σφάλμα 10^{-5} m. ${'Δίνονται πολλά στοιχεία. '.repeat(22)}Πόση είναι η επιτάχυνσή του;` }] } } as never;
+  });
+  const say = () => runWithAIContext({ language: 'el' } as never, () => interpretVoiceCommand({ text: 'γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα', room: at('el'), onSlow: () => { slow++; } } as never));
+  try {
+    const made = await say();
+    assert.deepEqual([made.steps.length, made.steps[0].notes?.from, slow, prompts.length], [1, 'ai', 1, 1]);
+    assert.match(prompts[0], /^false [\s\S]*Exercise on the experiment: Κεκλιμένο/);
+    // The question whole, its powers readable.
+    assert.match(texts(made.steps[0])[0], /10⁻⁵ m\. [\s\S]*επιτάχυνσή του;$/);
+    // Thinking took too long: once more, without.
+    prompts.length = 0; fails = 1;
+    assert.equal((await say()).steps[0].notes?.from, 'ai');
+    assert.deepEqual(prompts.map((p) => p.split(' ')[0]), ['false', 'true']);
+  } finally { setJsonAIForTests(null); }
+});
+
+test('an experiment that is a simulation of the studio opens on that one', async () => {
+  for (const [t, language, name] of [['άνοιξε το πείραμα για την πτώση με αντίσταση αέρα', 'el', 'Πτώση με αντίσταση του αέρα'], ['open the terminal velocity experiment', 'en', 'Falling with air resistance'], ['άνοιξε το πείραμα με τη φόρτιση πυκνωτή', 'el', 'Φόρτιση πυκνωτή']] as const) {
+    const [step] = (await interpretVoiceCommand({ text: t, room: at(language, null) } as never)).steps;
+    assert.deepEqual([step.kind, step.lab, step.label], ['open_lab', 'studio', name], t);
+    assert.match(step.simulation!, new RegExp(name));
+  }
+  const [plain] = (await interpretVoiceCommand({ text: 'άνοιξε το στούντιο προσομοιώσεων', room: at('el', null) } as never)).steps;
+  assert.deepEqual([plain.lab, plain.simulation], ['studio', undefined]);
+});
+
 test('a sum of the AI that is wrong is not written on the board', async () => {
   const math = (content: string) => ({ type: 'math', content });
   for (const right of ['a = \\frac{F - T}{m} = \\frac{30 - 10}{4} = 5\\ \\text{m/s}^2', 'T_{ολ} = \\mu N = 0{,}25 \\cdot 32 = 8\\ \\text{N}', 'v = \\sqrt{2 \\cdot 4 \\cdot 2} = 4\\ \\text{m/s}', 'W_T = -T \\cdot s = -8 \\cdot 2 = -16\\ \\text{J}', '\\mu = \\tan 30^\\circ = 0{,}577']) assert.deepEqual(wrongLines([math(right)], true), [], right);

@@ -7,6 +7,7 @@ import { latexToUnicode, plainSubscripts, pointDecimals, richTextToUnicode } fro
 import { greekFigures, toGreekNotation } from '../../shared/mathText';
 import { finalSigmas } from '../../shared/greekText';
 import { foldForMatch } from '../../shared/commonFormulas';
+import { currentAbortSignal } from './abortScope';
 import { SCENE_KINDS } from '../../shared/diagram/scene';
 import { rightForces } from '../../shared/diagram/sceneForces';
 import { plainTitle } from '../../shared/diagram/exact';
@@ -211,9 +212,9 @@ function exerciseNote(step: VoiceAction, greek: boolean): string {
   return [
     `Length: ${n > 1 ? `${n} exercises, numbered "1. ", "2. "` : 'one exercise'} and nothing else: no theory, no definition, no method, no advice. This replaces the order of the notes.`,
     step.topic ? `The teacher asked for: "${step.topic.slice(0, 300)}". Keep to every wish in it. A harder one needs two or three different ideas one after the other, not bigger numbers.` : '',
-    `${n > 1 ? 'Each: one' : 'First one'} text block with the whole exercise: everything that is given, with its number and unit, and what is asked. It can be solved from these words alone, without the slide. Take g = 10 m/s² when it is needed, and say so.`,
+    `${n > 1 ? 'Each: one' : 'First one'} text block with the whole exercise: everything that is given, with its number and unit, and what is asked. At most 60 words${solved ? ', with one or two questions' : ''}. It can be solved from these words alone, without the slide. Nothing is given that contradicts something else in it or that the solution finds. Take g = 10 m/s² when it is needed, and say so.`,
     solved
-      ? `Then ${n > 1 ? '' : `a heading "${greek ? 'Λύση' : 'Solution'}", then `}the solution in at most 8 blocks: a short text for what is done, and a math block for each calculation: the formula, the numbers put in, the result with its unit in \text{}. Last a text "${greek ? 'Απάντηση' : 'Answer'}: …". Work out every number twice.`
+      ? `Then ${n > 1 ? '' : `a heading "${greek ? 'Λύση' : 'Solution'}", then `}the solution in at most 8 blocks: a short text for what is done, and a math block for each calculation: the formula, the numbers put in, the result with its unit in \text{}. Last a text "${greek ? 'Απάντηση' : 'Answer'}: …". Work out every number twice in your head: no line that says so.`
       : 'Neither the answer nor a hint.',
   ].filter(Boolean).join('\n');
 }
@@ -253,7 +254,9 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
   const short = step.length === 'short', conclusion = step.length === 'conclusion', task = step.length === 'exercise' || step.length === 'solved';
-  const ask = (more = '') => runConfiguredJsonAI({
+  // An exercise is thought out before it is written, for as long as the teacher is told to wait; notes are written at once.
+  const until = Date.now() + 26_000;
+  const ask = (more = '', think = task) => runConfiguredJsonAI({
     memory: false,
     systemPrompt: NOTES_PROMPT,
     schema: NOTES_FORM,
@@ -269,22 +272,22 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       more,
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,
-    fast: true,
-    timeoutMs: 24000,
+    fast: !think,
+    timeoutMs: !task ? 24000 : think ? Math.min(17_000, until - Date.now()) : Math.max(1500, until - Date.now()),
   });
-  let ai = await ask();
+  let ai = await ask().catch((err) => { if (!task || currentAbortSignal()?.aborted) throw err; return ask('', false); });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   const slips = greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
   // Now and then one word of a Greek sentence comes in English («του βάρους parallel στο επίπεδο»).
   if (slips.length && slips.length < 6) {
-    const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`).catch(() => null);
+    const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`, task && until - Date.now() > 15_000).catch(() => null);
     if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && englishWords(again.raw.blocks).length < slips.length) ai = again;
   }
   // A sum that is wrong is not put in front of a class: once more, and then nothing.
   if (task) {
     const wrong = wrongLines(ai.raw.blocks, greek);
     if (wrong.length) {
-      const again = await ask(`In your last answer this does not add up, work it out again: ${wrong.join(' ; ')}`).catch(() => null);
+      const again = await ask(`In your last answer this does not add up, work it out again: ${wrong.join(' ; ')}`, until - Date.now() > 15_000).catch(() => null);
       if (!again || !Array.isArray(again.raw.blocks) || !again.raw.blocks.length || wrongLines(again.raw.blocks, greek).length) return { kind: 'none', reply: 'My solution did not add up, so I wrote nothing. Ask me again, or for one of the experiment’s own exercises.' };
       ai = again;
     }
@@ -321,7 +324,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
       // Without the arrow over a vector: many fonts draw it as a box, and the formula beside it shows it.
-      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '').slice(0, 420);
+      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '').slice(0, task ? 900 : 420);
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
       blocks.push({ type, content: b.type === 'example' ? words : words.replace(/^[•\-–]\s+/, '') });
     });

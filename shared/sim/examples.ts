@@ -6,6 +6,16 @@ import type { SimSpec, Text } from './spec';
  */
 const T = (el: string, en: string): Text => ({ el, en });
 
+/** The ready one that was named, of the text without accents: «πτώση με αντίσταση του αέρα». */
+const NAMED: Array<[string, RegExp]> = [
+  ['drag', /αντισταση (?:του |απο τον )?αερα|οριακη ταχυτητα|αλεξιπτωτ|air resistance|terminal (?:speed|velocity)|parachut/],
+  ['cooling', /(?:ψυξη|κρυωνει) \S* ?καφε|coffee/],
+  ['epidemic', /γριπη|επιδημια|epidemic|(?:a|the) flu(?![a-z])/],
+  ['capacitor', /πυκνωτ|capacitor/],
+  ['damped', /φθινουσ\S* ταλαντωσ|damped oscillat/],
+];
+export const exampleNamed = (folded: string): SimSpec | undefined => SIM_EXAMPLES[NAMED.find(([, words]) => words.test(folded))?.[0] ?? ''];
+
 export const SIM_EXAMPLES: Record<string, SimSpec> = {
   damped: {
     title: T('Φθίνουσα ταλάντωση', 'Damped oscillation'),

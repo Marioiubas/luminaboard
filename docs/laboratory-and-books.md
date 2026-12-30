@@ -190,6 +190,10 @@ and the class sees it as if the teacher had moved the slider.
   and then not written at all. Numbers are checked, not the physics: the teacher still reads it.
   «βάλε μια εικόνα του πειράματος» (or «σχεδίασε το πείραμα») keeps a picture with its settings, to compare after a change. A quiz, a drawing or a slide
   title "of the experiment" gets the experiment's own name.
+- A wish about the experiment goes straight to that AI call (`exerciseWished`), not through the planner, which refused it at times.
+  The AI thinks before it writes an exercise; when that takes too long, it is asked once more without.
+- «Πτώση με αντίσταση αέρα», «φόρτιση πυκνωτή» and the other ready simulations open the studio on that one (`exampleNamed` in
+  `shared/sim/examples.ts`).
 - **Target** («βάλε μας μια πρόκληση», «βάλε στόχο βεληνεκές 40 μέτρα»): a result the class reaches with the sliders; the
   bar says what to do (grow, get smaller, very close, reached). A random one is a value the experiment itself showed on the
   way, so it can always be reached; never a setting repeated, next to nothing, or reached already (`shared/lab/explore.ts`).

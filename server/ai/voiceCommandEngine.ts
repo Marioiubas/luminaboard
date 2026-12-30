@@ -30,7 +30,7 @@ import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
 import { ofTheExperiment, stepWithoutPlace, withoutCardPlace } from './besideCard';
-import { aboutOpenLab, madeUpTable, ofOpenLab } from './labWords';
+import { aboutOpenLab, madeUpTable, ofOpenLab, onItsSimulation } from './labWords';
 import { labIdOf } from '../../shared/lab/widget';
 import { experimentShown, namedTopic, notesHere } from './notesHere';
 import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
@@ -906,7 +906,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
-      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab, req.text);
+      const step = aboutOpenLab(onItsSimulation(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.text, req.room), req.room, req.lab, req.text);
       // «Πέτα το πείραμα» where there is none: never something else instead.
       const absent = step.kind === 'delete_element' && step.elementId ? notOnSlide(req.text, req.room) : null;
       if (absent) return absent;
@@ -1208,7 +1208,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: await finishVoiceSteps(both, req, buildVoiceContext(req.room, { lab: req.lab })), source: 'rules', providerUsed: null };
   }
   const { action: known, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
-  const instant = known && aboutOpenLab(known, req.room, req.lab);
+  const instant = known && aboutOpenLab(onItsSimulation(known, req.text, req.room), req.room, req.lab);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
   // «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή»: several settings of the open experiment at once.
@@ -1217,7 +1217,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   if (instant) {
     if (instant.kind === 'draw_diagram' || (instant.kind === 'write_notes' && !instant.notes) || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
     const conclusion = instant.length === 'conclusion';
-    const written = instant.kind !== 'write_notes' || instant.notes ? instant : await writeNotes(conclusion ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
+    const written = instant.kind !== 'write_notes' || instant.notes ? instant : await writeNotes(conclusion || instant.length === 'exercise' || instant.length === 'solved' ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
     const done = written.kind === 'write_notes' || written.kind === 'none' ? written : await completeFormula(written, subject, req);
     return { steps: [done], source: 'rules', providerUsed: null };
   }

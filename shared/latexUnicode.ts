@@ -225,6 +225,8 @@ export function richTextToUnicode(text: string): string {
   return (text || '')
     .replace(/\$\$([\s\S]+?)\$\$|\$([^$]+)\$|\\\(([\s\S]+?)\\\)/g, (_m, a, b, c) => latexToUnicode(a ?? b ?? c ?? ''))
     .replace(/\*\*([^*]+)\*\*/g, '$1')
+    // A power written outside a formula, too: 10^{-5}.
+    .replace(/(?<=[\p{L}\d)])\^\{((?:[^{}]|\{[^{}]*\})*)\}/gu, (_m, up: string) => latexToUnicode(`^{${up}}`))
     // LaTeX's decimal comma written outside a formula.
     .replace(/(\d)\{([.,])\}(?=\d)/g, '$1$2');
 }

@@ -71,6 +71,24 @@ export function solutionBlocks(e: Exercise, lang: Lang): CopilotBlock[] {
 type Act = 'write_exercise' | 'write_solved_exercise' | 'write_solution';
 export const isExerciseAct = (act?: string): act is Act => act === 'write_exercise' || act === 'write_solved_exercise' || act === 'write_solution';
 
+const ADJECTIVES = '(?:πολυ|πιο|λιγο|κατα πολυ|λιγακι|a bit|a little|much|more|very|really|δυσκολ\\S*|ευκολ\\S*|απαιτητικ\\S*|συνθετ\\S*|πρωτοτυπ\\S*|καλη|αλλη|νεα|harder|hard|easy|easier|difficult|challenging|tricky|tough|advanced|new|good|combined|exam|λυμεν\\S*|solved|worked)';
+const WISHED = new RegExp(`^(?:θελω|θα ηθελα|γραψε|γραψεισ|βαλε|δωσε|φτιαξε|κανε|ετοιμασε|δειξε|i want|write|give|make|put|create|set|prepare|show)(?: (?:μασ|μου|τουσ|us|me|them|up|down))? (?:(${HOW_MANY}) )?(?:${ADJECTIVES} )*(?:ασκησ(?:η|εισ)|θεμα(?:τα)?|προβλημα(?:τα)?|exercises?|problems?|questions?)(?= |$)`);
+/**
+ * «Μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα»: for the AI, but plainly an exercise. Left to the planner, it was
+ * refused half of the time. Only when the experiment is named: «μια δύσκολη άσκηση στα ολοκληρώματα» is about something else.
+ */
+export function exerciseWished(said: string, room: RoomState, labTitle?: string): VoiceAction | null {
+  if (said.includes(':')) return null;
+  const t = plainSaid(said), m = WISHED.exec(t);
+  if (!m || !new RegExp(`${OF_LAB}(?= |$)`).test(t) || !particular(t)) return null;
+  // Two requests in one sentence are planned.
+  if (/ (?:και|and|μετα|then) (?:μετα )?(?:γραψε|βαλε|κανε|φτιαξε|σχεδιασε|ανοιξε|δειξε|σβησε|write|draw|open|make|show|put|delete|start)(?= )/.test(t)) return null;
+  const card = cardOf(room, labTitle, true), lab = card && labById(labIdOf(card.widgetKind)!);
+  if (!lab) return null;
+  const n = COUNTS[m[1] ?? ''] ?? (/ασκησεισ|θεματα|προβληματα|exercises|problems|questions/.test(m[0]) ? 2 : 1);
+  return { kind: 'write_notes', length: /λυμεν|λυση|λυσε|solved|worked|solution|solve/.test(t) && !/(?:χωρισ|without) /.test(t) ? 'solved' : 'exercise', text: room.language === 'en' ? lab.title.en : lab.title.el, topic: said, ...(n > 1 ? { questionCount: n } : {}) };
+}
+
 /** What was said, as an act on the experiment. Null: it is for the AI (a topic of its own, "a hard one", no exercises here). */
 export function exerciseAsked(said: string, room: RoomState, labTitle?: string): VoiceAction | null {
   if (said.includes(':')) return null;

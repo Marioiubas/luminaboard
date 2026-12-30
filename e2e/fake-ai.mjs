@@ -81,7 +81,7 @@ globalThis.fetch = async (url, init) => {
       { type: 'text', content: 'Πρώτα η επιτάχυνση, από τον δεύτερο νόμο του Νεύτωνα.' },
       { type: 'math', content: `a = \\frac{F - T}{m} = \\frac{30 - 10}{4} = ${/does not add up/.test(asked) ? 5 : 6}\\ \\text{m/s}^2` },
       { type: 'math', content: '\\upsilon = a t = 5 \\cdot 2 = 10\\ \\text{m/s}' },
-      { type: 'text', content: 'Απάντηση: 10 m/s' },
+      { type: 'text', content: 'Απάντηση: 10 m/s, με σφάλμα 10^{-5} m/s' },
     ] };
     console.log('fake AI: notes');
   }
