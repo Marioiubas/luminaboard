@@ -196,12 +196,18 @@ function levelNote(topic: string, room: RoomState): string {
   return `The class is ${GRADE_NAMES[at.grade].el}, now at ${at.subject}, «${at.section ?? at.chapter ?? at.book}»: that is for the level only. Never write in the notes about the lesson, the unit, or whether the topic belongs to it.`;
 }
 
+/** Plain English words in Greek notes. Names (Newton), symbols, units and what stands in a formula are none. */
+export function englishWords(blocks: unknown): string[] {
+  const texts = (Array.isArray(blocks) ? blocks : []).map((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type !== 'math' ? String((b as { content?: unknown }).content ?? '') : ''));
+  return [...new Set(texts.flatMap((t) => (/[α-ω]/i.test(t) ? t.replace(/https?:\S+|\b(?:laser|radar|sonar|internet|online)\b|\$[^$]*\$|\\[a-z]+|\([^)]*\)|«[^»]*»/gi, ' ').match(/(?<![\p{L}\d_./-])[a-z]{5,}(?![\p{L}\d_./(-])/gu) ?? [] : [])))];
+}
+
 export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit, drawing?: string): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
   const short = step.length === 'short', conclusion = step.length === 'conclusion';
-  const ai = await runConfiguredJsonAI({
+  const ask = (more = '') => runConfiguredJsonAI({
     memory: false,
     systemPrompt: NOTES_PROMPT,
     schema: NOTES_FORM,
@@ -214,12 +220,20 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       unit ? unitNote(unit) : levelNote(topic, room),
       drawing ? `A drawing stands beside the notes. It shows: ${drawing}. Any example in the notes is this very one: the same numbers and letters, no others.` : '',
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
+      more,
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,
     fast: true,
     timeoutMs: 24000,
   });
+  let ai = await ask();
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
+  const slips = greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
+  // Now and then one word of a Greek sentence comes in English («του βάρους parallel στο επίπεδο»).
+  if (slips.length && slips.length < 6) {
+    const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`).catch(() => null);
+    if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && englishWords(again.raw.blocks).length < slips.length) ai = again;
+  }
   const blocks: CopilotBlock[] = [];
   const written = new Set<string>();
   // A formula is written once, however many sentences lead to it.

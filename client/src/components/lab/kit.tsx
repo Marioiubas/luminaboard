@@ -119,12 +119,16 @@ export function useLab<D extends Values>(props: LabProps, start: D): { v: Wide<D
     }
   }, []);
   const { desk } = useContext(Bench);
+  const shown = useRef(defaults);
   useEffect(() => {
     if (!desk) return;
     const read = () => latest.current as SyncedState;
     desk.settings = read;
+    const all = () => ({ ...shown.current }) as SyncedState;
+    desk.all = all;
     return () => {
       if (desk.settings === read) desk.settings = undefined;
+      if (desk.all === all) desk.all = undefined;
     };
   }, [desk]);
   const teachers = useRef(props.state);
@@ -163,6 +167,7 @@ export function useLab<D extends Values>(props: LabProps, start: D): { v: Wide<D
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
+  shown.current = v;
   return { v, set, locked: following };
 }
 

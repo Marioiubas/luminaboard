@@ -321,7 +321,7 @@ run(async () => {
     await say('γράψε τους τύπους του πειράματος');
     const formulas = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards[0].x > wide.x ? s : null; });
     check(Boolean(formulas) && formulas.page.elements.length === 1 && formulas.page.elements[0].kind === 'math' && /aligned/.test(formulas.page.elements[0].latex) && beside(formulas), 'the formulas of the experiment: all in one place, beside it');
-    await say('γράψε μια άσκηση για το πείραμα');
+    await say('γράψε μια δύσκολη άσκηση για το πείραμα');
     const exercise = await until(async () => { const s = here(await state()); return s.page.elements.length === 2 ? s : null; });
     await sleep(600);
     await shot(page, '5h-formulas-exercise');

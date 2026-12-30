@@ -5,7 +5,7 @@ import { labIdOf } from '../../shared/lab/widget';
 import type { DiagramElement, RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere, notOnSlide } from './cardRule';
 import { plainSaid } from './labRules';
-import { openLab } from './labWords';
+import { openLab, openLabNear } from './labWords';
 import { foldGreek } from './voiceRulesEl';
 
 /**
@@ -27,7 +27,7 @@ const CONCLUSION = new RegExp(`^(?:γραψε|γραψεισ|βαλε|δωσε|w
 
 export function notesHere(said: string, room: RoomState, labTitle?: string): VoiceAction | null {
   if (said.includes(':')) return null;
-  const about = CONCLUSION.test(plainSaid(said)) ? openLab(room, labTitle) : undefined;
+  const about = CONCLUSION.test(plainSaid(said)) ? openLabNear(room, labTitle, !/πειραμα|experiment|προσομοιωσ|simulation/.test(plainSaid(said))) : undefined;
   if (about) return { kind: 'write_notes', text: say(about, room), length: 'conclusion' };
   const m = ASKED.exec(plainSaid(said));
   if (!m) return null;
@@ -42,7 +42,7 @@ export function notesHere(said: string, room: RoomState, labTitle?: string): Voi
 
 /** «το πείραμα» as the AI passed it on is no topic: the experiment's own name is. */
 export const namedTopic = (step: VoiceAction, room: RoomState, labTitle?: string): VoiceAction => {
-  const lab = step.text && NAMES_IT.test(foldGreek(step.text).trim()) ? openLab(room, labTitle) : undefined;
+  const lab = step.text && NAMES_IT.test(foldGreek(step.text).trim()) ? openLabNear(room, labTitle) : undefined;
   return lab ? { ...step, text: say(lab, room) } : step;
 };
 

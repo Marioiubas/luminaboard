@@ -31,6 +31,7 @@ import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
 import { ofTheExperiment, stepWithoutPlace, withoutCardPlace } from './besideCard';
 import { aboutOpenLab, madeUpTable, ofOpenLab } from './labWords';
+import { labIdOf } from '../../shared/lab/widget';
 import { experimentShown, namedTopic, notesHere } from './notesHere';
 import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
@@ -803,6 +804,15 @@ export function drawnNotOpened(steps: VoiceAction[], said: string): VoiceAction[
   return steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab !== 'for_unit' && (findLab(said)?.id !== s.lab || exactDrawing(said) || asksExactDrawing(said.split(CLAUSE)[0])) ? { kind: 'draw_diagram', text: said.slice(0, 300) } : s));
 }
 
+/** The solution planned before its exercise: the exercise is written first, or the class reads the answer to nothing. */
+export function questionFirst(steps: VoiceAction[]): VoiceAction[] {
+  const writes = (s: VoiceAction) => s.kind === 'write_on_board' || s.kind === 'write_formula';
+  const asks = (s: VoiceAction) => s.kind === 'write_on_board' && /^(?:ασκηση|προβλημα|εκφωνηση|exercise|problem)(?: \d+)? ?[:.\n]/.test(foldGreek(s.text ?? '').trim());
+  const at = steps.findIndex(asks), first = steps.findIndex(writes);
+  if (at <= first || steps.filter(asks).length !== 1 || !steps.slice(first, at).every(writes)) return steps;
+  return [...steps.slice(0, first), steps[at], ...steps.slice(first, at), ...steps.slice(at + 1)];
+}
+
 /** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
 export function withResult(steps: VoiceAction[], planned: VoiceAction[]): VoiceAction[] {
   if (steps.length !== 2 || planned[0]?.kind !== 'calculate' || steps[0].kind !== 'answer' || steps[1].kind !== 'write_on_board') return steps;
@@ -882,7 +892,9 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
-  steps = drawnNotOpened(withBook(steps, req.text, req.room), asked);
+  steps = questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked));
+  // «Σχεδίασε το πείραμα στον πίνακα» planned as opening the one that is open: a picture of it, no second one over it.
+  if (/^(?:(?:lumina|λουμινα|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*) /.test(foldGreek(asked))) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && cardsHere(req.room).some((w) => labIdOf(w.widgetKind) === s.lab) ? { kind: 'run_experiment', act: 'picture_on_board' } : s));
   // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.
   steps = sameFriction(drawnAsSaid(explainedToo(steps, asked), asked), req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
@@ -894,7 +906,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
-      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab?.title);
+      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab);
       // «Πέτα το πείραμα» where there is none: never something else instead.
       const absent = step.kind === 'delete_element' && step.elementId ? notOnSlide(req.text, req.room) : null;
       if (absent) return absent;
@@ -929,7 +941,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
-          return writeNotes(namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
+          return step.notes ? step : writeNotes(namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':
@@ -1196,16 +1208,16 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: await finishVoiceSteps(both, req, buildVoiceContext(req.room, { lab: req.lab })), source: 'rules', providerUsed: null };
   }
   const { action: known, backup: ruled, text: said } = heardAction(req.text, req.alsoHeard || [], req.room, req);
-  const instant = known && aboutOpenLab(known, req.room, req.lab?.title);
+  const instant = known && aboutOpenLab(known, req.room, req.lab);
   req = { ...req, text: said };
   const others = [...new Set([asHeard, ...(req.alsoHeard || [])])].filter((t) => t !== said).slice(0, 3);
   // «γωνία 30 μοίρες, μάζα 2 κιλά και χωρίς τριβή»: several settings of the open experiment at once.
   const settings = !instant && req.lab ? labSteps(req.text, req.lab) : null;
   if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
-    if (instant.kind === 'draw_diagram' || instant.kind === 'write_notes' || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
+    if (instant.kind === 'draw_diagram' || (instant.kind === 'write_notes' && !instant.notes) || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
     const conclusion = instant.length === 'conclusion';
-    const written = instant.kind !== 'write_notes' ? instant : await writeNotes(conclusion ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
+    const written = instant.kind !== 'write_notes' || instant.notes ? instant : await writeNotes(conclusion ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
     const done = written.kind === 'write_notes' || written.kind === 'none' ? written : await completeFormula(written, subject, req);
     return { steps: [done], source: 'rules', providerUsed: null };
   }
