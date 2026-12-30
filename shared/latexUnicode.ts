@@ -25,6 +25,9 @@ const SYMBOLS: Record<string, string> = {
   gets: '←', mapsto: '↦', longrightarrow: '→', longleftarrow: '←', Longrightarrow: '⇒', leftrightarrow: '↔', Leftarrow: '⇐', uparrow: '↑', downarrow: '↓', Uparrow: '⇑', Downarrow: '⇓',
   nearrow: '↗', searrow: '↘', rightleftharpoons: '⇌', leftrightharpoons: '⇌', implies: '⇒', impliedby: '⇐', iff: '⇔', Longleftrightarrow: '⇔', therefore: '∴', because: '∵',
   langle: '⟨', rangle: '⟩', lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉', lbrace: '{', rbrace: '}', lbrack: '[', rbrack: ']', hbar: 'ℏ', Re: 'Re', Im: 'Im', aleph: 'ℵ',
+  // «θ ≲ 10°»: the plain sign, which every font has.
+  lesssim: '≤', gtrsim: '≥', approxeq: '≈', asymp: '≈', doteq: '≐', triangleq: '=', nless: '≮', ngtr: '≯', nleq: '≰', ngeq: '≱', updownarrow: '↕', longmapsto: '↦', hookrightarrow: '→',
+  varpi: 'π', prec: '≺', succ: '≻', models: '⊨', vdash: '⊢', top: '⊤', bot: '⊥', ddagger: '‡', copyright: '©', pounds: '£', euro: '€', Box: '□', diamond: '◇', Diamond: '◇', triangleleft: '◁', triangleright: '▷',
   varrho: 'ρ', varsigma: 'ς', colon: ':', frown: '⌒', blacksquare: '■', checkmark: '✓', textstyle: '', scriptstyle: '', limits: '', nolimits: '', nonumber: '', notag: '',
   big: '', Big: '', bigg: '', Bigg: '', bigl: '', bigr: '', Bigl: '', Bigr: '', biggl: '', biggr: '', Biggl: '', Biggr: '', middle: '',
 };
@@ -192,7 +195,7 @@ export function latexToUnicode(latex: string): string {
       } else if (name in SYMBOLS) {
         out += SYMBOLS[name];
         // The space ends the command's name: \Delta U is ΔU. Before a sign it stays: \gamma = 60 is «γ = 60».
-        if (/^\p{Script=Greek}$/u.test(SYMBOLS[name]) && /^ +[\p{L}\p{N}\\(]/u.test(src.slice(i)) && !/^ +\\(?:cdot|times|div|pm|mp|leq?|geq?|neq?|approx|to|rightarrow|Rightarrow|in|equiv|sim)(?![A-Za-z])/.test(src.slice(i))) while (src[i] === ' ') i++;
+        if (/^\p{Script=Greek}$/u.test(SYMBOLS[name]) && /^ +[\p{L}\p{N}\\(]/u.test(src.slice(i)) && !/^[·×÷±∓≤≥≠≈≃≅∼≡→⇒⇔∈∉∝≪≫≐<>]/u.test(SYMBOLS[/^ +\\([A-Za-z]+)/.exec(src.slice(i))?.[1] ?? ''] ?? '')) while (src[i] === ' ') i++;
       } else {
         out += name;
       }

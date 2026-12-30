@@ -193,7 +193,10 @@ An experiment, a page of the book, a quiz or a tool on the slide is an item like
 takes it too, and undo brings it back with its settings. `server/ai/cardRule.ts` (remove, keep only, size, place) and
 `server/ai/placeRule.ts` (side by side, another slide, look closer, tidy) need no AI. «… και βάλε δίπλα το πείραμα με τις κρούσεις» and "notes next
 to the experiment" share the slide out (`client/src/utils/sideBySide.ts`). "Throw away the experiment" where there is none
-says so, and which slide has one; nothing else is removed in its place (`notOnSlide`). Checks: `tests/cards.test.ts`,
+says so, and which slide has one; nothing else is removed in its place (`notOnSlide`). A line, a formula, a table or a drawing asked for "next to the experiment" (or the book)
+stands beside it: the card gives way when it fills the slide (`roomBeside`), and those words are never part of what is
+written (`server/ai/besideCard.ts`). Notes with no topic, or "about the experiment", are about the open one and use the
+numbers it shows (`server/ai/notesHere.ts`). Checks: `tests/cards.test.ts`,
 `tests/labExplore.test.ts` and `node e2e/run.cjs cards`.
 
 ## School books

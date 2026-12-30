@@ -27,3 +27,11 @@ export function textWithWord(elements: BoardElement[], said: string, pointed: st
   const has = elements.filter((el): el is TextElement => el.kind === 'text' && wordPlaces(el.text, said).length > 0);
   return has.find((el) => pointed.includes(el.id)) ?? has.sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null;
 }
+
+/** «… και βάλε δίπλα το πείραμα», "notes next to it": both are wanted on the same slide. */
+export const saysBeside = (said: string): boolean => /(?<!\p{L})(?:δίπλα|διπλα|πλάι|πλαι)(?!\p{L})|\b(?:beside|next to|alongside|side by side)\b/iu.test(said);
+/** Notes that belong beside the open experiment: «… δίπλα …», or about that experiment. */
+export const besideOrAboutIt = (said: string): boolean => saysBeside(said) || /πε[ιί]ρ[αά]μα|προσομο[ιί]ωσ|\b(?:experiment|simulation)\b/iu.test(said);
+/** What the notes are about, without where they go: «το εκκρεμές δίπλα στο πείραμα» → «το εκκρεμές». */
+export const withoutBeside = (topic: string): string =>
+  topic.replace(/[\s,]*(?:(?<!\p{L})(?:ακριβώς )?(?:δίπλα|διπλα|στο πλάι|στο πλαι|πλάι|πλαι)(?!\p{L})(?:\s+(?:στο|στη|στην|στον|από|με)\s+\p{L}+(?:\s+του βιβλίου)?)?|\b(?:right )?(?:beside|next to|alongside)(?:\s+(?:the|it)\b)?(?:\s+(?:experiment|page|book|card|simulation|calculator)\b)*)\s*$/iu, '').trim() || topic;

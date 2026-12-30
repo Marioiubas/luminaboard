@@ -125,6 +125,35 @@ test('what Lumina takes back herself can be done again', () => {
   assert.equal(s.ids(), 'a');
 });
 
+test('a slow computer: an experiment that gives way to a drawing is one step, there and back', () => {
+  const card = (x: number) => box('lab', x, 100, 900, 600);
+  const s = new Slide([card(100)]), at = (id: string) => bounds(s.items.find((x) => x.id === id)!).x;
+  s.h.batch(['lab', 'circle']);
+  s.put(card(600), 700);
+  s.put(box('circle', 20, 100), 700);
+  s.h.batch(['lab', 'line', 'circle']);
+  s.put(card(650), 700);
+  s.put(box('circle', 40, 100), 700);
+  s.put(box('line', 40, 300), 700);
+  // Lumina takes the line back, one item at a time; the next undo takes the drawing and nothing but it.
+  s.h.undoing(s.now);
+  s.put(card(600), 700);
+  s.put(box('circle', 20, 100), 700);
+  s.remove('line', 700);
+  s.apply(s.h.undo('p'));
+  assert.deepEqual([s.ids(), bounds(s.items[0]).x, s.h.canUndo('p')], ['lab', 100, false]);
+  s.apply(s.h.redo('p'));
+  assert.deepEqual([...s.items.map((x) => x.id)].sort(), ['circle', 'lab']);
+  s.apply(s.h.redo('p'));
+  assert.deepEqual([s.items.length, at('lab'), at('circle')], [3, 650, 40]);
+  // Dragged much later, an item of that change is a step of its own.
+  s.h.batch(['lab', 'circle']);
+  s.put(card(700), 700);
+  s.put(card(800), 9000);
+  s.apply(s.h.undo('p'));
+  assert.equal(at('lab'), 700);
+});
+
 test('what is done right after a spoken undo is a step of its own', () => {
   const s = new Slide();
   s.put(box('a', 0, 0));

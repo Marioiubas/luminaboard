@@ -1,0 +1,49 @@
+import { bookKeyOf } from '../../shared/books/widget';
+import { labById } from '../../shared/lab/catalog';
+import { labIdOf } from '../../shared/lab/widget';
+import type { RoomState, VoiceAction } from '../../shared/types';
+import { cardsHere } from './cardRule';
+import { foldGreek } from './voiceRulesEl';
+
+/**
+ * «Γράψε Άσκηση 1 δίπλα στο πείραμα», "draw a circle next to the experiment": what to write or draw, without where. The
+ * place is not part of the text; the board reads it from the sentence and makes room there.
+ */
+const MAKES = /^(?:(?:λουμινα|lumina)[, ]+)?(?:(?:σε )?παρακαλω |please |can you |could you |μπορεισ να )?(?:γραψε|γραψεισ|σημειωσε|σχεδιασε|σχεδιασεισ|ζωγραφισε|φτιαξε|κανε(?= (?:εναν?|μια|τη γραφικη|γραφικη|πινακα) )|βαλε(?= (?:τον|την) (?:τυπο|εξισωση) )|write|draw|sketch|plot|graph|chart)(?= )/;
+const LAB = 'πειραμα|προσομοιωση|experiment|simulation';
+const BOOK = '(?:σελιδα του )?βιβλιου?|σελιδα|(?:book|textbook)(?: page)?|page(?: of the book)?';
+const NEAR = new RegExp(`[\\s,]*(?<!\\p{L})(?:(?:ακριβωσ |right |just )?(?:(?:διπλα|στο πλαι|πλαι|κατω|(?:ε)?πανω) (?:απο |σε |με )?(?:το |τη |την |στο |στη |στην |αυτο το |αυτη τη )?|(?:next to|beside|alongside|below|beneath|underneath|under|above) (?:the |this |that )?))(?:(${LAB})|(${BOOK}))(?!\\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that) )`, 'u');
+
+export function withoutCardPlace(text: string, room: RoomState): string | null {
+  const said = text.trim(), folded = foldGreek(said);
+  if (folded.length !== said.length || said.includes(':')) return null;
+  const verb = MAKES.exec(folded), m = verb && NEAR.exec(folded);
+  // «Πάνω στο πείραμα» is on it, not over it.
+  if (!verb || !m || /πανω στ/.test(m[0]) || !cardsHere(room).some((w) => (m[1] ? labIdOf(w.widgetKind) : bookKeyOf(w.widgetKind)))) return null;
+  // «Γράψε το θερμόμετρο είναι δίπλα στο πείραμα»: dictated, all of it.
+  if (/(?:ειναι|ηταν|βρισκ(?:εται|ονται)|μπαιν(?:ει|ουν)| is| are| was| stands?| sits?| goes?| stays?)$/.test(folded.slice(0, m.index))) return null;
+  const rest = `${said.slice(0, m.index)} ${said.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').replace(/ (?=[.,!])/g, '').trim();
+  return rest.length > verb[0].length + 1 ? rest : null;
+}
+
+/** The same for a step the AI made: «έναν κύκλο δίπλα στο πείραμα» is drawn as «έναν κύκλο». */
+export function stepWithoutPlace(step: VoiceAction, room: RoomState): VoiceAction {
+  if (!step.text || !/^(?:write_on_board|write_formula|draw_diagram|visualise|organise)$/.test(step.kind)) return step;
+  const rest = withoutCardPlace(`write ${step.text}`, room);
+  return rest ? { ...step, text: rest.slice('write '.length) } : step;
+}
+
+const NAME = /^(?:γραψε|γραψεισ|βαλε|write|put)(?: (?:μασ|μου|us|me|down))? (?:(?:ωσ|για|as) )?(?:το ονομα|τον τιτλο|the (?:name|title)) (?:του πειραματοσ|αυτου του πειραματοσ|of (?:the|this) experiment)(?: (?:στον πινακα|on the board))?$/;
+/** Words that speak of the experiment without naming it: no name of a formula, and nothing to write as it stands. */
+const OF_IT = /(?<!\p{L})(?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|(?:of|for|about|behind|from) (?:the|this) experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that)(?!\p{L}))/u;
+
+/** «Γράψε τον τίτλο του πειράματος»: its own. «Γράψε τους τύπους του πειράματος»: null, the AI knows which experiment is open. */
+export function ofTheExperiment(text: string, room: RoomState, labTitle?: string): { action: VoiceAction | null } | null {
+  const t = foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text.includes(':') || !/^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show) /.test(t)) return null;
+  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')?.title).filter((x) => x !== undefined);
+  const lab = labs.find((x) => x.el === labTitle || x.en === labTitle) ?? labs.pop();
+  if (!lab) return null;
+  if (NAME.test(t)) return { action: { kind: 'write_on_board', text: room.language === 'en' ? lab.en : lab.el } };
+  return OF_IT.test(t) && /^(?:γραψε|γραψεισ|write)/.test(t) ? { action: null } : null;
+}
