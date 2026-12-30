@@ -41,6 +41,21 @@ export function cardsOnSlide(widgets: Array<{ id: string; pageId?: string; x: nu
     .map((w) => ({ id: w.id, kind: 'shape', shapeType: 'rect', x1: w.x, y1: w.y, x2: w.x + w.width, y2: w.y + w.height, color: '', width: 0, createdAt: 0 }));
 }
 
+/** The place of a card, from the box that stood for it. */
+export const cardBox = (el: BoardElement): { x: number; y: number; width: number; height: number } => {
+  const b = getElementBounds(el);
+  return { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.w), height: Math.round(b.h) };
+};
+/** A card made bigger or smaller about its middle: never past the slide, never too small to use. */
+export function cardSized(w: { x: number; y: number; width: number; height: number }, size: 'small' | 'normal' | 'large' | 'bigger' | 'smaller'): { x: number; y: number; width: number; height: number } {
+  const want = { bigger: 1.25, smaller: 0.8, large: 1520 / w.width, normal: 1040 / w.width, small: 620 / w.width }[size];
+  const least = Math.max(360 / w.width, 260 / w.height), most = Math.min((BOARD_WIDTH - 40) / w.width, (BOARD_HEIGHT - 30) / w.height);
+  const f = size === 'smaller' || size === 'small' ? Math.min(1, Math.max(want, least)) : Math.max(Math.min(1, most), Math.min(want, most));
+  const [width, height] = [Math.round(w.width * f), Math.round(w.height * f)];
+  const within = (at: number, length: number, all: number) => Math.round(Math.max(0, Math.min(all - length, at)));
+  return { x: within(w.x + (w.width - width) / 2, width, BOARD_WIDTH), y: within(w.y + (w.height - height) / 2, height, BOARD_HEIGHT), width, height };
+}
+
 const inBoard = (w: number, h: number, at: Point): Point => ({
   x: Math.round(Math.max(MARGIN / 2, Math.min(BOARD_WIDTH - w - MARGIN / 2, at.x))),
   y: Math.round(Math.max(MARGIN / 2, Math.min(BOARD_HEIGHT - h - MARGIN / 2, at.y))),

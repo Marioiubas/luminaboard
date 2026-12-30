@@ -276,7 +276,7 @@ export const todaySaid = (el: boolean, now = new Date()): string =>
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const CORNER = /^(.+?) (?:(?:πανω|κατω) (?:δεξια|αριστερα)|(?:in|at) the (?:top|bottom) (?:left|right)(?: corner)?)$/;
 const DATE = /^(?:την |τη |τι |ποια ειναι η |the |what is |what's )?(?:(?:σημερινη |today's |todays )?(?:ημερομηνια|date)(?: (?:σημερα|εχουμε|εχουμε σημερα|today|is it|is it today|of today))?|(?:μερα|ημερα|day) (?:ειναι |εχουμε |is it )?(?:σημερα|today))$/;
-const N = '(\\d+|ενα|εναν|μια|a|an|one)', count = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : 1);
+const N = '(\\d+|ενα|εναν|μια|το|τα|δυο|a|an|one|the|two)', count = (s?: string) => (s && /^\d+$/.test(s) ? Number(s) : /^(?:δυο|two|τα)$/.test(s ?? '') ? 2 : 1);
 const THROW = '(?:ριξ(?:ε|εισ|τε)|πεταξ(?:ε|τε)|στριψ(?:ε|τε)|κορωνα|roll|throw|toss|flip)(?: (?:μου|μασ|me|us))?';
 const DICE = new RegExp(`^${THROW} ${N} (?:ζαρι(?:α)?|dice|die)(?: (\\d+) (?:φορεσ|times))?$`), COIN = new RegExp(`^${THROW} ${N} (?:νομισμα(?:τα)?|κερμα(?:τα)?|coins?)(?: (\\d+) (?:φορεσ|times))?$`);
 const PICK = /^(?:(?:κληρωσε|τραβηξε|draw|διαλεξε|επιλεξε|πεσ|δωσε|βγαλε|pick|choose|give|tell|generate)(?: (?:μου|μασ|me|us))? )?(?:εναν? |a |an )?(?:τυχαιο |random )?(?:αριθμο|number) (?:απο|αναμεσα στο|μεταξυ|from|between)(?: το)? (-?\d+) (?:μεχρι|εωσ|ωσ|στο|και|to|and|up to)(?: και)?(?: το)? (-?\d+)$/;
@@ -285,11 +285,13 @@ const ART = '(?:τον |την |τη |το |εναν? |μια |ενα |the |a |a
 const CARDS: Array<[string, NonNullable<VoiceAction['tool']>]> = [
   ['περιοδικο(?:σ)? πινακα(?:σ)?|periodic table', 'periodic_table'], ['(?:επιστημονικη )?αριθμομηχανη|κομπιουτερακι|(?:scientific )?calculator', 'scientific_calculator'], ['μετατροπεα(?:σ)?(?: μοναδων)?|unit converter', 'unit_converter'],
 ];
+/** The tool card some words name («αριθμομηχανή», "the periodic table"), without its article. */
+export const toolSaid = (words: string): NonNullable<VoiceAction['tool']> | null => CARDS.find(([name]) => new RegExp(`^(?:${name})$`).test(words))?.[1] ?? null;
 const LAID: Array<[string, NonNullable<VoiceAction['tool']>]> = [['χαρακα(?:κι)?|κανονα|ruler', 'ruler'], ['μοιρογνωμονιο|protractor', 'protractor'], ['διαβητη|(?:pair of )?compass(?:es)?', 'compass']];
 const BACK: Array<[string, NonNullable<VoiceAction['background']>]> = [
   ['τετραγωνακια|τετραγωνισμενο(?: φοντο| χαρτι)?|πλεγμα|(?:a )?grid', 'grid'], ['γραμμεσ τετραδιου|ριγεσ|lined paper', 'lined'], ['μαυροπινακα|chalkboard|blackboard', 'chalkboard'], ['κουκκιδεσ|κουκιδεσ|dots', 'dots'],
 ];
-const PAINT = /^(?:κανε|βαψε|γυρισε|make|turn) (?:τον πινακα|το φοντο|τη διαφανεια|the (?:board|background|slide)) (μαυρο|μαυρη|μαυρα|ασπρο|ασπρη|λευκο|λευκη|με τετραγωνακια|black|white)$/;
+const PAINT = /^(?:κανε|βαψε|γυρισε|αλλαξε|βαλε|make|turn|change|set) (?:τον πινακα|το φοντο|τη διαφανεια|the (?:board|background|slide)) (?:σε |to |into )?(μαυρο|μαυρη|μαυρα|ασπρο|ασπρη|λευκο|λευκη|(?:με )?τετραγωνακια|κουκ?κιδεσ|γραμμεσ|ριγεσ|κενο|κενη|καθαρο|black|white|(?:a )?grid|squares|graph paper|dots|dotted|lines|lined|lined paper|blank|plain|empty)$/;
 function tools(h: Heard): VoiceAction | null {
   const { t } = h;
   let m = DICE.exec(t);
@@ -298,8 +300,9 @@ function tools(h: Heard): VoiceAction | null {
   if (m) { const n = count(m[1]) * count(m[2]); return n >= 1 && n <= 10000 ? { kind: 'chance', chance: 'coin', count: n } : null; }
   m = PICK.exec(t);
   if (m) { const [a, b] = [Number(m[1]), Number(m[2])]; return a < b && b <= 1e6 && a >= -1e6 ? { kind: 'chance', chance: 'number', from: a, to: b } : null; }
+  if (/^(?:draw|sketch|σχεδιασε|ζωγραφισε|φτιαξε)(?: (?:μου|μασ|me|us))? (?:the |τον )?(?:periodic table(?: of (?:the )?elements)?|περιοδικο πινακα(?: των (?:χημικων )?στοιχειων)?)$/.test(t)) return { kind: 'open_tool', tool: 'periodic_table' };
   m = PAINT.exec(t);
-  if (m) return { kind: 'set_background', background: /μαυρ|black/.test(m[1]) ? 'chalkboard' : /τετραγ/.test(m[1]) ? 'grid' : 'white' };
+  if (m) return { kind: 'set_background', background: /μαυρ|black/.test(m[1]) ? 'chalkboard' : /τετραγ|grid|squares|graph/.test(m[1]) ? 'grid' : /κουκ|dot/.test(m[1]) ? 'dots' : /γραμμ|ριγ|line/.test(m[1]) ? 'lined' : 'white' };
   for (const [list, kind] of [[CARDS, 'open_tool'], [LAID, 'instrument']] as const) for (const [name, tool] of list) {
     if (new RegExp(`^${OPEN} ${ART}(?:${name})${ON}$`).test(t)) return { kind, tool } as VoiceAction;
     if (new RegExp(`^${SHUT} ${ART}(?:${name})(?: απο τον πινακα| from the board)?$`).test(t)) return { kind, tool, show: false } as VoiceAction;

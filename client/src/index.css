@@ -159,3 +159,19 @@
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
+
+/* An experiment's tool bar on a narrow card: the two tools whose picture says enough lose their word (never their
+   name), so that the bar stays in one row. */
+.lab-tools {
+  container-type: inline-size;
+}
+@container (max-width: 860px) {
+  .lab-spare {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

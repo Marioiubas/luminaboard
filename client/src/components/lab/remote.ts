@@ -3,7 +3,9 @@ import { splitLabState } from '@shared/lab/widget';
 import type { LabLook } from '@shared/lab/look';
 import { RESULT } from '@shared/lab/look';
 import type { SyncedState, VoiceAction } from '@shared/types';
-import { t as tr } from '../../i18n';
+import { MOST_STEPS, pickGoal, readGoal, seriesValues, writeGoal, type Goal, type Try } from '@shared/lab/explore';
+import { columns, readQuantity, readTable } from '@shared/lab/measure';
+import { getLang, t as tr } from '../../i18n';
 import { formatNumber as num } from './numbers';
 
 /**
@@ -140,7 +142,7 @@ function undoTo(h: LabHandle): () => void {
 function undoBench(h: LabHandle): () => void {
   const { bench } = splitLabState(h.snapshot());
   const widget = labWidgetId(h);
-  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, _ex: '', _how: false, _name: '', _less: '', _bare: false, _free: false, ...bench });
+  return () => (handles.has(h) ? h : [...handles.keys()].find((x) => labWidgetId(x) === widget))?.keep({ _ask: '', _hide: false, _rows: '', _rate: 1, _ex: '', _how: false, _goal: '', _axes: '', _name: '', _less: '', _bare: false, _free: false, ...bench });
 }
 
 /** The control a step is about: by its name, or by one of its choices. */
@@ -250,6 +252,146 @@ export function sweepOnLab(h: LabHandle, a: VoiceAction): LabOutcome {
   return { done: tr('Animating {name} from {from} to {to}', { name, from: num(from, 3), to: num(to, 3) }), undo };
 }
 
+/* ---------- Series of measurements, and targets ---------- */
+
+const comma = () => getLang() === 'el';
+const resultsOf = (h: LabHandle) => {
+  const { less } = h.look();
+  return [...h.desk.readings.values()].map((r) => ({ name: r.current.name.replace(/\s+/g, ' ').trim(), text: r.current.text })).filter((r) => !less.includes(RESULT + r.name));
+};
+/** Sets a slider and waits until the screen shows it. */
+async function setAndWait(ref: { current: LabControl }, value: number) {
+  ref.current.set(value as never);
+  for (let i = 0; i < 20 && Math.abs((ref.current.value as number) - value) > 1e-9; i++) await pause(25);
+  await pause(90);
+}
+/** Brings a part of the experiment into its own card's view (its top, when none is given), never moving the page. */
+function showPart(h: LabHandle, part?: Element | null) {
+  const root = h.root();
+  for (let el = root?.parentElement; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight + 4 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+    const top = part ? el.scrollTop + part.getBoundingClientRect().top - el.getBoundingClientRect().top - 8 : 0;
+    return el.scrollTo({ top, behavior: 'smooth' });
+  }
+}
+let busy: LabHandle | null = null;
+
+/** No setting was named: the first one that a result depends on. */
+async function tellingSlider(h: LabHandle, refs: Array<{ current: LabControl }>, result?: string): Promise<{ current: LabControl }> {
+  const texts = () => resultsOf(h).filter((r) => (!result || r.name === result) && readQuantity(r.text, comma())).map((r) => `${r.name} ${r.text}`);
+  for (const r of refs) {
+    const { value: was, min, max } = r.current as { value: number; min: number; max: number }, before = texts();
+    await setAndWait(r, fitNumber(was + (was > (min + max) / 2 ? -1 : 1) * (max - min) * 0.3, r.current as { min: number; max: number }));
+    const now = texts(), own = r.current.shown ?? '';
+    await setAndWait(r, was);
+    if (now.some((x) => !before.includes(x) && !x.endsWith(` ${own}`))) return r;
+  }
+  return refs[0];
+}
+
+/** The experiment measures by itself: one setting takes several values, each a row of the table, with the graph beside it. */
+export async function seriesOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome> {
+  if (busy) return { info: tr('It is already running') };
+  if (!h.bench().measures) return { info: tr('This experiment has no measurements') };
+  if (h.bench().hidden) return { info: tr('Show the results first') };
+  const refs = [...h.desk.controls.values()].filter((r) => r.current.kind === 'number' && r.current.name);
+  if (!refs.length) return { info: tr('Only a number can change little by little') };
+  const asked = a.option?.trim() ? pickName(a.option, resultsOf(h).map((r) => r.name)) : null;
+  const found = a.param?.trim() ? findControl(h, { ...a, kind: 'animate_parameter', option: undefined }) : { c: (await tellingSlider(h, refs, asked && 'at' in asked ? resultsOf(h)[asked.at].name : undefined)).current };
+  if (!('c' in found)) return found;
+  const ref = refs.find((r) => r.current === found.c);
+  if (!ref) return { info: tr('Only a number can change little by little') };
+  const { name, min, max, step, unit } = ref.current as { name: string; min: number; max: number; step?: number; unit?: string };
+  const values = seriesValues({ min, max, step, unit }, a.from, a.to, a.value);
+  if (values.length < 2) return { info: tr('What value should it take?') };
+  const results = resultsOf(h), hit = a.option?.trim() ? pickName(a.option, results.map((r) => r.name)) : null;
+  const was = ref.current.value as number, undoIt = undoTo(h), root = h.root(), widget = labWidgetId(h);
+  stopSweep();
+  touchLab(h);
+  const play = h.desk.play.current;
+  busy = h;
+  try {
+    if (play?.playing) { play.toggle(); await pause(120); }
+    h.keep({ _rows: '', _axes: '', _goal: '' });
+    await pause(60);
+    for (const v of values) {
+      // The card was closed, or the teacher took over.
+      if (!h.root()?.isConnected || labWidgetId(h) !== widget) return { info: tr('The experiment was closed') };
+      await setAndWait(ref, v);
+      if (h.record() === null) break;
+      await pause(40);
+    }
+    await setAndWait(ref, was);
+  } finally {
+    busy = null;
+  }
+  const cols = columns(readTable(h.snapshot()._rows), comma());
+  const x = cols.find((c) => c.name.replace(/\s+/g, ' ').trim() === name.replace(/\s+/g, ' ').trim());
+  const wanted = hit && 'at' in hit ? results[hit.at].name : '';
+  const y = cols.find((c) => c.name === wanted && c.numeric && !c.same) ?? cols.find((c) => c.numeric && !c.same && c !== x && c.name !== 't' && results.some((r) => r.name === c.name));
+  if (x && y) h.keep({ _axes: `${x.name}\n${y.name}` });
+  await pause(80);
+  showPart(h, root?.querySelector('[data-lab-table]'));
+  if (!y) return { done: tr('Measured {n} values of: {name}', { n: values.length, name }), detail: play ? tr('No result changes with it at this moment. Start the experiment and pause it later, or change another setting.') : tr('No result changes with it.'), undo: undoIt };
+  return { done: tr('Measured {n} values of: {name}', { n: values.length, name }), detail: tr('The table and the graph of “{y}” are under the experiment.', { y: y.name }), undo: undoIt };
+}
+
+/** A target for the class. With no numbers given, the settings are shuffled and one of the results on the way becomes the target. */
+export async function challengeOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome> {
+  if (busy) return { info: tr('It is already running') };
+  if (!h.bench().measures) return { info: tr('This experiment has no measurements') };
+  const undoIt = undoTo(h);
+  const refs = [...h.desk.controls.values()].filter((r) => r.current.kind === 'number' && r.current.name && !h.look().less.includes(r.current.name.replace(/\s+/g, ' ').trim()));
+  const results = resultsOf(h), hit = a.option?.trim() ? pickName(a.option, results.map((r) => r.name)) : null;
+  if (hit && 'many' in hit) return { info: tr('Which one: {names}?', { names: hit.many.map((i) => results[i].name).join(', ') }) };
+  if (a.value !== undefined) {
+    const r = hit ? results[hit.at] : results.filter((x) => readQuantity(x.text, comma())).length === 1 ? results.find((x) => readQuantity(x.text, comma()))! : null;
+    if (!r) return { info: tr('Which result is the target: {names}?', { names: results.filter((x) => readQuantity(x.text, comma())).map((x) => x.name).slice(0, 6).join(', ') }) };
+    const unit = readQuantity(r.text, comma())?.unit ?? '';
+    const goal = { name: r.name, text: `${num(a.value, 4)}${unit ? ` ${unit}` : ''}` };
+    touchLab(h);
+    showPart(h);
+    h.keep({ _goal: writeGoal(goal), _hide: false });
+    return { done: tr('Target: {name} = {value}', { name: goal.name, value: goal.text }), detail: tr('Change the settings until you reach it.'), undo: undoIt };
+  }
+  if (!refs.length) return { info: tr('This experiment has no sliders to reach a target with') };
+  stopSweep();
+  touchLab(h);
+  busy = h;
+  try {
+    const play = h.desk.play.current;
+    if (play?.playing) { play.toggle(); await pause(120); }
+    const before = readGoal(h.snapshot()._goal)?.name;
+    h.keep({ _goal: '', _hide: false });
+    const used = [...refs].sort(() => Math.random() - 0.5).slice(0, 3);
+    const tries: Try[] = [];
+    let goal: Goal | null = null;
+    // The last place is where the class starts from; when it is no good, it becomes one more on the way.
+    for (let i = 0; i < 12 && !goal; i++) {
+      for (const r of used) {
+        if (!h.root()?.isConnected) return { info: tr('The experiment was closed') };
+        const { min, max, step = 1 } = r.current as { min: number; max: number; step?: number };
+        // Away from the ends, where many experiments show nothing special.
+        const steps = Math.max(1, Math.round((max - min) / step)), at = Math.round(steps * (0.15 + 0.7 * Math.random()));
+        r.current.set(Number((min + at * step).toFixed(6)) as never);
+      }
+      await pause(150);
+      tries.push({ results: resultsOf(h), settings: refs.map((r) => r.current.shown ?? '') });
+      if (i >= 4) goal = pickGoal(tries.slice(-5), comma(), hit ? results[hit.at].name : undefined, before);
+    }
+    if (!goal) {
+      undoIt();
+      return { info: tr('No target came out of this experiment as it stands'), detail: tr('Change a setting and ask again.') };
+    }
+    h.keep({ _goal: writeGoal(goal) });
+    showPart(h);
+    return { done: tr('Target: {name} = {value}', { name: goal.name, value: goal.text }), detail: tr('Change the settings until you reach it.'), undo: undoIt };
+  } finally {
+    busy = null;
+  }
+}
+export const SERIES_LENGTHS = [5, 8, MOST_STEPS];
+
 /* ---------- Everything else ---------- */
 
 /** run_experiment, except what changes the card itself (full view, closing). */
@@ -273,6 +415,7 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
     case 'start':
       if (!play) return { info: tr('This experiment has nothing to start') };
       if (play.playing) return { info: tr('It is already running') };
+      showPart(h);
       play.toggle();
       return { done: tr('The experiment is running'), undo };
     case 'pause':
@@ -283,6 +426,7 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
     case 'restart':
       if (!play) return { info: tr('This experiment has nothing to start') };
       stopSweep();
+      showPart(h);
       play.reset();
       await pause(70);
       for (let i = 0; i < 24 && h.desk.play.current?.playing; i++) await pause(50);
@@ -334,6 +478,14 @@ export async function actOnLab(h: LabHandle, a: VoiceAction): Promise<LabOutcome
       h.keep({ _rate: rate });
       return { done: tr('Speed of the experiment: ×{n}', { n: num(rate) }), undo: undoTools };
     }
+    case 'measure_series':
+      return seriesOnLab(h, a);
+    case 'challenge':
+      return challengeOnLab(h, a);
+    case 'end_challenge':
+      if (!h.snapshot()._goal) return { info: tr('There is no target now') };
+      h.keep({ _goal: '' });
+      return { done: tr('The target is gone'), undo: undoTools };
     case 'only_picture':
     case 'show_controls': {
       const bare = a.act === 'only_picture';

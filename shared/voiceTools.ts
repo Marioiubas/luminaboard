@@ -91,7 +91,7 @@ export const TOOL_CARDS = ['periodic_table', 'molar_mass', 'scientific_calculato
 /** Instruments that lie on top of the teacher's board; what they draw stays on the slide. */
 export const INSTRUMENTS = ['ruler', 'protractor', 'compass'] as const;
 export type InstrumentKind = (typeof INSTRUMENTS)[number];
-export const ARRANGE_HOW = ['left', 'center', 'right', 'top', 'middle', 'bottom', 'row', 'column'] as const;
+export const ARRANGE_HOW = ['left', 'center', 'right', 'top', 'middle', 'bottom', 'row', 'column', 'side_by_side'] as const;
 export type ArrangeHow = (typeof ARRANGE_HOW)[number];
 export const VOICE_STICKY_COLORS = ['amber', 'sky', 'emerald', 'rose', 'violet'] as const;
 
@@ -418,7 +418,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'edit_element',
     group: 'board',
     risk: 'safe',
-    does: 'change an item already on the slide: its words (text), a formula (latex = the whole new formula, bare KaTeX), colour, or size (bigger/smaller/large/small)',
+    does: 'change an item already on the slide: its words (text), a formula (latex = the whole new formula, bare KaTeX), colour, or size (bigger/smaller/large/small); a card (experiment, book page, tool) takes only size',
     example: 'κάνε τον τίτλο κόκκινο και μεγαλύτερο',
     params: [target, { name: 'text', spec: { type: 'string', max: 400 } }, { name: 'latex', hint: 'for a formula', spec: { type: 'string', max: 600 } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
     missing: 'Which item should I change?',
@@ -427,7 +427,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'move_element',
     group: 'board',
     risk: 'safe',
-    does: 'move an item on the slide to another place (a title to be centred: top)',
+    does: 'move an item or a card (experiment, book page, tool) on the slide to another place (a title to be centred: top)',
     example: 'μετακίνησε το σχήμα δεξιά',
     params: [target, { ...position, required: true }],
     missing: 'Which item, and where to?',
@@ -436,7 +436,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'delete_element',
     group: 'board',
     risk: 'safe',
-    does: 'remove one item from the slide (can be undone)',
+    does: 'remove one item from the slide: writing, a drawing, or a card that lies on it (experiment, book page, quiz, tool) by its ref (can be undone)',
     example: 'σβήσε τη δεύτερη γραμμή',
     params: [target],
     missing: 'Which item should I remove?',
@@ -445,7 +445,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'clear_board',
     group: 'board',
     risk: 'destructive',
-    does: 'wipe everything off the open slide; with keep, everything but those items; with only, just those (several at once)',
+    does: 'wipe everything off the open slide, also the cards on it (experiments, book pages, quizzes, tools); with keep, everything but those items; with only, just those (several at once)',
     example: 'σβήσ\' τα όλα εκτός από την εξίσωση',
     params: [
       { name: 'keep', hint: 'refs that stay', spec: { type: 'strings', max: 8, maxItems: 40 } },
@@ -460,6 +460,20 @@ export const VOICE_TOOLS: VoiceTool[] = [
     example: 'κάνε ένα αντίγραφο του σχήματος δίπλα',
     params: [target, { name: 'count', hint: 'how many copies, default 1', spec: { type: 'number', min: 1, max: 12, integer: true } }, position],
     missing: 'Which item should I copy?',
+  },
+  {
+    kind: 'move_to_slide',
+    group: 'board',
+    risk: 'safe',
+    does: 'send an item or an open card (experiment, book page, tool) to another slide: new, next, previous, or a number; copy = it also stays here',
+    example: 'πήγαινε το πείραμα σε νέα διαφάνεια',
+    params: [
+      target,
+      { name: 'slide', spec: { type: 'enum', values: ['new', 'next', 'previous'] } },
+      { name: 'slideNumber', spec: { type: 'number', min: 1, max: 500, integer: true } },
+      { name: 'copy', spec: { type: 'boolean' } },
+    ],
+    missing: 'Which item, and to which slide?',
   },
   {
     kind: 'cover',
@@ -515,7 +529,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'arrange',
     group: 'board',
     risk: 'safe',
-    does: 'line up several items: left, center, right (one under the other), top, middle, bottom (side by side), row or column (evenly spaced). Without only: what the teacher has selected, or every item on the slide',
+    does: 'line up several items: left, center, right (one under the other), top, middle, bottom (side by side), row or column (evenly spaced), side_by_side (open cards such as an experiment, a book page or a tool, and the writing, each with its own part of the slide). Without only: what the teacher has selected, or every item on the slide',
     example: 'στοίχισε τα σχήματα σε μια σειρά',
     params: [
       { name: 'how', required: true, spec: { type: 'enum', values: ARRANGE_HOW } },
@@ -698,12 +712,15 @@ export const VOICE_TOOLS: VoiceTool[] = [
     group: 'board',
     risk: 'safe',
     does:
-      'work the experiment that is open on the slide. act = start, pause, restart (from the beginning, same settings), record (write the measurement in its table), clear_measurements, hide_results, show_results (so the class guesses first), starting_settings (undo all changes to it), setup (option = one of its ready set-ups), question (option = a question for the class, shown above it), speed (value 0.25, 0.5, 1 or 2), press (option = one of its buttons as listed), full_screen, small_view, close, copy_beside (a second one next to it with the same settings, to compare two cases), start_together (all copies on the slide from the beginning at once), only_picture (no sliders or results), show_controls, students_own_copy (each student tries it on their own screen), students_follow, write_results (its settings and results as text on the board). Opening one is open_lab',
+      'work the experiment that is open on the slide. act = start, pause, restart (from the beginning, same settings), record (write the measurement in its table), clear_measurements, measure_series (it measures by itself: param = the setting that changes, from and to = its values, option = the result of interest; fills the table and draws the graph: for "how does the range depend on the angle" or "measure … for angles from 10 to 80"), challenge (a target the class must reach by changing the settings: on its own a random one, or option = a result and value = its number), end_challenge, hide_results, show_results (so the class guesses first), starting_settings (undo all changes to it), setup (option = one of its ready set-ups), question (option = a question for the class, shown above it), speed (value 0.25, 0.5, 1 or 2), press (option = one of its buttons as listed), full_screen, small_view, close, bring_back (the one closed before, with its settings), copy_beside (a second one next to it with the same settings, to compare two cases), start_together (all copies on the slide from the beginning at once), only_picture (no sliders or results), show_controls, students_own_copy (each student tries it on their own screen), students_follow, write_results (its settings and results as text on the board). Opening one is open_lab',
     example: 'κατάγραψε τη μέτρηση',
     params: [
       { name: 'act', required: true, spec: { type: 'enum', values: LAB_ACTS } },
       { name: 'option', spec: { type: 'string', max: 300 } },
-      { name: 'value', spec: { type: 'number', min: 0.1, max: 10 } },
+      { name: 'value', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'param', spec: { type: 'string', max: 80 } },
+      { name: 'from', spec: { type: 'number', min: -1e6, max: 1e6 } },
+      { name: 'to', spec: { type: 'number', min: -1e6, max: 1e6 } },
     ],
     missing: 'What should I do with the experiment?',
   },

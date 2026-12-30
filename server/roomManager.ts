@@ -806,6 +806,7 @@ class RoomManager {
     const idx = room.pages.findIndex((p) => p.id === pageId);
     if (idx < 0) return undefined;
     room.pages.splice(idx, 1);
+    this.dropCards(room, pageId);
     if (room.currentPageId === pageId) {
       room.currentPageId = room.pages[Math.max(0, idx - 1)].id;
     }
@@ -895,8 +896,18 @@ class RoomManager {
     const page = this.getPage(code, pageId);
     if (!page) return undefined;
     page.elements = [];
+    const room = this.getRoom(code);
+    if (room) this.dropCards(room, pageId);
     this.scheduleSave(code);
     return page;
+  }
+
+  /** What lies on a slide goes with it: experiments, book pages, activities, tools. */
+  private dropCards(room: RoomState, pageId: string): void {
+    const gone = room.pinnedWidgets.filter((w) => w.pageId === pageId);
+    if (!gone.length) return;
+    room.pinnedWidgets = room.pinnedWidgets.filter((w) => w.pageId !== pageId);
+    for (const w of gone) if (w.artifactId.startsWith('lab:') && !room.pinnedWidgets.some((x) => x.artifactId === w.artifactId)) delete room.artifactSyncStates[w.artifactId];
   }
 
   renamePage(code: string, pageId: string, title: string): BoardPage | undefined {

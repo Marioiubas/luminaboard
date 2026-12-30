@@ -811,8 +811,10 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         }
         case 'board:clear': {
           if (!isTeacher) return;
+          const cards = room.pinnedWidgets.length;
           const page = roomManager.clearPage(roomCode, msg.pageId);
           if (page) {
+            if (room.pinnedWidgets.length !== cards) broadcastToRoom(roomCode, { type: 'widget:updated', pinnedWidgets: room.pinnedWidgets });
             broadcastToRoom(roomCode, {
               type: 'board:page_sync',
               page,
@@ -1497,8 +1499,10 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         }
         case 'board:page_delete': {
           if (!isTeacher) return;
+          const cards = room.pinnedWidgets.length;
           const pages = roomManager.deletePage(roomCode, msg.pageId);
           if (pages) {
+            if (room.pinnedWidgets.length !== cards) broadcastToRoom(roomCode, { type: 'widget:updated', pinnedWidgets: room.pinnedWidgets });
             broadcastToRoom(roomCode, {
               type: 'board:page_sync',
               page: pages.current,

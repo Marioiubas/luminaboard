@@ -97,8 +97,9 @@ export function describeLab(lab: LabVoice): string {
 /** What can be done with an open experiment besides changing its settings. */
 export const LAB_ACTS = [
   'start', 'pause', 'restart', 'record', 'clear_measurements', 'hide_results', 'show_results',
-  'starting_settings', 'setup', 'question', 'speed', 'press', 'full_screen', 'small_view', 'close',
+  'starting_settings', 'setup', 'question', 'speed', 'press', 'full_screen', 'small_view', 'close', 'bring_back',
   'copy_beside', 'start_together', 'only_picture', 'show_controls', 'students_own_copy', 'students_follow', 'write_results',
+  'measure_series', 'challenge', 'end_challenge',
 ] as const;
 export type LabAct = (typeof LAB_ACTS)[number];
 

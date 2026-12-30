@@ -1,3 +1,4 @@
+import { speechLanguages, speechVocabulary } from '../../shared/speechHints';
 import { AudioGate, DOWNSTREAM_MAX_BUFFERED_BYTES, LatencyTrace, UPSTREAM_MAX_BUFFERED_BYTES } from '../../shared/audioFlow';
 import WebSocket from 'ws';
 import type { VoiceAction } from '../../shared/types';
@@ -206,6 +207,15 @@ interface CallRecord {
 /** Control marks and headings of the model's own reasoning. */
 const LEAKED_NOTES = /<ctrl\d+>|<\/?(?:thought|think|tool_call)>|developer instructions|system instruction/i;
 
+/**
+ * How Gemini should listen: the languages of the lesson, the words to expect, and a little more patience than
+ * usual, so «σχεδίασε έναν κύκλο … με ακτίνα 3» stays one command and the first syllable of «Λούμινα» is not lost.
+ */
+const hearing = (lang: 'el' | 'en') => ({
+  inputAudioTranscription: { languageCodes: speechLanguages(lang), customVocabulary: speechVocabulary(lang) },
+  realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 700 } },
+});
+
 type State = 'connecting' | 'live' | 'reconnecting' | 'closed';
 
 export function realtimeAvailable(): boolean {
@@ -285,11 +295,16 @@ export class RealtimeSession {
     this.contextTimer = setInterval(() => this.pushContext(false), this.opts.contextEveryMs ?? CONTEXT_EVERY_MS);
   }
 
+  /** Set once Google refused the speech settings of `hearing`: this server then goes on without them. */
+  private static plainHearing = false;
+
   private connect(): void {
     const url = `${this.opts.url || process.env.GEMINI_LIVE_URL || DEFAULT_LIVE_URL}?key=${encodeURIComponent(this.opts.apiKey)}`;
     const ws = new WebSocket(url);
     this.upstream = ws;
     this.host.send({ type: 'rt:status', state: this.state === 'reconnecting' ? 'reconnecting' : 'connecting' });
+    let ready = false;
+    const tuned = !RealtimeSession.plainHearing;
     ws.on('open', () => {
       const lang = this.host.language();
       const setup: Record<string, unknown> = {
@@ -299,7 +314,7 @@ export class RealtimeSession {
           parts: [{ text: `${REALTIME_PROMPT}\n\nThe teacher's language: ${lang === 'en' ? 'English' : 'Greek'}.` }],
         },
         tools: [{ functionDeclarations: buildRealtimeTools() }],
-        inputAudioTranscription: {},
+        ...(tuned ? hearing(lang === 'en' ? 'en' : 'el') : { inputAudioTranscription: {} }),
         outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
@@ -313,12 +328,20 @@ export class RealtimeSession {
       } catch {
         return;
       }
+      if (msg.setupComplete) ready = true;
       this.onUpstream(msg);
     });
     ws.on('close', (code, reason) => {
       if (this.upstream !== ws) return;
       this.upstream = null;
       if (this.state === 'closed') return;
+      // 1007: the model does not take one of the speech settings. Better plain hearing than none.
+      if (!ready && tuned && code === 1007) {
+        RealtimeSession.plainHearing = true;
+        this.host.log?.(`[realtime] speech settings refused, going on without them: ${String(reason).slice(0, 200)}`);
+        this.connect();
+        return;
+      }
       // A planned hand-over (GoAway) or a dropped line: pick the conversation up where it was.
       if (this.resumeHandle && this.state !== 'connecting') {
         this.state = 'reconnecting';

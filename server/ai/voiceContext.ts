@@ -1,4 +1,5 @@
 import { describeExact, plainTitle, isExact } from '../../shared/diagram/exact';
+import { cardsHere, describeCard } from './cardRule';
 import { GRADE_NAMES } from '../../shared/books';
 import { labsForLesson } from '../../shared/books/labs';
 import { bookKeyOf } from '../../shared/books/widget';
@@ -181,7 +182,8 @@ export function buildVoiceContext(
         }`
       : '';
     const selected = new Set(extra.selectedIds || []);
-    if (!items.length) lines.push(strokes ? `Open slide: only handwriting. ${inkLine}` : 'Open slide: empty.');
+    const cards = cardsHere(room), beside = cards.length ? ' Beside the cards below.' : '';
+    if (!items.length) lines.push(strokes ? `Open slide: only handwriting.${beside} ${inkLine}` : cards.length ? 'Open slide: nothing written or drawn, only the cards below.' : 'Open slide: empty.');
     else {
       lines.push(`Items on the open slide (in reading order; newest is marked):`);
       const newest = items.reduce((a, b) => (b.el.createdAt > a.el.createdAt ? b : a), items[0]);
@@ -206,6 +208,16 @@ export function buildVoiceContext(
       else {
         const last = [...elementRefs].find(([, id]) => id === extra.touchedId)?.[0];
         if (last) lines.push(`Lumina last wrote or changed ${last}: "it" means ${last}, not the newest item.`);
+      }
+    }
+    if (cards.length) {
+      lines.push('Cards lying on the open slide (clearing the board removes them too; each can be removed, moved, made bigger or smaller, or kept, by its ref):');
+      const reg = stableRefs(room);
+      for (const w of cards) {
+        const n = reg.byId.get(w.id) ?? reg.next++;
+        reg.byId.set(w.id, n);
+        elementRefs.set(`#${n}`, w.id);
+        lines.push(`#${n} ${describeCard(w, room)} at ${placeName({ x: w.x, y: w.y, w: w.width, h: w.height })}${w.id === extra.touchedId ? ' (just opened or changed: "it")' : ''}`);
       }
     }
     if (extra.lab) lines.push(describeLab(extra.lab));
@@ -313,8 +325,10 @@ export function closestName<T extends { name: string }>(spoken: string, people: 
  * becomes `none` with a clear reason, so nothing runs on the wrong thing.
  */
 export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceBoardContext): VoiceAction {
+  /** Still there: writing, a drawing, or a card. */
+  const exists = (id: string) => room.pages.some((p) => p.elements.some((el) => el.id === id)) || (room.pinnedWidgets ?? []).some((w) => w.id === id);
   const needsElement =
-    ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element', 'copy_element'].includes(step.kind) ||
+    ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element', 'copy_element', 'move_to_slide'].includes(step.kind) ||
     ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise' || step.kind === 'text_lines' || step.kind === 'instrument') && Boolean(step.target)) ||
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
     // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
@@ -343,12 +357,12 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
     const id = ctx.elementRefs.get(ref);
     if (!id) return { kind: 'none', reply: 'I couldn’t tell which item on the slide you meant.' };
     // The summary may be a few seconds old: never act on an item that has since been removed.
-    if (!room.pages.some((p) => p.elements.some((el) => el.id === id))) return { kind: 'none', reply: 'That item is no longer on the board.' };
+    if (!exists(id)) return { kind: 'none', reply: 'That item is no longer on the board.' };
     if (step.kind === 'connect_elements') {
       const toRef = (step.toTarget || '').trim().replace(/^(?!#)/, '#');
       const toId = ctx.elementRefs.get(toRef);
       if (!toId || toId === id) return { kind: 'none', reply: 'I couldn’t tell which two items to connect.' };
-      if (!room.pages.some((p) => p.elements.some((el) => el.id === toId))) return { kind: 'none', reply: 'That item is no longer on the board.' };
+      if (!exists(toId)) return { kind: 'none', reply: 'That item is no longer on the board.' };
       return { ...step, target: ref, elementId: id, toTarget: toRef, toElementId: toId };
     }
     return { ...step, target: ref, elementId: id };

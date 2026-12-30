@@ -131,6 +131,12 @@ export function labRequest(text: string): VoiceAction | null {
   const folded = foldGreek(text);
   const at = DETAIL.exec(folded);
   const head = at ? folded.slice(0, at.index) : folded;
+  // «άνοιξε το εκκρεμές», "open the pendulum": nothing but the name of an experiment.
+  const only = /^(?:(?:σε )?παρακαλω |please |can you |could you )?(?:ανοιξε|open|load|launch)(?: (?:μου|μασ|me|us|up))? (?:(?:το|τη|την|τον|τισ|τα|the|a|an) )?(.+)$/.exec(t)?.[1];
+  if (!named && !at && only && only.split(' ').length <= 5) {
+    const one = findLab(only);
+    return one && one.id !== 'studio' && (!saysMore(only, one.title) || /^(?:πλαγια|οριζοντια) βολη$/.test(only)) ? { kind: 'open_lab', lab: one.id } : null;
+  }
   if (!named && !(verb && at)) return null;
   if (!at && t.split(' ').length > 12) return null;
   // «ένα πείραμα με εκκρεμές μήκους 2 μέτρα»: what is after «με» names the experiment too.

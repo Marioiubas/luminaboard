@@ -57,7 +57,7 @@ export function sanitizeSyncState(raw: unknown): SyncedState | null {
 
 /** Settings the tool bar keeps next to the experiment's own: `_ask`, `_hide`, `_rate`, `_rows`,
  * the exercise that is on (`_ex`) with whether its solution is shown (`_how`), and how the teacher
- * arranged it (`_name`, `_bare`, `_less`, `_free`: see look.ts). */
+ * arranged it, with the target the class is after (`_goal`, see explore.ts), the axes of its graph (`_axes`) (`_name`, `_bare`, `_less`, `_free`: see look.ts). */
 export const splitLabState = (state: SyncedState | undefined): { own: SyncedState; bench: SyncedState } => {
   const own: SyncedState = {}, bench: SyncedState = {};
   for (const [k, v] of Object.entries(state ?? {})) (k.startsWith('_') ? bench : own)[k] = v;

@@ -1,13 +1,14 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, Camera, Check as CheckIcon, ChevronDown, ClipboardPen, Download, Eye, EyeOff, Gauge, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Trash2, Undo2, Wand2, X } from 'lucide-react';
+import { Bookmark, Camera, Check as CheckIcon, ChevronDown, ClipboardPen, Download, Eye, EyeOff, Gauge, LineChart, Link2, MessageSquareText, PencilLine, Plus, RotateCcw, SlidersHorizontal, Table2, Target, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import { GOAL_EXERCISES, LABS_WITH_EXERCISES } from '@shared/lab/exerciseLabs';
 import { SETUPS, type Setup } from '@shared/lab/setups';
+import { nearGoal, readGoal, type Goal } from '@shared/lab/explore';
 import { addRow, columns, fitLine, readTable, toCsv, writeTable, type Table } from '@shared/lab/measure';
 import { LOOK_KEYS, RESULT, lookOf } from '@shared/lab/look';
 import { splitLabState, writeLabLink } from '@shared/lab/widget';
 import type { SyncedState } from '@shared/types';
 import { getLang, t as tr } from '../../i18n';
-import { dropLab, newDesk, stopSweep, touchLab, type LabDesk, type LabHandle } from './remote';
+import { SERIES_LENGTHS, challengeOnLab, dropLab, newDesk, seriesOnLab, stopSweep, touchLab, type LabDesk, type LabHandle, type LabOutcome } from './remote';
 import { ArrangePanel } from './ArrangePanel';
 import { Bench, C, LabButton, Plot, Stage, nameOf, num, type LabProps } from './kit';
 
@@ -21,7 +22,7 @@ const lang = getLang() === 'el' ? 'el' : 'en';
 const comma = lang === 'el';
 const RATES = [0.25, 0.5, 1, 2];
 
-type Panel = 'setups' | 'ask' | 'arrange' | null;
+type Panel = 'setups' | 'ask' | 'arrange' | 'series' | null;
 interface Saved { name: string; v: SyncedState }
 
 const savedKey = (id: string) => `lumina.lab.setups.${id}`;
@@ -72,9 +73,13 @@ const tool = (on: boolean) =>
   }`;
 
 /** The measurements, and a graph of any one against any other. */
-const Measurements: React.FC<{ table: Table; onChange?: (t: Table) => void; title: string }> = ({ table, onChange, title }) => {
+const Measurements: React.FC<{ table: Table; onChange?: (t: Table) => void; title: string; axes: string; onAxes?: (axes: string) => void }> = ({ table, onChange, title, axes: kept, onAxes }) => {
   const cols = useMemo(() => columns(table, comma), [table]);
-  const [axes, setAxes] = useState<[string, string]>(['', '']);
+  // The teacher's choice of axes reaches the class; a student who only looks may still pick their own.
+  const [mine, setMine] = useState<{ from: string; axes: [string, string] } | null>(null);
+  const [kx = '', ky = ''] = kept.split('\n');
+  const axes: [string, string] = mine && mine.from === kept ? mine.axes : [kx, ky];
+  const setAxes = (next: [string, string]) => (onAxes ? onAxes(next.join('\n')) : setMine({ from: kept, axes: next }));
   const [line, setLine] = useState(false);
   // What stayed the same is said once, under the table.
   const shown = table.rows.length > 1 ? cols.filter((c) => !c.same) : cols;
@@ -131,7 +136,7 @@ const Measurements: React.FC<{ table: Table; onChange?: (t: Table) => void; titl
           {fixed.length > 0 && <p className="mt-2 text-[11px] leading-relaxed text-slate-600">{tr('The same in all:')} {fixed.map((c) => `${c.name} ${c.texts[0]}`).join(' · ')}</p>}
         </div>
         {x && y && points.length > 1 && (
-          <div className="min-w-0 flex-1 basis-[300px] space-y-2">
+          <div className="order-first min-w-0 flex-1 basis-[300px] space-y-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {pick(1, y.name)}
               {pick(0, x.name)}
@@ -145,6 +150,61 @@ const Measurements: React.FC<{ table: Table; onChange?: (t: Table) => void; titl
         )}
       </div>
     </section>
+  );
+};
+
+/** The target, and how far the experiment is from it at this moment. */
+const GoalBar: React.FC<{ goal: Goal; read: () => string | undefined; onEnd?: () => void; onNew?: () => void }> = ({ goal, read, onEnd, onNew }) => {
+  const [now, setNow] = useState<string | undefined>(undefined);
+  const look = useRef(read);
+  look.current = read;
+  useEffect(() => {
+    setNow(look.current());
+    const timer = window.setInterval(() => setNow(look.current()), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  const near = nearGoal(goal, now, comma);
+  const met = near === 'met';
+  const words = { met: tr('You reached it!'), close: tr('Very close'), more: tr('It has to grow'), less: tr('It has to get smaller'), unknown: '' }[near];
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-2 ${met ? 'border-emerald-200 bg-emerald-50' : 'border-sky-200 bg-sky-50'}`} data-lab-goal={near}>
+      {met ? <CheckIcon aria-hidden className="h-4 w-4 flex-shrink-0 text-emerald-700" /> : <Target aria-hidden className="h-4 w-4 flex-shrink-0 text-sky-700" />}
+      <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-slate-900">
+        {tr('Target: {name} = {value}', { name: goal.name, value: goal.text })}
+        {now && <span className="font-normal text-slate-700"> · {tr('now {value}', { value: now })}</span>}
+      </p>
+      <span role="status" className={`text-xs font-semibold ${met ? 'text-emerald-800' : 'text-sky-900'}`}>{words}</span>
+      {onNew && <LabButton quiet onClick={onNew}>{tr('Another target')}</LabButton>}
+      {onEnd && <button type="button" onClick={onEnd} aria-label={tr('Remove the target')} title={tr('Remove the target')} className="rounded-lg p-1.5 text-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"><X className="h-3.5 w-3.5" /></button>}
+    </div>
+  );
+};
+
+/** Which setting changes, from where to where, in how many steps. */
+const SeriesForm: React.FC<{ settings: Array<{ name: string; min: number; max: number; unit?: string }>; busy: boolean; onRun: (s: { param: string; from: number; to: number; value: number }) => void }> = ({ settings, busy, onRun }) => {
+  const [name, setName] = useState(settings[0]?.name ?? '');
+  const s = settings.find((x) => x.name === name) ?? settings[0];
+  const [ends, setEnds] = useState<[string, string]>(['', '']);
+  const [n, setN] = useState(8);
+  if (!s) return null;
+  const read = (v: string, or: number) => (v.trim() && Number.isFinite(Number(v.replace(',', '.'))) ? Number(v.replace(',', '.')) : or);
+  const field = 'h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+  const label = 'flex flex-col gap-1 text-[11px] font-medium text-slate-600';
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onRun({ param: s.name, from: read(ends[0], s.min), to: read(ends[1], s.max), value: n }); }} className="flex flex-wrap items-end gap-2 border-b border-slate-200 bg-slate-50 p-3" data-lab-series>
+      <label className={`${label} min-w-0 flex-1 basis-40`}>{tr('What changes')}
+        <select value={s.name} onChange={(e) => { setName(e.target.value); setEnds(['', '']); }} className={field}>{settings.map((x) => <option key={x.name}>{x.name}</option>)}</select>
+      </label>
+      {([0, 1] as const).map((i) => (
+        <label key={i} className={label}>{i ? tr('to') : tr('from')}{s.unit ? ` (${s.unit})` : ''}
+          <input inputMode="decimal" value={ends[i]} placeholder={num(i ? s.max : s.min)} onChange={(e) => setEnds(i ? [ends[0], e.target.value] : [e.target.value, ends[1]])} className={`${field} w-20`} />
+        </label>
+      ))}
+      <label className={label}>{tr('Measurements')}
+        <select value={n} onChange={(e) => setN(Number(e.target.value))} className={field}>{SERIES_LENGTHS.map((x) => <option key={x}>{x}</option>)}</select>
+      </label>
+      <LabButton primary type="submit" disabled={busy}><LineChart className="h-3.5 w-3.5" />{busy ? tr('Measuring…') : tr('Measure')}</LabButton>
+    </form>
   );
 };
 
@@ -205,7 +265,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
   const [said, setSaid] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved[]>(() => readSaved(id));
   const [name, setName] = useState('');
-  const [uses, setUses] = useState({ time: false, readings: false });
+  const [uses, setUses] = useState({ time: false, readings: false, sliders: false });
   const root = useRef<HTMLDivElement>(null);
   const out = useRef(onState);
   out.current = onState;
@@ -270,7 +330,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
     own.current = v;
     now.current = epoch + 1;
     setEpoch(epoch + 1);
-    keep({ _ask: ask, _hide: Boolean(ask), _ex: '', _how: false, ...more });
+    keep({ _ask: ask, _hide: Boolean(ask), _ex: '', _how: false, _goal: '', ...more });
     setPanel(null);
   };
 
@@ -279,7 +339,9 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
   const ask = typeof bench._ask === 'string' ? bench._ask.slice(0, 300) : '';
   const ex = typeof bench._ex === 'string' ? bench._ex : '';
   const table = useMemo(() => readTable(bench._rows), [bench._rows]);
-  const onUse = useCallback((what: 'time' | 'readings') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
+  const goal = useMemo(() => readGoal(bench._goal), [bench._goal]);
+  const [measuring, setMeasuring] = useState(false);
+  const onUse = useCallback((what: 'time' | 'readings' | 'sliders') => setUses((u) => (u[what] ? u : { ...u, [what]: true })), []);
   const [desk] = useState<LabDesk>(newDesk);
   const bare = look.bare;
   const context = useMemo(() => ({ hidden, rate, onUse, desk, bare, less }), [hidden, rate, onUse, desk, bare, less]);
@@ -420,6 +482,13 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
     stopSweep();
     touchLab(handle.current);
   };
+  /** The tool bar's own series and targets go the same way as Lumina's. */
+  const run = async (job: (h: LabHandle) => Promise<LabOutcome>) => {
+    if (!handle.current || measuring) return;
+    setMeasuring(true);
+    const out = await job(handle.current).finally(() => setMeasuring(false));
+    setSaid([('done' in out ? out.done : out.info), out.detail].filter(Boolean).join('. '));
+  };
   const toggle = (p: Exclude<Panel, null>) => setPanel(panel === p ? null : p);
   const item = 'flex w-full items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
   return (
@@ -431,12 +500,14 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
         </div>
       )}
       {!following && !(bare && klass) && (
-        <div role="toolbar" aria-label={tr('Experiment tools')} className="flex flex-wrap items-center border-b border-slate-200 px-1 py-1">
+        <div role="toolbar" aria-label={tr('Experiment tools')} className="lab-tools flex flex-wrap items-center border-b border-slate-200 px-1 py-1">
           {!working && <button type="button" aria-expanded={panel === 'setups'} onClick={() => toggle('setups')} className={tool(panel === 'setups')}><SlidersHorizontal className="h-3.5 w-3.5" />{tr('Set-ups')}</button>}
           {uses.readings && <button type="button" onClick={() => record()} disabled={hidden} title={hidden ? tr('Show the results first') : tr('Writes the settings and results in a table')} className={`${tool(false)} disabled:opacity-40`}><Table2 className="h-3.5 w-3.5" />{tr('Record')}</button>}
-          {uses.readings && !lead && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}{hidden ? tr('Show') : tr('Hide')}</button>}
+          {uses.readings && uses.sliders && <button type="button" aria-expanded={panel === 'series'} onClick={() => toggle('series')} disabled={hidden} title={hidden ? tr('Show the results first') : tr('The experiment measures by itself while one setting changes')} className={`${tool(panel === 'series')} disabled:opacity-40`}><LineChart className="h-3.5 w-3.5" />{tr('Series')}</button>}
+          {uses.readings && !lead && <button type="button" aria-pressed={hidden} aria-label={hidden ? tr('Show results') : tr('Hide results')} title={hidden ? tr('Show results') : tr('Hide results')} onClick={() => keep({ _hide: !hidden })} className={tool(hidden)}>{hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}<span className="lab-spare">{hidden ? tr('Show') : tr('Hide')}</span></button>}
           {!working && <button type="button" aria-expanded={panel === 'ask'} onClick={() => toggle('ask')} className={tool(panel === 'ask')}><MessageSquareText className="h-3.5 w-3.5" />{tr('Question')}</button>}
           {!working && (LABS_WITH_EXERCISES.has(id) || id === 'studio') && <button type="button" aria-pressed={Boolean(ex)} onClick={() => (ex ? toStart() : void startExercise())} title={tr('An exercise with new numbers; the experiment works out the answer')} className={tool(Boolean(ex))}><PencilLine className="h-3.5 w-3.5" />{tr('Exercise')}</button>}
+          {uses.readings && uses.sliders && !working && <button type="button" aria-pressed={Boolean(goal)} disabled={measuring} onClick={() => (goal ? keep({ _goal: '' }) : void run((h) => challengeOnLab(h, { kind: 'run_experiment', act: 'challenge' })))} title={tr('A result to reach by changing the settings')} className={`${tool(Boolean(goal))} disabled:opacity-40`}><Target className="h-3.5 w-3.5" />{tr('Target')}</button>}
           {uses.time && (
             <label className={tool(rate !== 1)}>
               <Gauge className="h-3.5 w-3.5" />
@@ -447,7 +518,7 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
               <ChevronDown aria-hidden className="pointer-events-none -ml-1 h-3 w-3" />
             </label>
           )}
-          {!working && <button type="button" aria-expanded={panel === 'arrange'} onClick={() => toggle('arrange')} className={tool(panel === 'arrange')}><Wand2 className="h-3.5 w-3.5" />{tr('Customise')}</button>}
+          {!working && <button type="button" aria-expanded={panel === 'arrange'} onClick={() => toggle('arrange')} title={tr('Customise')} className={tool(panel === 'arrange')}><Wand2 className="h-3.5 w-3.5" /><span className="lab-spare">{tr('Customise')}</span></button>}
           {/* Together: on a narrow card they go to the next row as one group. */}
           <span className="ml-auto flex">
           {!working && klass?.write && <button type="button" onClick={writeResults} aria-label={tr('Write settings and results on the board')} title={tr('Write settings and results on the board')} className={tool(false)}><ClipboardPen className="h-3.5 w-3.5" /></button>}
@@ -499,6 +570,13 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
           onDone={() => setPanel(null)}
         />
       )}
+      {!following && panel === 'series' && !hidden && (
+        <SeriesForm
+          settings={[...desk.controls.values()].map((c) => c.current).filter((c) => c.kind === 'number' && c.name).map((c) => ({ name: c.name, min: c.min!, max: c.max!, unit: c.unit }))}
+          busy={measuring}
+          onRun={(s) => void run((h) => seriesOnLab(h, { kind: 'run_experiment', act: 'measure_series', ...s })).then(() => setPanel(null))}
+        />
+      )}
       {!following && panel === 'ask' && (
         <form onSubmit={(e) => { e.preventDefault(); setPanel(null); }} className="flex items-start gap-2 border-b border-slate-200 bg-slate-50 p-3">
           <textarea autoFocus rows={2} maxLength={300} value={ask} onChange={(e) => keep({ _ask: e.target.value })} placeholder={tr('What should the class guess or find? It shows above the experiment.')} aria-label={tr('Question for the class')} className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -529,12 +607,21 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
           {hidden && !following && !lead && <LabButton onClick={() => keep({ _hide: false })}><Eye className="h-3.5 w-3.5" />{tr('Show results')}</LabButton>}
         </div>
       )}
+      {goal && !ex && (
+        <GoalBar
+          key={bench._goal as string}
+          goal={goal}
+          read={() => (hidden ? undefined : readings().find((r) => r.name.replace(/\s+/g, ' ').trim() === goal.name)?.text)}
+          onEnd={following || lead ? undefined : () => keep({ _goal: '' })}
+          onNew={following || lead ? undefined : () => void run((h) => challengeOnLab(h, { kind: 'run_experiment', act: 'challenge' }))}
+        />
+      )}
       <Bench.Provider value={context}>
         <Suspense fallback={loading}>
           <Screen key={epoch} state={following ? incoming.own : start.current} onState={fromScreen} following={following} klass={klass} />
         </Suspense>
       </Bench.Provider>
-      {table.rows.length > 0 && !bare && <Measurements table={table} title={look.title || title} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
+      {table.rows.length > 0 && !bare && <Measurements table={table} title={look.title || title} axes={typeof bench._axes === 'string' ? bench._axes : ''} onAxes={following ? undefined : (v) => keep({ _axes: v })} onChange={following ? undefined : (next) => keep({ _rows: writeTable(next) })} />}
     </div>
   );
 };

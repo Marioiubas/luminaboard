@@ -167,7 +167,7 @@ const FAKE_SPEECH = () => {
   });
   check('what Lumina did can be seen over the full view', await until(onTop, 1500));
   await teacher.screenshot({ path: path.join(OUT, 'full.png') });
-  await tell('κλείσε το πείραμα', /Έκλεισε το πείραμα/);
+  await tell('κλείσε το πείραμα', /Έκλεισε: Βολές/);
   check('it is gone, for the class too', await until(async () => (await student.locator('[data-lab-bench]').count()) === 0 && (await teacher.locator('[data-lab-bench]').count()) === 0));
   await tell('αναίρεση', /ναίρεσ|πήρα πίσω/i);
   await teacher.waitForSelector('[data-lab-bench]', { timeout: 8000 }).catch(() => {});
@@ -186,7 +186,7 @@ const FAKE_SPEECH = () => {
   await tell('δείξε μόνο την εικόνα', /μόνο η εικόνα/);
   await tell('δείξε ξανά τις ρυθμίσεις', /φαίνονται ξανά/);
   await teacher.screenshot({ path: path.join(OUT, 'beside.png') });
-  await tell('κλείσε το πείραμα', /Έκλεισε το πείραμα/);
+  await tell('κλείσε το πείραμα', /Έκλεισε: Βολές/);
   check('the first one stays', await until(async () => (await cards()) === 1 && (await angles(teacher)) === '50'), await angles(teacher));
   // The maths studio, from a formula said in words; a second question goes to the same card.
   const answered = (q, re) => until(async () => re.test((await q.locator('[data-solver-f] annotation, [data-reading] annotation').allTextContents().catch(() => [])).join(' ').replace(/\s/g, '')));

@@ -39,12 +39,18 @@ const SUPER = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 export function readQuantity(text: string, comma: boolean): { value: number; unit: string } | null {
   const m = text.trim().match(/^([-−]?\d[\d.,\u00a0\u202f]*)(?:·10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?\s*(.*)$/u);
   if (!m) return null;
+  // «1,75x² + 2», «3 ; 4», «2 + 2 = 4», «1000₂» start with a number and are not one.
+  const glued = /^\p{L}/u.test(m[3]) && !/\s$/.test(text.trim().slice(0, -m[3].length));
+  if (glued || /[;=+…<>≈₀-₉\d]/.test(m[3])) return null;
   const digits = m[1].replace(/[\u00a0\u202f]/g, '').replace('−', '-');
   const plain = comma ? digits.replace(/\./g, '').replace(',', '.') : digits.replace(/,/g, '');
   const power = m[2] ? Number([...m[2]].map((ch) => (ch === '⁻' ? '-' : String(SUPER.indexOf(ch)))).join('')) : 0;
   const value = Number(plain) * 10 ** power;
   return Number.isFinite(value) ? { value, unit: m[3].trim() } : null;
 }
+
+/** What an experiment shows where there is no value: the point is left out of the graph. */
+const NOTHING = /^[^\p{L}\d]{1,3}$/u;
 
 export interface Column { name: string; unit: string; values: Array<number | null>; texts: string[]; numeric: boolean; same: boolean }
 
@@ -53,7 +59,7 @@ export function columns(t: Table, comma: boolean): Column[] {
     const texts = t.rows.map((r) => r[i] ?? '');
     const read = texts.map((x) => (x ? readQuantity(x, comma) : null));
     const units = new Set(read.filter(Boolean).map((q) => q!.unit));
-    const numeric = read.some(Boolean) && texts.every((x, k) => !x || read[k]) && units.size === 1;
+    const numeric = read.some(Boolean) && texts.every((x, k) => !x || read[k] || NOTHING.test(x)) && units.size === 1;
     return { name, unit: numeric ? [...units][0] : '', values: read.map((q) => (numeric && q ? q.value : null)), texts, numeric, same: texts.every((x) => x === texts[0]) };
   });
 }
