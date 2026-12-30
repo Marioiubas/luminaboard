@@ -155,6 +155,15 @@ export function coversOn(el: BoardElement, all: BoardElement[]): BoardElement[] 
 /** The words of a sticky note, broken to the width of one. A formula is never cut in two. */
 export const stickyText = (text: string, chars = 25): string => text.split('\n').flatMap((part) => brokenAt(part, chars)).join('\n');
 
+/** The covers that hide what a sticky note says: the middle of the cover is on the note. */
+export const lidsOf = (note: TextElement, all: BoardElement[]): ShapeElement[] => {
+  const b = getElementBounds(note);
+  return all.filter(isCover).filter((o) => { const x = (o.x1 + o.x2) / 2, y = (o.y1 + o.y2) / 2; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h; });
+};
+/** The same covers over the notes where they stand now. */
+export const lidsMoved = (before: TextElement[], after: TextElement[], all: BoardElement[]): ShapeElement[] =>
+  after.flatMap((n) => { const old = before.find((o) => o.id === n.id); return old ? lidsOf(old, all).map((lid) => { const at = coverFor(getElementBounds(n), 4); return { ...lid, x1: at.x1, y1: at.y1, x2: at.x2, y2: at.y2 }; }) : []; });
+
 export const notesOn = (all: BoardElement[]): TextElement[] => all.filter((el): el is TextElement => el.kind === 'text' && Boolean(el.boxColor)).map((el) => ({ el, b: getElementBounds(el) })).sort((a, b) => (Math.abs(a.b.y - b.b.y) > 40 ? a.b.y - b.b.y : a.b.x - b.b.x)).map((x) => x.el);
 
 /** All the sticky notes in even rows, in the order given, clear of everything else. Null: too many to fit. */

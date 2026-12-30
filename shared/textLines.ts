@@ -8,7 +8,7 @@ import type { BoardElement, TextElement } from './types';
 export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'show', 'mark', 'move', 'swap', 'columns', 'stickies'] as const;
 export type LineAct = (typeof LINE_ACTS)[number];
 /** What is done with all the sticky notes of a slide together. */
-export const NOTE_ACTS = ['shuffle', 'tidy', 'sort', 'color', 'list', 'pick', 'remove'] as const;
+export const NOTE_ACTS = ['shuffle', 'tidy', 'sort', 'color', 'list', 'pick', 'remove', 'cover', 'show', 'count'] as const;
 export type NoteAct = (typeof NOTE_ACTS)[number];
 
 /** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */

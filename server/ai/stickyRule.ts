@@ -25,12 +25,15 @@ const ALL_NOTES: Array<[VoiceAction['how'], RegExp]> = ([
   ['tidy', `(?:βαλε|put)\\s+${NOTES}\\s+(?:σε\\s+(?:σειρ(?:α|εσ)|ταξη)|στη\\s+σειρα|in\\s+(?:rows|order|a\\s+row))`],
   ['list', `(?:κανε|μαζεψε|ενωσε|μετατρεψε|γυρισε|βαλε|turn|make|put|gather|collect|merge|combine)\\s+${NOTES}\\s+(?:back\\s+)?(?:(?:σε|in|into)\\s+)?(?:(?:μια|ενα|a|one)\\s+)?(?:λιστα|κειμενο|list|text)(?:\\s+(?:ξανα|παλι|again))?`],
   ['pick', `(?:διαλεξε|επιλεξε|παρε|pick|choose|select)\\s+(?:ενα|a|one)\\s+(?:τυχαιο\\s+|random\\s+)?${NOTE}(?:\\s+(?:στην\\s+τυχη|τυχαια|at\\s+random|randomly))?`],
+  ['cover', `(?:καλυψε|κρυψε|σκεπασε|cover|hide)\\s+(?:up\\s+)?${NOTES}(?:\\s+(?:up|ενα\\s+(?:προσ\\s+)?ενα|one\\s+by\\s+one))?`],
+  ['show', `(?:δειξε|ξεσκεπασε|αποκαλυψε|εμφανισε|show|uncover|reveal)\\s+(?:(?:μασ|μου|us|me)\\s+)?${NOTES}(?:\\s+(?:ξανα|παλι|again))?`],
+  ['count', `(?:ποσα\\s+(?:αυτοκολλητα|χαρτακια)\\s+(?:εχουμε|εχω|εχει|υπαρχουν|ειναι|βαλαμε)|(?:μετρα|μετρησε|count)\\s+${NOTES}|how\\s+many\\s+(?:sticky[\\s-]+notes|stickies|post-?its)(?:\\s+(?:are\\s+there|(?:do|have)\\s+we(?:\\s+(?:have|got))?))?)(?:\\s+(?:εδω|here|(?:πανω\\s+)?(?:στον\\s+πινακα|στη\\s+διαφανεια)|(?:ο|η)\\s+(?:πινακασ|διαφανεια)|on\\s+(?:the|this)\\s+(?:board|slide)))?`],
   ['remove', `(?:σβησε|διαγραψε|αφαιρεσε|βγαλε|delete|remove|erase|clear)\\s+${NOTES}`],
 ] as Array<[VoiceAction['how'], string]>).map(([how, r]) => [how, new RegExp(`^${POLITE}${r}(?:\\s+(?:παρακαλω|please))?$`, 'u')]);
 const NOTES_COLOR = new RegExp(`^${POLITE}(?:κανε|βαψε|χρωματισε|make|colou?r|turn|paint)\\s+${NOTES}\\s+(${HUE})$`, 'u');
 
 export function allNotesRule(raw: string): VoiceAction | null {
-  const folded = foldGreek(raw.trim()).replace(/[.!;]+$/, ''), hue = NOTES_COLOR.exec(folded)?.[1];
+  const folded = foldGreek(raw.trim()).replace(/[.!;?]+$/, ''), hue = NOTES_COLOR.exec(folded)?.[1];
   if (hue) return { kind: 'sticky_notes', how: 'color', stickyColor: PAPER.find(([w]) => new RegExp(`^(?:${w})$`, 'u').test(hue))![1] };
   const how = ALL_NOTES.find(([, r]) => r.test(folded))?.[0];
   return how ? { kind: 'sticky_notes', how } : null;

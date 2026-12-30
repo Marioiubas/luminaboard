@@ -73,6 +73,8 @@ globalThis.fetch = async (url, init) => {
     console.log('fake AI: picture');
   }
   if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
+  if (/επίπεδο 40 μοιρών με σώμα 5 κιλών/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Δυνάμεις στο σώμα: το βάρος B (κατακόρυφα προς τα κάτω), η κάθετη αντίδραση N (κάθετα στο επίπεδο), η τριβή T (παράλληλα στο επίπεδο, αντίθετα στην κίνηση)' }, { kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 40 μοιρών με σώμα 5 κιλών και τριβή 0,3' },
+    { kind: 'write_formula', latex: 'B_x = B\\cdot \\operatorname{ημ}40^\\circ,\\quad B_y = B\\cdot \\operatorname{συν}40^\\circ', label: 'Συνιστώσες του βάρους' }, { kind: 'write_formula', latex: 'N = B_y = m\\,g\\cdot \\operatorname{συν}40^\\circ', label: 'Κάθετη αντίδραση' }, { kind: 'write_formula', latex: 'T = \\mu N = 0{,}3\\cdot N', label: 'Τριβή ολίσθησης' }] };
   if (/τρεις τύπους τριγωνομετρίας/.test(asked)) {
     const pair = (latex, label, text) => [{ kind: 'write_formula', latex, label }, { kind: 'write_on_board', text }];
     raw = { steps: [{ kind: 'new_slide', title: 'Τύποι' }, { kind: 'write_on_board', text: 'Βασικοί τύποι τριγωνομετρίας', size: 'large' },
