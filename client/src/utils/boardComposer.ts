@@ -122,7 +122,11 @@ export function findOpenSpot(elements: BoardElement[], w: number, h: number, pre
  */
 export function nextLineSpot(elements: BoardElement[], w: number, h: number, isWritten: (el: BoardElement) => boolean): Point | null {
   const last = elements.filter((el) => (el.kind === 'text' || el.kind === 'math') && isWritten(el)).reduce<BoardElement | null>((m, el) => (!m || el.createdAt >= m.createdAt ? el : m), null);
-  if (!last) return findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 }, true);
+  if (!last) {
+    const first = findOpenSpot(elements, w, h, { x: (BOARD_WIDTH - w) / 2, y: 84 }, true);
+    // Notes fill the top already: under their last line, not squeezed in at the edge above them.
+    return (first?.y !== 84 && elements.some((el) => el.kind === 'text' || el.kind === 'math') && nextLineSpot(elements, w, h, () => true)) || first;
+  }
   const b = getElementBounds(last);
   const under = { x: b.x, y: b.y + b.h + 22 };
   // Never back above it: the answer would stand over its question. Beside it is a new column.
@@ -135,7 +139,7 @@ export function nextLineSpot(elements: BoardElement[], w: number, h: number, isW
 
 interface LaidOutItem {
   height: number;
-  /** A heading, or a line that ends in «:»: stays with what comes after it. */
+  /** A heading, or a line that says what the formula after it is: stays with what comes after it. */
   keep?: boolean;
   build: (x: number, y: number) => BoardElement;
 }
@@ -317,7 +321,7 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
         return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
       }
       if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
-      const keep = blocks[i + 1]?.type === 'math' && /:\s*$/.test(block.content);
+      const keep = blocks[i + 1]?.type === 'math' && (/:\s*$/.test(block.content) || (block.type === 'text' && block.content.length < 160));
       return { ...textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW }), keep };
     });
     const titleSize = size + 10;

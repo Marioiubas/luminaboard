@@ -90,6 +90,24 @@ export function besideSpot(elements: BoardElement[], over: BoardElement, w: numb
   return null;
 }
 
+/** «Δίπλα στον κύκλο», "under the picture": at that side of that very item. Null: no room there. */
+export function nearSpot(elements: BoardElement[], item: BoardElement, side: VoiceAction['side'], w: number, h: number): Point | null {
+  const b = getElementBounds(item);
+  if (side === 'under') return underSpot(elements, item, w, h);
+  if (side === 'over') {
+    const x = Math.max(24, Math.min(BOARD_WIDTH - 24 - w, item.kind === 'text' || item.kind === 'math' ? b.x : b.x + (b.w - w) / 2)), y = b.y - h - 14;
+    const at = y < 12 ? null : findOpenSpot(elements, w, h, { x, y }, true);
+    return at && at.y + h <= b.y && at.y > y - 60 && Math.abs(at.x - x) < 120 ? at : null;
+  }
+  // Level with its middle, or with its top when the text is the taller one. At its right, else at its left.
+  for (const x of [b.x + b.w + 24, b.x - w - 24]) {
+    if (x < 24 || x + w > BOARD_WIDTH - 24) continue;
+    const y = h > b.h + 40 ? b.y : b.y + (b.h - h) / 2, at = findOpenSpot(elements, w, h, { x, y: Math.max(24, y) }, true);
+    if (at && Math.abs(at.x - x) < 60 && (at.x >= b.x + b.w || at.x + w <= b.x) && at.y < b.y + b.h && at.y + h > b.y) return at;
+  }
+  return null;
+}
+
 /** «Γράψε δίπλα τους τύπους», "write the formula next to it". */
 export const asksBeside = (heard: string): boolean =>
   /(?<!\p{L})(?:διπλα|στο πλαι)(?!\p{L})|\b(?:beside|next to|alongside)\b/u.test(heard.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());

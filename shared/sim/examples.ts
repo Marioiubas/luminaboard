@@ -8,8 +8,8 @@ const T = (el: string, en: string): Text => ({ el, en });
 
 /** The ready one that was named, of the text without accents: «πτώση με αντίσταση του αέρα». */
 const NAMED: Array<[string, RegExp]> = [
-  ['drag', /αντισταση (?:του |απο τον )?αερα|οριακη ταχυτητα|αλεξιπτωτ|air resistance|terminal (?:speed|velocity)|parachut/],
-  ['cooling', /(?:ψυξη|κρυωνει) \S* ?καφε|coffee/],
+  ['drag', /αντισταση (?:του |απο τον )?αερα|οριακη ταχυτητα|αλεξιπτωτ|air resistance|terminal (?:speed|velocity)|parachut|sky ?div/],
+  ['cooling', /(?<![α-ω])(?:καφεσ?|ψυξησ?)(?![α-ω])|coffee|(?<![a-z])cooling/],
   ['epidemic', /γριπη|επιδημια|epidemic|(?:a|the) flu(?![a-z])/],
   ['capacitor', /πυκνωτ|capacitor/],
   ['damped', /φθινουσ\S* ταλαντωσ|damped oscillat/],

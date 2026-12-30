@@ -228,7 +228,9 @@ export function richTextToUnicode(text: string): string {
     // A power written outside a formula, too: 10^{-5}.
     .replace(/(?<=[\p{L}\d)])\^\{((?:[^{}]|\{[^{}]*\})*)\}/gu, (_m, up: string) => latexToUnicode(`^{${up}}`))
     // LaTeX's decimal comma written outside a formula.
-    .replace(/(\d)\{([.,])\}(?=\d)/g, '$1$2');
+    .replace(/(\d)\{([.,])\}(?=\d)/g, '$1$2')
+    // An angle written as «37 °»: the line must not break in it. 20 °C keeps its space.
+    .replace(/(\d)[ \u00a0]+°(?![ \u00a0]?[CFK](?![\p{L}\d]))/gu, '$1°');
 }
 
 /**

@@ -2210,6 +2210,9 @@ export interface VoiceAction {
   at?: string;
   slope?: string;
   through?: string;
+  /** write_on_board, write_formula: the item of the slide it stands next to, and on which side. */
+  near?: string;
+  side?: 'beside' | 'under' | 'over';
   /** build_simulation: the checked simulation, as JSON (text holds what the teacher asked for). */
   simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */

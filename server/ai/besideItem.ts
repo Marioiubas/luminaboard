@@ -1,0 +1,71 @@
+import type { BoardElement, RoomState, VoiceAction } from '../../shared/types';
+import { foldGreek } from './voiceRulesEl';
+
+/**
+ * «Γράψε Άσκηση 1 δίπλα στον κύκλο», "write Vertex next to the graph", «γράψε Σχήμα 1 κάτω από την εικόνα»: what to write,
+ * the item of the slide it belongs to, and on which side. The place is no part of the text.
+ */
+export interface ItemPlace { plain: string; near?: string; /** It may be a sentence that was dictated with its place. */ doubt?: boolean; /** The slide is empty. */ alone?: boolean; side: NonNullable<VoiceAction['side']> }
+
+const WRITES = /^(?:(?:λουμινα|lumina)[, ]+)?(?:(?:σε )?παρακαλω |please |can you |could you |μπορεισ να )?(?:γραψε|γραψεισ|σημειωσε|write|note)(?: (?:μασ|μου|us|me|down))?(?= )/;
+/** Not the dot in the middle of a circle. */
+const seen = (e: BoardElement): boolean => e.kind !== 'shape' || Math.hypot(e.x2 - e.x1, e.y2 - e.y1) > 40;
+type Pick_ = (els: BoardElement[]) => BoardElement | undefined;
+const last = (...kinds: BoardElement['kind'][]): Pick_ => (els) => kinds.map((k) => els.filter((e) => e.kind === k && seen(e)).pop()).find(Boolean);
+const shape = (types: RegExp, title: RegExp): Pick_ => (els) =>
+  els.filter((e) => (e.kind === 'shape' && !e.cover && !e.markOf && types.test(e.shapeType) && seen(e)) || (e.kind === 'diagram' && title.test(foldGreek(e.spec.title ?? '')))).pop();
+const NOUNS: Array<[string, Pick_]> = [
+  ['γραφημα|γραφικη(?: παρασταση)?|διαγραμμα|graph|chart|plot|diagram', last('diagram')],
+  ['σχημα|σχεδιο|ζωγραφια|drawing|figure|sketch|shape', last('diagram', 'shape', 'image')],
+  ['εικονα|φωτογραφια|picture|image|photo', last('image', 'diagram')],
+  ['κυκλο|circle', shape(/circle|ellipse/, /κυκλο|circle/)],
+  ['τριγωνο|triangle', shape(/triangle/, /τριγων|triangle/)],
+  ['τετραγωνο|ορθογωνιο|πλαισιο|κουτι|square|rectangle|box', shape(/rect/, /τετραγων|ορθογων|square|rectangle/)],
+  ['βελοσ|arrow', shape(/arrow/, /^$/)],
+  ['τυπο|εξισωση|formula|equation', last('math')],
+  // The largest writing, the highest of it.
+  ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
+];
+/** «Δίπλα στην παραβολή», «δίπλα στη λέξη ορμή»: a drawing by its title, or a short text by its words. Only when it is there. */
+const called = (word: string): Pick_ => (els) => {
+  const stem = word.slice(0, Math.max(4, word.length - 2)), has = new RegExp(`(?<!\\p{L})${stem}`, 'u');
+  return els.filter((e) => (e.kind === 'diagram' && has.test(foldGreek(e.spec.title ?? ''))) || (e.kind === 'text' && has.test(foldGreek(e.text)) && e.text.trim().split(/\s+/).length <= 3)).pop();
+};
+const NAMES = NOUNS.map(([n]) => `(${n})`).join('|');
+const SIDE = '(?:(?:ακριβωσ |right |just )?(?:(διπλα|στο πλαι|πλαι|next to|beside|alongside)|(κατω|αποκατω|below|beneath|underneath|under)|(πανω|επανω|above)))';
+const TO = `${SIDE} (?:απο |σε |με )?(?:το |τον |τη |την |στο |στον |στη |στην |the |this |that )`, PLACE = `${TO}(?:${NAMES})(?!\\p{L})`;
+const CALLED = new RegExp(`,? ${TO}(?:λεξη |word )?(\\p{L}{4,})[.!]?$`, 'u');
+const LAST = new RegExp(`,? ${PLACE}[.!]?$`, 'u'), FIRST = new RegExp(`^${PLACE}[:,]? +(?!(?:του|τησ|των|με|που|of|with|that)(?!\\p{L}))(?=\\S)`, 'u');
+/** «Ο λύκος κάθεται δίπλα στο σχήμα», "the point is above the graph": may be dictated, all of it. The AI decides. */
+const SAYS = /(?:ειναι|ηταν|βρισκ(?:εται|ονται)|(?:μεν|μπαιν|πηγαιν)(?:ει|ουν)|πα(?:ει|νε)|\p{L}{2,}(?:ται|ει|ουν|ουνε)|και| is| are| was| were| lies?| stands?| sits?| goes?| stays?| and)$/u;
+
+export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+  const said = text.trim(), folded = foldGreek(said), verb = WRITES.exec(folded);
+  if (!verb || folded.length !== said.length) return null;
+  const elements = room.pages.find((p) => p.id === room.currentPageId)?.elements ?? [];
+  const from = verb[0].length + 1, front = FIRST.exec(folded.slice(from)), back = front ? null : LAST.exec(folded) ?? CALLED.exec(folded), m = front ?? back;
+  // «Κάτω στο σχήμα», «πάνω στο γράφημα» are in it, not under or over it.
+  if (!m || (!m[1] && /(?:κατω|πανω) (?:σ|με )/.test(m[0]))) return null;
+  if (back && (said.includes(':') || back.index <= from)) return null;
+  const own = back && !LAST.test(folded) ? back[4] : undefined;
+  const item = own ? called(own)(elements) : NOUNS[NOUNS.findIndex((_n, i) => m[4 + i] !== undefined)][1](elements);
+  if (own && !item) return null;
+  const plain = front ? `${said.slice(0, from)}${said.slice(from + front[0].length)}` : said.slice(0, back!.index);
+  // Two things for two places: more than one step.
+  if (new RegExp(PLACE, 'u').test(foldGreek(plain))) return null;
+  // Nothing there yet: the words, without a place that does not exist. A sentence stays whole; the place said first is for the AI.
+  if (!elements.length && back) return SAYS.test(folded.slice(0, back.index)) ? null : { plain, side: 'beside', alone: true };
+  return { plain, side: m[1] ? 'beside' : m[2] ? 'under' : 'over', ...(item ? { near: item.id } : {}), ...(back && SAYS.test(folded.slice(0, back.index)) ? { doubt: true } : {}) };
+}
+
+/** The same for the one thing the AI wrote. */
+export function writtenBesideItem(steps: VoiceAction[], said: string, room: RoomState): VoiceAction[] {
+  const writes = steps.filter((s) => s.kind === 'write_on_board' || s.kind === 'write_formula');
+  if (writes.length !== 1 || writes[0].near) return steps;
+  const place = besideItem(said, room);
+  if (!place?.near) return steps;
+  const own = writes[0].text ? besideItem(`write ${writes[0].text}`, room) : null;
+  if (own && place.doubt) return steps;
+  const placed: VoiceAction = { ...writes[0], ...(own ? { text: own.plain.slice('write '.length) } : {}), position: undefined, near: place.near, side: place.side };
+  return steps.map((s) => (s === writes[0] ? placed : s));
+}
