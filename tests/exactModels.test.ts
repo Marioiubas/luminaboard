@@ -67,13 +67,15 @@ test('asked for in words', () => {
     ['ζωγράφισε τις φάσεις του φεγγαριού', { kind: 'moonphases' }], ['draw the 8 phases of the moon', { kind: 'moonphases' }], ['σχεδίασε την ηλιακή έκλειψη', { kind: 'suneclipse' }], ['draw an eclipse of the moon', { kind: 'mooneclipse' }], ['σχεδίασε πώς γίνεται η έκλειψη σελήνης', { kind: 'mooneclipse' }],
     ['σχεδίασε τα στρώματα της γης', { kind: 'earthlayers' }], ["draw the earth's layers", { kind: 'earthlayers' }],
     ['draw a standing wave with 4 loops', { kind: 'standing', a: 4 }],
+    ['σχεδίασε μια τροφική αλυσίδα με πέντε οργανισμούς', { kind: 'foodchain', a: 5 }], ['draw a food chain', { kind: 'foodchain', a: 4 }],
+    ['σχεδίασε πυραμίδα ενέργειας με 20.000 kJ', { kind: 'energypyramid', a: 4, b: 20000 }], ['draw an energy pyramid with 5 levels', { kind: 'energypyramid', a: 5 }], ['σχεδίασε την τροφική πυραμίδα', { kind: 'energypyramid' }],
     ['draw a parallel-plate capacitor with 12 V', { kind: 'capacitor', a: 12 }],
   ] as const) { const spec = asksExactDrawing(s) as unknown as Record<string, unknown>; for (const [k, v] of Object.entries({ type: 'model', ...want })) assert.equal(spec?.[k], v, `${s}: ${JSON.stringify(spec)}`); }
 });
 
 test('what asks for something else is not one of them', () => {
   for (const s of ['σχεδίασε ένα πρίσμα', 'σχεδίασε την καμπύλη ζήτησης', 'σχεδίασε την εκφόρτιση πυκνωτή', 'σχεδίασε κύκλωμα με πυκνωτή και αντίσταση', 'σχεδίασε το μάτι ενός εντόμου', 'σχεδίασε στάσιμο κύμα με 12 κοιλίες', 'draw a capacitor circuit',
-    'σχεδίασε ένα κύτταρο μπαταρίας', 'σχεδίασε πεπτικό έλκος', 'σχεδίασε μια έκλειψη', 'σχεδίασε τις φάσεις της μίτωσης', 'draw the phases of mitosis', 'σχεδίασε τα στρώματα της ατμόσφαιρας', 'σχεδίασε έναν πλανήτη', 'draw the sun', 'σχεδίασε τη δύναμη ανάμεσα στη γη και τη σελήνη', 'σχεδίασε τη διαίρεση του κυττάρου', 'draw the lungs and the heart', 'σχεδίασε μια καρδιά', 'draw a heart', 'σχεδίασε το πεπτικό σύστημα της αγελάδας', 'σχεδίασε ένα φυτικό και ένα ζωικό κύτταρο', 'σχεδίασε ένα βακτηριακό κύτταρο', 'σχεδίασε το νευρικό σύστημα', 'draw a fuel cell', 'draw the circulation of money',
+    'σχεδίασε ένα κύτταρο μπαταρίας', 'σχεδίασε μια τροφική αλυσίδα στη θάλασσα', 'σχεδίασε τροφική αλυσίδα με 8 οργανισμούς', 'draw a food pyramid', 'σχεδίασε τη διατροφική πυραμίδα', 'σχεδίασε πεπτικό έλκος', 'σχεδίασε μια έκλειψη', 'σχεδίασε τις φάσεις της μίτωσης', 'draw the phases of mitosis', 'σχεδίασε τα στρώματα της ατμόσφαιρας', 'σχεδίασε έναν πλανήτη', 'draw the sun', 'σχεδίασε τη δύναμη ανάμεσα στη γη και τη σελήνη', 'σχεδίασε τη διαίρεση του κυττάρου', 'draw the lungs and the heart', 'σχεδίασε μια καρδιά', 'draw a heart', 'σχεδίασε το πεπτικό σύστημα της αγελάδας', 'σχεδίασε ένα φυτικό και ένα ζωικό κύτταρο', 'σχεδίασε ένα βακτηριακό κύτταρο', 'σχεδίασε το νευρικό σύστημα', 'draw a fuel cell', 'draw the circulation of money',
     // The laboratory has an experiment of each.
     'δείξε το στάσιμο κύμα', 'δείξε τη ζήτηση και την προσφορά', 'γράψε ζήτηση και προσφορά']) assert.notEqual((asksExactDrawing(s) as { type?: string } | null)?.type, 'model', s);
 });

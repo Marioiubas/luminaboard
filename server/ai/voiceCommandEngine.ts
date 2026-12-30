@@ -31,7 +31,7 @@ import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } fr
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
-import { asksForMore, seams } from './secondRequest';
+import { asksForMore, forNewSlide, forOtherSlide, seams } from './secondRequest';
 import { aboutSticky, allNotesRule, stickyRule } from './stickyRule';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
@@ -158,6 +158,8 @@ const SO_MANY_EN =
 const A_THING_EN = /^(?:about\s+\S|(?:an?|some|several|a few|another)\s+\S|the\s+(?:[\w-]+s|answer|solution|time|formula|definition|conclusion|summary|proof|example)$|the\s+(?:[\w-]+\s+){1,3}(?:of|about|between|for)\s|the\s+first\s+(?:\d+|\w+)\s+\w|the\s+[\w-]+\s+sequence\b|\S+\s+in\s+(?:scientific\s+notation|standard\s+form)\b)/i;
 /** "a derivative is a rate of change", "some students are missing": a sentence, dictated. */
 const A_SENTENCE_EN = /\b(?:is|are|was|were|has|have|had|can|can[’']?t|must|will|won[’']?t|does|do|don[’']?t|goes|means|equals|starts?|ends?)\b/i;
+/** "four key terms of photosynthesis", "five planets": so many of anything, but no amount ("5 kilos of water") and no list of its own ("two apples and three pears"). */
+const COUNTED_EN = /^(?:two|three|four|five|six|seven|eight|nine|ten|twelve|[2-9]|1[0-2]|20)\s+(?!(?:div|mod|january|february|march|april|june|july|august|september|october|november|december|more|times|by|to|out|of|and|or|x|am|pm|o|per|percent|degrees?|kilos?|(?:kilo|milli|centi)?(?:grams?|met(?:er|re)s?|lit(?:er|re)s?)|seconds?|minutes?|hours?|days?|weeks?|months?|years?|volts?|amps?|ohms?|newtons?|joules?|watts?|moles?|euros?|miles?|feet|tons?|tonnes?)\b)[a-z-]{3,}(?!.*(?:(?<!\d)\d{1,3}(?!\d)|[:=+]|,\s|\b(?:and|of) (?:a|an|one|two|three|four|five|six)\b))/i;
 /** What they are for, or that the answers stay out: said about something Lumina makes. */
 const TO_WORK_ON_EN = /\b(?:for (?:practice|exercise|homework)|as (?:an )?exercises?|for (?:them|us|the (?:class|students|kids|children)) to|without (?:the |any |their )?(?:answers?|solutions?|results?))\b/i;
 const MORE_OF_IT_EN = /^(?:another|one more|something (?:about|on|for|like|similar)|the same\b)/i;
@@ -169,7 +171,7 @@ const TO_BE_DONE_EN = /\s(?:step by step|in detail)$|\sas an? (?:fraction|decima
 const TO_THE_CLASS_EN = /^(?:remember|check|bring|mind|revise|study|read|finish|submit|review|learn)\s/i;
 const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && !TO_THE_CLASS_EN.test(body) && [TO_BE_DONE_EN, ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
-const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
+const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : (COUNTED_EN.test(body) && !A_SENTENCE_EN.test(body.split(/\b(?:that|which|who)\b/i)[0])) || /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
 function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
@@ -619,6 +621,8 @@ export function whatItShows(steps: VoiceAction[], el: boolean): string | undefin
 
 /** «Νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές»: what is asked for on the new slide. */
 export function onNewSlide(text: string, room: RoomState): { slide: VoiceAction; rest: string } | null {
+  const own = forNewSlide(text);
+  if (own) return { slide: { kind: 'new_slide' }, rest: own };
   for (const [head, rest] of seams(text)) {
     const slide = instantAction(head, room).action;
     if (slide?.kind === 'new_slide') return { slide, rest };
@@ -635,8 +639,9 @@ const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 's
 export function oneByOne(text: string, room: RoomState, parts = 4): VoiceAction[] | null {
   if (parts < 2) return null;
   const alone = (said: string, r: RoomState): VoiceAction | null => { const a = instantAction(said, r).action; return a && ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target ? a : null; };
-  for (const [head, rest] of seams(text)) {
-    const first = alone(head, room);
+  const own = forNewSlide(text);
+  for (const [head, rest] of own ? [['', own]] : seams(text)) {
+    const first: VoiceAction | null = own ? { kind: 'new_slide' } : alone(head, room);
     if (!first) continue;
     const next = first.kind === 'new_slide' ? { ...room, pages: room.pages.map((p) => (p.id === room.currentPageId ? { ...p, elements: [] } : p)) } : room;
     const one = alone(rest, next), others = one ? [one] : oneByOne(rest, next, parts - 1);
@@ -812,6 +817,11 @@ const CLAUSE = /(?:,\s*|\s+)(?:και|and)\s+(?=(?:(?:μετά|μετα|ύστε
  */
 export function drawnAsSaid(steps: VoiceAction[], text: string): VoiceAction[] {
   const drawings = steps.filter((s) => (s.kind === 'draw_diagram' && !s.elementId && !s.target) || s.kind === 'visualise');
+  // The curves of supply and demand plotted as two plain lines: the drawing the app has of them is asked for.
+  if (!drawings.length && steps.length > 1) {
+    const head = text.split(CLAUSE)[0], plotted = steps.find((s) => s.kind === 'plot' && !s.elementId && !s.target);
+    if (plotted && head !== text && asksExactDrawing(head)?.type === 'model') return steps.flatMap((s): VoiceAction[] => (s === plotted ? [{ kind: 'draw_diagram', text: head }] : s.kind === 'plot' ? [] : [s]));
+  }
   if (drawings.length !== 1 || steps.length < 2 || exactDrawing(drawings[0].text || '')) return steps;
   const said = text.split(CLAUSE)[0];
   return said !== text && asksExactDrawing(said) ? steps.map((s): VoiceAction => (s === drawings[0] ? { ...s, kind: 'draw_diagram', text: said } : s)) : steps;
@@ -976,7 +986,10 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   // «Πόσο είναι το 200 στο δυαδικό, γράψ' το στον πίνακα»: the question, answered in writing.
   const toWrite = pointed.lab ? null : questionToWrite(text), written = toWrite && instantRule(toWrite, room, pointed).action;
   if (written && (written.kind === 'write_formula' || written.kind === 'organise' || (written.kind === 'write_on_board' && !foldGreek(text).includes(foldGreek(written.text ?? ''))))) return { action: written };
+  // «Γράψε Ορμή σε νέα διαφάνεια»: two steps, see oneByOne.
+  if (!pointed.lab && forNewSlide(text)) return { action: null };
   const asSaid = instantRule(text, room, pointed);
+  if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
   // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
   if (asSaid.action && asSaid.action.kind !== 'write_on_board') return asSaid;
   const placed = pointed.lab ? null : placedWriting(text), there = placed && instantRule(placed.plain, room, pointed).action;

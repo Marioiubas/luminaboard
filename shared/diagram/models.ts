@@ -1,11 +1,12 @@
 import type { DiagramParam, DiagramPrim } from './types';
 import { CYCLES, describeCycle, drawCycle, type CycleKind } from './cycles';
+import { FOOD, describeFood, drawFood } from './food';
 import { describeSlope, drawSlope } from './slope';
 import { PICTURES, describePicture, drawPicture, type PictureKind } from './pictures';
 import { BLUE, GREEN, GREY, ORANGE, PURPLE, RED, SLATE, equals, line, plain, rad, say, type Lang } from './exactKit';
 
-/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix, a body on an inclined plane, the cycles of water, carbon and nitrogen. */
-export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', 'slope', ...CYCLES, ...PICTURES] as const;
+/** Pictures of the school book that numbers stand behind: the eye, a prism with white light, a standing wave, supply and demand, a capacitor, the double helix, a body on an inclined plane, a food chain and its pyramid of energy, the cycles of water, carbon and nitrogen. */
+export const MODELS = ['eye', 'prism', 'standing', 'market', 'capacitor', 'dna', 'slope', ...FOOD, ...CYCLES, ...PICTURES] as const;
 export type ModelKind = (typeof MODELS)[number];
 type Key = 'a' | 'b' | 'c';
 export interface ModelSpec {
@@ -46,6 +47,11 @@ export const KNOBS: Record<ModelKind, { el: string; en: string; of: Knob[] }> = 
     { key: 'b', label: 'm', or: 2, least: 0.5, most: 20, step: 0.5, unit: 'kg', called: /^(?:μαζα(?: (?:του )?σωματοσ)?|mass|m)$/ },
     { key: 'c', label: 'μ', or: 0, least: 0, most: 1, step: 0.05, called: /^(?:(?:συντελεστησ )?τριβη(?:σ)?|συντελεστησ|(?:coefficient of )?friction|coefficient|mu|μ)$/ },
   ] },
+  foodchain: { el: 'Τροφική αλυσίδα', en: 'Food chain', of: [{ key: 'a', label: 'n', or: 4, least: 3, most: 5, step: 1, called: /^(?:οργανισμοι|κρικοι|επιπεδα|αριθμοσ(?: οργανισμων)?|organisms|links|levels|n|ν)$/ }] },
+  energypyramid: { el: 'Πυραμίδα ενέργειας', en: 'Pyramid of energy', of: [
+    { key: 'a', label: 'n', or: 4, least: 3, most: 5, step: 1, called: /^(?:(?:τροφικα )?επιπεδα|αριθμοσ(?: επιπεδων)?|(?:trophic )?levels|n|ν)$/ },
+    { key: 'b', label: 'E', or: 10000, least: 1000, most: 100000, step: 1000, unit: 'kJ', called: /^(?:ενεργεια(?: των παραγωγων)?|παραγωγοι|energy|producers|e|ε)$/ },
+  ] },
   water: { el: 'Ο κύκλος του νερού', en: 'The water cycle', of: [] },
   carbon: { el: 'Ο κύκλος του άνθρακα', en: 'The carbon cycle', of: [] },
   nitrogen: { el: 'Ο κύκλος του αζώτου', en: 'The nitrogen cycle', of: [] },
@@ -71,7 +77,7 @@ export function sanitizeModel(o: Record<string, unknown>, title?: string): Model
   const kind = o.kind as ModelKind, s: ModelSpec = { type: 'model', ...(title ? { title } : {}), kind };
   for (const k of KNOBS[kind].of) {
     const v = o[k.key], n = typeof v === 'number' && Number.isFinite(v) ? Math.min(k.most, Math.max(k.least, v)) : k.or;
-    s[k.key] = (kind === 'standing' || kind === 'dna') && k.key === 'a' ? Math.round(n) : n;
+    s[k.key] = (kind === 'standing' || kind === 'dna' || kind === 'foodchain' || kind === 'energypyramid') && k.key === 'a' ? Math.round(n) : n;
   }
   return s;
 }
@@ -117,6 +123,7 @@ export function describeModel(s: ModelSpec): string {
       return `${KNOBS.market.en}: demand Q = ${r(s.a!)} - 2P, supply Q = ${r(s.b!)} + 2P; balance at price ${r(e.P)}, quantity ${r(e.Q)}${moved ? `. What happened: ${moved}, so the price went from 20 to ${r(e.P)} and the quantity from 60 to ${r(e.Q)}` : ''}`;
     }
     case 'dna': return `${s.a} base pairs, ${hydrogenBonds(s.a!)} hydrogen bonds, one turn every 10 pairs (3.4 nm); strands antiparallel, A with T, G with C`;
+    case 'foodchain': case 'energypyramid': return `${KNOBS[s.kind].en}: ${describeFood(s)}`;
     case 'slope': return `${head}; ${describeSlope(s)}`;
     case 'water': case 'carbon': case 'nitrogen': return `${KNOBS[s.kind].en}: ${describeCycle(s.kind)}`;
     default: { const n = capacitorNumbers(s); return `${head}; E = ${r(n.E)} V/m, C = ${r(n.C * 1e12)} pF`; }
@@ -338,5 +345,5 @@ function dna(s: ModelSpec, el: boolean, lang: Lang): DiagramPrim[] {
 export function layoutModel(s: ModelSpec, lang: Lang): DiagramPrim[] {
   if (isCycle(s.kind)) return drawCycle(s.kind, lang === 'el');
   if (isPicture(s.kind)) return drawPicture(s.kind, lang === 'el');
-  return { eye, prism, standing, market, capacitor, dna, slope: drawSlope }[s.kind](s, lang === 'el', lang);
+  return { eye, prism, standing, market, capacitor, dna, slope: drawSlope, foodchain: drawFood, energypyramid: drawFood }[s.kind](s, lang === 'el', lang);
 }

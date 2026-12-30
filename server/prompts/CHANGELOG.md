@@ -112,5 +112,6 @@ To change a prompt:
 | `voice-commands@2026-12-29.20`, `realtime@2026-12-29.20` | text_lines moves a line, swaps two, puts a list in two columns and turns its points into sticky notes. |
 | `voice-commands@2026-12-29.21`, `realtime@2026-12-29.21` | New tool sticky_notes: all the notes of the slide mixed up, tidied, sorted, coloured, made into a list, one picked at random, or taken off. |
 | `voice-commands@2026-12-29.22`, `realtime@2026-12-29.22` | sticky_notes also covers the notes, shows them again and says how many there are. |
+| `voice-commands@2026-12-29.23`, `realtime@2026-12-29.23` | The drawing tool's text names two more drawings the app makes exactly: a food chain and its pyramid of energy. |
 | `voice-commands@2026-12-29.15`, `realtime@2026-12-29.15` | Tools say more: move_slide swaps two slides, scoreboard adds, removes and renames a team, highlight_element takes marks off again (style none). |
 | `solve@2026-12-29.1` | The language of the class is said first, and the words between the steps are in that language only: live, an English class got a solution with Greek words. |

@@ -327,6 +327,11 @@ async function until(pred, ms = 8000) {
   const sky = await drawn('model');
   check('the solar system, every planet named', Boolean(sky?.spec.kind === 'solar' && ['Ερμής', 'Αφροδίτη', 'Γη', 'Άρης', 'Δίας', 'Κρόνος', 'Ουρανός', 'Ποσειδώνας'].every((n) => sky.layout.prims.some((p) => p.text === n))), JSON.stringify(sky?.spec));
   await teacher.screenshot({ path: path.join(OUT, 'solar-system.png') });
+  await ask('m8f', 'new_slide', {});
+  await ask('m8g', 'draw_diagram', { text: 'μια τροφική αλυσίδα με πέντε οργανισμούς' });
+  const food = await drawn('model');
+  check('a food chain with as many organisms as were asked for', Boolean(food?.spec.kind === 'foodchain' && ['Γρασίδι', 'Ακρίδα', 'Βάτραχος', 'Φίδι', 'Αετός'].every((n) => food.layout.prims.some((p) => p.text === n))), JSON.stringify(food?.spec));
+  await teacher.screenshot({ path: path.join(OUT, 'food-chain.png') });
   await ask('m9', 'new_slide', {});
   await ask('m10', 'write_formula', { text: 'αξιοσημείωτες ταυτότητες' });
   check('the identities, from the app’s own list', Boolean(page0(await state(code)).elements.find((e) => e.kind === 'math' && e.latex.includes('aligned') && e.label === 'Αξιοσημείωτες ταυτότητες')));
