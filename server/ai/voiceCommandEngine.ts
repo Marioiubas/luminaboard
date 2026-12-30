@@ -29,6 +29,7 @@ import type { LabVoice } from '../../shared/lab/voice';
 import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
+import { besideItem, writtenBesideItem } from './besideItem';
 import { ofTheExperiment, stepWithoutPlace, withoutAside, withoutCardPlace } from './besideCard';
 import { aboutOpenLab, madeUpTable, ofOpenLab, onItsSimulation } from './labWords';
 import { labIdOf } from '../../shared/lab/widget';
@@ -325,7 +326,8 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
 function capitalize(s: string): string {
   // «v = s/t»: a letter of a formula stays as it is.
   if (/^\p{L}[₀-₉0-9]?\s*(?:[=<>≤≥(^²³]|equals\b)/u.test(s)) return s;
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  // «mv», «r»: a quantity keeps its small letters.
+  return /^(?:[a-z]|[b-df-hj-np-tv-xz]{2,3})$/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export const VOICE_SYSTEM_PROMPT = VOICE_COMMANDS_PROMPT;
@@ -883,6 +885,7 @@ function sameFriction(steps: VoiceAction[], text: string): VoiceAction[] {
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
+  steps = writtenBesideItem(steps, req.text, req.room);
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
@@ -1033,6 +1036,13 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room) ?? withoutAside(text);
   if (bare) return instantAction(bare, room, pointed);
+  const place = pointed.lab || asksForMore(text) ? null : besideItem(text, room);
+  if (place) {
+    const it = instantRule(place.plain, room, pointed).action;
+    if (place.alone) return { action: it };
+    // Named, but not to be found among what the app knows of the slide (drawn by hand): the AI looks.
+    return { action: place.near && !place.doubt && it && (it.kind === 'write_formula' || it.kind === 'write_on_board') ? { ...it, near: place.near, side: place.side } : null };
+  }
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
   // «Γράψε δίπλα στον κύκλο ακτίνα»: where the place ends and the text begins, the AI sees on the slide.

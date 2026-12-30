@@ -216,6 +216,8 @@ in one column (`underColumn`, and `roomBeside` when the column or the card has t
 sentences in one text, not notes. Checks: `tests/cards.test.ts`,
 `tests/labExplore.test.ts` and `node e2e/run.cjs cards`.
 
+The same for any item of the slide (`server/ai/besideItem.ts`): «γράψε Κορυφή δίπλα στο γράφημα», «γράψε Σχήμα 1 κάτω από την εικόνα», "write r next to the circle". The place is stripped from the words, `near` and `side` go with the action, and the page finds a free spot at that side (`nearSpot` in `voiceBoard.ts`). A sentence that may have been dictated with its place («το σώμα μένει δίπλα στον κύκλο») is for the AI.
+
 ## School books
 
 - `shared/books/lykeio.json` holds titles, chapter names and addresses only, read from

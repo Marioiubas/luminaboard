@@ -101,7 +101,7 @@ export function splitDeliveryEl(t: string): { rest: string; delivery?: QuizDeliv
 function capitalize(s: string): string {
   // «v = s/t»: a letter of a formula stays as it is.
   if (/^\p{L}[₀-₉0-9]?\s*(?:[=<>≤≥(^²³]|equals\b)/u.test(s)) return s;
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return /^(?:[a-z]|[b-df-hj-np-tv-xz]{2,3})$/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** "την ελεύθερη πτώση" → "ελεύθερη πτώση" (titles and topics read better without the article). */

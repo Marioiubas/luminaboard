@@ -73,7 +73,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2706,6 +2706,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       return made.at;
     };
     const lineAt = (w: number, h: number, only?: 'under' | 'beside') => {
+      const item = a.near ? onSlide().find((el) => el.id === a.near) : undefined, by = item && nearSpot(onSlide(), item, a.side, w, h);
+      if (by) return by;
+      if (item && only) return null;
       const byCard = byTheCard(w, h);
       if (byCard) return byCard;
       const over = overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
@@ -2974,7 +2977,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // In a part of a divided slide, lines as long as the part is wide.
         if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
-        const joined = a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
+        const joined = a.near || a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
         const placed = joined || rowsRef.current?.fresh === a ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
         const aside = joined ?? (placed || a.position || text.length < 30 ? null : besideDrawing((there) => leftColumn(there, text, a.size)));
         if (aside) {
