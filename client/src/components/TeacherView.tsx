@@ -1124,7 +1124,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const verdict = planVerdict(outcomes, steps.length, run.stopped);
     const doneCount = verdict.done;
     const mark: Record<VoiceOutcome, string> = { done: '✓', partial: '◐', info: '•', error: '✗', cancelled: '⏹', pending: '…' };
-    const detail = outcomes.map((o) => `${mark[o.status]} ${o.title}`).join(' · ');
+    // Two steps refused for the same reason: said once.
+    const detail = outcomes.map((o) => `${mark[o.status]} ${o.title}`).filter((line, i, all) => line.startsWith('✓') || all.indexOf(line) === i).join(' · ');
     const undoAll = undos.length ? () => [...undos].reverse().forEach((u) => u()) : undefined;
     let final: { status: VoiceOutcome; title: string };
     if (verdict.status === 'done') {
@@ -3042,13 +3043,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const was = cardsOf(here).map((k) => k.widget), wrote = currentPage.elements;
         // Open on this slide already, and no second one asked for: a copy would only cover it.
         const open = was.find((w) => labIdOf(w.widgetKind) === lab?.id);
-        if (lab && open && !saysBeside(result.heard || '') && !/ακ[οό]μα|δε[υύ]τερ|[αά]λλο|ξαν[αά]|αντ[ιί]γραφο|δ[υύ]ο|\b(?:another|second|again|copy|two|new)\b/iu.test(result.heard || '')) {
+        // The studio is as many experiments as it has simulations: another one of them is not open yet.
+        const other = Boolean(a.simulation && open && roomStateRef.current?.artifactSyncStates?.[open.artifactId]?.spec !== a.simulation);
+        if (lab && open && !other && !saysBeside(result.heard || '') && !/ακ[οό]μα|δε[υύ]τερ|[αά]λλο|ξαν[αά]|αντ[ιί]γραφο|δ[υύ]ο|\b(?:another|second|again|copy|two|new)\b/iu.test(result.heard || '')) {
           lastTouchedRef.current = { id: open.id, at: Date.now() };
           const there = t('This experiment is open already: {name}', { name: labTitle(lab) }), details = a.details?.trim();
           if (!details) return done(there, undefined, t('Say “another one next to it” for a second one.'));
           return void setUpLab(open.id, details).then(({ set, missed }) => done(set.length ? `${labTitle(lab)}: ${set.join(', ')}` : there, undefined, missed.length ? t('Not set: {what}. Change it with its sliders, or say it again.', { what: missed.join(' ') }) : undefined));
         }
-        const widget = lab && openLab(lab.id, undefined, saysBeside(result.heard || ''));
+        const widget = lab && openLab(lab.id, a.simulation ? { spec: a.simulation } : undefined, saysBeside(result.heard || ''));
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
         const away = takeBack(widget);
         // What made room for it goes back where it was.
@@ -3062,7 +3065,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         lastTouchedRef.current = { id: widget.id, at: Date.now() };
         // One is on the board now: the card that offers another one goes.
         setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
-        const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
+        const opened = t('Opened the experiment: {name}', { name: (a.simulation && a.label) || labTitle(lab) });
         const details = a.details?.trim();
         if (!details) return done(opened, undo, t('The class sees your settings as you change them.'));
         // «… με γωνία 30 μοίρες και μάζα 2 κιλά»: set as soon as it is open, and told honestly.

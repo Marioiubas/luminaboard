@@ -589,6 +589,7 @@ export function labsForSection(grade: LykeioGrade, area: LykeioArea, chapter: st
 /** The experiment somebody asks for by name or topic, null when none is clearly meant. */
 /** Other names a teacher gives them, when none of the usual ones was said. */
 const ALSO: Array<[string, RegExp]> = [
+  ['studio', /οριακη ταχυτητα|αλεξιπτωτ|terminal (?:speed|velocity)|parachut/],
   ['titration', /τιτλοδοτησ|οξυμετρι|αλκαλιμετρι|(?<![α-ω])πεχα(?![α-ω])/],
   ['charges', /στατικ\S* ηλεκτρισμ|static electricity/],
   ['oscillation', /(?<![α-ω])νομο\S? (?:του )?χουκ|hooke/],

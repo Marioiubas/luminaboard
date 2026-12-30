@@ -131,7 +131,7 @@ run(async () => {
   // ---------- an exercise in several parts, planned with its solution first
   await say('γράψε τους τύπους του πειράματος');
   await until(async () => (await items()).length === 1);
-  await say('γράψε μια δύσκολη λυμένη άσκηση με δύο σώματα για το πείραμα');
+  await say('σκέψου και γράψε μια δύσκολη λυμένη άσκηση με δύο σώματα για το πείραμα');
   const parts = await until(async () => { const r = await state(); const page_ = r.pages.find((p) => p.elements.some((e) => /^Άσκηση/.test(e.text || ''))); return page_ && page_.elements.filter((e) => e.kind === 'math').length >= 4 ? page_ : null; }, 12_000);
   const told = parts && parts.elements.find((e) => /^Άσκηση/.test(e.text || '')), rest = parts ? parts.elements.filter((e) => /υπολ|sqrt|Delta|upsilon_[12] t/.test(e.latex || '') && !/aligned/.test(e.latex)) : [];
   check('the exercise and its four formulas are on one slide', rest.length === 4, String(rest.length));
@@ -167,6 +167,17 @@ run(async () => {
   await shot('5-harder');
   check('a harder one is the harder one, right at the second try', hard && /σύρεται/.test(words(hard)) && hard.some((e) => /= 5\\/.test(e.latex || '')) && !hard.some((e) => /= 6\\/.test(e.latex || '')), hard && JSON.stringify(hard.map((e) => e.text || e.latex)));
   check('it says who wrote it', /ΤΝ/.test(card), card);
+  check('a power inside a sentence is a power', hard && /10⁻⁵/.test(words(hard)) && !/\^\{/.test(words(hard)), hard && words(hard));
   check('whole, beside the experiment', (await clear()) && (await overlaps()) === 0 && (await cards()).length === 1);
+  // ---------- an experiment that is one of the studio's simulations
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
+  const fall = await say('άνοιξε το πείραμα για την πτώση με αντίσταση αέρα');
+  await until(async () => (await cards()).length === 1);
+  check('"fall with air resistance" opens that simulation, not the spring', (await until(() => page.getByText('Συντελεστής αντίστασης c').count())) && !(await page.getByText('Σταθερά ελατηρίου k').count()));
+  check('and says its name', /Πτώση με αντίσταση του αέρα/.test(fall), fall);
+  await say('σχεδίασε το πείραμα');
+  check('its picture beside it', await until(async () => (await items()).some((e) => e.kind === 'image')));
+  await shot('6-air');
   check('no page errors', errors.length === 0, errors.join(' | '));
 });
