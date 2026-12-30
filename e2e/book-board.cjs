@@ -299,6 +299,9 @@ run(async () => {
     await say('αναίρεση');
     await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; });
     // One line, then a drawing, beside an experiment that fills the slide: it gives way, and only what was asked is written.
+    // On a slow computer, where the parts of one change arrive one by one.
+    const cpu = await page.context().newCDPSession(page);
+    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     const beside = (s) => { const k = s.cards[0]; return s.page.elements.every((e) => (e.x ?? 0) + (e.width ?? 0) < k.x) && k.x + k.width <= 1600 && k.width >= 600; };
     await say('σχεδίασε έναν κύκλο ακτίνας 3 με το εμβαδόν του δίπλα στο πείραμα');
     const drawn = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards[0].x > wide.x ? s : null; });
@@ -311,9 +314,12 @@ run(async () => {
     await say('αναίρεση');
     await until(async () => here(await state()).page.elements.length === 1);
     await say('αναίρεση');
-    check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo gives the experiment its place back');
+    check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo gives the experiment its place back, also on a slow computer');
+    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await sleep(600);
     await say('σβήσε το πείραμα');
     await until(async () => here(await state()).cards.length === 0);
+    await sleep(600);
     await say('σβήσε το πείραμα');
     check(Boolean(await until(async () => (await page.getByText('Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.', { exact: false }).count()) > 0)), 'no experiment here: said so, and where there is one');
     await page.context().close();

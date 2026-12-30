@@ -34,6 +34,8 @@ const MAX_STEPS = 100;
 const TOGETHER_MS = 250;
 /** How long a spoken "undo" waits for its changes to arrive; once they have, what follows is new. */
 const UNDOING_MS = 3000;
+/** On a slow computer the items of one change arrive one by one: how long the next may take. A later drag is a step of its own. */
+const BATCH_MS = 3000;
 
 function same(a: BoardElement | undefined, b: BoardElement | undefined): boolean {
   if (a === b) return true;
@@ -52,6 +54,8 @@ export class BoardHistory {
   private batchIds = new Set<string>();
   private batchStep: Step | null = null;
   private undoingUntil = 0;
+  /** The items of the step that is being taken back and have not been seen yet, and the step they make for redo. */
+  private takingBack: { ids: Set<string>; step: Step } | null = null;
 
   private page(pageId: string): PageHistory | undefined {
     return this.pages.get(pageId);
@@ -62,11 +66,13 @@ export class BoardHistory {
     this.batchIds = new Set(ids);
     this.batchStep = null;
     this.undoingUntil = 0;
+    this.takingBack = null;
   }
 
   /** What changes next takes something back (Lumina's own undo): it goes to redo, not to undo. */
   undoing(now = Date.now()): void {
     this.undoingUntil = now + UNDOING_MS;
+    this.takingBack = null;
   }
 
   /** Looks at the slide as it is now and keeps what changed since the last look. */
@@ -95,14 +101,17 @@ export class BoardHistory {
 
     // An item nobody has seen before is drawn now, not taken back.
     const isNew = (c: Change) => !c.before && !page.undo.some((s) => s.changes.some((k) => k.id === c.id));
-    if (now < this.undoingUntil && !changes.every(isNew)) {
+    const late = this.takingBack && changes.every((c) => this.takingBack!.ids.has(c.id)) && page.redo[page.redo.length - 1] === this.takingBack.step && now - this.takingBack.step.at < UNDOING_MS;
+    if (late || (now < this.undoingUntil && !changes.every(isNew))) {
       this.undoingUntil = Math.min(this.undoingUntil, now + TOGETHER_MS);
       const back = { at: now, changes: changes.map((c) => ({ id: c.id, before: c.after, after: c.before })) };
       const top = page.redo[page.redo.length - 1];
-      if (top && now - top.at < TOGETHER_MS) this.merge(back, top, true);
+      if (top && (late || now - top.at < TOGETHER_MS)) this.merge(back, top, true);
       else page.redo.push(back);
       const ids = new Set(changes.map((c) => c.id));
       const made = page.undo[page.undo.length - 1];
+      if (late) for (const id of ids) this.takingBack!.ids.delete(id);
+      else if (made?.changes.some((c) => ids.has(c.id))) this.takingBack = { ids: new Set(made.changes.map((c) => c.id).filter((id) => !ids.has(id))), step: page.redo[page.redo.length - 1] };
       if (made && made.changes.some((c) => ids.has(c.id))) {
         made.changes = made.changes.filter((c) => !ids.has(c.id));
         if (!made.changes.length) page.undo.pop();
@@ -116,7 +125,7 @@ export class BoardHistory {
     const top = page.undo[page.undo.length - 1];
     const inBatch = changes.every((c) => this.batchIds.has(c.id));
     const isStroke = changes.length === 1 && changes[0].after?.kind === 'stroke' && !changes[0].before;
-    const together = inBatch ? Boolean(top) && top === this.batchStep : Boolean(top) && !isStroke && now - top!.at < TOGETHER_MS && top !== this.batchStep;
+    const together = inBatch ? Boolean(top) && top === this.batchStep && now - top!.at < BATCH_MS : Boolean(top) && !isStroke && now - top!.at < TOGETHER_MS && top !== this.batchStep;
     if (top && together) {
       this.merge({ at: now, changes }, top, false);
       if (!top.changes.length) page.undo.pop();
@@ -161,6 +170,7 @@ export class BoardHistory {
     const step = page?.[way].pop();
     if (!page || !step) return null;
     this.undoingUntil = 0;
+    this.takingBack = null;
     page[way === 'undo' ? 'redo' : 'undo'].push({ ...step, at: 0 });
     const ops: HistoryOps = { put: [], remove: [] };
     for (const c of step.changes) {

@@ -2094,7 +2094,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const fresh = beside && there.length + (written.length ? 1 : 0) === 1 ? { ...labWidget(labId, pageId, 0), x: BOARD_WIDTH } : null;
     const shared = fresh && sharedSpace([...there, fresh], written, getElementBounds);
     if (fresh && shared) {
-      historyRef.current.batch([...shared.moved.map((el) => el.id), ...there.map((w) => w.id)]);
+      historyRef.current.batch([...shared.moved.map((el) => el.id), ...there.map((w) => w.id), fresh.id]);
       shared.moved.forEach((element) => send({ type: 'board:element_add', pageId, element }));
       shared.cards.filter((c) => c.id !== fresh.id).forEach((c) => send({ type: 'widget:update', widgetId: c.id, patch: c.box }));
       Object.assign(fresh, shared.cards.find((c) => c.id === fresh.id)!.box);
@@ -2130,9 +2130,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const before = group.map(({ id, x, y, width, height }) => ({ id, patch: { x, y, width, height } }));
     const untitled = !lookOf(stateOf(group[0])).title;
     shrinkPinnedLab(widgetId);
+    const widget: PinnedWidget = { ...labWidget(info.id, from.pageId), ...places[group.length] };
+    historyRef.current.batch([...group.map((w) => w.id), widget.id]);
     group.forEach((w, i) => send({ type: 'widget:update', widgetId: w.id, patch: places[i] }));
     if (untitled) labOf(group[0].id)?.keep({ _name: names.first });
-    const widget: PinnedWidget = { ...labWidget(info.id, from.pageId), ...places[group.length] };
     send({ type: 'widget:pin', widget });
     send({ type: 'ai:sync_state', artifactId: widget.artifactId, state: copyState(state, names.next) });
     openedLabRef.current = widget.id;
@@ -2676,7 +2677,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     let besideNext = false;
     const divided = a.position ? partAt(onSlide(), a.position) : null;
     /** «… δίπλα στο πείραμα»: at its side, where the card gives way when it fills the slide. */
-    const giveWay: Array<{ at: { x: number; y: number }; go: () => void; back: () => void }> = [];
+    const giveWay: Array<{ ids: string[]; at: { x: number; y: number }; go: () => void; back: () => void }> = [];
     const byTheCard = (w: number, h: number): { x: number; y: number } | null => {
       const cards = besideACard(result.heard || '') ? cardsOf(here).map((k) => k.widget) : [];
       if (cards.length !== 1) return null;
@@ -2686,6 +2687,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (!made) return null;
       const move = (els: BoardElement[]) => els.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
       giveWay.push({
+        ids: [cardId, ...made.moved.map((el) => el.id)],
         at: made.at,
         go: () => { send({ type: 'widget:update', widgetId: cardId, patch: made.box }); move(made.moved); },
         back: () => { send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); move(written.filter((el) => made.moved.some((m) => m.id === el.id))); },
@@ -2732,11 +2734,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const same = wroteAtRef.current?.pageId === here && wroteAtRef.current.position === a.position ? wroteAtRef.current.ids : [];
       wroteAtRef.current = a.position && fits ? { pageId: here, position: a.position, ids: new Set([...same, elementId]) } : null;
     };
+    /** Items that made room for what comes next. */
+    const movedWith: string[] = [];
     /** Puts new items here, or on a slide of their own when this one has no room. Returns how to take them back. */
     const putNew = (elements: BoardElement[], fits: boolean, title: string): (() => void) => {
       if (fits) {
         const box = elements.length === 1 ? getElementBounds(elements[0]) : null;
         const give = box && giveWay.find((g) => Math.abs(g.at.x - box.x) < 16 && Math.abs(g.at.y - box.y) < 16);
+        // One step for undo, however many items it takes.
+        const ids = [...elements.map((el) => el.id), ...movedWith.splice(0), ...(give?.ids ?? [])];
+        if (ids.length > 1) historyRef.current.batch(ids);
         give?.go();
         for (const element of elements) {
           justAddedRef.current.push({ at: Date.now(), pageId: here, el: element });
@@ -2761,6 +2768,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const moved = last && setAside(last, there), made = moved && write(there.map((el) => (el.id === moved.id ? moved : el)));
       if (!last || !moved || !made) return null;
       justAddedRef.current = justAddedRef.current.filter((j) => j.el.id !== last.id);
+      movedWith.push(moved.id);
       send({ type: 'board:element_add', pageId: here, element: moved });
       return { made, back: () => send({ type: 'board:element_add', pageId: here, element: last }) };
     };
@@ -2774,6 +2782,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       if (!drawing || !all) return null;
       const was: BoardElement[] = [drawing, ...said.map((r) => r.el)], is: BoardElement[] = [all.drawing, ...all.before];
       justAddedRef.current = justAddedRef.current.filter((j) => !was.some((el) => el.id === j.el.id));
+      movedWith.push(...is.map((el) => el.id));
       for (const element of is) { justAddedRef.current.push({ at: now, pageId: here, el: element }); send({ type: 'board:element_add', pageId: here, element }); }
       const keep = (els: TextElement[]) => { for (const el of els) { const r = remarksRef.current.find((x) => x.id === el.id); if (r) r.wrote = el.text; } };
       keep(all.before);
@@ -3158,6 +3167,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const column = cards.length === 1 && !currentPage.elements.length ? columnNotes(notes, [], ink) : null, shared = column && sharedSpace(cards, column, getElementBounds);
         if (column && shared) {
           const { id: cardId, x, y, width, height } = cards[0];
+          movedWith.push(cardId);
           send({ type: 'widget:update', widgetId: cardId, patch: shared.cards[0].box });
           const undo = putNew(shared.moved.length ? shared.moved : column, true, notes.title);
           return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, t('Written by AI. Read them before the class copies them.'));
