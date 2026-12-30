@@ -379,6 +379,17 @@ From an outside review of how commands run. DeepSeek was considered and dropped.
   socket closes or the live lesson ends. A GoAway or dropped line reconnects with the resumption
   handle. Cost: 2 units at start and 1 per minute against the school's daily AI allowance.
 
+### What she hears
+
+- **Clean sound.** The microphone runs at 44.1 or 48 kHz and Gemini takes 16 kHz. `shared/resample.ts` filters first and
+  carries samples from block to block; the plain averaging before it left gaps and folded hiss into the voice.
+- **Hints.** `server/ai/liveSession.ts` tells Gemini the languages and up to a hundred words of the board and the school
+  (`shared/speechHints.ts`), and waits a little longer (700 ms) before it takes a pause for the end. If the service refuses
+  these settings, the session starts again without them and the log says "speech settings refused".
+- **Misheard commands.** `shared/heardGreek.ts` and `shared/heardEnglish.ts` put right words that sound alike ("clean the
+  bored", «νέα διαφήμιση»), only when nothing was understood as heard. What is to be written on the board is never
+  changed. Checks: `tests/heardSpeech.test.ts`, `tests/resample.test.ts`.
+
 ### Setup and hosting notes
 
 - Live voice needs `GEMINI_LIVE_KEY` on the server (Render → Environment). Use this name, not

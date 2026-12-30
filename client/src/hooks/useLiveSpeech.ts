@@ -147,7 +147,7 @@ export function useLiveSpeech(opts: {
       }
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
+      rec.maxAlternatives = 5;
       committed = new Map();
       pendingByIndex = new Map();
       guessesByIndex = new Map();

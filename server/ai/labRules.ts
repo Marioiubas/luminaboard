@@ -1,6 +1,7 @@
 import { changedNumber, foldName, nameWords, pickName, sameWord, unitFits, type LabChange, type LabSetting, type LabVoice } from '../../shared/lab/voice';
 import { findLab } from '../../shared/lab/catalog';
 import type { VoiceAction } from '../../shared/types';
+import { exploreRule } from './labExplore';
 import { foldedWithDigits } from './spokenNumbers';
 
 /**
@@ -23,7 +24,7 @@ const DEFAULTS = /^(?:(?:βαλε |γυρνα |γυρισε |επαναφερε 
 const CLOSE = /^(?:κλεισε|βγαλε|αφαιρεσε|σβησε|close|remove) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)$/;
 const BIG = /^(?:μεγαλωσε|ανοιξε|βαλε|δειξε|show|open|make|put) (?:το |την |the )?(?:πειραμα|προσομοιωση|experiment|simulation)(?: (?:σε|in|on|to))? ?(?:πληρη προβολη|ολη την οθονη|πληρη οθονη|μεγαλο|full screen|full view|bigger|the whole screen)$/;
 
-const COPY = /^(?:(?:βαλε|ανοιξε|φτιαξε|προσθεσε|δειξε) (?:μου |μασ )?(?:(?:αλλο )?ενα |αλλη )?(?:(?:ακομα|ακομη|δευτερο|ιδιο|ιδιο πειραμα|αντιγραφο|αντιγραφο του|αλλο) ?)+(?:πειραμα |του πειραματοσ |ενα )?(?:διπλα|διπλα του|διπλα σε αυτο|για συγκριση)|(?:διπλασιασε|αντεγραψε) (?:το |την )(?:πειραμα|προσομοιωση)(?: διπλα)?|(?:duplicate|copy) (?:the |this )(?:experiment|simulation)|(?:put|add|open) (?:another|a second|a copy|one more|a second copy|another one)(?: (?:experiment|copy|one|of it))? (?:beside|next to)(?: it)?)$/;
+const COPY = /^(?:(?:βαλε|ανοιξε|φτιαξε|προσθεσε|δειξε) (?:μου |μασ )?(?:(?:αλλο )?ενα |αλλη )?(?:(?:διπλα|ακομα|ακομη|δευτερο|ενα|ιδιο|ιδιο πειραμα|αντιγραφο|αντιγραφο του|αλλο) ?)+(?:πειραμα |του πειραματοσ |ενα )?(?:διπλα|διπλα του|διπλα σε αυτο|για συγκριση)|(?:βαλε|ανοιξε|φτιαξε|προσθεσε) (?:μου |μασ )?διπλα (?:του |σε αυτο )?(?:(?:ενα|αλλο|ακομα|ακομη|δευτερο|ιδιο|το) )+(?:πειραμα|αντιγραφο)|(?:διπλασιασε|αντεγραψε) (?:το |την )(?:πειραμα|προσομοιωση)(?: διπλα)?|(?:duplicate|copy) (?:the |this )(?:experiment|simulation)|(?:put|add|open) (?:another|a second|a copy|one more|a second copy|another one)(?: (?:experiment|copy|one|of it))? (?:beside|next to)(?: it)?)$/;
 const TOGETHER = /^(?:(?:ξεκινα|ξεκινησε|τρεξε|παιξε) (?:τα |και τα )?(?:δυο |2 |ολα |δυο πειραματα |2 πειραματα |πειραματα |ολα τα πειραματα )?(?:μαζι|ταυτοχρονα)|(?:start|run|play) (?:them |both |all |both of them |all of them |the experiments |both experiments )?(?:together|at the same time|at once))$/;
 const CONTROLS = '(?:τισ ρυθμισεισ|τα χειριστηρια|τουσ δρομεισ|τα κουμπια|the controls|the sliders|the settings)(?: (?:του πειραματοσ|of the experiment))?';
 const BARE = new RegExp(`^(?:(?:δειξε|αφησε|ασε|κρατα)(?: μασ| μου)? μονο (?:την εικονα|το σχημα|το σχεδιο)(?: του πειραματοσ)?|(?:show|leave|keep) (?:only|just) the (?:picture|drawing)|(?:κρυψε|βγαλε|hide) ${CONTROLS})$`);
@@ -70,7 +71,10 @@ export const plainSaid = (said: string): string =>
 /** `busy`: a quiz or poll is up too, so "the results" may be its own. `waiting`: a question to the teacher is open. */
 export function labRule(said: string, lab: LabVoice, now: { busy?: boolean; waiting?: boolean } = {}): VoiceAction | null {
   const t = plainSaid(said);
-  if (!t || t.split(' ').length > 12) return null;
+  if (!t || t.split(' ').length > 18) return null;
+  const own = exploreRule(t, lab);
+  if (own) return own;
+  if (t.split(' ').length > 12) return null;
 
   if (COPY.test(t)) return act('copy_beside');
   if (OWN.test(t)) return act('students_own_copy');

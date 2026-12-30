@@ -2160,6 +2160,7 @@ export type VoiceActionKind =
   | 'cover'
   | 'uncover'
   | 'copy_element'
+  | 'move_to_slide'
   | 'chance'
   | 'open_tool'
   | 'redo'
@@ -2178,6 +2179,9 @@ export interface VoiceAction {
   failed?: boolean;
   /** go_to_slide: 1-based slide number. */
   slideNumber?: number;
+  /** move_to_slide: where to, and whether it also stays here. */
+  slide?: 'new' | 'next' | 'previous';
+  copy?: boolean;
   /** new_slide: optional title. */
   title?: string;
   /** write_on_board: the exact words to write. write_formula: the formula asked for, in words. */

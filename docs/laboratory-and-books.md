@@ -176,6 +176,24 @@ and the class sees it as if the teacher had moved the slider.
 - `lab/remote.ts` carries it out and reads the value back, so what is said is what the board shows.
 - Checks: `tests/labVoice.test.ts` and `node e2e/run.cjs lab-voice`.
 
+### It measures by itself, and targets
+
+- **Series** (tool bar, or «πώς εξαρτάται το βεληνεκές από τη γωνία;», «μέτρησε το βεληνεκές για γωνίες από 10 έως 80»): one
+  setting takes several values, each a row of the table, with the graph of the result asked for. The setting goes back to
+  where it was. With no setting named, the first one that some result depends on (`seriesOnLab` in `lab/remote.ts`).
+- **Target** («βάλε μας μια πρόκληση», «βάλε στόχο βεληνεκές 40 μέτρα»): a result the class reaches with the sliders; the
+  bar says what to do (grow, get smaller, very close, reached). A random one is a value the experiment itself showed on the
+  way, so it can always be reached; never a setting repeated, next to nothing, or reached already (`shared/lab/explore.ts`).
+- Both travel with the experiment's state (`_rows`, `_axes`, `_goal`), so students see them. The buttons show only on
+  experiments with sliders and results.
+
+### Cards on the slide
+
+An experiment, a page of the book, a quiz or a tool on the slide is an item like the rest: cleaning or deleting the slide
+takes it too, and undo brings it back with its settings. `server/ai/cardRule.ts` (remove, keep only, size, place) and
+`server/ai/placeRule.ts` (side by side, another slide, look closer, tidy) need no AI. Checks: `tests/cards.test.ts`,
+`tests/labExplore.test.ts` and `node e2e/run.cjs cards`.
+
 ## School books
 
 - `shared/books/lykeio.json` holds titles, chapter names and addresses only, read from

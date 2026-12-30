@@ -103,6 +103,10 @@ test('realtime session: setup, board context, audio relay, results reported hone
     assert.match(String(setup.model), /^models\//);
     assert.ok(JSON.stringify(setup.tools).includes('write_on_board'));
     assert.match(g.urls[0], /key=k/);
+    const listens = setup.inputAudioTranscription as { languageCodes: string[]; customVocabulary: string[] };
+    assert.deepEqual(listens.languageCodes, ['el-GR', 'en-US']);
+    assert.ok(listens.customVocabulary.includes('Λούμινα'));
+    assert.ok(setup.realtimeInputConfig, 'a pause in the middle of a command does not cut it');
     g.say({ setupComplete: {} });
     assert.equal((await h.until('rt:status', 3000, 1)).state, 'live');
     const ctx = await g.until((m) => Boolean(m.clientContent));
@@ -309,4 +313,31 @@ test('readToolResult: only known statuses and bounded text from the browser', ()
   assert.equal(readToolResult({ status: 'hacked' }).status, 'failed');
   assert.equal(readToolResult(null).status, 'failed');
   assert.equal(readToolResult({ status: 'done', summary: 'x'.repeat(999) }).summary.length, 300);
+});
+
+test('speech settings the model does not take: the session goes on without them, once and for all', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  const later = new RealtimeSession(fakeHost().host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  const setups = () => g.got.filter((m) => m.setup).map((m) => m.setup as Record<string, unknown>);
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.conns[0].close(1007, 'Unknown name "customVocabulary"');
+    const end = Date.now() + 3000;
+    while (setups().length < 2 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(setups()[1].inputAudioTranscription, {});
+    assert.equal(setups()[1].realtimeInputConfig, undefined);
+    g.say({ setupComplete: {} });
+    await h.until('rt:status', 3000, 2);
+    assert.equal(h.sent.filter((m) => m.type === 'rt:status').at(-1)!.state, 'live');
+    later.start();
+    while (setups().length < 3 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(setups()[2].inputAudioTranscription, {}, 'the next lesson does not try again');
+  } finally {
+    s.stop();
+    later.stop();
+    await g.close();
+  }
 });

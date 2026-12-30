@@ -130,8 +130,12 @@ export function wordRule(raw: string, room: Pick<RoomState, 'pages' | 'currentPa
   return null;
 }
 
+/** «Διάγραψε τη διαφάνεια (3)»: the slide itself, not what is on it («σβήσε», «καθάρισε»). The screen asks first. */
+const DELETE_SLIDE = /^(?:(?:διαγραψε|διεγραψε|πεταξε|αφαιρεσε|βγαλε|delete|remove|get rid of) (?:αυτη |ολη |ολοκληρη )?(?:τη |την |the |this )?(?:current |whole )?(?:διαφανεια|slide)(?: αυτη)?(?: (?:number |νουμερο )?(\d{1,3}))?)$/;
 export function slideRule(raw: string, room: RoomState): VoiceAction | null {
   const t = clean(raw).replace(PLEASE, ''), el = room.language !== 'en';
+  const gone = DELETE_SLIDE.exec(t);
+  if (gone) return { kind: 'delete_slide', ...(gone[1] ? { slideNumber: Number(gone[1]) } : {}) };
   const moved = moveSlide(t);
   if (moved) return moved;
   const named = openNamed(t, room);

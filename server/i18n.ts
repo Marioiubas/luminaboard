@@ -397,6 +397,7 @@ const EL_EXACT: Record<string, string> = {
   'What should I do with the experiment?': 'Τι να κάνω με το πείραμα;',
   'Which question?': 'Ποια ερώτηση;',
   'Which student?': 'Ποιον μαθητή ή ποια μαθήτρια;',
+  'Which item, and to which slide?': 'Ποιο στοιχείο, και σε ποια διαφάνεια;',
   'Which item should I remove?': 'Ποιο στοιχείο να αφαιρέσω;',
   'Which item should I change?': 'Ποιο στοιχείο να αλλάξω;',
   'Which item should I highlight?': 'Ποιο στοιχείο να τονίσω;',

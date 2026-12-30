@@ -1,5 +1,6 @@
 import { overheardCandidate } from './addressee';
-import { nameAtStart, repairCommand, repairNouns } from './heardGreek';
+import { NAME_HEARD_EN, repairEnglish } from './heardEnglish';
+import { nameAtStart, repairCommand, repairNouns, repairPhrases } from './heardGreek';
 
 /**
  * Finds the wake phrase ("Lumina, ...") in what speech recognition heard.
@@ -17,12 +18,12 @@ const WAKE_RE = new RegExp(String.raw`(?:^|[\s,.!?;«"])${HEY}(${NAME_EN}|${NAME
  * only as the first word, with an instruction right after («Αλουμίνα, επόμενη διαφάνεια»).
  */
 const MAYBE_WAKE_RE = new RegExp(
-  String.raw`^\s*${HEY}(αλουμ[ιί]να|ρουμ[ιί]να|λουίνα|λαμ[ιί]να|λιμ[ιί]να|alumina|lumiere|lumière)${END}`,
+  String.raw`^\s*${HEY}(αλουμ[ιί]να|ρουμ[ιί]να|λουίνα|λαμ[ιί]να|λιμ[ιί]να|alumina|alumna|lumiere|lumière|${NAME_HEARD_EN})${END}`,
   'iu'
 );
 
 /** An instruction, or what the recogniser makes of one («γράψει τον τύπο»). */
-const isCommand = (text: string) => [text, repairNouns(repairCommand(text) ?? text)].some((t) => overheardCandidate(t).why === 'command');
+const isCommand = (text: string) => [text, repairNouns(repairPhrases(repairCommand(text) ?? text)), repairEnglish(text) ?? text].some((t) => overheardCandidate(t).why === 'command');
 
 /** Where the name is, and where the words after it start. */
 interface Wake {

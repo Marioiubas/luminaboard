@@ -226,7 +226,8 @@ test('the measurement table: numbers as they are shown, a line through them, a s
   assert.deepEqual(readQuantity('1.234,5 m', true), { value: 1234.5, unit: 'm' });
   assert.deepEqual(readQuantity('1,234.5 m', false), { value: 1234.5, unit: 'm' });
   assert.deepEqual(readQuantity('−2,5·10⁻³ mol', true), { value: -0.0025, unit: 'mol' });
-  assert.equal(readQuantity('2 ; 3', true)?.unit, '; 3');
+  for (const words of ['2 ; 3', '1,75x² + 2x', '2 + 2 = 4', '1010₂', '1 ; 1 ; 1…']) assert.equal(readQuantity(words, true), null, words);
+  assert.deepEqual(readQuantity('63,8%', true), { value: 63.8, unit: '%' });
   assert.equal(readQuantity('ναι', true), null);
   let t: Table = { cols: [], rows: [] };
   for (const x of [1, 2, 4]) t = addRow(t, [['v', `${x},5 m/s`], ['m', '2 kg'], ['K', `${2 * x} J`], ['kind', x > 1 ? 'a;b' : '=1+1']])!;

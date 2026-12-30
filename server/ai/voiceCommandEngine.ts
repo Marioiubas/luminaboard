@@ -22,12 +22,15 @@ import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
 import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
-import { repairCommand, repairNouns, soundsLikeFormula } from '../../shared/heardGreek';
+import { repairCommand, repairNouns, soundsLikeFormula, repairPhrases } from '../../shared/heardGreek';
+import { repairEnglish, repairMathsEnglish } from '../../shared/heardEnglish';
 import { diagramParams } from '../../shared/diagram/params';
 import type { LabVoice } from '../../shared/lab/voice';
 import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
+import { cardRule, placeOfIt } from './cardRule';
+import { placeRule } from './placeRule';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -181,12 +184,12 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   }
   if (/^(no|nope|cancel|cancel that|never ?mind|stop|stop it|stop that|don'?t|do not)$/.test(t)) return { kind: 'cancel' };
 
-  if (/^(erase|clear|wipe|delete) (everything|it all|all of it)( (on|from) (the|this) (board|slide|page))?$/.test(t)) return { kind: 'clear_board' };
-  if (/^(undo|undo that|take that back|go back one step|scratch that)$/.test(t)) return { kind: 'undo' };
+  if (/^(erase|clear|wipe|delete) (everything|it all|all of it)( (on|from|off|of) (the|this) (board|slide|page|whiteboard))?$/.test(t)) return { kind: 'clear_board' };
+  if (/^(undo|undo (that|this|it|the last (one|thing|step|change|action|command))|take that back|go back one step|scratch that)$/.test(t)) return { kind: 'undo' };
   if (/^(redo|redo (it|that)|do it again|put it back|bring it back)$/.test(t)) return { kind: 'redo' };
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
   if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
-  if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom)$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
+  if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom|zoom (all the way )?out (to|until i see|and show) (the )?(whole|entire|full) (slide|board|page))$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
   if (/^(clear|reset)( all| everyone'?s?| the)? (signals|hands|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
   if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) everything$/.test(t)) return { kind: 'clear_board' };
 
@@ -531,6 +534,14 @@ function pointedElement(room: Pick<RoomState, 'pages' | 'currentPageId'>, pointe
   const id = selected[0] || pointed.touchedId;
   return id ? room.pages.find((p) => p.id === room.currentPageId)?.elements.find((e) => e.id === id) : undefined;
 }
+/** The experiment, book page or tool "it" means: the one just opened or changed, with nothing selected. */
+const pointedCard = (room: Partial<Pick<RoomState, 'pages' | 'pinnedWidgets' | 'currentPageId'>>, pointed: Pointed) =>
+  pointed.selectedIds?.length ? undefined : (room.pinnedWidgets ?? []).find((w) => w.id === pointed.touchedId && w.pageId === room.currentPageId) ?? onlyThing(room);
+/** The one card of a slide with nothing else on it: "it" can mean nothing else. */
+function onlyThing(room: Partial<Pick<RoomState, 'pages' | 'pinnedWidgets' | 'currentPageId'>>) {
+  const cards = (room.pinnedWidgets ?? []).filter((w) => w.pageId === room.currentPageId);
+  return cards.length === 1 && room.pages?.find((p) => p.id === room.currentPageId)?.elements.length === 0 ? cards[0] : undefined;
+}
 
 const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
   [/^(?:κοκκιν[οηα]|red)$/, 'red'],
@@ -548,7 +559,7 @@ const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
  * guess which item that was and sometimes took the newest one. When the screen knows, it is done
  * at once; otherwise the AI plans it.
  */
-export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
+export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'> & Partial<Pick<RoomState, 'pinnedWidgets'>>, pointed: Pointed): VoiceAction | null {
   const t = foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
   const m =
     /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)$/.exec(t) ||
@@ -560,6 +571,8 @@ export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'current
   // «Κάνε τα γράμματα πιο μεγάλα» with one text on the slide needs no pointing.
   const texts = /γραμματα|κειμενο|γραμματοσειρα|\bthe (?:text|letters|writing|font)\b/.test(t) ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text') : [];
   const el = pointedElement(room, pointed) ?? (texts.length === 1 && !pointed.selectedIds?.length ? texts[0] : undefined);
+  const card = el || color || texts.length ? undefined : pointedCard(room, pointed);
+  if (card) return { kind: 'edit_element', elementId: card.id, size };
   // Pictures and diagrams have no single colour to change.
   if (!el || (color && (el.kind === 'image' || el.kind === 'diagram'))) return null;
   return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : { size }) };
@@ -569,6 +582,7 @@ const DELETE_IT_EL = new RegExp(
   '^(?:(?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:τε|ε)? ?(?:το|τη|την|τον|αυτο|αυτη|αυτην|αυτον)|πετα(?:ξε)? ?(?:το|τη|την|τον)|(?:να )?(?:το|τη|την|τον) (?:σβησ|διαγραψ|βγαλ|αφαιρεσ)(?:εισ|ετε))' +
     '(?: εδω)?(?: απο (?:εδω|εκει|τον πινακα|τη διαφανεια|την διαφανεια))?(?: τωρα)?$'
 );
+const CLOSE_IT = /^(?:κλεισ(?:ε|τε)? ?(?:το|τη|την|τον|αυτο|αυτη|αυτην)|close (?:it|this|that))$/;
 const DELETE_LAST = /^(?:σβησε|διαγραψε|βγαλε|αφαιρεσε|delete|erase|remove) (?:το τελευταιο|the last (?:one|thing|item))(?: (?:που|that) (?:εγραψεσ|εβαλεσ|σχεδιασεσ|εκανεσ|you (?:wrote|drew|added|put|did)))?$/;
 const DELETE_IT_EN = /^(?:delete|erase|remove|clear|wipe|get rid of) (?:it|this|that)(?: one)?(?: (?:from|off) (?:here|the (?:board|slide|page|screen)))?(?: now)?$/;
 /** «σβήσε το», "delete it": nothing but a pronoun to remove. «σβήσε το σχήμα» and «σβήσε τον πίνακα» are not. */
@@ -582,11 +596,11 @@ export function asksToDeleteIt(text: string): boolean {
  * screen doesn't know; then the AI plans it. "It" is one item, so it never clears the board, and
  * it is no undo: with something selected that took back an unrelated step.
  */
-export function deleteIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>, pointed: Pointed): VoiceAction | null {
+export function deleteIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'> & Partial<Pick<RoomState, 'pinnedWidgets'>>, pointed: Pointed): VoiceAction | null {
   if (!asksToDeleteIt(text)) return null;
   // «Το τελευταίο» is what came last on the slide, whatever is selected.
   const last = DELETE_LAST.test(foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim());
-  const id = last ? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id : pointedElement(room, pointed)?.id;
+  const id = last ? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id : pointedElement(room, pointed)?.id ?? pointedCard(room, pointed)?.id;
   return id ? { kind: 'delete_element', elementId: id } : null;
 }
 const DELETE_IT_NOTE = 'This asks to remove one item ("it"), never the whole board: delete_element with its ref (or undo, when the last thing Lumina did was not an item on the board). Not clear_board. When you can\'t tell which item, ask which one.';
@@ -987,7 +1001,11 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const toWrite = pointed.lab ? null : questionToWrite(text), written = toWrite && instantRule(toWrite, room, pointed).action;
   if (written && (written.kind === 'write_formula' || written.kind === 'organise' || (written.kind === 'write_on_board' && !foldGreek(text).includes(foldGreek(written.text ?? ''))))) return { action: written };
   // «Γράψε Ορμή σε νέα διαφάνεια»: two steps, see oneByOne.
-  if (!pointed.lab && forNewSlide(text)) return { action: null };
+  if (!pointed.lab && forNewSlide(text)) {
+    // «Βάλε το πείραμα σε νέα διαφάνεια»: what lies here goes there.
+    const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
+    return { action: sent?.kind === 'move_to_slide' ? sent : null };
+  }
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
   // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
@@ -1015,6 +1033,17 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (named) return { action: named };
   // A sticky note is another tool: its name is never written on the board as if it were the text.
   if (aboutSticky(foldGreek(text))) { const note = asksForMore(text) ? null : allNotesRule(text) ?? stickyRule(text, (s) => maybeWantsContent(s) || (!hasGreek(s) && wantsContentEn(s))); if (note) return { action: note }; if (/^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|write)\s/.test(foldGreek(text))) return { action: null }; }
+  // «Σβήσε το πείραμα», «κάνε το βιβλίο πιο μικρό»: a card that lies on the slide.
+  const cardTouched = pointed.lab?.title ?? pointedCard(room, pointed)?.id;
+  const card = asksForMore(text) ? null : cardRule(text, room, cardTouched);
+  if (card) return { action: card };
+  const placed = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], selected: pointed.selectedIds?.length, lab: cardTouched });
+  if (placed) return { action: placed };
+  // «Κλείσε τη», "close it": the card just used. What is open in front of the board goes first (below).
+  const shut = !room.activeArtifactId && CLOSE_IT.test(foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim()) ? pointedCard(room, pointed) : undefined;
+  if (shut) return { action: { kind: 'delete_element', elementId: shut.id } };
+  const position = asksForMore(text) ? null : placeOfIt(text), it = position && (pointedElement(room, pointed) ?? pointedCard(room, pointed));
+  if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);
@@ -1075,17 +1104,35 @@ const REMOVES = new Set(['clear_board', 'delete_slide', 'delete_element', 'end_l
  * write on the board are never changed.
  */
 export function heardAction(text: string, alsoHeard: string[], room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction; text: string } {
+  if (!hasGreek(text)) text = repairMathsEnglish(text);
   const first = instantAction(text, room, pointed);
-  if (first.action || !hasGreek(text)) return { ...first, text };
-  const repaired = repairCommand(text);
+  if (first.action) return { ...first, text };
+  if (!hasGreek(text)) return heardEnglish(text, first.backup, alsoHeard, room, pointed);
+  const phrased = repairPhrases(text), ended = repairPhrases(repairCommand(phrased) ?? phrased);
+  const repaired = ended === text ? null : ended;
   const said = repaired ?? text;
   const second = repaired ? instantAction(repaired, room, pointed) : first;
   if (second.action) return { ...second, text: said };
   const backup = second.backup ?? first.backup;
   if (backup) return { action: null, backup, text: said };
   const nouns = repairNouns(said);
-  for (const guess of [nouns, ...alsoHeard.slice(0, 2).flatMap((g) => [g, repairNouns(repairCommand(g) ?? g)])]) {
+  for (const guess of [nouns, ...alsoHeard.slice(0, 4).flatMap((g) => [g, repairNouns(repairPhrases(repairCommand(g) ?? g))])]) {
     if (guess === said) continue;
+    const { action } = instantAction(guess, room, pointed);
+    if (action && !HAS_WORDS(action) && !REMOVES.has(action.kind)) return { action, text: said };
+  }
+  return { action: null, text: said };
+}
+
+/** The same for English («right the formula», «clear the bored»). */
+function heardEnglish(text: string, ruled: VoiceAction | undefined, alsoHeard: string[], room: RoomState, pointed: Pointed): { action: VoiceAction | null; backup?: VoiceAction; text: string } {
+  const repaired = repairEnglish(text), said = repaired ?? text;
+  const second = repaired ? instantAction(repaired, room, pointed) : null;
+  if (second?.action) return { ...second, text: said };
+  const backup = second?.backup ?? ruled;
+  if (backup) return { action: null, backup, text: said };
+  for (const guess of alsoHeard.slice(0, 4).flatMap((g) => [g, repairEnglish(g) ?? g])) {
+    if (guess === said || guess === text) continue;
     const { action } = instantAction(guess, room, pointed);
     if (action && !HAS_WORDS(action) && !REMOVES.has(action.kind)) return { action, text: said };
   }

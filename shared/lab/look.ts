@@ -33,7 +33,7 @@ export const writeLess = (names: string[]): string | null => {
 };
 
 /** The teacher's arrangement, as a student's own copy keeps following it. */
-export const LOOK_KEYS = ['_name', '_bare', '_less', '_free', '_ask', '_hide'] as const;
+export const LOOK_KEYS = ['_name', '_bare', '_less', '_free', '_ask', '_hide', '_goal'] as const;
 
 export interface Slot { x: number; y: number; width: number; height: number }
 /** More than four on a slide are too small to work with. */
@@ -67,7 +67,7 @@ export function copyNames(title: string, own: string[], lang: 'el' | 'en'): { fi
 /** The settings a copy starts with: the same experiment, standing at its beginning, without the exercise and the table. */
 export function copyState(state: SyncedState, name: string): SyncedState {
   const out: SyncedState = { ...state, _name: name };
-  for (const k of ['_ex', '_how', '_rows', '_ask', '_hide']) delete out[k];
+  for (const k of ['_ex', '_how', '_rows', '_axes', '_goal', '_ask', '_hide']) delete out[k];
   if ('playing' in out) out.playing = false;
   if ('t' in out) out.t = 0;
   return out;

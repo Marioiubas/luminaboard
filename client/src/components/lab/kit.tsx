@@ -27,7 +27,7 @@ export interface LabProps {
 export type Values = Record<string, number | boolean | string>;
 
 /** What the tool bar around an experiment sets for everything inside it (see bench.tsx). */
-export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings') => void; desk?: LabDesk; /** Only the picture. */ bare?: boolean; /** What the teacher left out of the panel, by name. */ less?: ReadonlySet<string> }>({ hidden: false, rate: 1 });
+export const Bench = createContext<{ hidden: boolean; rate: number; onUse?: (what: 'time' | 'readings' | 'sliders') => void; desk?: LabDesk; /** Only the picture. */ bare?: boolean; /** What the teacher left out of the panel, by name. */ less?: ReadonlySet<string> }>({ hidden: false, rate: 1 });
 
 /** Where the start button goes when only the picture shows. */
 const PlaySlot = createContext<HTMLElement | null>(null);
@@ -343,6 +343,8 @@ const Exact: React.FC<{ label: string; text: string; min: number; max: number; s
 export const Slider: React.FC<{ label: string; value: number; min: number; max: number; step?: number; unit?: string; digits?: number; onChange: (n: number) => void; show?: string }> = ({ label, value, min, max, step = 1, unit, digits, onChange, show }) => {
   const id = useId();
   const places = digits ?? (step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0);
+  const { onUse } = useContext(Bench);
+  useEffect(() => onUse?.('sliders'), [onUse]);
   useVoice({ name: label, kind: 'number', value, min, max, step, unit, shown: show ?? `${num(value, Math.max(places, 3))}${unit ? ` ${unit}` : ''}`, set: onChange });
   if (useLeftOut(label)) return null;
   return (

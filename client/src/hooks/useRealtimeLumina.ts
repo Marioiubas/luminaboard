@@ -1,4 +1,5 @@
 import { AudioGate, MIC_MAX_BUFFERED_BYTES, PLAYBACK_MAX_AHEAD_S } from '@shared/audioFlow';
+import { Downsampler } from '@shared/resample';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientWSMessage } from '@shared/types';
 import { RT_INPUT_RATE, RT_OUTPUT_RATE, type RealtimeServerMessage, type RealtimeState } from '@shared/realtime';
@@ -72,8 +73,6 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
   const streamRef = useRef<MediaStream | null>(null);
   const nodeRef = useRef<AudioWorkletNode | null>(null);
   const pendingRef = useRef<number[]>([]);
-  /** Fractional read position for downsampling across chunks. */
-  const phaseRef = useRef(0);
   const playAtRef = useRef(0);
   const sourcesRef = useRef(new Set<AudioBufferSourceNode>());
   const heardRef = useRef('');
@@ -216,21 +215,10 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
       URL.revokeObjectURL(url);
       const node = new AudioWorkletNode(ctx, 'lumina-mic');
       nodeRef.current = node;
-      const ratio = ctx.sampleRate / RT_INPUT_RATE;
+      const down = new Downsampler(ctx.sampleRate, RT_INPUT_RATE);
       node.port.onmessage = (ev: MessageEvent<Float32Array>) => {
-        const input = ev.data;
         const out = pendingRef.current;
-        // Averaging downsample to 16 kHz; the phase carries over so chunks join seamlessly.
-        let pos = phaseRef.current;
-        while (pos + ratio <= input.length) {
-          let sum = 0;
-          let n = 0;
-          for (let i = Math.floor(pos); i < Math.floor(pos + ratio); i++, n++) sum += input[i];
-          const v = Math.max(-1, Math.min(1, n ? sum / n : 0));
-          out.push(v < 0 ? v * 0x8000 : v * 0x7fff);
-          pos += ratio;
-        }
-        phaseRef.current = pos - input.length;
+        for (const v of down.push(ev.data)) out.push(v);
         while (out.length >= CHUNK) {
           const pcm = Int16Array.from(out.splice(0, CHUNK));
           // Phase 21: drop, don't queue, while the socket is backed up or down; stale audio only delays Lumina.

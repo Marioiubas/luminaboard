@@ -44,6 +44,8 @@ import {
   buildSlideFromResponse,
   buildSlidesFromPlan,
   composeResponseOnBoard,
+  cardBox,
+  cardSized,
   cardsOnSlide,
   composeNotes,
   findOpenArea,
@@ -53,6 +55,7 @@ import {
   takenSpace,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
+import { sharedSpace } from '../utils/sideBySide';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -126,6 +129,13 @@ const SWITCHES_SLIDE = new Set<string>(['new_slide', 'duplicate_slide']);
 /** How a step of a several-step command really ended ("pending" = still working when we moved on). */
 /** Longer than the server's own deadline, so the server always answers (or stops) first. */
 /** Whether a Live lesson starts Lumina's Gemini listening by itself (on unless the teacher turned it off). */
+/** The slides one command added: those that came while it was at work, and no later ones. */
+interface SlideWatch {
+  before: Set<string>;
+  ids: Set<string>;
+  until: number | null;
+}
+const SLIDES_TOGETHER_MS = 1200;
 const REALTIME_AUTO_KEY = 'lumina.realtimeAuto';
 function realtimeAutoOn(): boolean {
   try {
@@ -389,7 +399,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const [canRedo, setCanRedo] = useState(false);
   useEffect(() => {
     if (!currentPage) return;
-    historyRef.current.see(currentPage.id, currentPage.elements);
+    historyRef.current.see(currentPage.id, [...currentPage.elements, ...cardsOnSlide(roomState?.pinnedWidgets, currentPage.id)]);
+    roomState?.pinnedWidgets.forEach((w) => cardsSeenRef.current.set(w.id, w));
     setCanRedo(historyRef.current.canRedo(currentPage.id));
     // An underlined word that moved takes its line with it.
     const before = marksSeenRef.current.get(currentPage.id);
@@ -398,22 +409,62 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const { put, remove } = marksThatFollow(before, currentPage.elements, getElementBounds, (el, word) => (el.kind === 'text' ? wordBoxes(el, word) : []));
     remove.forEach((elementId) => send({ type: 'board:element_delete', pageId: currentPage.id, elementId }));
     put.forEach((element) => send({ type: 'board:element_add', pageId: currentPage.id, element }));
-  }, [currentPage]);
+  }, [currentPage, roomState?.pinnedWidgets]);
+  const slideWatchesRef = useRef<SlideWatch[]>([]);
+  useEffect(() => {
+    const now = Date.now(), pages = roomState?.pages ?? [];
+    for (const w of slideWatchesRef.current) {
+      if (w.until !== null && now > w.until) continue;
+      const fresh = pages.filter((p) => !w.before.has(p.id) && !w.ids.has(p.id));
+      if (!fresh.length) continue;
+      fresh.forEach((p) => w.ids.add(p.id));
+      w.until ??= now + SLIDES_TOGETHER_MS;
+    }
+  }, [roomState?.pages]);
+  /** Every card seen in this lesson: the history knows it only by its id and place. */
+  const cardsSeenRef = useRef(new Map<string, PinnedWidget>());
+  const lastClosedRef = useRef<Array<{ widget: PinnedWidget; state?: SyncedState }>>([]);
   const applyHistory = (pageId: string, ops: HistoryOps | null) => {
     if (!ops) return false;
-    ops.remove.forEach((elementId) => send({ type: 'board:element_delete', pageId, elementId }));
-    ops.put.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+    ops.remove.forEach((elementId) => send(cardsSeenRef.current.has(elementId) ? { type: 'widget:unpin', widgetId: elementId } : { type: 'board:element_delete', pageId, elementId }));
+    ops.put.forEach((element) => {
+      const card = cardsSeenRef.current.get(element.id);
+      if (card) putCard({ ...card, pageId, ...cardBox(element) });
+      else send({ type: 'board:element_add', pageId, element });
+    });
     setCanRedo(historyRef.current.canRedo(pageId));
     return true;
   };
-  const undoBoard = () => {
+  /** An experiment, a book page, a tool: back on its slide, an experiment with the settings it had. */
+  const putCard = (widget: PinnedWidget, state?: SyncedState) => {
+    const there = roomStateRef.current?.pinnedWidgets.some((w) => w.id === widget.id);
+    const { x, y, width, height } = widget;
+    if (there) return void send({ type: 'widget:update', widgetId: widget.id, patch: { x, y, width, height } });
+    const had = state ?? roomStateRef.current?.artifactSyncStates[widget.artifactId];
+    send({ type: 'widget:pin', widget });
+    if (had && widget.artifactId.startsWith('lab:')) send({ type: 'ai:sync_state', artifactId: widget.artifactId, state: had });
+  };
+  /** What must be kept of some cards to bring them back as they were. */
+  const keepCards = (cards: PinnedWidget[]) => cards.map((widget) => ({ widget, state: labIdOf(widget.widgetKind) ? labOf(widget.id)?.snapshot() ?? roomStateRef.current?.artifactSyncStates[widget.artifactId] : undefined }));
+  /** Takes cards off the slide. Returns how to bring them back. */
+  const removeCards = (cards: PinnedWidget[]): (() => void) => {
+    const kept = keepCards(cards);
+    if (kept.some((k) => k.state)) stopSweep();
+    cards.forEach((w) => send({ type: 'widget:unpin', widgetId: w.id }));
+    lastClosedRef.current = kept;
+    return () => kept.forEach((k) => putCard(k.widget, k.state));
+  };
+  /** False: there was nothing to take back. */
+  const undoBoard = (): boolean => {
     const page = roomStateRef.current?.pages.find((p) => p.id === currentPage?.id);
-    if (!page || applyHistory(page.id, historyRef.current.undo(page.id))) return;
+    if (!page) return false;
+    if (applyHistory(page.id, historyRef.current.undo(page.id))) return true;
     // Nothing done since the page was opened: the last item goes, as before a reload. Redo brings it back.
     const last = page.elements[page.elements.length - 1];
-    if (!last) return;
+    if (!last) return false;
     historyRef.current.undoing();
     send({ type: 'board:element_delete', pageId: page.id, elementId: last.id });
+    return true;
   };
   const redoBoard = () => Boolean(currentPage) && applyHistory(currentPage!.id, historyRef.current.redo(currentPage!.id));
 
@@ -708,6 +759,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const touchedId = () => {
     const last = lastTouchedRef.current;
     const page = roomStateRef.current?.pages.find((p) => p.id === roomStateRef.current?.currentPageId);
+    if (last && page && roomStateRef.current?.pinnedWidgets.some((w) => w.id === last.id && w.pageId === page.id)) return page.elements.some((el) => el.createdAt > last.at) ? undefined : last.id;
     if (!last || !page?.elements.some((el) => el.id === last.id)) return undefined;
     return page.elements.some((el) => el.id !== last.id && el.createdAt > last.at) ? undefined : last.id;
   };
@@ -2086,6 +2138,22 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
   };
 
+  /** Everything off the open slide: writing, drawings and the cards that lie on it. `then` gets how to bring it all back. */
+  const clearSlide = (then?: (undo: () => void) => void) => {
+    if (!currentPage) return;
+    const pageId = currentPage.id, elements = roomStateRef.current?.pages.find((p) => p.id === pageId)?.elements ?? currentPage.elements;
+    const cards = (roomStateRef.current?.pinnedWidgets ?? []).filter((w) => w.pageId === pageId), kept = keepCards(cards);
+    createSnapshot(`${currentPage.title} • Pre-clear`, true);
+    if (cards.length) stopSweep();
+    historyRef.current.batch([...elements, ...cards].map((x) => x.id));
+    send({ type: 'board:clear', pageId });
+    if (cards.length) lastClosedRef.current = kept;
+    then?.(() => {
+      elements.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+      kept.forEach((k) => putCard(k.widget, k.state));
+    });
+  };
+
   const pinSubjectToolkit = (kind: SubjectWidgetKind): string | undefined => {
     if (!currentPage) return undefined;
     const usual = getToolkit(kind)?.defaultSize || { width: 620, height: 480 };
@@ -2505,14 +2573,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   // ---------- Voice commands: run what Lumina understood ----------
   openedArtifactTitleRef.current = openedArtifact?.title;
 
-  /** Deletes any slide that did not exist before (used to undo new slides and spotlights). */
-  const removeSlidesAddedSince = (beforeIds: Set<string>, returnTo: string) => {
-    const latest = roomStateRef.current;
-    if (!latest) return;
-    latest.pages
-      .filter((p) => !beforeIds.has(p.id))
-      .forEach((p) => send({ type: 'board:page_delete', pageId: p.id }));
-    if (latest.pages.some((p) => p.id === returnTo)) send({ type: 'board:page_switch', pageId: returnTo });
+  /**
+   * How to take back the slides that a command is adding now. Only those: slides the teacher adds later stay,
+   * however late the undo comes.
+   */
+  const undoNewSlides = (beforeIds: Set<string>, returnTo: string): (() => void) => {
+    const watch: SlideWatch = { before: beforeIds, ids: new Set((roomStateRef.current?.pages ?? []).filter((p) => !beforeIds.has(p.id)).map((p) => p.id)), until: null };
+    if (watch.ids.size) watch.until = Date.now() + SLIDES_TOGETHER_MS;
+    slideWatchesRef.current = [...slideWatchesRef.current.slice(-20), watch];
+    return () => {
+      const latest = roomStateRef.current;
+      if (!latest) return;
+      latest.pages.filter((p) => watch.ids.has(p.id)).forEach((p) => send({ type: 'board:page_delete', pageId: p.id }));
+      if (latest.pages.some((p) => p.id === returnTo)) send({ type: 'board:page_switch', pageId: returnTo });
+    };
   };
 
   const findMiniBoardStudent = (spoken: string): { clientId: string; name: string } | null => {
@@ -2563,7 +2637,16 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     /** "new": what the step before this one put on the slide. */
     const findElement = (elementId?: string) =>
-      elementId === 'new' ? onSlide().find((el) => el.id === lastTouchedRef.current?.id) : currentPage.elements.find((el) => el.id === elementId);
+      elementId === 'new' ? onSlide().find((el) => el.id === lastTouchedRef.current?.id) : currentPage.elements.find((el) => el.id === elementId) ?? cardsOnSlide(roomStateRef.current?.pinnedWidgets, here).find((el) => el.id === elementId);
+    /** The cards of a slide (experiments, book pages, activities, tools), with what brings them back. */
+    const cardsOf = (pageId: string) => keepCards((roomStateRef.current?.pinnedWidgets ?? []).filter((w) => w.pageId === pageId));
+    const cardOf = (elementId?: string) => (roomStateRef.current?.pinnedWidgets ?? []).find((w) => w.id === elementId && w.pageId === here);
+    const nameOf = (w: PinnedWidget): string => {
+      const lab = labById(labIdOf(w.widgetKind) ?? '');
+      return lab ? labOf(w.id)?.title ?? labTitle(lab) : bookKeyOf(w.widgetKind) ? t('Page of the book') : roomState.artifacts.find((x) => x.id === w.artifactId)?.title ?? getToolkit(w.widgetKind as SubjectWidgetKind)?.title ?? t('Card');
+    };
+    /** An item in its new place or size. A card is no writing: it is moved, never drawn on the board. */
+    const put = (element: BoardElement) => (cardOf(element.id) ? send({ type: 'widget:update', widgetId: element.id, patch: cardBox(element) }) : send({ type: 'board:element_add', pageId: here, element }));
     /** What is on this slide now: items, pinned cards, and what was added a moment ago and is not back from the server yet. */
     const onSlide = (): BoardElement[] => {
       const live = roomStateRef.current?.pages.find((p) => p.id === here)?.elements ?? currentPage.elements;
@@ -2573,9 +2656,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     /** Undo of an experiment that was opened, with the slide it was given when this one was full. */
     const slidesBefore = new Set(pageIds);
-    const takeBack = (widget: PinnedWidget) => () => {
+    const takeBack = (widget: PinnedWidget, removeOwn = undoNewSlides(slidesBefore, here)) => () => {
       send({ type: 'widget:unpin', widgetId: widget.id });
-      if (widget.pageId !== here) removeSlidesAddedSince(slidesBefore, here);
+      if (widget.pageId !== here) removeOwn();
     };
     const center = viewCenter(canvasHandleRef.current?.getViewRect());
     /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
@@ -2638,7 +2721,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       createSnapshot(currentPage.title, true);
       send({ type: 'board:smart_slides_add', pages: [{ id: `page-${Math.random().toString(36).slice(2, 9)}`, title: title.slice(0, 48), background: currentPage.background, elements, createdAt: Date.now() }] });
       slideComingRef.current = { from: here, until: Date.now() + 3000 };
-      return () => removeSlidesAddedSince(before, here);
+      return undoNewSlides(before, here);
     };
     const ON_NEW = t('This slide had no room, so it is on a new one.');
     /** Words about the drawing made a moment ago, and no room for them: it moves to the right and they stand at its left. */
@@ -2699,7 +2782,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     /** After a unit of the book is opened: the experiment that goes with it is offered, never opened by itself. */
     const offerLab = (book: NonNullable<typeof a.book>) => {
-      const there = new Set((roomStateRef.current?.pinnedWidgets || []).map((w) => labIdOf(w.widgetKind)));
+      const there = new Set((roomStateRef.current?.pinnedWidgets || []).filter((w) => roomStateRef.current?.pages.some((p) => p.id === w.pageId)).map((w) => labIdOf(w.widgetKind)));
       const lab = book.labs.map((x) => labById(x)).find((l) => l && !there.has(l.id));
       if (!lab) return;
       const label = labTitle(lab);
@@ -2773,7 +2856,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         createSnapshot(currentPage.title, true);
         send({ type: 'board:page_add', title: a.title, background: a.background || currentPage.background });
         slideComingRef.current = { from: here, until: Date.now() + 3000 };
-        return done(a.title ? t('Added slide “{title}”', { title: a.title }) : t('Added a new slide'), () => removeSlidesAddedSince(before, here));
+        return done(a.title ? t('Added slide “{title}”', { title: a.title }) : t('Added a new slide'), undoNewSlides(before, here));
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
@@ -2868,6 +2951,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const widget = lab && openLab(lab.id);
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
         const undo = takeBack(widget);
+        lastTouchedRef.current = { id: widget.id, at: Date.now() };
         // One is on the board now: the card that offers another one goes.
         setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
         const opened = t('Opened the experiment: {name}', { name: labTitle(lab) });
@@ -2888,8 +2972,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const cards = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && bookKeyOf(w.widgetKind));
         if (a.part === 'close') {
           if (!cards.length) return info(t('No page of the book is open on this slide'));
-          cards.forEach((w) => send({ type: 'widget:unpin', widgetId: w.id }));
-          return done(t('Put the book away'), () => cards.forEach((widget) => send({ type: 'widget:pin', widget })));
+          return done(t('Put the book away'), removeCards(cards));
         }
         if (a.choices?.length) {
           setBookAsk({ id, heard: result.heard, action: a, at: Date.now() });
@@ -2911,7 +2994,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const page = { id: `page-${Math.random().toString(36).slice(2, 9)}`, title: book.title.slice(0, 48), background: currentPage.background, elements, createdAt: Date.now() };
           createSnapshot(currentPage.title, true);
           send({ type: 'board:smart_slides_add', pages: [page] });
-          undos.push(() => removeSlidesAddedSince(before, here));
+          undos.push(undoNewSlides(before, here));
           return page.id;
         };
         const taken = onSlide();
@@ -3179,7 +3262,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const before = new Set(roomStateRef.current?.pages.map((p) => p.id) || pageIds);
           createSnapshot(currentPage.title, true);
           send({ type: 'miniboard:spotlight', studentClientId: match.clientId, anonymous: false });
-          done(t('Showing {name}’s work', { name: match.name }), () => removeSlidesAddedSince(before, here));
+          done(t('Showing {name}’s work', { name: match.name }), undoNewSlides(before, here));
         });
       }
       case 'share_with_class': {
@@ -3217,7 +3300,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if ((a.count ?? 1) > 1) {
           // Several steps: the slide's own history, which holds Lumina's changes and the teacher's alike.
           let back = 0;
-          while (back < a.count! && historyRef.current.canUndo(currentPage?.id ?? '')) { undoBoard(); back += 1; }
+          while (back < a.count! && historyRef.current.canUndo(currentPage?.id ?? '') && undoBoard()) back += 1;
           if (!back) return info(t('There is nothing to take back on this slide'));
           lastVoiceUndoIdRef.current = null;
           return done(tn(back, 'Took back {n} step', 'Took back {n} steps'));
@@ -3233,11 +3316,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           if (what) patchVoiceToast(lastId, { status: 'info', title: tr('Undone: {what}', { what }), canUndo: false });
           return done(what ? t('Undid “{what}”', { what }) : t('Undid the last voice action'));
         }
-        undoBoard();
-        return done(t('Undid the last change on this slide'));
+        return undoBoard() ? done(t('Undid the last change on this slide')) : info(t('There is nothing to take back on this slide'));
       }
       case 'redo':
-        return redoBoard() ? done(t('Did it again'), undoBoard) : info(t('There is nothing to do again on this slide'));
+        return redoBoard() ? done(t('Did it again'), () => void undoBoard()) : info(t('There is nothing to do again on this slide'));
       case 'split_board': {
         const { lines, titles } = splitParts(a.how, a.count || (a.how === 'grid' ? 4 : a.columns?.length || 2), a.columns ?? [], onSlide().map(getElementBounds), '#334155');
         const added: BoardElement[] = [...lines, ...titles];
@@ -3246,15 +3328,30 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'arrange': {
         const all = onSlide();
+        if (a.how === 'side_by_side') {
+          const wanted = cardsOf(here).map((k) => k.widget).filter((w) => !a.elementIds?.length || a.elementIds.includes(w.id));
+          if (!wanted.length) return info(t('It takes at least two items to line up'));
+          const written = currentPage.elements, laid = sharedSpace(wanted, written, getElementBounds);
+          if (wanted.length + (written.length ? 1 : 0) < 2) return info(t('It takes at least two items to line up'));
+          if (!laid) return info(t('They do not all fit side by side'), t('Close one of them, or say “Lumina, put it on a new slide”.'));
+          const boxes = wanted.map(({ id: cardId, x, y, width, height }) => ({ id: cardId, patch: { x, y, width, height } }));
+          historyRef.current.batch([...laid.moved, ...wanted].map((x) => x.id));
+          laid.moved.forEach(put);
+          laid.cards.forEach((c) => send({ type: 'widget:update', widgetId: c.id, patch: c.box }));
+          return done(t('Side by side: {names}', { names: wanted.map(nameOf).join(', ') }), () => {
+            written.filter((el) => laid.moved.some((m) => m.id === el.id)).forEach(put);
+            boxes.forEach((b) => send({ type: 'widget:update', widgetId: b.id, patch: b.patch }));
+          });
+        }
         const picked = a.elementIds?.length ? a.elementIds : canvasHandleRef.current?.getSelectedIds?.() ?? [];
-        const some = all.filter((el) => (picked.length > 1 ? picked.includes(el.id) : el.kind !== 'stroke' && !isCover(el)));
+        const some = all.filter((el) => (picked.length > 1 ? picked.includes(el.id) : el.kind !== 'stroke' && !isCover(el) && !cardOf(el.id)));
         const moved = arrangeItems(some, all, a.how as ArrangeHow, getElementBounds);
         if (some.length < 2) return info(t('It takes at least two items to line up'));
         if (!moved.length) return info(t('They are lined up already'));
         const before = all.filter((el) => moved.some((m) => m.id === el.id));
         historyRef.current.batch(moved.map((el) => el.id));
-        moved.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Lined them up'), () => before.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
+        moved.forEach(put);
+        return done(t('Lined them up'), () => before.forEach(put));
       }
       case 'instrument': {
         const kind = a.tool as InstrumentKind;
@@ -3301,23 +3398,28 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(name, back, kind === 'ruler' ? t('Draw along its edge with the pen for a straight line.') : t('Drag its handle, then press Draw.'));
       }
       case 'clear_board': {
-        const kept = currentPage.elements;
-        if (!kept.length) return info(t('The board is already empty'));
+        const kept = currentPage.elements, cards = cardsOf(here).map((k) => k.widget);
+        if (!kept.length && !cards.length) return info(t('The board is already empty'));
         if (a.elementIds) {
           const named = new Set(a.elementIds);
-          const going = kept.filter((el) => named.has(el.id) === Boolean(a.only));
-          if (!going.length) return info(t('Nothing to change'));
-          return askFirst(tn(going.length, 'Remove {n} item from this slide?', 'Remove {n} items from this slide?'), t('Remove'), () => {
+          const [going, shut] = [kept, cards].map((list) => (list as Array<{ id: string }>).filter((x) => named.has(x.id) === Boolean(a.only))) as [BoardElement[], PinnedWidget[]];
+          const n = going.length + shut.length;
+          if (!n) return info(t('Nothing to change'));
+          const remove = () => {
             createSnapshot(`${currentPage.title} • Pre-clear`, true);
+            historyRef.current.batch([...going, ...shut].map((x) => x.id));
             going.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));
-            done(tn(going.length, 'Removed {n} item', 'Removed {n} items'), () => going.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
-          });
+            const back = shut.length ? removeCards(shut) : () => undefined;
+            done(going.length ? tn(n, 'Removed {n} item', 'Removed {n} items') : t('Closed: {name}', { name: shut.map(nameOf).join(', ') }), () => {
+              going.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+              back();
+            });
+          };
+          // Closing cards takes no writing with it, and undo brings them back as they were.
+          return going.length ? askFirst(tn(n, 'Remove {n} item from this slide?', 'Remove {n} items from this slide?'), t('Remove'), remove) : remove();
         }
-        return askFirst(t('Clear everything on this slide?'), t('Clear'), () => {
-          createSnapshot(`${currentPage.title} • Pre-clear`, true);
-          send({ type: 'board:clear', pageId: here });
-          done(t('Cleared the board'), () => kept.forEach((element) => send({ type: 'board:element_add', pageId: here, element })));
-        });
+        const open = cards.map((w) => (getLang() === 'el' ? `«${nameOf(w)}»` : `“${nameOf(w)}”`)).join(', ');
+        return askFirst(open ? t('Clear everything on this slide, with {names}?', { names: open }) : t('Clear everything on this slide?'), t('Clear'), () => clearSlide((undo) => done(t('Cleared the board'), undo, open ? t('Also closed: {names}', { names: open }) : undefined)));
       }
       // ---------- Slides ----------
       case 'rename_slide': {
@@ -3356,9 +3458,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!page) return info(t('There is no slide {n}', { n: a.slideNumber ?? '' }));
         if (pageIds.length <= 1) return info(t('A lesson needs at least one slide'));
         return askFirst(t('Delete slide {n} “{title}”?', { n: idx + 1, title: page.title }), t('Delete'), () => {
-          const copy = JSON.parse(JSON.stringify(page)) as typeof page;
+          const copy = JSON.parse(JSON.stringify(page)) as typeof page, cards = cardsOf(page.id);
           send({ type: 'board:page_delete', pageId: page.id });
-          done(t('Deleted slide “{title}”', { title: page.title }), () => send({ type: 'board:smart_slides_add', pages: [copy] }), t('Undo puts it back at the end.'));
+          done(t('Deleted slide “{title}”', { title: page.title }), () => {
+            send({ type: 'board:smart_slides_add', pages: [copy] });
+            movePage(copy.id, idx);
+            cards.forEach((k) => putCard(k.widget, k.state));
+            if (copy.id !== here) send({ type: 'board:page_switch', pageId: here });
+          });
         });
       }
       case 'set_background': {
@@ -3372,7 +3479,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!a.templateId) return info(t('Which template?'));
         const before = new Set(pageIds);
         send({ type: 'board:load_template', templateId: a.templateId });
-        return done(t('Added the template slides'), () => removeSlidesAddedSince(before, here));
+        return done(t('Added the template slides'), undoNewSlides(before, here));
       }
       // ---------- Writing and drawing ----------
       case 'add_shape': {
@@ -3423,6 +3530,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'edit_element': {
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
+        const card = cardOf(el.id);
+        if (card) {
+          if (!a.size) return info(t('An open card can be moved, made bigger or smaller, or closed'));
+          const box = cardSized(card, a.size);
+          if (box.width === card.width && box.height === card.height) return info(a.size === 'smaller' || a.size === 'small' ? t('It is as small as it can be') : t('It is as big as the slide allows'), labIdOf(card.widgetKind) && a.size !== 'smaller' && a.size !== 'small' ? t('Say “Lumina, put the experiment in full screen”.') : undefined);
+          const { x, y, width, height } = card;
+          send({ type: 'widget:update', widgetId: card.id, patch: box });
+          return done(a.size === 'smaller' || a.size === 'small' ? t('Made it smaller: {name}', { name: nameOf(card) }) : t('Made it bigger: {name}', { name: nameOf(card) }), () => send({ type: 'widget:update', widgetId: card.id, patch: { x, y, width, height } }), undefined, card.id);
+        }
         let next: BoardElement = el;
         if (a.latex && next.kind === 'math') {
           next = { ...next, latex: a.latex };
@@ -3444,12 +3560,51 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const group = withLabel(el, onSlide(), getElementBounds);
         const moved = clearOf(moveToRegion(el, getElementBounds(el), a.position), el, onSlide().filter((o) => !group.some((g) => g.id === o.id)), getElementBounds);
         const [from, to] = [getElementBounds(el), getElementBounds(moved)];
-        [moved, ...group.slice(1).map((g) => translateElement(g, to.x - from.x, to.y - from.y))].forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Moved it'), () => group.forEach((element) => send({ type: 'board:element_add', pageId: here, element })), undefined, el.id);
+        [moved, ...group.slice(1).map((g) => translateElement(g, to.x - from.x, to.y - from.y))].forEach(put);
+        return done(t('Moved it'), () => group.forEach(put), undefined, el.id);
+      }
+      case 'move_to_slide': {
+        const el = findElement(a.elementId);
+        if (!el) return info(t('That item is no longer on the slide'));
+        const card = cardOf(el.id), at = a.slide === 'new' ? -1 : a.slide === 'next' ? currentPageIndex + 1 : a.slide === 'previous' ? currentPageIndex - 1 : slideAt(a.slideNumber);
+        // «Στην επόμενη», from the last slide, is a new one.
+        const fresh = a.slide === 'new' || (a.slide === 'next' && at >= roomState.pages.length), to = fresh ? undefined : roomState.pages[at];
+        if (!fresh && !to) return info(t('There is no such slide'));
+        if (to?.id === here) return info(t('It is on this slide already'));
+        const group = card ? [] : [...withLabel(el, onSlide(), getElementBounds), ...currentPage.elements.filter((x) => (x.kind === 'shape' || x.kind === 'stroke') && x.markOf?.id === el.id)];
+        const box = getElementBounds(el), taken = to ? [...to.elements, ...cardsOnSlide(roomStateRef.current?.pinnedWidgets, to.id)] : [];
+        const spot = findOpenSpot(taken, box.w, box.h, { x: box.x, y: box.y }) ?? { x: box.x, y: box.y };
+        const mark = Math.random().toString(36).slice(2, 7), pageId = to?.id ?? `page-${mark}${Date.now().toString(36)}`;
+        const named = new Map(group.map((g) => [g.id, `${g.id}-m${mark}`]));
+        const there = group.map((g) => {
+          const next = { ...translateElement(g, spot.x - box.x, spot.y - box.y), id: named.get(g.id)! } as BoardElement;
+          return (next.kind === 'shape' || next.kind === 'stroke') && next.markOf ? ({ ...next, markOf: { ...next.markOf, id: named.get(next.markOf.id) ?? next.markOf.id } } as BoardElement) : next;
+        });
+        if (fresh) send({ type: 'board:smart_slides_add', pages: [{ id: pageId, title: (card ? nameOf(card) : currentPage.title).slice(0, 48), background: currentPage.background, elements: there, createdAt: Date.now() }] });
+        else there.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+        const back = a.copy ? () => undefined : card ? removeCards([card]) : () => group.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        const kept = card && keepCards([card])[0];
+        const placed = card && { ...card, id: `wid-${mark}`, pageId, ...spot, artifactId: a.copy && /^(?:lab|book):/.test(card.artifactId) ? `${card.artifactId}-c${mark}` : card.artifactId };
+        if (placed) {
+          lastClosedRef.current = [];
+          putCard(placed, kept?.state);
+        }
+        if (!a.copy && !card) group.forEach((g) => send({ type: 'board:element_delete', pageId: here, elementId: g.id }));
+        if (!fresh) send({ type: 'board:page_switch', pageId });
+        const slideName = to?.title ?? '';
+        return done(!to ? (a.copy ? t('Also on a new slide') : t('Moved it to a new slide')) : a.copy ? t('Also on “{title}”', { title: slideName }) : t('Moved it to “{title}”', { title: slideName }), () => {
+          if (placed) send({ type: 'widget:unpin', widgetId: placed.id });
+          if (fresh) send({ type: 'board:page_delete', pageId });
+          else there.forEach((g) => send({ type: 'board:element_delete', pageId, elementId: g.id }));
+          back();
+          send({ type: 'board:page_switch', pageId: here });
+        }, undefined, placed ? placed.id : there[0]?.id);
       }
       case 'delete_element': {
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
+        const card = cardOf(el.id);
+        if (card) return done(t('Closed: {name}', { name: nameOf(card) }), removeCards([card]));
         send({ type: 'board:element_delete', pageId: here, elementId: el.id });
         return done(t('Removed it'), () => send({ type: 'board:element_add', pageId: here, element: el }));
       }
@@ -3613,6 +3768,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'copy_element': {
         const el = findElement(a.elementId);
         if (!el) return info(t('That item is no longer on the slide'));
+        const card = cardOf(el.id);
+        if (card) {
+          const copy = labIdOf(card.widgetKind) ? copyLab(card.id) : null;
+          return copy ? done(t('Beside it: {name}', { name: copy.name }), copy.undo, t('Change one of them and compare.')) : info(labIdOf(card.widgetKind) ? t('Four copies are the most that fit on a slide') : t('An open card can be moved, made bigger or smaller, or closed'));
+        }
         const copies = copiesOf(el, onSlide(), a.count ?? 1, getElementBounds, a.position && ((w, h) => regionPoint(a.position!, w, h)));
         const [first, second] = [getElementBounds(el), getElementBounds(copies[0])];
         const onTop = first.x < second.x + second.w && second.x < first.x + first.w && first.y < second.y + second.h && second.y < first.y + first.h;
@@ -3790,8 +3950,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const there = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === here && w.widgetKind === kit.kind);
         if (a.show === false) {
           if (!there.length) return info(t('It is not open on this slide'));
-          there.forEach((w) => send({ type: 'widget:unpin', widgetId: w.id }));
-          return done(t('Closed: {name}', { name: kit.title }), () => there.forEach((widget) => send({ type: 'widget:pin', widget })));
+          return done(t('Closed: {name}', { name: kit.title }), removeCards(there));
         }
         if (there.length) return info(t('It is already open on this slide'));
         const widgetId = pinSubjectToolkit(kit.kind);
@@ -3821,8 +3980,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, arrow.id);
       }
       case 'tidy_board': {
-        const items = currentPage.elements.map((el) => ({ el, box: getElementBounds(el) }));
-        const moved = tidyLayout(items);
+        const items = currentPage.elements.map((el) => ({ el, box: getElementBounds(el) })), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here).map(getElementBounds);
+        const moved = tidyLayout(items, cards);
+        if (!moved) return info(t('There is no room to tidy beside what is open on the slide'), t('Make it smaller or close it first.'));
         if (!moved.length) return info(t('The slide is already tidy'));
         const before = moved.map((m) => currentPage.elements.find((el) => el.id === m.id)!).filter(Boolean);
         moved.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
@@ -3844,7 +4004,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           }
           const stamp = Math.random().toString(36).slice(2, 7);
           copyOf.elements.forEach((el) => send({ type: 'board:element_add', pageId: fresh.id, element: { ...el, id: `${el.id}-c${stamp}`, ...((el.kind === 'shape' || el.kind === 'stroke') && el.markOf ? { markOf: { ...el.markOf, id: `${el.markOf.id}-c${stamp}` } } : {}) } }));
-          done(t('Copied the slide'), () => removeSlidesAddedSince(before, here));
+          cardsOf(copyOf.id).forEach(({ widget, state }) => {
+            // An experiment gets its own settings, so that the two slides can show two cases.
+            const mark = Math.random().toString(36).slice(2, 9), own = /^(?:lab|book):/.test(widget.artifactId);
+            putCard({ ...widget, id: `wid-${mark}`, pageId: fresh.id, artifactId: own ? `${widget.artifactId}-c${stamp}` : widget.artifactId }, state);
+          });
+          done(t('Copied the slide'), undoNewSlides(before, here));
         };
         fill();
         return;
@@ -3900,7 +4065,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         patchVoiceToast(id, { status: 'thinking', title: t('Making the groups…') });
         putGroupsOnBoard(groups, send, () => roomStateRef.current?.pages, bindOperation).then((ok) =>
           ok
-            ? done(tn(groups.length, 'Made {n} group', 'Made {n} groups'), () => removeSlidesAddedSince(before, here), t('On a new slide called “Groups”.'))
+            ? done(tn(groups.length, 'Made {n} group', 'Made {n} groups'), undoNewSlides(before, here), t('On a new slide called “Groups”.'))
             : patchVoiceToast(id, { status: 'error', title: t('Couldn’t make the groups slide') })
         );
         return;
@@ -3936,6 +4101,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return done(t('Marked it with {mark}', { mark: names[a.mark || 'tick'] }), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }));
       }
       case 'run_experiment':
+        if (a.act === 'bring_back') {
+          const back = lastClosedRef.current.filter((k) => labIdOf(k.widget.widgetKind) && !cardOf(k.widget.id) && !roomStateRef.current?.pinnedWidgets.some((w) => w.id === k.widget.id));
+          if (!back.length) return info(t('No experiment was closed in this lesson'), t('Say for example “Lumina, open the collisions experiment”.'));
+          back.forEach((k) => putCard({ ...k.widget, pageId: here }, k.state));
+          return done(t('Brought back: {name}', { name: back.map((k) => nameOf(k.widget)).join(', ') }), () => back.forEach((k) => send({ type: 'widget:unpin', widgetId: k.widget.id })), undefined, back[0].widget.id);
+        }
         void withLab(async (lab) => {
           const widgetId = lab && labWidgetId(lab);
           const widget = roomStateRef.current?.pinnedWidgets.find((w) => w.id === widgetId);
@@ -3949,13 +4120,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             return done(t('Back to the board'), () => openPinnedLab(widget.id));
           }
           if (a.act === 'close') {
-            const state = lab.snapshot();
-            stopSweep();
-            send({ type: 'widget:unpin', widgetId: widget.id });
-            return done(t('Closed the experiment: {name}', { name: lab.title }), () => {
-              send({ type: 'widget:pin', widget });
-              send({ type: 'ai:sync_state', artifactId: widget.artifactId, state });
-            });
+            return done(t('Closed the experiment: {name}', { name: lab.title }), removeCards([widget]));
           }
           if (a.act === 'copy_beside') {
             const copy = copyLab(widget.id);
@@ -5093,7 +5258,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onUpdateWidget={(widgetId, patch) =>
                 send({ type: 'widget:update', widgetId, patch })
               }
-              onUnpinWidget={(widgetId) => send({ type: 'widget:unpin', widgetId })}
+              onUnpinWidget={(widgetId) => void removeCards(roomState.pinnedWidgets.filter((w) => w.id === widgetId))}
               onExpandArtifact={(artifactId) => setOpenedArtifactId(artifactId)}
               exerciseTallies={exerciseTallies}
               onWriteFromLab={writeFromLab}
@@ -5283,15 +5448,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               drawOverWidgets={drawOverWidgets}
               onToggleDrawOverWidgets={() => setDrawOverWidgets((v) => !v)}
               onImportFiles={handleImportFiles}
-              onUndo={undoBoard}
+              onUndo={() => void undoBoard()}
               onRedo={redoBoard}
               canRedo={canRedo}
               instrument={instrument?.kind ?? null}
               onPickInstrument={(kind) => setInstrument((now) => (now?.kind === kind ? null : newInstrument(kind, viewCenter(canvasHandleRef.current?.getViewRect()))))}
-              onClear={() => {
-                createSnapshot(`${currentPage.title} • Pre-clear`, true);
-                send({ type: 'board:clear', pageId: currentPage.id });
-              }}
+              onClear={() => clearSlide()}
               onManualSnapshot={() => createSnapshot(`${currentPage.title} • Checkpoint`, false)}
               onPinSubjectToolkit={pinSubjectToolkit}
               onOpenBookImporter={() => setShowBookImporter(true)}

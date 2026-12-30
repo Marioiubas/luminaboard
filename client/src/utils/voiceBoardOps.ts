@@ -251,7 +251,10 @@ export function connectArrow(from: Box, to: Box, color: string, id: string, now 
  * Tidies a slide: items in reading order, stacked in columns from the top left with even gaps.
  * Handwriting stays where it is. Returns only the items that moved.
  */
-export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>): BoardElement[] {
+/** `taken`: cards that lie on the slide and stay where they are. Null: beside them it does not fit. */
+export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>): BoardElement[];
+export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>, taken: Box[]): BoardElement[] | null;
+export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>, taken: Box[] = []): BoardElement[] | null {
   const sorted = readingOrder(items.filter((x) => x.el.kind !== 'stroke'));
   const gap = 28;
   let x = MARGIN;
@@ -264,6 +267,13 @@ export function tidyLayout(items: Array<{ el: BoardElement; box: Box }>): BoardE
       y = MARGIN;
       colWidth = 0;
     }
+    for (let tries = 0; taken.length && tries < 40; tries++) {
+      const over = taken.find((c) => x < c.x + c.w + 16 && x + box.w + 16 > c.x && y < c.y + c.h + 16 && y + box.h + 16 > c.y);
+      if (!over) break;
+      y = over.y + over.h + gap;
+      if (y + box.h > BOARD_HEIGHT - MARGIN) [x, y, colWidth] = [colWidth ? x + colWidth + 64 : over.x + over.w + gap, MARGIN, 0];
+    }
+    if (taken.length && x + box.w > BOARD_WIDTH) return null;
     const dx = Math.round(x - box.x);
     const dy = Math.round(y - box.y);
     if (dx || dy) moved.push(translateElement(el, dx, dy));
