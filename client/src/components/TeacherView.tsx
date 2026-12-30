@@ -55,7 +55,7 @@ import {
   takenSpace,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
-import { sharedSpace } from '../utils/sideBySide';
+import { saysBeside, sharedSpace } from '../utils/sideBySide';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -2083,21 +2083,29 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** An experiment just opened: the next spoken change is for it, also while it still loads. */
   const openedLabRef = useRef<string | null>(null);
   /** Puts an experiment on this slide; the class sees the teacher's settings. */
-  const openLab = (labId: string, syncedState?: SyncedState): PinnedWidget | null => {
+  /** `beside`: asked for next to what is here, which makes room for it when that is possible. */
+  const openLab = (labId: string, syncedState?: SyncedState, beside = false): PinnedWidget | null => {
     if (!currentPage) return null;
     const there = (roomStateRef.current?.pinnedWidgets || []).filter((w) => w.pageId === currentPage.id);
     let pageId = currentPage.id;
     const live = roomStateRef.current?.pages.find((p) => p.id === pageId)?.elements ?? currentPage.elements;
     const written = [...live, ...justAddedRef.current.filter((j) => j.pageId === pageId && Date.now() - j.at < 5000 && !live.some((el) => el.id === j.el.id)).map((j) => j.el)];
     const spot = there.length ? undefined : labSpot(takenSpace(written));
-    if (there.some((w) => bookKeyOf(w.widgetKind)) || spot === null) {
+    const fresh = beside && there.length + (written.length ? 1 : 0) === 1 ? { ...labWidget(labId, pageId, 0), x: BOARD_WIDTH } : null;
+    const shared = fresh && sharedSpace([...there, fresh], written, getElementBounds);
+    if (fresh && shared) {
+      historyRef.current.batch([...shared.moved.map((el) => el.id), ...there.map((w) => w.id)]);
+      shared.moved.forEach((element) => send({ type: 'board:element_add', pageId, element }));
+      shared.cards.filter((c) => c.id !== fresh.id).forEach((c) => send({ type: 'widget:update', widgetId: c.id, patch: c.box }));
+      Object.assign(fresh, shared.cards.find((c) => c.id === fresh.id)!.box);
+    } else if (there.some((w) => bookKeyOf(w.widgetKind)) || spot === null) {
       // Over the page of the book, or over what is written, it would hide them: it gets the next slide.
       const info = labById(labId);
       pageId = `page-${Math.random().toString(36).slice(2, 9)}`;
       createSnapshot(currentPage.title, true);
       send({ type: 'board:smart_slides_add', pages: [{ id: pageId, title: info ? labTitle(info).slice(0, 48) : '', background: currentPage.background, elements: [], createdAt: Date.now() }] });
     }
-    const widget: PinnedWidget = { ...labWidget(labId, pageId, pageId === currentPage.id ? there.length : 0), ...(pageId === currentPage.id ? spot : null) };
+    const widget: PinnedWidget = fresh && shared ? fresh : { ...labWidget(labId, pageId, pageId === currentPage.id ? there.length : 0), ...(pageId === currentPage.id ? spot : null) };
     send({ type: 'widget:pin', widget });
     setOverheardOffer((o) => (o?.action.lab === labId ? null : o));
     // After the experiment: the server takes settings only for one it knows. Here they are kept at once.
@@ -2948,9 +2956,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'open_lab': {
         const lab = labById(a.lab || '');
-        const widget = lab && openLab(lab.id);
+        const was = cardsOf(here).map((k) => k.widget), wrote = currentPage.elements;
+        const widget = lab && openLab(lab.id, undefined, saysBeside(result.heard || ''));
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
-        const undo = takeBack(widget);
+        const away = takeBack(widget);
+        // What made room for it goes back where it was.
+        const undo = () => {
+          away();
+          if (widget.pageId !== here || !saysBeside(result.heard || '')) return;
+          was.forEach(({ id: cardId, x, y, width, height }) => send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }));
+          const left = roomStateRef.current?.pages.find((p) => p.id === here)?.elements ?? [];
+          wrote.filter((el) => left.some((l) => l.id === el.id)).forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
+        };
         lastTouchedRef.current = { id: widget.id, at: Date.now() };
         // One is on the board now: the card that offers another one goes.
         setOverheardOffer((o) => (o?.id.endsWith('-lab') ? null : o));
@@ -3102,6 +3119,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const beside = drawingToCome(planStepsRef.current, a), own = beside ? columnNotes(notes, [], ink) : null;
         const placed = (own && columnNotes(notes, taken, ink)) ?? (own ? null : composeNotes(notes, taken, ink));
         const aside = placed || beside ? null : besideDrawing((there) => columnNotes(notes, there, ink));
+        // «… δίπλα στο πείραμα»: the card gives them the left of the slide.
+        const cards = placed || beside || aside || !saysBeside(result.heard || '') ? [] : cardsOf(here).map((k) => k.widget);
+        const column = cards.length === 1 && !currentPage.elements.length ? columnNotes(notes, [], ink) : null, shared = column && sharedSpace(cards, column, getElementBounds);
+        if (column && shared) {
+          const { id: cardId, x, y, width, height } = cards[0];
+          send({ type: 'widget:update', widgetId: cardId, patch: shared.cards[0].box });
+          const undo = putNew(shared.moved.length ? shared.moved : column, true, notes.title);
+          return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, t('Written by AI. Read them before the class copies them.'));
+        }
         if (aside) {
           const undo = putNew(aside.made, true, notes.title);
           return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); aside.back(); }, t('Written by AI. Read them before the class copies them.'));

@@ -191,7 +191,9 @@ and the class sees it as if the teacher had moved the slider.
 
 An experiment, a page of the book, a quiz or a tool on the slide is an item like the rest: cleaning or deleting the slide
 takes it too, and undo brings it back with its settings. `server/ai/cardRule.ts` (remove, keep only, size, place) and
-`server/ai/placeRule.ts` (side by side, another slide, look closer, tidy) need no AI. Checks: `tests/cards.test.ts`,
+`server/ai/placeRule.ts` (side by side, another slide, look closer, tidy) need no AI. «… και βάλε δίπλα το πείραμα με τις κρούσεις» and "notes next
+to the experiment" share the slide out (`client/src/utils/sideBySide.ts`). "Throw away the experiment" where there is none
+says so, and which slide has one; nothing else is removed in its place (`notOnSlide`). Checks: `tests/cards.test.ts`,
 `tests/labExplore.test.ts` and `node e2e/run.cjs cards`.
 
 ## School books

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
-import { sharedSpace } from '../client/src/utils/sideBySide';
+import { extractJsonObject } from '../server/ai/jsonHelper';
+import { bookThenLab } from '../server/ai/bookRule';
+import { notOnSlide } from '../server/ai/cardRule';
+import { saysBeside, sharedSpace } from '../client/src/utils/sideBySide';
 import { cardSized } from '../client/src/utils/boardComposer';
 import { roomManager } from '../server/roomManager';
 import type { BoardElement, PinnedWidget, RoomState } from '../shared/types';
@@ -37,6 +40,30 @@ test('"it" is the card touched last, or the only thing on the slide', () => {
   assert.notEqual(says('move it to the right', slide(['lab'], 'en'))?.kind, 'move_element');
 });
 
+test('an experiment that is not on this slide is never replaced by something else', () => {
+  const none = (text: string, room: RoomState) => says(text, room) as { kind: string; reply?: string } | null;
+  assert.deepEqual(none('keep the notes and throw away the experiment', slide([], 'en')), { kind: 'none', reply: 'There is no experiment on this slide.' });
+  assert.deepEqual(none('κράτα τις σημειώσεις και πέτα το πείραμα', slide([])), { kind: 'none', reply: 'Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.' });
+  assert.equal(none('keep the notes and throw away the experiment', slide(['lab'], 'en'))?.kind, 'delete_element');
+  assert.equal(none('throw the experiment away', slide(['lab'], 'en'))?.kind, 'delete_element');
+  const far = slide(['lab'], 'en');
+  far.pages.push({ ...far.pages[0], id: 'other', elements: [] });
+  far.pinnedWidgets[0].pageId = 'other';
+  assert.match(none('remove the experiment', far)!.reply!, new RegExp(`There is one on slide ${far.pages.length}\\.$`));
+  // The word is written on the slide: the writing may be meant.
+  const written = slide([]);
+  (written.pages.find((p) => p.id === written.currentPageId)!.elements[0] as { text: string }).text = 'Πείραμα 1';
+  assert.equal(notOnSlide('σβήσε το πείραμα', written), null);
+  for (const text of ['πάρε το πείραμα με τις βολές', 'γράψε ότι το πείραμα τελείωσε', 'κράτα τις σημειώσεις']) assert.equal(notOnSlide(text, slide([])), null, text);
+});
+
+test('when the AI corrects itself in one reply, the correction counts', () => {
+  const wrong = '{"steps":[{"kind":"delete_element","target":"#1"}],"say":"Done"}', right = '{"steps":[{"kind":"none","reply":"No {experiment} here"}]}';
+  assert.deepEqual(extractJsonObject(`${wrong}\n\nWait, the experiment isn't on this slide. Let me fix that:\n\n${right}`), JSON.parse(right));
+  assert.throws(() => extractJsonObject(`${wrong}\n${right}`)); // two answers and no word about which
+  assert.throws(() => extractJsonObject(`${wrong} and also this one here {"note":1}`));
+});
+
 test('side by side, to another slide, back again', () => {
   assert.deepEqual(says('βάλε το πείραμα και το βιβλίο δίπλα δίπλα', slide(['lab', 'book'])), { kind: 'arrange', how: 'side_by_side', elementIds: ['LAB', 'BOOK'] });
   assert.deepEqual(says('put the experiment and the book side by side', slide(['lab', 'book'], 'en')), { kind: 'arrange', how: 'side_by_side', elementIds: ['LAB', 'BOOK'] });
@@ -56,6 +83,7 @@ test('cards and writing share the slide without lying on each other', () => {
     for (const c of [a, b]) assert.ok(c.y >= 0 && c.y + c.height <= 900);
   }
   assert.equal(sharedSpace([w('a', 0), w('b', 1), w('c', 2), w('d', 3)], text, box), null);
+  for (const [text, yes] of [['φέρε το βιβλίο και βάλε δίπλα το πείραμα', true], ['put notes next to the experiment', true], ['άνοιξε το πείραμα', false], ['open the experiment', false]] as const) assert.equal(saysBeside(text), yes, text);
   // However often it is asked, a card stays on the slide and can be read.
   let big = w('a', 300), small = w('a', 300);
   for (let i = 0; i < 8; i++) {
@@ -75,4 +103,13 @@ test('a slide that is cleared or deleted takes its cards with it, and no other s
   assert.deepEqual(roomManager.getRoom(room.code)!.pinnedWidgets.map((w) => w.id), ['two']);
   roomManager.deletePage(room.code, b);
   assert.deepEqual(roomManager.getRoom(room.code)!.pinnedWidgets, []);
+});
+
+test('the page of the book and an experiment named beside it: both, without the AI', () => {
+  for (const text of ['φέρε τη σελίδα του βιβλίου της Β Λυκείου για την ορμή και βάλε δίπλα το πείραμα με τις κρούσεις', 'bring the book page about momentum and put the collisions experiment next to it']) {
+    const steps = bookThenLab(text);
+    assert.deepEqual(steps?.map((s) => [s.kind, s.lab ?? s.part]), [['open_book', 'page'], ['open_lab', 'collision']], text);
+  }
+  assert.equal(bookThenLab('φέρε τη σελίδα του βιβλίου για έργο και ενέργεια'), null);
+  assert.equal(bookThenLab('φέρε το βιβλίο στην ορμή και ένα πείραμα')?.[1].lab, 'for_unit');
 });

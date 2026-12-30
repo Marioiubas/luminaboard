@@ -24,6 +24,8 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
   try {
     return repairLatexEscapes(JSON.parse(candidate)) as Record<string, unknown>;
   } catch {
+    const corrected = correctedReply(candidate);
+    if (corrected) return repairLatexEscapes(corrected) as Record<string, unknown>;
     // Fallback: slice between first '{' and last '}'
     const start = candidate.indexOf('{');
     const end = candidate.lastIndexOf('}');
@@ -45,6 +47,31 @@ export function extractJsonObject(raw: string): Record<string, unknown> {
       }
     }
     throw new GarbledReplyError(`${start < 0 ? 'Plain words' : 'Never closed'}, ${candidate.length} characters.`, start < 0 ? candidate : '');
+  }
+}
+
+/**
+ * An answer, words that take it back, then the answer again: the model corrected itself, so the last one counts.
+ * Asked once more it gave the wrong one. Null unless every part reads, with words between and the same first key.
+ */
+function correctedReply(text: string): Record<string, unknown> | null {
+  const parts: Array<{ from: number; to: number }> = [];
+  let depth = 0, from = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; }
+    else if (depth && c === '"') quoted = true;
+    else if (c === '{') { if (!depth++) from = i; }
+    else if (c === '}' && depth && !--depth) parts.push({ from, to: i + 1 });
+  }
+  if (parts.length < 2 || depth) return null;
+  const last = parts[parts.length - 1], before = parts[parts.length - 2];
+  if ((text.slice(before.to, last.from).match(/\p{L}{2,}/gu) ?? []).length < 3) return null;
+  try {
+    const read = parts.map((p) => JSON.parse(text.slice(p.from, p.to)) as Record<string, unknown>), key = Object.keys(read[0])[0];
+    return key && read.every((r) => Object.keys(r)[0] === key) ? read[read.length - 1] : null;
+  } catch {
+    return null;
   }
 }
 

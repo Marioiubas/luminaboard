@@ -29,7 +29,7 @@ import type { LabVoice } from '../../shared/lab/voice';
 import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
-import { cardRule, placeOfIt } from './cardRule';
+import { cardRule, notOnSlide, placeOfIt } from './cardRule';
 import { placeRule } from './placeRule';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -885,6 +885,9 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
       const step = tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room);
+      // «Πέτα το πείραμα» where there is none: never something else instead.
+      const absent = step.kind === 'delete_element' && step.elementId ? notOnSlide(req.text, req.room) : null;
+      if (absent) return absent;
       switch (step.kind) {
         case 'pick_student':
           return pickStudents(step, req.room, req.quiz);

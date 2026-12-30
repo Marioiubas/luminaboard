@@ -91,8 +91,16 @@ function notesThenLab(head: string): VoiceAction[] | null {
 }
 
 /** «άνοιξε το κεφάλαιο για … και πρότεινε κάτι διαδραστικό»: the unit first, then an experiment that belongs to it. */
+const saidBeside = (s: string): string => s.replace(/\s+(?:(?:ακριβώς )?δίπλα(?: (?:του|της|σε αυτ[όήά]|στο βιβλίο|στη σελίδα))?|next to (?:it|the (?:book|page))|beside (?:it|the (?:book|page))|alongside(?: it)?|side by side)(?![\p{L}])/iu, '');
+
 export function bookThenLab(text: string): VoiceAction[] | null {
   const folded = foldGreek(text);
+  // «… και βάλε δίπλα το πείραμα με τις κρούσεις», "… and put the collisions experiment next to it".
+  for (const m of [...folded.matchAll(/,? (?:και|and) /g)].reverse()) {
+    const page = bookRule(text.slice(0, m.index)), tail = text.slice(m.index + m[0].length), beside = saidBeside(tail);
+    const lab = page && page.part !== 'close' && beside !== tail ? labRequest(beside) : null;
+    if (page && lab) return [page, lab];
+  }
   const first = LAB_FIRST.exec(folded);
   if (first) return notesThenLab(`${text.slice(0, first[1].length)} ${text.slice(first[0].length)}`);
   const at = AND_LAB.exec(folded) ?? WITH_LAB.exec(folded);

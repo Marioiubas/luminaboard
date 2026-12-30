@@ -266,6 +266,39 @@ run(async () => {
     await page.context().close();
   }
 
+  // ------------------------------------------------------------------ «δίπλα»: on the same slide
+  {
+    const { page, state } = await lesson('Φυσική', false);
+    await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click();
+    await until(() => page.evaluate(() => window.__listening()));
+    const say = (x) => page.evaluate((y) => window.__final(y), `Λούμινα, ${x}`);
+    const apart = (list) => { const [a, b] = list.sort((p, q) => p.x - q.x); return a.x + a.width <= b.x && a.x >= 0 && b.x + b.width <= 1600; };
+    await say('φέρε τη σελίδα του βιβλίου της Β Λυκείου για την ορμή και βάλε δίπλα το πείραμα με τις κρούσεις');
+    const two = await until(async () => { const c = here(await state()).cards; return c.length === 2 && apart(c) ? c : null; });
+    check(Boolean(two), `the page of the book and the experiment next to it, on one slide (${JSON.stringify((await state()).pinnedWidgets.map((w) => [w.widgetKind, w.pageId, w.x, w.width]))})`);
+    await sleep(1200);
+    await shot(page, '5e-beside');
+    await say('νέα διαφάνεια');
+    await until(async () => here(await state()).cards.length === 0);
+    await say('άνοιξε το πείραμα με τις βολές');
+    await until(async () => here(await state()).cards[0]);
+    for (let i = 0; i < 2; i++) { await say('κάνε το πείραμα πιο μεγάλο'); await sleep(900); }
+    const wide = here(await state()).cards[0];
+    check(wide.width > 1100, `the experiment is large (${wide.width})`);
+    await say('γράψε σημειώσεις για τις βολές δίπλα στο πείραμα');
+    const noted = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards.length ? s : null; });
+    check(Boolean(noted) && noted.cards[0].width < wide.width && noted.page.elements.every((e) => e.x < noted.cards[0].x), 'notes next to the experiment: it makes room for them');
+    await sleep(800);
+    await shot(page, '5f-notes-beside');
+    await say('αναίρεση');
+    check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo takes the notes away and gives the experiment its size back');
+    await say('σβήσε το πείραμα');
+    await until(async () => here(await state()).cards.length === 0);
+    await say('σβήσε το πείραμα');
+    check(Boolean(await until(async () => (await page.getByText('Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.', { exact: false }).count()) > 0)), 'no experiment here: said so, and where there is one');
+    await page.context().close();
+  }
+
   // ------------------------------------------------------------------ two commands at once
   for (const slow of [false, true]) {
     // Both answers come before the new slide does; on a busy computer, before the screen is drawn again.
