@@ -142,8 +142,8 @@ const PHYSICS: Template[] = [
     fit: (v, s) => { const t = Math.tan(N(v.angle) * RAD); return t <= N(v.muk) ? s.t('Με τόση τριβή το σώμα δεν γλιστρά. Μικρύνετε τον συντελεστή ή μεγαλώστε τη γωνία.', 'With that much friction it does not slide. Make the coefficient smaller or the angle bigger.') : { ...v, mus: Math.max(N(v.muk), Math.min(N(v.mus), Math.floor(t * 20 - 1e-6) / 20)) }; },
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg αφήνεται σε κεκλιμένο επίπεδο γωνίας ${s.n(N(v.angle))}° και γλιστρά. Συντελεστής τριβής ολίσθησης ${s.n(N(v.muk))}. Πόση είναι η επιτάχυνσή του; (g = 10 m/s²)`, `A body of ${s.n(N(v.m))} kg is let go on a slope of ${s.n(N(v.angle))}° and slides. Its kinetic friction coefficient is ${s.n(N(v.muk))}. What is its acceleration? (g = 10 m/s²)`),
     how: (v, s, x) => { const f = `${s.m(N(v.angle))}^\\circ`, r = slopeOf(v); return [
-      `$N = mg\\,${s.cos}${f} = ${s.m(r.normal)}$ N, $T = \\mu N = ${s.m(r.friction)}$ N`,
-      `$a = \\dfrac{mg\\,${s.sin}${f} - T}{m} = \\dfrac{${s.m(r.along)} - ${s.m(r.friction)}}{${s.m(N(v.m))}} = ${s.m(x)}\\ \\mathrm{m/s^2}$`,
+      `$N = mg\\,${s.cos}${f} = ${s.m(r.normal)}$ N, $${s.t('T', 'f')} = \\mu N = ${s.m(r.friction)}$ N`,
+      `$a = \\dfrac{mg\\,${s.sin}${f} - ${s.t('T', 'f')}}{m} = \\dfrac{${s.m(r.along)} - ${s.m(r.friction)}}{${s.m(N(v.m))}} = ${s.m(x)}\\ \\mathrm{m/s^2}$`,
       s.t('Η μάζα απλοποιείται: το αποτέλεσμα είναι ίδιο για κάθε σώμα.', 'The mass cancels out: it is the same for every body.')]; },
     slips: (v, s) => [
       { v: 10 * Math.sin(N(v.angle) * RAD), say: s.t('Τόση θα ήταν χωρίς τριβή.', 'That is what it would be without friction.') },
@@ -158,7 +158,7 @@ const PHYSICS: Template[] = [
     ask: (v, s) => s.t(`Σώμα ${s.n(N(v.m))} kg αφήνεται σε κεκλιμένο επίπεδο γωνίας ${s.n(N(v.angle))}°. Συντελεστής στατικής τριβής ${s.n(N(v.mus))}. Πόση τριβή ασκείται πάνω του; (g = 10 m/s²)`, `A body of ${s.n(N(v.m))} kg is put on a slope of ${s.n(N(v.angle))}°. Its static friction coefficient is ${s.n(N(v.mus))}. How large is the friction on it? (g = 10 m/s²)`),
     how: (v, s, x) => { const f = `${s.m(N(v.angle))}^\\circ`, r = slopeOf(v); return [
       s.t(`Η μεγαλύτερη δυνατή στατική τριβή είναι $\\mu_s mg\\,${s.cos}${f} = ${s.m(r.maxStatic)}$ N. Το βάρος σπρώχνει προς τα κάτω με $mg\\,${s.sin}${f} = ${s.m(r.along)}$ N, λιγότερο: το σώμα μένει ακίνητο.`, `The greatest static friction possible is $\\mu_s mg\\,${s.cos}${f} = ${s.m(r.maxStatic)}$ N. The weight pushes it down with $mg\\,${s.sin}${f} = ${s.m(r.along)}$ N, which is less: the body stays still.`),
-      s.t(`Ισορροπεί, άρα $T = mg\\,${s.sin}${f} = ${s.m(x)}$ N.`, `The forces balance, so $T = mg\\,${s.sin}${f} = ${s.m(x)}$ N.`)]; },
+      s.t(`Ισορροπεί, άρα $T = mg\\,${s.sin}${f} = ${s.m(x)}$ N.`, `The forces balance, so $f = mg\\,${s.sin}${f} = ${s.m(x)}$ N.`)]; },
     slips: (v, s) => [
       { v: slopeOf(v).maxStatic, say: s.t('Αυτή είναι η μέγιστη στατική τριβή. Το σώμα μένει ακίνητο με λιγότερη.', 'That is the greatest static friction. The body stays still with less.') },
       { v: N(v.muk) * slopeOf(v).normal, say: s.t('Αυτή είναι η τριβή ολίσθησης, αλλά το σώμα δεν γλιστρά.', 'That is the friction of a sliding body, and this one does not slide.') }],
@@ -503,7 +503,7 @@ const PHYSICS: Template[] = [
     value: (v) => rolls(v).a,
     ask: (v, s) => { const b = BODY[String(v.body)], k = { sphere: '2/5·', disc: '½·', ring: '' }[String(v.body)]; return s.t(`${b[0]} κυλά χωρίς να ολισθαίνει σε κεκλιμένο επίπεδο ${s.n(N(v.angle))}°. Πόση είναι η επιτάχυνση του κέντρου μάζας; (I = ${k}mR², g = 10 m/s²)`, `A ${b[1]} rolls without slipping down a slope of ${s.n(N(v.angle))}°. What is the acceleration of its centre of mass? (I = ${k}mR², g = 10 m/s²)`); },
     how: (v, s, x) => { const f = `${s.m(N(v.angle))}^\\circ`, k = BODY[String(v.body)][2]; return [
-      `$mg\\,${s.sin}${f} - T = ma$, $TR = I\\dfrac{a}{R}$`,
+      `$mg\\,${s.sin}${f} - ${s.t('T', 'f')} = ma$, $${s.t('T', 'f')}R = I\\dfrac{a}{R}$`,
       `$a = \\dfrac{g\\,${s.sin}${f}}{1 + ${k}} = ${s.m(x)}\\ \\mathrm{m/s^2}$`]; },
     slips: (v, s) => [{ v: 10 * Math.sin(N(v.angle) * RAD), say: s.t('Τόση θα ήταν αν γλιστρούσε χωρίς τριβή. Εδώ μέρος της δύναμης το στρέφει.', 'That is for sliding without friction. Here part of the force makes it turn.') }],
   }),

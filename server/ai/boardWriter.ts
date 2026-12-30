@@ -17,6 +17,9 @@ import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
+import { parseMath, variablesIn } from '../../shared/math/equivalence';
+import { checkSteps } from '../../shared/math/steps';
+import { numberOf } from '../../shared/math/study';
 
 /**
  * The two things Lumina makes from an idea instead of a formula: a picture of it (`visualise`) and
@@ -202,11 +205,54 @@ export function englishWords(blocks: unknown): string[] {
   return [...new Set(texts.flatMap((t) => (/[α-ω]/i.test(t) ? t.replace(/https?:\S+|\b(?:laser|radar|sonar|internet|online)\b|\$[^$]*\$|\\[a-z]+|\([^)]*\)|«[^»]*»/gi, ' ').match(/(?<![\p{L}\d_./-])[a-z]{5,}(?![\p{L}\d_./(-])/gu) ?? [] : [])))];
 }
 
+/** An exercise is not notes: its words, then how it is solved, and no theory. */
+function exerciseNote(step: VoiceAction, greek: boolean): string {
+  const n = step.questionCount ?? 1, solved = step.length === 'solved';
+  return [
+    `Length: ${n > 1 ? `${n} exercises, numbered "1. ", "2. "` : 'one exercise'} and nothing else: no theory, no definition, no method, no advice. This replaces the order of the notes.`,
+    step.topic ? `The teacher asked for: "${step.topic.slice(0, 300)}". Keep to every wish in it. A harder one needs two or three different ideas one after the other, not bigger numbers.` : '',
+    `${n > 1 ? 'Each: one' : 'First one'} text block with the whole exercise: everything that is given, with its number and unit, and what is asked. It can be solved from these words alone, without the slide. Take g = 10 m/s² when it is needed, and say so.`,
+    solved
+      ? `Then ${n > 1 ? '' : `a heading "${greek ? 'Λύση' : 'Solution'}", then `}the solution in at most 8 blocks: a short text for what is done, and a math block for each calculation: the formula, the numbers put in, the result with its unit in \text{}. Last a text "${greek ? 'Απάντηση' : 'Answer'}: …". Work out every number twice.`
+      : 'Neither the answer nor a hint.',
+  ].filter(Boolean).join('\n');
+}
+
+/** «α = 20/4 = 6»: two plain numbers said to be equal that are not, beyond any rounding. */
+function badSum(latex: string): boolean {
+  const flat = latex.replace(/,\s*\\q?quad(?![a-z])/g, ' \\to ').replace(/\\(?:left|right|,|;|!|quad|qquad)(?![a-z])/g, ' ').replace(/\\ /g, ' ').replace(/\\(?:approx|simeq|cong)(?![a-z])|≈/g, '=');
+  return flat.split(/\\(?:Rightarrow|Leftrightarrow|implies|iff|to)(?![a-z])|⇒|⇔|→/).some((part) => {
+    const said = part.split('=').map((s) => {
+      const unit = /(?:\\(?:text|mathrm)\{([^{}]*)\}(?:\/\\(?:text|mathrm)\{[^{}]*\})?(?:\^\{?-?\d\}?)?|\\Omega|\\%|%)\s*$/.exec(s), body = (unit ? s.slice(0, unit.index) : s).replace(/(\d)\{,\}(?=\d)/g, '$1.').trim();
+      try {
+        const n = body && !/\\(?:text|mathrm)|%/.test(body) ? parseMath(body) : null;
+        const v = n && !variablesIn(n).size ? numberOf(n, 0) : NaN;
+        const shown = /^-?\d+(?:(?:[.,]|\{,\})(\d+))?$/.exec(body);
+        return { v, unit: unit?.[0].replace(/\s/g, '') ?? '', step: shown ? 10 ** -(shown[1]?.length ?? 0) : 0 };
+      } catch { return { v: NaN, unit: '', step: 0 }; }
+    });
+    return said.some((b, i) => {
+      const a = said[i - 1];
+      if (!a || !Number.isFinite(a.v) || !Number.isFinite(b.v) || (a.unit && b.unit && a.unit !== b.unit)) return false;
+      const off = (x: number, y: number) => Math.abs(x - y) > Math.max(0.02 * Math.max(Math.abs(x), Math.abs(y)), a.step < 1 ? a.step : 0, b.step < 1 ? b.step : 0);
+      // «0,75 = 75%», and «3/4 · 100 = 75%» as many write it.
+      return off(a.v, b.v) && (!/%/.test(b.unit) || off(a.v * 100, b.v));
+    });
+  });
+}
+
+/** The calculations of a solution that are wrong for certain, each looked at by itself. */
+export function wrongLines(blocks: unknown, greek: boolean): string[] {
+  const maths = (Array.isArray(blocks) ? blocks : []).flatMap((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type === 'math' && typeof (b as { content?: unknown }).content === 'string' ? [(b as { content: string }).content] : []));
+  // The exact checker takes a rounded number for a wrong one: it judges the lines that have none.
+  return maths.filter((m) => { if (badSum(m)) return true; if (/\d(?:[.,]|\{,\})\d|%/.test(m)) return false; try { return checkSteps(m.replace(/\s+/g, ' '), greek ? 'el' : 'en').lines.some((l) => l.status === 'wrong'); } catch { return false; } }).map((m) => m.slice(0, 200)).slice(0, 4);
+}
+
 export async function writeNotes(step: VoiceAction, room: RoomState, unit?: NotesUnit, drawing?: string): Promise<VoiceAction> {
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
-  const short = step.length === 'short', conclusion = step.length === 'conclusion';
+  const short = step.length === 'short', conclusion = step.length === 'conclusion', task = step.length === 'exercise' || step.length === 'solved';
   const ask = (more = '') => runConfiguredJsonAI({
     memory: false,
     systemPrompt: NOTES_PROMPT,
@@ -214,11 +260,11 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     userPrompt: [
       room.subject ? `Lesson subject: ${room.subject}` : '',
       `Class language: ${greek ? 'Greek' : 'English'}`,
-      conclusion ? 'Length: one text block of two short sentences, at most 35 words in all, no heading, no list, no formula. Only the conclusion of the experiment: what it shows and why. Do not speak of the slide, the drawing or the simulation.' : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
+      conclusion ? 'Length: one text block of two short sentences, at most 35 words in all, no heading, no list, no formula. Only the conclusion of the experiment: what it shows and why. Do not speak of the slide, the drawing or the simulation.' : task ? exerciseNote(step, greek) : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
-      `Notes on: ${topic}`,
+      task ? `Exercise on the experiment: ${topic}` : `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
-      drawing ? `A drawing stands beside the notes. It shows: ${drawing}. Any example in the notes is this very one: the same numbers and letters, no others.` : '',
+      drawing && task ? `The experiment on the slide: ${drawing}. Its letters are the ones to use; the numbers may be others.` : drawing ? `A drawing stands beside the notes. It shows: ${drawing}. Any example in the notes is this very one: the same numbers and letters, no others.` : '',
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
       more,
     ].filter(Boolean).join('\n'),
@@ -233,6 +279,15 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   if (slips.length && slips.length < 6) {
     const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`).catch(() => null);
     if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && englishWords(again.raw.blocks).length < slips.length) ai = again;
+  }
+  // A sum that is wrong is not put in front of a class: once more, and then nothing.
+  if (task) {
+    const wrong = wrongLines(ai.raw.blocks, greek);
+    if (wrong.length) {
+      const again = await ask(`In your last answer this does not add up, work it out again: ${wrong.join(' ; ')}`).catch(() => null);
+      if (!again || !Array.isArray(again.raw.blocks) || !again.raw.blocks.length || wrongLines(again.raw.blocks, greek).length) return { kind: 'none', reply: 'My solution did not add up, so I wrote nothing. Ask me again, or for one of the experiment’s own exercises.' };
+      ai = again;
+    }
   }
   const blocks: CopilotBlock[] = [];
   const written = new Set<string>();
@@ -273,5 +328,10 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   }
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
   const title = finalSigmas(richTextToUnicode((typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic)).slice(0, 90);
+  if (task) {
+    const many = (step.questionCount ?? 1) > 1, solved = step.length === 'solved';
+    const name = greek ? (many ? (solved ? 'Λυμένες ασκήσεις' : 'Ασκήσεις') : solved ? 'Λυμένη άσκηση' : 'Άσκηση') : many ? (solved ? 'Solved exercises' : 'Exercises') : solved ? 'Solved exercise' : 'Exercise';
+    return { kind: 'write_notes', text: name, label: name, notes: { title: name, blocks: greek ? greekFigures(blocks) : blocks, from: 'ai' } };
+  }
   return { ...step, label: title, notes: { title, blocks: greek ? greekFigures(blocks) : blocks } };
 }

@@ -37,9 +37,9 @@ const NAME_OF_IT = /^(?:το ονομα|τον τιτλο|ο τιτλοσ|τιτ
 const IN_TEXT = /(?<!\p{L})(?:πειραμα(?:τοσ)?|experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that|που|«|“|"))/u;
 
 /** The step with the experiment's own name where it was only pointed at. */
-export function aboutOpenLab(step: VoiceAction, room: RoomState, open?: Pick<LabVoice, 'title' | 'now'>): VoiceAction {
+export function aboutOpenLab(step: VoiceAction, room: RoomState, open?: Pick<LabVoice, 'title' | 'now'>, said = ''): VoiceAction {
   const labTitle = open?.title;
-  if (step.kind === 'run_experiment' && isExerciseAct(step.act)) return step.act === 'write_solution' || openLab(room, labTitle) ? writeExercise(step, room, open) : noneHere((w) => Boolean(labIdOf(w.widgetKind)), true, room);
+  if (step.kind === 'run_experiment' && isExerciseAct(step.act)) return step.act === 'write_solution' || openLabNear(room, labTitle) ? writeExercise(step, room, open, undefined, said) : noneHere((w) => Boolean(labIdOf(w.widgetKind)), true, room);
   const topic = step.topic && IT.test(foldGreek(step.topic).trim()), title = step.kind === 'rename_slide' && step.title && NAME_OF_IT.test(foldGreek(step.title).trim());
   const at = /^(?:draw_diagram|visualise)$/.test(step.kind) && step.text && !step.elementId ? IN_TEXT.exec(foldGreek(step.text)) : null;
   if (!topic && !title && !at) return step;

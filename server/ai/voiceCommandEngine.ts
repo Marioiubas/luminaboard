@@ -906,7 +906,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
-      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab);
+      const step = aboutOpenLab(tangentNotGuessed(resolveVoiceStep(raw, req.room, ctx), req.text, req.room), req.room, req.lab, req.text);
       // «Πέτα το πείραμα» where there is none: never something else instead.
       const absent = step.kind === 'delete_element' && step.elementId ? notOnSlide(req.text, req.room) : null;
       if (absent) return absent;
@@ -941,7 +941,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
-          return step.notes ? step : writeNotes(namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
+          return step.notes ? step : writeNotes(step.length === 'exercise' || step.length === 'solved' ? step : namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':

@@ -74,6 +74,15 @@ globalThis.fetch = async (url, init) => {
       { type: 'math', content: 's = \\frac{v_0^2 \\sin 2\\theta}{g}' },
       { type: 'text', content: 'Με g = 10 m/s² βγαίνει 40 m.' },
     ] };
+    // A harder exercise about the experiment: the first answer has a wrong sum, the second is right.
+    if (/Exercise on the experiment:/.test(asked)) raw = { title: 'x', reply: '', blocks: [
+      { type: 'text', content: 'Σώμα 4 kg σύρεται σε οριζόντιο επίπεδο με δύναμη 30 N, ενώ η τριβή είναι 10 N. Ξεκινά από την ηρεμία. Πόση ταχύτητα έχει μετά από 2 s;' },
+      { type: 'heading', content: 'Λύση' },
+      { type: 'text', content: 'Πρώτα η επιτάχυνση, από τον δεύτερο νόμο του Νεύτωνα.' },
+      { type: 'math', content: `a = \\frac{F - T}{m} = \\frac{30 - 10}{4} = ${/does not add up/.test(asked) ? 5 : 6}\\ \\text{m/s}^2` },
+      { type: 'math', content: '\\upsilon = a t = 5 \\cdot 2 = 10\\ \\text{m/s}' },
+      { type: 'text', content: 'Απάντηση: 10 m/s' },
+    ] };
     console.log('fake AI: notes');
   }
   if (/ready-made parts/.test(system)) {
@@ -83,6 +92,7 @@ globalThis.fetch = async (url, init) => {
   if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
   if (/γράψε δύο ερωτήσεις για το πείραμα/.test(asked)) raw = { steps: [1, 2].map((n) => ({ kind: 'write_on_board', text: `Ερώτηση ${n}: Πώς αλλάζει το βεληνεκές όταν διπλασιάζεται η αρχική ταχύτητα και το ύψος μένει ίδιο;` })) };
   if (/γράψε ένα λυμένο πρόβλημα για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_notes', text: 'Λυμένο πρόβλημα στις βολές' }] };
+  if (/γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή/.test(asked) && !/Exercise on the experiment:/.test(asked)) raw = { steps: [{ kind: 'run_experiment', act: 'write_solved_exercise' }] };
   // The solution planned before its exercise, in five parts.
   if (/γράψε μια δύσκολη λυμένη άσκηση με δύο σώματα/.test(asked)) raw = { steps: [
     { kind: 'write_formula', latex: 't = \\sqrt{\\frac{2h}{g}} = \\sqrt{\\frac{2\\cdot 20}{10}} = 2\\ \\text{s}', label: 'Χρόνος πτώσης' },

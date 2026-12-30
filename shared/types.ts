@@ -2267,10 +2267,13 @@ export interface VoiceAction {
   yMax?: number;
   fresh?: boolean;
   /** write_notes: how much, and the notes themselves once written. */
-  /** 'conclusion' (never from the AI): two or three sentences about the open experiment, written as one text. */
-  length?: 'short' | 'full' | 'conclusion';
+  /**
+   * 'conclusion' (never from the AI): two or three sentences about the open experiment, written as one text.
+   * 'exercise', 'solved' (nor these): exercises about it that its own list does not have; `topic` holds what was asked.
+   */
+  length?: 'short' | 'full' | 'conclusion' | 'exercise' | 'solved';
   /** `from`: an experiment's own exercise or its solution, worked out by the app and not by the AI. */
-  notes?: { title: string; blocks: CopilotBlock[]; from?: 'exercise' | 'solution' };
+  notes?: { title: string; blocks: CopilotBlock[]; from?: 'exercise' | 'solution' | 'ai' };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */
   seconds?: number;
   /** spotlight_student: the name as spoken. */

@@ -3206,7 +3206,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const blocks = newNotes(a.notes.blocks, taken);
         const notes = { title: a.notes.title, blocks: blocks.length && !a.notes.from ? blocks : a.notes.blocks };
         const wrote = a.notes.from ? t('Wrote it: {name}', { name: notes.title }) : t('Wrote notes: {name}', { name: notes.title });
-        const care = a.notes.from ? t('From the experiment’s own exercises. The app worked out the answer.') : t('Written by AI. Read them before the class copies them.');
+        const care = a.notes.from === 'ai' ? t('Written by AI. Check it before the class copies it.') : a.notes.from ? t('From the experiment’s own exercises. The app worked out the answer.') : t('Written by AI. Read them before the class copies them.');
         const ink = voiceColor(a.color) || activeColor;
         // The drawing they go with comes next: one column at the left leaves it the rest of the slide.
         const beside = drawingToCome(planStepsRef.current, a), own = beside ? columnNotes(notes, [], ink) : null;
@@ -4272,7 +4272,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               return settings ? [image, caption] : [image];
             };
             for (const width of [560, 480, 400, 320]) {
-              const made = make(width), size = around(made, getElementBounds), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 });
+              const made = make(width), size = around(made, getElementBounds), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 }, true);
               if (!at) continue;
               const undo = putNew(made.map((el) => translateElement(el, at.x - size.x, at.y - size.y)), true, lab.title);
               return done(t('A picture of it is on the board'), undo, t('Change the experiment now and compare.'), made[0].id);
@@ -4286,7 +4286,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             while (wide() && table.fontSize > 20) table.fontSize -= 2;
             // Still too wide to read beside it: the columns of the graph are enough.
             for (let most = 5; wide() && most > 1; most--) table.latex = measuredTable(lab, most) ?? table.latex;
-            const size = mathBoxSize(table), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 });
+            const size = mathBoxSize(table), at = byTheCard(size.w, size.h) ?? findOpenSpot(onSlide(), size.w, size.h, { x: 60, y: 84 }, true);
             const undo = putNew([{ ...table, x: at?.x ?? 120, y: at?.y ?? 84 }], Boolean(at), lab.title);
             return done(t('Written on the board.'), undo, at ? undefined : ON_NEW, table.id);
           }
