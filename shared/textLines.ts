@@ -14,7 +14,7 @@ export type NoteAct = (typeof NOTE_ACTS)[number];
 /** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */
 export interface Row { from: number; to: number; marker: string }
 
-const MARKER = /^\s*(\(?\d{1,2}[.)]|[•●▪‣·]|[-–—*](?=\s+\p{L})|\(?[a-zα-ω]\))\s+(?=\S)/u;
+const MARKER = /^\s*((?:[Ss]tep|STEP|[Ββ]ήμα|ΒΗΜΑ)\s+\d{1,2}\s*[.:)–-]|\(?\d{1,2}[.)]|[•●▪‣·]|[-–—*](?=\s+\p{L})|\(?[a-zα-ω]\))\s+(?=\S)/u;
 const seen = (s: string) => s.replace(/\$/g, '').replace(/\\[a-zA-Z]+|[{}]/g, '').length;
 
 /** Was this line broken only because there was no more room? */
