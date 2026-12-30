@@ -5903,4 +5903,6 @@ export const el: Record<string, string> = {
   'Also on a new slide': 'Και σε νέα διαφάνεια',
   'Moved it to a new slide': 'Μεταφέρθηκε σε νέα διαφάνεια',
   'No result changes with it at this moment. Start the experiment and pause it later, or change another setting.': 'Κανένα αποτέλεσμα δεν αλλάζει μαζί της αυτή τη στιγμή. Ξεκινήστε το πείραμα και σταματήστε το αργότερα ή αλλάξτε άλλη ρύθμιση.',
+  "Lumina, write the formulas of the experiment": "Λούμινα, γράψε τους τύπους του πειράματος",
+  "Its own formulas, beside it; also “write an exercise about the experiment”": "Οι δικοί του τύποι, δίπλα του· και «γράψε μια άσκηση για το πείραμα»",
 };

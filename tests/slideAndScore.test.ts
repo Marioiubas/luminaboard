@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { besideDrawing, finishVoiceSteps, instantAction } from '../server/ai/voiceCommandEngine';
+import { besideDrawing, finishVoiceSteps, instantAction, tidySteps } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext } from '../server/ai/voiceContext';
-import { separateFormulas } from '../shared/mathText';
+import { separateFormulas, toEnglishNotation, toGreekNotation, typedPowers } from '../shared/mathText';
+import { LABS } from '../shared/lab/catalog';
+import { formulasOf, LAB_FORMULAS } from '../shared/lab/formulas';
+import { latexError } from '../client/src/utils/latex';
 import { textWithWord, withoutBeside, wordPlaces } from '../shared/boardWords';
 import { richTextToUnicode } from '../shared/latexUnicode';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
@@ -177,6 +180,40 @@ test('notes with no topic said are about the experiment, the drawing or the less
   assert.equal(experimentShown(lab, at('el', labs), 'γράψε σημειώσεις για την ορμή'), undefined);
 });
 
+test('the formulas of the open experiment come from our list, one or all; every one of them can be drawn', () => {
+  const at = (language: string, cards = ['lab:pendulum']) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: cards.map((k) => ({ id: k, pageId: 'p', artifactId: k, widgetKind: k })) }) as never;
+  const T = 'T = 2\\pi \\sqrt{\\frac{L}{g}}', plain = (s?: string) => s?.replace(/\s+/g, ' ').trim();
+  for (const t of ['γράψε τον τύπο του πειράματος', 'γράψε τον τύπο', 'γράψε τον τύπο δίπλα στο πείραμα', 'δείξε τον βασικό τύπο του πειράματος']) {
+    const a = instantAction(t, at('el'), {}).action;
+    assert.deepEqual([a?.kind, plain(a?.latex), a?.label], ['write_formula', T, 'Απλό εκκρεμές'], t);
+  }
+  for (const t of ['write the formulas of the experiment', 'write down all the equations behind this experiment', 'write the formulas next to the experiment', 'show me the formulas']) {
+    const a = instantAction(t, at('en'), {}).action;
+    assert.equal(a?.kind, 'write_formula', t);
+    assert.match(a?.latex ?? '', /^\\begin\{aligned\} T &= .*\\\\ f &= .*v_\{\\text\{max\}\}/, t);
+  }
+  // Nothing of ours to write: the AI; no experiment, or another formula: as before.
+  assert.deepEqual(instantAction('γράψε τους τύπους του πειράματος', at('el', ['lab:osmosis']), {}), { action: null });
+  assert.equal(instantAction('γράψε τον τύπο της ορμής', at('el'), {}).action?.text, 'τύπο της ορμής');
+  assert.notEqual(instantAction('γράψε τον τύπο', at('el', []), {}).action?.kind, 'write_formula');
+  for (const id of Object.keys(LAB_FORMULAS)) for (const el of [true, false]) for (const all of [true, false]) {
+    assert.ok(LABS.some((l) => l.id === id), id);
+    const latex = formulasOf(id, el, all)!, shown = el ? toGreekNotation(latex) : toEnglishNotation(latex);
+    assert.equal(latexError(shown), null, `${id} ${shown}`);
+    if (!el) assert.doesNotMatch(shown, /[\u0370-\u03ff]/, id);
+  }
+  assert.equal(formulasOf('constructor', true, true), null);
+});
+
+test('dots are no formula, and a power typed in a sentence is raised', () => {
+  const two = [{ kind: 'write_formula' as const, latex: 'v = s/t' }, { kind: 'write_formula' as const, latex: '\\dots' }, { kind: 'write_on_board' as const, text: '…' }];
+  assert.deepEqual(tidySteps(two, 'γράψε τους τύπους'), [two[0]]);
+  assert.deepEqual(tidySteps([two[1]], 'γράψε τρεις τελείες'), [two[1]]);
+  assert.deepEqual(tidySteps([two[0], { kind: 'write_formula', latex: '1 + 2 + \\dots' }], 'γράψε').length, 2);
+  assert.equal(typedPowers('The term m v^2/L grows; 10^-3 m, x^{12}.'), 'The term m v²/L grows; 10⁻³ m, x¹².');
+  for (const s of ['$v^2$ is left', 'Χ <- Χ^2', '2^n cells', 'ΓΡΑΨΕ Α^2']) assert.equal(typedPowers(s), s);
+});
+
 test('"next to the experiment" says where, never what; "of the experiment" is never copied', () => {
   const at = (language: string, cards = ['lab:pendulum']) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: cards.map((k) => ({ id: k, pageId: 'p', artifactId: k, widgetKind: k })) }) as never;
   const done = (t: string, language = 'el', cards?: string[]) => instantAction(t, at(language, cards), {}).action;
@@ -184,10 +221,10 @@ test('"next to the experiment" says where, never what; "of the experiment" is ne
   assert.equal(done('γράψε τον τύπο της ορμής δίπλα στο πείραμα')?.text, 'τύπο της ορμής');
   assert.deepEqual(done('plot sin x beside the experiment', 'en')?.functions, ['y = sin(x)']);
   assert.equal(done('σχεδίασε τις δυνάμεις δίπλα στο πείραμα')?.text, 'τις δυνάμεις');
-  // Its name is written; its formulas are for the AI, which sees the experiment.
+  // Its name is written; what is said about it is for the AI, which sees the experiment.
   assert.equal(done('γράψε τον τίτλο του πειράματος')?.text, 'Απλό εκκρεμές');
   assert.equal(done('write the title of the experiment', 'en')?.text, 'Simple pendulum');
-  for (const t of ['γράψε τους τύπους του πειράματος', 'γράψε τον τύπο του πειράματος', 'write the formulas of the experiment']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
+  for (const t of ['γράψε ένα συμπέρασμα για το πείραμα', 'γράψε μια άσκηση για το πείραμα']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
   // A step the AI made keeps no place either.
   assert.equal(stepWithoutPlace({ kind: 'draw_diagram', text: 'a circle next to the experiment' }, at('en')).text, 'a circle');
   assert.equal(stepWithoutPlace({ kind: 'write_on_board', text: 'Η γωνία μένει ίδια' }, at('el')).text, 'Η γωνία μένει ίδια');

@@ -317,6 +317,15 @@ run(async () => {
     check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo gives the experiment its place back, also on a slow computer');
     await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await sleep(600);
+    // About the experiment, with no place said: beside it too. Its formulas are ours, whole; the AI's «…» is not written.
+    await say('γράψε τους τύπους του πειράματος');
+    const formulas = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards[0].x > wide.x ? s : null; });
+    check(Boolean(formulas) && formulas.page.elements.length === 1 && formulas.page.elements[0].kind === 'math' && /aligned/.test(formulas.page.elements[0].latex) && beside(formulas), 'the formulas of the experiment: all in one place, beside it');
+    await say('γράψε μια άσκηση για το πείραμα');
+    const exercise = await until(async () => { const s = here(await state()); return s.page.elements.length === 2 ? s : null; });
+    await sleep(600);
+    await shot(page, '5h-formulas-exercise');
+    check(Boolean(exercise) && exercise.page.elements.some((e) => /m v²\/2/.test(e.text || '')) && beside(exercise) && here(await state()).page.elements.length === 2, 'an exercise about the experiment: under them, beside it, and no dots');
     await say('σβήσε το πείραμα');
     await until(async () => here(await state()).cards.length === 0);
     await sleep(600);

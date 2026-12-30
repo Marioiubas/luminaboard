@@ -55,7 +55,7 @@ import {
   takenSpace,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize } from '../utils/canvasRenderer';
-import { besideACard, besideOrAboutIt, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
+import { aboutTheCard, besideACard, besideOrAboutIt, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
@@ -755,6 +755,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const remarksRef = useRef<Array<Remark & { id: string; pageId: string; wrote: string; at: number }>>([]);
   /** Items just sent, so that two things made at once do not get the same place. */
   const justAddedRef = useRef<Array<{ at: number; pageId: string; el: BoardElement }>>([]);
+  // Once it is on the slide it is there: if undo or somebody takes it away a second later, its place is free.
+  useEffect(() => {
+    if (!justAddedRef.current.length) return;
+    const there = new Set(roomState?.pages.flatMap((p) => p.elements.map((el) => el.id)));
+    justAddedRef.current = justAddedRef.current.filter((j) => !there.has(j.el.id));
+  }, [roomState?.pages]);
   /** …unless it is gone, or something newer was put on the slide since: then "it" is not certain. */
   const touchedId = () => {
     const last = lastTouchedRef.current;
@@ -2678,8 +2684,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const divided = a.position ? partAt(onSlide(), a.position) : null;
     /** «… δίπλα στο πείραμα»: at its side, where the card gives way when it fills the slide. */
     const giveWay: Array<{ ids: string[]; at: { x: number; y: number }; go: () => void; back: () => void }> = [];
+    const nearCard = (a.position ? besideACard : aboutTheCard)(result.heard || '');
     const byTheCard = (w: number, h: number): { x: number; y: number } | null => {
-      const cards = besideACard(result.heard || '') ? cardsOf(here).map((k) => k.widget) : [];
+      const cards = nearCard ? cardsOf(here).map((k) => k.widget) : [];
       if (cards.length !== 1) return null;
       const free = besideSpot(onSlide(), cardsOnSlide(cards, here)[0], w, h);
       if (free) return free;
@@ -2932,7 +2939,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A list alone on its slide is read from the last desk.
         if (!a.size && !a.position && ways[0].lines.length > 4 && ways[0].lines.length < 11 && onSlide().length < 2) ways.unshift(writtenSize(text, undefined, 46, 32));
         // Beside a card, lines that leave it its width.
-        if (besideACard(result.heard || '')) ways.unshift(writtenSize(text, a.size, 30, 30), writtenSize(text, a.size, 40, 26), writtenSize(text, a.size, 46, 24));
+        if (nearCard && cardsOf(here).length === 1) ways.unshift(writtenSize(text, a.size, 30, 30), writtenSize(text, a.size, 40, 26), writtenSize(text, a.size, 46, 24));
         // In a part of a divided slide, lines as long as the part is wide.
         if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };

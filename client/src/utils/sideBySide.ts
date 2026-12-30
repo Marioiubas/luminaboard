@@ -33,6 +33,8 @@ export function sharedSpace(cards: Placed[], written: BoardElement[], bounds: (e
 
 /** «… δίπλα στο πείραμα», "next to the book": beside the card that lies on the slide. */
 export const besideACard = (said: string): boolean => saysBeside(said) && /πε[ιί]ρ[αά]μα|προσομο[ιί]ωσ|βιβλ[ιί]|σελ[ιί]δα|\b(?:experiment|simulation|book|textbook|page)\b/iu.test(said);
+/** «Γράψε μια άσκηση για το πείραμα», "the conclusion of the experiment": what is written about it belongs beside it too, unless a place was said. */
+export const aboutTheCard = (said: string): boolean => besideACard(said) || /(?:του|για|από|απο)\s+(?:αυτό\s+|αυτο\s+|αυτού\s+|αυτου\s+)?(?:το\s+|του\s+)?πε[ιί]ρ[αά]μα|\b(?:of|for|about|behind|from)\s+(?:the|this)\s+experiment\b/iu.test(said);
 /** Narrower than this a card is no longer worked with. */
 const CARD_LEAST = 600;
 /** The live panel covers the left of the board from here down. */
