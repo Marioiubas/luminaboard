@@ -103,7 +103,7 @@ test('cards and writing share the slide without lying on each other', () => {
   assert.equal(underColumn(card, [], 250, 60, box), false);
   assert.equal(underColumn({ ...card, x: 100 }, low, 50, 60, box), false);
   for (const [t, yes] of [['γράψε μια άσκηση για το πείραμα', true], ['γράψε το συμπέρασμα', true], ['write two questions about this experiment', true], ['γράψε τη λέξη άσκηση', false], ['write the date', false]] as const) assert.equal(aboutTheCard(t), yes, t);
-  for (const [t, yes] of [['γράψε Άσκηση 1 δίπλα στο πείραμα', true], ['write it next to the book', true], ['γράψε Άσκηση 1 δίπλα', false], ['γράψε για το πείραμα', false]] as const) assert.equal(besideACard(t), yes, t);
+  for (const [t, yes] of [['γράψε Άσκηση 1 δίπλα στο πείραμα', true], ['write it next to the book', true], ['γράψε Άσκηση 1 δίπλα', true], ['γράψε Άσκηση 1 δίπλα στον κύκλο', false], ['γράψε για το πείραμα', false]] as const) assert.equal(besideACard(t), yes, t);
   // However often it is asked, a card stays on the slide and can be read.
   let big = w('a', 300), small = w('a', 300);
   for (let i = 0; i < 8; i++) {

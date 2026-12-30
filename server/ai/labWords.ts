@@ -1,4 +1,4 @@
-import { labById } from '../../shared/lab/catalog';
+import { cardLab } from './cardTitle';
 import { pickName, type LabVoice } from '../../shared/lab/voice';
 import { labIdOf } from '../../shared/lab/widget';
 import type { RoomState, VoiceAction } from '../../shared/types';
@@ -14,8 +14,8 @@ import { say } from '../../shared/sim/spec';
  * word "experiment", or a table of √x for it, is what comes out when they are passed on as they were said.
  */
 export function openLab(room: RoomState, labTitle?: string): { el: string; en: string } | undefined {
-  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')?.title).filter((t) => t !== undefined);
-  return labs.find((t) => t.el === labTitle || t.en === labTitle) ?? labs.pop();
+  const labs = cardsHere(room).map((w) => cardLab(w, room)).filter((x) => x !== undefined);
+  return (labs.find((x) => x.called(labTitle)) ?? labs.pop())?.shown;
 }
 
 /**

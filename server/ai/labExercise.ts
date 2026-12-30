@@ -1,4 +1,5 @@
 import { labById } from '../../shared/lab/catalog';
+import { cardLab } from './cardTitle';
 import { exercise, nextKey, otherNumbers, templatesOf, isGoal, type Exercise, type Lang } from '../../shared/lab/exercises';
 import { numbersFrom } from '../../shared/lab/ownNumbers';
 import type { LabVoice } from '../../shared/lab/voice';
@@ -83,10 +84,10 @@ export function exerciseWished(said: string, room: RoomState, labTitle?: string)
   if (!m || !new RegExp(`${OF_LAB}(?= |$)`).test(t) || !particular(t)) return null;
   // Two requests in one sentence are planned.
   if (/ (?:και|and|μετα|then) (?:μετα )?(?:γραψε|βαλε|κανε|φτιαξε|σχεδιασε|ανοιξε|δειξε|σβησε|write|draw|open|make|show|put|delete|start)(?= )/.test(t)) return null;
-  const card = cardOf(room, labTitle, true), lab = card && labById(labIdOf(card.widgetKind)!);
+  const card = cardOf(room, labTitle, true), lab = card && cardLab(card, room);
   if (!lab) return null;
   const n = COUNTS[m[1] ?? ''] ?? (/ασκησεισ|θεματα|προβληματα|exercises|problems|questions/.test(m[0]) ? 2 : 1);
-  return { kind: 'write_notes', length: /λυμεν|λυση|λυσε|solved|worked|solution|solve/.test(t) && !/(?:χωρισ|without) /.test(t) ? 'solved' : 'exercise', text: room.language === 'en' ? lab.title.en : lab.title.el, topic: said, ...(n > 1 ? { questionCount: n } : {}) };
+  return { kind: 'write_notes', length: /λυμεν|λυση|λυσε|solved|worked|solution|solve/.test(t) && !/(?:χωρισ|without) /.test(t) ? 'solved' : 'exercise', text: room.language === 'en' ? lab.shown.en : lab.shown.el, topic: said, ...(n > 1 ? { questionCount: n } : {}) };
 }
 
 /** What was said, as an act on the experiment. Null: it is for the AI (a topic of its own, "a hard one", no exercises here). */
@@ -122,7 +123,7 @@ export function writeExercise(step: VoiceAction, room: RoomState, open?: Pick<La
     if (!open.length) return { kind: 'none', reply: 'Which exercise? I have none of the experiment’s on this slide.' };
     return notes(el ? (open.length > 1 ? 'Λύσεις' : 'Λύση') : open.length > 1 ? 'Solutions' : 'Solution', open.flatMap(({ e, n }, i): CopilotBlock[] => [...(open.length > 1 ? [{ type: 'heading' as const, content: `${n ?? i + 1}.` }] : []), ...solutionBlocks(e, lang)]), 'solution');
   }
-  const card = cardOf(room, open?.title, true), lab = card && labIdOf(card.widgetKind)!, titles = lab ? labById(lab)?.title : undefined, name = titles?.[lang];
+  const card = cardOf(room, open?.title, true), lab = card && labIdOf(card.widgetKind)!, titles = lab ? labById(lab)?.title : undefined, name = card && cardLab(card, room)?.shown[lang];
   // The room keeps only what was changed; the teacher's screen knows them all.
   const state = card && { ...(open && (titles?.el === open.title || titles?.en === open.title) ? open.now : null), ...room.artifactSyncStates?.[card.artifactId] };
   const list = lab ? findable(lab, state) : [], solved = act === 'write_solved_exercise';

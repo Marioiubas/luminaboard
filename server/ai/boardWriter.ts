@@ -210,11 +210,11 @@ export function englishWords(blocks: unknown): string[] {
 function exerciseNote(step: VoiceAction, greek: boolean): string {
   const n = step.questionCount ?? 1, solved = step.length === 'solved';
   return [
-    `Length: ${n > 1 ? `${n} exercises, numbered "1. ", "2. "` : 'one exercise'} and nothing else: no theory, no definition, no method, no advice. This replaces the order of the notes.`,
+    `Length: ${n > 1 ? `${n} exercises, numbered "1. ", "2. "` : 'one exercise'} and nothing else: no heading "Exercise", no theory, no definition, no method, no advice. This replaces the order of the notes.`,
     step.topic ? `The teacher asked for: "${step.topic.slice(0, 300)}". Keep to every wish in it. A harder one needs two or three different ideas one after the other, not bigger numbers.` : '',
-    `${n > 1 ? 'Each: one' : 'First one'} text block with the whole exercise: everything that is given, with its number and unit, and what is asked. At most 60 words${solved ? ', with one or two questions' : ''}. It can be solved from these words alone, without the slide. Nothing is given that contradicts something else in it or that the solution finds. Take g = 10 m/s² when it is needed, and say so.`,
+    `${n > 1 ? 'Each: one' : 'First one'} text block with the whole exercise: everything that is given, with its number and unit, and what is asked. At most 60 words${solved ? ', with one or two questions' : ''}. It can be solved from these words alone, without the slide. Choose its numbers after you have solved it, so that what it says really happens with them: a body that is said to slide, to rise or to stop does so. Nothing in it contradicts the solution. Take g = 10 m/s² when it is needed, and say so.`,
     solved
-      ? `Then ${n > 1 ? '' : `a heading "${greek ? 'Λύση' : 'Solution'}", then `}the solution in at most 8 blocks: a short text for what is done, and a math block for each calculation: the formula, the numbers put in, the result with its unit in \text{}. Last a text "${greek ? 'Απάντηση' : 'Answer'}: …". Work out every number twice in your head: no line that says so.`
+      ? `Then ${n > 1 ? '' : `a heading "${greek ? 'Λύση' : 'Solution'}", then `}the solution in at most 4 steps, since it stands in a narrow column: each step is one text of at most 12 words for what is done and one math block: the formula, the numbers put in, the result with its unit in \text{}. Last a text "${greek ? 'Απάντηση' : 'Answer'}: …". Work out every number twice in your head: no line that says so.`
       : 'Neither the answer nor a hint.',
   ].filter(Boolean).join('\n');
 }
@@ -273,9 +273,10 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     ].filter(Boolean).join('\n'),
     maxTokens: 2200,
     fast: !think,
+    brief: think,
     timeoutMs: !task ? 24000 : think ? Math.min(17_000, until - Date.now()) : Math.max(1500, until - Date.now()),
   });
-  let ai = await ask().catch((err) => { if (!task || currentAbortSignal()?.aborted) throw err; return ask('', false); });
+  let ai = await ask().catch((err) => { if (!task || currentAbortSignal()?.aborted) throw err; console.warn(`[notes] the exercise was not ready in time, asked for without thinking. ${(err as Error).message}`); return ask('', false); });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   const slips = greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
   // Now and then one word of a Greek sentence comes in English («του βάρους parallel στο επίπεδο»).
@@ -301,7 +302,9 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     written.add(key);
     blocks.push({ type: 'math', content: latex });
   };
-  const given = Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : [];
+  const all: unknown[] = Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : [];
+  // «Λυμένη άσκηση», and under it «Άσκηση»: said once.
+  const given = task && /^\P{L}*(?:(?:λυμένη )?άσκηση|εκφώνηση|(?:solved )?(?:exercise|problem))\P{L}*$/iu.test(String((all[0] as { content?: unknown } | null)?.content ?? '')) ? all.slice(1) : all;
   if (conclusion) {
     const said = given.map((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { content?: unknown }).content === 'string' ? (b as { content: string }).content.trim() : '')).filter(Boolean).join(' ');
     // No more than three sentences, whole ones.
