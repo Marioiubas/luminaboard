@@ -16,6 +16,26 @@ const NOTE_WITH = new RegExp(`^${POLITE}(?:βαλε|προσθεσε|κολλη�
 
 export const aboutSticky = (folded: string): boolean => new RegExp(`(?<!\\p{L})(?:αυτοκολλητ\\p{L}*|χαρτακι\\p{L}*|post-?its?|stick(?:y|ies))(?!\\p{L})|^${POLITE}(?:γραψε|σημειωσε)\\s+(?:σε|στο)\\s+(?:ενα\\s+)?σημειωμα(?!\\p{L})`, 'u').test(folded);
 
+/** All the notes of the slide: «ανακάτεψε τα αυτοκόλλητα», "turn the sticky notes into a list". */
+const NOTES = '(?:ολα\\s+|all\\s+(?:of\\s+)?)?(?:(?:τα|the|these|αυτα\\s+τα)\\s+)?(?:αυτοκολλητα(?:\\s+χαρτακια)?|χαρτακια|sticky[\\s-]+notes|stickies|post-?its)';
+const ALL_NOTES: Array<[VoiceAction['how'], RegExp]> = ([
+  ['shuffle', `(?:ανακατεψε|ανακατωσε|μπερδεψε|shuffle|jumble|mix)\\s+(?:up\\s+)?${NOTES}(?:\\s+up)?`],
+  ['sort', `(?:ταξινομησε|βαλε|sort|order|put|arrange)\\s+${NOTES}\\s+(?:αλφαβητικα|(?:σε|με)\\s+αλφαβητικη\\s+σειρα|alphabetically|in(?:to)?\\s+alphabetical\\s+order)`],
+  ['tidy', `(?:τακτοποιησε|στοιχισε|ευθυγραμμισε|συμμαζεψε|tidy|line|straighten|align|arrange|neaten)\\s+(?:up\\s+)?${NOTES}(?:\\s+(?:up|σε\\s+σειρ(?:α|εσ)|in\\s+(?:rows|order|a\\s+row)|neatly))?`],
+  ['tidy', `(?:βαλε|put)\\s+${NOTES}\\s+(?:σε\\s+(?:σειρ(?:α|εσ)|ταξη)|στη\\s+σειρα|in\\s+(?:rows|order|a\\s+row))`],
+  ['list', `(?:κανε|μαζεψε|ενωσε|μετατρεψε|γυρισε|βαλε|turn|make|put|gather|collect|merge|combine)\\s+${NOTES}\\s+(?:back\\s+)?(?:(?:σε|in|into)\\s+)?(?:(?:μια|ενα|a|one)\\s+)?(?:λιστα|κειμενο|list|text)(?:\\s+(?:ξανα|παλι|again))?`],
+  ['pick', `(?:διαλεξε|επιλεξε|παρε|pick|choose|select)\\s+(?:ενα|a|one)\\s+(?:τυχαιο\\s+|random\\s+)?${NOTE}(?:\\s+(?:στην\\s+τυχη|τυχαια|at\\s+random|randomly))?`],
+  ['remove', `(?:σβησε|διαγραψε|αφαιρεσε|βγαλε|delete|remove|erase|clear)\\s+${NOTES}`],
+] as Array<[VoiceAction['how'], string]>).map(([how, r]) => [how, new RegExp(`^${POLITE}${r}(?:\\s+(?:παρακαλω|please))?$`, 'u')]);
+const NOTES_COLOR = new RegExp(`^${POLITE}(?:κανε|βαψε|χρωματισε|make|colou?r|turn|paint)\\s+${NOTES}\\s+(${HUE})$`, 'u');
+
+export function allNotesRule(raw: string): VoiceAction | null {
+  const folded = foldGreek(raw.trim()).replace(/[.!;]+$/, ''), hue = NOTES_COLOR.exec(folded)?.[1];
+  if (hue) return { kind: 'sticky_notes', how: 'color', stickyColor: PAPER.find(([w]) => new RegExp(`^(?:${w})$`, 'u').test(hue))![1] };
+  const how = ALL_NOTES.find(([, r]) => r.test(folded))?.[0];
+  return how ? { kind: 'sticky_notes', how } : null;
+}
+
 export function stickyRule(raw: string, wantsContent: (said: string) => boolean): VoiceAction | null {
   const said = raw.trim().replace(/[.!;]+$/, ''), folded = foldGreek(said);
   if (folded.length !== said.length || !/αυτοκολλητο|χαρτακι|σημειωμα|sticky|post-?it|note/.test(folded)) return null;

@@ -452,6 +452,7 @@ const EL_EXACT: Record<string, string> = {
   'Which tool should I open?': 'Ποιο εργαλείο να ανοίξω;',
   'How should I line them up?': 'Πώς να τα στοιχίσω;',
   'What should I do with the lines?': 'Τι να κάνω με τις γραμμές;',
+  'What should I do with the sticky notes?': 'Τι να κάνω με τα αυτοκόλλητα;',
   'Which instrument: ruler, protractor or compass?': 'Ποιο όργανο: χάρακας, μοιρογνωμόνιο ή διαβήτης;',
   'What should the poll ask?': 'Τι να ρωτά η ψηφοφορία;',
   'What should the students do?': 'Τι να κάνουν οι μαθητές;',

@@ -119,6 +119,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, how many days until Easter?'), does: t('Also “how many weeks until 30 May?”, “what day is 25 March?”'), tryable: true },
       { say: t('Lumina, start a five minute timer'), does: t('Class timer. Also “two more minutes”, “how much time is left?”, “stop the timer”'), tryable: true },
       { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
+      { say: t('Lumina, mix up the sticky notes'), does: t('Or “tidy up”, “make them green”, “pick one at random”, “turn them into a list”, “delete them all”') },
       { say: t('Lumina, show Maria’s work'), does: t('Spotlights a mini-board') },
       { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
       { say: t('Lumina, ask the class which force is bigger, A or B'), does: t('Starts a poll (asks “yes” first)') },

@@ -27,9 +27,11 @@ export interface Placed {
 export function placeDrawing(layout: { width: number; height: number }, taken: BoardElement[], center: Point): Placed | null {
   const full = Math.min(MOST.scale, MOST.w / Math.max(1, layout.width), MOST.h / Math.max(1, layout.height));
   let behind: Placed | null = null;
+  const written = taken.filter((el) => el.kind === 'text' || el.kind === 'math').length > 3;
   for (const f of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {
     const scale = full * f;
-    if (scale < LEAST && f < 1) break;
+    // Squeezed between many lines it is too small to be read: a slide of its own is better.
+    if ((scale < LEAST && f < 1) || (written && f < 0.7 && layout.width * scale < 460)) break;
     const [w, h] = [layout.width * scale + 24, layout.height * scale + 24];
     const goal = { x: center.x - w / 2, y: center.y - h / 2 };
     const at = findOpenSpot(taken, w, h, goal);

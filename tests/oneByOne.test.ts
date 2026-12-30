@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ownLetters, finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
+import { explainedToo, ownLetters, toldOnce, finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { oneText } from '../server/ai/oneText';
 import { toEnglishNotation } from '../shared/mathText';
@@ -46,6 +46,11 @@ test('steps written one by one after a new slide are one text', () => {
 
 test('an English lesson gets English formulas, and notes about the body that is drawn', () => {
   for (const [a, b] of [['B_x = B\\,\\eta\\mu\\varphi', 'W_x = W\\,\\sin \\varphi'], ['B_y = B\\,\\sigma\\upsilon\\nu\\varphi', 'W_y = W\\,\\cos \\varphi'], ['y = 2\\operatorname{ημ}x', 'y = 2\\sin x'], ['F = B I L\\sin\\theta', 'F = B I L\\sin\\theta'], ['\\mu\\eta', '\\mu\\eta']]) assert.equal(toEnglishNotation(a), b);
+  const drew = { kind: 'draw_diagram', text: 'inclined plane' } as VoiceAction, asked = 'draw an inclined plane at 30 degrees and explain the forces';
+  assert.deepEqual(explainedToo([drew], asked), [drew, { kind: 'write_notes', text: 'an inclined plane at 30 degrees: explain the forces', length: 'short' }], 'the explanation is not dropped');
+  assert.equal(explainedToo([drew], 'σχεδίασε το κεκλιμένο επίπεδο και εξήγησε τις δυνάμεις').length, 2);
+  for (const [steps, said] of [[[drew], 'draw an inclined plane'], [[drew, { kind: 'write_on_board', text: 'x' }], asked], [[drew], 'draw a circle and write its area'], [[{ kind: 'write_on_board', text: 'x' }], asked]] as Array<[VoiceAction[], string]>) assert.equal(explainedToo(steps, said), steps, said);
+  assert.deepEqual(toldOnce([{ kind: 'write_formula', latex: 'a' }, { kind: 'write_on_board', text: 'Εξήγηση: για κάθε γωνία' }, { kind: 'write_on_board', text: 'Εξήγηση: δεύτερη' }]).map((s) => s.text), [undefined, 'Για κάθε γωνία', 'Εξήγηση: δεύτερη']);
   const slope = { kind: 'draw_diagram', diagram: { spec: { type: 'model', kind: 'slope' } } } as unknown as VoiceAction, words = { kind: 'write_on_board', text: 'The weight B acts down. B_x = B·sin 30°. Friction T opposes: T = μN. But The Body' } as VoiceAction;
   assert.equal(ownLetters([slope, words], true)[1].text, 'The weight W acts down. W_x = W·sin 30°. Friction f opposes: f = μN. But The Body'); assert.equal(ownLetters([slope, words], false)[1], words); assert.equal(ownLetters([words], true)[0], words);
   const shown = whatItShows([{ kind: 'draw_diagram', text: 'an inclined plane with friction at 30 degrees' }], false);

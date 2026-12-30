@@ -49,6 +49,10 @@ test('a drawing goes in the middle of what the teacher sees, and beside what is 
   assert.ok(!crosses({ x: beside.x, y: beside.y, w: layout.width * beside.scale, h: layout.height * beside.scale }, elementBox(work)!));
   const full = Array.from({ length: 16 }, (_, i) => textAt(`f${i}`, (i % 2) * 800 + 20, 20 + Math.floor(i / 2) * 110, 'Γραμμή μετά από γραμμή ώσπου να γεμίσει όλος ο πίνακας'));
   assert.equal(placeDrawing(layout, full, viewCenter(undefined)), null, 'no room: the caller makes a slide');
+  // Live: an inclined plane was squeezed between three formulas and their words, too small to be read.
+  const line = (id: string, x: number, y: number, words: string) => ({ id, kind: 'text' as const, x, y, text: words, color: '#000', fontSize: 32, createdAt: 0 }), five = 'words of an explanation that goes on\nand on for some lines more\nas they do';
+  const page = [0, 1, 2].flatMap((i) => [line(`f${i}`, 60, 110 + i * 230, 'sin²θ + cos²θ = 1'), line(`w${i}`, 760, 90 + i * 230, `${five}\n${five}`.slice(0, 160))]), small = placeDrawing({ width: 760, height: 640 }, page, viewCenter(undefined));
+  assert.ok(!small || small.scale * 760 >= 460, JSON.stringify(small));
 });
 
 test('lines of writing go under one another', () => {

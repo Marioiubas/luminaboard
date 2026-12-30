@@ -6,7 +6,7 @@ import { firstRowShare, rowsOf } from './formulaSize';
 import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot } from './boardComposer';
 import { STICKY_PAPER, getElementBounds } from './canvasRenderer';
-import { headingOf, inColumns, pointsOf, rowsToCover } from '@shared/textLines';
+import { brokenAt, headingOf, inColumns, pointsOf, rowsToCover } from '@shared/textLines';
 
 /** Covers, frames, copies and chance: what the teacher's tools and Lumina both use. Pure functions. */
 
@@ -131,14 +131,48 @@ export function coversOfLines(el: TextElement, line?: number, count?: number): S
 
 /** A list in two columns: the text with its first half, and a new one with the rest beside it. A string says why not. */
 export function asColumns(el: TextElement, others: BoardElement[]): [TextElement, TextElement] | 'short' | 'full' {
-  const parts = inColumns(el.text);
-  if (!parts) return 'short';
-  const left = { ...el, text: parts.left }, l = getElementBounds(left), top = parts.head ? linesBox(left, 0, parts.head - 1).h : 0;
-  const right: TextElement = { ...el, id: uid('vtx'), text: parts.right, createdAt: Date.now() }, r = getElementBounds(right), gap = 56, all = l.w + gap + r.w;
-  if (all > BOARD_WIDTH - 48) return 'full';
-  const shift = Math.min(0, BOARD_WIDTH - 24 - (l.x + all)), two: [TextElement, TextElement] = [{ ...left, x: el.x + shift }, { ...right, x: el.x + shift + l.w + gap, y: el.y + top }];
-  const taken = others.filter((o) => o.id !== el.id && !(o.kind === 'shape' && o.cover)).map(getElementBounds);
-  return two.some((t) => { const b = getElementBounds(t); return taken.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h); }) ? 'full' : two;
+  if (!inColumns(el.text)) return 'short';
+  const gap = 56, half = Math.floor((BOARD_WIDTH - 48 - gap) / 2), taken = others.filter((o) => o.id !== el.id && !isCover(o)).map(getElementBounds);
+  // As the lines are, else broken again to share the slide; the heading stands over both and counts for neither.
+  for (const chars of [undefined, Math.floor(half / (el.fontSize * 0.56)), Math.floor(half / (el.fontSize * 0.66))]) { const two = columnsOf(el, chars, gap, taken); if (two) return two; }
+  return 'full';
+}
+function columnsOf(el: TextElement, chars: number | undefined, gap: number, taken: Box[]): [TextElement, TextElement] | null {
+  const parts = inColumns(el.text, chars)!;
+  const left = { ...el, text: parts.left }, l = chars ? linesBox(left, parts.head, left.text.split('\n').length - 1) : getElementBounds(left), top = parts.head ? linesBox(left, 0, parts.head - 1).h : 0;
+  const right: TextElement = { ...el, id: uid('vtx'), text: parts.right, createdAt: Date.now() }, r = getElementBounds(right), all = l.w + gap + r.w;
+  if (all > BOARD_WIDTH - 48) return null;
+  const shift = Math.min(0, BOARD_WIDTH - 24 - (el.x + all)), two: [TextElement, TextElement] = [{ ...left, x: el.x + shift }, { ...right, x: el.x + shift + l.w + gap, y: el.y + top }];
+  return two.some((t) => { const b = getElementBounds(t); return b.y + b.h > BOARD_HEIGHT - 8 || taken.some((o) => b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h && o.y < b.y + b.h); }) ? null : two;
+}
+
+/** The covers that lie on a text: they go when its lines go somewhere else. */
+export function coversOn(el: BoardElement, all: BoardElement[]): BoardElement[] {
+  const b = getElementBounds(el);
+  return all.filter((o) => { if (!isCover(o)) return false; const c = getElementBounds(o), mid = { x: c.x + c.w / 2, y: c.y + c.h / 2 }; return mid.x > b.x - 40 && mid.x < b.x + b.w + 40 && mid.y > b.y - 4 && mid.y < b.y + b.h + 4; });
+}
+
+/** The words of a sticky note, broken to the width of one. A formula is never cut in two. */
+export const stickyText = (text: string, chars = 25): string => text.split('\n').flatMap((part) => brokenAt(part, chars)).join('\n');
+
+export const notesOn = (all: BoardElement[]): TextElement[] => all.filter((el): el is TextElement => el.kind === 'text' && Boolean(el.boxColor)).map((el) => ({ el, b: getElementBounds(el) })).sort((a, b) => (Math.abs(a.b.y - b.b.y) > 40 ? a.b.y - b.b.y : a.b.x - b.b.x)).map((x) => x.el);
+
+/** All the sticky notes in even rows, in the order given, clear of everything else. Null: too many to fit. */
+export function notesInRows(notes: TextElement[], others: BoardElement[]): TextElement[] | null {
+  const sizes = notes.map(getElementBounds), w = Math.max(...sizes.map((s) => s.w)), rest = others.filter((o) => !notes.some((n) => n.id === o.id)), taken = rest.map(getElementBounds);
+  const most = Math.max(1, Math.floor((BOARD_WIDTH - 80 + 24) / (w + 24))), wanted = notes.length <= 4 ? notes.length : Math.ceil(notes.length / (notes.length > 10 ? 3 : 2));
+  for (const across of [...new Set([Math.min(most, wanted), most])]) {
+    const rows = Array.from({ length: Math.ceil(notes.length / across) }, (_, r) => sizes.slice(r * across, (r + 1) * across)), tall = rows.map((r) => Math.max(...r.map((s) => s.h))), all = tall.reduce((a, b) => a + b + 24, -24), wide = across * (w + 24) - 24;
+    // A heading stays over them.
+    const from = Math.max(60, ...taken.filter((o) => o.y < 180 && o.h < 90).map((o) => Math.round(o.y + o.h + 24)));
+    for (let y = from; y + all <= BOARD_HEIGHT - 20; y += 20) {
+      const x = Math.round((BOARD_WIDTH - wide) / 2);
+      if (taken.some((o) => x < o.x + o.w && o.x < x + wide && y - 8 < o.y + o.h && o.y < y + all)) continue;
+      const tops = tall.map((_, i) => y + tall.slice(0, i).reduce((a, b) => a + b + 24, 0));
+      return notes.map((n, i) => ({ ...n, x: x + (i % across) * (w + 24), y: Math.round(tops[Math.floor(i / across)]) }));
+    }
+  }
+  return null;
 }
 
 /** Every point of a list on a sticky note of its own, in rows under the heading. */
@@ -146,7 +180,7 @@ export function asStickies(el: TextElement, others: BoardElement[], paper: Stick
   const points = pointsOf(el.text), across = points.length <= 4 ? points.length : Math.min(5, Math.ceil(points.length / (points.length > 10 ? 3 : 2))), widest = Math.max(...points.map((p) => p.length));
   // Single words in large letters, sentences in smaller ones; all the notes as far apart as the widest needs.
   const fontSize = widest <= 16 ? 32 : 22, w = Math.min(300, Math.floor((BOARD_WIDTH - 120) / across) - 24, Math.max(130, Math.ceil(widest * fontSize * 0.62) + 40));
-  const heading = headingOf(el.text), head = heading ? { ...el, text: heading } : null, here = [...others.filter((o) => o.id !== el.id), ...(head ? [head] : [])], notes: TextElement[] = [];
+  const heading = headingOf(el.text), head = heading ? { ...el, text: heading } : null, here = [...others.filter((o) => o.id !== el.id && !isCover(o)), ...(head ? [head] : [])], notes: TextElement[] = [];
   const chars = Math.floor((w - 32) / (fontSize * 0.56)), lines = points.map((p) => p.split(' ').reduce<string[]>((a, word) => { const last = a[a.length - 1]; if (last !== undefined && last.length + 1 + word.length <= chars) a[a.length - 1] = `${last} ${word}`; else a.push(word); return a; }, []));
   const h = Math.max(...lines.map((l) => l.length)) * fontSize * 1.36 + 40, left = Math.round((BOARD_WIDTH - across * (w + 24) + 24) / 2), top = head ? getElementBounds(head).y + getElementBounds(head).h + 28 : Math.max(60, Math.min(el.y, 220));
   lines.forEach((l, i) => {

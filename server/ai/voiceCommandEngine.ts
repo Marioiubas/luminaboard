@@ -32,7 +32,7 @@ import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, seams } from './secondRequest';
-import { aboutSticky, stickyRule } from './stickyRule';
+import { aboutSticky, allNotesRule, stickyRule } from './stickyRule';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -817,6 +817,14 @@ export function drawnAsSaid(steps: VoiceAction[], text: string): VoiceAction[] {
   return said !== text && asksExactDrawing(said) ? steps.map((s): VoiceAction => (s === drawings[0] ? { ...s, kind: 'draw_diagram', text: said } : s)) : steps;
 }
 
+/** «Σχεδίασε … και εξήγησε …» and the AI only drew: the explanation is written too, never dropped without a word. */
+export function explainedToo(steps: VoiceAction[], text: string): VoiceAction[] {
+  const [drawing, ...more] = text.split(CLAUSE), rest = more.join(' ').trim();
+  if (!/^(?:(?:μετα|υστερα|επειτα|then)\s+)?(?:εξηγησ|explain)/.test(foldGreek(rest)) || !steps.some((s) => (s.kind === 'draw_diagram' && !s.elementId && !s.target) || s.kind === 'visualise')) return steps;
+  if (steps.some((s) => /^(?:write_|answer$|add_sticky$|solve_steps$|open_book$|make_table$|organise$)/.test(s.kind))) return steps;
+  return [...steps, { kind: 'write_notes', text: `${drawing.replace(/^\s*(?:(?:λούμινα|lumina)[,\s]+)?\S+\s+/i, '')}: ${rest}`.slice(0, 300), length: 'short' }];
+}
+
 /** The explanation beside an inclined plane speaks of friction: then the drawing has it too, unless a smooth one was asked for. */
 function sameFriction(steps: VoiceAction[], text: string): VoiceAction[] {
   const smooth = /λει(?:ο|ου)(?!\p{L})|smooth|frictionless|(?:χωρισ|διχωσ|no|without) (?:τριβ|friction)/u;
@@ -841,7 +849,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
   steps = drawnNotOpened(withBook(steps, req.text, req.room), asked);
-  steps = sameFriction(drawnAsSaid(steps, asked), req.text);
+  steps = explainedToo(sameFriction(drawnAsSaid(steps, asked), req.text), asked);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;
@@ -897,12 +905,15 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const page = req.room.pages.find((p) => p.id === req.room.currentPageId);
   // Names are hidden to quiz the class, only when the teacher says so: the AI once asked for a drawing «με κενά» on its own.
   const shown = req.text && !mentionsNames(req.text) ? done.flat().map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || s.naming !== 'hide') return s; const { naming: _, ...rest } = s; return rest; }) : done.flat();
-  const out = oneText(countedWords(withResult(ownLetters(shown, (currentAIContext()?.language ?? req.room.language) === 'en'), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
+  const out = oneText(countedWords(withResult(ownLetters(toldOnce(shown), (currentAIContext()?.language ?? req.room.language) === 'en'), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
   return out;
 }
+
+/** Beside a formula the words are its explanation: «Εξήγηση:» in front of each says nothing. */
+export const toldOnce = (steps: VoiceAction[]): VoiceAction[] => steps.map((s, i) => { const plain = s.kind === 'write_on_board' && steps[i - 1]?.kind === 'write_formula' ? s.text?.replace(/^\s*(?:εξήγηση|επεξήγηση|explanation)\s*:\s*/iu, '') : undefined; return plain && plain !== s.text ? { ...s, text: plain[0].toUpperCase() + plain.slice(1) } : s; });
 
 /** The English inclined plane has W and f on it; the AI, with Greek lessons in mind, wrote B and T beside it. */
 export function ownLetters(steps: VoiceAction[], english: boolean): VoiceAction[] {
@@ -989,7 +1000,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);
   if (named) return { action: named };
   // A sticky note is another tool: its name is never written on the board as if it were the text.
-  if (aboutSticky(foldGreek(text))) { const note = asksForMore(text) ? null : stickyRule(text, (s) => maybeWantsContent(s) || (!hasGreek(s) && wantsContentEn(s))); if (note) return { action: note }; if (/^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|write)\s/.test(foldGreek(text))) return { action: null }; }
+  if (aboutSticky(foldGreek(text))) { const note = asksForMore(text) ? null : allNotesRule(text) ?? stickyRule(text, (s) => maybeWantsContent(s) || (!hasGreek(s) && wantsContentEn(s))); if (note) return { action: note }; if (/^(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|write)\s/.test(foldGreek(text))) return { action: null }; }
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
   const measured = drawnWithItsMeasure(text);

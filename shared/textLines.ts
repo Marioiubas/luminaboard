@@ -7,6 +7,9 @@ import type { BoardElement, TextElement } from './types';
  */
 export const LINE_ACTS = ['number', 'bullets', 'plain', 'sort', 'shuffle', 'reverse', 'capitals', 'add', 'remove', 'cover', 'show', 'mark', 'move', 'swap', 'columns', 'stickies'] as const;
 export type LineAct = (typeof LINE_ACTS)[number];
+/** What is done with all the sticky notes of a slide together. */
+export const NOTE_ACTS = ['shuffle', 'tidy', 'sort', 'color', 'list', 'pick', 'remove'] as const;
+export type NoteAct = (typeof NOTE_ACTS)[number];
 
 /** One line as the class sees it: which breaks of the text it takes, and its number or bullet. */
 export interface Row { from: number; to: number; marker: string }
@@ -135,9 +138,15 @@ function itemSaid(text: string, line?: number): number {
   return row && rows.length === listOf(text).items.length ? rows.findIndex((r) => r.from === row.from) : -1;
 }
 
+/** Words in lines of so many letters; a formula is never cut in two. */
+export const brokenAt = (line: string, chars: number): string[] =>
+  (line.match(/(?:\$[^$\n]*\$|\S)+/g) ?? ['']).reduce<string[]>((a, word) => { const last = a[a.length - 1]; if (last !== undefined && seen(`${last} ${word}`) <= chars) a[a.length - 1] = `${last} ${word}`; else a.push(word); return a; }, []);
+
 /** A long list in two halves, to stand side by side; the numbers go on in the second. The heading stays over the first. */
-export function inColumns(text: string): { head: number; left: string; right: string } | null {
+export function inColumns(text: string, chars?: number): { head: number; left: string; right: string } | null {
   const list = listOf(text), half = Math.ceil(list.items.length / 2);
+  // Narrower columns than the lines: each point is broken again, and a formula stays in one piece.
+  if (chars) list.items = list.items.map((item) => brokenAt(item.join(' '), chars));
   if (list.items.length < 4) return null;
   return { head: list.head.length, left: written({ ...list, items: list.items.slice(0, half) }), right: written({ ...list, head: [], items: list.items.slice(half) }, half + 1) };
 }

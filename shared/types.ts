@@ -2165,6 +2165,7 @@ export type VoiceActionKind =
   | 'redo'
   | 'arrange'
   | 'text_lines'
+  | 'sticky_notes'
   | 'split_board'
   | 'move_slide'
   | 'scoreboard'
