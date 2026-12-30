@@ -437,7 +437,8 @@ const BenchBody: React.FC<BenchProps & Working> = ({ id, title, Screen, loading,
     summary,
     look: () => look,
     bench: () => ({ ask, hidden, rate, rates: RATES, measures: uses.readings, timed: uses.time, rows: table.rows.length }),
-    snapshot: () => ({ ...own.current, ...keptRef.current }),
+    // `own` hears of a change a moment later: a copy made at once had the setting before it.
+    snapshot: () => ({ ...own.current, ...splitLabState(desk.settings?.()).own, ...keptRef.current }),
     restore: (all) => {
       const back = splitLabState(all);
       start.current = back.own;

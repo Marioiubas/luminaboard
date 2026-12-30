@@ -57,7 +57,7 @@ export function cardsNamed(words: string, room: RoomState, labTitle?: string): P
   return one(labs.filter((w) => labIdOf(w.widgetKind) === lab.id));
 }
 
-const OFF = '(?:κλεισε|βγαλε|αφαιρεσε|σβησε|διαγραψε|διεγραψε|εξαφανισε|κρυψε|μαζεψε|πεταξε|παρε|καθαρισε|close|remove|delete|erase|hide|clear|dismiss|put away|take away|take off|get rid of)';
+const OFF = '(?:κλεισε|βγαλε|αφαιρεσε|σβησε|διαγραψε|διεγραψε|εξαφανισε|κρυψε|μαζεψε|πεταξε|παρε|καθαρισε|close|remove|delete|erase|hide|clear|dismiss|put away|take away|take off|throw away|throw out|get rid of|πετα)';
 const FROM = '(?: (?:απο (?:τον πινακα|τη διαφανεια|την διαφανεια|εδω|εκει|τη μεση)|(?:from|off) (?:the (?:board|slide|whiteboard|screen)|here)))?';
 const REMOVE = new RegExp(`^${OFF}(?: (?:μου|μασ))? (.+?)${FROM}$`);
 const EVERYTHING = '(?:(?:τα )?ολα|τα παντα|(?:ολο )?τον πινακα|(?:ολη )?τη(?:ν)? διαφανεια|everything|it all|(?:the |this )?(?:whole )?(?:board|slide|whiteboard))';
@@ -89,11 +89,36 @@ export function placeOfIt(said: string): VoiceAction['position'] | null {
 /** After it was closed: the same experiment with the settings it had. */
 const BRING_BACK = /^(?:(?:φερε|βαλε|ανοιξε|δειξε|εμφανισε)(?: (?:μου|μασ))? (?:(?:πισω|ξανα|παλι) (?:το |την )?(?:πειραμα|προσομοιωση)|(?:το |την )?(?:πειραμα|προσομοιωση) (?:πισω|ξανα|παλι))|ξαναφερε(?: μασ| μου)? (?:το |την )?(?:πειραμα|προσομοιωση)|(?:bring|put|get) (?:back )?the (?:experiment|simulation)(?: back(?: up)?| again)|bring back the (?:experiment|simulation)|(?:show|open) the (?:experiment|simulation) again)$/;
 
+/** «Κράτα τις σημειώσεις και πέτα το πείραμα»: what stays is said for safety, what goes is the command. */
+const KEEP_AND = new RegExp(`^(?:κρατα|κρατησε|ασε|αφησε|keep|leave) (?!(?:μονο|only|just) ).+? (?:και|αλλα|and|but) (?=(?:${OFF}|take|throw) )`);
+const TAKE_OFF = /^(?:take|throw) (.+?) (?:off|away|out)(?: (?:the |this )?(?:board|slide|whiteboard|screen))?$/;
+const GOES = new RegExp(`(?:^|\\s)(?:(?!παρε )${OFF}|take|throw)(?: (?:μου|μασ))? ${ART}(?:(πειραμα(?:τα)?|προσομοιωση|experiments?|simulations?)|(βιβλιο|σελιδα του βιβλιου|(?:text)?book))(?![\\p{L}])`, 'u');
+
+/**
+ * An experiment (or a page of the book) that is to go but does not lie on this slide: said so. The AI once took
+ * the title of the notes away instead, and called it done. Null: it is here, or the writing may be meant.
+ */
+export function notOnSlide(said: string, room: RoomState): VoiceAction | null {
+  const m = GOES.exec(plainSaid(said)), el = room.language !== 'en';
+  if (!m) return null;
+  const is = (w: PinnedWidget) => Boolean(m[1] ? labIdOf(w.widgetKind) : bookKeyOf(w.widgetKind)), word = m[1] ? /πειραμα|προσομοιωσ|experiment|simulation/ : /βιβλι|book/;
+  const page = room.pages.find((p) => p.id === room.currentPageId);
+  if (cardsHere(room).some(is) || page?.elements.some((e) => 'text' in e && typeof e.text === 'string' && word.test(foldGreek(e.text)))) return null;
+  const there = room.pages.findIndex((p) => (room.pinnedWidgets ?? []).some((w) => w.pageId === p.id && is(w))) + 1;
+  const none = m[1] ? (el ? 'Δεν υπάρχει πείραμα σε αυτή τη διαφάνεια.' : 'There is no experiment on this slide.') : el ? 'Δεν υπάρχει σελίδα του βιβλίου σε αυτή τη διαφάνεια.' : 'There is no page of the book on this slide.';
+  return { kind: 'none', reply: there ? `${none} ${el ? `Υπάρχει στη διαφάνεια ${there}.` : `There is one on slide ${there}.`}` : none };
+}
+
 /** `labTitle`: the experiment the teacher touched last (its title), or the id of the card Lumina put last. */
 export function cardRule(said: string, room: RoomState, labTitle?: string): VoiceAction | null {
   const here = cardsHere(room);
-  const t = plainSaid(said).replace(/^(?:θελω να|i want (?:you )?to) /, '');
+  const t = plainSaid(said).replace(/^(?:θελω να|i want (?:you )?to) /, '').replace(KEEP_AND, '');
   if (BRING_BACK.test(t)) return { kind: 'run_experiment', act: 'bring_back' };
+  const off = REMOVE.exec(t) ?? TAKE_OFF.exec(t), what = off?.[1].replace(EVERY, '').replace(new RegExp(`^${ART}`), '');
+  if (what && !labTitle && (LAB.test(what) || LABS.test(what))) {
+    const gone = notOnSlide(t, room);
+    if (gone) return gone;
+  }
   if (!here.length) return null;
   if (!t || t.split(' ').length > 14) return null;
   const named = (words: string) => cardsNamed(words, room, labTitle);
@@ -108,7 +133,7 @@ export function cardRule(said: string, room: RoomState, labTitle?: string): Voic
     const list = named(re.exec(t)?.[1] ?? '');
     if (list?.length === 1) return { kind: 'edit_element', elementId: list[0].id, size };
   }
-  const off = REMOVE.exec(t) ?? /^take (.+?) (?:off|away)(?: (?:the |this )?(?:board|slide|whiteboard|screen))?$/.exec(t), going = off && named(off[1]);
+  const going = off && named(off[1]);
   if (going) return going.length === 1 ? { kind: 'delete_element', elementId: going[0].id } : { kind: 'clear_board', elementIds: ids(going), only: ids(going) };
   if (/^(?:κλεισε|close) (?:τα (?:ολα|παντα)|ολα|everything|them all|all of them)$/.test(t)) return here.length === 1 ? { kind: 'delete_element', elementId: here[0].id } : { kind: 'clear_board', elementIds: ids(here), only: ids(here) };
   const move = MOVE.exec(t), list = move && named(move[1]), position = move && placeOf(move[2]);

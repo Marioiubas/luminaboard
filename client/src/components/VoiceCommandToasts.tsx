@@ -3,6 +3,7 @@ import { AlertTriangle, BookOpen, Check, Loader2, Send, Sparkles, Undo2, X } fro
 import { t as tr } from '../i18n';
 import { latexToHtml, richTextToHtml } from '../utils/latex';
 import type { VoiceAction } from '@shared/types';
+import { withoutName } from '@shared/wakePhrase';
 
 /** partial = a several-step command where only some steps were done (never shown as done). */
 export type VoiceToastStatus = 'thinking' | 'done' | 'partial' | 'confirm' | 'info' | 'error';
@@ -84,7 +85,7 @@ export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm,
             <div className="min-w-0 flex-1">
               {t.heard && (
               <p className="truncate text-[11px] text-slate-500" title={t.heard}>
-                {t.overheard ? tr('Heard: “{heard}”', { heard: t.heard }) : tr('“Lumina, {heard}”', { heard: t.heard })}
+                {t.overheard ? tr('Heard: “{heard}”', { heard: t.heard }) : tr('“Lumina, {heard}”', { heard: withoutName(t.heard) })}
               </p>
               )}
               <p className="text-sm font-semibold leading-snug text-slate-900"><ToastText text={t.title} /></p>

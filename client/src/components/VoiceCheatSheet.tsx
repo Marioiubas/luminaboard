@@ -1,3 +1,4 @@
+import { withoutName } from '@shared/wakePhrase';
 import React, { useEffect } from 'react';
 import { AlertTriangle, Check, Loader2, MessageSquareText, Play, Send, Sparkles, X } from 'lucide-react';
 import { t } from '../i18n';
@@ -255,7 +256,7 @@ export const VoiceCheatSheet: React.FC<Props> = ({ isOpen, onClose, onTry, log =
                   <span className="mt-0.5 flex-shrink-0">{LOG_ICON[e.status]}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-slate-500" title={e.heard}>
-                      {e.heard ? t('“Lumina, {heard}”', { heard: e.heard }) : t('Lumina')}
+                      {e.heard ? t('“Lumina, {heard}”', { heard: withoutName(e.heard) }) : t('Lumina')}
                     </span>
                     <span className="block font-medium text-slate-800">{e.title}</span>
                   </span>

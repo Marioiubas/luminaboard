@@ -1,6 +1,9 @@
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type PinnedWidget } from '@shared/types';
 import { translateElement } from './canvasRenderer';
 
+/** «… και βάλε δίπλα το πείραμα», "notes next to it": both are wanted on the same slide. */
+export const saysBeside = (said: string): boolean => /(?<!\p{L})(?:δίπλα|διπλα|πλάι|πλαι)(?!\p{L})|\b(?:beside|next to|alongside|side by side)\b/iu.test(said);
+
 interface Box { x: number; y: number; w: number; h: number }
 type Placed = Pick<PinnedWidget, 'id' | 'width' | 'height' | 'x' | 'y'>;
 const EDGE = 24, GAP = 20, LEAST = 420;
