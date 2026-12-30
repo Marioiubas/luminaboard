@@ -849,7 +849,8 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
   steps = drawnNotOpened(withBook(steps, req.text, req.room), asked);
-  steps = explainedToo(sameFriction(drawnAsSaid(steps, asked), req.text), asked);
+  // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.
+  steps = sameFriction(drawnAsSaid(explainedToo(steps, asked), asked), req.text);
   // An experiment «for it» goes with the unit named in the same breath, not with the one before.
   const place = steps.filter((s) => s.kind === 'open_book' && s.part !== 'close').map((s) => placeOf(s, req.room)).pop();
   const unit = place && 'chapter' in place ? place.chapter : undefined;

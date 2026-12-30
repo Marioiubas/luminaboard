@@ -120,6 +120,14 @@ test('a sticky note gets the words that were said, and never its own name', () =
   for (const s of ['βάλε ένα αυτοκόλλητο με τον ορισμό της ορμής', 'write three examples of verbs on a sticky note', 'βάλε ένα αυτοκόλλητο', 'γράψε με αυτοκόλλητα τις ιδέες', 'γράψε το σε ένα αυτοκόλλητο']) assert.equal(said(s, []), null, s);
 });
 
+test('«Βήμα 1:» is a number like «1.»', () => {
+  const steps = 'Step 1: Write it in\nstandard form.\nStep 2: Find the two values, one with + and one with −.\nStep 3: Check.';
+  assert.deepEqual(rowsOf(steps).map((r) => r.marker), ['Step 1:', 'Step 2:', 'Step 3:']); assert.equal(pointsIn(steps), 3);
+  assert.equal(arrangeLines(steps, 'swap', { line: 1, to: 3 })!.split('\n')[0], '1. Check.');
+  assert.equal(arrangeLines('Βήμα 1: άλφα\nΒήμα 2: βήτα', 'reverse'), '1. βήτα\n2. άλφα');
+  assert.equal(pointsIn('Step 4: Calculate the two values of x, one with + and one with −.'), 1, 'one step is not a list of names');
+});
+
 test('all the sticky notes of a slide together', () => {
   const some = [text('a', 'μήλο')];
   for (const [s, want] of [['ανακάτεψε τα αυτοκόλλητα', { how: 'shuffle' }], ['shuffle the sticky notes', { how: 'shuffle' }], ['τακτοποίησε τα αυτοκόλλητα', { how: 'tidy' }], ['line up the sticky notes', { how: 'tidy' }], ['βάλε τα αυτοκόλλητα σε αλφαβητική σειρά', { how: 'sort' }], ['κάνε τα αυτοκόλλητα πράσινα', { how: 'color', stickyColor: 'emerald' }], ['make the sticky notes pink', { how: 'color', stickyColor: 'rose' }], ['κάνε τα αυτοκόλλητα λίστα', { how: 'list' }], ['turn the sticky notes into a list', { how: 'list' }], ['διάλεξε ένα αυτοκόλλητο στην τύχη', { how: 'pick' }], ['σβήσε όλα τα αυτοκόλλητα', { how: 'remove' }], ['delete all sticky notes', { how: 'remove' }]] as const) assert.deepEqual(said(s, some), { kind: 'sticky_notes', ...want }, s);

@@ -21,6 +21,13 @@ test('numbered steps are one text under their heading, each formula said once', 
   assert.deepEqual(out, [write('Βήματα', { size: 'large' }), write('1. Διακρίνουσα $\\Delta=b^2-4ac$\n2. Ρίζες\n$x=\\frac{-b}{2a}$')]);
 });
 
+test('steps said with the word «step» are one numbered list', () => {
+  const say = (...t: string[]) => t.map((text): VoiceAction => ({ kind: 'write_on_board', text }));
+  assert.deepEqual(oneText([{ kind: 'new_slide', text: 'x' }, ...say('Step 1: Write it as ax² + bx + c = 0.', 'Step 2: Find Δ, then its root.', 'Step 3: Check.')], false).map((s) => s.text), ['x', '1. Write it as ax² + bx + c = 0.\n2. Find Δ, then its root.\n3. Check.']);
+  assert.deepEqual(oneText(say('Βήμα 1: Βρίσκουμε το πεδίο ορισμού.', 'Βήμα 2. Παραγωγίζουμε.'), false).map((s) => s.text), ['1. Βρίσκουμε το πεδίο ορισμού.\n2. Παραγωγίζουμε.']);
+  assert.equal(oneText(say('Step by step: first this', 'Step forward 2 places'), false).length, 2);
+});
+
 test('what is not one explanation stays as it was', () => {
   const page = { kind: 'new_page' } as unknown as VoiceAction, sum = formula('\\begin{aligned}a&=b\\end{aligned}');
   for (const steps of [

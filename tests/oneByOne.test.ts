@@ -27,6 +27,12 @@ test('one part the app does not know, or one about the part before, and the AI p
     assert.equal(kinds(s), undefined, s);
 });
 
+test('the exact drawing also when the AI only drew, in its own words', async () => {
+  // Live: the AI described the drawing in a way of its own, alone, and it was not the exact one.
+  const own = await finishVoiceSteps([{ kind: 'draw_diagram', text: 'a scene with arrows W, N, f and axes x, y' }], { text: 'draw an inclined plane at 30 degrees with a 2 kg block and friction 0.2 and explain the forces', room: stressRoom() } as never, buildVoiceContext(stressRoom(), {})).catch((e: Error) => e);
+  assert.ok(Array.isArray(own), String(own)); assert.match(JSON.stringify(own.find((s) => s.kind === 'draw_diagram')?.diagram ?? own), /"kind":"slope","a":30,"b":2,"c":0\.2/);
+});
+
 test('on a new slide the drawing is a new one, in the teacher’s words', async () => {
   const r = stressRoom(), finish = (steps: VoiceAction[], text: string) => finishVoiceSteps(steps, { text, room: r } as never, buildVoiceContext(r, {}));
   assert.equal(onNewSlide('new slide titled Moon and draw the phases of the moon and explain them briefly', r)?.rest, 'draw the phases of the moon and explain them briefly');
