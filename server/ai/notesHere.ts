@@ -26,8 +26,13 @@ function openLab(room: RoomState, labTitle?: string): { el: string; en: string }
 }
 const say = (title: { el: string; en: string }, room: RoomState): string => (room.language === 'en' ? title.en : title.el);
 
+/** «Γράψε το συμπέρασμα (του πειράματος)», "write a conclusion from the experiment": a few sentences, no notes. */
+const CONCLUSION = new RegExp(`^(?:γραψε|γραψεισ|βαλε|δωσε|write|put|give|add)(?: (?:μασ|μου|τουσ|us|me|them|up|down))?(?: (?:το|ενα|τα|the|a|an|your))?(?: (?:συντομο|μικρο|βασικο|τελικο|short|brief|main|final))? (?:συμπερασμα(?:τα)?|conclusions?)(?: (?:για|απο|of|from|for|about)?(?: ?${EXPERIMENT}))?(?: (?:στον πινακα|εδω|on the board|here|διπλα|διπλα του|(?:next to|beside) it))?$`);
+
 export function notesHere(said: string, room: RoomState, labTitle?: string): VoiceAction | null {
   if (said.includes(':')) return null;
+  const about = CONCLUSION.test(plainSaid(said)) ? openLab(room, labTitle) : undefined;
+  if (about) return { kind: 'write_notes', text: say(about, room), length: 'conclusion' };
   const m = ASKED.exec(plainSaid(said));
   if (!m) return null;
   const length = m[1] ? { length: 'short' as const } : {};

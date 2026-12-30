@@ -11,6 +11,8 @@ import { richTextToUnicode } from '../shared/latexUnicode';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
 import { marksThatFollow } from '../client/src/utils/boardTools';
 import { stepWithoutPlace } from '../server/ai/besideCard';
+import { interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
+import { setJsonAIForTests } from '../server/ai/providerRunner';
 import { experimentShown, namedTopic, notesHere } from '../server/ai/notesHere';
 import { roomManager } from '../server/roomManager';
 import { stressRoom } from './benchmarks/stressIntents';
@@ -205,6 +207,23 @@ test('the formulas of the open experiment come from our list, one or all; every 
   assert.equal(formulasOf('constructor', true, true), null);
 });
 
+test('the conclusion of the open experiment is a few sentences in one text, not notes', async () => {
+  const at = (language: string, cards = ['lab:pendulum']) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: cards.map((k) => ({ id: k, pageId: 'p', artifactId: k, widgetKind: k })) }) as never;
+  for (const [t, l] of [['γράψε το συμπέρασμα του πειράματος', 'el'], ['γράψε ένα συμπέρασμα για το πείραμα', 'el'], ['γράψε το συμπέρασμα', 'el'], ['write the conclusion of the experiment next to it', 'en'], ['write a short conclusion', 'en']]) assert.equal(instantAction(t, at(l), {}).action?.length, 'conclusion', t);
+  for (const [t, l] of [['γράψε το συμπέρασμα της ιστορίας', 'el'], ['write the conclusion of the war', 'en']]) assert.notEqual(instantAction(t, at(l), {}).action?.length, 'conclusion', t);
+  assert.notEqual(instantAction('γράψε το συμπέρασμα', at('el', []), {}).action?.length, 'conclusion');
+  let asked = '';
+  const say = (blocks: unknown) => setJsonAIForTests(async (p) => { asked = p.userPrompt as string; return { raw: { title: 'x', blocks, reply: '' }, providerUsed: 'test' }; });
+  try {
+    say([{ type: 'heading', content: 'Συμπέρασμα' }, { type: 'text', content: 'Συμπέρασμα: Η περίοδος εξαρτάται από το μήκος. Για L = 1,5 m είναι 2,4 s.' }, { type: 'text', content: 'Η μάζα δεν την αλλάζει. Αυτό δεν χωράει.' }]);
+    const { steps } = await interpretVoiceCommand({ text: 'γράψε το συμπέρασμα του πειράματος', room: at('el') });
+    assert.deepEqual(steps.map((s) => [s.kind, s.text]), [['write_on_board', 'Συμπέρασμα: Η περίοδος εξαρτάται από το μήκος. Για L = 1,5 m είναι 2,4 s. Η μάζα δεν την αλλάζει.']]);
+    assert.match(asked, /two or three short sentences/);
+    say([{ type: 'text', content: 'The period depends on L^2 only, 2.4 s here.' }]);
+    assert.equal((await interpretVoiceCommand({ text: 'write the conclusion of the experiment', room: at('en') })).steps[0].text, 'Conclusion: The period depends on L² only, 2.4 s here.');
+  } finally { setJsonAIForTests(null); }
+});
+
 test('dots are no formula, and a power typed in a sentence is raised', () => {
   const two = [{ kind: 'write_formula' as const, latex: 'v = s/t' }, { kind: 'write_formula' as const, latex: '\\dots' }, { kind: 'write_on_board' as const, text: '…' }];
   assert.deepEqual(tidySteps(two, 'γράψε τους τύπους'), [two[0]]);
@@ -224,7 +243,7 @@ test('"next to the experiment" says where, never what; "of the experiment" is ne
   // Its name is written; what is said about it is for the AI, which sees the experiment.
   assert.equal(done('γράψε τον τίτλο του πειράματος')?.text, 'Απλό εκκρεμές');
   assert.equal(done('write the title of the experiment', 'en')?.text, 'Simple pendulum');
-  for (const t of ['γράψε ένα συμπέρασμα για το πείραμα', 'γράψε μια άσκηση για το πείραμα']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
+  for (const t of ['γράψε το συμπέρασμα του πειράματος στα αγγλικά', 'γράψε μια άσκηση για το πείραμα']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
   // A step the AI made keeps no place either.
   assert.equal(stepWithoutPlace({ kind: 'draw_diagram', text: 'a circle next to the experiment' }, at('en')).text, 'a circle');
   assert.equal(stepWithoutPlace({ kind: 'write_on_board', text: 'Η γωνία μένει ίδια' }, at('el')).text, 'Η γωνία μένει ίδια');

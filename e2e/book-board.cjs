@@ -326,6 +326,14 @@ run(async () => {
     await sleep(600);
     await shot(page, '5h-formulas-exercise');
     check(Boolean(exercise) && exercise.page.elements.some((e) => /m v²\/2/.test(e.text || '')) && beside(exercise) && here(await state()).page.elements.length === 2, 'an exercise about the experiment: under them, beside it, and no dots');
+    check(new Set(exercise.page.elements.map((e) => Math.round(e.x))).size === 1, 'in line with each other');
+    await say('αναίρεση');
+    await until(async () => here(await state()).page.elements.length === 1);
+    await say('γράψε δύο ερωτήσεις για το πείραμα');
+    const questions = await until(async () => { const s = here(await state()); return s.page.elements.length === 3 ? s : null; });
+    await sleep(600);
+    await shot(page, '5i-two-questions');
+    check(Boolean(questions) && beside(questions) && new Set(questions.page.elements.map((e) => Math.round(e.x))).size === 1, 'two questions about it: both on this slide, in the same column');
     await say('σβήσε το πείραμα');
     await until(async () => here(await state()).cards.length === 0);
     await sleep(600);

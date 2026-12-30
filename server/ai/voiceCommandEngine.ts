@@ -1200,7 +1200,9 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
     if (instant.kind === 'draw_diagram' || instant.kind === 'write_notes' || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
-    const done = instant.kind === 'write_notes' ? await writeNotes(namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, req.text)) : await completeFormula(instant, subject, req);
+    const conclusion = instant.length === 'conclusion';
+    const written = instant.kind !== 'write_notes' ? instant : await writeNotes(conclusion ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
+    const done = written.kind === 'write_notes' || written.kind === 'none' ? written : await completeFormula(written, subject, req);
     return { steps: [done], source: 'rules', providerUsed: null };
   }
 

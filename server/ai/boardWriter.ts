@@ -200,7 +200,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
-  const short = step.length === 'short';
+  const short = step.length === 'short', conclusion = step.length === 'conclusion';
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: NOTES_PROMPT,
@@ -208,7 +208,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     userPrompt: [
       room.subject ? `Lesson subject: ${room.subject}` : '',
       `Class language: ${greek ? 'Greek' : 'English'}`,
-      `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
+      conclusion ? 'Length: one text block of two or three short sentences, no heading, no list, no formula block. Only the conclusion of the experiment: what it shows and why.' : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
@@ -230,6 +230,12 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     blocks.push({ type: 'math', content: latex });
   };
   const given = Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : [];
+  if (conclusion) {
+    const said = given.map((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { content?: unknown }).content === 'string' ? (b as { content: string }).content.trim() : '')).filter(Boolean).join(' ');
+    // No more than three sentences, whole ones.
+    const text = (said.replace(/^(?:συμπέρασμα|conclusion)\s*[:.–-]\s*/iu, '').match(/.+?(?:[.!;?](?=\s|$)|$)/gsu) ?? []).slice(0, 3).join('').trim();
+    if (text) return { kind: 'write_on_board', text: `${greek ? 'Συμπέρασμα' : 'Conclusion'}: ${finalSigmas(greek ? text : pointDecimals(text))}` };
+  }
   for (const raw of given) {
     const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
     const said = typeof b.content === 'string' ? b.content.trim() : '';

@@ -2267,7 +2267,8 @@ export interface VoiceAction {
   yMax?: number;
   fresh?: boolean;
   /** write_notes: how much, and the notes themselves once written. */
-  length?: 'short' | 'full';
+  /** 'conclusion' (never from the AI): two or three sentences about the open experiment, written as one text. */
+  length?: 'short' | 'full' | 'conclusion';
   notes?: { title: string; blocks: CopilotBlock[] };
   /** start_timer: length in seconds; animate_parameter: how long the sweep takes. */
   seconds?: number;
