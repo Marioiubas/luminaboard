@@ -58,7 +58,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Κύκλωμα με δύο αντιστάσεις', en: 'Circuit with two resistors' },
     about: { el: 'Σειρά ή παράλληλα; Ρεύμα, τάσεις και ισχύς, με πηγή που έχει εσωτερική αντίσταση.', en: 'Series or parallel? Current, voltages and power, with a source that has internal resistance.' },
     fits: [{ grade: 'B', chapter: /ηλεκτρικο ρευμα/ }],
-    words: /κυκλωμα|αντιστασ|(?<![α-ω])ωμ(?![α-ω])|ρευμα|circuit|resistor|ohm/,
+    words: /κυκλωμα|αντιστασ(?!\S* (?:του |απο τον )?αερα)|(?<![α-ω])ωμ(?![α-ω])|ρευμα|circuit|resistor|ohm/,
   },
   {
     id: 'circular', area: 'physics',
@@ -100,7 +100,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Επαγωγή και εναλλασσόμενη τάση', en: 'Induction and alternating voltage' },
     about: { el: 'Πλαίσιο που στρέφεται σε μαγνητικό πεδίο: μαγνητική ροή, τάση, ενεργές τιμές.', en: 'A coil turning in a magnetic field: flux, voltage, effective values.' },
     fits: [{ grade: 'C', chapter: /ηλεκτρομαγνητικη επαγωγη/ }],
-    words: /ηλεκτρομαγνητικη επαγωγη|εναλλασσομεν|γεννητρια|μαγνητικη ροη|induction|alternating|generator/,
+    words: /ηλεκτρομαγνητικη επαγωγη|εναλλασσομεν|γεννητρια|μαγνητικη ροη|(?<!mathematical )induction|alternating|generator/,
   },
   {
     id: 'carnot', area: 'physics',
@@ -171,7 +171,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Στούντιο προσομοιώσεων', en: 'Simulation studio' },
     about: { el: 'Περιγράψτε ένα φαινόμενο με λόγια και η Lumina φτιάχνει την προσομοίωση, με ελεγμένες μονάδες και αριθμούς.', en: 'Describe a phenomenon in words and Lumina builds the simulation, with units and numbers checked.' },
     fits: [],
-    words: /στουντιο\S* προσομοιωσ|προσομοιωση με λογια|φθινουσ\S* ταλαντωσ|αντισταση του αερα|(ψυξη|κρυωνει) \S* ?καφε|φορτιση \S* ?πυκνωτ|διαδοση \S* ?(γριπη|επιδημια)|simulation studio|damped oscillat|air resistance|epidemic/,
+    words: /στουντιο\S* προσομοιωσ|προσομοιωση με λογια|φθινουσ\S* ταλαντωσ|αντισταση (?:του |απο τον )?αερα|(ψυξη|κρυωνει) \S* ?καφε|φορτιση \S* ?πυκνωτ|διαδοση \S* ?(γριπη|επιδημια)|simulation studio|damped oscillat|air resistance|epidemic/,
   },
   {
     id: 'custom', area: 'maths',
@@ -262,7 +262,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Παράγωγος και εφαπτομένη', en: 'Derivative and tangent' },
     about: { el: 'Η τέμνουσα γίνεται εφαπτομένη καθώς h → 0. Κλίση σε κάθε σημείο και η γραφική παράσταση της f΄.', en: 'The secant becomes the tangent as h → 0. Slope at every point and the graph of f′.' },
     fits: [{ grade: 'C', chapter: /διαφορικ/ }],
-    words: /παραγωγ|εφαπτομεν|κλιση|derivative|tangent/,
+    words: /παραγωγ(?!ικ|ησ(?![α-ω])|η(?![α-ω]))|εφαπτομεν|κλιση|derivative|tangent/,
   },
   {
     id: 'integral', area: 'maths',
@@ -319,7 +319,7 @@ export const LABS: LabInfo[] = [
     title: { el: 'Χημική ισορροπία', en: 'Chemical equilibrium' },
     about: { el: 'N₂O₄ ⇌ 2NO₂: αλλάξτε όγκο, θερμοκρασία ή ποσότητες και δείτε πού πηγαίνει (αρχή Le Chatelier).', en: 'N₂O₄ ⇌ 2NO₂: change volume, temperature or amounts and see which way it goes (Le Chatelier).' },
     fits: [{ grade: 'C', chapter: /χημικη ισορροπια|χημικησ ισορροπιασ/ }],
-    words: /χημικη ισορροπια|le chatelier|λε σατελιε|equilibrium/,
+    words: /χημικη ισορροπια|le chatelier|λε σατελιε|(?<!market )(?<!price )equilibrium/,
   },
   {
     id: 'equilibrium-table', area: 'chemistry',
@@ -587,8 +587,31 @@ export function labsForSection(grade: LykeioGrade, area: LykeioArea, chapter: st
 }
 
 /** The experiment somebody asks for by name or topic, null when none is clearly meant. */
+/** Other names a teacher gives them, when none of the usual ones was said. */
+const ALSO: Array<[string, RegExp]> = [
+  ['titration', /τιτλοδοτησ|οξυμετρι|αλκαλιμετρι|(?<![α-ω])πεχα(?![α-ω])/],
+  ['charges', /στατικ\S* ηλεκτρισμ|static electricity/],
+  ['oscillation', /(?<![α-ω])νομο\S? (?:του )?χουκ|hooke/],
+  ['gas', /ισοβαρ|ισοθερμ|ισοχωρ|αδιαβατικ|(?<![α-ω])μποιλ|(?<![α-ω])νομο\S? (?:του )?σαρλ|boyle|charles.? law|isotherm|isobar|isochor|adiabatic/],
+  ['induction', /(?<!μαθηματικη )(?<!μαθηματικησ )(?<![α-ω])επαγωγη|φαρ[αε]ντ[εα]?ι|faraday|πηνιο\S* και (?:ενασ |ο |τον? )?μαγνητ|μαγνητ\S* και (?:το |ενα )?πηνι|magnets? and (?:a |the )?coil|coil and (?:a |the )?magnet/],
+  ['collision', /καροτσ|αμαξιδι|(?<![a-z])(?:two |the )?(?:carts|trolleys)(?![a-z])/],
+  ['waves', /(?<![a-z])interference/],
+  ['atom', /(?<![α-ω])μπορ(?![α-ω])|(?<![a-z])bohr/],
+  ['rate', /rates? of (?:the |a )?(?:chemical )?reaction/],
+  ['balance', /χημικ\S* εξισωσ|εξισωσ\S* χημικ|chemical equation/],
+  ['solution', /(?<![α-ω])διαλυμα(?:τα|τοσ|των)?(?![α-ω])/],
+  ['dna', /πρωτεινοσυνθεσ|(?:μεταφραση|συνθεση) (?:των |τησ |μιασ )?πρωτειν|protein synthesis/],
+  ['genetics', /μεντελ|(?<![α-ω])γενετικη(?![α-ω])|(?<![a-z])genetics/],
+  ['culture', /growth curve|bacterial growth/],
+  ['quadratic', /(?<![α-ω])παραβολη(?![α-ω])|(?<![a-z])parabola/],
+  ['probability', /(?<![α-ω])νομισμα(?:τα|τοσ)?(?![α-ω])|(?<![a-z])coins?(?![a-z])/],
+  ['logic', /λογικ\S* πυλ|logic gate/],
+  ['circuit', /σειρα και (?:εν )?παραλληλ|series and parallel/],
+  ['costs', /production costs?|costs? of production|(?<![a-z])costs(?![a-z])/],
+];
+
 export function findLab(text: string): LabInfo | null {
   const t = fold(text);
   const exact = LABS.find((l) => t.includes(fold(l.title.el)) || t.includes(fold(l.title.en)));
-  return exact ?? LABS.find((l) => l.words.test(t)) ?? null;
+  return exact ?? LABS.find((l) => l.words.test(t)) ?? labById(ALSO.find(([, words]) => words.test(t))?.[0] ?? '') ?? null;
 }

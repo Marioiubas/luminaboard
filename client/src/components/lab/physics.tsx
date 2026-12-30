@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { circuit, collide, idealGas, incline, oscillator, projectile, refraction, waves } from '@shared/lab/models';
-import { t as tr } from '../../i18n';
+import { getLang, t as tr } from '../../i18n';
 import { Ans, Arrow, Bars, C, FN, Check, Choice, Drag, Grip, LabFrame, PLANETS, PlayBar, Plot, Read, Slider, Stage, V, num, snap, useClock, useAnswer, useFrames, useHeld, useLab, type LabProps, ft } from './kit';
 
 const W = 640;
@@ -107,7 +107,7 @@ export const ProjectileLab: React.FC<LabProps> = (props) => {
 
 export const InclineLab: React.FC<LabProps> = (props) => {
   const { v, set, locked } = useLab(props, { m: 2, angle: 20, mus: 0.5, muk: 0.4, parts: true, playing: false, t: 0 });
-  const r = incline(v.m, v.angle, v.mus, v.muk);
+  const r = incline(v.m, v.angle, v.mus, v.muk), en = getLang() === 'en';
   const H = 340;
   const L = 470;
   const a = (v.angle * Math.PI) / 180;
@@ -139,13 +139,13 @@ export const InclineLab: React.FC<LabProps> = (props) => {
             </Drag>
           )}
           <rect x={cx - size / 2} y={cy - size / 2} width={size} height={size} rx={4} fill="#c7d2fe" stroke={C.indigo} strokeWidth={2} transform={`rotate(${v.angle} ${cx} ${cy})`} />
-          <Arrow x={cx} y={cy} dx={0} dy={r.w * k} color={C.ink} label="B" />
+          <Arrow x={cx} y={cy} dx={0} dy={r.w * k} color={C.ink} label={en ? 'W' : 'B'} />
           <Arrow x={cx} y={cy} dx={r.normal * k * Math.sin(a)} dy={-r.normal * k * Math.cos(a)} color={C.green} label="N" />
-          <Arrow x={cx} y={cy} dx={-r.friction * k * Math.cos(a)} dy={-r.friction * k * Math.sin(a)} color={C.rose} label="T" />
+          <Arrow x={cx} y={cy} dx={-r.friction * k * Math.cos(a)} dy={-r.friction * k * Math.sin(a)} color={C.rose} label={en ? 'f' : 'T'} />
           {v.parts && (
             <>
-              <Arrow x={cx} y={cy} dx={r.along * k * Math.cos(a)} dy={r.along * k * Math.sin(a)} color={C.sky} label="Bₓ" dash />
-              <Arrow x={cx} y={cy} dx={-r.normal * k * Math.sin(a)} dy={r.normal * k * Math.cos(a)} color={C.violet} label="Bᵧ" dash />
+              <Arrow x={cx} y={cy} dx={r.along * k * Math.cos(a)} dy={r.along * k * Math.sin(a)} color={C.sky} label={en ? 'Wₓ' : 'Bₓ'} dash />
+              <Arrow x={cx} y={cy} dx={-r.normal * k * Math.sin(a)} dy={r.normal * k * Math.cos(a)} color={C.violet} label={en ? 'Wᵧ' : 'Bᵧ'} dash />
             </>
           )}
         </Stage>
@@ -162,9 +162,9 @@ export const InclineLab: React.FC<LabProps> = (props) => {
       }
       readouts={
         <>
-          <Read k={tr('Weight B')}>{num(r.w)} N</Read>
+          <Read k={tr('Weight W')}>{num(r.w)} N</Read>
           <Read k={tr('Normal force N')} tone="green">{num(r.normal)} N</Read>
-          <Read k={tr('Friction T')} tone="rose">{num(r.friction)} N</Read>
+          <Read k={tr('Friction f')} tone="rose">{num(r.friction)} N</Read>
           <Read k={tr('Greatest static friction')}>{num(r.maxStatic)} N</Read>
           <Read k={tr('Acceleration')} tone="indigo">{num(r.a)} m/s²</Read>
         </>

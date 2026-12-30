@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { instantAction, interpretVoiceCommand, finishVoiceSteps, questionFirst } from '../server/ai/voiceCommandEngine';
-import { writeExercise } from '../server/ai/labExercise';
-import { englishWords, writeNotes } from '../server/ai/boardWriter';
+import { particular, solutionBlocks, writeExercise } from '../server/ai/labExercise';
+import { englishWords, writeNotes, wrongLines } from '../server/ai/boardWriter';
+import { aboutOpenLab } from '../server/ai/labWords';
+import { findLab } from '../shared/lab/catalog';
 import { runWithAIContext } from '../server/aiContext';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
 import { buildVoiceContext } from '../server/ai/voiceContext';
+import { exercise, templatesOf } from '../shared/lab/exercises';
 import { LABS_WITH_EXERCISES } from '../shared/lab/exerciseLabs';
 import type { VoiceAction } from '../shared/types';
 import { asOneColumn, writesOnly } from '../client/src/utils/voiceBoard';
@@ -89,6 +92,67 @@ test('"the experiment" is still the one of the slide before', async () => {
   assert.equal(instantAction('γράψε το συμπέρασμα του πειράματος', at('el', null), {}).action?.length === 'conclusion', false);
 });
 
+test('exercises named on the slide after the experiment are still its own', () => {
+  const room = at('el') as unknown as { pages: Array<{ id: string; elements: unknown[] }>; currentPageId: string };
+  room.pages.push({ id: 'q', elements: [] });
+  room.currentPageId = 'q';
+  const said = instantAction('γράψε δύο ασκήσεις για το πείραμα', room as never, {}).action;
+  assert.equal(said?.act ?? said?.kind, 'write_exercise');
+  const made = aboutOpenLab(said!, room as never, undefined, 'γράψε δύο ασκήσεις για το πείραμα');
+  assert.equal(made.notes?.from, 'exercise');
+  assert.equal(texts(made).length, 2);
+  // Not named: whatever is on this slide, so not the experiment of another.
+  assert.notEqual(instantAction('γράψε δύο ασκήσεις', room as never, {}).action?.act, 'write_exercise');
+});
+
+test('a wish the experiment’s own list cannot promise is not dropped', () => {
+  const plain = ['γράψε μια λυμένη άσκηση για το πείραμα', 'κάνε μια άσκηση με τη λύση της', 'δώσε μας μια άσκηση με τα νούμερα του πειράματος', 'μια άσκηση χωρίς τη λύση', 'write a problem with its full solution', 'an exercise with the numbers of the experiment'];
+  const wish = ['γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα', 'μια άσκηση όπου το σώμα ανεβαίνει', 'γράψε μια εύκολη άσκηση', 'write a harder solved exercise about the experiment with two bodies', 'an exam problem about it'];
+  for (const t of plain) assert.equal(particular(t), false, t);
+  for (const t of wish) assert.equal(particular(t), true, t);
+  const act: VoiceAction = { kind: 'run_experiment', act: 'write_solved_exercise' };
+  assert.equal(aboutOpenLab(act, at('el'), { title: TITLE, now: NOW }, plain[0]).notes?.from, 'solution');
+  const made = aboutOpenLab(act, at('el'), { title: TITLE, now: NOW }, wish[0]);
+  assert.deepEqual([made.kind, made.length, made.text, made.topic, made.notes], ['write_notes', 'solved', TITLE, wish[0], undefined]);
+});
+
+test('a sum of the AI that is wrong is not written on the board', async () => {
+  const math = (content: string) => ({ type: 'math', content });
+  for (const right of ['a = \\frac{F - T}{m} = \\frac{30 - 10}{4} = 5\\ \\text{m/s}^2', 'T_{ολ} = \\mu N = 0{,}25 \\cdot 32 = 8\\ \\text{N}', 'v = \\sqrt{2 \\cdot 4 \\cdot 2} = 4\\ \\text{m/s}', 'W_T = -T \\cdot s = -8 \\cdot 2 = -16\\ \\text{J}', '\\mu = \\tan 30^\\circ = 0{,}577']) assert.deepEqual(wrongLines([math(right)], true), [], right);
+  for (const wrong of ['a = \\frac{30 - 10}{4} = 6\\ \\text{m/s}^2', 'K = \\frac{1}{2} \\cdot 2 \\cdot 4^2 = 32\\ \\text{J}', 'v = \\sqrt{2 \\cdot 4 \\cdot 2} = 8\\ \\text{m/s}']) assert.equal(wrongLines([math(wrong)], true).length, 1, wrong);
+  const reply = (sum: string) => ({ raw: { title: 'x', reply: '', blocks: [{ type: 'text', content: 'Σώμα 4 kg δέχεται δύναμη 30 N και τριβή 10 N. Πόση είναι η επιτάχυνσή του;' }, { type: 'heading', content: 'Λύση' }, math(`a = \\frac{30 - 10}{4} = ${sum}`), { type: 'text', content: 'Απάντηση: 5 m/s²' }] }, providerUsed: 'test' }) as never;
+  const ask = (sums: string[], prompts: string[] = []) => {
+    setJsonAIForTests(async (o: { userPrompt?: string }) => { prompts.push(o.userPrompt ?? ''); return reply(sums[Math.min(prompts.length, sums.length) - 1]); });
+    return runWithAIContext({ language: 'el' } as never, () => writeNotes({ kind: 'write_notes', length: 'solved', text: TITLE, topic: 'μια πιο δύσκολη λυμένη άσκηση με τριβή' }, at('el')));
+  };
+  try {
+    const prompts: string[] = [];
+    const mended = await ask(['6', '5'], prompts);
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[0], /πιο δύσκολη λυμένη άσκηση με τριβή/);
+    assert.match(prompts[1], /does not add up/);
+    assert.deepEqual([mended.notes?.from, mended.notes?.title], ['ai', 'Λυμένη άσκηση']);
+    // The whole way: the plan names only the act.
+    const told: string[] = [], said = 'γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα', room = at('el');
+    setJsonAIForTests(async (o: { userPrompt?: string }) => { told.push(o.userPrompt ?? ''); return reply('5'); });
+    const [whole] = await runWithAIContext({ language: 'el' } as never, () => finishVoiceSteps([{ kind: 'run_experiment', act: 'write_solved_exercise' }], { text: said, room } as never, buildVoiceContext(room, {})));
+    assert.equal(whole.notes?.from, 'ai');
+    assert.match(told[0], /Exercise on the experiment: Κεκλιμένο/);
+    const wrong = await ask(['6', '7']);
+    assert.equal(wrong.kind, 'none');
+    assert.match(wrong.reply!, /did not add up/);
+  } finally { setJsonAIForTests(null); }
+});
+
+test('an experiment is found by the other names teachers give it, and by no wrong one', () => {
+  for (const [name, id] of [
+    ['τιτλοδότηση', 'titration'], ['οξυμετρία', 'titration'], ['ογκομέτρηση', 'titration'], ['κόστος παραγωγής', 'costs'], ['καμπύλη παραγωγικών δυνατοτήτων', 'ppf'], ['παράγωγος', 'derivative'], ['παραγώγους', 'derivative'],
+    ['πτώση με αντίσταση αέρα', 'studio'], ['αντιστάσεις σε σειρά', 'circuit'], ['market equilibrium', 'market'], ['chemical equilibrium', 'equilibrium'], ['νόμος του Χουκ', 'oscillation'], ['Boyle’s law', 'gas'], ['ισόθερμη μεταβολή', 'gas'],
+    ['νόμος του Φαραντέι', 'induction'], ['πηνίο και μαγνήτης', 'induction'], ['οι νόμοι του Μέντελ', 'genetics'], ['λογικές πύλες', 'logic'], ['production costs', 'costs'], ['two carts', 'collision'],
+  ] as const) assert.equal(findLab(name)?.id, id, name);
+  for (const none of ['μαθηματική επαγωγή', 'mathematical induction', 'φακός', 'κανονική κατανομή', 'το μάθημα', 'the lesson']) assert.equal(findLab(none), null, none);
+});
+
 test('one English word in a Greek sentence is asked for again', async () => {
   const block = (content: string, type = 'text') => ({ type, content });
   assert.deepEqual(englishWords([block('Η συνιστώσα του βάρους parallel στο επίπεδο')]), ['parallel']);
@@ -113,4 +177,12 @@ test('a plan that only writes is laid out as one column', () => {
     assert.ok(ys[0] < ys[1] && ys[1] < ys[2] && ys[2] < 100 + w.h);
   }
   assert.ok(ways.at(-1)!.h < ways[0].h);
+});
+
+test('no right solution of our own is called wrong by the check of sums', () => {
+  for (const lab of LABS_WITH_EXERCISES) for (const t of templatesOf(lab)) for (const seed of [3, 77]) {
+    const e = exercise(`${t.id}:${seed}`, lab, 'el');
+    if (e) assert.deepEqual(wrongLines(solutionBlocks(e, 'el'), true), [], `${lab} ${t.id}`);
+  }
+  for (const wrong of ['x = 2 \\cdot 3 = 7', '\\frac{30 - 10}{4} = 6', 'R = \\frac{10 \\cdot 20}{10 + 20} = 10{,}33\\ \\Omega']) assert.equal(wrongLines([{ type: 'math', content: wrong }], true).length, 1, wrong);
 });

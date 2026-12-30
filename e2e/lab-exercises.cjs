@@ -148,5 +148,25 @@ run(async () => {
   await sleep(500);
   await shot('4-conclusion');
   check('the conclusion on the next slide is still a short one', end && end.length <= 3 && words(end).length < 500, end && words(end));
+
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
+  await say('γράψε δύο ασκήσεις για το πείραμα');
+  const later = await until(async () => { const e = await items(); return e.length === 3 ? e : null; });
+  check('two exercises on the next slide are the experiment’s own too', later && /1\. /.test(words(later)) && /2\. /.test(words(later)), later && words(later));
+
+  // ---------- a wish of its own: made by the AI, said so, and its sums checked
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
+  await say('άνοιξε το πείραμα με το κεκλιμένο επίπεδο');
+  await until(async () => (await cards()).length === 1);
+  await until(() => page.locator('[data-lab-bench] [data-setting]').count());
+  const card = await say('γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή για το πείραμα');
+  const hard = await until(async () => { const e = await items(); return e.length > 3 ? e : null; }, 12_000);
+  await sleep(700);
+  await shot('5-harder');
+  check('a harder one is the harder one, right at the second try', hard && /σύρεται/.test(words(hard)) && hard.some((e) => /= 5\\/.test(e.latex || '')) && !hard.some((e) => /= 6\\/.test(e.latex || '')), hard && JSON.stringify(hard.map((e) => e.text || e.latex)));
+  check('it says who wrote it', /ΤΝ/.test(card), card);
+  check('whole, beside the experiment', (await clear()) && (await overlaps()) === 0 && (await cards()).length === 1);
   check('no page errors', errors.length === 0, errors.join(' | '));
 });

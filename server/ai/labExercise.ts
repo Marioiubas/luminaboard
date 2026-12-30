@@ -7,6 +7,7 @@ import { plainSubscripts, richTextToUnicode } from '../../shared/latexUnicode';
 import type { CopilotBlock, PinnedWidget, RoomState, VoiceAction } from '../../shared/types';
 import { noteSentence } from './boardWriter';
 import { plainSaid } from './labRules';
+import { foldGreek } from './voiceRulesEl';
 
 /**
  * «Γράψε μια λυμένη άσκηση για το πείραμα»: from the experiment's own exercises (shared/lab/exerciseBank.ts), whose answer
@@ -24,9 +25,10 @@ const SOLUTION = /^(?:γραψε|γραψεισ|βαλε|δωσε|δειξε|wri
 const langOf = (room: RoomState): Lang => (room.language === 'en' ? 'en' : 'el');
 const cards = (room: RoomState): PinnedWidget[] => (room.pinnedWidgets ?? []).filter((w) => w.pageId === room.currentPageId && labIdOf(w.widgetKind));
 
-/** The card that is meant: the one touched last (by its title), else the last one. */
-function cardOf(room: RoomState, labTitle?: string): PinnedWidget | undefined {
-  const here = cards(room);
+/** The card that is meant: the one touched last (by its title), else the last one. `near`: named on a slide after its own. */
+function cardOf(room: RoomState, labTitle?: string, near = false): PinnedWidget | undefined {
+  let here = cards(room);
+  for (let i = room.pages.findIndex((p) => p.id === room.currentPageId) - 1; near && !here.length && i >= 0; i--) here = cards({ ...room, currentPageId: room.pages[i].id });
   return here.find((w) => { const t = labById(labIdOf(w.widgetKind)!)?.title; return t && (t.el === labTitle || t.en === labTitle); }) ?? here.pop();
 }
 /** The ones with a number to find. «Set the experiment so that …» is worked on the experiment itself. */
@@ -74,7 +76,7 @@ export function exerciseAsked(said: string, room: RoomState, labTitle?: string):
   if (said.includes(':')) return null;
   const t = plainSaid(said);
   if (SOLUTION.test(t)) return unsolved(room).length ? { kind: 'run_experiment', act: 'write_solution' } : null;
-  const m = ASKED.exec(t), card = m && cardOf(room, labTitle);
+  const m = ASKED.exec(t), card = m && cardOf(room, labTitle, Boolean(m[4] || m[6]));
   if (!m || !card) return null;
   const [, many, solved, example, of1, with_, of2] = m, all = Boolean(solved || with_);
   // «Γράψε ένα παράδειγμα» is an example of anything; «ένα λυμένο παράδειγμα» is an exercise.
@@ -86,8 +88,15 @@ export function exerciseAsked(said: string, room: RoomState, labTitle?: string):
   return { kind: 'run_experiment', act: all ? 'write_solved_exercise' : 'write_exercise', ...(n > 1 ? { questionCount: n } : {}) };
 }
 
-/** The exercise itself, or its solution, ready to be written. */
-export function writeExercise(step: VoiceAction, room: RoomState, open?: Pick<LabVoice, 'title' | 'now'>, spin: () => number = () => Math.floor(Math.random() * 99999)): VoiceAction {
+/**
+ * «Πιο δύσκολη», "with two bodies": more than the experiment's own list can promise. What follows «με» is a wish, unless it
+ * is the solution or the experiment itself.
+ */
+const WISH = /(?<!\p{L})(?:δυσκολ|ευκολ|απαιτητικ|συνθετ|πανελλ|εξετασ|πρωτοτυπ|harder|hard|easy|easier|difficult|challenging|tricky|tough|advanced|exam)|(?<!\p{L})(?:με|χωρισ|οπου|που|with|without|where|in which)(?= )(?! (?:(?:τη|την|τισ|τα|το|τουσ|its|the|their|a|an|full|all|αναλυτικη|αναλυτικεσ|πληρη) )*(?:λυσ|επιλυσ|απαντησ|αποτελεσμ|πειραμα|αριθμουσ|νουμερα|τιμεσ|ρυθμισεισ|solution|answer|result|experiment|simulation|numbers|values|settings|steps|βηματα))/u;
+export const particular = (said: string): boolean => WISH.test(foldGreek(said));
+
+/** The exercise itself, or its solution, ready to be written. `said`: the words, for what the experiment's own list cannot promise. */
+export function writeExercise(step: VoiceAction, room: RoomState, open?: Pick<LabVoice, 'title' | 'now'>, spin: () => number = () => Math.floor(Math.random() * 99999), said = ''): VoiceAction {
   const lang = langOf(room), el = lang === 'el', act = step.act as Act;
   const notes = (title: string, blocks: CopilotBlock[], from: 'exercise' | 'solution'): VoiceAction => ({ kind: 'write_notes', text: title, label: title, notes: { title, blocks, from } });
   if (act === 'write_solution') {
@@ -95,12 +104,12 @@ export function writeExercise(step: VoiceAction, room: RoomState, open?: Pick<La
     if (!open.length) return { kind: 'none', reply: 'Which exercise? I have none of the experiment’s on this slide.' };
     return notes(el ? (open.length > 1 ? 'Λύσεις' : 'Λύση') : open.length > 1 ? 'Solutions' : 'Solution', open.flatMap(({ e, n }, i): CopilotBlock[] => [...(open.length > 1 ? [{ type: 'heading' as const, content: `${n ?? i + 1}.` }] : []), ...solutionBlocks(e, lang)]), 'solution');
   }
-  const card = cardOf(room, open?.title), lab = card && labIdOf(card.widgetKind)!, titles = lab ? labById(lab)?.title : undefined, name = titles?.[lang];
+  const card = cardOf(room, open?.title, true), lab = card && labIdOf(card.widgetKind)!, titles = lab ? labById(lab)?.title : undefined, name = titles?.[lang];
   // The room keeps only what was changed; the teacher's screen knows them all.
   const state = card && { ...(open && (titles?.el === open.title || titles?.en === open.title) ? open.now : null), ...room.artifactSyncStates?.[card.artifactId] };
   const list = lab ? findable(lab, state) : [], solved = act === 'write_solved_exercise';
   // No exercises of its own: the AI writes one, about this experiment by its name.
-  if (!lab || !list.length) return { kind: 'write_notes', length: 'short', text: `${el ? (solved ? 'μια λυμένη άσκηση' : 'μια άσκηση χωρίς τη λύση της') : solved ? 'one solved exercise' : 'one exercise without its solution'}: ${name ?? ''}` };
+  if (!lab || !list.length || particular(said)) return { kind: 'write_notes', length: solved ? 'solved' : 'exercise', text: name ?? '', ...(said ? { topic: said } : {}), ...((step.questionCount ?? 1) > 1 ? { questionCount: Math.min(4, step.questionCount!) } : {}) };
   const ids = new Set(list.map((t) => t.id)), n = Math.min(4, Math.max(1, step.questionCount ?? 1));
   const slide = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).flatMap((x) => (x.kind === 'text' ? [inOneLine(x.text.replace(/^\d\. /, ''))] : []));
   // Another one than the last of this experiment, and not one that stands there already.

@@ -42,6 +42,7 @@ const EL_EXACT: Record<string, string> = {
   'From what is on the board.': 'Από όσα γράφει ο πίνακας.',
   'Look at the notes on the board again.': 'Δείτε ξανά τις σημειώσεις στον πίνακα.',
   'Look at the text again.': 'Δείτε ξανά το κείμενο.',
+  'My solution did not add up, so I wrote nothing. Ask me again, or for one of the experiment’s own exercises.': 'Η λύση μου δεν έβγαινε σωστά, γι’ αυτό δεν έγραψα τίποτα. Ζητήστε την ξανά, ή ζητήστε μια από τις ασκήσεις του ίδιου του πειράματος.',
   'Look at your notes from the lesson again.': 'Δείτε ξανά τις σημειώσεις σας από το μάθημα.',
   'Data and charts': 'Δεδομένα και διαγράμματα',
   'Other ideas': 'Άλλες ιδέες',

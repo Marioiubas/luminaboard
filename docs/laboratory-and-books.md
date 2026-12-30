@@ -185,7 +185,9 @@ and the class sees it as if the teacher had moved the slider.
   experiment, measuring first when nothing was recorded; «γράψε τις μετρήσεις στον πίνακα» writes that table beside it;
   «γράψε μια λυμένη άσκηση για το πείραμα» (also without «λυμένη», «τρεις ασκήσεις», and then «γράψε τη λύση») writes one of
   the experiment's own exercises, whose answer the app works out (`server/ai/labExercise.ts`); a solved one has the numbers the
-  experiment stands at whenever they make an exercise. Other wishes («με τριβή», «πιο δύσκολη») go to the AI.
+  experiment stands at whenever they make an exercise. Other wishes («με τριβή», «πιο δύσκολη») go to the AI, which says that
+  it wrote the exercise; a solution whose sums do not add up (`wrongLines` in `server/ai/boardWriter.ts`) is asked for once more
+  and then not written at all. Numbers are checked, not the physics: the teacher still reads it.
   «βάλε μια εικόνα του πειράματος» (or «σχεδίασε το πείραμα») keeps a picture with its settings, to compare after a change. A quiz, a drawing or a slide
   title "of the experiment" gets the experiment's own name.
 - **Target** («βάλε μας μια πρόκληση», «βάλε στόχο βεληνεκές 40 μέτρα»): a result the class reaches with the sliders; the
