@@ -121,11 +121,12 @@ const FAKE_SPEECH = () => {
   // The live voice points at the card itself («#1»): once Lumina said "Got it" and nothing moved.
   r = await call('set_parameter', { target: '#1', param: 'Γωνία', value: 35 });
   check('a setting of the experiment pointed at by its number', r.status === 'done' && (await is('Γωνία', '35')), `${r.status}: ${r.summary}`);
-  await call('run_experiment', { act: 'copy_beside' });
+  // Changed and copied in one breath: the copy has the new setting.
+  await Promise.all([call('set_parameter', { param: 'Γωνία', value: 50 }), call('run_experiment', { act: 'copy_beside' })]);
   await until(async () => (await teacher.locator('[data-lab-bench]').count()) === 2);
   r = await call('set_parameter', { target: '#1', param: 'Γωνία', value: 25 });
   const both = () => teacher.locator('[data-lab-bench] [data-setting="Γωνία"]').evaluateAll((x) => x.map((e) => e.getAttribute('data-value')).sort().join());
-  check('of two copies, the one pointed at', Boolean(await until(async () => (await both()) === '25,35')), `${r.summary} | ${await both()}`);
+  check('of two copies, the one pointed at', Boolean(await until(async () => (await both()) === '25,50')), `${r.summary} | ${await both()}`);
   await call('delete_element', { target: '#2' });
   check('and only its copy goes', Boolean(await until(async () => (await both()) === '25')), await both());
   r = await call('run_experiment', { act: 'question', option: 'Πόσο μακριά θα πάει;' });
