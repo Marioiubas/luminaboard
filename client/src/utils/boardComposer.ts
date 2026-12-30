@@ -269,6 +269,21 @@ export const PANEL_RIGHT = 620;
 /** The corner behind that panel: words put there cannot be read (`findOpenSpot` with `seen` keeps off it). */
 const UNDER_PANEL = { x: 0, y: 780, w: PANEL_RIGHT, h: BOARD_HEIGHT - 780 };
 
+/** Several formulas on one line («a = b, \quad c = d») that do not fit the column stand one under the other. */
+export function formulasApart(latex: string, colW: number): string[] {
+  const wide = (s: string) => mathBoxSize({ id: '', kind: 'math', x: 0, y: 0, latex: s, color: '', fontSize: 24, createdAt: 0 }).w > colW;
+  if (!wide(latex) || /\\begin|\\left/.test(latex)) return [latex];
+  const parts: string[] = [''];
+  let depth = 0;
+  for (const bit of latex.split(/(\\q?quad(?![A-Za-z])|[{}])/)) {
+    if (/^\\q?quad$/.test(bit) && !depth) { parts.push(''); continue; }
+    depth += bit === '{' ? 1 : bit === '}' ? -1 : 0;
+    parts[parts.length - 1] += bit;
+  }
+  const said = parts.map((p) => p.replace(/^(?:\\[,;:!]|[\s,;])+|(?:\\[,;:!]|[\s,;])+$/g, '')).filter(Boolean);
+  return said.length > 1 && said.every((p) => p.includes('=')) ? said : [latex];
+}
+
 /**
  * Notes for the whole class to read: as large as fits, in up to three columns, with real formula
  * sizes. Null when the slide has no room for them at a size that reads well.
@@ -279,14 +294,15 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
   const sizes: Array<[number, number, number]> = column ? [24, 22, 20, 18, 16, 15].map((size) => [size, column, 1]) : existing.length ? [[22, 700, 2], [20, 640, 2], [18, 560, 2], [18, 460, 3]] : [[26, 740, 2], [24, 740, 2], [22, 740, 2], [20, 740, 2], [19, 490, 3], [17, 490, 3], [15, 490, 3]];
   // Clear of the panel at any size first; under it only when nothing else fits.
   for (const [size, colW, most, under] of [UNDER_THE_PANEL, 0].flatMap((u) => sizes.map((s) => [...s, u] as const))) {
-    const items: LaidOutItem[] = notes.blocks.map((block, i) => {
+    const blocks = notes.blocks.flatMap((b) => (b.type === 'math' ? formulasApart(b.content, colW).map((content) => ({ ...b, content })) : [b]));
+    const items: LaidOutItem[] = blocks.map((block, i) => {
       if (block.type === 'math') {
         const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.max(24, Math.round(size * 1.3)), createdAt: Date.now() }; // below 24 the page draws it larger than its measured box
         while (mathBoxSize(el).w > colW && el.fontSize > 14) el.fontSize -= 2;
         return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
       }
       if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
-      const keep = notes.blocks[i + 1]?.type === 'math' && /:\s*$/.test(block.content);
+      const keep = blocks[i + 1]?.type === 'math' && /:\s*$/.test(block.content);
       return { ...textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW }), keep };
     });
     const titleSize = size + 10;

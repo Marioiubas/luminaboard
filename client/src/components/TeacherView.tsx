@@ -3649,7 +3649,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           return done(t('Picked a sticky note'), () => { drop([ring]); if (!left.length) put(marked); }, one.text.replace(/\s*\n\s*/g, ' '), one.id);
         }
         if (act === 'list') {
-          const text = notes.map((n) => `• ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n'), rest = there.filter((el) => !notes.some((n) => n.id === el.id)), size = writtenSize(text, undefined, 60, notes.length > 10 ? 26 : 32), at = findOpenSpot(rest, size.w, size.h, { x: (BOARD_WIDTH - size.w) / 2, y: getElementBounds(notes[0]).y }, true) ?? findOpenArea(rest, size.w, size.h);
+          const text = notes.map((n) => `• ${n.text.replace(/\s*\n\s*/g, ' ')}`).join('\n'), rest = there.filter((el) => !notes.some((n) => n.id === el.id || (el.kind === 'shape' && el.markOf?.id === n.id))), top = Math.min(...notes.map((n) => getElementBounds(n).y));
+          // As large as it can be clear of the live panel.
+          const sizes = (notes.length > 10 ? [26, 22] : [32, 26, 22]).map((s) => writtenSize(text, undefined, 60, s)), clear = sizes.map((s) => ({ size: s, at: findOpenSpot(rest, s.w, s.h, { x: (BOARD_WIDTH - s.w) / 2, y: top }, true) })).find((o) => o.at);
+          const size = clear?.size ?? sizes[0], at = clear?.at ?? findOpenArea(rest, size.w, size.h);
           const list: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: at.x, y: at.y, text: size.lines.join('\n'), color: activeColor, fontSize: size.fontSize, createdAt: Date.now() };
           drop(notes);
           put([list]);

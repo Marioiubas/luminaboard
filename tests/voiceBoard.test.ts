@@ -13,7 +13,7 @@ import { findScene } from '../shared/diagram/scenes';
 import { blankAnswer, formulaKey, formulaLabel } from '../shared/mathText';
 import { finalSigmas } from '../shared/greekText';
 import { lessonSpeech } from '../shared/addressee';
-import { composeNotes, findOpenSpot, nextLineSpot } from '../client/src/utils/boardComposer';
+import { composeNotes, findOpenSpot, formulasApart, nextLineSpot } from '../client/src/utils/boardComposer';
 import { getElementBounds, mathBoxSize, wrapTextToWidth } from '../client/src/utils/canvasRenderer';
 import { restyleElement } from '../client/src/utils/voiceBoardOps';
 import { newInstrument } from '../client/src/utils/instruments';
@@ -486,6 +486,15 @@ test('decimals are written the way the class writes them, never as LaTeX source'
   assert.equal(latexToUnicode('\\Delta U = 2\\cdot 3 \\cdot \\cos \\theta'), 'ΔU = 2·3·cos θ');
   assert.equal(latexToUnicode('\\lambda \\cdot f'), 'λ·f');
   assert.equal(pointDecimals('the points 1,2 and 3,4'), 'the points 1,2 and 3,4');
+});
+
+test('two formulas on one line that is wider than the column stand one under the other', () => {
+  // Live: the second one ran under the drawing beside the notes.
+  const a = 'W_x = W\\sin\\varphi = 20\\cdot\\sin 30^\\circ = 10\\,\\text{N}', b = 'W_y = W\\cos\\varphi = 20\\cdot\\cos 30^\\circ \\approx 17.32\\,\\text{N}';
+  assert.deepEqual(formulasApart(`${a}, \\quad ${b}`, 640), [a, b]); assert.deepEqual(formulasApart(`${a},\\,\\qquad ${b}`, 640), [a, b]);
+  for (const one of ['x = 1, \\quad y = 2', `${a} = ${b}`, `${a} \\quad \\text{where the plane has no friction at all and the block slides}`, `\\text{${a} \\quad ${b}}`]) assert.deepEqual(formulasApart(one, 640), [one]);
+  const els = composeNotes({ title: 'Forces', blocks: [{ type: 'math', content: `${a}, \\quad ${b}` }, { type: 'text', content: 'after' }] }, [], '#0f172a', 640)!;
+  assert.equal(els.filter((e) => e.kind === 'math').length, 2); assert.ok(els.every((e) => getElementBounds(e).x + getElementBounds(e).w <= 700)); assert.match(JSON.stringify(els.at(-1)), /after/);
 });
 
 test('a line that ends in «:» is never left at the foot of a column without its formula', () => {

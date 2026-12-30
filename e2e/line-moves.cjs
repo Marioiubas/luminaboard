@@ -110,9 +110,9 @@ run(async () => {
   await say('διάλεξε ένα αυτοκόλλητο στην τύχη');
   check('one is picked', await until(async () => (await items()).filter((el) => el.markOf).length === 1));
   await page.screenshot({ path: path.join(out, '05-notes.png') });
-  await say('αναίρεση');
+  const top = Math.min(...(await items()).filter((el) => el.boxColor).map((el) => el.y));
   await say('κάνε τα αυτοκόλλητα λίστα');
-  check('one list instead of the notes', await until(async () => { const e = await items(); return e.length === 1 && !e[0].boxColor && e[0].text.split('\n').length === 3; }), JSON.stringify(await items()));
+  check('one list instead of the notes', await until(async () => { const e = await items(); return e.length === 1 && !e[0].boxColor && e[0].text.split('\n').length === 3 && Math.abs(e[0].y - top) < 60; }), JSON.stringify(await items()));
   await say('αναίρεση');
   check('and the notes are back', await until(async () => (await items()).filter((el) => el.boxColor).length === 3), JSON.stringify(await items()));
   await say('βάλε ένα αυτοκόλλητο με το κείμενο Ορμή είναι το γινόμενο της μάζας ενός σώματος επί την ταχύτητά του και έχει μονάδα');
