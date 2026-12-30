@@ -404,6 +404,7 @@ const EL_EXACT: Record<string, string> = {
   'Which two items should I connect?': 'Ποια δύο στοιχεία να ενώσω;',
   'A table for which function?': 'Πίνακα τιμών για ποια συνάρτηση;',
   'What should the message say?': 'Τι να λέει το μήνυμα;',
+  'Which exercise? I have none of the experiment’s on this slide.': 'Ποια άσκηση; Δεν έχω καμία του πειράματος σε αυτή τη διαφάνεια.',
   'What should I remember?': 'Τι να θυμάμαι;',
   'What should I add to the notes?': 'Τι να προσθέσω στις σημειώσεις;',
 

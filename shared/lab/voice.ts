@@ -32,6 +32,8 @@ export interface LabVoice {
   playing: boolean | null;
   /** It was just opened, and the words are what was said about it: settings, not a new request. */
   opening?: boolean;
+  /** Every setting by its own key, for a solved exercise with the same numbers. */
+  now?: Record<string, number | string | boolean>;
 }
 
 const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -54,6 +56,7 @@ export function readLabVoice(raw: unknown): LabVoice | undefined {
     else if (s.kind === 'switch' && typeof s.value === 'boolean') settings.push({ ...base, kind: 'switch', value: s.value });
     else if (s.kind === 'text') settings.push({ ...base, kind: 'text', value: text(s.value, 120) });
   }
+  const now = Object.fromEntries(Object.entries(src.now && typeof src.now === 'object' && !Array.isArray(src.now) ? src.now : {}).filter(([k, v]) => /^[a-z]\w{0,23}$/i.test(k) && (typeof v === 'boolean' || finite(v) !== undefined || (typeof v === 'string' && v.length <= 120))).slice(0, 48)) as LabVoice['now'];
   const results = (Array.isArray(src.results) ? src.results : [])
     .slice(0, 16)
     .filter(Array.isArray)
@@ -69,6 +72,7 @@ export function readLabVoice(raw: unknown): LabVoice | undefined {
     hidden: src.hidden === true,
     playing: typeof src.playing === 'boolean' ? src.playing : null,
     ...(src.opening === true ? { opening: true } : {}),
+    ...(Object.keys(now!).length ? { now } : {}),
   };
 }
 
@@ -100,6 +104,8 @@ export const LAB_ACTS = [
   'starting_settings', 'setup', 'question', 'speed', 'press', 'full_screen', 'small_view', 'close', 'bring_back',
   'copy_beside', 'start_together', 'only_picture', 'show_controls', 'students_own_copy', 'students_follow', 'write_results',
   'measure_series', 'challenge', 'end_challenge', 'show_measurements', 'write_measurements', 'picture_on_board',
+  // Finished on the server, which has the exercises: they reach the board as notes.
+  'write_exercise', 'write_solved_exercise', 'write_solution',
 ] as const;
 export type LabAct = (typeof LAB_ACTS)[number];
 

@@ -83,7 +83,13 @@ globalThis.fetch = async (url, init) => {
   if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
   if (/γράψε δύο ερωτήσεις για το πείραμα/.test(asked)) raw = { steps: [1, 2].map((n) => ({ kind: 'write_on_board', text: `Ερώτηση ${n}: Πώς αλλάζει το βεληνεκές όταν διπλασιάζεται η αρχική ταχύτητα και το ύψος μένει ίδιο;` })) };
   if (/γράψε ένα λυμένο πρόβλημα για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_notes', text: 'Λυμένο πρόβλημα στις βολές' }] };
-  if (/γράψε μια άσκηση για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Άσκηση: Σώμα βάλλεται οριζόντια με ταχύτητα 15 m/s από ύψος 20 m. Να βρείτε πού και πότε φτάνει στο έδαφος, και με πόση κινητική ενέργεια (m v^2/2) αν έχει μάζα 2 kg.' }, { kind: 'write_formula', latex: '\\dots' }] };
+  // The solution planned before its exercise, in five parts.
+  if (/γράψε μια δύσκολη λυμένη άσκηση με δύο σώματα/.test(asked)) raw = { steps: [
+    { kind: 'write_formula', latex: 't = \\sqrt{\\frac{2h}{g}} = \\sqrt{\\frac{2\\cdot 20}{10}} = 2\\ \\text{s}', label: 'Χρόνος πτώσης' },
+    { kind: 'write_on_board', text: 'Άσκηση: Δύο σώματα βάλλονται οριζόντια από ύψος 20 m με ταχύτητες 10 m/s και 15 m/s. Πόσο απέχουν τα σημεία όπου φτάνουν στο έδαφος;' },
+    { kind: 'write_formula', latex: 'x_1 = \\upsilon_1 t = 10\\cdot 2 = 20\\ \\text{m}', label: 'Πρώτο σώμα' }, { kind: 'write_formula', latex: 'x_2 = \\upsilon_2 t = 15\\cdot 2 = 30\\ \\text{m}', label: 'Δεύτερο σώμα' },
+    { kind: 'write_formula', latex: '\\Delta x = x_2 - x_1 = 30 - 20 = 10\\ \\text{m}', label: 'Απόσταση' }] };
+  if (/γράψε μια δύσκολη άσκηση για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Άσκηση: Σώμα βάλλεται οριζόντια με ταχύτητα 15 m/s από ύψος 20 m. Να βρείτε πού και πότε φτάνει στο έδαφος, και με πόση κινητική ενέργεια (m v^2/2) αν έχει μάζα 2 kg.' }, { kind: 'write_formula', latex: '\\dots' }] };
   if (/επίπεδο 40 μοιρών με σώμα 5 κιλών/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Δυνάμεις στο σώμα: το βάρος B (κατακόρυφα προς τα κάτω), η κάθετη αντίδραση N (κάθετα στο επίπεδο), η τριβή T (παράλληλα στο επίπεδο, αντίθετα στην κίνηση)' }, { kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 40 μοιρών με σώμα 5 κιλών και τριβή 0,3' },
     { kind: 'write_formula', latex: 'B_x = B\\cdot \\operatorname{ημ}40^\\circ,\\quad B_y = B\\cdot \\operatorname{συν}40^\\circ', label: 'Συνιστώσες του βάρους' }, { kind: 'write_formula', latex: 'N = B_y = m\\,g\\cdot \\operatorname{συν}40^\\circ', label: 'Κάθετη αντίδραση' }, { kind: 'write_formula', latex: 'T = \\mu N = 0{,}3\\cdot N', label: 'Τριβή ολίσθησης' }] };
   if (/τρεις τύπους τριγωνομετρίας/.test(asked)) {

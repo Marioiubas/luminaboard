@@ -246,7 +246,7 @@ test('"next to the experiment" says where, never what; "of the experiment" is ne
   // Its name is written; what is said about it is for the AI, which sees the experiment.
   assert.equal(done('γράψε τον τίτλο του πειράματος')?.text, 'Απλό εκκρεμές');
   assert.equal(done('write the title of the experiment', 'en')?.text, 'Simple pendulum');
-  for (const t of ['γράψε το συμπέρασμα του πειράματος στα αγγλικά', 'γράψε μια άσκηση για το πείραμα']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
+  for (const t of ['γράψε το συμπέρασμα του πειράματος στα αγγλικά', 'γράψε μια δύσκολη άσκηση για το πείραμα']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
   // A step the AI made keeps no place either.
   assert.equal(stepWithoutPlace({ kind: 'draw_diagram', text: 'a circle next to the experiment' }, at('en')).text, 'a circle');
   assert.equal(stepWithoutPlace({ kind: 'write_on_board', text: 'Η γωνία μένει ίδια' }, at('el')).text, 'Η γωνία μένει ίδια');

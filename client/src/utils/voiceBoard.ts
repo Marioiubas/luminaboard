@@ -130,7 +130,7 @@ export function writtenSize(text: string, size: VoiceAction['size'], long = 46, 
 }
 
 /** A formula and what it says, several times over: where each stands. */
-export interface Rows { formulas: Map<VoiceAction, Point>; words: Map<VoiceAction, { at: Point; lines: string[]; fontSize: number }> }
+export interface Rows { formulas: Map<VoiceAction, Point & { fontSize?: number }>; words: Map<VoiceAction, { at: Point; lines: string[]; fontSize: number }> }
 /**
  * «Γράψε τρεις τύπους και εξήγησε τον καθένα»: the formulas one under the other at the left, each with its words beside it,
  * like the rows of a table. Null when the plan writes something else too, or when they do not fit like this.
@@ -159,6 +159,38 @@ export function formulaRows(steps: VoiceAction[], sizeOf: (s: VoiceAction) => { 
     return rows;
   }
   return null;
+}
+
+/** A plan that only writes: an exercise with its solution, a law with its formula. Its texts and formulas belong together. */
+export function writesOnly(steps: VoiceAction[]): boolean {
+  return steps.length > 1 && steps.every((s) => !s.failed && !s.elementId && !s.position && ((s.kind === 'write_on_board' && Boolean(s.text?.trim())) || (s.kind === 'write_formula' && Boolean(s.latex?.trim()))));
+}
+/**
+ * All that such a plan writes as one column, from larger letters to smaller, for a place where it fits whole. Written one
+ * by one, the last formula of a solution went to a slide of its own.
+ */
+export function asOneColumn(steps: VoiceAction[], sizeOf: (s: VoiceAction, px: number) => { w: number; h: number }): Array<{ w: number; h: number; at: (p: Point) => Rows }> {
+  return ([[30, 30, 34], [40, 26, 30], [46, 24, 28], [52, 22, 26], [58, 20, 24], [66, 18, 22]] as const).map(([long, px, formula]) => {
+    let y = 0, w = 0;
+    const rows = steps.map((s) => {
+      const text = s.kind === 'write_on_board' ? writtenSize(s.text!.trim(), s.size, long, px) : null, size = text ?? sizeOf(s, formula), top = y;
+      y += size.h + (text ? 2 : 12);
+      w = Math.max(w, size.w);
+      return { s, text, top };
+    });
+    return {
+      w, h: y,
+      at: (p) => {
+        const out: Rows = { formulas: new Map(), words: new Map() };
+        for (const { s, text, top } of rows) {
+          const at = { x: Math.round(p.x), y: Math.round(p.y + top) };
+          if (text) out.words.set(s, { at, lines: text.lines, fontSize: text.fontSize });
+          else out.formulas.set(s, { ...at, fontSize: formula });
+        }
+        return out;
+      },
+    };
+  });
 }
 
 /** Words long enough to need a side of the slide of their own. */

@@ -73,7 +73,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -745,7 +745,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const lastTouchedRef = useRef<{ id: string; at: number } | null>(null);
   /** What Lumina last wrote to a named part of a slide, so the next line for it goes underneath. */
   /** The plan whose formulas stand in rows with their words, and where each goes. */
-  const rowsRef = useRef<{ steps: VoiceAction[]; pageId: string; rows: Rows | null } | null>(null);
+  const rowsRef = useRef<{ steps: VoiceAction[]; pageId: string; rows: Rows | null; fresh?: VoiceAction } | null>(null);
   const wroteAtRef = useRef<{ pageId: string; position: string; ids: Set<string> } | null>(null);
   /** The steps of the command being carried out. */
   /** The lines written at the side of a drawing for the last command, so that the next one goes under them. */
@@ -2684,7 +2684,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const divided = a.position ? partAt(onSlide(), a.position) : null;
     /** «… δίπλα στο πείραμα»: at its side, where the card gives way when it fills the slide. */
     const giveWay: Array<{ ids: string[]; at: { x: number; y: number }; go: () => void; back: () => void }> = [];
-    const nearCard = a.kind === 'run_experiment' || (a.position ? besideACard : aboutTheCard)(result.heard || '');
+    const nearCard = a.kind === 'run_experiment' || Boolean(a.notes?.from) || (a.position ? besideACard : aboutTheCard)(result.heard || '');
     const byTheCard = (w: number, h: number): { x: number; y: number } | null => {
       const cards = nearCard ? cardsOf(here).map((k) => k.widget) : [];
       if (cards.length !== 1) return null;
@@ -2735,6 +2735,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const steps = planStepsRef.current;
       if (rowsRef.current?.steps !== steps || rowsRef.current.pageId !== here) rowsRef.current = { steps, pageId: here, rows: steps.length > 3 && !onSlide().length ? formulaRows(steps, (s) => mathBoxSize({ id: '', kind: 'math', x: 0, y: 0, latex: (s.latex || '').trim(), label: s.label, color: '', fontSize: 36, createdAt: 0 })) : null };
       return rowsRef.current.rows;
+    };
+    /**
+     * An exercise and its solution, when this slide has something on it already: whole beside the experiment or in a free
+     * part of the slide, else whole on a new slide (`fresh` = the step that starts it). Drawings and named places keep their own ways.
+     */
+    const together = (): void => {
+      const steps = planStepsRef.current, there = onSlide();
+      if (rowsRef.current?.steps !== steps || rowsRef.current.pageId !== here || rowsRef.current.rows || rowsRef.current.fresh || steps[0] !== a) return;
+      if (!there.length || !writesOnly(steps) || there.some((el) => el.kind === 'diagram') || overWhich(result.heard || '', there, lastTouchedRef.current?.id)) return;
+      const formula = (s: VoiceAction, px: number) => mathBoxSize({ id: '', kind: 'math', x: 0, y: 0, latex: (s.latex || '').trim(), label: s.label, color: '', fontSize: px, createdAt: 0 });
+      const columns = asOneColumn(steps, formula), byCard = nearCard && cardsOf(here).length === 1;
+      if (!byCard) {
+        // Line by line, as always, when each finds its place.
+        const now = [...there];
+        const fits = steps.every((s, i) => {
+          const size = s.kind === 'write_on_board' ? writtenSize(s.text!.trim(), s.size) : formula(s, 36), at = nextLineSpot(now, size.w, size.h, (el) => /^v(?:tx|math)-/.test(el.id));
+          if (at) now.push({ id: `vtx-try${i}`, kind: 'text', x: at.x, y: at.y, text: Array(Math.max(1, Math.round((size.h - 24) / 41.6))).fill('n'.repeat(Math.max(1, Math.round((size.w - 24) / 18)))).join('\n'), color: '', fontSize: 32, createdAt: Date.now() + i });
+          return at;
+        });
+        if (fits) return;
+      }
+      for (const c of columns) {
+        const at = byCard ? byTheCard(c.w, c.h) : findOpenSpot(there, c.w, c.h, { x: 60, y: 84 }, true);
+        if (at) { rowsRef.current.rows = c.at(at); return; }
+      }
+      rowsRef.current.fresh = a;
     };
     const wroteAt = (elementId: string, fits: boolean) => {
       if (besideNext) {
@@ -2922,6 +2948,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
         // The drawing it goes with comes next: the words keep to the left, on a new slide when this one has no room for both.
+        if (!inRows()) together();
         const row = inRows()?.words.get(a);
         if (row) {
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: row.at.x, y: row.at.y, text: row.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: row.fontSize, fontWeight: 'normal', createdAt: Date.now() };
@@ -2947,7 +2974,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
         const joined = a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
-        const placed = joined ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
+        const placed = joined || rowsRef.current?.fresh === a ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
         const aside = joined ?? (placed || a.position || text.length < 30 ? null : besideDrawing((there) => leftColumn(there, text, a.size)));
         if (aside) {
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: aside.made.at.x, y: aside.made.at.y, text: aside.made.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: aside.made.fontSize, fontWeight: 'normal', createdAt: Date.now() };
@@ -2995,7 +3022,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           element.fontSize -= 2;
           size = mathBoxSize(element);
         }
-        const at = inRows()?.formulas.get(a) ?? lineAt(size.w, size.h);
+        if (!inRows()) together();
+        const row = inRows()?.formulas.get(a);
+        if (row?.fontSize) element.fontSize = row.fontSize;
+        const at = row ?? (rowsRef.current?.fresh === a ? null : lineAt(size.w, size.h));
         element.x = at?.x ?? 120;
         element.y = at?.y ?? 84;
         const undo = putNew([element], Boolean(at), a.label || t('Formula'));
@@ -3010,6 +3040,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'open_lab': {
         const lab = labById(a.lab || '');
         const was = cardsOf(here).map((k) => k.widget), wrote = currentPage.elements;
+        // Open on this slide already, and no second one asked for: a copy would only cover it.
+        const open = was.find((w) => labIdOf(w.widgetKind) === lab?.id);
+        if (lab && open && !saysBeside(result.heard || '') && !/ακ[οό]μα|δε[υύ]τερ|[αά]λλο|ξαν[αά]|αντ[ιί]γραφο|δ[υύ]ο|\b(?:another|second|again|copy|two|new)\b/iu.test(result.heard || '')) {
+          lastTouchedRef.current = { id: open.id, at: Date.now() };
+          const there = t('This experiment is open already: {name}', { name: labTitle(lab) }), details = a.details?.trim();
+          if (!details) return done(there, undefined, t('Say “another one next to it” for a second one.'));
+          return void setUpLab(open.id, details).then(({ set, missed }) => done(set.length ? `${labTitle(lab)}: ${set.join(', ')}` : there, undefined, missed.length ? t('Not set: {what}. Change it with its sliders, or say it again.', { what: missed.join(' ') }) : undefined));
+        }
         const widget = lab && openLab(lab.id, undefined, saysBeside(result.heard || ''));
         if (!lab || !widget) return info(t('Which experiment?'), t('Say for example “Lumina, open the collisions experiment”.'));
         const away = takeBack(widget);
@@ -3166,40 +3204,43 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!a.notes) return info(t('Notes about what?'), t('Say for example “Lumina, write notes about derivatives”.'));
         const taken = onSlide();
         const blocks = newNotes(a.notes.blocks, taken);
-        const notes = { title: a.notes.title, blocks: blocks.length ? blocks : a.notes.blocks };
+        const notes = { title: a.notes.title, blocks: blocks.length && !a.notes.from ? blocks : a.notes.blocks };
+        const wrote = a.notes.from ? t('Wrote it: {name}', { name: notes.title }) : t('Wrote notes: {name}', { name: notes.title });
+        const care = a.notes.from ? t('From the experiment’s own exercises. The app worked out the answer.') : t('Written by AI. Read them before the class copies them.');
         const ink = voiceColor(a.color) || activeColor;
         // The drawing they go with comes next: one column at the left leaves it the rest of the slide.
         const beside = drawingToCome(planStepsRef.current, a), own = beside ? columnNotes(notes, [], ink) : null;
-        const about = beside || !besideOrAboutIt(result.heard || '') ? [] : cardsOf(here).map((k) => k.widget);
+        const about = beside || !(a.notes.from || besideOrAboutIt(result.heard || '')) ? [] : cardsOf(here).map((k) => k.widget);
         // Something about it is there already: under that, in line with it, before any loose place of the slide.
-        if (about.length === 1 && currentPage.elements.length) {
-          for (const [width, largest] of [[640, 24], [640, 20], [540, 20], [460, 20], [460, 18]]) {
+        if (about.length === 1 && (currentPage.elements.length || a.notes.from)) {
+          for (const [width, largest] of [[640, 24], [640, 20], [540, 20], [460, 20], [460, 18], [720, 20], [720, 18], [720, 16]]) {
             const more = columnNotes(notes, [], ink, width, largest), box = more && around(more, getElementBounds), room = box && byTheCard(box.w, box.h);
             if (!more || !box || !room) continue;
             const undo = putNew(more.map((el) => translateElement(el, room.x - box.x, room.y - box.y)), true, notes.title);
-            return done(t('Wrote notes: {name}', { name: notes.title }), undo, t('Written by AI. Read them before the class copies them.'));
+            return done(wrote, undo, care);
           }
         }
-        const placed = (own && columnNotes(notes, taken, ink)) ?? (own ? null : composeNotes(notes, taken, ink));
+        // An exercise that has no room beside its experiment is read whole on the next slide, not half behind the panel.
+        const placed = a.notes.from && about.length === 1 ? null : (own && columnNotes(notes, taken, ink)) ?? (own ? null : composeNotes(notes, taken, ink));
         const aside = placed || beside ? null : besideDrawing((there) => columnNotes(notes, there, ink));
         // «… δίπλα στο πείραμα»: the card gives them the left of the slide.
-        const cards = placed || aside ? [] : about;
+        const cards = placed || aside || a.notes.from ? [] : about;
         const column = cards.length === 1 && !currentPage.elements.length ? columnNotes(notes, [], ink) : null, shared = column && sharedSpace(cards, column, getElementBounds);
         if (column && shared) {
           const { id: cardId, x, y, width, height } = cards[0];
           movedWith.push(cardId);
           send({ type: 'widget:update', widgetId: cardId, patch: shared.cards[0].box });
           const undo = putNew(shared.moved.length ? shared.moved : column, true, notes.title);
-          return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, t('Written by AI. Read them before the class copies them.'));
+          return done(wrote, () => { undo(); send({ type: 'widget:update', widgetId: cardId, patch: { x, y, width, height } }); }, care);
         }
         if (aside) {
           const undo = putNew(aside.made, true, notes.title);
-          return done(t('Wrote notes: {name}', { name: notes.title }), () => { undo(); aside.back(); }, t('Written by AI. Read them before the class copies them.'));
+          return done(wrote, () => { undo(); aside.back(); }, care);
         }
         const elements = placed ?? own ?? composeNotes(notes, [], ink) ?? composeNotes({ ...notes, blocks: notes.blocks.slice(0, 14) }, [], ink) ?? [];
         if (!elements.length) return info(t('Notes about what?'));
         const undo = putNew(elements, Boolean(placed), notes.title);
-        return done(t('Wrote notes: {name}', { name: notes.title }), undo, placed ? t('Written by AI. Read them before the class copies them.') : `${ON_NEW} ${t('Written by AI. Read them before the class copies them.')}`);
+        return done(wrote, undo, placed ? care : `${ON_NEW} ${care}`);
       }
       case 'visualise':
       case 'organise':

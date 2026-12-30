@@ -32,6 +32,8 @@ export interface LabDesk {
   buttons: Map<string, { current: { name: string; off: boolean; press: () => void } }>;
   /** The settings at this moment: `onState` tells them a little later (see useLab). */
   settings?: () => SyncedState;
+  /** The same, with the ones nobody has changed. */
+  all?: () => SyncedState;
 }
 export const newDesk = (): LabDesk => ({ controls: new Map(), play: { current: null }, readings: new Map(), buttons: new Map() });
 
@@ -117,6 +119,7 @@ export function describeOpenLab(h: LabHandle | null = labOnSlide()): LabVoice | 
     measures,
     hidden,
     playing,
+    now: Object.fromEntries(Object.entries({ ...h.desk.all?.(), ...h.snapshot() }).filter(([k, v]) => !k.startsWith('_') && (typeof v !== 'string' || v.length <= 120))) as LabVoice['now'],
   };
 }
 
