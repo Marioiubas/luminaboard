@@ -42,6 +42,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, draw a histogram of the marks 12, 15, 15, 18, 20, 9, 14'), does: t('Also “a box plot” or “a frequency table” of any numbers. Then “add 17”, “make the class width 3”'), tryable: true },
       { say: t('Lumina, which value is the most common?'), does: t('About a histogram, a box plot, a frequency table or a chart on the slide. Also “the mean”, “how many are above 15?”, “explain the histogram”') },
       { say: t('Lumina, draw the water cycle'), does: t('Also the carbon cycle and the nitrogen cycle, with every stage named'), tryable: true },
+      { say: t('Lumina, draw a food chain with 5 organisms'), does: t('From the sun to the eagle. Also “draw an energy pyramid with 10,000 kJ”, with a tenth passed on at each level'), tryable: true },
+      { say: t('Lumina, draw the solar system on a new slide'), does: t('“… on a new slide” works with whatever you ask to be written or drawn'), tryable: true },
       { say: t('Lumina, draw the digestive system'), does: t('Also the human heart, the lungs, a nerve cell, an animal or plant cell, a volcano, with every part named'), tryable: true },
       { say: t('Lumina, draw the solar system'), does: t('Also the seasons, the phases of the moon, an eclipse of the sun or of the moon, the layers of the earth'), tryable: true },
       { say: t('Lumina, hide the names'), does: t('The names of the drawing become numbers, to ask the class. Then “show number 3”, “the next one”, “number 5 is the liver”, “where is the stomach?”, “show all the names”') },

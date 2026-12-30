@@ -34,6 +34,19 @@ export function seams(text: string): Array<[string, string]> {
   return [...t.matchAll(re)].map((m): [string, string] => [text.slice(0, m.index).trim(), text.slice(m.index + m[0].length).trim()]).filter(([a, b]) => a && b);
 }
 
+const MAKES = '(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|σχεδιασε|ζωγραφισε|φτιαξε|κανε|βαλε|δειξε|write(?: down)?|draw|sketch|plot|graph|make|put|show|create)(?: (?:μου|μασ|τουσ|me|us))?';
+const NEW_SLIDE = '(?:(?:σε|στη|στην) (?:μια )?(?:(?:αλλη )?(?:νεα|καινουρ(?:γ)?ια|καθαρη|αδεια)|αλλη) διαφανεια|(?:on|in|onto) (?:(?:a|another|its own|their own) (?:brand )?(?:new|fresh|blank|empty|clean|separate) slide|another slide|(?:its|their) own slide))';
+const SLIDE_LAST = new RegExp(`^(${MAKES}\\s.*\\S)[\\s,]+${NEW_SLIDE}[\\s.!]*$`, 'u'), SLIDE_FIRST = new RegExp(`^(${MAKES}) ${NEW_SLIDE}[\\s,:]+(?=\\S)`, 'u');
+/** «Γράψε Ορμή σε νέα διαφάνεια», "write on a new slide four terms …": where it goes is a request of its own, not words for the board. Gives what is left without it. */
+export function forNewSlide(text: string): string | null {
+  const t = foldGreek(text);
+  if (t.length !== text.length) return null;
+  const last = SLIDE_LAST.exec(t), first = last ? null : SLIDE_FIRST.exec(t);
+  return last ? text.slice(0, last[1].length) : first ? `${text.slice(0, first[1].length)} ${text.slice(first[0].length)}` : null;
+}
+/** «… στην επόμενη διαφάνεια», "… on slide 3": a slide that is there already, for the planner to find. */
+export const forOtherSlide = (text: string): boolean => /\s(?:στη|στην|on|to) (?:(?:the )?(?:επομενη|προηγουμενη|πρωτη|τελευταια|next|previous|first|last) (?:διαφανεια|slide)|(?:διαφανεια|slide) \d+)[\s.!]*$/u.test(foldGreek(text));
+
 export function asksForMore(text: string): boolean {
   const t = foldGreek(text).replace(/[«»"“”]/g, ' ');
   return AND.test(t) || COMMA.test(t) || (THING.test(t) && !OF_ITS_OWN.test(t));

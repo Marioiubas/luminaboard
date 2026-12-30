@@ -48,6 +48,7 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | Body on an inclined plane: forces, components of the weight, friction, acceleration or rest | «σώμα σε κεκλιμένο επίπεδο 30 μοιρών με τριβή 0,2» | `a` (angle), `b` (mass), `c` (coefficient of friction) |
 | DNA double helix: complementary bases, their hydrogen bonds, 5′ and 3′ ends, length | «τη διπλή έλικα του DNA» | `a` (base pairs) |
 | The cycles of water, carbon and nitrogen in nature, every stage named | «τον κύκλο του νερού», «τον κύκλο του αζώτου» | none |
+| Food chain of 3 to 5 organisms, or its pyramid of energy (a tenth passed on at each level) | «τροφική αλυσίδα με 5 οργανισμούς», «πυραμίδα ενέργειας με 20.000 kJ» | `a`; `a`, `b` |
 | The digestive, circulatory and respiratory systems, a nerve cell, an animal and a plant cell, a volcano, every part named | «το πεπτικό σύστημα», «την ανθρώπινη καρδιά», «το φυτικό κύτταρο» | none |
 | The solar system, the seasons, the phases of the moon, an eclipse of the sun or of the moon, the layers of the earth | «το ηλιακό σύστημα», «τις φάσεις της σελήνης», «την έκλειψη ηλίου» | none |
 | Circle with its circumference and area | «κύκλο ακτίνας 4 και βρες το εμβαδόν του», «κυκλικό δίσκο» | `a` (radius) |

@@ -11,9 +11,10 @@ const isSky = (kind: PictureKind): kind is SkyKind => (SKY as readonly string[])
 
 type Point = [number, number];
 type Poly = Extract<DiagramPrim, { t: 'poly' }>;
-const BROWN = '#92400e', INK = '#334155', PINK = '#f9a8d4', ROSE = '#be185d';
-const poly = (pts: Point[], more: Partial<Poly> = {}): DiagramPrim => ({ t: 'poly', pts, w: 2.5, ...more });
-const oval = (cx: number, cy: number, rx: number, ry: number, fill: string, c: string, sw = 2): DiagramPrim => ({ t: 'ellipse', cx, cy, rx, ry, fill, c, sw });
+export const INK = '#334155';
+const BROWN = '#92400e', PINK = '#f9a8d4', ROSE = '#be185d';
+export const poly = (pts: Point[], more: Partial<Poly> = {}): DiagramPrim => ({ t: 'poly', pts, w: 2.5, ...more });
+export const oval = (cx: number, cy: number, rx: number, ry: number, fill: string, c: string, sw = 2): DiagramPrim => ({ t: 'ellipse', cx, cy, rx, ry, fill, c, sw });
 /** A smooth line through these points. */
 function through(pts: Point[], closed = false): Point[] {
   const n = pts.length, at = (i: number): Point => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]), out: Point[] = [];
@@ -26,9 +27,9 @@ function through(pts: Point[], closed = false): Point[] {
   }
   return closed ? out : [...out, pts[n - 1]];
 }
-const shape = (pts: Point[], fill: string, c: string, w = 2): DiagramPrim => poly(through(pts, true), { closed: true, fill, c, w });
+export const shape = (pts: Point[], fill: string, c: string, w = 2): DiagramPrim => poly(through(pts, true), { closed: true, fill, c, w });
 /** A tube: its wall, then its inside. */
-const tube = (pts: Point[], w: number, inside: string, wall: string, smooth = true): DiagramPrim[] => { const p = smooth ? through(pts) : pts; return [poly(p, { w: w + 4, c: wall }), poly(p, { w, c: inside })]; };
+export const tube = (pts: Point[], w: number, inside: string, wall: string, smooth = true): DiagramPrim[] => { const p = smooth ? through(pts) : pts; return [poly(p, { w: w + 4, c: wall }), poly(p, { w, c: inside })]; };
 /** A part's name, what it does under it, and a thin line to it. */
 const tag = (x: number, y: number, name: string, to: Point, side: 'left' | 'right', does = ''): DiagramPrim[] => [
   line(side === 'left' ? x - 5 : x + 5, y, to[0], to[1], { w: 1.3, c: GREY }), { t: 'dot', x: to[0], y: to[1], r: 2.6, c: SLATE },

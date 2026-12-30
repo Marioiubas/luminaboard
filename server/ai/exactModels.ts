@@ -26,6 +26,7 @@ const NAMED = 'του|ανθρωπου|ανθρωπινο(?:υ)?|human|ανατ�
 const SLOPE = 'κεκλιμεν(?:ο|ου)(?: επιπεδ(?:ο|ου))?|πλαγι(?:ο|ου) επιπεδ(?:ο|ου)|inclined? planes?|inclines?|sloping planes?|ramps?|(?:on|down) an? slope';
 const RUBS = 'τριβ(?:η|ησ|εσ)(?: ολισθησησ)?|(?:kinetic |sliding )?friction', SMOOTH = `λει(?:ο|ου|α)|smooth|frictionless|(?:χωρισ|διχωσ|καμια|without|no) (?:${RUBS})|αμελητεα (?:${RUBS})|negligible friction`, OFF = 'βγαλε|αφαιρεσε|σβησε|remove|take (?:out|away|off)|drop', ROUGH = `${RUBS}|τραχ(?:υ|ια|εοσ)|rough`;
 
+const CHAIN = 'τροφικ(?:η|ησ|εσ) αλυσιδ(?:α|ασ|εσ)|food chains?', PYRAMID = '(?:τροφικη(?:σ)?|οικολογικη(?:σ)?|ενεργειακη(?:σ)?) πυραμιδα(?:σ)?|πυραμιδα(?:σ)? (?:τησ )?(?:ροησ )?ενεργειασ|(?:energy|ecological|trophic) pyramid|pyramid of energy';
 const SUN = '(?:ηλι(?:οσ|ο|ου)|sun)', MOON = '(?:σεληνη(?:σ)?|φεγγαρι(?:ου)?|moon)', EARTH = '(?:γη(?:σ)?|earth)', PLANETS = '(?:πλανητ(?:εσ|ων|ουσ)|planets)';
 const SOLAR = `ηλιακ(?:ο|ου) ${SYSTEM}|πλανητικ(?:ο|ου) ${SYSTEM}|solar system|${PLANETS}`, SEASONS = '(?:οι |τισ |των )?(?:4 |τεσσερισ )?εποχ(?:εσ|ων)(?: (?:του )?(?:χρονου|ετουσ))?|(?:the )?(?:4 |four )?seasons(?: of the year)?';
 const PHASES = `φασ(?:εισ|εων)(?: (?:τησ |του |of the |of )?${MOON})?|phases(?: (?:of the |of )?${MOON})?|${MOON} phases`, ECLIPSE = '(?:εκλειψ(?:η|ησ|εισ)|eclipses?)', OF_SUN = `${SUN}|ηλιακ(?:η|ησ)|solar`, OF_MOON = `${MOON}|σεληνιακ(?:η|ησ)|lunar`;
@@ -40,6 +41,8 @@ const AROUND: Record<ModelKind, RegExp> = {
   capacitor: w('οπλισμ(?:οι|ουσ|ων)|πλακ(?:εσ|ων)|plates?|ηλεκτρικο(?:υ)?|πεδιο(?:υ)?|ομογενεσ|ομογενουσ|electric|uniform|field|γραμμεσ|lines|δυναμικεσ|φορτια|φορτισμενο(?:σ|υ)?|charged|charges|between|αναμεσα|μεταξυ|πηγη|μπαταρια|συνδεδεμενο(?:σ|υ)?|battery|connected'),
   dna: w('μοριο(?:υ)?|molecule|δομη(?:σ)?|structure|(?:αζωτουχεσ |nitrogenous )?(?:βασ(?:εισ|εων)|bases?)|ονομασε|σημειωσε|γραψε|label(?:led|s)?|name|μερη|parts|names|ονοματα|ζευγη|pairs|αλυσιδ(?:εσ|ων)|κλωνουσ|strands?|συμπληρωματικ(?:εσ|ων)|complementary|μοντελο|model|watson|crick|δεσμ(?:ουσ|οι) υδρογονου|hydrogen bonds'),
   slope: w('σωμα(?:τοσ)?|κιβωτιο(?:υ)?|κουτι(?:ου)?|κυβο(?:σ|υ)?|block|box|body|crate|object|mass|μαζα(?:σ)?|δυναμ(?:εισ|εων|η)|forces?|διανυσματα|vectors?|βελη|arrows?|βαρ(?:οσ|ουσ)|βαρυτητα(?:σ)?|weight|gravity|καθετη(?:σ)?|αντιδραση(?:σ)?|δαπεδου|επιπεδο(?:υ)?|normal|reaction|ασκουνται|δεχεται|ενεργουν|acting|act|πανω|ολ(?:εσ|α|ων)|all|every|συνιστωσ(?:εσ|ων|α)|components?|αναλυ(?:σε|ση|σησ|μενο|μενη|μενεσ|εται|ε)|resolved|resolution|parallel|perpendicular|παραλληλη|ελευθερου|free|διαγραμμα|αξον(?:εσ|ων)|axes|γωνια(?:σ)?|κλιση(?:σ)?|angle|degrees?|γλιστρα(?:ει)?|ολισθαινει|κατεβαινει|slid(?:es|ing)|down|προσθεσε|add|ονοματα|ετικετεσ|label(?:led|s)?|names|τιμεσ|values|numbers|αριθμουσ|b|w|n|t|f|m|g|x|y|bx|by|wx|wy|φ|θ|μ|υ|β'),
+  foodchain: w(`${NAMED}|οικοσυστημα(?:τοσ)?|ecosystem|φυση|nature|ενεργεια(?:σ)?|energy|ροη|flow|παραγωγ(?:ο|οσ|ουσ|οι)|producers?|καταναλωτ(?:εσ|ων)|consumers?|χερσαια|land|απλη|simple|βελη|arrows|ηλιο(?:σ)?|sun`),
+  energypyramid: w(`${NAMED}|οικοσυστημα(?:τοσ)?|ecosystem|φυση|nature|ενεργεια(?:σ)?|energy|ροη|flow|παραγωγ(?:ουσ|οι|ων)|producers?|καταναλωτ(?:εσ|ων)|consumers?|τροφικ(?:α|ων)|trophic|στουσ|at|in|10%`),
   digestive: w(`${NAMED}|πεψη(?:σ)?|digestion`), circulation: w(`${NAMED}|καρδια(?:σ)?|heart|αιμα(?:τοσ)?|blood|κοιλοτητεσ|κολπ(?:ουσ|οι)|κοιλι(?:εσ|ων)|chambers?|atria|ventricles?|4|τεσσερισ|four|μεγαλη|μικρη|στο|στην|in|double|αγγεια|vessels`), respiratory: w(`${NAMED}|αναπνοη(?:σ)?|breathing|κυψελιδεσ|alveoli|βρογχ(?:ουσ|οι)|bronchi|διαφραγμα|diaphragm`),
   neuron: w(`${NAMED}|δενδριτεσ|dendrites|νευραξονα(?:σ)?|axon|μυελινη|myelin|νευρικη(?:σ)?|ωση(?:σ)?|impulse`), animalcell: w(NAMED), plantcell: w(NAMED), volcano: w(`${NAMED}|εκρηξη(?:σ)?|eruption|μαγμα|magma|λαβα|lava|κρατηρα(?:σ)?|crater|ενεργο(?:υ)?|active|εσωτερικο|inside|που|εκρηγνυται|erupts?|erupting`),
   solar: w(`${NAMED}|ηλιοσ|ηλιο|sun|γυρω|around|απο|τροχι(?:εσ|ων)|orbits?|σειρα|order|αποστασεισ|distances?|8|οκτω|οχτω|eight|μασ|our|πλανητεσ|πλανητων|planets`), seasons: w(`${NAMED}|γη(?:σ)?|earth|ηλιο(?:σ|υ)?|sun|γυρω|around|απο|αλλαζουν|change|γινονται|happen|δημιουργουνται|γιατι|why|εχουμε|we|have|do|αξονα(?:σ)?|axis|κλιση|tilt|τροχια|orbit|περιφορα|ηλιοστασια|ισημεριεσ|solstices|equinoxes`),
@@ -70,11 +73,20 @@ const SAID: Record<ModelKind, Array<{ key: 'a' | 'b' | 'c'; re: RegExp; to?: (n:
     { key: 'b', re: new RegExp(`(?:(?:μαζα(?:σ)?|mass|m)(?:${LINK} | ?= ?))?${NUM} ?(?:κιλ(?:α|ων|ο|ου)|χιλιογραμμ(?:α|ων|ο)|kg|kilos?|kilograms?)`, 'u') },
     { key: 'b', re: new RegExp(`(?:βαρ(?:οσ|ουσ)|weight)(?:${LINK} | ?= ?)${NUM} ?(?:n|νιουτον|newtons?)`, 'u'), to: (n) => n / 10 },
   ],
+  foodchain: [{ key: 'a', re: new RegExp(`${NUM} (?:οργανισμ(?:ουσ|οι|ων)|κρικ(?:ουσ|οι|ων)|επιπεδ(?:α|ων)|organisms?|links?|levels?)`, 'u') }],
+  energypyramid: [
+    { key: 'a', re: new RegExp(`${NUM} (?:(?:τροφικ(?:α|ων) )?επιπεδ(?:α|ων)|(?:trophic )?levels?)`, 'u') },
+    // «20.000 kJ», "20,000 kJ": a mark between thousands, not a decimal.
+    { key: 'b', re: new RegExp(`(?:(?:ενεργεια(?:σ)?|energy)${LINK} )?(\\d{1,3})[.,](\\d{3}) ?(?:kj|κιλοτζαουλ|κιλοτζουλ|kilojoules?)`, 'u'), to: (n, rest) => n * 1000 + Number(rest) },
+    { key: 'b', re: new RegExp(`(?:(?:ενεργεια(?:σ)?|energy)${LINK} )?${NUM} ?(?:kj|κιλοτζαουλ|κιλοτζουλ|kilojoules?)`, 'u') },
+  ],
   water: [], carbon: [], nitrogen: [], digestive: [], circulation: [], respiratory: [], neuron: [], animalcell: [], plantcell: [], volcano: [], solar: [], seasons: [], moonphases: [], suneclipse: [], mooneclipse: [], earthlayers: [],
 };
 
 const which = (t: string): ModelKind | null => {
   if (has(t, SLOPE)) return 'slope';
+  if (has(t, PYRAMID)) return 'energypyramid';
+  if (has(t, CHAIN)) return 'foodchain';
   if (has(t, WATER)) return 'water';
   if (has(t, CARBON)) return 'carbon';
   if (has(t, NITROGEN)) return 'nitrogen';
@@ -104,7 +116,7 @@ const which = (t: string): ModelKind | null => {
   if (has(t, `(?:ισορροπια(?:σ)?|equilibrium)(?: (?:τησ|στην|of the|in the))? (?:αγορα(?:σ)?|market)|market equilibrium`)) return 'market';
   return has(t, EYE) || has(t, SHORT) || has(t, LONG) ? 'eye' : null;
 };
-const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, slope: SLOPE, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: `${ANIMAL}|${CELL}`, plantcell: PLANT, volcano: VOLCANO, solar: SOLAR, seasons: SEASONS, moonphases: PHASES, suneclipse: `${ECLIPSE}|${OF_SUN}`, mooneclipse: `${ECLIPSE}|${OF_MOON}`, earthlayers: LAYERS };
+const NAMES: Record<ModelKind, string> = { eye: EYE, prism: `${PRISM}|${SPECTRUM}|${SPLITS}`, standing: STANDING, market: `${DEMAND}|${SUPPLY}|${BALANCE}|market equilibrium`, capacitor: PLATES, dna: `${HELIX}|${DNA}`, slope: SLOPE, foodchain: CHAIN, energypyramid: PYRAMID, water: WATER, carbon: CARBON, nitrogen: NITROGEN, digestive: DIGESTIVE, circulation: CIRCULATION, respiratory: RESPIRATORY, neuron: NEURON, animalcell: `${ANIMAL}|${CELL}`, plantcell: PLANT, volcano: VOLCANO, solar: SOLAR, seasons: SEASONS, moonphases: PHASES, suneclipse: `${ECLIPSE}|${OF_SUN}`, mooneclipse: `${ECLIPSE}|${OF_MOON}`, earthlayers: LAYERS };
 
 /** The numbers and states said about a picture, on top of what it has; null when a word of it is not understood. */
 function told(s: ModelSpec, t: string, ...known: RegExp[]): ModelSpec | null {

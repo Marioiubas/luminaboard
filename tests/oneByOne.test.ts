@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainedToo, ownLetters, toldOnce, finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
+import { explainedToo, instantAction, ownLetters, toldOnce, finishVoiceSteps, interpretVoiceCommand, oneByOne, onNewSlide, whatItShows } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { oneText } from '../server/ai/oneText';
 import { toEnglishNotation } from '../shared/mathText';
@@ -20,6 +20,21 @@ test('several requests the app knows are done one by one, without the AI', async
   assert.equal(oneByOne('νέα διαφάνεια με τίτλο Χρώμα και Φως και γράψε Ανάκλαση', room())?.[0].title, 'Χρώμα και Φως', 'the title keeps its own «και»');
   const plan = await interpretVoiceCommand({ text: 'νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές του χρόνου', room: room() } as never);
   assert.equal(plan.source, 'rules'); assert.equal(plan.steps[1].diagram?.spec.type, 'model');
+});
+
+test('«… σε νέα διαφάνεια» is a step of its own, wherever it is said', async () => {
+  for (const [s, want, text] of [
+    ['γράψε Καλημέρα σε νέα διαφάνεια', ['new_slide', 'write_on_board'], 'Καλημέρα'], ['write Hello on a new slide', ['new_slide', 'write_on_board'], 'Hello'], ['γράψε σε μια νέα διαφάνεια Ορμή', ['new_slide', 'write_on_board'], 'Ορμή'],
+    ['draw the water cycle on a new slide', ['new_slide', 'draw_diagram'], 'draw the water cycle'],
+  ] as const) { const steps = oneByOne(s, room()); assert.deepEqual(steps?.map((a) => a.kind), want, s); assert.equal(steps?.[1].text, text, s); assert.equal(instantAction(s, room()).action, null, s); }
+  // A slide that is there already is for the AI to find; the words are not copied with it.
+  for (const s of ['write four key terms of photosynthesis on a new slide', 'write Homework for Monday on the next slide', 'κάνε το σε νέα διαφάνεια']) { assert.equal(instantAction(s, room()).action, null, s); assert.equal(oneByOne(s, room()), null, s); }
+  assert.equal(onNewSlide('draw a food chain and explain it on a new slide', room('en'))?.rest, 'draw a food chain and explain it');
+});
+
+test('supply and demand plotted as two plain lines become the drawing the app has', async () => {
+  const r = stressRoom(), steps = await finishVoiceSteps([{ kind: 'plot', functions: ['10-x', '2+x'] }, { kind: 'write_on_board', text: 'They meet at the equilibrium.' }], { text: 'draw the supply and demand curves and explain the equilibrium', room: r } as never, buildVoiceContext(r, {}));
+  assert.match(JSON.stringify(steps.find((s) => s.kind === 'draw_diagram')?.diagram ?? steps), /"kind":"market"/); assert.ok(!steps.some((s) => s.kind === 'plot'));
 });
 
 test('one part the app does not know, or one about the part before, and the AI plans it all', () => {

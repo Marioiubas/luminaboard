@@ -144,8 +144,15 @@ test('words the teacher dictates are written at once', () => {
   for (const say of COPY_IT) assert.equal(instantAction(say, benchRoom()).action?.kind, 'write_on_board', say);
 });
 
+test('an amount, a sum in words or a sentence that starts with a number is copied', () => {
+  for (const say of ['write 5 kilos of water', 'write two apples and three oranges', 'write three groups of five', 'write two friends are walking home', 'write five minutes break', 'γράψε 14 Μαΐου', 'γράψε 5 μέτρα ανά δευτερόλεπτο', 'γράψε δύο φίλοι περπατούν στο δρόμο', 'γράψε δύο μήλα και τρία πορτοκάλια', 'γράψε τρεις ομάδες των πέντε'])
+    assert.equal(instantAction(say, benchRoom()).action?.kind, 'write_on_board', say);
+});
+
 test('when it could be either the AI decides, and without the AI the words are copied', () => {
-  for (const say of ['write a body falls from ten metres', 'γράψε ένα σώμα πέφτει από ύψος δέκα μέτρων']) {
+  for (const say of ['write a body falls from ten metres', 'γράψε ένα σώμα πέφτει από ύψος δέκα μέτρων',
+    // Live: «γράψε πέντε όρους της οικονομίας» was on the board as it stands.
+    'write four key terms of photosynthesis', 'write 6 adjectives that describe a hero', 'write five planets', 'γράψε πέντε όρους της οικονομίας', 'γράψε τρεις ήρωες του 1821', 'γράψε δέκα επίθετα που περιγράφουν έναν ήρωα']) {
     const { action, backup } = instantAction(say, benchRoom());
     assert.equal(action, null, say);
     assert.equal(backup?.kind, 'write_on_board', say);
