@@ -88,7 +88,7 @@ test('what is said about a histogram or a box plot comes from its numbers', asyn
 
 test('a circle with its measures is the disc; a circle alone stays the compass', () => {
   const spec = (t: string) => { const first = drawnWithItsMeasure(t); return first && asksExactDrawing(first) as unknown as { kind: string; a: number }; };
-  for (const [t, a] of [['σχεδίασε έναν κύκλο ακτίνας 4 και βρες το εμβαδόν του', 4], ['σχεδίασε κύκλο με ακτίνα 3 και γράψε το μήκος και το εμβαδόν του', 3], ['draw a circle of radius 2.5 and find its circumference', 2.5], ['σχεδίασε έναν κύκλο ακτίνας 6 και υπολόγισε την περίμετρο', 6]] as Array<[string, number]>) assert.deepEqual([spec(t) && (spec(t) as { kind: string }).kind, (spec(t) as { a: number }).a], ['disc', a], t);
+  for (const [t, a] of [['σχεδίασε έναν κύκλο ακτίνας 4 και βρες το εμβαδόν του', 4], ['σχεδίασε έναν κύκλο ακτίνας 3 με το εμβαδόν του', 3], ['draw a circle of radius 5 with its area', 5], ['draw a circle of radius 2 and its circumference', 2], ['σχεδίασε κύκλο με ακτίνα 3 και γράψε το μήκος και το εμβαδόν του', 3], ['draw a circle of radius 2.5 and find its circumference', 2.5], ['σχεδίασε έναν κύκλο ακτίνας 6 και υπολόγισε την περίμετρο', 6]] as Array<[string, number]>) assert.deepEqual([spec(t) && (spec(t) as { kind: string }).kind, (spec(t) as { a: number }).a], ['disc', a], t);
   assert.equal(drawnWithItsMeasure('σχεδίασε έναν κύκλο ακτίνας 4 και βρες τον όγκο του'), null);
   assert.equal(instantAction('σχεδίασε έναν κύκλο ακτίνας 4', room('el')).action?.kind, 'instrument');
   assert.ok(drawnWithItsMeasure('σχεδίασε έναν κύλινδρο με ακτίνα 3 και ύψος 5 και γράψε τον όγκο του'));

@@ -3,9 +3,12 @@ import test from 'node:test';
 import { besideDrawing, finishVoiceSteps, instantAction } from '../server/ai/voiceCommandEngine';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { separateFormulas } from '../shared/mathText';
-import { textWithWord, wordPlaces } from '../shared/boardWords';
+import { textWithWord, withoutBeside, wordPlaces } from '../shared/boardWords';
+import { richTextToUnicode } from '../shared/latexUnicode';
 import { cleanTeams, leaders, newTeams, oneMoreTeam, teamSaid } from '../shared/scoreboard';
 import { marksThatFollow } from '../client/src/utils/boardTools';
+import { stepWithoutPlace } from '../server/ai/besideCard';
+import { experimentShown, namedTopic, notesHere } from '../server/ai/notesHere';
 import { roomManager } from '../server/roomManager';
 import { stressRoom } from './benchmarks/stressIntents';
 
@@ -139,6 +142,64 @@ test('notes that share the slide with a drawing are short, unless a full page wa
   assert.equal(len([draw, notes], 'σχεδίασε έναν φακό και γράψε αναλυτικές σημειώσεις'), undefined);
   assert.equal(len([draw, notes], 'draw a lens and write detailed notes'), undefined);
   assert.equal(len([notes], 'write notes on lenses'), undefined);
+});
+
+test('notes next to an open experiment are short, and about their topic alone', () => {
+  const room = { currentPageId: 'p', pinnedWidgets: [{ id: 'w', pageId: 'p', widgetKind: 'lab:pendulum' }] } as never, none = { currentPageId: 'q', pinnedWidgets: [] } as never;
+  const made = (said: string, text: string, where = room) => besideDrawing({ kind: 'write_notes', text } as never, [], said, where);
+  assert.deepEqual(made('γράψε σημειώσεις για το απλό εκκρεμές δίπλα στο πείραμα', 'το απλό εκκρεμές δίπλα στο πείραμα'), { kind: 'write_notes', text: 'το απλό εκκρεμές', length: 'short' });
+  assert.deepEqual(made('write notes on projectile motion next to the experiment', 'projectile motion next to the experiment'), { kind: 'write_notes', text: 'projectile motion', length: 'short' });
+  assert.equal(made('write notes on projectile motion next to the experiment', 'projectile motion', none).length, undefined);
+  assert.equal(made('γράψε αναλυτικές σημειώσεις δίπλα στο πείραμα', 'ορμή').length, undefined);
+  assert.equal(made('write notes on projectile motion', 'projectile motion').length, undefined);
+  for (const [text, want] of [['η ορμή δίπλα', 'η ορμή'], ['momentum beside it', 'momentum'], ['η ορμή, δίπλα στη σελίδα του βιβλίου', 'η ορμή'], ['δίπλα στο πείραμα', 'δίπλα στο πείραμα'], ['οι διπλανές γωνίες', 'οι διπλανές γωνίες']] as const) assert.equal(withoutBeside(text), want);
+});
+
+test('notes with no topic said are about the experiment, the drawing or the lesson; the words are never copied', () => {
+  const at = (language: string, more: object) => ({ ...stressRoom(), language, lesson: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: [], ...more }) as never;
+  const labs = { pinnedWidgets: ['pendulum', 'projectile'].map((l) => ({ id: l, pageId: 'p', artifactId: `lab:${l}`, widgetKind: `lab:${l}` })) };
+  for (const t of ['γράψε σημειώσεις', 'γράψε αναλυτικές σημειώσεις δίπλα στο πείραμα', 'γράψε σημειώσεις για αυτό το πείραμα', 'κάνε μας σημειώσεις για αυτό', 'γράψε τη θεωρία του πειράματος']) {
+    assert.deepEqual(notesHere(t, at('el', labs)), { kind: 'write_notes', text: 'Βολές' }, t);
+    assert.deepEqual(notesHere(t, at('el', labs), 'Απλό εκκρεμές')?.text, 'Απλό εκκρεμές', t);
+  }
+  for (const t of ['write notes', 'write detailed notes next to the experiment', 'write notes about it', 'write the theory behind the experiment']) assert.equal(notesHere(t, at('en', labs))?.text, 'Projectiles', t);
+  assert.equal(notesHere('write short notes beside it', at('en', labs))?.length, 'short');
+  // A topic, or a text given: other rules.
+  for (const t of ['γράψε σημειώσεις για την ορμή', 'write notes on momentum', 'γράψε σημειώσεις: η ορμή', 'write notes on the experiment of Millikan', 'γράψε σημειώσεις για το πείραμα του Μίλικαν', 'σβήσε τις σημειώσεις']) assert.equal(notesHere(t, at('el', labs)), null, t);
+  // Nothing to write about: asked, not guessed.
+  assert.equal(notesHere('γράψε σημειώσεις', at('el', {}))?.reply, 'Notes about what?');
+  assert.match(notesHere('γράψε σημειώσεις για το πείραμα', at('el', {}))?.reply ?? '', /Δεν υπάρχει πείραμα/);
+  assert.equal(notesHere('γράψε σημειώσεις', at('el', { lesson: { grade: 'B' } }))?.kind, 'open_book');
+  assert.equal(namedTopic({ kind: 'write_notes', text: 'the experiment' }, at('en', labs)).text, 'Projectiles');
+  assert.equal(namedTopic({ kind: 'write_notes', text: 'momentum' }, at('en', labs)).text, 'momentum');
+  const lab = { title: 'Βολές', settings: [{ name: 'Γωνία', kind: 'number', value: 45, unit: '°' }] } as never;
+  assert.match(experimentShown(lab, at('el', labs), 'γράψε σημειώσεις για τη βολή δίπλα στο πείραμα') ?? '', /Βολές.*Γωνία = 45 °/);
+  assert.equal(experimentShown(lab, at('el', labs), 'γράψε σημειώσεις για την ορμή'), undefined);
+});
+
+test('"next to the experiment" says where, never what; "of the experiment" is never copied', () => {
+  const at = (language: string, cards = ['lab:pendulum']) => ({ ...stressRoom(), language, scoreboard: undefined, pages: [{ id: 'p', title: '', background: 'white', elements: [] }], currentPageId: 'p', pinnedWidgets: cards.map((k) => ({ id: k, pageId: 'p', artifactId: k, widgetKind: k })) }) as never;
+  const done = (t: string, language = 'el', cards?: string[]) => instantAction(t, at(language, cards), {}).action;
+  for (const [t, text] of [['γράψε Άσκηση 1 δίπλα στο πείραμα', 'Άσκηση 1'], ['γράψε v = s/t δίπλα στο πείραμα', 'v = s/t'], ['γράψε κάτω από το πείραμα προσοχή στις μονάδες', 'Προσοχή στις μονάδες'], ['write exercise 1 next to the experiment', 'Exercise 1'], ['write v = s/t next to the experiment', 'v = s/t']]) assert.deepEqual(done(t), { kind: 'write_on_board', text }, t);
+  assert.equal(done('γράψε τον τύπο της ορμής δίπλα στο πείραμα')?.text, 'τύπο της ορμής');
+  assert.deepEqual(done('plot sin x beside the experiment', 'en')?.functions, ['y = sin(x)']);
+  assert.equal(done('σχεδίασε τις δυνάμεις δίπλα στο πείραμα')?.text, 'τις δυνάμεις');
+  // Its name is written; its formulas are for the AI, which sees the experiment.
+  assert.equal(done('γράψε τον τίτλο του πειράματος')?.text, 'Απλό εκκρεμές');
+  assert.equal(done('write the title of the experiment', 'en')?.text, 'Simple pendulum');
+  for (const t of ['γράψε τους τύπους του πειράματος', 'γράψε τον τύπο του πειράματος', 'write the formulas of the experiment']) assert.deepEqual(instantAction(t, at('el'), {}), { action: null }, t);
+  // A step the AI made keeps no place either.
+  assert.equal(stepWithoutPlace({ kind: 'draw_diagram', text: 'a circle next to the experiment' }, at('en')).text, 'a circle');
+  assert.equal(stepWithoutPlace({ kind: 'write_on_board', text: 'Η γωνία μένει ίδια' }, at('el')).text, 'Η γωνία μένει ίδια');
+  assert.equal(stepWithoutPlace({ kind: 'draw_diagram', text: 'a circle next to the experiment' }, at('en', [])).text, 'a circle next to the experiment');
+  // Dictated words stay as they are.
+  assert.match(done('γράψε το θερμόμετρο είναι δίπλα στο πείραμα')?.text ?? '', /δίπλα στο πείραμα/);
+  assert.match(done('γράψε: το βιβλίο είναι δίπλα στο πείραμα')?.text ?? '', /δίπλα στο πείραμα/);
+});
+
+test('signs for "about at most" and the like are written as signs, never as their letters', () => {
+  assert.equal(richTextToUnicode('($\\theta \\lesssim 10°$)'), '(θ ≤ 10°)');
+  for (const name of ['gtrsim', 'approxeq', 'nleq', 'longmapsto', 'triangleq', 'varpi']) assert.doesNotMatch(richTextToUnicode(`$a \\${name} b$`), new RegExp(name));
 });
 
 test('lists are written out, not named; several steps are taken back at once', () => {

@@ -29,7 +29,10 @@ import type { LabVoice } from '../../shared/lab/voice';
 import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
-import { cardRule, notOnSlide, placeOfIt } from './cardRule';
+import { ofTheExperiment, stepWithoutPlace, withoutCardPlace } from './besideCard';
+import { experimentShown, namedTopic, notesHere } from './notesHere';
+import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
+import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -318,6 +321,8 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
 }
 
 function capitalize(s: string): string {
+  // «v = s/t»: a letter of a formula stays as it is.
+  if (/^\p{L}[₀-₉0-9]?\s*(?:[=<>≤≥(^²³]|equals\b)/u.test(s)) return s;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -621,9 +626,10 @@ export function claimsUndoneWork(said: string, steps: VoiceAction[]): boolean {
 export function asksForDefinition(text: string): boolean {
   return /^(?:\S+ ){0,4}ορισμο(?:υσ)?(?: |$)|\bdefin(?:e|ition)\b/.test(foldGreek(text));
 }
-/** «Σχεδίασε … και εξήγησε …»: the notes share the slide with the drawing, so they are short unless a full page was asked for. */
-export const besideDrawing = (step: VoiceAction, steps: VoiceAction[], said: string): VoiceAction =>
-  steps.some((s) => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.elementId) && !/αναλυτικ|λεπτομερ|πληρεισ|ολοκληρη|\b(?:detail\w*|full|complete|thorough\w*|in depth)\b/.test(foldGreek(said)) ? { ...step, length: 'short' } : step;
+/** «Σχεδίασε … και εξήγησε …», «γράψε σημειώσεις δίπλα στο πείραμα»: the notes share the slide with the drawing or the card, so they are short unless a full page was asked for. */
+const FULL_PAGE = /αναλυτικ|λεπτομερ|πληρεισ|ολοκληρη|\b(?:detail\w*|full|complete|thorough\w*|in depth)\b/;
+export const besideDrawing = (step: VoiceAction, steps: VoiceAction[], said: string, room?: Pick<RoomState, 'pinnedWidgets' | 'currentPageId'>): VoiceAction =>
+  (steps.some((s) => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.elementId) || (room && besideOrAboutIt(said) && cardsHere(room).length)) && !FULL_PAGE.test(foldGreek(said)) ? { ...step, length: 'short', ...(step.text ? { text: withoutBeside(step.text) } : {}) } : step;
 
 /** What the exact drawing of the same plan has in it, so that the words beside it speak of the same body, not of one with other numbers. */
 export function whatItShows(steps: VoiceAction[], el: boolean): string | undefined {
@@ -862,7 +868,7 @@ function sameFriction(steps: VoiceAction[], text: string): VoiceAction[] {
 
 export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRequest, ctx: VoiceBoardContext): Promise<VoiceAction[]> {
   const subject = req.room.subject;
-  steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages);
+  steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
@@ -919,7 +925,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
-          return writeNotes(besideDrawing(step, steps, req.text), req.room, undefined, whatItShows(steps, req.room.language !== 'en'));
+          return writeNotes(namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
         case 'lesson_summary':
           return lessonSummary(step, req.room);
         case 'remember':
@@ -1009,6 +1015,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
     return { action: sent?.kind === 'move_to_slide' ? sent : null };
   }
+  const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room);
+  if (bare) return instantAction(bare, room, pointed);
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
   // «Γράψε αριστερά Θεωρία»: read without its place, and put there.
@@ -1049,6 +1057,8 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);
   if (everyday) return { action: everyday };
+  const notesOnIt = asksForMore(text) ? null : notesHere(text, room, pointed.lab?.title);
+  if (notesOnIt) return { action: notesOnIt };
   const measured = drawnWithItsMeasure(text);
   if (measured) return { action: { kind: 'draw_diagram', text: measured } };
   const charted = pointed.lab ? null : chartSaid(text, room);
@@ -1066,6 +1076,8 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
     const step = labRule(text, pointed.lab, { busy: shown?.kind === 'quiz' || Boolean(room.activePoll), waiting: Boolean(pointed.pendingConfirmation) });
     if (step && !(diagram && step.kind === 'set_parameter')) return { action: step };
   }
+  const ofIt = asksForMore(text) ? null : ofTheExperiment(text, room, pointed.lab?.title);
+  if (ofIt) return ofIt;
   const drawn = needsPlanner(text) || pointed.lab ? undefined : graphsOnSlide(room, pointed).pop();
   // «σχεδίασε τα ύψη του τριγώνου», with a triangle on the slide: in that one.
   if (drawn && addsToTriangle(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
@@ -1185,7 +1197,8 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
     if (instant.kind === 'draw_diagram' || instant.kind === 'write_notes' || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
-    return { steps: [await completeFormula(instant, subject, req)], source: 'rules', providerUsed: null };
+    const done = instant.kind === 'write_notes' ? await writeNotes(namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, req.text)) : await completeFormula(instant, subject, req);
+    return { steps: [done], source: 'rules', providerUsed: null };
   }
 
   const several = req.lab ? null : oneByOne(req.text, req.room);

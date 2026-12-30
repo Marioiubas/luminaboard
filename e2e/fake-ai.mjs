@@ -66,6 +66,8 @@ globalThis.fetch = async (url, init) => {
         { type: 'bullet', content: i ? 'Προσοχή: κάτω από τον άξονα το ολοκλήρωμα βγαίνει αρνητικό.' : 'Προσοχή: στο |x| δεν υπάρχει παράγωγος στο 0.' },
       ]),
     ] };
+    // A full page on this topic is as long as the real AI makes it: too long for a column beside a card.
+    if (/Length: full/.test(asked) && /[Ββ]ολές/.test(asked)) raw.blocks.push(...raw.blocks.map((b) => ({ ...b, content: b.type === 'math' ? b.content.replace(/x/g, 't') : `Και ακόμη: ${b.content}` })));
     console.log('fake AI: notes');
   }
   if (/ready-made parts/.test(system)) {

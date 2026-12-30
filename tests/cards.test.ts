@@ -5,7 +5,7 @@ import { stressRoom } from './benchmarks/stressIntents';
 import { extractJsonObject } from '../server/ai/jsonHelper';
 import { bookThenLab } from '../server/ai/bookRule';
 import { notOnSlide } from '../server/ai/cardRule';
-import { saysBeside, sharedSpace } from '../client/src/utils/sideBySide';
+import { besideACard, roomBeside, saysBeside, sharedSpace } from '../client/src/utils/sideBySide';
 import { cardSized } from '../client/src/utils/boardComposer';
 import { roomManager } from '../server/roomManager';
 import type { BoardElement, PinnedWidget, RoomState } from '../shared/types';
@@ -74,7 +74,7 @@ test('side by side, to another slide, back again', () => {
 
 test('cards and writing share the slide without lying on each other', () => {
   const w = (id: string, x: number, width = 1040, height = 660) => ({ id, x, y: 100, width, height });
-  const box = (e: BoardElement) => ({ x: (e as { x: number }).x, y: (e as { y: number }).y, w: 300, h: 40 });
+  const box = (e: BoardElement) => ({ x: (e as { x: number }).x, y: (e as { y: number }).y, ...(e.kind === 'shape' ? { w: e.x2 - e.x1, h: e.y2 - e.y1, x: e.x1, y: e.y1 } : { w: 300, h: 40 }) });
   const text = [{ id: 't', kind: 'text', x: 700, y: 100 } as unknown as BoardElement];
   for (const written of [[], text]) {
     const out = sharedSpace([w('a', 0), w('b', 500, 740, 800)], written, box)!;
@@ -84,6 +84,14 @@ test('cards and writing share the slide without lying on each other', () => {
   }
   assert.equal(sharedSpace([w('a', 0), w('b', 1), w('c', 2), w('d', 3)], text, box), null);
   for (const [text, yes] of [['φέρε το βιβλίο και βάλε δίπλα το πείραμα', true], ['put notes next to the experiment', true], ['άνοιξε το πείραμα', false], ['open the experiment', false]] as const) assert.equal(saysBeside(text), yes, text);
+  // «Γράψε … δίπλα στο πείραμα»: the experiment gives way, and what is written stays in one column with the new line.
+  const full = { id: 'lab', x: 280, y: 120, width: 1040, height: 660 };
+  const first = roomBeside(full, [], 300, 60, box)!;
+  assert.ok(first.at.x >= 24 && first.at.x + 300 < first.box.x && first.box.x + first.box.width <= 1600 && first.box.width >= 600, JSON.stringify(first));
+  const under = roomBeside({ ...full, ...first.box }, text, 250, 60, box)!, last = Math.max(...text.map((el) => box(el).y + box(el).h));
+  assert.ok(under.at.y >= last && under.at.x + 250 < under.box.x, JSON.stringify(under));
+  assert.equal(roomBeside(full, [], 1000, 60, box), null);
+  for (const [t, yes] of [['γράψε Άσκηση 1 δίπλα στο πείραμα', true], ['write it next to the book', true], ['γράψε Άσκηση 1 δίπλα', false], ['γράψε για το πείραμα', false]] as const) assert.equal(besideACard(t), yes, t);
   // However often it is asked, a card stays on the slide and can be read.
   let big = w('a', 300), small = w('a', 300);
   for (let i = 0; i < 8; i++) {

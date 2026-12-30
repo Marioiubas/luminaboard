@@ -292,6 +292,26 @@ run(async () => {
     await shot(page, '5f-notes-beside');
     await say('αναίρεση');
     check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo takes the notes away and gives the experiment its size back');
+    // No topic said: the experiment that is open is the topic, and the words themselves are never written.
+    await say('γράψε σημειώσεις για το πείραμα');
+    const about = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards.length ? s : null; });
+    check(Boolean(about) && about.page.elements.length > 5 && about.cards[0].width < wide.width && !about.page.elements.some((e) => /πείραμα/i.test(e.text || '')), 'notes about the open experiment, beside it');
+    await say('αναίρεση');
+    await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; });
+    // One line, then a drawing, beside an experiment that fills the slide: it gives way, and only what was asked is written.
+    const beside = (s) => { const k = s.cards[0]; return s.page.elements.every((e) => (e.x ?? 0) + (e.width ?? 0) < k.x) && k.x + k.width <= 1600 && k.width >= 600; };
+    await say('σχεδίασε έναν κύκλο ακτίνας 3 με το εμβαδόν του δίπλα στο πείραμα');
+    const drawn = await until(async () => { const s = here(await state()); return s.page.elements.length && s.cards[0].x > wide.x ? s : null; });
+    check(Boolean(drawn) && drawn.page.elements[0].kind === 'diagram' && beside(drawn), 'a drawing next to the experiment: beside it');
+    await say('γράψε Άσκηση 1 δίπλα στο πείραμα');
+    const line = await until(async () => { const s = here(await state()); return s.page.elements.length === 2 ? s : null; });
+    check(Boolean(line) && line.page.elements.some((e) => e.text === 'Άσκηση 1') && beside(line), '«Άσκηση 1» next to the experiment: those words alone, beside it');
+    await sleep(600);
+    await shot(page, '5g-line-beside');
+    await say('αναίρεση');
+    await until(async () => here(await state()).page.elements.length === 1);
+    await say('αναίρεση');
+    check(Boolean(await until(async () => { const s = here(await state()); return !s.page.elements.length && s.cards[0]?.width === wide.width; })), 'undo gives the experiment its place back');
     await say('σβήσε το πείραμα');
     await until(async () => here(await state()).cards.length === 0);
     await say('σβήσε το πείραμα');
