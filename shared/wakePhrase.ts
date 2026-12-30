@@ -96,6 +96,12 @@ export function splitWakePhrase(text: string): WakeSplit | null {
   return { before, command };
 }
 
+/** What was said, without the name in front: the screen writes the name itself. */
+export function withoutName(text: string): string {
+  const split = splitWakePhrase(text);
+  return split && !split.before && split.command ? split.command : text;
+}
+
 export function hasWakePhrase(text: string): boolean {
   return findWake(text) !== null;
 }

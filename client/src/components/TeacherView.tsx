@@ -2777,6 +2777,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     /** The experiment meant: one just opened is waited for, otherwise the one last touched. */
     const withLab = async (run: (lab: LabHandle | null) => void | Promise<void>) => {
       try {
+        // The live voice points at the card itself («#1»): that one, when there are several.
+        const named = labCards.find((w) => w.id === a.elementId);
+        if (named) {
+          const lab = labOf(named.id) ?? (await labReady(named.id));
+          if (lab) touchLab(lab);
+          if (named.id === openedLabRef.current) openedLabRef.current = null;
+          return await run(lab);
+        }
         const newest = labCards[labCards.length - 1];
         const fresh = newest && newest.id === openedLabRef.current ? await labReady(newest.id) : null;
         if (fresh) {
@@ -4191,9 +4199,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'animate_parameter': {
         const diagram = pickLiveDiagram(currentPage.elements, { id: a.elementId, selectedId: canvasHandleRef.current?.getSelectedId?.(), param: a.param });
         // The open experiment first, unless a diagram was named or only a diagram has that number.
-        if (!a.elementId && labCards.length) {
+        const card = labCards.some((w) => w.id === a.elementId);
+        if ((!a.elementId || card) && labCards.length) {
           void withLab(async (lab) => {
-            if (!lab || (diagram && !labHasSetting(lab, a))) return onDiagram();
+            if (!lab || (!card && diagram && !labHasSetting(lab, a))) return onDiagram();
             tell(a.kind === 'set_parameter' ? await setOnLab(lab, a) : sweepOnLab(lab, a));
           });
           return;

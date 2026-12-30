@@ -1,3 +1,4 @@
+import { withoutName } from '../shared/wakePhrase';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heardAction } from '../server/ai/voiceCommandEngine';
@@ -241,4 +242,8 @@ test('hints for the recogniser: under a hundred, no doubles, the languages of th
     assert.match(words[0], lang === 'el' ? /Λούμινα/ : /Lumina/);
   }
   assert.deepEqual(speechLanguages('el'), ['el-GR', 'en-US']);
+});
+
+test('the name is written once on the screen, however it was heard', () => {
+  for (const [said, shown] of [['Lumina, set the angle to 45', 'set the angle to 45'], ['Λούμινα, νέα διαφάνεια.', 'νέα διαφάνεια'], ['νέα διαφάνεια', 'νέα διαφάνεια']]) assert.equal(withoutName(said), shown);
 });
