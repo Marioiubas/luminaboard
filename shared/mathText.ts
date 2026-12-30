@@ -45,6 +45,12 @@ export function typedIndices(text: string): string {
   return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`))).join('');
 }
 
+/** «m v^2/L» typed inside a sentence: a raised two. Not in a program, where ^ is an operator, nor inside $ signs. */
+export function typedPowers(text: string): string {
+  if (!text.includes('^') || /<-|←|\\\(|(?<!\p{L})(?:ΓΡΑΨΕ|ΔΙΑΒΑΣΕ|ΑΝ|ΟΣΟ|ΓΙΑ)(?!\p{L})/u.test(text)) return text;
+  return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<=[\p{L}\d)\]])\^(?:\{([-−]?\d{1,3})\}|([-−]?\d{1,3}))(?![.,]?\d|\^)/gu, (_m, a?: string, b?: string) => [...(a ?? b)!].map((c) => (/\d/.test(c) ? '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)] : '⁻')).join('')))).join('');
+}
+
 /** «$a = 1, \quad b = 2$»: two formulas set as one can't be broken into lines, so each gets its own dollar signs. */
 export function separateFormulas(text: string): string {
   return text.replace(/\$([^$\n]+)\$/g, (all, body: string) => {

@@ -1,5 +1,6 @@
 import { bookKeyOf } from '../../shared/books/widget';
 import { labById } from '../../shared/lab/catalog';
+import { formulasOf } from '../../shared/lab/formulas';
 import { labIdOf } from '../../shared/lab/widget';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere } from './cardRule';
@@ -37,13 +38,22 @@ const NAME = /^(?:γραψε|γραψεισ|βαλε|write|put)(?: (?:μασ|μ�
 /** Words that speak of the experiment without naming it: no name of a formula, and nothing to write as it stands. */
 const OF_IT = /(?<!\p{L})(?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|(?:of|for|about|behind|from) (?:the|this) experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that)(?!\p{L}))/u;
 
-/** «Γράψε τον τίτλο του πειράματος»: its own. «Γράψε τους τύπους του πειράματος»: null, the AI knows which experiment is open. */
+/** «Γράψε τους τύπους του πειράματος», «γράψε τον τύπο» with the experiment open, "write the equations behind this experiment". */
+const FORMULAS = /^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show)(?: (?:μασ|μου|us|me|down|up))?(?: (?:ολουσ|ολεσ|all))?(?: (?:τουσ|τον|τισ|την|the))?(?: (?:βασικ|κυρι|μαθηματικ|main|basic|key)\p{L}*)? (?:(τυπουσ|εξισωσεισ|formulas|formulae|equations)|τυπο|εξισωση|formula|equation)(?: (?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|που (?:ισχυουν|ισχυει|χρησιμοποιει|περιγραφουν|περιγραφει|εξηγουν|εξηγει) (?:σε αυτο )?(?:το|στο) πειραμα|(?:of|for|about|behind|from|in) (?:the|this) experiment))?(?: (?:στον πινακα|εδω|on the board|here))?$/u;
+
+/**
+ * «Γράψε τον τίτλο του πειράματος»: its own. Its formulas: from our list of them, as the experiment runs on them. Anything
+ * else about it, or an experiment without formulas: null, the AI knows which experiment is open.
+ */
 export function ofTheExperiment(text: string, room: RoomState, labTitle?: string): { action: VoiceAction | null } | null {
   const t = foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (text.includes(':') || !/^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show) /.test(t)) return null;
-  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')?.title).filter((x) => x !== undefined);
-  const lab = labs.find((x) => x.el === labTitle || x.en === labTitle) ?? labs.pop();
+  const labs = cardsHere(room).map((w) => labById(labIdOf(w.widgetKind) ?? '')).filter((x) => x !== undefined);
+  const lab = labs.find((x) => x.title.el === labTitle || x.title.en === labTitle) ?? labs.pop();
   if (!lab) return null;
-  if (NAME.test(t)) return { action: { kind: 'write_on_board', text: room.language === 'en' ? lab.en : lab.el } };
+  const title = room.language === 'en' ? lab.title.en : lab.title.el, formulas = FORMULAS.exec(t);
+  if (NAME.test(t)) return { action: { kind: 'write_on_board', text: title } };
+  const latex = formulas && formulasOf(lab.id, room.language !== 'en', Boolean(formulas[1]));
+  if (latex) return { action: { kind: 'write_formula', latex, label: title } };
   return OF_IT.test(t) && /^(?:γραψε|γραψεισ|write)/.test(t) ? { action: null } : null;
 }

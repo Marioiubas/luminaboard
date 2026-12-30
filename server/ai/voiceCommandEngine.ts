@@ -57,7 +57,7 @@ import { finalSigmas } from '../../shared/greekText';
 import { blankAnswer, formulaLabel } from '../../shared/mathText';
 import { writeSimulation } from './simulationEngine';
 import { say } from '../../shared/sim/spec';
-import { isEquationLike, plainToLatex, separateFormulas, toEnglishNotation, toGreekNotation, typedIndices } from '../../shared/mathText';
+import { isEquationLike, plainToLatex, separateFormulas, toEnglishNotation, toGreekNotation, typedIndices, typedPowers } from '../../shared/mathText';
 import { currentAIContext } from '../aiContext';
 import { readVoiceLookups } from '../../shared/voiceLookups';
 import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups';
@@ -738,11 +738,14 @@ const PLACE_WORDS =
   /πανω|κατω|δεξι|αριστερ|κεντρ|μεση|γωνι|διπλα|πλαι|κορυφ|στηλ|\b(?:top|bottom|left|right|cent(?:er|re)|middle|corner|above|below|under(?:neath)?|beside|next to|side|columns?)\b/;
 
 /** Small habits of the AI, put right: a "cancel" before the real command, a colour or a place nobody asked for. */
+const ONLY_DOTS = /^(?:\s|\$|\\(?:[lcvd]?dots[cbmio]?|quad|qquad)(?![a-zA-Z])|\\[,;: ]|[.…,;])*(?:\\[lcvd]?dots[cbmio]?|…|\.{3})(?:\s|\$|\\[,;: ]|[.…])*$/;
 export function tidySteps(steps: VoiceAction[], text: string): VoiceAction[] {
   // The live voice calls a tool directly and has no sentence to compare with.
   if (!text.trim()) return steps;
   // «ναι, αλλά με πέντε ερωτήσεις»: the new quiz already takes the place of what was offered.
-  const real = steps.length > 1 && steps[0].kind === 'cancel' ? steps.slice(1) : steps;
+  // «\dots» as a formula of its own, for the formulas it did not know: nothing to write.
+  const known = steps.filter((s) => !(steps.length > 1 && (s.kind === 'write_formula' || s.kind === 'write_on_board') && ONLY_DOTS.test(s.latex || s.text || '')));
+  const real = known.length > 1 && known[0].kind === 'cancel' ? known.slice(1) : known;
   const said = foldGreek(text);
   const placed = PLACE_WORDS.test(said) ? real : real.map((s) => {
     // Without a place the board puts each line under the last one, instead of the three corners of the slide.
@@ -1322,7 +1325,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   if (action.kind === 'write_on_board' && action.text && isEquationLike(action.text) && !/(?<![\\\p{L}])\p{L}{5,}/u.test(action.text)) {
     return { ...action, kind: 'write_formula', latex: blankAnswer(plainToLatex(action.text)) };
   }
-  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: separateFormulas(typedIndices(action.text)) };
+  if (action.kind === 'write_on_board' && action.text) action = { ...action, text: separateFormulas(typedPowers(typedIndices(action.text))) };
   // Spoken math ("F ίσον μ επί N", "v equals d over t"): the formula engine writes it; without AI
   // the words go on the board as said. Words the formula writer can't read are asked about, not written.
   if (action.kind === 'write_on_board' && action.text && isSpokenEquation(action.text)) {
