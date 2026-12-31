@@ -41,6 +41,12 @@ test('two lists go side by side also when their headings have no colon', () => {
   const at = (t: string) => twoLists([{ kind: 'write_on_board', text: t }], true).map((s) => s.position);
   assert.deepEqual(at('Pros of solar panels\n1. Free\n2. Clean\n3. Quiet\nCons of solar panels\n1. Dear\n2. No sun, no power\n3. Space'), ['left', 'right']);
   assert.deepEqual(at('Υπέρ:\n• Φθηνό\n• Καθαρό\nΚατά:\n• Ακριβό\n• Αργό'), ['left', 'right']);
+  const lines = (...all: string[]) => twoLists(all.map((t) => ({ kind: 'write_on_board' as const, text: t })), true).map((s) => `${s.position ?? '-'}:${s.text!.split('\n').length}`);
+  assert.deepEqual(lines('Pros of electric cars', '1. Clean', '2. Cheap to run', '3. Quiet', 'Cons of electric cars', '1. Dear', '2. Short range', '3. Batteries'), ['left:4', 'right:4']);
+  assert.deepEqual(lines('Υπέρ', 'Φθηνή', 'Καθαρή', 'Κατά', 'Απόβλητα', 'Κόστος'), ['left:3', 'right:3']);
+  assert.deepEqual(lines('Pros of nuclear energy', '1. Low carbon\n2. Large amounts\n3. Day and night', 'Cons of nuclear energy', '1. Waste\n2. Accidents\n3. Cost'), ['left:4', 'right:4']);
+  assert.deepEqual(lines('Υπέρ της πυρηνικής ενέργειας:\n• Μικρές εκπομπές\n• Σταθερή παραγωγή', 'Κατά της πυρηνικής ενέργειας:\n• Απόβλητα\n• Κόστος'), ['left:3', 'right:3']);
+  assert.deepEqual(lines('Newton', 'First law', 'Second law', 'Third law'), ['-:1', '-:1', '-:1', '-:1']);
   assert.deepEqual(at('Three laws\n1. First\n2. Second\n3. Third'), [undefined]);
   assert.deepEqual(at('Pros\n1. Free\nCons\n1. Dear\nMore\n1. Other'), [undefined]);
 });

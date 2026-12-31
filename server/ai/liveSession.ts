@@ -55,6 +55,9 @@ export const INSTANT_TOOL_KINDS = new Set<string>([
   'pause_timer',
   'resume_timer',
   'stop_timer',
+  // Only looked at: these change nothing on the board.
+  'raised_hands',
+  'show_commands',
 ]);
 
 export function laneFor(name: string): ExecutionLane {

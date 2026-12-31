@@ -110,6 +110,12 @@ run(async () => {
   await shot('2-sides');
   await say('πήγαινε σε νέα διαφάνεια');
   await once((all) => all.length === 0);
+  await say('write three pros and three cons of electric cars');
+  const cars = await once((all) => all.length === 2);
+  check('and when they come line by line', cars && cars[0].x < 200 && cars[1].x > 800 && Math.abs(cars[0].y - cars[1].y) < 4 && tidy(cars), told(await items()));
+  await shot('2-sides-by-line');
+  await say('πήγαινε σε νέα διαφάνεια');
+  await once((all) => all.length === 0);
   await say('γράψε Η πρωτεύουσα της Γαλλίας είναι κενό');
   await say('γράψε το π με πέντε δεκαδικά');
   const gap = await once((all) => all.length === 2);
