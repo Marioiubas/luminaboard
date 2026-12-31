@@ -52,6 +52,7 @@ const SCRIPTS = {
   'ready-lesson': { seconds: 25 },
   'ready-subjects': { seconds: 90 },
   'board-tools': { seconds: 30 },
+  'classroom-board': { seconds: 25, own: true },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },
   'busy-server': { seconds: 12 },
