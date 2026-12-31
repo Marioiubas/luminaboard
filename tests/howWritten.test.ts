@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { heardAction, instantAction, oneByOne } from '../server/ai/voiceCommandEngine';
 import { bareCommand } from '../server/ai/politeRequest';
 import { stressRoom } from './benchmarks/stressIntents';
+import { formulaFor } from '../shared/lab/formulas';
 import { inARow } from '../client/src/utils/voiceBoardOps';
 import type { RoomState, VoiceAction } from '../shared/types';
 
@@ -68,4 +69,39 @@ test('«Ωραία, τώρα …», "OK, … please": the same command as withou
     ['what is 15 times 12', 'so what is 15 times 12', 'ok, what is 15 times 12'], ['next slide', 'perfect, next slide', 'next slide please'],
   ]) { const r = room(/[α-ω]/i.test(bare)), want = instantAction(bare, r).action; assert.ok(want, bare); for (const s of ways) assert.deepEqual({ ...instantAction(s, r).action, text: want!.text && 'x' }, { ...want, text: want!.text && 'x' }, s); }
   for (const s of ['right angle', 'right triangle', 'τώρα', 'ωραία', 'πάμε στην επόμενη διαφάνεια', 'γράψε παρακαλώ', 'well']) assert.equal(bareCommand(s), null, s);
+});
+
+/** The same with the pendulum open, or with a triangle, a title and a circle on the slide. */
+const around = (said: string, what: 'lab' | 'items'): string => {
+  const r = room(/[α-ω]/i.test(said)), p = r.pages.find((x) => x.id === r.currentPageId)!;
+  if (what === 'lab') r.pinnedWidgets = [{ id: 'LAB', widgetKind: 'lab:pendulum', artifactId: 'lab:1', pageId: p.id, x: 280, y: 120, width: 1040, height: 660 }] as never;
+  else { r.pinnedWidgets = []; const s = { kind: 'shape', color: '#000', width: 3, y1: 300, y2: 500 }; p.elements = [{ ...s, id: 'TRI', shapeType: 'triangle', x1: 300, x2: 500, createdAt: 1 }, { id: 'TIT', kind: 'text', x: 300, y: 60, text: 'Κύματα', fontSize: 40, color: '#000', createdAt: 0 }, { ...s, id: 'CIR', shapeType: 'ellipse', x1: 800, x2: 1000, createdAt: 2 }] as never; }
+  const a = instantAction(said, r, what === 'lab' ? { touchedId: 'LAB' } : {}).action;
+  return a ? [a.kind.replace(/^(?:write_on_|write_|add_)/, ''), a.shape, a.latex, a.text ?? a.label, a.color ?? a.stickyColor, a.near, a.side].filter(Boolean).join(' ') : 'AI';
+};
+
+test('with an experiment open: only the words, and its own formula', () => {
+  for (const [said, want] of [
+    // Live: "Period next to the experiment" was written, and the AI asked which period was meant.
+    ['write the word Period next to the experiment', 'board Period'], ['γράψε τη λέξη Περίοδος κάτω από το πείραμα με κόκκινο', 'board Περίοδος red'], ['γράψε Κύματα υπογραμμισμένο', 'AI'],
+    ['γράψε δίπλα στο πείραμα τον τύπο της περιόδου', 'formula T = 2\\pi \\sqrt{\\frac{L}{g}} Απλό εκκρεμές'], ['γράψε τον τύπο για την περίοδο', 'formula T = 2\\pi \\sqrt{\\frac{L}{g}} Απλό εκκρεμές'], ['write the equation of the frequency', 'formula f = \\frac{1}{T} Simple pendulum'],
+    ['βάλε ένα αυτοκόλλητο που λέει Περίοδος δίπλα στο πείραμα', 'sticky Περίοδος'], ['add a blue sticky note that says period next to the experiment', 'sticky Period sky'], ['draw a red arrow next to the experiment', 'shape arrow red'],
+  ]) assert.equal(around(said, 'lab'), want, said);
+  // The same letter is another thing in another experiment.
+  assert.equal(formulaFor('costs', true, 'περιοδου'), null); assert.equal(formulaFor('charges', true, 'ενεργειασ'), null); assert.equal(formulaFor('pendulum', true, 'μαζασ'), null);
+  assert.match(formulaFor('charges', false, 'field strength')!, /^E = /);
+});
+
+test('a note, a shape or a word next to a named item', () => {
+  for (const [said, want] of [
+    ['σχεδίασε έναν κύκλο δίπλα στο τρίγωνο', 'shape ellipse TRI beside'], ['βάλε ένα κόκκινο βέλος κάτω από τον κύκλο', 'shape arrow red CIR under'], ['put a yellow sticky note that says homework next to the circle', 'sticky Homework amber CIR beside'],
+    ['γράψε τη λέξη Ακτίνα δίπλα στον κύκλο', 'board Ακτίνα CIR beside'],
+    ['βάλε ένα αυτοκόλλητο που λέει το σχολείο είναι δίπλα στο πάρκο', 'AI'], ['βάλε ένα αυτοκόλλητο που λέει συνάντηση δίπλα στο σχολείο', 'AI'], ['βάλε μια γραμμή κάτω από τον τίτλο', 'AI'], ['draw an arrow from the triangle to the circle', 'AI'],
+  ]) assert.equal(around(said, 'items'), want, said);
+});
+
+test('two headings, one at each side', () => {
+  assert.equal(told('write Pros on the left and Cons on the right'), 'board Pros left | board Cons right');
+  assert.equal(told('write on the left Pros and on the right Cons'), 'board Pros left | board Cons right');
+  assert.equal(told('write the definition on the left and an example on the right'), 'AI', 'to be worked out');
 });

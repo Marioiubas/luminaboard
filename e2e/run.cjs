@@ -71,6 +71,7 @@ const SCRIPTS = {
   'lab-exercises': { seconds: 45, own: true },
   'beside-item': { seconds: 25, own: true },
   placing: { seconds: 20, own: true },
+  'next-to': { seconds: 20, own: true },
   cards: { seconds: 40, own: true },
   'text-lines': { seconds: 20, own: true },
   'line-moves': { seconds: 25, own: true },

@@ -1,6 +1,6 @@
 import { bookKeyOf } from '../../shared/books/widget';
 import { cardLab } from './cardTitle';
-import { formulasOf } from '../../shared/lab/formulas';
+import { formulaFor, formulasOf } from '../../shared/lab/formulas';
 import { labIdOf } from '../../shared/lab/widget';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { cardsHere } from './cardRule';
@@ -56,6 +56,7 @@ const NAME = /^(?:γραψε|γραψεισ|βαλε|write|put)(?: (?:μασ|μ�
 const OF_IT = /(?<!\p{L})(?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|(?:of|for|about|behind|from) (?:the|this) experiment)(?!\p{L})(?! (?:του|τησ|των|με|για|of|about|with|that)(?!\p{L}))/u;
 
 /** «Γράψε τους τύπους του πειράματος», «γράψε τον τύπο» with the experiment open, "write the equations behind this experiment". */
+const ONE_FORMULA = /^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show)(?: (?:μασ|μου|us|me|down|up))?(?: (?:τον|την|the))? (?:τυπο|εξισωση|formula|equation) (?:(?:για )?(?:τησ|του|την|τη|το|τον)|(?:of|for)(?: the)?) (.+?)(?: (?:του πειραματοσ|(?:of|for|in) (?:the|this) experiment))?(?: (?:στον πινακα|εδω|on the board|here))?$/u;
 const FORMULAS = /^(?:γραψε|γραψεισ|βαλε|δειξε|write|put|show)(?: (?:μασ|μου|us|me|down|up))?(?: (?:ολουσ|ολεσ|all))?(?: (?:τουσ|τον|τισ|την|the))?(?: (?:βασικ|κυρι|μαθηματικ|main|basic|key)\p{L}*)? (?:(τυπουσ|εξισωσεισ|formulas|formulae|equations)|τυπο|εξισωση|formula|equation)(?: (?:(?:του|αυτου του) πειραματοσ|(?:για|απο) (?:αυτο )?το πειραμα|που (?:ισχυουν|ισχυει|χρησιμοποιει|περιγραφουν|περιγραφει|εξηγουν|εξηγει) (?:σε αυτο )?(?:το|στο) πειραμα|(?:of|for|about|behind|from|in) (?:the|this) experiment))?(?: (?:στον πινακα|εδω|on the board|here))?$/u;
 
 /**
@@ -72,5 +73,7 @@ export function ofTheExperiment(text: string, room: RoomState, labTitle?: string
   if (NAME.test(t)) return { action: { kind: 'write_on_board', text: title } };
   const latex = formulas && formulasOf(lab.example ? `studio:${lab.example}` : lab.id, room.language !== 'en', Boolean(formulas[1]));
   if (latex) return { action: { kind: 'write_formula', latex, label: title } };
+  const one = ONE_FORMULA.exec(t), mine = one && formulaFor(lab.example ? `studio:${lab.example}` : lab.id, room.language !== 'en', one[1]);
+  if (mine) return { action: { kind: 'write_formula', latex: mine, label: title } };
   return OF_IT.test(t) && /^(?:γραψε|γραψεισ|write)/.test(t) ? { action: null } : null;
 }

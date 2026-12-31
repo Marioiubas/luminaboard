@@ -66,6 +66,12 @@ export function stickyRule(raw: string, wantsContent: (said: string) => boolean)
   return t.slice(0, last.at).trim().split(/\s+/).length > 3 ? null : { ...note, text: text.slice(0, last.at).trim(), position: last.position };
 }
 
+/** «… που λέει Περίοδος δίπλα στο πείραμα»: the note with all of it, when it ends in a place next to something. */
+export function noteBeside(raw: string): VoiceAction | null {
+  const note = /[:«"“]/.test(raw) ? null : oneNote(raw.trim(), () => false);
+  return note && / (?:διπλα|κατω|πανω|next to|beside|under|below|above) /.test(foldGreek(note.text!)) ? note : null;
+}
+
 function oneNote(raw: string, wantsContent: (said: string) => boolean): VoiceAction | null {
   const said = raw.trim().replace(/[.!;]+$/, ''), folded = foldGreek(said);
   if (folded.length !== said.length || !/αυτοκολλητο|χαρτακι|σημειωμα|sticky|post-?it|note/.test(folded)) return null;

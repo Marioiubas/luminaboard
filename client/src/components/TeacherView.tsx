@@ -2733,6 +2733,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       });
       return made.at;
     };
+    /** Next to the item that was named. */
+    const byNamed = (w: number, h: number) => { const item = a.near ? onSlide().find((el) => el.id === a.near) : undefined; return (item && nearSpot(onSlide(), item, a.side, w, h)) || null; };
     const lineAt = (w: number, h: number, only?: 'under' | 'beside') => {
       const item = a.near ? onSlide().find((el) => el.id === a.near) : undefined, by = item && nearSpot(onSlide(), item, a.side, w, h);
       if (by) return by;
@@ -3672,9 +3674,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!a.shape) return info(t('Which shape?'));
         const drawnAt = (at: (w: number, h: number) => { x: number; y: number }) => voiceShape({ shape: a.shape!, color: voiceColor(a.color) || activeColor, size: a.size, equal: a.equal, towards: a.towards, at });
         const mine = besideMates(itemSize);
-        const first = drawnAt(mine ? () => ({ x: mine.x, y: mine.y + overLine(a) }) : placeAt), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here);
+        // «… δίπλα στο πείραμα», «… δίπλα στο τρίγωνο»: at its side, and an experiment gives way.
+        let atCard = false;
+        const next = (w: number, h: number) => { const at = byNamed(w, h) ?? byTheCard(w, h); atCard = Boolean(at); return at ?? placeAt(w, h); };
+        const first = drawnAt(mine ? () => ({ x: mine.x, y: mine.y + overLine(a) }) : next), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here);
         // Experiments fill the slide: behind them nobody would see it.
-        const own = cards.some((c) => { const [p, q] = [getElementBounds(first), getElementBounds(c)]; return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; });
+        const own = !atCard && cards.some((c) => { const [p, q] = [getElementBounds(first), getElementBounds(c)]; return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; });
         const shape = own ? drawnAt((w, h) => (a.position ? regionPoint(a.position, w, h) : { x: (BOARD_WIDTH - w) / 2, y: (BOARD_HEIGHT - h) / 2 })) : first;
         const added: BoardElement[] = [shape];
         if (a.label) {
@@ -3702,7 +3707,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const paper = paperOf(a);
         // Long words, or a formula among them: broken like the notes a list becomes.
         const wrapped = stickyText(text), size = getElementBounds({ id: '', kind: 'text', x: 0, y: 0, text: wrapped, color: '#000', fontSize: 22, boxColor: paper, createdAt: 0 });
-        const at = besideMates(itemSize) ?? placeAt(size.w + 16, size.h + 16);
+        const at = besideMates(itemSize) ?? byNamed(size.w, size.h) ?? byTheCard(size.w, size.h) ?? placeAt(size.w + 16, size.h + 16);
         const element: TextElement = {
           id: `vstk-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
@@ -3715,8 +3720,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           boxColor: paper,
           createdAt: Date.now(),
         };
-        send({ type: 'board:element_add', pageId: here, element });
-        return done(t('Added a sticky note'), () => send({ type: 'board:element_delete', pageId: here, elementId: element.id }), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+        return done(t('Added a sticky note'), putNew([element], true, currentPage.title), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
       }
       case 'edit_element': {
         const el = findElement(a.elementId);
