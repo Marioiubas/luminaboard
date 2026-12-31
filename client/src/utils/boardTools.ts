@@ -4,7 +4,7 @@ import { organise } from '@shared/diagram/organise';
 import type { DiagramSpec } from '@shared/diagram/types';
 import { firstRowShare, rowsOf } from './formulaSize';
 import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
-import { findOpenArea, findOpenSpot } from './boardComposer';
+import { findOpenArea, findOpenSpot, UNDER_PANEL } from './boardComposer';
 import { STICKY_PAPER, getElementBounds } from './canvasRenderer';
 import { brokenAt, headingOf, inColumns, pointsOf, rowsToCover } from '@shared/textLines';
 
@@ -266,7 +266,7 @@ export function copiesOf(el: BoardElement, elements: BoardElement[], count: numb
   let from = around(group.map(bounds));
   for (let i = 0; i < count; i++) {
     const goal = at && !i ? at(from.w, from.h) : { x: from.x + from.w + 30, y: from.y };
-    const spot = findOpenArea([...elements, ...out], from.w, from.h, goal);
+    const spot = findOpenSpot([...elements, ...out], from.w, from.h, goal, true) ?? findOpenArea([...elements, ...out], from.w, from.h, goal);
     const first = around(group.map(bounds));
     out.push(...group.map((g, k) => ({ ...translateElement(g, spot.x - first.x, spot.y - first.y), id: uid('copy'), createdAt: Date.now() + k })));
     from = { ...from, x: spot.x, y: spot.y };
@@ -276,13 +276,25 @@ export function copiesOf(el: BoardElement, elements: BoardElement[], count: numb
 
 /**
  * One copy of something wide has no room beside it while the first stands in the middle: the first
- * then moves over (same id) and the two stand side by side.
+ * then moves over (same id) and the two stand side by side, clear of the title and whatever else is there.
  */
 export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): { moved: BoardElement[]; copies: BoardElement[] } | null {
   const group = withLabel(el, elements, bounds);
   const box = around(group.map(bounds));
   const gap = 30;
-  if (elements.some((o) => !group.includes(o))) return null;
+  const others = elements.filter((o) => !group.includes(o));
+  if (others.length) {
+    const drawing = group.length === 1 && (el.kind === 'diagram' || el.kind === 'image') ? el : null;
+    for (const f of drawing ? [1, 0.9, 0.8, 0.7, 0.6, 0.5] : [1]) {
+      const first = drawing ? { ...drawing, width: Math.round(drawing.width * f), height: Math.round(drawing.height * f) } : null;
+      const b = first ? bounds(first) : box, w = 2 * b.w + gap;
+      const spot = findOpenSpot(others, w, b.h, { x: (BOARD_WIDTH - w) / 2, y: box.y }, true);
+      if (!spot) continue;
+      const moved = (first ? [first] : group).map((g) => translateElement(g, spot.x - b.x, spot.y - b.y));
+      return { moved, copies: moved.map((g, k) => ({ ...translateElement(g, b.w + gap, 0), id: uid('copy'), createdAt: Date.now() + k })) };
+    }
+    return null;
+  }
   // Two of a very wide drawing fit only smaller.
   const k = Math.min(1, (BOARD_WIDTH - 40 - gap) / (2 * box.w));
   if (k < 1) {
@@ -297,16 +309,41 @@ export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (
 
 const hits = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+/** A frame that touches the panel's edge is not behind it. */
+const WELL_UNDER: Box = { x: 0, y: UNDER_PANEL.y + 24, w: UNDER_PANEL.w - 24, h: UNDER_PANEL.h - 24 };
+
 /** The nearest place to where an item was put that does not lie on something it did not lie on before. */
 export function clearOf(moved: BoardElement, before: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
   const others = elements.filter((o) => o.id !== moved.id && o.kind !== 'stroke' && !isCover(o));
   const [now, was] = [bounds(moved), bounds(before)];
-  if (!others.some((o) => hits(now, bounds(o)) && !hits(was, bounds(o)))) return moved;
+  // What the live panel covers nobody sees: it is in the way like any other item.
+  const inWay = [...others.map(bounds).filter((b) => !hits(was, b)), ...(hits(was, WELL_UNDER) ? [] : [WELL_UNDER])];
+  if (!inWay.some((b) => hits(now, b))) return moved;
   // A line of writing sent to the middle: across the middle, at the height it has.
   const level = { ...now, y: was.y };
-  if (!others.some((o) => hits(level, bounds(o)) && !hits(was, bounds(o)))) return translateElement(moved, 0, was.y - now.y);
-  const spot = findOpenSpot(others, now.w, now.h, { x: now.x, y: now.y });
+  if (!inWay.some((b) => hits(level, b))) return translateElement(moved, 0, was.y - now.y);
+  const spot = findOpenSpot(others, now.w, now.h, { x: now.x, y: now.y }, true) ?? findOpenSpot(others, now.w, now.h, { x: now.x, y: now.y });
   return spot ? translateElement(moved, spot.x - now.x, spot.y - now.y) : moved;
+}
+
+/**
+ * An item in another size, clear of what is around it and of the live panel. A drawing that has no room for all of it
+ * grows as much as there is room for; the same item back = none.
+ */
+export function resized(el: BoardElement, sized: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
+  const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o)), was = bounds(el);
+  const at = clearOf(sized, el, elements, bounds);
+  if ((el.kind !== 'diagram' && el.kind !== 'image') || sized.kind !== el.kind || sized.width <= el.width) return at;
+  const around = [...others.map(bounds), WELL_UNDER];
+  // It lay on something before: that was wanted.
+  if (around.some((b) => hits(was, b)) || !around.some((b) => hits(bounds(at), b))) return at;
+  for (const part of [0.75, 0.5, 0.25, 0.12]) {
+    const f = 1 + (sized.width / el.width - 1) * part, [width, height] = [Math.round(el.width * f), Math.round(el.height * f)];
+    const next = { ...sized, width, height, x: Math.round(el.x + (el.width - width) / 2), y: Math.round(el.y + (el.height - height) / 2) }, b = bounds(next);
+    const spot = findOpenSpot(others, b.w, b.h, { x: b.x, y: b.y }, true);
+    if (spot) return translateElement(next, spot.x - b.x, spot.y - b.y);
+  }
+  return el;
 }
 
 // ---------------------------------------------------------------- chance

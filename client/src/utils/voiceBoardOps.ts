@@ -105,21 +105,31 @@ export function voiceShape(opts: {
   shape: ShapeType;
   color: string;
   size?: VoiceAction['size'];
+  /** Which way a line or arrow goes. */
+  towards?: VoiceAction['towards'];
+  /** A square, not a rectangle. */
+  equal?: boolean;
   at: (w: number, h: number) => Point;
 }): ShapeElement {
   const s = SHAPE_SIZE[opts.size === 'small' || opts.size === 'large' ? opts.size : 'normal'];
   const flat = opts.shape === 'line' || opts.shape === 'arrow' || opts.shape === 'double_arrow';
-  const w = flat ? Math.round(s * 1.5) : opts.shape === 'rect' || opts.shape === 'axes' ? Math.round(s * 1.3) : s;
+  const w = flat ? Math.round(s * 1.5) : (opts.shape === 'rect' && !opts.equal) || opts.shape === 'axes' ? Math.round(s * 1.3) : s;
   const h = flat ? 0 : s;
   const p = opts.at(w, Math.max(h, 24));
   const y = flat ? p.y + 12 : p.y;
+  const upright = flat && (opts.towards === 'up' || opts.towards === 'down');
+  if (upright) {
+    const at = opts.at(24, w), [from, to] = opts.towards === 'up' ? [at.y + w, at.y] : [at.y, at.y + w];
+    return { id: `vsh-${Math.random().toString(36).slice(2, 9)}`, kind: 'shape', shapeType: opts.shape, x1: at.x + 12, y1: from, x2: at.x + 12, y2: to, color: opts.color, width: 4, createdAt: Date.now() };
+  }
+  const back = flat && opts.towards === 'left';
   return {
     id: `vsh-${Math.random().toString(36).slice(2, 9)}`,
     kind: 'shape',
     shapeType: opts.shape,
-    x1: p.x,
+    x1: back ? p.x + w : p.x,
     y1: opts.shape === 'axes' ? y + h : y,
-    x2: p.x + w,
+    x2: back ? p.x : p.x + w,
     y2: opts.shape === 'axes' ? y : y + h,
     color: opts.color,
     width: 4,

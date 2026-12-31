@@ -45,6 +45,7 @@ import {
   buildSlidesFromPlan,
   composeResponseOnBoard,
   cardBox,
+  cardGrown,
   cardSized,
   cardsOnSlide,
   composeNotes,
@@ -229,7 +230,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, resized, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -2687,8 +2688,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     const center = viewCenter(canvasHandleRef.current?.getViewRect());
     /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
-    const placeAt = (w: number, h: number) =>
-      findOpenArea(onSlide(), w, h, a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 });
+    const placeAt = (w: number, h: number) => {
+      const goal = a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 };
+      return findOpenSpot(onSlide(), w, h, goal, true) ?? findOpenArea(onSlide(), w, h, goal);
+    };
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
     let besideNext = false;
     const divided = a.position ? partAt(onSlide(), a.position) : null;
@@ -3651,7 +3654,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       // ---------- Writing and drawing ----------
       case 'add_shape': {
         if (!a.shape) return info(t('Which shape?'));
-        const shape = voiceShape({ shape: a.shape, color: voiceColor(a.color) || activeColor, size: a.size, at: placeAt });
+        const drawnAt = (at: (w: number, h: number) => { x: number; y: number }) => voiceShape({ shape: a.shape!, color: voiceColor(a.color) || activeColor, size: a.size, equal: a.equal, towards: a.towards, at });
+        const first = drawnAt(placeAt), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here);
+        // Experiments fill the slide: behind them nobody would see it.
+        const own = cards.some((c) => { const [p, q] = [getElementBounds(first), getElementBounds(c)]; return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; });
+        const shape = own ? drawnAt((w, h) => (a.position ? regionPoint(a.position, w, h) : { x: (BOARD_WIDTH - w) / 2, y: (BOARD_HEIGHT - h) / 2 })) : first;
         const added: BoardElement[] = [shape];
         if (a.label) {
           const fontSize = 26;
@@ -3660,7 +3667,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           added.push({
             id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
             kind: 'text',
-            x: Math.round(box.x + box.w / 2 - w / 2),
+            x: Math.round(box.w ? box.x + box.w / 2 - w / 2 : box.x + 16),
             y: Math.round(box.h ? box.y + box.h / 2 - fontSize * 0.65 : box.y - fontSize * 1.6),
             text: a.label,
             color: shape.color,
@@ -3669,8 +3676,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             createdAt: Date.now(),
           });
         }
-        added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Drew the shape'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, shape.id);
+        const undo = putNew(added, !own, currentPage.title);
+        return done(t('Drew the shape'), undo, own ? ON_NEW : undefined, shape.id);
       }
       case 'add_sticky': {
         const text = (a.text || '').trim();
@@ -3700,7 +3707,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const card = cardOf(el.id);
         if (card) {
           if (!a.size) return info(t('An open card can be moved, made bigger or smaller, or closed'));
-          const box = cardSized(card, a.size);
+          const box = cardGrown(card, cardSized(card, a.size), onSlide().filter((x) => x.id !== card.id));
           if (box.width === card.width && box.height === card.height) return info(a.size === 'smaller' || a.size === 'small' ? t('It is as small as it can be') : t('It is as big as the slide allows'), labIdOf(card.widgetKind) && a.size !== 'smaller' && a.size !== 'small' ? t('Say “Lumina, put the experiment in full screen”.') : undefined);
           const { x, y, width, height } = card;
           send({ type: 'widget:update', widgetId: card.id, patch: box });
@@ -3716,7 +3723,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
         if (next === el) return info(t('Nothing to change'));
-        if (a.size) next = clearOf(next, el, onSlide(), getElementBounds);
+        if (a.size) next = resized(el, next, onSlide(), getElementBounds);
+        if (next === el) return info(t('It is as big as the slide allows'));
         send({ type: 'board:element_add', pageId: here, element: next });
         return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);
       }
@@ -3740,7 +3748,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (to?.id === here) return info(t('It is on this slide already'));
         const group = card ? [] : [...withLabel(el, onSlide(), getElementBounds), ...currentPage.elements.filter((x) => (x.kind === 'shape' || x.kind === 'stroke') && x.markOf?.id === el.id)];
         const box = getElementBounds(el), taken = to ? [...to.elements, ...cardsOnSlide(roomStateRef.current?.pinnedWidgets, to.id)] : [];
-        const spot = findOpenSpot(taken, box.w, box.h, { x: box.x, y: box.y }) ?? { x: box.x, y: box.y };
+        const same = { x: box.x, y: box.y }, open = findOpenSpot(taken, box.w, box.h, same);
+        const spot = open && (open.x !== same.x || open.y !== same.y) ? findOpenSpot(taken, box.w, box.h, same, true) ?? open : same;
         const mark = Math.random().toString(36).slice(2, 7), pageId = to?.id ?? `page-${mark}${Date.now().toString(36)}`;
         const named = new Map(group.map((g) => [g.id, `${g.id}-m${mark}`]));
         const there = group.map((g) => {
@@ -3954,8 +3963,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             was.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
           }, undefined, pair.copies[0].id);
         }
-        const undo = putNew(copies, true, '');
-        return done(t('Copied it'), undo, undefined, copies[0].id);
+        // No room for the two of them: the copy stands on a slide of its own, where the first is on this one.
+        const own = onTop && (a.count ?? 1) === 1 ? copies.map((c) => translateElement(c, first.x - second.x, first.y - second.y)) : null;
+        const undo = putNew(own ?? copies, !own, currentPage.title);
+        return done(t('Copied it'), undo, own ? ON_NEW : undefined, copies[0].id);
       }
       case 'sticky_notes': {
         const act = a.how as NoteAct, there = onSlide(), notes = notesOn(there), put = (els: BoardElement[]) => els.forEach((element) => send({ type: 'board:element_add', pageId: here, element })), drop = (els: BoardElement[]) => els.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id }));

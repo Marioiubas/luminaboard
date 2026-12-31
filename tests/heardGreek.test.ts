@@ -55,7 +55,7 @@ test('misheard commands run at once, and a second guess never writes or removes 
   const run = (heard: string, ...others: string[]) => heardAction(heard, others, benchRoom());
   assert.equal(run('φτιάξει καινούργια διαφάνεια').action?.kind, 'new_slide');
   assert.equal(run('πάμε παράκατ').action?.kind, 'next_slide');
-  assert.equal(run('σχέδια σε ένα κύκλο').action, null, 'a shape is for the planner');
+  assert.deepEqual(run('σχέδια σε ένα κύκλο').action, { kind: 'add_shape', shape: 'ellipse' });
   // What goes on the board is what was heard first, with only the verb put right.
   assert.deepEqual(run('γράψει η ορμή διατηρείται').action, { kind: 'write_on_board', text: 'Η ορμή διατηρείται' });
   assert.equal(run('κόψε τα όλα', 'καθάρισε τον πίνακα').action, null);

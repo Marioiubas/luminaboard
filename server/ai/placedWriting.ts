@@ -22,6 +22,12 @@ const placeOf = (g: Array<string | undefined>): VoiceAction['position'] => {
   return (row && /left|right/.test(sideEn) ? `${row}-${sideEn}` : sideEn) as VoiceAction['position'];
 };
 
+/** The place at the end of what was said (folded), and where it starts: «… κάτω δεξιά», "… in the middle". */
+export function placeSaidLast(folded: string): { at: number; position: NonNullable<VoiceAction['position']> } | null {
+  const last = BACK.exec(folded), position = last && placeOf(last.slice(1));
+  return last && position ? { at: last.index, position } : null;
+}
+
 /** «Το φως πηγαίνει δεξιά», "the ball moves to the left": the place belongs to the sentence that is dictated. */
 const SAYS = /(?:ει|εται|αται|ειται|ουν|ουνε|ονται|ουνται|σε|ψε|ξε|ω)$|(?<!\p{L})(?:προσ|τα|στα|is|are|was|goes|go|moves?|turns?|stays?|sits?|stands?|lies)$/u;
 

@@ -2305,6 +2305,10 @@ export interface VoiceAction {
   size?: 'small' | 'normal' | 'large' | 'bigger' | 'smaller';
   position?: 'top-left' | 'top' | 'top-right' | 'left' | 'center' | 'right' | 'bottom-left' | 'bottom' | 'bottom-right';
   shape?: ShapeType;
+  /** add_shape: a rectangle with equal sides ("a square"). */
+  equal?: boolean;
+  /** add_shape: which way an arrow points; a line that lies (left, right) or stands (up, down). */
+  towards?: 'right' | 'left' | 'up' | 'down';
   stickyColor?: StickyColor;
   background?: BoardBackground;
   templateId?: TemplateId;

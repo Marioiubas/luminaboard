@@ -397,6 +397,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
       { name: 'label', spec: { type: 'string', max: 60 } },
       color,
       { name: 'size', spec: { type: 'enum', values: ['small', 'normal', 'large'] } },
+      { name: 'towards', hint: 'where an arrow points; up = an upright line', spec: { type: 'enum', values: ['right', 'left', 'up', 'down'] } },
       position,
     ],
     missing: 'Which shape?',

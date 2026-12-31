@@ -51,9 +51,30 @@ export function cardSized(w: { x: number; y: number; width: number; height: numb
   const want = { bigger: 1.25, smaller: 0.8, large: 1520 / w.width, normal: 1040 / w.width, small: 620 / w.width }[size];
   const least = Math.max(360 / w.width, 260 / w.height), most = Math.min((BOARD_WIDTH - 40) / w.width, (BOARD_HEIGHT - 30) / w.height);
   const f = size === 'smaller' || size === 'small' ? Math.min(1, Math.max(want, least)) : Math.max(Math.min(1, most), Math.min(want, most));
+  // «Πιο μεγάλο»: first as large as fits above the live panel; said again, over all of the slide.
+  const seen = (UNDER_PANEL.y - 8) / w.height;
+  if (size === 'bigger' && f > seen && seen > 1.03) {
+    const [width, height] = [Math.round(w.width * seen), Math.round(w.height * seen)];
+    if (width <= BOARD_WIDTH - 40) return { x: Math.round(Math.max(0, Math.min(BOARD_WIDTH - width, w.x + (w.width - width) / 2))), y: 4, width, height };
+  }
   const [width, height] = [Math.round(w.width * f), Math.round(w.height * f)];
   const within = (at: number, length: number, all: number) => Math.round(Math.max(0, Math.min(all - length, at)));
-  return { x: within(w.x + (w.width - width) / 2, width, BOARD_WIDTH), y: within(w.y + (w.height - height) / 2, height, BOARD_HEIGHT), width, height };
+  const x = within(w.x + (w.width - width) / 2, width, BOARD_WIDTH), y = within(w.y + (w.height - height) / 2, height, BOARD_HEIGHT);
+  const hides = f > 1 && x < PANEL_RIGHT && w.y + w.height <= UNDER_PANEL.y && height <= UNDER_PANEL.y - 8;
+  return { x, y: hides ? Math.min(y, UNDER_PANEL.y - 4 - height) : y, width, height };
+}
+
+/** A card made larger, clear of what it did not cover before: moved a little, or grown as much as there is room for. */
+export function cardGrown(card: { x: number; y: number; width: number; height: number }, big: { x: number; y: number; width: number; height: number }, others: BoardElement[]): { x: number; y: number; width: number; height: number } {
+  const touches = (b: { x: number; y: number; width: number; height: number }, o: SelectionRect) => b.x < o.x + o.w && o.x < b.x + b.width && b.y < o.y + o.h && o.y < b.y + b.height;
+  const beside = others.filter((el) => !touches(card, getElementBounds(el)));
+  if (big.width <= card.width || !beside.some((el) => touches(big, getElementBounds(el)))) return big;
+  for (const part of [1, 0.75, 0.5, 0.3]) {
+    const f = 1 + (big.width / card.width - 1) * part, [width, height] = [Math.round(card.width * f), Math.round(card.height * f)];
+    const at = f > 1.03 ? findOpenSpot(beside, width, height, { x: card.x + (card.width - width) / 2, y: card.y + (card.height - height) / 2 }) : null;
+    if (at) return { ...at, width, height };
+  }
+  return big;
 }
 
 const inBoard = (w: number, h: number, at: Point): Point => ({
@@ -286,7 +307,7 @@ export function composeResponseOnBoard(
 const UNDER_THE_PANEL = 92;
 export const PANEL_RIGHT = 620;
 /** The corner behind that panel: words put there cannot be read (`findOpenSpot` with `seen` keeps off it). */
-const UNDER_PANEL = { x: 0, y: 780, w: PANEL_RIGHT, h: BOARD_HEIGHT - 780 };
+export const UNDER_PANEL = { x: 0, y: 780, w: PANEL_RIGHT, h: BOARD_HEIGHT - 780 };
 
 /** Several formulas on one line («a = b, \quad c = d») that do not fit the column stand one under the other. */
 export function formulasApart(latex: string, colW: number): string[] {
