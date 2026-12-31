@@ -1,6 +1,7 @@
 import { compileExpression } from '../../shared/diagram/expr';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { clean } from './exactWords';
+import { roomAnswer } from './roomAnswers';
 import { spokenFormula } from './spokenFormula';
 import { makeGroups, makeTable, pickStudents } from './voiceToolEngines';
 
@@ -51,7 +52,7 @@ const BACK = /^(?:undo (?:the )?(?:last )?(\d{1,2}|twice)(?: (?:times|things|ste
 
 export function classRule(raw: string, room: RoomState): VoiceAction | null {
   const t = clean(raw).replace(PLEASE, '');
-  const found = table(t, room) ?? timer(t);
+  const found = table(t, room) ?? timer(t) ?? roomAnswer(t, room);
   if (found) return found;
   const pick = PICK.exec(t);
   if (pick) { const count = pick[1] ? Number(pick[1]) : 1; return count >= 1 && count <= 10 ? pickStudents({ kind: 'pick_student', who: 'anyone', count }, room) : null; }

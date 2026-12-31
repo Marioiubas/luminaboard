@@ -39,8 +39,10 @@ import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
 import { asksForSquare, shapeRule } from './shapeRule';
-import { byItsWords, connectRule, markIt, titleSaid } from './byItsWords';
+import { byItsWords, markIt, titleSaid } from './byItsWords';
+import { connectRule, keepOnly, moveRule, numberLines, showIt, signBeside, unmark, upperCase } from './moveRule';
 import { copiesIt, namedItem } from './itemRule';
+import { notWords, twoLists } from './notWords';
 import { howWritten, madeSo, severalOf, withHow } from './howWritten';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -221,7 +223,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
     if (n && n >= 1) return { kind: 'go_to_slide', slideNumber: Math.round(n) };
   }
 
-  if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$/.test(t)) return { kind: 'new_slide' };
+  if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$|^(?:go|move|switch|take us|jump) (?:on )?to (?:a|the|another) (?:new|blank|clean|empty) (?:slide|page)$/.test(t)) return { kind: 'new_slide' };
   const newSlide = t.match(/^(make |add |create |give me |start )?(a )?(new|blank|fresh|empty) (slide|page)( called (.+)| titled (.+)| for (.+)| about (.+))?$/);
   if (newSlide) {
     if (SLIDE_WHERE.test(t)) return null;
@@ -681,9 +683,11 @@ export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceA
     const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action ?? headingAt(s));
     if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color) || (two[0]!.near && two[1]!.near && two[0]!.near !== two[1]!.near))) return two as VoiceAction[];
   }
+  const numbered = numberLines(text, room);
+  if (numbered) return numbered;
   // «Κάνε όλα τα κείμενα μπλε», "make all the text bigger".
   const every = /^((?:κάνε|κανε|βάψε|βαψε|make|colou?r|paint|turn) )(?:όλα τα κείμενα|ολα τα κειμενα|όλα τα γράμματα|ολα τα γραμματα|all (?:of )?the (?:texts?|words|writing|letters)) (\S+(?: \S+)?)$/iu.exec(text);
-  const texts = every ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text' && !e.boxColor) : [];
+  const texts = every ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text' && !e.boxColor && /[\p{L}\d]/u.test(e.text)) : [];
   if (every && texts.length && texts.length <= 10) {
     const all = texts.map((e) => restyleIt(`${every[1]}${/[α-ω]/i.test(every[1]) ? 'το' : 'it'} ${every[2]}`, room, { touchedId: e.id }));
     if (all.every((s) => s?.kind === 'edit_element')) return all as VoiceAction[];
@@ -927,6 +931,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
   steps = writtenBesideItem(steps, req.text, req.room);
+  steps = twoLists(steps, !req.room.pages.find((p) => p.id === req.room.currentPageId)?.elements.length && !(req.room.pinnedWidgets ?? []).length);
   if (asksForSquare(req.text)) steps = steps.map((s) => (s.kind === 'add_shape' && s.shape === 'rect' ? { ...s, equal: true } : s));
   // «Βάλε τη γωνία 40 και ξεκίνα το» planned as pause, set, start: an experiment that stands still is not paused first.
   if (steps.length > 1 && req.lab?.playing === false) steps = steps.filter((s, i) => !(s.kind === 'run_experiment' && s.act === 'pause' && steps.slice(0, i).every((x) => x.kind !== 'run_experiment') && steps.length > i + 1));
@@ -1118,8 +1123,12 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
     return { action: sent?.kind === 'move_to_slide' ? sent : null };
   }
+  const itsId = pointed.lab ? undefined : pointedElement(room, pointed)?.id, signed = asksForMore(text) ? null : signBeside(text, room, itsId) ?? upperCase(text, room, itsId);
+  if (signed) return { action: signed };
   const titled = asksForMore(text) ? null : titleSaid(text, room);
   if (titled) return { action: titled };
+  const other = asksForMore(text) ? null : notWords(text);
+  if (other) return { action: other === 'ai' ? null : other };
   // «Γράψε Κύματα στον πίνακα με κόκκινο»: how it is written, apart from what.
   const how = asksForMore(text) ? null : howWritten(text);
   if (how && (!pointed.lab || !how.plain || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? theWord(how.plain, room) : instantAction(how.plain, room, pointed).action, how) : null };
@@ -1174,10 +1183,12 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «Κλείσε τη», "close it": the card just used. What is open in front of the board goes first (below).
   const shut = !room.activeArtifactId && CLOSE_IT.test(foldGreek(text).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim()) ? pointedCard(room, pointed) : undefined;
   if (shut) return { action: { kind: 'delete_element', elementId: shut.id } };
+  const itsId = pointed.lab ? undefined : pointedElement(room, pointed)?.id, moves = asksForMore(text) ? null : moveRule(text, room, itsId) ?? connectRule(text, room) ?? unmark(text, room, itsId) ?? showIt(text, room) ?? keepOnly(text, room, itsId);
+  if (moves) return { action: moves };
   const position = asksForMore(text) ? null : placeOfIt(text), it = position && (pointedElement(room, pointed) ?? pointedCard(room, pointed));
   if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
   // «Σβήσε το γράφημα», "make the triangle bigger": the one item of that name, then as for "it".
-  const link = asksForMore(text) ? null : connectRule(text, room) ?? markIt(text, pointedElement(room, pointed));
+  const link = asksForMore(text) ? null : markIt(text, pointedElement(room, pointed));
   if (link) return { action: link };
   const byWords = asksForMore(text) ? null : byItsWords(text, room);
   if (byWords && 'action' in byWords) return byWords;

@@ -43,7 +43,7 @@ test('"it" can be marked and said otherwise', () => {
 test('only when one thing can be meant', () => {
   assert.equal(said('delete Pros', undefined, [{ id: 'P2', kind: 'text', x: 40, y: 700, text: 'Pros', fontSize: 28, color: '#000', createdAt: 5 }]), 'AI', 'two of them');
   assert.equal(said('σβήσε το Υπέρ', undefined, [{ id: 'D', kind: 'diagram', x: 40, y: 500, width: 300, height: 200, spec: { type: 'flow', title: 'Υπέρ και κατά' }, createdAt: 5 }]), 'AI', 'a drawing of that name');
-  all([['εξήγησε το Υπέρ', 'AI'], ['draw a line from Pros to Cons', 'AI'], ['connect the points A and B', 'AI'], ['write three pros and three cons', 'AI'], ['γράψε τα υπέρ και τα κατά της πυρηνικής ενέργειας', 'AI'], ['γράψε τρία υπέρ και δύο κατά', 'AI']]);
+  all([['εξήγησε το Υπέρ', 'AI'], ['connect the points A and B', 'AI'], ['write three pros and three cons', 'AI'], ['γράψε τα υπέρ και τα κατά της πυρηνικής ενέργειας', 'AI'], ['γράψε τρία υπέρ και δύο κατά', 'AI']]);
 });
 
 test('a title is written as one', () => all([

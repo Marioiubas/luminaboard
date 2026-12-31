@@ -2217,6 +2217,10 @@ export interface VoiceAction {
   /** write_on_board, write_formula: the item of the slide it stands next to, and on which side. */
   near?: string;
   side?: 'beside' | 'under' | 'over';
+  /** move_element: changes places with the item `near`. */
+  swap?: boolean;
+  /** move_element: a little that way, from where it is. */
+  nudge?: 'up' | 'down' | 'left' | 'right';
   /** build_simulation: the checked simulation, as JSON (text holds what the teacher asked for). */
   simulation?: string;
   /** draw_diagram: the laid-out diagram (text holds what the teacher asked for). */

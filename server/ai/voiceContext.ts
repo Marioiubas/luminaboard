@@ -365,6 +365,12 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
       if (!exists(toId)) return { kind: 'none', reply: 'That item is no longer on the board.' };
       return { ...step, target: ref, elementId: id, toTarget: toRef, toElementId: toId };
     }
+    if (step.kind === 'move_element') {
+      const near = step.toTarget ? ctx.elementRefs.get(step.toTarget.trim().replace(/^(?!#)/, '#')) : undefined;
+      if (step.toTarget ? !near || near === id : !step.position && !step.nudge) return { kind: 'none', reply: 'Which item, and where to?' };
+      if (near && !exists(near)) return { kind: 'none', reply: 'That item is no longer on the board.' };
+      if (near) return { ...step, target: ref, elementId: id, near, side: step.side ?? 'beside', position: undefined };
+    }
     return { ...step, target: ref, elementId: id };
   }
   if (step.kind === 'qa_pin' || step.kind === 'qa_answered') {

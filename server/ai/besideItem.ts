@@ -25,7 +25,7 @@ const NOUNS: Array<[string, Pick_]> = [
   ['βελοσ|arrow', shape(/arrow/, /^$/)],
   ['τυπο|εξισωση|formula|equation', last('math')],
   // The largest writing, the highest of it.
-  ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
+  ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && /[\p{L}\d]/u.test(e.text)).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
 ];
 /** «Δίπλα στην παραβολή», «δίπλα στη λέξη ορμή»: a drawing by its title, or a short text by its words. Only when it is there. */
 const called = (word: string): Pick_ => (els) => {
@@ -97,8 +97,8 @@ export function writtenBesideItem(steps: VoiceAction[], said: string, room: Room
   // «Πρόσθεσε … κάτω από το Υπέρ» was planned as writing.
   const place = besideItem(said.replace(/^(?:πρόσθεσε|προσθεσε|βάλε|βαλε|add|put)(?= )/iu, (v) => (/[α-ω]/i.test(v) ? 'γράψε' : 'write')), room);
   if (!place?.near) return steps;
-  // A formula and what it says: both at the side of the item, one under the other.
-  if (writes.length > 1) return writes.length > 4 || place.doubt || place.side !== 'beside' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));
+  // A formula and what it says, two examples under a heading: all there, one under the other.
+  if (writes.length > 1) return writes.length > 4 || place.doubt || place.side === 'over' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));
   const own = writes[0].text ? besideItem(`write ${writes[0].text}`, room) : null;
   if (own && place.doubt) return steps;
   const placed: VoiceAction = { ...writes[0], ...(own ? { text: own.plain.slice('write '.length) } : {}), position: undefined, near: place.near, side: place.side };

@@ -95,6 +95,9 @@ export function howWritten(text: string): How | null {
   return { plain: word ? rest.trim() : plain, ...(word ? { literal: true } : {}), ...how };
 }
 
+/** «ΥΠΕΡ», not «ΥΠΈΡ». */
+const inCapitals = (text: string): string => text.normalize('NFD').replace(/(\p{Script=Greek})[\u0300\u0301\u0342]/gu, '$1').normalize('NFC').toLocaleUpperCase('el');
+
 /** What was written plainly, with its style. null: this step cannot carry it. */
 export function withHow(step: VoiceAction | null, how: How): VoiceAction | null {
   const { plain: _, literal: __, color, size, capitals, position } = how;
@@ -102,7 +105,7 @@ export function withHow(step: VoiceAction | null, how: How): VoiceAction | null 
   if (!color && !size && !capitals && !position) return step;
   if ((step.kind !== 'write_on_board' && step.kind !== 'write_formula') || (color && step.color) || (position && step.position)) return null;
   if (step.kind === 'write_formula' && (size || capitals)) return null;
-  const text = capitals && step.text ? step.text.normalize('NFD').replace(/(\p{Script=Greek})[\u0300\u0301\u0342]/gu, '$1').normalize('NFC').toLocaleUpperCase('el') : step.text;
+  const text = capitals && step.text ? inCapitals(step.text) : step.text;
   return { ...step, ...(text ? { text } : {}), ...(color ? { color } : {}), ...(size ? { size } : {}), ...(position ? { position } : {}) };
 }
 

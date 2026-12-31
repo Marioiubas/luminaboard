@@ -62,8 +62,8 @@ const OFF = '(?:κλεισε|βγαλε|αφαιρεσε|σβησε|διαγρα
 const FROM = '(?: (?:απο (?:τον πινακα|τη διαφανεια|την διαφανεια|εδω|εκει|τη μεση)|(?:from|off) (?:the (?:board|slide|whiteboard|screen)|here)))?';
 const REMOVE = new RegExp(`^${OFF}(?: (?:μου|μασ))? (.+?)${FROM}$`);
 const EVERYTHING = '(?:(?:τα )?ολα|τα παντα|(?:ολο )?τον πινακα|(?:ολη )?τη(?:ν)? διαφανεια|everything|it all|(?:the |this )?(?:whole )?(?:board|slide|whiteboard))';
-const EXCEPT = new RegExp(`^(?:σβησε|καθαρισε|αδειασε|βγαλε|διαγραψε|αφαιρεσε|clear|clean|wipe|erase|delete|remove) ${EVERYTHING}(?: (?:απο|from|on|off) (?:τον πινακα|τη διαφανεια|the (?:board|slide)))? (?:εκτοσ (?:απο )?|πλην |χωρισ |αλλα (?:οχι |(?:να )?(?:ασε|αφησε|κρατα|κρατησε|μεινει|μην? \\S+) )|και (?:ασε|αφησε|κρατα|κρατησε) |except(?: for)? |apart from |but (?:not |keep |leave )?|and (?:keep|leave) )(?:μονο |only |just )?(.+?)(?: (?:alone|there|εκει|οπωσ ειναι))?$`);
-const KEEP_ONLY = /^(?:κρατα|κρατησε|ασε|αφησε|keep|leave) (?:μονο|only|just) (.+?)(?: (?:στον πινακα|εδω|on the board|here))?$/;
+export const EXCEPT = new RegExp(`^(?:σβησε|καθαρισε|αδειασε|βγαλε|διαγραψε|αφαιρεσε|clear|clean|wipe|erase|delete|remove) ${EVERYTHING}(?: (?:απο|from|on|off) (?:τον πινακα|τη διαφανεια|the (?:board|slide)))? (?:εκτοσ (?:απο )?|πλην |χωρισ |αλλα (?:οχι |(?:να )?(?:ασε|αφησε|κρατα|κρατησε|μεινει|μην? \\S+) )|και (?:ασε|αφησε|κρατα|κρατησε) |except(?: for)? |apart from |but (?:not |keep |leave )?|and (?:keep|leave) )(?:μονο |only |just )?(.+?)(?: (?:alone|there|εκει|οπωσ ειναι))?$`);
+export const KEEP_ONLY = /^(?:κρατα|κρατησε|ασε|αφησε|keep|leave) (?:μονο|only|just) (.+?)(?: (?:στον πινακα|εδω|on the board|here))?$/;
 /** Everything written or drawn, and only that. */
 const WRITING = /^(?:σβησε|καθαρισε|διαγραψε|αφαιρεσε|clear|clean|wipe|erase|delete|remove) (?:(?:μονο|only|just) )?(?:(?:ολα )?(?:τα γραμμενα|τα γραμματα|τα κειμενα και τα σχεδια|οσα (?:γραψαμε|εγραψα|εχω γραψει|ειναι γραμμενα)|οτι (?:γραψαμε|εγραψα|εχω γραψει|ειναι γραμμενο)|ο τι (?:γραψαμε|εγραψα|εχω γραψει))|(?:all )?(?:of )?(?:the )?(?:writing|what (?:i|we) wrote|everything (?:i|we) wrote))(?: (?:απο|from|off) (?:τον πινακα|the board))?$/;
 

@@ -27,27 +27,6 @@ function mention(folded: string, room: RoomState): { item: TextElement; from: nu
   return null;
 }
 
-const CONNECT = [
-  /^(?:(?:βαλε|σχεδιασε|τραβηξε|κανε|φτιαξε|draw|put|add|make)(?: (?:μου|μασ|me|us))? )(?:ενα |an? )?(?:βελοσ|βελακι|arrow) (?:απο|from) (.+?) (?:μεχρι|προσ|ωσ|σε|(?=στ)|to(?:wards)?) ?(.+)$/u,
-  /^(?:(?:βαλε|σχεδιασε|τραβηξε|κανε|φτιαξε|draw|put|add|make)(?: (?:μου|μασ|me|us))? )(?:ενα |an? )?(?:βελοσ|βελακι|arrow) (?:αναμεσα σε|(?:αναμεσα )(?=στ)|μεταξυ|between) ?(.+?) (?:και|and) (.+)$/u,
-  /^(?:ενωσε|συνδεσε|connect|link|join) (.+?) (?:με|και|with|to|and) (.+?)(?: (?:με ενα (?:βελοσ|βελακι)|(?:με|with) an? arrow))?$/u,
-];
-/** An arrow from one item to another, each of them there once. */
-export function connectRule(text: string, room: RoomState): VoiceAction | null {
-  const said = foldGreek(text).replace(/[.!;?]+$/, '').trim(), elements = room.pages.find((p) => p.id === room.currentPageId)?.elements ?? [];
-  const one = (name: string) => {
-    const plain = name.replace(/[«»"“”]/g, '').replace(/^στ(?=ο |ον |η |ην |α )/, 'τ').replace(/^(?:το|τον|την?|τα|του|τησ|the)\s+(?:(?:λεξη|κειμενο|word|text)\s+)?/, '').trim();
-    return shortTexts(room).find((x) => x.words === plain)?.item.id ?? itemCalled(plain, elements)?.id;
-  };
-  for (const re of CONNECT) {
-    const m = re.exec(said);
-    if (!m) continue;
-    const [a, b] = [one(m[1]), one(m[2])];
-    return a && b && a !== b ? { kind: 'connect_elements', elementId: a, toElementId: b } : null;
-  }
-  return null;
-}
-
 /** The mark or the new words for that text, or the item with the sentence said with «το κείμενο» in place of its name. */
 export function byItsWords(text: string, room: RoomState): { action: VoiceAction } | { item: NamedItem } | null {
   const said = text.trim().replace(/^rename(?= )/i, 'change').replace(/^μετονόμασε(?= )/iu, 'άλλαξε'), folded = foldGreek(said);
