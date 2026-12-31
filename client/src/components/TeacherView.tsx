@@ -73,7 +73,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, nearSpot, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2970,6 +2970,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // A short column beside a drawing, for a sentence or two.
         const narrow = writtenSize(text, a.size, 26, 26);
         if (narrow.lines.length <= 4) ways.push(narrow);
+        // Beside an item: lines as long as the room at its side, before anything goes elsewhere.
+        const item = a.near && a.side === 'beside' ? onSlide().find((el) => el.id === a.near) : undefined;
+        if (item) ways.splice(1, 0, ...sideWays(item, text, a.size));
         // A list alone on its slide is read from the last desk.
         if (!a.size && !a.position && ways[0].lines.length > 4 && ways[0].lines.length < 11 && onSlide().length < 2) ways.unshift(writtenSize(text, undefined, 46, 32));
         // Beside a card, lines that leave it its width.

@@ -91,6 +91,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, give them a similar exercise'), does: t('New numbers on the board; the answer only for you') },
       { say: t('Lumina, a hint for the equation, not the whole solution'), does: t('Just the first step') },
       { say: t('Lumina, put a tick next to the solution'), does: t('Or a cross, a question mark, a star') },
+      { say: t('Lumina, write where the graph crosses the x axis'), does: t('Worked out exactly and written beside it; also the vertex, the extrema, where it increases, the domain, the range') },
       { say: t('Lumina, zoom in on the graph'), does: t('“Show the whole slide” zooms back out') },
     ],
   },

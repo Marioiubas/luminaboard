@@ -35,7 +35,7 @@ const NAMES = NOUNS.map(([n]) => `(${n})`).join('|');
 const SIDE = '(?:(?:ακριβωσ |right |just )?(?:(διπλα|στο πλαι|πλαι|next to|beside|alongside)|(κατω|αποκατω|below|beneath|underneath|under)|(πανω|επανω|above)))';
 const TO = `${SIDE} (?:απο |σε |με )?(?:το |τον |τη |την |στο |στον |στη |στην |the |this |that )`, PLACE = `${TO}(?:${NAMES})(?!\\p{L})`;
 const CALLED = new RegExp(`,? ${TO}(?:λεξη |word )?(\\p{L}{4,})[.!]?$`, 'u');
-const LAST = new RegExp(`,? ${PLACE}[.!]?$`, 'u'), FIRST = new RegExp(`^${PLACE}[:,]? +(?!(?:του|τησ|των|με|που|of|with|that)(?!\\p{L}))(?=\\S)`, 'u');
+const LAST = new RegExp(`,? ${PLACE}[.!]?$`, 'u'), FIRST = new RegExp(`^${PLACE}[:,]? +(?!(?:του|τησ|των|με|που(?! (?:εχει|τεμνει|κοβει|ειναι|μηδενιζεται) )|of|with|that)(?!\\p{L}))(?=\\S)`, 'u');
 /** «Ο λύκος κάθεται δίπλα στο σχήμα», "the point is above the graph": may be dictated, all of it. The AI decides. */
 const SAYS = /(?:ειναι|ηταν|βρισκ(?:εται|ονται)|(?:μεν|μπαιν|πηγαιν)(?:ει|ουν)|πα(?:ει|νε)|\p{L}{2,}(?:ται|ει|ουν|ουνε)|και| is| are| was| were| lies?| stands?| sits?| goes?| stays?| and)$/u;
 

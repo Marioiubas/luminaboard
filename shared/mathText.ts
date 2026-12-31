@@ -46,7 +46,9 @@ export function typedIndices(text: string): string {
 }
 
 /** «m v^2/L» typed inside a sentence: a raised two. Not in a program, where ^ is an operator, nor inside $ signs. */
-export function typedPowers(text: string): string {
+export function typedPowers(said: string): string {
+  // «√6⁄2» with the fraction slash is set as the root of a small fraction.
+  const text = said.replace(/(√\(?[\d⁰¹²³⁴-⁹]+\)?)[⁄∕]([\d₀-₉]+)/gu, (_m, a: string, b: string) => `${a.normalize('NFKC')}/${b.normalize('NFKC')}`);
   if (!text.includes('^') || /<-|←|\\\(|(?<!\p{L})(?:ΓΡΑΨΕ|ΔΙΑΒΑΣΕ|ΑΝ|ΟΣΟ|ΓΙΑ)(?!\p{L})/u.test(text)) return text;
   return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<=[\p{L}\d)\]])\^(?:\{([-−]?\d{1,3})\}|([-−]?\d{1,3}))(?![.,]?\d|\^)/gu, (_m, a?: string, b?: string) => [...(a ?? b)!].map((c) => (/\d/.test(c) ? '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)] : '⁻')).join('')))).join('');
 }

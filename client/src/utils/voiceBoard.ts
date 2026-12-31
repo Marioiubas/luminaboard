@@ -90,6 +90,12 @@ export function besideSpot(elements: BoardElement[], over: BoardElement, w: numb
   return null;
 }
 
+/** The text in lines as long as the room at the right and at the left of the item, the largest letters first. */
+export function sideWays(item: BoardElement, text: string, size: VoiceAction['size']): Array<ReturnType<typeof writtenSize>> {
+  const b = getElementBounds(item), rooms = [...new Set([BOARD_WIDTH - 24 - (b.x + b.w + 24), b.x - 48].map(Math.floor))].sort((x, y) => y - x);
+  return [30, 26, 24, 22].flatMap((px) => rooms.map((w) => Math.floor((w - 24) / (px * 0.56))).filter((long) => long >= 14).map((long) => writtenSize(text, size, Math.min(46, long), px)));
+}
+
 /** «Δίπλα στον κύκλο», "under the picture": at that side of that very item. Null: no room there. */
 export function nearSpot(elements: BoardElement[], item: BoardElement, side: VoiceAction['side'], w: number, h: number): Point | null {
   const b = getElementBounds(item);
@@ -135,7 +141,7 @@ export function paragraphs(text: string): string[] {
   return cuts.slice(0, -1).map((c, i) => own[0].slice(c, cuts[i + 1]).trim());
 }
 /** A word; a formula with spaces in it is one, or its two halves stand on two lines with their dollar signs. */
-const WORD = /(?:\$[^$\n]*\$|\S)+/g;
+const WORD = /(?:\$[^$\n]*\$|[\S\u00a0])+/g;
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
   for (const part of paragraphs(text)) (part.match(WORD) ?? ['']).forEach((word, i) => {
