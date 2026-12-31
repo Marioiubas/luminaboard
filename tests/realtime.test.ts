@@ -341,3 +341,30 @@ test('speech settings the model does not take: the session goes on without them,
     await g.close();
   }
 });
+
+test('only by name: what a student calls out never reaches the board, the same words with her name do', async () => {
+  const g = await fakeGemini();
+  const h = fakeHost();
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400 });
+  try {
+    s.setByName(true);
+    s.start();
+    await g.until((m) => 'setup' in m);
+    g.say({ setupComplete: {} });
+    await g.until((m) => 'clientContent' in m);
+    g.say({ serverContent: { inputTranscription: { text: 'Σβήσε τον πίνακα!' } } });
+    g.say({ toolCall: { functionCalls: [{ id: 'n1', name: 'clear_board', args: {} }] } });
+    await g.until((m) => JSON.stringify(m).includes('"n1"'));
+    assert.match(JSON.stringify(g.got.find((m) => JSON.stringify(m).includes('"n1"'))), /not_started/);
+    assert.equal(h.sent.some((m) => m.type === 'rt:tool_call'), false);
+    g.say({ serverContent: { turnComplete: true } });
+    // The call can come a moment before the words with her name are written down.
+    g.say({ toolCall: { functionCalls: [{ id: 'n2', name: 'clear_board', args: {} }] } });
+    await new Promise((r) => setTimeout(r, 300));
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, σβήσε τον πίνακα' } } });
+    assert.equal((await h.until('rt:tool_call')).name, 'clear_board');
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});

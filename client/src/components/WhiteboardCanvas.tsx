@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { shortcutKey } from '../utils/keyboardShortcuts';
 import { latexToHtml } from '../utils/latex';
 import {
   AIArtifact,
@@ -803,7 +804,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         // A window over the board has the keys to itself.
         if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         if (ev.metaKey || ev.ctrlKey) {
-          const key = ev.key.toLowerCase();
+          const key = shortcutKey(ev);
           if (key === 'a' && elements.length) {
             ev.preventDefault();
             setSelectedIds(elements.map((el) => el.id));
@@ -823,7 +824,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         if (ev.key === 'Delete' || ev.key === 'Backspace') {
           ev.preventDefault();
           deleteSelected();
-        } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'd') {
+        } else if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'd') {
           ev.preventDefault();
           duplicateSelected();
         } else if (ev.key === 'Escape') {

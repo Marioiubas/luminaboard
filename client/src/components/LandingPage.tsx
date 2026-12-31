@@ -1,4 +1,5 @@
 import { StudentIdentity } from './StudentIdentity';
+import { shortcutKey } from '../utils/keyboardShortcuts';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LABS } from '@shared/lab/catalog';
 import { labAbout, labTitle } from './lab';
@@ -500,7 +501,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && shortcutKey(e) === 'k') {
         e.preventDefault();
         setShowCommandPalette((v) => !v);
       }

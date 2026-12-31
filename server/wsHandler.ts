@@ -295,7 +295,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
    * (same summary, same refs), and each tool call is finished on the server, then run and
    * confirmed on the teacher's screen.
    */
-  function startRealtime(ws: WebSocket, roomCode: string): void {
+  function startRealtime(ws: WebSocket, roomCode: string, byName: boolean): void {
     const apiKey = process.env.GEMINI_LIVE_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       send(ws, { type: 'rt:status', state: 'unavailable', reason: 'Live voice needs a Gemini API key on the server.' });
@@ -309,6 +309,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
       if (parked.session.isOpen) {
         parked.rebind(ws);
         realtimeSessions.set(ws, parked.session);
+        parked.session.setByName(byName);
         parked.session.announce();
         return;
       }
@@ -367,6 +368,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
       },
       { apiKey }
     );
+    session.setByName(byName);
     realtimeRebinds.set(session, (next) => {
       target = next;
     });
@@ -1364,7 +1366,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         }
         case 'rt:start': {
           if (!isTeacher) return;
-          startRealtime(ws, roomCode);
+          startRealtime(ws, roomCode, msg.byName === true);
           break;
         }
         case 'rt:stop': {
@@ -1394,6 +1396,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           );
           realtimeLab.set(ws, readLabVoice(msg.lab));
           realtimeTouched.set(ws, typeof msg.touchedId === 'string' ? msg.touchedId.slice(0, 80) : undefined);
+          if (typeof msg.byName === 'boolean') realtimeSessions.get(ws)?.setByName(msg.byName);
           realtimeSessions.get(ws)?.contextChanged();
           break;
         }

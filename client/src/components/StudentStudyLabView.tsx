@@ -28,7 +28,7 @@ import {
   downloadStudyLabMarkdown,
   printStudyLabCheatSheet,
 } from '../utils/exportStudyLabSheet';
-import { isTypingTarget } from '../utils/keyboardShortcuts';
+import { isTypingTarget, shortcutKey } from '../utils/keyboardShortcuts';
 import { importImageFile, importPdfFile } from '../utils/pdfImporter';
 import { renderRichMathText } from '../utils/richMath';
 import { AISettingsModal } from './AISettingsModal';
@@ -369,7 +369,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
   // Global Study Lab Shortcuts & Command Palette
   useEffect(() => {
     const onShortcut = (ev: KeyboardEvent) => {
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+      if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'k') {
         ev.preventDefault();
         setShowCommandPalette((v) => !v);
         return;
@@ -386,7 +386,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
         Boolean(openedArtifact);
       if (anyModal) return;
 
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && currentPage) {
+      if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'z' && currentPage) {
         ev.preventDefault();
         if (currentPage.elements.length === 0) return;
         mutateSpaceLocally((prev) => ({
@@ -399,7 +399,7 @@ export const StudentStudyLabView: React.FC<StudentStudyLabViewProps> = ({
       }
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
 
-      const k = ev.key.toLowerCase();
+      const k = shortcutKey(ev);
       if (k === '?') {
         ev.preventDefault();
         setShowTourModal(true);

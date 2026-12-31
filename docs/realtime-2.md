@@ -36,6 +36,14 @@ tool call → board result (per lane). Counts: tool calls, cancellations, upstre
 dropped audio up and down. Totals across sessions are in `/api/health` under `realtime` (numbers
 only, no words or names).
 
+## In a full class
+
+- **Pause** (the button, "Lumina, stop listening" or the M key) switches the microphone itself off. After
+  about 100 quiet seconds the session closes; Resume opens it again.
+- **"Act without hearing Lumina" off**: the server carries out only what is said with her name (or the
+  answer to her own question), whatever the voice model decides. A student calling out «σβήσε τον πίνακα»
+  changes nothing.
+
 ## Tests
 
 `tests/phase21.test.ts` (gate hysteresis, trace, perceived changes, downstream drop + stats,

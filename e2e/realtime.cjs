@@ -171,6 +171,19 @@ async function run(lang) {
   const recsRunning = await teacher.evaluate(() => window.__recs.filter((r) => r.running).length);
   check(`[${lang}] The browser's own speech recognition rests meanwhile`, recsRunning === 0, `running=${recsRunning}`);
 
+  // Paused (the M key, here with the keyboard set to Greek): nothing of the room is sent any more.
+  const press = () => teacher.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'μ', code: 'KeyM', bubbles: true })));
+  const chunks = () => gem.got.filter((m) => m.realtimeInput && m.realtimeInput.audio).length;
+  await press();
+  await wait(500);
+  const atPause = chunks();
+  await wait(1200);
+  const label = await teacher.textContent('[data-testid="realtime-state"]');
+  check(`[${lang}] Pause switches the live microphone off, and says so`, chunks() === atPause && /Μικρόφωνο κλειστό|Microphone off/.test(label || ''), `${chunks() - atPause} chunks, ${label}`);
+  await press();
+  await wait(1200);
+  check(`[${lang}] …and on again`, chunks() > atPause + 4, `${chunks() - atPause} chunks`);
+
   // Lumina hears and answers out loud.
   say({ serverContent: { inputTranscription: { text: EL ? 'Λούμινα, γράψε τον νόμο με κόκκινο' : 'Lumina, write the law in red' } } });
   say({ serverContent: { modelTurn: { parts: [{ inlineData: { data: sine(0.4), mimeType: 'audio/pcm;rate=24000' } }] } } });

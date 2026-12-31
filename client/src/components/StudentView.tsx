@@ -18,7 +18,7 @@ import {
 } from '@shared/types';
 import { useClassroomSocket } from '../hooks/useClassroomSocket';
 import { SelectionRect } from '../utils/canvasRenderer';
-import { isTypingTarget } from '../utils/keyboardShortcuts';
+import { isTypingTarget, shortcutKey } from '../utils/keyboardShortcuts';
 import { AIListenerPanel } from './AIListenerPanel';
 import { AudioConsentBanner, AudioRoomBar } from './AudioRoomBar';
 import { NetworkFull } from './NetworkFull';
@@ -356,7 +356,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
 
   useEffect(() => {
     const onShortcut = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && shortcutKey(e) === 'k') {
         e.preventDefault();
         setShowCommandPalette((v) => !v);
         return;

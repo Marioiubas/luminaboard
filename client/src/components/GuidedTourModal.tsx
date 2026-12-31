@@ -118,6 +118,7 @@ const CONTEXT_META: Record<
       { keys: ['T'], description: t('Add Text block on board') },
       { keys: ['E'], description: t('Switch to Eraser') },
       { keys: ['S'], description: t('Select / Pan tool') },
+      { keys: ['M'], description: t('Microphone on or off in a live lesson') },
       { keys: ['['], description: t('Previous slide') },
       { keys: [']'], description: t('Next slide') },
       { keys: ['⌘/Ctrl', 'Z'], description: t('Undo last board change') },
