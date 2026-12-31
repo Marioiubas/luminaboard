@@ -19,6 +19,8 @@ const title = (e: BoardElement): string => (e.kind === 'diagram' ? foldGreek(e.s
 const figure = (e: BoardElement, name: RegExp, not?: RegExp): boolean => e.kind === 'diagram' && name.test(title(e)) && !not?.test(title(e)) && title(e).split(/\s+/).length <= 3 && !/(?<!\p{L})(?:με|και|σε|στο\p{L}*|with|and|in|on)(?!\p{L})/u.test(title(e));
 const shapes = (types: RegExp, name: RegExp, not?: RegExp) => (els: Els): Els => els.filter((e) => (e.kind === 'shape' && types.test(e.shapeType)) || figure(e, name, not));
 const isGraph = (e: BoardElement): boolean => e.kind === 'diagram' && /graph|chart|plot/.test(e.spec.type);
+/** Not the large ✓ or ✗ that was put beside something. */
+const WORDS = /[\p{L}\d]/u;
 const NOUNS: Array<{ noun: string; find: (els: Els) => Els; /** With an experiment on the slide it may be one of its parts. */ ofLab?: boolean }> = [
   { noun: 'γραφημα|γραφικη παρασταση|graph|chart|plot', find: (els) => els.filter(isGraph), ofLab: true },
   { noun: 'διαγραμμα|σχημα|σχεδιο|ζωγραφια|diagram|drawing|figure|sketch|shape', find: (els) => els.filter((e) => e.kind === 'diagram' || e.kind === 'shape' || e.kind === 'image'), ofLab: true },
@@ -28,10 +30,10 @@ const NOUNS: Array<{ noun: string; find: (els: Els) => Els; /** With an experime
   { noun: 'τετραγωνο|ορθογωνιο|πλαισιο|κουτι|square|rectangle|box|frame', find: shapes(/rect/, /τετραγων|ορθογωνιο|square|rectangle/, /τριγων|triangle/) },
   { noun: 'βελοσ|βελακι|arrow', find: (els) => els.filter((e) => e.kind === 'shape' && /arrow/.test(e.shapeType)) },
   { noun: 'τυπο|μαθηματικο τυπο|εξισωση|formula|equation', find: (els) => els.filter((e) => e.kind === 'math') },
-  { noun: 'κειμενο|text', find: (els) => els.filter((e) => e.kind === 'text' && !e.boxColor) },
+  { noun: 'κειμενο|text', find: (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && WORDS.test(e.text)) },
   { noun: 'αυτοκολλητο(?: (?:χαρτακι|σημειωμα))?|χαρτακι|sticky(?: note)?|post-?it', find: (els) => els.filter((e) => e.kind === 'text' && e.boxColor) },
   // The one with the largest letters.
-  { noun: 'τιτλο|επικεφαλιδα|title|heading', find: (els) => { const texts = els.flatMap((e) => (e.kind === 'text' && !e.boxColor ? [e] : [])), most = Math.max(...texts.map((e) => e.fontSize)); return texts.filter((e) => e.fontSize === most); } },
+  { noun: 'τιτλο|επικεφαλιδα|title|heading', find: (els) => { const texts = els.flatMap((e) => (e.kind === 'text' && !e.boxColor && WORDS.test(e.text) ? [e] : [])), most = Math.max(...texts.map((e) => e.fontSize)); return texts.filter((e) => e.fontSize === most); } },
 ];
 const NAME = `(?:αυτο το|αυτη την?|αυτ[οη]ν τ[οη]ν|το|την?|τον|the|this|that|my) (?:${NOUNS.map((n) => `(${n.noun})`).join('|')})`;
 const POLITE = '(?:(?:παρακαλω|σε παρακαλω|μπορεισ να|please|can you|could you) )*';

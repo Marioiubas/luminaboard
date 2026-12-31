@@ -25,7 +25,7 @@ const NOUNS: Array<[string, Pick_]> = [
   ['βελοσ|arrow', shape(/arrow/, /^$/)],
   ['τυπο|εξισωση|formula|equation', last('math')],
   // The largest writing, the highest of it.
-  ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
+  ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && /[\p{L}\d]/u.test(e.text)).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
 ];
 /** «Δίπλα στην παραβολή», «δίπλα στη λέξη ορμή»: a drawing by its title, or a short text by its words. Only when it is there. */
 const called = (word: string): Pick_ => (els) => {

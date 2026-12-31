@@ -45,6 +45,18 @@ export function moveToRegion<T extends BoardElement>(el: T, box: Box, position: 
   return translateElement(el, at.x - box.x, at.y - box.y);
 }
 
+/** A little that way: two squares, or as much as there is room for. Null: none. */
+export function nudged(box: Box, way: NonNullable<VoiceAction['nudge']>, others: Box[]): Point | null {
+  const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[way];
+  const over = (b: Box, o: Box) => b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y;
+  for (const step of [80, 60, 40, 20]) {
+    const next = { ...box, x: box.x + dx * step, y: box.y + dy * step };
+    if (next.x < 8 || next.y < 8 || next.x + next.w > BOARD_WIDTH - 8 || next.y + next.h > BOARD_HEIGHT - 8) continue;
+    if (!others.some((o) => over(next, o) && !over(box, o))) return { x: next.x, y: next.y };
+  }
+  return null;
+}
+
 /** Where the live panel begins, at the left of the slide. */
 const LOWEST = 776;
 

@@ -225,7 +225,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, partAt, spotInPart, splitParts, voiceColor, inARow, voiceShape } from '../utils/voiceBoardOps';
+import { connectArrow, memoryKindFor, moveToRegion, nudged, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, partAt, spotInPart, splitParts, voiceColor, inARow, voiceShape } from '../utils/voiceBoardOps';
 import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
@@ -3755,12 +3755,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'move_element': {
         const el = findElement(a.elementId);
-        if (!el || !a.position) return info(t('That item is no longer on the slide'));
+        const other = a.near ? findElement(a.near) : undefined;
+        if (!el || (a.near ? !other : !a.position && !a.nudge)) return info(t('That item is no longer on the slide'));
         // What is written inside a shape goes with it.
-        const group = withLabel(el, onSlide(), getElementBounds);
-        const moved = clearOf(moveToRegion(el, getElementBounds(el), a.position), el, onSlide().filter((o) => !group.some((g) => g.id === o.id)), getElementBounds);
-        const [from, to] = [getElementBounds(el), getElementBounds(moved)];
-        [moved, ...group.slice(1).map((g) => translateElement(g, to.x - from.x, to.y - from.y))].forEach(put);
+        const group = withLabel(el, onSlide(), getElementBounds), from = getElementBounds(el), rest = onSlide().filter((o) => !group.some((g) => g.id === o.id));
+        const carry = (all: BoardElement[], moved: BoardElement) => {
+          const [was, now] = [all[0], moved].map(getElementBounds);
+          [moved, ...all.slice(1).map((g) => translateElement(g, now.x - was.x, now.y - was.y))].forEach(put);
+        };
+        if (other && a.swap) {
+          const pair = withLabel(other, onSlide(), getElementBounds), there = getElementBounds(other), free = rest.filter((o) => !pair.some((g) => g.id === o.id));
+          const first = clearOf(translateElement(el, there.x - from.x, there.y - from.y), el, free, getElementBounds);
+          carry(group, first);
+          carry(pair, clearOf(translateElement(other, from.x - there.x, from.y - there.y), other, [...free, first], getElementBounds));
+          return done(t('They changed places'), () => [...group, ...pair].forEach(put), undefined, el.id);
+        }
+        const spot = other ? nearSpot(rest, other, a.side, from.w, from.h) : a.nudge ? nudged(from, a.nudge, rest.filter((o) => o.kind !== 'stroke').map(getElementBounds)) : undefined;
+        if (spot === null) return info(t('There is no room for it there'));
+        carry(group, spot ? translateElement(el, spot.x - from.x, spot.y - from.y) : clearOf(moveToRegion(el, from, a.position!), el, rest, getElementBounds));
         return done(t('Moved it'), () => group.forEach(put), undefined, el.id);
       }
       case 'move_to_slide': {
@@ -4164,6 +4176,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const to = findElement(a.toElementId);
         if (!from || !to) return info(t('That item is no longer on the slide'));
         const arrow = connectArrow(getElementBounds(from), getElementBounds(to), voiceColor(a.color) || activeColor, `varr-${Math.random().toString(36).slice(2, 9)}`);
+        if (a.shape === 'line' || a.shape === 'double_arrow') arrow.shapeType = a.shape;
         const added: BoardElement[] = [arrow];
         if (a.label) {
           const fontSize = 24;
@@ -4180,7 +4193,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           });
         }
         added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
-        return done(t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, arrow.id);
+        return done(a.shape === 'line' ? t('Connected them with a line') : t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, arrow.id);
       }
       case 'tidy_board': {
         const items = currentPage.elements.map((el) => ({ el, box: getElementBounds(el) })), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here).map(getElementBounds);
@@ -4287,12 +4300,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const box = getElementBounds(el);
         const glyphs = { tick: { text: '✓', color: '#16a34a' }, cross: { text: '✗', color: '#dc2626' }, question: { text: '?', color: '#d97706' }, star: { text: '★', color: '#eab308' } } as const;
         const g = glyphs[a.mark || 'tick'];
-        const fontSize = Math.round(Math.max(40, Math.min(96, box.h * 0.9)));
+        const fontSize = Math.round(Math.max(40, Math.min(96, box.h * 0.9))), free = nearSpot(onSlide(), el, 'beside', Math.round(fontSize * 0.7), Math.round(fontSize * 1.3));
         const element: TextElement = {
           id: `vmark-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
-          x: Math.round(Math.min(BOARD_WIDTH - fontSize, box.x + box.w + 16)),
-          y: Math.round(box.y + box.h / 2 - fontSize * 0.65),
+          x: Math.round(free?.x ?? Math.min(BOARD_WIDTH - fontSize, box.x + box.w + 16)),
+          y: Math.round(free?.y ?? box.y + box.h / 2 - fontSize * 0.65),
           text: g.text,
           color: g.color,
           fontSize,
