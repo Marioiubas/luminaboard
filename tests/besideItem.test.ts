@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getElementBounds } from '../client/src/utils/canvasRenderer';
+import { getElementBounds, mathBoxSize } from '../client/src/utils/canvasRenderer';
 import { composeNotes, nextLineSpot } from '../client/src/utils/boardComposer';
-import { nearSpot, underItsFormula, writtenSize } from '../client/src/utils/voiceBoard';
+import { nearSpot, underItsFormula, withItsWords, writtenSize } from '../client/src/utils/voiceBoard';
 import { typedIndices } from '../shared/mathText';
 import { besideItem, writtenBesideItem } from '../server/ai/besideItem';
 import { instantAction, interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
@@ -136,4 +136,17 @@ test('R1 in a sentence is R₁ when it is given a value; a letter does not end a
   for (const s of ['H2O and CO2', 'Exercise A4 = page 3', 'x1 = int(input())', 'x1 <- 5', 'R1 is a resistor', 'Είναι $R_1$ = 6 Ω']) assert.equal(typedIndices(s), s);
   const lines = writtenSize('Παράδειγμα: για πλευρά α = 4 cm, Ε = (√3/4) · 4² = 4√3 cm² ≈ 6,93 cm²', undefined, 24, 26).lines;
   assert.ok(lines.some((l) => l.includes('Ε = (√3/4)')) && !lines.some((l) => /(?:^|\s)\p{L}$/u.test(l)), lines.join(' / '));
+});
+
+test('beside a wide graph a formula leaves room for its explanation: one column, at one side', () => {
+  const graph = { id: 'g', kind: 'diagram', x: 371, y: 143, width: 871, height: 640, spec: { type: 'graph', curves: [] }, createdAt: 1 } as unknown as BoardElement;
+  const formula = { id: 'f', kind: 'math', x: 0, y: 0, latex: '\\Delta = \\beta^2 - 4\\alpha\\gamma', label: 'Διακρίνουσα τριωνύμου', color: '#000', fontSize: 36, createdAt: 2 } as BoardElement;
+  const words = 'Η διακρίνουσα Δ = β² − 4αγ καθορίζει το πλήθος των πραγματικών ριζών της εξίσωσης αx² + βx + γ = 0: αν Δ > 0 έχει δύο διαφορετικές ρίζες, αν Δ = 0 μία διπλή ρίζα, και αν Δ < 0 καμία πραγματική ρίζα.';
+  const size = mathBoxSize(formula as never), at = withItsWords([graph], graph, size.w, size.h, words, undefined)!;
+  assert.ok(at && at.x >= 371 + 871, JSON.stringify(at));
+  const placed = { ...formula, ...at } as BoardElement, under = underItsFormula([graph, placed], graph, placed, words, undefined);
+  assert.ok(under && Math.abs(under.at.x - at.x) < 20 && under.at.y + under.h <= 900, JSON.stringify(under));
+  assert.ok(under.lines.some((l) => l.includes('Δ = β² − 4αγ')) && !under.lines.some((l) => /[=−+]$/.test(l)), under.lines.join(' / '));
+  const steps = writtenSize('For y = x² − 4x + 3: a = 1. The x-coordinate is x₀ = −b/(2a) = 4/2 = 2.', undefined, 18, 26).lines;
+  assert.ok(steps.every((l) => !/[=−+]$/.test(l)) && steps.some((l) => l.includes('x² − 4x + 3:')), steps.join(' / '));
 });

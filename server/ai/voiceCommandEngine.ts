@@ -20,7 +20,7 @@ import { studyRule } from './spokenFormula';
 import { findLab } from '../../shared/lab/catalog';
 import { spokenArithmetic } from './spokenMath';
 import { digitsForNumberWords, foldedWithDigits } from './spokenNumbers';
-import type { QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
+import type { BoardElement, QuizDelivery, RoomState, VoiceAction } from '../../shared/types';
 import { sanitizeVoicePlan, sanitizeVoiceStep } from '../../shared/voiceTools';
 import { repairCommand, repairNouns, soundsLikeFormula, repairPhrases } from '../../shared/heardGreek';
 import { repairEnglish, repairMathsEnglish } from '../../shared/heardEnglish';
@@ -960,7 +960,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const page = req.room.pages.find((p) => p.id === req.room.currentPageId);
   // Names are hidden to quiz the class, only when the teacher says so: the AI once asked for a drawing «με κενά» on its own.
   const shown = req.text && !mentionsNames(req.text) ? done.flat().map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || s.naming !== 'hide') return s; const { naming: _, ...rest } = s; return rest; }) : done.flat();
-  const out = oneText(countedWords(withResult(ownLetters(toldOnce(shown), (currentAIContext()?.language ?? req.room.language) === 'en'), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
+  const out = oneText(countedWords(withResult(ownLetters(toldOnce(shown), (currentAIContext()?.language ?? req.room.language) === 'en', page?.elements), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
   if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
@@ -971,9 +971,11 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
 export const toldOnce = (steps: VoiceAction[]): VoiceAction[] => steps.map((s, i) => { const plain = s.kind === 'write_on_board' && steps[i - 1]?.kind === 'write_formula' ? s.text?.replace(/^\s*(?:εξήγηση|επεξήγηση|explanation)\s*:\s*/iu, '') : undefined; return plain && plain !== s.text ? { ...s, text: plain[0].toUpperCase() + plain.slice(1) } : s; });
 
 /** The English inclined plane has W and f on it; the AI, with Greek lessons in mind, wrote B and T beside it. */
-export function ownLetters(steps: VoiceAction[], english: boolean): VoiceAction[] {
-  if (!english || !steps.some((s) => s.diagram?.spec.type === 'model' && s.diagram.spec.kind === 'slope')) return steps;
-  const said = steps.map((s) => s.text ?? '').join(' '), named = /\bf\b/.test(said);
+export function ownLetters(steps: VoiceAction[], english: boolean, there: BoardElement[] = []): VoiceAction[] {
+  // Drawn now, or there already with these words beside it.
+  const drawn = [...steps.map((s) => s.diagram?.spec), ...there.filter((e) => steps.some((s) => s.near === e.id)).map((e) => (e.kind === 'diagram' ? e.spec : undefined))];
+  if (!english || !drawn.some((d) => d?.type === 'model' && d.kind === 'slope')) return steps;
+  const said = steps.map((s) => `${s.text ?? ''} ${s.label ?? ''}`).join(' '), named = /\bf\b/.test(said);
   const fix = (s: string) => {
     const w = s.replace(/(?<![\p{L}\\_])B(?=_|[^\p{L}]|$)/gu, 'W');
     return named || !/friction/i.test(said) ? w : w.replace(/(?<![\p{L}\\_])T(?=_|[^\p{L}]|$)/gu, 'f');
