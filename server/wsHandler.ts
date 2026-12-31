@@ -13,7 +13,7 @@ import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
 import { isPersonalMessage, studentSafeMessage } from './studentView';
-import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting } from './ai/handwritingReader';
+import { handwritingFor, MAX_INK_IMAGE_CHARS, readHandwriting, writingWait } from './ai/handwritingReader';
 import { inkKey } from '../shared/ink';
 import { affectedBy, noteAckEffect, runWithAck } from './actionAck';
 import { changesBoard, isTrackedAction, perceivedChange } from '../shared/actionAck';
@@ -287,7 +287,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
       learning: async () => [describeClassLearning(await classLearningReport(roomCode)), describeChecks(await classChecks(roomCode))].filter(Boolean).join('\n'),
       files: filesOf(roomCode),
       // A reading still being made of what was just written is waited for briefly.
-      handwriting: page ? await handwritingFor(roomCode, page.id, inkKey(page.elements), overheard ? 0 : 2000) : undefined,
+      handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, overheard)) : undefined,
     })));
   }
   /**
@@ -1361,7 +1361,10 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const page = current?.pages.find((p) => p.id === msg.pageId);
           // Only a picture of the ink as it is now (one already rubbed out or added to is skipped).
           if (!page || inkKey(page.elements) !== msg.key || !msg.key) return;
-          void runWithAIContext(roomManager.getAIContext(roomCode), () => readHandwriting(roomCode, page.id, msg.key, msg.image));
+          void runWithAIContext(roomManager.getAIContext(roomCode), () => readHandwriting(roomCode, page.id, msg.key, msg.image)).then((read) => {
+            // The live voice is told at once what it says, not at its next look at the board.
+            if (read?.items.length) for (const sock of roomSockets.get(roomCode) || []) realtimeSessions.get(sock)?.contextChanged();
+          });
           break;
         }
         case 'rt:start': {

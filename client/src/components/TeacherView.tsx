@@ -137,6 +137,8 @@ interface SlideWatch {
   until: number | null;
 }
 const SLIDES_TOGETHER_MS = 1200;
+/** The pen has been still for this long: the handwriting is read, so that Lumina knows what it says. */
+const INK_STILL_MS = 1200;
 const REALTIME_AUTO_KEY = 'lumina.realtimeAuto';
 /** «1 λεπτό και 30 δευτ.»: a length of time as the messages say it. */
 function lengthWords(sec: number): string {
@@ -241,7 +243,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, hull, listUnder, ticksBeside, resized, pushedDown, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, hull, listUnder, ticksBeside, resized, pushedDown, madeToFit, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -817,6 +819,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     // A «ναι»/«όχι» to a waiting question is answered on the spot, never planned.
     if (yesOrNo(command) && voiceToastsRef.current.some((t) => t.status === 'confirm')) return;
     lastPreviewRef.current = command;
+    sendInkNow();
     send({ type: 'live:command_preview', text: command, context: { ...voiceCommandContext(), alsoHeard: otherCommands(command, guesses) } });
   };
   const sendVoiceCommand = (command: string, guesses?: string[]) => {
@@ -826,6 +829,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     setVoiceToasts((prev) => [...recentToasts(prev), { id, heard: text, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
     setVoiceLog((prev) => [...prev.slice(-11), { id, heard: text, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
     lastPreviewRef.current = '';
+    sendInkNow();
     send({ type: 'live:command', id, text, context: { ...voiceCommandContext(), alsoHeard: otherCommands(text, guesses) } });
     // If the answer never comes (connection dropped), don't leave a spinner forever, and tell the
     // server to stop: a plan arriving after this must not be carried out behind the teacher's back.
@@ -864,6 +868,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const lastFollowAskAtRef = useRef(0);
   const sendOverheard = (text: string, id = `oh-${Math.random().toString(36).slice(2, 10)}`) => {
     overheardRef.current.set(id, text);
+    sendInkNow();
     // One offer at a time: a follow-along card stays up a while, so don't ask for the next one at once.
     const wantOffer = followAlong && Date.now() - lastOfferAtRef.current > 25000;
     send({
@@ -1340,19 +1345,29 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
    * been still for a moment (during a live lesson only, and only when the ink changed).
    */
   const inkSentRef = useRef('');
+  const inkWaitingRef = useRef<(() => void) | null>(null);
+  /** The teacher has begun to speak («πόσο κάνει αυτό;»): what was just written is sent at once. */
+  const sendInkNow = () => inkWaitingRef.current?.();
   const openInkKey = currentPage ? inkKey(currentPage.elements) : '';
   useEffect(() => {
     if (!liveOn || !currentPage || !openInkKey) return;
     const sentFor = `${currentPage.id}|${openInkKey}`;
     if (inkSentRef.current === sentFor) return;
     const pageId = currentPage.id;
-    const timer = window.setTimeout(() => {
+    const snap = () => {
+      inkWaitingRef.current = null;
+      window.clearTimeout(timer);
       const shot = canvasHandleRef.current?.captureCompositePng(undefined, 1100);
       if (!shot?.imageDataUrl) return;
       inkSentRef.current = sentFor;
       send({ type: 'live:ink_snapshot', pageId, key: openInkKey, image: shot.imageDataUrl });
-    }, 2500);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(snap, INK_STILL_MS);
+    inkWaitingRef.current = snap;
+    return () => {
+      window.clearTimeout(timer);
+      if (inkWaitingRef.current === snap) inkWaitingRef.current = null;
+    };
   }, [liveOn, currentPage?.id, openInkKey]);
 
   /**
@@ -1445,6 +1460,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const id = realtimeCardsRef.current.get(callId);
         if (id && voiceToastsRef.current.some((t) => t.id === id && (t.status === 'thinking' || t.status === 'confirm'))) cancelVoiceToast(id);
       }),
+    onHearing: () => sendInkNow(),
     // What Lumina hears goes to the lesson notes. Gemini runs the commands itself, so the words
     // spoken to Lumina stay out of the notes and are not sent anywhere a second time.
     onHeard: (text) => {
@@ -3795,7 +3811,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (next === el) return info(t('Nothing to change'));
         // Bigger, or in more lines, in a column of lines: those under it make room.
         const longer = Boolean(a.text) && next.kind === 'text' && getElementBounds(next).h > getElementBounds(el).h + 4;
-        const down = (a.size || longer) && (next.kind === 'text' || next.kind === 'math') ? pushedDown(el, next, onSlide(), getElementBounds) : null;
+        let down = (a.size || longer) && (next.kind === 'text' || next.kind === 'math') ? pushedDown(el, next, onSlide(), getElementBounds) : null;
+        const fits = longer && !down && a.text ? madeToFit(el, next, a.text, onSlide(), getElementBounds) : null;
+        if (fits) [next, down] = [fits.next, fits.down];
         if (down) {
           const were = onSlide().filter((x) => down.some((d) => d.id === x.id)), sized = next;
           [...down, sized].forEach(put);

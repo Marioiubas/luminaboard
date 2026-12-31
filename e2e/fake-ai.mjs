@@ -104,6 +104,17 @@ globalThis.fetch = async (url, init) => {
   if (/γράψε δύο παραδείγματα κάτω από τις Συνέπειες/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Παράδειγμα 1: Κατάργηση της μοναρχίας και των προνομίων του κλήρου' }, { kind: 'write_on_board', text: 'Παράδειγμα 2: Κατάργηση του φεουδαρχικού συστήματος και των προνομίων των ευγενών' }] };
   // New words for the one text of the slide, in one long line, and a letter with an arrow over it.
   if (/Teacher said: "Lumina, γράψε το πιο απλά"/.test(asked)) raw = { steps: [{ kind: 'edit_element', target: /(#\d+) [^\n]*Η ορμή/.exec(asked)?.[1] ?? '', text: 'Η ορμή ενός σώματος είναι το γινόμενο της μάζας του επί την ταχύτητά του. Μετριέται σε kg·m/s και έχει την κατεύθυνση της ταχύτητας υ\u20D7 του σώματος.' }] };
+  // The handwriting takes a moment to read; the answer needs it.
+  if (/Read the handwriting on this slide/.test(asked)) {
+    await new Promise((r) => setTimeout(r, 900));
+    raw = { items: [{ where: 'top-left', text: '27+35=' }] };
+  }
+  if (/Teacher said: "Lumina, πόσο κάνει αυτό που έγραψα"/.test(asked)) raw = { steps: [{ kind: 'answer', reply: /27\+35=/.test(asked) ? 'Κάνει 62.' : 'Δεν έχει διαβαστεί ακόμη.' }] };
+  // A list that gets one more point while an explanation stands under it.
+  const LIST = ['Αιτίες του πολέμου:', '• Ο ιμπεριαλιστικός ανταγωνισμός των μεγάλων δυνάμεων για αγορές και αποικίες', '• Ο μιλιταρισμός και ο αγώνας εξοπλισμών, κυρίως μεταξύ Γερμανίας και Βρετανίας', '• Οι συμμαχίες και το σύστημα των αλληλοεξαρτώμενων υποχρεώσεων των κρατών', '• Ο εθνικισμός και οι διεκδικήσεις των λαών των Βαλκανίων'];
+  if (/Teacher said: "Lumina, γράψε τις αιτίες του πολέμου σε λίστα"/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: LIST.join('\n') }] };
+  if (/Teacher said: "Lumina, γράψε από κάτω γιατί έγινε ο αγώνας εξοπλισμών"/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Οι μεγάλες δυνάμεις αύξαναν συνεχώς τις στρατιωτικές τους δαπάνες, τον αριθμό των στρατιωτών και τα πολεμικά τους πλοία. Χαρακτηριστικός ήταν ο ναυτικός ανταγωνισμός Γερμανίας και Βρετανίας, που δημιούργησε κλίμα καχυποψίας και φόβου.' }] };
+  if (/Teacher said: "Lumina, πρόσθεσε άλλη μία αιτία"/.test(asked)) raw = { steps: [{ kind: 'edit_element', target: /(#\d+) [^\n]*Αιτίες του πολέμου/.exec(asked)?.[1] ?? '', text: [...LIST, '• Η δολοφονία του αρχιδούκα Φραγκίσκου Φερδινάνδου στο Σαράγεβο στις 28 Ιουνίου 1914, που έγινε η αφορμή για την κήρυξη του πολέμου'].join('\n') }] };
   // As a model writes a set: its braces are not yet the braces of LaTeX.
   if (/γράψε το σύνολο Α με στοιχεία 1, 2 και 3/.test(asked)) raw = { steps: [{ kind: 'write_formula', latex: 'A = {1, 2, 3}', label: 'Σύνολο Α' }] };
   if (/γράψε τρία υπέρ και τρία κατά των φωτοβολταϊκών/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Υπέρ των φωτοβολταϊκών:\n1. Ανανεώσιμη πηγή, το φως του ήλιου δεν τελειώνει ποτέ\n2. Χαμηλό κόστος λειτουργίας\n3. Δεν ρυπαίνουν τον αέρα\nΚατά των φωτοβολταϊκών:\n1. Μεγάλο αρχικό κόστος\n2. Αποδίδουν λιγότερο με συννεφιά και καθόλου τη νύχτα\n3. Η ανακύκλωσή τους είναι δύσκολη' }] };

@@ -6,8 +6,9 @@ import { listNote } from '../server/ai/listPoint';
 import { similarExercise } from '../server/ai/voiceToolEngines';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { retextElement } from '../client/src/utils/voiceBoardOps';
+import { madeToFit, pushedDown } from '../client/src/utils/boardTools';
 import { underSpot, underWays } from '../client/src/utils/voiceBoard';
-import { interpretVoiceCommand, onePointExplained } from '../server/ai/voiceCommandEngine';
+import { interpretVoiceCommand, onePointExplained, wordsAsText } from '../server/ai/voiceCommandEngine';
 import { describeElement } from '../server/ai/voiceContext';
 import { arrangeLines } from '../shared/textLines';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -117,4 +118,34 @@ test('a letter with an arrow over it is written without the arrow in a sentence'
     assert.equal(JSON.stringify(r).includes('\u20D7'), false);
     assert.match(JSON.stringify(r), /Ζητούμενο: η μετατόπιση Δx"/);
   } finally { setJsonAIForTests(null); }
+});
+
+test('a list that grows never runs over what is under it, also with no room to push that down', () => {
+  const LIST = 'Τρεις αιτίες του Πρώτου Παγκοσμίου Πολέμου:\n• Ο ιμπεριαλιστικός ανταγωνισμός των μεγάλων δυνάμεων για αγορές και αποικίες\n• Ο μιλιταρισμός και ο αγώνας εξοπλισμών, κυρίως μεταξύ Γερμανίας και Βρετανίας\n• Οι συμμαχίες (Τριπλή Συμμαχία και Αντάντ) και το σύστημα των αλληλοεξαρτώμενων υποχρεώσεων\n• Ο εθνικισμός και οι διεκδικήσεις των λαών των Βαλκανίων, ιδιαίτερα η αντιπαλότητα Αυστροουγγαρίας και Σερβίας';
+  const list = retextElement(textAt('list', 394, 84, 'x'.repeat(42)), LIST)!, box = getElementBounds(list);
+  const under = retextElement(textAt('why', 393, Math.round(box.y + box.h + 20), 'x'.repeat(66), { fontSize: 24 }), 'Ο μιλιταρισμός και ο αγώνας εξοπλισμών: οι μεγάλες δυνάμεις αυξάνουν συνεχώς τις στρατιωτικές τους δαπάνες, τον αριθμό των στρατιωτών και τα πολεμικά τους πλοία. Χαρακτηριστικός ήταν ο ναυτικός ανταγωνισμός Γερμανίας και Βρετανίας, με τη ναυπήγηση των μεγάλων θωρηκτών. Έτσι δημιουργείται ένα κλίμα καχυποψίας και φόβου.')!;
+  const grown = `${LIST}\n• Η δολοφονία του αρχιδούκα Φραγκίσκου Φερδινάνδου στο Σαράγεβο (28 Ιουνίου 1914), που έγινε η αφορμή για την κήρυξη του πολέμου`;
+  const now = retextElement(list, grown)!, all = [list, under];
+  assert.equal(pushedDown(list, now, all, getElementBounds), null, 'the case of the live test: no room to push it down');
+  const made = madeToFit(list, now, grown, all, getElementBounds)!;
+  assert.ok(made, 'a way is found');
+  const a = getElementBounds(made.next), b = getElementBounds(made.down.find((x) => x.id === 'why') ?? under);
+  assert.ok(a.y + a.h <= b.y + 1 && b.y + b.h <= 900 && a.x + a.w <= 1590, JSON.stringify([a, b]));
+  assert.equal((made.next as TextElement).text.replace(/\s+/g, ' '), grown.replace(/\s+/g, ' '), 'no word lost');
+  assert.equal(madeToFit(list, now, grown, [list], getElementBounds), null, 'alone on the slide it stays as it is');
+});
+
+test('a sentence is written as text, a formula stays a formula', () => {
+  const f = (latex: string, label?: string) => wordsAsText([{ kind: 'write_formula', latex, label } as VoiceAction])[0];
+  assert.deepEqual(f('\\text{Λύστε την εξίσωση: } t^2-7t+12=0 \\text{ (δοκιμάστε παραγοντοποίηση με δύο αριθμούς)}', 'Υπόδειξη'), { kind: 'write_on_board', text: 'Υπόδειξη: Λύστε την εξίσωση: $t^2-7t+12=0$ (δοκιμάστε παραγοντοποίηση με δύο αριθμούς)' });
+  for (const latex of ['v = \\frac{\\text{distance covered by the body}}{\\text{the time it takes}}', 'R = R_1 + R_2 \\quad \\text{(series)}', '\\begin{aligned} \\text{Ψάχνουμε δύο αριθμούς με άθροισμα επτά} \\\\ x &= 3 \\end{aligned}', 'x^2-5x+6=0']) assert.equal(f(latex).kind, 'write_formula', latex);
+});
+
+test('the first of the exercises on the slide is the top one', () => {
+  const math = (id: string, latex: string, label = '') => ({ id, kind: 'math', x: 600, y: 84, latex, label, color: '#000', fontSize: 36, createdAt: 1 }) as unknown as BoardElement;
+  const room = roomWith([math('a', 'x^2-5x+6=0'), textAt('b', 600, 198, 'Άσκηση: Ένα σώμα κινείται και η θέση του μηδενίζεται όταν $t^2-7t+12=0$.'), math('h', 't=3', 'Υπόδειξη'), textAt('t', 600, 20, 'Εξισώσεις')]);
+  const ctx = { elementRefs: new Map([['#4', 't'], ['#1', 'a'], ['#2', 'b'], ['#3', 'h']]) }, note = (said: string) => listNote(said, room, ctx);
+  for (const said of ['δώσε μια υπόδειξη για την πρώτη', 'γράψε τη λύση της πρώτης', 'solve the first one', 'write the solution of the first exercise']) assert.match(note(said), /item #1.*x\^2-5x\+6/, said);
+  for (const said of ['λύσε τη δεύτερη άσκηση', 'give a hint for the last one']) assert.match(note(said), /item #2/, said);
+  for (const said of ['πήγαινε στην πρώτη διαφάνεια', 'γράψε τον δεύτερο νόμο του Νεύτωνα', 'λύσε την τρίτη']) assert.equal(note(said), '', said);
 });

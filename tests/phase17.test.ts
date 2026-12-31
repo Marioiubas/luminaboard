@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { BoardElement, RoomState } from '../shared/types';
 import { inkKey } from '../shared/ink';
-import { handwritingFor, parseHandwriting, readHandwriting, setHandwritingForTests } from '../server/ai/handwritingReader';
+import { handwritingFor, parseHandwriting, readHandwriting, setHandwritingForTests, writingWait } from '../server/ai/handwritingReader';
 import { buildVoiceContext } from '../server/ai/voiceContext';
 import { interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -103,6 +103,27 @@ test('the planner is given the handwriting it reads', async () => {
     });
     assert.match(prompt, /\[top-left\] \$x\^2 - 4 = 0\$/);
     assert.equal(PROMPT_VERSIONS.handwriting, 'handwriting@2026-12-21.1');
+  } finally {
+    setJsonAIForTests(null);
+  }
+});
+
+test('a question about the writing waits for its reading, an instant command never does', async () => {
+  const pen = [stroke('s1', 60, 60)], typed = [...pen, { id: 't', kind: 'text', x: 0, y: 0, text: 'Ορμή' } as never];
+  for (const said of ['πόσο κάνει αυτό που έγραψα;', 'λύσε αυτή την εξίσωση', 'solve what I just wrote', 'how much is this?', 'διάβασε τα χειρόγραφα']) assert.equal(writingWait(said, typed), 5000, said);
+  assert.equal(writingWait('λύσε την εξίσωση', pen), 4000, 'nothing else on the slide it could mean');
+  assert.equal(writingWait('γράψε έναν τίτλο', typed), 2000);
+  assert.equal(writingWait('άρα η ταχύτητα αυξάνεται', typed, true), 0, 'lesson talk waits for nothing');
+  let asked = 0;
+  const handwriting = async () => { asked++; return { items: [{ where: 'top-left', text: '27+35=' }], stale: false }; };
+  let prompt = '';
+  setJsonAIForTests(async (p) => { prompt = p.userPrompt; return { raw: { steps: [{ kind: 'answer', reply: '62' }] }, providerUsed: 'test' }; });
+  try {
+    await interpretVoiceCommand({ text: 'νέα διαφάνεια', room: room(pen), handwriting });
+    assert.equal(asked, 0);
+    await interpretVoiceCommand({ text: 'πόσο κάνει αυτό που έγραψα στον πίνακα', room: room(pen), handwriting });
+    assert.equal(asked, 1);
+    assert.match(prompt, /27\+35=/);
   } finally {
     setJsonAIForTests(null);
   }

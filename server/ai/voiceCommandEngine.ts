@@ -350,6 +350,11 @@ function capitalize(s: string): string {
 
 export const VOICE_SYSTEM_PROMPT = VOICE_COMMANDS_PROMPT;
 
+type Handwriting = { items: Array<{ where: string; text: string }>; stale: boolean };
+/** What the pen wrote, asked for only when a plan needs it: an instant command never waits for a reading. */
+const handwritten = async (req: VoiceCommandRequest): Promise<Handwriting | undefined> =>
+  typeof req.handwriting === 'function' ? req.handwriting() : req.handwriting;
+
 export interface VoiceCommandRequest {
   text: string;
   /** The recogniser's other guesses at the same words, likeliest first. */
@@ -367,7 +372,7 @@ export interface VoiceCommandRequest {
   /** A tap on a place of the school book, instead of words. */
   book?: VoiceCommandContext['book'];
   /** Phase 17: what the handwriting on the open slide says (read from a picture). */
-  handwriting?: { items: Array<{ where: string; text: string }>; stale: boolean };
+  handwriting?: Handwriting | (() => Promise<Handwriting | undefined>);
   /** Names of students who answered the quiz shown to the class. */
   quizSubmitters?: string[];
   /** Phase 12: heard during the lesson without «Λούμινα»; the AI decides who it was for. */
@@ -860,10 +865,29 @@ export function methodNotGiven(steps: VoiceAction[], said: string): VoiceAction[
   const LAW = /^(?:\\[a-zA-Z]+|[\p{L}])(?:_(?:\{[^{}]*\}|[\p{L}\d]))?=[^=]+=?$/u;
   const law = (latex: string) => {
     // «Δx = x₂ − x₁» is a law about places, «x² − 4» is not.
-    const bare = latex.replace(/\\Delta\s*(?:x|\\vec\{x\})|x(?=_)/g, 's').replace(/\\(?:,|;|!|quad|displaystyle|left|right|cdot|times|Delta)|\s/g, '').replace(/\\[td]?frac(?:\{1\}\{2\}|12)|\^(?:2|\{2\})/g, '');
+    const bare = latex.replace(/\\Delta\s*(?:x|\\vec\{x\})|x\((?:t(?:_\{?\w+\}?)?|\d+)\)|x(?=_)/g, 's').replace(/\\(?:,|;|!|quad|displaystyle|left|right|cdot|times|Delta)|\s/g, '').replace(/\\[td]?frac(?:\{1\}\{2\}|12)|\^(?:2|\{2\})/g, '');
     return LAW.test(bare) && !/\d|x|\\(?:int|lim|sum|sqrt\{\})|\\\\/.test(bare.replace(/_(?:\{[^{}]*\}|\d)/g, ''));
   };
   return steps.filter((s, i) => !(i > at && s.kind === 'write_formula' && s.latex && law(s.latex)));
+}
+
+const HELPS = /^(?:υποδειξη|βοηθεια|παρατηρηση|hint|note|remark)$/;
+/**
+ * A sentence planned as a formula («\text{Λύστε την εξίσωση: } t^2 - 7t + 12 = 0 \text{ (δοκιμάστε …)}»): a formula is one line and
+ * ran off the board. As text it is broken into lines. Formulas in rows and a few words beside a formula stay.
+ */
+export function wordsAsText(steps: VoiceAction[]): VoiceAction[] {
+  const bare = (x: string) => x.replace(/^(?:\\[,;! ]|\s)+|(?:\\[,;! ]|\s)+$/g, '');
+  return steps.map((s) => {
+    if (s.kind !== 'write_formula' || !s.latex || /\\begin|\\\\/.test(s.latex)) return s;
+    const parts = s.latex.split(/\\text\{([^{}]*)\}/), words = parts.filter((_, i) => i % 2).join(' ').match(/\p{L}{2,}/gu) ?? [];
+    // Inside a fraction or an index the words belong to the formula.
+    if (words.length < 5 || parts.some((x, i) => i % 2 === 0 && (x.match(/\{/g) ?? []).length !== (x.match(/\}/g) ?? []).length)) return s;
+    const text = parts.map((x, i) => (i % 2 ? x.trim() : bare(x) && `$${bare(x)}$`)).filter(Boolean).join(' ').replace(/ ([.,;:)])/g, '$1').trim();
+    const { latex: _signs, label, ...rest } = s;
+    const head = label && HELPS.test(foldGreek(label)) && !foldGreek(text).startsWith(foldGreek(label)) ? `${label}: ` : '';
+    return { ...rest, kind: 'write_on_board', text: head + text };
+  });
 }
 
 /** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
@@ -950,7 +974,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
-  steps = onePointExplained(methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked), asked);
+  steps = onePointExplained(wordsAsText(methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked)), asked);
   // «Σχεδίασε το πείραμα στον πίνακα» planned as opening the one that is open: a picture of it, no second one over it.
   if (/^(?:(?:lumina|λουμινα|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*) /.test(foldGreek(asked))) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && cardsHere(req.room).some((w) => labIdOf(w.widgetKind) === s.lab) ? { kind: 'run_experiment', act: 'picture_on_board' } : s));
   // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.
@@ -1376,7 +1400,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     return { steps: await Promise.all(several.map((s) => completeFormula(s, subject, req))), source: 'rules', providerUsed: null };
   }
 
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: await handwritten(req), quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const userPrompt = [
     ctx.text,
     req.openArtifactTitle ? `Open on the teacher's screen: ${req.openArtifactTitle}` : '',
@@ -1525,7 +1549,7 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
  */
 async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanResult> {
   const subject = req.room.subject;
-  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: req.handwriting, quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
+  const ctx = buildVoiceContext(req.room, { recent: req.recent, selectedIds: req.selectedIds, touchedId: req.touchedId, handwriting: await handwritten(req), quizSubmitters: req.quizSubmitters, slideTimes: req.slideTimes, lab: req.lab });
   const speech = (req.speech || []).filter(Boolean).slice(-4);
   const userPrompt = [
     ctx.text,
