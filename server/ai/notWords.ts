@@ -35,17 +35,20 @@ const PI_SAID = /^(?:το |τον αριθμο |the number )?(?:π|πι|pi) (?:�
 const GAP = /(?<=\S )(?:κενο|τελιτσεσ|παυλα παυλα|blank)(?= \S|$)/gu, GAP_IN = /(?:^| )(?:ειναι|ισουται με|λεγεται|ονομαζεται|στουσ?|στισ?|στον?|στην?) (?:κενο|τελιτσεσ)$|(?:^| )τελιτσεσ(?: |$)|(?:^| )(?:is|are|at|in|called|equals?|of|the|by|to) blank(?: |$)/u;
 const NOT_A_GAP = /(?:^| )(?:στο κενο|in a blank|vacuum|blank (?:page|space|line|slide))(?: |$)/u;
 
+/** A heading of such a list, also when the lines under it have no bullets. */
+const PRO_CON = /^(?:pros|cons|(?:dis)?advantages|benefits|drawbacks|υπερ|κατα|πλεονεκτηματα|μειονεκτηματα|θετικα|αρνητικα)(?: (?:of|του|τησ|των) .{1,40})?:?$/u;
 /**
  * "Three pros and three cons" written as one long text on an empty slide: two lists, each at its own side. Only when both begin
  * with a heading of their own ("Pros of solar panels:").
  */
 export function twoLists(steps: VoiceAction[], empty: boolean): VoiceAction[] {
-  const [first, ...rest] = steps.filter((s) => s.kind !== 'new_slide'), text = first?.text ?? '';
-  if (rest.length || first?.kind !== 'write_on_board' || first.position || first.near || !(empty || steps.length === 2)) return steps;
+  const writes = steps.filter((s) => s.kind !== 'new_slide'), first = writes[0], text = writes.map((s) => s.text ?? '').join('\n');
+  // Planned line by line, it is the same two lists.
+  if (!first || writes.some((s) => s.kind !== 'write_on_board' || s.position || s.near) || !(empty || steps[0].kind === 'new_slide')) return steps;
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean), item = (l?: string) => /^(?:\d+[.)]|[•\-–✓✗+])\s*\S/u.test(l ?? '');
-  const heads = lines.flatMap((l, i) => ((!item(l) && l.length < 60 && item(lines[i + 1])) || /^[^\d•\-–].{2,38}:$/.test(l) ? [i] : []));
+  const heads = lines.flatMap((l, i) => ((!item(l) && l.length < 60 && item(lines[i + 1])) || PRO_CON.test(foldGreek(l)) || /^[^\d•\-–].{2,38}:$/.test(l) ? [i] : []));
   if (heads.length !== 2 || heads[0] !== 0 || heads[1] < 3 || lines.length - heads[1] < 3 || lines.length > 14) return steps;
-  return steps.flatMap((s) => (s === first ? [{ ...s, text: lines.slice(0, heads[1]).join('\n'), position: 'left' as const }, { ...s, text: lines.slice(heads[1]).join('\n'), position: 'right' as const }] : [s]));
+  return steps.flatMap((s) => (s !== first && writes.includes(s) ? [] : s === first ? [{ ...s, text: lines.slice(0, heads[1]).join('\n'), position: 'left' as const }, { ...s, text: lines.slice(heads[1]).join('\n'), position: 'right' as const }] : [s]));
 }
 
 /** The step that writes what is meant; 'ai' when that takes more than one step; null when the words are the words. */
