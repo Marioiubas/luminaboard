@@ -2,6 +2,7 @@ import type { RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { shortTexts } from './byItsWords';
 import { cardsHere, EXCEPT, KEEP_ONLY } from './cardRule';
 import { itemCalled } from './itemRule';
+import { plainSaid } from './labRules';
 import { COLOURS } from './shapeRule';
 import { foldGreek } from './voiceRulesEl';
 
@@ -103,6 +104,38 @@ export function signBeside(text: string, room: RoomState, it?: string): VoiceAct
   const mark = ({ '✓': 'tick', '✗': 'cross', '?': 'question', '★': 'star' } as const)[sign[1]];
   if (mark && !m[1]) return { kind: 'mark_element', elementId: near, mark };
   return { kind: 'write_on_board', text: sign[1] === '?' && /[α-ω]/.test(m[2]) ? ';' : sign[1], near, side: 'beside', ...(hue ? { color: hue } : {}) };
+}
+
+const INTO = '(?:μεσα σε |σε |inside |in(?:to)? )(?:εναν? |an? )?';
+const FRAME = '(?:πλαισιο|κουτι|κουτακι|κορνιζα|box|frame|rectangle)', RING = '(?:κυκλο|κυκλακι|circle|ring)';
+/** Verb first, «βάλε τον τύπο σε κόκκινο πλαίσιο», «βάλε σε πλαίσιο τον τύπο», «βάλε πλαίσιο γύρω από τον τύπο». */
+const put = (what: string) => [`^(?:βαλε|κλεισε|put|enclose|place) (?<on>.+?) ${INTO}(?:(?<hue>\\S+) )?${what}$`, `^(?:βαλε|κλεισε|put) ${INTO}(?:(?<hue>\\S+) )?${what} (?<on>.+)$`,
+  `^(?:βαλε|κανε|σχεδιασε|put|draw|add|make)${ME} ${ONE}(?:(?<hue>\\S+) )?${what} (?:γυρω απο |σε |(?=στ(?:ο|ον|η|ην) )|(?:a?round|on|to) )(?<on>.+)$`];
+const HOW: Array<[NonNullable<VoiceAction['style']>, string[]]> = [
+  ['box', [...put(FRAME), `^(?:πλαισιωσε|box|frame) (?<on>.+?)(?: με (?<hue>\\S+)(?: χρωμα)?| in (?<hue2>\\S+))?$`]],
+  ['circle', [...put(RING), `^(?:κυκλωσε|circle|ring) (?<on>.+?)(?: με (?<hue>\\S+)(?: χρωμα)?| in (?<hue2>\\S+))?$`]],
+  ['strike', ['^(?:διαγραψε|σβησε) (?<on>.+?) με (?:μια )?γραμμη$', '^(?:cross|strike) (?<on>.+?) (?:out|through)$', '^(?:cross out|strike (?:out|through)) (?<on>.+)$']],
+  ['underline', ['^(?:υπογραμμισε|underline) (?<on>.+?)(?: με (?<hue>\\S+)(?: χρωμα)?| in (?<hue2>\\S+))?$', '^(?:βαλε|τραβηξε|put|draw) (?:μια |a )?(?:(?<hue>\\S+) )?(?:γραμμη|line) (?:κατω απο|under(?:neath)?) (?<on>.+)$']],
+  ['marker', ['^(?:μαρκαρε|μαρκαρισε|τονισε|επισημανε|highlight) (?<on>.+?)(?: με (?<hue>\\S+)(?: χρωμα)?| in (?<hue2>\\S+))?$']],
+];
+const MARKING = HOW.flatMap(([style, all]) => all.map((re) => [style, new RegExp(re, 'u')] as const)), HIDING = /^(?:κρυψε|καλυψε|σκεπασε|hide|cover(?: up)?)(?: (?:μου|μασ))? (.+)$/;
+/** «Βάλε τον τύπο σε πλαίσιο», "circle the formula", «κρύψε τον ορισμό»: a mark on the one item of that name, or a cover. */
+export function markNamed(text: string, room: RoomState, it?: string): VoiceAction | null {
+  const t = plainSaid(text), hide = HIDING.exec(t)?.[1], all = elementsOf(room);
+  const item = (name: string): string | undefined => {
+    if (/(?:^| )(?:γραμμη|line)$/.test(name) || (cardsHere(room).length && /(?:γραφημα|παρασταση|διαγραμμα|σχημα|σχεδιο|εικονα|graph|chart|plot|diagram|drawing|figure|picture|image)$/.test(name))) return undefined;
+    const one = itemSaid(name, room), touched = all.find((e) => e.id === it);
+    // Two formulas, one of them just written or selected: that one.
+    return one ?? (!touched ? undefined : itemSaid(name, { ...room, pages: room.pages.map((p) => (p.id === room.currentPageId ? { ...p, elements: [touched] } : p)) }));
+  };
+  if (hide) { const id = /^(?:το|τον|την?|the) /.test(hide) ? item(hide) : undefined; return id ? { kind: 'cover', elementId: id } : null; }
+  for (const [style, re] of MARKING) {
+    const g = re.exec(t)?.groups;
+    if (!g) continue;
+    const said = g.hue ?? g.hue2, hue = said && COLOURS.find(([c]) => c.test(said))?.[1], id = !said || hue ? item(g.on) : undefined;
+    if (id) return { kind: 'highlight_element', elementId: id, style, ...(hue ? { color: hue } : {}) };
+  }
+  return null;
 }
 
 const UNMARK = /^(?:σβησε|βγαλε|αφαιρεσε|διαγραψε|remove|delete|erase|take off) (?:(?:τον|το|την?|τα|the) )(?:κυκλο|πλαισιο|κουτι|υπογραμμιση|γραμμη|μαρκαρισμα|σημαδι|σημαδια|circle|ring|box|frame|underline|line|highlight(?:ing)?|marks?) (?:γυρω απο|κατω απο|απο|around|under|from|off) (.+)$/;

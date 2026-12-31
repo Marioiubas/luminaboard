@@ -5896,6 +5896,8 @@ export const el: Record<string, string> = {
   'Lumina, write apple, pear and banana as a list': 'Λούμινα, γράψε μήλο, αχλάδι και μπανάνα σε λίστα',
   'Also “as a numbered list”, “one under the other”, “15 in Roman numerals”': 'Επίσης «σε αριθμημένη λίστα», «το ένα κάτω από το άλλο», «το 15 σε λατινικούς αριθμούς»',
   'Lumina, put Pros under Cons': 'Λούμινα, βάλε το Υπέρ κάτω από το Κατά',
+  'Lumina, put the second formula in a box': 'Λούμινα, βάλε τον δεύτερο τύπο σε πλαίσιο',
+  'An item by what it is: the first, the second, the last, or all of them. Also “make the formulas blue”, “hide the definition”, “swap the two formulas”, “centre the title”': 'Ένα στοιχείο με το τι είναι: το πρώτο, το δεύτερο, το τελευταίο ή όλα μαζί. Επίσης «κάνε τους τύπους μπλε», «κρύψε τον ορισμό», «αντιμετάθεσε τους δύο τύπους», «κεντράρισε τον τίτλο»',
   'Two items by their words or by what they are. Also “swap Pros and Cons”, “move the triangle a bit to the left”, “draw a red arrow from Pros to Cons”, “put a tick next to Pros”': 'Δύο στοιχεία, με τα λόγια τους ή με το τι είναι. Επίσης «αντιμετάθεσε το Υπέρ και το Κατά», «μετακίνησε το τρίγωνο λίγο αριστερά», «βάλε ένα κόκκινο βέλος από το Υπέρ στο Κατά», «βάλε ένα τικ δίπλα στο Υπέρ»',
   'Lumina, start a scoreboard for three teams': 'Λούμινα, βάλε βαθμολογία για τρεις ομάδες',
   'The whole class sees it. Then “give 2 points to team A”, “a point for every team”, “add a team”, “who is winning?”, “close the scoreboard”': 'Τη βλέπει όλη η τάξη. Μετά «δώσε 2 πόντους στην ομάδα Α», «ένας πόντος σε όλες τις ομάδες», «πρόσθεσε μια ομάδα», «ποιος κερδίζει;», «κλείσε τη βαθμολογία»',

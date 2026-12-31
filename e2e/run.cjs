@@ -74,6 +74,7 @@ const SCRIPTS = {
   'next-to': { seconds: 20, own: true },
   'by-words': { seconds: 20, own: true },
   moving: { seconds: 20, own: true },
+  'by-name': { seconds: 20, own: true },
   'two-sides': { seconds: 20, own: true },
   'timer-hands': { seconds: 30, own: true },
   cards: { seconds: 40, own: true },

@@ -310,7 +310,10 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     const start = /^(?:τυπο|εξισωση|ταυτοτητα)$/.test(formula[1]) ? formula[0].length : formula.index! + formula[0].indexOf(formula[1]);
     let what = raw.slice(start).trim().replace(/^["“«]|["”»]$/g, '');
     what = what.replace(/\s+(?:στον|στο) πίνακα\.?$/i, '').replace(/[.;!]+$/, '').trim();
-    if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
+    // «Γράψε τον τύπο από κάτω»: which one, the slide says.
+    if (/^(?:(?:εδω|εκει|ακριβωσ) )?(?:απο|απο κατω|απο πανω|κατω|πανω|διπλα|κατω απο (?:αυτ\S+|το\S* \S+)|διπλα (?:σε αυτ\S+|στ\S+ \S+)|εδω|παλι|ξανα)$/.test(foldGreek(what))) return null;
+    // «Βάλε τον τύπο σε πλαίσιο», with no formula there: not the name of one.
+    if (what && !/(?:^| )(?:μεσα )?σε (?:εναν? )?(?:\S+ )?(?:πλαισιο|κουτι|κουτακι|κυκλο)$/.test(foldGreek(what))) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
   // «Γράψε το ολοκλήρωμα του χι…», «το όριο…», «την παράγωγο…»: maths to typeset, not words to copy.
   const maths = folded.match(

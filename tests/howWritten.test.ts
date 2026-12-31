@@ -96,7 +96,7 @@ test('a note, a shape or a word next to a named item', () => {
   for (const [said, want] of [
     ['σχεδίασε έναν κύκλο δίπλα στο τρίγωνο', 'shape ellipse TRI beside'], ['βάλε ένα κόκκινο βέλος κάτω από τον κύκλο', 'shape arrow red CIR under'], ['put a yellow sticky note that says homework next to the circle', 'sticky Homework amber CIR beside'],
     ['γράψε τη λέξη Ακτίνα δίπλα στον κύκλο', 'board Ακτίνα CIR beside'],
-    ['βάλε ένα αυτοκόλλητο που λέει το σχολείο είναι δίπλα στο πάρκο', 'AI'], ['βάλε ένα αυτοκόλλητο που λέει συνάντηση δίπλα στο σχολείο', 'AI'], ['βάλε μια γραμμή κάτω από τον τίτλο', 'AI'], ['draw an arrow from the triangle to the circle', 'connect_elements'],
+    ['βάλε ένα αυτοκόλλητο που λέει το σχολείο είναι δίπλα στο πάρκο', 'AI'], ['βάλε ένα αυτοκόλλητο που λέει συνάντηση δίπλα στο σχολείο', 'AI'], ['βάλε μια γραμμή κάτω από τον τίτλο', 'highlight_element'], ['draw an arrow from the triangle to the circle', 'connect_elements'],
   ]) assert.equal(around(said, 'items'), want, said);
 });
 

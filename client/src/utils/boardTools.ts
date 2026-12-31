@@ -213,6 +213,7 @@ export const markedOn = (mark: BoardElement, id: string, style: VoiceAction['sty
   mark.kind === 'shape' || mark.kind === 'stroke' ? { ...mark, markOf: { id, style: !style || style === 'none' ? 'marker' : style, ...(word ? { word } : {}) } } : mark;
 
 /** The marks Lumina put on the slide; older lessons have them without what they are on. */
+const isMarkOn = (el: BoardElement, id: string) => (el.kind === 'shape' || el.kind === 'stroke') && el.markOf?.id === id;
 export const isMark = (el: BoardElement) => (el.kind === 'shape' || el.kind === 'stroke') && (Boolean(el.markOf) || el.id.startsWith('vhl'));
 
 /**
@@ -340,7 +341,7 @@ const WELL_UNDER: Box = { x: 0, y: UNDER_PANEL.y + 24, w: UNDER_PANEL.w - 24, h:
 
 /** The nearest place to where an item was put that does not lie on something it did not lie on before. */
 export function clearOf(moved: BoardElement, before: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
-  const others = elements.filter((o) => o.id !== moved.id && o.kind !== 'stroke' && !isCover(o));
+  const others = elements.filter((o) => o.id !== moved.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o));
   const [now, was] = [bounds(moved), bounds(before)];
   // What the live panel covers nobody sees: it is in the way like any other item.
   const inWay = [...others.map(bounds).filter((b) => !hits(was, b)), ...(hits(was, WELL_UNDER) ? [] : [WELL_UNDER])];
@@ -357,7 +358,7 @@ export function clearOf(moved: BoardElement, before: BoardElement, elements: Boa
  * grows as much as there is room for; the same item back = none.
  */
 export function resized(el: BoardElement, sized: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
-  const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o)), was = bounds(el);
+  const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o)), was = bounds(el);
   const at = clearOf(sized, el, elements, bounds);
   if ((el.kind !== 'diagram' && el.kind !== 'image') || sized.kind !== el.kind || sized.width <= el.width) return at;
   const around = [...others.map(bounds), WELL_UNDER];
@@ -370,6 +371,24 @@ export function resized(el: BoardElement, sized: BoardElement, elements: BoardEl
     if (spot) return translateElement(next, spot.x - b.x, spot.y - b.y);
   }
   return el;
+}
+
+/**
+ * A line made bigger in a column of lines: the ones under it go down as much as it grew, each with what covers it. Null:
+ * nothing under it is in the way, or there is no room for that.
+ */
+export function pushedDown(el: BoardElement, sized: BoardElement, elements: BoardElement[], own: (el: BoardElement) => Box): BoardElement[] | null {
+  // With the frame that is around it.
+  const bounds = (o: BoardElement): Box => (o === el || o === sized ? own(o) : hull([o, ...elements.filter((m) => m.kind === 'shape' && isMarkOn(m, o.id))].map(own)));
+  const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o)), [was, now] = [bounds(el), bounds(sized)], dy = Math.round(now.y + now.h - was.y - was.h);
+  if (dy <= 0 || now.x + now.w > BOARD_WIDTH - 16) return null;
+  const down = new Set(others.filter((o) => hits(now, bounds(o)) && !hits(was, bounds(o))));
+  if (!down.size) return null;
+  const to = (o: BoardElement) => { const b = bounds(o); return { ...b, y: b.y + dy }; };
+  // Each may lie on the next one now.
+  for (const o of down) for (const p of others) if (!down.has(p) && hits(to(o), bounds(p)) && !hits(bounds(o), bounds(p))) down.add(p);
+  for (const o of down) if (bounds(o).y < was.y + was.h - 8 || to(o).y + to(o).h > BOARD_HEIGHT - 12 || (hits(to(o), WELL_UNDER) && !hits(bounds(o), WELL_UNDER))) return null;
+  return [...new Map([...down].flatMap((o) => [o, ...coversOn(o, elements)]).map((o) => [o.id, translateElement(o, 0, dy)])).values()];
 }
 
 // ---------------------------------------------------------------- chance
