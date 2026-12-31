@@ -159,7 +159,7 @@ test('a triangle with given sides is drawn to scale without AI', async () => {
 
 test('a triangle request that says more is not answered with a plain one', async () => {
   const { triangleSides } = await import('../shared/diagram/triangles');
-  for (const t of ['τριγωνο με γωνιεσ 30 60 90', 'τριγωνο με πλευρεσ 3 4 5 και τον εγγεγραμμενο κυκλο', 'ισοπλευρο τριγωνο με πλευρα 5', 'τετραγωνο με πλευρα 4', 'triangle with sides 3 and 4 and angle 60']) assert.equal(triangleSides(t), null, t);
+  for (const t of ['τριγωνο με γωνιεσ 30 60 90', 'τριγωνο με πλευρεσ 3 4 5 και τον εγγεγραμμενο κυκλο', 'ισοπλευρο τριγωνο με πλευρα 5 και το υψος του', 'τετραγωνο με πλευρα 4', 'triangle with sides 3 and 4 and angle 60']) assert.equal(triangleSides(t), null, t);
 });
 
 test('a ready-made drawing answers only when it shows everything asked for', () => {

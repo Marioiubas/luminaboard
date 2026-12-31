@@ -96,6 +96,19 @@ export function sideWays(item: BoardElement, text: string, size: VoiceAction['si
   return [30, 26, 24, 22].flatMap((px) => rooms.map((w) => Math.floor((w - 24) / (px * 0.56))).filter((long) => long >= 14).map((long) => writtenSize(text, size, Math.min(46, long), px)));
 }
 
+/** The explanation of a formula written beside an item in the same breath: under it, at the same side. Null: no room there. */
+export function underItsFormula(elements: BoardElement[], item: BoardElement, formula: BoardElement, text: string, size: VoiceAction['size']): (ReturnType<typeof writtenSize> & { at: Point }) | null {
+  const b = getElementBounds(item), f = getElementBounds(formula), right = f.x >= b.x + b.w - 1, room = Math.floor(right ? BOARD_WIDTH - 24 - f.x : b.x - 24 - f.x);
+  if (!right && f.x + f.w > b.x + 1) return null;
+  for (const px of [30, 26, 24]) {
+    const long = Math.floor((room - 24) / (px * 0.56));
+    if (long < 14) continue;
+    const made = writtenSize(text, size, Math.min(46, long), px), goal = { x: f.x, y: f.y + f.h + 6 }, at = findOpenSpot(elements, made.w, made.h, goal, true);
+    if (at && Math.abs(at.x - goal.x) < 20 && at.y >= goal.y - 6 && at.y < goal.y + 40) return { ...made, at };
+  }
+  return null;
+}
+
 /** «Δίπλα στον κύκλο», "under the picture": at that side of that very item. Null: no room there. */
 export function nearSpot(elements: BoardElement[], item: BoardElement, side: VoiceAction['side'], w: number, h: number): Point | null {
   const b = getElementBounds(item);
@@ -142,13 +155,24 @@ export function paragraphs(text: string): string[] {
 }
 /** A word; a formula with spaces in it is one, or its two halves stand on two lines with their dollar signs. */
 const WORD = /(?:\$[^$\n]*\$|[\S\u00a0])+/g;
+/** «2 N», «10 m/s²»: a number and its unit. */
+const UNIT = /(?<=\d) (?=(?:[kKmcMμnG]?(?:N|J|W|V|A|K|Ω|Hz|Pa|g|m|s|L|l|mol|M|C|T|F|H|eV)|°C|h|min|%|€)[²³]?(?:[/·][kmc]?(?:g|m|s|L|mol|K|C|h|A|N)[²³]?)*(?![\p{L}\d]))/gu;
+/** «2x − 2», «½ · 6 · 8»: between two short terms. */
+const SIGN = /(?<=(?:^|[\s(])(?:[\d.,²³√½⁄/₀-₉()']|\p{L}(?!\p{L}{2})){1,6}) ([−+·×÷]) (?=(?:[\d.,²³√½⁄/₀-₉()']|\p{L}(?!\p{L}{2})){1,6}(?:\s|$))/gu;
+/** What is held together must still fit in a line: cut before its signs of equality, then anywhere. */
+const LONGEST = 16;
+const held = (long: number) => (chunk: string) => {
+  const most = Math.min(LONGEST, long);
+  return chunk.length <= most ? chunk : chunk.replace(/\u00a0(?=[=≈<>≤≥⇒])/g, ' ').split(' ').map((c) => (c.length <= most ? c : c.replace(/\u00a0/g, ' '))).join(' ');
+};
 /** «φ = 30°», «[2, +∞)»: their spaces are not where a line may end. */
-const together = (part: string) => part.split(/(\$[^$\n]*\$)/).map((p, i) => (i % 2 ? p : p
+const together = (part: string, long: number) => part.split(/(\$[^$\n]*\$)/).map((p, i) => (i % 2 ? p : p
   .replace(/[([][^()[\]\s]{1,8}, [^()[\]\s]{1,8}[)\]]/g, (pair) => pair.replace(' ', '\u00a0'))
-  .replace(/(?<=(?:^|\s)\S{1,5}) ([=≈<>≤≥]) (?=\S{1,9}(?:\s|$))/g, '\u00a0$1\u00a0'))).join('');
+  .replace(/(?<=(?:^|\s)\S{1,5}) ([=≈<>≤≥]) (?=\S{1,9}(?:\s|$))/g, '\u00a0$1\u00a0')
+  .replace(UNIT, '\u00a0').replace(SIGN, '\u00a0$1\u00a0').replace(/\S*\u00a0[\S\u00a0]*/g, held(long)))).join('');
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
-  for (const part of paragraphs(text)) (together(part).match(WORD) ?? ['']).forEach((word, i) => {
+  for (const part of paragraphs(text)) (together(part, long).match(WORD) ?? ['']).forEach((word, i) => {
     const last = lines[lines.length - 1];
     if (i && seenLength(last + ' ' + word) <= long) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
