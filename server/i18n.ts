@@ -402,6 +402,7 @@ const EL_EXACT: Record<string, string> = {
   'Which student?': 'Ποιον μαθητή ή ποια μαθήτρια;',
   'Which item, and to which slide?': 'Ποιο στοιχείο, και σε ποια διαφάνεια;',
   'Which item should I remove?': 'Ποιο στοιχείο να αφαιρέσω;',
+  'That text is too long to be written again without losing some of it. Tell me which line to change.': 'Αυτό το κείμενο είναι πολύ μεγάλο για να το ξαναγράψω χωρίς να χαθεί κάτι. Πείτε μου ποια γραμμή να αλλάξω.',
   'Which item should I change?': 'Ποιο στοιχείο να αλλάξω;',
   'Which item should I highlight?': 'Ποιο στοιχείο να τονίσω;',
   'Which two items should I connect?': 'Ποια δύο στοιχεία να ενώσω;',

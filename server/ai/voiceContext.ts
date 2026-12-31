@@ -10,6 +10,7 @@ import { partsOf } from '../../shared/diagram/names';
 import { diagramParams } from '../../shared/diagram/params';
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type RoomState, type VoiceAction } from '../../shared/types';
 import { readingOrder } from '../../shared/readingOrder';
+import { rowsOf } from '../../shared/textLines';
 import { describeLab, type LabVoice } from '../../shared/lab/voice';
 import { VOICE_COLOR_HEX } from '../../shared/voiceTools';
 
@@ -90,12 +91,20 @@ export function colorName(hex: string): string {
   return best;
 }
 
+/** How much of a text the AI is shown: what it can't see it would lose, or make up, when it writes the text again. */
+export const TEXT_SHOWN = 900;
+/** The text with its own lines told apart (⏎); a break made only because the line was full is none. */
+export function wholeText(text: string): string {
+  const lines = text.split('\n');
+  return short(rowsOf(text).map((r) => lines.slice(r.from, r.to + 1).join(' ').trim()).join(' ⏎ '), TEXT_SHOWN);
+}
+
 export function describeElement(el: BoardElement): string {
   switch (el.kind) {
     case 'text':
       return el.boxColor
-        ? `sticky note (${el.boxColor}) "${short(el.text, 60)}"`
-        : `text "${short(el.text, 160)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
+        ? `sticky note (${el.boxColor}) "${short(el.text, 200)}"`
+        : `text "${wholeText(el.text)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
     case 'math':
       return `formula ${el.label ? `"${short(el.label, 40)}" ` : ''}$${short(el.latex, 240)}$ ${colorName(el.color)}`;
     case 'diagram': {
@@ -186,7 +195,7 @@ export function buildVoiceContext(
     const cards = cardsHere(room), beside = cards.length ? ' Beside the cards below.' : '';
     if (!items.length) lines.push(strokes ? `Open slide: only handwriting.${beside} ${inkLine}` : cards.length ? 'Open slide: nothing written or drawn, only the cards below.' : 'Open slide: empty.');
     else {
-      lines.push(`Items on the open slide (in reading order; newest is marked):`);
+      lines.push(`Items on the open slide (in reading order; newest is marked${items.some((x) => describeElement(x.el).includes(' ⏎ ')) ? '; ⏎ = a new line' : ''}):`);
       const newest = items.reduce((a, b) => (b.el.createdAt > a.el.createdAt ? b : a), items[0]);
       const picked: string[] = [];
       const reg = stableRefs(room);

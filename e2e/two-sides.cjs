@@ -129,6 +129,17 @@ run(async () => {
   check('a set is shown with its braces', /\{\s*1/.test((set || '').replace(/\s+/g, ' ')), JSON.stringify(set));
   await say('γράψε μήλο, αχλάδι και μπανάνα σε λίστα');
   check('a list is a list', await once((all) => all.some((e) => e.text === '• Μήλο\n• Αχλάδι\n• Μπανάνα')), told(await items()));
+  await say('πήγαινε σε νέα διαφάνεια');
+  await once((all) => all.length === 0);
+  await say('γράψε Η ορμή είναι διάνυσμα');
+  await say('γράψε Κιλά ανά δευτερόλεπτο');
+  await once((all) => all.length === 2);
+  await say('γράψε το πιο απλά');
+  const plain = await once((all) => all.some((e) => /γινόμενο/.test(e.text || ''))) || await items();
+  check('new words stay on the board and push down the line under them', plain.length === 2 && plain[0].text.includes('\n') && !plain[0].text.includes('\u20D7') && tidy(plain) && plain[1].y > plain[0].y + 60, told(plain));
+  await shot('3b-reworded');
+  await say('αναίρεση');
+  check('and one undo brings both back', await once((all) => all.length === 2 && all[0].text === 'Η ορμή είναι διάνυσμα' && all[1].y < plain[1].y), told(await items()));
   await say('γράψε ΠΡΟΣΟΧΗ');
   await say('βάλε το ΠΡΟΣΟΧΗ σε πλαίσιο');
   const framed = await once((all) => all.some((e) => e.shapeType === 'rect'));

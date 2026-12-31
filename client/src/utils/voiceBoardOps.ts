@@ -2,7 +2,10 @@ import { BOARD_HEIGHT, BOARD_WIDTH } from '@shared/types';
 import type { BoardElement, Point, ShapeElement, ShapeType, TextElement, VoiceAction } from '@shared/types';
 import { readingOrder } from '@shared/readingOrder';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
+import { seenLength } from '@shared/diagram/bounds';
+import { brokenAt } from '@shared/textLines';
 import { PANEL_RIGHT } from './boardComposer';
+import { paragraphs, writtenSize } from './voiceBoard';
 
 /**
  * Board edits Lumina makes by voice: where "top right" is, and how to move, recolour, resize or
@@ -104,10 +107,15 @@ export function restyleElement<T extends BoardElement>(el: T, box: Box, opts: { 
   return next as T;
 }
 
-/** New words for a text or sticky note (other items keep theirs). Returns null when it can't. */
+/** New words for a text or sticky note (other items keep theirs), in lines about as long as the old ones and never past the edge of the board. Returns null when it can't. */
 export function retextElement<T extends BoardElement>(el: T, text: string): T | null {
   if (el.kind !== 'text') return null;
-  return { ...el, text } as T;
+  // A list told in one breath: each point on a line of its own, as it was.
+  if (!text.includes('\n')) text = text.replace(/\s+(?=[•▪‣]\s)/g, '\n').split('\n').flatMap(paragraphs).join('\n') || text;
+  const longest = (t: string) => Math.max(...t.split('\n').map(seenLength)), was = longest(el.text), now = longest(text);
+  if (el.boxColor) return { ...el, text: now > Math.max(25, was) ? text.split('\n').flatMap((l) => brokenAt(l, Math.max(25, was))).join('\n') : text } as T;
+  const long = Math.min(Math.max(46, was + 4), Math.max(24, Math.floor((BOARD_WIDTH - 24 - el.x) / (el.fontSize * 0.56))));
+  return { ...el, text: now > long ? writtenSize(text, undefined, long).lines.join('\n') : text } as T;
 }
 
 const SHAPE_SIZE: Record<'small' | 'normal' | 'large', number> = { small: 130, normal: 210, large: 340 };

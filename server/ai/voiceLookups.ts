@@ -34,7 +34,7 @@ const fold = (v: string) => v.toLowerCase().normalize('NFD').replace(/\p{M}/gu, 
 function fullItem(el: BoardElement): string {
   switch (el.kind) {
     case 'text':
-      return el.boxColor ? `sticky note: ${short(el.text, 300)}` : `text: ${short(el.text, 400)}`;
+      return el.boxColor ? `sticky note: ${short(el.text, 300)}` : `text: ${short(el.text, 900)}`;
     case 'math':
       return `formula${el.label ? ` "${short(el.label, 60)}"` : ''}: $${short(el.latex, 300)}$`;
     case 'diagram': {
