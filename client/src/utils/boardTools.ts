@@ -3,7 +3,7 @@ import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { organise } from '@shared/diagram/organise';
 import type { DiagramSpec } from '@shared/diagram/types';
 import { firstRowShare, rowsOf } from './formulaSize';
-import { highlightFor, lineHeight, translateElement, type Box } from './voiceBoardOps';
+import { highlightFor, lineHeight, retextElement, translateElement, type Box } from './voiceBoardOps';
 import { findOpenArea, findOpenSpot, UNDER_PANEL } from './boardComposer';
 import { STICKY_PAPER, getElementBounds } from './canvasRenderer';
 import { brokenAt, headingOf, inColumns, pointsOf, rowsToCover } from '@shared/textLines';
@@ -389,6 +389,29 @@ export function pushedDown(el: BoardElement, sized: BoardElement, elements: Boar
   for (const o of down) for (const p of others) if (!down.has(p) && hits(to(o), bounds(p)) && !hits(bounds(o), bounds(p))) down.add(p);
   for (const o of down) if (bounds(o).y < was.y + was.h - 8 || to(o).y + to(o).h > BOARD_HEIGHT - 12 || (hits(to(o), WELL_UNDER) && !hits(bounds(o), WELL_UNDER))) return null;
   return [...new Map([...down].flatMap((o) => [o, ...coversOn(o, elements)]).map((o) => [o.id, translateElement(o, 0, dy)])).values()];
+}
+
+/**
+ * A text that grew over what is under it, with no room to push that down (live, a fifth cause was written over the explanation of
+ * the second): in longer lines, then in smaller letters, until it fits. Null: it fits as it is, or it never does.
+ */
+export function madeToFit(el: BoardElement, now: BoardElement, text: string, elements: BoardElement[], bounds: (el: BoardElement) => Box): { next: BoardElement; down: BoardElement[] } | null {
+  if (now.kind !== 'text' || now.boxColor) return null;
+  const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o)).map(bounds).filter((b) => !hits(bounds(el), b));
+  const over = (e: BoardElement) => { const b = bounds(e); return others.some((o) => hits(b, o)) || hits(b, WELL_UNDER) || b.x + b.w > BOARD_WIDTH - 16 || b.y + b.h > BOARD_HEIGHT - 12; };
+  if (!over(now)) return null;
+  const least = Math.max(46, ...now.text.split('\n').map((l) => l.length));
+  for (const f of [1, 0.9, 0.8, 0.7]) {
+    const fontSize = Math.max(18, Math.round(now.fontSize * f));
+    for (const wide of [least, least + 14, least + 28, least + 42]) {
+      const next = retextElement({ ...now, fontSize }, text, wide);
+      if (!next) return null;
+      if (!over(next)) return { next, down: [] };
+      const down = pushedDown(el, next, elements, bounds);
+      if (down) return { next, down };
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- chance

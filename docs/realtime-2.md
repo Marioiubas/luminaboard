@@ -36,6 +36,12 @@ tool call → board result (per lane). Counts: tool calls, cancellations, upstre
 dropped audio up and down. Totals across sessions are in `/api/health` under `realtime` (numbers
 only, no words or names).
 
+## What the pen wrote
+
+A picture of the slide is read 1.2 seconds after the pen stops, or at once when the teacher starts to
+speak ("how much is this?"). A question about the writing waits up to 5 seconds for that reading; an
+instant command never waits. The live voice is told as soon as the reading is ready.
+
 ## In a full class
 
 - **Pause** (the button, "Lumina, stop listening" or the M key) switches the microphone itself off. After

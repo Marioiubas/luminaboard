@@ -108,13 +108,13 @@ export function restyleElement<T extends BoardElement>(el: T, box: Box, opts: { 
 }
 
 /** New words for a text or sticky note (other items keep theirs), in lines about as long as the old ones and never past the edge of the board. Returns null when it can't. */
-export function retextElement<T extends BoardElement>(el: T, text: string): T | null {
+export function retextElement<T extends BoardElement>(el: T, text: string, wide?: number): T | null {
   if (el.kind !== 'text') return null;
   // A list told in one breath: each point on a line of its own, as it was.
   if (!text.includes('\n')) text = text.replace(/\s+(?=[•▪‣]\s)/g, '\n').split('\n').flatMap(paragraphs).join('\n') || text;
   const longest = (t: string) => Math.max(...t.split('\n').map(seenLength)), was = longest(el.text), now = longest(text);
   if (el.boxColor) return { ...el, text: now > Math.max(25, was) ? text.split('\n').flatMap((l) => brokenAt(l, Math.max(25, was))).join('\n') : text } as T;
-  const long = Math.min(Math.max(46, was + 4), Math.max(24, Math.floor((BOARD_WIDTH - 24 - el.x) / (el.fontSize * 0.56))));
+  const long = Math.min(wide ?? Math.max(46, was + 4), Math.max(24, Math.floor((BOARD_WIDTH - 24 - el.x) / (el.fontSize * 0.56))));
   return { ...el, text: now > long ? writtenSize(text, undefined, long).lines.join('\n') : text } as T;
 }
 

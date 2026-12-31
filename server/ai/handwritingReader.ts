@@ -1,6 +1,8 @@
 import { fields, list, text } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { HANDWRITING_PROMPT } from '../prompts/liveLesson';
+import type { BoardElement } from '../../shared/types';
+import { foldGreek } from './voiceRulesEl';
 
 /**
  * Phase 17: what the teacher's handwriting says. The teacher's screen sends a picture of the
@@ -90,6 +92,19 @@ export async function handwritingFor(roomCode: string, pageId: string, key: stri
   const reading = readings.get(id);
   if (!reading) return undefined;
   return { items: reading.items, stale: reading.key !== key };
+}
+
+/** «Πόσο κάνει αυτό που έγραψα;», "solve what I wrote": the words are about the pen work itself. */
+const ABOUT_WRITING = /(?:^|[^\p{L}])(?:(?:εγραψ|γραμμεν|χειρογραφ|γραπτ|γραμματα μου|σημειωσα|σχεδιασα|ζωγραφισα)\p{L}*|αυτ(?:ο|α|η|ην|ες|ου|ης|ων|εσ|ησ)|τουτο|εδω|this|that|these|those|it|here|(?:i|i've|have|i just) (?:just )?(?:wrote|written|drew|drawn)|handwrit\p{L}*|my writing|pen)(?=$|[^\p{L}])/iu;
+
+/**
+ * How long a command waits for the reading of what was just written: long enough to have it when
+ * the words are about the writing, or when there is nothing else on the slide they could mean.
+ */
+export function writingWait(said: string, elements: BoardElement[], overheard = false): number {
+  if (ABOUT_WRITING.test(foldGreek(said))) return 5000;
+  if (overheard) return 0;
+  return elements.every((el) => el.kind === 'stroke') ? 4000 : 2000;
 }
 
 export function forgetHandwriting(roomCode: string): void {

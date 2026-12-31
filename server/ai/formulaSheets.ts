@@ -1,3 +1,5 @@
+import { formulasOf } from '../../shared/lab/formulas';
+import { toGreekNotation } from '../../shared/mathText';
 import { clean } from './exactWords';
 
 /**
@@ -43,17 +45,60 @@ export const SHEETS: Sheet[] = [
     lines: ['a_{\\nu + 1} &= a_{\\nu} \\cdot \\lambda', 'a_{\\nu} &= a_1 \\cdot \\lambda^{\\nu - 1}', 'S_{\\nu} &= a_1 \\frac{\\lambda^{\\nu} - 1}{\\lambda - 1},\\quad \\lambda \\ne 1'],
     linesEn: ['a_{n + 1} &= a_n \\cdot r', 'a_n &= a_1 \\cdot r^{n - 1}', 'S_n &= a_1 \\frac{r^n - 1}{r - 1},\\quad r \\ne 1'] },
   { id: 'motion', el: 'Ευθύγραμμη ομαλά επιταχυνόμενη κίνηση', en: 'Motion with constant acceleration',
-    words: /^(?:εξισωσεισ|τυπουσ) (?:τησ )?(?:ευθυγραμμησ )?ομαλα επιταχυνομενησ(?: κινησησ)?$|^(?:equations of motion|suvat equations|kinematic equations)$/,
+    words: /^(?:εξισωσεισ|τυπουσ) (?:τησ )?(?:ευθυγραμμησ )?ομαλα επιταχυνομενησ(?: κινησησ)?$|^(?:equations of motion|suvat equations|kinematic equations|(?:formulas|equations) (?:of|for) (?:uniformly accelerated motion|(?:motion with )?constant acceleration))$/,
     lines: ['\\upsilon &= \\upsilon_0 + a\\,t', '\\Delta x &= \\upsilon_0 t + \\tfrac{1}{2} a\\,t^2', '\\upsilon^2 &= \\upsilon_0^2 + 2a\\,\\Delta x'],
     linesEn: ['v &= v_0 + a\\,t', '\\Delta x &= v_0 t + \\tfrac{1}{2} a\\,t^2', 'v^2 &= v_0^2 + 2a\\,\\Delta x'] },
 ];
+/**
+ * «Γράψε τους τύπους της οριζόντιας βολής», "write the formulas of circular motion": all the formulas of a topic, not one of
+ * them (live, only the range was written). Those of an experiment are its own; `topic` is the name in any case.
+ */
+interface Topic { topic: RegExp; el: string; en: string; lab?: string; lines?: string[]; linesEn?: string[] }
+export const TOPICS: Topic[] = [
+  { topic: /^(?:οριζοντιασ? βολησ?|(?:an? )?horizontal (?:projectile(?: motion)?|throw|launch))$/, el: 'Οριζόντια βολή', en: 'Horizontal projectile',
+    lines: ['x &= v_0 t,\\quad v_x = v_0', 'y &= \\tfrac{1}{2} g t^2,\\quad v_y = g t', 'v &= \\sqrt{v_0^2 + v_y^2}', 't_{\\text{ολ}} &= \\sqrt{\\frac{2h}{g}},\\quad R = v_0 \\sqrt{\\frac{2h}{g}}'],
+    linesEn: ['x &= v_0 t,\\quad v_x = v_0', 'y &= \\tfrac{1}{2} g t^2,\\quad v_y = g t', 'v &= \\sqrt{v_0^2 + v_y^2}', 't_{\\text{total}} &= \\sqrt{\\frac{2h}{g}},\\quad R = v_0 \\sqrt{\\frac{2h}{g}}'] },
+  { topic: /^(?:(?:πλαγιασ? )?βολησ?|(?:an? )?(?:oblique )?projectile(?: motion)?|projectiles)$/, el: 'Πλάγια βολή', en: 'Projectile motion', lab: 'projectile' },
+  { topic: /^(?:ελευθερησ? πτωσησ?|free fall)$/, el: 'Ελεύθερη πτώση', en: 'Free fall', lines: ['v &= g t', 'h &= \\tfrac{1}{2} g t^2', 'v^2 &= 2 g h'] },
+  { topic: /^(?:(?:ομαλησ? )?κυκλικησ? κινησησ?|(?:uniform )?circular motion)$/, el: 'Ομαλή κυκλική κίνηση', en: 'Uniform circular motion',
+    lines: ['v &= \\frac{2\\pi R}{T} = \\omega R', '\\omega &= \\frac{2\\pi}{T} = 2\\pi f', 'a_{\\text{κ}} &= \\frac{v^2}{R}', 'F_{\\text{κ}} &= \\frac{m v^2}{R}'],
+    linesEn: ['v &= \\frac{2\\pi R}{T} = \\omega R', '\\omega &= \\frac{2\\pi}{T} = 2\\pi f', 'a_c &= \\frac{v^2}{R}', 'F_c &= \\frac{m v^2}{R}'] },
+  { topic: /^(?:(?:απλησ? )?(?:αρμονικησ? )?ταλαντωσησ?|(?:simple harmonic (?:motion|oscillation)|oscillations?|shm))$/, el: 'Απλή αρμονική ταλάντωση', en: 'Simple harmonic motion',
+    lines: ['x &= A \\sin(\\omega t + \\varphi_0)', 'v &= \\omega A \\cos(\\omega t + \\varphi_0)', 'a &= -\\omega^2 x', 'D &= m \\omega^2,\\quad T = 2\\pi \\sqrt{\\frac{m}{D}}', 'E &= \\tfrac{1}{2} D A^2 = \\tfrac{1}{2} D x^2 + \\tfrac{1}{2} m v^2'],
+    linesEn: ['x &= A \\sin(\\omega t + \\varphi_0)', 'v &= \\omega A \\cos(\\omega t + \\varphi_0)', 'a &= -\\omega^2 x', 'k &= m \\omega^2,\\quad T = 2\\pi \\sqrt{\\frac{m}{k}}', 'E &= \\tfrac{1}{2} k A^2 = \\tfrac{1}{2} k x^2 + \\tfrac{1}{2} m v^2'] },
+  { topic: /^(?:(?:απλου |απλο )?εκκρεμ(?:ουσ|εσ)|(?:a |simple )*pendulum)$/, el: 'Απλό εκκρεμές', en: 'Simple pendulum', lab: 'pendulum' },
+  { topic: /^(?:(?:αρμονικ\S+ |μηχανικ\S+ )*κυμα(?:τοσ|των|τα)?|(?:harmonic |mechanical )?waves?)$/, el: 'Κύματα', en: 'Waves', lab: 'waves' },
+  { topic: /^(?:ορμησ?|momentum)$/, el: 'Ορμή', en: 'Momentum',
+    lines: ['\\vec{p} &= m \\vec{v}', '\\Sigma \\vec{F} &= \\frac{\\Delta \\vec{p}}{\\Delta t}', '\\vec{p}_{\\text{πριν}} &= \\vec{p}_{\\text{μετά}} \\quad \\text{(μονωμένο σύστημα)}'],
+    linesEn: ['\\vec{p} &= m \\vec{v}', '\\Sigma \\vec{F} &= \\frac{\\Delta \\vec{p}}{\\Delta t}', '\\vec{p}_{\\text{before}} &= \\vec{p}_{\\text{after}} \\quad \\text{(isolated system)}'] },
+  { topic: /^(?:(?:μηχανικησ? )?ενεργειασ?|(?:mechanical )?energy)$/, el: 'Μηχανική ενέργεια', en: 'Mechanical energy',
+    lines: ['K &= \\tfrac{1}{2} m v^2', 'U &= m g h', 'E_{\\text{μηχ}} &= K + U', 'W_{\\Sigma F} &= K_{\\text{τελ}} - K_{\\text{αρχ}}'],
+    linesEn: ['K &= \\tfrac{1}{2} m v^2', 'U &= m g h', 'E &= K + U', 'W_{\\text{net}} &= K_f - K_i'] },
+  { topic: /^(?:(?:ιδανικ(?:ων|α) )?αερι(?:ων|α)|νομων των αεριων|(?:the )?(?:ideal )?gas(?:es| laws)?)$/, el: 'Νόμοι των αερίων', en: 'Gas laws',
+    lines: ['p V &= n R T', 'p_1 V_1 &= p_2 V_2 \\quad (T = \\text{σταθ.})', '\\frac{V_1}{T_1} &= \\frac{V_2}{T_2} \\quad (p = \\text{σταθ.})', '\\frac{p_1}{T_1} &= \\frac{p_2}{T_2} \\quad (V = \\text{σταθ.})'],
+    linesEn: ['p V &= n R T', 'p_1 V_1 &= p_2 V_2 \\quad (T \\text{ constant})', '\\frac{V_1}{T_1} &= \\frac{V_2}{T_2} \\quad (p \\text{ constant})', '\\frac{p_1}{T_1} &= \\frac{p_2}{T_2} \\quad (V \\text{ constant})'] },
+  { topic: /^(?:πυκνωτησ?|πυκνωτων|(?:a )?capacitors?)$/, el: 'Πυκνωτής', en: 'Capacitor', lines: ['C &= \\frac{Q}{V}', 'U &= \\tfrac{1}{2} Q V = \\tfrac{1}{2} C V^2 = \\frac{Q^2}{2C}'] },
+  { topic: /^(?:(?:ηλεκτρικ(?:ου|ο|ων|α) )?κυκλωμα(?:τοσ|των|τα)?|συνδεσησ? (?:των )?αντιστ(?:ατων|ασεων)|(?:an? )?electric(?:al)? circuits?|resistors)$/, el: 'Ηλεκτρικό κύκλωμα', en: 'Electric circuit', lab: 'circuit' },
+  { topic: /^(?:ηλεκτρικου? πεδιου?|(?:the |an )?electric field)$/, el: 'Ηλεκτρικό πεδίο', en: 'Electric field', lab: 'charges' },
+  { topic: /^(?:φωτοηλεκτρικου? φαινομενου?|(?:the )?photoelectric effect)$/, el: 'Φωτοηλεκτρικό φαινόμενο', en: 'Photoelectric effect', lab: 'photoelectric' },
+  { topic: /^(?:τριωνυμου?|δευτεροβαθμι(?:ασ|α|ων)(?: εξισωσ(?:ησ?|εων))?|(?:a |the )?quadratic(?: equation| function)?s?)$/, el: 'Τριώνυμο', en: 'Quadratic equation',
+    lines: ['\\Delta &= \\beta^2 - 4\\alpha\\gamma', 'x_{1,2} &= \\frac{-\\beta \\pm \\sqrt{\\Delta}}{2\\alpha}', 'x_1 + x_2 &= -\\frac{\\beta}{\\alpha},\\quad x_1 x_2 = \\frac{\\gamma}{\\alpha}'],
+    linesEn: ['\\Delta &= b^2 - 4ac', 'x_{1,2} &= \\frac{-b \\pm \\sqrt{\\Delta}}{2a}', 'x_1 + x_2 &= -\\frac{b}{a},\\quad x_1 x_2 = \\frac{c}{a}'] },
+];
+const OF_TOPIC = /^(?:(?:ολουσ|ολεσ|βασικ(?:ουσ|εσ)|κυρι(?:ουσ|εσ)) (?:(?:τουσ|τισ) )?)*(?:τυπουσ|εξισωσεισ)(?: κινησησ)? (?:(?:τησ|του|των|για την?|για τον?|για τα|στην?|στον?) )?(.+)$|^(?:(?:all|the|basic|main|key) )*(?:formulas|formulae|equations)(?: of motion)? (?:of|for|in) (.+)$|^(?:(?:all|the|basic|main|key) )*(.+?) (?:formulas|formulae|equations)$/;
+function topicNamed(t: string, el: boolean): { latex: string; label: string } | null {
+  const m = OF_TOPIC.exec(t), name = m && (m[1] ?? m[2] ?? m[3]), s = name && TOPICS.find((x) => x.topic.test(name));
+  if (!s) return null;
+  const latex = s.lab ? formulasOf(s.lab, el, true)! : `\\begin{aligned} ${((!el && s.linesEn) || s.lines!).join(' \\\\ ')} \\end{aligned}`;
+  return { latex: el ? toGreekNotation(latex) : latex, label: el ? s.el : s.en };
+}
 const ASKS = /^(?:(?:lumina|λουμινα|παρακαλω|please|μπορεισ να|can you|could you) )*(?:γραψ(?:ε|εισ|τε)|βαλ(?:ε|τε)|δειξ(?:ε|τε)|θυμισε|υπενθυμισε|δωσε|σημειωσε|write|put|show|give|list|remind)(?: (?:μου|μασ|τουσ|me|us|them))?(?: (?:up|down))? (?:ολεσ |ολουσ |ολα |all )?(?:(?:τισ|τουσ|τα|τον|the) )?/;
 
 /** The list by its name, as the AI or the teacher says it. */
 export function sheetNamed(name: string, el: boolean): { latex: string; label: string } | null {
   const t = clean(name).replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '').replace(/^(?:τισ|τουσ|τα|τον|οι|η|the) /, '');
   const s = SHEETS.find((x) => x.words.test(t));
-  if (!s) return null;
+  if (!s) return topicNamed(t, el);
   const letters = (x: string) => (el ? x.replace(/\\[a-zA-Z]+|[ab]/g, (m) => (m === 'a' ? '\\alpha ' : m === 'b' ? '\\beta ' : m)).replace(/ (?=[}^_)])/g, '') : x);
   return { latex: `\\begin{aligned} ${((!el && s.linesEn) || s.lines).map(letters).join(' \\\\ ')} \\end{aligned}`, label: el ? s.el : s.en };
 }

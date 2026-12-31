@@ -9,7 +9,7 @@ import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
 import type { DiagramSpec } from '../shared/diagram/types';
 import type { RoomState } from '../shared/types';
 import { asksExactDrawing, changedDrawing, changesExactDrawing } from '../server/ai/exactDrawing';
-import { SHEETS, sheetNamed, sheetSaid } from '../server/ai/formulaSheets';
+import { SHEETS, TOPICS, sheetNamed, sheetSaid } from '../server/ai/formulaSheets';
 import { quickAnswer } from '../server/ai/quickAnswers';
 import { drawnNotOpened } from '../server/ai/voiceCommandEngine';
 
@@ -171,3 +171,19 @@ const NAMES: Record<string, [string, string]> = {
   integrals: ['βασικά ολοκληρώματα', 'basic integrals'], logs: ['ιδιότητες των λογαρίθμων', 'laws of logarithms'], powers: ['ιδιότητες των δυνάμεων', 'laws of exponents'], arithmetic: ['τύπους της αριθμητικής προόδου', 'arithmetic sequence formulas'],
   geometric: ['τύπους της γεωμετρικής προόδου', 'geometric sequence formulas'], motion: ['εξισώσεις της ομαλά επιταχυνόμενης κίνησης', 'equations of motion'],
 };
+
+test('«τους τύπους της οριζόντιας βολής» are all of them, each topic in both languages', () => {
+  const names: Array<[string, string]> = [['της οριζόντιας βολής', 'horizontal projectile motion'], ['για την πλάγια βολή', 'projectile motion'], ['της ελεύθερης πτώσης', 'free fall'], ['της ομαλής κυκλικής κίνησης', 'circular motion'], ['της απλής αρμονικής ταλάντωσης', 'simple harmonic motion'], ['του εκκρεμούς', 'a pendulum'], ['των κυμάτων', 'waves'], ['της ορμής', 'momentum'], ['της μηχανικής ενέργειας', 'mechanical energy'], ['των αερίων', 'ideal gases'], ['του πυκνωτή', 'a capacitor'], ['του ηλεκτρικού κυκλώματος', 'electric circuits'], ['του ηλεκτρικού πεδίου', 'the electric field'], ['του φωτοηλεκτρικού φαινομένου', 'the photoelectric effect'], ['του τριωνύμου', 'quadratic equations']];
+  assert.equal(names.length, TOPICS.length);
+  names.forEach(([el, en], i) => {
+    for (const [said, isEl, label] of [[`Γράψε τους τύπους ${el}`, true, TOPICS[i].el], [`Γράψε μας όλους τους τύπους ${el} στον πίνακα`, true, TOPICS[i].el], [`write the formulas of ${en}`, false, TOPICS[i].en]] as Array<[string, boolean, string]>) {
+      const got = sheetSaid(said, isEl);
+      assert.equal(got?.label, label, said);
+      katex.renderToString(got!.latex.replace(/\\(ημ|συν|εφ|σφ)/g, '\\operatorname{$1}'), { throwOnError: true, strict: false });
+      assert.ok(got!.latex.split('\\\\').length > 1, said);
+      if (!isEl) assert.doesNotMatch(got!.latex, /[α-ωά-ώ]/i);
+    }
+  });
+  assert.equal(sheetSaid('Γράψε τον τύπο της οριζόντιας βολής', true), null, 'one formula is one formula');
+  assert.equal(sheetSaid('Γράψε τους τύπους της ορμής και του έργου', true), null);
+});
