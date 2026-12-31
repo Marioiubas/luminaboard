@@ -44,7 +44,8 @@ test('what the AI wrote goes beside that item too; a sentence it kept whole stay
   assert.equal(by('γράψε το σώμα μένει δίπλα στον κύκλο', 'Το σώμα μένει δίπλα στον κύκλο').near, undefined);
   assert.equal(by('γράψε το σώμα μένει δίπλα στον κύκλο', 'Το σώμα μένει').near, 'circle');
   const two = [{ kind: 'write_on_board' as const, text: 'α' }, { kind: 'write_on_board' as const, text: 'β' }];
-  assert.equal(writtenBesideItem(two, 'γράψε δύο λόγια δίπλα στο γράφημα', room(ALL)), two);
+  assert.deepEqual(writtenBesideItem(two, 'γράψε δίπλα στο γράφημα δύο λόγια', room(ALL)).map((s) => s.near), ['graph', 'graph']);
+  assert.equal(writtenBesideItem(two, 'γράψε το σώμα μένει δίπλα στον κύκλο', room(ALL)), two);
 });
 
 test('at the side that was said, and clear of everything', () => {
