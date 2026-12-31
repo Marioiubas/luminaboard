@@ -163,7 +163,10 @@ const SIGN = /(?<=(?:^|[\s(])(?:[\d.,²³√½⁄/₀-₉()']|\p{L}(?!\p{L}{2}))
 const LONGEST = 16;
 const held = (long: number) => (chunk: string) => {
   const most = Math.min(LONGEST, long);
-  return chunk.length <= most ? chunk : chunk.replace(/\u00a0(?=[=≈<>≤≥⇒])/g, ' ').split(' ').map((c) => (c.length <= most ? c : c.replace(/\u00a0/g, ' '))).join(' ');
+  if (chunk.length <= most) return chunk;
+  // «E = (√3/4) · 4²» | «= 4√3 cm²»: as much as fits before each cut, so that no letter is left alone at the end of a line.
+  const parts = chunk.split(/\u00a0(?=[=≈<>≤≥⇒])/).reduce<string[]>((out, p) => (out.length && out[out.length - 1].length + 1 + p.length <= most ? [...out.slice(0, -1), `${out[out.length - 1]}\u00a0${p}`] : [...out, p]), []);
+  return parts.map((c) => (c.length <= most ? c : c.replace(/\u00a0/g, ' '))).join(' ');
 };
 /** «φ = 30°», «[2, +∞)»: their spaces are not where a line may end. */
 const together = (part: string, long: number) => part.split(/(\$[^$\n]*\$)/).map((p, i) => (i % 2 ? p : p

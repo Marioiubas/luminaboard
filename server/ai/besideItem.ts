@@ -69,6 +69,9 @@ export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'curren
 
 /** The same for the one thing the AI wrote. */
 export function writtenBesideItem(steps: VoiceAction[], said: string, room: RoomState): VoiceAction[] {
+  // «… δίπλα στο σχήμα και εξήγησέ τον» planned as a formula and a page of notes: a few lines under it, not another slide.
+  const notes = steps.filter((s) => s.kind === 'write_notes' && !s.notes), aside = notes.length === 1 && steps.some((s) => s.kind === 'write_formula') && !/^(?:exercise|solved|conclusion)$/.test(notes[0].length ?? '') && !/σημειωσεισ|\bnotes\b/.test(foldGreek(said)) ? besideItem(said, room) : null;
+  if (aside?.near && aside.side === 'beside' && !aside.doubt) steps = steps.map((s) => (s === notes[0] ? { ...s, length: 'aside', near: aside.near, side: 'beside' } : s));
   const writes = steps.filter((s) => s.kind === 'write_on_board' || s.kind === 'write_formula');
   if (!writes.length || writes.some((s) => s.near)) return steps;
   const place = besideItem(said, room);

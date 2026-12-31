@@ -39,8 +39,17 @@ export function plainToLatex(text: string): string {
   return s.replace(/\s{2,}/g, ' ').trim();
 }
 
+/** «R1 = 6 Ω and R2 = 3 Ω»: a letter and its number, when the sentence gives it a value. Not H2O, A4, nor a program. */
+function plainIndices(text: string): string {
+  if (/<-|←|:=|\\\(|\b(?:print|input|def|return|import|while|var|let|const)\b/.test(text)) return text;
+  const named = new Set([...text.matchAll(/(?<![\p{L}\d_$\\])([RVIEFUQCTPLmqvtxyr])([1-9]) ?[=≈]/gu)].map((m) => m[1]));
+  if (!named.size) return text;
+  return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\])(\p{L})([1-9])(?![\p{L}\d_^{(])/gu, (all, a: string, n: string) => (named.has(a) ? `$${a}_{${n}}$` : all)))).join('');
+}
+
 /** «άρα N = w_y»: a letter with its index typed in a sentence is set as a formula. Code («a_1 <- 5») and what is a formula already stay. */
-export function typedIndices(text: string): string {
+export function typedIndices(said: string): string {
+  const text = plainIndices(said);
   if (!text.includes('_') || /<-|←|\\\(/.test(text)) return text;
   return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`)
     // «R_total», «v_initial», «R_ολικη»: a word for an index.
