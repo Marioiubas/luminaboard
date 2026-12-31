@@ -5,7 +5,7 @@ import { foldGreek } from './voiceRulesEl';
  * «Γράψε Άσκηση 1 δίπλα στον κύκλο», "write Vertex next to the graph", «γράψε Σχήμα 1 κάτω από την εικόνα»: what to write,
  * the item of the slide it belongs to, and on which side. The place is no part of the text.
  */
-export interface ItemPlace { plain: string; near?: string; /** It may be a sentence that was dictated with its place. */ doubt?: boolean; /** The slide is empty. */ alone?: boolean; side: NonNullable<VoiceAction['side']> }
+export interface ItemPlace { plain: string; near?: string; /** It may be a sentence that was dictated with its place. */ doubt?: boolean; /** The slide is empty. */ alone?: boolean; /** An explanation or an example is wanted with it: for the AI. */ more?: boolean; side: NonNullable<VoiceAction['side']> }
 
 const WRITES = /^(?:(?:λουμινα|lumina)[, ]+)?(?:(?:σε )?παρακαλω |please |can you |could you |μπορεισ να )?(?:γραψε|γραψεισ|σημειωσε|write|note)(?: (?:μασ|μου|us|me|down))?(?= )/;
 /** Not the dot in the middle of a circle. */
@@ -35,11 +35,20 @@ const NAMES = NOUNS.map(([n]) => `(${n})`).join('|');
 const SIDE = '(?:(?:ακριβωσ |right |just )?(?:(διπλα|στο πλαι|πλαι|next to|beside|alongside)|(κατω|αποκατω|below|beneath|underneath|under)|(πανω|επανω|above)))';
 const TO = `${SIDE} (?:απο |σε |με )?(?:το |τον |τη |την |στο |στον |στη |στην |the |this |that )`, PLACE = `${TO}(?:${NAMES})(?!\\p{L})`;
 const CALLED = new RegExp(`,? ${TO}(?:λεξη |word )?(\\p{L}{4,})[.!]?$`, 'u');
-const LAST = new RegExp(`,? ${PLACE}[.!]?$`, 'u'), FIRST = new RegExp(`^${PLACE}[:,]? +(?!(?:του|τησ|των|με|που(?! (?:εχει|τεμνει|κοβει|ειναι|μηδενιζεται) )|of|with|that)(?!\\p{L}))(?=\\S)`, 'u');
+const LAST = new RegExp(`,? ${PLACE}[.!]?$`, 'u'), FIRST = new RegExp(`^${PLACE}[:,]? +(?!(?:του|τησ|των|με|που(?! (?:εχει|τεμνει|τεμνονται|κοβει|κοβονται|συναντ\\p{L}+|βρισκ\\p{L}+|ειναι|αλλαζει|γινεται|μηδενιζεται)(?!\\p{L}))|of|with|that)(?!\\p{L}))(?=\\S)`, 'u');
 /** «Ο λύκος κάθεται δίπλα στο σχήμα», "the point is above the graph": may be dictated, all of it. The AI decides. */
 const SAYS = /(?:ειναι|ηταν|βρισκ(?:εται|ονται)|(?:μεν|μπαιν|πηγαιν)(?:ει|ουν)|πα(?:ει|νε)|\p{L}{2,}(?:ται|ει|ουν|ουνε)|και| is| are| was| were| lies?| stands?| sits?| goes?| stays?| and)$/u;
 
+/** «… δίπλα στο σχήμα και εξήγησέ τον», "… next to the drawing with an example": asked for as well, after the place. */
+const TOO = /,? (?:(?:και|and) (?:μετα |then |also )?(?:εξηγησ|explain|πεσ |γραψε |write |give |δωσε )|(?:και |and |με |with )(?:(?:μια |ενα |εναν |an? |one |its |the |την |το )?(?:μικρη |συντομη |short |brief )?(?:εξηγηση|παραδειγμα|αποδειξη|explanation|example|proof)))[^.:]*[.!]?$/u;
+
 export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+  const all = text.trim(), more = TOO.exec(foldGreek(all));
+  // The place comes before what else is asked for: the same sentence without it.
+  if (more && foldGreek(all).length === all.length) {
+    const first = besideItem(all.slice(0, more.index), room);
+    if (first?.near && !new RegExp(PLACE, 'u').test(more[0])) return { ...first, more: true, plain: `${first.plain}${all.slice(more.index)}` };
+  }
   const said = text.trim(), folded = foldGreek(said), verb = WRITES.exec(folded);
   if (!verb || folded.length !== said.length) return null;
   const elements = room.pages.find((p) => p.id === room.currentPageId)?.elements ?? [];

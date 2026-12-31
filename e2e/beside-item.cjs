@@ -104,6 +104,11 @@ run(async () => {
   await say('γράψε δίπλα στο γράφημα τι λέει αυτό το θεώρημα');
   const told = await until(async () => { const all = await items(), m = all.find((e) => e.kind === 'math'), w = all.find((e) => e.kind === 'text'); return m && w ? [m, w] : null; });
   check('a formula and what it says: both at the side of the graph, one under the other', told && told.every((e) => e.x >= figure.x + figure.width) && Math.abs(told[0].y - told[1].y) > 40, JSON.stringify([told, figure && [figure.x, figure.width]]));
+  await say('γράψε Σχήμα 1 κάτω από το γράφημα');
+  await written('Σχήμα 1');
+  await say('γράψε Η παραβολή δεν τέμνει ποτέ τον οριζόντιο άξονα κάτω από το γράφημα');
+  const lower = await until(async () => (await items()).find((e) => e.kind === 'text' && /ποτέ/.test(e.text)));
+  check('under a graph with little room left: on the same slide', lower, JSON.stringify(lower));
   await shot('1c-theorem');
 
   await say('νέα διαφάνεια');

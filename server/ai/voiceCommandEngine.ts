@@ -1047,7 +1047,7 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const it = instantRule(place.plain, room, pointed).action;
     if (place.alone) return { action: it };
     // Named, but not to be found among what the app knows of the slide (drawn by hand): the AI looks.
-    return { action: place.near && !place.doubt && it && (it.kind === 'write_formula' || (it.kind === 'write_on_board' && !DEFINITE.test(foldGreek(it.text ?? '')))) ? { ...it, near: place.near, side: place.side } : null };
+    return { action: place.near && !place.doubt && !place.more && it && (it.kind === 'write_formula' || (it.kind === 'write_on_board' && !DEFINITE.test(foldGreek(it.text ?? '')))) ? { ...it, near: place.near, side: place.side } : null };
   }
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };
