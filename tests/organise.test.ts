@@ -11,8 +11,9 @@ import { buildVoiceContext, resolveVoiceStep } from '../server/ai/voiceContext';
 import { slideWords } from '../server/ai/boardWriter';
 import { translate } from '../server/i18n';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
-import { clearOf, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt } from '../client/src/utils/boardTools';
-import { highlightFor } from '../client/src/utils/voiceBoardOps';
+import { clearOf, resized, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, throwIt } from '../client/src/utils/boardTools';
+import { highlightFor, moveToRegion, restyleElement } from '../client/src/utils/voiceBoardOps';
+import { cardSized } from '../client/src/utils/boardComposer';
 import { greekFigures } from '../shared/mathText';
 import { readingOrder } from '../shared/readingOrder';
 
@@ -181,6 +182,30 @@ test('something moved or made larger does not land on something else', () => {
   assert.equal(clearOf(centred, title, [title], getElementBounds), centred, 'free: exactly where it was sent');
 });
 
+test('something made larger or moved does not go under the live panel, nor over the title', () => {
+  const inSight = (el: BoardElement): boolean => { const b = getElementBounds(el); return !(b.x < 596 && b.y + b.h > 804) && b.x >= 0 && b.x + b.w <= 1600 && b.y >= 0 && b.y + b.h <= 900; };
+  const drawing = { id: 'd', kind: 'diagram', x: 440, y: 130, width: 720, height: 640, spec: { type: 'geometry', points: [], segments: [] }, layout: { w: 720, h: 640, prims: [] }, createdAt: 1 } as unknown as BoardElement & { width: number };
+  const title = text('t', 716, 39, 'Άσκηση 1');
+  const bigger = (el: BoardElement, all: BoardElement[]) => resized(el, restyleElement(el, getElementBounds(el), { size: 'bigger' }), all, getElementBounds) as typeof drawing;
+  const once = bigger(drawing, [drawing, title]);
+  assert.ok(once.width > drawing.width && inSight(once) && !overlap(getElementBounds(once), getElementBounds(title)), JSON.stringify([once.x, once.y, once.width]));
+  // Little room: it grows as much as there is, and says when there is none.
+  const beside = text('b', 1200, 300, 'Μία μεγάλη εξήγηση δίπλα'), full = [text('u', 1180, 60, 'Πάνω δεξιά στη διαφάνεια'), beside, text('l', 1180, 700, 'Κάτω δεξιά στη διαφάνεια'), text('m', 1180, 500, 'Στη μέση δεξιά')];
+  let at: BoardElement = drawing;
+  for (let i = 0; i < 6; i++) {
+    const next = bigger(at, [at, title, ...full]);
+    assert.ok(inSight(next) && [title, ...full].every((o) => !overlap(getElementBounds(next), getElementBounds(o))));
+    if (next === at) break;
+    at = next;
+    assert.ok(i < 5, 'it ends');
+  }
+  const low = clearOf(moveToRegion(title, getElementBounds(title), 'bottom-left'), title, [title], getElementBounds);
+  assert.ok(inSight(low), 'bottom left: above the panel or beside it');
+  const lab = { x: 540, y: 60, width: 1040, height: 660 }, large = cardSized(lab, 'bigger');
+  assert.ok(large.width > lab.width && large.y + large.height <= 780, JSON.stringify(large));
+  assert.ok(cardSized(large, 'bigger').width > large.width, 'said again: over the whole slide');
+});
+
 test('dice, coins, draws: a few are written, many become a chart', () => {
   const words = { dice: 'Ζάρι', heads: 'Κορώνα', tails: 'Γράμματα', sum: 'Άθροισμα', frequency: 'Συχνότητα', result: 'Αποτέλεσμα', throws: (n: number) => `${n} ρίψεις` };
   let seed = 7;
@@ -264,6 +289,13 @@ test('a copy of something wide: the first moves over and the two stand side by s
   const [a, c] = [...pair.moved, ...pair.copies].map(getElementBounds);
   assert.ok(!overlap(a, c) && a.x >= 0 && c.x + c.w <= 1600);
   assert.equal(sideBySide(rect('r', 100, 100, 900, 300), [], getElementBounds), null);
+  // With a title and a note on the slide: both drawings smaller, on nothing else, above the live panel.
+  const figure = { ...drawn('g', organise(SAMPLES[0])!), x: 440, y: 130, width: 720, height: 600 }, there = [text('t', 716, 39, 'Άσκηση 1'), text('n', 60, 60, 'Προσοχή')];
+  const two = sideBySide(figure, [figure, ...there], getElementBounds)!, all = [...two.moved, ...two.copies, ...there].map(getElementBounds);
+  for (const [i, x] of all.entries()) for (const y of all.slice(i + 1)) assert.ok(!overlap(x, y));
+  assert.ok(two.moved[0].id === 'g' && all.slice(0, 2).every((b) => b.x >= 0 && b.x + b.w <= 1600 && (b.x > 620 || b.y + b.h <= 780)));
+  // A slide full of other things has room for no copy.
+  assert.equal(sideBySide(figure, [figure, ...[0, 1, 2, 3].map((i) => rect(`w${i}`, 20, 20 + i * 220, 1560, 200))], getElementBounds), null);
   // A drawing wider than half the slide becomes smaller, in proportion.
   const drawing = { ...drawn('d', organise(SAMPLES[0])!), x: 378, y: 130, width: 844, height: 640 };
   const smaller = sideBySide(drawing, [drawing], getElementBounds)!;

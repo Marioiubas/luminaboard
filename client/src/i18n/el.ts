@@ -5881,6 +5881,8 @@ export const el: Record<string, string> = {
   'Lumina, how much is 1/3 + 1/4? Write it on the board': 'Λούμινα, πόσο κάνει 1/3 + 1/4; Γράψε το στον πίνακα',
   'Also “0.75 as a fraction”, “what percent is 18 of 24?”, “80 euros with 20% off”, “put 3, 1/2 and 0.7 in order”, “the sine of 60 degrees”': 'Επίσης «το 0,75 σε κλάσμα», «τι ποσοστό είναι το 18 του 24;», «80 ευρώ με έκπτωση 20%», «βάλε σε σειρά 3, 1/2 και 0,7», «το ημίτονο των 60 μοιρών»',
   'Lumina, underline the word limit in red': 'Λούμινα, υπογράμμισε τη λέξη όριο με κόκκινο',
+  'Lumina, draw a red arrow pointing up': 'Λούμινα, σχεδίασε ένα κόκκινο βέλος προς τα πάνω',
+  'Also a circle, square, rectangle, triangle or line, with its colour, size and place, and words in it: “a small blue square that says A at the top right”': 'Και κύκλος, τετράγωνο, ορθογώνιο, τρίγωνο ή γραμμή, με χρώμα, μέγεθος, θέση και λόγια μέσα: «ένα μικρό μπλε τετράγωνο που λέει Α πάνω δεξιά»',
   'Lumina, make the graph smaller and move it to the left': 'Λούμινα, κάνε το γράφημα πιο μικρό και πήγαινέ το αριστερά',
   'Any item by its name, when there is one of it: “delete the triangle”, “make the title red”, “copy the circle”, “delete the yellow sticky note”': 'Κάθε στοιχείο με το όνομά του, όταν υπάρχει ένα τέτοιο: «σβήσε το τρίγωνο», «κάνε τον τίτλο κόκκινο», «αντέγραψε τον κύκλο», «σβήσε το κίτρινο αυτοκόλλητο»',
   'Only that word of what is written. Also “circle the word …”, “remove the underline”, “change the word … to …”': 'Μόνο αυτή τη λέξη από όσα είναι γραμμένα. Επίσης «κύκλωσε τη λέξη …», «σβήσε την υπογράμμιση», «άλλαξε τη λέξη … σε …»',

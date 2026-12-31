@@ -209,7 +209,10 @@ to the experiment" share the slide out (`client/src/utils/sideBySide.ts`). "Thro
 says so, and which slide has one; nothing else is removed in its place (`notOnSlide`). A drawing, a formula, a title or a
 sticky note is named the same way («σβήσε το γράφημα», "make the triangle bigger", «κάνε το αυτοκόλλητο Μάζα πιο μεγάλο»):
 at once when only one can be meant (`server/ai/itemRule.ts`), else the AI decides. What undo brings back goes where it lay,
-under what was over it (`shared/layers.ts`). "Undo" while Lumina waits for a yes takes back her question. A line, a formula, a table or a drawing asked for "next to the experiment" (or the book)
+under what was over it (`shared/layers.ts`). An item or a card that is moved, copied or made larger stays clear of the
+others and of the live panel at the bottom left: it grows as much as there is room for (`clearOf`, `resized` and `sideBySide`
+in `client/src/utils/boardTools.ts`, `cardGrown` in `boardComposer.ts`), and a copy with no room goes to a new slide.
+One plain shape («βάλε έναν κόκκινο κύκλο κάτω δεξιά», "an arrow pointing up") is drawn at once (`server/ai/shapeRule.ts`). "Undo" while Lumina waits for a yes takes back her question. A line, a formula, a table or a drawing asked for "next to the experiment" (or the book)
 stands beside it: the card gives way when it fills the slide (`roomBeside`), and those words are never part of what is
 written (`server/ai/besideCard.ts`). Notes with no topic, or "about the experiment", are about the open one and use the
 numbers it shows (`server/ai/notesHere.ts`). «Γράψε τους τύπους του πειράματος» writes the experiment's own formulas, from

@@ -38,6 +38,7 @@ import { experimentShown, namedTopic, notesHere } from './notesHere';
 import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
+import { asksForSquare, shapeRule } from './shapeRule';
 import { copiesIt, namedItem } from './itemRule';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -894,6 +895,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
   steps = writtenBesideItem(steps, req.text, req.room);
+  if (asksForSquare(req.text)) steps = steps.map((s) => (s.kind === 'add_shape' && s.shape === 'rect' ? { ...s, equal: true } : s));
   // «Βάλε τη γωνία 40 και ξεκίνα το» planned as pause, set, start: an experiment that stands still is not paused first.
   if (steps.length > 1 && req.lab?.playing === false) steps = steps.filter((s, i) => !(s.kind === 'run_experiment' && s.act === 'pause' && steps.slice(0, i).every((x) => x.kind !== 'run_experiment') && steps.length > i + 1));
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
@@ -1142,6 +1144,9 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (drawn && addsToTriangle(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   // «δείξε το συμπλήρωμα του Α», "a short-sighted eye": in the two sets, or the eye, that are there. «Σχεδίασε …» makes a new one.
   if (!needsPlanner(text) && drawn && isExact(drawn.spec) && (drawn.spec.type === 'model' || (drawn.spec.type === 'figure' && drawn.spec.kind === 'sets')) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
+  // «Σχεδίασε ένα βέλος», «βάλε έναν κόκκινο κύκλο κάτω δεξιά»: one plain shape.
+  const plain = shapeRule(text);
+  if (plain) return { action: plain };
   // An atom, a molecule, two vectors, the trigonometric circle: drawn exactly, also where an experiment has the same name.
   if (!needsPlanner(text) && asksExactDrawing(text)) return { action: { kind: 'draw_diagram', text } };
   // «κάνε το χλώριο», with the atom of calcium on the slide: that drawing is changed. Beside an experiment the AI sees both.
