@@ -73,7 +73,7 @@ const CONTEXT: StressCase[] = [
   c('γράψε στα αγγλικά η ενέργεια διατηρείται', 'write_on_board', { text: /^(?!.*english).*energy.*conserved/i }),
   c('γράψε από κάτω την αγγλική μετάφραση του τίτλου', 'write_on_board', { text: /^energy$/i }),
   c('άλλαξε τη γλώσσα στα αγγλικά', 'set_language', { language: 'en' }),
-  c('γράψε τη σημερινή ημερομηνία', 'write_on_board', { text: new RegExp(String(new Date().getFullYear())) }),
+  c('γράψε τη σημερινή ημερομηνία', 'write_on_board', { text: new RegExp(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Europe/Athens' }).format()) }),
 ];
 
 export const STRESS: StressCase[] = [
