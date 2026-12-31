@@ -835,7 +835,7 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
 export function mathBoxSize(el: MathElement): { w: number; h: number } {
   const em = (el.fontSize || 28) * 0.72 * 1.21;
   const size = formulaEms(el.latex);
-  const label = el.label ? Math.min(el.label.length * 11, 700) : 0;
+  const label = el.label ? Math.min(el.label.length * 10, 700) : 0;
   const w = Math.min(1100, Math.max(70, size.w * em * 1.03 + 42, label + 42));
   const h = size.h * em + 27 + (el.label ? 26 : 0);
   return { w: Math.round(w), h: Math.round(h) };

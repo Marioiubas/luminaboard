@@ -113,6 +113,16 @@ run(async () => {
 
   await say('νέα διαφάνεια');
   await until(async () => (await items()).length === 0);
+  await say('σχεδίασε ένα ορθογώνιο τρίγωνο με κάθετες 5 και 12');
+  const right = await until(async () => (await items()).find((e) => e.kind === 'diagram'));
+  check('a right triangle from its legs is worked out, not left to the AI', right && right.spec.segments.map((s) => s.label).join() === '12,5,13', JSON.stringify(right && right.spec));
+  await say('γράψε δίπλα στο σχήμα τι λέει αυτό το θεώρημα');
+  const both = await until(async () => { const all = await items(), m = all.find((e) => e.kind === 'math'), w = all.find((e) => e.kind === 'text'); return m && w ? [m, w] : null; });
+  check('the explanation stands under its formula, not at the other side of the drawing', both && Math.abs(both[0].x - both[1].x) < 25 && both[1].y > both[0].y, JSON.stringify(both));
+  await shot('1d-right-triangle');
+
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
   await say('σχεδίασε έναν κύκλο ακτίνας 3');
   const circle = await until(async () => (await items()).find((e) => e.kind === 'shape' && Math.abs(e.x2 - e.x1) > 100));
   await say('γράψε ακτίνα r δίπλα στον κύκλο');

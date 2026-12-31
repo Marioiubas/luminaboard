@@ -6,7 +6,8 @@ import { circularNumbers, pulleyNumbers, type CircularSpec, type PulleySpec } fr
 import { diagramParams, resolveParamName, setDiagramParam } from '../shared/diagram/params';
 import { sanitizeDiagramSpec } from '../shared/diagram/sanitize';
 import { TRIANGLE_LINES, sidesOf, triangleNumbers, type TriangleLines, type TriangleSpec } from '../shared/diagram/triangleLines';
-import { triangleSpec } from '../shared/diagram/triangles';
+import { triangleSides, triangleSpec } from '../shared/diagram/triangles';
+import { runWithAIContext } from '../server/aiContext';
 import type { DiagramPrim, DiagramSpec } from '../shared/diagram/types';
 import { richTextToUnicode } from '../shared/latexUnicode';
 import type { RoomState } from '../shared/types';
@@ -173,4 +174,24 @@ test('the height to the hypotenuse, in the words teachers use', () => {
     assert.deepEqual(asksExactDrawing(said), { type: 'triangle', a: 5, b: 4, c: 3, show: ['altitude'] }, said);
   // Other letters than the drawing's own would not match its labels.
   for (const said of ['draw a right triangle with legs a and b, hypotenuse c and the height h', 'draw a right triangle with the right angle at C and its height']) assert.equal(asksExactDrawing(said), null, said);
+});
+
+test('a right triangle from its legs or its hypotenuse, an equilateral one from its side: no AI', async () => {
+  const cases: Array<[string, 'el' | 'en', string, string]> = [
+    ['σχεδίασε ένα ορθογώνιο τρίγωνο με κάθετες 6 και 8', 'el', 'Ορθογώνιο τρίγωνο', '8 6 10'],
+    ['draw a right triangle with legs 5 and 12', 'en', 'Right triangle', '12 5 13'],
+    ['draw a right triangle with hypotenuse 13 and one leg 5', 'en', 'Right triangle', '12 5 13'],
+    ['σχεδίασε ένα ορθογώνιο τρίγωνο με κάθετες πλευρές 2 και 3', 'el', 'Ορθογώνιο τρίγωνο', '3 2 $\\sqrt{13}$'],
+    ['σχεδίασε ένα ορθογώνιο τρίγωνο με κάθετες 3 και 3', 'el', 'Ορθογώνιο τρίγωνο', '3 3 $3\\sqrt{2}$'],
+    ['σχεδίασε ένα ισόπλευρο τρίγωνο με πλευρά 4', 'el', 'Ισόπλευρο τρίγωνο', '4 4 4'],
+  ];
+  for (const [said, language, title, sides] of cases) {
+    const { spec, source } = await runWithAIContext({ language }, () => drawDiagram({ request: said }));
+    assert.equal(source, 'preset', said);
+    assert.ok(spec?.type === 'geometry');
+    assert.equal(spec.title, title, said);
+    assert.equal(spec.segments!.map((s) => s.label).join(' '), sides, said);
+  }
+  // Anything more than that is not this drawing; a triangle that cannot be is not drawn as another.
+  for (const said of ['ορθογωνιο τριγωνο με καθετες 6 και 8 και γωνια 30 μοιρες', 'ορθογωνιο τριγωνο αβγ με καθετες 3 και 4', 'ορθογωνιο τριγωνο με πλευρες 3, 4, 6', 'right triangle with hypotenuse 5 and one leg 7']) assert.equal(triangleSides(said), null, said);
 });

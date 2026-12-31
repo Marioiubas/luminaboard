@@ -73,7 +73,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2981,7 +2981,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (divided) ways.unshift(...[30, 26, 22].map((px) => writtenSize(text, a.size, Math.max(12, Math.floor((divided.w - 24) / (px * 0.56))), px)));
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
         const joined = a.near || a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
-        const placed = joined || rowsRef.current?.fresh === a ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
+        // What it explains was written beside the same item a moment ago: under it, not at the other side.
+        const mine = item && planStepsRef.current.filter((s) => s.near === a.near && s.kind === 'write_formula').length === 1 ? onSlide().filter((el) => el.kind === 'math' && Date.now() - el.createdAt < 20_000).pop() : undefined;
+        const joinsFormula = item && mine ? underItsFormula(onSlide(), item, mine, text, a.size) : null;
+        const placed = joinsFormula ?? (joined || rowsRef.current?.fresh === a ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at));
         // No room under it or over it: at its side, before a new slide.
         const named = a.near && !placed && a.side !== 'beside' ? onSlide().find((el) => el.id === a.near) : undefined;
         const bySide = named && sideWays(named, text, a.size).map((s) => ({ ...s, at: nearSpot(onSlide(), named, 'beside', s.w, s.h) })).find((s) => s.at);
@@ -3032,6 +3035,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           element.fontSize -= 2;
           size = mathBoxSize(element);
         }
+        // Beside an item: smaller before it goes elsewhere.
+        const item = a.near && a.side === 'beside' ? onSlide().find((el) => el.id === a.near) : undefined;
+        while (item && element.fontSize > 26 && !nearSpot(onSlide(), item, 'beside', size.w, size.h)) { element.fontSize -= 5; size = mathBoxSize(element); }
+        if (item && !nearSpot(onSlide(), item, 'beside', size.w, size.h)) { element.fontSize = fontSize; size = mathBoxSize(element); }
         if (!inRows()) together();
         const row = inRows()?.formulas.get(a);
         if (row?.fontSize) element.fontSize = row.fontSize;

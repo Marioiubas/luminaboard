@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { composeNotes, nextLineSpot } from '../client/src/utils/boardComposer';
-import { nearSpot } from '../client/src/utils/voiceBoard';
+import { nearSpot, underItsFormula, writtenSize } from '../client/src/utils/voiceBoard';
+import { typedIndices } from '../shared/mathText';
 import { besideItem, writtenBesideItem } from '../server/ai/besideItem';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { findLab } from '../shared/lab/catalog';
@@ -85,4 +86,25 @@ test('37 ° is one word, and a line that explains a formula stays with it', () =
   // The next line goes under the last one, not to the edge over the notes.
   const at = nextLineSpot(made, 260, 34, (el) => el.id.startsWith('vtx-'))!;
   assert.ok(at.y > 100, JSON.stringify(at));
+});
+
+test('a line does not end between a number and its unit, nor inside a short sum', () => {
+  const lines = (text: string, long: number) => writtenSize(text, undefined, long, 26).lines;
+  assert.ok(lines('Παράδειγμα: με μ = 0,2 και N = 10 N, η τριβή είναι T = 0,2 · 10 = 2 N', 22).some((l) => / 2 N$/.test(l)));
+  assert.ok(lines("Slope is zero where the derivative is zero: y' = 2x − 2 = 0, so x = 1.", 16).some((l) => l.includes('2x − 2 = 0')));
+  // A sum longer than a line is broken all the same, and nothing is lost.
+  const sum = 'και 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 = 45';
+  assert.ok(lines(sum, 14).every((l) => l.length <= 14));
+  assert.equal(lines(sum, 14).join(' '), sum);
+  assert.equal(typedIndices('so R_total = 2 Ω'), 'so $R_{\\text{total}}$ = 2 Ω');
+});
+
+test('what explains a formula beside a drawing stands under it, at the same side', () => {
+  const drawing = { id: 'd', kind: 'diagram', x: 417, y: 222, width: 786, height: 460, spec: { type: 'geometry', points: [] }, createdAt: 1 } as unknown as BoardElement;
+  const formula = { id: 'f', kind: 'math', x: 1222, y: 392, latex: 'A = \\frac{1}{2}\\cdot b\\cdot h', label: 'Area of a triangle', color: '#000', fontSize: 36, createdAt: 2 } as BoardElement;
+  const text = 'The area of a triangle is half the product of its base and its height. For the right triangle one leg is the base and the other is the height.';
+  const spot = underItsFormula([drawing, formula], drawing, formula, text, undefined);
+  const f = getElementBounds(formula);
+  assert.ok(spot && Math.abs(spot.at.x - f.x) < 20 && spot.at.y >= f.y + f.h && spot.at.x + spot.w <= 1600 && spot.at.y + spot.h <= 900, JSON.stringify(spot));
+  assert.equal(underItsFormula([drawing, formula], drawing, formula, text.repeat(4), undefined), null);
 });

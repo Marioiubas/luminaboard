@@ -42,7 +42,9 @@ export function plainToLatex(text: string): string {
 /** «άρα N = w_y»: a letter with its index typed in a sentence is set as a formula. Code («a_1 <- 5») and what is a formula already stay. */
 export function typedIndices(text: string): string {
   if (!text.includes('_') || /<-|←|\\\(/.test(text)) return text;
-  return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`))).join('');
+  return text.split(/(\$[^$\n]*\$)/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\p{L}\d_\\{])(\p{L})_(?:\{([\p{L}\d]{1,4})\}|([\p{L}\d]{1,3}))(?![\p{L}\d_^{(])/gu, (_m, a: string, b?: string, c?: string) => `$${a}_{${b ?? c}}$`)
+    // «R_total», «v_initial», «R_ολικη»: a word for an index.
+    .replace(/(?<![\p{L}\d_\\{])(\p{L})_\{?(\p{L}{4,9})\}?(?![\p{L}\d_^{(}])/gu, (_m, a: string, b: string) => `$${a}_{\\text{${b}}}$`))).join('');
 }
 
 /** «m v^2/L» typed inside a sentence: a raised two. Not in a program, where ^ is an operator, nor inside $ signs. */
