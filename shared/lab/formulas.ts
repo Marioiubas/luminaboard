@@ -69,6 +69,42 @@ export const STUDIO_FORMULAS: Record<string, Line[]> = {
   capacitor: ['V_C &= E \\left( 1 - e^{-t/RC} \\right)', 'i &= \\frac{E}{R}\\, e^{-t/RC}', 'q &= C V_C'],
 };
 
+/** What each quantity is called (folded), the letter its formula starts with, and the experiments that have it: the same letter is another thing elsewhere. */
+const QUANTITIES: Array<[RegExp, RegExp, string]> = [
+  [/^(?:περιοδου|period)$/, /^T /, 'orbit magnetic oscillation pendulum'],
+  [/^(?:συχνοτητασ|frequency)$/, /^f(?:_A)? /, 'pendulum doppler'],
+  [/^(?:γωνιακησ (?:ταχυτητασ|συχνοτητασ)|κυκλικησ συχνοτητασ|angular (?:velocity|frequency|speed))$/, /^\\omega /, 'circular'],
+  [/^(?:μεγιστησ ταχυτητασ|(?:maximum|max|top) (?:speed|velocity))$/, /^v_\{\\text\{max/, 'pendulum'],
+  [/^(?:ταχυτητασ διαφυγησ|escape (?:speed|velocity))$/, /^v_\{\\text\{(?:δ|esc)/, 'orbit'],
+  [/^(?:ταχυτητασ|speed|velocity)$/, /^v /, 'motion freefall circular orbit waves rate'],
+  [/^(?:επιταχυνσησ|acceleration)$/, /^(?:a|\\alpha_)/, 'rolling'],
+  [/^(?:κεντρομολου(?: δυναμησ)?|centripetal force)$/, /^F_/, 'circular'],
+  [/^(?:δυναμησ|force)$/, /^F /, 'charges magnetic'],
+  [/^(?:κινητικησ ενεργειασ|kinetic energy)$/, /^K/, 'rolling photoelectric'],
+  [/^(?:(?:μηχανικησ |ολικησ )?ενεργειασ|(?:total |mechanical )?energy)$/, /^E /, 'freefall oscillation photoelectric'],
+  [/^(?:ισχυοσ|power)$/, /^P /, 'circuit-builder circuit'],
+  [/^(?:εντασησ(?: του ρευματοσ)?|ρευματοσ|current)$/, /^I /, 'circuit-builder circuit'],
+  [/^(?:εντασησ(?: του(?: ηλεκτρικου)? πεδιου)?|(?:electric )?field(?: strength)?)$/, /^E /, 'charges'],
+  [/^(?:δυναμικου|(?:electric )?potential)$/, /^V /, 'charges'],
+  [/^(?:αποδοσησ|efficiency)$/, /^e /, 'carnot'],
+  [/^(?:διακρινουσασ|discriminant)$/, /^\\Delta /, 'quadratic'],
+  [/^(?:(?:μαγνητικησ )?ροησ|(?:magnetic )?flux)$/, /^\\Phi /, 'induction'],
+  [/^(?:τασησ|voltage)$/, /^V /, 'induction'],
+  [/^(?:ακτινασ|radius)$/, /^R /, 'magnetic'],
+  [/^(?:μετατοπισησ|displacement)$/, /^\\Delta x/, 'motion'],
+  [/^(?:θεσησ|απομακρυνσησ|position)$/, /^x /, 'motion oscillation'],
+];
+
+/** «Ο τύπος της περιόδου» while the pendulum is open: that one of the experiment's own formulas. null: it has none for it. */
+export function formulaFor(labId: string, el: boolean, quantity: string): string | null {
+  // «Για την περίοδο» like «της περιόδου».
+  const of = quantity.split(' ').map((w) => w.replace(/(?<=[αη])$/, 'σ').replace(/ο$/, 'ου')).join(' ');
+  const starts = QUANTITIES.find(([name, , labs]) => labs.split(' ').includes(labId) && (name.test(quantity) || name.test(of)))?.[1], all = starts && formulasOf(labId, el, true);
+  if (!all) return null;
+  const line = all.replace(/^\\begin\{aligned\} | \\end\{aligned\}$/g, '').split(' \\\\ ').find((l) => l.includes('&=') && starts.test(l));
+  return line ? line.replace('&', '') : null;
+}
+
 export function formulasOf(labId: string, el: boolean, all: boolean): string | null {
   const lines = (labId.startsWith('studio:') ? STUDIO_FORMULAS[labId.slice(7)] ?? [] : Object.hasOwn(LAB_FORMULAS, labId) ? LAB_FORMULAS[labId] : []).map((l) => (typeof l === 'string' ? l : el ? l.el : l.en));
   if (!lines.length) return null;

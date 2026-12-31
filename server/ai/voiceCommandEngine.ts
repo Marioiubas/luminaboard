@@ -45,7 +45,7 @@ import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, forNewSlide, forOtherSlide, seams } from './secondRequest';
-import { aboutSticky, allNotesRule, stickyRule } from './stickyRule';
+import { aboutSticky, allNotesRule, noteBeside, stickyRule } from './stickyRule';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, SLIDE_WHERE, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -677,7 +677,7 @@ export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceA
   // «Γράψε ορμή με κόκκινο και ενέργεια με μπλε», «γράψε αριστερά Υπέρ και δεξιά Κατά»: two texts, each with a place or a colour of its own.
   const verb = /^(?:γράψε|γραψε|write)(?: (?:μου|μας|me|us))? /iu.exec(text)?.[0];
   for (const m of verb ? text.matchAll(/\s*,\s*(?:(?:και|and)\s+)?|\s+(?:και|κι|and)\s+/gu) : []) {
-    const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action);
+    const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action ?? headingAt(s));
     if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color))) return two as VoiceAction[];
   }
   const alone = (said: string, r: RoomState, before?: VoiceAction): VoiceAction | null => {
@@ -1056,6 +1056,31 @@ const DEFINITE = /^(?!.* (?:is|are|was|were|has|have|equals?|moves?|stays?|ει�
 /** Their text says what about, not the words themselves. */
 const TOPIC = new Set<VoiceAction['kind']>(['draw_diagram', 'write_formula', 'write_notes', 'open_book', 'organise', 'build_simulation', 'plot', 'visualise']);
 
+/** «Γράψε τη λέξη Περίοδος δίπλα στο πείραμα»: the word as it is, without where it goes. */
+function theWord(words: string, room: RoomState): VoiceAction | null {
+  const said = `${/[α-ωά-ώ]/i.test(words) ? 'γράψε' : 'write'} ${words}`, item = besideItem(said, room), plain = (withoutCardPlace(said, room) ?? withoutAside(said) ?? item?.plain ?? said).replace(/^\S+ /, '').replace(/[»"”']+$/, '');
+  if (item?.doubt || item?.more) return null;
+  return { kind: 'write_on_board', text: plain[0].toUpperCase() + plain.slice(1), ...(item?.near ? { near: item.near, side: item.side } : {}) };
+}
+
+/** «… ένα αυτοκόλλητο που λέει Περίοδος δίπλα στο πείραμα», «σχεδίασε έναν κύκλο δίπλα στο τρίγωνο»: a note or a shape, and what it goes next to. */
+function besideThat(text: string, room: RoomState): VoiceAction | null {
+  const note = noteBeside(text), word = note && theWord(note.text!, room);
+  if (note) return word && word.text !== note.text && word.text!.split(/\s+/).length <= 3 ? { ...note, text: word.text, ...(word.near ? { near: word.near, side: word.side } : {}) } : null;
+  const verb = /^(?:σχεδίασε|σχεδιασε|ζωγράφισε|ζωγραφισε|βάλε|βαλε|φτιάξε|φτιαξε|draw|sketch|put|add|make)(?: (?:μου|μας|me|us))? /iu.exec(text)?.[0], item = verb ? besideItem(`${/[α-ω]/i.test(verb) ? 'γράψε' : 'write'} ${text.slice(verb.length)}`, room) : null;
+  if (!item?.near || item.doubt || item.more) return null;
+  const shape = shapeRule(`${verb}${item.plain.replace(/^\S+ /, '')}`);
+  // A line under the title underlines it: another tool.
+  return shape && shape.shape !== 'line' && !shape.position ? { ...shape, near: item.near, side: item.side } : null;
+}
+
+/** «Pros on the left» when another heading goes on the right: a word or two without an article is the heading itself, not something to work out. */
+function headingAt(said: string): VoiceAction | null {
+  const it = placedWriting(said), words = it?.plain.replace(/^\S+(?: (?:μου|μας|me|us))? /iu, '').trim();
+  if (!it || !words || words.split(/\s+/).length > 2 || /^(?:το|τα|τη|την|τον|τις|τους|οι|η|ο|ένα|έναν|μια|the|an?|some|it|this|that|two|three|\d+)(?: |$)/iu.test(words)) return null;
+  return { kind: 'write_on_board', text: words[0].toUpperCase() + words.slice(1), position: it.position };
+}
+
 /**
  * What is done at once, without asking the AI: a spoken sum, more time on the timer, or a phrase
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
@@ -1076,7 +1101,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   }
   // «Γράψε Κύματα στον πίνακα με κόκκινο»: how it is written, apart from what.
   const how = asksForMore(text) ? null : howWritten(text);
-  if (how && (!pointed.lab || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? { kind: 'write_on_board', text: how.plain[0].toUpperCase() + how.plain.slice(1) } : instantAction(how.plain, room, pointed).action, how) : null };
+  if (how && (!pointed.lab || !how.plain || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? theWord(how.plain, room) : instantAction(how.plain, room, pointed).action, how) : null };
+  const beside = asksForMore(text) ? null : besideThat(text, room);
+  if (beside) return { action: beside };
   const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room) ?? withoutAside(text);
   if (bare) return instantAction(bare, room, pointed);
   const place = pointed.lab || asksForMore(text) ? null : besideItem(text, room);
