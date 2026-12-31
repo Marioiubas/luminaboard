@@ -103,7 +103,7 @@ run(async () => {
   const figure = await until(async () => (await items()).find((e) => e.kind === 'diagram'));
   await say('γράψε δίπλα στο γράφημα τι λέει αυτό το θεώρημα');
   const told = await until(async () => { const all = await items(), m = all.find((e) => e.kind === 'math'), w = all.find((e) => e.kind === 'text'); return m && w ? [m, w] : null; });
-  check('a formula and what it says: both at the side of the graph, one under the other', told && told.every((e) => e.x >= figure.x + figure.width) && Math.abs(told[0].y - told[1].y) > 40, JSON.stringify([told, figure && [figure.x, figure.width]]));
+  check('a formula and what it says: both at the side of the graph, one under the other', told && told.every((e) => e.x >= figure.x + figure.width) && told[1].y - told[0].y > 40 && told[0].y < figure.y + figure.height / 2 - 60, JSON.stringify([told, figure && [figure.x, figure.width]]));
   await say('γράψε Σχήμα 1 κάτω από το γράφημα');
   await written('Σχήμα 1');
   await say('γράψε Η παραβολή δεν τέμνει ποτέ τον οριζόντιο άξονα κάτω από το γράφημα');

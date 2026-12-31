@@ -73,7 +73,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, withItsWords, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -3042,7 +3042,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         if (!inRows()) together();
         const row = inRows()?.formulas.get(a);
         if (row?.fontSize) element.fontSize = row.fontSize;
-        const at = row ?? (rowsRef.current?.fresh === a ? null : lineAt(size.w, size.h));
+        // Its explanation comes next, at the same side: room for both.
+        const mates = item ? planStepsRef.current.filter((s) => s.near === a.near && s !== a) : [], words = mates.length === 1 && mates[0].kind === 'write_on_board' ? mates[0] : undefined;
+        const at = row ?? (rowsRef.current?.fresh === a ? null : (item && words?.text ? withItsWords(onSlide(), item, size.w, size.h, words.text, words.size) : null) ?? lineAt(size.w, size.h));
         element.x = at?.x ?? 120;
         element.y = at?.y ?? 84;
         const undo = putNew([element], Boolean(at), a.label || t('Formula'));

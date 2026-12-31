@@ -74,6 +74,9 @@ test('an English lesson gets English formulas, and notes about the body that is 
   assert.deepEqual(toldOnce([{ kind: 'write_formula', latex: 'a' }, { kind: 'write_on_board', text: 'Εξήγηση: για κάθε γωνία' }, { kind: 'write_on_board', text: 'Εξήγηση: δεύτερη' }]).map((s) => s.text), [undefined, 'Για κάθε γωνία', 'Εξήγηση: δεύτερη']);
   const slope = { kind: 'draw_diagram', diagram: { spec: { type: 'model', kind: 'slope' } } } as unknown as VoiceAction, words = { kind: 'write_on_board', text: 'The weight B acts down. B_x = B·sin 30°. Friction T opposes: T = μN. But The Body' } as VoiceAction;
   assert.equal(ownLetters([slope, words], true)[1].text, 'The weight W acts down. W_x = W·sin 30°. Friction f opposes: f = μN. But The Body'); assert.equal(ownLetters([slope, words], false)[1], words); assert.equal(ownLetters([words], true)[0], words);
+  // The drawing is there already, and the formula goes beside it.
+  const there = [{ id: 'd', kind: 'diagram', spec: { type: 'model', kind: 'slope' } }] as never, beside = [{ kind: 'write_formula', latex: 'T = \\mu \\cdot N', label: 'Friction force', near: 'd' }] as VoiceAction[];
+  assert.deepEqual([ownLetters(beside, true, there)[0].latex, ownLetters(beside, true, [])[0].latex], ['f = \\mu \\cdot N', 'T = \\mu \\cdot N']);
   const shown = whatItShows([{ kind: 'draw_diagram', text: 'an inclined plane with friction at 30 degrees' }], false);
   assert.match(shown!, /φ = 30.*m = 2 kg.*weight 20 N.*W_x/); assert.equal(whatItShows([{ kind: 'draw_diagram', text: 'a cat' }], false), undefined);
 });
