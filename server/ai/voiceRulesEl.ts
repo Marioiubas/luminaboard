@@ -2,6 +2,7 @@ import { studyRule } from './spokenFormula';
 import { findLab } from '../../shared/lab/catalog';
 import type { QuizDelivery, VoiceAction } from '../../shared/types';
 import { digitsForNumberWords } from './spokenNumbers';
+import { formulaFromTheSlide } from './aboutTheSlide';
 
 /**
  * Instant matches for the commands Greek teachers use most ("Λούμινα, επόμενη διαφάνεια").
@@ -311,7 +312,7 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     let what = raw.slice(start).trim().replace(/^["“«]|["”»]$/g, '');
     what = what.replace(/\s+(?:στον|στο) πίνακα\.?$/i, '').replace(/[.;!]+$/, '').trim();
     // «Γράψε τον τύπο από κάτω»: which one, the slide says.
-    if (/^(?:(?:εδω|εκει|ακριβωσ) )?(?:απο|απο κατω|απο πανω|κατω|πανω|διπλα|κατω απο (?:αυτ\S+|το\S* \S+)|διπλα (?:σε αυτ\S+|στ\S+ \S+)|εδω|παλι|ξανα)$/.test(foldGreek(what))) return null;
+    if (/^(?:(?:εδω|εκει|ακριβωσ) )?(?:απο|απο κατω|απο πανω|κατω|πανω|διπλα|κατω απο (?:αυτ\S+|το\S* \S+)|διπλα (?:σε αυτ\S+|στ\S+ \S+)|εδω|παλι|ξανα)$/.test(foldGreek(what)) || (what && formulaFromTheSlide(foldGreek(what)))) return null;
     // «Βάλε τον τύπο σε πλαίσιο», with no formula there: not the name of one.
     if (what && !/(?:^| )(?:μεσα )?σε (?:εναν? )?(?:\S+ )?(?:πλαισιο|κουτι|κουτακι|κυκλο)$/.test(foldGreek(what))) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
