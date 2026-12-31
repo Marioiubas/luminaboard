@@ -20,6 +20,7 @@ const ALL_KINDS: Record<VoiceActionKind, true> = {
   pause_listening: true, end_live_lesson: true, confirm: true, cancel: true, none: true,
   pick_student: true, make_groups: true, lesson_plan: true, make_table: true, solve_steps: true, highlight_element: true, connect_elements: true,
   tidy_board: true, duplicate_slide: true, set_pen: true, remember: true, add_note: true, announce: true,
+  adjust_timer: true, raised_hands: true, show_commands: true,
   calculate: true, similar_exercise: true, give_hint: true, message_student: true, clear_signals: true, zoom_view: true, mark_element: true,
   convert_units: true, lesson_summary: true,
   set_parameter: true, animate_parameter: true, name_parts: true,

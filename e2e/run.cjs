@@ -12,7 +12,7 @@
  * Each script gets its own server, port and temporary data folder. No AI key is used: the AI's
  * part is played by the instant rules or a stand-in. Screenshots go to e2e/out/<name>/.
  */
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { ROOT, OUT, startServer, startSeveral, postgres } = require('./lib.cjs');
@@ -75,6 +75,7 @@ const SCRIPTS = {
   'by-words': { seconds: 20, own: true },
   moving: { seconds: 20, own: true },
   'two-sides': { seconds: 20, own: true },
+  'timer-hands': { seconds: 30, own: true },
   cards: { seconds: 40, own: true },
   'text-lines': { seconds: 20, own: true },
   'line-moves': { seconds: 25, own: true },
@@ -117,6 +118,9 @@ if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
   console.error('Build the app first: npm run build');
   process.exit(2);
 }
+// The checks run the same one file as the real site, made now from the present sources.
+execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-server.mjs')], { stdio: 'inherit' });
+process.env.E2E_BUNDLE = '1';
 
 // Longest first, each to the part with the least work so far.
 const loads = Array.from({ length: parts }, () => ({ total: 0, names: [] }));

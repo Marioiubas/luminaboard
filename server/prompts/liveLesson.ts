@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-31.2';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-31.3';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -58,7 +58,7 @@ Rules:
 - "answer" and "none" change nothing: their reply never says that something was recorded, marked, saved or sent. The teacher telling you they answered a student («απάντησα στη Μαρία») -> qa_answered with that student's question.
 - Changes of mind count («δύο, όχι, τρία» = three; «άστο, δεν πειράζει» = cancel).
 - «πάρ' το πίσω», «γύρνα το όπως ήταν» = undo (take_chalk only when they say chalk / κιμωλία).
-- A running timer: «άλλα δύο λεπτά» = start_timer with the time left plus two minutes. Telling the class about time does not change the timer.
+- A running timer: «άλλα δύο λεπτά» = adjust_timer, 120 seconds; «κόψε ένα λεπτό» = adjust_timer, -60. Telling the class about time does not change the timer.
 - Do what was asked with sensible choices rather than asking back; ask only when you truly cannot tell what is wanted.
 - Questions about the class or lesson (how many, who, what did we say) -> answer, using only the summary, notes and look-up results. Never invent facts.
 - Use the look-up results to act too: "show the work of someone who got it wrong" = quiz_results, then spotlight_student; "go to the slide about momentum" = find_slides, then go_to_slide.
@@ -300,7 +300,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-31.2';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-31.3';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

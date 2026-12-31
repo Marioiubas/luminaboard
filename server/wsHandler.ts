@@ -8,7 +8,7 @@ import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
 import { lessonById, lessonQuiz, openLesson, quizIdOf } from './lessons';
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { ClientWSMessage, NETWORK_FULL, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
@@ -58,6 +58,8 @@ import { createHash } from 'node:crypto';
  * limit of 60 refused the third class). WS_MAX_PER_IP overrides it.
  */
 const MAX_WS_PER_IP = Math.max(10, Number(process.env.WS_MAX_PER_IP) || 400);
+/** On top of that, for teachers only. */
+const TEACHER_SEATS = Math.max(5, Math.ceil(MAX_WS_PER_IP / 20));
 
 interface ClientMeta {
   roomCode: string;
@@ -194,12 +196,6 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     verifyClient: (info, done) => {
       if (!isOriginAllowed(info.origin, info.req.headers.host)) {
         done(false, 403, 'Origin not allowed');
-        return;
-      }
-      const ip = getUpgradeClientIp(info.req);
-      const active = activeWsByIp.get(ip) || 0;
-      if (active >= MAX_WS_PER_IP) {
-        done(false, 429, 'Too many concurrent WebSocket connections');
         return;
       }
       done(true);
@@ -519,9 +515,31 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
   }
 
 
+  /**
+   * The network has all the connections it may have. A browser is never told why a connection was
+   * refused, so it is taken and closed with a number the page knows how to explain.
+   */
+  const noRoom = (ws: WebSocket) => ws.close(NETWORK_FULL, 'network full');
+
   wss.on('connection', (ws, req) => {
     const remoteIp = getUpgradeClientIp(req);
-    activeWsByIp.set(remoteIp, (activeWsByIp.get(remoteIp) || 0) + 1);
+    const together = (activeWsByIp.get(remoteIp) || 0) + 1;
+    activeWsByIp.set(remoteIp, together);
+    const left = () => {
+      const now = (activeWsByIp.get(remoteIp) || 1) - 1;
+      if (now > 0) activeWsByIp.set(remoteIp, now);
+      else activeWsByIp.delete(remoteIp);
+    };
+    if (together > MAX_WS_PER_IP + TEACHER_SEATS) {
+      ws.on('error', () => undefined);
+      ws.on('close', left);
+      noRoom(ws);
+      return;
+    }
+    /** Past the limit only a teacher may still come in: a full school must not lock its own teachers out. */
+    let last = together > MAX_WS_PER_IP;
+    const spare = last ? setTimeout(() => last && noRoom(ws), 15_000) : undefined;
+    spare?.unref?.();
     alive.add(ws);
     ws.on('pong', () => alive.add(ws));
     // One bad message must not leave the sender waiting or reach the process-wide error handler.
@@ -628,8 +646,11 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
             });
             return;
           }
+          last = false;
           roomManager.setTeacherConnected(roomCode, true);
         } else {
+          if (last && (activeWsByIp.get(remoteIp) || 0) > MAX_WS_PER_IP) return noRoom(ws);
+          last = false;
           if (!roomManager.claimSeat(roomCode, msg.clientId, msg.clientKey)) {
             send(ws, { type: 'room:error', message: 'Someone else is using this place in the class. Reload the page to join again.' });
             return;
@@ -1778,7 +1799,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
             roomCode,
             msg.label,
             msg.durationSeconds,
-            msg.autoStart !== false
+            msg.autoStart !== false,
+            { endsAt: msg.endsAt, remainingSeconds: msg.remainingSeconds }
           );
           if (classTimer !== undefined) {
             broadcastToRoom(roomCode, { type: 'timer:updated', classTimer });
@@ -1790,6 +1812,12 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           if (!isTeacher) return;
           const scoreboard = msg.type === 'score:set' ? roomManager.setScoreboard(roomCode, msg.teams) : roomManager.addPoints(roomCode, msg.team, msg.points);
           if (scoreboard !== undefined) broadcastToRoom(roomCode, { type: 'score:updated', scoreboard });
+          break;
+        }
+        case 'timer:adjust': {
+          if (!isTeacher) return;
+          const classTimer = roomManager.adjustClassTimer(roomCode, msg.seconds, msg.exact === true);
+          if (classTimer) broadcastToRoom(roomCode, { type: 'timer:updated', classTimer });
           break;
         }
         case 'timer:toggle': {
@@ -1904,6 +1932,16 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           sendToClientInRoom(roomCode, target.clientId, { type: 'class:announcement', text, at: Date.now(), private: true });
           break;
         }
+        case 'hand:raise':
+        case 'hand:lower':
+        case 'hand:restore': {
+          if (isTeacher === (msg.type === 'hand:raise')) return;
+          const students = msg.type === 'hand:raise' ? roomManager.raiseHand(roomCode, clientId, msg.up) : msg.type === 'hand:lower' ? roomManager.lowerHands(roomCode, msg.clientId ?? null) : roomManager.restoreHands(roomCode, msg.hands);
+          if (!students) return;
+          broadcastToRoom(roomCode, { type: 'presence:update', teacherConnected: room.teacherConnected, students, chalkHolderClientId: room.chalkHolderClientId });
+          if (msg.type === 'hand:lower' && msg.call && msg.clientId) sendToClientInRoom(roomCode, msg.clientId, { type: 'class:announcement', text: room.language === 'en' ? 'Your turn to speak!' : 'Η σειρά σας! Έχετε τον λόγο.', at: Date.now(), private: true });
+          break;
+        }
         case 'pulse:reset': {
           if (!isTeacher) return;
           const res = roomManager.resetPulses(roomCode);
@@ -1940,12 +1978,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
       voicePreviews.delete(ws);
       voiceInFlight.get(ws)?.forEach((c) => c.abort(new DOMException('Disconnected', 'AbortError')));
       voiceInFlight.delete(ws);
-      const curIpCount = activeWsByIp.get(remoteIp) || 0;
-      if (curIpCount <= 1) {
-        activeWsByIp.delete(remoteIp);
-      } else {
-        activeWsByIp.set(remoteIp, curIpCount - 1);
-      }
+      clearTimeout(spare);
+      left();
       cleanupWaitingSocket(ws);
       const meta = clientMetaMap.get(ws);
       if (!meta) return;

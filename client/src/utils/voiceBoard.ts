@@ -135,6 +135,13 @@ export function underItsFormula(elements: BoardElement[], item: BoardElement, fo
 export function nearSpot(elements: BoardElement[], item: BoardElement, side: VoiceAction['side'], w: number, h: number): Point | null {
   const b = getElementBounds(item);
   if (side === 'under') return underSpot(elements, item, w, h);
+  if (side === 'over' && item.kind === 'shape' && /line|arrow/.test(item.shapeType)) {
+    // Along the line, not above the highest end of a slanted one: over its middle, or at the side of a steep one.
+    const dx = Math.abs(item.x2 - item.x1), dy = Math.abs(item.y2 - item.y1), mx = (item.x1 + item.x2) / 2, my = (item.y1 + item.y2) / 2, steep = dy > dx;
+    const x = steep ? mx + (h / 2) * (dx / dy) + 14 : mx - w / 2, y = steep ? my - h / 2 : my - (w / 2) * (dy / Math.max(dx, 1)) - h - 10;
+    const at = x < 12 || y < 12 ? null : findOpenSpot(elements.filter((e) => e.id !== item.id), w, h, { x: Math.round(x), y: Math.round(y) }, true);
+    return at && Math.abs(at.x - x) < 24 && Math.abs(at.y - y) < 24 ? at : null;
+  }
   if (side === 'over') {
     const x = Math.max(24, Math.min(BOARD_WIDTH - 24 - w, item.kind === 'text' || item.kind === 'math' ? b.x : b.x + (b.w - w) / 2)), y = b.y - h - 14;
     const at = y < 12 ? null : findOpenSpot(elements, w, h, { x, y }, true);

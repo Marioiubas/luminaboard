@@ -49,6 +49,10 @@ function connect(join, onMessage) {
       ws.terminate();
       reject(new Error('join timeout'));
     }, 15000);
+    ws.on('close', (code) => {
+      clearTimeout(timer);
+      reject(new Error(code === 4429 ? 'no free place for this address (WS_MAX_PER_IP)' : `closed: ${code}`));
+    });
     ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', ...join })));
     ws.on('message', (raw) => {
       let msg;

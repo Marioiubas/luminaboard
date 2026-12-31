@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { blankAnswer, setBraces } from '../shared/mathText';
 import { latexToHtml } from '../client/src/utils/latex';
+import { nearSpot } from '../client/src/utils/voiceBoard';
 import { listUnder, ticksBeside } from '../client/src/utils/boardTools';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { twoLists } from '../server/ai/notWords';
@@ -44,6 +45,14 @@ test('two lists go side by side also when their headings have no colon', () => {
   assert.deepEqual(at('Pros\n1. Free\nCons\n1. Dear\nMore\n1. Other'), [undefined]);
 });
 
+test('words on a line are along it, and a mark at the left of an item is its own', () => {
+  const line = (x1: number, y1: number, x2: number, y2: number) => ({ id: 'l', kind: 'shape', shapeType: 'line', x1, y1, x2, y2, color: '#000', width: 4, createdAt: 0 }) as BoardElement;
+  assert.deepEqual(nearSpot([line(200, 100, 1000, 300)], line(200, 100, 1000, 300), 'over', 100, 40), { x: 550, y: 138 });
+  assert.deepEqual(nearSpot([line(400, 100, 400, 700)], line(400, 100, 400, 700), 'over', 100, 40), { x: 414, y: 380 });
+  const all = [text('k', 'Κατά', 1480, 429), text('c', '✗', 1428, 424, 40)];
+  assert.deepEqual(ticksBeside(all[0], all, getElementBounds).map((e) => e.id), ['c']);
+});
+
 test('a line or an arrow of the slide by its name and its colour', () => {
   const room = stressRoom(), page = room.pages.find((p) => p.id === room.currentPageId)!;
   room.pinnedWidgets = [];
@@ -55,7 +64,8 @@ test('a line or an arrow of the slide by its name and its colour', () => {
   assert.equal(said('σβήσε τη γραμμή'), null, 'two lines: the AI asks or decides');
   assert.equal(said('delete the purple line'), null);
   assert.equal(said('make the arrow blue'), 'edit_element a blue');
-  assert.equal(said('write leads to on the arrow'), 'write_on_board a over');
+  for (const t of ['write leads to on the arrow', 'write on the arrow leads to', 'γράψε πάνω στο βέλος εξουδετέρωση', 'γράψε εξουδετέρωση πάνω στο βέλος', 'γράψε εξουδετέρωση στο βέλος'])
+    assert.equal(said(t), 'write_on_board a over', t);
   page.elements = [text('p', 'Pros', 48, 60)];
   assert.equal(said('σβήσε τη γραμμή'), null, 'no line there: a line of writing may be meant');
 });

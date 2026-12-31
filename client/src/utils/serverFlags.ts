@@ -14,6 +14,9 @@ function loadServerFlags(): Promise<{ demoContent: boolean }> {
   return cached;
 }
 
+/** Settles when the server has answered for the first time on this page (or could not be reached). */
+export const serverAnswered = (): Promise<unknown> => loadServerFlags();
+
 /**
  * Whether sample content (demo lecture clip, the offline demo engine) may be offered: in a
  * "Try a demo" classroom, or when the server runs in development. Never in a real production lesson.

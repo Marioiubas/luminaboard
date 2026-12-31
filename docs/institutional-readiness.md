@@ -138,6 +138,19 @@ plan's shared CPU is slower than this machine.
 school puts every student behind one public address (NAT), so the third class was refused (HTTP 429
 on the upgrade). The default is now 400, configurable with `WS_MAX_PER_IP`.
 
+**Audit of 31 December 2026.** Four teachers and 400 students behind one address:
+
+- Nobody is refused in silence any more. A browser is not told why a connection was refused, so the
+  server takes it and closes it with the number 4429; the page then says that the network has no free
+  place, keeps trying, and has a "Try again now" button.
+- Teachers have places of their own past the limit (5, or 5 % if that is more), so a full school never
+  locks its own teachers out. Measured: all 4 teachers and 396 students in, 4 students told.
+- **Which address is counted.** On Render, `X-Forwarded-For` ends with a machine of Render's own, so
+  until this change the limit counted every visitor of the site together, not each school. Cloudflare,
+  in front of Render, writes the visitor's address in `CF-Connecting-IP`; the server uses it only when
+  it runs on Render (`RENDER` is set there). Behind any other proxy, check what the server sees before
+  you change the limit.
+
 ## 5. LMS export
 
 - **Moodle XML** (`server/lmsExport.ts`, `GET /api/rooms/:code/export-moodle`, teacher only):

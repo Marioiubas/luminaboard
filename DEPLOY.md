@@ -105,6 +105,8 @@ Hosts without a persistent disk (for example Render's free plan) start every dep
 
 Supabase setup: create a project → **Connect** → copy the **Session pooler** URI (works over IPv4) → replace `[YOUR-PASSWORD]` (reset it under Project Settings → Database if needed) → set it as `DATABASE_URL` on the server. `GET /api/health` reports `cloudStorage.connected`, pending changes and rows restored at boot.
 
+**Waking up.** Render's free plan stops the server about 15 minutes after the last visit, and starts it again for the next one: that visitor can wait up to a minute, and the page says so. Open the site a few minutes before a lesson, or choose a plan that does not sleep. To keep our own part of the wait short, the image runs one bundled file (`scripts/build-server.mjs`, `server-dist/index.mjs`) that Node has already compiled: measured here 0.4 s and 143 MB, against 2.7 s and 310 MB from the sources. `npm start` still runs the sources.
+
 Free-plan notes: Supabase pauses projects after about a week without activity (restore it from the dashboard; the app keeps queueing changes meanwhile), and very large boards (many imported PDF pages) count toward the 500 MB database limit.
 
 ---

@@ -9,6 +9,8 @@ import type { NamesAct, NamesState } from './diagram/names';
 import type { DiagramLayout, DiagramSpec, DiagramStyle } from './diagram/types';
 import type { RealtimeClientMessage, RealtimeServerMessage } from './realtime';
 export type { DiagramLayout, DiagramPrim, DiagramSpec, DiagramStyle } from './diagram/types';
+/** WebSocket close code: this network already has all the connections it may have. */
+export const NETWORK_FULL = 4429;
 export const BOARD_WIDTH = 1600;
 export const BOARD_HEIGHT = 900;
 
@@ -416,6 +418,10 @@ export interface StudentPresence {
   online: boolean;
   joinedAt: number;
   lastActiveAt: number;
+  /** When the hand went up; the queue is in this order. Other students never get it. */
+  handAt?: number;
+  /** Only in a student's own copy: their place in the queue. */
+  handPlace?: number;
 }
 
 export interface QuickPollOption {
@@ -1118,6 +1124,11 @@ export type ClientWSMessage =
       type: 'pulse:update';
       pulse: PulseStatus;
     }
+  | { type: 'hand:raise'; up: boolean }
+  /** Teacher only: a hand (null: every hand) comes down. `call`: this student speaks now and is told so. */
+  | { type: 'hand:lower'; clientId: string | null; call?: boolean }
+  /** Teacher only: hands that came down go up again, each at its old place. */
+  | { type: 'hand:restore'; hands: Array<{ clientId: string; at: number }> }
   | {
       type: 'poll:create';
       question: string;
@@ -1334,7 +1345,12 @@ export type ClientWSMessage =
       label: string;
       durationSeconds: number;
       autoStart?: boolean;
+      /** To put an earlier timer back as it was: its own deadline, or what was left on it when paused. */
+      endsAt?: number | null;
+      remainingSeconds?: number;
     }
+  /** More time, or less (negative). It stays paused or running, under its own name. `exact`: takes such a change back. */
+  | { type: 'timer:adjust'; seconds: number; exact?: boolean }
   | {
       type: 'timer:toggle';
       running: boolean;
@@ -2092,6 +2108,7 @@ export type VoiceActionKind =
   | 'set_room_lock'
   | 'set_exam_lock'
   | 'admit_student'
+  | 'adjust_timer'
   | 'pause_timer'
   | 'resume_timer'
   | 'make_interactive'
@@ -2126,6 +2143,8 @@ export type VoiceActionKind =
   | 'cancel'
   // Phase 13
   | 'pick_student'
+  | 'raised_hands'
+  | 'show_commands'
   | 'make_groups'
   | 'lesson_plan'
   | 'make_table'
@@ -2248,6 +2267,8 @@ export interface VoiceAction {
   place?: 'first' | 'last' | 'before' | 'after' | 'at' | 'earlier' | 'later' | 'swap';
   toSlide?: number;
   /** scoreboard: what to do with it, the teams' names, and which team gets (or loses) how many points. */
+  /** raised_hands: who speaks next, or hands down. */
+  handAct?: 'next' | 'lower';
   scoreAct?: 'start' | 'add' | 'join' | 'leave' | 'rename' | 'reset' | 'stop';
   /** With `teams`: several teams at once, each with its own points. */
   scores?: number[];

@@ -63,7 +63,11 @@ function besideWords(text: string, room: Pick<RoomState, 'pages' | 'currentPageI
 
 export function besideItem(asked: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
   // On an arrow is over it: the words are not to be crossed out.
-  const text = asked.replace(/ on (?=the (?:arrow|line)[.!]?$)/i, ' above ');
+  const text = asked
+    .replace(/ on (?=the (?:arrow|line)[.!]?$)/i, ' above ')
+    .replace(/^((?:lumina[, ]+)?(?:please )?(?:write|note)) on (?=the (?:arrow|line)[:,]? \S)/i, '$1 above ')
+    .replace(/ (?:ε?π[άα]νω )?(?:στο|στη|στην) (?=(?:βέλος|βελος|γραμμή|γραμμη)[.!]?$)/iu, ' πάνω από το ')
+    .replace(/^((?:λο[ύυ]μ[ιί]να[, ]+)?(?:παρακαλ[ώω] )?(?:γρ[άα]ψε|σημε[ίι]ωσε)) (?:ε?π[άα]νω )?(?:στο|στη|στην) (?=(?:βέλος|βελος|γραμμή|γραμμη)[:,]? \S)/iu, '$1 πάνω από το ');
   const words = besideWords(text, room);
   if (words) return words;
   const all = text.trim(), more = TOO.exec(foldGreek(all));

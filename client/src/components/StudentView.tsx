@@ -21,6 +21,7 @@ import { SelectionRect } from '../utils/canvasRenderer';
 import { isTypingTarget } from '../utils/keyboardShortcuts';
 import { AIListenerPanel } from './AIListenerPanel';
 import { AudioConsentBanner, AudioRoomBar } from './AudioRoomBar';
+import { NetworkFull } from './NetworkFull';
 import { ClassTimerWidget } from './ClassTimerWidget';
 import { ScoreboardWidget } from './ScoreboardWidget';
 import { ClassroomPulsePanel } from './ClassroomPulsePanel';
@@ -97,6 +98,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
   const {
     roomState,
     connected,
+    networkFull,
+    retryNow,
     error,
     liveStrokes,
     laser,
@@ -329,6 +332,23 @@ export const StudentView: React.FC<StudentViewProps> = ({
     }
   }, [roomState, livePushedArtifact, myQuizSubmissions]);
 
+  const myHand = roomState?.students.find((s) => s.clientId === clientId)?.handPlace;
+  const raiseHand = (up: boolean) => send({ type: 'hand:raise', up });
+  const handButton = (where: string) => (
+    <button
+      type="button"
+      aria-pressed={Boolean(myHand)}
+      onClick={() => raiseHand(!myHand)}
+      title={myHand ? tr('Your hand is up (place {n}). Lower it', { n: myHand }) : tr('Raise hand')}
+      className={`inline-flex h-8 max-sm:h-10 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${where} ${
+        myHand ? 'border-sky-600 bg-sky-700 text-white hover:bg-sky-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+      }`}
+    >
+      <span aria-hidden>✋</span>
+      {myHand ? <span className="tabular-nums">{myHand}</span> : null}
+      <span className={myHand ? 'sr-only' : 'max-lg:sr-only'}>{myHand ? tr('Lower my hand') : tr('Raise hand')}</span>
+    </button>
+  );
   const myPulse: PulseStatus = useMemo(() => {
     const me = roomState?.students.find((s) => s.clientId === clientId);
     return me?.pulse || 'following';
@@ -465,6 +485,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
     );
   }
 
+  if (networkFull && !roomState) return <NetworkFull onRetry={retryNow} onExit={onExit} />;
+
   if (!roomState || !currentPage) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -517,6 +539,7 @@ export const StudentView: React.FC<StudentViewProps> = ({
         highContrastMode ? 'contrast-125 tracking-wide leading-relaxed' : ''
       }`}
     >
+      {networkFull && <NetworkFull strip onRetry={retryNow} />}
       {shownAnnouncement && (
         <div
           role="status"
@@ -663,6 +686,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
             </span>
           )}
 
+          {handButton('max-sm:hidden')}
+
           <button
             type="button"
             onClick={() => setShowMiniBoard(true)}
@@ -806,6 +831,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
                 </button>
               </div>
             )}
+            {/* The header of a phone is full. */}
+            {handButton('absolute left-3 top-14 z-30 shadow-surface sm:hidden')}
             {/* Top-left Slide & Mode Indicator Pill */}
             <div className="pointer-events-none absolute top-3 left-3 z-30 flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-surface backdrop-blur-md">
               <span>{activeSnapshot ? activeSnapshot.pageTitle : currentPage.title}</span>
@@ -1400,6 +1427,8 @@ export const StudentView: React.FC<StudentViewProps> = ({
                     questions={roomState.questions}
                     myClientId={clientId}
                     myPulse={myPulse}
+                    myHand={myHand}
+                    onRaiseHand={raiseHand}
                     onUpdatePulse={(pulse) => send({ type: 'pulse:update', pulse })}
                     onVotePoll={(pollId, optionId) =>
                       send({ type: 'poll:vote', pollId, optionId })

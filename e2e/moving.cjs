@@ -102,6 +102,12 @@ run(async () => {
   await say('ένωσε το Υπέρ με το Κατά με μια μπλε γραμμή');
   const joined = await until(async () => (await items()).find((e) => e.shapeType === 'line'));
   check('a line from one to the other', joined && Math.abs(joined.x2 - joined.x1) > 600, JSON.stringify(joined));
+  await say('γράψε πάνω στη γραμμή ζυγίζω');
+  const onLine = await until(() => named('Ζυγίζω').then(async (e) => e || named('ζυγίζω')));
+  const mid = joined && (joined.x1 + joined.x2) / 2, at = onLine && box(onLine);
+  const yAt = (x) => joined.y1 + ((x - joined.x1) / (joined.x2 - joined.x1)) * (joined.y2 - joined.y1);
+  check('words on the line are right over its middle', at && Math.abs(at.x + at.w / 2 - mid) < 60 && yAt(at.x) - at.y - at.h > 0 && yAt(at.x) - at.y - at.h < 60, told(await items()));
+  check('the line stops before the cross', cross && Math.max(joined.x1, joined.x2) <= cross.x, JSON.stringify(joined));
   await shot('1-moved');
   await say('σβήσε όλα εκτός από το Υπέρ');
   const asks = page.getByRole('button', { name: /^(?:Ναι|Επιβεβαίωση)/ }).first();

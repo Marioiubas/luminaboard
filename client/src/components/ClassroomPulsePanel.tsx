@@ -26,6 +26,9 @@ interface ClassroomPulsePanelProps {
   chalkHolderClientId?: string | null;
   onGrantChalk?: (studentClientId: string | null) => void;
   onUpdatePulse?: (pulse: PulseStatus) => void;
+  /** The student's own hand: undefined when down, else the place in the queue. */
+  myHand?: number;
+  onRaiseHand?: (up: boolean) => void;
   onCreatePoll?: (question: string, options: string[]) => void;
   onVotePoll?: (pollId: string, optionId: string) => void;
   onClosePoll?: (pollId: string) => void;
@@ -46,6 +49,8 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
   chalkHolderClientId = null,
   onGrantChalk,
   onUpdatePulse,
+  myHand,
+  onRaiseHand,
   onCreatePoll,
   onVotePoll,
   onClosePoll,
@@ -183,6 +188,16 @@ export const ClassroomPulsePanel: React.FC<ClassroomPulsePanelProps> = ({
               </button>
             ))}
           </div>
+        )}
+        {role === 'student' && onRaiseHand && (
+          <button
+            type="button"
+            aria-pressed={Boolean(myHand)}
+            onClick={() => onRaiseHand(!myHand)}
+            className={`min-h-9 w-full rounded-xl border px-2 text-xs font-bold transition-all ${myHand ? 'border-sky-600 bg-sky-700 text-white' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
+          >
+            <span aria-hidden>✋</span> {myHand ? t('Your hand is up (place {n}). Lower it', { n: myHand }) : t('Raise hand')}
+          </button>
         )}
       </div>
 

@@ -113,6 +113,7 @@ export const ClassTimerWidget: React.FC<ClassTimerWidgetProps> = ({
                 type="button"
                 onClick={onAddMinute}
                 title={t('Add +1 minute')}
+                aria-label={t('Add +1 minute')}
                 className="inline-flex h-6 items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
               >
                 <Plus className="h-2.5 w-2.5" />
