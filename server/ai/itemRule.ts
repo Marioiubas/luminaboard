@@ -61,6 +61,12 @@ function oneSticky(t: string, elements: Els): { t: string; elements: Els } {
 }
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** «Τρίγωνο», "graph": the only one of that name on the slide. */
+export function itemCalled(name: string, elements: BoardElement[]): BoardElement | undefined {
+  const found = NOUNS.find((n) => new RegExp(`^(?:${n.noun})$`, 'u').test(name))?.find(elements.filter(own));
+  return found?.length === 1 ? found[0] : undefined;
+}
+
 export const copiesIt = (text: string): boolean => COPY_IT.test(plainSaid(text));
 
 export function namedItem(text: string, room: RoomState): NamedItem | null {

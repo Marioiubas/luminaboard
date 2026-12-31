@@ -1,4 +1,5 @@
 import type { BoardElement, RoomState, VoiceAction } from '../../shared/types';
+import { esc, shortTexts } from './byItsWords';
 import { foldGreek } from './voiceRulesEl';
 
 /**
@@ -42,7 +43,26 @@ const SAYS = /(?:ειναι|ηταν|βρισκ(?:εται|ονται)|(?:μεν
 /** «… δίπλα στο σχήμα και εξήγησέ τον», "… next to the drawing with an example": asked for as well, after the place. */
 const TOO = /,? (?:(?:και|and) (?:μετα |then |also )?(?:εξηγησ|explain|πεσ |γραψε |write |give |δωσε )|(?:και |and |με |with )(?:(?:μια |ενα |εναν |an? |one |its |the |την |το )?(?:μικρη |συντομη |short |brief )?(?:εξηγηση|παραδειγμα|αποδειξη|explanation|example|proof)))[^.:]*[.!]?$/u;
 
+/** «Γράψε φθηνό κάτω από το Υπέρ», "write cheap under Pros": the item is a text of the slide, called by its own words. */
+function besideWords(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+  const said = text.trim(), folded = foldGreek(said), verb = WRITES.exec(folded);
+  if (!verb || folded.length !== said.length || said.includes(':')) return null;
+  const from = verb[0].length + 1;
+  for (const { item, words } of shortTexts(room)) {
+    const place = `${SIDE} (?:απο |σε |με )?(?:(?:το|τον|την?|τα|τουσ|τισ|στο|στον|στη|στην|στα|the) )?(?:(?:λεξη|τιτλο|word|title) )?[«"“]?${esc(words)}[»"”]?(?![\\p{L}\\d])`;
+    const front = new RegExp(`^${place}[:,]? +(?!(?:του|τησ|των|of)(?!\\p{L}))(?=\\S)`, 'u').exec(folded.slice(from)), back = front ? null : new RegExp(`,? ${place}[.!]?$`, 'u').exec(folded), m = front ?? back;
+    if (!m || (back && back.index <= from)) continue;
+    const plain = front ? `${said.slice(0, from)}${said.slice(from + front[0].length)}` : said.slice(0, back!.index), rest = foldGreek(plain).slice(from);
+    // «Γράψ' το κάτω από …»: what "it" is, the AI sees. Two texts with a place each: more than one step.
+    const doubt = (back && SAYS.test(folded.slice(0, back.index))) || /^(?:το|τα|την?|τον|αυτ\S+|it|this|that|them|these|those)[.!]?$/.test(rest) || (/(?:^| )(?:και|and) /.test(rest) && new RegExp(`(?:^| )${SIDE} `, 'u').test(rest));
+    return { plain, near: item.id, side: m[1] ? 'beside' : m[2] ? 'under' : 'over', ...(doubt ? { doubt } : {}) };
+  }
+  return null;
+}
+
 export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+  const words = besideWords(text, room);
+  if (words) return words;
   const all = text.trim(), more = TOO.exec(foldGreek(all));
   // The place comes before what else is asked for: the same sentence without it.
   if (more && foldGreek(all).length === all.length) {
@@ -74,7 +94,8 @@ export function writtenBesideItem(steps: VoiceAction[], said: string, room: Room
   if (aside?.near && aside.side === 'beside' && !aside.doubt) steps = steps.map((s) => (s === notes[0] ? { ...s, length: 'aside', near: aside.near, side: 'beside' } : s));
   const writes = steps.filter((s) => s.kind === 'write_on_board' || s.kind === 'write_formula');
   if (!writes.length || writes.some((s) => s.near)) return steps;
-  const place = besideItem(said, room);
+  // «Πρόσθεσε … κάτω από το Υπέρ» was planned as writing.
+  const place = besideItem(said.replace(/^(?:πρόσθεσε|προσθεσε|βάλε|βαλε|add|put)(?= )/iu, (v) => (/[α-ω]/i.test(v) ? 'γράψε' : 'write')), room);
   if (!place?.near) return steps;
   // A formula and what it says: both at the side of the item, one under the other.
   if (writes.length > 1) return writes.length > 4 || place.doubt || place.side !== 'beside' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));

@@ -96,7 +96,7 @@ test('spoken requests for the book need no AI', () => {
     // … and what only sounds like one stays what it was
     ['γράψε στον πίνακα Κεφάλαιο 5: Κρούσεις', 'write_on_board'],
     ['επόμενη σελίδα', 'next_slide'],
-    ['βάλε τίτλο Βιβλίο Α Λυκείου', null],
+    ['βάλε τίτλο Βιβλίο Α Λυκείου', 'write_on_board'],
     ['γράψε άσκηση για το σπίτι: σελίδα 45 του βιβλίου', 'write_on_board'],
     ['bring the page of the book about zymurgy', null],
     ['show me what the book says about photosynthesis', 'both+'],
