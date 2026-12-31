@@ -5881,6 +5881,8 @@ export const el: Record<string, string> = {
   'Lumina, how much is 1/3 + 1/4? Write it on the board': 'Λούμινα, πόσο κάνει 1/3 + 1/4; Γράψε το στον πίνακα',
   'Also “0.75 as a fraction”, “what percent is 18 of 24?”, “80 euros with 20% off”, “put 3, 1/2 and 0.7 in order”, “the sine of 60 degrees”': 'Επίσης «το 0,75 σε κλάσμα», «τι ποσοστό είναι το 18 του 24;», «80 ευρώ με έκπτωση 20%», «βάλε σε σειρά 3, 1/2 και 0,7», «το ημίτονο των 60 μοιρών»',
   'Lumina, underline the word limit in red': 'Λούμινα, υπογράμμισε τη λέξη όριο με κόκκινο',
+  'Lumina, make the graph smaller and move it to the left': 'Λούμινα, κάνε το γράφημα πιο μικρό και πήγαινέ το αριστερά',
+  'Any item by its name, when there is one of it: “delete the triangle”, “make the title red”, “copy the circle”, “delete the yellow sticky note”': 'Κάθε στοιχείο με το όνομά του, όταν υπάρχει ένα τέτοιο: «σβήσε το τρίγωνο», «κάνε τον τίτλο κόκκινο», «αντέγραψε τον κύκλο», «σβήσε το κίτρινο αυτοκόλλητο»',
   'Only that word of what is written. Also “circle the word …”, “remove the underline”, “change the word … to …”': 'Μόνο αυτή τη λέξη από όσα είναι γραμμένα. Επίσης «κύκλωσε τη λέξη …», «σβήσε την υπογράμμιση», «άλλαξε τη λέξη … σε …»',
   'Lumina, start a scoreboard for three teams': 'Λούμινα, βάλε βαθμολογία για τρεις ομάδες',
   'The whole class sees it. Then “give 2 points to team A”, “a point for every team”, “add a team”, “who is winning?”, “close the scoreboard”': 'Τη βλέπει όλη η τάξη. Μετά «δώσε 2 πόντους στην ομάδα Α», «ένας πόντος σε όλες τις ομάδες», «πρόσθεσε μια ομάδα», «ποιος κερδίζει;», «κλείσε τη βαθμολογία»',

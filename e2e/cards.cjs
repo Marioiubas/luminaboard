@@ -78,6 +78,22 @@ run(async () => {
   await until(() => page.locator('[data-lab-bench] [data-setting="Γωνία"]').count());
   await say('βάλε τη γωνία στις 30 μοίρες');
   check('its angle is 30', (await angle()) === '30', await angle());
+  // While she waits for a yes: «αναίρεση» takes back the question, not the angle set before it.
+  const asking = page.locator('[aria-label="Φωνητικές εντολές"] [role="alertdialog"]');
+  await say('καθάρισε τον πίνακα');
+  check('cleaning asks first', await until(async () => (await asking.count()) === 1));
+  const taken = await say('αναίρεση');
+  check('"undo" answers the question', /Ακυρώθηκε/.test(taken) && (await until(async () => (await asking.count()) === 0)), taken);
+  check('and nothing else is taken back', (await cards()).length === 1 && (await angle()) === '30', await angle());
+  // Another command instead of an answer: the question is gone, and a yes said later cleans nothing.
+  await say('καθάρισε τον πίνακα');
+  await until(async () => (await asking.count()) === 1);
+  await say('βάλε τη γωνία στις 35 μοίρες');
+  check('another command drops the question', await until(async () => (await asking.count()) === 0));
+  await page.evaluate(() => window.__final('Λούμινα, ναι'));
+  await sleep(700);
+  check('a yes after it cleans nothing', (await cards()).length === 1 && (await angle()) === '35', await angle());
+  await say('βάλε τη γωνία στις 30 μοίρες');
   await say('καθάρισε τον πίνακα');
   await page.locator('[aria-label="Φωνητικές εντολές"]').getByRole('button', { name: /^καθαρισμός$/i }).click({ timeout: 5000 });
   check('"clean the board" takes the experiment away', await until(async () => (await cards()).length === 0 && (await lab.count()) === 0));
@@ -126,5 +142,22 @@ run(async () => {
   await page.screenshot({ path: path.join(out, '03-target.png') });
   await say('σταμάτα την πρόκληση');
   check('the target is gone', await until(async () => (await goal.count()) === 0));
+
+  // ---------- an item by its name; what undo brings back lies where it lay
+  await say('νέα διαφάνεια');
+  const items = async () => { const r = await state(); return r.pages.find((p) => p.id === r.currentPageId).elements; };
+  await until(async () => (await items()).length === 0);
+  await say('σχεδίασε ένα τρίγωνο με πλευρές 3, 4, 5');
+  await until(async () => (await items()).length === 1);
+  await say('γράψε Άσκηση 1');
+  const order = async () => (await items()).map((e) => e.kind).join(' ');
+  check('a drawing and a line over it', await until(async () => (await order()) === 'diagram text'), await order());
+  await say('σβήσε το τρίγωνο');
+  check('the triangle goes, by its name', await until(async () => (await order()) === 'text'), await order());
+  await say('αναίρεση');
+  check('undo puts it back under the line', await until(async () => (await order()) === 'diagram text'), await order());
+  const was = (await items())[0];
+  await say('κάνε το τρίγωνο πιο μικρό και πήγαινέ το αριστερά');
+  check('smaller and to the left, in one sentence', await until(async () => { const d = (await items()).find((e) => e.kind === 'diagram'); return d.width < was.width && d.x < was.x; }), JSON.stringify([was.x, was.width]));
   check('no page errors', errors.length === 0, errors.join(' | '));
 });

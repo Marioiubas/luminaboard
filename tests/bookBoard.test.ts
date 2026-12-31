@@ -290,6 +290,14 @@ test('an experiment described in passing keeps all its numbers', async () => {
   assert.deepEqual(part.steps.map((s) => s.act ?? s.value), ['setup', 35, 4]);
 });
 
+test('an experiment that is not running is not paused before it is set', async () => {
+  const steps = [{ kind: 'run_experiment', act: 'pause' }, { kind: 'set_parameter', param: 'Angle of the slope', value: 40 }, { kind: 'run_experiment', act: 'start' }];
+  const r = await planned('set the angle to 40 degrees and then let it go', steps, room({ language: 'en' }), slope(true));
+  assert.deepEqual(r.steps.map((s) => s.act ?? s.value), [40, 'start']);
+  const running = await planned('set the angle to 40 degrees and then let it go', steps, room({ language: 'en' }), { ...slope(true), playing: true });
+  assert.deepEqual(running.steps.map((s) => s.act ?? s.value), ['pause', 40, 'start']);
+});
+
 test('a fraction in a line of text says what it divides', () => {
   assert.equal(latexToUnicode('y = \\frac{1}{2} g t^2'), 'y = ½ g t²');
   assert.equal(latexToUnicode('\\frac{a}{b}c'), '(a/b)c');

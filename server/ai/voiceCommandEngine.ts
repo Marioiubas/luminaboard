@@ -38,6 +38,7 @@ import { experimentShown, namedTopic, notesHere } from './notesHere';
 import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
+import { copiesIt, namedItem } from './itemRule';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
@@ -572,12 +573,13 @@ const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
 export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'> & Partial<Pick<RoomState, 'pinnedWidgets'>>, pointed: Pointed): VoiceAction | null {
   const t = foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
   const m =
-    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)$/.exec(t) ||
-    /^(?:make|turn|colou?r) (?:it|this|that|the (?:text|letters|writing|font)) (?:a (?:bit|little) )?(\S+)$/.exec(t);
+    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)(?: και (?:λιγο )?((?:πιο )?\S+))?$/.exec(t) ||
+    /^(?:make|turn|colou?r) (?:it|this|that|the (?:text|letters|writing|font)) (?:a (?:bit|little) )?(\S+)(?: and (?:a (?:bit|little) )?(\S+))?$/.exec(t);
   if (!m) return null;
-  const color = IT_COLORS.find(([re]) => re.test(m[1]))?.[1];
-  const size = /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(m[1]) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(m[1]) ? 'smaller' : undefined;
-  if (!color && !size) return null;
+  const said = [m[1], m[2]].filter(Boolean), colorOf = (w: string) => IT_COLORS.find(([re]) => re.test(w))?.[1];
+  const sizeOf = (w: string): 'bigger' | 'smaller' | undefined => /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(w) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(w) ? 'smaller' : undefined;
+  const color = said.map(colorOf).find(Boolean), size = said.map(sizeOf).find(Boolean);
+  if (Number(Boolean(color)) + Number(Boolean(size)) !== said.length) return null;
   // «Κάνε τα γράμματα πιο μεγάλα» with one text on the slide needs no pointing.
   const texts = /γραμματα|κειμενο|γραμματοσειρα|\bthe (?:text|letters|writing|font)\b/.test(t) ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text') : [];
   const el = pointedElement(room, pointed) ?? (texts.length === 1 && !pointed.selectedIds?.length ? texts[0] : undefined);
@@ -585,7 +587,7 @@ export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'current
   if (card) return { kind: 'edit_element', elementId: card.id, size };
   // Pictures and diagrams have no single colour to change.
   if (!el || (color && (el.kind === 'image' || el.kind === 'diagram'))) return null;
-  return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : { size }) };
+  return { kind: 'edit_element', elementId: el.id, ...(color ? { color } : {}), ...(size ? { size } : {}) };
 }
 
 const DELETE_IT_EL = new RegExp(
@@ -657,19 +659,24 @@ export function onNewSlide(text: string, room: RoomState): { slide: VoiceAction;
 
 /** What needs nothing that is already on the slide, and nothing from the request before it. */
 const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 'start_timer', 'go_to_slide', 'set_background', 'open_tool', 'organise', 'write_on_board', 'write_formula', 'split_board', 'instrument']);
+/** With the item found by its name, or by «το» right after a step on it: «κάνε το γράφημα πιο μικρό και πήγαινέ το αριστερά». */
+const ON_ITEM = new Set<VoiceAction['kind']>(['edit_element', 'move_element', 'delete_element', 'copy_element']);
 /**
  * Several requests in one sentence, each of which the app understands by itself: done in their order, at once, without the AI
  * (which once opened an experiment for «νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές»). One it does not know → all to the AI.
  */
-export function oneByOne(text: string, room: RoomState, parts = 4): VoiceAction[] | null {
+export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceAction): VoiceAction[] | null {
   if (parts < 2) return null;
-  const alone = (said: string, r: RoomState): VoiceAction | null => { const a = instantAction(said, r).action; return a && ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target ? a : null; };
+  const alone = (said: string, r: RoomState, before?: VoiceAction): VoiceAction | null => {
+    const it = before && (before.kind === 'edit_element' || before.kind === 'move_element') ? { touchedId: before.elementId } : {}, a = instantAction(said, r, it).action;
+    return a && (ON_ITEM.has(a.kind) ? a.elementId : ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target) ? a : null;
+  };
   const own = forNewSlide(text);
   for (const [head, rest] of own ? [['', own]] : seams(text)) {
-    const first: VoiceAction | null = own ? { kind: 'new_slide' } : alone(head, room);
+    const first: VoiceAction | null = own ? { kind: 'new_slide' } : alone(head, room, last);
     if (!first) continue;
     const next = first.kind === 'new_slide' ? { ...room, pages: room.pages.map((p) => (p.id === room.currentPageId ? { ...p, elements: [] } : p)) } : room;
-    const one = alone(rest, next), others = one ? [one] : oneByOne(rest, next, parts - 1);
+    const one = alone(rest, next, first), others = one ? [one] : oneByOne(rest, next, parts - 1, first);
     if (!others) continue;
     const all = [first, ...others];
     // Words that go with a drawing are placed by the plan as one explanation; two texts may be one dictated sentence.
@@ -887,6 +894,8 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
   steps = writtenBesideItem(steps, req.text, req.room);
+  // «Βάλε τη γωνία 40 και ξεκίνα το» planned as pause, set, start: an experiment that stands still is not paused first.
+  if (steps.length > 1 && req.lab?.playing === false) steps = steps.filter((s, i) => !(s.kind === 'run_experiment' && s.act === 'pause' && steps.slice(0, i).every((x) => x.kind !== 'run_experiment') && steps.length > i + 1));
   if (claimsUndoneWork(req.text, steps)) return [{ kind: 'none', reply: 'I haven’t changed anything. Tell me what to mark or write.' }];
   if (asksToDeleteIt(req.text)) {
     const it = deleteIt(req.text, req.room, req);
@@ -1092,6 +1101,17 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (shut) return { action: { kind: 'delete_element', elementId: shut.id } };
   const position = asksForMore(text) ? null : placeOfIt(text), it = position && (pointedElement(room, pointed) ?? pointedCard(room, pointed));
   if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
+  // «Σβήσε το γράφημα», "make the triangle bigger": the one item of that name, then as for "it".
+  const item = asksForMore(text) ? null : namedItem(text, room);
+  if (item) {
+    const it = { touchedId: item.id ?? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id };
+    const position = placeOfIt(item.said);
+    const step: VoiceAction | null = item.copy ? { kind: 'copy_element', elementId: item.id } : position ? { kind: 'move_element', elementId: item.id, position } : deleteIt(item.said, room, it) ?? restyleIt(item.said, room, it) ?? (it.touchedId ? placeRule(item.said, room, { ids: [it.touchedId] }) : null);
+    // Two of that name: the AI sees the whole slide.
+    if (step) return { action: item.id ? step : null };
+  }
+  const copied = copiesIt(text) ? pointedElement(room, pointed) : undefined;
+  if (copied) return { action: { kind: 'copy_element', elementId: copied.id } };
   const ofLab = asksForMore(text) || needsPlanner(text) ? null : ofOpenLab(text, room, pointed.lab);
   if (ofLab) return { action: ofLab };
   const everyday = needsPlanner(text) ? null : classRule(text, room) ?? slideRule(text, room) ?? scoreRule(text, room) ?? wordRule(text, room, pointed.selectedIds) ?? (pointed.lab ? null : lineRule(text, room, [...(pointed.selectedIds ?? []), pointed.touchedId])) ?? boardLayoutRule(text, room) ?? quickAnswer(text, room);

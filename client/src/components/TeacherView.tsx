@@ -1035,7 +1035,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       lastVoiceUndoIdRef.current = id;
     }
     patchVoiceToast(id, { status: 'done', title, detail, canUndo: Boolean(undo) });
+    // «Καθάρισε τον πίνακα», then «σχεδίασε έναν κύκλο» instead of a yes: a later yes must not take the circle too.
+    dropSlideQuestions((t) => t.id.split('~')[0] !== id.split('~')[0]);
   };
+  /** Questions about the slide that no longer stand: nothing is done, and "yes" does not answer them. */
+  const dropSlideQuestions = (which: (t: VoiceToast) => boolean) => {
+    for (const t of voiceToastsRef.current) if (t.status === 'confirm' && t.aboutSlide && which(t)) removeVoiceToast(t.id);
+  };
+  useEffect(() => dropSlideQuestions((t) => t.aboutSlide !== roomStateRef.current?.currentPageId), [roomState?.currentPageId]);
   const runQuickTestResultRef = useRef<((r: QuickTestResult) => void) | null>(null);
   useEffect(() => {
     if (!quickTestResult || handledVoiceIdsRef.current.has(`qt:${quickTestResult.id}`)) return;
@@ -2647,9 +2654,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label });
     };
     /** Deleting or locking always waits for a yes, whatever the setting. */
-    const askFirst = (question: string, label: string, run: () => void) => {
+    const askFirst = (question: string, label: string, run: () => void, aboutSlide?: string) => {
+      // Asked again: one question waits, not two.
+      if (aboutSlide) dropSlideQuestions((x) => x.id !== id);
       voiceConfirmRef.current.set(id, run);
-      patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label, cancelNote: t('Cancelled. Nothing was changed.') });
+      patchVoiceToast(id, { status: 'confirm', title: question, confirmLabel: label, cancelNote: t('Cancelled. Nothing was changed.'), aboutSlide });
     };
     /** "new": what the step before this one put on the slide. */
     const findElement = (elementId?: string) =>
@@ -3449,6 +3458,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         return info(t('Nothing is open'));
       }
       case 'undo': {
+        // «Αναίρεση» while Lumina waits for a yes: the question is what is taken back, not the action before it.
+        const asked = [...voiceToastsRef.current].reverse().find((x) => x.status === 'confirm' && !x.overheard && x.id !== id);
+        if (asked && (a.count ?? 1) <= 1) {
+          cancelVoiceToast(asked.id);
+          return done(asked.cancelNote || t('Cancelled. Nothing was sent.'));
+        }
         if ((a.count ?? 1) > 1) {
           // Several steps: the slide's own history, which holds Lumina's changes and the teacher's alike.
           let back = 0;
@@ -3568,10 +3583,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             });
           };
           // Closing cards takes no writing with it, and undo brings them back as they were.
-          return going.length ? askFirst(tn(n, 'Remove {n} item from this slide?', 'Remove {n} items from this slide?'), t('Remove'), remove) : remove();
+          return going.length ? askFirst(tn(n, 'Remove {n} item from this slide?', 'Remove {n} items from this slide?'), t('Remove'), remove, here) : remove();
         }
         const open = cards.map((w) => (getLang() === 'el' ? `«${nameOf(w)}»` : `“${nameOf(w)}”`)).join(', ');
-        return askFirst(open ? t('Clear everything on this slide, with {names}?', { names: open }) : t('Clear everything on this slide?'), t('Clear'), () => clearSlide((undo) => done(t('Cleared the board'), undo, open ? t('Also closed: {names}', { names: open }) : undefined)));
+        return askFirst(open ? t('Clear everything on this slide, with {names}?', { names: open }) : t('Clear everything on this slide?'), t('Clear'), () => clearSlide((undo) => done(t('Cleared the board'), undo, open ? t('Also closed: {names}', { names: open }) : undefined)), here);
       }
       // ---------- Slides ----------
       case 'rename_slide': {

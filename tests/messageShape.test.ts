@@ -11,6 +11,8 @@ const stroke = { id: 's1', kind: 'stroke', tool: 'pen', points: [{ x: 0, y: 0 }]
 
 test('what the screens send is read', () => {
   assert.equal(bad({ type: 'board:element_add', pageId: 'p', element: text }), null);
+  assert.equal(bad({ type: 'board:element_add', pageId: 'p', element: text, above: '' }), null);
+  assert.equal(bad({ type: 'board:element_add', pageId: 'p', element: text, above: 3 }), 'above');
   assert.equal(bad({ type: 'board:stroke_end', pageId: 'p', stroke }), null);
   assert.equal(bad({ type: 'board:laser', pageId: 'p', point: null }), null);
   assert.equal(bad({ type: 'quiz:submit', artifactId: 'a', answers: [1, null, 0] }), null, 'a question left out');

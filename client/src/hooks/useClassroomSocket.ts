@@ -24,32 +24,25 @@ import { journalKey, type JournalStorage } from '@shared/opJournal';
 import { studentProfile } from '../utils/studentProfiles';
 import { JournalLink } from '@shared/journalLink';
 import { applyPagesLite } from '@shared/pageSync';
+import { LayerOrder, placeElement } from '@shared/layers';
 
 function upsertElementInRoom(
   prev: RoomState | null,
   pageId: string,
-  element: BoardElement
+  element: BoardElement,
+  above?: string
 ): RoomState | null {
   if (!prev) return prev;
   return {
     ...prev,
-    pages: prev.pages.map((p) => {
-      if (p.id !== pageId) return p;
-      const exists = p.elements.some((e) => e.id === element.id);
-      return {
-        ...p,
-        elements: exists
-          ? p.elements.map((e) => (e.id === element.id ? element : e))
-          : [...p.elements, element],
-      };
-    }),
+    pages: prev.pages.map((p) => (p.id === pageId ? { ...p, elements: placeElement(p.elements, element, above) } : p)),
   };
 }
 
 /** Shows a board change that the server's copy does not have yet. */
 function showUnsent(prev: RoomState | null, msg: ClientWSMessage): RoomState | null {
   if (msg.type === 'board:stroke_end') return upsertElementInRoom(prev, msg.pageId, msg.stroke);
-  if (msg.type === 'board:element_add') return upsertElementInRoom(prev, msg.pageId, msg.element);
+  if (msg.type === 'board:element_add') return upsertElementInRoom(prev, msg.pageId, msg.element, msg.above);
   if (msg.type === 'board:element_delete' && prev) {
     return { ...prev, pages: prev.pages.map((p) => (p.id === msg.pageId ? { ...p, elements: p.elements.filter((e) => e.id !== msg.elementId) } : p)) };
   }
@@ -180,6 +173,9 @@ export function useClassroomSocket({
   }, [refusedChanges]);
   const reconnectTimerRef = useRef<number | null>(null);
   const keepAliveRef = useRef(new KeepAlive());
+  /** An item that comes back (undo) goes where it lay, not over the rest. */
+  const layersRef = useRef(new LayerOrder());
+  useEffect(() => { if (roomState) layersRef.current.see(roomState.pages); }, [roomState?.pages]);
   const unmountedRef = useRef(false);
 
   /**
@@ -240,6 +236,10 @@ export function useClassroomSocket({
   };
   const send = useCallback((msg: ClientWSMessage) => {
     keepAliveRef.current.used();
+    if (msg.type === 'board:element_add') {
+      const above = layersRef.current.put(msg.pageId, msg.element.id);
+      if (above !== undefined) msg = { ...msg, above };
+    }
     const tag = opsRef.current.tag(msg.type);
     // Shown at once. A deletion waits for the server, except without a connection.
     if (msg.type === 'board:stroke_end' || msg.type === 'board:element_add' || (msg.type === 'board:element_delete' && !(socketUsable() && link().live))) {
@@ -410,7 +410,7 @@ export function useClassroomSocket({
               delete next[msg.element.id];
               return next;
             });
-            setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element));
+            setRoomState((prev) => upsertElementInRoom(prev, msg.pageId, msg.element, msg.above));
             break;
 
           case 'board:page_sync':

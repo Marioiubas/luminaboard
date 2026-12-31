@@ -1007,6 +1007,8 @@ export type ClientWSMessage =
       type: 'board:element_add';
       pageId: string;
       element: BoardElement;
+      /** An item that comes back: the one it lay on, '' = under everything. */
+      above?: string;
     }
   | {
       type: 'board:element_delete';
@@ -1435,6 +1437,8 @@ export type ServerWSMessage =
       type: 'board:element_add';
       pageId: string;
       element: BoardElement;
+      /** An item that comes back: the one it lay on, '' = under everything. */
+      above?: string;
     }
   | {
       type: 'board:page_sync';

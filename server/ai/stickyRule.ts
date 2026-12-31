@@ -2,7 +2,7 @@ import type { StickyColor, VoiceAction } from '../../shared/types';
 import { foldGreek } from './voiceRulesEl';
 
 /** «Βάλε ένα κίτρινο αυτοκόλλητο που λέει Εργασία», "write Homework on a sticky note": without the AI, in the teacher's own words. */
-const PAPER: Array<[string, StickyColor]> = [['κιτριν\\p{L}*|πορτοκαλι|yellow|orange|amber', 'amber'], ['γαλαζι\\p{L}*|μπλε|blue|sky', 'sky'], ['πρασιν\\p{L}*|green', 'emerald'], ['κοκκιν\\p{L}*|ροζ|pink|red|rose', 'rose'], ['μωβ|μοβ|βιολετι|purple|violet', 'violet']];
+export const PAPER: Array<[string, StickyColor]> = [['κιτριν\\p{L}*|πορτοκαλι|yellow|orange|amber', 'amber'], ['γαλαζι\\p{L}*|μπλε|blue|sky', 'sky'], ['πρασιν\\p{L}*|green', 'emerald'], ['κοκκιν\\p{L}*|ροζ|pink|red|rose', 'rose'], ['μωβ|μοβ|βιολετι|purple|violet', 'violet']];
 const HUE = PAPER.map(([w]) => w).join('|'), NOTE = '(?:αυτοκολλητο(?:\\s+(?:χαρτακι|σημειωμα))?|χαρτακι|σημειωμα|post-?it|sticky(?:[\\s-]+note)?|note)';
 const A_NOTE = `(?:(?:ενα|καινουργιο|νεο|a|another|new|the)\\s+)*(?:(${HUE})\\s+)?(?:sticky\\s+)?${NOTE}(?:\\s+(${HUE}))?`;
 const POLITE = '(?:(?:λουμινα|lumina|παρακαλω|please)[,\\s]+)*';

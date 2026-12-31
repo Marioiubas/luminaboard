@@ -20,6 +20,8 @@ export interface VoiceToast {
   confirmLabel?: string;
   /** Shown when the teacher says no; the default says nothing was sent. */
   cancelNote?: string;
+  /** The question is about this slide as it was when asked: another command done since, or another slide, and it no longer stands. */
+  aboutSlide?: string;
   /** The teacher said no to this one. */
   cancelled?: boolean;
   createdAt: number;
