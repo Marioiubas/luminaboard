@@ -76,7 +76,7 @@ function readOrganised(raw: Record<string, unknown>): DiagramSpec | null {
  * Turns a teacher's request into a laid-out diagram. Common requests use a ready-made diagram;
  * anything else, and every change to an existing diagram, goes to the fast model.
  */
-export async function drawDiagram(req: { request: string; subject?: string; previous?: unknown }): Promise<DiagramResult> {
+export async function drawDiagram(req: { request: string; subject?: string; previous?: unknown; /** A program of the slide that the drawing is of. */ about?: string }): Promise<DiagramResult> {
   const started = Date.now();
   const request = (req.request || '').trim().slice(0, 500);
   const lang = lessonLang(request);
@@ -108,7 +108,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
   }
   // A ready-made diagram answers a short, plain request at once. A request with details (numbers,
   // anything the ready-made one doesn't show) goes to the AI so they are drawn; the ready-made one is then only the fallback.
-  const preset = previous ? null : findDiagramPreset(request);
+  const preset = previous || req.about ? null : findDiagramPreset(request);
   // «επίκεντρη γωνία εξήντα μοιρών»: a number said in words is a detail too.
   const plain = Boolean(preset) && presetCovers(preset!, request) && !/\d/.test(foldedWithDigits(request).replace(/\b2 (?=αντιστ|resist)/, ''));
   const usePreset = () => {
@@ -127,6 +127,7 @@ export async function drawDiagram(req: { request: string; subject?: string; prev
       req.subject ? `Lesson subject: ${req.subject}` : '',
       `Class language: ${lang === 'el' ? 'Greek' : 'English'}`,
       previous ? `Current diagram:\n${JSON.stringify(isOrganised(previous) ? { type: 'organise', ...plainForm(previous) } : previous)}\nChange requested by the teacher: ${request}` : `Teacher's request: ${request}`,
+      req.about ? `The program it is about (every command of it, in its order, with the words of its own conditions):\n${req.about.slice(0, 1500)}` : '',
     ]
       .filter(Boolean)
       .join('\n'),

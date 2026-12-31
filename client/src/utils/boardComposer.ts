@@ -308,6 +308,11 @@ const UNDER_THE_PANEL = 92;
 export const PANEL_RIGHT = 620;
 /** The corner behind that panel: words put there cannot be read (`findOpenSpot` with `seen` keeps off it). */
 export const UNDER_PANEL = { x: 0, y: 780, w: PANEL_RIGHT, h: BOARD_HEIGHT - 780 };
+/** On a large screen the panel, which keeps its own size, stands higher on the slide: where it is drawn right now. */
+export function seePanel(top: number | null): void {
+  UNDER_PANEL.y = top === null ? 780 : Math.round(Math.max(640, Math.min(780, top)));
+  UNDER_PANEL.h = BOARD_HEIGHT - UNDER_PANEL.y;
+}
 
 /** Several formulas on one line («a = b, \quad c = d») that do not fit the column stand one under the other. */
 export function formulasApart(latex: string, colW: number): string[] {

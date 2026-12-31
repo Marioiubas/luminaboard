@@ -56,7 +56,11 @@ import {
   Copy,
   Flame,
   Maximize2,
+  FlaskConical,
   Paintbrush,
+  Pencil,
+  Play,
+  Table2,
   List as ListIcon,
   ListOrdered,
   Pin,
@@ -71,6 +75,7 @@ import {
   AlignHorizontalSpaceAround,
   AlignVerticalSpaceAround,
 } from 'lucide-react';
+import { isProgram, tidyProgram, type ProgramLang } from '@shared/lab/program';
 import { t, tn } from '../i18n';
 import type { ArrangeHow } from '@shared/voiceTools';
 import { COVER_FILL, coverFor, coversOfLines, fittedText, isCover, withLabel } from '../utils/boardTools';
@@ -79,7 +84,7 @@ import { arrangeItems, insideFrame } from '../utils/arrange';
 import { onEdge, type Instrument } from '../utils/instruments';
 import { InstrumentLayer } from './InstrumentLayer';
 import { chipAt, changeNames } from '@shared/diagram/names';
-import { PANEL_RIGHT } from '../utils/boardComposer';
+import { PANEL_RIGHT, UNDER_PANEL } from '../utils/boardComposer';
 import { controlsHeight, controlsPlace, LiveDiagramControls } from './LiveDiagramControls';
 import { diagramScale } from '../utils/diagramRenderer';
 
@@ -134,6 +139,8 @@ interface TextDraft {
   value: string;
   editingId?: string;
   sticky?: StickyColor;
+  code?: ProgramLang;
+  fontSize?: number;
 }
 
 export interface CaptureResult {
@@ -230,6 +237,8 @@ interface WhiteboardCanvasProps {
   onEditMath?: (element: MathElement) => void;
   /** Draw the graph of a selected «y = …» formula, linked to it. */
   onPlotMath?: (element: MathElement) => void;
+  /** A program on the board: run it, its table of values, or open it in the laboratory. */
+  onProgram?: (element: TextElement, how: 'run' | 'table' | 'lab') => void;
   /** Double-click a diagram with the Select tool: change it in words. */
   onEditDiagram?: (element: DiagramElement) => void;
   /** Double-click on an image made in the sketch canvas reopens it there. */
@@ -343,6 +352,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       onEditMath,
       onEditDiagram,
       onPlotMath,
+      onProgram,
       onEditSketch,
       onLaserMove,
       onLassoComplete,
@@ -687,7 +697,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             onElementDelete?.(original.id);
             setSelectedId(null);
           } else if (trimmed !== original.text || textDraft.sticky !== original.boxColor) {
-            onElementAdd?.({ ...original, text: trimmed, boxColor: textDraft.sticky ?? original.boxColor });
+            onElementAdd?.({ ...original, text: original.code ? tidyProgram(trimmed, original.code) : trimmed, boxColor: textDraft.sticky ?? original.boxColor });
           }
         }
         setTextDraft(null);
@@ -795,7 +805,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     const openTextEditor = useCallback((el: BoardElement) => {
       if (el.kind !== 'text') return;
-      setTextDraft({ x: el.x, y: el.y, value: el.text, editingId: el.id, sticky: el.boxColor });
+      setTextDraft({ x: el.x, y: el.y, value: el.text, editingId: el.id, sticky: el.boxColor, code: el.code, fontSize: el.fontSize });
     }, []);
 
     // Keyboard control of the selected element (Delete, Cmd/Ctrl+D, arrows, Enter, Escape)
@@ -1851,9 +1861,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             const top = (b.y - 6) * effectiveScale;
             const width = (b.w + 12) * effectiveScale;
             const height = (b.h + 12) * effectiveScale;
-            const barTop = top > 46 ? top - 42 : top + height + 8;
+            // Buttons for a finger are larger, on a touch board.
+            const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false, bar = coarse ? 56 : 42;
+            const program = selectedElement.kind === 'text' && Boolean(onProgram) && selectedElement.code !== 'python' && isProgram(selectedElement.text);
+            const barWide = (coarse ? 270 : 190) + (program ? (coarse ? 400 : 300) : 0);
+            const barTop = top > bar + 4 ? top - bar : top + height + bar + 8 < drawH ? top + height + 8 : 4;
             const actionBtn =
-              'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+              'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
             return (
               <>
                 <div
@@ -1874,7 +1888,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 </div>
                 {!movePreview?.dx && !movePreview?.dy && (
                   <div
-                    style={{ left: Math.max(4, Math.min(drawW - 190, left)), top: Math.max(4, barTop) }}
+                    style={{ left: Math.max(4, Math.min(drawW - barWide, left)), top: Math.max(4, barTop) }}
                     onPointerDown={(ev) => ev.stopPropagation()}
                     role="toolbar"
                     aria-label={t('Selected item actions')}
@@ -1888,7 +1902,17 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                         <Paintbrush className="h-3.5 w-3.5" style={{ color: activeColor === '#ffffff' ? undefined : activeColor }} />
                       </button>
                     )}
-                    {selectedElement.kind === 'text' && onElementAdd && pointsIn(selectedElement.text) > 1 && ([['number', ListOrdered, t('Number the lines')], ['bullets', ListIcon, t('Bullets')]] as const).map(([how, Icon, label]) => {
+                    {selectedElement.kind === 'text' && onElementAdd && (
+                      <button type="button" data-testid="edit-text" onClick={() => openTextEditor(selectedElement)} className={actionBtn} title={t('Edit the text')} aria-label={t('Edit the text')}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {program && onProgram && selectedElement.kind === 'text' && ([['run', Play, t('Run')], ['table', Table2, t('Table of values')], ['lab', FlaskConical, t('Laboratory')]] as const).map(([how, Icon, label]) => (
+                      <button key={how} type="button" data-testid={`program-${how}`} onClick={() => onProgram(selectedElement, how)} className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-indigo-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:text-sm transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <Icon className="h-3.5 w-3.5" /> {label}
+                      </button>
+                    ))}
+                    {selectedElement.kind === 'text' && !selectedElement.code && onElementAdd && pointsIn(selectedElement.text) > 1 && ([['number', ListOrdered, t('Number the lines')], ['bullets', ListIcon, t('Bullets')]] as const).map(([how, Icon, label]) => {
                       // Pressed again, the numbers go.
                       const next = arrangeLines(selectedElement.text, how) ?? arrangeLines(selectedElement.text, 'plain');
                       return next && (
@@ -1897,7 +1921,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                         </button>
                       );
                     })}
-                    {selectedElement.kind === 'text' && onElementAdd && pointsIn(selectedElement.text) > 1 && (
+                    {selectedElement.kind === 'text' && !selectedElement.code && onElementAdd && pointsIn(selectedElement.text) > 1 && (
                       <button type="button" data-testid="lines-cover" onClick={() => { coversOfLines(selectedElement).forEach((c) => onElementAdd(c)); setSelectedIds([]); }} className={actionBtn} title={t('Cover the lines, to show them one by one')} aria-label={t('Cover the lines, to show them one by one')}>
                         <EyeOff className="h-4 w-4" />
                       </button>
@@ -1914,7 +1938,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     <button
                       type="button"
                       onClick={deleteSelected}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                       title={t('Delete (Del)')}
                       aria-label={t('Delete')}
                     >
@@ -1927,7 +1951,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                     style={controlsPlace(selectedElement, { x: left, y: top, w: width, h: height }, { w: drawW, h: drawH }, [
                       { x: left, y: barTop, w: 200, h: 42 },
                       // The live lesson's own panel, at the bottom left.
-                      { x: 0, y: 780 * effectiveScale, w: PANEL_RIGHT * effectiveScale, h: 120 * effectiveScale },
+                      { x: 0, y: UNDER_PANEL.y * effectiveScale, w: PANEL_RIGHT * effectiveScale, h: UNDER_PANEL.h * effectiveScale },
                     ])}
                     className="absolute z-40"
                   >
@@ -1945,7 +1969,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
             const top = Math.min(...boxes.map((b) => b.y)) * effectiveScale;
             const bottom = Math.max(...boxes.map((b) => b.y + b.h)) * effectiveScale;
             const moving = Boolean(movePreview?.dx || movePreview?.dy);
-            const btn = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+            const btn = 'flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
             return (
               <>
                 {boxes.map((b) => (
@@ -1978,7 +2002,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                       </button>
                     ))}
                     <span className="mx-0.5 h-5 w-px bg-slate-200" />
-                    <button type="button" onClick={deleteSelected} className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500" title={t('Delete (Del)')} aria-label={t('Delete')}>
+                    <button type="button" onClick={deleteSelected} className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500" title={t('Delete (Del)')} aria-label={t('Delete')}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -2020,7 +2044,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 value={textDraft.value}
                 onChange={(ev) => setTextDraft({ ...textDraft, value: ev.target.value })}
                 onKeyDown={(ev) => {
-                  if (ev.key === 'Enter' && !ev.shiftKey) {
+                  if (ev.key === 'Tab' && textDraft.code) {
+                    // Set in, as in any editor; not out of the box.
+                    ev.preventDefault();
+                    const { selectionStart: at, selectionEnd: to } = ev.currentTarget, step = textDraft.code === 'python' ? '    ' : '   ';
+                    const box = ev.currentTarget;
+                    setTextDraft({ ...textDraft, value: textDraft.value.slice(0, at) + step + textDraft.value.slice(to) });
+                    requestAnimationFrame(() => box.setSelectionRange(at + step.length, at + step.length));
+                  } else if (ev.key === 'Enter' && (textDraft.code ? ev.ctrlKey || ev.metaKey : !ev.shiftKey)) {
                     ev.preventDefault();
                     commitTextDraft();
                   } else if (ev.key === 'Escape') {
@@ -2032,9 +2063,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 placeholder={
                   textDraft.sticky ? t('Sticky note… (Shift+Enter for a new line)') : t('Type note & press Enter...')
                 }
-                rows={textDraft.sticky ? 3 : 2}
+                rows={textDraft.code ? textDraft.value.split('\n').length + 1 : textDraft.sticky ? 3 : 2}
+                cols={textDraft.code ? Math.max(24, ...textDraft.value.split('\n').map((l) => l.length + 2)) : undefined}
+                spellCheck={textDraft.code ? false : undefined}
+                wrap={textDraft.code ? 'off' : undefined}
                 style={
-                  textDraft.sticky
+                  textDraft.code
+                    ? { fontVariantLigatures: 'none', fontSize: Math.max(13, (textDraft.fontSize ?? 24) * effectiveScale), lineHeight: 1.32 }
+                    : textDraft.sticky
                     ? {
                         backgroundColor: STICKY_PAPER[textDraft.sticky].fill,
                         borderColor: STICKY_PAPER[textDraft.sticky].border,
@@ -2045,11 +2081,13 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
                 className={`min-w-[240px] rounded-xl border-2 px-3 py-2 text-sm shadow-lg outline-none ${
                   textDraft.sticky
                     ? 'font-medium'
+                    : textDraft.code
+                    ? 'border-indigo-500 bg-white font-mono text-slate-900'
                     : 'border-indigo-500 bg-white/95 font-semibold text-slate-900'
                 }`}
               />
               <div className="mt-1 text-[11px] font-medium text-slate-500">
-                {t('Enter to place · Shift+Enter new line · Esc to cancel')}
+                {textDraft.code ? t('Tap outside to keep it · Esc to cancel') : t('Enter to place · Shift+Enter new line · Esc to cancel')}
               </div>
             </div>
           )}

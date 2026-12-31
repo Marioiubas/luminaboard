@@ -191,7 +191,7 @@ function told(e: GlossaEvent | undefined, output: string[], spell: Spell): strin
 }
 
 /** The value table, to read or to fill in as on the exam paper. */
-const ValueTable: React.FC<{ res: GlossaResult; names: string[]; until: number; spell: Spell }> = ({ res, names, until, spell }) => {
+const ValueTable: React.FC<{ res: GlossaResult; names: string[]; until: number; spell: Spell; k: number }> = ({ res, names, until, spell, k }) => {
   const [own, setOwn] = useState(false);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
@@ -206,8 +206,8 @@ const ValueTable: React.FC<{ res: GlossaResult; names: string[]; until: number; 
         {own && <LabButton primary onClick={() => setChecked(true)}>{tr('Check the table')}</LabButton>}
         {own && checked && <span role="status" data-table-mark className={`text-xs font-semibold ${good === cells.length ? 'text-emerald-700' : 'text-rose-700'}`}>{tr('{n} of {total} right', { n: good, total: cells.length })}</span>}
       </div>
-      <div className="max-h-72 overflow-auto">
-        <table className="w-full text-center font-mono text-[12px]" data-glossa-table>
+      <div style={{ maxHeight: 288 * k }} className="overflow-auto">
+        <table style={{ fontSize: 12 * k }} className="w-full text-center font-mono" data-glossa-table>
           <thead className="sticky top-0 bg-white text-slate-600"><tr><th className="px-2 py-1.5 font-medium">{tr('line')}</th>{names.map((n) => <th key={n} className="px-2 py-1.5 font-medium">{spell(n)}</th>)}</tr></thead>
           <tbody>
             {rows.map((r, i) => (
@@ -341,13 +341,24 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
     set({ breaks: [...s].sort((a, b) => a - b).join(',') });
   };
   const more = !stepping || nextBreak(events, v.at + 1) >= 0;
-  const small = 'inline-flex h-8 min-w-[34px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
+  // On a large screen, and full size, the program is read from the back of the room.
+  const stage = useRef<HTMLDivElement>(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(() => setK(Math.max(1, Math.min(1.9, Math.round(el.clientWidth / 28) / 20))));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  const letters = { fontSize: 12 * k, lineHeight: `${20 * k}px`, fontVariantLigatures: 'none' as const };
+  const small = '[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-[44px] inline-flex h-8 min-w-[34px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-slate-700 hover:bg-slate-50 disabled:opacity-40';
 
   return (
     <LabFrame
       locked={locked}
       stage={
-        <div className="space-y-2.5">
+        <div ref={stage} className="space-y-2.5">
           {task && (
             <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5" data-glossa-task={task.id}>
               <h3 className="text-sm font-semibold text-slate-900">{task.title[lang]}</h3>
@@ -356,7 +367,7 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
             </section>
           )}
           <div className={`flex overflow-hidden rounded-xl border bg-white ${bad ? 'border-rose-300' : 'border-slate-200'}`}>
-            <div className="max-h-[360px] flex-shrink-0 select-none overflow-hidden bg-slate-50 text-right font-mono text-[12px] leading-5 text-slate-500">
+            <div style={{ ...letters, maxHeight: 360 * k }} className="flex-shrink-0 select-none overflow-hidden bg-slate-50 text-right font-mono text-slate-500">
               <div style={{ transform: `translateY(${-scroll}px)` }} className="py-2.5">
                 {Array.from({ length: lines }, (_, i) => (
                   <button
@@ -367,7 +378,8 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
                     aria-label={tr('Stop at line {n}', { n: i + 1 })}
                     title={tr('Stop here')}
                     onClick={() => toggle(i + 1)}
-                    className={`flex h-5 w-full items-center justify-end gap-1 pl-1.5 pr-2 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${bad === i + 1 ? 'bg-rose-100 font-bold text-rose-700' : next === i + 1 ? 'bg-amber-200 font-bold text-slate-900' : ''}`}
+                    style={{ height: 20 * k }}
+                    className={`flex w-full items-center justify-end gap-1 pl-1.5 pr-2 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${bad === i + 1 ? 'bg-rose-100 font-bold text-rose-700' : next === i + 1 ? 'bg-amber-200 font-bold text-slate-900' : ''}`}
                   >
                     <span aria-hidden className={`h-2 w-2 rounded-full ${breaks.has(i + 1) ? 'bg-rose-600' : ''}`} />
                     {i + 1}
@@ -376,7 +388,7 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
               </div>
             </div>
             <div className="relative min-w-0 flex-1 overflow-hidden">
-              {next > 0 && <div aria-hidden className="pointer-events-none absolute inset-x-0 h-5 bg-amber-100" style={{ top: 10 + (next - 1) * 20 - scroll }} />}
+              {next > 0 && <div aria-hidden className="pointer-events-none absolute inset-x-0 bg-amber-100" style={{ height: 20 * k, top: 10 + (next - 1) * 20 * k - scroll }} />}
               <textarea
                 ref={area}
                 value={code}
@@ -393,7 +405,8 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
                 wrap="off"
                 rows={Math.min(17, Math.max(8, lines))}
                 aria-label={tr('Program in ΓΛΩΣΣΑ')}
-                className="relative block w-full resize-none bg-transparent py-2.5 pl-3 pr-2 font-mono text-[12px] leading-5 text-slate-900 focus:outline-none"
+                style={letters}
+                className="relative block w-full resize-none bg-transparent py-2.5 pl-3 pr-2 font-mono text-slate-900 focus:outline-none"
               />
             </div>
           </div>
@@ -407,12 +420,12 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
                 {breaks.size > 0 && <Press type="button" className={`${small} px-2.5 text-xs font-semibold`} disabled={!stepping} onClick={() => set({ at: nextBreak(events, v.at + 1) })}>{more ? tr('To the next stop') : tr('To the end')}</Press>}
                 <span className="ml-1 text-xs tabular-nums text-slate-600">{stepping ? tr('{n} of {total} commands done', { n: v.at, total: events.length }) : tr('The program has finished.')}</span>
               </fieldset>
-              {stepping && <p className="mt-1.5 text-xs text-slate-800" data-glossa-told>{tr('Last command:')} <b className="font-mono">{told(events[v.at - 1], res.output, spell)}</b></p>}
+              {stepping && <p style={{ fontSize: 12 * k }} className="mt-1.5 text-slate-800" data-glossa-told>{tr('Last command:')} <b className="font-mono">{told(events[v.at - 1], res.output, spell)}</b></p>}
               {stepping && (
                 <dl className="mt-1.5 flex flex-wrap gap-1.5" data-glossa-vars>
                   {now.unit && now.unit !== events[0].unit && <div className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-900">{now.unit}</div>}
-                  {now.vars.slice(0, 40).map(([k, x]) => (
-                    <div key={k} className={`flex gap-1.5 rounded-md px-2 py-0.5 font-mono text-xs ${now.changed.has(k) ? 'bg-amber-200 text-slate-900' : 'bg-slate-100 text-slate-800'}`}><dt>{spell(k)}</dt><dd className="font-semibold">{x}</dd></div>
+                  {now.vars.slice(0, 40).map(([name, x]) => (
+                    <div key={name} style={{ fontSize: 12 * k }} className={`flex gap-1.5 rounded-md px-2 py-0.5 font-mono ${now.changed.has(name) ? 'bg-amber-200 text-slate-900' : 'bg-slate-100 text-slate-800'}`}><dt>{spell(name)}</dt><dd className="font-semibold">{x}</dd></div>
                   ))}
                 </dl>
               )}
@@ -451,8 +464,8 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
                 ))}
               </div>
               {tab === 'out'
-                ? <pre className="max-h-48 min-h-[52px] overflow-auto whitespace-pre-wrap px-3 py-2.5 font-mono text-[13px] text-slate-900" data-glossa-output>{output.join('\n') || (stepping || res.error || res.needsInput ? '' : tr('The program wrote nothing.'))}</pre>
-                : <ValueTable res={res} names={names} until={rows} spell={spell} />}
+                ? <pre style={{ fontSize: 13 * k, maxHeight: 192 * k }} className="min-h-[52px] overflow-auto whitespace-pre-wrap px-3 py-2.5 font-mono text-slate-900" data-glossa-output>{output.join('\n') || (stepping || res.error || res.needsInput ? '' : tr('The program wrote nothing.'))}</pre>
+                : <ValueTable res={res} names={names} until={rows} spell={spell} k={k} />}
             </div>
           )}
         </div>
@@ -463,6 +476,8 @@ export const GlossaLab: React.FC<LabProps> = (props) => {
             label={tr('Program')}
             value={v.task}
             groups={[
+              // One that came from the board has a name of its own.
+              ...(v.task === 'own' ? [{ options: [{ id: 'own', label: tr('Program of the board') }] }] : []),
               { label: tr('Examples'), options: PROGRAMS.map((p) => ({ id: p.id, label: p.label })) },
               ...GLOSSA_TOPICS.map((g) => ({ label: `${tr('Exercises')} · ${g[lang]}`, options: GLOSSA_TASKS.filter((t) => t.topic === g.id).map((t) => ({ id: t.id, label: `${t.title[lang]}${done.includes(t.id) ? ' ✓' : ''}` })) })),
             ]}

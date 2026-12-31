@@ -227,6 +227,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
   return (
     <section
       role="region"
+      data-live-panel
       aria-label={t('Live lesson')}
       className="pointer-events-auto w-[min(420px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white/95 shadow-float backdrop-blur"
     >

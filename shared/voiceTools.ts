@@ -232,6 +232,21 @@ export const VOICE_TOOLS: VoiceTool[] = [
     missing: 'What should I write?',
   },
   {
+    kind: 'write_program',
+    group: 'board',
+    risk: 'safe',
+    does:
+      'write an algorithm or a program (ψευδογλώσσα, ΓΛΩΣΣΑ, Python) with its lines set in; the app writes the code and runs it to check it. For every program, also the solution of an informatics exercise, or to change a program on the slide (target). Never code with write_on_board or write_formula. text = what it has to do, with all its numbers, in the teacher\'s words',
+    example: 'γράψε αλγόριθμο που διαβάζει δέκα βαθμούς και βρίσκει τον μέσο όρο',
+    params: [
+      { name: 'text', required: true, spec: { type: 'string', max: 600 } },
+      { name: 'program', hint: 'algorithm = Αλγόριθμος … Τέλος (usual), program = ΠΡΟΓΡΑΜΜΑ in ΓΛΩΣΣΑ with ΜΕΤΑΒΛΗΤΕΣ, python', spec: { type: 'enum', values: ['algorithm', 'program', 'python'] } },
+      { name: 'target', hint: 'only to change that program', spec: { type: 'string', max: 8 } },
+      position,
+    ],
+    missing: 'What should the program do?',
+  },
+  {
     kind: 'write_formula',
     group: 'board',
     risk: 'safe',

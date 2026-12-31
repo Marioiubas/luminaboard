@@ -1,0 +1,161 @@
+// An informatics lesson in Greek on a touch board of 1920 × 1080: programs with their steps set in, run, traced, changed by hand and by voice.
+// The AI is a stand-in (fake-ai.mjs).
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const { OUT, check: tell, run, onExit, startServer, sleep, WebSocket } = require('./lib.cjs');
+
+const check = (name, ok, detail = '') => tell(Boolean(ok), name + (detail && !ok ? `  (${detail})` : ''));
+const SPEECH = () => {
+  const recs = [];
+  class FakeRec {
+    constructor() { this.running = false; this.finals = []; recs.push(this); }
+    start() { this.running = true; setTimeout(() => this.onstart && this.onstart(), 10); }
+    stop() { this.running = false; setTimeout(() => this.onend && this.onend(), 10); }
+    abort() { this.stop(); }
+  }
+  window.webkitSpeechRecognition = FakeRec; window.SpeechRecognition = FakeRec;
+  window.__listening = () => recs.some((x) => x.running);
+  window.__final = (text) => {
+    const r = recs.filter((x) => x.running).slice(-1)[0];
+    r.finals.push(text);
+    r.onresult({ resultIndex: r.finals.length - 1, results: r.finals.map((t) => Object.assign([{ transcript: t }], { isFinal: true })) });
+  };
+};
+
+run(async () => {
+  const out = process.env.E2E_OUT || path.join(OUT, 'programs');
+  fs.mkdirSync(out, { recursive: true });
+  const server = await startServer(4157, { ANTHROPIC_API_KEY: 'test-key', NODE_OPTIONS: `--import ${path.join(__dirname, 'fake-ai.mjs')}` });
+  const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Μάθημα', subject: 'Πληροφορική', background: 'white', language: 'el' }) })).json();
+  const state = () => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: `probe-${Math.random().toString(36).slice(2)}`, name: 'Probe' })));
+    ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'room:state') { ws.close(); resolve(m.room); } });
+    ws.on('error', reject);
+  });
+  const until = async (find, ms = 8000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) { const hit = await find(); if (hit) return hit; }
+    return null;
+  };
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  onExit(() => browser.close());
+  const errors = [];
+  const open = async (url, teacher, size) => {
+    const context = await browser.newContext({ viewport: size, hasTouch: true, locale: 'el-GR', permissions: ['microphone'] });
+    await context.addInitScript(([c, tok]) => {
+      if (tok) sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+      for (const [k, v] of [['luminaboard:teacher-checklist-dismissed', '1'], ['luminaboard:tour-seen:live-walkthrough-v1', '1'], ['lumina.lang', 'el'], ['lumina.speechLang', 'el-GR'], ['lumina.realtimeAuto', '0']]) localStorage.setItem(k, v);
+    }, [room.code, teacher ? teacherToken : '']);
+    await context.addInitScript(SPEECH);
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(server.url + url);
+    return page;
+  };
+  const page = await open(`/?role=teacher&room=${room.code}`, true, { width: 1920, height: 1080 });
+  await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click({ timeout: 20_000 });
+  await until(() => page.evaluate(() => window.__listening()));
+  const toasts = page.locator('[aria-label="Φωνητικές εντολές"] > div');
+  const say = async (words) => {
+    await page.evaluate((t) => window.__final(`Λούμινα, ${t}`), words);
+    const card = await until(async () => { const t = (await toasts.last().innerText({ timeout: 400 }).catch(() => '')).replace(/\s+/g, ' '); return t.includes(words) && t.length > words.length + 14 && !/…$/.test(t) ? t : null; });
+    await sleep(250);
+    return card || '';
+  };
+  const slide = async () => { const r = await state(); return r.pages.find((p) => p.id === r.currentPageId); };
+
+  const items = async () => (await slide()).elements;
+  const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+
+  const box = (e) => (e.kind === 'shape' ? { x: Math.min(e.x1, e.x2), y: Math.min(e.y1, e.y2), w: Math.abs(e.x2 - e.x1), h: Math.abs(e.y2 - e.y1) } : { x: e.x, y: e.y, w: e.width ?? Math.max(...(e.text || '').split('\n').map((l) => l.length)) * (e.fontSize || 20) * 0.45, h: e.height ?? (e.text || '').split('\n').length * (e.fontSize || 20) * 1.25 });
+  const over = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 6 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 6;
+  const inSight = (e) => { const b = box(e); return b.x >= 0 && b.y >= 0 && b.x + b.w <= 1600 && b.y + b.h <= 900 && !over(b, { x: 0, y: 806, w: 596, h: 94 }); };
+  /** Everything on the slide in sight and nothing on top of anything else. */
+  const tidy = (all) => all.every(inSight) && all.every((a, i) => all.slice(i + 1).every((b) => !over(box(a), box(b))));
+  const told = (all) => JSON.stringify(all.map((e) => [e.text || e.shapeType || e.kind, box(e)]));
+  const once = (find) => until(async () => { const all = await items(); return find(all) ? all : null; });
+
+  const programs = (all) => all.filter((e) => e.code);
+  const clean = async () => { await say('πήγαινε σε νέα διαφάνεια'); await once((all) => all.length === 0); };
+  const tap = async (id) => { const b = page.locator(`[data-testid="${id}"]`); const size = await b.boundingBox(); await b.tap(); return size; };
+  const choose = async (el) => {
+    await page.keyboard.press('Escape'); await page.keyboard.press('v');
+    const b = await page.locator('[data-board-surface]').first().boundingBox(), k = b.width / 1600;
+    await page.touchscreen.tap(b.x + (el.x + 40) * k, b.y + (el.y + el.fontSize * 0.7) * k);
+    await sleep(300);
+  };
+
+  await say('γράψε έναν αλγόριθμο που βρίσκει το άθροισμα των αριθμών από το 1 ως το 100');
+  let all = await once((list) => programs(list).length === 1);
+  const sum = programs(all || [])[0];
+  check('an algorithm is written at once, its steps set in, large enough for a class', /\n {3}Για i από 1 μέχρι 100\n {6}Σ ← Σ \+ i\n/.test(sum?.text) && sum.fontSize >= 24, JSON.stringify(sum));
+  await shot('1-algorithm');
+
+  await choose(sum);
+  const run = await tap('program-run');
+  check('its buttons are large enough for a finger', run && run.width >= 44 && run.height >= 44, JSON.stringify(run));
+  all = await once((list) => list.some((e) => /5050/.test(e.text || '')));
+  check('one touch runs it and writes what it shows', Boolean(all), told(await items()));
+  await choose(sum);
+  await tap('program-table');
+  all = await once((list) => list.some((e) => e.kind === 'diagram' && /5050/.test(JSON.stringify(e.spec))));
+  check('one touch writes the table of values beside it, in sight', all && tidy(all), told(all || await items()));
+  await shot('2-table');
+
+  await clean();
+  await say('γράψε τον αλγόριθμο της φυσαλίδας');
+  await once((list) => programs(list).length === 1);
+  await shot('3-bubble');
+  await say('κάνε τον πίνακα τιμών');
+  all = await once((list) => list.length === 2);
+  check('the bubble sort and its table of values fit one slide', all && tidy(all), told(all || await items()));
+  await shot('4-bubble-table');
+
+  await clean();
+  await say('γράψε έναν αλγόριθμο που ελέγχει αν ο μαθητής περνάει το μάθημα');
+  all = await once((list) => programs(list).length === 1);
+  const passes = programs(all || [])[0];
+  check('a program of the AI that does not run is written again before the class sees it', /\n {3}Τέλος_αν\n/.test(passes?.text), passes?.text);
+  await say('άλλαξε το 10 σε 9.5');
+  all = await once((list) => /β >= 9\.5/.test(programs(list)[0]?.text));
+  check('a number of it changes by voice, in its place', all && all.length === 1 && all[0].id === passes.id, told(await items()));
+  await choose(programs(await items())[0]);
+  await tap('edit-text');
+  const editor = page.locator('textarea[data-testid="text-editor"], [data-board-surface] textarea').first();
+  await editor.press('Control+End');
+  await editor.press('Enter');
+  await editor.pressSequentially('! τέλος');
+  await shot('5-editor');
+  await page.keyboard.press('Control+Enter');
+  all = await once((list) => /! τέλος/.test(programs(list)[0]?.text));
+  check('it is changed by hand, line by line', all && /\n {3}Τέλος_αν\nΤέλος Βαθμός\n/.test(programs(all)[0].text), told(await items()));
+  await choose(programs(await items())[0]);
+  await tap('program-lab');
+  await page.getByText(/Αποσφαλμάτωση|Βήμα|Εκτέλεση/).first().waitFor({ timeout: 8000 }).catch(() => {});
+  await sleep(700);
+  const lab = await (await state()).pinnedWidgets.find((w) => /lab:glossa/.test(w.artifactId));
+  check('one touch takes it to the ΓΛΩΣΣΑ laboratory', Boolean(lab), JSON.stringify(lab));
+  await page.getByRole('button', { name: 'Εκτέλεση του προγράμματος' }).tap();
+  await sleep(500);
+  await shot('6-lab');
+
+  await clean();
+  await say('σχεδίασε μια στοίβα με τα στοιχεία 5, 7, 2');
+  await once((list) => list.length === 1);
+  await say('σχεδίασε έναν πίνακα με πέντε θέσεις και τιμές 3, 8, 1, 9, 4');
+  all = await once((list) => list.length === 2);
+  check('a stack and an array are drawn as cells', all && tidy(all) && !/bar/.test(JSON.stringify(all.map((e) => e.spec?.type))), told(all || await items()));
+  await shot('7-cells');
+  await clean();
+  await say('βάλε μαύρο φόντο');
+  await say('γράψε τη δομή επιλογής');
+  await once((list) => programs(list).length === 1);
+  const forms = programs(await items())[0], corner = await page.evaluate(() => { const b = document.querySelector('[data-board-surface]').getBoundingClientRect(), p = document.querySelector('[data-live-panel]').getBoundingClientRect(); return { top: ((p.top - b.top) / b.width) * 1600, right: ((p.right - b.left) / b.width) * 1600 }; });
+  check('a long program ends above the live panel, or stands beside it', forms.x >= corner.right || forms.y + forms.text.split('\n').length * forms.fontSize * 1.32 <= corner.top, JSON.stringify([forms, corner]));
+  check('it is light on the chalkboard', (await slide()).background === 'chalkboard' && /^#f/i.test(forms.color), forms.color);
+  await say('γράψε τη διαφορά ανάμεσα στο Όσο και στο Μέχρις ότου');
+  await sleep(600);
+  await shot('8-chalkboard');
+  check('no page errors', !errors.length, errors.join(' | '));
+});

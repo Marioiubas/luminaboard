@@ -1,3 +1,4 @@
+import { isProgram } from '../../shared/lab/program';
 import type { BoardElement, RoomState } from '../../shared/types';
 import { cardsHere } from './cardRule';
 import { COLOURS } from './shapeRule';
@@ -34,6 +35,7 @@ const NOUNS: Array<{ noun: string; find: (els: Els) => Els; /** With an experime
   // Between two items or alone; not a line of writing.
   { noun: 'γραμμη|line', find: (els) => els.filter((e) => e.kind === 'shape' && e.shapeType === 'line') },
   { noun: 'τυπο|μαθηματικο τυπο|εξισωση|formula|equation', find: (els) => els.filter((e) => e.kind === 'math') },
+  { noun: 'αλγοριθμο|προγραμμα|κωδικα|ψευδοκωδικα|program|algorithm|code', find: (els) => els.filter((e) => e.kind === 'text' && (e.code || isProgram(e.text))) },
   { noun: 'κειμενο|text', find: (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && WORDS.test(e.text)) },
   { noun: 'αυτοκολλητο(?: (?:χαρτακι|σημειωμα))?|χαρτακι|sticky(?: note)?|post-?it', find: (els) => els.filter((e) => e.kind === 'text' && e.boxColor) },
   // «Ταχύτητα είναι …», or what is called one; two of them: the AI.

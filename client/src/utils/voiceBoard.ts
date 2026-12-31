@@ -4,7 +4,7 @@ import type { PlotChange } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec, GraphSpec } from '@shared/diagram/types';
 import { formulaKey } from '@shared/mathText';
 import { seenLength } from '@shared/diagram/bounds';
-import { composeNotes, findOpenSpot, PANEL_RIGHT } from './boardComposer';
+import { composeNotes, findOpenSpot, PANEL_RIGHT, UNDER_PANEL } from './boardComposer';
 import { getElementBounds } from './canvasRenderer';
 import { drawnWith, type Instrument } from './instruments';
 
@@ -37,7 +37,7 @@ export function placeDrawing(layout: { width: number; height: number }, taken: B
     const at = findOpenSpot(taken, w, h, goal);
     if (!at) continue;
     // Its last line would stand behind the live panel: beside the panel, or a little smaller above it.
-    const clear = at.x < PANEL_RIGHT && at.y + h > 800 ? findOpenSpot(taken, w, h, goal, true) : at;
+    const clear = at.x < PANEL_RIGHT && at.y + h > UNDER_PANEL.y + 20 ? findOpenSpot(taken, w, h, goal, true) : at;
     if (clear) return { x: clear.x + 12, y: clear.y + 12, scale };
     behind ??= { x: at.x + 12, y: at.y + 12, scale };
     if (f <= 0.8) break;
@@ -78,8 +78,8 @@ export function underSpot(elements: BoardElement[], over: BoardElement, w: numbe
   }
   const y = b.y + b.h + 14;
   const x = over.kind === 'text' || over.kind === 'math' ? b.x : b.x + (b.w - w) / 2;
-  if (y + h > 780 && w > BOARD_WIDTH - 24 - PANEL_RIGHT) return null;
-  const clear = y + h > 780 ? Math.max(x, PANEL_RIGHT) : x;
+  if (y + h > UNDER_PANEL.y && w > BOARD_WIDTH - 24 - PANEL_RIGHT) return null;
+  const clear = y + h > UNDER_PANEL.y ? Math.max(x, PANEL_RIGHT) : x;
   const at = findOpenSpot(elements, w, h, { x: Math.max(24, Math.min(BOARD_WIDTH - 24 - w, clear)), y }, true);
   return at && at.y >= b.y + b.h && at.y < y + 60 ? at : null;
 }
@@ -221,7 +221,7 @@ export function underWays(elements: BoardElement[], over: BoardElement, text: st
   const next = elements.filter((e) => e.id !== over.id && (e.kind === 'text' || e.kind === 'math')).map(getElementBounds).filter((n) => n.x > b.x + b.w && n.y + n.h > b.y);
   const room = Math.min(BOARD_WIDTH - 8, ...next.map((n) => n.x)) - 16 - b.x;
   // Many lines would reach down to the live panel and stand to its right: longer lines keep them under the heading.
-  const low = (s: { h: number }) => b.x < PANEL_RIGHT && b.y + b.h + 14 + s.h > 780, usual = writtenSize(text, size);
+  const low = (s: { h: number }) => b.x < PANEL_RIGHT && b.y + b.h + 14 + s.h > UNDER_PANEL.y, usual = writtenSize(text, size);
   if (!size && low(usual)) {
     const wide = [[60, 26], [70, 26], [80, 24]].map(([long, px]) => writtenSize(text, size, long, px)).filter((s) => s.w <= room && !low(s)).slice(0, 1);
     if (wide.length) return wide;
@@ -236,7 +236,7 @@ export interface Rows { formulas: Map<VoiceAction, Point & { fontSize?: number }
  * like the rows of a table. Null when the plan writes something else too, or when they do not fit like this.
  */
 export function formulaRows(steps: VoiceAction[], sizeOf: (s: VoiceAction) => { w: number; h: number }): Rows | null {
-  const plain = (s?: VoiceAction) => Boolean(s && !s.failed && !s.elementId && !s.position), formula = (s?: VoiceAction) => plain(s) && s!.kind === 'write_formula' && Boolean(s!.latex), words = (s?: VoiceAction) => plain(s) && s!.kind === 'write_on_board' && Boolean(s!.text?.trim());
+  const plain = (s?: VoiceAction) => Boolean(s && !s.failed && !s.elementId && !s.position), formula = (s?: VoiceAction) => plain(s) && s!.kind === 'write_formula' && Boolean(s!.latex), words = (s?: VoiceAction) => plain(s) && !s!.code && s!.kind === 'write_on_board' && Boolean(s!.text?.trim());
   const from = steps.findIndex(formula), pairs: Array<[VoiceAction, VoiceAction]> = [];
   let i = from;
   for (; i >= 0 && formula(steps[i]) && words(steps[i + 1]); i += 2) pairs.push([steps[i], steps[i + 1]]);
@@ -263,7 +263,7 @@ export function formulaRows(steps: VoiceAction[], sizeOf: (s: VoiceAction) => { 
 
 /** A plan that only writes: an exercise with its solution, a law with its formula. Its texts and formulas belong together. */
 export function writesOnly(steps: VoiceAction[]): boolean {
-  return steps.length > 1 && steps.every((s) => !s.failed && !s.elementId && !s.position && ((s.kind === 'write_on_board' && Boolean(s.text?.trim())) || (s.kind === 'write_formula' && Boolean(s.latex?.trim()))));
+  return steps.length > 1 && steps.every((s) => !s.failed && !s.code && !s.elementId && !s.position && ((s.kind === 'write_on_board' && Boolean(s.text?.trim())) || (s.kind === 'write_formula' && Boolean(s.latex?.trim()))));
 }
 /**
  * All that such a plan writes as one column, from larger letters to smaller, for a place where it fits whole. Written one
@@ -296,7 +296,7 @@ export function asOneColumn(steps: VoiceAction[], sizeOf: (s: VoiceAction, px: n
 /** Words long enough to need a side of the slide of their own. */
 const LONG = 90;
 const isDrawing = (s: VoiceAction): boolean => /^(?:draw_diagram|visualise|organise|plot)$/.test(s.kind) && !s.failed && !s.elementId && !s.position;
-const isTelling = (s: VoiceAction): boolean => !s.failed && !s.elementId && !s.position && (s.kind === 'write_notes' || (s.kind === 'write_on_board' && (s.text ?? '').trim().length > LONG));
+const isTelling = (s: VoiceAction): boolean => !s.failed && !s.code && !s.elementId && !s.position && (s.kind === 'write_notes' || (s.kind === 'write_on_board' && (s.text ?? '').trim().length > LONG));
 
 /**
  * «Σχεδίασε το μάτι και εξήγησε πώς βλέπει»: a drawing takes the middle of the slide and leaves no room for the words. They
@@ -365,7 +365,7 @@ export function remarksBeside(drawing: DiagramElement, before: Array<Remark & { 
 
 /** The room that lines written to the same part of the slide in one go take together, as one column. */
 export function columnSize(steps: VoiceAction[], position: VoiceAction['position']): { w: number; h: number } | null {
-  const lines = steps.filter((s) => s.kind === 'write_on_board' && s.position === position && s.text?.trim()).map((s) => writtenSize(s.text!, s.size));
+  const lines = steps.filter((s) => s.kind === 'write_on_board' && !s.code && s.position === position && s.text?.trim()).map((s) => writtenSize(s.text!, s.size));
   if (lines.length < 2) return null;
   return { w: Math.max(...lines.map((l) => l.w)), h: lines.reduce((sum, l) => sum + l.h, 0) + LINE_GAP * (lines.length - 1) };
 }

@@ -289,9 +289,9 @@ const CARDS: Array<[string, NonNullable<VoiceAction['tool']>]> = [
 export const toolSaid = (words: string): NonNullable<VoiceAction['tool']> | null => CARDS.find(([name]) => new RegExp(`^(?:${name})$`).test(words))?.[1] ?? null;
 const LAID: Array<[string, NonNullable<VoiceAction['tool']>]> = [['χαρακα(?:κι)?|κανονα|ruler', 'ruler'], ['μοιρογνωμονιο|protractor', 'protractor'], ['διαβητη|(?:pair of )?compass(?:es)?', 'compass']];
 const BACK: Array<[string, NonNullable<VoiceAction['background']>]> = [
-  ['τετραγωνακια|τετραγωνισμενο(?: φοντο| χαρτι)?|πλεγμα|(?:a )?grid', 'grid'], ['γραμμεσ τετραδιου|ριγεσ|lined paper', 'lined'], ['μαυροπινακα|chalkboard|blackboard', 'chalkboard'], ['κουκκιδεσ|κουκιδεσ|dots', 'dots'], ['(?:λευκο|ασπρο|κενο) φοντο|(?:a )?(?:white|plain|blank) background', 'white'],
+  ['τετραγωνακια|τετραγωνισμενο(?: φοντο| χαρτι)?|πλεγμα|(?:a )?grid', 'grid'], ['γραμμεσ τετραδιου|ριγεσ|lined paper', 'lined'], ['(?:εναν? )?(?:μαυροπινακα|(?:μαυρο|πρασινο|σκουρο) (?:φοντο|πινακα))|chalkboard|blackboard|(?:a )?(?:black|dark) background', 'chalkboard'], ['κουκκιδεσ|κουκιδεσ|dots', 'dots'], ['(?:λευκο|ασπρο|κενο) φοντο|(?:a )?(?:white|plain|blank) background', 'white'],
 ];
-const PAINT = /^(?:κανε|βαψε|γυρισε|αλλαξε|βαλε|make|turn|change|set) (?:τον πινακα|το φοντο|τη διαφανεια|the (?:board|background|slide)) (?:σε |to |into )?(μαυρο|μαυρη|μαυρα|ασπρο|ασπρη|λευκο|λευκη|(?:με )?τετραγωνακια|κουκ?κιδεσ|γραμμεσ|ριγεσ|κενο|κενη|καθαρο|black|white|(?:a )?grid|squares|graph paper|dots|dotted|lines|lined|lined paper|blank|plain|empty)$/;
+const PAINT = /^(?:κανε|βαψε|γυρισε|αλλαξε|βαλε|make|turn|change|set) (?:τον πινακα|το φοντο|τη διαφανεια|the (?:board|background|slide)) (?:σε |to |into )?(μαυροπινακα|μαυρο|μαυρη|μαυρα|ασπρο|ασπρη|λευκο|λευκη|(?:με )?τετραγωνακια|κουκ?κιδεσ|γραμμεσ|ριγεσ|κενο|κενη|καθαρο|black|white|(?:a )?grid|squares|graph paper|dots|dotted|lines|lined|lined paper|blank|plain|empty)$/;
 function tools(h: Heard): VoiceAction | null {
   const { t } = h;
   let m = DICE.exec(t);
