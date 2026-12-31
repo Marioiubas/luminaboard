@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { composeNotes, nextLineSpot } from '../client/src/utils/boardComposer';
 import { nearSpot } from '../client/src/utils/voiceBoard';
-import { writtenBesideItem } from '../server/ai/besideItem';
+import { besideItem, writtenBesideItem } from '../server/ai/besideItem';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { findLab } from '../shared/lab/catalog';
 import { richTextToUnicode } from '../shared/latexUnicode';
@@ -46,6 +46,16 @@ test('what the AI wrote goes beside that item too; a sentence it kept whole stay
   const two = [{ kind: 'write_on_board' as const, text: 'α' }, { kind: 'write_on_board' as const, text: 'β' }];
   assert.deepEqual(writtenBesideItem(two, 'γράψε δίπλα στο γράφημα δύο λόγια', room(ALL)).map((s) => s.near), ['graph', 'graph']);
   assert.equal(writtenBesideItem(two, 'γράψε το σώμα μένει δίπλα στον κύκλο', room(ALL)), two);
+});
+
+test('what else is asked for after the place: the same place, for the AI', () => {
+  for (const said of ['write the formula of the area next to the graph and explain it', 'γράψε τον τύπο της ορμής δίπλα στο γράφημα με ένα παράδειγμα', 'γράψε Κορυφή δίπλα στο γράφημα και εξήγησέ το']) {
+    assert.equal(besideItem(said, room(ALL))?.near, 'graph', said);
+    assert.equal(instantAction(said, room(ALL), {}).action, null, said);
+    assert.deepEqual(writtenBesideItem([{ kind: 'write_formula', latex: 'a' }, { kind: 'write_on_board', text: 'β' }], said, room(ALL)).map((s) => s.near), ['graph', 'graph'], said);
+  }
+  assert.equal(besideItem('γράψε δίπλα στο γράφημα πού τέμνονται οι δύο καμπύλες', room(ALL))?.plain, 'γράψε πού τέμνονται οι δύο καμπύλες');
+  assert.equal(besideItem('γράψε Α δίπλα στο γράφημα και γράψε Β κάτω από το γράφημα', room(ALL)), null);
 });
 
 test('at the side that was said, and clear of everything', () => {

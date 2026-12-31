@@ -2982,15 +2982,18 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const remark = (el: TextElement) => { if (!a.position) remarksRef.current = [...remarksRef.current.slice(-12), { text, size: a.size, id: el.id, pageId: here, wrote: el.text, at: Date.now() }]; };
         const joined = a.near || a.position || text.length < 30 || overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id) ? null : amongRemarks({ text, size: a.size });
         const placed = joined || rowsRef.current?.fresh === a ? undefined : (['under', 'beside', undefined] as const).flatMap((only) => ways.map((s) => ({ ...s, at: lineAt(s.w, s.h, only) }))).find((s) => s.at);
-        const aside = joined ?? (placed || a.position || text.length < 30 ? null : besideDrawing((there) => leftColumn(there, text, a.size)));
+        // No room under it or over it: at its side, before a new slide.
+        const named = a.near && !placed && a.side !== 'beside' ? onSlide().find((el) => el.id === a.near) : undefined;
+        const bySide = named && sideWays(named, text, a.size).map((s) => ({ ...s, at: nearSpot(onSlide(), named, 'beside', s.w, s.h) })).find((s) => s.at);
+        const aside = joined ?? (placed || bySide || a.position || text.length < 30 ? null : besideDrawing((there) => leftColumn(there, text, a.size)));
         if (aside) {
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: aside.made.at.x, y: aside.made.at.y, text: aside.made.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: aside.made.fontSize, fontWeight: 'normal', createdAt: Date.now() };
           const undo = putNew([element], true, text);
           remark(element);
           return done(t('Wrote it on the board'), () => { undo(); aside.back(); }, text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
         }
-        const { lines, fontSize } = placed ?? ways[0];
-        const at = placed?.at ?? null;
+        const { lines, fontSize } = placed ?? bySide ?? ways[0];
+        const at = placed?.at ?? bySide?.at ?? null;
         const element: TextElement = {
           id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
