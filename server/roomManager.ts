@@ -1,6 +1,7 @@
 import type { ClassGroups } from '../shared/learning/groups';
 import type { LessonPlan } from '../shared/lesson/plan';
 import crypto from 'node:crypto';
+import { placeElement } from '../shared/layers';
 import { AIRunContext, contextForRoom } from './aiContext';
 import {
   AIArtifact,
@@ -849,15 +850,10 @@ class RoomManager {
     return page;
   }
 
-  addElement(code: string, pageId: string, element: BoardElement): BoardPage | undefined {
+  addElement(code: string, pageId: string, element: BoardElement, above?: string): BoardPage | undefined {
     const page = this.getPage(code, pageId);
     if (!page) return undefined;
-    const existingIdx = page.elements.findIndex((el) => el.id === element.id);
-    if (existingIdx >= 0) {
-      page.elements[existingIdx] = element;
-    } else {
-      page.elements.push(element);
-    }
+    page.elements = placeElement(page.elements, element, above);
     this.scheduleSave(code);
     return page;
   }

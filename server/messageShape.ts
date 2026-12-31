@@ -49,7 +49,7 @@ const SHAPES: { [T in ClientWSMessage['type']]?: Record<string, Is> } = {
   'board:stroke_start': { pageId: id, stroke },
   'board:stroke_point': { pageId: id, strokeId: id, points: list(point) },
   'board:stroke_end': { pageId: id, stroke },
-  'board:element_add': { pageId: id, element },
+  'board:element_add': { pageId: id, element, above: opt(text) },
   'board:element_delete': { pageId: id, elementId: id },
   'board:elements_replace_rect': { pageId: id, rect: obj({ x: num, y: num, w: num, h: num }), replacement: element },
   'board:import_pages': { pages: list(obj({ title: text, background: text, imageDataUrl: text, width: num, height: num })) },

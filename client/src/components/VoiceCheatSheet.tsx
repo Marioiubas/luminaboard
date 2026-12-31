@@ -75,6 +75,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, cover the lines one by one'), does: t('Each line gets its own cover; “show the next one” uncovers them in order. Or “hide the words limit and continuity” for blanks to fill') },
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },
       { say: t('Lumina, underline the word limit in red'), does: t('Only that word of what is written. Also “circle the word …”, “remove the underline”, “change the word … to …”') },
+      { say: t('Lumina, make the graph smaller and move it to the left'), does: t('Any item by its name, when there is one of it: “delete the triangle”, “make the title red”, “copy the circle”, “delete the yellow sticky note”') },
       { say: t('Lumina, number the lines'), does: t('Of the list on the slide. Also “sort them alphabetically”, “shuffle the lines”, “delete the second line”, “cover the last line”, “add a line: …”') },
       { say: t('Lumina, split the board in two with headings Theory and Exercises'), does: t('Also in three or four parts. Or “make an empty table with 3 columns and 4 rows” to fill in by hand'), tryable: true },
       { say: t('Lumina, two copies of the shape next to it'), does: t('Copies any item with what is written in it') },

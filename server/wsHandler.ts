@@ -744,11 +744,12 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
         }
         case 'board:element_add': {
           if (!canDraw) return;
-          roomManager.addElement(roomCode, msg.pageId, msg.element);
+          roomManager.addElement(roomCode, msg.pageId, msg.element, msg.above);
           broadcastToRoom(roomCode, {
             type: 'board:element_add',
             pageId: msg.pageId,
             element: msg.element,
+            ...(msg.above === undefined ? {} : { above: msg.above }),
           });
           break;
         }
