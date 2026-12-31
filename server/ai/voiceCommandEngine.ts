@@ -30,6 +30,7 @@ import { bookRule, bookThenLab, labRequest, notesRule } from './bookRule';
 import { openBook, placeOf } from './bookUnit';
 import { choiceNotSetup, labRule, labSteps, openingSteps, withPlainSettings } from './labRules';
 import { besideItem, writtenBesideItem } from './besideItem';
+import { graphFact } from './graphFacts';
 import { ofTheExperiment, stepWithoutPlace, withoutAside, withoutCardPlace } from './besideCard';
 import { aboutOpenLab, madeUpTable, ofOpenLab, onItsSimulation } from './labWords';
 import { labIdOf } from '../../shared/lab/widget';
@@ -1020,6 +1021,9 @@ export function spokenFunctionNames(text: string): string {
   );
 }
 
+/** «Το εμβαδόν», "the area" beside a figure: the thing itself is wanted, not its name. The AI works it out. With a verb it is a sentence, written as it was said. */
+const DEFINITE = /^(?!.* (?:is|are|was|were|has|have|equals?|moves?|stays?|ειναι|εχουν|ισον|\p{L}{2,}(?:ται|ει|ουν))(?: |$))(?:το|τον|τη|την|τα|τισ|τουσ|the) /u;
+
 /**
  * What is done at once, without asking the AI: a spoken sum, more time on the timer, or a phrase
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
@@ -1037,11 +1041,13 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room) ?? withoutAside(text);
   if (bare) return instantAction(bare, room, pointed);
   const place = pointed.lab || asksForMore(text) ? null : besideItem(text, room);
+  const fact = pointed.lab || (place && !place.near) ? undefined : graphFact(place?.plain ?? text, room, pointed);
+  if (fact !== undefined) return { action: fact && place?.near ? { ...fact, near: place.near, side: place.side } : fact };
   if (place) {
     const it = instantRule(place.plain, room, pointed).action;
     if (place.alone) return { action: it };
     // Named, but not to be found among what the app knows of the slide (drawn by hand): the AI looks.
-    return { action: place.near && !place.doubt && it && (it.kind === 'write_formula' || it.kind === 'write_on_board') ? { ...it, near: place.near, side: place.side } : null };
+    return { action: place.near && !place.doubt && it && (it.kind === 'write_formula' || (it.kind === 'write_on_board' && !DEFINITE.test(foldGreek(it.text ?? '')))) ? { ...it, near: place.near, side: place.side } : null };
   }
   const asSaid = instantRule(text, room, pointed);
   if (asSaid.action?.kind === 'write_on_board' && forOtherSlide(text)) return { action: null };

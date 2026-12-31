@@ -3167,6 +3167,8 @@ export const el: Record<string, string> = {
   "Just the first step": "Μόνο το πρώτο βήμα",
   "Lumina, put a tick next to the solution": "Λούμινα, βάλε ένα τικ δίπλα στη λύση",
   "Or a cross, a question mark, a star": "Ή ένα Χ, ένα ερωτηματικό, ένα αστέρι",
+  "Lumina, write where the graph crosses the x axis": "Λούμινα, γράψε πού τέμνει το γράφημα τον άξονα x",
+  "Worked out exactly and written beside it; also the vertex, the extrema, where it increases, the domain, the range": "Υπολογίζεται με ακρίβεια και γράφεται δίπλα του· επίσης η κορυφή, τα ακρότατα, η μονοτονία, το πεδίο ορισμού, το σύνολο τιμών",
   "Lumina, zoom in on the graph": "Λούμινα, μεγέθυνε το γράφημα",
   "“Show the whole slide” zooms back out": "Το «δείξε όλη τη διαφάνεια» επαναφέρει",
   "Lumina, tell Maria to upload her solution": "Λούμινα, πες στη Μαρία να ανεβάσει τη λύση της",

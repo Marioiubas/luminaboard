@@ -87,6 +87,18 @@ run(async () => {
 
   await say('νέα διαφάνεια');
   await until(async () => (await items()).length === 0);
+  await say('κάνε τη γραφική παράσταση της y = x^2 - 4x + 3');
+  const curve = await until(async () => (await items()).find((e) => e.kind === 'diagram'));
+  await say('γράψε δίπλα στο γράφημα πού τέμνει τον άξονα x');
+  const cut = await until(async () => (await items()).find((e) => e.kind === 'text' && /Τέμνει/.test(e.text)));
+  check('where it crosses the x axis is worked out and written at its side', cut && /\(1, 0\), \(3, 0\)/.test(cut.text.replace(/\s+/g, ' ')) && (cut.x >= curve.x + curve.width || cut.x < curve.x - 100), JSON.stringify(cut));
+  await say('γράψε Η παραβολή τέμνει δύο φορές τον οριζόντιο άξονα και η κορυφή της είναι το χαμηλότερο σημείο της δίπλα στο γράφημα');
+  const long = await until(async () => (await items()).find((e) => e.kind === 'text' && /παραβολή/.test(e.text)));
+  check('a longer text stands at the side in short lines, on the same slide', long && long.x >= curve.x + curve.width && !/δίπλα/.test(long.text), JSON.stringify(long));
+  await shot('1b-facts');
+
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
   await say('σχεδίασε έναν κύκλο ακτίνας 3');
   const circle = await until(async () => (await items()).find((e) => e.kind === 'shape' && Math.abs(e.x2 - e.x1) > 100));
   await say('γράψε ακτίνα r δίπλα στον κύκλο');
