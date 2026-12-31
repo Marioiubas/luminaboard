@@ -5,7 +5,10 @@ import { composeNotes, nextLineSpot } from '../client/src/utils/boardComposer';
 import { nearSpot, underItsFormula, writtenSize } from '../client/src/utils/voiceBoard';
 import { typedIndices } from '../shared/mathText';
 import { besideItem, writtenBesideItem } from '../server/ai/besideItem';
-import { instantAction } from '../server/ai/voiceCommandEngine';
+import { instantAction, interpretVoiceCommand } from '../server/ai/voiceCommandEngine';
+import { setJsonAIForTests } from '../server/ai/providerRunner';
+import { runWithAIContext } from '../server/aiContext';
+import { triangleSpec } from '../shared/diagram/triangles';
 import { findLab } from '../shared/lab/catalog';
 import { richTextToUnicode } from '../shared/latexUnicode';
 import { exampleNamed } from '../shared/sim/examples';
@@ -107,4 +110,30 @@ test('what explains a formula beside a drawing stands under it, at the same side
   const f = getElementBounds(formula);
   assert.ok(spot && Math.abs(spot.at.x - f.x) < 20 && spot.at.y >= f.y + f.h && spot.at.x + spot.w <= 1600 && spot.at.y + spot.h <= 900, JSON.stringify(spot));
   assert.equal(underItsFormula([drawing, formula], drawing, formula, text.repeat(4), undefined), null);
+});
+
+test('"… next to the drawing and explain it" planned as a page of notes: a few lines at that side, about that drawing', async () => {
+  const drawing = { id: 'd', kind: 'diagram', x: 417, y: 222, width: 786, height: 460, spec: triangleSpec([5, 12, 13], 'en'), createdAt: 1 } as unknown as BoardElement;
+  const prompts: string[] = [];
+  setJsonAIForTests(async (p) => {
+    if (p.systemPrompt.includes('You are Lumina')) return { raw: { steps: [{ kind: 'write_formula', latex: 'A = \\frac{1}{2} b h', label: 'Area of a triangle' }, { kind: 'write_notes', text: 'Area of a triangle' }] }, providerUsed: 'test' };
+    prompts.push(p.userPrompt);
+    return { raw: { title: 'Area', reply: '', blocks: [{ type: 'heading', content: 'Area' }, { type: 'text', content: 'Explanation: The area is half the base times the height. Here it is 1/2 · 12 · 5 = 30.' }] }, providerUsed: 'test' };
+  });
+  try {
+    const run = (said: string) => runWithAIContext({ language: 'en' } as never, () => interpretVoiceCommand({ text: said, room: room([drawing], 'en') } as never));
+    const { steps } = await run('write the formula of the area next to the drawing and explain it');
+    assert.deepEqual(steps.map((s) => [s.kind, s.near, s.side]), [['write_formula', 'd', 'beside'], ['write_on_board', 'd', 'beside']]);
+    assert.equal(steps[1].text, 'The area is half the base times the height. Here it is 1/2 · 12 · 5 = 30.');
+    assert.match(prompts[0], /at most 45 words[\s\S]*Right triangle[\s\S]*just written beside it: \$A = /);
+    // Notes that were asked for by that name stay a page of notes.
+    assert.ok((await run('write the formula of the area next to the drawing and give notes about it')).steps.some((s) => s.kind === 'write_notes' && s.notes));
+  } finally { setJsonAIForTests(null); }
+});
+
+test('R1 in a sentence is R₁ when it is given a value; a letter does not end a line before its "="', () => {
+  assert.equal(richTextToUnicode(typedIndices('Example: R1 = 6 Ω and R2 = 3 Ω, so R1 is larger.')), 'Example: R₁ = 6 Ω and R₂ = 3 Ω, so R₁ is larger.');
+  for (const s of ['H2O and CO2', 'Exercise A4 = page 3', 'x1 = int(input())', 'x1 <- 5', 'R1 is a resistor', 'Είναι $R_1$ = 6 Ω']) assert.equal(typedIndices(s), s);
+  const lines = writtenSize('Παράδειγμα: για πλευρά α = 4 cm, Ε = (√3/4) · 4² = 4√3 cm² ≈ 6,93 cm²', undefined, 24, 26).lines;
+  assert.ok(lines.some((l) => l.includes('Ε = (√3/4)')) && !lines.some((l) => /(?:^|\s)\p{L}$/u.test(l)), lines.join(' / '));
 });

@@ -36,6 +36,12 @@ export function slideWords(room: RoomState, most = 1800): string {
   return (page?.elements || []).map(words).filter(Boolean).join('\n').slice(0, most);
 }
 
+/** The drawing a formula was just written beside, and that formula: what the lines under it are about. */
+export function itemShown(id: string | undefined, steps: VoiceAction[], room: RoomState): string {
+  const el = room.pages.flatMap((p) => p.elements).find((e) => e.id === id), formula = steps.find((s) => s.kind === 'write_formula')?.latex;
+  return `${el?.kind === 'diagram' ? drawingWords(el.spec, el.request) : 'what is on the slide'}${formula ? `. This formula was just written beside it: $${formula}$` : ''}`;
+}
+
 /**
  * A part in one of five forms, every field filled in. One form with fifteen optional fields was refused as
  * too complex, every time: the reply was then held to nothing, and now and then nothing could be drawn from it.
@@ -253,7 +259,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const topic = (step.text || '').trim();
   if (!topic) return { kind: 'none', reply: 'Notes about what?' };
   const greek = greekClass(room, topic);
-  const short = step.length === 'short', conclusion = step.length === 'conclusion', task = step.length === 'exercise' || step.length === 'solved';
+  const short = step.length === 'short', conclusion = step.length === 'conclusion', aside = step.length === 'aside', task = step.length === 'exercise' || step.length === 'solved';
   // An exercise is thought out before it is written, for as long as the teacher is told to wait; notes are written at once.
   const until = Date.now() + 26_000;
   const ask = (more = '', think = task) => runConfiguredJsonAI({
@@ -263,7 +269,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     userPrompt: [
       room.subject ? `Lesson subject: ${room.subject}` : '',
       `Class language: ${greek ? 'Greek' : 'English'}`,
-      conclusion ? 'Length: one text block of two short sentences, at most 35 words in all, no heading, no list, no formula. Only the conclusion of the experiment: what it shows and why. Do not speak of the slide, the drawing or the simulation.' : task ? exerciseNote(step, greek) : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
+      aside ? 'Length: one text block of two or three short sentences, at most 45 words in all, no heading, no list, no title. It stands right under the formula: say what the formula says and what its letters are, and, if there is room, what it gives with the numbers of the drawing.' : conclusion ? 'Length: one text block of two short sentences, at most 35 words in all, no heading, no list, no formula. Only the conclusion of the experiment: what it shows and why. Do not speak of the slide, the drawing or the simulation.' : task ? exerciseNote(step, greek) : `Length: ${short ? 'short (4 to 6 blocks in all)' : 'full'}`,
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       task ? `Exercise on the experiment: ${topic}` : `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
@@ -305,12 +311,13 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const all: unknown[] = Array.isArray(ai.raw.blocks) ? ai.raw.blocks.slice(0, 26) : [];
   // «Λυμένη άσκηση», and under it «Άσκηση»: said once.
   const given = task && /^\P{L}*(?:(?:λυμένη )?άσκηση|εκφώνηση|(?:solved )?(?:exercise|problem))\P{L}*$/iu.test(String((all[0] as { content?: unknown } | null)?.content ?? '')) ? all.slice(1) : all;
-  if (conclusion) {
+  if (conclusion || aside) {
     const said = given.map((b) => (b && typeof b === 'object' && (b as { type?: unknown }).type === 'text' && typeof (b as { content?: unknown }).content === 'string' ? (b as { content: string }).content.trim() : '')).filter(Boolean).join(' ');
     // No more than three sentences, whole ones.
-    const sentences = (said.replace(/^(?:συμπέρασμα|conclusion)\s*[:.–-]\s*/iu, '').match(/.+?(?:[.!;?](?=\s|$)|$)/gsu) ?? []).slice(0, 3);
-    while (sentences.length > 1 && sentences.join('').split(/\s+/).length > 45) sentences.pop();
+    const sentences = (said.replace(/^(?:συμπέρασμα|conclusion|εξήγηση|explanation)\s*[:.–-]\s*/iu, '').match(/.+?(?:[.!;?](?=\s|$)|$)/gsu) ?? []).slice(0, aside ? 4 : 3);
+    while (sentences.length > 1 && sentences.join('').split(/\s+/).length > (aside ? 60 : 45)) sentences.pop();
     const text = sentences.join('').trim();
+    if (text && aside) return { kind: 'write_on_board', text: finalSigmas(greek ? text : pointDecimals(text)), color: step.color, near: step.near, side: step.side };
     if (text) return { kind: 'write_on_board', text: `${greek ? 'Συμπέρασμα' : 'Conclusion'}: ${finalSigmas(greek ? text : pointDecimals(text))}` };
   }
   for (const raw of given) {

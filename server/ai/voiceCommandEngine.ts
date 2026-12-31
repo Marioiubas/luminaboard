@@ -46,7 +46,7 @@ import { aboutSticky, allNotesRule, stickyRule } from './stickyRule';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
-import { visualise, writeNotes } from './boardWriter';
+import { visualise, itemShown, writeNotes } from './boardWriter';
 import { partsRule } from './partsRule';
 import { plainCommand, questionToWrite } from './politeRequest';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
@@ -945,6 +945,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
           return chart ? completeFormula({ ...step, kind: 'draw_diagram', text: chart }, subject, req) : visualise(step, req.room);
         }
         case 'write_notes':
+          if (step.length === 'aside') return writeNotes(step, req.room, undefined, itemShown(step.near, steps, req.room));
           return step.notes ? step : writeNotes(step.length === 'exercise' || step.length === 'solved' ? step : namedTopic(besideDrawing(step, steps, req.text, req.room), req.room, req.lab?.title), req.room, undefined, whatItShows(steps, req.room.language !== 'en') ?? experimentShown(req.lab, req.room, req.text));
         case 'lesson_summary':
           return lessonSummary(step, req.room);
