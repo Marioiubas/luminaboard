@@ -15,13 +15,13 @@ const all = (pairs: string[][]) => pairs.forEach(([text, want]) => assert.equal(
 
 test('words that say how are not copied onto the board', () => all([
   ['γράψε Προσοχή μέσα σε πλαίσιο', 'AI'], ['write Warning in a red box', 'AI'], ['γράψε α) β) γ) το ένα κάτω από το άλλο', 'AI'], ['γράψε δύναμη και ταχύτητα το ένα δίπλα στο άλλο', 'AI'],
-  ['write a, b and c one under the other', 'AI'], ['γράψε τη λέξη θερμοδυναμική συλλαβιστά', 'AI'],
+  ['write a, b and c one under the other', 'write_on_board a\nb\nc'], ['γράψε τη λέξη θερμοδυναμική συλλαβιστά', 'AI'],
   ['γράψε το σώμα κινείται σε κύκλο', 'write_on_board Το σώμα κινείται σε κύκλο'], ['write the ball moves in a circle', 'write_on_board The ball moves in a circle'],
   ['add the word heat at the end', 'AI'], ['πρόσθεσε στο τέλος και θερμότητα', 'AI'],
 ]));
 
 test('words that stand for something else are not written themselves', () => all([
-  ['write the result', 'AI'], ['write solution below', 'AI'], ['γράψε αυτό που είπα πριν', 'AI'], ['γράψε ό,τι λέω', 'AI'], ['write my name', 'AI'], ['γράψε άσκηση 1 και άφησε χώρο για τη λύση', 'AI'],
+  ['write the result', 'AI'], ['write solution below', 'AI'], ['γράψε αυτό που είπα πριν', 'AI'], ['γράψε ό,τι λέω', 'AI'], ['write my name', 'AI'], ['γράψε άσκηση 1 και άφησε χώρο για τη λύση', 'write_on_board Άσκηση 1'], ['γράψε μια άσκηση και άφησε χώρο για τη λύση', 'AI'],
   ['write results', 'write_on_board Results'], ['γράψε χώρος και χρόνος', 'write_on_board Χώρος και χρόνος'],
 ]));
 
@@ -35,6 +35,18 @@ test('π with as many decimals as asked, rounded', () => all([
 ]));
 
 test('a new slide is a new slide, however it is said', () => all([['πήγαινε σε νέα διαφάνεια', 'new_slide undefined'], ['πάμε σε μια καθαρή διαφάνεια', 'new_slide undefined'], ['go to a new slide', 'new_slide undefined'], ['πήγαινε στην επόμενη διαφάνεια', 'next_slide undefined']]));
+
+test('a list said in one breath is written as a list', () => all([
+  ['γράψε μήλο, αχλάδι και μπανάνα σε λίστα', 'write_on_board • Μήλο\n• Αχλάδι\n• Μπανάνα'], ['write apple, pear and banana as a numbered list', 'write_on_board 1. Apple\n2. Pear\n3. Banana'],
+  ['write a, b and c one under the other', 'write_on_board a\nb\nc'], ['γράψε άζωτο και οξυγόνο το ένα κάτω από το άλλο', 'write_on_board Άζωτο\nΟξυγόνο'],
+  ['γράψε τα υπέρ και τα κατά σε λίστα', 'AI'], ['write three examples and two exercises as a list', 'AI'], ['γράψε τα στάδια της μίτωσης το ένα κάτω από το άλλο', 'AI'],
+]));
+
+test('Roman numerals, other languages, signs said in words', () => all([
+  ['γράψε το 15 σε λατινικούς αριθμούς', 'write_on_board 15 = XV'], ['write 1944 in roman numerals', 'write_on_board 1944 = MCMXLIV'], ['γράψε τη λέξη ενέργεια στα αγγλικά', 'AI'],
+  ['write AB is parallel to CD', 'AI'], ['γράψε x μεγαλύτερο ή ίσο του 3', 'AI'], ['γράψε το διάνυσμα α', 'AI'], ['write x tends to infinity', 'AI'], ['γράψε το Α είναι υποσύνολο του Β', 'AI'],
+  ['γράψε διάνυσμα θέσης', 'write_on_board Διάνυσμα θέσης'],
+]));
 
 test('a gap to fill in, and a question', () => all([
   ['write the sentence water boils at blank degrees', 'write_on_board Water boils at _____ degrees'], ['γράψε Η πρωτεύουσα της Γαλλίας είναι κενό', 'write_on_board Η πρωτεύουσα της Γαλλίας είναι _____'],

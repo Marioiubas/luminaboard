@@ -854,6 +854,14 @@ export function wordBoxes(el: TextElement, said: string): SelectionRect[] {
   });
 }
 
+/** The same as getElementBounds, but as wide as the letters really are: for a frame or a line drawn close around them. */
+export function drawnBounds(el: BoardElement): SelectionRect {
+  const b = getElementBounds(el), ctx = el.kind !== 'text' || el.boxColor || typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!ctx || el.kind !== 'text' || el.text.split('\n').some(lineHasMath)) return b;
+  ctx.font = `${el.fontWeight === 'bold' ? '700' : '500'} ${el.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
+  return { ...b, w: Math.max(...el.text.split('\n').map((l) => ctx.measureText(l).width)) };
+}
+
 export function getElementBounds(el: BoardElement): SelectionRect {
   if (el.kind === 'stroke') {
     if (el.points.length === 0) return { x: 0, y: 0, w: 0, h: 0 };

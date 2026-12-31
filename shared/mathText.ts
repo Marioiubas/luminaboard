@@ -166,7 +166,20 @@ export function formulaKey(latex: string): string {
     .replace(/=\??$/, '');
 }
 
+/**
+ * «A = {1, 2, 3}»: bare braces only group in LaTeX and are not drawn, so a set would lose them. Braces that belong to a command, a power
+ * or an index, and the decimal comma {,}, stay as they are.
+ */
+export function setBraces(latex: string): string {
+  if (!latex.includes('{')) return latex;
+  const braces = (s: string) => `\\{${s.trim().replace(/(\d),(?=[\d-])/g, '$1, ')}\\}`;
+  return latex
+    .replace(/^(\s*[A-ZΑ-Ω](?:_\{?\w+\}?)?\s*=\s*)\{((?:[^{}\\]|\\[a-zA-Z]+)+)\}(\s*)$/u, (_m, a: string, s: string, z: string) => `${a}${braces(s)}${z}`)
+    .replace(/(^|[=(:,∈∉∪∩⊂⊆∖]|\\(?:in|notin|ni|cup|cap|setminus|subset|subseteq|supset|supseteq|ne|neq|equiv|colon|[,;:! ]))(\s*)\{((?:[^{}]|\{[^{}]*\})+)\}/gu, (all, a: string, gap: string, s: string) =>
+      s.trim() !== ',' && /[,∈:|…]|\\(?:in|mid|vert|dots|ldots|colon)(?![a-zA-Z])/.test(s.replace(/\{,\}/g, '')) ? `${a}${gap}${braces(s)}` : all);
+}
+
 /** An exercise left open ends at "=", with the space after it empty: never "= ?" . */
 export function blankAnswer(latex: string): string {
-  return latex.replace(/=\s*(?:\\(?:,|;|:|!|quad|qquad| )\s*)*(?:\?|;|\\text\{\s*[?;]\s*\}|\\ldots|\\dots|\\cdots|\\_+|_{2,}|\.{3,}|…|\\square|\\Box|\\boxed\{\s*(?:\\[a-z]+\s*)?\})\s*$/u, '=');
+  return setBraces(latex).replace(/=\s*(?:\\(?:,|;|:|!|quad|qquad| )\s*)*(?:\?|;|\\text\{\s*[?;]\s*\}|\\ldots|\\dots|\\cdots|\\_+|_{2,}|\.{3,}|…|\\square|\\Box|\\boxed\{\s*(?:\\[a-z]+\s*)?\})\s*$/u, '=');
 }

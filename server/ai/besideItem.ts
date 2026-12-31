@@ -23,6 +23,7 @@ const NOUNS: Array<[string, Pick_]> = [
   ['τριγωνο|triangle', shape(/triangle/, /τριγων|triangle/)],
   ['τετραγωνο|ορθογωνιο|πλαισιο|κουτι|square|rectangle|box', shape(/rect/, /τετραγων|ορθογων|square|rectangle/)],
   ['βελοσ|arrow', shape(/arrow/, /^$/)],
+  ['γραμμη|line', shape(/^line$/, /^$/)],
   ['τυπο|εξισωση|formula|equation', last('math')],
   // The largest writing, the highest of it.
   ['τιτλο|επικεφαλιδα|title|heading', (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && /[\p{L}\d]/u.test(e.text)).sort((a, b) => (a.kind === 'text' && b.kind === 'text' ? b.fontSize - a.fontSize || a.y - b.y : 0))[0]],
@@ -60,7 +61,9 @@ function besideWords(text: string, room: Pick<RoomState, 'pages' | 'currentPageI
   return null;
 }
 
-export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+export function besideItem(asked: string, room: Pick<RoomState, 'pages' | 'currentPageId'>): ItemPlace | null {
+  // On an arrow is over it: the words are not to be crossed out.
+  const text = asked.replace(/ on (?=the (?:arrow|line)[.!]?$)/i, ' above ');
   const words = besideWords(text, room);
   if (words) return words;
   const all = text.trim(), more = TOO.exec(foldGreek(all));
