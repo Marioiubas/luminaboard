@@ -1,5 +1,7 @@
 import type { BoardElement, RoomState } from '../../shared/types';
 import { cardsHere } from './cardRule';
+import { COLOURS } from './shapeRule';
+import { colorName } from './voiceContext';
 import { plainSaid } from './labRules';
 import { PAPER } from './stickyRule';
 import { foldGreek } from './voiceRulesEl';
@@ -29,6 +31,8 @@ const NOUNS: Array<{ noun: string; find: (els: Els) => Els; /** With an experime
   { noun: 'τριγωνο|triangle', find: shapes(/triangle/, /τριγων|triangle/) },
   { noun: 'τετραγωνο|ορθογωνιο|πλαισιο|κουτι|square|rectangle|box|frame', find: shapes(/rect/, /τετραγων|ορθογωνιο|square|rectangle/, /τριγων|triangle/) },
   { noun: 'βελοσ|βελακι|arrow', find: (els) => els.filter((e) => e.kind === 'shape' && /arrow/.test(e.shapeType)) },
+  // Between two items or alone; not a line of writing.
+  { noun: 'γραμμη|line', find: (els) => els.filter((e) => e.kind === 'shape' && e.shapeType === 'line') },
   { noun: 'τυπο|μαθηματικο τυπο|εξισωση|formula|equation', find: (els) => els.filter((e) => e.kind === 'math') },
   { noun: 'κειμενο|text', find: (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && WORDS.test(e.text)) },
   { noun: 'αυτοκολλητο(?: (?:χαρτακι|σημειωμα))?|χαρτακι|sticky(?: note)?|post-?it', find: (els) => els.filter((e) => e.kind === 'text' && e.boxColor) },
@@ -61,6 +65,12 @@ function oneSticky(t: string, elements: Els): { t: string; elements: Els } {
   const paper = PAPER.find(([w]) => new RegExp(`^(?:${w})$`, 'u').test(hue[1]))![1];
   return { t: t.replace(hue[0], hue[2] === 'note' ? 'sticky note' : hue[2]), elements: [...others, ...notes.filter((n) => n.boxColor === paper)] };
 }
+/** «Τη μπλε γραμμή», "the red circle": only shapes and writing of that colour, and the sentence without it. */
+function ofColour({ t, elements }: { t: string; elements: Els }): { t: string; elements: Els } {
+  const m = /(?<=(?:^| )(?:το|την?|τον|the) )(\S+) (?=(?:γραμμη|βελοσ|κυκλο|τριγωνο|τετραγωνο|ορθογωνιο|κειμενο|τυπο|line|arrow|circle|triangle|square|rectangle|text|formula)(?: |$))/u.exec(t);
+  const hue = m && COLOURS.find(([re]) => re.test(m[1]))?.[1];
+  return hue ? { t: t.slice(0, m.index) + t.slice(m.index + m[0].length), elements: elements.filter((e) => 'color' in e && colorName(e.color) === hue) } : { t, elements };
+}
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** «Τρίγωνο», "graph": the only one of that name on the slide. */
@@ -76,7 +86,7 @@ export function namedItem(text: string, room: RoomState): NamedItem | null {
   if (!said0 || said0.split(' ').length > 12) return null;
   const all = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter(own);
   if (!all.length) return null;
-  const { t, elements } = oneSticky(said0, all);
+  const { t, elements } = ofColour(oneSticky(said0, all));
   const el = /[α-ω]/.test(t), it = el ? 'το' : 'it';
   const as = (re: RegExp, said: (rest: string) => string, copy?: boolean): NamedItem | null | undefined => {
     const m = re.exec(t);

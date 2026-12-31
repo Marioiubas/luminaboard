@@ -5893,6 +5893,8 @@ export const el: Record<string, string> = {
   'Only that word of what is written. A short text is called by its own words: “circle Pros”, “write cheap under Pros”. Also “remove the underline”, “change the word … to …”': 'Μόνο αυτή τη λέξη από όσα είναι γραμμένα. Ένα σύντομο κείμενο το λέτε με τα δικά του λόγια: «κύκλωσε το Υπέρ», «γράψε φθηνό κάτω από το Υπέρ». Επίσης «σβήσε την υπογράμμιση», «άλλαξε τη λέξη … σε …»',
   'Lumina, who is here?': 'Λούμινα, ποιοι είναι μέσα;',
   'Also “who is lost?”, “how many students are here?”, “what time is it?”': 'Επίσης «ποιος έχει χαθεί;», «πόσοι μαθητές είναι μέσα;», «τι ώρα είναι;»',
+  'Lumina, write apple, pear and banana as a list': 'Λούμινα, γράψε μήλο, αχλάδι και μπανάνα σε λίστα',
+  'Also “as a numbered list”, “one under the other”, “15 in Roman numerals”': 'Επίσης «σε αριθμημένη λίστα», «το ένα κάτω από το άλλο», «το 15 σε λατινικούς αριθμούς»',
   'Lumina, put Pros under Cons': 'Λούμινα, βάλε το Υπέρ κάτω από το Κατά',
   'Two items by their words or by what they are. Also “swap Pros and Cons”, “move the triangle a bit to the left”, “draw a red arrow from Pros to Cons”, “put a tick next to Pros”': 'Δύο στοιχεία, με τα λόγια τους ή με το τι είναι. Επίσης «αντιμετάθεσε το Υπέρ και το Κατά», «μετακίνησε το τρίγωνο λίγο αριστερά», «βάλε ένα κόκκινο βέλος από το Υπέρ στο Κατά», «βάλε ένα τικ δίπλα στο Υπέρ»',
   'Lumina, start a scoreboard for three teams': 'Λούμινα, βάλε βαθμολογία για τρεις ομάδες',

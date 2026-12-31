@@ -5,6 +5,7 @@
  *  - a decimal comma (9,8) is not followed by the space LaTeX normally puts after a comma.
  */
 import katex from 'katex';
+import { setBraces } from '@shared/mathText';
 
 /** Greek function names, longest first so «τοξημ» wins over «ημ». */
 const GREEK_FUNCTIONS = ['τοξεφ', 'τοξημ', 'τοξσυν', 'ημ', 'συν', 'εφ', 'σφ', 'λογ'];
@@ -16,7 +17,7 @@ const SUPERSCRIPTS: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2',
 
 /** Rewrites Greek notation into LaTeX that KaTeX understands. */
 export function prepareLatex(src: string): string {
-  let s = (src || '').trim();
+  let s = setBraces((src || '').trim());
   // \ημ x → \operatorname{ημ} x (KaTeX can't define macros with Greek names).
   s = s.replace(GREEK_FN_WITH_SLASH, (_m, fn) => `\\operatorname{${fn}}`);
   // Bare ημx outside \text{…}: typeset upright instead of as the letters η·μ.

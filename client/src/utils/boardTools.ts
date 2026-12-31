@@ -240,6 +240,31 @@ const nearest = (boxes: Box[], mark: BoardElement, bounds: (el: BoardElement) =>
   return boxes.length < 2 ? 0 : boxes.map(far).reduce((best, d, i, all) => (d < all[best] ? i : best), 0);
 };
 
+/** The ticks and crosses beside an item: they say something about it, so they go where it goes. */
+export function ticksBeside(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement[] {
+  const b = bounds(el);
+  return elements.filter((o) => {
+    if (o.id === el.id || o.kind !== 'text' || o.boxColor || !/^[✓✔✗✘★?]$/u.test(o.text.trim())) return false;
+    const m = bounds(o), mid = m.y + m.h / 2, gap = Math.max(m.x - b.x - b.w, b.x - m.x - m.w);
+    // Another item may be nearer to it.
+    return mid > b.y - 12 && mid < b.y + b.h + 12 && gap > -20 && gap < 48;
+  });
+}
+
+/** What is written under a heading, line after line from where the heading begins. */
+export function listUnder(head: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement[] {
+  if (head.kind !== 'text' || head.boxColor) return [];
+  const b = bounds(head), list: BoardElement[] = [];
+  let end = b.y + b.h;
+  const below = elements.filter((o) => o.id !== head.id && ((o.kind === 'text' && !o.boxColor) || o.kind === 'math')).map((o) => ({ o, at: bounds(o) })).filter(({ at }) => Math.abs(at.x - b.x) < 30 && at.y >= b.y + b.h - 6).sort((p, q) => p.at.y - q.at.y);
+  for (const { o, at } of below) {
+    if (at.y - end > 70) break;
+    list.push(o, ...ticksBeside(o, elements, bounds));
+    end = at.y + at.h;
+  }
+  return list;
+}
+
 /** An item with the words written inside it: a shape's label goes where the shape goes. */
 export function withLabel(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement[] {
   if (el.kind !== 'shape' || el.cover) return [el];
@@ -253,7 +278,7 @@ export function withLabel(el: BoardElement, elements: BoardElement[], bounds: (e
   return [el, ...elements.filter((o) => o.id !== el.id && inside(o))];
 }
 
-const around = (boxes: Box[]): Box => {
+export const hull = (boxes: Box[]): Box => {
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
@@ -263,11 +288,11 @@ const around = (boxes: Box[]): Box => {
 export function copiesOf(el: BoardElement, elements: BoardElement[], count: number, bounds: (el: BoardElement) => Box, at?: (w: number, h: number) => Point): BoardElement[] {
   const group = withLabel(el, elements, bounds);
   const out: BoardElement[] = [];
-  let from = around(group.map(bounds));
+  let from = hull(group.map(bounds));
   for (let i = 0; i < count; i++) {
     const goal = at && !i ? at(from.w, from.h) : { x: from.x + from.w + 30, y: from.y };
     const spot = findOpenSpot([...elements, ...out], from.w, from.h, goal, true) ?? findOpenArea([...elements, ...out], from.w, from.h, goal);
-    const first = around(group.map(bounds));
+    const first = hull(group.map(bounds));
     out.push(...group.map((g, k) => ({ ...translateElement(g, spot.x - first.x, spot.y - first.y), id: uid('copy'), createdAt: Date.now() + k })));
     from = { ...from, x: spot.x, y: spot.y };
   }
@@ -280,7 +305,7 @@ export function copiesOf(el: BoardElement, elements: BoardElement[], count: numb
  */
 export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): { moved: BoardElement[]; copies: BoardElement[] } | null {
   const group = withLabel(el, elements, bounds);
-  const box = around(group.map(bounds));
+  const box = hull(group.map(bounds));
   const gap = 30;
   const others = elements.filter((o) => !group.includes(o));
   if (others.length) {
@@ -300,7 +325,7 @@ export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (
   if (k < 1) {
     if (group.length > 1 || (el.kind !== 'diagram' && el.kind !== 'image')) return null;
     group[0] = { ...el, width: Math.floor(el.width * k), height: Math.floor(el.height * k) };
-    Object.assign(box, around(group.map(bounds)));
+    Object.assign(box, hull(group.map(bounds)));
   }
   const x = Math.round((BOARD_WIDTH - 2 * box.w - gap) / 2);
   const moved = group.map((g) => translateElement(g, x - box.x, 0));
