@@ -142,13 +142,18 @@ export function paragraphs(text: string): string[] {
 }
 /** A word; a formula with spaces in it is one, or its two halves stand on two lines with their dollar signs. */
 const WORD = /(?:\$[^$\n]*\$|[\S\u00a0])+/g;
+/** «φ = 30°», «[2, +∞)»: their spaces are not where a line may end. */
+const together = (part: string) => part.split(/(\$[^$\n]*\$)/).map((p, i) => (i % 2 ? p : p
+  .replace(/[([][^()[\]\s]{1,8}, [^()[\]\s]{1,8}[)\]]/g, (pair) => pair.replace(' ', '\u00a0'))
+  .replace(/(?<=(?:^|\s)\S{1,5}) ([=≈<>≤≥]) (?=\S{1,9}(?:\s|$))/g, '\u00a0$1\u00a0'))).join('');
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
   const lines: string[] = [];
-  for (const part of paragraphs(text)) (part.match(WORD) ?? ['']).forEach((word, i) => {
+  for (const part of paragraphs(text)) (together(part).match(WORD) ?? ['']).forEach((word, i) => {
     const last = lines[lines.length - 1];
     if (i && seenLength(last + ' ' + word) <= long) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   });
+  lines.forEach((l, i) => { lines[i] = l.replace(/\u00a0/g, ' '); });
   const fontSize = small ?? (size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32);
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }

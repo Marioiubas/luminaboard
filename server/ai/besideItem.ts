@@ -61,9 +61,11 @@ export function besideItem(text: string, room: Pick<RoomState, 'pages' | 'curren
 /** The same for the one thing the AI wrote. */
 export function writtenBesideItem(steps: VoiceAction[], said: string, room: RoomState): VoiceAction[] {
   const writes = steps.filter((s) => s.kind === 'write_on_board' || s.kind === 'write_formula');
-  if (writes.length !== 1 || writes[0].near) return steps;
+  if (!writes.length || writes.some((s) => s.near)) return steps;
   const place = besideItem(said, room);
   if (!place?.near) return steps;
+  // A formula and what it says: both at the side of the item, one under the other.
+  if (writes.length > 1) return writes.length > 4 || place.doubt || place.side !== 'beside' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));
   const own = writes[0].text ? besideItem(`write ${writes[0].text}`, room) : null;
   if (own && place.doubt) return steps;
   const placed: VoiceAction = { ...writes[0], ...(own ? { text: own.plain.slice('write '.length) } : {}), position: undefined, near: place.near, side: place.side };

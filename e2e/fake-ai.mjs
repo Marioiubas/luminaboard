@@ -90,6 +90,7 @@ globalThis.fetch = async (url, init) => {
     console.log('fake AI: picture');
   }
   if (/τροχαλία με τριβή και δύο μάζες που γυρίζει/.test(asked) && !/Notes on:/.test(asked)) raw = { steps: [{ kind: 'draw_diagram', text: 'κεκλιμένο επίπεδο 30 μοιρών' }] };
+  if (/γράψε δίπλα στο γράφημα τι λέει αυτό το θεώρημα/.test(asked)) raw = { steps: [{ kind: 'write_formula', latex: 'a^2 + b^2 = c^2', label: 'Πυθαγόρειο θεώρημα' }, { kind: 'write_on_board', text: 'Σε ορθογώνιο τρίγωνο, το άθροισμα των τετραγώνων των κάθετων πλευρών ισούται με το τετράγωνο της υποτείνουσας.', position: 'bottom' }] };
   if (/γράψε δύο ερωτήσεις για το πείραμα/.test(asked)) raw = { steps: [1, 2].map((n) => ({ kind: 'write_on_board', text: `Ερώτηση ${n}: Πώς αλλάζει το βεληνεκές όταν διπλασιάζεται η αρχική ταχύτητα και το ύψος μένει ίδιο;` })) };
   if (/γράψε ένα λυμένο πρόβλημα για το πείραμα/.test(asked)) raw = { steps: [{ kind: 'write_notes', text: 'Λυμένο πρόβλημα στις βολές' }] };
   if (/γράψε μια πιο δύσκολη λυμένη άσκηση με τριβή/.test(asked) && !/Exercise on the experiment:/.test(asked)) raw = { steps: [{ kind: 'run_experiment', act: 'write_solved_exercise' }] };

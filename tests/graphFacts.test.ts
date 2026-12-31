@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { nearSpot, sideWays, writtenSize } from '../client/src/utils/voiceBoard';
+import { writtenBesideItem } from '../server/ai/besideItem';
 import { factAsked, factOf } from '../server/ai/graphFacts';
 import { instantAction } from '../server/ai/voiceCommandEngine';
 import { typedPowers } from '../shared/mathText';
@@ -23,7 +24,7 @@ test('a fact about the graph on the slide is worked out and written, not its nam
     assert.deepEqual([flat(a?.text), a?.near, a?.side], [words, 'g', side], said);
   }
   // Two curves, a parameter, no vertex, the area of a figure: the AI. A word without its article is only a word.
-  assert.equal(instantAction('γράψε την κορυφή δίπλα στο γράφημα', room([graph('x^2', 'x+1')]), {}).action, null);
+  assert.equal(instantAction('γράψε την κορυφή δίπλα στο γράφημα', room([graph('x^2', 'x+1')]), {}).action?.text, 'Κορυφή: (0, 0)');
   assert.equal(instantAction('γράψε τις ρίζες', room([graph('a*x^2+1')]), {}).action, null);
   assert.equal(instantAction('γράψε την κορυφή', room([graph('x^3-3x')]), {}).action, null);
   assert.equal(instantAction('γράψε το εμβαδόν δίπλα στο γράφημα', room([graph('x^2')]), {}).action, null);
@@ -51,10 +52,27 @@ test('a longer text gets lines as long as the room at the side, and no interval 
   assert.equal(nearSpot([g], g, 'beside', writtenSize(text, undefined).w, 120), null);
   const b = getElementBounds(g), way = sideWays(g, text, undefined).map((s) => ({ ...s, at: nearSpot([g], g, 'beside', s.w, s.h) })).find((s) => s.at);
   assert.ok(way?.at && (way.at.x >= b.x + b.w || way.at.x + way.w <= b.x) && way.fontSize >= 26, JSON.stringify(way));
-  assert.deepEqual(writtenSize('Αύξουσα στο [2,\u00a0+∞)', undefined, 14, 30).lines, ['Αύξουσα στο', '[2,\u00a0+∞)']);
+  assert.deepEqual(writtenSize('Αύξουσα στο [2, +∞)', undefined, 14, 30).lines, ['Αύξουσα στο', '[2, +∞)']);
 });
 
 test('«√6⁄2» is a root over two, not the root of a small fraction', () => {
   assert.equal(typedPowers('−2 ± √6⁄2'), '−2 ± √6/2');
   assert.equal(typedPowers('√⁶⁄₂ και 1⁄2'), '√6/2 και 1⁄2');
+});
+
+test('with two curves each one gets its own answer, never where they meet', () => {
+  assert.equal(instantAction('write the roots next to the graph', room([graph('x^3-3x', 'x')], 'en'), {}).action?.text, 'y = x³ − 3x:\nRoots: x = −√3, x = 0, x = √3\ny = x:\nRoot: x = 0');
+  assert.equal(instantAction('γράψε τις ρίζες', room([graph('x^2-1', 'sin(x)')]), {}).action, null);
+});
+
+test('a short equation stays on one line', () => {
+  assert.deepEqual(writtenSize('Angle of incline: φ = 30°', undefined, 21, 30).lines, ['Angle of incline:', 'φ = 30°']);
+  assert.deepEqual(writtenSize('Ρίζες: x = −1, x = 3', undefined, 14, 30).lines, ['Ρίζες: x = −1,', 'x = 3']);
+});
+
+test('a formula and what it says are both written at the side of the figure', () => {
+  const steps = writtenBesideItem([{ kind: 'write_formula', latex: 'a^2+b^2=c^2' }, { kind: 'write_on_board', text: 'Το άθροισμα …', position: 'bottom' }] as never, 'γράψε δίπλα στο γράφημα τι λέει το θεώρημα', room([graph('x^2')]));
+  assert.deepEqual(steps.map((s) => [s.near, s.side, s.position]), [['g', 'beside', undefined], ['g', 'beside', undefined]]);
+  const drawn = writtenBesideItem([{ kind: 'draw_diagram' }, { kind: 'write_formula', latex: 'a' }, { kind: 'write_on_board', text: 'β' }] as never, 'γράψε δίπλα στο γράφημα τι λέει το θεώρημα', room([graph('x^2')]));
+  assert.ok(drawn.every((s) => !s.near));
 });

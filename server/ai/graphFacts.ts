@@ -1,6 +1,7 @@
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { richTextToUnicode } from '../../shared/latexUnicode';
 import { graphOf, solveMaths, type Answer } from '../../shared/math/study';
+import { tex } from '../../shared/diagram/plot';
 import { graphsOnSlide } from './plotRule';
 import { foldGreek } from './voiceRulesEl';
 
@@ -116,8 +117,12 @@ export function graphFact(text: string, room: RoomState, pointed: { selectedIds?
   if (!fact) return undefined;
   const graph = graphsOnSlide(room, pointed).filter((g) => g.spec.type === 'graph').pop();
   if (!graph || graph.spec.type !== 'graph') return undefined;
-  const curves = (graph.spec.curves ?? []).filter((c) => !c.tangent && !c.deriv), one = curves.length === 1 ? curves[0] : undefined;
-  if (!one?.expr || one.implicit || one.from !== undefined || one.to !== undefined) return null;
-  const said = factOf(fact, one.expr, room.language !== 'en');
-  return said ? { kind: 'write_on_board', text: said.replace(/[([][^()[\]\n]*, [^()[\]\n]*[)\]]/g, (pair) => pair.replace(/ /g, '\u00a0')), near: graph.id, side: 'beside' } : null;
+  const curves = (graph.spec.curves ?? []).filter((c) => !c.tangent && !c.deriv), el = room.language !== 'en';
+  if (!curves.length || curves.length > 3 || curves.some((c) => !c.expr || c.implicit || c.from !== undefined || c.to !== undefined)) return null;
+  const facts = curves.map((c) => ({ name: `y = ${plain(tex(c.expr!)).replace(/(?<=[^\s(=]) ?([+−-]) ?/g, (_m, s: string) => ' ' + (s === '+' ? s : '−') + ' ').replace(/ \(/g, '(')}`, said: factOf(fact, c.expr!, el) }));
+  // Only the parabola has a vertex, whatever line is drawn with it. Of anything else, each curve gets its own answer under its name.
+  const known = fact === 'vertex' || fact === 'axis' ? facts.filter((f) => f.said) : facts;
+  if (!known.length || known.some((f) => !f.said)) return null;
+  const said = known.length === 1 ? known[0].said! : known.map((f) => `${f.name}:\n${f.said}`).join('\n');
+  return said ? { kind: 'write_on_board', text: said, near: graph.id, side: 'beside' } : null;
 }

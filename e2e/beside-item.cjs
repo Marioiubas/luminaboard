@@ -99,6 +99,15 @@ run(async () => {
 
   await say('νέα διαφάνεια');
   await until(async () => (await items()).length === 0);
+  await say('κάνε τη γραφική παράσταση της y = x^2 + 1');
+  const figure = await until(async () => (await items()).find((e) => e.kind === 'diagram'));
+  await say('γράψε δίπλα στο γράφημα τι λέει αυτό το θεώρημα');
+  const told = await until(async () => { const all = await items(), m = all.find((e) => e.kind === 'math'), w = all.find((e) => e.kind === 'text'); return m && w ? [m, w] : null; });
+  check('a formula and what it says: both at the side of the graph, one under the other', told && told.every((e) => e.x >= figure.x + figure.width) && Math.abs(told[0].y - told[1].y) > 40, JSON.stringify([told, figure && [figure.x, figure.width]]));
+  await shot('1c-theorem');
+
+  await say('νέα διαφάνεια');
+  await until(async () => (await items()).length === 0);
   await say('σχεδίασε έναν κύκλο ακτίνας 3');
   const circle = await until(async () => (await items()).find((e) => e.kind === 'shape' && Math.abs(e.x2 - e.x1) > 100));
   await say('γράψε ακτίνα r δίπλα στον κύκλο');
