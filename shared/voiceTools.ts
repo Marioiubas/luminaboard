@@ -419,9 +419,9 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'edit_element',
     group: 'board',
     risk: 'safe',
-    does: 'change an item already on the slide: its words (text), a formula (latex = the whole new formula, bare KaTeX), colour, or size (bigger/smaller/large/small); a card (experiment, book page, tool) takes only size',
+    does: 'change an item already on the slide: its words (text; also to make a sentence or a paragraph into a list, • in front of each point), a formula (latex = the whole new formula, bare KaTeX), colour, or size (bigger/smaller/large/small); a card (experiment, book page, tool) takes only size',
     example: 'κάνε τον τίτλο κόκκινο και μεγαλύτερο',
-    params: [target, { name: 'text', spec: { type: 'string', max: 400 } }, { name: 'latex', hint: 'for a formula', spec: { type: 'string', max: 600 } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
+    params: [target, { name: 'text', hint: 'the whole new text, every line of it, also those that stay as they are; each point of a list on a line of its own', spec: { type: 'string', max: 1000 } }, { name: 'latex', hint: 'for a formula', spec: { type: 'string', max: 600 } }, color, { name: 'size', spec: { type: 'enum', values: VOICE_SIZES } }],
     missing: 'Which item should I change?',
   },
   {
@@ -549,7 +549,7 @@ export const VOICE_TOOLS: VoiceTool[] = [
     kind: 'text_lines',
     group: 'board',
     risk: 'safe',
-    does: 'work on the lines of a text or list already on the slide, never by writing it again: number or bullets for every line, plain takes them off, sort (alphabetically), shuffle, reverse, capitals, add one line at the end (text), move a line to another place or swap two (line, to), columns = the list in two halves side by side, stickies = every point on its own sticky note, or remove / cover / mark (style) one line. show = take the cover off that line; cover without line = every point under its own cover, to be shown one by one; count = how many lines from that one on. Without a target: what is selected, else the newest list',
+    does: 'work on the lines of a text or list of two lines or more already on the slide, never by writing it again: number or bullets for every line, plain takes them off, sort (alphabetically), shuffle, reverse, capitals, add one line at the end (text), move a line to another place or swap two (line, to), columns = the list in two halves side by side, stickies = every point on its own sticky note, or remove / cover / mark (style) one line. show = take the cover off that line; cover without line = every point under its own cover, to be shown one by one; count = how many lines from that one on. Without a target: what is selected, else the newest list',
     example: 'αρίθμησε τις γραμμές',
     params: [
       { ...target, required: false },

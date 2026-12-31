@@ -3778,14 +3778,15 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
         if (next === el) return info(t('Nothing to change'));
-        // Bigger, in a column of lines: those under it make room.
-        const down = a.size && (next.kind === 'text' || next.kind === 'math') ? pushedDown(el, next, onSlide(), getElementBounds) : null;
+        // Bigger, or in more lines, in a column of lines: those under it make room.
+        const longer = Boolean(a.text) && next.kind === 'text' && getElementBounds(next).h > getElementBounds(el).h + 4;
+        const down = (a.size || longer) && (next.kind === 'text' || next.kind === 'math') ? pushedDown(el, next, onSlide(), getElementBounds) : null;
         if (down) {
           const were = onSlide().filter((x) => down.some((d) => d.id === x.id)), sized = next;
           [...down, sized].forEach(put);
           return done(t('Changed it'), () => [...were, el].forEach(put), undefined, el.id);
         }
-        if (a.size) next = resized(el, next, onSlide(), getElementBounds);
+        if (a.size || longer) next = resized(el, next, onSlide(), getElementBounds);
         if (next === el) return info(t('It is as big as the slide allows'));
         send({ type: 'board:element_add', pageId: here, element: next });
         return done(t('Changed it'), () => send({ type: 'board:element_add', pageId: here, element: el }), undefined, el.id);

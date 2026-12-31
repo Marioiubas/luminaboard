@@ -63,6 +63,9 @@ function listOf(text: string): List {
 }
 const written = ({ head, items, marker }: List, from = 1) => [...head, ...items.flatMap(([a, ...rest], i) => [`${marker === 'number' ? `${i + from}. ` : marker === 'bullets' ? '• ' : ''}${a}`, ...rest])].join('\n');
 
+/** The sentences of a paragraph; «π.χ.», «κ.λπ.» and "e.g." end none. */
+const sentences = (text: string): string[] => text.replace(/\s+/g, ' ').trim().split(/(?<=\p{L}{3}[.;!?]|[)²³\d][.;!?]|(?:\d |\/)\p{L}{1,3}[.;!?]) (?=\p{Lu})/u).filter(Boolean);
+
 /** The points of a text, each in one piece and without its number. */
 export const pointsOf = (text: string): string[] => listOf(text).items.map((i) => i.join(' ').replace(/\s+/g, ' ').trim());
 
@@ -77,8 +80,12 @@ export function arrangeLines(text: string, act: LineAct, more: { line?: number; 
   const list = listOf(text), chance = more.chance ?? Math.random;
   const out = ((): string | null => {
     switch (act) {
-      case 'number': return list.items.length < 2 ? null : written({ ...list, marker: 'number' });
-      case 'bullets': return list.items.length < 2 ? null : written({ ...list, marker: 'bullets' });
+      case 'number':
+      case 'bullets': {
+        // A paragraph has its sentences for points.
+        const items = list.items.length < 2 ? sentences(list.items.flat().join(' ')).map((s) => [s]) : list.items;
+        return items.length < 2 ? null : written({ ...list, items, marker: act });
+      }
       case 'plain': return list.marker ? written({ ...list, marker: '' }) : null;
       case 'capitals': return capitals(text);
       case 'reverse': return list.items.length < 2 ? null : written({ ...list, items: [...list.items].reverse() });

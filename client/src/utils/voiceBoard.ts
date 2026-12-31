@@ -220,7 +220,13 @@ export function underWays(elements: BoardElement[], over: BoardElement, text: st
   const b = getElementBounds(over);
   const next = elements.filter((e) => e.id !== over.id && (e.kind === 'text' || e.kind === 'math')).map(getElementBounds).filter((n) => n.x > b.x + b.w && n.y + n.h > b.y);
   const room = Math.min(BOARD_WIDTH - 8, ...next.map((n) => n.x)) - 16 - b.x;
-  return writtenSize(text, size).w <= room ? [] : [30, 26, 24].map((px) => ({ px, long: Math.floor((room - 24) / (px * 0.56)) })).filter((s) => s.long >= 16).map((s) => writtenSize(text, size, Math.min(46, s.long), size === 'large' ? undefined : s.px));
+  // Many lines would reach down to the live panel and stand to its right: longer lines keep them under the heading.
+  const low = (s: { h: number }) => b.x < PANEL_RIGHT && b.y + b.h + 14 + s.h > 780, usual = writtenSize(text, size);
+  if (!size && low(usual)) {
+    const wide = [[60, 26], [70, 26], [80, 24]].map(([long, px]) => writtenSize(text, size, long, px)).filter((s) => s.w <= room && !low(s)).slice(0, 1);
+    if (wide.length) return wide;
+  }
+  return usual.w <= room ? [] : [30, 26, 24].map((px) => ({ px, long: Math.floor((room - 24) / (px * 0.56)) })).filter((s) => s.long >= 16).map((s) => writtenSize(text, size, Math.min(46, s.long), size === 'large' ? undefined : s.px));
 }
 
 /** A formula and what it says, several times over: where each stands. */

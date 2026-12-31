@@ -46,7 +46,7 @@ import { groupSaid } from './groupRule';
 import { copiesIt, namedItem } from './itemRule';
 import { notWords, twoLists } from './notWords';
 import { howWritten, madeSo, severalOf, withHow } from './howWritten';
-import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
+import { buildVoiceContext, closestName, resolveVoiceStep, TEXT_SHOWN } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, forNewSlide, forOtherSlide, seams } from './secondRequest';
@@ -842,6 +842,11 @@ export function questionFirst(steps: VoiceAction[]): VoiceAction[] {
   return [...steps.slice(0, first), steps[at], ...steps.slice(first, at), ...steps.slice(at + 1)];
 }
 
+/** «Εξήγησε τη δεύτερη», "explain the first cause": two or three sentences on that one point, not a page of notes. */
+const EXPLAIN_ONE = /^(?:(?:lumina|λουμινα|παρακαλω|please|can you|could you|μπορεισ να)[ ,]+)*(?:explain|εξηγησε|εξηγησεισ|εξηγηστε|αναλυσε)(?: (?:to us|μου|μασ|us))? (?:the |την? |το |τον )?(?:first|second|third|fourth|fifth|last|πρωτ[ηοα]|δευτερ[ηοα]|τριτ[ηοα]|τεταρτ[ηοα]|πεμπτ[ηοα]|τελευται[αο]|[1-5](?:st|nd|rd|th|η|ο)?)(?: (?:one|1|cause|reason|point|line|step|sentence|item|example|effect|αιτια|αιτιο|λογο|σημειο|γραμμη|βημα|προταση|παραδειγμα|συνεπεια))?[.!;?]*$/;
+export const onePointExplained = (steps: VoiceAction[], said: string): VoiceAction[] =>
+  steps.length === 1 && steps[0].kind === 'write_notes' && !steps[0].near && EXPLAIN_ONE.test(foldGreek(said).trim()) ? [{ ...steps[0], length: 'aside' }] : steps;
+
 /**
  * «Γράψε μια άσκηση για την ταχύτητα» planned as the exercise and «υ = s/t =» under it: the class is to think of the formula.
  * Only a formula in letters under an exercise with numbers; an integral or an equation to be worked on is the exercise itself.
@@ -943,7 +948,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
-  steps = methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked);
+  steps = onePointExplained(methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked), asked);
   // «Σχεδίασε το πείραμα στον πίνακα» planned as opening the one that is open: a picture of it, no second one over it.
   if (/^(?:(?:lumina|λουμινα|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*) /.test(foldGreek(asked))) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && cardsHere(req.room).some((w) => labIdOf(w.widgetKind) === s.lab) ? { kind: 'run_experiment', act: 'picture_on_board' } : s));
   // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.
@@ -1010,9 +1015,12 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const out = oneText(countedWords(withResult(ownLetters(toldOnce(shown), (currentAIContext()?.language ?? req.room.language) === 'en', page?.elements), steps), req), Boolean(page?.elements.some((e) => e.kind === 'diagram')));
   // In a plan, a step that came back as `none` (its item or student isn't there, its engine
   // failed) is a failed step: kept and marked, so the teacher sees which part was not done.
-  if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : s));
+  if (out.some((s) => s.kind !== 'none')) return out.map((s) => (s.kind === 'none' && s.reply ? { ...s, failed: true } : withoutArrows(s)));
   return out;
 }
+
+/** «Δx⃗» in a sentence: the letters of the board have no such arrow and show an empty box. In a formula it stays. «⏎» is how the AI was shown a new line. */
+const withoutArrows = (s: VoiceAction): VoiceAction => (s.text && ['write_on_board', 'edit_element', 'add_sticky'].includes(s.kind) ? { ...s, text: s.text.replace(/[\u20D6\u20D7]/g, '').replace(/\s*⏎\s*/g, '\n') } : s);
 
 /** Beside a formula the words are its explanation: «Εξήγηση:» in front of each says nothing. */
 export const toldOnce = (steps: VoiceAction[]): VoiceAction[] => steps.map((s, i) => { const plain = s.kind === 'write_on_board' && steps[i - 1]?.kind === 'write_formula' ? s.text?.replace(/^\s*(?:εξήγηση|επεξήγηση|explanation)\s*:\s*/iu, '') : undefined; return plain && plain !== s.text ? { ...s, text: plain[0].toUpperCase() + plain.slice(1) } : s; });
@@ -1414,6 +1422,8 @@ export function showsCollision(text: string): boolean {
 function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
   const el = room.pages.flatMap((p) => p.elements).find((e) => e.id === step.elementId);
   if (el?.kind === 'text' && step.latex && !step.text) return { ...step, text: `$${step.latex}$`, latex: undefined };
+  // The AI saw only its beginning: written again, the rest would be lost.
+  if (el?.kind === 'text' && step.text && el.text.length > TEXT_SHOWN + 60) return { kind: 'none', reply: 'That text is too long to be written again without losing some of it. Tell me which line to change.' };
   if (el?.kind !== 'math') return step;
   const latex = step.latex ? blankAnswer(step.latex) : step.text ? blankAnswer(/\\[a-z]/i.test(step.text) ? step.text.replace(/^\$+|\$+$/g, '') : plainToLatex(step.text)) : undefined;
   return { ...step, text: undefined, latex: latex && room.language !== 'en' ? toGreekNotation(latex) : latex };
