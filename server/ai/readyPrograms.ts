@@ -85,6 +85,11 @@ const ofArray = (big: boolean): Ready => {
     python: `a = [5, 8, 3, 12, 7]\nm = a[0]\nposition = 0\nfor i in range(1, len(a)):\n    if a[i] ${op} m:\n        m = a[i]\n        position = i\nprint(m, position)`,
   };
 };
+const overArray = (mean: boolean): Ready => ({
+  name: mean ? 'Μέσος_όρος_πίνακα' : 'Άθροισμα_πίνακα', vars: { ΑΚΕΡΑΙΕΣ: `Α[${SIZE}], i, Σ`, ...(mean ? { ΠΡΑΓΜΑΤΙΚΕΣ: 'ΜΟ' } : {}) }, arrays: { given: 'Α' },
+  body: `Σ ← 0\nΓια i από 1 μέχρι Ν\nΣ ← Σ + Α[i]\nΤέλος_επανάληψης\n${mean ? 'ΜΟ ← Σ / Ν\nΕμφάνισε ΜΟ' : 'Εμφάνισε Σ'}`,
+  python: `a = [5, 8, 3, 12, 7]\ntotal = 0\nfor x in a:\n    total = total + x\nprint(${mean ? 'total / len(a)' : 'total'})`,
+});
 const BUBBLE = (up: boolean): Ready => ({
   name: 'Φυσαλίδα', vars: { ΑΚΕΡΑΙΕΣ: `Α[${SIZE}], i, j, temp` }, arrays: { given: 'Α', gives: 'Α' },
   body: `Για i από 2 μέχρι Ν\nΓια j από Ν μέχρι i με_βήμα -1\nΑν Α[j-1] ${up ? '>' : '<'} Α[j] τότε\ntemp ← Α[j-1]\nΑ[j-1] ← Α[j]\nΑ[j] ← temp\nΤέλος_αν\nΤέλος_επανάληψης\nΤέλος_επανάληψης`,
@@ -175,6 +180,25 @@ const READY: Array<[RegExp, (m: RegExpExecArray) => Ready | null]> = [
   [/^(?:ολουσ )?(?:τουσ )?(?:ακεραιουσ |φυσικουσ )?(?:αριθμουσ )?(?:απο )(?:το |τον )?(\d+) (?:εωσ|ωσ|μεχρι)(?: και)?(?: το| τον)? (\d+)$/, (m) => (m[1] === m[2] ? null : COUNT_TO(Number(m[1]), Number(m[2])))],
 ];
 
+/** «Που διαβάζει δέκα αριθμούς σε έναν πίνακα και βρίσκει τον μεγαλύτερο»: the array is read one by one, in every form. */
+export function readInArray(rest: string, form: ProgramForm): { text: string; code: ProgramLang } | null {
+  const m = /^(?:που |το οποιο |ο οποιοσ )?(?:να |θα )?(?:διαβαζει|διαβασει|δεχεται|παιρνει|ζηταει) (\d+) (?:ακεραιουσ(?: αριθμουσ)?|αριθμουσ|στοιχεια) (?:και (?:να )?(?:τουσ |τα )?(?:βαζει|αποθηκευει|καταχωρει|καταχωριζει) )?(?:σε|στον) (?:εναν? )?(?:μονοδιαστατο )?πινακα(?: [a-zα-ω])? και (?:να |θα |μετα |στο τελοσ )*(.+)$/.exec(rest);
+  const n = Number(m?.[1]);
+  if (!m || n < 2 || n > 100) return null;
+  const FIND = '(?:βρισκει|βρει|υπολογιζει|υπολογισει|εμφανιζει|εμφανισει|τυπωνει|γραφει) ', OF = '(?: τουσ| αριθμο| στοιχειο| απο αυτουσ| του πινακα| των στοιχειων(?: του)?)*';
+  const is = (what: string) => new RegExp(`^(?:${FIND})(?:και (?:${FIND}))?(?:τον |το |τη |την )?${what}${OF}$`).test(m[2]);
+  const p = is('(?:μεγιστο|μεγαλυτερο|μεγιστη τιμη|μεγαλυτερη τιμη)') ? ofArray(true) : is('(?:ελαχιστο|μικροτερο|ελαχιστη τιμη|μικροτερη τιμη)') ? ofArray(false)
+    : is('αθροισμα') ? overArray(false) : is('(?:μεσο ορο|μεση τιμη)') ? overArray(true)
+    : /^(?:τουσ |τα |τον )?ταξινομει(?: τουσ| τα| τον)?(?: (?:σε|κατα) (?:αυξουσα|φθινουσα) (?:σειρα|διαταξη))?$/.test(m[2]) ? BUBBLE(!/φθινουσα/.test(m[2])) : null;
+  if (!p) return null;
+  const size = (s: string) => s.replace(/(?<![\p{L}_])Ν(?![\p{L}_])/gu, String(n)), { given, gives } = p.arrays!;
+  return written({
+    name: p.name, vars: Object.fromEntries(Object.entries(p.vars).map(([k, v]) => [k, v.replace(`[${SIZE}]`, `[${n}]`)])),
+    body: size(`Για i από 1 μέχρι Ν\nΔιάβασε ${given}[i]\nΤέλος_επανάληψης\n${p.body}${gives ? `\nΓια i από 1 μέχρι Ν\nΕμφάνισε ${gives}[i]\nΤέλος_επανάληψης` : ''}`),
+    python: p.python.replace('a = [5, 8, 3, 12, 7]', `a = [int(input()) for i in range(${n})]`),
+  }, form);
+}
+
 /** The ready program for a topic said in Greek (folded, numbers as digits), or null: then it is written for the occasion. */
 export function readyProgram(topic: string, form: ProgramForm): { text: string; code: ProgramLang; name: string } | null {
   for (const [re, of] of READY) {
@@ -184,7 +208,7 @@ export function readyProgram(topic: string, form: ProgramForm): { text: string; 
   return null;
 }
 export const everyReady = (): Ready[] => [
-  sum(1, 100), sum(2, 'Ν', 2), average(10), average(null), most(true, 10), most(false, null), ofTwo(true), ofTwo(false), ofThree(true), ofThree(false), ofArray(true), ofArray(false),
+  sum(1, 100), sum(2, 'Ν', 2), average(10), average(null), most(true, 10), most(false, null), ofTwo(true), ofTwo(false), ofThree(true), ofThree(false), ofArray(true), ofArray(false), overArray(true), overArray(false),
   BUBBLE(true), BUBBLE(false), SELECTION, SERIAL, BINARY, SWAP, EVEN, SIGN, FACTORIAL, EUCLID, PRIME, TIMES(7), TIMES(null), COUNT_TO(1, 10), COUNT_TO(10, 1),
 ];
 
