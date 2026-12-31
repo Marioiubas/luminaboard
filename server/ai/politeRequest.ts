@@ -40,3 +40,17 @@ export function plainCommand(text: string): string | null {
   const e = ENGLISH.exec(said), plain = question(e ? said.slice(e[0].length) : said);
   return plain === said ? null : plain;
 }
+
+const OPENS = /^(?:(?:ωραια|λοιπον|ενταξει|οκ|οκευ|ok|okay|alright|all right|right|great|good|perfect|fine|so|well|and now|now|then|τωρα|και τωρα|τελεια|μπραβο|πολυ ωραια|πολυ καλα|καλα|αρα|(?:σε )?παρακαλω|please)(?:\s*[,.!…:]+\s*|\s+)|(?:παμε|συνεχιζουμε)\s*[,.!…:]+\s*)+/u;
+const CLOSES = /[\s,]+(?:(?:σε )?παρακαλω(?: πολυ)?|αν μπορεισ|please|if you can|thank you|thanks|ευχαριστω)$/u;
+/** «Ωραία, κάνε το τρίγωνο πιο μεγάλο παρακαλώ», "OK, now open the pendulum please": the command alone. null: nothing around it. */
+export function bareCommand(text: string): string | null {
+  const said = text.trim().replace(/[.!]+$/, ''), t = foldGreek(said);
+  if (t.length !== said.length) return null;
+  const open = OPENS.exec(t)?.[0].length ?? 0, close = CLOSES.exec(t)?.index ?? t.length, bare = said.slice(open, close).trim();
+  // "Now" alone, "right triangle", «Τώρα»: not an opening.
+  return bare && bare.length < said.length && (open ? /^\p{L}{3,}|\s|^\d+\/\d+$/u.test(bare) && !/^(?:triangle|angles?|side|now|then)(?!\p{L})/iu.test(bare) : bare.includes(' ')) ? bare : null;
+}
+
+/** «… τώρα», "… now": after a command that has no words of the teacher's in it. */
+export const withoutNow = (text: string): string | null => { const m = /[\s,]+(?:τώρα|now|right now)[.!]*$/iu.exec(text.trim()); return m && text.trim().slice(0, m.index).includes(' ') ? text.trim().slice(0, m.index) : null; };

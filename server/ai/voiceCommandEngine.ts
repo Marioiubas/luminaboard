@@ -40,17 +40,18 @@ import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
 import { asksForSquare, shapeRule } from './shapeRule';
 import { copiesIt, namedItem } from './itemRule';
+import { howWritten, madeSo, severalOf, withHow } from './howWritten';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, forNewSlide, forOtherSlide, seams } from './secondRequest';
 import { aboutSticky, allNotesRule, stickyRule } from './stickyRule';
-import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
+import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, SLIDE_WHERE, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
 import { visualise, itemShown, writeNotes } from './boardWriter';
 import { partsRule } from './partsRule';
-import { plainCommand, questionToWrite } from './politeRequest';
+import { bareCommand, plainCommand, questionToWrite, withoutNow } from './politeRequest';
 import { graphsOnSlide, meansExisting, plotFrom, plotRule, tangentNotGuessed } from './plotRule';
 import { findScene } from '../../shared/diagram/scenes';
 import { asksExactDrawing, drawnWithItsMeasure, changesExactDrawing, exactDrawing, mentionsNames, wantsNoNames } from './exactDrawing';
@@ -222,6 +223,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$/.test(t)) return { kind: 'new_slide' };
   const newSlide = t.match(/^(make |add |create |give me |start )?(a )?(new|blank|fresh|empty) (slide|page)( called (.+)| titled (.+)| for (.+)| about (.+))?$/);
   if (newSlide) {
+    if (SLIDE_WHERE.test(t)) return null;
     const title = (newSlide[6] || newSlide[7] || newSlide[8] || newSlide[9] || '').trim();
     return title ? { kind: 'new_slide', title: capitalize(title).slice(0, 80) } : { kind: 'new_slide' };
   }
@@ -659,7 +661,7 @@ export function onNewSlide(text: string, room: RoomState): { slide: VoiceAction;
 }
 
 /** What needs nothing that is already on the slide, and nothing from the request before it. */
-const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 'start_timer', 'go_to_slide', 'set_background', 'open_tool', 'organise', 'write_on_board', 'write_formula', 'split_board', 'instrument']);
+const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 'start_timer', 'go_to_slide', 'set_background', 'open_tool', 'organise', 'write_on_board', 'write_formula', 'split_board', 'instrument', 'add_shape', 'add_sticky']);
 /** With the item found by its name, or by «το» right after a step on it: «κάνε το γράφημα πιο μικρό και πήγαινέ το αριστερά». */
 const ON_ITEM = new Set<VoiceAction['kind']>(['edit_element', 'move_element', 'delete_element', 'copy_element']);
 /**
@@ -668,6 +670,16 @@ const ON_ITEM = new Set<VoiceAction['kind']>(['edit_element', 'move_element', 'd
  */
 export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceAction): VoiceAction[] | null {
   if (parts < 2) return null;
+  text = bareCommand(text) ?? text;
+  // «Βάλε τρία αυτοκόλλητα που λένε …», «έναν κύκλο και ένα τρίγωνο».
+  const alike = severalOf(text);
+  if (alike) return alike;
+  // «Γράψε ορμή με κόκκινο και ενέργεια με μπλε», «γράψε αριστερά Υπέρ και δεξιά Κατά»: two texts, each with a place or a colour of its own.
+  const verb = /^(?:γράψε|γραψε|write)(?: (?:μου|μας|me|us))? /iu.exec(text)?.[0];
+  for (const m of verb ? text.matchAll(/\s*,\s*(?:(?:και|and)\s+)?|\s+(?:και|κι|and)\s+/gu) : []) {
+    const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action);
+    if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color))) return two as VoiceAction[];
+  }
   const alone = (said: string, r: RoomState, before?: VoiceAction): VoiceAction | null => {
     const it = before && (before.kind === 'edit_element' || before.kind === 'move_element') ? { touchedId: before.elementId } : {}, a = instantAction(said, r, it).action;
     return a && (ON_ITEM.has(a.kind) ? a.elementId : ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target) ? a : null;
@@ -676,13 +688,16 @@ export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceA
   for (const [head, rest] of own ? [['', own]] : seams(text)) {
     const first: VoiceAction | null = own ? { kind: 'new_slide' } : alone(head, room, last);
     if (!first) continue;
+    // «Γράψε Κύματα και κάνε το κόκκινο»: one step.
+    const so = madeSo(first, rest);
+    if (so) return [so];
     const next = first.kind === 'new_slide' ? { ...room, pages: room.pages.map((p) => (p.id === room.currentPageId ? { ...p, elements: [] } : p)) } : room;
     const one = alone(rest, next, first), others = one ? [one] : oneByOne(rest, next, parts - 1, first);
     if (!others) continue;
     const all = [first, ...others];
     // Words that go with a drawing are placed by the plan as one explanation; two texts may be one dictated sentence.
     if (all.filter((s) => s.kind === 'write_on_board').length > 1) return null;
-    if (all.some((s) => s.kind === 'draw_diagram' || s.kind === 'organise') && all.some((s) => s.kind === 'write_on_board' || s.kind === 'write_formula')) return null;
+    if (all.some((s) => s.kind === 'draw_diagram' || s.kind === 'organise' || s.kind === 'add_shape') && all.some((s) => s.kind === 'write_on_board' || s.kind === 'write_formula')) return null;
     return all;
   }
   return null;
@@ -1038,11 +1053,18 @@ export function spokenFunctionNames(text: string): string {
 /** «Το εμβαδόν», "the area" beside a figure: the thing itself is wanted, not its name. The AI works it out. With a verb it is a sentence, written as it was said. */
 const DEFINITE = /^(?!.* (?:is|are|was|were|has|have|equals?|moves?|stays?|ειναι|εχουν|ισον|\p{L}{2,}(?:ται|ει|ουν))(?: |$))(?:το|τον|τη|την|τα|τισ|τουσ|the) /u;
 
+/** Their text says what about, not the words themselves. */
+const TOPIC = new Set<VoiceAction['kind']>(['draw_diagram', 'write_formula', 'write_notes', 'open_book', 'organise', 'build_simulation', 'plot', 'visualise']);
+
 /**
  * What is done at once, without asking the AI: a spoken sum, more time on the timer, or a phrase
  * the rules know. `backup`: the closest rule for something the AI should plan, for when there is none.
  */
 export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
+  const said = bareCommand(text);
+  if (said) return instantAction(said, room, pointed);
+  const now = withoutNow(text), done = now ? instantAction(now, room, pointed).action : null;
+  if (done && (!HAS_WORDS(done) || TOPIC.has(done.kind))) return { action: done };
   // «Πόσο είναι το 200 στο δυαδικό, γράψ' το στον πίνακα»: the question, answered in writing.
   const toWrite = pointed.lab ? null : questionToWrite(text), written = toWrite && instantRule(toWrite, room, pointed).action;
   if (written && (written.kind === 'write_formula' || written.kind === 'organise' || (written.kind === 'write_on_board' && !foldGreek(text).includes(foldGreek(written.text ?? ''))))) return { action: written };
@@ -1052,6 +1074,9 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
     return { action: sent?.kind === 'move_to_slide' ? sent : null };
   }
+  // «Γράψε Κύματα στον πίνακα με κόκκινο»: how it is written, apart from what.
+  const how = asksForMore(text) ? null : howWritten(text);
+  if (how && (!pointed.lab || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? { kind: 'write_on_board', text: how.plain[0].toUpperCase() + how.plain.slice(1) } : instantAction(how.plain, room, pointed).action, how) : null };
   const bare = asksForMore(text) || notesHere(text, room) ? null : withoutCardPlace(text, room) ?? withoutAside(text);
   if (bare) return instantAction(bare, room, pointed);
   const place = pointed.lab || asksForMore(text) ? null : besideItem(text, room);
@@ -1184,6 +1209,8 @@ const REMOVES = new Set(['clear_board', 'delete_slide', 'delete_element', 'end_l
  */
 export function heardAction(text: string, alsoHeard: string[], room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction; text: string } {
   if (!hasGreek(text)) text = repairMathsEnglish(text);
+  // «Σχεδίασε τρία βέλη»: one step for each, see oneByOne. Not another guess at one of them.
+  if (!pointed.lab && severalOf(text)) return { action: null, text };
   const first = instantAction(text, room, pointed);
   if (first.action) return { ...first, text };
   if (!hasGreek(text)) return heardEnglish(text, first.backup, alsoHeard, room, pointed);

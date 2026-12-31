@@ -162,6 +162,9 @@ export const maybeWantsContentEl = (said: string) => {
   return !HOMEWORK_EL.test(body) && A_THING_EL.test(body) && !A_SENTENCE_EL.test(body);
 };
 
+/** «… με τίτλο Επανάληψη στην αρχή», "… called Revision at the end": where the slide goes, not its title. */
+export const SLIDE_WHERE = / (?:στην αρχη|στο τελοσ|(?:πριν|μετα)(?: απο)? τη(?:ν)? (?:διαφανεια )?(?:πρωτη|δευτερη|τριτη|τεταρτη|πεμπτη|τελευταια|\d+)(?: διαφανεια)?|(?:at|to) the (?:end|start|beginning|front)|(?:after|before) (?:this(?: one)?|slide \d+|the (?:first|second|third|fourth|fifth|last) (?:slide|one)))$/u;
+
 export function matchGreekVoiceRule(raw: string): VoiceAction | null {
   const t = normalizeGreekCommand(raw);
   const said = matchGreek(t, raw);
@@ -209,6 +212,7 @@ function matchGreek(t: string, raw: string): VoiceAction | null {
     new RegExp(`^(?:(?:φτιαξε|προσθεσε|ανοιξε|δημιουργησε|βαλε|κανε|θελω|δωσ μου|δωσε μου) )?(?:μια |μιαν )?(?:νεα|καινουρια|καινουργια|κενη|αδεια) ${SLIDE}(?: (?:με τιτλο|που λεγεται|με ονομα|για|σχετικα με|για το|για την|για τα|για τισ) (.+))?$`)
   );
   if (newSlide) {
+    if (SLIDE_WHERE.test(t)) return null;
     const titleFolded = newSlide[1];
     if (titleFolded) {
       // Recover accents and capitals from the original words.

@@ -106,8 +106,9 @@ test('a formula asked for by its name is written, not its name', () => {
   // Words to copy: a title, homework, a sentence about the formula.
   for (const said of ['write today we learn the quadratic formula', "write homework: learn Ohm's law", "write the title Newton's second law", 'write Kinetic energy', 'γράψε νόμος του Ωμ', 'γράψε τίτλο νόμος του Ωμ']) assert.equal(instantAction(said, room).action?.kind, 'write_on_board', said);
   // Another formula, or one to be thought about: never a wrong one from the table.
-  for (const said of ['write the quadratic equation', 'write a quadratic equation', 'write the second law of thermodynamics', 'write the intermediate value theorem', 'write the quadratic formula in red', "write Hooke's law"]) assert.notEqual(instantAction(said, room).action?.kind, 'write_formula', said);
+  for (const said of ['write the quadratic equation', 'write a quadratic equation', 'write the second law of thermodynamics', 'write the intermediate value theorem', "write Hooke's law"]) assert.notEqual(instantAction(said, room).action?.kind, 'write_formula', said);
   assert.equal(instantAction("write Hooke's law", room).action, null, 'the AI decides');
+  assert.deepEqual([instantAction('write the quadratic formula in red', room).action].map((a) => [a?.kind, a?.color])[0], ['write_formula', 'red'], 'its colour goes with it');
   // "title" says what the words are; it is not one of them.
   for (const [said, text] of [["write the title Newton's second law", "Newton's second law"], ['write a title: Waves', 'Waves'], ['write on the board the title Kinetic energy', 'Kinetic energy'], ['write titles are important', 'Titles are important']]) assert.equal(instantAction(said, room).action?.text, text, said);
   assert.equal(instantAction('write the title of the lesson', room).action, null);

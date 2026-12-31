@@ -110,6 +110,20 @@ run(async () => {
   check('the words are inside the frame', word?.text === 'Μάζα' && over(box(word), box(frame)) && box(frame).x > 1000, told([frame, word]));
   await shot('3-shapes');
 
+  await say('νέα διαφάνεια');
+  await once((all) => all.length === 0);
+  await say('βάλε ένα κίτρινο αυτοκόλλητο που λέει Εργασία πάνω αριστερά');
+  await say('Ωραία, τώρα βάλε τρία αυτοκόλλητα που λένε Στερεό, Υγρό και Αέριο παρακαλώ');
+  await say('γράψε στον πίνακα Καταστάσεις με μεγάλα κόκκινα γράμματα πάνω δεξιά');
+  await say('σχεδίασε έναν κύκλο και ένα βέλος προς τα κάτω');
+  const many = await once((all) => all.length === 7), words = (many || await items()).filter((e) => e.kind === 'text');
+  check('each note says only its own words', JSON.stringify(words.map((e) => e.text)) === JSON.stringify(['Εργασία', 'Στερεό', 'Υγρό', 'Αέριο', 'Καταστάσεις']), told(words));
+  check('the first note is at the top left, the heading red at the top right', words[0] && box(words[0]).x < 200 && box(words[0]).y < 200 && words[4]?.color === '#dc2626' && box(words[4]).x > 900 && box(words[4]).y < 200, told(words));
+  const row = words.slice(1, 4).map(box);
+  check('the three notes in a row, in the order said', row.length === 3 && row.every((b, i) => Math.abs(b.y - row[0].y) < 3 && (!i || b.x > row[i - 1].x + row[i - 1].w)), told(words));
+  check('two shapes from one sentence, and nothing on top of anything', many && tidy(many), told(await items()));
+  await shot('4-notes');
+
   await say('άνοιξε το πείραμα με το εκκρεμές');
   await until(async () => (await cards()).length === 1);
   await say('βάλε δίπλα ένα ακόμα ίδιο πείραμα');
@@ -119,6 +133,6 @@ run(async () => {
   check('experiments fill the slide: the shape is on a new one, and she says so', other && /σε νέα/.test(answer), answer);
   await say('αναίρεση');
   check('undo takes the new slide back', await until(async () => { const r = await state(); return r.currentPageId === from && !r.pages.some((p) => p.id === other?.id); }));
-  await shot('4-experiments');
+  await shot('5-experiments');
   check('no page errors', !errors.length, errors.join(' | '));
 });

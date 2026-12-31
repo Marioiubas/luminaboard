@@ -101,6 +101,24 @@ export function retextElement<T extends BoardElement>(el: T, text: string): T | 
 const SHAPE_SIZE: Record<'small' | 'normal' | 'large', number> = { small: 130, normal: 210, large: 340 };
 
 /** A plain shape for "draw a red circle top right". Lines and arrows are wide and flat. */
+/** Several things asked for at once («τρία αυτοκόλλητα που λένε …»): side by side in the order said, in more rows when one is too long. Null: no room for them together. */
+export function inARow(sizes: Array<{ w: number; h: number }>, spot: (w: number, h: number) => Point | null, gap = 24): Point[] | null {
+  for (let rows = 1; rows <= Math.min(3, sizes.length); rows++) {
+    const each = Math.ceil(sizes.length / rows), lines = Array.from({ length: Math.ceil(sizes.length / each) }, (_, i) => sizes.slice(i * each, (i + 1) * each));
+    const long = lines.map((l) => l.reduce((n, s) => n + s.w + gap, -gap)), tall = lines.map((l) => Math.max(...l.map((s) => s.h)));
+    const w = Math.max(...long), at = spot(w, tall.reduce((n, h) => n + h + gap, -gap));
+    if (!at) continue;
+    let y = at.y;
+    return lines.flatMap((l, i) => {
+      let x = at.x + (w - long[i]) / 2;
+      const line = l.map((s) => { const p = { x: Math.round(x), y: Math.round(y + (tall[i] - s.h) / 2) }; x += s.w + gap; return p; });
+      y += tall[i] + gap;
+      return line;
+    });
+  }
+  return null;
+}
+
 export function voiceShape(opts: {
   shape: ShapeType;
   color: string;
